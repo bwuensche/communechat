@@ -84,24 +84,24 @@ Prioritized work queue for Commune. Features are specified before implementation
 ---
 
 ### F004: Real-time Messaging
-**Status**: 🚧 In Progress | **Size**: L | **Dependencies**: F003
+**Status**: ✅ Done | **Size**: L | **Dependencies**: F003
 
 **What**: Users can send and receive messages in text channels in real-time.
 
 **Split into subfeatures**:
 - **F004a**: Backend (DB schema, REST API, service layer) - ✅ Done
-- **F004b**: WebSocket + Real-time (WS handlers, Redis pub/sub, typing indicators) - 🚧 In Progress
-- **F004c**: Frontend UI (Messages store, components, markdown rendering)
+- **F004b**: WebSocket + Real-time (WS handlers, Redis pub/sub, typing indicators) - ✅ Done
+- **F004c**: Frontend UI (Messages store, components, markdown rendering) - ✅ Done
 
 **Acceptance Criteria**:
-- [ ] Users can send text messages to channels they have access to
-- [ ] Messages appear instantly for all users in the channel
-- [ ] Messages support markdown formatting
-- [ ] Messages show author, timestamp, and edit status
-- [ ] Users can edit and delete their own messages
-- [ ] Message history loads on channel join (with pagination)
-- [ ] Typing indicators show when users are composing
-- [ ] @username and @everyone mentions supported
+- [x] Users can send text messages to channels they have access to
+- [x] Messages appear instantly for all users in the channel
+- [x] Messages support markdown formatting
+- [x] Messages show author, timestamp, and edit status
+- [x] Users can edit and delete their own messages
+- [x] Message history loads on channel join (with pagination)
+- [x] Typing indicators show when users are composing
+- [x] @username and @everyone mentions supported
 
 **Technical Notes**: See [docs/features/f004-realtime-messaging.md](docs/features/f004-realtime-messaging.md)
 
@@ -257,6 +257,11 @@ Prioritized work queue for Commune. Features are specified before implementation
 - Zustand channel store with grouped channels/categories
 - Channel-level permission overrides deferred to F005
 
+### F004: Real-time Messaging
+- **F004a Backend**: Messages table with indexes, REST API (GET/POST/PATCH/DELETE), cursor-based pagination (50 default, 100 max), permission checks (SEND_MESSAGES, MANAGE_MESSAGES)
+- **F004b WebSocket**: Bun native WebSocket with JWT auth, Redis pub/sub for multi-instance support, connection manager, typing indicators (10s timeout), optimistic updates with nonce
+- **F004c Frontend**: WebSocket store with auto-reconnect, messages store with optimistic updates, MessageList with infinite scroll, MessageItem with edit/delete, MessageComposer with typing indicators, TypingIndicator component, markdown parser (bold, italic, code, links, mentions)
+
 </details>
 
 ---
@@ -266,12 +271,12 @@ Prioritized work queue for Commune. Features are specified before implementation
 ```
 F001a (Auth Backend) ✅
 ├── F001b (Auth Frontend) ✅
-├── F002 (Servers) ✅ ─┬── F003 (Channels) ✅ ── F004 (Messages) ─┬── F009 (Files)
-│                      │                                        ├── F010 (Search)
-│                      │                                        ├── F011 (Threads)
-│                      │                                        ├── F012 (Reactions)
-│                      │                                        ├── F013 (DMs)
-│                      │                                        └── F015 (Previews)
+├── F002 (Servers) ✅ ─┬── F003 (Channels) ✅ ── F004 (Messages) ✅ ─┬── F009 (Files)
+│                      │                                            ├── F010 (Search)
+│                      │                                            ├── F011 (Threads)
+│                      │                                            ├── F012 (Reactions)
+│                      │                                            ├── F013 (DMs)
+│                      │                                            └── F015 (Previews)
 │                      │
 │                      └── F005 (Roles) ─┬── F006 (Voice) ── F007 (Screen) ── F014 (Stream)
 │                                        └── F017 (Audit)

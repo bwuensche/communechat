@@ -1,0 +1,151 @@
+// Single message display component (F004c)
+
+import { useState } from 'react';
+import type { Message } from '../../stores/messages';
+import { useMessagesStore } from '../../stores/messages';
+import { parseMarkdown } from '../../lib/markdown';
+import styles from './MessageItem.module.css';
+
+interface MessageItemProps {
+  message: Message;
+  isOwn: boolean;
+  isEditing: boolean;
+}
+
+export function MessageItem({ message, isOwn, isEditing }: MessageItemProps) {
+  const { editMessage, deleteMessage, setEditingMessage } = useMessagesStore();
+  const isDeleted = message.content === '[deleted]';
+
+  const [editContent, setEditContent] = useState(message.content);
+
+  // Format timestamp
+  const createdAt = new Date(message.createdAt);
+  const today = new Date();
+  const isToday = createdAt.toDateString() === today.toDateString();
+
+  const formattedTime = isToday
+    ? createdAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    : createdAt.toLocaleDateString([], {
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+
+  const handleStartEdit = () => {
+    setEditContent(message.content);
+    setEditingMessage(message.id);
+  };
+
+  const handleCancelEdit = () => {
+    setEditingMessage(null);
+    setEditContent(message.content);
+  };
+
+  const handleSaveEdit = () => {
+    if (editContent.trim() && editContent !== message.content) {
+      editMessage(message.id, editContent.trim());
+    } else {
+      handleCancelEdit();
+    }
+  };
+
+  const handleDelete = () => {
+    if (window.confirm('Are you sure you want to delete this message?')) {
+      deleteMessage(message.id);
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSaveEdit();
+    } else if (e.key === 'Escape') {
+      handleCancelEdit();
+    }
+  };
+
+  return (
+    <div
+      className={`${styles.message} ${message.pending ? styles.pending : ''} ${
+        isEditing ? styles.editing : ''
+      }`}
+    >
+      {/* Avatar */}
+      <div className={styles.avatar}>
+        {message.author.avatarUrl ? (
+          <img
+            src={message.author.avatarUrl}
+            alt={message.author.displayName}
+            className={styles.avatarImage}
+          />
+        ) : (
+          <div className={styles.avatarPlaceholder}>
+            {message.author.username[0]?.toUpperCase() || '?'}
+          </div>
+        )}
+      </div>
+
+      {/* Message body */}
+      <div className={styles.body}>
+        {/* Header */}
+        <div className={styles.header}>
+          <span className={styles.username}>{message.author.displayName}</span>
+          <span className={styles.timestamp}>{formattedTime}</span>
+          {message.editedAt && !isDeleted && (
+            <span className={styles.edited}>(edited)</span>
+          )}
+          {message.pending && <span className={styles.sending}>sending...</span>}
+        </div>
+
+        {/* Content */}
+        {isEditing ? (
+          <div className={styles.editContainer}>
+            <textarea
+              className={styles.editInput}
+              value={editContent}
+              onChange={(e) => setEditContent(e.target.value)}
+              onKeyDown={handleKeyDown}
+              autoFocus
+              maxLength={2000}
+            />
+            <div className={styles.editHint}>
+              Press Enter to save, Escape to cancel
+            </div>
+          </div>
+        ) : isDeleted ? (
+          <div className={styles.deletedContent}>[deleted]</div>
+        ) : (
+          <div
+            className={styles.content}
+            dangerouslySetInnerHTML={{ __html: parseMarkdown(message.content) }}
+          />
+        )}
+      </div>
+
+      {/* Actions (only for author's non-deleted messages) */}
+      {isOwn && !isDeleted && !isEditing && !message.pending && (
+        <div className={styles.actions}>
+          <button
+            className={styles.actionButton}
+            onClick={handleStartEdit}
+            title="Edit message"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" />
+            </svg>
+          </button>
+          <button
+            className={styles.actionButton}
+            onClick={handleDelete}
+            title="Delete message"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" />
+            </svg>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

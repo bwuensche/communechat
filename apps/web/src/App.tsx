@@ -12,17 +12,23 @@ import { ChannelList } from './components/ChannelList';
 import { CreateCategoryModal } from './components/CreateCategoryModal';
 import { CreateChannelModal } from './components/CreateChannelModal';
 import { EditChannelModal } from './components/EditChannelModal';
+import { MessageList } from './components/MessageList/MessageList';
+import { MessageComposer } from './components/MessageComposer/MessageComposer';
+import { TypingIndicator } from './components/TypingIndicator/TypingIndicator';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { useServerStore } from './stores/servers';
 import { useChannelStore } from './stores/channels';
 import { useAuthStore } from './stores/auth';
+import { useWebSocketStore, getAuthToken } from './stores/websocket';
+import { setupMessageHandlers } from './stores/messages';
 import styles from './App.module.css';
 
 function ServerView() {
   const { currentServer, currentServerDetails } = useServerStore();
   const { currentChannel, fetchChannels } = useChannelStore();
+  const { user } = useAuthStore();
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showCreateCategoryModal, setShowCreateCategoryModal] = useState(false);
@@ -111,10 +117,36 @@ function ServerView() {
         </aside>
 
         <main className={styles.chatArea}>
-          <div className={styles.welcomeMessage}>
-            <h2>Welcome to #{currentChannel?.name || 'general'}</h2>
-            <p>This is the start of the channel. Start typing to send a message.</p>
-          </div>
+          {currentChannel && user ? (
+            <>
+              <div className={styles.channelHeader}>
+                <span className={styles.channelHash}>#</span>
+                <span className={styles.channelName}>{currentChannel.name}</span>
+                {currentChannel.topic && (
+                  <span className={styles.channelDescription}>
+                    {currentChannel.topic}
+                  </span>
+                )}
+              </div>
+              <MessageList
+                channelId={currentChannel.id}
+                currentUserId={user.id}
+              />
+              <TypingIndicator
+                channelId={currentChannel.id}
+                currentUserId={user.id}
+              />
+              <MessageComposer
+                channelId={currentChannel.id}
+                channelName={currentChannel.name}
+              />
+            </>
+          ) : (
+            <div className={styles.welcomeMessage}>
+              <h2>Welcome to {currentServer.name}</h2>
+              <p>Select a channel from the sidebar to start chatting.</p>
+            </div>
+          )}
         </main>
       </div>
 
@@ -206,11 +238,28 @@ function JoinServerPage() {
 export default function App() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const init = useAuthStore((state) => state.init);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const { connect, disconnect } = useWebSocketStore();
 
   // Initialize auth on mount
   useEffect(() => {
     init();
   }, [init]);
+
+  // Connect WebSocket when authenticated
+  useEffect(() => {
+    if (isAuthenticated) {
+      const token = getAuthToken();
+      if (token) {
+        connect(token);
+        const cleanup = setupMessageHandlers();
+        return () => {
+          cleanup();
+          disconnect();
+        };
+      }
+    }
+  }, [isAuthenticated, connect, disconnect]);
 
   return (
     <div className={styles.app}>
