@@ -11,6 +11,7 @@ import { inviteRoutes } from './routes/invite-routes';
 import { channelRoutes } from './routes/channel-routes';
 import { messageRoutes } from './routes/message-routes';
 import { cleanupDeletedServers } from './jobs/cleanup-deleted-servers';
+import { websocketHandler, upgradeToWebSocket, type WSData } from './ws/websocket-handler';
 
 const app = new Hono();
 
@@ -54,7 +55,34 @@ setInterval(
 // Run cleanup once on startup
 cleanupDeletedServers();
 
+// Export Bun server configuration with WebSocket support
 export default {
   port,
-  fetch: app.fetch,
+  fetch: async (request: Request, server: any) => {
+    // Check if this is a WebSocket upgrade request to /ws
+    const url = new URL(request.url);
+    if (url.pathname === '/ws') {
+      // Authenticate and upgrade to WebSocket
+      const wsData = await upgradeToWebSocket(request);
+
+      if (!wsData) {
+        return new Response('Unauthorized', { status: 401 });
+      }
+
+      const success = server.upgrade(request, {
+        data: wsData,
+      });
+
+      if (success) {
+        // Return undefined on successful upgrade (Bun requirement)
+        return undefined;
+      }
+
+      return new Response('WebSocket upgrade failed', { status: 500 });
+    }
+
+    // Handle regular HTTP requests with Hono
+    return app.fetch(request, server);
+  },
+  websocket: websocketHandler,
 };

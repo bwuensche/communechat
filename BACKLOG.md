@@ -89,8 +89,8 @@ Prioritized work queue for Commune. Features are specified before implementation
 **What**: Users can send and receive messages in text channels in real-time.
 
 **Split into subfeatures**:
-- **F004a**: Backend (DB schema, REST API, service layer) - 🚧 In Progress
-- **F004b**: WebSocket + Real-time (WS handlers, Redis pub/sub, typing indicators)
+- **F004a**: Backend (DB schema, REST API, service layer) - ✅ Done
+- **F004b**: WebSocket + Real-time (WS handlers, Redis pub/sub, typing indicators) - 🚧 In Progress
 - **F004c**: Frontend UI (Messages store, components, markdown rendering)
 
 **Acceptance Criteria**:

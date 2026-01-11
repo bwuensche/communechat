@@ -1,0 +1,226 @@
+// WebSocket handler for Bun (F004b)
+
+import type { ServerWebSocket } from 'bun';
+import { verifyToken } from '../lib/jwt';
+import { db, members } from '@commune/db';
+import { eq } from 'drizzle-orm';
+import {
+  addConnection,
+  removeConnection,
+  type WSData,
+} from './connection-manager';
+
+// Re-export WSData for use in index.ts
+export type { WSData };
+import {
+  handleMessageSend,
+  handleMessageEdit,
+  handleMessageDelete,
+  handleTypingStart,
+  handleTypingStop,
+  type MessageSendPayload,
+  type MessageEditPayload,
+  type MessageDeletePayload,
+  type TypingPayload,
+} from './message-handlers';
+import { removeUserFromAllTyping } from './typing-service';
+
+// Incoming WebSocket message types
+interface WSMessage {
+  type: string;
+  [key: string]: unknown;
+}
+
+/**
+ * Get all server IDs for a user
+ */
+async function getUserServerIds(userId: string): Promise<string[]> {
+  const memberRecords = await db
+    .select({ serverId: members.serverId })
+    .from(members)
+    .where(eq(members.userId, userId));
+
+  return memberRecords.map((m) => m.serverId);
+}
+
+/**
+ * Get username for a user
+ */
+async function getUsername(userId: string): Promise<string> {
+  const user = await db.query.users.findFirst({
+    where: (users, { eq }) => eq(users.id, userId),
+  });
+  return user?.username || 'unknown';
+}
+
+/**
+ * WebSocket handler configuration for Bun
+ */
+export const websocketHandler = {
+  /**
+   * Called when a WebSocket connection is opened
+   */
+  async open(ws: ServerWebSocket<WSData>) {
+    console.log(`WebSocket opened for user: ${ws.data?.userId || 'unknown'}`);
+
+    if (!ws.data?.userId) {
+      ws.close(4001, 'Not authenticated');
+      return;
+    }
+
+    const { userId, username } = ws.data;
+
+    // Get user's servers
+    const serverIds = await getUserServerIds(userId);
+
+    // Add connection to manager
+    await addConnection(userId, username, ws, serverIds);
+
+    // Send welcome message
+    ws.send(
+      JSON.stringify({
+        type: 'connected',
+        userId,
+        serverCount: serverIds.length,
+      })
+    );
+  },
+
+  /**
+   * Called when a message is received
+   */
+  async message(ws: ServerWebSocket<WSData>, message: string | Buffer) {
+    const userId = ws.data?.userId;
+    const username = ws.data?.username;
+
+    if (!userId || !username) {
+      ws.send(
+        JSON.stringify({
+          type: 'error',
+          code: 'NOT_AUTHENTICATED',
+          message: 'Not authenticated',
+        })
+      );
+      return;
+    }
+
+    try {
+      const data = JSON.parse(
+        typeof message === 'string' ? message : message.toString()
+      ) as WSMessage;
+
+      let response;
+
+      switch (data.type) {
+        case 'message:send':
+          response = await handleMessageSend(
+            userId,
+            username,
+            data as unknown as MessageSendPayload
+          );
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'message:edit':
+          response = await handleMessageEdit(
+            userId,
+            data as unknown as MessageEditPayload
+          );
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'message:delete':
+          response = await handleMessageDelete(
+            userId,
+            data as unknown as MessageDeletePayload
+          );
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'typing:start':
+          await handleTypingStart(
+            userId,
+            username,
+            data as unknown as TypingPayload
+          );
+          // No response needed for typing
+          break;
+
+        case 'typing:stop':
+          await handleTypingStop(userId, data as unknown as TypingPayload);
+          // No response needed for typing
+          break;
+
+        case 'ping':
+          ws.send(JSON.stringify({ type: 'pong' }));
+          break;
+
+        default:
+          ws.send(
+            JSON.stringify({
+              type: 'error',
+              code: 'UNKNOWN_EVENT',
+              message: `Unknown event type: ${data.type}`,
+            })
+          );
+      }
+    } catch (err) {
+      console.error('Error processing WebSocket message:', err);
+      ws.send(
+        JSON.stringify({
+          type: 'error',
+          code: 'INVALID_MESSAGE',
+          message: 'Failed to process message',
+        })
+      );
+    }
+  },
+
+  /**
+   * Called when the WebSocket connection is closed
+   */
+  async close(ws: ServerWebSocket<WSData>) {
+    const userId = ws.data?.userId;
+
+    if (userId) {
+      // Remove from connection manager
+      await removeConnection(userId);
+
+      // Remove from all typing indicators
+      await removeUserFromAllTyping(userId);
+
+      console.log(`WebSocket closed for user: ${userId}`);
+    }
+  },
+};
+
+/**
+ * Upgrade HTTP request to WebSocket
+ * Returns the WSData if authentication succeeds, null otherwise
+ */
+export async function upgradeToWebSocket(
+  request: Request
+): Promise<WSData | null> {
+  const url = new URL(request.url);
+  const token = url.searchParams.get('token');
+
+  if (!token) {
+    return null;
+  }
+
+  // Verify token
+  const result = await verifyToken(token);
+  if (!result.ok) {
+    return null;
+  }
+
+  // Ensure it's an access token
+  if (result.value.type !== 'access') {
+    return null;
+  }
+
+  const userId = result.value.userId;
+  const username = await getUsername(userId);
+
+  return { userId, username };
+}

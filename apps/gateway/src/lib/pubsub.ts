@@ -1,0 +1,156 @@
+// Redis pub/sub wrapper for message broadcasting (F004b)
+
+import { getRedis, Redis } from '@commune/utils';
+
+// Types for message events
+export interface MessageNewEvent {
+  type: 'message:new';
+  channelId: string;
+  message: {
+    id: string;
+    channelId: string;
+    content: string;
+    editedAt: Date | null;
+    createdAt: Date;
+    author: {
+      id: string;
+      username: string;
+      displayName: string;
+      avatarUrl: string | null;
+    };
+  };
+  nonce?: string;
+}
+
+export interface MessageUpdatedEvent {
+  type: 'message:updated';
+  channelId: string;
+  message: {
+    id: string;
+    channelId: string;
+    content: string;
+    editedAt: Date | null;
+    createdAt: Date;
+    author: {
+      id: string;
+      username: string;
+      displayName: string;
+      avatarUrl: string | null;
+    };
+  };
+}
+
+export interface MessageDeletedEvent {
+  type: 'message:deleted';
+  channelId: string;
+  messageId: string;
+}
+
+export interface TypingUpdateEvent {
+  type: 'typing:update';
+  channelId: string;
+  users: Array<{ id: string; username: string }>;
+}
+
+export type RedisMessageEvent =
+  | MessageNewEvent
+  | MessageUpdatedEvent
+  | MessageDeletedEvent
+  | TypingUpdateEvent;
+
+// Singleton subscriber client (separate from main client for pub/sub)
+let subscriberClient: Redis | null = null;
+
+// Map of channel -> handlers
+const channelHandlers = new Map<string, Set<(event: RedisMessageEvent) => void>>();
+
+/**
+ * Get or create the subscriber Redis client
+ */
+function getSubscriber(): Redis {
+  if (!subscriberClient) {
+    // Create a duplicate connection for subscribing
+    subscriberClient = getRedis().duplicate();
+
+    subscriberClient.on('message', (channel: string, message: string) => {
+      const handlers = channelHandlers.get(channel);
+      if (handlers && handlers.size > 0) {
+        try {
+          const event = JSON.parse(message) as RedisMessageEvent;
+          handlers.forEach((handler) => {
+            try {
+              handler(event);
+            } catch (err) {
+              console.error('Error in pub/sub handler:', err);
+            }
+          });
+        } catch (err) {
+          console.error('Error parsing pub/sub message:', err);
+        }
+      }
+    });
+
+    subscriberClient.on('error', (err) => {
+      console.error('Redis subscriber error:', err);
+    });
+  }
+
+  return subscriberClient;
+}
+
+/**
+ * Subscribe to a server's message channel
+ * Returns an unsubscribe function
+ */
+export async function subscribeToServer(
+  serverId: string,
+  handler: (event: RedisMessageEvent) => void
+): Promise<() => void> {
+  const channel = `server:${serverId}:messages`;
+  const sub = getSubscriber();
+
+  if (!channelHandlers.has(channel)) {
+    channelHandlers.set(channel, new Set());
+    await sub.subscribe(channel);
+    console.log(`Subscribed to Redis channel: ${channel}`);
+  }
+
+  channelHandlers.get(channel)!.add(handler);
+
+  // Return unsubscribe function
+  return () => {
+    const handlers = channelHandlers.get(channel);
+    if (handlers) {
+      handlers.delete(handler);
+      // Unsubscribe from Redis if no more handlers
+      if (handlers.size === 0) {
+        sub.unsubscribe(channel);
+        channelHandlers.delete(channel);
+        console.log(`Unsubscribed from Redis channel: ${channel}`);
+      }
+    }
+  };
+}
+
+/**
+ * Publish a message event to a server's channel
+ */
+export async function publishMessageEvent(
+  serverId: string,
+  event: RedisMessageEvent
+): Promise<void> {
+  const redis = getRedis();
+  const channel = `server:${serverId}:messages`;
+  await redis.publish(channel, JSON.stringify(event));
+}
+
+/**
+ * Close the subscriber client (for graceful shutdown)
+ */
+export async function closeSubscriber(): Promise<void> {
+  if (subscriberClient) {
+    await subscriberClient.quit();
+    subscriberClient = null;
+    channelHandlers.clear();
+  }
+}
