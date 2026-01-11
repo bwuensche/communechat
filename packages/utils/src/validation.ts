@@ -154,6 +154,88 @@ export const getMessagesQuerySchema = z.object({
   after: z.string().uuid().optional(),
 });
 
+// Role schemas (F005)
+const hexColorRegex = /^#[0-9A-Fa-f]{6}$/;
+
+export const createRoleSchema = z.object({
+  name: z
+    .string()
+    .min(1, 'Role name is required')
+    .max(64, 'Role name must be at most 64 characters')
+    .trim(),
+  color: z
+    .string()
+    .regex(hexColorRegex, 'Color must be a valid hex color (e.g., #FF5733)')
+    .optional()
+    .nullable(),
+  permissions: z
+    .string()
+    .refine(
+      (val) => {
+        try {
+          BigInt(val);
+          return true;
+        } catch {
+          return false;
+        }
+      },
+      'Invalid permissions value'
+    )
+    .transform((val) => BigInt(val))
+    .optional(),
+});
+
+export const updateRoleSchema = z.object({
+  name: z
+    .string()
+    .min(1, 'Role name is required')
+    .max(64, 'Role name must be at most 64 characters')
+    .trim()
+    .optional(),
+  color: z
+    .string()
+    .regex(hexColorRegex, 'Color must be a valid hex color (e.g., #FF5733)')
+    .nullable()
+    .optional(),
+  permissions: z
+    .string()
+    .refine(
+      (val) => {
+        try {
+          BigInt(val);
+          return true;
+        } catch {
+          return false;
+        }
+      },
+      'Invalid permissions value'
+    )
+    .transform((val) => BigInt(val))
+    .optional(),
+});
+
+export const reorderRolesSchema = z.object({
+  roles: z.array(
+    z.object({
+      id: z.string().uuid(),
+      position: z.number().int().min(0),
+    })
+  ),
+});
+
+export const updateMemberRolesSchema = z.object({
+  roleIds: z.array(z.string().uuid()),
+});
+
+export const updateMemberNicknameSchema = z.object({
+  nickname: z.string().max(32, 'Nickname must be at most 32 characters').nullable(),
+});
+
+export const getMembersQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  after: z.string().uuid().optional(),
+});
+
 // Type exports
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
@@ -174,6 +256,13 @@ export type ReorderChannelsInput = z.infer<typeof reorderChannelsSchema>;
 export type CreateMessageInput = z.infer<typeof createMessageSchema>;
 export type UpdateMessageInput = z.infer<typeof updateMessageSchema>;
 export type GetMessagesQueryInput = z.infer<typeof getMessagesQuerySchema>;
+
+export type CreateRoleInput = z.infer<typeof createRoleSchema>;
+export type UpdateRoleInput = z.infer<typeof updateRoleSchema>;
+export type ReorderRolesInput = z.infer<typeof reorderRolesSchema>;
+export type UpdateMemberRolesInput = z.infer<typeof updateMemberRolesSchema>;
+export type UpdateMemberNicknameInput = z.infer<typeof updateMemberNicknameSchema>;
+export type GetMembersQueryInput = z.infer<typeof getMembersQuerySchema>;
 
 // Re-export zod for consumers
 export { z };

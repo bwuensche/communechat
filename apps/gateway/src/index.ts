@@ -10,6 +10,7 @@ import { serverRoutes } from './routes/server-routes';
 import { inviteRoutes } from './routes/invite-routes';
 import { channelRoutes } from './routes/channel-routes';
 import { messageRoutes } from './routes/message-routes';
+import { roleRoutes } from './routes/role-routes';
 import { cleanupDeletedServers } from './jobs/cleanup-deleted-servers';
 import { websocketHandler, upgradeToWebSocket, type WSData } from './ws/websocket-handler';
 
@@ -39,6 +40,9 @@ app.route('/api/v1', channelRoutes);
 
 // Message routes (mounted at root to support mixed paths)
 app.route('/api/v1', messageRoutes);
+
+// Role and member routes (mounted at root to support mixed paths)
+app.route('/api/v1', roleRoutes);
 
 const port = process.env.PORT || 3000;
 

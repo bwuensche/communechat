@@ -1,0 +1,377 @@
+// Shared permission utilities for role-based access control
+
+import { db, members, memberRoles, roles, channelPermissionOverrides, channels } from '@commune/db';
+import { eq, and, desc, sql } from 'drizzle-orm';
+import { Permissions } from '@commune/types';
+
+// Result types for permission operations
+export interface PermissionError {
+  code: 'NOT_MEMBER' | 'PERMISSION_DENIED';
+  message: string;
+}
+
+export type PermissionResult<T> =
+  | { ok: true; value: T }
+  | { ok: false; error: PermissionError };
+
+// User's complete permission context for a server
+export interface UserPermissions {
+  isMember: boolean;
+  permissions: bigint;
+  roleIds: string[];
+  highestPosition: number;
+}
+
+/**
+ * Compute combined permissions from multiple role permission values (bitwise OR)
+ */
+export function computePermissions(rolePermissions: bigint[]): bigint {
+  return rolePermissions.reduce((acc, perms) => acc | perms, 0n);
+}
+
+/**
+ * Check if user permissions include a specific permission
+ * ADMINISTRATOR bypasses all permission checks
+ */
+export function hasPermission(userPerms: bigint, required: bigint): boolean {
+  if ((userPerms & Permissions.ADMINISTRATOR) !== 0n) return true;
+  return (userPerms & required) === required;
+}
+
+/**
+ * Check if user permissions include ANY of the given permissions
+ * ADMINISTRATOR bypasses all permission checks
+ */
+export function hasAnyPermission(userPerms: bigint, ...required: bigint[]): boolean {
+  if ((userPerms & Permissions.ADMINISTRATOR) !== 0n) return true;
+  return required.some((perm) => (userPerms & perm) === perm);
+}
+
+/**
+ * Check if user permissions include ALL of the given permissions
+ * ADMINISTRATOR bypasses all permission checks
+ */
+export function hasAllPermissions(userPerms: bigint, ...required: bigint[]): boolean {
+  if ((userPerms & Permissions.ADMINISTRATOR) !== 0n) return true;
+  return required.every((perm) => (userPerms & perm) === perm);
+}
+
+/**
+ * Get the highest role position from a list of roles
+ * Higher position = more authority
+ */
+export function getHighestRolePosition(
+  rolesData: Array<{ position: number }>
+): number {
+  if (rolesData.length === 0) return 0;
+  return Math.max(...rolesData.map((r) => r.position));
+}
+
+/**
+ * Check if actor can manage a target role based on hierarchy
+ * Actor can only manage roles with position < their highest role position
+ */
+export function canManageRole(
+  actorHighestPosition: number,
+  targetRolePosition: number
+): boolean {
+  return actorHighestPosition > targetRolePosition;
+}
+
+/**
+ * Check if user is a member of a server
+ */
+export async function checkMembership(
+  userId: string,
+  serverId: string
+): Promise<PermissionResult<true>> {
+  const membership = await db.query.members.findFirst({
+    where: and(eq(members.serverId, serverId), eq(members.userId, userId)),
+  });
+
+  if (!membership) {
+    return {
+      ok: false,
+      error: { code: 'NOT_MEMBER', message: 'You are not a member of this server' },
+    };
+  }
+
+  return { ok: true, value: true };
+}
+
+/**
+ * Get a user's combined permissions, role IDs, and highest role position for a server
+ * This is the main function to use for permission checking
+ */
+export async function getUserServerPermissions(
+  userId: string,
+  serverId: string
+): Promise<PermissionResult<UserPermissions>> {
+  // Check membership
+  const membership = await db.query.members.findFirst({
+    where: and(eq(members.serverId, serverId), eq(members.userId, userId)),
+  });
+
+  if (!membership) {
+    return {
+      ok: false,
+      error: { code: 'NOT_MEMBER', message: 'You are not a member of this server' },
+    };
+  }
+
+  // Get user's assigned roles with their permissions and positions
+  const userRoles = await db
+    .select({
+      roleId: roles.id,
+      permissions: roles.permissions,
+      position: roles.position,
+    })
+    .from(memberRoles)
+    .innerJoin(roles, eq(memberRoles.roleId, roles.id))
+    .where(
+      and(eq(memberRoles.userId, userId), eq(memberRoles.serverId, serverId))
+    )
+    .orderBy(desc(roles.position));
+
+  // Get the @everyone role (always applies to all members)
+  const everyoneRole = await db.query.roles.findFirst({
+    where: and(eq(roles.serverId, serverId), eq(roles.isDefault, true)),
+  });
+
+  // Compute combined permissions: @everyone + all assigned roles
+  const allPermissions = [
+    everyoneRole?.permissions ?? 0n,
+    ...userRoles.map((r) => r.permissions),
+  ];
+  const combinedPermissions = computePermissions(allPermissions);
+
+  // Get role IDs (including @everyone)
+  const roleIds = userRoles.map((r) => r.roleId);
+  if (everyoneRole) {
+    roleIds.push(everyoneRole.id);
+  }
+
+  // Get highest position (from assigned roles, not @everyone)
+  const highestPosition =
+    userRoles.length > 0
+      ? getHighestRolePosition(userRoles)
+      : everyoneRole?.position ?? 0;
+
+  return {
+    ok: true,
+    value: {
+      isMember: true,
+      permissions: combinedPermissions,
+      roleIds,
+      highestPosition,
+    },
+  };
+}
+
+/**
+ * Check if user has a specific permission in a server
+ * Returns detailed error if not
+ */
+export async function checkPermission(
+  userId: string,
+  serverId: string,
+  required: bigint,
+  errorMessage: string
+): Promise<PermissionResult<true>> {
+  const permResult = await getUserServerPermissions(userId, serverId);
+  if (!permResult.ok) return permResult;
+
+  if (!hasPermission(permResult.value.permissions, required)) {
+    return {
+      ok: false,
+      error: { code: 'PERMISSION_DENIED', message: errorMessage },
+    };
+  }
+
+  return { ok: true, value: true };
+}
+
+/**
+ * Check if user can manage roles in a server (MANAGE_ROLES or ADMINISTRATOR)
+ */
+export async function checkManageRolesPermission(
+  userId: string,
+  serverId: string
+): Promise<PermissionResult<UserPermissions>> {
+  const permResult = await getUserServerPermissions(userId, serverId);
+  if (!permResult.ok) return permResult;
+
+  if (!hasPermission(permResult.value.permissions, Permissions.MANAGE_ROLES)) {
+    return {
+      ok: false,
+      error: {
+        code: 'PERMISSION_DENIED',
+        message: 'You do not have permission to manage roles',
+      },
+    };
+  }
+
+  return permResult;
+}
+
+/**
+ * Check if user can manage channels in a server (MANAGE_CHANNELS or ADMINISTRATOR)
+ */
+export async function checkManageChannelsPermission(
+  userId: string,
+  serverId: string
+): Promise<PermissionResult<UserPermissions>> {
+  const permResult = await getUserServerPermissions(userId, serverId);
+  if (!permResult.ok) return permResult;
+
+  if (!hasPermission(permResult.value.permissions, Permissions.MANAGE_CHANNELS)) {
+    return {
+      ok: false,
+      error: {
+        code: 'PERMISSION_DENIED',
+        message: 'You do not have permission to manage channels',
+      },
+    };
+  }
+
+  return permResult;
+}
+
+/**
+ * Check if user can send messages in a server (SEND_MESSAGES or ADMINISTRATOR)
+ */
+export async function checkSendMessagesPermission(
+  userId: string,
+  serverId: string
+): Promise<PermissionResult<UserPermissions>> {
+  const permResult = await getUserServerPermissions(userId, serverId);
+  if (!permResult.ok) return permResult;
+
+  if (!hasPermission(permResult.value.permissions, Permissions.SEND_MESSAGES)) {
+    return {
+      ok: false,
+      error: {
+        code: 'PERMISSION_DENIED',
+        message: 'You do not have permission to send messages in this channel',
+      },
+    };
+  }
+
+  return permResult;
+}
+
+/**
+ * Check if user can manage messages in a server (MANAGE_MESSAGES or ADMINISTRATOR)
+ */
+export async function checkManageMessagesPermission(
+  userId: string,
+  serverId: string
+): Promise<PermissionResult<UserPermissions>> {
+  const permResult = await getUserServerPermissions(userId, serverId);
+  if (!permResult.ok) return permResult;
+
+  if (!hasPermission(permResult.value.permissions, Permissions.MANAGE_MESSAGES)) {
+    return {
+      ok: false,
+      error: {
+        code: 'PERMISSION_DENIED',
+        message: 'You do not have permission to manage messages',
+      },
+    };
+  }
+
+  return permResult;
+}
+
+/**
+ * Compute effective permissions for a specific channel, applying channel-level overrides
+ * Formula: (base_permissions & ~deny) | allow
+ *
+ * This function applies channel permission overrides for each of the user's roles.
+ * Overrides are processed by role position (highest first), then allow and deny are combined.
+ */
+export async function getChannelPermissions(
+  userId: string,
+  channelId: string
+): Promise<PermissionResult<bigint>> {
+  // Get channel info to find serverId
+  const channel = await db.query.channels.findFirst({
+    where: eq(channels.id, channelId),
+  });
+
+  if (!channel) {
+    return {
+      ok: false,
+      error: { code: 'PERMISSION_DENIED', message: 'Channel not found' },
+    };
+  }
+
+  // Get user's base server permissions
+  const permResult = await getUserServerPermissions(userId, channel.serverId);
+  if (!permResult.ok) return permResult;
+
+  const { permissions: basePermissions, roleIds } = permResult.value;
+
+  // ADMINISTRATOR bypasses all channel overrides
+  if ((basePermissions & Permissions.ADMINISTRATOR) !== 0n) {
+    return { ok: true, value: basePermissions };
+  }
+
+  // Get all channel overrides for the user's roles
+  const overrides = await db
+    .select({
+      roleId: channelPermissionOverrides.roleId,
+      allow: channelPermissionOverrides.allow,
+      deny: channelPermissionOverrides.deny,
+      position: roles.position,
+    })
+    .from(channelPermissionOverrides)
+    .innerJoin(roles, eq(channelPermissionOverrides.roleId, roles.id))
+    .where(
+      and(
+        eq(channelPermissionOverrides.channelId, channelId),
+        sql`${channelPermissionOverrides.roleId} IN (${sql.join(
+          roleIds.map((id) => sql`${id}`),
+          sql`, `
+        )})`
+      )
+    )
+    .orderBy(desc(roles.position)); // Higher position roles take precedence
+
+  // Combine all overrides (allow and deny are cumulative across roles)
+  let combinedAllow = 0n;
+  let combinedDeny = 0n;
+
+  for (const override of overrides) {
+    combinedAllow |= override.allow;
+    combinedDeny |= override.deny;
+  }
+
+  // Apply overrides to base permissions
+  // deny takes precedence over allow for the same permission
+  const effectivePermissions = (basePermissions & ~combinedDeny) | combinedAllow;
+
+  return { ok: true, value: effectivePermissions };
+}
+
+/**
+ * Check if user has a specific permission in a channel (with overrides)
+ */
+export async function checkChannelPermission(
+  userId: string,
+  channelId: string,
+  required: bigint,
+  errorMessage: string
+): Promise<PermissionResult<true>> {
+  const permResult = await getChannelPermissions(userId, channelId);
+  if (!permResult.ok) return permResult;
+
+  if (!hasPermission(permResult.value, required)) {
+    return {
+      ok: false,
+      error: { code: 'PERMISSION_DENIED', message: errorMessage },
+    };
+  }
+
+  return { ok: true, value: true };
+}

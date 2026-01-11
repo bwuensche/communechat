@@ -52,11 +52,71 @@ export interface TypingUpdateEvent {
   users: Array<{ id: string; username: string }>;
 }
 
+// Role events (F005)
+export interface RoleCreatedEvent {
+  type: 'role:created';
+  serverId: string;
+  role: {
+    id: string;
+    serverId: string;
+    name: string;
+    color: string | null;
+    permissions: string; // BigInt serialized as string
+    position: number;
+    isDefault: boolean;
+    createdAt: Date;
+  };
+}
+
+export interface RoleUpdatedEvent {
+  type: 'role:updated';
+  serverId: string;
+  role: {
+    id: string;
+    serverId: string;
+    name: string;
+    color: string | null;
+    permissions: string;
+    position: number;
+    isDefault: boolean;
+    createdAt: Date;
+  };
+}
+
+export interface RoleDeletedEvent {
+  type: 'role:deleted';
+  serverId: string;
+  roleId: string;
+}
+
+export interface RolesReorderedEvent {
+  type: 'roles:reordered';
+  serverId: string;
+  positions: Array<{ id: string; position: number }>;
+}
+
+export interface MemberRolesUpdatedEvent {
+  type: 'member:roles_updated';
+  serverId: string;
+  member: {
+    userId: string;
+    serverId: string;
+    nickname: string | null;
+    roleIds: string[];
+    joinedAt: Date;
+  };
+}
+
 export type RedisMessageEvent =
   | MessageNewEvent
   | MessageUpdatedEvent
   | MessageDeletedEvent
-  | TypingUpdateEvent;
+  | TypingUpdateEvent
+  | RoleCreatedEvent
+  | RoleUpdatedEvent
+  | RoleDeletedEvent
+  | RolesReorderedEvent
+  | MemberRolesUpdatedEvent;
 
 // Singleton subscriber client (separate from main client for pub/sub)
 let subscriberClient: Redis | null = null;
@@ -138,6 +198,18 @@ export async function subscribeToServer(
 export async function publishMessageEvent(
   serverId: string,
   event: RedisMessageEvent
+): Promise<void> {
+  const redis = getRedis();
+  const channel = `server:${serverId}:messages`;
+  await redis.publish(channel, JSON.stringify(event));
+}
+
+/**
+ * Publish a role event to a server's channel (F005)
+ */
+export async function publishRoleEvent(
+  serverId: string,
+  event: RoleCreatedEvent | RoleUpdatedEvent | RoleDeletedEvent | RolesReorderedEvent | MemberRolesUpdatedEvent
 ): Promise<void> {
   const redis = getRedis();
   const channel = `server:${serverId}:messages`;

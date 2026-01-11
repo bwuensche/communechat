@@ -108,22 +108,24 @@ Prioritized work queue for Commune. Features are specified before implementation
 ---
 
 ### F005: Roles & Permissions
-**Status**: 📋 Ready | **Size**: M | **Dependencies**: F002
+**Status**: ✅ Done | **Size**: M | **Dependencies**: F002
 
 **What**: Servers have customizable roles with granular permissions.
 
 **Acceptance Criteria**:
-- [ ] Servers have a default "@everyone" role
-- [ ] Admins can create custom roles with names and colors
-- [ ] Roles have configurable permissions (send messages, manage channels, etc.)
-- [ ] Members can have multiple roles
-- [ ] Permissions are computed from combined roles
-- [ ] Channel-level permission overrides
+- [x] Servers have a default "@everyone" role
+- [x] Admins can create custom roles with names and colors
+- [x] Roles have configurable permissions (send messages, manage channels, etc.)
+- [x] Members can have multiple roles
+- [x] Permissions are computed from combined roles
+- [x] Channel-level permission overrides
+
+**Technical Notes**: See [docs/features/f005-roles-permissions.md](docs/features/f005-roles-permissions.md)
 
 ---
 
 ### F006: Voice Rooms
-**Status**: ⏸️ Blocked (needs F005) | **Size**: L | **Dependencies**: F002, F005
+**Status**: 📋 Ready | **Size**: L | **Dependencies**: F002, F005
 
 **What**: Users can join voice channels for real-time audio communication.
 
@@ -262,6 +264,20 @@ Prioritized work queue for Commune. Features are specified before implementation
 - **F004b WebSocket**: Bun native WebSocket with JWT auth, Redis pub/sub for multi-instance support, connection manager, typing indicators (10s timeout), optimistic updates with nonce
 - **F004c Frontend**: WebSocket store with auto-reconnect, messages store with optimistic updates, MessageList with infinite scroll, MessageItem with edit/delete, MessageComposer with typing indicators, TypingIndicator component, markdown parser (bold, italic, code, links, mentions)
 
+### F005: Roles & Permissions
+- Shared permission utilities (`apps/gateway/src/lib/permissions.ts`)
+- Role service with CRUD operations (create, update, delete, reorder)
+- Member service for role assignment
+- REST API endpoints for roles and members
+- Channel permission overrides table with deny/allow masks
+- Permission computation: `(base_perms & ~deny) | allow`
+- Role hierarchy enforcement (higher position = more authority)
+- Frontend roles store with WebSocket event handlers
+- PermissionGrid component (17 permissions grouped by category)
+- RoleEditor component with color picker
+- RolesTab and MembersTab for ServerSettings
+- Real-time updates via Redis pub/sub
+
 </details>
 
 ---
@@ -278,8 +294,8 @@ F001a (Auth Backend) ✅
 │                      │                                            ├── F013 (DMs)
 │                      │                                            └── F015 (Previews)
 │                      │
-│                      └── F005 (Roles) ─┬── F006 (Voice) ── F007 (Screen) ── F014 (Stream)
-│                                        └── F017 (Audit)
+│                      └── F005 (Roles) ✅ ─┬── F006 (Voice) ── F007 (Screen) ── F014 (Stream)
+│                                           └── F017 (Audit)
 │
 └── F008 (Presence)
 

@@ -1,17 +1,13 @@
 // Channel and category business logic
 
-import {
-  db,
-  channels,
-  categories,
-  members,
-  memberRoles,
-  roles,
-} from '@commune/db';
+import { db, channels, categories } from '@commune/db';
 import type { CategoryRecord, ChannelRecord } from '@commune/db';
 import { eq, and, isNull, sql, asc } from 'drizzle-orm';
 import type { Category, Channel } from '@commune/types';
-import { Permissions } from '@commune/types';
+import {
+  checkManageChannelsPermission as checkManageChannelsPerm,
+  checkMembership as checkMembershipPerm,
+} from '../lib/permissions';
 
 // Limits
 const MAX_CATEGORIES_PER_SERVER = 50;
@@ -63,79 +59,36 @@ function channelToPublic(record: ChannelRecord): Channel {
 }
 
 /**
- * Check if user has MANAGE_CHANNELS or ADMINISTRATOR permission
+ * Wrapper for permission check that converts to ChannelResult type
  */
 async function checkManageChannelsPermission(
   userId: string,
   serverId: string
 ): Promise<ChannelResult<true>> {
-  // Check membership
-  const membership = await db.query.members.findFirst({
-    where: and(eq(members.serverId, serverId), eq(members.userId, userId)),
-  });
-
-  if (!membership) {
+  const result = await checkManageChannelsPerm(userId, serverId);
+  if (!result.ok) {
     return {
       ok: false,
-      error: { code: 'NOT_MEMBER', message: 'You are not a member of this server' },
+      error: { code: result.error.code, message: result.error.message },
     };
   }
-
-  // Get user's roles and their permissions
-  const userRoles = await db
-    .select({ permissions: roles.permissions })
-    .from(memberRoles)
-    .innerJoin(roles, eq(memberRoles.roleId, roles.id))
-    .where(
-      and(
-        eq(memberRoles.userId, userId),
-        eq(memberRoles.serverId, serverId)
-      )
-    );
-
-  // Also get the @everyone role permissions
-  const everyoneRole = await db.query.roles.findFirst({
-    where: and(eq(roles.serverId, serverId), eq(roles.isDefault, true)),
-  });
-
-  // Compute combined permissions
-  let combinedPermissions = everyoneRole?.permissions ?? 0n;
-  for (const role of userRoles) {
-    combinedPermissions |= role.permissions;
-  }
-
-  // Check for ADMINISTRATOR or MANAGE_CHANNELS permission
-  const hasAdmin = (combinedPermissions & Permissions.ADMINISTRATOR) !== 0n;
-  const hasManageChannels = (combinedPermissions & Permissions.MANAGE_CHANNELS) !== 0n;
-
-  if (!hasAdmin && !hasManageChannels) {
-    return {
-      ok: false,
-      error: { code: 'PERMISSION_DENIED', message: 'You do not have permission to manage channels' },
-    };
-  }
-
   return { ok: true, value: true };
 }
 
 /**
- * Check if user is a member of the server
+ * Wrapper for membership check that converts to ChannelResult type
  */
 async function checkMembership(
   userId: string,
   serverId: string
 ): Promise<ChannelResult<true>> {
-  const membership = await db.query.members.findFirst({
-    where: and(eq(members.serverId, serverId), eq(members.userId, userId)),
-  });
-
-  if (!membership) {
+  const result = await checkMembershipPerm(userId, serverId);
+  if (!result.ok) {
     return {
       ok: false,
-      error: { code: 'NOT_MEMBER', message: 'You are not a member of this server' },
+      error: { code: result.error.code, message: result.error.message },
     };
   }
-
   return { ok: true, value: true };
 }
 

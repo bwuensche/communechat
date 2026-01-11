@@ -132,3 +132,11 @@ export const DEFAULT_PERMISSIONS =
   Permissions.SPEAK |
   Permissions.EMBED_LINKS |
   Permissions.ATTACH_FILES;
+
+// Channel permission override (F005)
+export interface ChannelPermissionOverride {
+  channelId: string;
+  roleId: string;
+  allow: bigint;
+  deny: bigint;
+}

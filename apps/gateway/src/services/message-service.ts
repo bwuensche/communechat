@@ -1,17 +1,13 @@
 // Message business logic (F004a)
 
-import {
-  db,
-  messages,
-  channels,
-  members,
-  memberRoles,
-  roles,
-  users,
-} from '@commune/db';
+import { db, messages, channels, users } from '@commune/db';
 import type { MessageRecord } from '@commune/db';
-import { eq, and, lt, gt, desc, isNull } from 'drizzle-orm';
-import { Permissions } from '@commune/types';
+import { eq, and, lt, gt, desc } from 'drizzle-orm';
+import {
+  checkMembership as checkMembershipPerm,
+  checkSendMessagesPermission as checkSendPerm,
+  checkManageMessagesPermission as checkManagePerm,
+} from '../lib/permissions';
 
 // Error types
 export type MessageErrorCode =
@@ -68,119 +64,53 @@ async function getChannelWithServer(
 }
 
 /**
- * Get user's combined permissions for a server
- */
-async function getUserPermissions(
-  userId: string,
-  serverId: string
-): Promise<MessageResult<{ isMember: boolean; permissions: bigint }>> {
-  // Check membership
-  const membership = await db.query.members.findFirst({
-    where: and(eq(members.serverId, serverId), eq(members.userId, userId)),
-  });
-
-  if (!membership) {
-    return {
-      ok: false,
-      error: { code: 'NOT_MEMBER', message: 'You are not a member of this server' },
-    };
-  }
-
-  // Get user's roles and their permissions
-  const userRoles = await db
-    .select({ permissions: roles.permissions })
-    .from(memberRoles)
-    .innerJoin(roles, eq(memberRoles.roleId, roles.id))
-    .where(
-      and(eq(memberRoles.userId, userId), eq(memberRoles.serverId, serverId))
-    );
-
-  // Also get the @everyone role permissions
-  const everyoneRole = await db.query.roles.findFirst({
-    where: and(eq(roles.serverId, serverId), eq(roles.isDefault, true)),
-  });
-
-  // Compute combined permissions
-  let combinedPermissions = everyoneRole?.permissions ?? 0n;
-  for (const role of userRoles) {
-    combinedPermissions |= role.permissions;
-  }
-
-  return { ok: true, value: { isMember: true, permissions: combinedPermissions } };
-}
-
-/**
- * Check if user has SEND_MESSAGES or ADMINISTRATOR permission
+ * Wrapper for send permission check that converts to MessageResult type
  */
 async function checkSendPermission(
   userId: string,
   serverId: string
 ): Promise<MessageResult<true>> {
-  const permResult = await getUserPermissions(userId, serverId);
-  if (!permResult.ok) return permResult;
-
-  const { permissions } = permResult.value;
-  const hasAdmin = (permissions & Permissions.ADMINISTRATOR) !== 0n;
-  const hasSendMessages = (permissions & Permissions.SEND_MESSAGES) !== 0n;
-
-  if (!hasAdmin && !hasSendMessages) {
+  const result = await checkSendPerm(userId, serverId);
+  if (!result.ok) {
     return {
       ok: false,
-      error: {
-        code: 'PERMISSION_DENIED',
-        message: 'You do not have permission to send messages in this channel',
-      },
+      error: { code: result.error.code, message: result.error.message },
     };
   }
-
   return { ok: true, value: true };
 }
 
 /**
- * Check if user has MANAGE_MESSAGES or ADMINISTRATOR permission
+ * Wrapper for manage messages permission check that converts to MessageResult type
  */
 async function checkManageMessagesPermission(
   userId: string,
   serverId: string
 ): Promise<MessageResult<true>> {
-  const permResult = await getUserPermissions(userId, serverId);
-  if (!permResult.ok) return permResult;
-
-  const { permissions } = permResult.value;
-  const hasAdmin = (permissions & Permissions.ADMINISTRATOR) !== 0n;
-  const hasManageMessages = (permissions & Permissions.MANAGE_MESSAGES) !== 0n;
-
-  if (!hasAdmin && !hasManageMessages) {
+  const result = await checkManagePerm(userId, serverId);
+  if (!result.ok) {
     return {
       ok: false,
-      error: {
-        code: 'PERMISSION_DENIED',
-        message: 'You do not have permission to manage messages',
-      },
+      error: { code: result.error.code, message: result.error.message },
     };
   }
-
   return { ok: true, value: true };
 }
 
 /**
- * Check if user is a member of the server
+ * Wrapper for membership check that converts to MessageResult type
  */
 async function checkMembership(
   userId: string,
   serverId: string
 ): Promise<MessageResult<true>> {
-  const membership = await db.query.members.findFirst({
-    where: and(eq(members.serverId, serverId), eq(members.userId, userId)),
-  });
-
-  if (!membership) {
+  const result = await checkMembershipPerm(userId, serverId);
+  if (!result.ok) {
     return {
       ok: false,
-      error: { code: 'NOT_MEMBER', message: 'You are not a member of this server' },
+      error: { code: result.error.code, message: result.error.message },
     };
   }
-
   return { ok: true, value: true };
 }
 

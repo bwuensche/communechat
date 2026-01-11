@@ -99,7 +99,7 @@ export const roles = pgTable(
       .references(() => servers.id, { onDelete: 'cascade' }),
     name: varchar('name', { length: 64 }).notNull(),
     color: varchar('color', { length: 7 }),
-    permissions: bigint('permissions', { mode: 'bigint' }).notNull().default('0'),
+    permissions: bigint('permissions', { mode: 'bigint' }).notNull().default(0n),
     position: integer('position').notNull().default(0),
     isDefault: boolean('is_default').notNull().default(false),
     createdAt: timestamp('created_at').defaultNow().notNull(),
@@ -207,6 +207,31 @@ export const channels = pgTable(
 
 export type ChannelRecord = typeof channels.$inferSelect;
 export type NewChannel = typeof channels.$inferInsert;
+
+// Channel permission overrides (F005)
+// Allows per-channel permission modifications for roles
+export const channelPermissionOverrides = pgTable(
+  'channel_permission_overrides',
+  {
+    channelId: uuid('channel_id')
+      .notNull()
+      .references(() => channels.id, { onDelete: 'cascade' }),
+    roleId: uuid('role_id')
+      .notNull()
+      .references(() => roles.id, { onDelete: 'cascade' }),
+    allow: bigint('allow', { mode: 'bigint' }).notNull().default(0n),
+    deny: bigint('deny', { mode: 'bigint' }).notNull().default(0n),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.channelId, table.roleId] }),
+    channelIdx: index('idx_channel_overrides_channel').on(table.channelId),
+  })
+);
+
+export type ChannelPermissionOverrideRecord =
+  typeof channelPermissionOverrides.$inferSelect;
+export type NewChannelPermissionOverride =
+  typeof channelPermissionOverrides.$inferInsert;
 
 // Messages table (F004)
 export const messages = pgTable(

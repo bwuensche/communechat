@@ -35,11 +35,24 @@ POST   /servers/:id/channels       → Channel
 PATCH  /channels/:id               → Channel
 DELETE /channels/:id               → { success: boolean }
 
-// Messages (🚧 Planned - F004)
+// Messages (F004)
 GET    /channels/:id/messages      → { messages: Message[], cursor?: string }
 POST   /channels/:id/messages      → Message
 PATCH  /messages/:id               → Message
 DELETE /messages/:id               → { success: boolean }
+
+// Roles (F005)
+GET    /servers/:id/roles          → { roles: Role[] }
+POST   /servers/:id/roles          → { role: Role }
+PATCH  /roles/:id                  → { role: Role }
+DELETE /roles/:id                  → { success: boolean }
+PATCH  /servers/:id/roles/positions → { success: boolean }
+
+// Members (F005)
+GET    /servers/:id/members        → { members: MemberWithUser[], hasMore: boolean }
+GET    /servers/:id/members/:uid   → { member: MemberWithUser }
+PATCH  /servers/:id/members/:uid/roles → { member: MemberWithUser }
+PATCH  /servers/:id/members/:uid/nickname → { member: MemberWithUser }
 
 // Voice (🚧 Planned - F006)
 POST   /voice/:channelId/join      → { token: string }
@@ -61,10 +74,20 @@ interface ClientToServerEvents {
 
 // Server → Client
 interface ServerToClientEvents {
+  // Messages (F004)
   'message:new': (message: Message) => void;
   'message:updated': (message: Message) => void;
   'message:deleted': (payload: { messageId: string; channelId: string }) => void;
   'typing:update': (payload: { channelId: string; users: string[] }) => void;
+
+  // Roles (F005)
+  'role:created': (payload: { serverId: string; role: Role }) => void;
+  'role:updated': (payload: { serverId: string; role: Role }) => void;
+  'role:deleted': (payload: { serverId: string; roleId: string }) => void;
+  'roles:reordered': (payload: { serverId: string; positions: Array<{ id: string; position: number }> }) => void;
+  'member:roles_updated': (payload: { serverId: string; member: Member }) => void;
+
+  // Presence & Voice
   'presence:update': (payload: { userId: string; status: PresenceStatus }) => void;
   'voice:state': (payload: VoiceState) => void;
   'member:join': (member: Member) => void;

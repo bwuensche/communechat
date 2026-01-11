@@ -131,6 +131,24 @@ CREATE TABLE member_roles (
 );
 ```
 
+### channel_permission_overrides (F005)
+
+```sql
+-- Channel-level permission overrides for roles
+CREATE TABLE channel_permission_overrides (
+  channel_id UUID NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+  role_id    UUID NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
+  allow      BIGINT NOT NULL DEFAULT 0,  -- Permissions to grant
+  deny       BIGINT NOT NULL DEFAULT 0,  -- Permissions to deny
+  PRIMARY KEY (channel_id, role_id)
+);
+
+CREATE INDEX idx_channel_overrides_channel ON channel_permission_overrides(channel_id);
+
+-- Permission computation:
+-- final_perms = (base_perms & ~deny) | allow
+```
+
 ### invites
 
 ```sql

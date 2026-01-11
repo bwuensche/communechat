@@ -1,6 +1,6 @@
 # Feature: Roles & Permissions
 
-**ID**: F005 | **Status**: 📋 Ready | **Priority**: P0 | **Size**: M
+**ID**: F005 | **Status**: ✅ Done | **Priority**: P0 | **Size**: M
 
 ## What
 
@@ -14,14 +14,14 @@ Servers have customizable roles with granular permissions. Members can be assign
 
 ## Acceptance Criteria
 
-- [ ] Servers have a default "@everyone" role applied to all members
-- [ ] Admins can create custom roles with names and colors
-- [ ] Roles have configurable permissions (17 permission flags)
-- [ ] Roles have positions that determine hierarchy
-- [ ] Members can have multiple roles assigned
-- [ ] Permissions are computed as bitwise OR of all assigned roles
-- [ ] Higher-positioned roles can manage lower-positioned roles
-- [ ] Channel-level permission overrides (allow/deny per role)
+- [x] Servers have a default "@everyone" role applied to all members
+- [x] Admins can create custom roles with names and colors
+- [x] Roles have configurable permissions (17 permission flags)
+- [x] Roles have positions that determine hierarchy
+- [x] Members can have multiple roles assigned
+- [x] Permissions are computed as bitwise OR of all assigned roles
+- [x] Higher-positioned roles can manage lower-positioned roles
+- [x] Channel-level permission overrides (allow/deny per role)
 
 ## Technical Approach
 
@@ -112,8 +112,8 @@ CREATE TABLE channel_permission_overrides (
 - **Requires**: F002 (Server Management) - uses servers, members tables
 - **Blocks**: F006 (Voice Rooms), F017 (Audit Logs), F021 (Plugin Permissions)
 
-## Open Questions
+## Design Decisions
 
-- [ ] Should @everyone role be deletable? (Recommendation: No)
-- [ ] Max number of roles per server? (Suggestion: 50)
-- [ ] Should role colors support gradients? (Suggestion: No, hex only)
+- [x] @everyone role is NOT deletable (enforced in role-service.ts)
+- [x] Max 50 roles per server (enforced in role-service.ts)
+- [x] Role colors are hex only (#RRGGBB format)

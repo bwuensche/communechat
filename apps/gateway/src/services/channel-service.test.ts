@@ -77,13 +77,16 @@ describe('Channel Service', () => {
       (db as any).select = vi.fn().mockReturnValue({
         from: vi.fn().mockReturnValue({
           innerJoin: vi.fn().mockReturnValue({
-            where: vi.fn().mockResolvedValue([]),
+            where: vi.fn().mockReturnValue({
+              orderBy: vi.fn().mockResolvedValue([]),
+            }),
           }),
         }),
       });
 
       (db.query.roles.findFirst as any).mockResolvedValue({
         permissions: 0n, // No permissions
+        isDefault: true,
       });
 
       const result = await channelService.createCategory(
