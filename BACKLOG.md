@@ -16,24 +16,43 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ## P0 - MVP (Text + Voice + Screen Share)
 
-### F001: User Authentication
-**Status**: 📋 Ready | **Size**: M | **Dependencies**: None
+### F001a: User Authentication (Backend)
+**Status**: ✅ Done | **Size**: M | **Dependencies**: None
 
-**What**: Users can register, login, and maintain authenticated sessions.
+**What**: Backend auth API - registration, login, JWT tokens, password hashing.
 
 **Acceptance Criteria**:
-- [ ] Users can register with email/password
-- [ ] Users can login and receive JWT tokens
-- [ ] Tokens refresh automatically before expiry
-- [ ] Invalid/expired tokens return 401
-- [ ] Passwords are hashed with bcrypt/argon2
+- [x] Users can register with email/password via API
+- [x] Users can login and receive JWT tokens
+- [x] Tokens refresh automatically before expiry
+- [x] Invalid/expired tokens return 401
+- [x] Passwords are hashed with argon2id
+- [x] Rate limiting on login attempts (5 per 15 min)
+- [x] Email verification flow
 
-**Technical Notes**: See [docs/features/f001-user-authentication.md](docs/features/f001-user-authentication.md)
+**Technical Notes**: See [docs/features/f001-user-authentication.md](docs/features/f001-user-authentication.md). Implemented in commit 4fa5b82.
+
+---
+
+### F001b: User Authentication (Frontend)
+**Status**: 📋 Ready | **Size**: M | **Dependencies**: F001a
+
+**What**: Frontend auth UI - login/register forms, auth state, protected routes.
+
+**Acceptance Criteria**:
+- [ ] Login form with email/password
+- [ ] Registration form with validation feedback
+- [ ] Auth store (Zustand) for token management
+- [ ] Protected routes redirect to login
+- [ ] Token refresh logic in frontend
+- [ ] Logout functionality
+
+**Technical Notes**: Uses backend API from F001a. Follow design system rules in CLAUDE.md.
 
 ---
 
 ### F002: Server Creation & Management
-**Status**: ✅ Done | **Size**: M | **Dependencies**: F001
+**Status**: ✅ Done | **Size**: M | **Dependencies**: F001a
 
 **What**: Users can create servers (communities), customize them, and invite others.
 
@@ -196,6 +215,14 @@ Prioritized work queue for Commune. Features are specified before implementation
 <details>
 <summary>Click to expand completed features</summary>
 
+### F001a: User Authentication (Backend)
+- Auth routes: register, login, refresh, logout, verify-email, resend-verification
+- JWT tokens: 15min access + 7d refresh with rotation
+- Password hashing: argon2id with secure parameters
+- Rate limiting: 5 failed login attempts per 15 min per IP
+- Email verification flow (dev mode logs to console)
+- Redis session storage with TTL
+
 ### F002: Server Creation & Management
 - Full backend API (CRUD for servers, invites, members)
 - Database schema (servers, members, roles, member_roles, invites, categories, channels)
@@ -211,16 +238,17 @@ Prioritized work queue for Commune. Features are specified before implementation
 ## Dependency Graph
 
 ```
-F001 (Auth)
-├── F002 (Servers) ─┬── F003 (Channels) ── F004 (Messages) ─┬── F009 (Files)
-│                   │                                        ├── F010 (Search)
-│                   │                                        ├── F011 (Threads)
-│                   │                                        ├── F012 (Reactions)
-│                   │                                        ├── F013 (DMs)
-│                   │                                        └── F015 (Previews)
-│                   │
-│                   └── F005 (Roles) ─┬── F006 (Voice) ── F007 (Screen) ── F014 (Stream)
-│                                     └── F017 (Audit)
+F001a (Auth Backend) ✅
+├── F001b (Auth Frontend)
+├── F002 (Servers) ✅ ─┬── F003 (Channels) ── F004 (Messages) ─┬── F009 (Files)
+│                      │                                        ├── F010 (Search)
+│                      │                                        ├── F011 (Threads)
+│                      │                                        ├── F012 (Reactions)
+│                      │                                        ├── F013 (DMs)
+│                      │                                        └── F015 (Previews)
+│                      │
+│                      └── F005 (Roles) ─┬── F006 (Voice) ── F007 (Screen) ── F014 (Stream)
+│                                        └── F017 (Audit)
 │
 └── F008 (Presence)
 

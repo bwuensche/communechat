@@ -16,19 +16,24 @@ pnpm lint                         # Check style
 docker-compose up -d              # Start PostgreSQL + Redis + LiveKit
 ```
 
-## Before Every Task
+## Task Workflow
+
+### Starting a Task
 
 1. Check [LEARNINGS.md](LEARNINGS.md) - avoid known pitfalls
-2. Check [BACKLOG.md](BACKLOG.md) - understand context and dependencies
-3. Run tests in watch mode while working
+2. Check [BACKLOG.md](BACKLOG.md) - pick a "📋 Ready" feature
+3. **Update BACKLOG.md**: change status to `🚧 In Progress`
+4. Run `pnpm test:watch` while working
 
-## Current Status
+### Completing a Task
 
-| Status | Features |
-|--------|----------|
-| ✅ Done | F002 Servers |
-| 📋 Ready | F001 Auth, F003 Channels, F004 Messaging, F005 Roles |
-| ⏸️ Blocked | F006 Voice (needs F005) |
+1. Ensure `pnpm test` and `pnpm lint` pass
+2. **Update BACKLOG.md**:
+   - Change status to `✅ Done`
+   - Check off acceptance criteria `[x]`
+   - Add summary to "Completed Features" if major feature
+3. **Commit**: `git commit -m "feat: implement FXXX: Feature Name"`
+4. Add to [LEARNINGS.md](LEARNINGS.md) if you solved a non-obvious bug
 
 ## Quick Navigation
 
