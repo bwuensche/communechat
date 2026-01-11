@@ -17,6 +17,7 @@ export interface Server {
   iconUrl: string | null;
   description: string | null;
   ownerId: string;
+  deletedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }

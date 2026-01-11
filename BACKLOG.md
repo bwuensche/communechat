@@ -33,16 +33,16 @@ Prioritized work queue for Commune. Features are specified before implementation
 ---
 
 ### F002: Server Creation & Management
-**Status**: 📋 Ready | **Size**: M | **Dependencies**: F001
+**Status**: ✅ Done | **Size**: M | **Dependencies**: F001
 
 **What**: Users can create servers (communities), customize them, and invite others.
 
 **Acceptance Criteria**:
-- [ ] Users can create a server with name and optional icon
-- [ ] Server creator becomes owner with full permissions
-- [ ] Owners can update server settings (name, icon, description)
-- [ ] Owners can delete their servers
-- [ ] Users can join servers via invite links
+- [x] Users can create a server with name and optional icon
+- [x] Server creator becomes owner with full permissions
+- [x] Owners can update server settings (name, icon, description)
+- [x] Owners can delete their servers
+- [x] Users can join servers via invite links
 
 **Technical Notes**: See [docs/features/f002-server-management.md](docs/features/f002-server-management.md)
 
@@ -82,7 +82,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 ---
 
 ### F005: Roles & Permissions
-**Status**: ⏸️ Blocked (needs F002) | **Size**: M | **Dependencies**: F002
+**Status**: 📋 Ready | **Size**: M | **Dependencies**: F002
 
 **What**: Servers have customizable roles with granular permissions.
 
@@ -97,7 +97,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 ---
 
 ### F006: Voice Rooms
-**Status**: ⏸️ Blocked (needs F002, F005) | **Size**: L | **Dependencies**: F002, F005
+**Status**: ⏸️ Blocked (needs F005) | **Size**: L | **Dependencies**: F002, F005
 
 **What**: Users can join voice channels for real-time audio communication.
 
@@ -196,7 +196,13 @@ Prioritized work queue for Commune. Features are specified before implementation
 <details>
 <summary>Click to expand completed features</summary>
 
-*No features completed yet.*
+### F002: Server Creation & Management
+- Full backend API (CRUD for servers, invites, members)
+- Database schema (servers, members, roles, member_roles, invites, categories, channels)
+- Frontend components (ServerList, CreateServerModal, InviteModal, ServerSettings)
+- Zustand state management
+- S3 icon upload support
+- Soft delete with 30-day cleanup job
 
 </details>
 

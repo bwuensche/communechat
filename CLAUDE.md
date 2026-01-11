@@ -26,8 +26,9 @@ docker-compose up -d              # Start PostgreSQL + Redis + LiveKit
 
 | Status | Features |
 |--------|----------|
-| 📋 Ready | F001 Auth, F002 Servers, F003 Channels, F004 Messaging |
-| ⏸️ Blocked | F005 Roles (needs F002), F006 Voice (needs F002, F005) |
+| ✅ Done | F002 Servers |
+| 📋 Ready | F001 Auth, F003 Channels, F004 Messaging, F005 Roles |
+| ⏸️ Blocked | F006 Voice (needs F005) |
 
 ## Quick Navigation
 

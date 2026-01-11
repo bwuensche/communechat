@@ -46,6 +46,17 @@ export interface ServerResponse {
   roles: Role[];
 }
 
+export interface CreateServerResponse {
+  server: Server;
+  defaultChannel: Channel;
+  defaultRole: Role;
+}
+
+export interface JoinServerResponse {
+  server: Server;
+  member: Member;
+}
+
 // Channels
 export interface CreateChannelRequest {
   name: string;
@@ -116,7 +127,12 @@ export type ServerErrorCode =
   | 'SERVER_NOT_FOUND'
   | 'NOT_MEMBER'
   | 'NOT_OWNER'
-  | 'PERMISSION_DENIED';
+  | 'PERMISSION_DENIED'
+  | 'INVALID_NAME'
+  | 'CANNOT_LEAVE_AS_OWNER'
+  | 'FILE_TOO_LARGE'
+  | 'INVALID_TYPE'
+  | 'UPLOAD_FAILED';
 
 export type ChannelErrorCode =
   | 'CHANNEL_NOT_FOUND'

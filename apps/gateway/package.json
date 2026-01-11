@@ -15,16 +15,17 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.966.0",
+    "@commune/db": "workspace:*",
     "@commune/types": "workspace:*",
     "@commune/utils": "workspace:*",
-    "@commune/db": "workspace:*",
     "@hono/node-ws": "^1.0.0",
     "@hono/zod-validator": "^0.2.0",
+    "argon2": "^0.31.0",
     "drizzle-orm": "^0.30.0",
     "hono": "^4.0.0",
     "jose": "^5.2.0",
-    "argon2": "^0.31.0",
-    "nanoid": "^5.0.0"
+    "nanoid": "^5.1.6"
   },
   "devDependencies": {
     "@types/bun": "^1.0.0",

@@ -1,0 +1,131 @@
+/* Server list sidebar styles */
+
+.sidebar {
+  width: var(--space-18, 72px);
+  background-color: var(--color-bg-tertiary);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--space-3) 0;
+  border-right: 1px solid var(--color-border-subtle);
+  flex-shrink: 0;
+}
+
+.serverList {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: 0 var(--space-3);
+}
+
+.serverItem {
+  width: var(--space-12);
+  height: var(--space-12);
+  border-radius: var(--radius-lg);
+  border: none;
+  background: none;
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-smooth);
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+}
+
+.serverItem:hover {
+  border-radius: var(--radius-default);
+}
+
+.serverItem.active {
+  border-radius: var(--radius-default);
+}
+
+.serverItem.active::before {
+  content: '';
+  position: absolute;
+  left: calc(-1 * var(--space-3));
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 20px;
+  background-color: var(--color-text-primary);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+.serverItem:hover::before {
+  content: '';
+  position: absolute;
+  left: calc(-1 * var(--space-3));
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 10px;
+  background-color: var(--color-text-primary);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+.serverItem.active:hover::before {
+  height: 20px;
+}
+
+.serverIcon {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+
+.serverIconPlaceholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--color-bg-elevated);
+  color: var(--color-text-primary);
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: var(--font-bold);
+  border-radius: inherit;
+  transition: all var(--duration-fast) var(--ease-smooth);
+}
+
+.serverItem:hover .serverIconPlaceholder {
+  background-color: var(--color-primary-500);
+  color: var(--color-text-inverse);
+}
+
+.divider {
+  width: 32px;
+  height: 2px;
+  background-color: var(--color-border-default);
+  border-radius: var(--radius-full);
+  margin: var(--space-2) 0;
+}
+
+.addServer {
+  width: var(--space-12);
+  height: var(--space-12);
+  border-radius: var(--radius-lg);
+  border: none;
+  background-color: var(--color-bg-elevated);
+  color: var(--color-success-400);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-smooth);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.addServer:hover {
+  border-radius: var(--radius-default);
+  background-color: var(--color-success-500);
+  color: var(--color-text-inverse);
+}
+
+.addIcon {
+  font-size: var(--text-2xl);
+  font-weight: var(--font-light);
+  line-height: 1;
+}

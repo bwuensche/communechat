@@ -33,12 +33,51 @@ export const resendVerificationSchema = z.object({
   email: z.string().email('Invalid email format'),
 });
 
+// Server schemas
+export const createServerSchema = z.object({
+  name: z
+    .string()
+    .min(1, 'Server name is required')
+    .max(100, 'Server name must be at most 100 characters')
+    .trim(),
+  description: z.string().max(500, 'Description too long').optional(),
+});
+
+export const updateServerSchema = z.object({
+  name: z
+    .string()
+    .min(1, 'Server name is required')
+    .max(100, 'Server name must be at most 100 characters')
+    .trim()
+    .optional(),
+  description: z.string().max(500, 'Description too long').nullable().optional(),
+});
+
+// Invite schemas
+export const createInviteSchema = z.object({
+  maxUses: z
+    .number()
+    .int()
+    .positive('Max uses must be positive')
+    .optional(),
+  expiresIn: z
+    .number()
+    .int()
+    .positive('Expiration must be positive')
+    .max(604800, 'Max expiration is 7 days (604800 seconds)')
+    .optional(),
+});
+
 // Type exports
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type RefreshInput = z.infer<typeof refreshSchema>;
 export type VerifyEmailInput = z.infer<typeof verifyEmailSchema>;
 export type ResendVerificationInput = z.infer<typeof resendVerificationSchema>;
+
+export type CreateServerInput = z.infer<typeof createServerSchema>;
+export type UpdateServerInput = z.infer<typeof updateServerSchema>;
+export type CreateInviteInput = z.infer<typeof createInviteSchema>;
 
 // Re-export zod for consumers
 export { z };

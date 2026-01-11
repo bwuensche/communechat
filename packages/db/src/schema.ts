@@ -8,6 +8,10 @@ import {
   timestamp,
   boolean,
   index,
+  integer,
+  bigint,
+  primaryKey,
+  foreignKey,
 } from 'drizzle-orm/pg-core';
 
 // Users table
@@ -38,3 +42,152 @@ export const users = pgTable(
 // Type exports for use in application code
 export type UserRecord = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
+
+// Servers table
+export const servers = pgTable(
+  'servers',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    name: varchar('name', { length: 100 }).notNull(),
+    iconUrl: text('icon_url'),
+    ownerId: uuid('owner_id')
+      .notNull()
+      .references(() => users.id),
+    description: text('description'),
+    deletedAt: timestamp('deleted_at'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    ownerIdx: index('idx_servers_owner').on(table.ownerId),
+    deletedAtIdx: index('idx_servers_deleted').on(table.deletedAt),
+  })
+);
+
+export type ServerRecord = typeof servers.$inferSelect;
+export type NewServer = typeof servers.$inferInsert;
+
+// Members table (join table: users <-> servers)
+export const members = pgTable(
+  'members',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    serverId: uuid('server_id')
+      .notNull()
+      .references(() => servers.id, { onDelete: 'cascade' }),
+    nickname: varchar('nickname', { length: 64 }),
+    joinedAt: timestamp('joined_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.userId, table.serverId] }),
+    serverIdx: index('idx_members_server').on(table.serverId),
+  })
+);
+
+export type MemberRecord = typeof members.$inferSelect;
+export type NewMember = typeof members.$inferInsert;
+
+// Roles table
+export const roles = pgTable(
+  'roles',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    serverId: uuid('server_id')
+      .notNull()
+      .references(() => servers.id, { onDelete: 'cascade' }),
+    name: varchar('name', { length: 64 }).notNull(),
+    color: varchar('color', { length: 7 }),
+    permissions: bigint('permissions', { mode: 'bigint' }).notNull().default('0'),
+    position: integer('position').notNull().default(0),
+    isDefault: boolean('is_default').notNull().default(false),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    serverIdx: index('idx_roles_server').on(table.serverId),
+  })
+);
+
+export type RoleRecord = typeof roles.$inferSelect;
+export type NewRole = typeof roles.$inferInsert;
+
+// Member roles (many-to-many: members <-> roles)
+export const memberRoles = pgTable(
+  'member_roles',
+  {
+    userId: uuid('user_id').notNull(),
+    serverId: uuid('server_id').notNull(),
+    roleId: uuid('role_id')
+      .notNull()
+      .references(() => roles.id, { onDelete: 'cascade' }),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.userId, table.serverId, table.roleId] }),
+    memberFk: foreignKey({
+      columns: [table.userId, table.serverId],
+      foreignColumns: [members.userId, members.serverId],
+    }).onDelete('cascade'),
+  })
+);
+
+export type MemberRoleRecord = typeof memberRoles.$inferSelect;
+export type NewMemberRole = typeof memberRoles.$inferInsert;
+
+// Invites table
+export const invites = pgTable(
+  'invites',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    serverId: uuid('server_id')
+      .notNull()
+      .references(() => servers.id, { onDelete: 'cascade' }),
+    code: varchar('code', { length: 10 }).notNull().unique(),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id),
+    maxUses: integer('max_uses'),
+    uses: integer('uses').notNull().default(0),
+    expiresAt: timestamp('expires_at'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    codeIdx: index('idx_invites_code').on(table.code),
+    serverIdx: index('idx_invites_server').on(table.serverId),
+  })
+);
+
+export type InviteRecord = typeof invites.$inferSelect;
+export type NewInvite = typeof invites.$inferInsert;
+
+// Categories table (minimal for F002)
+export const categories = pgTable('categories', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  serverId: uuid('server_id')
+    .notNull()
+    .references(() => servers.id, { onDelete: 'cascade' }),
+  name: varchar('name', { length: 64 }).notNull(),
+  position: integer('position').notNull().default(0),
+});
+
+export type CategoryRecord = typeof categories.$inferSelect;
+export type NewCategory = typeof categories.$inferInsert;
+
+// Channels table (minimal for F002)
+export const channels = pgTable('channels', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  serverId: uuid('server_id')
+    .notNull()
+    .references(() => servers.id, { onDelete: 'cascade' }),
+  categoryId: uuid('category_id').references(() => categories.id, {
+    onDelete: 'set null',
+  }),
+  name: varchar('name', { length: 64 }).notNull(),
+  type: varchar('type', { length: 10 }).notNull(),
+  topic: text('topic'),
+  position: integer('position').notNull().default(0),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+export type ChannelRecord = typeof channels.$inferSelect;
+export type NewChannel = typeof channels.$inferInsert;

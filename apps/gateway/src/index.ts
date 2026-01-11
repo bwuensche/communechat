@@ -6,6 +6,9 @@ import { cors } from 'hono/cors';
 import { logger } from 'hono/logger';
 
 import { authRoutes } from './routes/auth-routes';
+import { serverRoutes } from './routes/server-routes';
+import { inviteRoutes } from './routes/invite-routes';
+import { cleanupDeletedServers } from './jobs/cleanup-deleted-servers';
 
 const app = new Hono();
 
@@ -22,14 +25,30 @@ app.get('/api/v1', (c) => c.json({ message: 'Commune API v1' }));
 // Auth routes
 app.route('/api/v1/auth', authRoutes);
 
+// Server routes
+app.route('/api/v1/servers', serverRoutes);
+
+// Invite routes
+app.route('/api/v1/invites', inviteRoutes);
+
 // TODO: Add more routes
-// - /api/v1/servers/*
 // - /api/v1/channels/*
 // - /api/v1/messages/*
 
 const port = process.env.PORT || 3000;
 
 console.log(`Gateway starting on port ${port}`);
+
+// Schedule cleanup job for soft-deleted servers (runs daily)
+setInterval(
+  () => {
+    cleanupDeletedServers();
+  },
+  24 * 60 * 60 * 1000 // 24 hours
+);
+
+// Run cleanup once on startup
+cleanupDeletedServers();
 
 export default {
   port,
