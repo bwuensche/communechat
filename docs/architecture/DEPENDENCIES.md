@@ -42,17 +42,18 @@ Dependency graph showing how modules relate to each other.
 
 ## Dependency Matrix
 
-| Module | Depends On |
-|--------|------------|
-| `packages/types` | (none) |
-| `packages/utils` | `packages/types` |
-| `packages/db` | `packages/types`, `packages/utils` |
-| `apps/web` | `packages/types` |
-| `apps/gateway` | `packages/types`, `packages/utils`, `packages/db` |
-| `services/chat` | `packages/types`, `packages/utils`, `packages/db` |
-| `services/plugins` | `packages/types`, `packages/utils`, `packages/db` |
-| `services/bots` | `packages/types`, `packages/utils`, `packages/db` |
-| `services/media` | (Rust - standalone, communicates via HTTP/Redis) |
+| Module | Depends On | Status |
+|--------|------------|--------|
+| `packages/types` | (none) | ✅ |
+| `packages/utils` | `packages/types` | ✅ |
+| `packages/db` | `packages/types`, `packages/utils` | ✅ |
+| `packages/design-system` | (none) | ✅ |
+| `apps/web` | `packages/types`, `packages/design-system` | ✅ |
+| `apps/gateway` | `packages/types`, `packages/utils`, `packages/db` | ✅ |
+| `services/chat` | `packages/types`, `packages/utils`, `packages/db` | 🚧 Skeleton |
+| `services/plugins` | `packages/types`, `packages/utils`, `packages/db` | 🚧 Skeleton |
+| `services/bots` | `packages/types`, `packages/utils`, `packages/db` | 🚧 Skeleton |
+| `services/media` | (Rust - standalone, communicates via HTTP/Redis) | 🚧 Skeleton |
 
 ## Package Relationships
 
@@ -102,19 +103,33 @@ Dependency graph showing how modules relate to each other.
 }
 ```
 
+### packages/design-system
+**Purpose**: Design tokens, themes, CSS variables
+**Depends On**: (none)
+**External Deps**: None (pure CSS/tokens)
+
+```json
+{
+  "name": "@commune/design-system",
+  "dependencies": {}
+}
+```
+
 ### apps/web
 **Purpose**: React web client
-**Depends On**: `@commune/types`
-**External Deps**: react, zustand, livekit-client
+**Depends On**: `@commune/types`, `@commune/design-system`
+**External Deps**: react, zustand, livekit-client, react-router-dom
 
 ```json
 {
   "name": "@commune/web",
   "dependencies": {
     "@commune/types": "workspace:*",
+    "@commune/design-system": "workspace:*",
     "react": "^18.0.0",
     "zustand": "^4.0.0",
-    "livekit-client": "^2.0.0"
+    "livekit-client": "^2.0.0",
+    "react-router-dom": "^6.0.0"
   }
 }
 ```
@@ -122,7 +137,7 @@ Dependency graph showing how modules relate to each other.
 ### apps/gateway
 **Purpose**: API Gateway (REST + WebSocket)
 **Depends On**: `@commune/types`, `@commune/utils`, `@commune/db`
-**External Deps**: hono, @hono/node-ws
+**External Deps**: hono, @hono/zod-validator, @aws-sdk/client-s3, jose, argon2, nanoid
 
 ```json
 {
@@ -131,7 +146,12 @@ Dependency graph showing how modules relate to each other.
     "@commune/types": "workspace:*",
     "@commune/utils": "workspace:*",
     "@commune/db": "workspace:*",
-    "hono": "^4.0.0"
+    "hono": "^4.0.0",
+    "@hono/zod-validator": "^0.2.0",
+    "@aws-sdk/client-s3": "^3.0.0",
+    "jose": "^5.0.0",
+    "argon2": "^0.31.0",
+    "nanoid": "^5.0.0"
   }
 }
 ```
@@ -192,7 +212,7 @@ redis = "0.25"
 
 Due to dependencies, build in this order:
 
-1. `packages/types` (no deps)
+1. `packages/types`, `packages/design-system` (no deps - parallel)
 2. `packages/utils` (depends on types)
 3. `packages/db` (depends on types, utils)
 4. `apps/web`, `apps/gateway`, `services/*` (parallel)

@@ -52,19 +52,22 @@ Entity definitions and relationships for Commune.
 
 ```sql
 CREATE TABLE users (
-  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  email         VARCHAR(255) UNIQUE NOT NULL,
-  username      VARCHAR(32) UNIQUE NOT NULL,
-  display_name  VARCHAR(64),
-  password_hash VARCHAR(255) NOT NULL,
-  avatar_url    TEXT,
-  status        VARCHAR(20) DEFAULT 'offline',
-  created_at    TIMESTAMP DEFAULT NOW(),
-  updated_at    TIMESTAMP DEFAULT NOW()
+  id                 UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  email              VARCHAR(255) UNIQUE NOT NULL,
+  username           VARCHAR(32) UNIQUE NOT NULL,
+  display_name       VARCHAR(64),
+  password_hash      VARCHAR(255) NOT NULL,
+  avatar_url         TEXT,
+  status             VARCHAR(20) DEFAULT 'offline',
+  email_verified     BOOLEAN DEFAULT FALSE NOT NULL,
+  verification_token VARCHAR(64),
+  created_at         TIMESTAMP DEFAULT NOW(),
+  updated_at         TIMESTAMP DEFAULT NOW()
 );
 
 CREATE INDEX idx_users_email ON users(email);
 CREATE INDEX idx_users_username ON users(username);
+CREATE INDEX idx_users_verification_token ON users(verification_token);
 ```
 
 ### servers
@@ -76,11 +79,13 @@ CREATE TABLE servers (
   icon_url    TEXT,
   owner_id    UUID NOT NULL REFERENCES users(id),
   description TEXT,
+  deleted_at  TIMESTAMP,  -- Soft delete support
   created_at  TIMESTAMP DEFAULT NOW(),
   updated_at  TIMESTAMP DEFAULT NOW()
 );
 
 CREATE INDEX idx_servers_owner ON servers(owner_id);
+CREATE INDEX idx_servers_deleted ON servers(deleted_at);
 ```
 
 ### members
@@ -126,6 +131,24 @@ CREATE TABLE member_roles (
 );
 ```
 
+### invites
+
+```sql
+CREATE TABLE invites (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  server_id  UUID NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
+  code       VARCHAR(10) UNIQUE NOT NULL,
+  created_by UUID NOT NULL REFERENCES users(id),
+  max_uses   INTEGER,
+  uses       INTEGER DEFAULT 0 NOT NULL,
+  expires_at TIMESTAMP,
+  created_at TIMESTAMP DEFAULT NOW()
+);
+
+CREATE INDEX idx_invites_code ON invites(code);
+CREATE INDEX idx_invites_server ON invites(server_id);
+```
+
 ### categories
 
 ```sql
@@ -136,7 +159,8 @@ CREATE TABLE categories (
   position  INTEGER DEFAULT 0
 );
 
-CREATE INDEX idx_categories_server ON categories(server_id);
+-- Note: Index exists in docs but not yet implemented in schema
+-- CREATE INDEX idx_categories_server ON categories(server_id);
 ```
 
 ### channels
@@ -153,11 +177,12 @@ CREATE TABLE channels (
   created_at  TIMESTAMP DEFAULT NOW()
 );
 
-CREATE INDEX idx_channels_server ON channels(server_id);
-CREATE INDEX idx_channels_category ON channels(category_id);
+-- Note: Indexes exist in docs but not yet implemented in schema
+-- CREATE INDEX idx_channels_server ON channels(server_id);
+-- CREATE INDEX idx_channels_category ON channels(category_id);
 ```
 
-### messages
+### messages (🚧 Planned - F004)
 
 ```sql
 CREATE TABLE messages (
@@ -177,7 +202,7 @@ CREATE INDEX idx_messages_author ON messages(author_id);
 CREATE INDEX idx_messages_content_search ON messages USING gin(to_tsvector('english', content));
 ```
 
-### threads
+### threads (🚧 Planned - F004)
 
 ```sql
 CREATE TABLE threads (
@@ -288,11 +313,13 @@ const DEFAULT_PERMISSIONS =
 
 ## Indexes Summary
 
-| Table | Index | Purpose |
-|-------|-------|---------|
-| users | email, username | Auth lookup |
-| servers | owner_id | User's servers |
-| members | server_id | Server member list |
-| channels | server_id, category_id | Channel listing |
-| messages | channel_id+created_at | Message history |
-| messages | content (GIN) | Full-text search |
+| Table | Index | Purpose | Status |
+|-------|-------|---------|--------|
+| users | email, username, verification_token | Auth & verification lookup | ✅ |
+| servers | owner_id, deleted_at | User's servers, cleanup jobs | ✅ |
+| members | server_id | Server member list | ✅ |
+| invites | code, server_id | Invite lookup | ✅ |
+| categories | server_id | Category listing | 🚧 Not implemented |
+| channels | server_id, category_id | Channel listing | 🚧 Not implemented |
+| messages | channel_id+created_at | Message history | 🚧 Table not implemented |
+| messages | content (GIN) | Full-text search | 🚧 Table not implemented |

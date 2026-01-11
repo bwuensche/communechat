@@ -21,9 +21,13 @@ docker-compose up -d              # Start PostgreSQL + Redis + LiveKit
 ### Starting a Task
 
 1. Check [LEARNINGS.md](LEARNINGS.md) - avoid known pitfalls
-2. Check [BACKLOG.md](BACKLOG.md) - pick a "📋 Ready" feature
-3. **Update BACKLOG.md**: change status to `🚧 In Progress`
-4. Run `pnpm test:watch` while working
+2. **Read relevant docs** before coding:
+   - Feature spec: `docs/features/fXXX-*.md` for the feature you're implementing
+   - Architecture: `docs/architecture/` if touching system boundaries
+   - Existing ADRs: `docs/adr/` if making architectural decisions
+3. Check [BACKLOG.md](BACKLOG.md) - pick a "📋 Ready" feature
+4. **Update BACKLOG.md**: change status to `🚧 In Progress`
+5. Run `pnpm test:watch` while working
 
 ### Completing a Task
 
@@ -32,8 +36,37 @@ docker-compose up -d              # Start PostgreSQL + Redis + LiveKit
    - Change status to `✅ Done`
    - Check off acceptance criteria `[x]`
    - Add summary to "Completed Features" if major feature
-3. **Commit**: `git commit -m "feat: implement FXXX: Feature Name"`
-4. Add to [LEARNINGS.md](LEARNINGS.md) if you solved a non-obvious bug
+3. **Update documentation** if needed:
+   - Update `docs/architecture/*.md` if you changed APIs, data models, or integrations
+   - Update `docs/features/fXXX-*.md` if implementation differs from spec
+   - Create ADR if you made a significant architectural decision (see rules below)
+   - Add concept doc to `docs/concepts/` for complex patterns worth documenting
+4. **Commit**: `git commit -m "feat: implement FXXX: Feature Name"`
+5. Add to [LEARNINGS.md](LEARNINGS.md) if you solved a non-obvious bug
+
+## Documentation Rules
+
+### When to Create an ADR
+Create `docs/adr/XXX-title.md` (use TEMPLATE.md) when you:
+- Add a new external dependency or service
+- Change the module structure or add new packages
+- Choose between multiple valid technical approaches with trade-offs
+- Deviate from an existing pattern for good reasons
+
+### When to Create a Concept Doc
+Create `docs/concepts/concept-name.md` (use TEMPLATE.md) when you:
+- Implement a complex pattern that will be reused
+- Build something that requires understanding beyond reading the code
+- Create abstractions that other features will depend on
+
+### Documentation Update Checklist
+| If you changed... | Update... |
+|-------------------|-----------|
+| REST/WebSocket APIs | `docs/architecture/COMPONENTS.md` |
+| Database schema | `docs/architecture/DATA_MODEL.md` |
+| External integrations | `docs/architecture/INTEGRATIONS.md` |
+| Module dependencies | `docs/architecture/DEPENDENCIES.md` |
+| Feature behavior | `docs/features/fXXX-*.md` |
 
 ## Quick Navigation
 

@@ -42,17 +42,28 @@ postgres:
 
 ## Redis
 
+**Current Status:** Session storage and rate limiting only. Pub/Sub messaging is planned for F004.
+
 ### Connection
 
 ```typescript
 // packages/utils/src/redis.ts
 import { Redis } from 'ioredis';
 
-export const redis = new Redis(process.env.REDIS_URL);
+// Lazy-initialized singleton with retry strategy
+let redis: Redis | null = null;
+export function getRedis(): Redis {
+  if (!redis) {
+    redis = new Redis(process.env.REDIS_URL, {
+      retryStrategy: (times) => Math.min(times * 50, 2000),
+    });
+  }
+  return redis;
+}
 
-// Pub/Sub requires separate connections
-export const redisSub = new Redis(process.env.REDIS_URL);
-export const redisPub = new Redis(process.env.REDIS_URL);
+// Pub/Sub connections (🚧 Planned - F004)
+// export const redisSub = new Redis(process.env.REDIS_URL);
+// export const redisPub = new Redis(process.env.REDIS_URL);
 ```
 
 ### Environment Variables
@@ -76,29 +87,31 @@ redis:
 ### Usage Patterns
 
 ```typescript
-// Pub/Sub
-await redisPub.publish(`server:${serverId}:messages`, JSON.stringify(event));
+// ✅ Currently Implemented: Session Storage
+// apps/gateway/src/lib/redis.ts
+const SESSION_TTL = 60 * 60 * 24 * 7; // 7 days
+await redis.setex(`session:${refreshToken}`, SESSION_TTL, JSON.stringify(sessionData));
 
-redisSub.subscribe(`server:${serverId}:messages`);
-redisSub.on('message', (channel, message) => {
-  const event = JSON.parse(message);
-  // Handle event
-});
-
-// Caching
-await redis.setex(`user:${userId}`, 3600, JSON.stringify(user));
-const cached = await redis.get(`user:${userId}`);
-
-// Rate limiting
-const count = await redis.incr(`ratelimit:${userId}:messages`);
+// ✅ Currently Implemented: Rate Limiting
+// apps/gateway/src/lib/redis.ts
+const count = await redis.incr(`ratelimit:login:${ip}`);
 if (count === 1) {
-  await redis.expire(`ratelimit:${userId}:messages`, 60);
+  await redis.expire(`ratelimit:login:${ip}`, 900); // 15 min window
 }
+
+// 🚧 Planned - F004: Pub/Sub for Real-time Messaging
+// await redisPub.publish(`server:${serverId}:messages`, JSON.stringify(event));
+// redisSub.subscribe(`server:${serverId}:messages`);
+
+// 🚧 Planned: User Caching
+// await redis.setex(`user:${userId}`, 3600, JSON.stringify(user));
 ```
 
 ---
 
-## LiveKit
+## LiveKit (🚧 Planned - F006/F007)
+
+**Current Status:** Docker setup exists. Rust service is a skeleton with no implementation.
 
 ### Overview
 
@@ -263,9 +276,11 @@ S3_BUCKET_AVATARS=commune-avatars
 
 ---
 
-## LLM Providers (Bot Framework)
+## LLM Providers (Bot Framework) 🚧 Planned
 
-### OpenAI
+**Current Status:** Types defined in `packages/types/src/plugins/`. Service implementation not started.
+
+### OpenAI (🚧 Planned)
 
 ```typescript
 // services/bots/src/connectors/openai.ts
@@ -289,7 +304,7 @@ export class OpenAIConnector implements LLMConnector {
 }
 ```
 
-### Anthropic
+### Anthropic (🚧 Planned)
 
 ```typescript
 // services/bots/src/connectors/anthropic.ts

@@ -10,37 +10,43 @@ Public interfaces for each component. Implementation MUST match these contracts.
 // Base URL: /api/v1
 
 // Auth
-POST   /auth/register    → { user: User, tokens: TokenPair }
-POST   /auth/login       → { user: User, tokens: TokenPair }
-POST   /auth/refresh     → { tokens: TokenPair }
-POST   /auth/logout      → { success: boolean }
+POST   /auth/register             → { user: User, tokens: TokenPair }
+POST   /auth/login                → { user: User, tokens: TokenPair }
+POST   /auth/refresh              → { tokens: TokenPair }
+POST   /auth/logout               → { success: boolean }
+POST   /auth/verify-email         → { user: User, tokens: TokenPair }
+POST   /auth/resend-verification  → { success: boolean }
 
 // Servers
-GET    /servers                    → Server[]
-POST   /servers                    → Server
-GET    /servers/:id                → Server
-PATCH  /servers/:id                → Server
-DELETE /servers/:id                → { success: boolean }
-POST   /servers/:id/join           → Member
+GET    /servers                   → Server[]
+POST   /servers                   → Server
+GET    /servers/:id               → ServerDetails
+PATCH  /servers/:id               → Server
+DELETE /servers/:id               → { success: boolean }
 
-// Channels
+// Invites
+POST   /servers/:id/invites       → Invite
+GET    /invites/:code             → InviteInfo
+POST   /invites/:code/join        → Member
+
+// Channels (🚧 Planned - F003)
 GET    /servers/:id/channels       → Channel[]
 POST   /servers/:id/channels       → Channel
 PATCH  /channels/:id               → Channel
 DELETE /channels/:id               → { success: boolean }
 
-// Messages
+// Messages (🚧 Planned - F004)
 GET    /channels/:id/messages      → { messages: Message[], cursor?: string }
 POST   /channels/:id/messages      → Message
 PATCH  /messages/:id               → Message
 DELETE /messages/:id               → { success: boolean }
 
-// Voice
+// Voice (🚧 Planned - F006)
 POST   /voice/:channelId/join      → { token: string }
 POST   /voice/:channelId/leave     → { success: boolean }
 ```
 
-### WebSocket Events
+### WebSocket Events (🚧 Planned - F004)
 
 ```typescript
 // Client → Server
@@ -109,9 +115,9 @@ interface MessagesStore {
 
 ---
 
-## Chat Service (services/chat) {#chat}
+## Chat Service (services/chat) {#chat} 🚧 Planned
 
-### Internal API
+### Internal API (🚧 Planned - F004)
 
 ```typescript
 // Called by Gateway
@@ -150,9 +156,9 @@ type MessageEvent =
 
 ---
 
-## Media Service (services/media) {#media}
+## Media Service (services/media) {#media} 🚧 Planned
 
-### Internal API
+### Internal API (🚧 Planned - F006/F007)
 
 ```typescript
 // Called by Gateway
@@ -190,9 +196,9 @@ type VoiceEvent =
 
 ---
 
-## Plugin Runtime (services/plugins) {#plugins}
+## Plugin Runtime (services/plugins) {#plugins} 🚧 Planned
 
-### Internal API
+### Internal API (🚧 Planned)
 
 ```typescript
 // Plugin lifecycle
@@ -237,9 +243,9 @@ interface PluginAPI {
 
 ---
 
-## Bot Framework (services/bots) {#bots}
+## Bot Framework (services/bots) {#bots} 🚧 Planned
 
-### Internal API
+### Internal API (🚧 Planned)
 
 ```typescript
 // Bot lifecycle
