@@ -1,0 +1,31 @@
+{
+  "name": "commune",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A modular real-time community platform with plug-and-play extensions",
+  "packageManager": "pnpm@9.0.0",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "test": "turbo run test",
+    "test:watch": "turbo run test:watch",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "clean": "turbo run clean && rm -rf node_modules",
+    "db:generate": "pnpm --filter @commune/db generate",
+    "db:migrate": "pnpm --filter @commune/db migrate",
+    "db:push": "pnpm --filter @commune/db push",
+    "db:studio": "pnpm --filter @commune/db studio"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "turbo": "^2.0.0",
+    "typescript": "^5.3.0"
+  },
+  "pnpm": {
+    "overrides": {}
+  }
+}

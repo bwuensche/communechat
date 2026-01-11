@@ -1,0 +1,384 @@
+# External Integrations
+
+Configuration and usage of external services.
+
+## PostgreSQL
+
+### Connection
+
+```typescript
+// packages/db/src/client.ts
+import { drizzle } from 'drizzle-orm/postgres-js';
+import postgres from 'postgres';
+
+const connectionString = process.env.DATABASE_URL;
+const sql = postgres(connectionString, { max: 20 });
+export const db = drizzle(sql);
+```
+
+### Environment Variables
+
+```bash
+DATABASE_URL=postgres://commune:commune@localhost:5432/commune
+```
+
+### Docker (Development)
+
+```yaml
+# docker-compose.yml
+postgres:
+  image: postgres:16-alpine
+  environment:
+    POSTGRES_USER: commune
+    POSTGRES_PASSWORD: commune
+    POSTGRES_DB: commune
+  ports:
+    - "5432:5432"
+  volumes:
+    - postgres_data:/var/lib/postgresql/data
+```
+
+---
+
+## Redis
+
+### Connection
+
+```typescript
+// packages/utils/src/redis.ts
+import { Redis } from 'ioredis';
+
+export const redis = new Redis(process.env.REDIS_URL);
+
+// Pub/Sub requires separate connections
+export const redisSub = new Redis(process.env.REDIS_URL);
+export const redisPub = new Redis(process.env.REDIS_URL);
+```
+
+### Environment Variables
+
+```bash
+REDIS_URL=redis://localhost:6379
+```
+
+### Docker (Development)
+
+```yaml
+# docker-compose.yml
+redis:
+  image: redis:7-alpine
+  ports:
+    - "6379:6379"
+  volumes:
+    - redis_data:/data
+```
+
+### Usage Patterns
+
+```typescript
+// Pub/Sub
+await redisPub.publish(`server:${serverId}:messages`, JSON.stringify(event));
+
+redisSub.subscribe(`server:${serverId}:messages`);
+redisSub.on('message', (channel, message) => {
+  const event = JSON.parse(message);
+  // Handle event
+});
+
+// Caching
+await redis.setex(`user:${userId}`, 3600, JSON.stringify(user));
+const cached = await redis.get(`user:${userId}`);
+
+// Rate limiting
+const count = await redis.incr(`ratelimit:${userId}:messages`);
+if (count === 1) {
+  await redis.expire(`ratelimit:${userId}:messages`, 60);
+}
+```
+
+---
+
+## LiveKit
+
+### Overview
+
+LiveKit is our WebRTC SFU (Selective Forwarding Unit) for voice, video, and screen share.
+
+### Server Setup
+
+```yaml
+# docker-compose.yml
+livekit:
+  image: livekit/livekit-server:latest
+  command: --config /etc/livekit.yaml
+  ports:
+    - "7880:7880"  # HTTP API
+    - "7881:7881"  # RTC (WebRTC)
+    - "7882:7882"  # TURN/UDP
+  volumes:
+    - ./tools/docker/livekit.yaml:/etc/livekit.yaml
+```
+
+```yaml
+# tools/docker/livekit.yaml
+port: 7880
+rtc:
+  port_range_start: 50000
+  port_range_end: 60000
+  use_external_ip: false
+keys:
+  devkey: secret  # API key: secret pair
+```
+
+### Server SDK (Rust)
+
+```rust
+// services/media/src/livekit/client.rs
+use livekit_api::services::room::RoomServiceClient;
+use livekit_api::access_token::{AccessToken, VideoGrants};
+
+pub struct LiveKitClient {
+    room_service: RoomServiceClient,
+    api_key: String,
+    api_secret: String,
+}
+
+impl LiveKitClient {
+    pub fn generate_token(&self, room: &str, identity: &str) -> Result<String, Error> {
+        let grants = VideoGrants {
+            room: Some(room.to_string()),
+            room_join: true,
+            can_publish: true,
+            can_subscribe: true,
+            ..Default::default()
+        };
+
+        let token = AccessToken::new(&self.api_key, &self.api_secret)?
+            .with_identity(identity)
+            .with_grants(grants)
+            .to_jwt()?;
+
+        Ok(token)
+    }
+}
+```
+
+### Client SDK (TypeScript)
+
+```typescript
+// apps/web/src/services/voice.ts
+import { Room, RoomEvent, Track } from 'livekit-client';
+
+export class VoiceClient {
+  private room: Room;
+
+  async connect(token: string, url: string) {
+    this.room = new Room();
+
+    this.room.on(RoomEvent.TrackSubscribed, (track, publication, participant) => {
+      if (track.kind === Track.Kind.Audio) {
+        const audio = track.attach();
+        document.body.appendChild(audio);
+      }
+    });
+
+    await this.room.connect(url, token);
+  }
+
+  async enableMicrophone() {
+    await this.room.localParticipant.setMicrophoneEnabled(true);
+  }
+
+  async startScreenShare() {
+    await this.room.localParticipant.setScreenShareEnabled(true);
+  }
+}
+```
+
+### Environment Variables
+
+```bash
+LIVEKIT_URL=ws://localhost:7880
+LIVEKIT_API_KEY=devkey
+LIVEKIT_API_SECRET=secret
+```
+
+---
+
+## S3 / MinIO (File Storage)
+
+### Development (MinIO)
+
+```yaml
+# docker-compose.yml
+minio:
+  image: minio/minio
+  command: server /data --console-address ":9001"
+  environment:
+    MINIO_ROOT_USER: commune
+    MINIO_ROOT_PASSWORD: commune123
+  ports:
+    - "9000:9000"   # S3 API
+    - "9001:9001"   # Console
+  volumes:
+    - minio_data:/data
+```
+
+### Client
+
+```typescript
+// packages/utils/src/storage.ts
+import { S3Client, PutObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+
+export const s3 = new S3Client({
+  endpoint: process.env.S3_ENDPOINT,
+  region: 'us-east-1',
+  credentials: {
+    accessKeyId: process.env.S3_ACCESS_KEY!,
+    secretAccessKey: process.env.S3_SECRET_KEY!,
+  },
+  forcePathStyle: true,  // Required for MinIO
+});
+
+export async function uploadFile(bucket: string, key: string, body: Buffer) {
+  await s3.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: body }));
+}
+
+export async function getPresignedUrl(bucket: string, key: string) {
+  const command = new GetObjectCommand({ Bucket: bucket, Key: key });
+  return getSignedUrl(s3, command, { expiresIn: 3600 });
+}
+```
+
+### Environment Variables
+
+```bash
+S3_ENDPOINT=http://localhost:9000
+S3_ACCESS_KEY=commune
+S3_SECRET_KEY=commune123
+S3_BUCKET_FILES=commune-files
+S3_BUCKET_AVATARS=commune-avatars
+```
+
+---
+
+## LLM Providers (Bot Framework)
+
+### OpenAI
+
+```typescript
+// services/bots/src/connectors/openai.ts
+import OpenAI from 'openai';
+
+export class OpenAIConnector implements LLMConnector {
+  private client: OpenAI;
+
+  constructor() {
+    this.client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+  }
+
+  async chat(params: ChatParams): Promise<ChatResponse> {
+    const response = await this.client.chat.completions.create({
+      model: 'gpt-4o',
+      messages: params.messages,
+      tools: params.tools,
+    });
+    return this.transformResponse(response);
+  }
+}
+```
+
+### Anthropic
+
+```typescript
+// services/bots/src/connectors/anthropic.ts
+import Anthropic from '@anthropic-ai/sdk';
+
+export class AnthropicConnector implements LLMConnector {
+  private client: Anthropic;
+
+  constructor() {
+    this.client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+  }
+
+  async chat(params: ChatParams): Promise<ChatResponse> {
+    const response = await this.client.messages.create({
+      model: 'claude-sonnet-4-20250514',
+      messages: params.messages,
+      tools: params.tools,
+    });
+    return this.transformResponse(response);
+  }
+}
+```
+
+### Environment Variables
+
+```bash
+OPENAI_API_KEY=sk-...
+ANTHROPIC_API_KEY=sk-ant-...
+```
+
+---
+
+## Complete docker-compose.yml
+
+```yaml
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: commune
+      POSTGRES_PASSWORD: commune
+      POSTGRES_DB: commune
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U commune"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  livekit:
+    image: livekit/livekit-server:latest
+    command: --config /etc/livekit.yaml --dev
+    ports:
+      - "7880:7880"
+      - "7881:7881"
+    volumes:
+      - ./tools/docker/livekit.yaml:/etc/livekit.yaml
+
+  minio:
+    image: minio/minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: commune
+      MINIO_ROOT_PASSWORD: commune123
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+
+volumes:
+  postgres_data:
+  redis_data:
+  minio_data:
+```

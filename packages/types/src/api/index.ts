@@ -1,0 +1,128 @@
+// API request/response types
+
+import type { User, Server, Channel, Message, Member, Role } from '../entities';
+
+// Auth
+export interface RegisterRequest {
+  email: string;
+  username: string;
+  password: string;
+}
+
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface TokenPair {
+  accessToken: string;
+  refreshToken: string;
+  expiresIn: number;
+}
+
+export interface AuthResponse {
+  user: User;
+  tokens: TokenPair;
+}
+
+export interface RefreshRequest {
+  refreshToken: string;
+}
+
+// Servers
+export interface CreateServerRequest {
+  name: string;
+}
+
+export interface UpdateServerRequest {
+  name?: string;
+  description?: string;
+}
+
+export interface ServerResponse {
+  server: Server;
+  member: Member;
+  channels: Channel[];
+  roles: Role[];
+}
+
+// Channels
+export interface CreateChannelRequest {
+  name: string;
+  type: 'text' | 'voice';
+  categoryId?: string;
+  topic?: string;
+  position?: number;
+}
+
+export interface UpdateChannelRequest {
+  name?: string;
+  topic?: string;
+  categoryId?: string;
+  position?: number;
+}
+
+// Messages
+export interface CreateMessageRequest {
+  content: string;
+}
+
+export interface UpdateMessageRequest {
+  content: string;
+}
+
+export interface MessagesResponse {
+  messages: Message[];
+  hasMore: boolean;
+}
+
+// Invites
+export interface CreateInviteRequest {
+  maxUses?: number;
+  expiresIn?: number; // seconds
+}
+
+export interface InviteResponse {
+  code: string;
+  url: string;
+  expiresAt: string | null;
+  maxUses: number | null;
+}
+
+// Voice
+export interface JoinVoiceResponse {
+  token: string;
+  url: string;
+}
+
+// Errors
+export interface ApiError {
+  code: string;
+  message: string;
+  details?: unknown;
+}
+
+export type AuthErrorCode =
+  | 'INVALID_CREDENTIALS'
+  | 'EMAIL_EXISTS'
+  | 'USERNAME_EXISTS'
+  | 'RATE_LIMITED'
+  | 'TOKEN_EXPIRED'
+  | 'TOKEN_INVALID';
+
+export type ServerErrorCode =
+  | 'SERVER_NOT_FOUND'
+  | 'NOT_MEMBER'
+  | 'NOT_OWNER'
+  | 'PERMISSION_DENIED';
+
+export type ChannelErrorCode =
+  | 'CHANNEL_NOT_FOUND'
+  | 'INVALID_CHANNEL_TYPE'
+  | 'NAME_EXISTS';
+
+export type InviteErrorCode =
+  | 'INVITE_NOT_FOUND'
+  | 'INVITE_EXPIRED'
+  | 'INVITE_EXHAUSTED'
+  | 'ALREADY_MEMBER';

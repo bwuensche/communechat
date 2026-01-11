@@ -1,0 +1,224 @@
+# Feature Backlog
+
+Prioritized work queue for Commune. Features are specified before implementation.
+
+## Status Legend
+
+| Status | Meaning |
+|--------|---------|
+| 📋 Ready | Spec complete, dependencies met, can start |
+| 🚧 In Progress | Currently being worked on |
+| ✅ Done | Implemented, tested, documented |
+| ⏸️ Blocked | Waiting on dependencies |
+| 💡 Draft | Needs spec or clarification |
+
+---
+
+## P0 - MVP (Text + Voice + Screen Share)
+
+### F001: User Authentication
+**Status**: 📋 Ready | **Size**: M | **Dependencies**: None
+
+**What**: Users can register, login, and maintain authenticated sessions.
+
+**Acceptance Criteria**:
+- [ ] Users can register with email/password
+- [ ] Users can login and receive JWT tokens
+- [ ] Tokens refresh automatically before expiry
+- [ ] Invalid/expired tokens return 401
+- [ ] Passwords are hashed with bcrypt/argon2
+
+**Technical Notes**: See [docs/features/f001-user-authentication.md](docs/features/f001-user-authentication.md)
+
+---
+
+### F002: Server Creation & Management
+**Status**: 📋 Ready | **Size**: M | **Dependencies**: F001
+
+**What**: Users can create servers (communities), customize them, and invite others.
+
+**Acceptance Criteria**:
+- [ ] Users can create a server with name and optional icon
+- [ ] Server creator becomes owner with full permissions
+- [ ] Owners can update server settings (name, icon, description)
+- [ ] Owners can delete their servers
+- [ ] Users can join servers via invite links
+
+**Technical Notes**: See [docs/features/f002-server-management.md](docs/features/f002-server-management.md)
+
+---
+
+### F003: Channel System (Text)
+**Status**: 📋 Ready | **Size**: M | **Dependencies**: F002
+
+**What**: Servers have categories and text channels for organized communication.
+
+**Acceptance Criteria**:
+- [ ] Servers have a default "General" category and "general" channel
+- [ ] Admins can create/edit/delete categories
+- [ ] Admins can create/edit/delete text channels within categories
+- [ ] Channels have name, description, and position
+- [ ] Channel names are unique within a category
+
+**Technical Notes**: See [docs/features/f003-channel-system.md](docs/features/f003-channel-system.md)
+
+---
+
+### F004: Real-time Messaging
+**Status**: 📋 Ready | **Size**: L | **Dependencies**: F003
+
+**What**: Users can send and receive messages in text channels in real-time.
+
+**Acceptance Criteria**:
+- [ ] Users can send text messages to channels they have access to
+- [ ] Messages appear instantly for all users in the channel
+- [ ] Messages support markdown formatting
+- [ ] Messages show author, timestamp, and edit status
+- [ ] Users can edit and delete their own messages
+- [ ] Message history loads on channel join (with pagination)
+
+**Technical Notes**: See [docs/features/f004-realtime-messaging.md](docs/features/f004-realtime-messaging.md)
+
+---
+
+### F005: Roles & Permissions
+**Status**: ⏸️ Blocked (needs F002) | **Size**: M | **Dependencies**: F002
+
+**What**: Servers have customizable roles with granular permissions.
+
+**Acceptance Criteria**:
+- [ ] Servers have a default "@everyone" role
+- [ ] Admins can create custom roles with names and colors
+- [ ] Roles have configurable permissions (send messages, manage channels, etc.)
+- [ ] Members can have multiple roles
+- [ ] Permissions are computed from combined roles
+- [ ] Channel-level permission overrides
+
+---
+
+### F006: Voice Rooms
+**Status**: ⏸️ Blocked (needs F002, F005) | **Size**: L | **Dependencies**: F002, F005
+
+**What**: Users can join voice channels for real-time audio communication.
+
+**Acceptance Criteria**:
+- [ ] Admins can create voice channels
+- [ ] Users can join/leave voice channels
+- [ ] Voice state (muted, deafened) syncs in real-time
+- [ ] Users can mute/unmute themselves
+- [ ] Push-to-talk mode available
+- [ ] Voice activity indicator shows who's speaking
+
+---
+
+### F007: Screen Share
+**Status**: ⏸️ Blocked (needs F006) | **Size**: M | **Dependencies**: F006
+
+**What**: Users can share their screen in voice channels.
+
+**Acceptance Criteria**:
+- [ ] Users in voice can start screen share
+- [ ] Screen share supports window or entire screen
+- [ ] Audio can be included in screen share
+- [ ] Viewers can toggle screen share quality
+- [ ] Only one screen share active per voice channel
+
+---
+
+### F008: Presence & Status
+**Status**: 📋 Ready | **Size**: S | **Dependencies**: F001
+
+**What**: Users have real-time presence and can set custom status.
+
+**Acceptance Criteria**:
+- [ ] Users show as online/idle/dnd/offline
+- [ ] Status updates propagate to all relevant servers
+- [ ] Users can set custom status text
+- [ ] Activity display ("Playing X", "In channel Y")
+
+---
+
+### F009: File Uploads
+**Status**: ⏸️ Blocked (needs F004) | **Size**: M | **Dependencies**: F004
+
+**What**: Users can upload and share files in messages.
+
+**Acceptance Criteria**:
+- [ ] Users can attach files to messages
+- [ ] Images display inline with thumbnails
+- [ ] File size limits enforced (configurable)
+- [ ] Supported formats: images, documents, archives
+
+---
+
+### F010: Message Search
+**Status**: ⏸️ Blocked (needs F004) | **Size**: M | **Dependencies**: F004
+
+**What**: Users can search message history within servers.
+
+**Acceptance Criteria**:
+- [ ] Full-text search across messages in a server
+- [ ] Filter by channel, author, date range
+- [ ] Results show context and link to original message
+- [ ] Search respects channel permissions
+
+---
+
+## P1 - Enhanced Features
+
+| ID | Feature | Status | Size | Dependencies |
+|----|---------|--------|------|--------------|
+| F011 | Threads & Replies | 💡 Draft | M | F004 |
+| F012 | Reactions & Emoji | 💡 Draft | S | F004 |
+| F013 | Direct Messages | 💡 Draft | M | F004 |
+| F014 | Live Streaming | 💡 Draft | L | F007 |
+| F015 | Link Previews | 💡 Draft | S | F004 |
+| F016 | Pinned Messages | 💡 Draft | S | F004 |
+| F017 | Audit Logs | 💡 Draft | M | F005 |
+
+---
+
+## P2 - Plugin System & Bots
+
+| ID | Feature | Status | Size | Dependencies |
+|----|---------|--------|------|--------------|
+| F020 | Plugin Sandbox Runtime | 💡 Draft | L | F004 |
+| F021 | Plugin Permissions System | 💡 Draft | M | F005, F020 |
+| F022 | Plugin Marketplace | 💡 Draft | L | F020, F021 |
+| F023 | Bot Framework | 💡 Draft | L | F004 |
+| F024 | LLM Bot Connectors | 💡 Draft | M | F023 |
+| F025 | Bot Tool Calling | 💡 Draft | M | F023 |
+
+---
+
+## Completed Features
+
+<details>
+<summary>Click to expand completed features</summary>
+
+*No features completed yet.*
+
+</details>
+
+---
+
+## Dependency Graph
+
+```
+F001 (Auth)
+├── F002 (Servers) ─┬── F003 (Channels) ── F004 (Messages) ─┬── F009 (Files)
+│                   │                                        ├── F010 (Search)
+│                   │                                        ├── F011 (Threads)
+│                   │                                        ├── F012 (Reactions)
+│                   │                                        ├── F013 (DMs)
+│                   │                                        └── F015 (Previews)
+│                   │
+│                   └── F005 (Roles) ─┬── F006 (Voice) ── F007 (Screen) ── F014 (Stream)
+│                                     └── F017 (Audit)
+│
+└── F008 (Presence)
+
+F004 + F005 ── F020 (Plugins) ── F021 (Plugin Perms) ── F022 (Marketplace)
+F004 ── F023 (Bots) ─┬── F024 (LLM Connectors)
+                     └── F025 (Tool Calling)
+```

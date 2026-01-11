@@ -1,0 +1,132 @@
+// Core entity types for Commune
+
+export interface User {
+  id: string;
+  email: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+  status: PresenceStatus;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface Server {
+  id: string;
+  name: string;
+  iconUrl: string | null;
+  description: string | null;
+  ownerId: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface Member {
+  userId: string;
+  serverId: string;
+  nickname: string | null;
+  roleIds: string[];
+  joinedAt: Date;
+}
+
+export interface Role {
+  id: string;
+  serverId: string;
+  name: string;
+  color: string | null;
+  permissions: bigint;
+  position: number;
+  isDefault: boolean;
+  createdAt: Date;
+}
+
+export interface Category {
+  id: string;
+  serverId: string;
+  name: string;
+  position: number;
+}
+
+export interface Channel {
+  id: string;
+  serverId: string;
+  categoryId: string | null;
+  name: string;
+  type: ChannelType;
+  topic: string | null;
+  position: number;
+  createdAt: Date;
+}
+
+export type ChannelType = 'text' | 'voice';
+
+export interface Message {
+  id: string;
+  channelId: string;
+  authorId: string;
+  content: string;
+  editedAt: Date | null;
+  createdAt: Date;
+}
+
+export interface Thread {
+  id: string;
+  channelId: string;
+  parentMessageId: string;
+  name: string | null;
+  createdAt: Date;
+  archivedAt: Date | null;
+}
+
+export interface Invite {
+  id: string;
+  serverId: string;
+  code: string;
+  createdBy: string;
+  maxUses: number | null;
+  uses: number;
+  expiresAt: Date | null;
+  createdAt: Date;
+}
+
+export interface VoiceState {
+  userId: string;
+  channelId: string;
+  muted: boolean;
+  deafened: boolean;
+  streaming: boolean;
+  joinedAt: Date;
+}
+
+export type PresenceStatus = 'online' | 'idle' | 'dnd' | 'offline';
+
+// Permission bits
+export const Permissions = {
+  VIEW_CHANNELS: 1n << 0n,
+  MANAGE_CHANNELS: 1n << 1n,
+  MANAGE_ROLES: 1n << 2n,
+  MANAGE_SERVER: 1n << 3n,
+  SEND_MESSAGES: 1n << 4n,
+  MANAGE_MESSAGES: 1n << 5n,
+  EMBED_LINKS: 1n << 6n,
+  ATTACH_FILES: 1n << 7n,
+  MENTION_EVERYONE: 1n << 8n,
+  CONNECT: 1n << 9n,
+  SPEAK: 1n << 10n,
+  MUTE_MEMBERS: 1n << 11n,
+  DEAFEN_MEMBERS: 1n << 12n,
+  MOVE_MEMBERS: 1n << 13n,
+  ADMINISTRATOR: 1n << 14n,
+  BAN_MEMBERS: 1n << 15n,
+  KICK_MEMBERS: 1n << 16n,
+} as const;
+
+export type Permission = keyof typeof Permissions;
+
+export const DEFAULT_PERMISSIONS =
+  Permissions.VIEW_CHANNELS |
+  Permissions.SEND_MESSAGES |
+  Permissions.CONNECT |
+  Permissions.SPEAK |
+  Permissions.EMBED_LINKS |
+  Permissions.ATTACH_FILES;

@@ -1,0 +1,23 @@
+# Architecture Decision Records
+
+Log of significant architectural decisions.
+
+## Index
+
+| ID | Title | Status | Date |
+|----|-------|--------|------|
+| [ADR-001](001-monorepo-structure.md) | Monorepo Structure | Accepted | 2025-01 |
+| [ADR-002](002-typescript-rust-split.md) | TypeScript + Rust Split | Accepted | 2025-01 |
+| [ADR-003](003-livekit-for-media.md) | LiveKit for Media | Accepted | 2025-01 |
+| [ADR-004](004-postgres-redis-stack.md) | PostgreSQL + Redis Stack | Accepted | 2025-01 |
+
+## Status Definitions
+
+- **Proposed**: Under discussion
+- **Accepted**: Decision made, implementing
+- **Deprecated**: Superseded by another ADR
+- **Rejected**: Considered but not adopted
+
+## Quick Reference
+
+See [DECISIONS_QUICK.md](../../DECISIONS_QUICK.md) for one-line summaries.

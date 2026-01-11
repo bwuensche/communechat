@@ -1,0 +1,298 @@
+# Data Model
+
+Entity definitions and relationships for Commune.
+
+## Entity Relationship Diagram
+
+```
+┌─────────────┐       ┌─────────────┐       ┌─────────────┐
+│    User     │───────│   Member    │───────│   Server    │
+│             │  1:N  │ (join table)│  N:1  │             │
+│ - id        │       │ - joinedAt  │       │ - id        │
+│ - email     │       │ - nickname  │       │ - name      │
+│ - username  │       │             │       │ - ownerId   │
+│ - password  │       └──────┬──────┘       └──────┬──────┘
+│ - avatar    │              │                     │
+└─────────────┘              │ N:M                 │ 1:N
+                             ▼                     ▼
+                      ┌─────────────┐       ┌─────────────┐
+                      │    Role     │       │  Category   │
+                      │             │       │             │
+                      │ - id        │       │ - id        │
+                      │ - name      │       │ - name      │
+                      │ - color     │       │ - position  │
+                      │ - perms     │       │             │
+                      └─────────────┘       └──────┬──────┘
+                                                   │ 1:N
+                                                   ▼
+                                            ┌─────────────┐
+                                            │   Channel   │
+                                            │             │
+                                            │ - id        │
+                                            │ - name      │
+                                            │ - type      │
+                                            │ - position  │
+                                            └──────┬──────┘
+                                                   │ 1:N
+                           ┌───────────────────────┼───────────────────────┐
+                           ▼                       ▼                       ▼
+                    ┌─────────────┐         ┌─────────────┐         ┌─────────────┐
+                    │   Message   │         │   Thread    │         │ VoiceState  │
+                    │             │         │             │         │             │
+                    │ - id        │    ◄────│ - messageId │         │ - muted     │
+                    │ - content   │         │ - id        │         │ - deafened  │
+                    │ - authorId  │         │             │         │ - streaming │
+                    │ - createdAt │         └─────────────┘         └─────────────┘
+                    └─────────────┘
+```
+
+## Core Tables
+
+### users
+
+```sql
+CREATE TABLE users (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  email         VARCHAR(255) UNIQUE NOT NULL,
+  username      VARCHAR(32) UNIQUE NOT NULL,
+  display_name  VARCHAR(64),
+  password_hash VARCHAR(255) NOT NULL,
+  avatar_url    TEXT,
+  status        VARCHAR(20) DEFAULT 'offline',
+  created_at    TIMESTAMP DEFAULT NOW(),
+  updated_at    TIMESTAMP DEFAULT NOW()
+);
+
+CREATE INDEX idx_users_email ON users(email);
+CREATE INDEX idx_users_username ON users(username);
+```
+
+### servers
+
+```sql
+CREATE TABLE servers (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name        VARCHAR(100) NOT NULL,
+  icon_url    TEXT,
+  owner_id    UUID NOT NULL REFERENCES users(id),
+  description TEXT,
+  created_at  TIMESTAMP DEFAULT NOW(),
+  updated_at  TIMESTAMP DEFAULT NOW()
+);
+
+CREATE INDEX idx_servers_owner ON servers(owner_id);
+```
+
+### members
+
+```sql
+CREATE TABLE members (
+  user_id    UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  server_id  UUID NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
+  nickname   VARCHAR(64),
+  joined_at  TIMESTAMP DEFAULT NOW(),
+  PRIMARY KEY (user_id, server_id)
+);
+
+CREATE INDEX idx_members_server ON members(server_id);
+```
+
+### roles
+
+```sql
+CREATE TABLE roles (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  server_id   UUID NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
+  name        VARCHAR(64) NOT NULL,
+  color       VARCHAR(7),  -- Hex color
+  permissions BIGINT DEFAULT 0,
+  position    INTEGER DEFAULT 0,
+  is_default  BOOLEAN DEFAULT FALSE,
+  created_at  TIMESTAMP DEFAULT NOW()
+);
+
+CREATE INDEX idx_roles_server ON roles(server_id);
+```
+
+### member_roles
+
+```sql
+CREATE TABLE member_roles (
+  user_id   UUID NOT NULL,
+  server_id UUID NOT NULL,
+  role_id   UUID NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
+  PRIMARY KEY (user_id, server_id, role_id),
+  FOREIGN KEY (user_id, server_id) REFERENCES members(user_id, server_id) ON DELETE CASCADE
+);
+```
+
+### categories
+
+```sql
+CREATE TABLE categories (
+  id        UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  server_id UUID NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
+  name      VARCHAR(100) NOT NULL,
+  position  INTEGER DEFAULT 0
+);
+
+CREATE INDEX idx_categories_server ON categories(server_id);
+```
+
+### channels
+
+```sql
+CREATE TABLE channels (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  server_id   UUID NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
+  category_id UUID REFERENCES categories(id) ON DELETE SET NULL,
+  name        VARCHAR(100) NOT NULL,
+  type        VARCHAR(20) NOT NULL DEFAULT 'text',  -- 'text' | 'voice'
+  topic       TEXT,
+  position    INTEGER DEFAULT 0,
+  created_at  TIMESTAMP DEFAULT NOW()
+);
+
+CREATE INDEX idx_channels_server ON channels(server_id);
+CREATE INDEX idx_channels_category ON channels(category_id);
+```
+
+### messages
+
+```sql
+CREATE TABLE messages (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  channel_id UUID NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+  author_id  UUID NOT NULL REFERENCES users(id),
+  content    TEXT NOT NULL,
+  edited_at  TIMESTAMP,
+  created_at TIMESTAMP DEFAULT NOW()
+);
+
+CREATE INDEX idx_messages_channel ON messages(channel_id);
+CREATE INDEX idx_messages_channel_created ON messages(channel_id, created_at DESC);
+CREATE INDEX idx_messages_author ON messages(author_id);
+
+-- Full-text search
+CREATE INDEX idx_messages_content_search ON messages USING gin(to_tsvector('english', content));
+```
+
+### threads
+
+```sql
+CREATE TABLE threads (
+  id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  channel_id       UUID NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+  parent_message_id UUID NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+  name             VARCHAR(100),
+  created_at       TIMESTAMP DEFAULT NOW(),
+  archived_at      TIMESTAMP
+);
+
+CREATE INDEX idx_threads_channel ON threads(channel_id);
+CREATE INDEX idx_threads_parent ON threads(parent_message_id);
+```
+
+## Redis Data Structures
+
+### Presence (user online status)
+
+```
+Key: presence:{userId}
+Type: HASH
+Fields:
+  - status: 'online' | 'idle' | 'dnd' | 'offline'
+  - customStatus: string
+  - lastSeen: timestamp
+TTL: 5 minutes (refreshed on activity)
+```
+
+### Voice State
+
+```
+Key: voice:{channelId}:participants
+Type: HASH
+Field: {userId}
+Value: JSON { muted, deafened, streaming, joinedAt }
+```
+
+### Typing Indicators
+
+```
+Key: typing:{channelId}
+Type: SORTED SET
+Score: timestamp
+Member: userId
+TTL: Entries older than 10s removed
+```
+
+### Rate Limiting
+
+```
+Key: ratelimit:{userId}:{action}
+Type: STRING (counter)
+TTL: window duration (e.g., 60s)
+```
+
+### Session Tokens
+
+```
+Key: session:{refreshToken}
+Type: HASH
+Fields:
+  - userId: string
+  - deviceId: string
+  - createdAt: timestamp
+TTL: 7 days
+```
+
+## Permission Bits
+
+```typescript
+// Stored as BIGINT in roles.permissions
+
+const Permissions = {
+  // General
+  VIEW_CHANNELS:        1n << 0n,
+  MANAGE_CHANNELS:      1n << 1n,
+  MANAGE_ROLES:         1n << 2n,
+  MANAGE_SERVER:        1n << 3n,
+
+  // Text
+  SEND_MESSAGES:        1n << 4n,
+  MANAGE_MESSAGES:      1n << 5n,  // Delete others' messages
+  EMBED_LINKS:          1n << 6n,
+  ATTACH_FILES:         1n << 7n,
+  MENTION_EVERYONE:     1n << 8n,
+
+  // Voice
+  CONNECT:              1n << 9n,
+  SPEAK:                1n << 10n,
+  MUTE_MEMBERS:         1n << 11n,
+  DEAFEN_MEMBERS:       1n << 12n,
+  MOVE_MEMBERS:         1n << 13n,
+
+  // Admin
+  ADMINISTRATOR:        1n << 14n,  // Bypasses all checks
+  BAN_MEMBERS:          1n << 15n,
+  KICK_MEMBERS:         1n << 16n,
+} as const;
+
+// Default @everyone role
+const DEFAULT_PERMISSIONS =
+  Permissions.VIEW_CHANNELS |
+  Permissions.SEND_MESSAGES |
+  Permissions.CONNECT |
+  Permissions.SPEAK;
+```
+
+## Indexes Summary
+
+| Table | Index | Purpose |
+|-------|-------|---------|
+| users | email, username | Auth lookup |
+| servers | owner_id | User's servers |
+| members | server_id | Server member list |
+| channels | server_id, category_id | Channel listing |
+| messages | channel_id+created_at | Message history |
+| messages | content (GIN) | Full-text search |

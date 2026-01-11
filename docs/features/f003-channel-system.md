@@ -1,0 +1,164 @@
+# Feature: Channel System (Text)
+
+**ID**: F003 | **Status**: 📋 Ready | **Priority**: P0 | **Size**: M
+
+## What
+
+Servers have categories (folders) containing text channels. Admins can create, edit, reorder, and delete categories and channels. Channels have names, descriptions, and positions.
+
+## Why
+
+Channels organize conversations within a server. Categories help group related channels (e.g., "General", "Voice", "Projects"). This structure scales from small groups to large communities.
+
+## Acceptance Criteria
+
+- [ ] New servers have a default "General" category with "general" channel
+- [ ] Users with MANAGE_CHANNELS permission can create categories
+- [ ] Category names are 1-100 characters, unique within server
+- [ ] Users with MANAGE_CHANNELS can create text channels within categories
+- [ ] Channel names are 1-100 characters, lowercase, no spaces (use hyphens)
+- [ ] Channel names are unique within a category
+- [ ] Channels have optional topic/description (max 1024 chars)
+- [ ] Categories and channels have position (integer) for ordering
+- [ ] Admins can reorder categories and channels via drag-drop (position update)
+- [ ] Admins can edit channel name, topic, and move to different category
+- [ ] Admins can delete channels (requires confirmation, messages are preserved)
+- [ ] Admins can delete categories (channels move to uncategorized)
+- [ ] Channels without category appear at top as "uncategorized"
+
+## Technical Approach
+
+### Components Affected
+
+| Component | Change | Details |
+|-----------|--------|---------|
+| packages/db | New | Category, channel schemas |
+| apps/gateway | New | Channel routes |
+| apps/web | New | Channel list, create/edit modals |
+
+### Interface Contract
+
+```typescript
+// GET /api/v1/servers/:serverId/channels
+interface ChannelsResponse {
+  categories: Array<{
+    id: string;
+    name: string;
+    position: number;
+    channels: Channel[];
+  }>;
+  uncategorized: Channel[];  // Channels without category
+}
+
+// POST /api/v1/servers/:serverId/categories
+interface CreateCategoryRequest {
+  name: string;
+  position?: number;  // defaults to end
+}
+
+// PATCH /api/v1/categories/:id
+interface UpdateCategoryRequest {
+  name?: string;
+  position?: number;
+}
+
+// DELETE /api/v1/categories/:id
+// Channels become uncategorized
+
+// POST /api/v1/servers/:serverId/channels
+interface CreateChannelRequest {
+  name: string;
+  type: 'text' | 'voice';
+  categoryId?: string;
+  topic?: string;
+  position?: number;
+}
+
+// PATCH /api/v1/channels/:id
+interface UpdateChannelRequest {
+  name?: string;
+  topic?: string;
+  categoryId?: string;  // Move to different category
+  position?: number;
+}
+
+// DELETE /api/v1/channels/:id
+// Requires confirmation
+
+// PATCH /api/v1/servers/:serverId/channels/positions
+// Bulk reorder
+interface ReorderChannelsRequest {
+  channels: Array<{
+    id: string;
+    position: number;
+    categoryId?: string;
+  }>;
+}
+```
+
+### Data Changes
+
+```sql
+-- Migration: 0003_create_channels.ts
+
+CREATE TABLE categories (
+  id        UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  server_id UUID NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
+  name      VARCHAR(100) NOT NULL,
+  position  INTEGER DEFAULT 0,
+  created_at TIMESTAMP DEFAULT NOW()
+);
+
+CREATE TABLE channels (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  server_id   UUID NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
+  category_id UUID REFERENCES categories(id) ON DELETE SET NULL,
+  name        VARCHAR(100) NOT NULL,
+  type        VARCHAR(20) NOT NULL DEFAULT 'text',
+  topic       TEXT,
+  position    INTEGER DEFAULT 0,
+  created_at  TIMESTAMP DEFAULT NOW()
+);
+
+CREATE INDEX idx_categories_server ON categories(server_id);
+CREATE INDEX idx_channels_server ON channels(server_id);
+CREATE INDEX idx_channels_category ON channels(category_id);
+
+-- Partial unique index: channel names unique within category
+CREATE UNIQUE INDEX idx_channels_unique_name
+  ON channels(server_id, category_id, name)
+  WHERE category_id IS NOT NULL;
+
+-- For uncategorized channels
+CREATE UNIQUE INDEX idx_channels_unique_name_uncategorized
+  ON channels(server_id, name)
+  WHERE category_id IS NULL;
+```
+
+## Test Cases
+
+| Scenario | Given | When | Then |
+|----------|-------|------|------|
+| New server channels | Server just created | GET /servers/:id/channels | Default category + general channel |
+| Create category | MANAGE_CHANNELS perm | POST /categories | 201 |
+| Create category no perm | No MANAGE_CHANNELS | POST /categories | 403 |
+| Create channel | MANAGE_CHANNELS perm | POST /channels | 201 |
+| Create channel in category | Valid category | POST /channels | Channel in category |
+| Create channel dup name | Same name in category | POST /channels | 400, name exists |
+| Create channel diff category | Same name, diff category | POST /channels | 201, allowed |
+| Update channel | MANAGE_CHANNELS | PATCH /channels/:id | 200 |
+| Move channel | Valid new category | PATCH /channels/:id | Moved |
+| Delete channel | MANAGE_CHANNELS | DELETE /channels/:id | 200, soft delete |
+| Delete category | Has channels | DELETE /categories/:id | Channels become uncategorized |
+| Reorder channels | Valid positions | PATCH /channels/positions | All updated |
+
+## Dependencies
+
+- **Requires**: F002 (Servers)
+- **Blocks**: F004 (Messaging), F006 (Voice)
+
+## Open Questions
+
+- [ ] Should we support channel-level permission overrides in MVP?
+- [ ] Max channels per server? (Suggested: 500)
+- [ ] Max categories per server? (Suggested: 50)

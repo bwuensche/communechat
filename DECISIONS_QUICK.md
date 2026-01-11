@@ -1,0 +1,33 @@
+# Quick Decision Reference
+
+One-line summaries of architectural decisions. Full details in [docs/adr/](docs/adr/).
+
+## Active Decisions
+
+| ID | Decision | Why (Brief) | Trade-off |
+|----|----------|-------------|-----------|
+| ADR-001 | Monorepo with Turborepo | Shared types, atomic deploys, unified tooling | Build complexity |
+| ADR-002 | TypeScript + Rust split | TS for web/API (velocity), Rust for media (performance) | Two toolchains |
+| ADR-003 | LiveKit for WebRTC | Battle-tested, Rust-based, handles SFU complexity | External dependency |
+| ADR-004 | PostgreSQL + Redis | ACID for data, Redis for real-time pub/sub + cache | Two datastores to manage |
+
+## Pending Decisions
+
+| Topic | Options | Deadline |
+|-------|---------|----------|
+| Auth provider | JWT self-hosted vs Auth0 vs Clerk | Before F001 |
+| Frontend state | Zustand vs Jotai | Before F001 |
+| API validation | Zod vs TypeBox | Before F001 |
+
+## Superseded (Don't Follow)
+
+| ID | Was | Now | Why Changed |
+|----|-----|-----|-------------|
+| *None yet* | - | - | - |
+
+## Quick Links
+
+- [ADR-001: Monorepo Structure](docs/adr/001-monorepo-structure.md)
+- [ADR-002: TypeScript + Rust Split](docs/adr/002-typescript-rust-split.md)
+- [ADR-003: LiveKit for Media](docs/adr/003-livekit-for-media.md)
+- [ADR-004: PostgreSQL + Redis](docs/adr/004-postgres-redis-stack.md)

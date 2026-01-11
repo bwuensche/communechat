@@ -1,0 +1,60 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: commune-postgres
+    environment:
+      POSTGRES_USER: commune
+      POSTGRES_PASSWORD: commune
+      POSTGRES_DB: commune
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U commune"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: commune-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  livekit:
+    image: livekit/livekit-server:latest
+    container_name: commune-livekit
+    command: --config /etc/livekit.yaml --dev
+    ports:
+      - "7880:7880"   # HTTP API
+      - "7881:7881"   # RTC (WebRTC)
+    volumes:
+      - ./tools/docker/livekit.yaml:/etc/livekit.yaml
+
+  minio:
+    image: minio/minio
+    container_name: commune-minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: commune
+      MINIO_ROOT_PASSWORD: commune123
+    ports:
+      - "9000:9000"   # S3 API
+      - "9001:9001"   # Console
+    volumes:
+      - minio_data:/data
+
+volumes:
+  postgres_data:
+  redis_data:
+  minio_data:

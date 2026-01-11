@@ -1,0 +1,349 @@
+# Component Interfaces
+
+Public interfaces for each component. Implementation MUST match these contracts.
+
+## Gateway (apps/gateway) {#gateway}
+
+### REST API
+
+```typescript
+// Base URL: /api/v1
+
+// Auth
+POST   /auth/register    → { user: User, tokens: TokenPair }
+POST   /auth/login       → { user: User, tokens: TokenPair }
+POST   /auth/refresh     → { tokens: TokenPair }
+POST   /auth/logout      → { success: boolean }
+
+// Servers
+GET    /servers                    → Server[]
+POST   /servers                    → Server
+GET    /servers/:id                → Server
+PATCH  /servers/:id                → Server
+DELETE /servers/:id                → { success: boolean }
+POST   /servers/:id/join           → Member
+
+// Channels
+GET    /servers/:id/channels       → Channel[]
+POST   /servers/:id/channels       → Channel
+PATCH  /channels/:id               → Channel
+DELETE /channels/:id               → { success: boolean }
+
+// Messages
+GET    /channels/:id/messages      → { messages: Message[], cursor?: string }
+POST   /channels/:id/messages      → Message
+PATCH  /messages/:id               → Message
+DELETE /messages/:id               → { success: boolean }
+
+// Voice
+POST   /voice/:channelId/join      → { token: string }
+POST   /voice/:channelId/leave     → { success: boolean }
+```
+
+### WebSocket Events
+
+```typescript
+// Client → Server
+interface ClientToServerEvents {
+  'message:send': (payload: { channelId: string; content: string }) => void;
+  'message:edit': (payload: { messageId: string; content: string }) => void;
+  'message:delete': (payload: { messageId: string }) => void;
+  'typing:start': (payload: { channelId: string }) => void;
+  'typing:stop': (payload: { channelId: string }) => void;
+  'presence:update': (payload: { status: PresenceStatus }) => void;
+}
+
+// Server → Client
+interface ServerToClientEvents {
+  'message:new': (message: Message) => void;
+  'message:updated': (message: Message) => void;
+  'message:deleted': (payload: { messageId: string; channelId: string }) => void;
+  'typing:update': (payload: { channelId: string; users: string[] }) => void;
+  'presence:update': (payload: { userId: string; status: PresenceStatus }) => void;
+  'voice:state': (payload: VoiceState) => void;
+  'member:join': (member: Member) => void;
+  'member:leave': (payload: { serverId: string; userId: string }) => void;
+}
+```
+
+---
+
+## Web App (apps/web) {#web}
+
+### State Stores (Zustand)
+
+```typescript
+// src/stores/auth.ts
+interface AuthStore {
+  user: User | null;
+  isAuthenticated: boolean;
+  login: (email: string, password: string) => Promise<void>;
+  logout: () => Promise<void>;
+  refresh: () => Promise<void>;
+}
+
+// src/stores/servers.ts
+interface ServersStore {
+  servers: Server[];
+  activeServer: Server | null;
+  setActiveServer: (id: string) => void;
+  fetchServers: () => Promise<void>;
+  createServer: (name: string) => Promise<Server>;
+}
+
+// src/stores/channels.ts
+interface ChannelsStore {
+  channels: Map<string, Channel[]>; // serverId → channels
+  activeChannel: Channel | null;
+  setActiveChannel: (id: string) => void;
+  fetchChannels: (serverId: string) => Promise<void>;
+}
+
+// src/stores/messages.ts
+interface MessagesStore {
+  messages: Map<string, Message[]>; // channelId → messages
+  sendMessage: (channelId: string, content: string) => Promise<void>;
+  fetchMessages: (channelId: string, cursor?: string) => Promise<void>;
+}
+```
+
+---
+
+## Chat Service (services/chat) {#chat}
+
+### Internal API
+
+```typescript
+// Called by Gateway
+
+// Messages
+POST   /messages
+  body: { channelId: string; authorId: string; content: string }
+  → Message
+
+GET    /messages
+  query: { channelId: string; limit?: number; before?: string }
+  → { messages: Message[]; cursor?: string }
+
+PATCH  /messages/:id
+  body: { content: string }
+  → Message
+
+DELETE /messages/:id
+  → { success: boolean }
+
+// Search
+GET    /search
+  query: { serverId: string; query: string; channelId?: string; authorId?: string }
+  → { results: SearchResult[] }
+```
+
+### Events Published (Redis)
+
+```typescript
+// Channel: server:{serverId}:messages
+type MessageEvent =
+  | { type: 'message:new'; message: Message }
+  | { type: 'message:updated'; message: Message }
+  | { type: 'message:deleted'; messageId: string; channelId: string };
+```
+
+---
+
+## Media Service (services/media) {#media}
+
+### Internal API
+
+```typescript
+// Called by Gateway
+
+POST   /rooms/:channelId/join
+  body: { userId: string; serverId: string }
+  → { token: string; url: string }
+
+POST   /rooms/:channelId/leave
+  body: { userId: string }
+  → { success: boolean }
+
+GET    /rooms/:channelId/participants
+  → { participants: Participant[] }
+
+POST   /rooms/:channelId/screen-share/start
+  body: { userId: string }
+  → { success: boolean }
+
+POST   /rooms/:channelId/screen-share/stop
+  body: { userId: string }
+  → { success: boolean }
+```
+
+### Events Published (Redis)
+
+```typescript
+// Channel: server:{serverId}:voice
+type VoiceEvent =
+  | { type: 'voice:join'; userId: string; channelId: string }
+  | { type: 'voice:leave'; userId: string; channelId: string }
+  | { type: 'voice:mute'; userId: string; muted: boolean }
+  | { type: 'voice:screen'; userId: string; sharing: boolean };
+```
+
+---
+
+## Plugin Runtime (services/plugins) {#plugins}
+
+### Internal API
+
+```typescript
+// Plugin lifecycle
+POST   /plugins/install
+  body: { serverId: string; pluginId: string; version: string }
+  → Plugin
+
+DELETE /plugins/:pluginId/servers/:serverId
+  → { success: boolean }
+
+GET    /plugins/servers/:serverId
+  → Plugin[]
+
+// Plugin execution
+POST   /plugins/:pluginId/execute
+  body: { event: PluginEvent; context: PluginContext }
+  → { result: unknown }
+```
+
+### Plugin API (available to plugins)
+
+```typescript
+interface PluginAPI {
+  // Messaging
+  sendMessage(channelId: string, content: string): Promise<void>;
+
+  // Storage
+  storage: {
+    get<T>(key: string): Promise<T | null>;
+    set<T>(key: string, value: T): Promise<void>;
+    delete(key: string): Promise<void>;
+  };
+
+  // Events
+  on(event: string, handler: (data: unknown) => void): void;
+
+  // UI
+  registerCommand(name: string, handler: CommandHandler): void;
+  registerPanel(config: PanelConfig): void;
+}
+```
+
+---
+
+## Bot Framework (services/bots) {#bots}
+
+### Internal API
+
+```typescript
+// Bot lifecycle
+POST   /bots
+  body: { serverId: string; name: string; config: BotConfig }
+  → Bot
+
+GET    /bots/servers/:serverId
+  → Bot[]
+
+PATCH  /bots/:botId
+  body: Partial<BotConfig>
+  → Bot
+
+DELETE /bots/:botId
+  → { success: boolean }
+
+// Bot execution
+POST   /bots/:botId/message
+  body: { message: Message; context: BotContext }
+  → { response?: string; actions?: BotAction[] }
+```
+
+### LLM Connector Interface
+
+```typescript
+interface LLMConnector {
+  readonly provider: 'openai' | 'anthropic' | 'custom';
+
+  chat(params: {
+    messages: ChatMessage[];
+    tools?: Tool[];
+    maxTokens?: number;
+  }): Promise<ChatResponse>;
+
+  stream(params: {
+    messages: ChatMessage[];
+    onChunk: (chunk: string) => void;
+  }): Promise<void>;
+}
+```
+
+---
+
+## Shared Types (packages/types)
+
+### Core Entities
+
+```typescript
+// packages/types/src/entities/
+
+interface User {
+  id: string;
+  email: string;
+  username: string;
+  displayName: string;
+  avatarUrl?: string;
+  status: PresenceStatus;
+  createdAt: Date;
+}
+
+interface Server {
+  id: string;
+  name: string;
+  iconUrl?: string;
+  ownerId: string;
+  createdAt: Date;
+}
+
+interface Channel {
+  id: string;
+  serverId: string;
+  categoryId?: string;
+  name: string;
+  type: 'text' | 'voice';
+  position: number;
+  createdAt: Date;
+}
+
+interface Message {
+  id: string;
+  channelId: string;
+  authorId: string;
+  content: string;
+  editedAt?: Date;
+  createdAt: Date;
+}
+
+interface Member {
+  userId: string;
+  serverId: string;
+  nickname?: string;
+  roleIds: string[];
+  joinedAt: Date;
+}
+
+interface Role {
+  id: string;
+  serverId: string;
+  name: string;
+  color?: string;
+  permissions: bigint;
+  position: number;
+}
+
+type PresenceStatus = 'online' | 'idle' | 'dnd' | 'offline';
+```
