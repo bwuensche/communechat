@@ -1,0 +1,169 @@
+import { useState, FormEvent } from 'react';
+import { registerSchema, z } from '@commune/utils';
+import { useAuthStore } from '../../stores/auth';
+import styles from './RegisterForm.module.css';
+
+export function RegisterForm() {
+  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [registered, setRegistered] = useState(false);
+
+  const { register, loading, error, clearError } = useAuthStore();
+
+  // Real-time validation on blur
+  const validateField = (
+    field: 'email' | 'username' | 'password',
+    value: string
+  ) => {
+    try {
+      registerSchema.pick({ [field]: true }).parse({ [field]: value });
+      // Clear error for this field
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        delete next[field];
+        return next;
+      });
+    } catch (err: unknown) {
+      if (err instanceof z.ZodError) {
+        setFieldErrors((prev) => ({
+          ...prev,
+          [field]: err.errors[0]?.message || 'Invalid value',
+        }));
+      }
+    }
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    clearError();
+
+    // Validate all fields
+    try {
+      registerSchema.parse({ email, username, password });
+    } catch (err: unknown) {
+      if (err instanceof z.ZodError) {
+        const errors: Record<string, string> = {};
+        err.errors.forEach((error) => {
+          if (error.path[0]) {
+            errors[error.path[0].toString()] = error.message;
+          }
+        });
+        setFieldErrors(errors);
+        return;
+      }
+    }
+
+    try {
+      await register(email, username, password);
+      setRegistered(true);
+    } catch (err: unknown) {
+      // Error already set in store
+    }
+  };
+
+  // Success state - show "check your email" message
+  if (registered) {
+    return (
+      <div className={styles.success}>
+        <div className={styles.successIcon}>✓</div>
+        <h2 className={styles.successTitle}>Check your email</h2>
+        <p className={styles.successMessage}>
+          We've sent a verification link to <strong>{email}</strong>. Click the
+          link to activate your account.
+        </p>
+        <a href="/login" className={styles.backToLogin}>
+          Back to login
+        </a>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className={styles.form}>
+      <div className={styles.field}>
+        <label htmlFor="email" className={styles.label}>
+          Email
+        </label>
+        <input
+          id="email"
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          onBlur={(e) => validateField('email', e.target.value)}
+          className={styles.input}
+          placeholder="you@example.com"
+          autoComplete="email"
+          disabled={loading}
+        />
+        {fieldErrors.email && <p className={styles.fieldError}>{fieldErrors.email}</p>}
+      </div>
+
+      <div className={styles.field}>
+        <label htmlFor="username" className={styles.label}>
+          Username
+        </label>
+        <input
+          id="username"
+          type="text"
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          onBlur={(e) => validateField('username', e.target.value)}
+          className={styles.input}
+          placeholder="cooluser123"
+          autoComplete="username"
+          disabled={loading}
+        />
+        {fieldErrors.username && (
+          <p className={styles.fieldError}>{fieldErrors.username}</p>
+        )}
+        <p className={styles.hint}>
+          3-32 characters, letters, numbers, and underscores only
+        </p>
+      </div>
+
+      <div className={styles.field}>
+        <label htmlFor="password" className={styles.label}>
+          Password
+        </label>
+        <input
+          id="password"
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          onBlur={(e) => validateField('password', e.target.value)}
+          className={styles.input}
+          placeholder="••••••••"
+          autoComplete="new-password"
+          disabled={loading}
+        />
+        {fieldErrors.password && (
+          <p className={styles.fieldError}>{fieldErrors.password}</p>
+        )}
+        <p className={styles.hint}>At least 8 characters</p>
+      </div>
+
+      {error && (
+        <div className={styles.error}>
+          <p>{error}</p>
+        </div>
+      )}
+
+      <button
+        type="submit"
+        disabled={loading || Object.keys(fieldErrors).length > 0}
+        className={styles.submitButton}
+      >
+        {loading ? 'Creating account...' : 'Sign up'}
+      </button>
+
+      <p className={styles.footer}>
+        Already have an account?{' '}
+        <a href="/login" className={styles.link}>
+          Log in
+        </a>
+      </p>
+    </form>
+  );
+}

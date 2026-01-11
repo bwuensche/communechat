@@ -1,12 +1,16 @@
 // Main application component
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import { ServerList } from './components/ServerList';
 import { CreateServerModal } from './components/CreateServerModal';
 import { InviteModal } from './components/InviteModal';
 import { ServerSettings } from './components/ServerSettings';
+import { ProtectedRoute } from './components/ProtectedRoute';
+import { LoginPage } from './pages/LoginPage';
+import { RegisterPage } from './pages/RegisterPage';
 import { useServerStore } from './stores/servers';
+import { useAuthStore } from './stores/auth';
 import styles from './App.module.css';
 
 function ServerView() {
@@ -131,24 +135,44 @@ function JoinServerPage() {
 
 export default function App() {
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const init = useAuthStore((state) => state.init);
+
+  // Initialize auth on mount
+  useEffect(() => {
+    init();
+  }, [init]);
 
   return (
     <div className={styles.app}>
       <Routes>
+        {/* Public routes */}
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+
+        {/* Protected routes */}
         <Route
           path="/"
           element={
-            <div className={styles.layout}>
-              <ServerList onCreateClick={() => setShowCreateModal(true)} />
-              <ServerView />
-              <CreateServerModal
-                isOpen={showCreateModal}
-                onClose={() => setShowCreateModal(false)}
-              />
-            </div>
+            <ProtectedRoute>
+              <div className={styles.layout}>
+                <ServerList onCreateClick={() => setShowCreateModal(true)} />
+                <ServerView />
+                <CreateServerModal
+                  isOpen={showCreateModal}
+                  onClose={() => setShowCreateModal(false)}
+                />
+              </div>
+            </ProtectedRoute>
           }
         />
-        <Route path="/invite/:code" element={<JoinServerPage />} />
+        <Route
+          path="/invite/:code"
+          element={
+            <ProtectedRoute>
+              <JoinServerPage />
+            </ProtectedRoute>
+          }
+        />
       </Routes>
     </div>
   );

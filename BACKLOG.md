@@ -35,19 +35,19 @@ Prioritized work queue for Commune. Features are specified before implementation
 ---
 
 ### F001b: User Authentication (Frontend)
-**Status**: 📋 Ready | **Size**: M | **Dependencies**: F001a
+**Status**: ✅ Done | **Size**: M | **Dependencies**: F001a
 
 **What**: Frontend auth UI - login/register forms, auth state, protected routes.
 
 **Acceptance Criteria**:
-- [ ] Login form with email/password
-- [ ] Registration form with validation feedback
-- [ ] Auth store (Zustand) for token management
-- [ ] Protected routes redirect to login
-- [ ] Token refresh logic in frontend
-- [ ] Logout functionality
+- [x] Login form with email/password
+- [x] Registration form with validation feedback
+- [x] Auth store (Zustand) for token management
+- [x] Protected routes redirect to login
+- [x] Token refresh logic in frontend
+- [x] Logout functionality
 
-**Technical Notes**: Uses backend API from F001a. Follow design system rules in CLAUDE.md.
+**Technical Notes**: Uses backend API from F001a. Follow design system rules in CLAUDE.md. Implemented with real-time Zod validation, proactive token refresh (12 min), and route memory for redirect after login.
 
 ---
 
@@ -223,6 +223,15 @@ Prioritized work queue for Commune. Features are specified before implementation
 - Email verification flow (dev mode logs to console)
 - Redis session storage with TTL
 
+### F001b: User Authentication (Frontend)
+- Login/Register forms with real-time Zod validation
+- Auth store (Zustand) with localStorage persistence
+- Proactive token refresh (12-minute interval before 15-minute expiry)
+- Protected routes with route memory (redirect back after login)
+- Multi-tab logout support via storage events
+- AuthLayout, LoginForm, RegisterForm, ProtectedRoute components
+- Full integration with F001a backend API
+
 ### F002: Server Creation & Management
 - Full backend API (CRUD for servers, invites, members)
 - Database schema (servers, members, roles, member_roles, invites, categories, channels)
@@ -239,7 +248,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ```
 F001a (Auth Backend) ✅
-├── F001b (Auth Frontend)
+├── F001b (Auth Frontend) ✅
 ├── F002 (Servers) ✅ ─┬── F003 (Channels) ── F004 (Messages) ─┬── F009 (Files)
 │                      │                                        ├── F010 (Search)
 │                      │                                        ├── F011 (Threads)

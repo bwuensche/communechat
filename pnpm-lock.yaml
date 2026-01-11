@@ -72,6 +72,9 @@ importers:
       '@commune/types':
         specifier: workspace:*
         version: link:../../packages/types
+      '@commune/utils':
+        specifier: workspace:*
+        version: link:../../packages/utils
       livekit-client:
         specifier: ^2.0.0
         version: 2.16.1(@types/dom-mediacapture-record@1.0.22)
