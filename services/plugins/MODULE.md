@@ -131,7 +131,7 @@ async function routeEvent(event: PluginEvent) {
 
 ```bash
 PORT=3003
-DATABASE_URL=postgres://commune:commune@localhost:5432/commune
+DATABASE_URL=postgres://commune:commune@localhost:5433/commune
 REDIS_URL=redis://localhost:6379
 ```
 

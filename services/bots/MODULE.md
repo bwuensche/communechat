@@ -157,7 +157,7 @@ async function getContext(botId: string, channelId: string): Promise<BotContext>
 
 ```bash
 PORT=3004
-DATABASE_URL=postgres://commune:commune@localhost:5432/commune
+DATABASE_URL=postgres://commune:commune@localhost:5433/commune
 REDIS_URL=redis://localhost:6379
 OPENAI_API_KEY=sk-...
 ANTHROPIC_API_KEY=sk-ant-...

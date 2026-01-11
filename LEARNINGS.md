@@ -54,7 +54,7 @@ Solutions to problems encountered during development. **Read this before debuggi
 
 ### Local Development
 - Docker must be running for database/Redis
-- Port 5432 (Postgres), 6379 (Redis), 7880 (LiveKit)
+- Port 5433 (Postgres), 6379 (Redis), 7880 (LiveKit)
 - `.env.local` must exist even if empty
 
 ### CI/CD
