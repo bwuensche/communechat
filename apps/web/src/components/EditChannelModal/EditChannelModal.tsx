@@ -1,0 +1,188 @@
+// Edit channel modal component
+
+import { useState, useEffect } from 'react';
+import type { Channel } from '@commune/types';
+import { useChannelStore } from '../../stores/channels';
+import styles from './EditChannelModal.module.css';
+
+interface EditChannelModalProps {
+  isOpen: boolean;
+  channel: Channel | null;
+  onClose: () => void;
+}
+
+export function EditChannelModal({
+  isOpen,
+  channel,
+  onClose,
+}: EditChannelModalProps) {
+  const [name, setName] = useState('');
+  const [topic, setTopic] = useState('');
+  const [categoryId, setCategoryId] = useState<string | null>(null);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+
+  const { categories, updateChannel, deleteChannel, loading, error, clearError } =
+    useChannelStore();
+
+  useEffect(() => {
+    if (channel) {
+      setName(channel.name);
+      setTopic(channel.topic || '');
+      setCategoryId(channel.categoryId);
+    }
+  }, [channel]);
+
+  if (!isOpen || !channel) return null;
+
+  const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value.toLowerCase().replace(/\s+/g, '-');
+    setName(value);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await updateChannel(channel.id, {
+        name,
+        topic: topic || null,
+        categoryId,
+      });
+      handleClose();
+    } catch (err) {
+      // Error handled by store
+    }
+  };
+
+  const handleDelete = async () => {
+    try {
+      await deleteChannel(channel.id);
+      handleClose();
+    } catch (err) {
+      // Error handled by store
+    }
+  };
+
+  const handleClose = () => {
+    setShowDeleteConfirm(false);
+    clearError();
+    onClose();
+  };
+
+  return (
+    <div className={styles.overlay} onClick={handleClose}>
+      <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
+        {showDeleteConfirm ? (
+          <>
+            <h2 className={styles.title}>Delete Channel</h2>
+            <p className={styles.deleteWarning}>
+              Are you sure you want to delete <strong>#{channel.name}</strong>?
+              This action cannot be undone.
+            </p>
+
+            {error && <p className={styles.error}>{error}</p>}
+
+            <div className={styles.actions}>
+              <button
+                type="button"
+                onClick={() => setShowDeleteConfirm(false)}
+                className={styles.cancelButton}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleDelete}
+                disabled={loading}
+                className={styles.deleteButton}
+              >
+                {loading ? 'Deleting...' : 'Delete Channel'}
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <h2 className={styles.title}>Edit Channel</h2>
+
+            <form onSubmit={handleSubmit}>
+              {/* Channel Name */}
+              <label className={styles.label}>
+                <span className={styles.labelText}>Channel Name</span>
+                <div className={styles.nameInput}>
+                  <span className={styles.namePrefix}>#</span>
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={handleNameChange}
+                    placeholder="channel-name"
+                    maxLength={64}
+                    pattern="[a-z0-9-]+"
+                    required
+                    className={styles.input}
+                  />
+                </div>
+              </label>
+
+              {/* Category */}
+              <label className={styles.label}>
+                <span className={styles.labelText}>Category</span>
+                <select
+                  value={categoryId || ''}
+                  onChange={(e) => setCategoryId(e.target.value || null)}
+                  className={styles.select}
+                >
+                  <option value="">No category</option>
+                  {categories.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              {/* Topic */}
+              <label className={styles.label}>
+                <span className={styles.labelText}>Topic</span>
+                <textarea
+                  value={topic}
+                  onChange={(e) => setTopic(e.target.value)}
+                  placeholder="What's this channel about?"
+                  maxLength={1024}
+                  className={styles.textarea}
+                  rows={3}
+                />
+              </label>
+
+              {error && <p className={styles.error}>{error}</p>}
+
+              <div className={styles.actionsRow}>
+                <button
+                  type="button"
+                  onClick={() => setShowDeleteConfirm(true)}
+                  className={styles.deleteTextButton}
+                >
+                  Delete Channel
+                </button>
+                <div className={styles.actions}>
+                  <button
+                    type="button"
+                    onClick={handleClose}
+                    className={styles.cancelButton}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={loading || !name.trim()}
+                    className={styles.submitButton}
+                  >
+                    {loading ? 'Saving...' : 'Save Changes'}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

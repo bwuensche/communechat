@@ -68,18 +68,18 @@ Prioritized work queue for Commune. Features are specified before implementation
 ---
 
 ### F003: Channel System (Text)
-**Status**: 📋 Ready | **Size**: M | **Dependencies**: F002
+**Status**: ✅ Done | **Size**: M | **Dependencies**: F002
 
 **What**: Servers have categories and text channels for organized communication.
 
 **Acceptance Criteria**:
-- [ ] Servers have a default "General" category and "general" channel
-- [ ] Admins can create/edit/delete categories
-- [ ] Admins can create/edit/delete text channels within categories
-- [ ] Channels have name, description, and position
-- [ ] Channel names are unique within a category
+- [x] Servers have a default "General" category and "general" channel
+- [x] Admins can create/edit/delete categories
+- [x] Admins can create/edit/delete text channels within categories
+- [x] Channels have name, description, and position
+- [x] Channel names are unique within a category
 
-**Technical Notes**: See [docs/features/f003-channel-system.md](docs/features/f003-channel-system.md)
+**Technical Notes**: See [docs/features/f003-channel-system.md](docs/features/f003-channel-system.md). Channel-level permission overrides deferred to F005.
 
 ---
 
@@ -240,6 +240,16 @@ Prioritized work queue for Commune. Features are specified before implementation
 - S3 icon upload support
 - Soft delete with 30-day cleanup job
 
+### F003: Channel System (Text)
+- Full backend API (CRUD for channels and categories)
+- Category/channel service with permission checks (MANAGE_CHANNELS)
+- Unique channel names within category enforcement
+- 500 channels / 50 categories limits per server
+- Position-based ordering for drag-drop reordering
+- Frontend components (ChannelList, CreateCategoryModal, CreateChannelModal, EditChannelModal)
+- Zustand channel store with grouped channels/categories
+- Channel-level permission overrides deferred to F005
+
 </details>
 
 ---
@@ -249,7 +259,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 ```
 F001a (Auth Backend) ✅
 ├── F001b (Auth Frontend) ✅
-├── F002 (Servers) ✅ ─┬── F003 (Channels) ── F004 (Messages) ─┬── F009 (Files)
+├── F002 (Servers) ✅ ─┬── F003 (Channels) ✅ ── F004 (Messages) ─┬── F009 (Files)
 │                      │                                        ├── F010 (Search)
 │                      │                                        ├── F011 (Threads)
 │                      │                                        ├── F012 (Reactions)

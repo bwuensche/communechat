@@ -157,8 +157,8 @@ CREATE UNIQUE INDEX idx_channels_unique_name_uncategorized
 - **Requires**: F002 (Servers)
 - **Blocks**: F004 (Messaging), F006 (Voice)
 
-## Open Questions
+## Open Questions (Resolved)
 
-- [ ] Should we support channel-level permission overrides in MVP?
-- [ ] Max channels per server? (Suggested: 500)
-- [ ] Max categories per server? (Suggested: 50)
+- [x] Should we support channel-level permission overrides in MVP? **Decision: Deferred to F005 (Roles & Permissions)**
+- [x] Max channels per server? **Decision: 500 channels**
+- [x] Max categories per server? **Decision: 50 categories**

@@ -2,21 +2,67 @@
 
 import { useState, useEffect } from 'react';
 import { Routes, Route } from 'react-router-dom';
+import type { Channel } from '@commune/types';
+import { Permissions } from '@commune/types';
 import { ServerList } from './components/ServerList';
 import { CreateServerModal } from './components/CreateServerModal';
 import { InviteModal } from './components/InviteModal';
 import { ServerSettings } from './components/ServerSettings';
+import { ChannelList } from './components/ChannelList';
+import { CreateCategoryModal } from './components/CreateCategoryModal';
+import { CreateChannelModal } from './components/CreateChannelModal';
+import { EditChannelModal } from './components/EditChannelModal';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { useServerStore } from './stores/servers';
+import { useChannelStore } from './stores/channels';
 import { useAuthStore } from './stores/auth';
 import styles from './App.module.css';
 
 function ServerView() {
   const { currentServer, currentServerDetails } = useServerStore();
+  const { currentChannel, fetchChannels } = useChannelStore();
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [showCreateCategoryModal, setShowCreateCategoryModal] = useState(false);
+  const [showCreateChannelModal, setShowCreateChannelModal] = useState(false);
+  const [showEditChannelModal, setShowEditChannelModal] = useState(false);
+  const [createChannelCategoryId, setCreateChannelCategoryId] = useState<string | undefined>();
+  const [editingChannel, setEditingChannel] = useState<Channel | null>(null);
+
+  // Fetch channels when server changes
+  useEffect(() => {
+    if (currentServer) {
+      fetchChannels(currentServer.id);
+    }
+  }, [currentServer, fetchChannels]);
+
+  // Check if user can manage channels
+  const canManageChannels = (() => {
+    if (!currentServerDetails) return false;
+    const roles = currentServerDetails.roles.filter((role) =>
+      currentServerDetails.member.roleIds.includes(role.id) || role.isDefault
+    );
+    let permissions = 0n;
+    for (const role of roles) {
+      permissions |= role.permissions;
+    }
+    return (
+      (permissions & Permissions.ADMINISTRATOR) !== 0n ||
+      (permissions & Permissions.MANAGE_CHANNELS) !== 0n
+    );
+  })();
+
+  const handleCreateChannel = (categoryId?: string) => {
+    setCreateChannelCategoryId(categoryId);
+    setShowCreateChannelModal(true);
+  };
+
+  const handleEditChannel = (channel: Channel) => {
+    setEditingChannel(channel);
+    setShowEditChannelModal(true);
+  };
 
   if (!currentServer) {
     return (
@@ -55,19 +101,18 @@ function ServerView() {
       <div className={styles.serverContent}>
         <aside className={styles.channelSidebar}>
           <h3 className={styles.channelsTitle}>Channels</h3>
-          {currentServerDetails?.channels.map((channel) => (
-            <div key={channel.id} className={styles.channelItem}>
-              <span className={styles.channelIcon}>
-                {channel.type === 'text' ? '#' : '🔊'}
-              </span>
-              <span className={styles.channelName}>{channel.name}</span>
-            </div>
-          ))}
+          <ChannelList
+            serverId={currentServer.id}
+            canManageChannels={canManageChannels}
+            onCreateChannel={handleCreateChannel}
+            onCreateCategory={() => setShowCreateCategoryModal(true)}
+            onEditChannel={handleEditChannel}
+          />
         </aside>
 
         <main className={styles.chatArea}>
           <div className={styles.welcomeMessage}>
-            <h2>Welcome to #{currentServerDetails?.channels[0]?.name || 'general'}</h2>
+            <h2>Welcome to #{currentChannel?.name || 'general'}</h2>
             <p>This is the start of the channel. Start typing to send a message.</p>
           </div>
         </main>
@@ -83,6 +128,31 @@ function ServerView() {
       <ServerSettings
         isOpen={showSettingsModal}
         onClose={() => setShowSettingsModal(false)}
+      />
+
+      <CreateCategoryModal
+        isOpen={showCreateCategoryModal}
+        serverId={currentServer.id}
+        onClose={() => setShowCreateCategoryModal(false)}
+      />
+
+      <CreateChannelModal
+        isOpen={showCreateChannelModal}
+        serverId={currentServer.id}
+        defaultCategoryId={createChannelCategoryId}
+        onClose={() => {
+          setShowCreateChannelModal(false);
+          setCreateChannelCategoryId(undefined);
+        }}
+      />
+
+      <EditChannelModal
+        isOpen={showEditChannelModal}
+        channel={editingChannel}
+        onClose={() => {
+          setShowEditChannelModal(false);
+          setEditingChannel(null);
+        }}
       />
     </div>
   );

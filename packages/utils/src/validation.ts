@@ -68,6 +68,71 @@ export const createInviteSchema = z.object({
     .optional(),
 });
 
+// Category schemas
+export const createCategorySchema = z.object({
+  name: z
+    .string()
+    .min(1, 'Category name is required')
+    .max(64, 'Category name must be at most 64 characters')
+    .trim(),
+  position: z.number().int().min(0).optional(),
+});
+
+export const updateCategorySchema = z.object({
+  name: z
+    .string()
+    .min(1, 'Category name is required')
+    .max(64, 'Category name must be at most 64 characters')
+    .trim()
+    .optional(),
+  position: z.number().int().min(0).optional(),
+});
+
+// Channel name regex: lowercase letters, numbers, and hyphens only
+const channelNameRegex = /^[a-z0-9-]+$/;
+
+export const createChannelSchema = z.object({
+  name: z
+    .string()
+    .min(1, 'Channel name is required')
+    .max(64, 'Channel name must be at most 64 characters')
+    .regex(
+      channelNameRegex,
+      'Channel name can only contain lowercase letters, numbers, and hyphens'
+    )
+    .transform((val) => val.toLowerCase().replace(/\s+/g, '-')),
+  type: z.enum(['text', 'voice']),
+  categoryId: z.string().uuid().optional().nullable(),
+  topic: z.string().max(1024, 'Topic must be at most 1024 characters').optional(),
+  position: z.number().int().min(0).optional(),
+});
+
+export const updateChannelSchema = z.object({
+  name: z
+    .string()
+    .min(1, 'Channel name is required')
+    .max(64, 'Channel name must be at most 64 characters')
+    .regex(
+      channelNameRegex,
+      'Channel name can only contain lowercase letters, numbers, and hyphens'
+    )
+    .transform((val) => val.toLowerCase().replace(/\s+/g, '-'))
+    .optional(),
+  topic: z.string().max(1024, 'Topic must be at most 1024 characters').nullable().optional(),
+  categoryId: z.string().uuid().nullable().optional(),
+  position: z.number().int().min(0).optional(),
+});
+
+export const reorderChannelsSchema = z.object({
+  channels: z.array(
+    z.object({
+      id: z.string().uuid(),
+      position: z.number().int().min(0),
+      categoryId: z.string().uuid().nullable().optional(),
+    })
+  ),
+});
+
 // Type exports
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
@@ -78,6 +143,12 @@ export type ResendVerificationInput = z.infer<typeof resendVerificationSchema>;
 export type CreateServerInput = z.infer<typeof createServerSchema>;
 export type UpdateServerInput = z.infer<typeof updateServerSchema>;
 export type CreateInviteInput = z.infer<typeof createInviteSchema>;
+
+export type CreateCategoryInput = z.infer<typeof createCategorySchema>;
+export type UpdateCategoryInput = z.infer<typeof updateCategorySchema>;
+export type CreateChannelInput = z.infer<typeof createChannelSchema>;
+export type UpdateChannelInput = z.infer<typeof updateChannelSchema>;
+export type ReorderChannelsInput = z.infer<typeof reorderChannelsSchema>;
 
 // Re-export zod for consumers
 export { z };

@@ -46,6 +46,7 @@ export interface Category {
   serverId: string;
   name: string;
   position: number;
+  createdAt: Date;
 }
 
 export interface Channel {

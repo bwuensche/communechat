@@ -160,34 +160,50 @@ export const invites = pgTable(
 export type InviteRecord = typeof invites.$inferSelect;
 export type NewInvite = typeof invites.$inferInsert;
 
-// Categories table (minimal for F002)
-export const categories = pgTable('categories', {
-  id: uuid('id').defaultRandom().primaryKey(),
-  serverId: uuid('server_id')
-    .notNull()
-    .references(() => servers.id, { onDelete: 'cascade' }),
-  name: varchar('name', { length: 64 }).notNull(),
-  position: integer('position').notNull().default(0),
-});
+// Categories table
+export const categories = pgTable(
+  'categories',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    serverId: uuid('server_id')
+      .notNull()
+      .references(() => servers.id, { onDelete: 'cascade' }),
+    name: varchar('name', { length: 64 }).notNull(),
+    position: integer('position').notNull().default(0),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    serverIdx: index('idx_categories_server').on(table.serverId),
+  })
+);
 
 export type CategoryRecord = typeof categories.$inferSelect;
 export type NewCategory = typeof categories.$inferInsert;
 
-// Channels table (minimal for F002)
-export const channels = pgTable('channels', {
-  id: uuid('id').defaultRandom().primaryKey(),
-  serverId: uuid('server_id')
-    .notNull()
-    .references(() => servers.id, { onDelete: 'cascade' }),
-  categoryId: uuid('category_id').references(() => categories.id, {
-    onDelete: 'set null',
-  }),
-  name: varchar('name', { length: 64 }).notNull(),
-  type: varchar('type', { length: 10 }).notNull(),
-  topic: text('topic'),
-  position: integer('position').notNull().default(0),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-});
+// Channels table
+export const channels = pgTable(
+  'channels',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    serverId: uuid('server_id')
+      .notNull()
+      .references(() => servers.id, { onDelete: 'cascade' }),
+    categoryId: uuid('category_id').references(() => categories.id, {
+      onDelete: 'set null',
+    }),
+    name: varchar('name', { length: 64 }).notNull(),
+    type: varchar('type', { length: 10 }).notNull(),
+    topic: text('topic'),
+    position: integer('position').notNull().default(0),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    serverIdx: index('idx_channels_server').on(table.serverId),
+    categoryIdx: index('idx_channels_category').on(table.categoryId),
+    // Note: Unique constraint on (server_id, category_id, name) is enforced in service layer
+    // because Drizzle doesn't support partial indexes for NULL category_id handling
+  })
+);
 
 export type ChannelRecord = typeof channels.$inferSelect;
 export type NewChannel = typeof channels.$inferInsert;

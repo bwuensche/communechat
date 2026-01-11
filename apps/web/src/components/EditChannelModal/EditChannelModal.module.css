@@ -1,0 +1,249 @@
+/* Edit channel modal styles */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: var(--z-modal);
+  animation: fadeIn var(--duration-fast) var(--ease-smooth);
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.modal {
+  background-color: var(--color-bg-surface);
+  border-radius: var(--radius-lg);
+  padding: var(--space-6);
+  width: 100%;
+  max-width: 480px;
+  box-shadow: var(--shadow-xl);
+  animation: slideUp var(--duration-normal) var(--ease-smooth);
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: var(--font-bold);
+  color: var(--color-text-primary);
+  margin: 0 0 var(--space-5);
+}
+
+/* Labels */
+.label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.labelText {
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: var(--font-semibold);
+  color: var(--color-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* Name input with prefix */
+.nameInput {
+  display: flex;
+  align-items: center;
+  background-color: var(--color-bg-tertiary);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-default);
+  overflow: hidden;
+  transition: border-color var(--duration-fast) var(--ease-smooth);
+}
+
+.nameInput:focus-within {
+  border-color: var(--color-primary-500);
+}
+
+.namePrefix {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 100%;
+  color: var(--color-text-muted);
+  font-size: var(--text-lg);
+  background-color: var(--color-bg-base);
+}
+
+.nameInput .input {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+
+.nameInput .input:focus {
+  outline: none;
+}
+
+/* Standard inputs */
+.input,
+.select,
+.textarea {
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  color: var(--color-text-primary);
+  background-color: var(--color-bg-tertiary);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-default);
+  padding: var(--space-3);
+  width: 100%;
+  transition: border-color var(--duration-fast) var(--ease-smooth);
+}
+
+.input:focus,
+.select:focus,
+.textarea:focus {
+  outline: none;
+  border-color: var(--color-primary-500);
+}
+
+.input::placeholder,
+.textarea::placeholder {
+  color: var(--color-text-muted);
+}
+
+.select {
+  cursor: pointer;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='%23888'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right var(--space-2) center;
+  padding-right: var(--space-8);
+}
+
+.textarea {
+  resize: vertical;
+  min-height: 80px;
+}
+
+.error {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-danger-400);
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3);
+  background-color: var(--color-danger-900);
+  border-radius: var(--radius-default);
+}
+
+/* Delete confirmation */
+.deleteWarning {
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  color: var(--color-text-secondary);
+  margin: 0 0 var(--space-6);
+  line-height: 1.5;
+}
+
+.deleteWarning strong {
+  color: var(--color-text-primary);
+}
+
+/* Actions */
+.actionsRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: var(--space-6);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.cancelButton,
+.submitButton,
+.deleteButton {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius-default);
+  border: none;
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-smooth);
+}
+
+.cancelButton {
+  color: var(--color-text-secondary);
+  background: none;
+}
+
+.cancelButton:hover {
+  color: var(--color-text-primary);
+  text-decoration: underline;
+}
+
+.submitButton {
+  color: var(--color-text-inverse);
+  background-color: var(--color-primary-500);
+}
+
+.submitButton:hover:not(:disabled) {
+  background-color: var(--color-primary-600);
+}
+
+.submitButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.deleteTextButton {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-danger-400);
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  transition: color var(--duration-fast) var(--ease-smooth);
+}
+
+.deleteTextButton:hover {
+  color: var(--color-danger-300);
+  text-decoration: underline;
+}
+
+.deleteButton {
+  color: var(--color-text-inverse);
+  background-color: var(--color-danger-500);
+}
+
+.deleteButton:hover:not(:disabled) {
+  background-color: var(--color-danger-600);
+}
+
+.deleteButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

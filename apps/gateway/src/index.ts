@@ -8,6 +8,7 @@ import { logger } from 'hono/logger';
 import { authRoutes } from './routes/auth-routes';
 import { serverRoutes } from './routes/server-routes';
 import { inviteRoutes } from './routes/invite-routes';
+import { channelRoutes } from './routes/channel-routes';
 import { cleanupDeletedServers } from './jobs/cleanup-deleted-servers';
 
 const app = new Hono();
@@ -31,8 +32,10 @@ app.route('/api/v1/servers', serverRoutes);
 // Invite routes
 app.route('/api/v1/invites', inviteRoutes);
 
+// Channel routes (mounted at root to support mixed paths)
+app.route('/api/v1', channelRoutes);
+
 // TODO: Add more routes
-// - /api/v1/channels/*
 // - /api/v1/messages/*
 
 const port = process.env.PORT || 3000;
