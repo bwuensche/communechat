@@ -75,3 +75,50 @@ docker-compose up -d              # Start PostgreSQL + Redis + LiveKit
 | services/media | Rust | LiveKit integration, voice/screen |
 | services/plugins | TypeScript | Plugin sandbox runtime |
 | services/bots | TypeScript | Bot framework, LLM connectors |
+| packages/design-system | TypeScript/CSS | Design tokens, themes, styles |
+
+## Frontend Development Rules (MANDATORY)
+
+### Design System Usage
+
+All frontend work in `apps/web` MUST follow these rules:
+
+1. **Use the `/frontend-design` skill** before creating any new UI components
+2. **Import from `@commune/design-system`** - never hardcode colors, spacing, or typography
+3. **Use CSS custom properties** - `var(--color-*)`, `var(--space-*)`, `var(--font-*)`
+4. **Reference documentation** - see `packages/design-system/DESIGN_SYSTEM.md`
+
+### Required Imports
+
+```typescript
+// At app entry point
+import '@commune/design-system/css/tokens.css';
+import '@commune/design-system/css/reset.css';
+import '@commune/design-system/css/base.css';
+
+// In components - use CSS variables
+style={{ color: 'var(--color-text-primary)' }}
+style={{ padding: 'var(--space-4)' }}
+style={{ fontFamily: 'var(--font-body)' }}
+```
+
+### Forbidden Patterns
+
+| Pattern | Status | Use Instead |
+|---------|--------|-------------|
+| Hardcoded colors (`#1cadb3`) | BANNED | `var(--color-primary-500)` |
+| Generic fonts (Inter, Arial, Roboto) | BANNED | `var(--font-display)` or `var(--font-body)` |
+| Hardcoded spacing (`16px`, `1rem`) | BANNED | `var(--space-4)` |
+| Purple gradients on white | BANNED | Follow design system palette |
+| System fonts (`-apple-system`) | BANNED | Use designated font families |
+
+### Design System Tokens
+
+| Category | CSS Variable Pattern | Example |
+|----------|---------------------|---------|
+| Colors | `var(--color-*)` | `var(--color-bg-base)`, `var(--color-text-primary)` |
+| Typography | `var(--font-*)`, `var(--text-*)` | `var(--font-display)`, `var(--text-lg)` |
+| Spacing | `var(--space-*)` | `var(--space-4)`, `var(--space-8)` |
+| Borders | `var(--radius-*)` | `var(--radius-default)`, `var(--radius-lg)` |
+| Shadows | `var(--shadow-*)` | `var(--shadow-md)`, `var(--shadow-lg)` |
+| Motion | `var(--duration-*)`, `var(--ease-*)` | `var(--duration-fast)`, `var(--ease-smooth)` |

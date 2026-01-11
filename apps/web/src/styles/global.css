@@ -1,0 +1,40 @@
+/**
+ * Commune Web App - Global Styles
+ *
+ * This file imports the design system and sets up global styles.
+ * Import this file at the app entry point (main.tsx or App.tsx).
+ */
+
+/* Design system tokens and base styles */
+@import '@commune/design-system/css/tokens.css';
+@import '@commune/design-system/css/reset.css';
+@import '@commune/design-system/css/base.css';
+
+/* Font imports */
+/* Satoshi and General Sans from Fontshare */
+@import url('https://api.fontshare.com/v2/css?f[]=satoshi@400,500,600,700,900&f[]=general-sans@400,500,600,700&display=swap');
+/* JetBrains Mono from Google Fonts */
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+/* App-specific global styles */
+#root {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Smooth scrolling for the whole page */
+html {
+  scroll-behavior: smooth;
+}
+
+/* Focus styles for accessibility */
+:focus-visible {
+  outline: 2px solid var(--color-interactive-default);
+  outline-offset: 2px;
+}
+
+/* Remove focus outline for mouse users */
+:focus:not(:focus-visible) {
+  outline: none;
+}

@@ -39,3 +39,49 @@ Interpret creatively and make unexpected choices that feel genuinely designed fo
 **IMPORTANT**: Match implementation complexity to the aesthetic vision. Maximalist designs need elaborate code with extensive animations and effects. Minimalist or refined designs need restraint, precision, and careful attention to spacing, typography, and subtle details. Elegance comes from executing the vision well.
 
 Remember: Claude is capable of extraordinary creative work. Don't hold back, show what can truly be created when thinking outside the box and committing fully to a distinctive vision.
+
+## Commune Design System Integration
+
+When working on the Commune codebase (`apps/web`), you MUST use the design system:
+
+### Required: Use Design Tokens
+
+```typescript
+// Import CSS at app entry point
+import '@commune/design-system/css/tokens.css';
+import '@commune/design-system/css/reset.css';
+import '@commune/design-system/css/base.css';
+
+// Use CSS custom properties in all styling
+var(--color-bg-base)           // Backgrounds
+var(--color-text-primary)      // Text
+var(--color-interactive-default) // Buttons, links
+var(--space-4)                 // Spacing
+var(--font-display)            // Headings
+var(--font-body)               // Body text
+```
+
+### Designated Fonts (MANDATORY)
+
+- **Display**: Satoshi - for headings, emphasis, distinctive UI elements
+- **Body**: General Sans - for body text, UI labels, buttons
+- **Mono**: JetBrains Mono - for code blocks, technical content
+
+**DO NOT USE**: Inter, Roboto, Arial, system fonts, or any generic fonts.
+
+### Color Palette
+
+The design system uses:
+- **Dark theme (default)**: Warm neutral grays with `#0f0e0d` as base
+- **Primary accent**: Distinctive teal (`#1cadb3`) - NOT purple, NOT generic blue
+- **Semantic colors**: Success (green), Warning (amber), Error (red), Info (blue)
+
+### Documentation Reference
+
+See `packages/design-system/DESIGN_SYSTEM.md` for complete token documentation including:
+- All color primitives and semantic colors
+- Typography scale and text styles
+- Spacing scale (4px base unit)
+- Border radii and shadows
+- Motion/animation tokens
+- Theme switching utilities

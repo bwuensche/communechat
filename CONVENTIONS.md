@@ -192,6 +192,83 @@ const channels = {
 };
 ```
 
+## Frontend Styling
+
+### Design System (Required)
+
+All frontend styling MUST use the `@commune/design-system` package:
+
+```typescript
+// Import CSS at app root
+import '@commune/design-system/css/tokens.css';
+import '@commune/design-system/css/reset.css';
+import '@commune/design-system/css/base.css';
+
+// Use TypeScript tokens in components
+import { colorPrimitives, spacing, fontFamilies } from '@commune/design-system/tokens';
+```
+
+### Styling Rules
+
+| Pattern | Status | Alternative |
+|---------|--------|-------------|
+| Hardcoded colors | BANNED | Use `var(--color-*)` tokens |
+| Hardcoded spacing | BANNED | Use `var(--space-*)` tokens |
+| Generic fonts (Inter, Arial) | BANNED | Use `var(--font-display)` or `var(--font-body)` |
+| Inline styles (for complex styling) | AVOID | Use CSS modules with tokens |
+| `!important` | BANNED | Fix specificity properly |
+
+### Component File Structure
+
+```
+src/components/
+├── ComponentName/
+│   ├── ComponentName.tsx           # Component logic
+│   ├── ComponentName.module.css    # Scoped styles (uses design tokens)
+│   ├── ComponentName.test.tsx      # Tests
+│   └── index.ts                    # Re-export
+```
+
+### CSS Module Example
+
+```css
+/* Button.module.css */
+.button {
+  padding: var(--space-2) var(--space-4);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
+  color: var(--color-text-inverse);
+  background-color: var(--color-interactive-default);
+  border-radius: var(--radius-default);
+  transition: background-color var(--duration-fast) var(--ease-smooth);
+}
+
+.button:hover {
+  background-color: var(--color-interactive-hover);
+}
+```
+
+### Theme Support
+
+The design system supports dark (default) and light themes:
+
+```typescript
+import { setTheme, toggleTheme } from '@commune/design-system/themes';
+
+// Set specific theme
+setTheme('light');
+
+// Toggle between themes
+toggleTheme();
+```
+
+Or via HTML attribute:
+
+```html
+<html data-theme="light">
+```
+
 ## Documentation Triggers
 
 Update these docs when making changes:
