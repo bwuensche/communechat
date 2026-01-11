@@ -84,9 +84,14 @@ Prioritized work queue for Commune. Features are specified before implementation
 ---
 
 ### F004: Real-time Messaging
-**Status**: 📋 Ready | **Size**: L | **Dependencies**: F003
+**Status**: 🚧 In Progress | **Size**: L | **Dependencies**: F003
 
 **What**: Users can send and receive messages in text channels in real-time.
+
+**Split into subfeatures**:
+- **F004a**: Backend (DB schema, REST API, service layer) - 🚧 In Progress
+- **F004b**: WebSocket + Real-time (WS handlers, Redis pub/sub, typing indicators)
+- **F004c**: Frontend UI (Messages store, components, markdown rendering)
 
 **Acceptance Criteria**:
 - [ ] Users can send text messages to channels they have access to
@@ -95,6 +100,8 @@ Prioritized work queue for Commune. Features are specified before implementation
 - [ ] Messages show author, timestamp, and edit status
 - [ ] Users can edit and delete their own messages
 - [ ] Message history loads on channel join (with pagination)
+- [ ] Typing indicators show when users are composing
+- [ ] @username and @everyone mentions supported
 
 **Technical Notes**: See [docs/features/f004-realtime-messaging.md](docs/features/f004-realtime-messaging.md)
 

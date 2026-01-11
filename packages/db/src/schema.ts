@@ -207,3 +207,32 @@ export const channels = pgTable(
 
 export type ChannelRecord = typeof channels.$inferSelect;
 export type NewChannel = typeof channels.$inferInsert;
+
+// Messages table (F004)
+export const messages = pgTable(
+  'messages',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    channelId: uuid('channel_id')
+      .notNull()
+      .references(() => channels.id, { onDelete: 'cascade' }),
+    authorId: uuid('author_id')
+      .notNull()
+      .references(() => users.id),
+    content: text('content').notNull(),
+    editedAt: timestamp('edited_at'),
+    deletedAt: timestamp('deleted_at'), // Soft delete
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    channelIdx: index('idx_messages_channel').on(table.channelId),
+    channelCreatedIdx: index('idx_messages_channel_created').on(
+      table.channelId,
+      table.createdAt
+    ),
+    authorIdx: index('idx_messages_author').on(table.authorId),
+  })
+);
+
+export type MessageRecord = typeof messages.$inferSelect;
+export type NewMessage = typeof messages.$inferInsert;

@@ -133,6 +133,27 @@ export const reorderChannelsSchema = z.object({
   ),
 });
 
+// Message schemas (F004)
+export const createMessageSchema = z.object({
+  content: z
+    .string()
+    .min(1, 'Message cannot be empty')
+    .max(2000, 'Message must be at most 2000 characters'),
+});
+
+export const updateMessageSchema = z.object({
+  content: z
+    .string()
+    .min(1, 'Message cannot be empty')
+    .max(2000, 'Message must be at most 2000 characters'),
+});
+
+export const getMessagesQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  before: z.string().uuid().optional(),
+  after: z.string().uuid().optional(),
+});
+
 // Type exports
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
@@ -149,6 +170,10 @@ export type UpdateCategoryInput = z.infer<typeof updateCategorySchema>;
 export type CreateChannelInput = z.infer<typeof createChannelSchema>;
 export type UpdateChannelInput = z.infer<typeof updateChannelSchema>;
 export type ReorderChannelsInput = z.infer<typeof reorderChannelsSchema>;
+
+export type CreateMessageInput = z.infer<typeof createMessageSchema>;
+export type UpdateMessageInput = z.infer<typeof updateMessageSchema>;
+export type GetMessagesQueryInput = z.infer<typeof getMessagesQuerySchema>;
 
 // Re-export zod for consumers
 export { z };
