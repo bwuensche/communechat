@@ -6,7 +6,7 @@ import * as schema from './schema';
 
 const connectionString =
   process.env.DATABASE_URL ||
-  'postgresql://commune:commune@127.0.0.1:5432/commune';
+  'postgresql://commune:commune@127.0.0.1:5433/commune';
 
 // Create postgres.js client
 const queryClient = postgres(connectionString);

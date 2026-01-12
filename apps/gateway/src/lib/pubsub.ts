@@ -1,6 +1,6 @@
 // Redis pub/sub wrapper for message broadcasting (F004b)
 
-import { getRedis, Redis } from '@commune/utils';
+import { getRedis, Redis } from '@commune/utils/redis';
 
 // Types for message events
 export interface MessageNewEvent {

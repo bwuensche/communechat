@@ -1,7 +1,7 @@
 // Typing indicator service using Redis (F004b)
 // Uses a sorted set with timestamps to track who is typing
 
-import { getRedis } from '@commune/utils';
+import { getRedis } from '@commune/utils/redis';
 
 const TYPING_TIMEOUT_MS = 10000; // 10 seconds
 

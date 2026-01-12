@@ -1,7 +1,7 @@
 // Presence service for user online/idle/dnd/offline status (F008)
 
 import { db, users, members } from '@commune/db';
-import { getRedis } from '@commune/utils';
+import { getRedis } from '@commune/utils/redis';
 import { eq, inArray } from 'drizzle-orm';
 import type { PresenceStatus, PresenceData, PresenceActivity } from '@commune/types';
 

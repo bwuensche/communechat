@@ -3,7 +3,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import * as presenceService from './presence-service';
 import { db } from '@commune/db';
-import { getRedis } from '@commune/utils';
+import { getRedis } from '@commune/utils/redis';
 
 // Mock the database
 vi.mock('@commune/db', () => ({

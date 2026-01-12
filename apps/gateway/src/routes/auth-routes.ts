@@ -34,19 +34,30 @@ function getClientIp(c: { req: { header: (name: string) => string | undefined } 
 
 // POST /api/v1/auth/register
 authRoutes.post('/register', zValidator('json', registerSchema), async (c) => {
-  const { email, username, password } = c.req.valid('json');
+  try {
+    const { email, username, password } = c.req.valid('json');
 
-  const result = await registerUser(email, username, password);
+    const result = await registerUser(email, username, password);
 
-  if (!result.ok) {
-    const { code, message } = result.error;
-    if (code === 'EMAIL_EXISTS' || code === 'USERNAME_EXISTS') {
+    if (!result.ok) {
+      const { code, message } = result.error;
+      if (code === 'EMAIL_EXISTS' || code === 'USERNAME_EXISTS') {
+        return c.json({ code, message }, 400);
+      }
       return c.json({ code, message }, 400);
     }
-    return c.json({ code, message }, 400);
-  }
 
-  return c.json(result.value, 201);
+    return c.json(result.value, 201);
+  } catch (error) {
+    console.error('Registration error:', error);
+    return c.json(
+      {
+        code: 'REGISTRATION_ERROR',
+        message: error instanceof Error ? error.message : 'Registration failed',
+      },
+      500
+    );
+  }
 });
 
 // POST /api/v1/auth/verify-email

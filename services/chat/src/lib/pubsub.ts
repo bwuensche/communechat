@@ -1,7 +1,7 @@
 // Redis pub/sub publishing utilities for Chat Service
 // Chat Service publishes events; Gateway subscribes and broadcasts
 
-import { getRedis } from '@commune/utils';
+import { getRedis } from '@commune/utils/redis';
 
 // Types for message events (from Gateway)
 export interface MessageNewEvent {

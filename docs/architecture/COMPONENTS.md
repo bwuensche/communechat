@@ -10,12 +10,12 @@ Public interfaces for each component. Implementation MUST match these contracts.
 // Base URL: /api/v1
 
 // Auth
-POST   /auth/register             → { user: User, tokens: TokenPair }
+POST   /auth/register             → { message: string }
 POST   /auth/login                → { user: User, tokens: TokenPair }
 POST   /auth/refresh              → { tokens: TokenPair }
 POST   /auth/logout               → { success: boolean }
 POST   /auth/verify-email         → { user: User, tokens: TokenPair }
-POST   /auth/resend-verification  → { success: boolean }
+POST   /auth/resend-verification  → { message: string }
 
 // Servers
 GET    /servers                   → Server[]
@@ -108,6 +108,19 @@ interface ServerToClientEvents {
 
 ## Web App (apps/web) {#web}
 
+### Frontend Routes
+
+```typescript
+// Public routes
+/login              → LoginPage
+/register           → RegisterPage
+/verify-email       → VerifyEmailPage (accepts ?token=... query param)
+
+// Protected routes (require authentication)
+/                   → Main app (server list, channels, messages)
+/invite/:code       → Join server via invite link
+```
+
 ### State Stores (Zustand)
 
 ```typescript
@@ -115,6 +128,7 @@ interface ServerToClientEvents {
 interface AuthStore {
   user: User | null;
   isAuthenticated: boolean;
+  register: (email: string, username: string, password: string) => Promise<void>;
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;

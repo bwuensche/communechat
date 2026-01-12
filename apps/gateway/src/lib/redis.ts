@@ -1,6 +1,6 @@
 // Gateway-specific Redis helpers for sessions and rate limiting
 
-import { getRedis } from '@commune/utils';
+import { getRedis } from '@commune/utils/redis';
 
 const SESSION_TTL = 60 * 60 * 24 * 7; // 7 days in seconds
 const RATE_LIMIT_TTL = 60 * 15; // 15 minutes in seconds

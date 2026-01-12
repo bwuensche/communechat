@@ -18,6 +18,7 @@ import { TypingIndicator } from './components/TypingIndicator/TypingIndicator';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
+import { VerifyEmailPage } from './pages/VerifyEmailPage';
 import { useServerStore } from './stores/servers';
 import { useChannelStore } from './stores/channels';
 import { useAuthStore } from './stores/auth';
@@ -274,6 +275,7 @@ export default function App() {
         {/* Public routes */}
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/verify-email" element={<VerifyEmailPage />} />
 
         {/* Protected routes */}
         <Route

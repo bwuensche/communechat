@@ -2,11 +2,11 @@
 // In development: logs to console
 // In production: extend to use Resend, SendGrid, etc.
 
-import { createLogger } from '@commune/utils';
+import { createLogger } from '@commune/utils/logger';
 
 const logger = createLogger('email');
 
-const BASE_URL = process.env.BASE_URL || 'http://localhost:3000';
+const BASE_URL = process.env.BASE_URL || 'http://localhost:5173';
 
 export interface EmailOptions {
   to: string;

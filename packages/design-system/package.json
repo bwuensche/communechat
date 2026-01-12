@@ -9,8 +9,9 @@
     ".": "./src/index.ts",
     "./tokens": "./src/tokens/index.ts",
     "./themes": "./src/themes/index.ts",
-    "./css": "./src/css/tokens.css",
-    "./css/*": "./src/css/*.css"
+    "./css/tokens.css": "./src/css/tokens.css",
+    "./css/reset.css": "./src/css/reset.css",
+    "./css/base.css": "./src/css/base.css"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

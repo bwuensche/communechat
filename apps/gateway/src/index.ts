@@ -25,6 +25,20 @@ const app = new Hono();
 app.use('*', logger());
 app.use('*', cors());
 
+// Global error handler - must be before routes
+app.onError((err, c) => {
+  console.error('Unhandled error:', err);
+  return c.json(
+    {
+      code: 'INTERNAL_ERROR',
+      message: process.env.NODE_ENV === 'production'
+        ? 'An internal error occurred'
+        : err.message,
+    },
+    500
+  );
+});
+
 // Health check
 app.get('/health', (c) => c.json({ status: 'ok' }));
 

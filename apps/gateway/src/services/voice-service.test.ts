@@ -3,7 +3,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import * as voiceService from './voice-service';
 import { db } from '@commune/db';
-import { getRedis } from '@commune/utils';
+import { getRedis } from '@commune/utils/redis';
 import { Permissions } from '@commune/types';
 import * as permissions from '../lib/permissions';
 

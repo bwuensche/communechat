@@ -1,7 +1,7 @@
 // Voice room business logic
 
 import { db, channels } from '@commune/db';
-import { getRedis } from '@commune/utils';
+import { getRedis } from '@commune/utils/redis';
 import { eq } from 'drizzle-orm';
 import { Permissions } from '@commune/types';
 import {

@@ -1,6 +1,6 @@
 # Feature: User Authentication
 
-**ID**: F001 | **Status**: 📋 Ready | **Priority**: P0 | **Size**: M
+**ID**: F001 | **Status**: ✅ Done | **Priority**: P0 | **Size**: M
 
 ## What
 
@@ -12,18 +12,21 @@ Authentication is the foundation for all user-specific features. Users need secu
 
 ## Acceptance Criteria
 
-- [ ] Users can register with email, username, and password
-- [ ] Email addresses must be unique and valid format
-- [ ] Usernames must be unique, 3-32 characters, alphanumeric + underscores
-- [ ] Passwords must be at least 8 characters
-- [ ] Passwords are hashed with argon2id before storage
-- [ ] Users can log in with email and password
-- [ ] Login returns access token (15 min) and refresh token (7 days)
-- [ ] Access tokens are JWTs with user ID and permissions
-- [ ] Refresh tokens can be used to get new access tokens
-- [ ] Refresh tokens are invalidated on logout
-- [ ] Invalid/expired tokens return 401 Unauthorized
-- [ ] Rate limiting: 5 failed login attempts per 15 minutes
+- [x] Users can register with email, username, and password
+- [x] Email addresses must be unique and valid format
+- [x] Usernames must be unique, 3-32 characters, alphanumeric + underscores
+- [x] Passwords must be at least 8 characters
+- [x] Passwords are hashed with argon2id before storage
+- [x] Registration sends verification email (users must verify before login)
+- [x] Users can verify email via link with token
+- [x] Users can resend verification email if needed
+- [x] Users can log in with email and password (after verification)
+- [x] Login returns access token (15 min) and refresh token (7 days)
+- [x] Access tokens are JWTs with user ID and permissions
+- [x] Refresh tokens can be used to get new access tokens
+- [x] Refresh tokens are invalidated on logout
+- [x] Invalid/expired tokens return 401 Unauthorized
+- [x] Rate limiting: 5 failed login attempts per 15 minutes
 
 ## Technical Approach
 
@@ -45,19 +48,24 @@ interface RegisterRequest {
   password: string;
 }
 interface RegisterResponse {
-  user: {
-    id: string;
-    email: string;
-    username: string;
-    displayName: string;
-    avatarUrl: string | null;
-    createdAt: string;
-  };
-  tokens: {
-    accessToken: string;
-    refreshToken: string;
-    expiresIn: number;
-  };
+  message: string; // "Verification email sent. Please check your inbox."
+}
+
+// POST /api/v1/auth/verify-email
+interface VerifyEmailRequest {
+  token: string; // 64-char verification token from email
+}
+interface VerifyEmailResponse {
+  user: User;
+  tokens: TokenPair;
+}
+
+// POST /api/v1/auth/resend-verification
+interface ResendVerificationRequest {
+  email: string;
+}
+interface ResendVerificationResponse {
+  message: string;
 }
 
 // POST /api/v1/auth/login
@@ -86,7 +94,8 @@ interface LogoutResponse {
 
 // Error responses
 interface AuthError {
-  code: 'INVALID_CREDENTIALS' | 'EMAIL_EXISTS' | 'USERNAME_EXISTS' | 'RATE_LIMITED';
+  code: 'INVALID_CREDENTIALS' | 'EMAIL_EXISTS' | 'USERNAME_EXISTS'
+        | 'RATE_LIMITED' | 'EMAIL_NOT_VERIFIED' | 'VERIFICATION_TOKEN_INVALID';
   message: string;
 }
 ```
@@ -97,19 +106,22 @@ interface AuthError {
 -- Migration: 0001_create_users.ts
 
 CREATE TABLE users (
-  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  email         VARCHAR(255) UNIQUE NOT NULL,
-  username      VARCHAR(32) UNIQUE NOT NULL,
-  display_name  VARCHAR(64),
-  password_hash VARCHAR(255) NOT NULL,
-  avatar_url    TEXT,
-  status        VARCHAR(20) DEFAULT 'offline',
-  created_at    TIMESTAMP DEFAULT NOW(),
-  updated_at    TIMESTAMP DEFAULT NOW()
+  id                 UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  email              VARCHAR(255) UNIQUE NOT NULL,
+  username           VARCHAR(32) UNIQUE NOT NULL,
+  display_name       VARCHAR(64),
+  password_hash      VARCHAR(255) NOT NULL,
+  avatar_url         TEXT,
+  status             VARCHAR(20) DEFAULT 'offline',
+  email_verified     BOOLEAN DEFAULT FALSE,
+  verification_token VARCHAR(64),
+  created_at         TIMESTAMP DEFAULT NOW(),
+  updated_at         TIMESTAMP DEFAULT NOW()
 );
 
 CREATE INDEX idx_users_email ON users(email);
 CREATE INDEX idx_users_username ON users(username);
+CREATE INDEX idx_users_verification_token ON users(verification_token);
 ```
 
 Redis keys:
@@ -122,11 +134,15 @@ ratelimit:{ip}:login → counter (TTL: 15 min)
 
 | Scenario | Given | When | Then |
 |----------|-------|------|------|
-| Register success | Valid email/username/password | POST /auth/register | 201, user + tokens |
+| Register success | Valid email/username/password | POST /auth/register | 201, message |
 | Register duplicate email | Email exists | POST /auth/register | 400, EMAIL_EXISTS |
 | Register duplicate username | Username exists | POST /auth/register | 400, USERNAME_EXISTS |
 | Register weak password | Password < 8 chars | POST /auth/register | 400, validation error |
-| Login success | Valid credentials | POST /auth/login | 200, user + tokens |
+| Verify email success | Valid token | POST /auth/verify-email | 200, user + tokens |
+| Verify email invalid | Invalid/expired token | POST /auth/verify-email | 400, VERIFICATION_TOKEN_INVALID |
+| Resend verification | Valid email | POST /auth/resend-verification | 200, message |
+| Login unverified email | Email not verified | POST /auth/login | 403, EMAIL_NOT_VERIFIED |
+| Login success | Valid credentials, verified | POST /auth/login | 200, user + tokens |
 | Login invalid password | Wrong password | POST /auth/login | 401, INVALID_CREDENTIALS |
 | Login unknown email | Email not found | POST /auth/login | 401, INVALID_CREDENTIALS |
 | Login rate limited | 5 failed attempts | POST /auth/login | 429, RATE_LIMITED |
@@ -142,8 +158,17 @@ ratelimit:{ip}:login → counter (TTL: 15 min)
 - **Requires**: None (first feature)
 - **Blocks**: F002 (Servers), F008 (Presence)
 
+## Implementation Notes
+
+**Email Verification**: Implemented - users must verify email before login. Verification emails are sent on registration with a 64-character token. In development, emails are logged to console.
+
+**Frontend Routes**:
+- `/register` - Registration form
+- `/login` - Login form
+- `/verify-email?token=...` - Email verification page (auto-logs in on success)
+
 ## Open Questions
 
 - [ ] Should we support OAuth providers (Google, GitHub) in MVP?
-- [ ] Do we need email verification before account is active?
 - [ ] Should passwords have complexity requirements beyond length?
+- [ ] Should verification tokens expire after 24 hours?

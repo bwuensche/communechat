@@ -164,13 +164,13 @@ importers:
       pino:
         specifier: ^8.17.0
         version: 8.21.0
+      pino-pretty:
+        specifier: ^10.3.0
+        version: 10.3.1
       zod:
         specifier: ^3.22.0
         version: 3.25.76
     devDependencies:
-      pino-pretty:
-        specifier: ^10.3.0
-        version: 10.3.1
       typescript:
         specifier: ^5.3.0
         version: 5.9.3
