@@ -29,7 +29,7 @@ POST   /servers/:id/invites       → Invite
 GET    /invites/:code             → InviteInfo
 POST   /invites/:code/join        → Member
 
-// Channels (🚧 Planned - F003)
+// Channels
 GET    /servers/:id/channels       → Channel[]
 POST   /servers/:id/channels       → Channel
 PATCH  /channels/:id               → Channel
@@ -63,12 +63,12 @@ GET    /servers/:id/members/:uid   → { member: MemberWithUser }
 PATCH  /servers/:id/members/:uid/roles → { member: MemberWithUser }
 PATCH  /servers/:id/members/:uid/nickname → { member: MemberWithUser }
 
-// Voice (🚧 Planned - F006)
+// Voice
 POST   /voice/:channelId/join      → { token: string }
 POST   /voice/:channelId/leave     → { success: boolean }
 ```
 
-### WebSocket Events (🚧 Planned - F004)
+### WebSocket Events
 
 ```typescript
 // Client → Server
@@ -164,33 +164,79 @@ interface SearchStore {
 
 ---
 
-## Chat Service (services/chat) {#chat} 🚧 Planned
+## Chat Service (services/chat) {#chat}
 
-### Internal API (🚧 Planned - F004)
+Handles all text communication: messages, channels, categories, and search.
+Gateway proxies all chat-related requests to this service via HTTP.
+
+### Internal API
 
 ```typescript
-// Called by Gateway
+// Called by Gateway via HTTP client (apps/gateway/src/lib/chat-client.ts)
+// No auth - Gateway already authenticated the request
 
 // Messages
 POST   /messages
-  body: { channelId: string; authorId: string; content: string }
+  body: { channelId: string; authorId: string; content: string; fileIds?: string[]; nonce?: string }
   → Message
 
-GET    /messages
-  query: { channelId: string; limit?: number; before?: string }
+GET    /messages/:messageId
+  query: { userId: string }
+  → Message
+
+GET    /messages/channel/:channelId
+  query: { userId: string; limit?: number; before?: string; after?: string }
   → { messages: Message[]; cursor?: string }
 
-PATCH  /messages/:id
-  body: { content: string }
+PATCH  /messages/:messageId
+  body: { userId: string; content: string }
   → Message
 
-DELETE /messages/:id
+DELETE /messages/:messageId
+  body: { userId: string }
+  → { success: boolean }
+
+// Channels
+GET    /channels/server/:serverId
+  query: { userId: string }
+  → Channel[]
+
+GET    /channels/:channelId
+  query: { userId: string }
+  → Channel
+
+GET    /channels/:channelId/info
+  → { id: string; serverId: string } (no auth, for pub/sub)
+
+POST   /channels
+  body: { serverId: string; userId: string; name: string; type: string; categoryId?: string }
+  → Channel
+
+PATCH  /channels/:channelId
+  body: { userId: string; name?: string; topic?: string; categoryId?: string }
+  → Channel
+
+DELETE /channels/:channelId
+  body: { userId: string }
+  → { success: boolean }
+
+// Categories
+POST   /channels/categories
+  body: { serverId: string; userId: string; name: string }
+  → Category
+
+PATCH  /channels/categories/:categoryId
+  body: { userId: string; name?: string; position?: number }
+  → Category
+
+DELETE /channels/categories/:categoryId
+  body: { userId: string }
   → { success: boolean }
 
 // Search
 GET    /search
-  query: { serverId: string; query: string; channelId?: string; authorId?: string }
-  → { results: SearchResult[] }
+  query: { userId: string; serverId: string; q: string; channelId?: string; authorId?: string; before?: string; after?: string; hasFile?: boolean; hasLink?: boolean; limit?: number; offset?: number }
+  → { total: number; results: SearchResult[] }
 ```
 
 ### Events Published (Redis)
@@ -205,9 +251,9 @@ type MessageEvent =
 
 ---
 
-## Media Service (services/media) {#media} 🚧 Planned
+## Media Service (services/media) {#media}
 
-### Internal API (🚧 Planned - F006/F007)
+### Internal API
 
 ```typescript
 // Called by Gateway

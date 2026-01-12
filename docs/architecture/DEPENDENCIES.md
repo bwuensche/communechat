@@ -50,10 +50,10 @@ Dependency graph showing how modules relate to each other.
 | `packages/design-system` | (none) | ✅ |
 | `apps/web` | `packages/types`, `packages/design-system` | ✅ |
 | `apps/gateway` | `packages/types`, `packages/utils`, `packages/db` | ✅ |
-| `services/chat` | `packages/types`, `packages/utils`, `packages/db` | 🚧 Skeleton |
-| `services/plugins` | `packages/types`, `packages/utils`, `packages/db` | 🚧 Skeleton |
-| `services/bots` | `packages/types`, `packages/utils`, `packages/db` | 🚧 Skeleton |
-| `services/media` | (Rust - standalone, communicates via HTTP/Redis) | 🚧 Skeleton |
+| `services/chat` | `packages/types`, `packages/utils`, `packages/db` | ✅ |
+| `services/plugins` | `packages/types`, `packages/utils`, `packages/db` | 🚧 Stub |
+| `services/bots` | `packages/types`, `packages/utils`, `packages/db` | 🚧 Stub |
+| `services/media` | (Rust - standalone, communicates via HTTP/Redis) | ✅ |
 
 ## Package Relationships
 

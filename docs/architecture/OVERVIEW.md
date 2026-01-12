@@ -76,6 +76,7 @@ All client traffic goes through the Gateway:
 - Simplifies client code (one connection)
 - Centralized auth and rate limiting
 - WebSocket multiplexing for real-time events
+- Proxies chat operations to Chat Service via HTTP
 
 ### 3. Event-Driven Real-Time
 - Redis pub/sub for cross-service events
