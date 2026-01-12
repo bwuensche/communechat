@@ -101,7 +101,7 @@ export const roles = pgTable(
       .references(() => servers.id, { onDelete: 'cascade' }),
     name: varchar('name', { length: 64 }).notNull(),
     color: varchar('color', { length: 7 }),
-    permissions: bigint('permissions', { mode: 'bigint' }).notNull().default(0n),
+    permissions: bigint('permissions', { mode: 'bigint' }).notNull().default(sql`'0'`),
     position: integer('position').notNull().default(0),
     isDefault: boolean('is_default').notNull().default(false),
     createdAt: timestamp('created_at').defaultNow().notNull(),
@@ -221,8 +221,8 @@ export const channelPermissionOverrides = pgTable(
     roleId: uuid('role_id')
       .notNull()
       .references(() => roles.id, { onDelete: 'cascade' }),
-    allow: bigint('allow', { mode: 'bigint' }).notNull().default(0n),
-    deny: bigint('deny', { mode: 'bigint' }).notNull().default(0n),
+    allow: bigint('allow', { mode: 'bigint' }).notNull().default(sql`'0'`),
+    deny: bigint('deny', { mode: 'bigint' }).notNull().default(sql`'0'`),
   },
   (table) => ({
     pk: primaryKey({ columns: [table.channelId, table.roleId] }),
