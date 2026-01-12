@@ -57,9 +57,9 @@ messageRoutes.post(
   async (c) => {
     const userId = c.get('userId');
     const channelId = c.req.param('channelId');
-    const { content } = c.req.valid('json');
+    const { content, fileIds } = c.req.valid('json');
 
-    const result = await createMessage(channelId, userId, content);
+    const result = await createMessage(channelId, userId, content, fileIds);
 
     if (!result.ok) {
       const { code, message } = result.error;

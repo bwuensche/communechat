@@ -2,7 +2,13 @@
 
 import { db, messages, channels, users } from '@commune/db';
 import type { MessageRecord } from '@commune/db';
+import type { Attachment } from '@commune/types';
 import { eq, and, lt, gt, desc } from 'drizzle-orm';
+import {
+  getMessageAttachments,
+  getAttachmentsForMessages,
+  linkFilesToMessage,
+} from './file-service';
 import {
   checkMembership as checkMembershipPerm,
   checkSendMessagesPermission as checkSendPerm,
@@ -41,6 +47,7 @@ export interface MessageWithAuthor {
     displayName: string;
     avatarUrl: string | null;
   };
+  attachments: Attachment[];
 }
 
 /**
@@ -119,7 +126,8 @@ async function checkMembership(
  */
 function messageToPublic(
   record: MessageRecord,
-  author: { id: string; username: string; displayName: string | null; avatarUrl: string | null }
+  author: { id: string; username: string; displayName: string | null; avatarUrl: string | null },
+  attachments: Attachment[] = []
 ): MessageWithAuthor {
   return {
     id: record.id,
@@ -133,6 +141,7 @@ function messageToPublic(
       displayName: author.displayName || author.username,
       avatarUrl: author.avatarUrl,
     },
+    attachments: record.deletedAt ? [] : attachments,
   };
 }
 
@@ -144,7 +153,8 @@ function messageToPublic(
 export async function createMessage(
   channelId: string,
   authorId: string,
-  content: string
+  content: string,
+  fileIds?: string[]
 ): Promise<MessageResult<MessageWithAuthor>> {
   try {
     // Get channel info
@@ -186,7 +196,16 @@ export async function createMessage(
       };
     }
 
-    return { ok: true, value: messageToPublic(newMessage, author) };
+    // Link files to message if provided
+    let attachments: Attachment[] = [];
+    if (fileIds && fileIds.length > 0) {
+      const linkResult = await linkFilesToMessage(fileIds, newMessage.id);
+      if (linkResult.ok) {
+        attachments = linkResult.value;
+      }
+    }
+
+    return { ok: true, value: messageToPublic(newMessage, author, attachments) };
   } catch (error) {
     console.error('Failed to create message:', error);
     return {
@@ -261,9 +280,19 @@ export async function getMessages(
     const hasMore = messageRecords.length > limit;
     const resultMessages = hasMore ? messageRecords.slice(0, limit) : messageRecords;
 
+    // Batch load attachments for all messages
+    const messageIds = resultMessages.map((r) => r.message.id);
+    const attachmentsMap = await getAttachmentsForMessages(messageIds);
+
     // Transform to public type (reverse to get oldest first)
     const publicMessages = resultMessages
-      .map((record) => messageToPublic(record.message, record.author))
+      .map((record) =>
+        messageToPublic(
+          record.message,
+          record.author,
+          attachmentsMap.get(record.message.id) || []
+        )
+      )
       .reverse();
 
     return {
@@ -347,7 +376,10 @@ export async function updateMessage(
       };
     }
 
-    return { ok: true, value: messageToPublic(updated, author) };
+    // Get attachments for the message
+    const attachments = await getMessageAttachments(messageId);
+
+    return { ok: true, value: messageToPublic(updated, author, attachments) };
   } catch (error) {
     console.error('Failed to update message:', error);
     return {
@@ -470,7 +502,10 @@ export async function getMessage(
     const memberCheck = await checkMembership(userId, serverId);
     if (!memberCheck.ok) return memberCheck;
 
-    return { ok: true, value: messageToPublic(message, author) };
+    // Get attachments for the message
+    const attachments = await getMessageAttachments(messageId);
+
+    return { ok: true, value: messageToPublic(message, author, attachments) };
   } catch (error) {
     console.error('Failed to get message:', error);
     return {

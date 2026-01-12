@@ -1,9 +1,10 @@
-// Single message display component (F004c)
+// Single message display component (F004c, F009)
 
 import { useState } from 'react';
 import type { Message } from '../../stores/messages';
 import { useMessagesStore } from '../../stores/messages';
 import { parseMarkdown } from '../../lib/markdown';
+import { AttachmentPreview } from '../AttachmentPreview/AttachmentPreview';
 import styles from './MessageItem.module.css';
 
 interface MessageItemProps {
@@ -120,6 +121,11 @@ export function MessageItem({ message, isOwn, isEditing }: MessageItemProps) {
             className={styles.content}
             dangerouslySetInnerHTML={{ __html: parseMarkdown(message.content) }}
           />
+        )}
+
+        {/* Attachments (F009) */}
+        {message.attachments && message.attachments.length > 0 && (
+          <AttachmentPreview attachments={message.attachments} />
         )}
       </div>
 

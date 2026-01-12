@@ -72,6 +72,34 @@ export interface Message {
   createdAt: Date;
 }
 
+// File attachment for messages (F009)
+export interface Attachment {
+  id: string;
+  filename: string;
+  size: number;
+  url: string;
+  contentType: string;
+  width?: number;
+  height?: number;
+  thumbnailUrl?: string;
+}
+
+// File record from database
+export interface FileEntity {
+  id: string;
+  uploaderId: string;
+  channelId: string | null;
+  messageId: string | null;
+  filename: string;
+  size: number;
+  contentType: string;
+  s3Key: string;
+  width: number | null;
+  height: number | null;
+  thumbnailKey: string | null;
+  createdAt: Date;
+}
+
 export interface Thread {
   id: string;
   channelId: string;

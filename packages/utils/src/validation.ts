@@ -139,6 +139,7 @@ export const createMessageSchema = z.object({
     .string()
     .min(1, 'Message cannot be empty')
     .max(2000, 'Message must be at most 2000 characters'),
+  fileIds: z.array(z.string().uuid()).max(10, 'Maximum 10 files per message').optional(),
 });
 
 export const updateMessageSchema = z.object({

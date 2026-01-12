@@ -262,3 +262,36 @@ export const messages = pgTable(
 
 export type MessageRecord = typeof messages.$inferSelect;
 export type NewMessage = typeof messages.$inferInsert;
+
+// Files table (F009) - file attachments for messages
+export const files = pgTable(
+  'files',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    uploaderId: uuid('uploader_id')
+      .notNull()
+      .references(() => users.id),
+    channelId: uuid('channel_id').references(() => channels.id, {
+      onDelete: 'set null',
+    }),
+    messageId: uuid('message_id').references(() => messages.id, {
+      onDelete: 'set null',
+    }),
+    filename: varchar('filename', { length: 255 }).notNull(),
+    size: bigint('size', { mode: 'number' }).notNull(),
+    contentType: varchar('content_type', { length: 100 }).notNull(),
+    s3Key: varchar('s3_key', { length: 255 }).notNull(),
+    width: integer('width'),
+    height: integer('height'),
+    thumbnailKey: varchar('thumbnail_key', { length: 255 }),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    messageIdx: index('idx_files_message').on(table.messageId),
+    channelIdx: index('idx_files_channel').on(table.channelId),
+    uploaderIdx: index('idx_files_uploader').on(table.uploaderId),
+  })
+);
+
+export type FileRecord = typeof files.$inferSelect;
+export type NewFile = typeof files.$inferInsert;

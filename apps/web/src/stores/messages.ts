@@ -13,6 +13,18 @@ export interface MessageAuthor {
   avatarUrl: string | null;
 }
 
+// Attachment type (F009)
+export interface Attachment {
+  id: string;
+  filename: string;
+  size: number;
+  url: string;
+  contentType: string;
+  width?: number;
+  height?: number;
+  thumbnailUrl?: string;
+}
+
 // Message type
 export interface Message {
   id: string;
@@ -21,6 +33,7 @@ export interface Message {
   author: MessageAuthor;
   editedAt: string | null;
   createdAt: string;
+  attachments?: Attachment[];
   // Optimistic update fields
   nonce?: string;
   pending?: boolean;
@@ -33,6 +46,14 @@ export interface TypingUser {
   username: string;
 }
 
+// Upload progress tracking (F009)
+export interface UploadProgress {
+  fileId: string;
+  filename: string;
+  progress: number; // 0-100
+  error?: string;
+}
+
 interface MessagesState {
   // State
   messages: Map<string, Message[]>; // channelId -> messages
@@ -40,15 +61,19 @@ interface MessagesState {
   loading: Map<string, boolean>; // channelId -> loading
   typingUsers: Map<string, TypingUser[]>; // channelId -> users
   editingMessageId: string | null;
+  uploadingFiles: UploadProgress[]; // F009: Track file uploads
 
   // Actions
   fetchMessages: (channelId: string, before?: string) => Promise<void>;
-  sendMessage: (channelId: string, content: string) => void;
+  sendMessage: (channelId: string, content: string, fileIds?: string[]) => void;
+  sendMessageWithFiles: (channelId: string, content: string, files: File[]) => Promise<void>;
+  uploadFile: (channelId: string, file: File) => Promise<Attachment | null>;
   editMessage: (messageId: string, content: string) => void;
   deleteMessage: (messageId: string) => void;
   startTyping: (channelId: string) => void;
   stopTyping: (channelId: string) => void;
   setEditingMessage: (messageId: string | null) => void;
+  clearUploadProgress: () => void;
 
   // WebSocket event handlers
   handleMessageNew: (data: { message: Message; nonce?: string }) => void;
@@ -80,6 +105,7 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
   loading: new Map(),
   typingUsers: new Map(),
   editingMessageId: null,
+  uploadingFiles: [],
 
   fetchMessages: async (channelId: string, before?: string) => {
     // Set loading state
@@ -134,7 +160,7 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
     }
   },
 
-  sendMessage: (channelId: string, content: string) => {
+  sendMessage: (channelId: string, content: string, fileIds?: string[]) => {
     const nonce = generateNonce();
     const user = JSON.parse(localStorage.getItem('user') || '{}');
 
@@ -163,14 +189,119 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
       return { messages };
     });
 
-    // Send via WebSocket
-    const { send } = useWebSocketStore.getState();
-    send({
-      type: 'message:send',
-      channelId,
-      content,
-      nonce,
-    });
+    // If there are file attachments, use REST API; otherwise use WebSocket
+    if (fileIds && fileIds.length > 0) {
+      // Send via REST API to include file IDs
+      fetch(`${API_BASE}/channels/${channelId}/messages`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ content, fileIds }),
+      })
+        .then((response) => {
+          if (!response.ok) throw new Error('Failed to send message');
+          return response.json();
+        })
+        .then((data) => {
+          // Replace optimistic message with real message
+          get().handleMessageNew({ message: data.message, nonce });
+        })
+        .catch((error) => {
+          console.error('Failed to send message:', error);
+          // Mark message as failed
+          set((state) => {
+            const messages = new Map(state.messages);
+            const channelMessages = [...(messages.get(channelId) || [])];
+            const idx = channelMessages.findIndex((m) => m.nonce === nonce);
+            if (idx !== -1) {
+              channelMessages[idx] = { ...channelMessages[idx], error: 'Failed to send', pending: false };
+              messages.set(channelId, channelMessages);
+            }
+            return { messages };
+          });
+        });
+    } else {
+      // Send via WebSocket
+      const { send } = useWebSocketStore.getState();
+      send({
+        type: 'message:send',
+        channelId,
+        content,
+        nonce,
+      });
+    }
+  },
+
+  // Upload a single file and return the attachment
+  uploadFile: async (channelId: string, file: File): Promise<Attachment | null> => {
+    const tempId = generateNonce();
+
+    // Add to progress tracking
+    set((state) => ({
+      uploadingFiles: [...state.uploadingFiles, { fileId: tempId, filename: file.name, progress: 0 }],
+    }));
+
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+
+      const response = await fetch(`${API_BASE}/channels/${channelId}/files`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem('accessToken')}`,
+        },
+        body: formData,
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Upload failed');
+      }
+
+      const data = await response.json();
+
+      // Update progress to complete
+      set((state) => ({
+        uploadingFiles: state.uploadingFiles.map((u) =>
+          u.fileId === tempId ? { ...u, progress: 100 } : u
+        ),
+      }));
+
+      return data.file as Attachment;
+    } catch (error) {
+      console.error('File upload failed:', error);
+
+      // Mark as failed
+      set((state) => ({
+        uploadingFiles: state.uploadingFiles.map((u) =>
+          u.fileId === tempId
+            ? { ...u, error: error instanceof Error ? error.message : 'Upload failed' }
+            : u
+        ),
+      }));
+
+      return null;
+    }
+  },
+
+  // Upload files and send message together
+  sendMessageWithFiles: async (channelId: string, content: string, files: File[]) => {
+    // Upload all files first
+    const uploadPromises = files.map((file) => get().uploadFile(channelId, file));
+    const attachments = await Promise.all(uploadPromises);
+
+    // Filter out failed uploads
+    const successfulAttachments = attachments.filter((a): a is Attachment => a !== null);
+    const fileIds = successfulAttachments.map((a) => a.id);
+
+    // Send message with file IDs
+    get().sendMessage(channelId, content, fileIds.length > 0 ? fileIds : undefined);
+
+    // Clear upload progress after a delay
+    setTimeout(() => get().clearUploadProgress(), 2000);
+  },
+
+  clearUploadProgress: () => {
+    set({ uploadingFiles: [] });
   },
 
   editMessage: (messageId: string, content: string) => {

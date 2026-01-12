@@ -13,6 +13,7 @@ import { messageRoutes } from './routes/message-routes';
 import { roleRoutes } from './routes/role-routes';
 import { voiceRoutes } from './routes/voice-routes';
 import { presenceRoutes } from './routes/presence-routes';
+import { fileRoutes } from './routes/file-routes';
 import { cleanupDeletedServers } from './jobs/cleanup-deleted-servers';
 import { startIdleDetection } from './jobs/idle-detection';
 import { websocketHandler, upgradeToWebSocket, type WSData } from './ws/websocket-handler';
@@ -52,6 +53,9 @@ app.route('/api/v1', voiceRoutes);
 
 // Presence routes (F008)
 app.route('/api/v1', presenceRoutes);
+
+// File routes (F009)
+app.route('/api/v1', fileRoutes);
 
 const port = process.env.PORT || 3000;
 

@@ -173,15 +173,17 @@ Prioritized work queue for Commune. Features are specified before implementation
 ---
 
 ### F009: File Uploads
-**Status**: ⏸️ Blocked (needs F004) | **Size**: M | **Dependencies**: F004
+**Status**: ✅ Done | **Size**: M | **Dependencies**: F004
 
 **What**: Users can upload and share files in messages.
 
 **Acceptance Criteria**:
-- [ ] Users can attach files to messages
-- [ ] Images display inline with thumbnails
-- [ ] File size limits enforced (configurable)
-- [ ] Supported formats: images, documents, archives
+- [x] Users can attach files to messages
+- [x] Images display inline with thumbnails
+- [x] File size limits enforced (configurable)
+- [x] Supported formats: images, documents, archives
+
+**Technical Notes**: See [docs/features/f009-file-uploads.md](docs/features/f009-file-uploads.md)
 
 ---
 
@@ -309,6 +311,16 @@ Prioritized work queue for Commune. Features are specified before implementation
 - **Features**: Online/idle/dnd/offline status, custom status text (128 chars, persisted to PostgreSQL), activity display
 - **Tests**: 34 new test cases for presence service operations
 
+### F009: File Uploads
+- **Database**: Files table (id, uploaderId, channelId, messageId, filename, size, contentType, s3Key, width, height, thumbnailKey)
+- **Backend**: File service with ATTACH_FILES permission check, S3 upload/delete, image dimension extraction
+- **Image Processing**: Thumbnail generation (400px max) using sharp library
+- **REST API**: POST /channels/:channelId/files (upload), GET /files/:id (download), DELETE /files/:id
+- **Message Integration**: Messages can include fileIds, attachments loaded in batch to avoid N+1
+- **Frontend**: FileUploader component (drag-drop, paste, file picker), AttachmentPreview component (inline images, file downloads)
+- **Limits**: 25MB max file size, allowed types: images (png, jpg, gif, webp), documents (pdf, txt), archives (zip)
+- **Tests**: File service tests covering upload, permissions, deletion, batch loading
+
 </details>
 
 ---
@@ -318,7 +330,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 ```
 F001a (Auth Backend) ✅
 ├── F001b (Auth Frontend) ✅
-├── F002 (Servers) ✅ ─┬── F003 (Channels) ✅ ── F004 (Messages) ✅ ─┬── F009 (Files)
+├── F002 (Servers) ✅ ─┬── F003 (Channels) ✅ ── F004 (Messages) ✅ ─┬── F009 (Files) ✅
 │                      │                                            ├── F010 (Search)
 │                      │                                            ├── F011 (Threads)
 │                      │                                            ├── F012 (Reactions)

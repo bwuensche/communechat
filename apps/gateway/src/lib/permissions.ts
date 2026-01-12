@@ -375,3 +375,26 @@ export async function checkChannelPermission(
 
   return { ok: true, value: true };
 }
+
+/**
+ * Check if user can attach files in a server (ATTACH_FILES or ADMINISTRATOR)
+ */
+export async function checkAttachFilesPermission(
+  userId: string,
+  serverId: string
+): Promise<PermissionResult<UserPermissions>> {
+  const permResult = await getUserServerPermissions(userId, serverId);
+  if (!permResult.ok) return permResult;
+
+  if (!hasPermission(permResult.value.permissions, Permissions.ATTACH_FILES)) {
+    return {
+      ok: false,
+      error: {
+        code: 'PERMISSION_DENIED',
+        message: 'You do not have permission to attach files',
+      },
+    };
+  }
+
+  return permResult;
+}
