@@ -96,6 +96,12 @@
   background: var(--color-bg-hover);
 }
 
+/* Avatar wrapper for presence indicator positioning (F008) */
+.memberAvatarWrapper {
+  position: relative;
+  flex-shrink: 0;
+}
+
 .memberAvatar {
   width: 36px;
   height: 36px;
@@ -105,7 +111,12 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  flex-shrink: 0;
+}
+
+.presenceIndicator {
+  position: absolute;
+  bottom: -2px;
+  right: -2px;
 }
 
 .memberAvatar img {

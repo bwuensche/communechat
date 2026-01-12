@@ -242,6 +242,16 @@ export const updateVoiceStateSchema = z.object({
   deafened: z.boolean().optional(),
 });
 
+// Presence schemas (F008)
+export const updatePresenceSchema = z.object({
+  status: z.enum(['online', 'idle', 'dnd', 'offline']).optional(),
+  customStatus: z
+    .string()
+    .max(128, 'Custom status must be at most 128 characters')
+    .nullable()
+    .optional(),
+});
+
 // Type exports
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
@@ -271,6 +281,8 @@ export type UpdateMemberNicknameInput = z.infer<typeof updateMemberNicknameSchem
 export type GetMembersQueryInput = z.infer<typeof getMembersQuerySchema>;
 
 export type UpdateVoiceStateInput = z.infer<typeof updateVoiceStateSchema>;
+
+export type UpdatePresenceInput = z.infer<typeof updatePresenceSchema>;
 
 // Re-export zod for consumers
 export { z };

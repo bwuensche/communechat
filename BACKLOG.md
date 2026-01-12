@@ -158,15 +158,17 @@ Prioritized work queue for Commune. Features are specified before implementation
 ---
 
 ### F008: Presence & Status
-**Status**: 📋 Ready | **Size**: S | **Dependencies**: F001
+**Status**: ✅ Done | **Size**: S | **Dependencies**: F001
 
 **What**: Users have real-time presence and can set custom status.
 
 **Acceptance Criteria**:
-- [ ] Users show as online/idle/dnd/offline
-- [ ] Status updates propagate to all relevant servers
-- [ ] Users can set custom status text
-- [ ] Activity display ("Playing X", "In channel Y")
+- [x] Users show as online/idle/dnd/offline
+- [x] Status updates propagate to all relevant servers
+- [x] Users can set custom status text
+- [x] Activity display ("Playing X", "In channel Y")
+
+**Technical Notes**: See [docs/features/f008-presence-status.md](docs/features/f008-presence-status.md)
 
 ---
 
@@ -298,6 +300,15 @@ Prioritized work queue for Commune. Features are specified before implementation
 - **Features**: Single screen share per channel, quality options (720p30, 1080p30, 1080p60), auto-stop on leave/disconnect
 - **Tests**: 10 new test cases for screen share start/stop, permission checks, conflict handling
 
+### F008: Presence & Status
+- **Presence Service**: Redis HASH for ephemeral state (status, lastSeen, connectedAt), activity tracking with 5-minute TTL
+- **Gateway Service**: REST endpoints (GET/PATCH @me/presence, GET user presence, POST batch), WebSocket lifecycle integration
+- **Real-time Events**: presence:update via Redis pub/sub to all user's servers
+- **Idle Detection**: Background job (60-second interval) transitions inactive users to idle after 5 minutes
+- **Frontend**: Zustand presence store, PresenceIndicator component (colored dot), StatusPicker component
+- **Features**: Online/idle/dnd/offline status, custom status text (128 chars, persisted to PostgreSQL), activity display
+- **Tests**: 34 new test cases for presence service operations
+
 </details>
 
 ---
@@ -317,7 +328,7 @@ F001a (Auth Backend) ✅
 │                      └── F005 (Roles) ✅ ─┬── F006 (Voice) ✅ ── F007 (Screen) ✅ ── F014 (Stream)
 │                                           └── F017 (Audit)
 │
-└── F008 (Presence)
+└── F008 (Presence) ✅
 
 F004 + F005 ── F020 (Plugins) ── F021 (Plugin Perms) ── F022 (Marketplace)
 F004 ── F023 (Bots) ─┬── F024 (LLM Connectors)

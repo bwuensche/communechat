@@ -144,6 +144,18 @@ export interface VoiceStateUpdateEvent {
 
 export type VoiceEvent = VoiceJoinEvent | VoiceLeaveEvent | VoiceStateUpdateEvent;
 
+// Presence events (F008)
+export interface PresenceUpdateEvent {
+  type: 'presence:update';
+  userId: string;
+  status: 'online' | 'idle' | 'dnd' | 'offline';
+  customStatus?: string;
+  activity?: {
+    type: 'voice' | 'typing' | 'custom';
+    details: string;
+  };
+}
+
 export type RedisMessageEvent =
   | MessageNewEvent
   | MessageUpdatedEvent
@@ -156,7 +168,8 @@ export type RedisMessageEvent =
   | MemberRolesUpdatedEvent
   | VoiceJoinEvent
   | VoiceLeaveEvent
-  | VoiceStateUpdateEvent;
+  | VoiceStateUpdateEvent
+  | PresenceUpdateEvent;
 
 // Singleton subscriber client (separate from main client for pub/sub)
 let subscriberClient: Redis | null = null;
@@ -266,6 +279,25 @@ export async function publishVoiceEvent(
   const redis = getRedis();
   const channel = `server:${serverId}:messages`;
   await redis.publish(channel, JSON.stringify(event));
+}
+
+/**
+ * Publish a presence event to multiple servers (F008)
+ * Presence updates need to be broadcast to all servers the user belongs to
+ */
+export async function publishPresenceEvent(
+  serverIds: string[],
+  event: PresenceUpdateEvent
+): Promise<void> {
+  const redis = getRedis();
+  const eventJson = JSON.stringify(event);
+
+  // Publish to each server's channel
+  await Promise.all(
+    serverIds.map((serverId) =>
+      redis.publish(`server:${serverId}:messages`, eventJson)
+    )
+  );
 }
 
 /**

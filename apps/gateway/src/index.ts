@@ -12,7 +12,9 @@ import { channelRoutes } from './routes/channel-routes';
 import { messageRoutes } from './routes/message-routes';
 import { roleRoutes } from './routes/role-routes';
 import { voiceRoutes } from './routes/voice-routes';
+import { presenceRoutes } from './routes/presence-routes';
 import { cleanupDeletedServers } from './jobs/cleanup-deleted-servers';
+import { startIdleDetection } from './jobs/idle-detection';
 import { websocketHandler, upgradeToWebSocket, type WSData } from './ws/websocket-handler';
 
 const app = new Hono();
@@ -48,6 +50,9 @@ app.route('/api/v1', roleRoutes);
 // Voice routes (F006)
 app.route('/api/v1', voiceRoutes);
 
+// Presence routes (F008)
+app.route('/api/v1', presenceRoutes);
+
 const port = process.env.PORT || 3000;
 
 console.log(`Gateway starting on port ${port}`);
@@ -62,6 +67,9 @@ setInterval(
 
 // Run cleanup once on startup
 cleanupDeletedServers();
+
+// Start idle detection background job (F008)
+startIdleDetection();
 
 // Export Bun server configuration with WebSocket support
 export default {

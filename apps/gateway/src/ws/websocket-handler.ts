@@ -39,6 +39,13 @@ import {
   type ScreenShareStartPayload,
   type ScreenShareStopPayload,
 } from './voice-handlers';
+import {
+  handlePresenceOnline,
+  handlePresenceOffline,
+  handlePresenceUpdate,
+  handleActivityRecord,
+  type PresenceUpdatePayload,
+} from './presence-handlers';
 
 // Incoming WebSocket message types
 interface WSMessage {
@@ -91,6 +98,9 @@ export const websocketHandler = {
     // Add connection to manager
     await addConnection(userId, username, ws, serverIds);
 
+    // Set user as online (F008)
+    await handlePresenceOnline(userId);
+
     // Send welcome message
     ws.send(
       JSON.stringify({
@@ -123,6 +133,12 @@ export const websocketHandler = {
       const data = JSON.parse(
         typeof message === 'string' ? message : message.toString()
       ) as WSMessage;
+
+      // Record activity for presence idle detection (F008)
+      // Fire and forget - don't await to avoid latency
+      handleActivityRecord(userId).catch((err) =>
+        console.error('Error recording activity:', err)
+      );
 
       let response;
 
@@ -220,6 +236,15 @@ export const websocketHandler = {
           ws.send(JSON.stringify(response));
           break;
 
+        // Presence events (F008)
+        case 'presence:update':
+          response = await handlePresenceUpdate(
+            userId,
+            data as unknown as PresenceUpdatePayload
+          );
+          ws.send(JSON.stringify(response));
+          break;
+
         default:
           ws.send(
             JSON.stringify({
@@ -256,6 +281,9 @@ export const websocketHandler = {
 
       // Remove from all voice channels (F006)
       await handleVoiceDisconnect(userId);
+
+      // Set user as offline (F008)
+      await handlePresenceOffline(userId);
 
       console.log(`WebSocket closed for user: ${userId}`);
     }

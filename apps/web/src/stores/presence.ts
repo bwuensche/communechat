@@ -1,0 +1,254 @@
+// Presence state management (F008)
+
+import { create } from 'zustand';
+import { useWebSocketStore } from './websocket';
+import { useAuthStore } from './auth';
+import type { PresenceStatus, PresenceData, PresenceActivity } from '@commune/types';
+
+// Presence event from WebSocket
+interface PresenceUpdateEvent {
+  type: 'presence:update';
+  userId: string;
+  status: PresenceStatus;
+  customStatus?: string;
+  activity?: PresenceActivity;
+}
+
+interface PresenceState {
+  // Local user's presence
+  myStatus: PresenceStatus;
+  myCustomStatus: string | null;
+
+  // Other users' presence (userId -> PresenceData)
+  userPresence: Map<string, PresenceData>;
+
+  // Loading state
+  loading: boolean;
+  error: string | null;
+
+  // Actions
+  setStatus: (status: PresenceStatus) => Promise<void>;
+  setCustomStatus: (text: string | null) => Promise<void>;
+  fetchMyPresence: () => Promise<void>;
+  fetchUsersPresence: (userIds: string[]) => Promise<void>;
+
+  // WebSocket event handlers
+  handlePresenceUpdate: (event: PresenceUpdateEvent) => void;
+
+  // Getters
+  getUserPresence: (userId: string) => PresenceData | null;
+  isUserOnline: (userId: string) => boolean;
+
+  clearError: () => void;
+}
+
+export const usePresenceStore = create<PresenceState>((set, get) => ({
+  myStatus: 'offline',
+  myCustomStatus: null,
+  userPresence: new Map(),
+  loading: false,
+  error: null,
+
+  setStatus: async (status: PresenceStatus) => {
+    set({ loading: true, error: null });
+
+    try {
+      // Send via WebSocket for immediate effect
+      const { send, connected } = useWebSocketStore.getState();
+
+      if (connected) {
+        send({
+          type: 'presence:update',
+          status,
+          customStatus: get().myCustomStatus,
+        });
+      }
+
+      // Also update via REST API for persistence
+      const token = useAuthStore.getState().accessToken;
+      if (!token) {
+        throw new Error('Not authenticated');
+      }
+
+      const response = await fetch('/api/v1/users/@me/presence', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ status }),
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Failed to update status');
+      }
+
+      set({ myStatus: status, loading: false });
+    } catch (err) {
+      set({
+        error: err instanceof Error ? err.message : 'Failed to update status',
+        loading: false,
+      });
+    }
+  },
+
+  setCustomStatus: async (text: string | null) => {
+    set({ loading: true, error: null });
+
+    try {
+      const token = useAuthStore.getState().accessToken;
+      if (!token) {
+        throw new Error('Not authenticated');
+      }
+
+      const response = await fetch('/api/v1/users/@me/presence', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ customStatus: text }),
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Failed to update custom status');
+      }
+
+      set({ myCustomStatus: text, loading: false });
+
+      // Broadcast via WebSocket
+      const { send, connected } = useWebSocketStore.getState();
+      if (connected) {
+        send({
+          type: 'presence:update',
+          status: get().myStatus,
+          customStatus: text,
+        });
+      }
+    } catch (err) {
+      set({
+        error: err instanceof Error ? err.message : 'Failed to update custom status',
+        loading: false,
+      });
+    }
+  },
+
+  fetchMyPresence: async () => {
+    try {
+      const token = useAuthStore.getState().accessToken;
+      if (!token) return;
+
+      const response = await fetch('/api/v1/users/@me/presence', {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        set({
+          myStatus: data.status || 'offline',
+          myCustomStatus: data.customStatus || null,
+        });
+      }
+    } catch (err) {
+      console.error('Failed to fetch presence:', err);
+    }
+  },
+
+  fetchUsersPresence: async (userIds: string[]) => {
+    if (userIds.length === 0) return;
+
+    try {
+      const token = useAuthStore.getState().accessToken;
+      if (!token) return;
+
+      const response = await fetch('/api/v1/users/presence/batch', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ userIds }),
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        const { userPresence } = get();
+        const newPresence = new Map(userPresence);
+
+        for (const [userId, presence] of Object.entries(data)) {
+          newPresence.set(userId, presence as PresenceData);
+        }
+
+        set({ userPresence: newPresence });
+      }
+    } catch (err) {
+      console.error('Failed to fetch users presence:', err);
+    }
+  },
+
+  handlePresenceUpdate: (event: PresenceUpdateEvent) => {
+    const { userId, status, customStatus, activity } = event;
+    const currentUser = useAuthStore.getState().user;
+
+    // Update own presence if it's us
+    if (currentUser && userId === currentUser.id) {
+      set({
+        myStatus: status,
+        myCustomStatus: customStatus ?? null,
+      });
+      return;
+    }
+
+    // Update other user's presence
+    const { userPresence } = get();
+    const newPresence = new Map(userPresence);
+    newPresence.set(userId, {
+      status,
+      customStatus,
+      lastSeen: Date.now(),
+      activity,
+    });
+    set({ userPresence: newPresence });
+  },
+
+  getUserPresence: (userId: string) => {
+    return get().userPresence.get(userId) || null;
+  },
+
+  isUserOnline: (userId: string) => {
+    const presence = get().userPresence.get(userId);
+    return presence?.status === 'online' || presence?.status === 'idle' || presence?.status === 'dnd';
+  },
+
+  clearError: () => set({ error: null }),
+}));
+
+/**
+ * Setup WebSocket event handlers for presence
+ * Call this when WebSocket connects
+ */
+export function setupPresenceHandlers(): () => void {
+  const { addHandler, removeHandler } = useWebSocketStore.getState();
+  const store = usePresenceStore.getState();
+
+  const onPresenceUpdate = (data: unknown) => {
+    const event = data as PresenceUpdateEvent;
+    if (event.type === 'presence:update') {
+      store.handlePresenceUpdate(event);
+    }
+  };
+
+  addHandler('presence:update', onPresenceUpdate);
+
+  // Fetch initial presence
+  store.fetchMyPresence();
+
+  // Return cleanup function
+  return () => {
+    removeHandler('presence:update', onPresenceUpdate);
+  };
+}

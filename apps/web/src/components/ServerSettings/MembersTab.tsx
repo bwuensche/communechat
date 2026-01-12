@@ -1,7 +1,9 @@
-// Members tab for server settings (F005)
+// Members tab for server settings (F005, F008)
 
 import { useState, useEffect } from 'react';
 import { useRolesStore, type MemberWithUser, type SerializedRole } from '../../stores/roles';
+import { usePresenceStore } from '../../stores/presence';
+import { PresenceIndicator } from '../PresenceIndicator/PresenceIndicator';
 import styles from './MembersTab.module.css';
 
 interface MembersTabProps {
@@ -19,6 +21,8 @@ export function MembersTab({ serverId }: MembersTabProps) {
     error,
   } = useRolesStore();
 
+  const { userPresence, fetchUsersPresence, getUserPresence } = usePresenceStore();
+
   const [selectedMember, setSelectedMember] = useState<MemberWithUser | null>(null);
   const [selectedRoles, setSelectedRoles] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -27,6 +31,14 @@ export function MembersTab({ serverId }: MembersTabProps) {
     fetchRoles(serverId);
     fetchMembers(serverId);
   }, [serverId, fetchRoles, fetchMembers]);
+
+  // Fetch presence for visible members (F008)
+  useEffect(() => {
+    if (members.length > 0) {
+      const userIds = members.map((m) => m.userId);
+      fetchUsersPresence(userIds);
+    }
+  }, [members, fetchUsersPresence]);
 
   const handleSelectMember = (member: MemberWithUser) => {
     setSelectedMember(member);
@@ -108,12 +120,19 @@ export function MembersTab({ serverId }: MembersTabProps) {
                 }`}
                 onClick={() => handleSelectMember(member)}
               >
-                <div className={styles.memberAvatar}>
-                  {member.user.avatarUrl ? (
-                    <img src={member.user.avatarUrl} alt="" />
-                  ) : (
-                    <span>{member.user.displayName.charAt(0).toUpperCase()}</span>
-                  )}
+                <div className={styles.memberAvatarWrapper}>
+                  <div className={styles.memberAvatar}>
+                    {member.user.avatarUrl ? (
+                      <img src={member.user.avatarUrl} alt="" />
+                    ) : (
+                      <span>{member.user.displayName.charAt(0).toUpperCase()}</span>
+                    )}
+                  </div>
+                  <PresenceIndicator
+                    status={getUserPresence(member.userId)?.status || 'offline'}
+                    size="sm"
+                    className={styles.presenceIndicator}
+                  />
                 </div>
                 <div className={styles.memberInfo}>
                   <span className={styles.memberName}>

@@ -7,6 +7,7 @@ export interface User {
   displayName: string;
   avatarUrl: string | null;
   status: PresenceStatus;
+  customStatus: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -101,6 +102,19 @@ export interface VoiceState {
 }
 
 export type PresenceStatus = 'online' | 'idle' | 'dnd' | 'offline';
+
+export interface PresenceActivity {
+  type: 'voice' | 'typing' | 'custom';
+  details: string; // "In #general", "Typing in #chat"
+}
+
+export interface PresenceData {
+  status: PresenceStatus;
+  customStatus?: string;
+  lastSeen: number; // timestamp
+  connectedAt?: number; // timestamp
+  activity?: PresenceActivity;
+}
 
 // Permission bits
 export const Permissions = {

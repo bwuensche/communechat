@@ -25,6 +25,7 @@ export const users = pgTable(
     passwordHash: varchar('password_hash', { length: 255 }).notNull(),
     avatarUrl: text('avatar_url'),
     status: varchar('status', { length: 20 }).default('offline'),
+    customStatus: varchar('custom_status', { length: 128 }),
     emailVerified: boolean('email_verified').default(false).notNull(),
     verificationToken: varchar('verification_token', { length: 64 }),
     createdAt: timestamp('created_at').defaultNow().notNull(),
