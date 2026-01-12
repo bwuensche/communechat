@@ -3,6 +3,8 @@
 import { z } from 'zod';
 
 // Auth schemas
+// NOTE: Password fields expect SHA-256 hash (64 hex chars) due to client-side hashing.
+// See ADR-006 for security architecture details.
 export const registerSchema = z.object({
   email: z.string().email('Invalid email format'),
   username: z
@@ -13,12 +15,18 @@ export const registerSchema = z.object({
       /^[a-zA-Z0-9_]+$/,
       'Username can only contain letters, numbers, and underscores'
     ),
-  password: z.string().min(8, 'Password must be at least 8 characters'),
+  password: z
+    .string()
+    .length(64, 'Invalid password format')
+    .regex(/^[a-f0-9]{64}$/, 'Invalid password format'),
 });
 
 export const loginSchema = z.object({
   email: z.string().email('Invalid email format'),
-  password: z.string().min(1, 'Password is required'),
+  password: z
+    .string()
+    .length(64, 'Invalid password format')
+    .regex(/^[a-f0-9]{64}$/, 'Invalid password format'),
 });
 
 export const refreshSchema = z.object({

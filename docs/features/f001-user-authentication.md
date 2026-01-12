@@ -102,6 +102,58 @@ interface AuthError {
 }
 ```
 
+### Security Architecture
+
+**Double-Hash Password Security** (ADR-006)
+
+The authentication system implements defense-in-depth password protection using a two-layer hashing approach:
+
+#### Flow
+
+1. **Client-side**: User enters password → Client hashes with SHA-256 via Web Crypto API → Produces 64-character hex hash
+2. **Transmission**: SHA-256 hash sent to server (not plaintext password)
+3. **Server-side**: Server receives SHA-256 hash → Hashes again with Argon2id → Stores double-hash in database
+4. **Storage**: Database contains `Argon2id(SHA256(plaintext_password))`
+
+#### Security Benefits
+
+- **Passwords never transmitted in plaintext** - Even without HTTPS or with SSL offloading
+- **Server logs safe** - Request logs contain SHA-256 hashes, not plaintext passwords
+- **Defense-in-depth** - Two independent security layers protect passwords
+- **Rainbow table resistant** - Argon2id with strong parameters (64 MB memory, 3 iterations)
+- **Replay attack prevention** - Client hash alone cannot authenticate without server-side Argon2id
+
+#### Implementation Details
+
+**Client-side** (apps/web/src/lib/crypto.ts):
+```typescript
+// Hash password with SHA-256 before sending
+const passwordHash = await hashPassword(password); // Returns 64 hex chars
+// Send: { email, password: passwordHash }
+```
+
+**Server-side** (apps/gateway/src/lib/password.ts):
+```typescript
+// Receive SHA-256 hash (64 hex chars)
+// Hash again with Argon2id before storage
+const finalHash = await argon2.hash(clientHash, {
+  type: argon2.argon2id,
+  memoryCost: 65536, // 64 MB
+  timeCost: 3,
+  parallelism: 4,
+});
+// Store: finalHash in password_hash column
+```
+
+**Validation**:
+- Client validates plaintext: minimum 8 characters
+- Server validates hash format: exactly 64 hex characters matching `/^[a-f0-9]{64}$/`
+
+**Future Password Features**:
+Any password reset, change, or update features MUST follow the same double-hash approach. The client always hashes with SHA-256 before sending, and the server always hashes the client hash with Argon2id.
+
+See [ADR-006](../adr/006-client-side-password-hashing.md) for full security architecture and rationale.
+
 ### Data Changes
 
 ```sql

@@ -10,8 +10,12 @@ Public interfaces for each component. Implementation MUST match these contracts.
 // Base URL: /api/v1
 
 // Auth
+// SECURITY NOTE: Password fields must be SHA-256 hash (64 hex chars), NOT plaintext.
+// Client hashes password with SHA-256 before transmission. See ADR-006.
 POST   /auth/register             → { message: string }
+       // Body: { email: string, username: string, password: string (SHA-256 hash) }
 POST   /auth/login                → { user: User, tokens: TokenPair }
+       // Body: { email: string, password: string (SHA-256 hash) }
 POST   /auth/refresh              → { tokens: TokenPair }
 POST   /auth/logout               → { success: boolean }
 POST   /auth/verify-email         → { user: User, tokens: TokenPair }

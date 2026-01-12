@@ -18,7 +18,17 @@ export function RegisterForm() {
     value: string
   ) => {
     try {
-      registerSchema.pick({ [field]: true } as any).parse({ [field]: value });
+      // Email and username: use server schema validation
+      if (field === 'email' || field === 'username') {
+        registerSchema.pick({ [field]: true } as any).parse({ [field]: value });
+      } else {
+        // Password: client-side validation (minimum 8 characters)
+        // Server schema expects hash format, so we validate plaintext here
+        if (value.length < 8) {
+          throw new Error('Password must be at least 8 characters');
+        }
+      }
+
       // Clear error for this field
       setFieldErrors((prev) => {
         const next = { ...prev };
@@ -31,6 +41,11 @@ export function RegisterForm() {
           ...prev,
           [field]: err.errors[0]?.message || 'Invalid value',
         }));
+      } else if (err instanceof Error) {
+        setFieldErrors((prev) => ({
+          ...prev,
+          [field]: err.message,
+        }));
       }
     }
   };
@@ -40,19 +55,34 @@ export function RegisterForm() {
     clearError();
 
     // Validate all fields
+    const errors: Record<string, string> = {};
+
+    // Validate email with server schema
     try {
-      registerSchema.parse({ email, username, password });
+      registerSchema.pick({ email: true } as any).parse({ email });
     } catch (err: unknown) {
       if (err instanceof z.ZodError) {
-        const errors: Record<string, string> = {};
-        err.errors.forEach((error) => {
-          if (error.path[0]) {
-            errors[error.path[0].toString()] = error.message;
-          }
-        });
-        setFieldErrors(errors);
-        return;
+        errors.email = err.errors[0]?.message || 'Invalid email';
       }
+    }
+
+    // Validate username with server schema
+    try {
+      registerSchema.pick({ username: true } as any).parse({ username });
+    } catch (err: unknown) {
+      if (err instanceof z.ZodError) {
+        errors.username = err.errors[0]?.message || 'Invalid username';
+      }
+    }
+
+    // Validate password (client-side - minimum 8 characters)
+    if (!password || password.length < 8) {
+      errors.password = 'Password must be at least 8 characters';
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      return;
     }
 
     try {

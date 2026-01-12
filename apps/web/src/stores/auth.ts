@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { User, AuthResponse, TokenPair } from '@commune/types';
+import { hashPassword } from '../lib/crypto';
 
 const API_BASE = '/api/v1';
 
@@ -77,10 +78,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ loading: true, error: null });
 
     try {
+      // Hash password client-side before sending (SHA-256)
+      const passwordHash = await hashPassword(password);
+
       const response = await fetch(`${API_BASE}/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password: passwordHash }),
       });
 
       if (!response.ok) {
@@ -135,10 +139,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ loading: true, error: null });
 
     try {
+      // Hash password client-side before sending (SHA-256)
+      const passwordHash = await hashPassword(password);
+
       const response = await fetch(`${API_BASE}/auth/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, username, password }),
+        body: JSON.stringify({ email, username, password: passwordHash }),
       });
 
       if (!response.ok) {

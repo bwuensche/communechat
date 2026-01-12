@@ -12,6 +12,52 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-12: Client-Side Password Hashing (ADR-006)
+
+**BREAKING CHANGE**: Authentication now uses double-hash password security.
+
+**What changed**: Passwords are now hashed client-side with SHA-256 before transmission to the server.
+
+**Impact**:
+- Frontend hashes passwords with SHA-256 (64-char hex) before sending to backend
+- Server hashes the SHA-256 hash again with Argon2id before storing
+- Database reset required - all existing users must re-register
+- Old password hashes are incompatible with new format
+
+**Security Benefits**:
+- Passwords never transmitted in plaintext (even with SSL offloading)
+- Server logs don't contain plaintext passwords (only SHA-256 hashes)
+- Defense-in-depth: Two independent security layers
+- Safe for future Nginx SSL-offloading deployment
+
+**Migration Required**:
+```bash
+cd packages/db
+pnpm drizzle-kit generate:pg
+pnpm drizzle-kit push:pg
+```
+
+**Files affected**:
+- `apps/web/src/lib/crypto.ts` - New SHA-256 hashing utility (Web Crypto API)
+- `apps/web/src/stores/auth.ts` - Hash passwords before API calls
+- `apps/web/src/components/LoginForm/` - Updated validation (client-side)
+- `apps/web/src/components/RegisterForm/` - Updated validation (client-side)
+- `packages/utils/src/validation.ts` - Expect hash format (64 hex chars)
+- `apps/gateway/src/lib/password.ts` - Updated documentation
+- `packages/db/migrations/0001_*.sql` - Database reset migration
+
+**Docs updated**:
+- `docs/adr/006-client-side-password-hashing.md` - Full security architecture
+- `docs/architecture/COMPONENTS.md` - Auth endpoint security notes
+- `docs/features/f001-user-authentication.md` - Security architecture section
+
+**For Developers**:
+- Any future password features (reset, change) MUST follow the same double-hash approach
+- Client validates plaintext (min 8 chars), server validates hash format (64 hex chars)
+- Password parameter in API requests is now SHA-256 hash, NOT plaintext
+
+---
+
 ### 2026-01-12: Chat Service Extraction (ADR-005)
 
 **What changed**: Messages, channels, categories, and search extracted from Gateway into dedicated Chat Service.

@@ -16,7 +16,17 @@ export function LoginForm() {
   // Real-time validation on blur
   const validateField = (field: 'email' | 'password', value: string) => {
     try {
-      loginSchema.pick({ [field]: true } as any).parse({ [field]: value });
+      // Email: use server schema validation
+      if (field === 'email') {
+        loginSchema.pick({ email: true } as any).parse({ email: value });
+      } else {
+        // Password: client-side validation (just check non-empty)
+        // Server schema expects hash format, so we validate plaintext here
+        if (value.length < 1) {
+          throw new Error('Password is required');
+        }
+      }
+
       // Clear error for this field
       setFieldErrors((prev) => {
         const next = { ...prev };
@@ -29,6 +39,11 @@ export function LoginForm() {
           ...prev,
           [field]: err.errors[0]?.message || 'Invalid value',
         }));
+      } else if (err instanceof Error) {
+        setFieldErrors((prev) => ({
+          ...prev,
+          [field]: err.message,
+        }));
       }
     }
   };
@@ -38,19 +53,25 @@ export function LoginForm() {
     clearError();
 
     // Validate all fields
+    const errors: Record<string, string> = {};
+
+    // Validate email with server schema
     try {
-      loginSchema.parse({ email, password });
+      loginSchema.pick({ email: true } as any).parse({ email });
     } catch (err: unknown) {
       if (err instanceof z.ZodError) {
-        const errors: Record<string, string> = {};
-        err.errors.forEach((error) => {
-          if (error.path[0]) {
-            errors[error.path[0].toString()] = error.message;
-          }
-        });
-        setFieldErrors(errors);
-        return;
+        errors.email = err.errors[0]?.message || 'Invalid email';
       }
+    }
+
+    // Validate password (client-side - just check non-empty)
+    if (!password || password.length < 1) {
+      errors.password = 'Password is required';
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      return;
     }
 
     try {
