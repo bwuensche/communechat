@@ -125,22 +125,24 @@ Prioritized work queue for Commune. Features are specified before implementation
 ---
 
 ### F006: Voice Rooms
-**Status**: 📋 Ready | **Size**: L | **Dependencies**: F002, F005
+**Status**: ✅ Done | **Size**: L | **Dependencies**: F002, F005
 
 **What**: Users can join voice channels for real-time audio communication.
 
 **Acceptance Criteria**:
-- [ ] Admins can create voice channels
-- [ ] Users can join/leave voice channels
-- [ ] Voice state (muted, deafened) syncs in real-time
-- [ ] Users can mute/unmute themselves
-- [ ] Push-to-talk mode available
-- [ ] Voice activity indicator shows who's speaking
+- [x] Admins can create voice channels
+- [x] Users can join/leave voice channels
+- [x] Voice state (muted, deafened) syncs in real-time
+- [x] Users can mute/unmute themselves
+- [x] Push-to-talk mode available
+- [x] Voice activity indicator shows who's speaking
+
+**Technical Notes**: See [docs/features/f006-voice-rooms.md](docs/features/f006-voice-rooms.md)
 
 ---
 
 ### F007: Screen Share
-**Status**: ⏸️ Blocked (needs F006) | **Size**: M | **Dependencies**: F006
+**Status**: 📋 Ready | **Size**: M | **Dependencies**: F006
 
 **What**: Users can share their screen in voice channels.
 
@@ -278,6 +280,14 @@ Prioritized work queue for Commune. Features are specified before implementation
 - RolesTab and MembersTab for ServerSettings
 - Real-time updates via Redis pub/sub
 
+### F006: Voice Rooms
+- **Media Service (Rust)**: LiveKit token generation, voice participant state in Redis, HTTP handlers for join/leave/participants
+- **Gateway Service**: Voice service with permission checks (CONNECT, SPEAK), REST routes for voice channel state, WebSocket handlers for voice events
+- **Real-time Events**: Redis pub/sub for voice:join, voice:leave, voice:state_update events across instances
+- **Frontend**: Zustand voice store with LiveKit connection placeholder, VoiceChannel/VoiceParticipant/VoiceControls/VoiceStatusBar components
+- **Features**: Mute/deafen sync, push-to-talk support, speaking indicator animations, auto-disconnect on WebSocket close
+- **Tests**: Voice service tests covering participants, channel state, state updates
+
 </details>
 
 ---
@@ -294,7 +304,7 @@ F001a (Auth Backend) ✅
 │                      │                                            ├── F013 (DMs)
 │                      │                                            └── F015 (Previews)
 │                      │
-│                      └── F005 (Roles) ✅ ─┬── F006 (Voice) ── F007 (Screen) ── F014 (Stream)
+│                      └── F005 (Roles) ✅ ─┬── F006 (Voice) ✅ ── F007 (Screen) ── F014 (Stream)
 │                                           └── F017 (Audit)
 │
 └── F008 (Presence)

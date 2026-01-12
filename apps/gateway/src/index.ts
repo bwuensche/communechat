@@ -11,6 +11,7 @@ import { inviteRoutes } from './routes/invite-routes';
 import { channelRoutes } from './routes/channel-routes';
 import { messageRoutes } from './routes/message-routes';
 import { roleRoutes } from './routes/role-routes';
+import { voiceRoutes } from './routes/voice-routes';
 import { cleanupDeletedServers } from './jobs/cleanup-deleted-servers';
 import { websocketHandler, upgradeToWebSocket, type WSData } from './ws/websocket-handler';
 
@@ -43,6 +44,9 @@ app.route('/api/v1', messageRoutes);
 
 // Role and member routes (mounted at root to support mixed paths)
 app.route('/api/v1', roleRoutes);
+
+// Voice routes (F006)
+app.route('/api/v1', voiceRoutes);
 
 const port = process.env.PORT || 3000;
 

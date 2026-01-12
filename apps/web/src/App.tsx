@@ -23,6 +23,8 @@ import { useChannelStore } from './stores/channels';
 import { useAuthStore } from './stores/auth';
 import { useWebSocketStore, getAuthToken } from './stores/websocket';
 import { setupMessageHandlers } from './stores/messages';
+import { setupVoiceHandlers } from './stores/voice';
+import { VoiceStatusBar } from './components/VoiceStatusBar';
 import styles from './App.module.css';
 
 function ServerView() {
@@ -106,14 +108,17 @@ function ServerView() {
 
       <div className={styles.serverContent}>
         <aside className={styles.channelSidebar}>
-          <h3 className={styles.channelsTitle}>Channels</h3>
-          <ChannelList
-            serverId={currentServer.id}
-            canManageChannels={canManageChannels}
-            onCreateChannel={handleCreateChannel}
-            onCreateCategory={() => setShowCreateCategoryModal(true)}
-            onEditChannel={handleEditChannel}
-          />
+          <div className={styles.channelSidebarContent}>
+            <h3 className={styles.channelsTitle}>Channels</h3>
+            <ChannelList
+              serverId={currentServer.id}
+              canManageChannels={canManageChannels}
+              onCreateChannel={handleCreateChannel}
+              onCreateCategory={() => setShowCreateCategoryModal(true)}
+              onEditChannel={handleEditChannel}
+            />
+          </div>
+          <VoiceStatusBar />
         </aside>
 
         <main className={styles.chatArea}>
@@ -252,9 +257,11 @@ export default function App() {
       const token = getAuthToken();
       if (token) {
         connect(token);
-        const cleanup = setupMessageHandlers();
+        const messageCleanup = setupMessageHandlers();
+        const voiceCleanup = setupVoiceHandlers();
         return () => {
-          cleanup();
+          messageCleanup();
+          voiceCleanup();
           disconnect();
         };
       }

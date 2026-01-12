@@ -1,6 +1,6 @@
 # Feature: Voice Rooms
 
-**ID**: F006 | **Status**: ⏸️ Blocked (needs F005) | **Priority**: P0 | **Size**: L
+**ID**: F006 | **Status**: ✅ Done | **Priority**: P0 | **Size**: L
 
 ## What
 
@@ -14,15 +14,15 @@ Users can join voice channels for real-time audio communication. Voice state (mu
 
 ## Acceptance Criteria
 
-- [ ] Admins can create voice channels (type: 'voice')
-- [ ] Users can join/leave voice channels with CONNECT permission
-- [ ] Users can speak in voice channels with SPEAK permission
-- [ ] Voice state syncs in real-time (muted, deafened, speaking)
-- [ ] Users can self-mute and self-deafen
-- [ ] Push-to-talk mode available as alternative to open mic
-- [ ] Voice activity indicator shows who's currently speaking
-- [ ] User limit per voice channel (optional, configurable)
-- [ ] AFK timeout moves users to AFK channel (optional)
+- [x] Admins can create voice channels (type: 'voice')
+- [x] Users can join/leave voice channels with CONNECT permission
+- [x] Users can speak in voice channels with SPEAK permission
+- [x] Voice state syncs in real-time (muted, deafened, speaking)
+- [x] Users can self-mute and self-deafen
+- [x] Push-to-talk mode available as alternative to open mic
+- [x] Voice activity indicator shows who's currently speaking
+- [x] User limit per voice channel (unlimited by default)
+- [ ] AFK timeout moves users to AFK channel (deferred)
 
 ## Technical Approach
 
@@ -104,9 +104,34 @@ TTL: None (cleaned up on leave/disconnect)
 - **Requires**: F002 (Servers), F005 (Roles & Permissions)
 - **Blocks**: F007 (Screen Share), F014 (Live Streaming)
 
-## Open Questions
+## Open Questions (Resolved)
 
-- [ ] Default voice channel user limit? (Suggestion: unlimited, configurable)
-- [ ] Should we support video in voice channels? (Suggestion: Phase 2)
-- [ ] Voice channel retention when empty? (Suggestion: Keep, unlike temp channels)
-- [ ] Priority speaker role? (Suggestion: Yes, via PRIORITY_SPEAKER permission)
+- [x] Default voice channel user limit? → **Unlimited by default**
+- [x] Should we support video in voice channels? → **Deferred to F007 (Screen Share)**
+- [x] Voice channel retention when empty? → **Kept, channels persist**
+- [x] Priority speaker role? → **Deferred, can be added via PRIORITY_SPEAKER permission**
+
+## Implementation Notes
+
+### Files Created/Modified
+
+**Media Service (Rust)**:
+- `services/media/src/livekit/mod.rs` - LiveKit token generation
+- `services/media/src/voice/mod.rs` - Voice room HTTP handlers
+- `services/media/src/main.rs` - Routes and state
+
+**Gateway**:
+- `apps/gateway/src/services/voice-service.ts` - Voice business logic
+- `apps/gateway/src/routes/voice-routes.ts` - REST endpoints
+- `apps/gateway/src/ws/voice-handlers.ts` - WebSocket handlers
+- `apps/gateway/src/lib/pubsub.ts` - Voice event types added
+
+**Frontend**:
+- `apps/web/src/stores/voice.ts` - Zustand voice store
+- `apps/web/src/components/VoiceChannel/` - Voice channel in sidebar
+- `apps/web/src/components/VoiceParticipant/` - Individual participant
+- `apps/web/src/components/VoiceControls/` - Mute/Deafen/Disconnect
+- `apps/web/src/components/VoiceStatusBar/` - Connection status bar
+
+**Tests**:
+- `apps/gateway/src/services/voice-service.test.ts` - 18 tests

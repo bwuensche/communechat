@@ -107,6 +107,43 @@ export interface MemberRolesUpdatedEvent {
   };
 }
 
+// Voice events (F006)
+export interface VoiceJoinEvent {
+  type: 'voice:join';
+  serverId: string;
+  channelId: string;
+  userId: string;
+  username: string;
+  state: {
+    muted: boolean;
+    deafened: boolean;
+    streaming: boolean;
+    speaking: boolean;
+  };
+}
+
+export interface VoiceLeaveEvent {
+  type: 'voice:leave';
+  serverId: string;
+  channelId: string;
+  userId: string;
+}
+
+export interface VoiceStateUpdateEvent {
+  type: 'voice:state_update';
+  serverId: string;
+  channelId: string;
+  userId: string;
+  state: {
+    muted?: boolean;
+    deafened?: boolean;
+    streaming?: boolean;
+    speaking?: boolean;
+  };
+}
+
+export type VoiceEvent = VoiceJoinEvent | VoiceLeaveEvent | VoiceStateUpdateEvent;
+
 export type RedisMessageEvent =
   | MessageNewEvent
   | MessageUpdatedEvent
@@ -116,7 +153,10 @@ export type RedisMessageEvent =
   | RoleUpdatedEvent
   | RoleDeletedEvent
   | RolesReorderedEvent
-  | MemberRolesUpdatedEvent;
+  | MemberRolesUpdatedEvent
+  | VoiceJoinEvent
+  | VoiceLeaveEvent
+  | VoiceStateUpdateEvent;
 
 // Singleton subscriber client (separate from main client for pub/sub)
 let subscriberClient: Redis | null = null;
@@ -210,6 +250,18 @@ export async function publishMessageEvent(
 export async function publishRoleEvent(
   serverId: string,
   event: RoleCreatedEvent | RoleUpdatedEvent | RoleDeletedEvent | RolesReorderedEvent | MemberRolesUpdatedEvent
+): Promise<void> {
+  const redis = getRedis();
+  const channel = `server:${serverId}:messages`;
+  await redis.publish(channel, JSON.stringify(event));
+}
+
+/**
+ * Publish a voice event to a server's channel (F006)
+ */
+export async function publishVoiceEvent(
+  serverId: string,
+  event: VoiceEvent
 ): Promise<void> {
   const redis = getRedis();
   const channel = `server:${serverId}:messages`;

@@ -1,0 +1,164 @@
+// Voice WebSocket handlers (F006)
+
+import {
+  joinVoiceChannel,
+  leaveVoiceChannel,
+  updateVoiceState,
+  removeUserFromAllVoiceChannels,
+} from '../services/voice-service';
+import { db, users } from '@commune/db';
+import { eq } from 'drizzle-orm';
+
+// Payload types for voice events
+export interface VoiceJoinPayload {
+  channelId: string;
+}
+
+export interface VoiceLeavePayload {
+  channelId: string;
+}
+
+export interface VoiceMutePayload {
+  channelId: string;
+  muted: boolean;
+}
+
+export interface VoiceDeafenPayload {
+  channelId: string;
+  deafened: boolean;
+}
+
+// Response type
+export interface WSResponse {
+  type: string;
+  [key: string]: unknown;
+}
+
+/**
+ * Handle voice:join event
+ */
+export async function handleVoiceJoin(
+  userId: string,
+  payload: VoiceJoinPayload
+): Promise<WSResponse> {
+  const { channelId } = payload;
+
+  // Get user info for username
+  const user = await db.query.users.findFirst({
+    where: eq(users.id, userId),
+  });
+
+  if (!user) {
+    return {
+      type: 'voice:error',
+      code: 'USER_NOT_FOUND',
+      message: 'User not found',
+    };
+  }
+
+  const result = await joinVoiceChannel(
+    channelId,
+    userId,
+    user.displayName || user.username
+  );
+
+  if (!result.ok) {
+    return {
+      type: 'voice:error',
+      code: result.error.code,
+      message: result.error.message,
+    };
+  }
+
+  return {
+    type: 'voice:joined',
+    channelId,
+    token: result.value.token,
+    url: result.value.url,
+    participants: result.value.participants,
+  };
+}
+
+/**
+ * Handle voice:leave event
+ */
+export async function handleVoiceLeave(
+  userId: string,
+  payload: VoiceLeavePayload
+): Promise<WSResponse> {
+  const { channelId } = payload;
+
+  const result = await leaveVoiceChannel(channelId, userId);
+
+  if (!result.ok) {
+    return {
+      type: 'voice:error',
+      code: result.error.code,
+      message: result.error.message,
+    };
+  }
+
+  return {
+    type: 'voice:left',
+    channelId,
+  };
+}
+
+/**
+ * Handle voice:mute event
+ */
+export async function handleVoiceMute(
+  userId: string,
+  payload: VoiceMutePayload
+): Promise<WSResponse> {
+  const { channelId, muted } = payload;
+
+  const result = await updateVoiceState(channelId, userId, { muted });
+
+  if (!result.ok) {
+    return {
+      type: 'voice:error',
+      code: result.error.code,
+      message: result.error.message,
+    };
+  }
+
+  return {
+    type: 'voice:mute_updated',
+    channelId,
+    muted,
+  };
+}
+
+/**
+ * Handle voice:deafen event
+ */
+export async function handleVoiceDeafen(
+  userId: string,
+  payload: VoiceDeafenPayload
+): Promise<WSResponse> {
+  const { channelId, deafened } = payload;
+
+  const result = await updateVoiceState(channelId, userId, { deafened });
+
+  if (!result.ok) {
+    return {
+      type: 'voice:error',
+      code: result.error.code,
+      message: result.error.message,
+    };
+  }
+
+  return {
+    type: 'voice:deafen_updated',
+    channelId,
+    deafened,
+  };
+}
+
+/**
+ * Clean up voice state on disconnect
+ */
+export async function handleVoiceDisconnect(userId: string): Promise<void> {
+  await removeUserFromAllVoiceChannels(userId);
+}

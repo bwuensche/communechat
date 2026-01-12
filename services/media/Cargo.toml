@@ -14,7 +14,7 @@ tower = "0.4"
 tower-http = { version = "0.5", features = ["cors", "trace"] }
 
 # LiveKit integration
-livekit-api = "0.3"
+livekit-api = "0.4"
 
 # Redis
 redis = { version = "0.25", features = ["tokio-comp", "connection-manager"] }
@@ -33,6 +33,9 @@ anyhow = "1.0"
 
 # Environment
 dotenvy = "0.15"
+
+# Time
+chrono = { version = "0.4", features = ["serde"] }
 
 [dev-dependencies]
 tokio-test = "0.4"

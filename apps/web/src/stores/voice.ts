@@ -1,0 +1,368 @@
+// Voice room state management (F006)
+
+import { create } from 'zustand';
+import { useWebSocketStore } from './websocket';
+import { useAuthStore } from './auth';
+
+// Voice participant from server
+export interface VoiceParticipant {
+  userId: string;
+  username: string;
+  muted: boolean;
+  deafened: boolean;
+  streaming: boolean;
+  speaking: boolean;
+  joinedAt: number;
+}
+
+// Voice events from WebSocket
+interface VoiceJoinEvent {
+  type: 'voice:join';
+  channelId: string;
+  userId: string;
+  username: string;
+  state: {
+    muted: boolean;
+    deafened: boolean;
+    streaming: boolean;
+    speaking: boolean;
+  };
+}
+
+interface VoiceLeaveEvent {
+  type: 'voice:leave';
+  channelId: string;
+  userId: string;
+}
+
+interface VoiceStateUpdateEvent {
+  type: 'voice:state_update';
+  channelId: string;
+  userId: string;
+  state: {
+    muted?: boolean;
+    deafened?: boolean;
+    streaming?: boolean;
+    speaking?: boolean;
+  };
+}
+
+type VoiceEvent = VoiceJoinEvent | VoiceLeaveEvent | VoiceStateUpdateEvent;
+
+interface VoiceState {
+  // Current voice connection
+  currentChannelId: string | null;
+  connecting: boolean;
+  connected: boolean;
+  error: string | null;
+
+  // Participants per channel
+  participants: Map<string, Map<string, VoiceParticipant>>;
+
+  // Local audio state
+  localMuted: boolean;
+  localDeafened: boolean;
+  pushToTalkEnabled: boolean;
+  pushToTalkActive: boolean;
+
+  // LiveKit state (will hold room reference when implemented)
+  livekitToken: string | null;
+  livekitUrl: string | null;
+
+  // Actions
+  joinChannel: (channelId: string) => Promise<void>;
+  leaveChannel: () => Promise<void>;
+  toggleMute: () => void;
+  toggleDeafen: () => void;
+  togglePushToTalk: () => void;
+  setPushToTalkActive: (active: boolean) => void;
+
+  // WebSocket event handlers
+  handleVoiceJoin: (data: VoiceJoinEvent) => void;
+  handleVoiceLeave: (data: VoiceLeaveEvent) => void;
+  handleVoiceStateUpdate: (data: VoiceStateUpdateEvent) => void;
+
+  // Getters
+  getChannelParticipants: (channelId: string) => VoiceParticipant[];
+  clearError: () => void;
+}
+
+export const useVoiceStore = create<VoiceState>((set, get) => ({
+  currentChannelId: null,
+  connecting: false,
+  connected: false,
+  error: null,
+  participants: new Map(),
+  localMuted: false,
+  localDeafened: false,
+  pushToTalkEnabled: false,
+  pushToTalkActive: false,
+  livekitToken: null,
+  livekitUrl: null,
+
+  joinChannel: async (channelId: string) => {
+    const { connected, currentChannelId } = get();
+
+    // Already connected to this channel
+    if (connected && currentChannelId === channelId) {
+      return;
+    }
+
+    set({ connecting: true, error: null });
+
+    try {
+      const token = useAuthStore.getState().accessToken;
+      if (!token) {
+        throw new Error('Not authenticated');
+      }
+
+      const response = await fetch(`/api/v1/voice/${channelId}/join`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Failed to join voice channel');
+      }
+
+      const data = await response.json();
+
+      // Initialize participants for this channel
+      const participantsMap = new Map<string, VoiceParticipant>();
+      for (const p of data.participants as VoiceParticipant[]) {
+        participantsMap.set(p.userId, p);
+      }
+
+      set((state) => {
+        const newParticipants = new Map(state.participants);
+        newParticipants.set(channelId, participantsMap);
+        return {
+          currentChannelId: channelId,
+          connecting: false,
+          connected: true,
+          livekitToken: data.token,
+          livekitUrl: data.url,
+          participants: newParticipants,
+        };
+      });
+
+      // TODO: Connect to LiveKit with token
+      // const room = new Room();
+      // await room.connect(data.url, data.token);
+
+    } catch (error) {
+      set({
+        connecting: false,
+        error: error instanceof Error ? error.message : 'Failed to join voice channel',
+      });
+    }
+  },
+
+  leaveChannel: async () => {
+    const { currentChannelId, connected } = get();
+
+    if (!connected || !currentChannelId) {
+      return;
+    }
+
+    try {
+      const token = useAuthStore.getState().accessToken;
+      if (token) {
+        await fetch(`/api/v1/voice/${currentChannelId}/leave`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+        });
+      }
+    } catch (error) {
+      console.error('Error leaving voice channel:', error);
+    }
+
+    // TODO: Disconnect from LiveKit
+
+    set({
+      currentChannelId: null,
+      connected: false,
+      livekitToken: null,
+      livekitUrl: null,
+    });
+  },
+
+  toggleMute: () => {
+    const { localMuted, currentChannelId, connected } = get();
+
+    if (!connected || !currentChannelId) {
+      return;
+    }
+
+    const newMuted = !localMuted;
+    set({ localMuted: newMuted });
+
+    // Send state update via WebSocket
+    const { send } = useWebSocketStore.getState();
+    send({
+      type: 'voice:mute',
+      channelId: currentChannelId,
+      muted: newMuted,
+    });
+
+    // TODO: Update LiveKit local participant mute state
+  },
+
+  toggleDeafen: () => {
+    const { localDeafened, currentChannelId, connected } = get();
+
+    if (!connected || !currentChannelId) {
+      return;
+    }
+
+    const newDeafened = !localDeafened;
+    set({ localDeafened: newDeafened });
+
+    // Deafening also mutes
+    if (newDeafened) {
+      set({ localMuted: true });
+    }
+
+    // Send state update via WebSocket
+    const { send } = useWebSocketStore.getState();
+    send({
+      type: 'voice:deafen',
+      channelId: currentChannelId,
+      deafened: newDeafened,
+    });
+  },
+
+  togglePushToTalk: () => {
+    set((state) => ({ pushToTalkEnabled: !state.pushToTalkEnabled }));
+  },
+
+  setPushToTalkActive: (active: boolean) => {
+    const { pushToTalkEnabled, connected } = get();
+
+    if (!pushToTalkEnabled || !connected) {
+      return;
+    }
+
+    set({ pushToTalkActive: active });
+
+    // TODO: Enable/disable microphone based on PTT state
+  },
+
+  handleVoiceJoin: (data: VoiceJoinEvent) => {
+    set((state) => {
+      const channelParticipants = state.participants.get(data.channelId) || new Map();
+      const updatedParticipants = new Map(channelParticipants);
+
+      updatedParticipants.set(data.userId, {
+        userId: data.userId,
+        username: data.username,
+        muted: data.state.muted,
+        deafened: data.state.deafened,
+        streaming: data.state.streaming,
+        speaking: data.state.speaking,
+        joinedAt: Date.now(),
+      });
+
+      const newParticipants = new Map(state.participants);
+      newParticipants.set(data.channelId, updatedParticipants);
+
+      return { participants: newParticipants };
+    });
+  },
+
+  handleVoiceLeave: (data: VoiceLeaveEvent) => {
+    set((state) => {
+      const channelParticipants = state.participants.get(data.channelId);
+      if (!channelParticipants) return state;
+
+      const updatedParticipants = new Map(channelParticipants);
+      updatedParticipants.delete(data.userId);
+
+      const newParticipants = new Map(state.participants);
+      newParticipants.set(data.channelId, updatedParticipants);
+
+      return { participants: newParticipants };
+    });
+  },
+
+  handleVoiceStateUpdate: (data: VoiceStateUpdateEvent) => {
+    set((state) => {
+      const channelParticipants = state.participants.get(data.channelId);
+      if (!channelParticipants) return state;
+
+      const participant = channelParticipants.get(data.userId);
+      if (!participant) return state;
+
+      const updatedParticipant = {
+        ...participant,
+        ...(data.state.muted !== undefined && { muted: data.state.muted }),
+        ...(data.state.deafened !== undefined && { deafened: data.state.deafened }),
+        ...(data.state.streaming !== undefined && { streaming: data.state.streaming }),
+        ...(data.state.speaking !== undefined && { speaking: data.state.speaking }),
+      };
+
+      const updatedParticipants = new Map(channelParticipants);
+      updatedParticipants.set(data.userId, updatedParticipant);
+
+      const newParticipants = new Map(state.participants);
+      newParticipants.set(data.channelId, updatedParticipants);
+
+      return { participants: newParticipants };
+    });
+  },
+
+  getChannelParticipants: (channelId: string) => {
+    const channelParticipants = get().participants.get(channelId);
+    if (!channelParticipants) return [];
+    return Array.from(channelParticipants.values());
+  },
+
+  clearError: () => set({ error: null }),
+}));
+
+/**
+ * Setup voice event handlers on WebSocket
+ * Call this when WebSocket connects, cleanup when disconnects
+ */
+export function setupVoiceHandlers(): () => void {
+  const { addHandler, removeHandler } = useWebSocketStore.getState();
+  const store = useVoiceStore.getState();
+
+  const onVoiceJoin = (data: unknown) => {
+    const event = data as VoiceJoinEvent;
+    if (event.type === 'voice:join') {
+      store.handleVoiceJoin(event);
+    }
+  };
+
+  const onVoiceLeave = (data: unknown) => {
+    const event = data as VoiceLeaveEvent;
+    if (event.type === 'voice:leave') {
+      store.handleVoiceLeave(event);
+    }
+  };
+
+  const onVoiceStateUpdate = (data: unknown) => {
+    const event = data as VoiceStateUpdateEvent;
+    if (event.type === 'voice:state_update') {
+      store.handleVoiceStateUpdate(event);
+    }
+  };
+
+  addHandler('voice:join', onVoiceJoin);
+  addHandler('voice:leave', onVoiceLeave);
+  addHandler('voice:state_update', onVoiceStateUpdate);
+
+  return () => {
+    removeHandler('voice:join', onVoiceJoin);
+    removeHandler('voice:leave', onVoiceLeave);
+    removeHandler('voice:state_update', onVoiceStateUpdate);
+  };
+}

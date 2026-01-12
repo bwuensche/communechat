@@ -103,9 +103,16 @@
 /* Channel sidebar */
 .channelSidebar {
   width: 240px;
+  display: flex;
+  flex-direction: column;
   background-color: var(--color-bg-secondary);
-  padding: var(--space-4);
   border-right: 1px solid var(--color-border-subtle);
+}
+
+.channelSidebarContent {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-4);
 }
 
 .channelsTitle {

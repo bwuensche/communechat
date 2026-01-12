@@ -24,6 +24,17 @@ import {
   type TypingPayload,
 } from './message-handlers';
 import { removeUserFromAllTyping } from './typing-service';
+import {
+  handleVoiceJoin,
+  handleVoiceLeave,
+  handleVoiceMute,
+  handleVoiceDeafen,
+  handleVoiceDisconnect,
+  type VoiceJoinPayload,
+  type VoiceLeavePayload,
+  type VoiceMutePayload,
+  type VoiceDeafenPayload,
+} from './voice-handlers';
 
 // Incoming WebSocket message types
 interface WSMessage {
@@ -155,6 +166,39 @@ export const websocketHandler = {
           ws.send(JSON.stringify({ type: 'pong' }));
           break;
 
+        // Voice events (F006)
+        case 'voice:join':
+          response = await handleVoiceJoin(
+            userId,
+            data as unknown as VoiceJoinPayload
+          );
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'voice:leave':
+          response = await handleVoiceLeave(
+            userId,
+            data as unknown as VoiceLeavePayload
+          );
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'voice:mute':
+          response = await handleVoiceMute(
+            userId,
+            data as unknown as VoiceMutePayload
+          );
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'voice:deafen':
+          response = await handleVoiceDeafen(
+            userId,
+            data as unknown as VoiceDeafenPayload
+          );
+          ws.send(JSON.stringify(response));
+          break;
+
         default:
           ws.send(
             JSON.stringify({
@@ -188,6 +232,9 @@ export const websocketHandler = {
 
       // Remove from all typing indicators
       await removeUserFromAllTyping(userId);
+
+      // Remove from all voice channels (F006)
+      await handleVoiceDisconnect(userId);
 
       console.log(`WebSocket closed for user: ${userId}`);
     }

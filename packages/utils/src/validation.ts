@@ -236,6 +236,12 @@ export const getMembersQuerySchema = z.object({
   after: z.string().uuid().optional(),
 });
 
+// Voice schemas (F006)
+export const updateVoiceStateSchema = z.object({
+  muted: z.boolean().optional(),
+  deafened: z.boolean().optional(),
+});
+
 // Type exports
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
@@ -263,6 +269,8 @@ export type ReorderRolesInput = z.infer<typeof reorderRolesSchema>;
 export type UpdateMemberRolesInput = z.infer<typeof updateMemberRolesSchema>;
 export type UpdateMemberNicknameInput = z.infer<typeof updateMemberNicknameSchema>;
 export type GetMembersQueryInput = z.infer<typeof getMembersQuerySchema>;
+
+export type UpdateVoiceStateInput = z.infer<typeof updateVoiceStateSchema>;
 
 // Re-export zod for consumers
 export { z };

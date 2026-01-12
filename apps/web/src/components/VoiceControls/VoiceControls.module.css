@@ -1,0 +1,48 @@
+/* Voice controls styling (F006) */
+
+.controls {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  background-color: var(--color-bg-secondary);
+  border-top: 1px solid var(--color-border);
+}
+
+.button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-default);
+  background-color: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-smooth),
+    color var(--duration-fast) var(--ease-smooth);
+}
+
+.button:hover {
+  background-color: var(--color-bg-hover);
+  color: var(--color-text-primary);
+}
+
+.button.active {
+  background-color: var(--color-error-500);
+  color: white;
+}
+
+.button.active:hover {
+  background-color: var(--color-error-600);
+}
+
+.button.disconnect {
+  background-color: var(--color-bg-tertiary);
+}
+
+.button.disconnect:hover {
+  background-color: var(--color-error-500);
+  color: white;
+}

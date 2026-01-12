@@ -2,13 +2,26 @@
 //!
 //! Handles voice, video, and screen sharing via LiveKit integration.
 
-use axum::{routing::get, Router};
+use axum::{
+    routing::{get, post},
+    Router,
+};
 use std::net::SocketAddr;
+use std::sync::Arc;
+use tower_http::cors::{Any, CorsLayer};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 mod livekit;
-mod voice;
 mod screen;
+mod voice;
+
+use livekit::{LiveKitConfig, TokenGenerator};
+
+/// Application state shared across handlers
+pub struct AppState {
+    pub redis: redis::Client,
+    pub token_generator: TokenGenerator,
+}
 
 #[tokio::main]
 async fn main() {
@@ -23,17 +36,42 @@ async fn main() {
     // Load environment variables
     dotenvy::dotenv().ok();
 
+    // Initialize LiveKit config
+    let livekit_config = LiveKitConfig::from_env().expect("Failed to load LiveKit config");
+    tracing::info!("LiveKit URL: {}", livekit_config.url);
+
+    // Initialize Redis
+    let redis_url = std::env::var("REDIS_URL").unwrap_or_else(|_| "redis://localhost:6379".into());
+    let redis = redis::Client::open(redis_url).expect("Failed to connect to Redis");
+    tracing::info!("Connected to Redis");
+
+    // Create application state
+    let state = Arc::new(AppState {
+        redis,
+        token_generator: TokenGenerator::new(livekit_config),
+    });
+
+    // CORS configuration
+    let cors = CorsLayer::new()
+        .allow_origin(Any)
+        .allow_methods(Any)
+        .allow_headers(Any);
+
     // Build router
     let app = Router::new()
+        // Health and info
         .route("/health", get(health_check))
-        .route("/api/v1", get(api_info));
-
-    // TODO: Add routes
-    // - POST /rooms/:channelId/join
-    // - POST /rooms/:channelId/leave
-    // - GET /rooms/:channelId/participants
-    // - POST /rooms/:channelId/screen-share/start
-    // - POST /rooms/:channelId/screen-share/stop
+        .route("/api/v1", get(api_info))
+        // Voice routes
+        .route("/rooms/:channel_id/join", post(voice::join_handler))
+        .route("/rooms/:channel_id/leave", post(voice::leave_handler))
+        .route(
+            "/rooms/:channel_id/participants",
+            get(voice::participants_handler),
+        )
+        // Apply state and middleware
+        .with_state(state)
+        .layer(cors);
 
     let port: u16 = std::env::var("PORT")
         .ok()
