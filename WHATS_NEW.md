@@ -1,0 +1,290 @@
+# What's New
+
+Recent changes for returning agents. **Read this before starting work.**
+
+## How to Use This File
+
+1. **Returning after a break?** Read entries since your last session
+2. **Starting fresh?** Read the last 2-3 entries for context
+3. **After completing work?** Add an entry if you made significant changes
+
+---
+
+## Recent Changes
+
+### 2026-01-12: Chat Service Extraction (ADR-005)
+
+**What changed**: Messages, channels, categories, and search extracted from Gateway into dedicated Chat Service.
+
+**Impact**:
+- New service: `services/chat/` (port 3001)
+- Gateway now proxies chat operations via HTTP client
+- WebSocket handlers remain in Gateway, subscribe to Redis pub/sub
+- Business logic moved; Gateway is now stateless for chat
+
+**Architecture**:
+```
+Client -> Gateway (auth) -> Chat Service (logic) -> PostgreSQL
+                ^                    |
+                +---- Redis pub/sub --+
+```
+
+**Files affected**:
+- `services/chat/` - New service (routes, services, handlers)
+- `apps/gateway/src/lib/chat-client.ts` - New typed HTTP client
+- `apps/gateway/src/routes/messages.ts` - Now proxies to chat service
+
+**Docs updated**:
+- `docs/architecture/COMPONENTS.md` - Chat Service section added
+- `docs/adr/005-chat-service-extraction.md` - Decision recorded
+
+---
+
+### 2026-01-10: Message Search (F010)
+
+**What changed**: Full-text search across messages with filters.
+
+**Impact**:
+- New REST endpoint: `GET /servers/:id/search`
+- PostgreSQL GIN index on messages.content
+- Frontend SearchModal component with filter panel
+
+**Key decisions**:
+- PostgreSQL full-text search (not Elasticsearch) per ADR-004
+- Filters: channel, author, date range, has:file, has:link
+- Permission-aware: only searches channels user can view
+
+**Files affected**:
+- `services/chat/src/search/` - Search service
+- `apps/web/src/components/Search/` - SearchModal, SearchResultItem
+- `packages/db/` - GIN index migration
+
+**Docs updated**:
+- `docs/features/f010-message-search.md` - Implementation notes
+- `BACKLOG.md` - F010 marked complete
+
+---
+
+### 2025-12-22: Channel System (F003)
+
+**What changed**: Text channels and categories within servers.
+
+**Impact**:
+- Admins can create categories to organize channels
+- Channels have unique names within categories, optional topics
+- Position-based ordering for drag-drop reordering
+- Limits: 500 channels, 50 categories per server
+
+**Key decisions**:
+- Channel-level permission overrides deferred to F005
+- Channel names lowercase with hyphens (no spaces)
+
+**Files affected**:
+- `packages/db/src/schema/channels.ts` - Channels and categories tables
+- `apps/gateway/src/services/channel-service.ts` - CRUD operations
+- `apps/web/src/components/ChannelList/` - Channel sidebar UI
+
+**Docs updated**:
+- `docs/features/f003-channel-system.md` - Complete
+
+---
+
+### 2025-12-20: Server Management (F002)
+
+**What changed**: Users can create and manage servers (communities).
+
+**Impact**:
+- Server creation with name and optional icon
+- Invite system with codes, expiration, and use limits
+- Default "@everyone" role and "general" channel on creation
+- Soft delete with 30-day cleanup
+
+**Implementation details**:
+- S3 for icon storage
+- Members table with composite PK (userId, serverId)
+- Invites use 10-character unique codes
+
+**Files affected**:
+- `packages/db/src/schema/servers.ts` - Servers, members, roles, invites tables
+- `apps/gateway/src/services/server-service.ts` - Server management
+- `apps/web/src/components/Server/` - ServerList, CreateServerModal, InviteModal
+
+**Docs updated**:
+- `docs/features/f002-server-management.md` - Complete
+
+---
+
+### 2025-12-18: User Authentication (F001)
+
+**What changed**: Full authentication system with email verification.
+
+**Impact**:
+- Registration with email, username, password
+- Email verification flow (dev mode logs to console)
+- JWT tokens: 15min access + 7d refresh with rotation
+- Rate limiting: 5 failed login attempts per 15 min
+
+**Implementation details**:
+- Password hashing: argon2id with secure parameters
+- Redis session storage with TTL
+- Frontend: Zustand auth store with proactive token refresh (12 min)
+- Protected routes with route memory (redirect back after login)
+
+**Files affected**:
+- `packages/db/src/schema/users.ts` - Users table
+- `apps/gateway/src/routes/auth.ts` - Auth endpoints
+- `apps/web/src/stores/auth.ts` - Auth state management
+- `apps/web/src/components/Auth/` - LoginForm, RegisterForm components
+
+**Docs updated**:
+- `docs/features/f001-user-authentication.md` - Complete
+- `docs/architecture/DATA_MODEL.md` - User schema
+
+**Gotchas**:
+- Email verification required before login
+- Multi-tab logout support via storage events
+
+---
+
+### 2026-01-08: File Uploads (F009)
+
+**What changed**: Users can attach files to messages.
+
+**Impact**:
+- Files table in database (id, uploaderId, channelId, filename, s3Key, etc.)
+- S3 upload with thumbnail generation for images
+- Inline image preview in messages
+
+**Gotchas**:
+- Max file size: 25MB (configurable via env)
+- Thumbnails generated for images only (400px max)
+- Files soft-deleted when parent message deleted
+- Requires ATTACH_FILES permission
+
+**Files affected**:
+- `packages/db/src/schema/files.ts` - Files table
+- `services/chat/src/services/file-service.ts` - Upload/delete logic
+- `apps/web/src/components/Message/AttachmentPreview.tsx` - UI
+- `apps/web/src/components/Message/FileUploader.tsx` - Drag-drop, paste
+
+**Docs updated**:
+- `docs/features/f009-file-uploads.md` - Complete
+
+---
+
+### 2026-01-05: Presence System (F008)
+
+**What changed**: Real-time user presence and custom status.
+
+**Impact**:
+- Users show online/idle/dnd/offline
+- Custom status text (128 chars)
+- Activity tracking ("In channel Y")
+- Idle detection after 5 minutes
+
+**Implementation details**:
+- Redis HASH for ephemeral presence state
+- Background job (60s interval) for idle transitions
+- Status text persisted to PostgreSQL
+
+**Files affected**:
+- `apps/gateway/src/services/presence-service.ts`
+- `apps/gateway/src/jobs/idle-detector.ts`
+- `apps/web/src/components/Presence/` - PresenceIndicator, StatusPicker
+
+---
+
+<details>
+<summary>Older Entries (click to expand)</summary>
+
+### 2026-01-03: Screen Share (F007)
+
+**What changed**: Screen sharing in voice channels.
+
+**Impact**:
+- Single screen share per voice channel (enforced via Redis SETNX)
+- Quality options: 720p30, 1080p30, 1080p60
+- Auto-stop on disconnect
+
+**Files affected**:
+- `services/media/src/screen/` - Rust screen share handlers
+- `apps/gateway/src/services/voice-service.ts` - Gateway integration
+- `apps/web/src/components/Voice/ScreenShareViewer.tsx`
+
+---
+
+### 2026-01-01: Voice Rooms (F006)
+
+**What changed**: Real-time voice communication in voice channels.
+
+**Impact**:
+- LiveKit integration for WebRTC
+- Mute/deafen/push-to-talk
+- Speaking indicators
+
+**Files affected**:
+- `services/media/` - Rust media service with LiveKit
+- `apps/gateway/src/services/voice-service.ts`
+- `apps/web/src/stores/voice.ts` - Zustand voice store
+
+---
+
+### 2025-12-28: Roles & Permissions (F005)
+
+**What changed**: Customizable roles with granular permissions.
+
+**Impact**:
+- 17 permissions as BIGINT flags
+- Channel-level overrides with deny/allow masks
+- Permission computation: `(base_perms & ~deny) | allow`
+- Role hierarchy (higher position = more authority)
+
+**Files affected**:
+- `apps/gateway/src/lib/permissions.ts` - Permission utilities
+- `apps/gateway/src/services/role-service.ts`
+- `apps/web/src/components/ServerSettings/RolesTab.tsx`
+
+---
+
+### 2025-12-25: Real-time Messaging (F004)
+
+**What changed**: Full messaging system with WebSocket real-time delivery.
+
+**Impact (split into 3 parts)**:
+- F004a: Messages table, REST API, cursor pagination
+- F004b: WebSocket with JWT auth, Redis pub/sub, typing indicators
+- F004c: Frontend with infinite scroll, markdown, optimistic updates
+
+**Key patterns**:
+- Nonce pattern for optimistic UI
+- 10-second typing indicator timeout
+- Cursor-based pagination (50 default, 100 max)
+
+---
+
+</details>
+
+---
+
+## Entry Template
+
+When adding entries, use this format:
+
+```markdown
+### YYYY-MM-DD: [Brief Title]
+
+**What changed**: [1-2 sentences]
+
+**Impact**:
+- [Key change 1]
+- [Key change 2]
+
+**Files affected**:
+- `path/to/changed/files`
+
+**Docs updated**:
+- [List of updated docs]
+
+**Gotchas** (optional):
+- [Non-obvious things to know]
+```

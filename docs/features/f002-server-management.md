@@ -1,6 +1,6 @@
 # Feature: Server Creation & Management
 
-**ID**: F002 | **Status**: 📋 Ready | **Priority**: P0 | **Size**: M
+**ID**: F002 | **Status**: ✅ Done | **Priority**: P0 | **Size**: M
 
 ## What
 

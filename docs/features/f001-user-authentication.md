@@ -2,6 +2,8 @@
 
 **ID**: F001 | **Status**: ✅ Done | **Priority**: P0 | **Size**: M
 
+> **Note**: This spec covers both F001a (Auth Backend) and F001b (Auth Frontend) from BACKLOG.md. The implementation was done in tandem as the frontend and backend are tightly coupled.
+
 ## What
 
 Users can create accounts, log in with email/password, and maintain authenticated sessions. The system issues JWT tokens with automatic refresh.
@@ -157,6 +159,11 @@ ratelimit:{ip}:login → counter (TTL: 15 min)
 
 - **Requires**: None (first feature)
 - **Blocks**: F002 (Servers), F008 (Presence)
+
+## Related Documentation
+
+- [Zustand Stores Concept](../../concepts/zustand-stores.md) - Frontend state management patterns
+- [Result Types Concept](../../concepts/result-types.md) - Error handling patterns
 
 ## Implementation Notes
 

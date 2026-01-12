@@ -16,33 +16,82 @@ pnpm lint                         # Check style
 docker-compose up -d              # Start PostgreSQL + Redis + LiveKit
 ```
 
+## Documentation Commands
+
+Use these slash commands to navigate and maintain documentation:
+
+| Command | Purpose | When to Use |
+|---------|---------|-------------|
+| `/docs-index` | Generate doc map with stats | Starting a session, finding docs |
+| `/docs-context FXXX` | Get reading list for feature | Before implementing a feature |
+| `/docs-touched` | Show docs needing updates | After completing implementation |
+| `/docs-validate` | Find broken links, orphans | Weekly maintenance, before releases |
+| `/docs-quality` | Score doc effectiveness | Monthly review |
+
+### Quick Examples
+
+```bash
+# Starting work on threads feature
+/docs-context F011
+
+# After implementing, check what to update
+/docs-touched
+
+# Weekly: ensure docs are healthy
+/docs-validate
+```
+
 ## Task Workflow
 
-### Starting a Task
+### Before Starting Any Task
 
-1. Check [LEARNINGS.md](LEARNINGS.md) - avoid known pitfalls
-2. **Read relevant docs** before coding:
-   - Feature spec: `docs/features/fXXX-*.md` for the feature you're implementing
-   - Architecture: `docs/architecture/` if touching system boundaries
-   - Existing ADRs: `docs/adr/` if making architectural decisions
-3. Check [BACKLOG.md](BACKLOG.md) - pick a "📋 Ready" feature
-4. **Update BACKLOG.md**: change status to `🚧 In Progress`
-5. Run `pnpm test:watch` while working
+1. **Check recent changes**: Read [WHATS_NEW.md](WHATS_NEW.md) entries since your last session
+2. **Check learnings**: Search [LEARNINGS.md](LEARNINGS.md) for related issues
+3. **Get context**: Run `/docs-context FXXX` for your target feature
+
+### Starting a Feature (requires plan)
+
+For features (FXXX items from BACKLOG), cross-service changes, schema migrations, or any change touching 5+ files:
+
+1. **Create a plan** in `docs/plans/FXXX-feature-name.md`
+   - Use [docs/plans/TEMPLATE.md](docs/plans/TEMPLATE.md)
+   - Document approach, alternatives considered, and implementation steps
+   - List test strategy and docs to update
+2. **Self-review** using the checklist in the template
+3. **Update BACKLOG.md**: Change status to `🚧 In Progress`
+4. Run `pnpm test:watch` while working
+5. **Track progress** in the plan's Execution Log section
+
+### Starting a Bug Fix (no plan needed)
+
+For bug fixes, doc-only changes, and single-file refactors:
+
+1. Check [LEARNINGS.md](LEARNINGS.md) for similar issues
+2. Run `pnpm test:watch` while working
+3. Document fix in commit message
 
 ### Completing a Task
 
 1. Ensure `pnpm test` and `pnpm lint` pass
-2. **Update BACKLOG.md**:
-   - Change status to `✅ Done`
-   - Check off acceptance criteria `[x]`
-   - Add summary to "Completed Features" if major feature
-3. **Update documentation** if needed:
-   - Update `docs/architecture/*.md` if you changed APIs, data models, or integrations
-   - Update `docs/features/fXXX-*.md` if implementation differs from spec
-   - Create ADR if you made a significant architectural decision (see rules below)
-   - Add concept doc to `docs/concepts/` for complex patterns worth documenting
-4. **Commit**: `git commit -m "feat: implement FXXX: Feature Name"`
-5. Add to [LEARNINGS.md](LEARNINGS.md) if you solved a non-obvious bug
+2. **Run `/docs-touched`** to see what docs need updates
+3. **Update documentation**:
+   - Update `docs/features/fXXX-*.md` status and implementation notes
+   - Update `docs/architecture/*.md` if APIs, schema, or integrations changed
+   - Update `BACKLOG.md` status and check acceptance criteria
+   - Add entry to [WHATS_NEW.md](WHATS_NEW.md) for significant changes
+   - Create ADR if architectural decision made (see rules below)
+4. **Update plan** (if created): Mark as Completed, fill final Execution Log entry
+5. **Commit**: `git commit -m "feat: implement FXXX: Feature Name"`
+6. Add to [LEARNINGS.md](LEARNINGS.md) if you solved a non-obvious bug
+
+### When to Skip the Plan
+
+You can skip creating a plan for:
+- Bug fixes (unless architectural changes needed)
+- Documentation-only changes
+- Dependency updates
+- Test additions for existing code
+- Refactoring within a single file
 
 ## Documentation Rules
 
@@ -59,20 +108,44 @@ Create `docs/concepts/concept-name.md` (use TEMPLATE.md) when you:
 - Build something that requires understanding beyond reading the code
 - Create abstractions that other features will depend on
 
-### Documentation Update Checklist
-| If you changed... | Update... |
-|-------------------|-----------|
-| REST/WebSocket APIs | `docs/architecture/COMPONENTS.md` |
-| Database schema | `docs/architecture/DATA_MODEL.md` |
-| External integrations | `docs/architecture/INTEGRATIONS.md` |
-| Module dependencies | `docs/architecture/DEPENDENCIES.md` |
-| Feature behavior | `docs/features/fXXX-*.md` |
+### Documentation Update Triggers
+
+**Automatic (always update)**:
+
+| If you changed... | Update these docs |
+|-------------------|-------------------|
+| Database schema (migrations) | `docs/architecture/DATA_MODEL.md` |
+| REST API endpoints | `docs/architecture/COMPONENTS.md` |
+| WebSocket events | `docs/architecture/COMPONENTS.md` |
+| External service integration | `docs/architecture/INTEGRATIONS.md` |
+| Feature implementation | `docs/features/fXXX-*.md`, `BACKLOG.md` |
+| Significant change (any) | `WHATS_NEW.md` |
+
+**Conditional (update if significant)**:
+
+| If you changed... | Consider updating... |
+|-------------------|----------------------|
+| Service internals | `docs/concepts/*.md` (if pattern is reusable) |
+| Error handling | `docs/concepts/result-types.md` (if new error types) |
+| Frontend stores | `docs/concepts/zustand-stores.md` (if new pattern) |
+| Dependencies | `docs/architecture/DEPENDENCIES.md` |
+| Module structure | Create new ADR |
+
+**Cross-reference requirements**:
+
+| When updating... | Also check... |
+|------------------|---------------|
+| `DATA_MODEL.md` | Feature spec with data changes |
+| `COMPONENTS.md` | Feature spec with interface contract |
+| Feature spec (complete) | `BACKLOG.md`, `WHATS_NEW.md` |
 
 ## Quick Navigation
 
 | Need | Location |
 |------|----------|
+| **Recent changes** | [WHATS_NEW.md](WHATS_NEW.md) |
 | **Pick work** | [BACKLOG.md](BACKLOG.md) |
+| **Plan templates** | [docs/plans/TEMPLATE.md](docs/plans/TEMPLATE.md) |
 | **Avoid past mistakes** | [LEARNINGS.md](LEARNINGS.md) |
 | **System design** | [docs/architecture/OVERVIEW.md](docs/architecture/OVERVIEW.md) |
 | **Component APIs** | [docs/architecture/COMPONENTS.md](docs/architecture/COMPONENTS.md) |
@@ -125,7 +198,7 @@ All frontend work in `apps/web` MUST follow these rules:
 1. **Use the `/frontend-design` skill** before creating any new UI components
 2. **Import from `@commune/design-system`** - never hardcode colors, spacing, or typography
 3. **Use CSS custom properties** - `var(--color-*)`, `var(--space-*)`, `var(--font-*)`
-4. **Reference documentation** - see `packages/design-system/DESIGN_SYSTEM.md`
+4. **Reference documentation** - see [Design System Docs](packages/design-system/DESIGN_SYSTEM.md)
 
 ### Required Imports
 

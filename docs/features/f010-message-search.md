@@ -1,6 +1,6 @@
 # Feature: Message Search
 
-**ID**: F010 | **Status**: ⏸️ Blocked (needs F004) | **Priority**: P0 | **Size**: M
+**ID**: F010 | **Status**: ✅ Done | **Priority**: P0 | **Size**: M
 
 ## What
 

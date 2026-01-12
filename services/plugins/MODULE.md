@@ -146,5 +146,5 @@ REDIS_URL=redis://localhost:6379
 ## Related Docs
 
 - [Plugin API](../../docs/architecture/COMPONENTS.md#plugins)
-- [Plugin Sandbox Concept](../../docs/concepts/plugin-sandbox.md) (coming soon)
+- Plugin Sandbox Concept (docs/concepts/plugin-sandbox.md - to be created)
 - [F020: Plugin Sandbox Runtime](../../docs/features/) (coming soon)

@@ -1,6 +1,6 @@
 # Feature: Real-time Messaging
 
-**ID**: F004 | **Status**: 📋 Ready | **Priority**: P0 | **Size**: L
+**ID**: F004 | **Status**: ✅ Done | **Priority**: P0 | **Size**: L
 
 ## What
 
@@ -197,6 +197,12 @@ interface MessageEvent {
 
 - **Requires**: F003 (Channels)
 - **Blocks**: F009 (Files), F010 (Search), F011 (Threads), F012 (Reactions)
+
+## Related Documentation
+
+- [Event Types Concept](../../concepts/event-types.md) - WebSocket and Redis event definitions
+- [Service Layer Concept](../../concepts/service-layer.md) - Backend service patterns
+- [Chat Service Module](../../../services/chat/MODULE.md) - Chat service implementation
 
 ## Open Questions
 

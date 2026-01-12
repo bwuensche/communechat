@@ -11,17 +11,30 @@ Use this to find the right doc quickly.
 | Data models | [DATA_MODEL.md](DATA_MODEL.md) | ~150 |
 | External integrations | [INTEGRATIONS.md](INTEGRATIONS.md) | ~100 |
 | Module dependencies | [DEPENDENCIES.md](DEPENDENCIES.md) | ~80 |
+| Implementation plans | [../plans/](../plans/) | varies |
+
+## Documentation Commands
+
+Use these skills to navigate and maintain docs efficiently:
+
+| Command | Purpose |
+|---------|---------|
+| `/docs-index` | Overview of all documentation |
+| `/docs-context FXXX` | Reading list for a specific feature |
+| `/docs-touched` | What docs need updating after changes |
+| `/docs-validate` | Check for broken links, orphaned docs |
+| `/docs-quality` | Score documentation effectiveness |
 
 ## Component Quick Reference
 
-| Component | Purpose | Key Location | Interface Doc |
-|-----------|---------|--------------|---------------|
-| Gateway | API + WebSocket | `apps/gateway/` | [COMPONENTS.md#gateway](COMPONENTS.md#gateway) |
-| Web App | React frontend | `apps/web/` | [COMPONENTS.md#web](COMPONENTS.md#web) |
-| Chat Service | Messaging | `services/chat/` | [COMPONENTS.md#chat](COMPONENTS.md#chat) |
-| Media Service | Voice/Video | `services/media/` | [COMPONENTS.md#media](COMPONENTS.md#media) |
-| Plugin Runtime | Extensions | `services/plugins/` | [COMPONENTS.md#plugins](COMPONENTS.md#plugins) |
-| Bot Framework | Chatbots | `services/bots/` | [COMPONENTS.md#bots](COMPONENTS.md#bots) |
+| Component | Purpose | Key Location | Interface Doc | Module Doc |
+|-----------|---------|--------------|---------------|------------|
+| Gateway | API + WebSocket | `apps/gateway/` | [COMPONENTS.md#gateway](COMPONENTS.md#gateway) | - |
+| Web App | React frontend | `apps/web/` | [COMPONENTS.md#web](COMPONENTS.md#web) | - |
+| Chat Service | Messaging | `services/chat/` | [COMPONENTS.md#chat](COMPONENTS.md#chat) | [MODULE.md](../../services/chat/MODULE.md) |
+| Media Service | Voice/Video | `services/media/` | [COMPONENTS.md#media](COMPONENTS.md#media) | [MODULE.md](../../services/media/MODULE.md) |
+| Plugin Runtime | Extensions | `services/plugins/` | [COMPONENTS.md#plugins](COMPONENTS.md#plugins) | [MODULE.md](../../services/plugins/MODULE.md) |
+| Bot Framework | Chatbots | `services/bots/` | [COMPONENTS.md#bots](COMPONENTS.md#bots) | [MODULE.md](../../services/bots/MODULE.md) |
 
 ## Concept Dependencies
 
@@ -42,4 +55,6 @@ Media Layer ─────► LiveKit Integration ─────► Voice/Scre
 
 ## Recent Changes
 
-*No changes yet - project just initialized.*
+See [WHATS_NEW.md](../../WHATS_NEW.md) for a changelog of recent updates.
+
+**Latest**: Chat Service extraction (ADR-005), F010 Message Search, F009 File Uploads

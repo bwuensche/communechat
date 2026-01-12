@@ -1,6 +1,6 @@
 # Feature: Presence & Status
 
-**ID**: F008 | **Status**: 📋 Ready | **Priority**: P0 | **Size**: S
+**ID**: F008 | **Status**: ✅ Done | **Priority**: P0 | **Size**: S
 
 ## What
 
@@ -108,6 +108,11 @@ TTL: 5 minutes
 
 - **Requires**: F001 (Authentication) - user must be logged in
 - **Blocks**: None directly, but enhances F006 (Voice) activity display
+
+## Related Documentation
+
+- [Event Types Concept](../../concepts/event-types.md) - WebSocket presence events
+- [Zustand Stores Concept](../../concepts/zustand-stores.md) - Frontend presence state management
 
 ## Open Questions
 
