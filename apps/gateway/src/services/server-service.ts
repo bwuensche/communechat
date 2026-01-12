@@ -499,7 +499,7 @@ export async function createInvite(
       expiresAt,
     });
 
-    const url = `${process.env.APP_URL || 'http://localhost:3001'}/invite/${code}`;
+    const url = `${process.env.APP_URL || 'http://localhost:5173'}/invite/${code}`;
 
     return {
       ok: true,
