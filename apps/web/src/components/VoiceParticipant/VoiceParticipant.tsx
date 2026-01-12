@@ -1,4 +1,4 @@
-// Voice participant component (F006)
+// Voice participant component (F006 + F007)
 
 import type { VoiceParticipant as VoiceParticipantType } from '../../stores/voice';
 import styles from './VoiceParticipant.module.css';
@@ -9,7 +9,7 @@ interface VoiceParticipantProps {
 }
 
 export function VoiceParticipant({ participant, isCurrentUser }: VoiceParticipantProps) {
-  const { username, muted, deafened, speaking } = participant;
+  const { username, muted, deafened, speaking, streaming } = participant;
 
   return (
     <div className={`${styles.participant} ${speaking ? styles.speaking : ''}`}>
@@ -24,6 +24,14 @@ export function VoiceParticipant({ participant, isCurrentUser }: VoiceParticipan
         {isCurrentUser && <span className={styles.youBadge}>(You)</span>}
       </span>
       <div className={styles.icons}>
+        {/* Screen share indicator (F007) */}
+        {streaming && (
+          <span className={styles.streamingIcon} title="Sharing screen">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M20 18c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2H0v2h24v-2h-4zM4 6h16v10H4V6z" />
+            </svg>
+          </span>
+        )}
         {muted && (
           <span className={styles.icon} title="Muted">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">

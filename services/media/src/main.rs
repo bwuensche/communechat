@@ -69,6 +69,19 @@ async fn main() {
             "/rooms/:channel_id/participants",
             get(voice::participants_handler),
         )
+        // Screen share routes (F007)
+        .route(
+            "/rooms/:channel_id/screen/start",
+            post(screen::start_handler),
+        )
+        .route(
+            "/rooms/:channel_id/screen/stop",
+            post(screen::stop_handler),
+        )
+        .route(
+            "/rooms/:channel_id/screen/status",
+            get(screen::status_handler),
+        )
         // Apply state and middleware
         .with_state(state)
         .layer(cors);

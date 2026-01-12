@@ -23,7 +23,12 @@ export type VoiceErrorCode =
   | 'NOT_VOICE_CHANNEL'
   | 'NOT_IN_CHANNEL'
   | 'MEDIA_SERVICE_ERROR'
-  | 'ALREADY_CONNECTED';
+  | 'ALREADY_CONNECTED'
+  | 'ALREADY_SHARING'
+  | 'NOT_SHARING';
+
+// Screen share quality type (F007)
+export type ScreenShareQuality = '720p30' | '1080p30' | '1080p60';
 
 export interface VoiceError {
   code: VoiceErrorCode;
@@ -395,4 +400,172 @@ export async function removeUserFromAllVoiceChannels(
   if (currentChannel) {
     await leaveVoiceChannel(currentChannel, userId);
   }
+}
+
+// ============================================================================
+// Screen Share Functions (F007)
+// ============================================================================
+
+/**
+ * Start screen sharing in a voice channel
+ */
+export async function startScreenShare(
+  channelId: string,
+  userId: string,
+  quality: ScreenShareQuality = '1080p30'
+): Promise<VoiceResult<void>> {
+  // Verify user is in this channel
+  const currentChannel = await getUserCurrentChannel(userId);
+  if (currentChannel !== channelId) {
+    return {
+      ok: false,
+      error: { code: 'NOT_IN_CHANNEL', message: 'You are not in this voice channel' },
+    };
+  }
+
+  // Get channel info for permission check and broadcasting
+  const channel = await db.query.channels.findFirst({
+    where: eq(channels.id, channelId),
+  });
+
+  if (!channel) {
+    return {
+      ok: false,
+      error: { code: 'CHANNEL_NOT_FOUND', message: 'Channel not found' },
+    };
+  }
+
+  // Check SPEAK permission (required for screen share)
+  const permResult = await getChannelPermissions(userId, channelId);
+  if (!permResult.ok) {
+    return {
+      ok: false,
+      error: {
+        code: permResult.error.code as VoiceErrorCode,
+        message: permResult.error.message,
+      },
+    };
+  }
+
+  if (!hasPermission(permResult.value, Permissions.SPEAK)) {
+    return {
+      ok: false,
+      error: {
+        code: 'PERMISSION_DENIED',
+        message: 'You need SPEAK permission to share your screen',
+      },
+    };
+  }
+
+  // Call media service
+  try {
+    const response = await fetch(`${MEDIA_SERVICE_URL}/rooms/${channelId}/screen/start`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId, quality }),
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      if (response.status === 409) {
+        return {
+          ok: false,
+          error: { code: 'ALREADY_SHARING', message: 'Another user is already sharing in this channel' },
+        };
+      }
+      if (response.status === 400) {
+        return {
+          ok: false,
+          error: { code: 'NOT_IN_CHANNEL', message: errorText || 'You are not in this voice channel' },
+        };
+      }
+      return {
+        ok: false,
+        error: { code: 'MEDIA_SERVICE_ERROR', message: errorText || 'Failed to start screen share' },
+      };
+    }
+  } catch (error) {
+    console.error('Failed to call media service for screen share:', error);
+    return {
+      ok: false,
+      error: { code: 'MEDIA_SERVICE_ERROR', message: 'Failed to start screen share' },
+    };
+  }
+
+  // Publish voice:state_update event with streaming: true
+  await publishVoiceEvent(channel.serverId, {
+    type: 'voice:state_update',
+    serverId: channel.serverId,
+    channelId,
+    userId,
+    state: { streaming: true },
+  });
+
+  return { ok: true, value: undefined };
+}
+
+/**
+ * Stop screen sharing
+ */
+export async function stopScreenShare(
+  channelId: string,
+  userId: string
+): Promise<VoiceResult<void>> {
+  // Verify user is in this channel
+  const currentChannel = await getUserCurrentChannel(userId);
+  if (currentChannel !== channelId) {
+    return {
+      ok: false,
+      error: { code: 'NOT_IN_CHANNEL', message: 'You are not in this voice channel' },
+    };
+  }
+
+  // Get channel info for broadcasting
+  const channel = await db.query.channels.findFirst({
+    where: eq(channels.id, channelId),
+  });
+
+  if (!channel) {
+    return {
+      ok: false,
+      error: { code: 'CHANNEL_NOT_FOUND', message: 'Channel not found' },
+    };
+  }
+
+  // Call media service
+  try {
+    const response = await fetch(`${MEDIA_SERVICE_URL}/rooms/${channelId}/screen/stop`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId }),
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      if (response.status === 404) {
+        return {
+          ok: false,
+          error: { code: 'NOT_SHARING', message: 'You are not sharing your screen' },
+        };
+      }
+      return {
+        ok: false,
+        error: { code: 'MEDIA_SERVICE_ERROR', message: errorText || 'Failed to stop screen share' },
+      };
+    }
+  } catch (error) {
+    console.error('Failed to call media service for screen stop:', error);
+    // Continue anyway - we still want to broadcast the state change
+  }
+
+  // Publish voice:state_update event with streaming: false
+  await publishVoiceEvent(channel.serverId, {
+    type: 'voice:state_update',
+    serverId: channel.serverId,
+    channelId,
+    userId,
+    state: { streaming: false },
+  });
+
+  return { ok: true, value: undefined };
 }

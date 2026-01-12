@@ -9,6 +9,9 @@ import {
   leaveVoiceChannel,
   getVoiceChannelState,
   updateVoiceState,
+  startScreenShare,
+  stopScreenShare,
+  type ScreenShareQuality,
 } from '../services/voice-service';
 import { authMiddleware } from '../middleware/auth-middleware';
 import { db, users } from '@commune/db';
@@ -112,5 +115,66 @@ voiceRoutes.patch(
     return c.json({ success: true });
   }
 );
+
+// ============================================================================
+// Screen Share Routes (F007)
+// ============================================================================
+
+// POST /api/v1/voice/:channelId/screen/start - Start screen sharing
+voiceRoutes.post('/voice/:channelId/screen/start', async (c) => {
+  const userId = c.get('userId');
+  const channelId = c.req.param('channelId');
+
+  // Parse optional quality from body
+  let quality: ScreenShareQuality = '1080p30';
+  try {
+    const body = await c.req.json();
+    if (body.quality && ['720p30', '1080p30', '1080p60'].includes(body.quality)) {
+      quality = body.quality;
+    }
+  } catch {
+    // No body or invalid JSON, use default quality
+  }
+
+  const result = await startScreenShare(channelId, userId, quality);
+
+  if (!result.ok) {
+    const { code, message } = result.error;
+    const status =
+      code === 'PERMISSION_DENIED' || code === 'NOT_MEMBER'
+        ? 403
+        : code === 'CHANNEL_NOT_FOUND'
+        ? 404
+        : code === 'ALREADY_SHARING'
+        ? 409
+        : code === 'NOT_IN_CHANNEL'
+        ? 400
+        : 500;
+    return c.json({ code, message }, status);
+  }
+
+  return c.json({ success: true });
+});
+
+// POST /api/v1/voice/:channelId/screen/stop - Stop screen sharing
+voiceRoutes.post('/voice/:channelId/screen/stop', async (c) => {
+  const userId = c.get('userId');
+  const channelId = c.req.param('channelId');
+
+  const result = await stopScreenShare(channelId, userId);
+
+  if (!result.ok) {
+    const { code, message } = result.error;
+    const status =
+      code === 'CHANNEL_NOT_FOUND'
+        ? 404
+        : code === 'NOT_SHARING' || code === 'NOT_IN_CHANNEL'
+        ? 400
+        : 500;
+    return c.json({ code, message }, status);
+  }
+
+  return c.json({ success: true });
+});
 
 export { voiceRoutes };

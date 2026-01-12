@@ -79,7 +79,7 @@ pub struct LeaveResponse {
 }
 
 /// Redis key for voice channel participants
-fn participants_key(channel_id: &str) -> String {
+pub fn participants_key(channel_id: &str) -> String {
     format!("voice:{}:participants", channel_id)
 }
 
@@ -220,6 +220,9 @@ pub async fn leave_handler(
     Path(channel_id): Path<String>,
     Json(req): Json<LeaveRequest>,
 ) -> Result<Json<LeaveResponse>, AppError> {
+    // Clean up screen share if user was sharing (F007)
+    let _ = crate::screen::force_stop_screen_share(&state, &channel_id, &req.user_id).await;
+
     let removed = remove_participant(&state, &channel_id, &req.user_id).await?;
 
     Ok(Json(LeaveResponse { success: removed }))

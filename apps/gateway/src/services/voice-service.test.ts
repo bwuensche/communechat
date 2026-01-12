@@ -360,4 +360,178 @@ describe('Voice Service', () => {
       expect(mockRedis.del).not.toHaveBeenCalled();
     });
   });
+
+  // Screen Share Tests (F007)
+  describe('startScreenShare', () => {
+    it('should return error when user is not in the channel', async () => {
+      mockRedis.get.mockResolvedValue('other-channel');
+
+      const result = await voiceService.startScreenShare('channel1', 'user1');
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe('NOT_IN_CHANNEL');
+      }
+    });
+
+    it('should return error when channel not found', async () => {
+      mockRedis.get.mockResolvedValue('channel1');
+      (db.query.channels.findFirst as any).mockResolvedValue(null);
+
+      const result = await voiceService.startScreenShare('channel1', 'user1');
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe('CHANNEL_NOT_FOUND');
+      }
+    });
+
+    it('should return error when user lacks SPEAK permission', async () => {
+      mockRedis.get.mockResolvedValue('channel1');
+      (db.query.channels.findFirst as any).mockResolvedValue({
+        id: 'channel1',
+        serverId: 'server1',
+        type: 'voice',
+      });
+      vi.mocked(permissions.getChannelPermissions).mockResolvedValue({
+        ok: true,
+        value: Permissions.VIEW_CHANNELS,
+      });
+      vi.mocked(permissions.hasPermission).mockReturnValue(false);
+
+      const result = await voiceService.startScreenShare('channel1', 'user1');
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe('PERMISSION_DENIED');
+      }
+    });
+
+    it('should return error when another user is already sharing', async () => {
+      mockRedis.get.mockResolvedValue('channel1');
+      (db.query.channels.findFirst as any).mockResolvedValue({
+        id: 'channel1',
+        serverId: 'server1',
+        type: 'voice',
+      });
+      vi.mocked(permissions.getChannelPermissions).mockResolvedValue({
+        ok: true,
+        value: Permissions.SPEAK,
+      });
+      vi.mocked(permissions.hasPermission).mockReturnValue(true);
+
+      (global.fetch as any).mockResolvedValue({
+        ok: false,
+        status: 409,
+        text: () => Promise.resolve('Another user is already sharing'),
+      });
+
+      const result = await voiceService.startScreenShare('channel1', 'user1');
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe('ALREADY_SHARING');
+      }
+    });
+
+    it('should start screen share successfully', async () => {
+      mockRedis.get.mockResolvedValue('channel1');
+      (db.query.channels.findFirst as any).mockResolvedValue({
+        id: 'channel1',
+        serverId: 'server1',
+        type: 'voice',
+      });
+      vi.mocked(permissions.getChannelPermissions).mockResolvedValue({
+        ok: true,
+        value: Permissions.SPEAK,
+      });
+      vi.mocked(permissions.hasPermission).mockReturnValue(true);
+
+      (global.fetch as any).mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ success: true }),
+      });
+
+      const result = await voiceService.startScreenShare('channel1', 'user1');
+
+      expect(result.ok).toBe(true);
+      expect(global.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/rooms/channel1/screen/start'),
+        expect.objectContaining({
+          method: 'POST',
+        })
+      );
+    });
+  });
+
+  describe('stopScreenShare', () => {
+    it('should return error when user is not in the channel', async () => {
+      mockRedis.get.mockResolvedValue('other-channel');
+
+      const result = await voiceService.stopScreenShare('channel1', 'user1');
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe('NOT_IN_CHANNEL');
+      }
+    });
+
+    it('should return error when channel not found', async () => {
+      mockRedis.get.mockResolvedValue('channel1');
+      (db.query.channels.findFirst as any).mockResolvedValue(null);
+
+      const result = await voiceService.stopScreenShare('channel1', 'user1');
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe('CHANNEL_NOT_FOUND');
+      }
+    });
+
+    it('should return error when user is not sharing', async () => {
+      mockRedis.get.mockResolvedValue('channel1');
+      (db.query.channels.findFirst as any).mockResolvedValue({
+        id: 'channel1',
+        serverId: 'server1',
+        type: 'voice',
+      });
+
+      (global.fetch as any).mockResolvedValue({
+        ok: false,
+        status: 404,
+        text: () => Promise.resolve('User is not sharing'),
+      });
+
+      const result = await voiceService.stopScreenShare('channel1', 'user1');
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe('NOT_SHARING');
+      }
+    });
+
+    it('should stop screen share successfully', async () => {
+      mockRedis.get.mockResolvedValue('channel1');
+      (db.query.channels.findFirst as any).mockResolvedValue({
+        id: 'channel1',
+        serverId: 'server1',
+        type: 'voice',
+      });
+
+      (global.fetch as any).mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ success: true }),
+      });
+
+      const result = await voiceService.stopScreenShare('channel1', 'user1');
+
+      expect(result.ok).toBe(true);
+      expect(global.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/rooms/channel1/screen/stop'),
+        expect.objectContaining({
+          method: 'POST',
+        })
+      );
+    });
+  });
 });

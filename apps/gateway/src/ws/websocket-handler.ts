@@ -30,10 +30,14 @@ import {
   handleVoiceMute,
   handleVoiceDeafen,
   handleVoiceDisconnect,
+  handleScreenShareStart,
+  handleScreenShareStop,
   type VoiceJoinPayload,
   type VoiceLeavePayload,
   type VoiceMutePayload,
   type VoiceDeafenPayload,
+  type ScreenShareStartPayload,
+  type ScreenShareStopPayload,
 } from './voice-handlers';
 
 // Incoming WebSocket message types
@@ -195,6 +199,23 @@ export const websocketHandler = {
           response = await handleVoiceDeafen(
             userId,
             data as unknown as VoiceDeafenPayload
+          );
+          ws.send(JSON.stringify(response));
+          break;
+
+        // Screen share events (F007)
+        case 'voice:screen_start':
+          response = await handleScreenShareStart(
+            userId,
+            data as unknown as ScreenShareStartPayload
+          );
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'voice:screen_stop':
+          response = await handleScreenShareStop(
+            userId,
+            data as unknown as ScreenShareStopPayload
           );
           ws.send(JSON.stringify(response));
           break;

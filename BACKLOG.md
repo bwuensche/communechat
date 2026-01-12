@@ -142,16 +142,18 @@ Prioritized work queue for Commune. Features are specified before implementation
 ---
 
 ### F007: Screen Share
-**Status**: 📋 Ready | **Size**: M | **Dependencies**: F006
+**Status**: ✅ Done | **Size**: M | **Dependencies**: F006
 
 **What**: Users can share their screen in voice channels.
 
 **Acceptance Criteria**:
-- [ ] Users in voice can start screen share
-- [ ] Screen share supports window or entire screen
-- [ ] Audio can be included in screen share
-- [ ] Viewers can toggle screen share quality
-- [ ] Only one screen share active per voice channel
+- [x] Users in voice can start screen share
+- [x] Screen share supports window or entire screen
+- [x] Audio can be included in screen share
+- [x] Viewers can toggle screen share quality
+- [x] Only one screen share active per voice channel
+
+**Technical Notes**: See [docs/features/f007-screen-share.md](docs/features/f007-screen-share.md)
 
 ---
 
@@ -288,6 +290,14 @@ Prioritized work queue for Commune. Features are specified before implementation
 - **Features**: Mute/deafen sync, push-to-talk support, speaking indicator animations, auto-disconnect on WebSocket close
 - **Tests**: Voice service tests covering participants, channel state, state updates
 
+### F007: Screen Share
+- **Media Service (Rust)**: Screen share state management in Redis, single-screener enforcement via SETNX, auto-cleanup on disconnect
+- **Gateway Service**: startScreenShare/stopScreenShare functions with SPEAK permission check, REST endpoints for screen start/stop, WebSocket handlers
+- **Real-time Events**: voice:screen_started, voice:screen_stopped events via Redis pub/sub
+- **Frontend**: Screen share state in voice store, screen share button in VoiceControls (disabled when another user is sharing), streaming indicator in VoiceParticipant, ScreenShareViewer component
+- **Features**: Single screen share per channel, quality options (720p30, 1080p30, 1080p60), auto-stop on leave/disconnect
+- **Tests**: 10 new test cases for screen share start/stop, permission checks, conflict handling
+
 </details>
 
 ---
@@ -304,7 +314,7 @@ F001a (Auth Backend) ✅
 │                      │                                            ├── F013 (DMs)
 │                      │                                            └── F015 (Previews)
 │                      │
-│                      └── F005 (Roles) ✅ ─┬── F006 (Voice) ✅ ── F007 (Screen) ── F014 (Stream)
+│                      └── F005 (Roles) ✅ ─┬── F006 (Voice) ✅ ── F007 (Screen) ✅ ── F014 (Stream)
 │                                           └── F017 (Audit)
 │
 └── F008 (Presence)

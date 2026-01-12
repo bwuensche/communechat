@@ -5,6 +5,9 @@ import {
   leaveVoiceChannel,
   updateVoiceState,
   removeUserFromAllVoiceChannels,
+  startScreenShare,
+  stopScreenShare,
+  type ScreenShareQuality,
 } from '../services/voice-service';
 import { db, users } from '@commune/db';
 import { eq } from 'drizzle-orm';
@@ -26,6 +29,16 @@ export interface VoiceMutePayload {
 export interface VoiceDeafenPayload {
   channelId: string;
   deafened: boolean;
+}
+
+// Screen share payload types (F007)
+export interface ScreenShareStartPayload {
+  channelId: string;
+  quality?: ScreenShareQuality;
+}
+
+export interface ScreenShareStopPayload {
+  channelId: string;
 }
 
 // Response type
@@ -153,6 +166,60 @@ export async function handleVoiceDeafen(
     type: 'voice:deafen_updated',
     channelId,
     deafened,
+  };
+}
+
+// ============================================================================
+// Screen Share Handlers (F007)
+// ============================================================================
+
+/**
+ * Handle voice:screen_start event
+ */
+export async function handleScreenShareStart(
+  userId: string,
+  payload: ScreenShareStartPayload
+): Promise<WSResponse> {
+  const { channelId, quality } = payload;
+
+  const result = await startScreenShare(channelId, userId, quality || '1080p30');
+
+  if (!result.ok) {
+    return {
+      type: 'voice:error',
+      code: result.error.code,
+      message: result.error.message,
+    };
+  }
+
+  return {
+    type: 'voice:screen_started',
+    channelId,
+  };
+}
+
+/**
+ * Handle voice:screen_stop event
+ */
+export async function handleScreenShareStop(
+  userId: string,
+  payload: ScreenShareStopPayload
+): Promise<WSResponse> {
+  const { channelId } = payload;
+
+  const result = await stopScreenShare(channelId, userId);
+
+  if (!result.ok) {
+    return {
+      type: 'voice:error',
+      code: result.error.code,
+      message: result.error.message,
+    };
+  }
+
+  return {
+    type: 'voice:screen_stopped',
+    channelId,
   };
 }
 

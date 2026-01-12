@@ -49,6 +49,9 @@ interface VoiceStateUpdateEvent {
 
 type VoiceEvent = VoiceJoinEvent | VoiceLeaveEvent | VoiceStateUpdateEvent;
 
+// Screen share quality type (F007)
+export type ScreenShareQuality = '720p30' | '1080p30' | '1080p60';
+
 interface VoiceState {
   // Current voice connection
   currentChannelId: string | null;
@@ -69,6 +72,11 @@ interface VoiceState {
   livekitToken: string | null;
   livekitUrl: string | null;
 
+  // Screen share state (F007)
+  isScreenSharing: boolean;
+  screenShareError: string | null;
+  currentScreenSharer: string | null; // userId of person sharing in current channel
+
   // Actions
   joinChannel: (channelId: string) => Promise<void>;
   leaveChannel: () => Promise<void>;
@@ -76,6 +84,11 @@ interface VoiceState {
   toggleDeafen: () => void;
   togglePushToTalk: () => void;
   setPushToTalkActive: (active: boolean) => void;
+
+  // Screen share actions (F007)
+  startScreenShare: (quality?: ScreenShareQuality) => Promise<void>;
+  stopScreenShare: () => Promise<void>;
+  clearScreenShareError: () => void;
 
   // WebSocket event handlers
   handleVoiceJoin: (data: VoiceJoinEvent) => void;
@@ -99,6 +112,11 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
   pushToTalkActive: false,
   livekitToken: null,
   livekitUrl: null,
+
+  // Screen share state (F007)
+  isScreenSharing: false,
+  screenShareError: null,
+  currentScreenSharer: null,
 
   joinChannel: async (channelId: string) => {
     const { connected, currentChannelId } = get();
@@ -163,10 +181,15 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
   },
 
   leaveChannel: async () => {
-    const { currentChannelId, connected } = get();
+    const { currentChannelId, connected, isScreenSharing } = get();
 
     if (!connected || !currentChannelId) {
       return;
+    }
+
+    // Stop screen share first if active (F007)
+    if (isScreenSharing) {
+      await get().stopScreenShare();
     }
 
     try {
@@ -191,6 +214,8 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
       connected: false,
       livekitToken: null,
       livekitUrl: null,
+      isScreenSharing: false,
+      currentScreenSharer: null,
     });
   },
 
@@ -255,6 +280,79 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
     // TODO: Enable/disable microphone based on PTT state
   },
 
+  // Screen share actions (F007)
+  startScreenShare: async (quality: ScreenShareQuality = '1080p30') => {
+    const { currentChannelId, connected } = get();
+
+    if (!connected || !currentChannelId) {
+      return;
+    }
+
+    set({ screenShareError: null });
+
+    try {
+      const token = useAuthStore.getState().accessToken;
+      if (!token) {
+        throw new Error('Not authenticated');
+      }
+
+      const response = await fetch(`/api/v1/voice/${currentChannelId}/screen/start`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ quality }),
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Failed to start screen share');
+      }
+
+      set({ isScreenSharing: true, screenShareError: null });
+
+      // TODO: Call LiveKit to actually enable screen share
+      // await room.localParticipant.setScreenShareEnabled(true, { audio: true, video: { ... } });
+
+    } catch (error) {
+      set({
+        screenShareError: error instanceof Error ? error.message : 'Failed to start screen share',
+      });
+    }
+  },
+
+  stopScreenShare: async () => {
+    const { currentChannelId, connected, isScreenSharing } = get();
+
+    if (!connected || !currentChannelId || !isScreenSharing) {
+      return;
+    }
+
+    try {
+      const token = useAuthStore.getState().accessToken;
+      if (token) {
+        await fetch(`/api/v1/voice/${currentChannelId}/screen/stop`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+        });
+      }
+
+      // TODO: Call LiveKit to disable screen share
+      // await room.localParticipant.setScreenShareEnabled(false);
+
+    } catch (error) {
+      console.error('Error stopping screen share:', error);
+    }
+
+    set({ isScreenSharing: false });
+  },
+
+  clearScreenShareError: () => set({ screenShareError: null }),
+
   handleVoiceJoin: (data: VoiceJoinEvent) => {
     set((state) => {
       const channelParticipants = state.participants.get(data.channelId) || new Map();
@@ -288,7 +386,13 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
       const newParticipants = new Map(state.participants);
       newParticipants.set(data.channelId, updatedParticipants);
 
-      return { participants: newParticipants };
+      // Clear currentScreenSharer if this user was sharing (F007)
+      const updates: Partial<VoiceState> = { participants: newParticipants };
+      if (state.currentScreenSharer === data.userId) {
+        updates.currentScreenSharer = null;
+      }
+
+      return updates;
     });
   },
 
@@ -314,7 +418,17 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
       const newParticipants = new Map(state.participants);
       newParticipants.set(data.channelId, updatedParticipants);
 
-      return { participants: newParticipants };
+      // Track currentScreenSharer (F007)
+      const updates: Partial<VoiceState> = { participants: newParticipants };
+      if (data.state.streaming !== undefined && data.channelId === state.currentChannelId) {
+        if (data.state.streaming) {
+          updates.currentScreenSharer = data.userId;
+        } else if (state.currentScreenSharer === data.userId) {
+          updates.currentScreenSharer = null;
+        }
+      }
+
+      return updates;
     });
   },
 

@@ -1,6 +1,7 @@
-// Voice controls component (F006)
+// Voice controls component (F006 + F007)
 
 import { useVoiceStore } from '../../stores/voice';
+import { useAuthStore } from '../../stores/auth';
 import styles from './VoiceControls.module.css';
 
 export function VoiceControls() {
@@ -9,14 +10,31 @@ export function VoiceControls() {
     currentChannelId,
     localMuted,
     localDeafened,
+    isScreenSharing,
+    currentScreenSharer,
     toggleMute,
     toggleDeafen,
     leaveChannel,
+    startScreenShare,
+    stopScreenShare,
   } = useVoiceStore();
+
+  const { user } = useAuthStore();
 
   if (!connected || !currentChannelId) {
     return null;
   }
+
+  // Someone else is sharing (not us)
+  const someoneElseSharing = currentScreenSharer && currentScreenSharer !== user?.id;
+
+  const handleScreenShareToggle = () => {
+    if (isScreenSharing) {
+      stopScreenShare();
+    } else {
+      startScreenShare();
+    }
+  };
 
   return (
     <div className={styles.controls}>
@@ -51,6 +69,24 @@ export function VoiceControls() {
             <path d="M12 1c-4.97 0-9 4.03-9 9v7c0 1.66 1.34 3 3 3h3v-8H5v-2c0-3.87 3.13-7 7-7s7 3.13 7 7v2h-4v8h3c1.66 0 3-1.34 3-3v-7c0-4.97-4.03-9-9-9z" />
           </svg>
         )}
+      </button>
+
+      {/* Screen share button (F007) */}
+      <button
+        className={`${styles.button} ${isScreenSharing ? styles.screenActive : ''} ${someoneElseSharing ? styles.disabled : ''}`}
+        onClick={handleScreenShareToggle}
+        disabled={!!someoneElseSharing}
+        title={
+          isScreenSharing
+            ? 'Stop sharing'
+            : someoneElseSharing
+            ? 'Someone else is sharing'
+            : 'Share your screen'
+        }
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M20 18c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2H0v2h24v-2h-4zM4 6h16v10H4V6z" />
+        </svg>
       </button>
 
       <button

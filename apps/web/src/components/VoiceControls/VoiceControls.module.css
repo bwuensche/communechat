@@ -46,3 +46,23 @@
   background-color: var(--color-error-500);
   color: white;
 }
+
+/* Screen share button styles (F007) */
+.button.screenActive {
+  background-color: var(--color-primary-500);
+  color: white;
+}
+
+.button.screenActive:hover {
+  background-color: var(--color-primary-600);
+}
+
+.button.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.button.disabled:hover {
+  background-color: transparent;
+  color: var(--color-text-secondary);
+}
