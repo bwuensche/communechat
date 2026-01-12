@@ -55,6 +55,7 @@ For features (FXXX items from BACKLOG), cross-service changes, schema migrations
 
 1. **Create a plan** in `docs/plans/FXXX-feature-name.md`
    - Use [docs/plans/TEMPLATE.md](docs/plans/TEMPLATE.md)
+   - Use frontend-design skill when planning fromtend implementations
    - Document approach, alternatives considered, and implementation steps
    - List test strategy and docs to update
 2. **Self-review** using the checklist in the template
