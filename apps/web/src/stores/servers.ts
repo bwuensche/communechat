@@ -1,14 +1,17 @@
 // Server state management with Zustand
 
 import { create } from 'zustand';
-import type { Server, Member, Channel, Role } from '@commune/types';
+import type { Server, Member, Channel } from '@commune/types';
+import type { SerializedRole } from './roles';
 
 const API_BASE = '/api/v1';
 
+// ServerDetails uses SerializedRole because the API returns permissions as strings
+// (BigInt cannot be serialized to JSON directly)
 interface ServerDetails {
   member: Member;
   channels: Channel[];
-  roles: Role[];
+  roles: SerializedRole[];
 }
 
 interface ServerState {

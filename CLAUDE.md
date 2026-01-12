@@ -68,8 +68,9 @@ For features (FXXX items from BACKLOG), cross-service changes, schema migrations
 For bug fixes, doc-only changes, and single-file refactors:
 
 1. Check [LEARNINGS.md](LEARNINGS.md) for similar issues
-2. Run `pnpm test:watch` while working
-3. Document fix in commit message
+2. Always strive for good solutions, not wuick fixes
+3. Run `pnpm test:watch` while working
+4. Document fix in commit message
 
 ### Completing a Task
 

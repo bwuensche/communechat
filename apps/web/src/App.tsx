@@ -3,7 +3,6 @@
 import { useState, useEffect } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import type { Channel } from '@commune/types';
-import { Permissions } from '@commune/types';
 import { ServerList } from './components/ServerList';
 import { CreateServerModal } from './components/CreateServerModal';
 import { InviteModal } from './components/InviteModal';
@@ -22,7 +21,7 @@ import { VerifyEmailPage } from './pages/VerifyEmailPage';
 import { useServerStore } from './stores/servers';
 import { useChannelStore } from './stores/channels';
 import { useAuthStore } from './stores/auth';
-import { parsePermissions } from './stores/roles';
+import { parsePermissions, PERMISSIONS } from './stores/roles';
 import { useWebSocketStore, getAuthToken } from './stores/websocket';
 import { setupMessageHandlers } from './stores/messages';
 import { setupVoiceHandlers } from './stores/voice';
@@ -56,11 +55,11 @@ function ServerView() {
     );
     let permissions = 0n;
     for (const role of roles) {
-      permissions |= parsePermissions(role.permissions as string);
+      permissions |= parsePermissions(role.permissions);
     }
     return (
-      (permissions & Permissions.ADMINISTRATOR) !== 0n ||
-      (permissions & Permissions.MANAGE_CHANNELS) !== 0n
+      (permissions & PERMISSIONS.ADMINISTRATOR) !== 0n ||
+      (permissions & PERMISSIONS.MANAGE_CHANNELS) !== 0n
     );
   })();
 
