@@ -1,4 +1,5 @@
 // Channel and category API routes
+// Gateway routes that proxy to Chat Service
 
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
@@ -10,17 +11,7 @@ import {
   reorderChannelsSchema,
 } from '@commune/utils';
 
-import {
-  createCategory,
-  updateCategory,
-  deleteCategory,
-  createChannel,
-  updateChannel,
-  deleteChannel,
-  reorderChannels,
-  getServerChannels,
-  getChannel,
-} from '../services/channel-service';
+import * as chatClient from '../lib/chat-client';
 import { authMiddleware } from '../middleware/auth-middleware';
 
 const channelRoutes = new Hono();
@@ -35,7 +26,7 @@ channelRoutes.get('/servers/:serverId/channels', async (c) => {
   const userId = c.get('userId');
   const serverId = c.req.param('serverId');
 
-  const result = await getServerChannels(serverId, userId);
+  const result = await chatClient.getChannelsForServer(serverId, userId);
 
   if (!result.ok) {
     const { code, message } = result.error;
@@ -55,7 +46,7 @@ channelRoutes.post(
     const serverId = c.req.param('serverId');
     const { name, position } = c.req.valid('json');
 
-    const result = await createCategory(serverId, userId, name, position);
+    const result = await chatClient.createCategory(serverId, userId, { name, position });
 
     if (!result.ok) {
       const { code, message } = result.error;
@@ -81,7 +72,7 @@ channelRoutes.post(
     const serverId = c.req.param('serverId');
     const data = c.req.valid('json');
 
-    const result = await createChannel(serverId, userId, data);
+    const result = await chatClient.createChannel(serverId, userId, data);
 
     if (!result.ok) {
       const { code, message } = result.error;
@@ -109,7 +100,7 @@ channelRoutes.patch(
     const serverId = c.req.param('serverId');
     const { channels } = c.req.valid('json');
 
-    const result = await reorderChannels(serverId, userId, channels);
+    const result = await chatClient.reorderChannels(serverId, userId, channels);
 
     if (!result.ok) {
       const { code, message } = result.error;
@@ -137,7 +128,7 @@ channelRoutes.patch(
     const categoryId = c.req.param('categoryId');
     const updates = c.req.valid('json');
 
-    const result = await updateCategory(categoryId, userId, updates);
+    const result = await chatClient.updateCategory(categoryId, userId, updates);
 
     if (!result.ok) {
       const { code, message } = result.error;
@@ -161,7 +152,7 @@ channelRoutes.delete('/categories/:categoryId', async (c) => {
   const userId = c.get('userId');
   const categoryId = c.req.param('categoryId');
 
-  const result = await deleteCategory(categoryId, userId);
+  const result = await chatClient.deleteCategory(categoryId, userId);
 
   if (!result.ok) {
     const { code, message } = result.error;
@@ -186,7 +177,7 @@ channelRoutes.get('/channels/:channelId', async (c) => {
   const userId = c.get('userId');
   const channelId = c.req.param('channelId');
 
-  const result = await getChannel(channelId, userId);
+  const result = await chatClient.getChannel(channelId, userId);
 
   if (!result.ok) {
     const { code, message } = result.error;
@@ -211,7 +202,7 @@ channelRoutes.patch(
     const channelId = c.req.param('channelId');
     const updates = c.req.valid('json');
 
-    const result = await updateChannel(channelId, userId, updates);
+    const result = await chatClient.updateChannel(channelId, userId, updates);
 
     if (!result.ok) {
       const { code, message } = result.error;
@@ -237,7 +228,7 @@ channelRoutes.delete('/channels/:channelId', async (c) => {
   const userId = c.get('userId');
   const channelId = c.req.param('channelId');
 
-  const result = await deleteChannel(channelId, userId);
+  const result = await chatClient.deleteChannel(channelId, userId);
 
   if (!result.ok) {
     const { code, message } = result.error;

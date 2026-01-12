@@ -3,7 +3,7 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { searchMessagesQuerySchema } from '@commune/utils';
-import { searchMessages } from '../services/search-service';
+import * as chatClient from '../lib/chat-client';
 import { authMiddleware } from '../middleware/auth-middleware';
 
 const searchRoutes = new Hono();
@@ -20,7 +20,7 @@ searchRoutes.get(
     const serverId = c.req.param('serverId');
     const query = c.req.valid('query');
 
-    const result = await searchMessages(userId, serverId, query);
+    const result = await chatClient.searchMessages(userId, serverId, query);
 
     if (!result.ok) {
       const { code, message } = result.error;

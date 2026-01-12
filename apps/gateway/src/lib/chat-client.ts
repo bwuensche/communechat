@@ -1,0 +1,447 @@
+// HTTP client for calling Chat Service
+// Gateway uses this to proxy requests to the separate Chat Service
+
+const CHAT_SERVICE_URL = process.env.CHAT_SERVICE_URL || 'http://localhost:3001';
+
+// Discriminated union for service results
+export type ChatServiceResult<T> =
+  | { ok: true; value: T }
+  | { ok: false; error: { code: string; message: string } };
+
+// Message types
+export interface MessageAuthor {
+  id: string;
+  username: string;
+  displayName: string | null;
+  avatarUrl: string | null;
+}
+
+export interface Attachment {
+  id: string;
+  filename: string;
+  contentType: string;
+  size: number;
+  url: string;
+  thumbnailUrl?: string | null;
+}
+
+export interface MessageWithAuthor {
+  id: string;
+  channelId: string;
+  authorId: string;
+  content: string;
+  createdAt: Date;
+  editedAt: Date | null;
+  author: MessageAuthor;
+  attachments?: Attachment[];
+}
+
+// Channel types
+export interface Channel {
+  id: string;
+  serverId: string;
+  categoryId: string | null;
+  name: string;
+  type: 'text' | 'voice';
+  topic: string | null;
+  position: number;
+  createdAt: Date;
+}
+
+export interface Category {
+  id: string;
+  serverId: string;
+  name: string;
+  position: number;
+  createdAt: Date;
+}
+
+export interface ChannelInfo {
+  channelId: string;
+  serverId: string;
+}
+
+export interface ServerChannels {
+  categories: Array<Category & { channels: Channel[] }>;
+  uncategorized: Channel[];
+}
+
+// Delete result type
+export interface DeleteMessageResult {
+  channelId: string;
+  serverId: string;
+}
+
+async function fetchWithTimeout(
+  url: string,
+  options: RequestInit,
+  timeout = 5000
+): Promise<Response> {
+  const controller = new AbortController();
+  const id = setTimeout(() => controller.abort(), timeout);
+
+  try {
+    const response = await fetch(url, {
+      ...options,
+      signal: controller.signal,
+    });
+    clearTimeout(id);
+    return response;
+  } catch (error) {
+    clearTimeout(id);
+    throw error;
+  }
+}
+
+async function handleFetchError<T>(error: unknown): Promise<ChatServiceResult<T>> {
+  console.error('Chat service error:', error);
+  return {
+    ok: false,
+    error: {
+      code: 'SERVICE_UNAVAILABLE',
+      message: 'Chat service is temporarily unavailable',
+    },
+  };
+}
+
+// ============ Message Operations ============
+
+export async function createMessage(
+  channelId: string,
+  authorId: string,
+  content: string,
+  fileIds?: string[],
+  nonce?: string
+): Promise<ChatServiceResult<MessageWithAuthor>> {
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/messages`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ channelId, authorId, content, fileIds, nonce }),
+      }
+    );
+    return await response.json() as ChatServiceResult<MessageWithAuthor>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+export async function getMessage(
+  messageId: string,
+  userId: string
+): Promise<ChatServiceResult<MessageWithAuthor>> {
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/messages/${messageId}?userId=${encodeURIComponent(userId)}`,
+      { method: 'GET' }
+    );
+    return await response.json() as ChatServiceResult<MessageWithAuthor>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+export async function getMessages(
+  channelId: string,
+  userId: string,
+  options: { limit?: number; before?: string; after?: string } = {}
+): Promise<ChatServiceResult<MessageWithAuthor[]>> {
+  const params = new URLSearchParams({ userId });
+  if (options.limit) params.set('limit', String(options.limit));
+  if (options.before) params.set('before', options.before);
+  if (options.after) params.set('after', options.after);
+
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/messages/channel/${channelId}?${params}`,
+      { method: 'GET' }
+    );
+    return await response.json() as ChatServiceResult<MessageWithAuthor[]>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+export async function updateMessage(
+  messageId: string,
+  userId: string,
+  content: string
+): Promise<ChatServiceResult<MessageWithAuthor>> {
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/messages/${messageId}`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, content }),
+      }
+    );
+    return await response.json() as ChatServiceResult<MessageWithAuthor>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+export async function deleteMessage(
+  messageId: string,
+  userId: string
+): Promise<ChatServiceResult<DeleteMessageResult>> {
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/messages/${messageId}`,
+      {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId }),
+      }
+    );
+    return await response.json() as ChatServiceResult<DeleteMessageResult>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+// ============ Channel Operations ============
+
+export async function getChannelsForServer(
+  serverId: string,
+  userId: string
+): Promise<ChatServiceResult<ServerChannels>> {
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/channels/server/${serverId}?userId=${encodeURIComponent(userId)}`,
+      { method: 'GET' }
+    );
+    return await response.json() as ChatServiceResult<ServerChannels>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+export async function getChannel(
+  channelId: string,
+  userId: string
+): Promise<ChatServiceResult<Channel>> {
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/channels/${channelId}?userId=${encodeURIComponent(userId)}`,
+      { method: 'GET' }
+    );
+    return await response.json() as ChatServiceResult<Channel>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+export async function createChannel(
+  serverId: string,
+  userId: string,
+  data: {
+    name: string;
+    type?: 'text' | 'voice';
+    categoryId?: string | null;
+    topic?: string;
+    position?: number;
+  }
+): Promise<ChatServiceResult<Channel>> {
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/channels`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ serverId, userId, ...data }),
+      }
+    );
+    return await response.json() as ChatServiceResult<Channel>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+export async function updateChannel(
+  channelId: string,
+  userId: string,
+  data: { name?: string; topic?: string | null; categoryId?: string | null; position?: number }
+): Promise<ChatServiceResult<Channel>> {
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/channels/${channelId}`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, ...data }),
+      }
+    );
+    return await response.json() as ChatServiceResult<Channel>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+export async function deleteChannel(
+  channelId: string,
+  userId: string
+): Promise<ChatServiceResult<void>> {
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/channels/${channelId}`,
+      {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId }),
+      }
+    );
+    return await response.json() as ChatServiceResult<void>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+// ============ Category Operations ============
+
+export async function createCategory(
+  serverId: string,
+  userId: string,
+  data: { name: string; position?: number }
+): Promise<ChatServiceResult<Category>> {
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/channels/categories`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ serverId, userId, ...data }),
+      }
+    );
+    return await response.json() as ChatServiceResult<Category>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+export async function updateCategory(
+  categoryId: string,
+  userId: string,
+  data: { name?: string; position?: number }
+): Promise<ChatServiceResult<Category>> {
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/channels/categories/${categoryId}`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, ...data }),
+      }
+    );
+    return await response.json() as ChatServiceResult<Category>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+export async function deleteCategory(
+  categoryId: string,
+  userId: string
+): Promise<ChatServiceResult<void>> {
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/channels/categories/${categoryId}`,
+      {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId }),
+      }
+    );
+    return await response.json() as ChatServiceResult<void>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+export async function reorderChannels(
+  serverId: string,
+  userId: string,
+  positions: Array<{ id: string; position: number; categoryId?: string | null }>
+): Promise<ChatServiceResult<void>> {
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/channels/reorder`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ serverId, userId, positions }),
+      }
+    );
+    return await response.json() as ChatServiceResult<void>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+// ============ Search Operations ============
+
+export interface SearchResult {
+  messages: MessageWithAuthor[];
+  total: number;
+  hasMore: boolean;
+}
+
+export async function searchMessages(
+  userId: string,
+  serverId: string,
+  options: {
+    q: string;
+    channelId?: string;
+    authorId?: string;
+    before?: string;
+    after?: string;
+    hasFile?: boolean;
+    hasLink?: boolean;
+    limit?: number;
+    offset?: number;
+  }
+): Promise<ChatServiceResult<SearchResult>> {
+  const params = new URLSearchParams({
+    userId,
+    serverId,
+    q: options.q,
+  });
+
+  if (options.channelId) params.set('channelId', options.channelId);
+  if (options.authorId) params.set('authorId', options.authorId);
+  if (options.before) params.set('before', options.before);
+  if (options.after) params.set('after', options.after);
+  if (options.hasFile) params.set('hasFile', 'true');
+  if (options.hasLink) params.set('hasLink', 'true');
+  if (options.limit) params.set('limit', String(options.limit));
+  if (options.offset) params.set('offset', String(options.offset));
+
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/search?${params}`,
+      { method: 'GET' }
+    );
+    return await response.json() as ChatServiceResult<SearchResult>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+// ============ Utility ============
+
+export async function getChannelInfo(
+  channelId: string
+): Promise<ChatServiceResult<ChannelInfo>> {
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/channels/${channelId}/info`,
+      { method: 'GET' }
+    );
+    return await response.json() as ChatServiceResult<ChannelInfo>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}

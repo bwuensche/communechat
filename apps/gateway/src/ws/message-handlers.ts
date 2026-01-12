@@ -1,15 +1,34 @@
 // WebSocket message event handlers (F004b)
+// Routes through Chat Service via HTTP client
+// Note: Chat Service handles Redis pub/sub for message events
 
-import {
-  createMessage,
-  updateMessage,
-  deleteMessage,
-  getChannelInfo,
-  type MessageWithAuthor,
-} from '../services/message-service';
-import { publishMessageEvent, type RedisMessageEvent } from '../lib/pubsub';
+import * as chatClient from '../lib/chat-client';
 import { broadcastToChannel, sendToUser } from './connection-manager';
 import { startTyping, stopTyping, getTypingUsers } from './typing-service';
+
+// Re-export message type for compatibility
+export interface MessageWithAuthor {
+  id: string;
+  channelId: string;
+  authorId: string;
+  content: string;
+  createdAt: Date;
+  editedAt: Date | null;
+  author: {
+    id: string;
+    username: string;
+    displayName: string | null;
+    avatarUrl: string | null;
+  };
+  attachments?: Array<{
+    id: string;
+    filename: string;
+    contentType: string;
+    size: number;
+    url: string;
+    thumbnailUrl?: string | null;
+  }>;
+}
 
 // Client -> Server event types
 export interface MessageSendPayload {
@@ -90,8 +109,8 @@ export async function handleMessageSend(
     };
   }
 
-  // Create message via service
-  const result = await createMessage(channelId, userId, content);
+  // Create message via Chat Service (handles Redis pub/sub)
+  const result = await chatClient.createMessage(channelId, userId, content, undefined, nonce);
 
   if (!result.ok) {
     return {
@@ -103,21 +122,6 @@ export async function handleMessageSend(
   }
 
   const message = result.value;
-
-  // Get server ID for pub/sub
-  const channelResult = await getChannelInfo(channelId);
-  if (channelResult.ok) {
-    const { serverId } = channelResult.value;
-
-    // Publish to Redis for multi-instance support
-    const event: RedisMessageEvent = {
-      type: 'message:new',
-      channelId,
-      message,
-      nonce,
-    };
-    await publishMessageEvent(serverId, event);
-  }
 
   // Stop typing for this user
   await stopTyping(channelId, userId);
@@ -148,8 +152,8 @@ export async function handleMessageEdit(
     };
   }
 
-  // Update message via service
-  const result = await updateMessage(messageId, userId, content);
+  // Update message via Chat Service (handles Redis pub/sub)
+  const result = await chatClient.updateMessage(messageId, userId, content);
 
   if (!result.ok) {
     return {
@@ -160,25 +164,9 @@ export async function handleMessageEdit(
     };
   }
 
-  const message = result.value;
-
-  // Get server ID for pub/sub
-  const channelResult = await getChannelInfo(message.channelId);
-  if (channelResult.ok) {
-    const { serverId } = channelResult.value;
-
-    // Publish to Redis for multi-instance support
-    const event: RedisMessageEvent = {
-      type: 'message:updated',
-      channelId: message.channelId,
-      message,
-    };
-    await publishMessageEvent(serverId, event);
-  }
-
   return {
     type: 'message:updated',
-    message,
+    message: result.value,
   };
 }
 
@@ -201,8 +189,8 @@ export async function handleMessageDelete(
     };
   }
 
-  // Delete message via service
-  const result = await deleteMessage(messageId, userId);
+  // Delete message via Chat Service (handles Redis pub/sub)
+  const result = await chatClient.deleteMessage(messageId, userId);
 
   if (!result.ok) {
     return {
@@ -213,20 +201,10 @@ export async function handleMessageDelete(
     };
   }
 
-  const { channelId, serverId } = result.value;
-
-  // Publish to Redis for multi-instance support
-  const event: RedisMessageEvent = {
-    type: 'message:deleted',
-    channelId,
-    messageId,
-  };
-  await publishMessageEvent(serverId, event);
-
   return {
     type: 'message:deleted',
     messageId,
-    channelId,
+    channelId: result.value.channelId,
   };
 }
 
@@ -249,7 +227,7 @@ export async function handleTypingStart(
   const users = await getTypingUsers(channelId);
 
   // Get server ID for broadcasting
-  const channelResult = await getChannelInfo(channelId);
+  const channelResult = await chatClient.getChannelInfo(channelId);
   if (channelResult.ok) {
     const { serverId } = channelResult.value;
 
@@ -280,7 +258,7 @@ export async function handleTypingStop(
   const users = await getTypingUsers(channelId);
 
   // Get server ID for broadcasting
-  const channelResult = await getChannelInfo(channelId);
+  const channelResult = await chatClient.getChannelInfo(channelId);
   if (channelResult.ok) {
     const { serverId } = channelResult.value;
 

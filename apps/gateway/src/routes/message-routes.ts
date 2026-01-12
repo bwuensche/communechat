@@ -8,13 +8,7 @@ import {
   getMessagesQuerySchema,
 } from '@commune/utils';
 
-import {
-  createMessage,
-  getMessages,
-  getMessage,
-  updateMessage,
-  deleteMessage,
-} from '../services/message-service';
+import * as chatClient from '../lib/chat-client';
 import { authMiddleware } from '../middleware/auth-middleware';
 
 const messageRoutes = new Hono();
@@ -33,7 +27,7 @@ messageRoutes.get(
     const channelId = c.req.param('channelId');
     const { limit, before, after } = c.req.valid('query');
 
-    const result = await getMessages(channelId, userId, { limit, before, after });
+    const result = await chatClient.getMessages(channelId, userId, { limit, before, after });
 
     if (!result.ok) {
       const { code, message } = result.error;
@@ -59,7 +53,7 @@ messageRoutes.post(
     const channelId = c.req.param('channelId');
     const { content, fileIds } = c.req.valid('json');
 
-    const result = await createMessage(channelId, userId, content, fileIds);
+    const result = await chatClient.createMessage(channelId, userId, content, fileIds);
 
     if (!result.ok) {
       const { code, message } = result.error;
@@ -85,7 +79,7 @@ messageRoutes.get('/messages/:messageId', async (c) => {
   const userId = c.get('userId');
   const messageId = c.req.param('messageId');
 
-  const result = await getMessage(messageId, userId);
+  const result = await chatClient.getMessage(messageId, userId);
 
   if (!result.ok) {
     const { code, message } = result.error;
@@ -110,7 +104,7 @@ messageRoutes.patch(
     const messageId = c.req.param('messageId');
     const { content } = c.req.valid('json');
 
-    const result = await updateMessage(messageId, userId, content);
+    const result = await chatClient.updateMessage(messageId, userId, content);
 
     if (!result.ok) {
       const { code, message } = result.error;
@@ -138,7 +132,7 @@ messageRoutes.delete('/messages/:messageId', async (c) => {
   const userId = c.get('userId');
   const messageId = c.req.param('messageId');
 
-  const result = await deleteMessage(messageId, userId);
+  const result = await chatClient.deleteMessage(messageId, userId);
 
   if (!result.ok) {
     const { code, message } = result.error;

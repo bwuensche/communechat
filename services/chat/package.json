@@ -18,6 +18,7 @@
     "@commune/types": "workspace:*",
     "@commune/utils": "workspace:*",
     "@commune/db": "workspace:*",
+    "drizzle-orm": "^0.31.0",
     "hono": "^4.0.0"
   },
   "devDependencies": {
