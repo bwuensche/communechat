@@ -1,7 +1,7 @@
 // Shared permission utilities for role-based access control
 
 import { db, members, memberRoles, roles, channelPermissionOverrides, channels } from '@commune/db';
-import { eq, and, desc, sql } from 'drizzle-orm';
+import { eq, and, desc, sql, inArray } from 'drizzle-orm';
 import { Permissions } from '@commune/types';
 
 // Result types for permission operations
@@ -397,4 +397,79 @@ export async function checkAttachFilesPermission(
   }
 
   return permResult;
+}
+
+/**
+ * Get all channel IDs in a server that the user has VIEW_CHANNELS permission for (F010)
+ * This respects channel-level permission overrides
+ */
+export async function getViewableChannelIds(
+  userId: string,
+  serverId: string
+): Promise<PermissionResult<string[]>> {
+  // 1. Check membership and get base permissions
+  const permResult = await getUserServerPermissions(userId, serverId);
+  if (!permResult.ok) return permResult;
+
+  const { permissions: basePerms, roleIds } = permResult.value;
+
+  // 2. Get all text channels in server (voice channels don't have searchable messages)
+  const serverChannels = await db.query.channels.findMany({
+    where: and(eq(channels.serverId, serverId), eq(channels.type, 'text')),
+  });
+
+  // 3. ADMINISTRATOR can see all channels
+  if (hasPermission(basePerms, Permissions.ADMINISTRATOR)) {
+    return { ok: true, value: serverChannels.map((c) => c.id) };
+  }
+
+  // 4. If user has base VIEW_CHANNELS and no overrides exist, return all
+  const hasBaseViewPermission = hasPermission(basePerms, Permissions.VIEW_CHANNELS);
+
+  // 5. Get all channel overrides for the user's roles in one query
+  const channelIds = serverChannels.map((c) => c.id);
+  if (channelIds.length === 0) {
+    return { ok: true, value: [] };
+  }
+
+  const overrides = await db
+    .select({
+      channelId: channelPermissionOverrides.channelId,
+      allow: channelPermissionOverrides.allow,
+      deny: channelPermissionOverrides.deny,
+    })
+    .from(channelPermissionOverrides)
+    .where(
+      and(
+        inArray(channelPermissionOverrides.channelId, channelIds),
+        inArray(channelPermissionOverrides.roleId, roleIds)
+      )
+    );
+
+  // 6. Group overrides by channel
+  const overridesByChannel = new Map<string, { allow: bigint; deny: bigint }>();
+  for (const override of overrides) {
+    const existing = overridesByChannel.get(override.channelId) || { allow: 0n, deny: 0n };
+    existing.allow |= override.allow;
+    existing.deny |= override.deny;
+    overridesByChannel.set(override.channelId, existing);
+  }
+
+  // 7. Compute effective permissions for each channel
+  const viewableIds: string[] = [];
+  for (const channel of serverChannels) {
+    const override = overridesByChannel.get(channel.id);
+    let effectivePerms = basePerms;
+
+    if (override) {
+      // Apply overrides: (base_perms & ~deny) | allow
+      effectivePerms = (basePerms & ~override.deny) | override.allow;
+    }
+
+    if (hasPermission(effectivePerms, Permissions.VIEW_CHANNELS)) {
+      viewableIds.push(channel.id);
+    }
+  }
+
+  return { ok: true, value: viewableIds };
 }

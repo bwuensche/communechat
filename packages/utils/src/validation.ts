@@ -253,6 +253,22 @@ export const updatePresenceSchema = z.object({
     .optional(),
 });
 
+// Search schemas (F010)
+export const searchMessagesQuerySchema = z.object({
+  q: z
+    .string()
+    .min(2, 'Search query must be at least 2 characters')
+    .max(1000, 'Search query must be at most 1000 characters'),
+  channelId: z.string().uuid().optional(),
+  authorId: z.string().uuid().optional(),
+  before: z.string().datetime().optional(),
+  after: z.string().datetime().optional(),
+  hasFile: z.coerce.boolean().optional(),
+  hasLink: z.coerce.boolean().optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+
 // Type exports
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
@@ -284,6 +300,8 @@ export type GetMembersQueryInput = z.infer<typeof getMembersQuerySchema>;
 export type UpdateVoiceStateInput = z.infer<typeof updateVoiceStateSchema>;
 
 export type UpdatePresenceInput = z.infer<typeof updatePresenceSchema>;
+
+export type SearchMessagesQueryInput = z.infer<typeof searchMessagesQuerySchema>;
 
 // Re-export zod for consumers
 export { z };

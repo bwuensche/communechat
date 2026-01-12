@@ -13,6 +13,7 @@ import {
   primaryKey,
   foreignKey,
 } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 
 // Users table
 export const users = pgTable(
@@ -257,6 +258,8 @@ export const messages = pgTable(
       table.createdAt
     ),
     authorIdx: index('idx_messages_author').on(table.authorId),
+    // NOTE: GIN full-text search index (F010) must be created via raw SQL migration:
+    // CREATE INDEX idx_messages_content_search ON messages USING gin(to_tsvector('english', content));
   })
 );
 

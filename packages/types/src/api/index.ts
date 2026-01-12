@@ -144,3 +144,52 @@ export type InviteErrorCode =
   | 'INVITE_EXPIRED'
   | 'INVITE_EXHAUSTED'
   | 'ALREADY_MEMBER';
+
+// Search (F010)
+export interface SearchQuery {
+  q: string;
+  channelId?: string;
+  authorId?: string;
+  before?: string;
+  after?: string;
+  hasFile?: boolean;
+  hasLink?: boolean;
+  limit?: number;
+  offset?: number;
+}
+
+export interface SearchResultAuthor {
+  id: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+}
+
+export interface SearchResultChannel {
+  id: string;
+  name: string;
+}
+
+export interface SearchResultMessage {
+  id: string;
+  content: string;
+  editedAt: string | null;
+  createdAt: string;
+}
+
+export interface SearchResult {
+  message: SearchResultMessage;
+  highlights: string[];
+  channel: SearchResultChannel;
+  author: SearchResultAuthor;
+}
+
+export interface SearchResults {
+  total: number;
+  results: SearchResult[];
+}
+
+export type SearchErrorCode =
+  | 'NOT_MEMBER'
+  | 'PERMISSION_DENIED'
+  | 'INVALID_INPUT';

@@ -41,6 +41,15 @@ POST   /channels/:id/messages      → Message
 PATCH  /messages/:id               → Message
 DELETE /messages/:id               → { success: boolean }
 
+// Search (F010)
+GET    /servers/:id/search         → { total: number, results: SearchResult[] }
+  // Query params: q (required), channelId?, authorId?, before?, after?, hasFile?, hasLink?, limit?, offset?
+
+// Files (F009)
+POST   /channels/:id/files         → File
+GET    /files/:id                  → File (download)
+DELETE /files/:id                  → { success: boolean }
+
 // Roles (F005)
 GET    /servers/:id/roles          → { roles: Role[] }
 POST   /servers/:id/roles          → { role: Role }
@@ -133,6 +142,23 @@ interface MessagesStore {
   messages: Map<string, Message[]>; // channelId → messages
   sendMessage: (channelId: string, content: string) => Promise<void>;
   fetchMessages: (channelId: string, cursor?: string) => Promise<void>;
+}
+
+// src/stores/search.ts (F010)
+interface SearchStore {
+  isOpen: boolean;
+  query: string;
+  results: SearchResult[];
+  total: number;
+  loading: boolean;
+  error: string | null;
+  filters: SearchFilters;
+  open: () => void;
+  close: () => void;
+  setQuery: (query: string) => void;
+  setFilters: (filters: Partial<SearchFilters>) => void;
+  search: () => Promise<void>;
+  loadMore: () => Promise<void>;
 }
 ```
 
@@ -375,4 +401,21 @@ interface Role {
 }
 
 type PresenceStatus = 'online' | 'idle' | 'dnd' | 'offline';
+
+// Search (F010)
+interface SearchResult {
+  message: { id: string; content: string; editedAt: string | null; createdAt: string };
+  highlights: string[];  // Matched snippets with <mark> tags
+  channel: { id: string; name: string };
+  author: { id: string; username: string; displayName: string; avatarUrl: string | null };
+}
+
+interface SearchFilters {
+  channelId?: string;
+  authorId?: string;
+  before?: string;
+  after?: string;
+  hasFile?: boolean;
+  hasLink?: boolean;
+}
 ```

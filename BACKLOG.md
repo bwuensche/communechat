@@ -188,15 +188,17 @@ Prioritized work queue for Commune. Features are specified before implementation
 ---
 
 ### F010: Message Search
-**Status**: ⏸️ Blocked (needs F004) | **Size**: M | **Dependencies**: F004
+**Status**: ✅ Done | **Size**: M | **Dependencies**: F004
 
 **What**: Users can search message history within servers.
 
 **Acceptance Criteria**:
-- [ ] Full-text search across messages in a server
-- [ ] Filter by channel, author, date range
-- [ ] Results show context and link to original message
-- [ ] Search respects channel permissions
+- [x] Full-text search across messages in a server
+- [x] Filter by channel, author, date range
+- [x] Results show context and link to original message
+- [x] Search respects channel permissions
+
+**Technical Notes**: See [docs/features/f010-message-search.md](docs/features/f010-message-search.md). PostgreSQL full-text search with GIN index. Filters: channel, author, date range, has:file, has:link. Results include highlighted snippets.
 
 ---
 
@@ -321,6 +323,16 @@ Prioritized work queue for Commune. Features are specified before implementation
 - **Limits**: 25MB max file size, allowed types: images (png, jpg, gif, webp), documents (pdf, txt), archives (zip)
 - **Tests**: File service tests covering upload, permissions, deletion, batch loading
 
+### F010: Message Search
+- **Database**: GIN index on messages.content for PostgreSQL full-text search
+- **Backend**: Search service with permission-aware channel filtering, getViewableChannelIds() helper
+- **REST API**: GET /servers/:id/search with query params: q, channelId, authorId, before, after, hasFile, hasLink, limit, offset
+- **Search Features**: Full-text search using plainto_tsquery, relevance ranking with ts_rank, highlighted snippets with `<mark>` tags
+- **Filters**: Channel filter, author filter, date range (before/after), has:file, has:link
+- **Frontend**: SearchModal with debounced search, filter panel, SearchResultItem with staggered animations
+- **Permission Handling**: Only searches channels user has VIEW_CHANNELS permission for, respects channel-level overrides
+- **Tests**: Search service tests covering permissions, filters, pagination, highlights
+
 </details>
 
 ---
@@ -331,7 +343,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 F001a (Auth Backend) ✅
 ├── F001b (Auth Frontend) ✅
 ├── F002 (Servers) ✅ ─┬── F003 (Channels) ✅ ── F004 (Messages) ✅ ─┬── F009 (Files) ✅
-│                      │                                            ├── F010 (Search)
+│                      │                                            ├── F010 (Search) ✅
 │                      │                                            ├── F011 (Threads)
 │                      │                                            ├── F012 (Reactions)
 │                      │                                            ├── F013 (DMs)
