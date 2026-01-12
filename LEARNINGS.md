@@ -12,13 +12,19 @@ Solutions to problems encountered during development. **Read this before debuggi
 
 | Symptom | Solution | See |
 |---------|----------|-----|
-| *No entries yet* | *Project just started* | - |
+| JSON.stringify cannot serialize BigInt | Use `serializeRole()` from `lib/serializers.ts` | L001 |
 
 ---
 
 ## Active Learnings
 
-*No learnings yet. Add entries as you encounter and solve non-obvious bugs.*
+### L001: BigInt fields cannot be JSON serialized
+**Date**: 2026-01-12
+**Symptoms**: `TypeError: JSON.stringify cannot serialize BigInt` when returning JSON response from API
+**Root Cause**: Database fields with `bigint('field', { mode: 'bigint' })` return JavaScript BigInt, which JSON.stringify() cannot handle
+**Solution**: Convert BigInt to string before JSON serialization using a helper like `serializeRole()` in `apps/gateway/src/lib/serializers.ts`
+**Prevention**: Always serialize BigInt fields to strings in route handlers before calling `c.json()`. Use shared serializers from `lib/serializers.ts`
+**Files**: `apps/gateway/src/lib/serializers.ts`, `packages/db/src/schema.ts` (roles.permissions, channelPermissionOverrides.allow/deny)
 
 ### Template for New Entries
 

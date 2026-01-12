@@ -15,6 +15,7 @@ import {
 } from '../services/server-service';
 import { authMiddleware } from '../middleware/auth-middleware';
 import { uploadServerIcon, UploadError } from '../lib/s3';
+import { serializeRole } from '../lib/serializers';
 
 const serverRoutes = new Hono();
 
@@ -98,7 +99,11 @@ serverRoutes.post('/', async (c) => {
     );
   }
 
-  return c.json(result.value, 201);
+  return c.json({
+    server: result.value.server,
+    defaultChannel: result.value.defaultChannel,
+    defaultRole: serializeRole(result.value.defaultRole),
+  }, 201);
 });
 
 // GET /api/v1/servers/:id - Get server details
@@ -115,7 +120,12 @@ serverRoutes.get('/:id', async (c) => {
     return c.json({ code, message }, status);
   }
 
-  return c.json(result.value);
+  return c.json({
+    server: result.value.server,
+    member: result.value.member,
+    channels: result.value.channels,
+    roles: result.value.roles.map(serializeRole),
+  });
 });
 
 // PATCH /api/v1/servers/:id - Update server (owner only)

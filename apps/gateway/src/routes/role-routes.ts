@@ -26,19 +26,12 @@ import {
   updateMemberNickname,
 } from '../services/member-service';
 import { authMiddleware } from '../middleware/auth-middleware';
+import { serializeRole } from '../lib/serializers';
 
 const roleRoutes = new Hono();
 
 // All role routes require authentication
 roleRoutes.use('*', authMiddleware);
-
-// Helper to serialize BigInt for JSON responses
-function serializeRole<T extends { permissions: bigint }>(role: T) {
-  return {
-    ...role,
-    permissions: role.permissions.toString(),
-  };
-}
 
 // ============ Server-scoped role routes ============
 
