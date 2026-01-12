@@ -77,6 +77,7 @@ export function RolesTab({ serverId }: RolesTabProps) {
     // Calculate new positions
     const newRoles = [...roles];
     const [draggedRole] = newRoles.splice(draggedIndex, 1);
+    if (!draggedRole) return;
     newRoles.splice(targetIndex, 0, draggedRole);
 
     // Assign new positions (excluding @everyone which stays at 0)

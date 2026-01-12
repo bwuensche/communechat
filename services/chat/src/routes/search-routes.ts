@@ -35,8 +35,8 @@ searchRoutes.get('/', async (c) => {
     after,
     hasFile,
     hasLink,
-    limit,
-    offset,
+    limit: limit ?? 50,
+    offset: offset ?? 0,
   });
 
   if (!result.ok) {

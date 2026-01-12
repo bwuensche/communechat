@@ -67,7 +67,7 @@ channelRoutes.post('/', async (c) => {
     );
   }
 
-  const result = await channelService.createChannel(serverId, userId, name, type, categoryId, topic, position);
+  const result = await channelService.createChannel(serverId, userId, { name, type, categoryId, topic, position });
 
   if (!result.ok) {
     return c.json(result, 400);

@@ -22,7 +22,7 @@
     "@hono/node-ws": "^1.0.0",
     "@hono/zod-validator": "^0.2.0",
     "argon2": "^0.31.0",
-    "drizzle-orm": "^0.30.0",
+    "drizzle-orm": "^0.31.0",
     "hono": "^4.0.0",
     "jose": "^5.2.0",
     "nanoid": "^5.1.6",

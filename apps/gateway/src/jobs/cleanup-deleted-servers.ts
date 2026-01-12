@@ -16,10 +16,11 @@ export async function cleanupDeletedServers(): Promise<void> {
   try {
     const result = await db
       .delete(servers)
-      .where(and(isNotNull(servers.deletedAt), lt(servers.deletedAt, threshold)));
+      .where(and(isNotNull(servers.deletedAt), lt(servers.deletedAt, threshold)))
+      .returning({ id: servers.id });
 
     console.log(
-      `[Cleanup] Removed ${result.rowCount || 0} servers deleted >30 days ago`
+      `[Cleanup] Removed ${result.length} servers deleted >30 days ago`
     );
   } catch (error) {
     console.error('[Cleanup] Failed to cleanup deleted servers:', error);

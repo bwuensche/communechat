@@ -19,7 +19,7 @@
   "dependencies": {
     "@commune/types": "workspace:*",
     "@commune/utils": "workspace:*",
-    "drizzle-orm": "^0.30.0",
+    "drizzle-orm": "^0.31.0",
     "postgres": "^3.4.0"
   },
   "devDependencies": {

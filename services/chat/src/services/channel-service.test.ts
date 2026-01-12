@@ -133,8 +133,7 @@ describe('Chat Service - Channel Service', () => {
       const result = await channelService.createChannel(
         'server1',
         'user1',
-        'new-channel',
-        'text'
+        { name: 'new-channel', type: 'text' }
       );
 
       expect(result.ok).toBe(false);
@@ -168,9 +167,7 @@ describe('Chat Service - Channel Service', () => {
       const result = await channelService.createChannel(
         'server1',
         'user1',
-        'new-channel',
-        'text',
-        'cat1'
+        { name: 'new-channel', type: 'text', categoryId: 'cat1' }
       );
 
       expect(result.ok).toBe(false);
@@ -207,8 +204,7 @@ describe('Chat Service - Channel Service', () => {
       const result = await channelService.createChannel(
         'server1',
         'user1',
-        'new-channel',
-        'text'
+        { name: 'new-channel', type: 'text' }
       );
 
       expect(result.ok).toBe(true);

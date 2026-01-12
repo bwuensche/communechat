@@ -18,7 +18,7 @@ export function RegisterForm() {
     value: string
   ) => {
     try {
-      registerSchema.pick({ [field]: true }).parse({ [field]: value });
+      registerSchema.pick({ [field]: true } as any).parse({ [field]: value });
       // Clear error for this field
       setFieldErrors((prev) => {
         const next = { ...prev };

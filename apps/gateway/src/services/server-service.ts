@@ -121,6 +121,8 @@ export async function createServer(
         })
         .returning();
 
+      if (!newServer) throw new Error('Failed to create server');
+
       // 2. Add creator as member
       await tx.insert(members).values({
         userId,
@@ -153,6 +155,8 @@ export async function createServer(
         })
         .returning();
 
+      if (!ownerRole) throw new Error('Failed to create owner role');
+
       // 5. Assign owner role to creator
       await tx.insert(memberRoles).values({
         userId,
@@ -170,6 +174,8 @@ export async function createServer(
         })
         .returning();
 
+      if (!generalCategory) throw new Error('Failed to create general category');
+
       // 7. Create "general" text channel
       const [generalChannel] = await tx
         .insert(channels)
@@ -183,10 +189,12 @@ export async function createServer(
         })
         .returning();
 
+      if (!generalChannel) throw new Error('Failed to create general channel');
+
       return {
         server: serverToPublic(newServer),
         defaultChannel: channelToPublic(generalChannel),
-        defaultRole: roleToPublic(everyoneRole),
+        defaultRole: roleToPublic(everyoneRole!),
       };
     });
 
@@ -372,6 +380,13 @@ export async function updateServer(
       })
       .where(eq(servers.id, serverId))
       .returning();
+
+    if (!updated) {
+      return {
+        ok: false,
+        error: { code: 'SERVER_NOT_FOUND', message: 'Server not found' },
+      };
+    }
 
     return { ok: true, value: serverToPublic(updated) };
   } catch (error) {

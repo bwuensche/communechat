@@ -178,7 +178,7 @@ async function getPresenceInternal(
 
   const presence: PresenceData = {
     status: (data.status as PresenceStatus) || 'offline',
-    lastSeen: parseInt(data.lastSeen, 10) || Date.now(),
+    lastSeen: (data.lastSeen ? parseInt(data.lastSeen, 10) : null) || Date.now(),
   };
 
   if (data.customStatus) {
@@ -235,7 +235,7 @@ export async function getUsersPresence(
 
     const presence: PresenceData = {
       status: (data.status as PresenceStatus) || 'offline',
-      lastSeen: parseInt(data.lastSeen, 10) || Date.now(),
+      lastSeen: (data.lastSeen ? parseInt(data.lastSeen, 10) : null) || Date.now(),
     };
 
     if (data.customStatus) {
@@ -254,7 +254,10 @@ export async function getUsersPresence(
       }
     }
 
-    result.set(userIds[i], presence);
+    const userId = userIds[i];
+    if (userId) {
+      result.set(userId, presence);
+    }
   }
 
   return result;

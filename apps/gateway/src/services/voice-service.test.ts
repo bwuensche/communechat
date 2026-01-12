@@ -46,7 +46,7 @@ vi.mock('../lib/permissions', () => ({
 }));
 
 // Mock fetch for media service calls
-global.fetch = vi.fn();
+global.fetch = vi.fn() as any;
 
 describe('Voice Service', () => {
   const mockRedis = {
@@ -98,8 +98,8 @@ describe('Voice Service', () => {
       const participants = await voiceService.getParticipants('channel1');
 
       expect(participants).toHaveLength(2);
-      expect(participants[0].userId).toBe('user2'); // Earlier joinedAt
-      expect(participants[1].userId).toBe('user1');
+      expect(participants[0]?.userId).toBe('user2'); // Earlier joinedAt
+      expect(participants[1]?.userId).toBe('user1');
     });
 
     it('should skip malformed entries', async () => {
@@ -119,7 +119,7 @@ describe('Voice Service', () => {
       const participants = await voiceService.getParticipants('channel1');
 
       expect(participants).toHaveLength(1);
-      expect(participants[0].userId).toBe('user1');
+      expect(participants[0]?.userId).toBe('user1');
     });
   });
 

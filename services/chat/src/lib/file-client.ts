@@ -47,7 +47,7 @@ export async function linkFilesToMessage(
       };
     }
 
-    return await response.json();
+    return (await response.json()) as FileServiceResult<Attachment[]>;
   } catch (error) {
     console.error('Error calling file service:', error);
     return {
@@ -80,12 +80,12 @@ export async function getAttachmentsForMessages(
       return new Map();
     }
 
-    const data = await response.json();
+    const data = (await response.json()) as { ok: boolean; value?: Record<string, Attachment[]> };
     if (data.ok && data.value) {
       // Convert object to Map
       const map = new Map<string, Attachment[]>();
       for (const [key, value] of Object.entries(data.value)) {
-        map.set(key, value as Attachment[]);
+        map.set(key, value);
       }
       return map;
     }

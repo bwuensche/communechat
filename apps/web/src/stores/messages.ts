@@ -213,7 +213,7 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
             const channelMessages = [...(messages.get(channelId) || [])];
             const idx = channelMessages.findIndex((m) => m.nonce === nonce);
             if (idx !== -1) {
-              channelMessages[idx] = { ...channelMessages[idx], error: 'Failed to send', pending: false };
+              channelMessages[idx] = { ...channelMessages[idx], error: 'Failed to send', pending: false } as Message;
               messages.set(channelId, channelMessages);
             }
             return { messages };

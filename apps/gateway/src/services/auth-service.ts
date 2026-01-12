@@ -36,6 +36,7 @@ function userToPublic(record: UserRecord): User {
     displayName: record.displayName || record.username,
     avatarUrl: record.avatarUrl,
     status: (record.status || 'offline') as PresenceStatus,
+    customStatus: record.customStatus || null,
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
   };

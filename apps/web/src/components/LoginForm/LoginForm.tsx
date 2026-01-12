@@ -16,7 +16,7 @@ export function LoginForm() {
   // Real-time validation on blur
   const validateField = (field: 'email' | 'password', value: string) => {
     try {
-      loginSchema.pick({ [field]: true }).parse({ [field]: value });
+      loginSchema.pick({ [field]: true } as any).parse({ [field]: value });
       // Clear error for this field
       setFieldErrors((prev) => {
         const next = { ...prev };

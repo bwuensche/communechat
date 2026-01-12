@@ -209,7 +209,7 @@ describe('Chat Service - Message Service', () => {
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value.attachments).toHaveLength(1);
-        expect(result.value.attachments[0].filename).toBe('test.png');
+        expect(result.value.attachments?.[0]?.filename).toBe('test.png');
       }
     });
   });
@@ -675,7 +675,7 @@ describe('Chat Service - Message Service', () => {
       if (result.ok) {
         expect(result.value.content).toBe('Content');
         expect(result.value.attachments).toHaveLength(1);
-        expect(result.value.attachments[0].filename).toBe('test.png');
+        expect(result.value.attachments?.[0]?.filename).toBe('test.png');
       }
     });
   });
