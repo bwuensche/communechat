@@ -30,7 +30,7 @@ vi.mock('@commune/db', () => ({
 }));
 
 // Mock Redis
-vi.mock('@commune/utils', () => ({
+vi.mock('@commune/utils/redis', () => ({
   getRedis: vi.fn(),
 }));
 
