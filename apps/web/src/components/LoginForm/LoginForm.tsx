@@ -2,6 +2,7 @@ import { useState, FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { loginSchema, z } from '@commune/utils';
 import { useAuthStore } from '../../stores/auth';
+import { PasswordInput } from '../PasswordInput/PasswordInput';
 import styles from './LoginForm.module.css';
 
 export function LoginForm() {
@@ -110,20 +111,15 @@ export function LoginForm() {
         <label htmlFor="password" className={styles.label}>
           Password
         </label>
-        <input
+        <PasswordInput
           id="password"
-          type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           onBlur={(e) => validateField('password', e.target.value)}
-          className={styles.input}
-          placeholder="••••••••"
           autoComplete="current-password"
           disabled={loading}
+          error={fieldErrors.password}
         />
-        {fieldErrors.password && (
-          <p className={styles.fieldError}>{fieldErrors.password}</p>
-        )}
       </div>
 
       {error && (

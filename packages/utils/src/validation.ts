@@ -142,13 +142,20 @@ export const reorderChannelsSchema = z.object({
 });
 
 // Message schemas (F004)
-export const createMessageSchema = z.object({
-  content: z
-    .string()
-    .min(1, 'Message cannot be empty')
-    .max(2000, 'Message must be at most 2000 characters'),
-  fileIds: z.array(z.string().uuid()).max(10, 'Maximum 10 files per message').optional(),
-});
+export const createMessageSchema = z
+  .object({
+    content: z
+      .string()
+      .max(2000, 'Message must be at most 2000 characters'),
+    fileIds: z.array(z.string().uuid()).max(10, 'Maximum 10 files per message').optional(),
+  })
+  .refine(
+    (data) => data.content.trim().length > 0 || (data.fileIds && data.fileIds.length > 0),
+    {
+      message: 'Message must have either content or file attachments',
+      path: ['content'],
+    }
+  );
 
 export const updateMessageSchema = z.object({
   content: z

@@ -202,6 +202,8 @@ export async function createMessage(
       const linkResult = await linkFilesViaGateway(fileIds, newMessage.id);
       if (linkResult.ok && linkResult.value) {
         attachments = linkResult.value;
+      } else {
+        console.error('Failed to link files to message:', linkResult.error);
       }
     }
 

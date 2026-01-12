@@ -31,7 +31,7 @@ export async function linkFilesToMessage(
   messageId: string
 ): Promise<FileServiceResult<Attachment[]>> {
   try {
-    const response = await fetch(`${GATEWAY_URL}/api/v1/files/internal/files/link`, {
+    const response = await fetch(`${GATEWAY_URL}/api/v1/internal/files/link`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ fileIds, messageId }),
@@ -72,7 +72,7 @@ export async function getAttachmentsForMessages(
 
   try {
     const response = await fetch(
-      `${GATEWAY_URL}/api/v1/files/internal/files/batch?ids=${messageIds.join(',')}`
+      `${GATEWAY_URL}/api/v1/internal/files/batch?ids=${messageIds.join(',')}`
     );
 
     if (!response.ok) {

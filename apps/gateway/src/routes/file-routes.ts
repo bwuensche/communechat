@@ -8,66 +8,12 @@ import {
   uploadFileToChannel,
   getFile,
   deleteFileRecord,
-  linkFilesToMessage,
-  getAttachmentsForMessages,
 } from '../services/file-service';
 import { authMiddleware } from '../middleware/auth-middleware';
 
 const fileRoutes = new Hono();
 
-// ============ Internal endpoints (no auth - called by Chat Service) ============
-
-// Schema for link request
-const linkFilesSchema = z.object({
-  fileIds: z.array(z.string().uuid()),
-  messageId: z.string().uuid(),
-});
-
-// POST /api/v1/files/internal/files/link - Link files to a message
-fileRoutes.post(
-  '/files/internal/files/link',
-  zValidator('json', linkFilesSchema),
-  async (c) => {
-    const { fileIds, messageId } = c.req.valid('json');
-
-    if (fileIds.length === 0) {
-      return c.json({ ok: true, value: [] });
-    }
-
-    const result = await linkFilesToMessage(fileIds, messageId);
-
-    if (!result.ok) {
-      return c.json({ ok: false, error: result.error }, 500);
-    }
-
-    return c.json({ ok: true, value: result.value });
-  }
-);
-
-// GET /api/v1/files/internal/files/batch - Get attachments for multiple messages
-fileRoutes.get('/files/internal/files/batch', async (c) => {
-  const idsParam = c.req.query('ids');
-
-  if (!idsParam) {
-    return c.json({ ok: true, value: {} });
-  }
-
-  const messageIds = idsParam.split(',').filter((id) => id.length > 0);
-
-  if (messageIds.length === 0) {
-    return c.json({ ok: true, value: {} });
-  }
-
-  const result = await getAttachmentsForMessages(messageIds);
-
-  // Convert Map to object for JSON serialization
-  const obj: Record<string, unknown> = {};
-  for (const [key, value] of result.entries()) {
-    obj[key] = value;
-  }
-
-  return c.json({ ok: true, value: obj });
-});
+// Note: Internal file endpoints are in internal-routes.ts (no auth)
 
 // ============ Public endpoints (require authentication) ============
 fileRoutes.use('/channels/*', authMiddleware);

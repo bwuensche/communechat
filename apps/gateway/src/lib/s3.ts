@@ -5,7 +5,7 @@ import { nanoid } from 'nanoid';
 
 // Configuration for MinIO (S3-compatible storage)
 const s3Client = new S3Client({
-  endpoint: process.env.S3_ENDPOINT || 'http://localhost:9000',
+  endpoint: process.env.S3_ENDPOINT || 'http://127.0.0.1:9000',
   region: process.env.S3_REGION || 'us-east-1',
   credentials: {
     accessKeyId: process.env.S3_ACCESS_KEY || 'commune',
@@ -14,8 +14,9 @@ const s3Client = new S3Client({
   forcePathStyle: true, // Required for MinIO
 });
 
-const BUCKET_NAME = process.env.S3_BUCKET || 'commune-assets';
-const PUBLIC_URL = process.env.S3_PUBLIC_URL || 'http://localhost:9000';
+const FILES_BUCKET = process.env.S3_BUCKET_FILES || 'commune-files';
+const AVATARS_BUCKET = process.env.S3_BUCKET_AVATARS || 'commune-avatars';
+const PUBLIC_URL = process.env.S3_PUBLIC_URL || 'http://127.0.0.1:9000';
 
 // Server icon limits
 const MAX_ICON_SIZE = 8 * 1024 * 1024; // 8MB
@@ -36,10 +37,6 @@ export const ALLOWED_FILE_TYPES = [
   'application/zip',
   'application/x-zip-compressed',
 ];
-
-// Legacy alias for backward compatibility
-const MAX_FILE_SIZE_LEGACY = MAX_ICON_SIZE;
-const ALLOWED_TYPES = ALLOWED_ICON_TYPES;
 
 export interface UploadResult {
   url: string;
@@ -82,17 +79,17 @@ export async function uploadServerIcon(file: File): Promise<UploadResult> {
     const buffer = Buffer.from(await file.arrayBuffer());
 
     const command = new PutObjectCommand({
-      Bucket: BUCKET_NAME,
+      Bucket: AVATARS_BUCKET,
       Key: key,
       Body: buffer,
       ContentType: file.type,
-      ACL: 'public-read', // Make publicly accessible
+      // Note: ACL removed - bucket-level public access is used instead
     });
 
     await s3Client.send(command);
 
     // Construct public URL
-    const url = `${PUBLIC_URL}/${BUCKET_NAME}/${key}`;
+    const url = `${PUBLIC_URL}/${AVATARS_BUCKET}/${key}`;
 
     return { url, key };
   } catch (error) {
@@ -112,16 +109,16 @@ export async function uploadFile(
 ): Promise<UploadResult> {
   try {
     const command = new PutObjectCommand({
-      Bucket: BUCKET_NAME,
+      Bucket: FILES_BUCKET,
       Key: key,
       Body: buffer,
       ContentType: contentType,
-      ACL: 'public-read',
+      // Note: ACL removed - bucket-level public access is used instead
     });
 
     await s3Client.send(command);
 
-    const url = `${PUBLIC_URL}/${BUCKET_NAME}/${key}`;
+    const url = `${PUBLIC_URL}/${FILES_BUCKET}/${key}`;
     return { url, key };
   } catch (error) {
     console.error('S3 upload error:', error);
@@ -135,7 +132,7 @@ export async function uploadFile(
 export async function deleteFile(key: string): Promise<void> {
   try {
     const command = new DeleteObjectCommand({
-      Bucket: BUCKET_NAME,
+      Bucket: FILES_BUCKET,
       Key: key,
     });
 
@@ -150,7 +147,7 @@ export async function deleteFile(key: string): Promise<void> {
  * Construct public URL for a file key
  */
 export function getFileUrl(key: string): string {
-  return `${PUBLIC_URL}/${BUCKET_NAME}/${key}`;
+  return `${PUBLIC_URL}/${FILES_BUCKET}/${key}`;
 }
 
 /**
@@ -159,7 +156,7 @@ export function getFileUrl(key: string): string {
 export async function deleteServerIcon(key: string): Promise<void> {
   try {
     const command = new DeleteObjectCommand({
-      Bucket: BUCKET_NAME,
+      Bucket: AVATARS_BUCKET,
       Key: key,
     });
 

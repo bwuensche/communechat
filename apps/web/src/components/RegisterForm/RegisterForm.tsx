@@ -1,6 +1,7 @@
 import { useState, FormEvent } from 'react';
 import { registerSchema, z } from '@commune/utils';
 import { useAuthStore } from '../../stores/auth';
+import { PasswordInput } from '../PasswordInput/PasswordInput';
 import styles from './RegisterForm.module.css';
 
 export function RegisterForm() {
@@ -157,21 +158,16 @@ export function RegisterForm() {
         <label htmlFor="password" className={styles.label}>
           Password
         </label>
-        <input
+        <PasswordInput
           id="password"
-          type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           onBlur={(e) => validateField('password', e.target.value)}
-          className={styles.input}
-          placeholder="••••••••"
           autoComplete="new-password"
           disabled={loading}
+          error={fieldErrors.password}
+          hint="At least 8 characters"
         />
-        {fieldErrors.password && (
-          <p className={styles.fieldError}>{fieldErrors.password}</p>
-        )}
-        <p className={styles.hint}>At least 8 characters</p>
       </div>
 
       {error && (

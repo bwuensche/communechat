@@ -13,10 +13,24 @@ Solutions to problems encountered during development. **Read this before debuggi
 | Symptom | Solution | See |
 |---------|----------|-----|
 | JSON.stringify cannot serialize BigInt | Use `serializeRole()` from `lib/serializers.ts` | L001 |
+| File upload fails with 500 error | Run `bash tools/scripts/setup-minio.sh` to create S3 buckets | L002 |
+| Internal endpoints return 401 | Use separate router for internal routes (no auth) | L003 |
 
 ---
 
 ## Active Learnings
+
+### L003: Internal service endpoints must use separate router to avoid auth middleware
+**Date**: 2026-01-13
+**Symptoms**: Service-to-service calls return 401 Unauthorized even though no auth should be required. Chat service logs show "File service returned 401" when trying to link files to messages.
+**Root Cause**: In Hono, `.use()` middleware with a pattern applies to ALL routes matching that pattern, regardless of definition order. Pattern `/files/:fileId` matched `/files/internal/files/link`, causing auth middleware to protect internal endpoints.
+**Solution**: Create a separate router for internal endpoints (no auth middleware) and mount it independently in the main app. Move internal endpoints to `/api/v1/internal/*` path.
+**Prevention**:
+- Always use separate routers for service-to-service endpoints
+- Mount internal router before other routes in index.ts
+- Use distinct path prefixes (`/internal/*`) that can't be matched by other patterns
+- Test internal endpoints with direct HTTP calls (not just through services)
+**Files**: `apps/gateway/src/routes/internal-routes.ts`, `apps/gateway/src/index.ts`
 
 ### L001: BigInt fields cannot be JSON serialized
 **Date**: 2026-01-12
@@ -25,6 +39,14 @@ Solutions to problems encountered during development. **Read this before debuggi
 **Solution**: Convert BigInt to string before JSON serialization using a helper like `serializeRole()` in `apps/gateway/src/lib/serializers.ts`
 **Prevention**: Always serialize BigInt fields to strings in route handlers before calling `c.json()`. Use shared serializers from `lib/serializers.ts`
 **Files**: `apps/gateway/src/lib/serializers.ts`, `packages/db/src/schema.ts` (roles.permissions, channelPermissionOverrides.allow/deny)
+
+### L002: S3 buckets must be created before file uploads work
+**Date**: 2026-01-12
+**Symptoms**: File/image uploads fail with 500 error, server logs show `ConnectionRefused: Unable to connect` or `S3 upload error` when trying to upload
+**Root Cause**: MinIO container starts empty - S3 buckets (`commune-files`, `commune-avatars`) must be manually created before first use. Code references these buckets but they don't exist by default.
+**Solution**: Run `bash tools/scripts/setup-minio.sh` after starting docker-compose to create required buckets with proper permissions
+**Prevention**: The setup script is now part of QUICKSTART.md. New developers should run it during initial setup. Script is idempotent (safe to run multiple times)
+**Files**: `tools/scripts/setup-minio.sh`, `apps/gateway/src/lib/s3.ts`, `QUICKSTART.md`
 
 ### Template for New Entries
 
@@ -59,9 +81,10 @@ Solutions to problems encountered during development. **Read this before debuggi
 ## Environment-Specific Gotchas
 
 ### Local Development
-- Docker must be running for database/Redis
-- Port 5433 (Postgres), 6379 (Redis), 7880 (LiveKit)
+- Docker must be running for database/Redis/MinIO/LiveKit
+- Ports: 5433 (Postgres), 6379 (Redis), 7880 (LiveKit), 9000/9001 (MinIO)
 - `.env.local` must exist even if empty
+- Run `bash tools/scripts/setup-minio.sh` after first `docker-compose up` to create S3 buckets
 
 ### CI/CD
 - *To be documented when CI is set up*

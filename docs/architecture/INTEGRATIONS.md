@@ -237,6 +237,18 @@ minio:
     - minio_data:/data
 ```
 
+**Setup Required:** After starting MinIO for the first time, run:
+
+```bash
+bash tools/scripts/setup-minio.sh
+```
+
+This creates the required S3 buckets:
+- `commune-files` - File attachments (images, PDFs, documents)
+- `commune-avatars` - Server icons and user avatars
+
+The script is idempotent and safe to run multiple times.
+
 ### Client
 
 ```typescript

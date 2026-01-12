@@ -108,6 +108,25 @@ interface ServerToClientEvents {
 }
 ```
 
+### Internal API (Service-to-Service)
+
+```typescript
+// Base URL: /api/v1/internal
+// NO AUTHENTICATION - For service-to-service communication only
+// Called by Chat Service via HTTP (services/chat/src/lib/file-client.ts)
+
+// File Operations
+POST   /files/link                → { ok: boolean; value?: Attachment[]; error?: Error }
+       // Body: { fileIds: string[]; messageId: string }
+       // Links uploaded files to a message after message creation
+
+GET    /files/batch               → { ok: boolean; value?: Record<string, Attachment[]> }
+       // Query: ids=messageId1,messageId2,...
+       // Batch fetch attachments for multiple messages (N+1 prevention)
+```
+
+**Security Note**: Internal endpoints are mounted on a separate router with NO auth middleware. They should only be accessible within the Docker network and never exposed publicly.
+
 ---
 
 ## Web App (apps/web) {#web}

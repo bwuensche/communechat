@@ -15,6 +15,7 @@ import { voiceRoutes } from './routes/voice-routes';
 import { presenceRoutes } from './routes/presence-routes';
 import { fileRoutes } from './routes/file-routes';
 import { searchRoutes } from './routes/search-routes';
+import { internalRoutes } from './routes/internal-routes';
 import { cleanupDeletedServers } from './jobs/cleanup-deleted-servers';
 import { startIdleDetection } from './jobs/idle-detection';
 import { websocketHandler, upgradeToWebSocket, type WSData } from './ws/websocket-handler';
@@ -44,6 +45,9 @@ app.get('/health', (c) => c.json({ status: 'ok' }));
 
 // API routes
 app.get('/api/v1', (c) => c.json({ message: 'Commune API v1' }));
+
+// Internal routes (no auth - for service-to-service communication)
+app.route('/api/v1/internal', internalRoutes);
 
 // Auth routes
 app.route('/api/v1/auth', authRoutes);

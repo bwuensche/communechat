@@ -353,9 +353,17 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
 
       if (nonce) {
         // Find and replace optimistic message
-        const idx = channelMessages.findIndex((m) => m.nonce === nonce);
-        if (idx !== -1) {
-          channelMessages[idx] = { ...message, pending: false };
+        const optimisticIdx = channelMessages.findIndex((m) => m.nonce === nonce);
+        if (optimisticIdx !== -1) {
+          // Check if real message already exists (from WebSocket that arrived first)
+          const realMessageIdx = channelMessages.findIndex((m) => m.id === message.id);
+          if (realMessageIdx !== -1 && realMessageIdx !== optimisticIdx) {
+            // Real message already exists, remove optimistic and keep real
+            channelMessages.splice(optimisticIdx, 1);
+          } else {
+            // Replace optimistic with real message
+            channelMessages[optimisticIdx] = { ...message, pending: false };
+          }
           messages.set(message.channelId, channelMessages);
           return { messages };
         }

@@ -12,6 +12,66 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-13: File Upload Bug Fixes (Bug Fix)
+
+**What changed**: Fixed two critical bugs preventing file attachments from displaying in messages.
+
+**Issues Fixed**:
+1. **Duplicate messages**: Race condition between WebSocket and REST responses caused messages to appear twice
+2. **Missing attachments**: Internal file linking endpoint was protected by auth middleware, returning 401 errors
+
+**Impact**:
+- Messages with file attachments now display correctly with S3 URLs
+- Single message display (no more duplicates)
+- File-only messages (no text) are now allowed
+- Internal service-to-service endpoints moved to separate router without auth
+
+**Files affected**:
+- `apps/web/src/stores/messages.ts` - Fixed race condition in `handleMessageNew`
+- `apps/gateway/src/routes/internal-routes.ts` - New router for internal endpoints (no auth)
+- `apps/gateway/src/index.ts` - Mount internal router separately
+- `services/chat/src/lib/file-client.ts` - Updated endpoint URLs
+- `packages/utils/src/validation.ts` - Allow file-only messages
+
+**Technical Details**:
+- Race condition: WebSocket message could arrive before REST response, causing optimistic message to persist
+- Auth issue: `/files/internal/*` pattern matched by `/files/:fileId` auth middleware
+- Solution: Separate router at `/api/v1/internal/*` with no auth middleware applied
+
+**For Developers**:
+- Internal endpoints are now at `/api/v1/internal/files/link` and `/api/v1/internal/files/batch`
+- These endpoints are for service-to-service communication only (no user auth required)
+- Always check if real message exists before replacing optimistic message
+
+---
+
+### 2026-01-12: MinIO Bucket Setup Requirement (Bug Fix)
+
+**What changed**: Fixed file upload 500 error by implementing automated S3 bucket creation. MinIO starts with no buckets by default, causing upload failures.
+
+**Impact**:
+- New setup script: `tools/scripts/setup-minio.sh` creates required buckets
+- Added to QUICKSTART.md as part of initial setup
+- Separated buckets: `commune-files` (attachments), `commune-avatars` (icons)
+- Code updated to use `S3_BUCKET_FILES` and `S3_BUCKET_AVATARS` env vars
+
+**Files affected**:
+- `tools/scripts/setup-minio.sh` - New automated bucket creation script
+- `apps/gateway/src/lib/s3.ts` - Use separate bucket constants
+- `QUICKSTART.md` - Added setup-minio.sh to initial setup steps
+- `.env.example` - Clarified S3 bucket environment variables
+
+**Docs updated**:
+- `LEARNINGS.md` - Added L002 about bucket initialization requirement
+- `docs/architecture/INTEGRATIONS.md` - Added MinIO setup instructions
+
+**For Developers**:
+- If you get "ConnectionRefused" or 500 error on file upload, run the setup script
+- Script is idempotent (safe to run multiple times)
+- Buckets are created with public-read access for direct URL access
+
+---
+
 ### 2026-01-12: Client-Side Password Hashing (ADR-006)
 
 **BREAKING CHANGE**: Authentication now uses double-hash password security.

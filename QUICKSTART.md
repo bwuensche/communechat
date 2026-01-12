@@ -12,7 +12,8 @@
 
 ```bash
 # One-time setup
-docker-compose up -d              # Start PostgreSQL, Redis, LiveKit
+docker-compose up -d              # Start PostgreSQL, Redis, LiveKit, MinIO
+bash tools/scripts/setup-minio.sh # Create S3 buckets
 pnpm install                      # Install dependencies
 pnpm db:migrate                   # Run migrations
 
