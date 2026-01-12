@@ -22,6 +22,7 @@ import { VerifyEmailPage } from './pages/VerifyEmailPage';
 import { useServerStore } from './stores/servers';
 import { useChannelStore } from './stores/channels';
 import { useAuthStore } from './stores/auth';
+import { parsePermissions } from './stores/roles';
 import { useWebSocketStore, getAuthToken } from './stores/websocket';
 import { setupMessageHandlers } from './stores/messages';
 import { setupVoiceHandlers } from './stores/voice';
@@ -55,7 +56,7 @@ function ServerView() {
     );
     let permissions = 0n;
     for (const role of roles) {
-      permissions |= role.permissions;
+      permissions |= parsePermissions(role.permissions as string);
     }
     return (
       (permissions & Permissions.ADMINISTRATOR) !== 0n ||
