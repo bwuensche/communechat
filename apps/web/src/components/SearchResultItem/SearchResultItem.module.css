@@ -118,7 +118,7 @@
 
 /* Style the <mark> tags from highlights */
 .snippet :global(mark) {
-  background-color: rgba(28, 173, 179, 0.25);
+  background-color: rgba(var(--color-primary-500-rgb), 0.25);
   color: var(--color-primary-300);
   padding: 0 var(--space-1);
   border-radius: var(--radius-sm);

@@ -31,7 +31,7 @@
 
 .button.active {
   background-color: var(--color-error-500);
-  color: white;
+  color: var(--color-text-inverse);
 }
 
 .button.active:hover {
@@ -44,13 +44,13 @@
 
 .button.disconnect:hover {
   background-color: var(--color-error-500);
-  color: white;
+  color: var(--color-text-inverse);
 }
 
 /* Screen share button styles (F007) */
 .button.screenActive {
   background-color: var(--color-primary-500);
-  color: white;
+  color: var(--color-text-inverse);
 }
 
 .button.screenActive:hover {

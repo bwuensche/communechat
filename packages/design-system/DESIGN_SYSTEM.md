@@ -69,6 +69,21 @@ var(--color-interactive-default)
 var(--color-interactive-hover)
 var(--color-interactive-active)
 var(--color-interactive-muted)
+
+/* Overlays (modal/dialog backdrops) */
+var(--color-overlay-light)     /* 60% opacity - subtle overlay */
+var(--color-overlay-default)   /* 70% opacity - standard modal */
+var(--color-overlay-heavy)     /* 80% opacity - emphasized modal */
+var(--color-overlay-opaque)    /* 90% opacity - nearly solid */
+
+/* RGB variants (for custom alpha values) */
+var(--color-primary-500-rgb)   /* Use with rgba(): rgba(var(--color-primary-500-rgb), 0.5) */
+var(--color-error-500-rgb)     /* Use with rgba(): rgba(var(--color-error-500-rgb), 0.5) */
+var(--color-success-500-rgb)
+var(--color-warning-500-rgb)
+var(--color-info-500-rgb)
+var(--color-white-rgb)
+var(--color-black-rgb)
 ```
 
 ### Typography

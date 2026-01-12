@@ -82,7 +82,7 @@
 
 .joinButton:hover {
   background-color: var(--color-success-500);
-  color: white;
+  color: var(--color-text-inverse);
 }
 
 .joinButton:disabled {

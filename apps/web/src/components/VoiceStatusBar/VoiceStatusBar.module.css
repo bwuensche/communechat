@@ -13,7 +13,7 @@
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
   background-color: var(--color-error-500);
-  color: white;
+  color: var(--color-text-inverse);
   font-size: var(--text-sm);
 }
 
@@ -32,13 +32,13 @@
   border: none;
   border-radius: var(--radius-default);
   background-color: transparent;
-  color: white;
+  color: var(--color-text-inverse);
   cursor: pointer;
   transition: background-color var(--duration-fast) var(--ease-smooth);
 }
 
 .dismissButton:hover {
-  background-color: rgba(255, 255, 255, 0.2);
+  background-color: rgba(var(--color-white-rgb), 0.2);
 }
 
 .connecting {

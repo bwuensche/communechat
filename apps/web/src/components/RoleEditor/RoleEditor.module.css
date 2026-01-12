@@ -3,7 +3,7 @@
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.6);
+  background: var(--color-overlay-light);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -248,7 +248,7 @@
   font-family: var(--font-body);
   font-size: var(--text-sm);
   font-weight: 500;
-  color: white;
+  color: var(--color-text-inverse);
   background: var(--color-error-text);
   border: none;
   border-radius: var(--radius-default);

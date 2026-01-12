@@ -129,7 +129,7 @@
   font-family: var(--font-display);
   font-size: var(--text-base);
   font-weight: 600;
-  color: white;
+  color: var(--color-text-inverse);
 }
 
 .memberInfo {
