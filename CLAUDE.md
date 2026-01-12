@@ -146,6 +146,7 @@ Create `docs/concepts/concept-name.md` (use TEMPLATE.md) when you:
 | **Recent changes** | [WHATS_NEW.md](WHATS_NEW.md) |
 | **Pick work** | [BACKLOG.md](BACKLOG.md) |
 | **Plan templates** | [docs/plans/TEMPLATE.md](docs/plans/TEMPLATE.md) |
+| **Hook automation** | [HOOK_RECOMMENDATIONS.md](HOOK_RECOMMENDATIONS.md) |
 | **Avoid past mistakes** | [LEARNINGS.md](LEARNINGS.md) |
 | **System design** | [docs/architecture/OVERVIEW.md](docs/architecture/OVERVIEW.md) |
 | **Component APIs** | [docs/architecture/COMPONENTS.md](docs/architecture/COMPONENTS.md) |
