@@ -26,9 +26,13 @@ import { useWebSocketStore, getAuthToken } from './stores/websocket';
 import { setupMessageHandlers } from './stores/messages';
 import { setupVoiceHandlers, useVoiceStore } from './stores/voice';
 import { setupThreadHandlers, useThreadsStore } from './stores/threads';
+import { setupDMHandlers, useDMStore } from './stores/dms';
 import { VoiceStatusBar } from './components/VoiceStatusBar';
 import { ScreenShareViewer } from './components/ScreenShareViewer';
 import { ThreadPanel } from './components/ThreadPanel';
+import { DMSidebar } from './components/DMSidebar';
+import { DMView } from './components/DMView';
+import { CreateDMModal } from './components/CreateDMModal';
 import styles from './App.module.css';
 
 function ServerView() {
@@ -265,9 +269,32 @@ function JoinServerPage() {
 
 export default function App() {
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [dmModeActive, setDmModeActive] = useState(false);
   const init = useAuthStore((state) => state.init);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const user = useAuthStore((state) => state.user);
   const { connect, disconnect } = useWebSocketStore();
+  const {
+    sidebarOpen,
+    createModalOpen,
+    currentConversationId,
+    toggleSidebar,
+    closeCreateModal,
+    openConversation,
+    fetchConversations,
+  } = useDMStore();
+
+  // Handle DM mode toggle
+  const handleDMClick = () => {
+    setDmModeActive(true);
+    toggleSidebar();
+    fetchConversations();
+  };
+
+  // Handle conversation created
+  const handleConversationCreated = (conversationId: string) => {
+    openConversation(conversationId);
+  };
 
   // Initialize auth on mount
   useEffect(() => {
@@ -283,10 +310,12 @@ export default function App() {
         const messageCleanup = setupMessageHandlers();
         const voiceCleanup = setupVoiceHandlers();
         const threadCleanup = setupThreadHandlers();
+        const dmCleanup = setupDMHandlers();
         return () => {
           messageCleanup();
           voiceCleanup();
           threadCleanup();
+          dmCleanup();
           disconnect();
         };
       }
@@ -307,11 +336,36 @@ export default function App() {
           element={
             <ProtectedRoute>
               <div className={styles.layout}>
-                <ServerList onCreateClick={() => setShowCreateModal(true)} />
-                <ServerView />
+                <ServerList
+                  onCreateClick={() => setShowCreateModal(true)}
+                  onDMClick={handleDMClick}
+                  dmActive={dmModeActive && (sidebarOpen || currentConversationId !== null)}
+                />
+
+                {/* Main content: ServerView or DMView */}
+                {dmModeActive && currentConversationId ? (
+                  <DMView currentUserId={user?.id || ''} />
+                ) : (
+                  <ServerView />
+                )}
+
+                {/* DM Sidebar */}
+                {sidebarOpen && (
+                  <DMSidebar
+                    currentUserId={user?.id || ''}
+                    onClose={toggleSidebar}
+                  />
+                )}
+
+                {/* Modals */}
                 <CreateServerModal
                   isOpen={showCreateModal}
                   onClose={() => setShowCreateModal(false)}
+                />
+                <CreateDMModal
+                  isOpen={createModalOpen}
+                  onClose={closeCreateModal}
+                  onConversationCreated={handleConversationCreated}
                 />
               </div>
             </ProtectedRoute>

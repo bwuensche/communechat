@@ -314,6 +314,104 @@ export const userSearchQuerySchema = z.object({
 - `apps/gateway/src/ws/websocket-handler.ts`
 - `apps/gateway/src/lib/pubsub.ts`
 
+**Frontend Files (Added):**
+- `apps/web/src/stores/dms.ts` - Zustand store for DM state management
+- `apps/web/src/components/DMSidebar/` - 380px sidebar with conversation list
+- `apps/web/src/components/DMConversationItem/` - Single conversation preview row
+- `apps/web/src/components/DMView/` - Main DM conversation view
+- `apps/web/src/components/DMHeader/` - Participant info header
+- `apps/web/src/components/DMMessageList/` - Scrollable messages with infinite scroll
+- `apps/web/src/components/DMMessageItem/` - Single message display with edit/delete
+- `apps/web/src/components/DMComposer/` - Message input with typing indicator
+- `apps/web/src/components/CreateDMModal/` - User search and DM creation
+- `apps/web/src/components/ServerList/ServerList.tsx` - Added DM button with unread badge
+- `apps/web/src/App.tsx` - DM integration, WebSocket handlers, layout
+
+## Frontend Implementation
+
+### DM Store (`apps/web/src/stores/dms.ts`)
+
+Zustand store managing all DM state:
+
+```typescript
+interface DMState {
+  // Conversations
+  conversations: DMConversationPreview[];
+  conversationsLoading: boolean;
+  currentConversationId: string | null;
+
+  // Messages (Map for efficient lookup per conversation)
+  messages: Map<string, DMMessageWithAuthor[]>;
+  messagesLoading: Map<string, boolean>;
+  messagesHasMore: Map<string, boolean>;
+
+  // Real-time
+  typingUsers: Map<string, TypingUser[]>;
+
+  // User search
+  searchQuery: string;
+  searchResults: UserSearchResult[];
+  searchLoading: boolean;
+
+  // UI state
+  sidebarOpen: boolean;
+  createModalOpen: boolean;
+}
+```
+
+### WebSocket Event Handlers
+
+The `setupDMHandlers()` function registers listeners for real-time events:
+
+```typescript
+// Register in App.tsx useEffect
+const dmCleanup = setupDMHandlers();
+
+// Events handled:
+// - dm:message:new → Add message to conversation
+// - dm:message:updated → Update edited message
+// - dm:message:deleted → Mark message as deleted
+// - dm:typing:update → Update typing indicators
+// - dm:reaction:added/removed → Update message reactions
+// - dm:conversation:new → Add new conversation to list
+```
+
+### Optimistic Updates
+
+Messages use nonce-based optimistic updates:
+
+```typescript
+const nonce = `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+
+// Add optimistic message immediately (status: 'sending')
+// When dm:message:new arrives with matching nonce, replace with real message
+// On error, remove optimistic message and show error
+```
+
+### Component Hierarchy
+
+```
+App.tsx
+├── ServerList (DM button with unread badge)
+├── DMSidebar (when sidebarOpen)
+│   └── DMConversationItem[]
+├── DMView (when dmModeActive && currentConversationId)
+│   ├── DMHeader
+│   ├── DMMessageList
+│   │   └── DMMessageItem[]
+│   └── DMComposer
+└── CreateDMModal (when createModalOpen)
+```
+
+### User Search Flow
+
+1. User opens CreateDMModal
+2. Types 3+ characters in search input
+3. Debounced API call to `GET /api/v1/users/search?q=...`
+4. Select user(s) for 1:1 or group DM
+5. Call findOrCreate (1:1) or create (group) endpoint
+6. Navigate to new conversation
+
 ## Future Enhancements
 
 - Thread support in DM conversations (deferred from initial scope)

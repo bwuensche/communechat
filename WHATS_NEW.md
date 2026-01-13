@@ -12,6 +12,57 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-14: F013 - Direct Messages Frontend
+
+**What changed**: Implemented the frontend UI for F013 Direct Messages, completing the feature.
+
+**Impact**:
+
+1. **DM Store** (`apps/web/src/stores/dms.ts`)
+   - Zustand store with conversations, messages (Map-based), typing indicators, user search
+   - WebSocket event handlers via `setupDMHandlers()` for real-time updates
+   - Optimistic message updates with nonce correlation
+
+2. **UI Components**
+   - DMSidebar: 380px slide-out panel with conversation list
+   - DMConversationItem: Single conversation preview with unread badge
+   - DMView: Main conversation view with header, messages, composer
+   - DMHeader: Participant info (1:1 shows avatar/name, group shows participant count)
+   - DMMessageList: Infinite scroll, optimistic rendering, message grouping
+   - DMMessageItem: Edit/delete actions, reactions support
+   - DMComposer: Message input with character count and typing indicator
+   - CreateDMModal: User search (3+ chars) and DM creation
+
+3. **Integration**
+   - DM button in ServerList with unread count badge
+   - App.tsx layout switches between ServerView and DMView
+   - WebSocket handlers registered on auth
+
+**Files affected**:
+- `apps/web/src/stores/dms.ts` - NEW DM store
+- `apps/web/src/components/DMSidebar/` - NEW
+- `apps/web/src/components/DMConversationItem/` - NEW
+- `apps/web/src/components/DMView/` - NEW
+- `apps/web/src/components/DMHeader/` - NEW
+- `apps/web/src/components/DMMessageList/` - NEW
+- `apps/web/src/components/DMMessageItem/` - NEW
+- `apps/web/src/components/DMComposer/` - NEW
+- `apps/web/src/components/CreateDMModal/` - NEW
+- `apps/web/src/components/ServerList/ServerList.tsx` - DM button
+- `apps/web/src/components/ServerList/ServerList.module.css` - DM button styles
+- `apps/web/src/App.tsx` - DM layout integration, WebSocket handlers
+
+**Docs updated**:
+- `docs/features/f013-direct-messages.md` - Frontend implementation section
+- `WHATS_NEW.md` - This entry
+
+**For Developers**:
+- DM components follow same patterns as channel messaging (MessageItem, MessageList, etc.)
+- Use design system tokens in all component CSS
+- Optimistic updates use nonce pattern for message correlation
+
+---
+
 ### 2026-01-13: F013 - Direct Messages
 
 **What changed**: Implemented private messaging between users outside of servers.

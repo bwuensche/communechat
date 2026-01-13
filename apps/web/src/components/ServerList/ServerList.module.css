@@ -129,3 +129,63 @@
   font-weight: var(--font-light);
   line-height: 1;
 }
+
+/* DM Button */
+.dmButton {
+  position: relative;
+  width: var(--space-12);
+  height: var(--space-12);
+  border-radius: var(--radius-lg);
+  border: none;
+  background-color: var(--color-bg-elevated);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-smooth);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: var(--space-2);
+}
+
+.dmButton:hover {
+  border-radius: var(--radius-default);
+  background-color: var(--color-primary-500);
+  color: var(--color-text-inverse);
+}
+
+.dmButton.active {
+  border-radius: var(--radius-default);
+  background-color: var(--color-primary-500);
+  color: var(--color-text-inverse);
+}
+
+.dmButton.active::before {
+  content: '';
+  position: absolute;
+  left: calc(-1 * var(--space-3));
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 20px;
+  background-color: var(--color-text-primary);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+.dmBadge {
+  position: absolute;
+  bottom: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--color-error-500);
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: var(--font-bold);
+  color: var(--color-text-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--color-bg-tertiary);
+}
