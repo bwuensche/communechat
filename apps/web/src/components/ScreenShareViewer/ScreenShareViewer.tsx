@@ -1,7 +1,8 @@
 // Screen share viewer component (F007)
 
-import { useRef } from 'react';
+import { useRef, useEffect } from 'react';
 import { useVoiceStore } from '../../stores/voice';
+import { livekitService } from '../../services/livekit';
 import styles from './ScreenShareViewer.module.css';
 
 interface ScreenShareViewerProps {
@@ -20,21 +21,17 @@ export function ScreenShareViewer({ onClose }: ScreenShareViewerProps) {
     return null;
   }
 
-  // TODO: Connect to LiveKit screen share track
-  // useEffect(() => {
-  //   if (room && currentScreenSharer) {
-  //     const participant = room.participants.get(currentScreenSharer);
-  //     const track = participant?.getTrack(Track.Source.ScreenShare);
-  //     if (track && videoRef.current) {
-  //       track.attach(videoRef.current);
-  //     }
-  //     return () => {
-  //       if (track && videoRef.current) {
-  //         track.detach(videoRef.current);
-  //       }
-  //     };
-  //   }
-  // }, [currentScreenSharer, room]);
+  // Connect to LiveKit screen share track
+  useEffect(() => {
+    if (currentScreenSharer && videoRef.current) {
+      livekitService.attachScreenShareTrack(videoRef.current, currentScreenSharer);
+      return () => {
+        if (videoRef.current) {
+          livekitService.detachScreenShareTrack(videoRef.current);
+        }
+      };
+    }
+  }, [currentScreenSharer]);
 
   return (
     <div className={styles.container}>

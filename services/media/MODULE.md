@@ -12,11 +12,16 @@ The Media Service handles all real-time media:
 
 ## Quick Start
 
+**Recommended**: Use `pnpm dev` from the project root - the media service starts automatically.
+
+**Standalone mode**:
 ```bash
 cd services/media
 cargo build
 cargo run    # Starts on :3002
 ```
+
+**Note**: As of 2026-01-13, the media service has a `package.json` wrapper that integrates with the monorepo tooling, so `pnpm dev` now includes it automatically.
 
 ## Architecture
 

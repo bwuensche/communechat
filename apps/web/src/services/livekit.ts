@@ -1,0 +1,339 @@
+// LiveKit service for voice rooms (F006)
+
+import {
+  Room,
+  RoomEvent,
+  Track,
+  LocalParticipant,
+  RemoteParticipant,
+  RemoteTrackPublication,
+  Participant,
+  ParticipantEvent,
+  RoomOptions,
+  AudioCaptureOptions,
+  ScreenShareCaptureOptions,
+} from 'livekit-client';
+import { ScreenShareQuality } from '../stores/voice';
+
+export interface LiveKitEventHandlers {
+  onSpeakingChanged?: (participantId: string, speaking: boolean) => void;
+  onParticipantConnected?: (participantId: string) => void;
+  onParticipantDisconnected?: (participantId: string) => void;
+  onTrackSubscribed?: (track: Track, participantId: string) => void;
+  onError?: (error: Error) => void;
+}
+
+/**
+ * LiveKit service for managing voice room connections
+ */
+class LiveKitService {
+  private room: Room | null = null;
+  private eventHandlers: LiveKitEventHandlers = {};
+  private screenShareVideoElement: HTMLVideoElement | null = null;
+
+  /**
+   * Connect to a LiveKit room
+   */
+  async connect(url: string, token: string, handlers?: LiveKitEventHandlers): Promise<void> {
+    if (this.room) {
+      console.warn('Already connected to a room. Disconnect first.');
+      return;
+    }
+
+    this.eventHandlers = handlers || {};
+
+    const roomOptions: RoomOptions = {
+      // Automatically manage subscriptions for best performance
+      adaptiveStream: true,
+      dynacast: true,
+      // Audio settings
+      audioCaptureDefaults: {
+        autoGainControl: true,
+        echoCancellation: true,
+        noiseSuppression: true,
+      } as AudioCaptureOptions,
+    };
+
+    this.room = new Room(roomOptions);
+
+    // Setup event listeners
+    this.setupRoomEventListeners();
+
+    try {
+      // Connect to the room
+      await this.room.connect(url, token);
+
+      // Enable microphone by default (will respect initial mute state from store)
+      await this.room.localParticipant.setMicrophoneEnabled(true);
+
+      console.log('Connected to LiveKit room:', this.room.name);
+    } catch (error) {
+      console.error('Failed to connect to LiveKit room:', error);
+      this.room = null;
+      if (this.eventHandlers.onError) {
+        this.eventHandlers.onError(error as Error);
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Disconnect from the current room
+   */
+  async disconnect(): Promise<void> {
+    if (!this.room) {
+      return;
+    }
+
+    try {
+      // Cleanup event listeners
+      this.removeRoomEventListeners();
+
+      // Disconnect from room
+      await this.room.disconnect();
+      console.log('Disconnected from LiveKit room');
+    } catch (error) {
+      console.error('Error disconnecting from room:', error);
+    } finally {
+      this.room = null;
+      this.eventHandlers = {};
+      this.screenShareVideoElement = null;
+    }
+  }
+
+  /**
+   * Enable or disable the microphone
+   */
+  async setMicrophoneEnabled(enabled: boolean): Promise<void> {
+    if (!this.room) {
+      console.warn('Not connected to a room');
+      return;
+    }
+
+    try {
+      await this.room.localParticipant.setMicrophoneEnabled(enabled);
+    } catch (error) {
+      console.error('Failed to set microphone state:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Enable screen sharing
+   */
+  async setScreenShareEnabled(
+    enabled: boolean,
+    options?: { quality?: ScreenShareQuality }
+  ): Promise<void> {
+    if (!this.room) {
+      console.warn('Not connected to a room');
+      return;
+    }
+
+    try {
+      if (enabled) {
+        // Map quality to video constraints
+        const videoConstraints = this.getScreenShareConstraints(options?.quality || '1080p30');
+
+        const screenShareOptions: ScreenShareCaptureOptions = {
+          audio: true, // Include system audio if available
+          video: videoConstraints,
+        };
+
+        await this.room.localParticipant.setScreenShareEnabled(true, screenShareOptions);
+      } else {
+        await this.room.localParticipant.setScreenShareEnabled(false);
+      }
+    } catch (error) {
+      console.error('Failed to set screen share state:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Attach a screen share track to a video element
+   */
+  attachScreenShareTrack(element: HTMLVideoElement, participantId: string): void {
+    if (!this.room) {
+      console.warn('Not connected to a room');
+      return;
+    }
+
+    // Get the participant
+    const participant =
+      this.room.localParticipant.identity === participantId
+        ? this.room.localParticipant
+        : this.room.remoteParticipants.get(participantId);
+
+    if (!participant) {
+      console.warn('Participant not found:', participantId);
+      return;
+    }
+
+    // Get the screen share track
+    const screenTrackPublication = participant.getTrack(Track.Source.ScreenShare);
+
+    if (screenTrackPublication?.track) {
+      // Attach the track to the video element
+      screenTrackPublication.track.attach(element);
+      this.screenShareVideoElement = element;
+      console.log('Attached screen share track from:', participantId);
+    } else {
+      console.warn('Screen share track not found for participant:', participantId);
+    }
+  }
+
+  /**
+   * Detach the current screen share track from a video element
+   */
+  detachScreenShareTrack(element: HTMLVideoElement): void {
+    if (!this.room) {
+      return;
+    }
+
+    // Try to find and detach any screen share tracks
+    const allParticipants = [
+      this.room.localParticipant,
+      ...Array.from(this.room.remoteParticipants.values()),
+    ];
+
+    for (const participant of allParticipants) {
+      const screenTrackPublication = participant.getTrack(Track.Source.ScreenShare);
+      if (screenTrackPublication?.track) {
+        screenTrackPublication.track.detach(element);
+        console.log('Detached screen share track from:', participant.identity);
+      }
+    }
+
+    this.screenShareVideoElement = null;
+  }
+
+  /**
+   * Get the current room instance
+   */
+  getRoom(): Room | null {
+    return this.room;
+  }
+
+  /**
+   * Check if currently connected
+   */
+  isConnected(): boolean {
+    return this.room !== null && this.room.state === 'connected';
+  }
+
+  // Private methods
+
+  private setupRoomEventListeners(): void {
+    if (!this.room) return;
+
+    // Participant connected
+    this.room.on(RoomEvent.ParticipantConnected, this.handleParticipantConnected);
+
+    // Participant disconnected
+    this.room.on(RoomEvent.ParticipantDisconnected, this.handleParticipantDisconnected);
+
+    // Track subscribed
+    this.room.on(RoomEvent.TrackSubscribed, this.handleTrackSubscribed);
+
+    // Connection state changed
+    this.room.on(RoomEvent.Disconnected, this.handleDisconnected);
+  }
+
+  private removeRoomEventListeners(): void {
+    if (!this.room) return;
+
+    this.room.off(RoomEvent.ParticipantConnected, this.handleParticipantConnected);
+    this.room.off(RoomEvent.ParticipantDisconnected, this.handleParticipantDisconnected);
+    this.room.off(RoomEvent.TrackSubscribed, this.handleTrackSubscribed);
+    this.room.off(RoomEvent.Disconnected, this.handleDisconnected);
+  }
+
+  private handleParticipantConnected = (participant: RemoteParticipant): void => {
+    console.log('Participant connected:', participant.identity);
+
+    // Setup speaking detection for this participant
+    participant.on(ParticipantEvent.IsSpeakingChanged, (speaking: boolean) => {
+      if (this.eventHandlers.onSpeakingChanged) {
+        this.eventHandlers.onSpeakingChanged(participant.identity, speaking);
+      }
+    });
+
+    if (this.eventHandlers.onParticipantConnected) {
+      this.eventHandlers.onParticipantConnected(participant.identity);
+    }
+  };
+
+  private handleParticipantDisconnected = (participant: RemoteParticipant): void => {
+    console.log('Participant disconnected:', participant.identity);
+
+    if (this.eventHandlers.onParticipantDisconnected) {
+      this.eventHandlers.onParticipantDisconnected(participant.identity);
+    }
+  };
+
+  private handleTrackSubscribed = (
+    track: Track,
+    publication: RemoteTrackPublication,
+    participant: RemoteParticipant
+  ): void => {
+    console.log('Track subscribed:', track.kind, 'from', participant.identity);
+
+    // Auto-attach audio tracks to the DOM for playback
+    if (track.kind === Track.Kind.Audio) {
+      const audioElement = track.attach();
+      document.body.appendChild(audioElement);
+      console.log('Auto-attached audio track from:', participant.identity);
+    }
+
+    // If it's a screen share track, attach to the screen share video element if available
+    if (track.source === Track.Source.ScreenShare && this.screenShareVideoElement) {
+      track.attach(this.screenShareVideoElement);
+      console.log('Auto-attached screen share track from:', participant.identity);
+    }
+
+    if (this.eventHandlers.onTrackSubscribed) {
+      this.eventHandlers.onTrackSubscribed(track, participant.identity);
+    }
+  };
+
+  private handleDisconnected = (): void => {
+    console.log('Disconnected from LiveKit room');
+
+    if (this.eventHandlers.onError) {
+      this.eventHandlers.onError(new Error('Disconnected from room'));
+    }
+  };
+
+  private getScreenShareConstraints(quality: ScreenShareQuality): MediaTrackConstraints {
+    switch (quality) {
+      case '720p30':
+        return {
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+          frameRate: { ideal: 30 },
+        };
+      case '1080p30':
+        return {
+          width: { ideal: 1920 },
+          height: { ideal: 1080 },
+          frameRate: { ideal: 30 },
+        };
+      case '1080p60':
+        return {
+          width: { ideal: 1920 },
+          height: { ideal: 1080 },
+          frameRate: { ideal: 60 },
+        };
+      default:
+        return {
+          width: { ideal: 1920 },
+          height: { ideal: 1080 },
+          frameRate: { ideal: 30 },
+        };
+    }
+  }
+}
+
+// Export a singleton instance
+export const livekitService = new LiveKitService();

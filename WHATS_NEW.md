@@ -12,6 +12,54 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-13: Voice Rooms LiveKit Integration Complete (F006)
+
+**What changed**: Completed LiveKit client SDK integration for F006 Voice Rooms. Voice channels are now fully functional with real-time audio communication.
+
+**Impact**:
+- Voice channel creation enabled (removed "Coming Soon" UI blocker)
+- LiveKit room connection working with audio track management
+- Mute/deafen/push-to-talk controls functional
+- Voice activity detection syncing via WebSocket
+- Screen share integration complete (F007)
+- All 6 TODOs in voice store implemented
+
+**Implementation details**:
+- New LiveKit service layer (`apps/web/src/services/livekit.ts`) handles:
+  - Room connection/disconnection with cleanup
+  - Audio track publication/subscription
+  - Screen share track management
+  - Voice activity detection (VAD)
+  - Automatic audio attachment for remote participants
+- Voice store integrated with LiveKit service for all audio operations
+- Screen share tracks automatically attached to video elements
+
+**Files affected**:
+- `apps/web/src/services/livekit.ts` - NEW: LiveKit service layer
+- `apps/web/src/stores/voice.ts` - Implemented all 6 TODOs
+- `apps/web/src/components/CreateChannelModal/CreateChannelModal.tsx` - Removed voice blocker
+- `apps/web/src/components/ScreenShareViewer/ScreenShareViewer.tsx` - Connected tracks
+- `services/media/package.json` - NEW: Package wrapper for `pnpm dev` integration
+
+**Docs updated**:
+- `docs/features/f006-voice-rooms.md` - Added LiveKit integration section
+- `WHATS_NEW.md` - This entry
+
+**Gotchas**:
+- Requires LiveKit server running (`docker-compose up -d`)
+- Browser must support WebRTC APIs
+- Microphone permissions required on first join
+- Media service (Rust) now auto-starts with `pnpm dev` (via package.json wrapper)
+
+**For Developers**:
+- Voice channels work exactly like text channels but with type: 'voice'
+- Audio automatically flows through LiveKit room
+- Speaking indicators sync via WebSocket events
+- Screen share enforces single-screener per channel
+- Media service now included in `pnpm dev` - no manual cargo run needed!
+
+---
+
 ### 2026-01-13: File Upload Bug Fixes (Bug Fix)
 
 **What changed**: Fixed two critical bugs preventing file attachments from displaying in messages.

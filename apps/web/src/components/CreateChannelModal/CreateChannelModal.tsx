@@ -91,7 +91,7 @@ export function CreateChannelModal({
                   <span className={styles.typeDesc}>Send messages, images, and files</span>
                 </div>
               </label>
-              <label className={`${styles.typeOption} ${type === 'voice' ? styles.selected : ''} ${styles.disabled}`}>
+              <label className={`${styles.typeOption} ${type === 'voice' ? styles.selected : ''}`}>
                 <input
                   type="radio"
                   name="type"
@@ -99,7 +99,6 @@ export function CreateChannelModal({
                   checked={type === 'voice'}
                   onChange={() => setType('voice')}
                   className={styles.radioInput}
-                  disabled
                 />
                 <span className={styles.typeIcon}>
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
@@ -108,7 +107,7 @@ export function CreateChannelModal({
                   </svg>
                 </span>
                 <div className={styles.typeInfo}>
-                  <span className={styles.typeName}>Voice (Coming Soon)</span>
+                  <span className={styles.typeName}>Voice</span>
                   <span className={styles.typeDesc}>Talk with voice and video</span>
                 </div>
               </label>

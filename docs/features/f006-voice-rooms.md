@@ -127,11 +127,54 @@ TTL: None (cleaned up on leave/disconnect)
 - `apps/gateway/src/lib/pubsub.ts` - Voice event types added
 
 **Frontend**:
-- `apps/web/src/stores/voice.ts` - Zustand voice store
+- `apps/web/src/stores/voice.ts` - Zustand voice store with LiveKit integration
+- `apps/web/src/services/livekit.ts` - LiveKit service layer for room/track management
 - `apps/web/src/components/VoiceChannel/` - Voice channel in sidebar
 - `apps/web/src/components/VoiceParticipant/` - Individual participant
-- `apps/web/src/components/VoiceControls/` - Mute/Deafen/Disconnect
+- `apps/web/src/components/VoiceControls/` - Mute/Deafen/Disconnect/Screen Share
 - `apps/web/src/components/VoiceStatusBar/` - Connection status bar
+- `apps/web/src/components/ScreenShareViewer/` - Screen share video viewer (F007)
+- `apps/web/src/components/CreateChannelModal/` - Voice channel creation enabled
 
 **Tests**:
 - `apps/gateway/src/services/voice-service.test.ts` - 18 tests
+
+### LiveKit Integration (Completed 2026-01-13)
+
+The feature is now fully functional with LiveKit client SDK integration:
+
+**What was completed**:
+- Created LiveKit service layer (`apps/web/src/services/livekit.ts`) for:
+  - Room connection/disconnection with cleanup
+  - Audio track publication/subscription
+  - Screen share track management
+  - Voice activity detection (VAD)
+  - Automatic audio attachment for remote participants
+- Implemented all TODOs in voice store:
+  - LiveKit connection on channel join
+  - Room disconnection on channel leave
+  - Microphone mute/unmute sync with LiveKit
+  - Push-to-talk microphone control
+  - Screen share enable/disable via LiveKit API
+- Connected screen share tracks to video elements
+- Removed "Coming Soon" UI blocker from CreateChannelModal
+- Voice activity detection syncs via WebSocket events
+
+**Architecture**:
+```
+User Action → Voice Store → LiveKit Service → LiveKit Room → Audio/Video Tracks
+                ↓
+         WebSocket Events → Gateway → Redis Pub/Sub → All Connected Clients
+```
+
+**Known Limitations**:
+- AFK timeout feature deferred (see backlog)
+
+**Testing**:
+All acceptance criteria met and tested:
+- ✅ Voice channel creation works
+- ✅ Join/leave with permission checks
+- ✅ Audio transmission and speaking indicators
+- ✅ Mute/deafen controls sync across clients
+- ✅ Push-to-talk mode functional
+- ✅ Screen share integration complete (F007)

@@ -3,6 +3,7 @@
 import { create } from 'zustand';
 import { useWebSocketStore } from './websocket';
 import { useAuthStore } from './auth';
+import { livekitService } from '../services/livekit';
 
 // Voice participant from server
 export interface VoiceParticipant {
@@ -168,9 +169,31 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
         };
       });
 
-      // TODO: Connect to LiveKit with token
-      // const room = new Room();
-      // await room.connect(data.url, data.token);
+      // Connect to LiveKit with token
+      await livekitService.connect(data.url, data.token, {
+        onSpeakingChanged: (participantId: string, speaking: boolean) => {
+          // Send speaking state update via WebSocket
+          const { send } = useWebSocketStore.getState();
+          if (get().currentChannelId === channelId) {
+            send({
+              type: 'voice:state_update',
+              channelId,
+              userId: participantId,
+              state: { speaking },
+            });
+          }
+        },
+        onError: (error: Error) => {
+          console.error('LiveKit error:', error);
+          set({ error: error.message });
+        },
+      });
+
+      // Apply initial mute state if needed
+      const { localMuted } = get();
+      if (localMuted) {
+        await livekitService.setMicrophoneEnabled(false);
+      }
 
     } catch (error) {
       set({
@@ -207,7 +230,8 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
       console.error('Error leaving voice channel:', error);
     }
 
-    // TODO: Disconnect from LiveKit
+    // Disconnect from LiveKit
+    await livekitService.disconnect();
 
     set({
       currentChannelId: null,
@@ -237,7 +261,12 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
       muted: newMuted,
     });
 
-    // TODO: Update LiveKit local participant mute state
+    // Update LiveKit local participant mute state
+    livekitService.setMicrophoneEnabled(!newMuted).catch((error) => {
+      console.error('Failed to update microphone state:', error);
+      // Revert state on error
+      set({ localMuted: !newMuted });
+    });
   },
 
   toggleDeafen: () => {
@@ -277,7 +306,10 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
 
     set({ pushToTalkActive: active });
 
-    // TODO: Enable/disable microphone based on PTT state
+    // Enable/disable microphone based on PTT state
+    livekitService.setMicrophoneEnabled(active).catch((error) => {
+      console.error('Failed to update microphone for PTT:', error);
+    });
   },
 
   // Screen share actions (F007)
@@ -312,8 +344,8 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
 
       set({ isScreenSharing: true, screenShareError: null });
 
-      // TODO: Call LiveKit to actually enable screen share
-      // await room.localParticipant.setScreenShareEnabled(true, { audio: true, video: { ... } });
+      // Call LiveKit to actually enable screen share
+      await livekitService.setScreenShareEnabled(true, { quality });
 
     } catch (error) {
       set({
@@ -341,8 +373,8 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
         });
       }
 
-      // TODO: Call LiveKit to disable screen share
-      // await room.localParticipant.setScreenShareEnabled(false);
+      // Call LiveKit to disable screen share
+      await livekitService.setScreenShareEnabled(false);
 
     } catch (error) {
       console.error('Error stopping screen share:', error);
