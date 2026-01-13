@@ -11,8 +11,8 @@ import {
 } from '../lib/permissions';
 import { publishVoiceEvent } from '../lib/pubsub';
 
-// Media service URL
-const MEDIA_SERVICE_URL = process.env.MEDIA_SERVICE_URL || 'http://localhost:3002';
+// Media service URL (use 127.0.0.1 instead of localhost to avoid IPv6 resolution issues)
+const MEDIA_SERVICE_URL = process.env.MEDIA_SERVICE_URL || 'http://127.0.0.1:3002';
 
 // Error types
 export type VoiceErrorCode =
