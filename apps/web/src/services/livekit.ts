@@ -4,7 +4,6 @@ import {
   Room,
   RoomEvent,
   Track,
-  LocalParticipant,
   RemoteParticipant,
   RemoteTrackPublication,
   Participant,
@@ -65,6 +64,14 @@ class LiveKitService {
 
       // Enable microphone by default (will respect initial mute state from store)
       await this.room.localParticipant.setMicrophoneEnabled(true);
+
+      // Set up speaking detection for local participant
+      this.setupSpeakingListener(this.room.localParticipant);
+
+      // Set up speaking detection for existing remote participants
+      for (const participant of this.room.remoteParticipants.values()) {
+        this.setupSpeakingListener(participant);
+      }
 
       console.log('Connected to LiveKit room:', this.room.name);
     } catch (error) {
@@ -253,16 +260,20 @@ class LiveKitService {
     console.log('Participant connected:', participant.identity);
 
     // Setup speaking detection for this participant
-    participant.on(ParticipantEvent.IsSpeakingChanged, (speaking: boolean) => {
-      if (this.eventHandlers.onSpeakingChanged) {
-        this.eventHandlers.onSpeakingChanged(participant.identity, speaking);
-      }
-    });
+    this.setupSpeakingListener(participant);
 
     if (this.eventHandlers.onParticipantConnected) {
       this.eventHandlers.onParticipantConnected(participant.identity);
     }
   };
+
+  private setupSpeakingListener(participant: Participant): void {
+    participant.on(ParticipantEvent.IsSpeakingChanged, (speaking: boolean) => {
+      if (this.eventHandlers.onSpeakingChanged) {
+        this.eventHandlers.onSpeakingChanged(participant.identity, speaking);
+      }
+    });
+  }
 
   private handleParticipantDisconnected = (participant: RemoteParticipant): void => {
     console.log('Participant disconnected:', participant.identity);

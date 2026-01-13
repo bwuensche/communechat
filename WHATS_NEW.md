@@ -12,6 +12,24 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-13: Fix Voice Speaking Indicator (F006)
+
+**What changed**: Fixed speaking indicators not appearing when users speak in voice channels.
+
+**Root causes fixed**:
+1. Gateway had no WebSocket handler for `voice:state_update` messages - speaking state updates were silently dropped
+2. `updateVoiceState` function didn't support `speaking` parameter
+3. LiveKit speaking listeners weren't set up for local participant or existing remote participants
+
+**Files affected**:
+- `apps/gateway/src/ws/websocket-handler.ts` - Added `voice:state_update` case
+- `apps/gateway/src/ws/voice-handlers.ts` - Added `handleVoiceStateUpdate` handler
+- `apps/gateway/src/services/voice-service.ts` - Extended `updateVoiceState` to support speaking
+- `packages/utils/src/validation.ts` - Added `speaking` to schema
+- `apps/web/src/services/livekit.ts` - Fixed listener setup for all participants
+
+---
+
 ### 2026-01-13: Voice Rooms LiveKit Integration Complete (F006)
 
 **What changed**: Completed LiveKit client SDK integration for F006 Voice Rooms. Voice channels are now fully functional with real-time audio communication.

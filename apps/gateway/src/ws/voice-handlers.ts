@@ -41,6 +41,11 @@ export interface ScreenShareStopPayload {
   channelId: string;
 }
 
+export interface VoiceStateUpdatePayload {
+  channelId: string;
+  state: { muted?: boolean; deafened?: boolean; speaking?: boolean };
+}
+
 // Response type
 export interface WSResponse {
   type: string;
@@ -166,6 +171,31 @@ export async function handleVoiceDeafen(
     type: 'voice:deafen_updated',
     channelId,
     deafened,
+  };
+}
+
+/**
+ * Handle voice:state_update event (for speaking indicator)
+ */
+export async function handleVoiceStateUpdate(
+  userId: string,
+  payload: VoiceStateUpdatePayload
+): Promise<WSResponse> {
+  const { channelId, state } = payload;
+
+  const result = await updateVoiceState(channelId, userId, state);
+
+  if (!result.ok) {
+    return {
+      type: 'voice:error',
+      code: result.error.code,
+      message: result.error.message,
+    };
+  }
+
+  return {
+    type: 'voice:state_updated',
+    channelId,
   };
 }
 

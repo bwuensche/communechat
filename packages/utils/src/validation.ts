@@ -256,6 +256,7 @@ export const getMembersQuerySchema = z.object({
 export const updateVoiceStateSchema = z.object({
   muted: z.boolean().optional(),
   deafened: z.boolean().optional(),
+  speaking: z.boolean().optional(),
 });
 
 // Presence schemas (F008)

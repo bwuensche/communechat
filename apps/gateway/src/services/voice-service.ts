@@ -330,12 +330,12 @@ export async function getVoiceChannelState(
 }
 
 /**
- * Update voice state (mute/deafen)
+ * Update voice state (mute/deafen/speaking)
  */
 export async function updateVoiceState(
   channelId: string,
   userId: string,
-  state: { muted?: boolean; deafened?: boolean }
+  state: { muted?: boolean; deafened?: boolean; speaking?: boolean }
 ): Promise<VoiceResult<void>> {
   const redis = getRedis();
 
@@ -369,6 +369,7 @@ export async function updateVoiceState(
       const participant = JSON.parse(participantJson);
       if (state.muted !== undefined) participant.muted = state.muted;
       if (state.deafened !== undefined) participant.deafened = state.deafened;
+      if (state.speaking !== undefined) participant.speaking = state.speaking;
       await redis.hset(key, userId, JSON.stringify(participant));
     } catch {
       // Ignore parse errors
@@ -384,6 +385,7 @@ export async function updateVoiceState(
     state: {
       muted: state.muted,
       deafened: state.deafened,
+      speaking: state.speaking,
     },
   });
 

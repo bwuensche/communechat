@@ -29,6 +29,7 @@ import {
   handleVoiceLeave,
   handleVoiceMute,
   handleVoiceDeafen,
+  handleVoiceStateUpdate,
   handleVoiceDisconnect,
   handleScreenShareStart,
   handleScreenShareStop,
@@ -36,6 +37,7 @@ import {
   type VoiceLeavePayload,
   type VoiceMutePayload,
   type VoiceDeafenPayload,
+  type VoiceStateUpdatePayload,
   type ScreenShareStartPayload,
   type ScreenShareStopPayload,
 } from './voice-handlers';
@@ -215,6 +217,14 @@ export const websocketHandler = {
           response = await handleVoiceDeafen(
             userId,
             data as unknown as VoiceDeafenPayload
+          );
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'voice:state_update':
+          response = await handleVoiceStateUpdate(
+            userId,
+            data as unknown as VoiceStateUpdatePayload
           );
           ws.send(JSON.stringify(response));
           break;
