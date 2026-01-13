@@ -7,7 +7,6 @@ import { Permissions } from '@commune/types';
 import {
   getChannelPermissions,
   hasPermission,
-  type PermissionError,
 } from '../lib/permissions';
 import { publishVoiceEvent } from '../lib/pubsub';
 

@@ -88,14 +88,6 @@ impl TokenGenerator {
     }
 }
 
-/// Response for token generation
-#[derive(Debug, serde::Serialize)]
-pub struct TokenResponse {
-    pub token: String,
-    pub url: String,
-    pub room_name: String,
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

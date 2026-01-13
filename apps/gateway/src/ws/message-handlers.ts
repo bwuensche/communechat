@@ -3,7 +3,7 @@
 // Note: Chat Service handles Redis pub/sub for message events
 
 import * as chatClient from '../lib/chat-client';
-import { broadcastToChannel, sendToUser } from './connection-manager';
+import { broadcastToChannel } from './connection-manager';
 import { startTyping, stopTyping, getTypingUsers } from './typing-service';
 
 // Re-export message type for compatibility

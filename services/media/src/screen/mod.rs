@@ -52,8 +52,6 @@ impl Default for ScreenShareQuality {
 #[serde(rename_all = "camelCase")]
 pub struct StartScreenShareRequest {
     pub user_id: String,
-    #[serde(default)]
-    pub quality: Option<ScreenShareQuality>,
 }
 
 /// Request to stop screen share
@@ -88,7 +86,7 @@ pub async fn get_active_screener(
     channel_id: &str,
 ) -> Result<Option<String>, ScreenShareError> {
     let mut conn = state.redis.get_multiplexed_async_connection().await?;
-    let user_id: Option<String> = conn.get(&screenshare_key(channel_id)).await?;
+    let user_id: Option<String> = conn.get(screenshare_key(channel_id)).await?;
     Ok(user_id)
 }
 

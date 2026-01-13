@@ -102,21 +102,27 @@ export async function getServerMembers(
 
     // Get role IDs for each member
     const memberUserIds = resultMembers.map((r) => r.member.userId);
-    const allMemberRoles = await db
-      .select({
-        userId: memberRoles.userId,
-        roleId: memberRoles.roleId,
-      })
-      .from(memberRoles)
-      .where(
-        and(
-          eq(memberRoles.serverId, serverId),
-          sql`${memberRoles.userId} IN (${sql.join(
-            memberUserIds.map((id) => sql`${id}`),
-            sql`, `
-          )})`
-        )
-      );
+
+    // Skip role query if there are no members
+    let allMemberRoles: { userId: string; roleId: string }[] = [];
+    if (memberUserIds.length > 0) {
+      allMemberRoles = await db
+        .select({
+          userId: memberRoles.userId,
+          roleId: memberRoles.roleId,
+        })
+        .from(memberRoles)
+        .where(
+          and(
+            eq(memberRoles.serverId, serverId),
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            sql`${memberRoles.userId} IN (${sql.join(
+              memberUserIds.map((id) => sql`${id}`),
+              sql`, `
+            )})`
+          )
+        );
+    }
 
     // Group role IDs by user
     const rolesByUser = new Map<string, string[]>();
@@ -332,7 +338,8 @@ export async function updateMemberRoles(
     }
 
     // Update member's roles in a transaction
-    await db.transaction(async (tx) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await db.transaction(async (tx: any) => {
       // Remove all current roles (except we don't need to remove @everyone)
       await tx
         .delete(memberRoles)
@@ -414,7 +421,8 @@ export async function updateMemberNickname(
 
   try {
     // Update nickname
-    const [updated] = await db
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const [updated]: any[] = await db
       .update(members)
       .set({ nickname: nickname?.trim() || null })
       .where(and(eq(members.serverId, serverId), eq(members.userId, targetUserId)))

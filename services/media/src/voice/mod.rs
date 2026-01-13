@@ -19,8 +19,6 @@ use crate::AppState;
 pub enum VoiceError {
     #[error("Redis error: {0}")]
     Redis(#[from] redis::RedisError),
-    #[error("Token generation error: {0}")]
-    Token(String),
     #[error("Serialization error: {0}")]
     Serialization(#[from] serde_json::Error),
     #[error("User not in channel")]
@@ -138,44 +136,6 @@ pub async fn remove_participant(
     let removed: i32 = conn.hdel(&key, user_id).await?;
 
     Ok(removed > 0)
-}
-
-/// Update a participant's state
-pub async fn update_participant_state(
-    state: &AppState,
-    channel_id: &str,
-    user_id: &str,
-    muted: Option<bool>,
-    deafened: Option<bool>,
-    speaking: Option<bool>,
-) -> Result<VoiceParticipant, VoiceError> {
-    let mut conn = state.redis.get_multiplexed_async_connection().await?;
-    let key = participants_key(channel_id);
-
-    // Get current state
-    let json: Option<String> = conn.hget(&key, user_id).await?;
-    let json = json.ok_or(VoiceError::NotInChannel)?;
-    let mut participant: VoiceParticipant = serde_json::from_str(&json)?;
-
-    // Update fields
-    if let Some(m) = muted {
-        participant.muted = m;
-    }
-    if let Some(d) = deafened {
-        participant.deafened = d;
-    }
-    if let Some(s) = speaking {
-        participant.speaking = s;
-    }
-
-    // Save back
-    let updated_json = serde_json::to_string(&participant)?;
-    conn.hset::<_, _, _, ()>(&key, user_id, updated_json).await?;
-
-    // Refresh TTL to keep participants alive while they're active
-    conn.expire::<_, ()>(&key, 3600).await?;
-
-    Ok(participant)
 }
 
 // HTTP Handlers
