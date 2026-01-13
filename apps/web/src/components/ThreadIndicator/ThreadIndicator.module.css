@@ -1,0 +1,91 @@
+/* Thread indicator styles (F011) */
+/* Uses Commune design system tokens */
+
+.indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  margin-top: var(--space-2);
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-default);
+  cursor: pointer;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-primary-400);
+  transition: all var(--duration-fast) var(--ease-smooth);
+}
+
+.indicator:hover {
+  background: var(--color-bg-elevated);
+  border-color: var(--color-primary-500);
+}
+
+.icon {
+  flex-shrink: 0;
+  color: var(--color-primary-400);
+}
+
+.count {
+  font-weight: var(--font-medium);
+  white-space: nowrap;
+}
+
+.lastReply {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding-left: var(--space-2);
+  border-left: 1px solid var(--color-border-subtle);
+  color: var(--color-text-secondary);
+}
+
+.avatar {
+  width: 16px;
+  height: 16px;
+  border-radius: var(--radius-full);
+  object-fit: cover;
+}
+
+.avatarPlaceholder {
+  width: 16px;
+  height: 16px;
+  border-radius: var(--radius-full);
+  background: var(--color-primary-600);
+  color: var(--color-text-inverse);
+  font-size: var(--text-xs);
+  font-weight: var(--font-semibold);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lastReplyText {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.time {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.time::before {
+  content: '·';
+  margin-right: var(--space-1);
+}
+
+.viewText {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  margin-left: auto;
+  padding-left: var(--space-2);
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-smooth);
+}
+
+.indicator:hover .viewText {
+  opacity: 1;
+}

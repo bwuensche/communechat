@@ -15,6 +15,7 @@ import { voiceRoutes } from './routes/voice-routes';
 import { presenceRoutes } from './routes/presence-routes';
 import { fileRoutes } from './routes/file-routes';
 import { searchRoutes } from './routes/search-routes';
+import { threadRoutes } from './routes/thread-routes';
 import { internalRoutes } from './routes/internal-routes';
 import { cleanupDeletedServers } from './jobs/cleanup-deleted-servers';
 import { startIdleDetection } from './jobs/idle-detection';
@@ -78,6 +79,9 @@ app.route('/api/v1', fileRoutes);
 
 // Search routes (F010)
 app.route('/api/v1', searchRoutes);
+
+// Thread routes (F011)
+app.route('/api/v1', threadRoutes);
 
 const port = process.env.PORT || 3000;
 

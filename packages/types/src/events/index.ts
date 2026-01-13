@@ -1,6 +1,6 @@
 // WebSocket and real-time event types
 
-import type { Message, PresenceStatus, VoiceState } from '../entities';
+import type { Message, PresenceStatus, VoiceState, ThreadSummary, ThreadWithPreview } from '../entities';
 
 // Client → Server events
 export interface ClientToServerEvents {
@@ -10,6 +10,9 @@ export interface ClientToServerEvents {
   'typing:start': TypingPayload;
   'typing:stop': TypingPayload;
   'presence:update': PresenceUpdatePayload;
+  // Thread events (F011)
+  'thread:create': ThreadCreatePayload;
+  'thread:reply': ThreadReplyPayload;
 }
 
 export interface MessageSendPayload {
@@ -50,6 +53,11 @@ export interface ServerToClientEvents {
   'channel:create': ChannelEvent;
   'channel:update': ChannelEvent;
   'channel:delete': ChannelDeleteEvent;
+  // Thread events (F011)
+  'thread:created': ThreadCreatedEvent;
+  'thread:reply': ThreadReplyEvent;
+  'thread:updated': ThreadUpdatedEvent;
+  'thread:archived': ThreadArchivedEvent;
 }
 
 export interface MessageNewEvent extends Message {
@@ -129,3 +137,55 @@ export type RedisVoiceEvent =
   | { type: 'voice:mute'; userId: string; muted: boolean }
   | { type: 'voice:deafen'; userId: string; deafened: boolean }
   | { type: 'voice:screen'; userId: string; streaming: boolean };
+
+// Thread events (F011)
+
+// Client → Server payloads
+export interface ThreadCreatePayload {
+  messageId: string; // Parent message to start thread from
+  content: string; // First reply content (required)
+  name?: string; // Optional thread name
+  nonce: string; // Client-generated ID for optimistic updates
+}
+
+export interface ThreadReplyPayload {
+  threadId: string;
+  content: string;
+  nonce: string;
+}
+
+// Server → Client events
+export interface ThreadCreatedEvent {
+  thread: ThreadWithPreview;
+  firstReply: MessageNewEvent;
+}
+
+export interface ThreadReplyEvent {
+  threadId: string;
+  channelId: string;
+  parentMessageId: string;
+  message: MessageNewEvent;
+  replyCount: number;
+}
+
+export interface ThreadUpdatedEvent {
+  threadId: string;
+  channelId: string;
+  parentMessageId: string;
+  replyCount: number;
+  lastReplyAt: string;
+  lastReplyAuthorId: string;
+}
+
+export interface ThreadArchivedEvent {
+  threadId: string;
+  channelId: string;
+  parentMessageId: string;
+}
+
+// Redis pub/sub events for threads
+export type RedisThreadEvent =
+  | { type: 'thread:created'; thread: ThreadWithPreview; firstReply: MessageNewEvent }
+  | { type: 'thread:reply'; threadId: string; channelId: string; parentMessageId: string; message: MessageNewEvent; replyCount: number }
+  | { type: 'thread:updated'; threadId: string; channelId: string; parentMessageId: string; replyCount: number; lastReplyAt: string; lastReplyAuthorId: string }
+  | { type: 'thread:archived'; threadId: string; channelId: string; parentMessageId: string };

@@ -68,6 +68,7 @@ export interface Message {
   channelId: string;
   authorId: string;
   content: string;
+  threadId: string | null; // F011: set if this is a thread reply
   editedAt: Date | null;
   createdAt: Date;
 }
@@ -100,13 +101,50 @@ export interface FileEntity {
   createdAt: Date;
 }
 
+// Thread entity (F011)
 export interface Thread {
   id: string;
   channelId: string;
   parentMessageId: string;
   name: string | null;
-  createdAt: Date;
+  creatorId: string;
+  replyCount: number;
+  lastReplyAt: Date | null;
+  lastReplyAuthorId: string | null;
   archivedAt: Date | null;
+  createdAt: Date;
+}
+
+// Thread summary for display on parent messages in channel feed
+export interface ThreadSummary {
+  id: string;
+  replyCount: number;
+  lastReplyAt: Date | null;
+  lastReplyAuthor?: {
+    id: string;
+    username: string;
+    avatarUrl: string | null;
+  };
+}
+
+// Thread with full context for thread panel
+export interface ThreadWithPreview extends Thread {
+  parentMessage: {
+    id: string;
+    content: string;
+    author: {
+      id: string;
+      username: string;
+      displayName: string | null;
+      avatarUrl: string | null;
+    };
+  };
+  lastReplyAuthor?: {
+    id: string;
+    username: string;
+    displayName: string | null;
+    avatarUrl: string | null;
+  };
 }
 
 export interface Invite {

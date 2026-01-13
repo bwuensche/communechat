@@ -514,6 +514,218 @@ export async function getMessageReactions(
   }
 }
 
+// ============ Thread Operations (F011) ============
+
+export interface ThreadAuthor {
+  id: string;
+  username: string;
+  displayName: string | null;
+  avatarUrl: string | null;
+}
+
+export interface ThreadWithPreview {
+  id: string;
+  channelId: string;
+  parentMessageId: string;
+  name: string | null;
+  creatorId: string;
+  replyCount: number;
+  lastReplyAt: Date | null;
+  lastReplyAuthorId: string | null;
+  archivedAt: Date | null;
+  createdAt: Date;
+  parentMessage: {
+    id: string;
+    content: string;
+    author: ThreadAuthor;
+  };
+  lastReplyAuthor?: ThreadAuthor;
+}
+
+export interface ThreadSummary {
+  id: string;
+  replyCount: number;
+  lastReplyAt: Date | null;
+  lastReplyAuthor?: {
+    id: string;
+    username: string;
+    avatarUrl: string | null;
+  };
+}
+
+export interface ThreadMessageWithAuthor {
+  id: string;
+  threadId: string;
+  channelId: string;
+  content: string;
+  editedAt: Date | null;
+  createdAt: Date;
+  author: MessageAuthor;
+  attachments: Attachment[];
+  reactions: ReactionSummary[];
+}
+
+export interface CreateThreadResult {
+  thread: ThreadWithPreview;
+  firstReply: ThreadMessageWithAuthor;
+  serverId: string;
+  nonce?: string;
+}
+
+export interface ReplyToThreadResult {
+  message: ThreadMessageWithAuthor;
+  replyCount: number;
+  serverId: string;
+  channelId: string;
+  parentMessageId: string;
+  nonce?: string;
+}
+
+export interface ArchiveThreadResult {
+  threadId: string;
+  channelId: string;
+  parentMessageId: string;
+  serverId: string;
+}
+
+export async function createThread(
+  messageId: string,
+  userId: string,
+  content: string,
+  name?: string,
+  fileIds?: string[],
+  nonce?: string
+): Promise<ChatServiceResult<CreateThreadResult>> {
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/threads`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messageId, userId, content, name, fileIds, nonce }),
+      }
+    );
+    return await response.json() as ChatServiceResult<CreateThreadResult>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+export async function getThread(
+  threadId: string,
+  userId: string
+): Promise<ChatServiceResult<ThreadWithPreview>> {
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/threads/${threadId}?userId=${encodeURIComponent(userId)}`,
+      { method: 'GET' }
+    );
+    return await response.json() as ChatServiceResult<ThreadWithPreview>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+export async function getThreadReplies(
+  threadId: string,
+  userId: string,
+  options: { limit?: number; before?: string; after?: string } = {}
+): Promise<ChatServiceResult<{ messages: ThreadMessageWithAuthor[]; hasMore: boolean }>> {
+  const params = new URLSearchParams({ userId });
+  if (options.limit) params.set('limit', String(options.limit));
+  if (options.before) params.set('before', options.before);
+  if (options.after) params.set('after', options.after);
+
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/threads/${threadId}/messages?${params}`,
+      { method: 'GET' }
+    );
+    return await response.json() as ChatServiceResult<{ messages: ThreadMessageWithAuthor[]; hasMore: boolean }>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+export async function replyToThread(
+  threadId: string,
+  userId: string,
+  content: string,
+  fileIds?: string[],
+  nonce?: string
+): Promise<ChatServiceResult<ReplyToThreadResult>> {
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/threads/${threadId}/messages`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, content, fileIds, nonce }),
+      }
+    );
+    return await response.json() as ChatServiceResult<ReplyToThreadResult>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+export async function getChannelThreads(
+  channelId: string,
+  userId: string,
+  options: { limit?: number; includeArchived?: boolean } = {}
+): Promise<ChatServiceResult<ThreadWithPreview[]>> {
+  const params = new URLSearchParams({ userId });
+  if (options.limit) params.set('limit', String(options.limit));
+  if (options.includeArchived) params.set('includeArchived', 'true');
+
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/threads/channel/${channelId}?${params}`,
+      { method: 'GET' }
+    );
+    return await response.json() as ChatServiceResult<ThreadWithPreview[]>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+export async function archiveThread(
+  threadId: string,
+  userId: string
+): Promise<ChatServiceResult<ArchiveThreadResult>> {
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/threads/${threadId}/archive`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId }),
+      }
+    );
+    return await response.json() as ChatServiceResult<ArchiveThreadResult>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+export async function getThreadSummaries(
+  messageIds: string[]
+): Promise<ChatServiceResult<Record<string, ThreadSummary>>> {
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/threads/summaries`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messageIds }),
+      }
+    );
+    return await response.json() as ChatServiceResult<Record<string, ThreadSummary>>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
 // ============ Utility ============
 
 export async function getChannelInfo(

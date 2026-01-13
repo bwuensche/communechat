@@ -54,6 +54,12 @@ import {
   type ReactionAddPayload,
   type ReactionRemovePayload,
 } from './reaction-handlers';
+import {
+  handleThreadCreate,
+  handleThreadReply,
+  type ThreadCreatePayload,
+  type ThreadReplyPayload,
+} from './thread-handlers';
 
 // Incoming WebSocket message types
 interface WSMessage {
@@ -275,6 +281,25 @@ export const websocketHandler = {
           response = await handleReactionRemove(
             userId,
             data as unknown as ReactionRemovePayload
+          );
+          ws.send(JSON.stringify(response));
+          break;
+
+        // Thread events (F011)
+        case 'thread:create':
+          response = await handleThreadCreate(
+            userId,
+            username,
+            data as unknown as ThreadCreatePayload
+          );
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'thread:reply':
+          response = await handleThreadReply(
+            userId,
+            username,
+            data as unknown as ThreadReplyPayload
           );
           ws.send(JSON.stringify(response));
           break;

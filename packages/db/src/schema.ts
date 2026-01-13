@@ -237,6 +237,7 @@ export type NewChannelPermissionOverride =
   typeof channelPermissionOverrides.$inferInsert;
 
 // Messages table (F004)
+// NOTE: threadId is added for F011 (Threads) - null for channel messages, set for thread replies
 export const messages = pgTable(
   'messages',
   {
@@ -248,6 +249,7 @@ export const messages = pgTable(
       .notNull()
       .references(() => users.id),
     content: text('content').notNull(),
+    threadId: uuid('thread_id'), // F011: null for channel messages, set for thread replies
     editedAt: timestamp('edited_at'),
     deletedAt: timestamp('deleted_at'), // Soft delete
     createdAt: timestamp('created_at').defaultNow().notNull(),
@@ -259,6 +261,11 @@ export const messages = pgTable(
       table.createdAt
     ),
     authorIdx: index('idx_messages_author').on(table.authorId),
+    threadIdx: index('idx_messages_thread').on(table.threadId), // F011
+    threadCreatedIdx: index('idx_messages_thread_created').on( // F011
+      table.threadId,
+      table.createdAt
+    ),
     // NOTE: GIN full-text search index (F010) must be created via raw SQL migration:
     // CREATE INDEX idx_messages_content_search ON messages USING gin(to_tsvector('english', content));
   })
@@ -299,6 +306,39 @@ export const files = pgTable(
 
 export type FileRecord = typeof files.$inferSelect;
 export type NewFile = typeof files.$inferInsert;
+
+// Threads table (F011) - threaded conversations from messages
+export const threads = pgTable(
+  'threads',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    channelId: uuid('channel_id')
+      .notNull()
+      .references(() => channels.id, { onDelete: 'cascade' }),
+    parentMessageId: uuid('parent_message_id')
+      .notNull()
+      .references(() => messages.id, { onDelete: 'cascade' }),
+    name: varchar('name', { length: 100 }),
+    creatorId: uuid('creator_id')
+      .notNull()
+      .references(() => users.id),
+    replyCount: integer('reply_count').notNull().default(0),
+    lastReplyAt: timestamp('last_reply_at'),
+    lastReplyAuthorId: uuid('last_reply_author_id').references(() => users.id),
+    archivedAt: timestamp('archived_at'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    channelIdx: index('idx_threads_channel').on(table.channelId),
+    parentMessageIdx: uniqueIndex('idx_threads_parent_message').on(
+      table.parentMessageId
+    ),
+    lastReplyIdx: index('idx_threads_last_reply').on(table.lastReplyAt),
+  })
+);
+
+export type ThreadRecord = typeof threads.$inferSelect;
+export type NewThread = typeof threads.$inferInsert;
 
 // Message reactions table (F012)
 export const messageReactions = pgTable(

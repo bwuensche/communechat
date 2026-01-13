@@ -12,6 +12,51 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-13: F011 - Threads & Replies
+
+**What changed**: Implemented threaded conversations from messages.
+
+**Impact**:
+
+1. **Backend**
+   - New `threads` table with fields: id, channelId, parentMessageId, name, creatorId, replyCount, lastReplyAt, lastReplyAuthorId, archivedAt, createdAt
+   - Added `threadId` column to messages table
+   - Thread service with SEND_MESSAGES permission for create/reply, MANAGE_MESSAGES for archive
+   - Batch loading via `getThreadSummariesForMessages()` to avoid N+1 queries
+   - One thread per message enforced via unique constraint
+
+2. **Real-time**
+   - WebSocket events: `thread:create`, `thread:reply` (client→server)
+   - WebSocket events: `thread:created`, `thread:reply`, `thread:updated`, `thread:archived` (server→client)
+   - Redis pub/sub broadcasts thread events to all connected clients
+
+3. **Frontend**
+   - ThreadPanel component (slide-out side panel showing thread conversation)
+   - ThreadIndicator component (reply count and last author on parent messages)
+   - Threads Zustand store with optimistic updates using nonce
+   - "Start Thread" button in message actions
+   - Thread handlers integrated into App.tsx
+
+**Files affected**:
+- `packages/types/src/entities/index.ts` - Thread, ThreadSummary, ThreadWithPreview interfaces
+- `packages/types/src/events/index.ts` - Thread event types
+- `packages/db/src/schema.ts` - threads table, messages.threadId
+- `services/chat/src/services/thread-service.ts` - NEW service
+- `services/chat/src/services/thread-service.test.ts` - NEW tests
+- `services/chat/src/routes/thread-routes.ts` - NEW internal routes
+- `services/chat/src/lib/pubsub.ts` - Thread pub/sub functions
+- `apps/gateway/src/routes/thread-routes.ts` - NEW public routes
+- `apps/gateway/src/ws/thread-handlers.ts` - NEW WebSocket handlers
+- `apps/gateway/src/ws/websocket-handler.ts` - Thread event handling
+- `apps/gateway/src/lib/chat-client.ts` - Thread client functions
+- `apps/web/src/stores/threads.ts` - NEW Zustand store
+- `apps/web/src/components/ThreadPanel/` - NEW component
+- `apps/web/src/components/ThreadIndicator/` - NEW component
+- `apps/web/src/components/MessageItem/MessageItem.tsx` - Thread UI integration
+- `apps/web/src/App.tsx` - ThreadPanel layout, thread handlers setup
+
+---
+
 ### 2026-01-13: F012 - Reactions & Emoji
 
 **What changed**: Implemented emoji reactions for messages.

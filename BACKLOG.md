@@ -206,7 +206,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 | ID | Feature | Status | Size | Dependencies |
 |----|---------|--------|------|--------------|
-| F011 | Threads & Replies | 💡 Draft | M | F004 |
+| F011 | Threads & Replies | ✅ Done | M | F004 |
 | F012 | Reactions & Emoji | ✅ Done | S | F004 |
 | F013 | Direct Messages | 💡 Draft | M | F004 |
 | F014 | Live Streaming | 💡 Draft | L | F007 |
@@ -337,6 +337,16 @@ Prioritized work queue for Commune. Features are specified before implementation
 - **Permission Handling**: Only searches channels user has VIEW_CHANNELS permission for, respects channel-level overrides
 - **Tests**: Search service tests covering permissions, filters, pagination, highlights
 
+### F011: Threads & Replies
+- **Database**: threads table (id, channelId, parentMessageId, name, creatorId, replyCount, lastReplyAt, lastReplyAuthorId, archivedAt, createdAt), messages.threadId column
+- **Backend**: Thread service with Result<T> pattern, SEND_MESSAGES permission for create/reply, MANAGE_MESSAGES for archive
+- **REST API**: POST /messages/:id/thread, GET /threads/:id, GET /threads/:id/messages, POST /threads/:id/messages, GET /channels/:id/threads, POST /threads/:id/archive
+- **WebSocket Events**: thread:create, thread:reply (client→server), thread:created, thread:reply, thread:updated, thread:archived (server→client)
+- **Real-time**: Redis pub/sub broadcasts thread events to all connected clients
+- **Frontend**: ThreadPanel (side panel with replies), ThreadIndicator (reply count on parent messages), threads store with optimistic updates
+- **Features**: One thread per message (unique constraint), required initial reply, batch loading thread summaries, nonce-based optimistic updates
+- **Tests**: Thread service tests covering create, reply, archive, permissions, batch loading
+
 ### F012: Reactions & Emoji
 - **Database**: message_reactions table with unique constraint (messageId, userId, emoji)
 - **Backend**: Reaction service with Result<T> pattern, ADD_REACTIONS permission, MANAGE_MESSAGES for removing others' reactions
@@ -358,7 +368,7 @@ F001a (Auth Backend) ✅
 ├── F001b (Auth Frontend) ✅
 ├── F002 (Servers) ✅ ─┬── F003 (Channels) ✅ ── F004 (Messages) ✅ ─┬── F009 (Files) ✅
 │                      │                                            ├── F010 (Search) ✅
-│                      │                                            ├── F011 (Threads)
+│                      │                                            ├── F011 (Threads) ✅
 │                      │                                            ├── F012 (Reactions) ✅
 │                      │                                            ├── F013 (DMs)
 │                      │                                            └── F015 (Previews)

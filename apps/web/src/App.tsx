@@ -25,8 +25,10 @@ import { parsePermissions, PERMISSIONS } from './stores/roles';
 import { useWebSocketStore, getAuthToken } from './stores/websocket';
 import { setupMessageHandlers } from './stores/messages';
 import { setupVoiceHandlers, useVoiceStore } from './stores/voice';
+import { setupThreadHandlers, useThreadsStore } from './stores/threads';
 import { VoiceStatusBar } from './components/VoiceStatusBar';
 import { ScreenShareViewer } from './components/ScreenShareViewer';
+import { ThreadPanel } from './components/ThreadPanel';
 import styles from './App.module.css';
 
 function ServerView() {
@@ -34,6 +36,7 @@ function ServerView() {
   const { currentChannel, fetchChannels } = useChannelStore();
   const { user } = useAuthStore();
   const { currentScreenSharer, connected: voiceConnected } = useVoiceStore();
+  const { activeThreadId, closeThread } = useThreadsStore();
   const [screenShareDismissed, setScreenShareDismissed] = useState(false);
 
   // Reset dismissed state when screen sharer changes
@@ -169,6 +172,9 @@ function ServerView() {
             </div>
           )}
         </main>
+
+        {/* Thread Panel (F011) */}
+        {activeThreadId && <ThreadPanel onClose={closeThread} />}
       </div>
 
       <InviteModal
@@ -276,9 +282,11 @@ export default function App() {
         connect(token);
         const messageCleanup = setupMessageHandlers();
         const voiceCleanup = setupVoiceHandlers();
+        const threadCleanup = setupThreadHandlers();
         return () => {
           messageCleanup();
           voiceCleanup();
+          threadCleanup();
           disconnect();
         };
       }

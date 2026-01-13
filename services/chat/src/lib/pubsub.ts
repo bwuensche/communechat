@@ -87,12 +87,101 @@ export interface ReactionRemovedEvent {
   userId: string;
 }
 
+// Thread events (F011)
+export interface ThreadCreatedEvent {
+  type: 'thread:created';
+  channelId: string;
+  thread: {
+    id: string;
+    channelId: string;
+    parentMessageId: string;
+    name: string | null;
+    creatorId: string;
+    replyCount: number;
+    lastReplyAt: Date | null;
+    lastReplyAuthorId: string | null;
+    archivedAt: Date | null;
+    createdAt: Date;
+    parentMessage: {
+      id: string;
+      content: string;
+      author: {
+        id: string;
+        username: string;
+        displayName: string | null;
+        avatarUrl: string | null;
+      };
+    };
+    lastReplyAuthor?: {
+      id: string;
+      username: string;
+      displayName: string | null;
+      avatarUrl: string | null;
+    };
+  };
+  firstReply: {
+    id: string;
+    threadId: string;
+    channelId: string;
+    content: string;
+    createdAt: Date;
+    author: {
+      id: string;
+      username: string;
+      displayName: string;
+      avatarUrl: string | null;
+    };
+  };
+}
+
+export interface ThreadReplyEvent {
+  type: 'thread:reply';
+  channelId: string;
+  threadId: string;
+  parentMessageId: string;
+  message: {
+    id: string;
+    threadId: string;
+    channelId: string;
+    content: string;
+    createdAt: Date;
+    author: {
+      id: string;
+      username: string;
+      displayName: string;
+      avatarUrl: string | null;
+    };
+  };
+  replyCount: number;
+}
+
+export interface ThreadUpdatedEvent {
+  type: 'thread:updated';
+  channelId: string;
+  threadId: string;
+  parentMessageId: string;
+  replyCount: number;
+  lastReplyAt: Date;
+  lastReplyAuthorId: string;
+}
+
+export interface ThreadArchivedEvent {
+  type: 'thread:archived';
+  channelId: string;
+  threadId: string;
+  parentMessageId: string;
+}
+
 export type MessageEvent =
   | MessageNewEvent
   | MessageUpdatedEvent
   | MessageDeletedEvent
   | ReactionAddedEvent
-  | ReactionRemovedEvent;
+  | ReactionRemovedEvent
+  | ThreadCreatedEvent
+  | ThreadReplyEvent
+  | ThreadUpdatedEvent
+  | ThreadArchivedEvent;
 
 /**
  * Publish a message:new event to Redis
@@ -187,6 +276,95 @@ export async function publishReactionRemoved(
     messageId,
     emoji,
     userId,
+  };
+  const channel = `server:${serverId}:messages`;
+  await redis.publish(channel, JSON.stringify(event));
+}
+
+/**
+ * Publish a thread:created event to Redis (F011)
+ */
+export async function publishThreadCreated(
+  serverId: string,
+  thread: ThreadCreatedEvent['thread'],
+  firstReply: ThreadCreatedEvent['firstReply']
+): Promise<void> {
+  const redis = getRedis();
+  const event: ThreadCreatedEvent = {
+    type: 'thread:created',
+    channelId: thread.channelId,
+    thread,
+    firstReply,
+  };
+  const channel = `server:${serverId}:messages`;
+  await redis.publish(channel, JSON.stringify(event));
+}
+
+/**
+ * Publish a thread:reply event to Redis (F011)
+ */
+export async function publishThreadReply(
+  serverId: string,
+  threadId: string,
+  channelId: string,
+  parentMessageId: string,
+  message: ThreadReplyEvent['message'],
+  replyCount: number
+): Promise<void> {
+  const redis = getRedis();
+  const event: ThreadReplyEvent = {
+    type: 'thread:reply',
+    channelId,
+    threadId,
+    parentMessageId,
+    message,
+    replyCount,
+  };
+  const channel = `server:${serverId}:messages`;
+  await redis.publish(channel, JSON.stringify(event));
+}
+
+/**
+ * Publish a thread:updated event to Redis (F011)
+ */
+export async function publishThreadUpdated(
+  serverId: string,
+  threadId: string,
+  channelId: string,
+  parentMessageId: string,
+  replyCount: number,
+  lastReplyAt: Date,
+  lastReplyAuthorId: string
+): Promise<void> {
+  const redis = getRedis();
+  const event: ThreadUpdatedEvent = {
+    type: 'thread:updated',
+    channelId,
+    threadId,
+    parentMessageId,
+    replyCount,
+    lastReplyAt,
+    lastReplyAuthorId,
+  };
+  const channel = `server:${serverId}:messages`;
+  await redis.publish(channel, JSON.stringify(event));
+}
+
+/**
+ * Publish a thread:archived event to Redis (F011)
+ */
+export async function publishThreadArchived(
+  serverId: string,
+  threadId: string,
+  channelId: string,
+  parentMessageId: string
+): Promise<void> {
+  const redis = getRedis();
+  const event: ThreadArchivedEvent = {
+    type: 'thread:archived',
+    channelId,
+    threadId,
+    parentMessageId,
   };
   const channel = `server:${serverId}:messages`;
   await redis.publish(channel, JSON.stringify(event));
