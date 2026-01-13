@@ -208,7 +208,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 |----|---------|--------|------|--------------|
 | F011 | Threads & Replies | ✅ Done | M | F004 |
 | F012 | Reactions & Emoji | ✅ Done | S | F004 |
-| F013 | Direct Messages | 💡 Draft | M | F004 |
+| F013 | Direct Messages | ✅ Done | M | F004 |
 | F014 | Live Streaming | 💡 Draft | L | F007 |
 | F015 | Link Previews | 💡 Draft | S | F004 |
 | F016 | Pinned Messages | 💡 Draft | S | F004 |
@@ -357,6 +357,15 @@ Prioritized work queue for Commune. Features are specified before implementation
 - **Features**: Idempotent add (ON CONFLICT DO NOTHING), batch loading with getReactionsForMessages(), optimistic UI updates
 - **Tests**: 17 reaction service tests covering permissions, idempotency, batch loading
 
+### F013: Direct Messages
+- **Database**: dm_conversations, dm_participants, dm_messages, dm_message_reactions tables, files table extended with dm_conversation_id/dm_message_id
+- **Backend**: DM service with Result<T> pattern, participant-based permissions (simpler than role-based)
+- **REST API**: Full CRUD for conversations, messages, reactions, participants; user search endpoint
+- **WebSocket Events**: dm:send, dm:edit, dm:delete, dm:typing, dm:reaction:add/remove (client→server), dm:message:new/updated/deleted, dm:typing:update, dm:reaction:added/removed, dm:conversation:new (server→client)
+- **Real-time**: Redis pub/sub via dm:user:{userId} channels, connection manager subscribes on connect
+- **Features**: 1:1 and group DMs (2-10 participants), findOrCreate prevents duplicates, markdown/files/reactions parity with channels, typing indicators
+- **Tests**: 38 DM service tests covering conversations, messages, reactions, participants, permissions
+
 </details>
 
 ---
@@ -370,7 +379,7 @@ F001a (Auth Backend) ✅
 │                      │                                            ├── F010 (Search) ✅
 │                      │                                            ├── F011 (Threads) ✅
 │                      │                                            ├── F012 (Reactions) ✅
-│                      │                                            ├── F013 (DMs)
+│                      │                                            ├── F013 (DMs) ✅
 │                      │                                            └── F015 (Previews)
 │                      │
 │                      └── F005 (Roles) ✅ ─┬── F006 (Voice) ✅ ── F007 (Screen) ✅ ── F014 (Stream)

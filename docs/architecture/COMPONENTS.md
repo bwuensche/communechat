@@ -80,6 +80,28 @@ DELETE /channels/:channelId/overrides/:roleId   → { success: boolean }
 // Voice
 POST   /voice/:channelId/join      → { token: string }
 POST   /voice/:channelId/leave     → { success: boolean }
+
+// Direct Messages (F013)
+GET    /dm/conversations                        → { conversations: DMConversationPreview[] }
+POST   /dm/conversations                        → { conversation: DMConversation }
+POST   /dm/conversations/find-or-create         → { conversation: DMConversation }
+       // Body: { targetUserId: string } - finds or creates 1:1 DM
+GET    /dm/conversations/:id                    → { conversation: DMConversation }
+PATCH  /dm/conversations/:id                    → { conversation: DMConversation }
+       // Body: { name?: string } - update group name
+GET    /dm/conversations/:id/messages           → { messages: DMMessageWithAuthor[], hasMore: boolean }
+POST   /dm/conversations/:id/messages           → { message: DMMessageWithAuthor }
+PATCH  /dm/messages/:id                         → { message: DMMessageWithAuthor }
+DELETE /dm/messages/:id                         → { ok: true }
+PUT    /dm/messages/:id/reactions/:emoji        → { ok: true }
+DELETE /dm/messages/:id/reactions/:emoji        → { ok: true }
+POST   /dm/conversations/:id/participants       → { ok: true }
+       // Body: { userId: string } - add participant to group DM
+DELETE /dm/conversations/:id/participants/:uid  → { ok: true }
+
+// User Search (F013)
+GET    /users/search                            → { users: UserSearchResult[] }
+       // Query: q (min 3 chars), limit? (default 10)
 ```
 
 ### WebSocket Events
@@ -96,6 +118,13 @@ interface ClientToServerEvents {
   // Reactions (F012)
   'reaction:add': (payload: { messageId: string; emoji: string }) => void;
   'reaction:remove': (payload: { messageId: string; emoji: string }) => void;
+  // Direct Messages (F013)
+  'dm:send': (payload: { conversationId: string; content: string; nonce?: string; fileIds?: string[] }) => void;
+  'dm:edit': (payload: { messageId: string; content: string }) => void;
+  'dm:delete': (payload: { messageId: string }) => void;
+  'dm:typing': (payload: { conversationId: string }) => void;
+  'dm:reaction:add': (payload: { messageId: string; emoji: string }) => void;
+  'dm:reaction:remove': (payload: { messageId: string; emoji: string }) => void;
 }
 
 // Server → Client
@@ -124,6 +153,15 @@ interface ServerToClientEvents {
   'voice:state': (payload: VoiceState) => void;
   'member:join': (member: Member) => void;
   'member:leave': (payload: { serverId: string; userId: string }) => void;
+
+  // Direct Messages (F013)
+  'dm:message:new': (payload: { message: DMMessageWithAuthor; nonce?: string }) => void;
+  'dm:message:updated': (payload: { message: DMMessageWithAuthor }) => void;
+  'dm:message:deleted': (payload: { conversationId: string; messageId: string }) => void;
+  'dm:typing:update': (payload: { conversationId: string; users: { userId: string; username: string }[] }) => void;
+  'dm:reaction:added': (payload: { conversationId: string; messageId: string; emoji: string; userId: string; username: string }) => void;
+  'dm:reaction:removed': (payload: { conversationId: string; messageId: string; emoji: string; userId: string }) => void;
+  'dm:conversation:new': (payload: { conversation: DMConversationPreview }) => void;
 }
 ```
 
@@ -519,5 +557,53 @@ interface SearchFilters {
   after?: string;
   hasFile?: boolean;
   hasLink?: boolean;
+}
+
+// Direct Messages (F013)
+interface DMConversation {
+  id: string;
+  isGroup: boolean;
+  name: string | null;        // Only for group DMs
+  iconUrl: string | null;     // Only for group DMs
+  creatorId: string;
+  lastMessageAt: Date | null;
+  lastMessagePreview: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+interface DMConversationPreview extends DMConversation {
+  participants: DMParticipantInfo[];
+  unreadCount?: number;
+}
+
+interface DMParticipantInfo {
+  id: string;
+  username: string;
+  displayName: string | null;
+  avatarUrl: string | null;
+}
+
+interface DMMessage {
+  id: string;
+  conversationId: string;
+  authorId: string;
+  content: string;
+  editedAt: Date | null;
+  deletedAt: Date | null;
+  createdAt: Date;
+}
+
+interface DMMessageWithAuthor extends DMMessage {
+  author: { id: string; username: string; avatarUrl: string | null };
+  attachments?: FileAttachment[];
+  reactions?: ReactionSummary[];
+}
+
+interface UserSearchResult {
+  id: string;
+  username: string;
+  displayName: string | null;
+  avatarUrl: string | null;
 }
 ```

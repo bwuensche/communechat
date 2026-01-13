@@ -16,6 +16,8 @@ import { presenceRoutes } from './routes/presence-routes';
 import { fileRoutes } from './routes/file-routes';
 import { searchRoutes } from './routes/search-routes';
 import { threadRoutes } from './routes/thread-routes';
+import { dmRoutes } from './routes/dm-routes';
+import { userRoutes } from './routes/user-routes';
 import { internalRoutes } from './routes/internal-routes';
 import { cleanupDeletedServers } from './jobs/cleanup-deleted-servers';
 import { startIdleDetection } from './jobs/idle-detection';
@@ -82,6 +84,12 @@ app.route('/api/v1', searchRoutes);
 
 // Thread routes (F011)
 app.route('/api/v1', threadRoutes);
+
+// DM routes (F013)
+app.route('/api/v1/dm', dmRoutes);
+
+// User routes (F013 - for DM discovery)
+app.route('/api/v1/users', userRoutes);
 
 const port = process.env.PORT || 3000;
 

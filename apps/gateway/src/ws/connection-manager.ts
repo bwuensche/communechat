@@ -2,7 +2,7 @@
 // Tracks connected users and their server subscriptions
 
 import type { ServerWebSocket } from 'bun';
-import { subscribeToServer, type RedisMessageEvent } from '../lib/pubsub';
+import { subscribeToServer, subscribeToUserDM, type RedisMessageEvent, type DMEvent } from '../lib/pubsub';
 
 // WebSocket data attached to each connection
 export interface WSData {
@@ -17,6 +17,7 @@ interface UserConnection {
   username: string;
   serverIds: Set<string>;
   unsubscribes: Map<string, () => void>; // serverId -> unsubscribe function
+  dmUnsubscribe?: () => void; // DM channel unsubscribe function (F013)
 }
 
 // Map: userId -> connection
@@ -66,7 +67,13 @@ export async function addConnection(
     conn.unsubscribes.set(serverId, unsubscribe);
   }
 
-  console.log(`User ${username} connected. Subscribed to ${serverIds.length} servers.`);
+  // Subscribe to user's DM channel (F013)
+  const dmUnsubscribe = await subscribeToUserDM(userId, (event: DMEvent) => {
+    handleDMEvent(userId, event);
+  });
+  conn.dmUnsubscribe = dmUnsubscribe;
+
+  console.log(`User ${username} connected. Subscribed to ${serverIds.length} servers and DM channel.`);
 }
 
 /**
@@ -79,6 +86,11 @@ export async function removeConnection(userId: string): Promise<void> {
   // Unsubscribe from all Redis channels
   for (const unsubscribe of conn.unsubscribes.values()) {
     unsubscribe();
+  }
+
+  // Unsubscribe from DM channel (F013)
+  if (conn.dmUnsubscribe) {
+    conn.dmUnsubscribe();
   }
 
   // Remove user from server tracking
@@ -201,6 +213,14 @@ export function isConnected(userId: string): boolean {
 function handleRedisEvent(serverId: string, event: RedisMessageEvent): void {
   // Broadcast the event to all connected users in this server
   broadcastToServer(serverId, event);
+}
+
+/**
+ * Handle DM Redis pub/sub event (F013)
+ * Forward DM events directly to the user
+ */
+function handleDMEvent(userId: string, event: DMEvent): void {
+  sendToUser(userId, event);
 }
 
 /**

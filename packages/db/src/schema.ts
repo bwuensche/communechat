@@ -275,6 +275,7 @@ export type MessageRecord = typeof messages.$inferSelect;
 export type NewMessage = typeof messages.$inferInsert;
 
 // Files table (F009) - file attachments for messages
+// NOTE: F013 adds dmConversationId and dmMessageId for DM file attachments
 export const files = pgTable(
   'files',
   {
@@ -288,6 +289,9 @@ export const files = pgTable(
     messageId: uuid('message_id').references(() => messages.id, {
       onDelete: 'set null',
     }),
+    // F013: DM file attachment support
+    dmConversationId: uuid('dm_conversation_id'), // FK added after dmConversations defined
+    dmMessageId: uuid('dm_message_id'), // FK added after dmMessages defined
     filename: varchar('filename', { length: 255 }).notNull(),
     size: bigint('size', { mode: 'number' }).notNull(),
     contentType: varchar('content_type', { length: 100 }).notNull(),
@@ -301,6 +305,8 @@ export const files = pgTable(
     messageIdx: index('idx_files_message').on(table.messageId),
     channelIdx: index('idx_files_channel').on(table.channelId),
     uploaderIdx: index('idx_files_uploader').on(table.uploaderId),
+    dmConversationIdx: index('idx_files_dm_conversation').on(table.dmConversationId), // F013
+    dmMessageIdx: index('idx_files_dm_message').on(table.dmMessageId), // F013
   })
 );
 
@@ -370,3 +376,115 @@ export const messageReactions = pgTable(
 
 export type MessageReactionRecord = typeof messageReactions.$inferSelect;
 export type NewMessageReaction = typeof messageReactions.$inferInsert;
+
+// =============================================================================
+// F013: Direct Messages
+// =============================================================================
+
+// DM Conversations table - supports both 1:1 and group DMs (2-10 participants)
+export const dmConversations = pgTable(
+  'dm_conversations',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    isGroup: boolean('is_group').notNull().default(false),
+    name: varchar('name', { length: 100 }), // Only for group DMs
+    iconUrl: text('icon_url'), // Only for group DMs
+    creatorId: uuid('creator_id')
+      .notNull()
+      .references(() => users.id),
+    lastMessageAt: timestamp('last_message_at'),
+    lastMessagePreview: varchar('last_message_preview', { length: 100 }),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    lastMessageIdx: index('idx_dm_conversations_last_message').on(table.lastMessageAt),
+    creatorIdx: index('idx_dm_conversations_creator').on(table.creatorId),
+  })
+);
+
+export type DMConversationRecord = typeof dmConversations.$inferSelect;
+export type NewDMConversation = typeof dmConversations.$inferInsert;
+
+// DM Participants table - tracks who is in each conversation
+export const dmParticipants = pgTable(
+  'dm_participants',
+  {
+    conversationId: uuid('conversation_id')
+      .notNull()
+      .references(() => dmConversations.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    joinedAt: timestamp('joined_at').defaultNow().notNull(),
+    lastReadAt: timestamp('last_read_at'), // For unread indicators
+    mutedUntil: timestamp('muted_until'), // Optional mute notifications
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.conversationId, table.userId] }),
+    userIdx: index('idx_dm_participants_user').on(table.userId),
+  })
+);
+
+export type DMParticipantRecord = typeof dmParticipants.$inferSelect;
+export type NewDMParticipant = typeof dmParticipants.$inferInsert;
+
+// DM Messages table - messages within DM conversations
+export const dmMessages = pgTable(
+  'dm_messages',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    conversationId: uuid('conversation_id')
+      .notNull()
+      .references(() => dmConversations.id, { onDelete: 'cascade' }),
+    authorId: uuid('author_id')
+      .notNull()
+      .references(() => users.id),
+    content: text('content').notNull(),
+    editedAt: timestamp('edited_at'),
+    deletedAt: timestamp('deleted_at'), // Soft delete
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    conversationIdx: index('idx_dm_messages_conversation').on(table.conversationId),
+    conversationCreatedIdx: index('idx_dm_messages_conversation_created').on(
+      table.conversationId,
+      table.createdAt
+    ),
+    authorIdx: index('idx_dm_messages_author').on(table.authorId),
+  })
+);
+
+export type DMMessageRecord = typeof dmMessages.$inferSelect;
+export type NewDMMessage = typeof dmMessages.$inferInsert;
+
+// DM Message Reactions table - emoji reactions on DM messages
+export const dmMessageReactions = pgTable(
+  'dm_message_reactions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    messageId: uuid('message_id')
+      .notNull()
+      .references(() => dmMessages.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    emoji: varchar('emoji', { length: 32 }).notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    messageIdx: index('idx_dm_reactions_message').on(table.messageId),
+    messageEmojiIdx: index('idx_dm_reactions_message_emoji').on(
+      table.messageId,
+      table.emoji
+    ),
+    uniqueReaction: uniqueIndex('unique_dm_user_message_emoji').on(
+      table.messageId,
+      table.userId,
+      table.emoji
+    ),
+  })
+);
+
+export type DMMessageReactionRecord = typeof dmMessageReactions.$inferSelect;
+export type NewDMMessageReaction = typeof dmMessageReactions.$inferInsert;

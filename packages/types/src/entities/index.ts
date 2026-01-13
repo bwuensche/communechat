@@ -239,3 +239,89 @@ export interface ReactionSummary {
   userIds: string[];
   hasReacted: boolean;
 }
+
+// =============================================================================
+// F013: Direct Messages
+// =============================================================================
+
+// DM Conversation entity
+export interface DMConversation {
+  id: string;
+  isGroup: boolean;
+  name: string | null; // Only for group DMs
+  iconUrl: string | null; // Only for group DMs
+  creatorId: string;
+  lastMessageAt: Date | null;
+  lastMessagePreview: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+// DM Participant - user in a conversation
+export interface DMParticipant {
+  conversationId: string;
+  userId: string;
+  joinedAt: Date;
+  lastReadAt: Date | null;
+  mutedUntil: Date | null;
+}
+
+// DM Participant with user info (for display)
+export interface DMParticipantWithUser extends DMParticipant {
+  user: {
+    id: string;
+    username: string;
+    displayName: string | null;
+    avatarUrl: string | null;
+    status: PresenceStatus;
+  };
+}
+
+// DM Conversation with participants (full detail)
+export interface DMConversationWithParticipants extends DMConversation {
+  participants: DMParticipantWithUser[];
+}
+
+// DM Conversation preview (for list)
+export interface DMConversationPreview extends DMConversation {
+  participants: Array<{
+    id: string;
+    username: string;
+    displayName: string | null;
+    avatarUrl: string | null;
+    status: PresenceStatus;
+  }>;
+  unreadCount: number;
+}
+
+// DM Message entity
+export interface DMMessage {
+  id: string;
+  conversationId: string;
+  authorId: string;
+  content: string;
+  editedAt: Date | null;
+  deletedAt: Date | null;
+  createdAt: Date;
+}
+
+// DM Message with author info (for display)
+export interface DMMessageWithAuthor extends DMMessage {
+  author: {
+    id: string;
+    username: string;
+    displayName: string | null;
+    avatarUrl: string | null;
+  };
+  attachments?: Attachment[];
+  reactions?: ReactionSummary[];
+}
+
+// DM Reaction entity
+export interface DMReaction {
+  id: string;
+  messageId: string;
+  userId: string;
+  emoji: string;
+  createdAt: Date;
+}

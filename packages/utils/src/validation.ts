@@ -319,5 +319,88 @@ export type UpdatePresenceInput = z.infer<typeof updatePresenceSchema>;
 
 export type SearchMessagesQueryInput = z.infer<typeof searchMessagesQuerySchema>;
 
+// DM schemas (F013)
+export const createDMConversationSchema = z.object({
+  participantIds: z
+    .array(z.string().uuid())
+    .min(1, 'At least one participant is required')
+    .max(9, 'Maximum 9 other participants allowed (10 total including creator)'),
+  name: z
+    .string()
+    .min(1, 'Group name is required')
+    .max(100, 'Group name must be at most 100 characters')
+    .trim()
+    .optional(),
+});
+
+export const findOrCreateDMSchema = z.object({
+  targetUserId: z.string().uuid('Invalid user ID'),
+});
+
+export const createDMMessageSchema = z
+  .object({
+    content: z
+      .string()
+      .max(2000, 'Message must be at most 2000 characters'),
+    nonce: z.string().optional(),
+    fileIds: z.array(z.string().uuid()).max(10, 'Maximum 10 files per message').optional(),
+  })
+  .refine(
+    (data) => data.content.trim().length > 0 || (data.fileIds && data.fileIds.length > 0),
+    {
+      message: 'Message must have either content or file attachments',
+      path: ['content'],
+    }
+  );
+
+export const updateDMMessageSchema = z.object({
+  content: z
+    .string()
+    .min(1, 'Message cannot be empty')
+    .max(2000, 'Message must be at most 2000 characters'),
+});
+
+export const getDMMessagesQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  before: z.string().uuid().optional(),
+  after: z.string().uuid().optional(),
+});
+
+export const getDMConversationsQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  before: z.string().uuid().optional(),
+});
+
+export const updateDMGroupNameSchema = z.object({
+  name: z
+    .string()
+    .min(1, 'Group name is required')
+    .max(100, 'Group name must be at most 100 characters')
+    .trim(),
+});
+
+export const addDMParticipantSchema = z.object({
+  userId: z.string().uuid('Invalid user ID'),
+});
+
+export const userSearchQuerySchema = z.object({
+  q: z
+    .string()
+    .min(3, 'Search query must be at least 3 characters')
+    .max(32, 'Search query must be at most 32 characters'),
+  limit: z.coerce.number().int().min(1).max(20).default(10),
+});
+
+// DM type exports
+export type CreateDMConversationInput = z.infer<typeof createDMConversationSchema>;
+export type FindOrCreateDMInput = z.infer<typeof findOrCreateDMSchema>;
+export type CreateDMMessageInput = z.infer<typeof createDMMessageSchema>;
+export type UpdateDMMessageInput = z.infer<typeof updateDMMessageSchema>;
+export type GetDMMessagesQueryInput = z.infer<typeof getDMMessagesQuerySchema>;
+export type GetDMConversationsQueryInput = z.infer<typeof getDMConversationsQuerySchema>;
+export type UpdateDMGroupNameInput = z.infer<typeof updateDMGroupNameSchema>;
+export type AddDMParticipantInput = z.infer<typeof addDMParticipantSchema>;
+export type UserSearchQueryInput = z.infer<typeof userSearchQuerySchema>;
+
 // Re-export zod for consumers
 export { z };

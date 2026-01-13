@@ -60,6 +60,21 @@ import {
   type ThreadCreatePayload,
   type ThreadReplyPayload,
 } from './thread-handlers';
+import {
+  handleDMSend,
+  handleDMEdit,
+  handleDMDelete,
+  handleDMTyping,
+  handleDMReactionAdd,
+  handleDMReactionRemove,
+  type DMSendPayload,
+  type DMEditPayload,
+  type DMDeletePayload,
+  type DMTypingPayload,
+  type DMReactionAddPayload,
+  type DMReactionRemovePayload,
+} from './dm-handlers';
+import { removeUserFromAllDMTyping } from './dm-typing-service';
 
 // Incoming WebSocket message types
 interface WSMessage {
@@ -304,6 +319,58 @@ export const websocketHandler = {
           ws.send(JSON.stringify(response));
           break;
 
+        // DM events (F013)
+        case 'dm:send':
+          response = await handleDMSend(
+            userId,
+            username,
+            data as unknown as DMSendPayload
+          );
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'dm:edit':
+          response = await handleDMEdit(
+            userId,
+            data as unknown as DMEditPayload
+          );
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'dm:delete':
+          response = await handleDMDelete(
+            userId,
+            data as unknown as DMDeletePayload
+          );
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'dm:typing':
+          await handleDMTyping(
+            userId,
+            username,
+            data as unknown as DMTypingPayload
+          );
+          // No response needed for typing
+          break;
+
+        case 'dm:reaction:add':
+          response = await handleDMReactionAdd(
+            userId,
+            username,
+            data as unknown as DMReactionAddPayload
+          );
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'dm:reaction:remove':
+          response = await handleDMReactionRemove(
+            userId,
+            data as unknown as DMReactionRemovePayload
+          );
+          ws.send(JSON.stringify(response));
+          break;
+
         default:
           ws.send(
             JSON.stringify({
@@ -337,6 +404,9 @@ export const websocketHandler = {
 
       // Remove from all typing indicators
       await removeUserFromAllTyping(userId);
+
+      // Remove from all DM typing indicators (F013)
+      await removeUserFromAllDMTyping(userId);
 
       // Remove from all voice channels (F006)
       await handleVoiceDisconnect(userId);

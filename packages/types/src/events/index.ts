@@ -1,6 +1,15 @@
 // WebSocket and real-time event types
 
-import type { Message, PresenceStatus, VoiceState, ThreadSummary, ThreadWithPreview } from '../entities';
+import type {
+  Message,
+  PresenceStatus,
+  VoiceState,
+  ThreadSummary,
+  ThreadWithPreview,
+  DMConversationPreview,
+  DMConversationWithParticipants,
+  DMMessageWithAuthor,
+} from '../entities';
 
 // Client → Server events
 export interface ClientToServerEvents {
@@ -13,6 +22,13 @@ export interface ClientToServerEvents {
   // Thread events (F011)
   'thread:create': ThreadCreatePayload;
   'thread:reply': ThreadReplyPayload;
+  // DM events (F013)
+  'dm:send': DMSendPayload;
+  'dm:edit': DMEditPayload;
+  'dm:delete': DMDeletePayload;
+  'dm:typing': DMTypingPayload;
+  'dm:reaction:add': DMReactionPayload;
+  'dm:reaction:remove': DMReactionPayload;
 }
 
 export interface MessageSendPayload {
@@ -58,6 +74,14 @@ export interface ServerToClientEvents {
   'thread:reply': ThreadReplyEvent;
   'thread:updated': ThreadUpdatedEvent;
   'thread:archived': ThreadArchivedEvent;
+  // DM events (F013)
+  'dm:message:new': DMMessageNewEvent;
+  'dm:message:updated': DMMessageUpdatedEvent;
+  'dm:message:deleted': DMMessageDeletedEvent;
+  'dm:typing:update': DMTypingUpdateEvent;
+  'dm:reaction:added': DMReactionAddedEvent;
+  'dm:reaction:removed': DMReactionRemovedEvent;
+  'dm:conversation:new': DMConversationNewEvent;
 }
 
 export interface MessageNewEvent extends Message {
@@ -189,3 +213,87 @@ export type RedisThreadEvent =
   | { type: 'thread:reply'; threadId: string; channelId: string; parentMessageId: string; message: MessageNewEvent; replyCount: number }
   | { type: 'thread:updated'; threadId: string; channelId: string; parentMessageId: string; replyCount: number; lastReplyAt: string; lastReplyAuthorId: string }
   | { type: 'thread:archived'; threadId: string; channelId: string; parentMessageId: string };
+
+// =============================================================================
+// F013: Direct Messages Events
+// =============================================================================
+
+// Client → Server DM payloads
+export interface DMSendPayload {
+  conversationId: string;
+  content: string;
+  nonce: string;
+  fileIds?: string[];
+}
+
+export interface DMEditPayload {
+  messageId: string;
+  content: string;
+}
+
+export interface DMDeletePayload {
+  messageId: string;
+}
+
+export interface DMTypingPayload {
+  conversationId: string;
+}
+
+export interface DMReactionPayload {
+  messageId: string;
+  emoji: string;
+}
+
+// Server → Client DM events
+export interface DMMessageNewEvent {
+  message: DMMessageWithAuthor;
+  conversationId: string;
+  nonce?: string;
+}
+
+export interface DMMessageUpdatedEvent {
+  message: DMMessageWithAuthor;
+  conversationId: string;
+}
+
+export interface DMMessageDeletedEvent {
+  conversationId: string;
+  messageId: string;
+}
+
+export interface DMTypingUpdateEvent {
+  conversationId: string;
+  users: Array<{
+    id: string;
+    username: string;
+  }>;
+}
+
+export interface DMReactionAddedEvent {
+  conversationId: string;
+  messageId: string;
+  emoji: string;
+  userId: string;
+  username: string;
+}
+
+export interface DMReactionRemovedEvent {
+  conversationId: string;
+  messageId: string;
+  emoji: string;
+  userId: string;
+}
+
+export interface DMConversationNewEvent {
+  conversation: DMConversationPreview;
+}
+
+// Redis pub/sub events for DMs
+export type RedisDMEvent =
+  | { type: 'dm:message:new'; message: DMMessageWithAuthor; conversationId: string; nonce?: string }
+  | { type: 'dm:message:updated'; message: DMMessageWithAuthor; conversationId: string }
+  | { type: 'dm:message:deleted'; conversationId: string; messageId: string }
+  | { type: 'dm:typing'; conversationId: string; userId: string; username: string }
+  | { type: 'dm:reaction:added'; conversationId: string; messageId: string; emoji: string; userId: string; username: string }
+  | { type: 'dm:reaction:removed'; conversationId: string; messageId: string; emoji: string; userId: string }
+  | { type: 'dm:conversation:new'; conversation: DMConversationPreview; participantIds: string[] };

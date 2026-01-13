@@ -12,6 +12,63 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-13: F013 - Direct Messages
+
+**What changed**: Implemented private messaging between users outside of servers.
+
+**Impact**:
+
+1. **Backend**
+   - New tables: `dm_conversations`, `dm_participants`, `dm_messages`, `dm_message_reactions`
+   - Extended `files` table with `dm_conversation_id` and `dm_message_id` columns
+   - DM service with participant-based permissions (simpler than role-based)
+   - User search endpoint for DM discovery (min 3 chars)
+
+2. **Real-time**
+   - WebSocket events: `dm:send`, `dm:edit`, `dm:delete`, `dm:typing`, `dm:reaction:add/remove` (client→server)
+   - WebSocket events: `dm:message:new/updated/deleted`, `dm:typing:update`, `dm:reaction:added/removed`, `dm:conversation:new` (server→client)
+   - Redis pub/sub via `dm:user:{userId}` channels
+   - Connection manager subscribes users to DM channel on connect
+
+3. **Features**
+   - 1:1 and group DMs (2-10 participants)
+   - `findOrCreate` prevents duplicate 1:1 conversations
+   - Full parity with channel messages: markdown, files, reactions
+   - Typing indicators per conversation
+
+**Files affected**:
+- `packages/types/src/entities/index.ts` - DM type definitions
+- `packages/db/src/schema.ts` - DM tables (conversations, participants, messages, reactions)
+- `packages/db/drizzle/0003_add_direct_messages.sql` - NEW migration
+- `packages/utils/src/validation.ts` - DM validation schemas
+- `services/chat/src/services/dm-service.ts` - NEW service
+- `services/chat/src/services/dm-service.test.ts` - NEW tests (38 tests)
+- `services/chat/src/services/dm-reaction-service.ts` - NEW service
+- `services/chat/src/routes/dm-routes.ts` - NEW internal routes
+- `services/chat/src/lib/dm-pubsub.ts` - NEW pub/sub functions
+- `apps/gateway/src/routes/dm-routes.ts` - NEW public routes
+- `apps/gateway/src/routes/user-routes.ts` - NEW user search endpoint
+- `apps/gateway/src/ws/dm-handlers.ts` - NEW WebSocket handlers
+- `apps/gateway/src/ws/dm-typing-service.ts` - NEW typing service
+- `apps/gateway/src/ws/connection-manager.ts` - DM subscription on connect
+- `apps/gateway/src/ws/websocket-handler.ts` - DM event handling
+- `apps/gateway/src/lib/dm-client.ts` - NEW HTTP client
+- `apps/gateway/src/lib/pubsub.ts` - DM event types
+
+**Docs updated**:
+- `docs/features/f013-direct-messages.md` - NEW feature doc
+- `docs/architecture/DATA_MODEL.md` - DM tables section
+- `docs/architecture/COMPONENTS.md` - DM API endpoints, WebSocket events, types
+- `BACKLOG.md` - F013 marked as Done
+
+**For Developers**:
+- DM permissions are participant-based, not role-based - simply check if user is in conversation
+- Use `findOrCreate` endpoint for 1:1 DMs to avoid duplicates
+- Group DM creator can add/remove participants
+- User search requires minimum 3 characters to prevent enumeration
+
+---
+
 ### 2026-01-13: F011 - Threads & Replies
 
 **What changed**: Implemented threaded conversations from messages.

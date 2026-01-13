@@ -8,6 +8,7 @@ import { channelRoutes } from './routes/channel-routes';
 import { searchRoutes } from './routes/search-routes';
 import { reactionRoutes } from './routes/reaction-routes';
 import { threadRoutes } from './routes/thread-routes';
+import { dmRoutes } from './routes/dm-routes';
 
 const app = new Hono();
 
@@ -23,6 +24,7 @@ app.route('/channels', channelRoutes);
 app.route('/search', searchRoutes);
 app.route('/reactions', reactionRoutes);
 app.route('/threads', threadRoutes);
+app.route('/dm', dmRoutes);
 
 const port = process.env.PORT || 3001;
 

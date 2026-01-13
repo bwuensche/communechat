@@ -205,6 +205,109 @@ export interface ReactionRemovedEvent {
 
 export type ReactionEvent = ReactionAddedEvent | ReactionRemovedEvent;
 
+// DM events (F013)
+export interface DMMessageNewEvent {
+  type: 'dm:message:new';
+  conversationId: string;
+  message: {
+    id: string;
+    conversationId: string;
+    content: string;
+    editedAt: Date | null;
+    createdAt: Date;
+    author: {
+      id: string;
+      username: string;
+      displayName: string | null;
+      avatarUrl: string | null;
+    };
+    attachments: unknown[];
+    reactions: unknown[];
+  };
+  nonce?: string;
+}
+
+export interface DMMessageUpdatedEvent {
+  type: 'dm:message:updated';
+  conversationId: string;
+  message: {
+    id: string;
+    conversationId: string;
+    content: string;
+    editedAt: Date | null;
+    createdAt: Date;
+    author: {
+      id: string;
+      username: string;
+      displayName: string | null;
+      avatarUrl: string | null;
+    };
+    attachments: unknown[];
+    reactions: unknown[];
+  };
+}
+
+export interface DMMessageDeletedEvent {
+  type: 'dm:message:deleted';
+  conversationId: string;
+  messageId: string;
+}
+
+export interface DMTypingUpdateEvent {
+  type: 'dm:typing:update';
+  conversationId: string;
+  users: Array<{ id: string; username: string }>;
+}
+
+export interface DMReactionAddedEvent {
+  type: 'dm:reaction:added';
+  conversationId: string;
+  messageId: string;
+  emoji: string;
+  userId: string;
+  username: string;
+}
+
+export interface DMReactionRemovedEvent {
+  type: 'dm:reaction:removed';
+  conversationId: string;
+  messageId: string;
+  emoji: string;
+  userId: string;
+}
+
+export interface DMConversationNewEvent {
+  type: 'dm:conversation:new';
+  conversation: {
+    id: string;
+    isGroup: boolean;
+    name: string | null;
+    iconUrl: string | null;
+    creatorId: string;
+    lastMessageAt: Date | null;
+    lastMessagePreview: string | null;
+    createdAt: Date;
+    updatedAt: Date;
+    participants: Array<{
+      id: string;
+      username: string;
+      displayName: string | null;
+      avatarUrl: string | null;
+      status: string;
+    }>;
+    unreadCount: number;
+  };
+}
+
+export type DMEvent =
+  | DMMessageNewEvent
+  | DMMessageUpdatedEvent
+  | DMMessageDeletedEvent
+  | DMTypingUpdateEvent
+  | DMReactionAddedEvent
+  | DMReactionRemovedEvent
+  | DMConversationNewEvent;
+
 export type RedisMessageEvent =
   | MessageNewEvent
   | MessageUpdatedEvent
@@ -222,7 +325,14 @@ export type RedisMessageEvent =
   | ChannelOverrideUpdatedEvent
   | ChannelOverrideDeletedEvent
   | ReactionAddedEvent
-  | ReactionRemovedEvent;
+  | ReactionRemovedEvent
+  | DMMessageNewEvent
+  | DMMessageUpdatedEvent
+  | DMMessageDeletedEvent
+  | DMTypingUpdateEvent
+  | DMReactionAddedEvent
+  | DMReactionRemovedEvent
+  | DMConversationNewEvent;
 
 // Singleton subscriber client (separate from main client for pub/sub)
 let subscriberClient: Redis | null = null;
@@ -374,4 +484,43 @@ export async function closeSubscriber(): Promise<void> {
     subscriberClient = null;
     channelHandlers.clear();
   }
+}
+
+/**
+ * Subscribe to a user's DM channel (F013)
+ * Returns an unsubscribe function
+ */
+export async function subscribeToUserDM(
+  userId: string,
+  handler: (event: DMEvent) => void
+): Promise<() => void> {
+  const channel = `dm:user:${userId}`;
+  const sub = getSubscriber();
+
+  if (!channelHandlers.has(channel)) {
+    channelHandlers.set(channel, new Set());
+    await sub.subscribe(channel);
+    console.log(`Subscribed to DM channel: ${channel}`);
+  }
+
+  // Wrapper to cast the event to DMEvent
+  const wrappedHandler = (event: RedisMessageEvent) => {
+    handler(event as DMEvent);
+  };
+
+  channelHandlers.get(channel)!.add(wrappedHandler);
+
+  // Return unsubscribe function
+  return () => {
+    const handlers = channelHandlers.get(channel);
+    if (handlers) {
+      handlers.delete(wrappedHandler);
+      // Unsubscribe from Redis if no more handlers
+      if (handlers.size === 0) {
+        sub.unsubscribe(channel);
+        channelHandlers.delete(channel);
+        console.log(`Unsubscribed from DM channel: ${channel}`);
+      }
+    }
+  };
 }
