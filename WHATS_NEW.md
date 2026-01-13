@@ -12,6 +12,23 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-13: Fix Screen Share Viewer Not Displaying (F007)
+
+**What changed**: Fixed screen sharing where both the sharer and viewers saw a black screen instead of the shared content.
+
+**Root causes fixed**:
+1. `ScreenShareViewer` component existed but was never rendered in the UI - it needed to be imported and mounted in App.tsx
+2. Incorrect LiveKit API call - code used `participant.getTrack()` which doesn't exist in livekit-client v2.x, should be `participant.getTrackPublication()`
+
+**Files affected**:
+- `apps/web/src/App.tsx` - Imported and rendered ScreenShareViewer as overlay when screen sharing is active
+- `apps/web/src/App.module.css` - Added overlay styles and positioning for screen share viewer
+- `apps/web/src/services/livekit.ts` - Fixed API calls from `getTrack()` to `getTrackPublication()` in both attach/detach methods
+
+**User experience**: Screen sharing now works correctly - viewers see the shared screen in a full overlay with the sharer's name and a dismiss button.
+
+---
+
 ### 2026-01-13: Fix Voice Speaking Indicator (F006)
 
 **What changed**: Fixed speaking indicators not appearing when users speak in voice channels.

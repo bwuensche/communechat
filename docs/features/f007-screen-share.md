@@ -130,3 +130,18 @@ No new tables. Screen share state tracked in existing Redis voice state:
 - `NOT_SHARING` - User tried to stop but isn't sharing
 - `NOT_IN_CHANNEL` - User must be in voice channel to share
 - `PERMISSION_DENIED` - User lacks SPEAK permission
+
+### Bug Fixes
+
+**2026-01-13: Screen Share Viewer Not Displaying**
+
+**Issue**: Screen share showed black screen for both sharer and viewers.
+
+**Root causes**:
+1. ScreenShareViewer component was never imported/rendered in App.tsx
+2. Incorrect LiveKit API - used `getTrack()` instead of `getTrackPublication()`
+
+**Resolution**:
+- Added ScreenShareViewer overlay rendering in `apps/web/src/App.tsx` when `currentScreenSharer` is set
+- Added overlay styles to `apps/web/src/App.module.css` (dark background, centered positioning)
+- Fixed `apps/web/src/services/livekit.ts` to use correct `getTrackPublication()` API in attach/detach methods

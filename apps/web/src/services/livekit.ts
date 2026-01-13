@@ -160,34 +160,32 @@ class LiveKitService {
   /**
    * Attach a screen share track to a video element
    */
-  attachScreenShareTrack(element: HTMLVideoElement, participantId: string): void {
+  attachScreenShareTrack(element: HTMLVideoElement, _participantId: string): void {
     if (!this.room) {
       console.warn('Not connected to a room');
       return;
     }
 
-    // Get the participant
-    const participant =
-      this.room.localParticipant.identity === participantId
-        ? this.room.localParticipant
-        : this.room.remoteParticipants.get(participantId);
+    // Store the video element for auto-attach when track arrives
+    this.screenShareVideoElement = element;
 
-    if (!participant) {
-      console.warn('Participant not found:', participantId);
-      return;
+    // Iterate through all participants to find screen share track
+    // (more robust than relying on participantId matching exactly)
+    const allParticipants = [
+      this.room.localParticipant,
+      ...Array.from(this.room.remoteParticipants.values()),
+    ];
+
+    for (const participant of allParticipants) {
+      const screenTrackPublication = participant.getTrackPublication(Track.Source.ScreenShare);
+      if (screenTrackPublication?.track) {
+        screenTrackPublication.track.attach(element);
+        console.log('Attached screen share track from:', participant.identity);
+        return;
+      }
     }
 
-    // Get the screen share track
-    const screenTrackPublication = participant.getTrack(Track.Source.ScreenShare);
-
-    if (screenTrackPublication?.track) {
-      // Attach the track to the video element
-      screenTrackPublication.track.attach(element);
-      this.screenShareVideoElement = element;
-      console.log('Attached screen share track from:', participantId);
-    } else {
-      console.warn('Screen share track not found for participant:', participantId);
-    }
+    console.log('Screen share track not available yet, will auto-attach when subscribed');
   }
 
   /**
@@ -205,7 +203,7 @@ class LiveKitService {
     ];
 
     for (const participant of allParticipants) {
-      const screenTrackPublication = participant.getTrack(Track.Source.ScreenShare);
+      const screenTrackPublication = participant.getTrackPublication(Track.Source.ScreenShare);
       if (screenTrackPublication?.track) {
         screenTrackPublication.track.detach(element);
         console.log('Detached screen share track from:', participant.identity);

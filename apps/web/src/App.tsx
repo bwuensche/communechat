@@ -24,14 +24,24 @@ import { useAuthStore } from './stores/auth';
 import { parsePermissions, PERMISSIONS } from './stores/roles';
 import { useWebSocketStore, getAuthToken } from './stores/websocket';
 import { setupMessageHandlers } from './stores/messages';
-import { setupVoiceHandlers } from './stores/voice';
+import { setupVoiceHandlers, useVoiceStore } from './stores/voice';
 import { VoiceStatusBar } from './components/VoiceStatusBar';
+import { ScreenShareViewer } from './components/ScreenShareViewer';
 import styles from './App.module.css';
 
 function ServerView() {
   const { currentServer, currentServerDetails } = useServerStore();
   const { currentChannel, fetchChannels } = useChannelStore();
   const { user } = useAuthStore();
+  const { currentScreenSharer, connected: voiceConnected } = useVoiceStore();
+  const [screenShareDismissed, setScreenShareDismissed] = useState(false);
+
+  // Reset dismissed state when screen sharer changes
+  useEffect(() => {
+    setScreenShareDismissed(false);
+  }, [currentScreenSharer]);
+
+  const showScreenShare = voiceConnected && currentScreenSharer !== null && !screenShareDismissed;
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showCreateCategoryModal, setShowCreateCategoryModal] = useState(false);
@@ -123,6 +133,11 @@ function ServerView() {
         </aside>
 
         <main className={styles.chatArea}>
+          {showScreenShare && (
+            <div className={styles.screenShareOverlay}>
+              <ScreenShareViewer onClose={() => setScreenShareDismissed(true)} />
+            </div>
+          )}
           {currentChannel && user ? (
             <>
               <div className={styles.channelHeader}>
