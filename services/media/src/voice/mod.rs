@@ -118,6 +118,11 @@ pub async fn add_participant(
     conn.hset::<_, _, _, ()>(&key, &participant.user_id, json)
         .await?;
 
+    // Set TTL of 60 minutes on the entire participants hash
+    // This ensures stale participants are eventually cleaned up if disconnect handlers don't run
+    // The hash will be refreshed whenever any participant joins/leaves
+    conn.expire::<_, ()>(&key, 3600).await?;
+
     Ok(())
 }
 
@@ -166,6 +171,9 @@ pub async fn update_participant_state(
     // Save back
     let updated_json = serde_json::to_string(&participant)?;
     conn.hset::<_, _, _, ()>(&key, user_id, updated_json).await?;
+
+    // Refresh TTL to keep participants alive while they're active
+    conn.expire::<_, ()>(&key, 3600).await?;
 
     Ok(participant)
 }

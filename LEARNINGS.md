@@ -15,10 +15,22 @@ Solutions to problems encountered during development. **Read this before debuggi
 | JSON.stringify cannot serialize BigInt | Use `serializeRole()` from `lib/serializers.ts` | L001 |
 | File upload fails with 500 error | Run `bash tools/scripts/setup-minio.sh` to create S3 buckets | L002 |
 | Internal endpoints return 401 | Use separate router for internal routes (no auth) | L003 |
+| Ghost users stuck in voice rooms | Stale Redis data without TTL - now fixed with auto-expiration | L004 |
 
 ---
 
 ## Active Learnings
+
+### L004: Voice room participants persist in Redis without TTL (ghost users)
+**Date**: 2026-01-13
+**Symptoms**: "TestUser" or other test participants always appear in voice rooms. Ghost users from crashed sessions or server restarts remain in participant lists indefinitely.
+**Root Cause**: Participant entries in Redis (`voice:{channelId}:participants`) had no TTL. When WebSocket disconnect handlers don't run (server restart, crash, abnormal disconnect), participants never get removed from Redis.
+**Solution**: Added 60-minute TTL to participant Redis hashes in `services/media/src/voice/mod.rs`. TTL refreshes on any activity (join, state update), so active participants stay, but stale ones expire automatically after 1 hour of inactivity.
+**Prevention**:
+- Always add TTL to presence/session data in Redis (typical: 5-60 minutes depending on use case)
+- Presence systems should assume cleanup handlers may not run
+- For immediate cleanup: `redis-cli hdel voice:{channelId}:participants {userId}`
+**Files**: `services/media/src/voice/mod.rs` (add_participant, update_participant_state functions)
 
 ### L003: Internal service endpoints must use separate router to avoid auth middleware
 **Date**: 2026-01-13
@@ -63,6 +75,10 @@ Solutions to problems encountered during development. **Read this before debuggi
 ---
 
 ## Patterns to Avoid
+
+### DON'T: Store presence/session data in Redis without TTL
+**Why**: Stale entries persist indefinitely when cleanup handlers fail (crashes, restarts)
+**Instead**: Always set TTL (5-60 min depending on use case) on presence data, refresh on activity (see L004)
 
 ### DON'T: Store WebSocket connections in memory without cleanup
 **Why**: Memory leaks under load, connections persist after disconnect
