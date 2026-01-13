@@ -316,6 +316,29 @@ export async function checkChannelPermission(
 }
 
 /**
+ * Check if user can add reactions in a server (ADD_REACTIONS or ADMINISTRATOR)
+ */
+export async function checkAddReactionsPermission(
+  userId: string,
+  serverId: string
+): Promise<PermissionResult<UserPermissions>> {
+  const permResult = await getUserServerPermissions(userId, serverId);
+  if (!permResult.ok) return permResult;
+
+  if (!hasPermission(permResult.value.permissions, Permissions.ADD_REACTIONS)) {
+    return {
+      ok: false,
+      error: {
+        code: 'PERMISSION_DENIED',
+        message: 'You do not have permission to add reactions',
+      },
+    };
+  }
+
+  return permResult;
+}
+
+/**
  * Check if user can attach files in a server (ATTACH_FILES or ADMINISTRATOR)
  */
 export async function checkAttachFilesPermission(

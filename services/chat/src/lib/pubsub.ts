@@ -67,7 +67,32 @@ export interface MessageDeletedEvent {
   messageId: string;
 }
 
-export type MessageEvent = MessageNewEvent | MessageUpdatedEvent | MessageDeletedEvent;
+// Reaction events (F012)
+export interface ReactionAddedEvent {
+  type: 'reaction:added';
+  channelId: string;
+  messageId: string;
+  reaction: {
+    emoji: string;
+    userId: string;
+    username: string;
+  };
+}
+
+export interface ReactionRemovedEvent {
+  type: 'reaction:removed';
+  channelId: string;
+  messageId: string;
+  emoji: string;
+  userId: string;
+}
+
+export type MessageEvent =
+  | MessageNewEvent
+  | MessageUpdatedEvent
+  | MessageDeletedEvent
+  | ReactionAddedEvent
+  | ReactionRemovedEvent;
 
 /**
  * Publish a message:new event to Redis
@@ -120,6 +145,48 @@ export async function publishMessageDeleted(
     type: 'message:deleted',
     channelId,
     messageId,
+  };
+  const channel = `server:${serverId}:messages`;
+  await redis.publish(channel, JSON.stringify(event));
+}
+
+/**
+ * Publish a reaction:added event to Redis (F012)
+ */
+export async function publishReactionAdded(
+  serverId: string,
+  channelId: string,
+  messageId: string,
+  reaction: { emoji: string; userId: string; username: string }
+): Promise<void> {
+  const redis = getRedis();
+  const event: ReactionAddedEvent = {
+    type: 'reaction:added',
+    channelId,
+    messageId,
+    reaction,
+  };
+  const channel = `server:${serverId}:messages`;
+  await redis.publish(channel, JSON.stringify(event));
+}
+
+/**
+ * Publish a reaction:removed event to Redis (F012)
+ */
+export async function publishReactionRemoved(
+  serverId: string,
+  channelId: string,
+  messageId: string,
+  emoji: string,
+  userId: string
+): Promise<void> {
+  const redis = getRedis();
+  const event: ReactionRemovedEvent = {
+    type: 'reaction:removed',
+    channelId,
+    messageId,
+    emoji,
+    userId,
   };
   const channel = `server:${serverId}:messages`;
   await redis.publish(channel, JSON.stringify(event));

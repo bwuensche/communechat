@@ -163,6 +163,7 @@ export const Permissions = {
   ADMINISTRATOR: 1n << 14n,
   BAN_MEMBERS: 1n << 15n,
   KICK_MEMBERS: 1n << 16n,
+  ADD_REACTIONS: 1n << 17n,
 } as const;
 
 export type Permission = keyof typeof Permissions;
@@ -173,7 +174,8 @@ export const DEFAULT_PERMISSIONS =
   Permissions.CONNECT |
   Permissions.SPEAK |
   Permissions.EMBED_LINKS |
-  Permissions.ATTACH_FILES;
+  Permissions.ATTACH_FILES |
+  Permissions.ADD_REACTIONS;
 
 // Channel permission override (F005)
 export interface ChannelPermissionOverride {
@@ -181,4 +183,21 @@ export interface ChannelPermissionOverride {
   roleId: string;
   allow: bigint;
   deny: bigint;
+}
+
+// Message reaction (F012)
+export interface Reaction {
+  id: string;
+  messageId: string;
+  userId: string;
+  emoji: string;
+  createdAt: Date;
+}
+
+// Aggregated reaction summary for display
+export interface ReactionSummary {
+  emoji: string;
+  count: number;
+  userIds: string[];
+  hasReacted: boolean;
 }

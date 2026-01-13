@@ -14,6 +14,8 @@ import {
   linkFilesToMessage as linkFilesViaGateway,
   getAttachmentsForMessages as getAttachmentsViaGateway,
 } from '../lib/file-client';
+import { getReactionsForMessages } from './reaction-service';
+import type { ReactionSummary } from '@commune/types';
 
 // Error types
 export type MessageErrorCode =
@@ -48,6 +50,7 @@ export interface MessageWithAuthor {
     avatarUrl: string | null;
   };
   attachments: Attachment[];
+  reactions: ReactionSummary[];
 }
 
 /**
@@ -127,7 +130,8 @@ async function checkMembership(
 function messageToPublic(
   record: MessageRecord,
   author: { id: string; username: string; displayName: string | null; avatarUrl: string | null },
-  attachments: Attachment[] = []
+  attachments: Attachment[] = [],
+  reactions: ReactionSummary[] = []
 ): MessageWithAuthor {
   return {
     id: record.id,
@@ -142,6 +146,7 @@ function messageToPublic(
       avatarUrl: author.avatarUrl,
     },
     attachments: record.deletedAt ? [] : attachments,
+    reactions: record.deletedAt ? [] : reactions,
   };
 }
 
@@ -207,7 +212,8 @@ export async function createMessage(
       }
     }
 
-    return { ok: true, value: messageToPublic(newMessage, author, attachments) };
+    // New messages have no reactions yet
+    return { ok: true, value: messageToPublic(newMessage, author, attachments, []) };
   } catch (error) {
     console.error('Failed to create message:', error);
     return {
@@ -282,9 +288,12 @@ export async function getMessages(
     const hasMore = messageRecords.length > limit;
     const resultMessages = hasMore ? messageRecords.slice(0, limit) : messageRecords;
 
-    // Batch load attachments for all messages (via Gateway file service)
+    // Batch load attachments and reactions for all messages
     const messageIds = resultMessages.map((r) => r.message.id);
-    const attachmentsMap = await getAttachmentsViaGateway(messageIds);
+    const [attachmentsMap, reactionsMap] = await Promise.all([
+      getAttachmentsViaGateway(messageIds),
+      getReactionsForMessages(messageIds, userId),
+    ]);
 
     // Transform to public type (reverse to get oldest first)
     const publicMessages = resultMessages
@@ -292,7 +301,8 @@ export async function getMessages(
         messageToPublic(
           record.message,
           record.author,
-          attachmentsMap.get(record.message.id) || []
+          attachmentsMap.get(record.message.id) || [],
+          reactionsMap.get(record.message.id) || []
         )
       )
       .reverse();
@@ -378,11 +388,15 @@ export async function updateMessage(
       };
     }
 
-    // Get attachments for the message (single message, so fetch individually)
-    const attachmentsMap = await getAttachmentsViaGateway([messageId]);
+    // Get attachments and reactions for the message
+    const [attachmentsMap, reactionsMap] = await Promise.all([
+      getAttachmentsViaGateway([messageId]),
+      getReactionsForMessages([messageId], userId),
+    ]);
     const attachments = attachmentsMap.get(messageId) || [];
+    const reactions = reactionsMap.get(messageId) || [];
 
-    return { ok: true, value: messageToPublic(updated, author, attachments) };
+    return { ok: true, value: messageToPublic(updated, author, attachments, reactions) };
   } catch (error) {
     console.error('Failed to update message:', error);
     return {
@@ -505,11 +519,15 @@ export async function getMessage(
     const memberCheck = await checkMembership(userId, serverId);
     if (!memberCheck.ok) return memberCheck;
 
-    // Get attachments for the message
-    const attachmentsMap = await getAttachmentsViaGateway([messageId]);
+    // Get attachments and reactions for the message
+    const [attachmentsMap, reactionsMap] = await Promise.all([
+      getAttachmentsViaGateway([messageId]),
+      getReactionsForMessages([messageId], userId),
+    ]);
     const attachments = attachmentsMap.get(messageId) || [];
+    const reactions = reactionsMap.get(messageId) || [];
 
-    return { ok: true, value: messageToPublic(message, author, attachments) };
+    return { ok: true, value: messageToPublic(message, author, attachments, reactions) };
   } catch (error) {
     console.error('Failed to get message:', error);
     return {

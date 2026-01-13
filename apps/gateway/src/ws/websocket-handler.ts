@@ -48,6 +48,12 @@ import {
   handleActivityRecord,
   type PresenceUpdatePayload,
 } from './presence-handlers';
+import {
+  handleReactionAdd,
+  handleReactionRemove,
+  type ReactionAddPayload,
+  type ReactionRemovePayload,
+} from './reaction-handlers';
 
 // Incoming WebSocket message types
 interface WSMessage {
@@ -251,6 +257,24 @@ export const websocketHandler = {
           response = await handlePresenceUpdate(
             userId,
             data as unknown as PresenceUpdatePayload
+          );
+          ws.send(JSON.stringify(response));
+          break;
+
+        // Reaction events (F012)
+        case 'reaction:add':
+          response = await handleReactionAdd(
+            userId,
+            username,
+            data as unknown as ReactionAddPayload
+          );
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'reaction:remove':
+          response = await handleReactionRemove(
+            userId,
+            data as unknown as ReactionRemovePayload
           );
           ws.send(JSON.stringify(response));
           break;

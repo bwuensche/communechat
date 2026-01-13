@@ -25,6 +25,14 @@ export interface Attachment {
   thumbnailUrl?: string;
 }
 
+// Reaction summary type (F012)
+export interface ReactionSummary {
+  emoji: string;
+  count: number;
+  userIds: string[];
+  hasReacted: boolean;
+}
+
 // Message type
 export interface Message {
   id: string;
@@ -34,6 +42,7 @@ export interface Message {
   editedAt: string | null;
   createdAt: string;
   attachments?: Attachment[];
+  reactions?: ReactionSummary[]; // F012
   // Optimistic update fields
   nonce?: string;
   pending?: boolean;
@@ -74,12 +83,18 @@ interface MessagesState {
   stopTyping: (channelId: string) => void;
   setEditingMessage: (messageId: string | null) => void;
   clearUploadProgress: () => void;
+  // Reaction actions (F012)
+  addReaction: (messageId: string, channelId: string, emoji: string) => void;
+  removeReaction: (messageId: string, channelId: string, emoji: string) => void;
 
   // WebSocket event handlers
   handleMessageNew: (data: { message: Message; nonce?: string }) => void;
   handleMessageUpdated: (data: { message: Message }) => void;
   handleMessageDeleted: (data: { messageId: string; channelId: string }) => void;
   handleTypingUpdate: (data: { channelId: string; users: TypingUser[] }) => void;
+  // Reaction event handlers (F012)
+  handleReactionAdded: (data: { messageId: string; channelId: string; reaction: { emoji: string; userId: string; username: string } }) => void;
+  handleReactionRemoved: (data: { messageId: string; channelId: string; emoji: string; userId: string }) => void;
 
   // Helpers
   getChannelMessages: (channelId: string) => Message[];
@@ -428,6 +443,188 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
     });
   },
 
+  // Reaction actions (F012)
+  addReaction: (messageId: string, channelId: string, emoji: string) => {
+    const user = JSON.parse(localStorage.getItem('user') || '{}');
+
+    // Optimistic update - add reaction immediately
+    set((state) => {
+      const messages = new Map(state.messages);
+      const channelMessages = [...(messages.get(channelId) || [])];
+
+      const idx = channelMessages.findIndex((m) => m.id === messageId);
+      if (idx !== -1) {
+        const message = channelMessages[idx];
+        const reactions = [...(message.reactions || [])];
+
+        // Find existing reaction for this emoji
+        const reactionIdx = reactions.findIndex((r) => r.emoji === emoji);
+        if (reactionIdx !== -1) {
+          // Add user to existing reaction if not already there
+          if (!reactions[reactionIdx].hasReacted) {
+            reactions[reactionIdx] = {
+              ...reactions[reactionIdx],
+              count: reactions[reactionIdx].count + 1,
+              userIds: [...reactions[reactionIdx].userIds, user.id],
+              hasReacted: true,
+            };
+          }
+        } else {
+          // Create new reaction
+          reactions.push({
+            emoji,
+            count: 1,
+            userIds: [user.id],
+            hasReacted: true,
+          });
+        }
+
+        channelMessages[idx] = { ...message, reactions };
+        messages.set(channelId, channelMessages);
+      }
+
+      return { messages };
+    });
+
+    // Send via WebSocket
+    const { send } = useWebSocketStore.getState();
+    send({
+      type: 'reaction:add',
+      messageId,
+      emoji,
+    });
+  },
+
+  removeReaction: (messageId: string, channelId: string, emoji: string) => {
+    const user = JSON.parse(localStorage.getItem('user') || '{}');
+
+    // Optimistic update - remove reaction immediately
+    set((state) => {
+      const messages = new Map(state.messages);
+      const channelMessages = [...(messages.get(channelId) || [])];
+
+      const idx = channelMessages.findIndex((m) => m.id === messageId);
+      if (idx !== -1) {
+        const message = channelMessages[idx];
+        const reactions = [...(message.reactions || [])];
+
+        // Find the reaction for this emoji
+        const reactionIdx = reactions.findIndex((r) => r.emoji === emoji);
+        if (reactionIdx !== -1 && reactions[reactionIdx].hasReacted) {
+          const reaction = reactions[reactionIdx];
+          if (reaction.count === 1) {
+            // Remove the reaction entirely
+            reactions.splice(reactionIdx, 1);
+          } else {
+            // Decrement count and remove user
+            reactions[reactionIdx] = {
+              ...reaction,
+              count: reaction.count - 1,
+              userIds: reaction.userIds.filter((id) => id !== user.id),
+              hasReacted: false,
+            };
+          }
+        }
+
+        channelMessages[idx] = { ...message, reactions };
+        messages.set(channelId, channelMessages);
+      }
+
+      return { messages };
+    });
+
+    // Send via WebSocket
+    const { send } = useWebSocketStore.getState();
+    send({
+      type: 'reaction:remove',
+      messageId,
+      emoji,
+    });
+  },
+
+  // Reaction event handlers (F012)
+  handleReactionAdded: (data: { messageId: string; channelId: string; reaction: { emoji: string; userId: string; username: string } }) => {
+    const { messageId, channelId, reaction } = data;
+    const currentUserId = JSON.parse(localStorage.getItem('user') || '{}').id;
+
+    set((state) => {
+      const messages = new Map(state.messages);
+      const channelMessages = [...(messages.get(channelId) || [])];
+
+      const idx = channelMessages.findIndex((m) => m.id === messageId);
+      if (idx !== -1) {
+        const message = channelMessages[idx];
+        const reactions = [...(message.reactions || [])];
+
+        // Find existing reaction for this emoji
+        const reactionIdx = reactions.findIndex((r) => r.emoji === reaction.emoji);
+        if (reactionIdx !== -1) {
+          // Update existing reaction if user not already in list
+          if (!reactions[reactionIdx].userIds.includes(reaction.userId)) {
+            reactions[reactionIdx] = {
+              ...reactions[reactionIdx],
+              count: reactions[reactionIdx].count + 1,
+              userIds: [...reactions[reactionIdx].userIds, reaction.userId],
+              hasReacted: reactions[reactionIdx].hasReacted || reaction.userId === currentUserId,
+            };
+          }
+        } else {
+          // Create new reaction
+          reactions.push({
+            emoji: reaction.emoji,
+            count: 1,
+            userIds: [reaction.userId],
+            hasReacted: reaction.userId === currentUserId,
+          });
+        }
+
+        channelMessages[idx] = { ...message, reactions };
+        messages.set(channelId, channelMessages);
+      }
+
+      return { messages };
+    });
+  },
+
+  handleReactionRemoved: (data: { messageId: string; channelId: string; emoji: string; userId: string }) => {
+    const { messageId, channelId, emoji, userId } = data;
+    const currentUserId = JSON.parse(localStorage.getItem('user') || '{}').id;
+
+    set((state) => {
+      const messages = new Map(state.messages);
+      const channelMessages = [...(messages.get(channelId) || [])];
+
+      const idx = channelMessages.findIndex((m) => m.id === messageId);
+      if (idx !== -1) {
+        const message = channelMessages[idx];
+        const reactions = [...(message.reactions || [])];
+
+        // Find the reaction for this emoji
+        const reactionIdx = reactions.findIndex((r) => r.emoji === emoji);
+        if (reactionIdx !== -1) {
+          const reaction = reactions[reactionIdx];
+          if (reaction.count === 1) {
+            // Remove the reaction entirely
+            reactions.splice(reactionIdx, 1);
+          } else {
+            // Decrement count and remove user
+            reactions[reactionIdx] = {
+              ...reaction,
+              count: reaction.count - 1,
+              userIds: reaction.userIds.filter((id) => id !== userId),
+              hasReacted: userId === currentUserId ? false : reaction.hasReacted,
+            };
+          }
+        }
+
+        channelMessages[idx] = { ...message, reactions };
+        messages.set(channelId, channelMessages);
+      }
+
+      return { messages };
+    });
+  },
+
   getChannelMessages: (channelId: string) => {
     return get().messages.get(channelId) || [];
   },
@@ -444,8 +641,14 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
 // Setup WebSocket event handlers
 export function setupMessageHandlers(): () => void {
   const { addHandler, removeHandler } = useWebSocketStore.getState();
-  const { handleMessageNew, handleMessageUpdated, handleMessageDeleted, handleTypingUpdate } =
-    useMessagesStore.getState();
+  const {
+    handleMessageNew,
+    handleMessageUpdated,
+    handleMessageDeleted,
+    handleTypingUpdate,
+    handleReactionAdded,
+    handleReactionRemoved,
+  } = useMessagesStore.getState();
 
   // Wrap handlers to handle unknown type from WebSocket store
   const onMessageNew = (data: unknown) =>
@@ -456,11 +659,18 @@ export function setupMessageHandlers(): () => void {
     handleMessageDeleted(data as { messageId: string; channelId: string });
   const onTypingUpdate = (data: unknown) =>
     handleTypingUpdate(data as { channelId: string; users: TypingUser[] });
+  // Reaction handlers (F012)
+  const onReactionAdded = (data: unknown) =>
+    handleReactionAdded(data as { messageId: string; channelId: string; reaction: { emoji: string; userId: string; username: string } });
+  const onReactionRemoved = (data: unknown) =>
+    handleReactionRemoved(data as { messageId: string; channelId: string; emoji: string; userId: string });
 
   addHandler('message:new', onMessageNew);
   addHandler('message:updated', onMessageUpdated);
   addHandler('message:deleted', onMessageDeleted);
   addHandler('typing:update', onTypingUpdate);
+  addHandler('reaction:added', onReactionAdded);
+  addHandler('reaction:removed', onReactionRemoved);
 
   // Return cleanup function
   return () => {
@@ -468,5 +678,7 @@ export function setupMessageHandlers(): () => void {
     removeHandler('message:updated', onMessageUpdated);
     removeHandler('message:deleted', onMessageDeleted);
     removeHandler('typing:update', onTypingUpdate);
+    removeHandler('reaction:added', onReactionAdded);
+    removeHandler('reaction:removed', onReactionRemoved);
   };
 }

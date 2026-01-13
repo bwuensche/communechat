@@ -45,6 +45,11 @@ POST   /channels/:id/messages      → Message
 PATCH  /messages/:id               → Message
 DELETE /messages/:id               → { success: boolean }
 
+// Reactions (F012)
+PUT    /messages/:id/reactions/:emoji    → { ok: boolean; value: Reaction }
+DELETE /messages/:id/reactions/:emoji    → { ok: boolean }
+GET    /messages/:id/reactions           → { ok: boolean; value: ReactionSummary[] }
+
 // Search (F010)
 GET    /servers/:id/search         → { total: number, results: SearchResult[] }
   // Query params: q (required), channelId?, authorId?, before?, after?, hasFile?, hasLink?, limit?, offset?
@@ -88,6 +93,9 @@ interface ClientToServerEvents {
   'typing:start': (payload: { channelId: string }) => void;
   'typing:stop': (payload: { channelId: string }) => void;
   'presence:update': (payload: { status: PresenceStatus }) => void;
+  // Reactions (F012)
+  'reaction:add': (payload: { messageId: string; emoji: string }) => void;
+  'reaction:remove': (payload: { messageId: string; emoji: string }) => void;
 }
 
 // Server → Client
@@ -97,6 +105,10 @@ interface ServerToClientEvents {
   'message:updated': (message: Message) => void;
   'message:deleted': (payload: { messageId: string; channelId: string }) => void;
   'typing:update': (payload: { channelId: string; users: string[] }) => void;
+
+  // Reactions (F012)
+  'reaction:added': (payload: { messageId: string; emoji: string; userId: string; username: string }) => void;
+  'reaction:removed': (payload: { messageId: string; emoji: string; userId: string }) => void;
 
   // Roles (F005)
   'role:created': (payload: { serverId: string; role: Role }) => void;

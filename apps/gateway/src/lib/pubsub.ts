@@ -183,6 +183,28 @@ export interface ChannelOverrideDeletedEvent {
 
 export type ChannelEvent = ChannelOverrideUpdatedEvent | ChannelOverrideDeletedEvent;
 
+// Reaction events (F012)
+export interface ReactionAddedEvent {
+  type: 'reaction:added';
+  channelId: string;
+  messageId: string;
+  reaction: {
+    emoji: string;
+    userId: string;
+    username: string;
+  };
+}
+
+export interface ReactionRemovedEvent {
+  type: 'reaction:removed';
+  channelId: string;
+  messageId: string;
+  emoji: string;
+  userId: string;
+}
+
+export type ReactionEvent = ReactionAddedEvent | ReactionRemovedEvent;
+
 export type RedisMessageEvent =
   | MessageNewEvent
   | MessageUpdatedEvent
@@ -198,7 +220,9 @@ export type RedisMessageEvent =
   | VoiceStateUpdateEvent
   | PresenceUpdateEvent
   | ChannelOverrideUpdatedEvent
-  | ChannelOverrideDeletedEvent;
+  | ChannelOverrideDeletedEvent
+  | ReactionAddedEvent
+  | ReactionRemovedEvent;
 
 // Singleton subscriber client (separate from main client for pub/sub)
 let subscriberClient: Redis | null = null;

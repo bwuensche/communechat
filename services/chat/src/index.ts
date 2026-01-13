@@ -6,6 +6,7 @@ import { logger } from 'hono/logger';
 import { messageRoutes } from './routes/message-routes';
 import { channelRoutes } from './routes/channel-routes';
 import { searchRoutes } from './routes/search-routes';
+import { reactionRoutes } from './routes/reaction-routes';
 
 const app = new Hono();
 
@@ -19,6 +20,7 @@ app.get('/health', (c) => c.json({ status: 'ok', service: 'chat' }));
 app.route('/messages', messageRoutes);
 app.route('/channels', channelRoutes);
 app.route('/search', searchRoutes);
+app.route('/reactions', reactionRoutes);
 
 const port = process.env.PORT || 3001;
 

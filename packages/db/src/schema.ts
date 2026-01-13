@@ -12,6 +12,7 @@ import {
   bigint,
   primaryKey,
   foreignKey,
+  uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
@@ -298,3 +299,34 @@ export const files = pgTable(
 
 export type FileRecord = typeof files.$inferSelect;
 export type NewFile = typeof files.$inferInsert;
+
+// Message reactions table (F012)
+export const messageReactions = pgTable(
+  'message_reactions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    messageId: uuid('message_id')
+      .notNull()
+      .references(() => messages.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    emoji: varchar('emoji', { length: 32 }).notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    messageIdx: index('idx_reactions_message').on(table.messageId),
+    messageEmojiIdx: index('idx_reactions_message_emoji').on(
+      table.messageId,
+      table.emoji
+    ),
+    uniqueReaction: uniqueIndex('unique_user_message_emoji').on(
+      table.messageId,
+      table.userId,
+      table.emoji
+    ),
+  })
+);
+
+export type MessageReactionRecord = typeof messageReactions.$inferSelect;
+export type NewMessageReaction = typeof messageReactions.$inferInsert;

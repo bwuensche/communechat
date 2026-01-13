@@ -12,6 +12,52 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-13: F012 - Reactions & Emoji
+
+**What changed**: Implemented emoji reactions for messages.
+
+**Impact**:
+
+1. **Backend**
+   - New `message_reactions` table with unique constraint per (message, user, emoji)
+   - Reaction service with ADD_REACTIONS permission check
+   - MANAGE_MESSAGES permission allows removing others' reactions
+   - Batch loading via `getReactionsForMessages()` to avoid N+1 queries
+   - Idempotent add operation using ON CONFLICT DO NOTHING
+
+2. **Real-time**
+   - WebSocket events: `reaction:add`, `reaction:remove` (client→server)
+   - WebSocket events: `reaction:added`, `reaction:removed` (server→client)
+   - Redis pub/sub broadcasts reactions to all connected clients
+
+3. **Frontend**
+   - ReactionBar component displays reactions below messages
+   - EmojiPicker with quick reactions and emoji categories
+   - Optimistic updates with rollback on failure
+   - Click to toggle reaction on/off
+
+**Files affected**:
+- `packages/types/src/entities/index.ts` - ADD_REACTIONS permission, Reaction/ReactionSummary types
+- `packages/db/src/schema.ts` - messageReactions table
+- `packages/db/migrations/0002_add_message_reactions.sql` - NEW migration
+- `services/chat/src/services/reaction-service.ts` - NEW service
+- `services/chat/src/services/message-service.ts` - Reactions in message fetch
+- `services/chat/src/routes/reaction-routes.ts` - NEW internal routes
+- `services/chat/src/lib/pubsub.ts` - Reaction events
+- `apps/gateway/src/routes/message-routes.ts` - Reaction REST API
+- `apps/gateway/src/ws/reaction-handlers.ts` - NEW WebSocket handlers
+- `apps/web/src/components/ReactionBar/` - NEW component
+- `apps/web/src/components/EmojiPicker/` - NEW component
+- `apps/web/src/components/MessageItem/MessageItem.tsx` - Reactions integration
+- `apps/web/src/stores/messages.ts` - Reaction actions and handlers
+
+**Docs updated**:
+- `docs/architecture/DATA_MODEL.md` - message_reactions table, ADD_REACTIONS permission
+- `docs/architecture/COMPONENTS.md` - Reaction API endpoints, WebSocket events
+- `BACKLOG.md` - F012 marked as Done
+
+---
+
 ### 2026-01-13: F005 Enhancements - Channel Override UI, Shared Permissions, Tests
 
 **What changed**: Three enhancements to the Roles & Permissions feature (F005).

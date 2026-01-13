@@ -207,7 +207,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 | ID | Feature | Status | Size | Dependencies |
 |----|---------|--------|------|--------------|
 | F011 | Threads & Replies | 💡 Draft | M | F004 |
-| F012 | Reactions & Emoji | 💡 Draft | S | F004 |
+| F012 | Reactions & Emoji | ✅ Done | S | F004 |
 | F013 | Direct Messages | 💡 Draft | M | F004 |
 | F014 | Live Streaming | 💡 Draft | L | F007 |
 | F015 | Link Previews | 💡 Draft | S | F004 |
@@ -337,6 +337,16 @@ Prioritized work queue for Commune. Features are specified before implementation
 - **Permission Handling**: Only searches channels user has VIEW_CHANNELS permission for, respects channel-level overrides
 - **Tests**: Search service tests covering permissions, filters, pagination, highlights
 
+### F012: Reactions & Emoji
+- **Database**: message_reactions table with unique constraint (messageId, userId, emoji)
+- **Backend**: Reaction service with Result<T> pattern, ADD_REACTIONS permission, MANAGE_MESSAGES for removing others' reactions
+- **REST API**: PUT/DELETE /messages/:id/reactions/:emoji, GET /messages/:id/reactions
+- **WebSocket Events**: reaction:add, reaction:remove (client→server), reaction:added, reaction:removed (server→client)
+- **Real-time**: Redis pub/sub broadcasts reactions to all connected clients
+- **Frontend**: ReactionBar component with toggle behavior, EmojiPicker with quick reactions and categories
+- **Features**: Idempotent add (ON CONFLICT DO NOTHING), batch loading with getReactionsForMessages(), optimistic UI updates
+- **Tests**: 17 reaction service tests covering permissions, idempotency, batch loading
+
 </details>
 
 ---
@@ -349,7 +359,7 @@ F001a (Auth Backend) ✅
 ├── F002 (Servers) ✅ ─┬── F003 (Channels) ✅ ── F004 (Messages) ✅ ─┬── F009 (Files) ✅
 │                      │                                            ├── F010 (Search) ✅
 │                      │                                            ├── F011 (Threads)
-│                      │                                            ├── F012 (Reactions)
+│                      │                                            ├── F012 (Reactions) ✅
 │                      │                                            ├── F013 (DMs)
 │                      │                                            └── F015 (Previews)
 │                      │

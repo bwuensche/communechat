@@ -1,10 +1,11 @@
-// Single message display component (F004c, F009)
+// Single message display component (F004c, F009, F012)
 
 import { useState } from 'react';
 import type { Message } from '../../stores/messages';
 import { useMessagesStore } from '../../stores/messages';
 import { parseMarkdown } from '../../lib/markdown';
 import { AttachmentPreview } from '../AttachmentPreview/AttachmentPreview';
+import { ReactionBar } from '../ReactionBar/ReactionBar';
 import styles from './MessageItem.module.css';
 
 interface MessageItemProps {
@@ -14,7 +15,7 @@ interface MessageItemProps {
 }
 
 export function MessageItem({ message, isOwn, isEditing }: MessageItemProps) {
-  const { editMessage, deleteMessage, setEditingMessage } = useMessagesStore();
+  const { editMessage, deleteMessage, setEditingMessage, addReaction, removeReaction } = useMessagesStore();
   const isDeleted = message.content === '[deleted]';
 
   const [editContent, setEditContent] = useState(message.content);
@@ -126,6 +127,17 @@ export function MessageItem({ message, isOwn, isEditing }: MessageItemProps) {
         {/* Attachments (F009) */}
         {message.attachments && message.attachments.length > 0 && (
           <AttachmentPreview attachments={message.attachments} />
+        )}
+
+        {/* Reactions (F012) */}
+        {!isDeleted && !message.pending && (
+          <ReactionBar
+            messageId={message.id}
+            channelId={message.channelId}
+            reactions={message.reactions || []}
+            onAddReaction={addReaction}
+            onRemoveReaction={removeReaction}
+          />
         )}
       </div>
 

@@ -236,6 +236,22 @@ CREATE INDEX idx_threads_channel ON threads(channel_id);
 CREATE INDEX idx_threads_parent ON threads(parent_message_id);
 ```
 
+### message_reactions (F012)
+
+```sql
+CREATE TABLE message_reactions (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  message_id UUID NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+  user_id    UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  emoji      VARCHAR(32) NOT NULL,
+  created_at TIMESTAMP DEFAULT NOW() NOT NULL,
+  UNIQUE (message_id, user_id, emoji)
+);
+
+CREATE INDEX idx_reactions_message ON message_reactions(message_id);
+CREATE INDEX idx_reactions_message_emoji ON message_reactions(message_id, emoji);
+```
+
 ## Redis Data Structures
 
 ### Presence (user online status)
@@ -319,6 +335,9 @@ const Permissions = {
   ADMINISTRATOR:        1n << 14n,  // Bypasses all checks
   BAN_MEMBERS:          1n << 15n,
   KICK_MEMBERS:         1n << 16n,
+
+  // Reactions (F012)
+  ADD_REACTIONS:        1n << 17n,
 } as const;
 
 // Default @everyone role
@@ -326,7 +345,10 @@ const DEFAULT_PERMISSIONS =
   Permissions.VIEW_CHANNELS |
   Permissions.SEND_MESSAGES |
   Permissions.CONNECT |
-  Permissions.SPEAK;
+  Permissions.SPEAK |
+  Permissions.EMBED_LINKS |
+  Permissions.ATTACH_FILES |
+  Permissions.ADD_REACTIONS;
 ```
 
 ## Indexes Summary

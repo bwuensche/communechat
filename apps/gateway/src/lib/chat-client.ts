@@ -430,6 +430,90 @@ export async function searchMessages(
   }
 }
 
+// ============ Reaction Operations (F012) ============
+
+export interface ReactionSummary {
+  emoji: string;
+  count: number;
+  userIds: string[];
+  hasReacted: boolean;
+}
+
+export interface ReactionResult {
+  id: string;
+  messageId: string;
+  emoji: string;
+  userId: string;
+  username: string;
+  createdAt: Date;
+  serverId: string;
+  channelId: string;
+}
+
+export interface ReactionRemoveResult {
+  messageId: string;
+  channelId: string;
+  serverId: string;
+  emoji: string;
+  userId: string;
+}
+
+export async function addReaction(
+  messageId: string,
+  userId: string,
+  emoji: string
+): Promise<ChatServiceResult<ReactionResult>> {
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/reactions`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messageId, userId, emoji }),
+      }
+    );
+    return await response.json() as ChatServiceResult<ReactionResult>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+export async function removeReaction(
+  messageId: string,
+  userId: string,
+  emoji: string,
+  targetUserId?: string
+): Promise<ChatServiceResult<ReactionRemoveResult>> {
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/reactions`,
+      {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messageId, userId, emoji, targetUserId }),
+      }
+    );
+    return await response.json() as ChatServiceResult<ReactionRemoveResult>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+export async function getMessageReactions(
+  messageId: string,
+  userId: string
+): Promise<ChatServiceResult<ReactionSummary[]>> {
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/reactions/message/${messageId}?userId=${encodeURIComponent(userId)}`,
+      { method: 'GET' }
+    );
+    return await response.json() as ChatServiceResult<ReactionSummary[]>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
 // ============ Utility ============
 
 export async function getChannelInfo(

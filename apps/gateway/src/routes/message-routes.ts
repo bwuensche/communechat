@@ -154,4 +154,78 @@ messageRoutes.delete('/messages/:messageId', async (c) => {
   return c.json({ success: true });
 });
 
+// ============ Reaction routes (F012) ============
+
+// PUT /api/v1/messages/:messageId/reactions/:emoji - Add reaction (idempotent)
+messageRoutes.put('/messages/:messageId/reactions/:emoji', async (c) => {
+  const userId = c.get('userId');
+  const messageId = c.req.param('messageId');
+  const emoji = decodeURIComponent(c.req.param('emoji'));
+
+  const result = await chatClient.addReaction(messageId, userId, emoji);
+
+  if (!result.ok) {
+    const { code, message } = result.error;
+    const status =
+      code === 'NOT_MEMBER'
+        ? 403
+        : code === 'PERMISSION_DENIED'
+        ? 403
+        : code === 'MESSAGE_NOT_FOUND'
+        ? 404
+        : code === 'INVALID_EMOJI'
+        ? 400
+        : 400;
+    return c.json({ code, message }, status);
+  }
+
+  return c.json({ reaction: result.value }, 201);
+});
+
+// DELETE /api/v1/messages/:messageId/reactions/:emoji - Remove own reaction
+messageRoutes.delete('/messages/:messageId/reactions/:emoji', async (c) => {
+  const userId = c.get('userId');
+  const messageId = c.req.param('messageId');
+  const emoji = decodeURIComponent(c.req.param('emoji'));
+  const targetUserId = c.req.query('userId'); // For MANAGE_MESSAGES to remove others'
+
+  const result = await chatClient.removeReaction(messageId, userId, emoji, targetUserId || undefined);
+
+  if (!result.ok) {
+    const { code, message } = result.error;
+    const status =
+      code === 'NOT_MEMBER'
+        ? 403
+        : code === 'PERMISSION_DENIED'
+        ? 403
+        : code === 'REACTION_NOT_FOUND'
+        ? 404
+        : 400;
+    return c.json({ code, message }, status);
+  }
+
+  return c.json({ success: true });
+});
+
+// GET /api/v1/messages/:messageId/reactions - Get all reactions for a message
+messageRoutes.get('/messages/:messageId/reactions', async (c) => {
+  const userId = c.get('userId');
+  const messageId = c.req.param('messageId');
+
+  const result = await chatClient.getMessageReactions(messageId, userId);
+
+  if (!result.ok) {
+    const { code, message } = result.error;
+    const status =
+      code === 'NOT_MEMBER'
+        ? 403
+        : code === 'MESSAGE_NOT_FOUND'
+        ? 404
+        : 400;
+    return c.json({ code, message }, status);
+  }
+
+  return c.json({ reactions: result.value });
+});
+
 export { messageRoutes };
