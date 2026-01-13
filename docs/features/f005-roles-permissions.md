@@ -117,3 +117,33 @@ CREATE TABLE channel_permission_overrides (
 - [x] @everyone role is NOT deletable (enforced in role-service.ts)
 - [x] Max 50 roles per server (enforced in role-service.ts)
 - [x] Role colors are hex only (#RRGGBB format)
+
+## Implementation Notes
+
+### Shared Permissions Package (2026-01-13)
+
+Pure permission utility functions have been consolidated into `@commune/permissions` package:
+- `computePermissions()`, `hasPermission()`, `hasAnyPermission()`, `hasAllPermissions()`
+- `getHighestRolePosition()`, `canManageRole()`
+- Shared types: `PermissionError`, `PermissionResult<T>`, `UserPermissions`
+
+Both Gateway and Chat Service import from this shared package to avoid code duplication.
+
+### Channel Override UI (2026-01-13)
+
+Frontend UI for channel-level permission overrides:
+- **ChannelPermissions** component: Role list with override indicators
+- **ChannelPermissionGrid** component: Tri-state UI (Inherit/Allow/Deny)
+- Accessible via "Permissions" tab in EditChannelModal
+
+API endpoints:
+```
+GET    /channels/:channelId/overrides           → ChannelOverride[]
+PUT    /channels/:channelId/overrides/:roleId   → ChannelOverride
+DELETE /channels/:channelId/overrides/:roleId   → { success: boolean }
+```
+
+### Test Coverage (2026-01-13)
+
+- `packages/permissions/src/utils.test.ts` - 17 tests for pure permission functions
+- `apps/gateway/src/services/member-service.test.ts` - Member service test coverage

@@ -67,6 +67,11 @@ GET    /servers/:id/members/:uid   → { member: MemberWithUser }
 PATCH  /servers/:id/members/:uid/roles → { member: MemberWithUser }
 PATCH  /servers/:id/members/:uid/nickname → { member: MemberWithUser }
 
+// Channel Permission Overrides (F005)
+GET    /channels/:channelId/overrides           → ChannelOverride[]
+PUT    /channels/:channelId/overrides/:roleId   → ChannelOverride
+DELETE /channels/:channelId/overrides/:roleId   → { success: boolean }
+
 // Voice
 POST   /voice/:channelId/join      → { token: string }
 POST   /voice/:channelId/leave     → { success: boolean }
@@ -99,6 +104,8 @@ interface ServerToClientEvents {
   'role:deleted': (payload: { serverId: string; roleId: string }) => void;
   'roles:reordered': (payload: { serverId: string; positions: Array<{ id: string; position: number }> }) => void;
   'member:roles_updated': (payload: { serverId: string; member: Member }) => void;
+  'channel:override_updated': (payload: { channelId: string; roleId: string; override: ChannelOverride }) => void;
+  'channel:override_deleted': (payload: { channelId: string; roleId: string }) => void;
 
   // Presence & Voice
   'presence:update': (payload: { userId: string; status: PresenceStatus }) => void;

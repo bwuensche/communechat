@@ -275,7 +275,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 - **F004c Frontend**: WebSocket store with auto-reconnect, messages store with optimistic updates, MessageList with infinite scroll, MessageItem with edit/delete, MessageComposer with typing indicators, TypingIndicator component, markdown parser (bold, italic, code, links, mentions)
 
 ### F005: Roles & Permissions
-- Shared permission utilities (`apps/gateway/src/lib/permissions.ts`)
+- Shared permission utilities (`@commune/permissions` package)
 - Role service with CRUD operations (create, update, delete, reorder)
 - Member service for role assignment
 - REST API endpoints for roles and members
@@ -287,6 +287,10 @@ Prioritized work queue for Commune. Features are specified before implementation
 - RoleEditor component with color picker
 - RolesTab and MembersTab for ServerSettings
 - Real-time updates via Redis pub/sub
+- **Enhancements (2026-01-13)**:
+  - Channel Override UI with tri-state ChannelPermissionGrid (Inherit/Allow/Deny)
+  - `@commune/permissions` shared package for DRY permission utilities
+  - Member service tests and permission utility tests (17 tests)
 
 ### F006: Voice Rooms
 - **Media Service (Rust)**: LiveKit token generation, voice participant state in Redis, HTTP handlers for join/leave/participants

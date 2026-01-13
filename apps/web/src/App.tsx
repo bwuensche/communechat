@@ -202,6 +202,7 @@ function ServerView() {
       <EditChannelModal
         isOpen={showEditChannelModal}
         channel={editingChannel}
+        serverId={currentServer.id}
         onClose={() => {
           setShowEditChannelModal(false);
           setEditingChannel(null);

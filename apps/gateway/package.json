@@ -17,6 +17,7 @@
   "dependencies": {
     "@aws-sdk/client-s3": "^3.966.0",
     "@commune/db": "workspace:*",
+    "@commune/permissions": "workspace:*",
     "@commune/types": "workspace:*",
     "@commune/utils": "workspace:*",
     "@hono/node-ws": "^1.0.0",

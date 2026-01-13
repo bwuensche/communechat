@@ -14,11 +14,26 @@ interface ChannelsResponse {
   uncategorized: Channel[];
 }
 
+// Channel permission override type
+export interface ChannelOverride {
+  channelId: string;
+  roleId: string;
+  allow: string; // BigInt as string
+  deny: string;
+  role: {
+    id: string;
+    name: string;
+    color: string | null;
+    position: number;
+  };
+}
+
 interface ChannelState {
   // State
   categories: CategoryWithChannels[];
   uncategorized: Channel[];
   currentChannel: Channel | null;
+  channelOverrides: Map<string, ChannelOverride[]>;
   loading: boolean;
   error: string | null;
 
@@ -54,6 +69,18 @@ interface ChannelState {
     serverId: string,
     positions: Array<{ id: string; position: number; categoryId?: string | null }>
   ) => Promise<void>;
+
+  // Channel override actions (F005)
+  fetchChannelOverrides: (channelId: string) => Promise<ChannelOverride[]>;
+  setChannelOverride: (
+    channelId: string,
+    roleId: string,
+    allow: string,
+    deny: string
+  ) => Promise<ChannelOverride>;
+  deleteChannelOverride: (channelId: string, roleId: string) => Promise<void>;
+  getOverridesForChannel: (channelId: string) => ChannelOverride[];
+
   clearError: () => void;
   reset: () => void;
 }
@@ -67,6 +94,7 @@ export const useChannelStore = create<ChannelState>((set, get) => ({
   categories: [],
   uncategorized: [],
   currentChannel: null,
+  channelOverrides: new Map(),
   loading: false,
   error: null,
 
@@ -402,6 +430,110 @@ export const useChannelStore = create<ChannelState>((set, get) => ({
     }
   },
 
+  // Channel override actions (F005)
+  fetchChannelOverrides: async (channelId) => {
+    try {
+      const response = await fetch(`${API_BASE}/channels/${channelId}/overrides`, {
+        headers: getAuthHeaders(),
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Failed to fetch channel overrides');
+      }
+
+      const data = await response.json();
+      const overrides: ChannelOverride[] = data.overrides;
+
+      set((state) => {
+        const newOverrides = new Map(state.channelOverrides);
+        newOverrides.set(channelId, overrides);
+        return { channelOverrides: newOverrides };
+      });
+
+      return overrides;
+    } catch (error) {
+      set({ error: (error as Error).message });
+      throw error;
+    }
+  },
+
+  setChannelOverride: async (channelId, roleId, allow, deny) => {
+    try {
+      const response = await fetch(
+        `${API_BASE}/channels/${channelId}/overrides/${roleId}`,
+        {
+          method: 'PUT',
+          headers: {
+            ...getAuthHeaders(),
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ allow, deny }),
+        }
+      );
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Failed to set channel override');
+      }
+
+      const data = await response.json();
+      const override: ChannelOverride = data.override;
+
+      set((state) => {
+        const newOverrides = new Map(state.channelOverrides);
+        const existing = newOverrides.get(channelId) || [];
+        const idx = existing.findIndex((o) => o.roleId === roleId);
+        if (idx >= 0) {
+          existing[idx] = override;
+        } else {
+          existing.push(override);
+        }
+        newOverrides.set(channelId, [...existing]);
+        return { channelOverrides: newOverrides };
+      });
+
+      return override;
+    } catch (error) {
+      set({ error: (error as Error).message });
+      throw error;
+    }
+  },
+
+  deleteChannelOverride: async (channelId, roleId) => {
+    try {
+      const response = await fetch(
+        `${API_BASE}/channels/${channelId}/overrides/${roleId}`,
+        {
+          method: 'DELETE',
+          headers: getAuthHeaders(),
+        }
+      );
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Failed to delete channel override');
+      }
+
+      set((state) => {
+        const newOverrides = new Map(state.channelOverrides);
+        const existing = newOverrides.get(channelId) || [];
+        newOverrides.set(
+          channelId,
+          existing.filter((o) => o.roleId !== roleId)
+        );
+        return { channelOverrides: newOverrides };
+      });
+    } catch (error) {
+      set({ error: (error as Error).message });
+      throw error;
+    }
+  },
+
+  getOverridesForChannel: (channelId) => {
+    return get().channelOverrides.get(channelId) || [];
+  },
+
   clearError: () => set({ error: null }),
 
   reset: () =>
@@ -409,6 +541,7 @@ export const useChannelStore = create<ChannelState>((set, get) => ({
       categories: [],
       uncategorized: [],
       currentChannel: null,
+      channelOverrides: new Map(),
       loading: false,
       error: null,
     }),

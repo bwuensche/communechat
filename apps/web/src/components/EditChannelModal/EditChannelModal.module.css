@@ -247,3 +247,49 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+/* Wide modal for permissions tab */
+.wideModal {
+  max-width: 800px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Tabs */
+.tabs {
+  display: flex;
+  gap: var(--space-1);
+  margin-bottom: var(--space-5);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.tab {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
+  color: var(--color-text-secondary);
+  background: none;
+  border: none;
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-smooth);
+}
+
+.tab:hover {
+  color: var(--color-text-primary);
+}
+
+.tab.activeTab {
+  color: var(--color-primary-500);
+  border-bottom-color: var(--color-primary-500);
+}
+
+/* Permissions content */
+.permissionsContent {
+  flex: 1;
+  min-height: 400px;
+  overflow: hidden;
+}

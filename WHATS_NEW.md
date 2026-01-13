@@ -12,6 +12,49 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-13: F005 Enhancements - Channel Override UI, Shared Permissions, Tests
+
+**What changed**: Three enhancements to the Roles & Permissions feature (F005).
+
+**Impact**:
+
+1. **Channel Permission Overrides UI**
+   - New frontend UI for managing per-channel permission overrides
+   - Tri-state permission controls (Inherit/Allow/Deny)
+   - Accessible via "Permissions" tab in Edit Channel modal
+   - Real-time updates via WebSocket
+
+2. **Shared Permissions Package**
+   - New `@commune/permissions` package consolidates duplicate code
+   - Pure utility functions shared between Gateway and Chat Service
+   - 17 tests for permission utilities
+
+3. **Member Service Tests**
+   - Added test coverage for member service functions
+
+**Files affected**:
+- `packages/permissions/` - NEW shared package
+- `apps/gateway/src/services/channel-override-service.ts` - NEW backend service
+- `apps/gateway/src/routes/channel-routes.ts` - New API endpoints
+- `apps/gateway/src/lib/pubsub.ts` - Channel override events
+- `apps/gateway/src/lib/permissions.ts` - Now imports from shared package
+- `services/chat/src/lib/permissions.ts` - Now imports from shared package
+- `apps/web/src/components/ChannelPermissions/` - NEW component
+- `apps/web/src/components/ChannelPermissionGrid/` - NEW component
+- `apps/web/src/components/EditChannelModal/` - Added Permissions tab
+- `apps/web/src/stores/channels.ts` - Channel override actions
+
+**Docs updated**:
+- `docs/features/f005-roles-permissions.md` - Implementation notes
+- `docs/architecture/COMPONENTS.md` - Channel override API endpoints
+
+**For Developers**:
+- Channel overrides use formula: `(base_perms & ~deny) | allow`
+- Import permission utilities from `@commune/permissions` in both Gateway and Chat Service
+- ChannelPermissionGrid uses tri-state: inherit (default), allow (green), deny (red)
+
+---
+
 ### 2026-01-13: Fix Screen Share Viewer Not Displaying (F007)
 
 **What changed**: Fixed screen sharing where both the sharer and viewers saw a black screen instead of the shared content.

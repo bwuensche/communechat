@@ -3,6 +3,7 @@
 
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
+import { z } from 'zod';
 import {
   createCategorySchema,
   updateCategorySchema,
@@ -12,7 +13,14 @@ import {
 } from '@commune/utils';
 
 import * as chatClient from '../lib/chat-client';
+import * as channelOverrideService from '../services/channel-override-service';
 import { authMiddleware } from '../middleware/auth-middleware';
+
+// Schema for channel permission overrides
+const channelOverrideSchema = z.object({
+  allow: z.string(), // BigInt as string
+  deny: z.string(),
+});
 
 const channelRoutes = new Hono();
 
@@ -238,6 +246,104 @@ channelRoutes.delete('/channels/:channelId', async (c) => {
         : code === 'PERMISSION_DENIED'
         ? 403
         : code === 'CHANNEL_NOT_FOUND'
+        ? 404
+        : 400;
+    return c.json({ code, message }, status);
+  }
+
+  return c.json({ success: true });
+});
+
+// ============ Channel permission overrides (F005) ============
+
+// GET /api/v1/channels/:channelId/overrides - List permission overrides
+channelRoutes.get('/channels/:channelId/overrides', async (c) => {
+  const userId = c.get('userId');
+  const channelId = c.req.param('channelId');
+
+  const result = await channelOverrideService.getChannelOverrides(channelId, userId);
+
+  if (!result.ok) {
+    const { code, message } = result.error;
+    const status =
+      code === 'NOT_MEMBER'
+        ? 403
+        : code === 'PERMISSION_DENIED'
+        ? 403
+        : code === 'CHANNEL_NOT_FOUND'
+        ? 404
+        : 400;
+    return c.json({ code, message }, status);
+  }
+
+  return c.json({ overrides: result.value });
+});
+
+// PUT /api/v1/channels/:channelId/overrides/:roleId - Set permission override
+channelRoutes.put(
+  '/channels/:channelId/overrides/:roleId',
+  zValidator('json', channelOverrideSchema),
+  async (c) => {
+    const userId = c.get('userId');
+    const channelId = c.req.param('channelId');
+    const roleId = c.req.param('roleId');
+    const { allow, deny } = c.req.valid('json');
+
+    // Convert string to BigInt
+    let allowBigInt: bigint;
+    let denyBigInt: bigint;
+    try {
+      allowBigInt = BigInt(allow);
+      denyBigInt = BigInt(deny);
+    } catch {
+      return c.json({ code: 'INVALID_INPUT', message: 'Invalid permission values' }, 400);
+    }
+
+    const result = await channelOverrideService.setChannelOverride(
+      channelId,
+      roleId,
+      allowBigInt,
+      denyBigInt,
+      userId
+    );
+
+    if (!result.ok) {
+      const { code, message } = result.error;
+      const status =
+        code === 'NOT_MEMBER'
+          ? 403
+          : code === 'PERMISSION_DENIED'
+          ? 403
+          : code === 'CHANNEL_NOT_FOUND'
+          ? 404
+          : code === 'ROLE_NOT_FOUND'
+          ? 404
+          : 400;
+      return c.json({ code, message }, status);
+    }
+
+    return c.json({ override: result.value });
+  }
+);
+
+// DELETE /api/v1/channels/:channelId/overrides/:roleId - Delete permission override
+channelRoutes.delete('/channels/:channelId/overrides/:roleId', async (c) => {
+  const userId = c.get('userId');
+  const channelId = c.req.param('channelId');
+  const roleId = c.req.param('roleId');
+
+  const result = await channelOverrideService.deleteChannelOverride(channelId, roleId, userId);
+
+  if (!result.ok) {
+    const { code, message } = result.error;
+    const status =
+      code === 'NOT_MEMBER'
+        ? 403
+        : code === 'PERMISSION_DENIED'
+        ? 403
+        : code === 'CHANNEL_NOT_FOUND'
+        ? 404
+        : code === 'OVERRIDE_NOT_FOUND'
         ? 404
         : 400;
     return c.json({ code, message }, status);

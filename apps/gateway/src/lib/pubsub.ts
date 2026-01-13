@@ -156,6 +156,33 @@ export interface PresenceUpdateEvent {
   };
 }
 
+// Channel permission override events (F005)
+export interface ChannelOverrideUpdatedEvent {
+  type: 'channel:override_updated';
+  channelId: string;
+  roleId: string;
+  override: {
+    channelId: string;
+    roleId: string;
+    allow: string;
+    deny: string;
+    role: {
+      id: string;
+      name: string;
+      color: string | null;
+      position: number;
+    };
+  };
+}
+
+export interface ChannelOverrideDeletedEvent {
+  type: 'channel:override_deleted';
+  channelId: string;
+  roleId: string;
+}
+
+export type ChannelEvent = ChannelOverrideUpdatedEvent | ChannelOverrideDeletedEvent;
+
 export type RedisMessageEvent =
   | MessageNewEvent
   | MessageUpdatedEvent
@@ -169,7 +196,9 @@ export type RedisMessageEvent =
   | VoiceJoinEvent
   | VoiceLeaveEvent
   | VoiceStateUpdateEvent
-  | PresenceUpdateEvent;
+  | PresenceUpdateEvent
+  | ChannelOverrideUpdatedEvent
+  | ChannelOverrideDeletedEvent;
 
 // Singleton subscriber client (separate from main client for pub/sub)
 let subscriberClient: Redis | null = null;
@@ -298,6 +327,18 @@ export async function publishPresenceEvent(
       redis.publish(`server:${serverId}:messages`, eventJson)
     )
   );
+}
+
+/**
+ * Publish a channel event to a server's channel (F005)
+ */
+export async function publishChannelEvent(
+  serverId: string,
+  event: ChannelEvent
+): Promise<void> {
+  const redis = getRedis();
+  const channel = `server:${serverId}:messages`;
+  await redis.publish(channel, JSON.stringify(event));
 }
 
 /**

@@ -1,0 +1,130 @@
+/* Tri-state permission grid styles using design system tokens */
+
+.grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.group {
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-default);
+  padding: var(--space-4);
+  background: var(--color-bg-subtle);
+}
+
+.groupTitle {
+  margin: 0 0 var(--space-3) 0;
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.permissions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.permission {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-base);
+  border: 1px solid var(--color-border-subtle);
+}
+
+.permission.disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.permissionInfo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  flex: 1;
+  min-width: 0;
+}
+
+.permissionLabel {
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  font-weight: 500;
+  color: var(--color-text-primary);
+}
+
+.permissionDescription {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.stateSelector {
+  display: flex;
+  gap: var(--space-1);
+  flex-shrink: 0;
+}
+
+.stateButton {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-base);
+  color: var(--color-text-secondary);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-smooth);
+}
+
+.stateButton:hover:not(:disabled) {
+  background: var(--color-bg-hover);
+  border-color: var(--color-border-strong);
+}
+
+.stateButton:disabled {
+  cursor: not-allowed;
+}
+
+.stateButton.active {
+  border-color: var(--color-text-secondary);
+  background: var(--color-bg-hover);
+  color: var(--color-text-primary);
+}
+
+.stateButton.allowButton.active {
+  border-color: var(--color-success-500);
+  background: var(--color-success-500);
+  color: white;
+}
+
+.stateButton.denyButton.active {
+  border-color: var(--color-error-500);
+  background: var(--color-error-500);
+  color: white;
+}
+
+.stateIcon {
+  font-size: var(--text-sm);
+  line-height: 1;
+}
+
+.stateText {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .stateText {
+    display: inline;
+  }
+}

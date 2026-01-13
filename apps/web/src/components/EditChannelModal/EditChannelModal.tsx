@@ -1,21 +1,27 @@
-// Edit channel modal component
+// Edit channel modal component with tabs for Overview and Permissions
 
 import { useState, useEffect } from 'react';
 import type { Channel } from '@commune/types';
 import { useChannelStore } from '../../stores/channels';
+import { ChannelPermissions } from '../ChannelPermissions';
 import styles from './EditChannelModal.module.css';
+
+type TabId = 'overview' | 'permissions';
 
 interface EditChannelModalProps {
   isOpen: boolean;
   channel: Channel | null;
+  serverId: string;
   onClose: () => void;
 }
 
 export function EditChannelModal({
   isOpen,
   channel,
+  serverId,
   onClose,
 }: EditChannelModalProps) {
+  const [activeTab, setActiveTab] = useState<TabId>('overview');
   const [name, setName] = useState('');
   const [topic, setTopic] = useState('');
   const [categoryId, setCategoryId] = useState<string | null>(null);
@@ -31,6 +37,14 @@ export function EditChannelModal({
       setCategoryId(channel.categoryId);
     }
   }, [channel]);
+
+  // Reset tab when modal opens
+  useEffect(() => {
+    if (isOpen) {
+      setActiveTab('overview');
+      setShowDeleteConfirm(false);
+    }
+  }, [isOpen]);
 
   if (!isOpen || !channel) return null;
 
@@ -64,13 +78,19 @@ export function EditChannelModal({
 
   const handleClose = () => {
     setShowDeleteConfirm(false);
+    setActiveTab('overview');
     clearError();
     onClose();
   };
 
+  const isWideModal = activeTab === 'permissions';
+
   return (
     <div className={styles.overlay} onClick={handleClose}>
-      <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
+      <div
+        className={`${styles.modal} ${isWideModal ? styles.wideModal : ''}`}
+        onClick={(e) => e.stopPropagation()}
+      >
         {showDeleteConfirm ? (
           <>
             <h2 className={styles.title}>Delete Channel</h2>
@@ -103,83 +123,110 @@ export function EditChannelModal({
           <>
             <h2 className={styles.title}>Edit Channel</h2>
 
-            <form onSubmit={handleSubmit}>
-              {/* Channel Name */}
-              <label className={styles.label}>
-                <span className={styles.labelText}>Channel Name</span>
-                <div className={styles.nameInput}>
-                  <span className={styles.namePrefix}>#</span>
-                  <input
-                    type="text"
-                    value={name}
-                    onChange={handleNameChange}
-                    placeholder="channel-name"
-                    maxLength={64}
-                    pattern="[a-z0-9-]+"
-                    required
-                    className={styles.input}
+            {/* Tab Navigation */}
+            <div className={styles.tabs}>
+              <button
+                type="button"
+                className={`${styles.tab} ${activeTab === 'overview' ? styles.activeTab : ''}`}
+                onClick={() => setActiveTab('overview')}
+              >
+                Overview
+              </button>
+              <button
+                type="button"
+                className={`${styles.tab} ${activeTab === 'permissions' ? styles.activeTab : ''}`}
+                onClick={() => setActiveTab('permissions')}
+              >
+                Permissions
+              </button>
+            </div>
+
+            {/* Tab Content */}
+            {activeTab === 'overview' && (
+              <form onSubmit={handleSubmit}>
+                {/* Channel Name */}
+                <label className={styles.label}>
+                  <span className={styles.labelText}>Channel Name</span>
+                  <div className={styles.nameInput}>
+                    <span className={styles.namePrefix}>#</span>
+                    <input
+                      type="text"
+                      value={name}
+                      onChange={handleNameChange}
+                      placeholder="channel-name"
+                      maxLength={64}
+                      pattern="[a-z0-9-]+"
+                      required
+                      className={styles.input}
+                    />
+                  </div>
+                </label>
+
+                {/* Category */}
+                <label className={styles.label}>
+                  <span className={styles.labelText}>Category</span>
+                  <select
+                    value={categoryId || ''}
+                    onChange={(e) => setCategoryId(e.target.value || null)}
+                    className={styles.select}
+                  >
+                    <option value="">No category</option>
+                    {categories.map((cat) => (
+                      <option key={cat.id} value={cat.id}>
+                        {cat.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                {/* Topic */}
+                <label className={styles.label}>
+                  <span className={styles.labelText}>Topic</span>
+                  <textarea
+                    value={topic}
+                    onChange={(e) => setTopic(e.target.value)}
+                    placeholder="What's this channel about?"
+                    maxLength={1024}
+                    className={styles.textarea}
+                    rows={3}
                   />
-                </div>
-              </label>
+                </label>
 
-              {/* Category */}
-              <label className={styles.label}>
-                <span className={styles.labelText}>Category</span>
-                <select
-                  value={categoryId || ''}
-                  onChange={(e) => setCategoryId(e.target.value || null)}
-                  className={styles.select}
-                >
-                  <option value="">No category</option>
-                  {categories.map((cat) => (
-                    <option key={cat.id} value={cat.id}>
-                      {cat.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                {error && <p className={styles.error}>{error}</p>}
 
-              {/* Topic */}
-              <label className={styles.label}>
-                <span className={styles.labelText}>Topic</span>
-                <textarea
-                  value={topic}
-                  onChange={(e) => setTopic(e.target.value)}
-                  placeholder="What's this channel about?"
-                  maxLength={1024}
-                  className={styles.textarea}
-                  rows={3}
-                />
-              </label>
-
-              {error && <p className={styles.error}>{error}</p>}
-
-              <div className={styles.actionsRow}>
-                <button
-                  type="button"
-                  onClick={() => setShowDeleteConfirm(true)}
-                  className={styles.deleteTextButton}
-                >
-                  Delete Channel
-                </button>
-                <div className={styles.actions}>
+                <div className={styles.actionsRow}>
                   <button
                     type="button"
-                    onClick={handleClose}
-                    className={styles.cancelButton}
+                    onClick={() => setShowDeleteConfirm(true)}
+                    className={styles.deleteTextButton}
                   >
-                    Cancel
+                    Delete Channel
                   </button>
-                  <button
-                    type="submit"
-                    disabled={loading || !name.trim()}
-                    className={styles.submitButton}
-                  >
-                    {loading ? 'Saving...' : 'Save Changes'}
-                  </button>
+                  <div className={styles.actions}>
+                    <button
+                      type="button"
+                      onClick={handleClose}
+                      className={styles.cancelButton}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={loading || !name.trim()}
+                      className={styles.submitButton}
+                    >
+                      {loading ? 'Saving...' : 'Save Changes'}
+                    </button>
+                  </div>
                 </div>
+              </form>
+            )}
+
+            {activeTab === 'permissions' && (
+              <div className={styles.permissionsContent}>
+                <ChannelPermissions channelId={channel.id} serverId={serverId} />
               </div>
-            </form>
+            )}
           </>
         )}
       </div>
