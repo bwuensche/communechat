@@ -1,0 +1,92 @@
+# =============================================================================
+# Traefik Dynamic Configuration - Middlewares
+# =============================================================================
+
+http:
+  middlewares:
+    # =========================================================================
+    # Security Headers
+    # =========================================================================
+    security-headers:
+      headers:
+        # HSTS - Force HTTPS
+        stsSeconds: 31536000
+        stsIncludeSubdomains: true
+        stsPreload: true
+        forceSTSHeader: true
+
+        # Prevent MIME type sniffing
+        contentTypeNosniff: true
+
+        # XSS Protection
+        browserXssFilter: true
+
+        # Clickjacking protection
+        frameDeny: true
+
+        # Referrer policy
+        referrerPolicy: "strict-origin-when-cross-origin"
+
+        # Permissions policy
+        permissionsPolicy: "camera=(), microphone=(), geolocation=(), payment=()"
+
+        # Custom headers
+        customResponseHeaders:
+          X-Robots-Tag: "noindex, nofollow, nosnippet, noarchive"
+          Server: ""  # Remove server header
+
+    # =========================================================================
+    # Rate Limiting
+    # =========================================================================
+    rate-limit-default:
+      rateLimit:
+        average: 100
+        burst: 200
+        period: 1s
+
+    rate-limit-api:
+      rateLimit:
+        average: 50
+        burst: 100
+        period: 1s
+
+    rate-limit-auth:
+      rateLimit:
+        average: 10
+        burst: 20
+        period: 1m
+
+    # =========================================================================
+    # Compression
+    # =========================================================================
+    compress:
+      compress:
+        excludedContentTypes:
+          - text/event-stream
+
+    # =========================================================================
+    # IP Whitelist (for admin endpoints if needed)
+    # =========================================================================
+    # admin-whitelist:
+    #   ipWhiteList:
+    #     sourceRange:
+    #       - "10.100.0.0/24"  # WireGuard VPN only
+
+  # ===========================================================================
+  # Routers for LiveKit (since it uses host networking)
+  # ===========================================================================
+  routers:
+    livekit-signal:
+      rule: "Host(`livekit.communechat.space`)"
+      entryPoints:
+        - websecure
+      service: livekit-signal
+      tls:
+        certResolver: letsencrypt
+
+  services:
+    livekit-signal:
+      loadBalancer:
+        servers:
+          - url: "http://host.docker.internal:7880"
+        passHostHeader: true

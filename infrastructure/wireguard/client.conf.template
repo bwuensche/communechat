@@ -1,0 +1,26 @@
+# WireGuard Client Configuration Template
+# Copy this to /etc/wireguard/commune.conf on your local machine
+# Replace placeholders with actual values
+
+[Interface]
+# Your client private key (from: wg genkey)
+PrivateKey = <YOUR_PRIVATE_KEY>
+
+# Client IP address in VPN network
+Address = 10.100.0.2/32
+
+# Optional: DNS through VPN (uncomment if needed)
+# DNS = 1.1.1.1
+
+[Peer]
+# Server public key (displayed after running bootstrap.sh)
+PublicKey = <SERVER_PUBLIC_KEY>
+
+# Server endpoint
+Endpoint = 49.13.157.223:51820
+
+# Route only VPN network through tunnel (split tunneling)
+AllowedIPs = 10.100.0.0/24
+
+# Keep connection alive (important for NAT traversal)
+PersistentKeepalive = 25

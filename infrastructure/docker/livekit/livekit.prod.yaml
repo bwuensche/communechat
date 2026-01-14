@@ -1,0 +1,107 @@
+# =============================================================================
+# LiveKit Production Configuration
+# =============================================================================
+#
+# This file uses environment variable substitution.
+# Set these before starting: LIVEKIT_API_KEY, LIVEKIT_API_SECRET
+#
+# Run with: livekit-server --config /etc/livekit.yaml
+# =============================================================================
+
+# HTTP API port (WebSocket signal server)
+port: 7880
+
+# =============================================================================
+# RTC (WebRTC) Configuration
+# =============================================================================
+rtc:
+  # UDP port range for media
+  port_range_start: 50000
+  port_range_end: 60000
+
+  # Use actual public IP for ICE candidates
+  use_external_ip: true
+
+  # TCP fallback port (disabled, use TURN instead)
+  tcp_port: 0
+
+  # STUN servers for ICE
+  stun_servers:
+    - stun:stun.l.google.com:19302
+    - stun:stun1.l.google.com:19302
+
+# =============================================================================
+# TURN Server Configuration
+# =============================================================================
+# TURN is critical for users behind strict NATs/firewalls
+turn:
+  enabled: true
+  # Domain for TURN (should match DNS)
+  domain: livekit.communechat.space
+  # TLS port for TURN over TLS
+  tls_port: 5349
+  # UDP port for TURN (same as WireGuard port range)
+  udp_port: 3478
+  # External TLS handled by Traefik, internal uses self-signed
+  # For production, use Let's Encrypt certs:
+  # cert_file: /etc/letsencrypt/live/livekit.communechat.space/fullchain.pem
+  # key_file: /etc/letsencrypt/live/livekit.communechat.space/privkey.pem
+
+# =============================================================================
+# API Keys
+# =============================================================================
+# Format: api_key: api_secret
+# These should be set via environment variables in production
+keys:
+  # Will be replaced with actual values from .env.prod
+  # Example: APIxxxxxxxxxxxxx: secretxxxxxxxxxxxxxxxxxxxxxxxxxx
+  ${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}
+
+# =============================================================================
+# Logging
+# =============================================================================
+logging:
+  level: info
+  # JSON format for log aggregation
+  json: true
+  # Sample rate for verbose logging (1 = all, 0.1 = 10%)
+  sample: 1
+
+# =============================================================================
+# Room Configuration
+# =============================================================================
+room:
+  # Auto-create rooms when first participant joins
+  auto_create: true
+  # Empty room timeout (seconds)
+  empty_timeout: 300
+  # Max participants per room (0 = unlimited)
+  max_participants: 100
+
+# =============================================================================
+# Resource Limits (for CX42: 8 vCPU, 16GB RAM)
+# =============================================================================
+limit:
+  # Max tracks across all rooms
+  num_tracks: 500
+  # Bandwidth limit (bytes/sec) - 100 MB/s
+  bytes_per_sec: 100000000
+  # Max subscription per participant
+  subscription_limit: 100
+
+# =============================================================================
+# Redis (Optional - for multi-node deployments)
+# =============================================================================
+# Uncomment for HA setup with multiple LiveKit nodes
+# redis:
+#   address: redis:6379
+#   password: ${REDIS_PASSWORD}
+#   db: 1
+
+# =============================================================================
+# Webhooks (Optional)
+# =============================================================================
+# webhook:
+#   urls:
+#     - https://api.communechat.space/webhooks/livekit
+#   api_key: ${INTERNAL_API_KEY}

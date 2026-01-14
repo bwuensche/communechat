@@ -1,0 +1,17 @@
+# Hetzner Cloud API Token
+# Generate at: https://console.hetzner.cloud/projects/<project>/security/tokens
+hcloud_token = "your-hetzner-api-token"
+
+# Server ID - Find in Hetzner Console or via API
+# hcloud server list
+server_id = 12345678
+
+# Admin IPs allowed for WireGuard VPN access
+# Use CIDR notation. Get your IP: curl ifconfig.me
+admin_ips = [
+  "YOUR_HOME_IP/32",      # e.g., "203.0.113.50/32"
+  # "OFFICE_IP/32",       # Add more IPs as needed
+]
+
+# Domain (already configured in DNS)
+domain = "communechat.space"
