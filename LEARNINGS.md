@@ -16,10 +16,22 @@ Solutions to problems encountered during development. **Read this before debuggi
 | File upload fails with 500 error | Run `bash tools/scripts/setup-minio.sh` to create S3 buckets | L002 |
 | Internal endpoints return 401 | Use separate router for internal routes (no auth) | L003 |
 | Ghost users stuck in voice rooms | Stale Redis data without TTL - now fixed with auto-expiration | L004 |
+| Component import fails at runtime | Missing index.ts export file | L005 |
 
 ---
 
 ## Active Learnings
+
+### L005: Component folders must include index.ts export file
+**Date**: 2026-01-14
+**Symptoms**: Vite dev server error: `Failed to resolve import "../ComponentName" from "path/to/file.tsx". Does the file exist?` Component folder exists with ComponentName.tsx file inside, but import fails.
+**Root Cause**: Components in `apps/web/src/components/` follow a folder-per-component structure. Imports use `import { Component } from '../Component'` pattern, which requires an `index.ts` file to re-export the component. Without it, the bare folder import fails.
+**Solution**: Create `index.ts` in the component folder with `export { ComponentName } from './ComponentName';`
+**Prevention**:
+- When creating new components, always create the folder structure: `ComponentName/ComponentName.tsx`, `ComponentName.module.css`, and `index.ts`
+- Check existing components for the pattern (most have it)
+- Run dev server after creating components to catch missing exports early
+**Files**: All components in `apps/web/src/components/**/index.ts`
 
 ### L004: Voice room participants persist in Redis without TTL (ghost users)
 **Date**: 2026-01-13
