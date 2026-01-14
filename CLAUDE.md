@@ -155,6 +155,12 @@ Create `docs/concepts/concept-name.md` (use TEMPLATE.md) when you:
 | **Data models** | [docs/architecture/DATA_MODEL.md](docs/architecture/DATA_MODEL.md) |
 | **Why decisions** | [DECISIONS_QUICK.md](DECISIONS_QUICK.md) |
 | **Code style** | [CONVENTIONS.md](CONVENTIONS.md) |
+| **Guides** | |
+| Add new service | [docs/guides/adding-a-service.md](docs/guides/adding-a-service.md) |
+| **Patterns** | |
+| Rate limiting | [docs/concepts/rate-limiting.md](docs/concepts/rate-limiting.md) |
+| Security headers | [docs/concepts/security-middleware.md](docs/concepts/security-middleware.md) |
+| File uploads | [docs/concepts/file-upload-flow.md](docs/concepts/file-upload-flow.md) |
 
 ## Architecture Snapshot
 

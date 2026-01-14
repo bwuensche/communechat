@@ -12,6 +12,12 @@ Use this to find the right doc quickly.
 | External integrations | [INTEGRATIONS.md](INTEGRATIONS.md) | ~100 |
 | Module dependencies | [DEPENDENCIES.md](DEPENDENCIES.md) | ~80 |
 | Implementation plans | [../plans/](../plans/) | varies |
+| **Guides** |
+| Adding a new service | [../guides/adding-a-service.md](../guides/adding-a-service.md) | ~400 |
+| **Security & Operations** |
+| Rate limiting pattern | [../concepts/rate-limiting.md](../concepts/rate-limiting.md) | ~300 |
+| Security headers | [../concepts/security-middleware.md](../concepts/security-middleware.md) | ~250 |
+| File upload flow | [../concepts/file-upload-flow.md](../concepts/file-upload-flow.md) | ~400 |
 
 ## Documentation Commands
 
