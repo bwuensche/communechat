@@ -214,8 +214,8 @@ ratelimit:{ip}:login → counter (TTL: 15 min)
 
 ## Related Documentation
 
-- [Zustand Stores Concept](../../concepts/zustand-stores.md) - Frontend state management patterns
-- [Result Types Concept](../../concepts/result-types.md) - Error handling patterns
+- [Zustand Stores Concept](../concepts/zustand-stores.md) - Frontend state management patterns
+- [Result Types Concept](../concepts/result-types.md) - Error handling patterns
 
 ## Implementation Notes
 

@@ -155,6 +155,11 @@ Create `docs/concepts/concept-name.md` (use TEMPLATE.md) when you:
 | **Data models** | [docs/architecture/DATA_MODEL.md](docs/architecture/DATA_MODEL.md) |
 | **Why decisions** | [DECISIONS_QUICK.md](DECISIONS_QUICK.md) |
 | **Code style** | [CONVENTIONS.md](CONVENTIONS.md) |
+| **Features** | |
+| Threads & Replies | [docs/features/f011-threads-replies.md](docs/features/f011-threads-replies.md) |
+| Reactions & Emoji | [docs/features/f012-reactions-emoji.md](docs/features/f012-reactions-emoji.md) |
+| Direct Messages | [docs/features/f013-direct-messages.md](docs/features/f013-direct-messages.md) |
+| Link Previews | [docs/features/f015-link-previews.md](docs/features/f015-link-previews.md) |
 | **Guides** | |
 | Add new service | [docs/guides/adding-a-service.md](docs/guides/adding-a-service.md) |
 | **Patterns** | |

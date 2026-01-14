@@ -200,8 +200,8 @@ interface MessageEvent {
 
 ## Related Documentation
 
-- [Event Types Concept](../../concepts/event-types.md) - WebSocket and Redis event definitions
-- [Service Layer Concept](../../concepts/service-layer.md) - Backend service patterns
+- [Event Types Concept](../concepts/event-types.md) - WebSocket and Redis event definitions
+- [Service Layer Concept](../concepts/service-layer.md) - Backend service patterns
 - [Chat Service Module](../../../services/chat/MODULE.md) - Chat service implementation
 
 ## Open Questions

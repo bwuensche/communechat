@@ -1,6 +1,6 @@
 # Feature: Link Previews
 
-**ID**: F015 | **Status**: Done | **Priority**: P2 | **Size**: S
+**ID**: F015 | **Status**: ✅ Done | **Priority**: P2 | **Size**: S
 
 ## What
 

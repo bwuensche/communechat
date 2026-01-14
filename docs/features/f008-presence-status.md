@@ -111,8 +111,8 @@ TTL: 5 minutes
 
 ## Related Documentation
 
-- [Event Types Concept](../../concepts/event-types.md) - WebSocket presence events
-- [Zustand Stores Concept](../../concepts/zustand-stores.md) - Frontend presence state management
+- [Event Types Concept](../concepts/event-types.md) - WebSocket presence events
+- [Zustand Stores Concept](../concepts/zustand-stores.md) - Frontend presence state management
 
 ## Open Questions
 
