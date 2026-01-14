@@ -12,6 +12,38 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-14: Frontend UX + Design Review Implementation
+
+**What changed**: Comprehensive UX and accessibility improvements based on a frontend design review. Focus on keyboard accessibility, design token compliance, and consistent interaction patterns.
+
+**Impact**:
+
+1. **Accessibility**
+   - New `useFocusTrap` hook for modal focus management
+   - Added `aria-modal`, `aria-labelledby` to 5 modal components
+   - Added `aria-live="polite"` to TypingIndicator for screen readers
+   - `:focus-visible` styles added to 20 CSS files for keyboard navigation
+
+2. **UX Improvements**
+   - SearchModal now accessible via Cmd+K keyboard shortcut
+   - Voice channel join button always visible (was hover-only)
+   - Empty state added to ChannelList with guidance text
+   - Browser dialogs replaced with styled ConfirmationModal and ThreadStartModal
+   - Panel slide-in animations for ThreadPanel and DMSidebar
+
+3. **Design System Compliance**
+   - Hardcoded `font-weight: 500/600` replaced with tokens in 7 files
+   - Hardcoded `z-index: 1000` replaced with `var(--z-modal)` in 4 files
+
+**Files created**:
+- `apps/web/src/hooks/useFocusTrap.ts` - Focus trap hook
+- `apps/web/src/components/ConfirmationModal/` - Styled confirmation dialog
+- `apps/web/src/components/ThreadStartModal/` - Thread start dialog
+
+**Files modified**: 25+ CSS and TSX files across components
+
+---
+
 ### 2026-01-14: F015 - Link Previews
 
 **What changed**: Implemented automatic link previews for URLs in messages. When users share URLs, the system fetches OpenGraph metadata (title, description, image, favicon) and displays rich preview cards below the message.

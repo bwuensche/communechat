@@ -2,6 +2,7 @@
 
 import { useState, useRef } from 'react';
 import { useServerStore } from '../../stores/servers';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 import styles from './CreateServerModal.module.css';
 
 interface CreateServerModalProps {
@@ -17,6 +18,12 @@ export function CreateServerModal({ isOpen, onClose }: CreateServerModalProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { createServer, loading, error, clearError } = useServerStore();
+
+  // Focus trap for accessibility
+  const focusTrapRef = useFocusTrap<HTMLDivElement>({
+    isActive: isOpen,
+    restoreFocus: true,
+  });
 
   if (!isOpen) return null;
 
@@ -51,8 +58,15 @@ export function CreateServerModal({ isOpen, onClose }: CreateServerModalProps) {
 
   return (
     <div className={styles.overlay} onClick={handleClose}>
-      <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
-        <h2 className={styles.title}>Create a Server</h2>
+      <div
+        ref={focusTrapRef}
+        className={styles.modal}
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="create-server-title"
+      >
+        <h2 id="create-server-title" className={styles.title}>Create a Server</h2>
         <p className={styles.subtitle}>
           Your server is where you and your friends hang out.
         </p>

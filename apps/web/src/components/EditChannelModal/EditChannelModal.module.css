@@ -102,6 +102,10 @@
   outline: none;
 }
 
+.nameInput:focus-within {
+  box-shadow: 0 0 0 2px var(--color-primary-500);
+}
+
 /* Standard inputs */
 .input,
 .select,
@@ -122,6 +126,12 @@
 .textarea:focus {
   outline: none;
   border-color: var(--color-primary-500);
+}
+
+.input:focus-visible,
+.select:focus-visible,
+.textarea:focus-visible {
+  box-shadow: 0 0 0 2px var(--color-primary-500);
 }
 
 .input::placeholder,

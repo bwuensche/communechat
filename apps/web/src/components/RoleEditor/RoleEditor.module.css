@@ -7,7 +7,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 1000;
+  z-index: var(--z-modal);
   padding: var(--space-4);
 }
 
@@ -26,7 +26,7 @@
   margin: 0 0 var(--space-5) 0;
   font-family: var(--font-display);
   font-size: var(--text-xl);
-  font-weight: 600;
+  font-weight: var(--font-semibold);
   color: var(--color-text-primary);
 }
 
@@ -45,7 +45,7 @@
 .labelText {
   font-family: var(--font-body);
   font-size: var(--text-sm);
-  font-weight: 500;
+  font-weight: var(--font-medium);
   color: var(--color-text-secondary);
 }
 
@@ -63,6 +63,10 @@
 
 .input:focus {
   border-color: var(--color-primary-500);
+}
+
+.input:focus-visible {
+  box-shadow: 0 0 0 2px var(--color-primary-500);
 }
 
 .input:disabled {
@@ -163,7 +167,7 @@
   padding: var(--space-2) var(--space-4);
   font-family: var(--font-body);
   font-size: var(--text-sm);
-  font-weight: 500;
+  font-weight: var(--font-medium);
   color: var(--color-error-text);
   background: transparent;
   border: 1px solid var(--color-error-text);
@@ -189,7 +193,7 @@
   padding: var(--space-3) var(--space-5);
   font-family: var(--font-body);
   font-size: var(--text-sm);
-  font-weight: 500;
+  font-weight: var(--font-medium);
   color: var(--color-text-secondary);
   background: transparent;
   border: 1px solid var(--color-border-subtle);
@@ -206,7 +210,7 @@
   padding: var(--space-3) var(--space-5);
   font-family: var(--font-body);
   font-size: var(--text-sm);
-  font-weight: 500;
+  font-weight: var(--font-medium);
   color: var(--color-text-inverse);
   background: var(--color-primary-500);
   border: none;
@@ -247,7 +251,7 @@
   padding: var(--space-3) var(--space-5);
   font-family: var(--font-body);
   font-size: var(--text-sm);
-  font-weight: 500;
+  font-weight: var(--font-medium);
   color: var(--color-text-inverse);
   background: var(--color-error-text);
   border: none;

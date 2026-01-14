@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useServerStore } from '../../stores/servers';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 import styles from './InviteModal.module.css';
 
 interface InviteModalProps {
@@ -23,6 +24,12 @@ export function InviteModal({
   const [copied, setCopied] = useState(false);
 
   const { createInvite, loading, error, clearError } = useServerStore();
+
+  // Focus trap for accessibility
+  const focusTrapRef = useFocusTrap<HTMLDivElement>({
+    isActive: isOpen,
+    restoreFocus: true,
+  });
 
   if (!isOpen) return null;
 
@@ -74,8 +81,15 @@ export function InviteModal({
 
   return (
     <div className={styles.overlay} onClick={handleClose}>
-      <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
-        <h2 className={styles.title}>Invite people to {serverName}</h2>
+      <div
+        ref={focusTrapRef}
+        className={styles.modal}
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="invite-modal-title"
+      >
+        <h2 id="invite-modal-title" className={styles.title}>Invite people to {serverName}</h2>
 
         {!inviteUrl ? (
           <>

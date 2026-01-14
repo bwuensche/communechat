@@ -26,8 +26,13 @@ export function TypingIndicator({
   const text = formatTypingText(users.map((u) => u.username));
 
   return (
-    <div className={styles.container}>
-      <div className={styles.dots}>
+    <div
+      className={styles.container}
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+    >
+      <div className={styles.dots} aria-hidden="true">
         <span className={styles.dot} />
         <span className={styles.dot} />
         <span className={styles.dot} />

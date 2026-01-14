@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useDMStore, type UserSearchResult } from '../../stores/dms';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 import styles from './CreateDMModal.module.css';
 
 interface CreateDMModalProps {
@@ -24,6 +25,13 @@ export function CreateDMModal({ isOpen, onClose, onConversationCreated }: Create
   const [isCreating, setIsCreating] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const debounceRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Focus trap for accessibility
+  const focusTrapRef = useFocusTrap<HTMLDivElement>({
+    isActive: isOpen,
+    autoFocus: false, // Input has autoFocus
+    restoreFocus: true,
+  });
 
   useEffect(() => {
     if (isOpen) {
@@ -94,9 +102,16 @@ export function CreateDMModal({ isOpen, onClose, onConversationCreated }: Create
 
   return (
     <div className={styles.overlay} onClick={onClose} onKeyDown={handleKeyDown}>
-      <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
+      <div
+        ref={focusTrapRef}
+        className={styles.modal}
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="create-dm-title"
+      >
         <header className={styles.header}>
-          <h2 className={styles.title}>New Message</h2>
+          <h2 id="create-dm-title" className={styles.title}>New Message</h2>
           <button className={styles.closeButton} onClick={onClose} type="button">
             <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
               <path

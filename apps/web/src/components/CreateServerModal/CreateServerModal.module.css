@@ -7,7 +7,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 1000;
+  z-index: var(--z-modal);
   animation: fadeIn var(--duration-fast) var(--ease-smooth);
 }
 
@@ -143,6 +143,11 @@
 .textarea:focus {
   outline: none;
   border-color: var(--color-primary-500);
+}
+
+.input:focus-visible,
+.textarea:focus-visible {
+  box-shadow: 0 0 0 2px var(--color-primary-500);
 }
 
 .input::placeholder,

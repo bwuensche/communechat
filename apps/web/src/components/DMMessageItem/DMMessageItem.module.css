@@ -10,7 +10,8 @@
   background: var(--color-bg-subtle);
 }
 
-.message:hover .actions {
+.message:hover .actions,
+.message:focus-within .actions {
   opacity: 1;
 }
 
@@ -120,6 +121,10 @@
   color: var(--color-text-primary);
   resize: none;
   outline: none;
+}
+
+.editInput:focus-visible {
+  box-shadow: 0 0 0 2px var(--color-primary-500);
 }
 
 .editInput::placeholder {

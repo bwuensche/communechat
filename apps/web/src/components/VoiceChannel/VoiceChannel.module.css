@@ -67,17 +67,17 @@
   padding: 0;
   border: none;
   border-radius: var(--radius-default);
-  background-color: transparent;
-  color: var(--color-text-muted);
+  background-color: var(--color-bg-subtle);
+  color: var(--color-success-500);
   cursor: pointer;
-  opacity: 0;
-  transition: opacity var(--duration-fast) var(--ease-smooth),
-    background-color var(--duration-fast) var(--ease-smooth),
-    color var(--duration-fast) var(--ease-smooth);
+  transition: background-color var(--duration-fast) var(--ease-smooth),
+    color var(--duration-fast) var(--ease-smooth),
+    transform var(--duration-fast) var(--ease-smooth);
 }
 
 .channel:hover .joinButton {
-  opacity: 1;
+  background-color: var(--color-success-500);
+  color: var(--color-text-inverse);
 }
 
 .joinButton:hover {

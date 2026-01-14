@@ -228,6 +228,11 @@
   border-color: var(--color-primary-500);
 }
 
+.filterSelect:focus-visible,
+.filterInput:focus-visible {
+  box-shadow: 0 0 0 2px var(--color-primary-500);
+}
+
 .toggleFilters {
   display: flex;
   align-items: center;
@@ -411,4 +416,17 @@
   to {
     transform: rotate(360deg);
   }
+}
+
+/* Screen reader only - visually hidden but accessible */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }

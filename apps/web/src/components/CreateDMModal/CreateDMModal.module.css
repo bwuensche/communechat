@@ -161,6 +161,10 @@
   color: var(--color-text-primary);
 }
 
+.inputArea:focus-within {
+  box-shadow: 0 0 0 2px var(--color-primary-500);
+}
+
 .searchInput::placeholder {
   color: var(--color-text-muted);
 }
@@ -305,6 +309,10 @@
 .groupNameInput:focus {
   border-color: var(--color-primary-500);
   background: var(--color-bg-base);
+}
+
+.groupNameInput:focus-visible {
+  box-shadow: 0 0 0 2px var(--color-primary-500);
 }
 
 .footer {

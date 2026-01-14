@@ -137,8 +137,42 @@ export function ChannelList({
     );
   };
 
+  const hasChannels = uncategorized.length > 0 || categories.some(cat => cat.channels.length > 0);
+
   return (
     <div className={styles.container}>
+      {/* Empty state */}
+      {!hasChannels && (
+        <div className={styles.emptyState}>
+          <svg
+            className={styles.emptyIcon}
+            width="48"
+            height="48"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            aria-hidden="true"
+          >
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+          </svg>
+          <p className={styles.emptyTitle}>No channels yet</p>
+          <p className={styles.emptyDescription}>
+            {canManageChannels
+              ? 'Create a channel to start the conversation.'
+              : 'Channels will appear here once created.'}
+          </p>
+          {canManageChannels && (
+            <button
+              className={styles.emptyAction}
+              onClick={() => onCreateChannel()}
+            >
+              Create Channel
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Uncategorized channels */}
       {uncategorized.length > 0 && (
         <div className={styles.uncategorized}>
@@ -150,7 +184,7 @@ export function ChannelList({
       {categories.map(renderCategory)}
 
       {/* Add category button */}
-      {canManageChannels && (
+      {canManageChannels && hasChannels && (
         <button
           className={styles.addCategoryButton}
           onClick={onCreateCategory}

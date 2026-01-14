@@ -177,6 +177,10 @@
   border-color: var(--color-primary-500);
 }
 
+.editInput:focus-visible {
+  box-shadow: 0 0 0 2px var(--color-primary-500);
+}
+
 .editHint {
   margin-top: var(--space-1);
   font-size: var(--text-xs);
@@ -213,7 +217,8 @@
   }
 }
 
-.message:hover .actions {
+.message:hover .actions,
+.message:focus-within .actions {
   display: flex;
 }
 

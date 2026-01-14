@@ -3,6 +3,7 @@
 import { useEffect, useRef, useCallback, useState } from 'react';
 import { useSearchStore, type SearchResult } from '../../stores/search';
 import { useChannelStore } from '../../stores/channels';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { SearchResultItem } from '../SearchResultItem/SearchResultItem';
 import styles from './SearchModal.module.css';
 
@@ -14,6 +15,7 @@ export function SearchModal({ onNavigateToMessage }: SearchModalProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
   const debounceRef = useRef<NodeJS.Timeout | null>(null);
+  const modalId = 'search-modal-title';
 
   const {
     isOpen,
@@ -41,6 +43,13 @@ export function SearchModal({ onNavigateToMessage }: SearchModalProps) {
 
   // Filter panel visibility
   const [showFilters, setShowFilters] = useState(false);
+
+  // Focus trap for accessibility
+  const focusTrapRef = useFocusTrap<HTMLDivElement>({
+    isActive: isOpen,
+    autoFocus: false, // We handle focus manually for the input
+    restoreFocus: true,
+  });
 
   // Focus input on open
   useEffect(() => {
@@ -120,7 +129,16 @@ export function SearchModal({ onNavigateToMessage }: SearchModalProps) {
 
   return (
     <div className={styles.overlay} onClick={handleOverlayClick}>
-      <div className={styles.modal}>
+      <div
+        ref={focusTrapRef}
+        className={styles.modal}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={modalId}
+      >
+        <h2 id={modalId} className={styles.srOnly}>
+          Search Messages
+        </h2>
         {/* Search header */}
         <div className={styles.searchHeader}>
           <div className={styles.searchInputWrapper}>

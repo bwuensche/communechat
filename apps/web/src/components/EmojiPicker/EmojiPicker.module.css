@@ -73,7 +73,10 @@
 
 .searchInput:focus {
   border-color: var(--color-primary-500);
-  box-shadow: 0 0 0 2px rgba(var(--color-primary-500-rgb), 0.2);
+}
+
+.searchInput:focus-visible {
+  box-shadow: 0 0 0 2px var(--color-primary-500);
 }
 
 .clearSearch {

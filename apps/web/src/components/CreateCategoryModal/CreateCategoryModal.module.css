@@ -91,6 +91,10 @@
   border-color: var(--color-primary-500);
 }
 
+.input:focus-visible {
+  box-shadow: 0 0 0 2px var(--color-primary-500);
+}
+
 .input::placeholder {
   color: var(--color-text-muted);
 }

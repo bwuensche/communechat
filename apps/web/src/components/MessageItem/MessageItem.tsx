@@ -9,6 +9,8 @@ import { AttachmentPreview } from '../AttachmentPreview/AttachmentPreview';
 import { LinkPreviews } from '../LinkPreviewCard';
 import { ReactionBar } from '../ReactionBar/ReactionBar';
 import { ThreadIndicator } from '../ThreadIndicator';
+import { ConfirmationModal } from '../ConfirmationModal';
+import { ThreadStartModal } from '../ThreadStartModal';
 import styles from './MessageItem.module.css';
 
 interface MessageItemProps {
@@ -24,6 +26,8 @@ export function MessageItem({ message, isOwn, isEditing }: MessageItemProps) {
   const threadSummary = getThreadSummary(message.id);
 
   const [editContent, setEditContent] = useState(message.content);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [showThreadModal, setShowThreadModal] = useState(false);
 
   // Format timestamp
   const createdAt = new Date(message.createdAt);
@@ -58,9 +62,12 @@ export function MessageItem({ message, isOwn, isEditing }: MessageItemProps) {
   };
 
   const handleDelete = () => {
-    if (window.confirm('Are you sure you want to delete this message?')) {
-      deleteMessage(message.id);
-    }
+    setShowDeleteModal(true);
+  };
+
+  const handleConfirmDelete = () => {
+    deleteMessage(message.id);
+    setShowDeleteModal(false);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -74,10 +81,12 @@ export function MessageItem({ message, isOwn, isEditing }: MessageItemProps) {
 
   // Thread handlers (F011)
   const handleStartThread = () => {
-    const firstReply = window.prompt('Start a thread with your reply:');
-    if (firstReply?.trim()) {
-      createThread(message.id, message.channelId, firstReply.trim());
-    }
+    setShowThreadModal(true);
+  };
+
+  const handleConfirmStartThread = (content: string) => {
+    createThread(message.id, message.channelId, content);
+    setShowThreadModal(false);
   };
 
   const handleOpenThread = () => {
@@ -234,6 +243,25 @@ export function MessageItem({ message, isOwn, isEditing }: MessageItemProps) {
           </div>
         </div>
       )}
+
+      {/* Delete Confirmation Modal */}
+      <ConfirmationModal
+        isOpen={showDeleteModal}
+        title="Delete Message"
+        message="Are you sure you want to delete this message? This action cannot be undone."
+        confirmLabel="Delete"
+        cancelLabel="Cancel"
+        variant="danger"
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setShowDeleteModal(false)}
+      />
+
+      {/* Thread Start Modal */}
+      <ThreadStartModal
+        isOpen={showThreadModal}
+        onStart={handleConfirmStartThread}
+        onCancel={() => setShowThreadModal(false)}
+      />
     </div>
   );
 }

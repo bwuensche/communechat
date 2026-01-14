@@ -18,8 +18,10 @@ import { ProtectedRoute } from './components/ProtectedRoute';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { VerifyEmailPage } from './pages/VerifyEmailPage';
+import { SearchModal } from './components/SearchModal';
 import { useServerStore } from './stores/servers';
 import { useChannelStore } from './stores/channels';
+import { useSearchStore } from './stores/search';
 import { useAuthStore } from './stores/auth';
 import { parsePermissions, PERMISSIONS } from './stores/roles';
 import { useWebSocketStore, getAuthToken } from './stores/websocket';
@@ -41,7 +43,23 @@ function ServerView() {
   const { user } = useAuthStore();
   const { currentScreenSharer, connected: voiceConnected } = useVoiceStore();
   const { activeThreadId, closeThread } = useThreadsStore();
+  const { open: openSearch } = useSearchStore();
   const [screenShareDismissed, setScreenShareDismissed] = useState(false);
+
+  // Cmd+K to open search
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        e.preventDefault();
+        if (currentServer) {
+          openSearch(currentServer.id);
+        }
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [currentServer, openSearch]);
 
   // Reset dismissed state when screen sharer changes
   useEffect(() => {
@@ -109,6 +127,18 @@ function ServerView() {
           )}
         </div>
         <div className={styles.serverActions}>
+          <button
+            onClick={() => openSearch(currentServer.id)}
+            className={styles.actionButton}
+            title="Search messages (Ctrl+K)"
+            aria-label="Search messages"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="8" />
+              <path d="M21 21l-4.35-4.35" />
+            </svg>
+            Search
+          </button>
           <button
             onClick={() => setShowInviteModal(true)}
             className={styles.actionButton}
@@ -218,6 +248,8 @@ function ServerView() {
           setEditingChannel(null);
         }}
       />
+
+      <SearchModal />
     </div>
   );
 }

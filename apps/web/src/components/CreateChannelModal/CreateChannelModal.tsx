@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useChannelStore } from '../../stores/channels';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 import styles from './CreateChannelModal.module.css';
 
 interface CreateChannelModalProps {
@@ -24,6 +25,13 @@ export function CreateChannelModal({
 
   const { categories, createChannel, loading, error, clearError } =
     useChannelStore();
+
+  // Focus trap for accessibility
+  const focusTrapRef = useFocusTrap<HTMLDivElement>({
+    isActive: isOpen,
+    autoFocus: false, // Input has autoFocus
+    restoreFocus: true,
+  });
 
   useEffect(() => {
     if (defaultCategoryId) {
@@ -65,8 +73,15 @@ export function CreateChannelModal({
 
   return (
     <div className={styles.overlay} onClick={handleClose}>
-      <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
-        <h2 className={styles.title}>Create Channel</h2>
+      <div
+        ref={focusTrapRef}
+        className={styles.modal}
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="create-channel-title"
+      >
+        <h2 id="create-channel-title" className={styles.title}>Create Channel</h2>
         <p className={styles.subtitle}>
           Channels are where conversations happen.
         </p>
