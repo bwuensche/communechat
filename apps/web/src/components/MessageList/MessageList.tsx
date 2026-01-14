@@ -8,9 +8,10 @@ import styles from './MessageList.module.css';
 interface MessageListProps {
   channelId: string;
   currentUserId: string;
+  canManageMessages?: boolean; // F016: Permission to pin/unpin messages
 }
 
-export function MessageList({ channelId, currentUserId }: MessageListProps) {
+export function MessageList({ channelId, currentUserId, canManageMessages }: MessageListProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const topSentinelRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -127,6 +128,7 @@ export function MessageList({ channelId, currentUserId }: MessageListProps) {
           message={message}
           isOwn={message.author.id === currentUserId}
           isEditing={editingMessageId === message.id}
+          canManageMessages={canManageMessages}
         />
       ))}
 

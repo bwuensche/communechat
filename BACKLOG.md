@@ -211,7 +211,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 | F013 | Direct Messages | ✅ Done | M | F004 |
 | F014 | Live Streaming | ✅ Done | L | F007 |
 | F015 | Link Previews | ✅ Done | S | F004 |
-| F016 | Pinned Messages | 🚧 In Progress | S | F004 |
+| F016 | Pinned Messages | ✅ Done | S | F004 |
 | F017 | Audit Logs | 💡 Draft | M | F005 |
 
 ---

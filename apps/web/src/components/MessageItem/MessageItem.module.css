@@ -86,6 +86,48 @@
   font-style: italic;
 }
 
+/* Pin Badge (F016) */
+.pinBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-2);
+  font-size: var(--text-xs);
+  font-family: var(--font-body);
+  font-weight: var(--font-medium);
+  color: var(--color-primary-300);
+  background: var(--color-primary-950);
+  border: 1px solid var(--color-primary-800);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 0 8px rgba(28, 173, 179, 0.2);
+  animation: pinBadgeAppear 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes pinBadgeAppear {
+  from {
+    opacity: 0;
+    transform: scale(0.8) translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.pinBadge svg {
+  flex-shrink: 0;
+  animation: pinIconSpin 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes pinIconSpin {
+  from {
+    transform: rotate(-45deg) scale(0.5);
+  }
+  to {
+    transform: rotate(0deg) scale(1);
+  }
+}
+
 /* Content */
 .content {
   font-family: var(--font-body);
@@ -281,4 +323,22 @@
 /* Delete button danger color on hover */
 .actionButtons .actionButton:last-child:hover {
   color: var(--color-error-500);
+}
+
+/* Pin button with kinetic animation (F016) */
+.actionButton svg {
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.actionButton:hover svg {
+  transform: rotate(45deg);
+}
+
+.actionButton.pinned svg {
+  filter: drop-shadow(0 0 4px rgba(28, 173, 179, 0.4));
+}
+
+.actionButton.pinned:hover svg {
+  transform: rotate(-45deg);
+  color: var(--color-error-400);
 }

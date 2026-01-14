@@ -25,13 +25,15 @@ import { useSearchStore } from './stores/search';
 import { useAuthStore } from './stores/auth';
 import { parsePermissions, PERMISSIONS } from './stores/roles';
 import { useWebSocketStore, getAuthToken } from './stores/websocket';
-import { setupMessageHandlers } from './stores/messages';
+import { setupMessageHandlers, useMessagesStore } from './stores/messages';
 import { setupVoiceHandlers, useVoiceStore } from './stores/voice';
 import { setupThreadHandlers, useThreadsStore } from './stores/threads';
 import { setupDMHandlers, useDMStore } from './stores/dms';
 import { VoiceStatusBar } from './components/VoiceStatusBar';
 import { ScreenShareViewer } from './components/ScreenShareViewer';
 import { ThreadPanel } from './components/ThreadPanel';
+import { ChannelHeader } from './components/ChannelHeader/ChannelHeader';
+import { PinnedMessagesPanel } from './components/PinnedMessagesPanel/PinnedMessagesPanel';
 import { DMSidebar } from './components/DMSidebar';
 import { DMView } from './components/DMView';
 import { CreateDMModal } from './components/CreateDMModal';
@@ -43,6 +45,7 @@ function ServerView() {
   const { user } = useAuthStore();
   const { currentScreenSharer, connected: voiceConnected } = useVoiceStore();
   const { activeThreadId, closeThread } = useThreadsStore();
+  const { showPinnedPanel, togglePinnedPanel } = useMessagesStore();
   const { open: openSearch } = useSearchStore();
   const [screenShareDismissed, setScreenShareDismissed] = useState(false);
 
@@ -98,6 +101,22 @@ function ServerView() {
     );
   })();
 
+  // Check if user can manage messages (F016: Pin messages)
+  const canManageMessages = (() => {
+    if (!currentServerDetails) return false;
+    const roles = currentServerDetails.roles.filter((role) =>
+      currentServerDetails.member.roleIds.includes(role.id) || role.isDefault
+    );
+    let permissions = 0n;
+    for (const role of roles) {
+      permissions |= parsePermissions(role.permissions);
+    }
+    return (
+      (permissions & PERMISSIONS.ADMINISTRATOR) !== 0n ||
+      (permissions & PERMISSIONS.MANAGE_MESSAGES) !== 0n
+    );
+  })();
+
   const handleCreateChannel = (categoryId?: string) => {
     setCreateChannelCategoryId(categoryId);
     setShowCreateChannelModal(true);
@@ -107,6 +126,11 @@ function ServerView() {
     setEditingChannel(channel);
     setShowEditChannelModal(true);
   };
+
+  // Get pinned panel state (F016)
+  const pinnedPanelOpen = currentChannel
+    ? showPinnedPanel.get(currentChannel.id) || false
+    : false;
 
   if (!currentServer) {
     return (
@@ -177,18 +201,11 @@ function ServerView() {
           )}
           {currentChannel && user ? (
             <>
-              <div className={styles.channelHeader}>
-                <span className={styles.channelHash}>#</span>
-                <span className={styles.channelName}>{currentChannel.name}</span>
-                {currentChannel.topic && (
-                  <span className={styles.channelDescription}>
-                    {currentChannel.topic}
-                  </span>
-                )}
-              </div>
+              <ChannelHeader channel={currentChannel} />
               <MessageList
                 channelId={currentChannel.id}
                 currentUserId={user.id}
+                canManageMessages={canManageMessages}
               />
               <TypingIndicator
                 channelId={currentChannel.id}
@@ -209,6 +226,15 @@ function ServerView() {
 
         {/* Thread Panel (F011) */}
         {activeThreadId && <ThreadPanel onClose={closeThread} />}
+
+        {/* Pinned Messages Panel (F016) */}
+        {pinnedPanelOpen && currentChannel && (
+          <PinnedMessagesPanel
+            channelId={currentChannel.id}
+            canManageMessages={canManageMessages}
+            onClose={() => togglePinnedPanel(currentChannel.id)}
+          />
+        )}
       </div>
 
       <InviteModal

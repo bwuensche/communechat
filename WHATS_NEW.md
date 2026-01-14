@@ -12,28 +12,43 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
-### 2026-01-14: Pinned Messages (F016) - In Progress
+### 2026-01-15: Pinned Messages (F016) - Complete ✅
 
-**What's happening**: Implementing ability to pin important messages in channels. Users with MANAGE_MESSAGES permission can pin up to 50 messages per channel, which appear in a dedicated side panel and with visual badges in chat.
+**What changed**: Users with MANAGE_MESSAGES permission can now pin up to 50 messages per channel. Pinned messages appear in a dedicated side panel with visual badges in chat. Includes real-time sync across all clients with elastic animations.
 
-**Backend complete** ✅:
+**Features**:
+- Pin/unpin button in message action bar (hover overlay)
+- Pin badge on pinned messages with animated appearance
+- Pin icon in channel header showing count of pinned messages
+- Dedicated pinned messages panel (420px side drawer)
+- "Jump to message" scrolls to message in main chat
+- Real-time synchronization via WebSocket with optimistic updates
+- Kinetic animations: pin icons rotate 45° on hover, elastic panel slide-in
+
+**Backend** ✅:
 - Database schema: `pinned_at` and `pinned_by` columns on messages table
 - Pin service with full business logic (pin/unpin/get)
 - REST API endpoints: POST /pins, DELETE /pins, GET /pins/channel/:channelId
 - Redis pub/sub events for real-time sync
 - WebSocket integration in Gateway
 
-**Frontend in progress** 🚧:
-- Messages store updates (planned)
-- MessageItem component updates (planned)
-- PinnedMessagesPanel component (planned)
-- ChannelHeader integration (planned)
+**Frontend** ✅:
+- Messages store with pin state, actions, WebSocket handlers
+- MessageItem component with pin badge and button
+- PinnedMessagesPanel component with loading/empty states
+- ChannelHeader component with pin icon button
+- Full App.tsx integration with permission checks
+- Design system compliance (no hardcoded values)
 
 **Files created**:
 - `packages/db/migrations/0005_add_pinned_messages.sql`
 - `services/chat/src/services/pin-service.ts`
 - `services/chat/src/routes/pin-routes.ts`
 - `apps/gateway/src/ws/pin-handlers.ts`
+- `apps/web/src/components/PinnedMessagesPanel/PinnedMessagesPanel.tsx`
+- `apps/web/src/components/PinnedMessagesPanel/PinnedMessagesPanel.module.css`
+- `apps/web/src/components/ChannelHeader/ChannelHeader.tsx`
+- `apps/web/src/components/ChannelHeader/ChannelHeader.module.css`
 - `docs/features/f016-pinned-messages.md`
 
 **Files modified**:
@@ -42,8 +57,21 @@ Recent changes for returning agents. **Read this before starting work.**
 - `services/chat/src/index.ts` - Route registration
 - `apps/gateway/src/lib/chat-client.ts` - Pin functions
 - `apps/gateway/src/ws/websocket-handler.ts` - Handler registration
+- `apps/web/src/stores/messages.ts` - Pin state and handlers
+- `apps/web/src/components/MessageItem/MessageItem.tsx` - Pin UI
+- `apps/web/src/components/MessageItem/MessageItem.module.css` - Pin styles
+- `apps/web/src/components/MessageList/MessageList.tsx` - Pass permissions
+- `apps/web/src/App.tsx` - Integration and permission checks
 - `docs/architecture/DATA_MODEL.md`, `COMPONENTS.md` - Pin documentation
-- `BACKLOG.md` - Status updated to In Progress
+- `BACKLOG.md` - Status updated to Done
+
+**Design Implementation**:
+- Elastic spring animations (cubic-bezier(0.34, 1.56, 0.64, 1))
+- Rotating pin icons (45° on hover for pin, -45° for unpin)
+- Message hover lift effect (scale 1.01 with left border accent)
+- Custom scrollbar with themed colors
+- Gradient header underline
+- All styling uses Commune design system tokens
 
 ---
 

@@ -1,7 +1,7 @@
 // Messages store with optimistic updates (F004c)
 
 import { create } from 'zustand';
-import { useWebSocketStore, getAuthToken } from './websocket';
+import { useWebSocketStore } from './websocket';
 
 const API_BASE = '/api/v1';
 
@@ -56,10 +56,40 @@ export interface Message {
   attachments?: Attachment[];
   reactions?: ReactionSummary[]; // F012
   linkPreviews?: LinkPreview[]; // F015
+  // Pinned message fields (F016)
+  isPinned?: boolean;
+  pinnedAt?: string | null;
+  pinnedBy?: {
+    id: string;
+    username: string;
+    displayName: string;
+    avatarUrl: string | null;
+  };
   // Optimistic update fields
   nonce?: string;
   pending?: boolean;
   error?: string;
+}
+
+// Pinned message with author details (F016)
+export interface PinnedMessageWithAuthor {
+  id: string;
+  channelId: string;
+  content: string;
+  author: MessageAuthor;
+  createdAt: string;
+  editedAt: string | null;
+  isPinned: boolean;
+  pinnedAt: string;
+  pinnedBy: {
+    id: string;
+    username: string;
+    displayName: string;
+    avatarUrl: string | null;
+  };
+  attachments?: Attachment[];
+  reactions?: ReactionSummary[];
+  linkPreviews?: LinkPreview[];
 }
 
 // Typing user
@@ -84,6 +114,10 @@ interface MessagesState {
   typingUsers: Map<string, TypingUser[]>; // channelId -> users
   editingMessageId: string | null;
   uploadingFiles: UploadProgress[]; // F009: Track file uploads
+  // Pin state (F016)
+  pinnedMessages: Map<string, PinnedMessageWithAuthor[]>; // channelId -> pinned messages
+  pinnedMessagesLoading: Map<string, boolean>; // channelId -> loading
+  showPinnedPanel: Map<string, boolean>; // channelId -> panel visibility
 
   // Actions
   fetchMessages: (channelId: string, before?: string) => Promise<void>;
@@ -99,6 +133,12 @@ interface MessagesState {
   // Reaction actions (F012)
   addReaction: (messageId: string, channelId: string, emoji: string) => void;
   removeReaction: (messageId: string, channelId: string, emoji: string) => void;
+  // Pin actions (F016)
+  fetchPinnedMessages: (channelId: string) => Promise<void>;
+  pinMessage: (messageId: string, channelId: string) => void;
+  unpinMessage: (messageId: string, channelId: string) => void;
+  togglePinnedPanel: (channelId: string) => void;
+  jumpToMessage: (messageId: string, channelId: string) => void;
 
   // WebSocket event handlers
   handleMessageNew: (data: { message: Message; nonce?: string }) => void;
@@ -108,6 +148,9 @@ interface MessagesState {
   // Reaction event handlers (F012)
   handleReactionAdded: (data: { messageId: string; channelId: string; reaction: { emoji: string; userId: string; username: string } }) => void;
   handleReactionRemoved: (data: { messageId: string; channelId: string; emoji: string; userId: string }) => void;
+  // Pin event handlers (F016)
+  handleMessagePinned: (data: { messageId: string; channelId: string; pinnedBy: { id: string; username: string; displayName: string; avatarUrl: string | null }; pinnedAt: string; message: PinnedMessageWithAuthor }) => void;
+  handleMessageUnpinned: (data: { messageId: string; channelId: string }) => void;
 
   // Helpers
   getChannelMessages: (channelId: string) => Message[];
@@ -134,6 +177,10 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
   typingUsers: new Map(),
   editingMessageId: null,
   uploadingFiles: [],
+  // Pin state (F016)
+  pinnedMessages: new Map(),
+  pinnedMessagesLoading: new Map(),
+  showPinnedPanel: new Map(),
 
   fetchMessages: async (channelId: string, before?: string) => {
     // Set loading state
@@ -640,6 +687,210 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
     });
   },
 
+  // Pin actions (F016)
+  fetchPinnedMessages: async (channelId: string) => {
+    // Set loading state
+    set((state) => {
+      const pinnedMessagesLoading = new Map(state.pinnedMessagesLoading);
+      pinnedMessagesLoading.set(channelId, true);
+      return { pinnedMessagesLoading };
+    });
+
+    try {
+      const user = JSON.parse(localStorage.getItem('user') || '{}');
+      const response = await fetch(
+        `${API_BASE}/pins/channel/${channelId}?userId=${user.id}`,
+        { headers: getAuthHeaders() }
+      );
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        console.error('Fetch pinned messages error:', response.status, errorData);
+        throw new Error(errorData.message || 'Failed to fetch pinned messages');
+      }
+
+      const data = await response.json();
+
+      set((state) => {
+        const pinnedMessages = new Map(state.pinnedMessages);
+        pinnedMessages.set(channelId, data.value || []);
+
+        const pinnedMessagesLoading = new Map(state.pinnedMessagesLoading);
+        pinnedMessagesLoading.set(channelId, false);
+
+        return { pinnedMessages, pinnedMessagesLoading };
+      });
+    } catch (error) {
+      console.error('Failed to fetch pinned messages:', error);
+      set((state) => {
+        const pinnedMessagesLoading = new Map(state.pinnedMessagesLoading);
+        pinnedMessagesLoading.set(channelId, false);
+        return { pinnedMessagesLoading };
+      });
+    }
+  },
+
+  pinMessage: (messageId: string, channelId: string) => {
+    const user = JSON.parse(localStorage.getItem('user') || '{}');
+
+    // Optimistic update - mark message as pinned immediately
+    set((state) => {
+      const messages = new Map(state.messages);
+      const channelMessages = [...(messages.get(channelId) || [])];
+
+      const idx = channelMessages.findIndex((m) => m.id === messageId);
+      if (idx !== -1) {
+        const message = channelMessages[idx];
+        channelMessages[idx] = {
+          ...message,
+          isPinned: true,
+          pinnedAt: new Date().toISOString(),
+          pinnedBy: {
+            id: user.id,
+            username: user.username,
+            displayName: user.displayName || user.username,
+            avatarUrl: user.avatarUrl || null,
+          },
+        };
+        messages.set(channelId, channelMessages);
+      }
+
+      return { messages };
+    });
+
+    // Send via WebSocket
+    const { send } = useWebSocketStore.getState();
+    send({
+      type: 'message:pin',
+      messageId,
+    });
+  },
+
+  unpinMessage: (messageId: string, channelId: string) => {
+    // Optimistic update - unpin message immediately
+    set((state) => {
+      const messages = new Map(state.messages);
+      const channelMessages = [...(messages.get(channelId) || [])];
+
+      const idx = channelMessages.findIndex((m) => m.id === messageId);
+      if (idx !== -1) {
+        const message = channelMessages[idx];
+        channelMessages[idx] = {
+          ...message,
+          isPinned: false,
+          pinnedAt: null,
+          pinnedBy: undefined,
+        };
+        messages.set(channelId, channelMessages);
+      }
+
+      // Remove from pinned messages cache
+      const pinnedMessages = new Map(state.pinnedMessages);
+      const pins = (pinnedMessages.get(channelId) || []).filter((m) => m.id !== messageId);
+      pinnedMessages.set(channelId, pins);
+
+      return { messages, pinnedMessages };
+    });
+
+    // Send via WebSocket
+    const { send } = useWebSocketStore.getState();
+    send({
+      type: 'message:unpin',
+      messageId,
+    });
+  },
+
+  togglePinnedPanel: (channelId: string) => {
+    set((state) => {
+      const showPinnedPanel = new Map(state.showPinnedPanel);
+      const isCurrentlyOpen = showPinnedPanel.get(channelId) || false;
+      showPinnedPanel.set(channelId, !isCurrentlyOpen);
+
+      return { showPinnedPanel };
+    });
+
+    // If opening for first time, fetch pinned messages
+    const isNowOpen = get().showPinnedPanel.get(channelId);
+    const hasPins = get().pinnedMessages.has(channelId);
+    if (isNowOpen && !hasPins) {
+      get().fetchPinnedMessages(channelId);
+    }
+  },
+
+  jumpToMessage: (messageId: string, _channelId: string) => {
+    // Find message element by data attribute
+    const messageElement = document.querySelector(`[data-message-id="${messageId}"]`);
+
+    if (messageElement) {
+      // Scroll into view with smooth behavior
+      messageElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+      // Add temporary highlight class (if you add CSS for this)
+      messageElement.classList.add('message-highlight');
+      setTimeout(() => {
+        messageElement.classList.remove('message-highlight');
+      }, 2000);
+    } else {
+      console.warn('Message not found in viewport:', messageId);
+      // TODO: Could show a toast "Message not visible - load more history"
+    }
+  },
+
+  // Pin event handlers (F016)
+  handleMessagePinned: (data: { messageId: string; channelId: string; pinnedBy: { id: string; username: string; displayName: string; avatarUrl: string | null }; pinnedAt: string; message: PinnedMessageWithAuthor }) => {
+    const { messageId, channelId, pinnedBy, pinnedAt, message } = data;
+
+    set((state) => {
+      // Update message in main messages array
+      const messages = new Map(state.messages);
+      const channelMessages = [...(messages.get(channelId) || [])];
+      const idx = channelMessages.findIndex((m) => m.id === messageId);
+      if (idx !== -1) {
+        channelMessages[idx] = {
+          ...channelMessages[idx],
+          isPinned: true,
+          pinnedAt,
+          pinnedBy,
+        };
+        messages.set(channelId, channelMessages);
+      }
+
+      // Add to pinned messages cache (prepend - newest first)
+      const pinnedMessages = new Map(state.pinnedMessages);
+      const pins = [message, ...(pinnedMessages.get(channelId) || [])];
+      pinnedMessages.set(channelId, pins);
+
+      return { messages, pinnedMessages };
+    });
+  },
+
+  handleMessageUnpinned: (data: { messageId: string; channelId: string }) => {
+    const { messageId, channelId } = data;
+
+    set((state) => {
+      // Update message in main messages array
+      const messages = new Map(state.messages);
+      const channelMessages = [...(messages.get(channelId) || [])];
+      const idx = channelMessages.findIndex((m) => m.id === messageId);
+      if (idx !== -1) {
+        channelMessages[idx] = {
+          ...channelMessages[idx],
+          isPinned: false,
+          pinnedAt: null,
+          pinnedBy: undefined,
+        };
+        messages.set(channelId, channelMessages);
+      }
+
+      // Remove from pinned messages cache
+      const pinnedMessages = new Map(state.pinnedMessages);
+      const pins = (pinnedMessages.get(channelId) || []).filter((m) => m.id !== messageId);
+      pinnedMessages.set(channelId, pins);
+
+      return { messages, pinnedMessages };
+    });
+  },
+
   getChannelMessages: (channelId: string) => {
     return get().messages.get(channelId) || [];
   },
@@ -663,6 +914,8 @@ export function setupMessageHandlers(): () => void {
     handleTypingUpdate,
     handleReactionAdded,
     handleReactionRemoved,
+    handleMessagePinned,
+    handleMessageUnpinned,
   } = useMessagesStore.getState();
 
   // Wrap handlers to handle unknown type from WebSocket store
@@ -679,6 +932,11 @@ export function setupMessageHandlers(): () => void {
     handleReactionAdded(data as { messageId: string; channelId: string; reaction: { emoji: string; userId: string; username: string } });
   const onReactionRemoved = (data: unknown) =>
     handleReactionRemoved(data as { messageId: string; channelId: string; emoji: string; userId: string });
+  // Pin handlers (F016)
+  const onMessagePinned = (data: unknown) =>
+    handleMessagePinned(data as { messageId: string; channelId: string; pinnedBy: { id: string; username: string; displayName: string; avatarUrl: string | null }; pinnedAt: string; message: PinnedMessageWithAuthor });
+  const onMessageUnpinned = (data: unknown) =>
+    handleMessageUnpinned(data as { messageId: string; channelId: string });
 
   addHandler('message:new', onMessageNew);
   addHandler('message:updated', onMessageUpdated);
@@ -686,6 +944,8 @@ export function setupMessageHandlers(): () => void {
   addHandler('typing:update', onTypingUpdate);
   addHandler('reaction:added', onReactionAdded);
   addHandler('reaction:removed', onReactionRemoved);
+  addHandler('message:pinned', onMessagePinned);
+  addHandler('message:unpinned', onMessageUnpinned);
 
   // Return cleanup function
   return () => {
@@ -695,5 +955,7 @@ export function setupMessageHandlers(): () => void {
     removeHandler('typing:update', onTypingUpdate);
     removeHandler('reaction:added', onReactionAdded);
     removeHandler('reaction:removed', onReactionRemoved);
+    removeHandler('message:pinned', onMessagePinned);
+    removeHandler('message:unpinned', onMessageUnpinned);
   };
 }

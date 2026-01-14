@@ -17,10 +17,11 @@ interface MessageItemProps {
   message: Message;
   isOwn: boolean;
   isEditing: boolean;
+  canManageMessages?: boolean; // F016: Permission to pin/unpin
 }
 
-export function MessageItem({ message, isOwn, isEditing }: MessageItemProps) {
-  const { editMessage, deleteMessage, setEditingMessage, addReaction, removeReaction } = useMessagesStore();
+export function MessageItem({ message, isOwn, isEditing, canManageMessages }: MessageItemProps) {
+  const { editMessage, deleteMessage, setEditingMessage, addReaction, removeReaction, pinMessage, unpinMessage } = useMessagesStore();
   const { openThread, createThread, getThreadSummary } = useThreadsStore();
   const isDeleted = message.content === '[deleted]';
   const threadSummary = getThreadSummary(message.id);
@@ -126,6 +127,18 @@ export function MessageItem({ message, isOwn, isEditing }: MessageItemProps) {
             <span className={styles.edited}>(edited)</span>
           )}
           {message.pending && <span className={styles.sending}>sending...</span>}
+          {/* Pin Badge (F016) */}
+          {message.isPinned && message.pinnedBy && (
+            <span
+              className={styles.pinBadge}
+              title={`Pinned by ${message.pinnedBy.displayName || message.pinnedBy.username}`}
+            >
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M16 12V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z"/>
+              </svg>
+              Pinned
+            </span>
+          )}
         </div>
 
         {/* Content */}
@@ -213,6 +226,30 @@ export function MessageItem({ message, isOwn, isEditing }: MessageItemProps) {
               >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
                   <path d="M4 4h16v12H5.17L4 17.17V4m0-2c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2H4z" />
+                </svg>
+              </button>
+            )}
+            {/* Pin/Unpin (F016) - only for users with MANAGE_MESSAGES permission */}
+            {canManageMessages && (
+              <button
+                className={`${styles.actionButton} ${message.isPinned ? styles.pinned : ''}`}
+                onClick={() => {
+                  if (message.isPinned) {
+                    unpinMessage(message.id, message.channelId);
+                  } else {
+                    pinMessage(message.id, message.channelId);
+                  }
+                }}
+                title={message.isPinned ? 'Unpin message' : 'Pin message'}
+                type="button"
+              >
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill={message.isPinned ? 'var(--color-primary-500)' : 'currentColor'}
+                >
+                  <path d="M16 12V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z"/>
                 </svg>
               </button>
             )}

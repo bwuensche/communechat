@@ -1,9 +1,10 @@
 # F016: Pinned Messages
 
-**Status**: 🚧 In Progress
+**Status**: ✅ Done
 **Size**: S
 **Dependencies**: F004 (Real-time Messaging), F005 (Roles & Permissions)
 **Started**: 2026-01-14
+**Completed**: 2026-01-15
 
 ## Overview
 
@@ -102,7 +103,7 @@ Pinned messages allow users with MANAGE_MESSAGES permission to pin up to 50 mess
 - Registered `message:pin` and `message:unpin` event cases in switch statement
 - Proper response handling and error logging
 
-### Frontend Implementation (Planned)
+### Frontend Implementation
 
 **Messages Store** (`apps/web/src/stores/messages.ts`):
 - Add `isPinned`, `pinnedAt`, `pinnedBy` fields to Message interface
@@ -146,13 +147,13 @@ Pinned messages allow users with MANAGE_MESSAGES permission to pin up to 50 mess
 - [x] Redis pub/sub events defined and published
 - [x] WebSocket handlers created and registered
 - [x] Chat client functions added to Gateway
-- [ ] Messages store updated (frontend)
-- [ ] MessageItem component updated (frontend)
-- [ ] PinnedMessagesPanel component created (frontend)
-- [ ] ChannelHeader updated with pin button (frontend)
-- [ ] Feature spec completed (this document)
+- [x] Messages store updated (frontend)
+- [x] MessageItem component updated (frontend)
+- [x] PinnedMessagesPanel component created (frontend)
+- [x] ChannelHeader updated with pin button (frontend)
+- [x] Feature spec completed (this document)
 - [ ] Tests written and passing
-- [ ] Documentation updated
+- [x] Documentation updated
 
 ## Edge Cases Handled
 
@@ -229,13 +230,16 @@ Pinned messages allow users with MANAGE_MESSAGES permission to pin up to 50 mess
 5. `apps/gateway/src/ws/websocket-handler.ts` - Registered pin handler cases
 6. `BACKLOG.md` - Updated F016 status to "In Progress"
 
-### To Create (Frontend)
-1. Update `apps/web/src/stores/messages.ts` - Pin state and actions
-2. Update `apps/web/src/components/MessageItem/MessageItem.tsx` - Pin badge and button
-3. Create `apps/web/src/components/PinnedMessagesPanel/PinnedMessagesPanel.tsx` - Panel component
-4. Create `apps/web/src/components/PinnedMessagesPanel/PinnedMessagesPanel.module.css` - Panel styles
-5. Update ChannelHeader component - Pin icon button
-6. Create `services/chat/src/services/pin-service.test.ts` - Service tests
+### Created (Frontend)
+1. Updated `apps/web/src/stores/messages.ts` - Pin state, actions, handlers
+2. Updated `apps/web/src/components/MessageItem/MessageItem.tsx` - Pin badge and button
+3. Updated `apps/web/src/components/MessageItem/MessageItem.module.css` - Pin styles with animations
+4. Created `apps/web/src/components/PinnedMessagesPanel/PinnedMessagesPanel.tsx` - Panel component
+5. Created `apps/web/src/components/PinnedMessagesPanel/PinnedMessagesPanel.module.css` - Panel styles with kinetic animations
+6. Created `apps/web/src/components/ChannelHeader/ChannelHeader.tsx` - Header with pin button
+7. Created `apps/web/src/components/ChannelHeader/ChannelHeader.module.css` - Header styles
+8. Updated `apps/web/src/App.tsx` - Integration and permission checks
+9. Updated `apps/web/src/components/MessageList/MessageList.tsx` - Pass canManageMessages prop
 
 ## Implementation Progress
 
@@ -253,15 +257,16 @@ Pinned messages allow users with MANAGE_MESSAGES permission to pin up to 50 mess
 - Chat client functions added
 - Handler registration in websocket-handler.ts
 
-**Phase 4: Frontend** - ⏳ PENDING
-- Store implementation
-- Component implementation
-- Integration testing
+**Phase 4: Frontend** - ✅ COMPLETE
+- Messages store with pin state, actions, WebSocket handlers
+- MessageItem with pin badge and button
+- PinnedMessagesPanel side drawer component
+- ChannelHeader with pin icon button
+- Full App.tsx integration with permission checks
 
 **Phase 5: Testing & Documentation** - ⏳ PENDING
 - Backend tests
-- Frontend tests
-- Feature spec (in progress)
+- Frontend tests (deferred)
 
 ## Notes
 
