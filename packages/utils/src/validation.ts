@@ -402,5 +402,34 @@ export type UpdateDMGroupNameInput = z.infer<typeof updateDMGroupNameSchema>;
 export type AddDMParticipantInput = z.infer<typeof addDMParticipantSchema>;
 export type UserSearchQueryInput = z.infer<typeof userSearchQuerySchema>;
 
+// Stream schemas (F014)
+export const streamQualitySchema = z.enum(['720p30', '1080p30', '1080p60']);
+
+export const startStreamSchema = z.object({
+  title: z
+    .string()
+    .max(100, 'Stream title must be at most 100 characters')
+    .trim()
+    .optional(),
+  quality: streamQualitySchema.optional().default('1080p30'),
+});
+
+export const streamChatSchema = z.object({
+  content: z
+    .string()
+    .min(1, 'Message cannot be empty')
+    .max(500, 'Message must be at most 500 characters'),
+});
+
+export const getStreamChatQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+});
+
+// Stream type exports
+export type StreamQualityInput = z.infer<typeof streamQualitySchema>;
+export type StartStreamInput = z.infer<typeof startStreamSchema>;
+export type StreamChatInput = z.infer<typeof streamChatSchema>;
+export type GetStreamChatQueryInput = z.infer<typeof getStreamChatQuerySchema>;
+
 // Re-export zod for consumers
 export { z };

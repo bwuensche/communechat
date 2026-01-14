@@ -1,7 +1,10 @@
-// Voice controls component (F006 + F007)
+// Voice controls component (F006 + F007 + F014)
 
+import { useState } from 'react';
 import { useVoiceStore } from '../../stores/voice';
+import { useStreamStore } from '../../stores/stream';
 import { useAuthStore } from '../../stores/auth';
+import { GoLiveModal } from '../GoLiveModal';
 import styles from './VoiceControls.module.css';
 
 export function VoiceControls() {
@@ -19,7 +22,9 @@ export function VoiceControls() {
     stopScreenShare,
   } = useVoiceStore();
 
+  const { isStreaming, currentStream, endStream } = useStreamStore();
   const { user } = useAuthStore();
+  const [showGoLiveModal, setShowGoLiveModal] = useState(false);
 
   if (!connected || !currentChannelId) {
     return null;
@@ -28,11 +33,26 @@ export function VoiceControls() {
   // Someone else is sharing (not us)
   const someoneElseSharing = currentScreenSharer && currentScreenSharer !== user?.id;
 
+  // Someone else is streaming (not us)
+  const someoneElseStreaming =
+    currentStream && currentStream.streamerId !== user?.id;
+
+  // Can't use screen share and Go Live at the same time
+  const canGoLive = !isScreenSharing && !someoneElseStreaming && !someoneElseSharing;
+
   const handleScreenShareToggle = () => {
     if (isScreenSharing) {
       stopScreenShare();
     } else {
       startScreenShare();
+    }
+  };
+
+  const handleGoLiveClick = () => {
+    if (isStreaming) {
+      endStream();
+    } else {
+      setShowGoLiveModal(true);
     }
   };
 
@@ -75,17 +95,39 @@ export function VoiceControls() {
       <button
         className={`${styles.button} ${isScreenSharing ? styles.screenActive : ''} ${someoneElseSharing ? styles.disabled : ''}`}
         onClick={handleScreenShareToggle}
-        disabled={!!someoneElseSharing}
+        disabled={!!someoneElseSharing || isStreaming}
         title={
           isScreenSharing
             ? 'Stop sharing'
             : someoneElseSharing
             ? 'Someone else is sharing'
+            : isStreaming
+            ? 'Cannot share while streaming'
             : 'Share your screen'
         }
       >
         <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
           <path d="M20 18c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2H0v2h24v-2h-4zM4 6h16v10H4V6z" />
+        </svg>
+      </button>
+
+      {/* Go Live button (F014) */}
+      <button
+        className={`${styles.button} ${isStreaming ? styles.goLiveActive : styles.goLive} ${!canGoLive && !isStreaming ? styles.disabled : ''}`}
+        onClick={handleGoLiveClick}
+        disabled={!canGoLive && !isStreaming}
+        title={
+          isStreaming
+            ? 'Stop streaming'
+            : someoneElseStreaming
+            ? 'Someone else is streaming'
+            : isScreenSharing
+            ? 'Cannot stream while screen sharing'
+            : 'Go Live'
+        }
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M21 6h-7.59l3.29-3.29L16 2l-4 4-4-4-.71.71L10.59 6H3a2 2 0 00-2 2v12c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm0 14H3V8h18v12zM9 10v8l7-4z" />
         </svg>
       </button>
 
@@ -98,6 +140,14 @@ export function VoiceControls() {
           <path d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08c-.18-.17-.29-.42-.29-.7 0-.28.11-.53.29-.71C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28-.79-.74-1.69-1.36-2.67-1.85-.33-.16-.56-.5-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z" />
         </svg>
       </button>
+
+      {/* Go Live Modal (F014) */}
+      {showGoLiveModal && (
+        <GoLiveModal
+          channelId={currentChannelId}
+          onClose={() => setShowGoLiveModal(false)}
+        />
+      )}
     </div>
   );
 }

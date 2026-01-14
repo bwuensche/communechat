@@ -75,6 +75,18 @@ import {
   type DMReactionRemovePayload,
 } from './dm-handlers';
 import { removeUserFromAllDMTyping } from './dm-typing-service';
+import {
+  handleStreamStart,
+  handleStreamEnd,
+  handleStreamJoin,
+  handleStreamLeave,
+  handleStreamChat,
+  type StreamStartPayload,
+  type StreamEndPayload,
+  type StreamJoinPayload,
+  type StreamLeavePayload,
+  type StreamChatPayload,
+} from './stream-handlers';
 import { validateWSMessage } from './ws-validation';
 
 // Maximum message size to prevent memory exhaustion
@@ -328,6 +340,32 @@ export const websocketHandler = {
 
         case 'dm:reaction:remove':
           response = await handleDMReactionRemove(userId, data as DMReactionRemovePayload);
+          ws.send(JSON.stringify(response));
+          break;
+
+        // Stream events (F014)
+        case 'stream:start':
+          response = await handleStreamStart(userId, data as StreamStartPayload);
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'stream:end':
+          response = await handleStreamEnd(userId, data as StreamEndPayload);
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'stream:join':
+          response = await handleStreamJoin(userId, data as StreamJoinPayload);
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'stream:leave':
+          response = await handleStreamLeave(userId, data as StreamLeavePayload);
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'stream:chat':
+          response = await handleStreamChat(userId, data as StreamChatPayload);
           ws.send(JSON.stringify(response));
           break;
 

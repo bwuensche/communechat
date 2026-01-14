@@ -13,6 +13,7 @@ use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 mod livekit;
 mod screen;
+mod stream;
 mod voice;
 
 use livekit::{LiveKitConfig, TokenGenerator};
@@ -81,6 +82,32 @@ async fn main() {
         .route(
             "/rooms/:channel_id/screen/status",
             get(screen::status_handler),
+        )
+        // Live streaming routes (F014)
+        .route(
+            "/rooms/:channel_id/stream/start",
+            post(stream::start_handler),
+        )
+        .route(
+            "/rooms/:channel_id/stream/end",
+            post(stream::end_handler),
+        )
+        .route("/rooms/:channel_id/stream", get(stream::get_handler))
+        .route(
+            "/rooms/:channel_id/stream/viewers",
+            get(stream::viewers_handler),
+        )
+        .route(
+            "/rooms/:channel_id/stream/join",
+            post(stream::join_handler),
+        )
+        .route(
+            "/rooms/:channel_id/stream/leave",
+            post(stream::leave_handler),
+        )
+        .route(
+            "/rooms/:channel_id/stream/chat",
+            post(stream::chat_handler).get(stream::chat_history_handler),
         )
         // Apply state and middleware
         .with_state(state)

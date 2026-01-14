@@ -9,6 +9,10 @@ import type {
   DMConversationPreview,
   DMConversationWithParticipants,
   DMMessageWithAuthor,
+  LiveStream,
+  StreamViewer,
+  StreamChatMessage,
+  StreamQuality,
 } from '../entities';
 
 // Client → Server events
@@ -29,6 +33,12 @@ export interface ClientToServerEvents {
   'dm:typing': DMTypingPayload;
   'dm:reaction:add': DMReactionPayload;
   'dm:reaction:remove': DMReactionPayload;
+  // Stream events (F014)
+  'stream:start': StreamStartPayload;
+  'stream:end': StreamEndPayload;
+  'stream:join': StreamJoinPayload;
+  'stream:leave': StreamLeavePayload;
+  'stream:chat': StreamChatPayload;
 }
 
 export interface MessageSendPayload {
@@ -82,6 +92,12 @@ export interface ServerToClientEvents {
   'dm:reaction:added': DMReactionAddedEvent;
   'dm:reaction:removed': DMReactionRemovedEvent;
   'dm:conversation:new': DMConversationNewEvent;
+  // Stream events (F014)
+  'stream:started': StreamStartedEvent;
+  'stream:ended': StreamEndedEvent;
+  'stream:viewer_joined': StreamViewerJoinedEvent;
+  'stream:viewer_left': StreamViewerLeftEvent;
+  'stream:chat': StreamChatEvent;
 }
 
 export interface MessageNewEvent extends Message {
@@ -297,3 +313,85 @@ export type RedisDMEvent =
   | { type: 'dm:reaction:added'; conversationId: string; messageId: string; emoji: string; userId: string; username: string }
   | { type: 'dm:reaction:removed'; conversationId: string; messageId: string; emoji: string; userId: string }
   | { type: 'dm:conversation:new'; conversation: DMConversationPreview; participantIds: string[] };
+
+// =============================================================================
+// F014: Live Streaming Events
+// =============================================================================
+
+// Client → Server stream payloads
+export interface StreamStartPayload {
+  channelId: string;
+  title?: string;
+  quality?: StreamQuality;
+}
+
+export interface StreamEndPayload {
+  channelId: string;
+}
+
+export interface StreamJoinPayload {
+  channelId: string;
+}
+
+export interface StreamLeavePayload {
+  channelId: string;
+}
+
+export interface StreamChatPayload {
+  channelId: string;
+  content: string;
+}
+
+// Server → Client stream events
+export interface StreamStartedEvent {
+  type: 'stream:started';
+  serverId: string;
+  channelId: string;
+  stream: LiveStream;
+}
+
+export interface StreamEndedEvent {
+  type: 'stream:ended';
+  serverId: string;
+  channelId: string;
+  streamerId: string;
+}
+
+export interface StreamViewerJoinedEvent {
+  type: 'stream:viewer_joined';
+  serverId: string;
+  channelId: string;
+  viewer: StreamViewer;
+  viewerCount: number;
+}
+
+export interface StreamViewerLeftEvent {
+  type: 'stream:viewer_left';
+  serverId: string;
+  channelId: string;
+  userId: string;
+  viewerCount: number;
+}
+
+export interface StreamChatEvent {
+  type: 'stream:chat';
+  serverId: string;
+  channelId: string;
+  message: StreamChatMessage;
+}
+
+// Combined stream event type
+export type StreamEvent =
+  | StreamStartedEvent
+  | StreamEndedEvent
+  | StreamViewerJoinedEvent
+  | StreamViewerLeftEvent
+  | StreamChatEvent;
+
+// Redis pub/sub events for streams
+export type RedisStreamEvent =
+  | { type: 'stream:started'; serverId: string; channelId: string; stream: LiveStream }
+  | { type: 'stream:ended'; serverId: string; channelId: string; streamerId: string }
+  | { type: 'stream:viewer_joined'; serverId: string; channelId: string; viewer: StreamViewer; viewerCount: number }
+  | { type: 'stream:viewer_left'; serverId: string; channelId: string; userId: string; viewerCount: number }
+  | { type: 'stream:chat'; serverId: string; channelId: string; message: StreamChatMessage };

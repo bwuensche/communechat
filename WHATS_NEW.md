@@ -12,6 +12,46 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-14: Live Streaming (F014)
+
+**What changed**: Discord-style "Go Live" streaming for voice channels. Users can broadcast their screen to voice channel participants with viewer tracking, quality selection, and a dedicated stream chat overlay.
+
+**Impact**:
+
+1. **Go Live Button** - New "Go Live" button in VoiceControls when in a voice channel
+2. **Stream Settings Modal** - Title input and quality selection (720p30, 1080p30, 1080p60)
+3. **Theater Mode Viewer** - Full-screen stream view with stream info bar
+4. **Viewer List** - Shows streamer and all viewers with real-time count (max 25)
+5. **Stream Chat** - Dedicated ephemeral chat overlay (200 message buffer)
+6. **Auto-Cleanup** - Stream ends when streamer leaves, viewers removed on leave
+
+**Technical Details**:
+- Streams are mutually exclusive with screen share (both use same LiveKit track)
+- Stream state stored in Redis (ephemeral, no database tables)
+- Only one stream allowed per voice channel at a time
+- Requires SPEAK permission to start streaming
+
+**Files created**:
+- `services/media/src/stream/mod.rs` - Rust stream state management
+- `apps/gateway/src/services/stream-service.ts` - Business logic
+- `apps/gateway/src/routes/stream-routes.ts` - REST endpoints
+- `apps/gateway/src/ws/stream-handlers.ts` - WebSocket handlers
+- `apps/web/src/stores/stream.ts` - Zustand store
+- `apps/web/src/components/GoLiveModal/` - Stream start modal
+- `apps/web/src/components/StreamViewer/` - Theater mode
+- `apps/web/src/components/StreamChat/` - Chat overlay
+- `apps/web/src/components/ViewerList/` - Viewer sidebar
+
+**Files modified**:
+- `apps/gateway/src/index.ts`, `pubsub.ts`, `ws-validation.ts`, `websocket-handler.ts`
+- `apps/web/src/components/VoiceControls/` - Added Go Live button
+- `packages/types/src/entities/index.ts`, `events/index.ts` - Stream types
+- `packages/utils/src/validation.ts` - Stream schemas
+
+**Docs**: See `docs/features/f014-live-streaming.md` for full specification.
+
+---
+
 ### 2026-01-14: Emoji Support in Chat Messages
 
 **What changed**: Users can now insert emojis directly in chat messages using emoji picker, colon shortcodes (`:smile:` → 😊), and auto-suggest popup.

@@ -209,7 +209,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 | F011 | Threads & Replies | ✅ Done | M | F004 |
 | F012 | Reactions & Emoji | ✅ Done | S | F004 |
 | F013 | Direct Messages | ✅ Done | M | F004 |
-| F014 | Live Streaming | 💡 Draft | L | F007 |
+| F014 | Live Streaming | ✅ Done | L | F007 |
 | F015 | Link Previews | ✅ Done | S | F004 |
 | F016 | Pinned Messages | 💡 Draft | S | F004 |
 | F017 | Audit Logs | 💡 Draft | M | F005 |

@@ -6,6 +6,8 @@ import { z } from '@commune/utils';
 // Maximum message content length (matches REST API)
 const MAX_MESSAGE_LENGTH = 2000;
 const MAX_EMOJI_LENGTH = 64;
+const MAX_STREAM_TITLE_LENGTH = 100;
+const MAX_STREAM_CHAT_LENGTH = 500;
 
 // Base message schema - all messages have a type
 const baseMessageSchema = z.object({
@@ -152,6 +154,35 @@ export const dmReactionRemoveSchema = z.object({
   emoji: z.string().min(1).max(MAX_EMOJI_LENGTH),
 });
 
+// Stream event schemas (F014)
+export const streamStartSchema = z.object({
+  type: z.literal('stream:start'),
+  channelId: z.string().uuid(),
+  title: z.string().max(MAX_STREAM_TITLE_LENGTH).optional(),
+  quality: z.enum(['720p30', '1080p30', '1080p60']).optional(),
+});
+
+export const streamEndSchema = z.object({
+  type: z.literal('stream:end'),
+  channelId: z.string().uuid(),
+});
+
+export const streamJoinSchema = z.object({
+  type: z.literal('stream:join'),
+  channelId: z.string().uuid(),
+});
+
+export const streamLeaveSchema = z.object({
+  type: z.literal('stream:leave'),
+  channelId: z.string().uuid(),
+});
+
+export const streamChatWsSchema = z.object({
+  type: z.literal('stream:chat'),
+  channelId: z.string().uuid(),
+  content: z.string().min(1).max(MAX_STREAM_CHAT_LENGTH),
+});
+
 // Ping (heartbeat)
 export const pingSchema = z.object({
   type: z.literal('ping'),
@@ -182,6 +213,11 @@ export const wsMessageSchema = z.discriminatedUnion('type', [
   dmTypingSchema,
   dmReactionAddSchema,
   dmReactionRemoveSchema,
+  streamStartSchema,
+  streamEndSchema,
+  streamJoinSchema,
+  streamLeaveSchema,
+  streamChatWsSchema,
   pingSchema,
 ]);
 
