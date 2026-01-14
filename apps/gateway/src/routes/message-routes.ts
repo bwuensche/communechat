@@ -36,6 +36,8 @@ messageRoutes.get(
           ? 403
           : code === 'CHANNEL_NOT_FOUND'
           ? 404
+          : code === 'SERVICE_UNAVAILABLE'
+          ? 503
           : 400;
       return c.json({ code, message }, status);
     }

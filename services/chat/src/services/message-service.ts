@@ -328,9 +328,10 @@ export async function getMessages(
     };
   } catch (error) {
     console.error('Failed to get messages:', error);
+    const errorMessage = error instanceof Error ? error.message : 'Failed to fetch messages';
     return {
       ok: false,
-      error: { code: 'INVALID_INPUT', message: 'Failed to fetch messages' },
+      error: { code: 'INVALID_INPUT', message: errorMessage },
     };
   }
 }

@@ -153,7 +153,9 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
       );
 
       if (!response.ok) {
-        throw new Error('Failed to fetch messages');
+        const errorData = await response.json().catch(() => ({}));
+        console.error('Fetch messages error:', response.status, errorData);
+        throw new Error(errorData.message || 'Failed to fetch messages');
       }
 
       const data = await response.json();
