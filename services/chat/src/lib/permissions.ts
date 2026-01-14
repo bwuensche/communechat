@@ -4,6 +4,17 @@
 import { db, members, memberRoles, roles, channelPermissionOverrides, channels } from '@commune/db';
 import { eq, and, desc, sql, inArray } from 'drizzle-orm';
 import { Permissions } from '@commune/types';
+import {
+  computePermissions,
+  hasPermission,
+  hasAnyPermission,
+  hasAllPermissions,
+  getHighestRolePosition,
+  canManageRole,
+  type PermissionError,
+  type PermissionResult,
+  type UserPermissions,
+} from '@commune/permissions';
 
 // Re-export pure utilities and types from shared package
 export {
@@ -13,9 +24,9 @@ export {
   hasAllPermissions,
   getHighestRolePosition,
   canManageRole,
-} from '@commune/permissions';
+};
 
-export type { PermissionError, PermissionResult, UserPermissions } from '@commune/permissions';
+export type { PermissionError, PermissionResult, UserPermissions };
 
 /**
  * Check if user is a member of a server
