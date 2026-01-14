@@ -1,7 +1,10 @@
+// DM message display component (F013, F015)
+
 import { useState, useMemo } from 'react';
 import type { DMMessageWithAuthor } from '@commune/types';
 import { useDMStore } from '../../stores/dms';
 import { ReactionBar } from '../ReactionBar';
+import { LinkPreviews } from '../LinkPreviewCard';
 import styles from './DMMessageItem.module.css';
 
 interface DMMessageItemProps {
@@ -112,6 +115,11 @@ export function DMMessageItem({ message, isOwn, conversationId }: DMMessageItemP
           <div className={`${styles.body} ${isDeleted ? styles.deleted : ''}`}>
             {message.content}
           </div>
+        )}
+
+        {/* Link Previews (F015) */}
+        {!isDeleted && message.linkPreviews && message.linkPreviews.length > 0 && (
+          <LinkPreviews previews={message.linkPreviews} />
         )}
 
         {!isDeleted && message.reactions && message.reactions.length > 0 && (

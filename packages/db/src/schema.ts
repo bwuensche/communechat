@@ -13,7 +13,9 @@ import {
   primaryKey,
   foreignKey,
   uniqueIndex,
+  jsonb,
 } from 'drizzle-orm/pg-core';
+import type { LinkPreview } from '@commune/types';
 import { sql } from 'drizzle-orm';
 
 // Users table
@@ -250,6 +252,7 @@ export const messages = pgTable(
       .references(() => users.id),
     content: text('content').notNull(),
     threadId: uuid('thread_id'), // F011: null for channel messages, set for thread replies
+    linkPreviews: jsonb('link_previews').$type<LinkPreview[]>(), // F015: link preview metadata
     editedAt: timestamp('edited_at'),
     deletedAt: timestamp('deleted_at'), // Soft delete
     createdAt: timestamp('created_at').defaultNow().notNull(),
@@ -441,6 +444,7 @@ export const dmMessages = pgTable(
       .notNull()
       .references(() => users.id),
     content: text('content').notNull(),
+    linkPreviews: jsonb('link_previews').$type<LinkPreview[]>(), // F015: link preview metadata
     editedAt: timestamp('edited_at'),
     deletedAt: timestamp('deleted_at'), // Soft delete
     createdAt: timestamp('created_at').defaultNow().notNull(),

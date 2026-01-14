@@ -2,6 +2,7 @@
 // Chat Service publishes events; Gateway subscribes and broadcasts
 
 import { getRedis } from '@commune/utils/redis';
+import type { LinkPreview } from '@commune/types';
 
 // Types for message events (from Gateway)
 export interface MessageNewEvent {
@@ -29,6 +30,7 @@ export interface MessageNewEvent {
       height?: number;
       thumbnailUrl?: string;
     }>;
+    linkPreviews?: LinkPreview[]; // F015
   };
   nonce?: string;
 }
@@ -58,6 +60,7 @@ export interface MessageUpdatedEvent {
       height?: number;
       thumbnailUrl?: string;
     }>;
+    linkPreviews?: LinkPreview[]; // F015
   };
 }
 

@@ -22,6 +22,7 @@ import type {
   PresenceStatus,
   ReactionSummary,
   Attachment,
+  LinkPreview,
 } from '@commune/types';
 import {
   publishDMMessageNew,
@@ -30,6 +31,7 @@ import {
   publishDMConversationNew,
 } from '../lib/dm-pubsub';
 import { getDMReactionsForMessages } from './dm-reaction-service';
+import { fetchPreviewsForMessage } from './link-preview-service';
 
 // Error types
 export type DMErrorCode =
@@ -103,7 +105,8 @@ function messageToPublic(
   record: DMMessageRecord,
   author: { id: string; username: string; displayName: string | null; avatarUrl: string | null },
   attachments: Attachment[] = [],
-  reactions: ReactionSummary[] = []
+  reactions: ReactionSummary[] = [],
+  linkPreviews?: LinkPreview[] | null
 ): DMMessageWithAuthor {
   return {
     id: record.id,
@@ -121,6 +124,8 @@ function messageToPublic(
     },
     attachments: record.deletedAt ? [] : attachments,
     reactions: record.deletedAt ? [] : reactions,
+    // F015: Include link previews from DB or passed value
+    linkPreviews: record.deletedAt ? undefined : (linkPreviews || record.linkPreviews || undefined),
   };
 }
 
@@ -597,13 +602,23 @@ export async function sendDMMessage(
       };
     }
 
-    // Create message
+    // F015: Fetch link previews (with timeout protection)
+    let linkPreviews: LinkPreview[] | null = null;
+    try {
+      linkPreviews = await fetchPreviewsForMessage(content.trim());
+    } catch (error) {
+      console.error('Failed to fetch link previews:', error);
+      // Continue without previews
+    }
+
+    // Create message with link previews
     const [newMessage] = await db
       .insert(dmMessages)
       .values({
         conversationId,
         authorId,
         content: content.trim(),
+        linkPreviews: linkPreviews, // F015: Store previews in DB
       })
       .returning();
 
@@ -628,7 +643,7 @@ export async function sendDMMessage(
     // TODO: Handle file attachments when dm-file-service is implemented
     const attachments: Attachment[] = [];
 
-    const messageWithAuthor = messageToPublic(newMessage, author, attachments, []);
+    const messageWithAuthor = messageToPublic(newMessage, author, attachments, [], linkPreviews);
 
     // Get participant IDs for broadcasting
     const participantIds = await getParticipantIds(conversationId);

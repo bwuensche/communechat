@@ -210,7 +210,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 | F012 | Reactions & Emoji | ✅ Done | S | F004 |
 | F013 | Direct Messages | ✅ Done | M | F004 |
 | F014 | Live Streaming | 💡 Draft | L | F007 |
-| F015 | Link Previews | 💡 Draft | S | F004 |
+| F015 | Link Previews | ✅ Done | S | F004 |
 | F016 | Pinned Messages | 💡 Draft | S | F004 |
 | F017 | Audit Logs | 💡 Draft | M | F005 |
 
@@ -365,6 +365,14 @@ Prioritized work queue for Commune. Features are specified before implementation
 - **Real-time**: Redis pub/sub via dm:user:{userId} channels, connection manager subscribes on connect
 - **Features**: 1:1 and group DMs (2-10 participants), findOrCreate prevents duplicates, markdown/files/reactions parity with channels, typing indicators
 - **Tests**: 38 DM service tests covering conversations, messages, reactions, participants, permissions
+
+### F015: Link Previews
+- **Database**: link_previews JSONB column on messages and dm_messages tables
+- **Backend**: Link preview service with URL extraction, OpenGraph parsing, Redis caching (1hr TTL)
+- **Security**: Blocks localhost, private IPs (10.x, 192.168.x, 172.16-31.x), non-HTTP protocols
+- **Features**: Max 5 URLs per message, 3-second timeout per fetch, fallback to title tag
+- **Frontend**: LinkPreviewCard component with favicon, site name, title, description, image thumbnail
+- **Tests**: Link preview service tests covering URL extraction, OpenGraph parsing, caching, timeout
 
 </details>
 

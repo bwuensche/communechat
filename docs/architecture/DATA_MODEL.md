@@ -204,12 +204,13 @@ CREATE TABLE channels (
 
 ```sql
 CREATE TABLE messages (
-  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  channel_id UUID NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
-  author_id  UUID NOT NULL REFERENCES users(id),
-  content    TEXT NOT NULL,
-  edited_at  TIMESTAMP,
-  created_at TIMESTAMP DEFAULT NOW()
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  channel_id    UUID NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+  author_id     UUID NOT NULL REFERENCES users(id),
+  content       TEXT NOT NULL,
+  edited_at     TIMESTAMP,
+  link_previews JSONB,  -- F015: OpenGraph preview metadata
+  created_at    TIMESTAMP DEFAULT NOW()
 );
 
 CREATE INDEX idx_messages_channel ON messages(channel_id);
@@ -297,6 +298,7 @@ CREATE TABLE dm_messages (
   content         TEXT NOT NULL,
   edited_at       TIMESTAMP,
   deleted_at      TIMESTAMP,      -- Soft delete
+  link_previews   JSONB,          -- F015: OpenGraph preview metadata
   created_at      TIMESTAMP DEFAULT NOW()
 );
 

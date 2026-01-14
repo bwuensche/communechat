@@ -33,6 +33,18 @@ export interface ReactionSummary {
   hasReacted: boolean;
 }
 
+// Link preview type (F015)
+export interface LinkPreview {
+  url: string;
+  title: string | null;
+  description: string | null;
+  image: string | null;
+  siteName: string | null;
+  favicon: string | null;
+  type: 'article' | 'video' | 'image' | 'rich' | 'link';
+  fetchedAt: number;
+}
+
 // Message type
 export interface Message {
   id: string;
@@ -43,6 +55,7 @@ export interface Message {
   createdAt: string;
   attachments?: Attachment[];
   reactions?: ReactionSummary[]; // F012
+  linkPreviews?: LinkPreview[]; // F015
   // Optimistic update fields
   nonce?: string;
   pending?: boolean;

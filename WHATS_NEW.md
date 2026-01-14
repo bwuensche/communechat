@@ -12,6 +12,56 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-14: F015 - Link Previews
+
+**What changed**: Implemented automatic link previews for URLs in messages. When users share URLs, the system fetches OpenGraph metadata (title, description, image, favicon) and displays rich preview cards below the message.
+
+**Impact**:
+
+1. **Backend**
+   - New `link-preview-service.ts` with URL extraction and OpenGraph parsing
+   - JSONB `link_previews` column added to `messages` and `dm_messages` tables
+   - Redis caching with 1-hour TTL to reduce external requests
+   - 3-second timeout per URL fetch for graceful degradation
+
+2. **Security**
+   - Blocks localhost, private IPs (10.x, 192.168.x, 172.16-31.x), loopback
+   - Only allows HTTP/HTTPS protocols
+   - Limits to first 100KB of HTML response
+   - No JavaScript execution
+
+3. **Frontend**
+   - New `LinkPreviewCard` component with design system tokens
+   - Preview shows: favicon, site name, title (2 lines), description (3 lines), thumbnail (80x80)
+   - Slide-in animation on render
+   - Integrated into both MessageItem and DMMessageItem
+
+**Files affected**:
+- `packages/types/src/entities/index.ts` - LinkPreview interface
+- `packages/db/src/schema.ts` - linkPreviews columns
+- `packages/db/migrations/0004_add_link_previews.sql` - NEW migration
+- `services/chat/src/services/link-preview-service.ts` - NEW service
+- `services/chat/src/services/link-preview-service.test.ts` - NEW tests
+- `services/chat/src/services/message-service.ts` - Preview integration
+- `services/chat/src/services/dm-service.ts` - Preview integration
+- `services/chat/src/lib/pubsub.ts` - linkPreviews in events
+- `apps/web/src/components/LinkPreviewCard/` - NEW component
+- `apps/web/src/components/MessageItem/MessageItem.tsx` - Render previews
+- `apps/web/src/components/DMMessageItem/DMMessageItem.tsx` - Render previews
+- `apps/web/src/stores/messages.ts` - LinkPreview type
+
+**Docs updated**:
+- `docs/features/f015-link-previews.md` - NEW feature doc
+- `BACKLOG.md` - F015 marked as Done
+
+**For Developers**:
+- Max 5 URLs extracted per message
+- Previews are fetched synchronously during message creation with timeout fallback
+- Cache key format: `link-preview:${url}`
+- Falls back to `<title>` tag if no OpenGraph present
+
+---
+
 ### 2026-01-14: F012 Enhancements - Emoji Reactions Polish
 
 **What changed**: Major UX enhancements to the emoji reactions feature with animations, improved discovery, and rich interactions.

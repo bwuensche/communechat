@@ -71,6 +71,7 @@ export interface Message {
   threadId: string | null; // F011: set if this is a thread reply
   editedAt: Date | null;
   createdAt: Date;
+  linkPreviews?: LinkPreview[]; // F015: link preview metadata
 }
 
 // File attachment for messages (F009)
@@ -303,6 +304,7 @@ export interface DMMessage {
   editedAt: Date | null;
   deletedAt: Date | null;
   createdAt: Date;
+  linkPreviews?: LinkPreview[]; // F015: link preview metadata
 }
 
 // DM Message with author info (for display)
@@ -315,6 +317,7 @@ export interface DMMessageWithAuthor extends DMMessage {
   };
   attachments?: Attachment[];
   reactions?: ReactionSummary[];
+  linkPreviews?: LinkPreview[]; // F015: link preview metadata
 }
 
 // DM Reaction entity
@@ -324,4 +327,20 @@ export interface DMReaction {
   userId: string;
   emoji: string;
   createdAt: Date;
+}
+
+// =============================================================================
+// F015: Link Previews
+// =============================================================================
+
+// Link preview metadata extracted from OpenGraph/meta tags
+export interface LinkPreview {
+  url: string; // The URL that was previewed
+  title: string | null; // og:title or <title>
+  description: string | null; // og:description or meta description
+  image: string | null; // og:image URL
+  siteName: string | null; // og:site_name
+  favicon: string | null; // Favicon URL
+  type: 'article' | 'video' | 'image' | 'rich' | 'link'; // Simplified og:type
+  fetchedAt: number; // Timestamp when preview was fetched
 }

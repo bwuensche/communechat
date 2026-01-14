@@ -1,4 +1,4 @@
-// Single message display component (F004c, F009, F011, F012)
+// Single message display component (F004c, F009, F011, F012, F015)
 
 import { useState } from 'react';
 import type { Message } from '../../stores/messages';
@@ -6,6 +6,7 @@ import { useMessagesStore } from '../../stores/messages';
 import { useThreadsStore } from '../../stores/threads';
 import { parseMarkdown } from '../../lib/markdown';
 import { AttachmentPreview } from '../AttachmentPreview/AttachmentPreview';
+import { LinkPreviews } from '../LinkPreviewCard';
 import { ReactionBar } from '../ReactionBar/ReactionBar';
 import { ThreadIndicator } from '../ThreadIndicator';
 import styles from './MessageItem.module.css';
@@ -140,6 +141,11 @@ export function MessageItem({ message, isOwn, isEditing }: MessageItemProps) {
             className={styles.content}
             dangerouslySetInnerHTML={{ __html: parseMarkdown(message.content) }}
           />
+        )}
+
+        {/* Link Previews (F015) */}
+        {!isDeleted && message.linkPreviews && message.linkPreviews.length > 0 && (
+          <LinkPreviews previews={message.linkPreviews} />
         )}
 
         {/* Attachments (F009) */}

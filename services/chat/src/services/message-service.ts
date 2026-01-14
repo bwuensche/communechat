@@ -15,7 +15,8 @@ import {
   getAttachmentsForMessages as getAttachmentsViaGateway,
 } from '../lib/file-client';
 import { getReactionsForMessages } from './reaction-service';
-import type { ReactionSummary } from '@commune/types';
+import { fetchPreviewsForMessage } from './link-preview-service';
+import type { ReactionSummary, LinkPreview } from '@commune/types';
 
 // Error types
 export type MessageErrorCode =
@@ -51,6 +52,7 @@ export interface MessageWithAuthor {
   };
   attachments: Attachment[];
   reactions: ReactionSummary[];
+  linkPreviews?: LinkPreview[]; // F015
 }
 
 /**
@@ -131,7 +133,8 @@ function messageToPublic(
   record: MessageRecord,
   author: { id: string; username: string; displayName: string | null; avatarUrl: string | null },
   attachments: Attachment[] = [],
-  reactions: ReactionSummary[] = []
+  reactions: ReactionSummary[] = [],
+  linkPreviews?: LinkPreview[] | null
 ): MessageWithAuthor {
   return {
     id: record.id,
@@ -147,6 +150,8 @@ function messageToPublic(
     },
     attachments: record.deletedAt ? [] : attachments,
     reactions: record.deletedAt ? [] : reactions,
+    // F015: Include link previews from DB or passed value
+    linkPreviews: record.deletedAt ? undefined : (linkPreviews || record.linkPreviews || undefined),
   };
 }
 
@@ -184,13 +189,23 @@ export async function createMessage(
       };
     }
 
-    // Create message
+    // F015: Fetch link previews (with timeout protection)
+    let linkPreviews: LinkPreview[] | null = null;
+    try {
+      linkPreviews = await fetchPreviewsForMessage(content);
+    } catch (error) {
+      console.error('Failed to fetch link previews:', error);
+      // Continue without previews
+    }
+
+    // Create message with link previews
     const [newMessage] = await db
       .insert(messages)
       .values({
         channelId,
         authorId,
         content,
+        linkPreviews: linkPreviews, // F015: Store previews in DB
       })
       .returning();
 
@@ -213,7 +228,7 @@ export async function createMessage(
     }
 
     // New messages have no reactions yet
-    return { ok: true, value: messageToPublic(newMessage, author, attachments, []) };
+    return { ok: true, value: messageToPublic(newMessage, author, attachments, [], linkPreviews) };
   } catch (error) {
     console.error('Failed to create message:', error);
     return {
