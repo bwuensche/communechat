@@ -169,7 +169,7 @@ interface ServerToClientEvents {
 
 ```typescript
 // Base URL: /api/v1/internal
-// NO AUTHENTICATION - For service-to-service communication only
+// REQUIRES: X-Internal-Api-Key header with INTERNAL_API_KEY env var value
 // Called by Chat Service via HTTP (services/chat/src/lib/file-client.ts)
 
 // File Operations
@@ -182,7 +182,36 @@ GET    /files/batch               → { ok: boolean; value?: Record<string, Atta
        // Batch fetch attachments for multiple messages (N+1 prevention)
 ```
 
-**Security Note**: Internal endpoints are mounted on a separate router with NO auth middleware. They should only be accessible within the Docker network and never exposed publicly.
+**Security Note**: Internal endpoints require the `X-Internal-Api-Key` header. Set `INTERNAL_API_KEY` env var in production.
+
+### Security Headers & Authentication
+
+The gateway applies these security measures:
+
+**HTTP Security Headers** (via `security-middleware.ts`):
+- `X-Frame-Options: DENY` - Prevents clickjacking
+- `X-Content-Type-Options: nosniff` - Prevents MIME sniffing
+- `Content-Security-Policy` - Restrictive CSP for API responses
+- `Strict-Transport-Security` - HTTPS enforcement (production only)
+- `Referrer-Policy: no-referrer` - No referrer leakage
+
+**CORS Configuration**:
+- Origins controlled via `ALLOWED_ORIGINS` env var (comma-separated)
+- Credentials allowed for cookie-based auth
+- Default: `http://localhost:5173` (development)
+
+**Token Authentication** (supports both methods):
+1. **httpOnly Cookies** (preferred): Tokens set as secure cookies on login
+2. **Authorization Header** (backward compatible): `Bearer <token>`
+
+**WebSocket Authentication**:
+1. **Cookies** (preferred): Reads `access_token` cookie
+2. **Query Parameter** (backward compatible): `?token=<token>`
+
+**Rate Limiting**:
+- Login: 5 attempts per 15 minutes
+- Registration: 3 per hour
+- Verification resend: 3 per 15 minutes
 
 ---
 

@@ -1,16 +1,55 @@
-// Internal API routes (no authentication - called by other services)
+// Internal API routes (authenticated with service token)
 // These endpoints are for service-to-service communication only
 
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from '@commune/utils';
+import type { MiddlewareHandler } from 'hono';
 
 import {
   linkFilesToMessage,
   getAttachmentsForMessages,
 } from '../services/file-service';
 
+// Security: Require INTERNAL_API_KEY for service-to-service calls
+function getInternalApiKey(): string {
+  const key = process.env.INTERNAL_API_KEY;
+
+  if (!key) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('FATAL: INTERNAL_API_KEY environment variable must be set in production');
+    }
+    // Allow development fallback only in non-production
+    console.warn('WARNING: Using development internal API key. Set INTERNAL_API_KEY in production.');
+    return 'development-internal-key';
+  }
+
+  return key;
+}
+
+const INTERNAL_API_KEY = getInternalApiKey();
+
+// Middleware to validate internal service token
+const internalAuthMiddleware: MiddlewareHandler = async (c, next) => {
+  const apiKey = c.req.header('X-Internal-Api-Key');
+
+  if (!apiKey || apiKey !== INTERNAL_API_KEY) {
+    return c.json(
+      {
+        code: 'UNAUTHORIZED',
+        message: 'Invalid or missing internal API key',
+      },
+      401
+    );
+  }
+
+  await next();
+};
+
 const internalRoutes = new Hono();
+
+// Apply internal auth middleware to all routes
+internalRoutes.use('*', internalAuthMiddleware);
 
 // Schema for link request
 const linkFilesSchema = z.object({

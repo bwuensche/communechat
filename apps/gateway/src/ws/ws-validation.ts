@@ -1,0 +1,209 @@
+// WebSocket message validation schemas
+// Runtime validation for all incoming WebSocket messages
+
+import { z } from '@commune/utils';
+
+// Maximum message content length (matches REST API)
+const MAX_MESSAGE_LENGTH = 2000;
+const MAX_EMOJI_LENGTH = 64;
+
+// Base message schema - all messages have a type
+const baseMessageSchema = z.object({
+  type: z.string().min(1).max(64),
+});
+
+// Message event schemas
+export const messageSendSchema = z.object({
+  type: z.literal('message:send'),
+  channelId: z.string().uuid(),
+  content: z.string().max(MAX_MESSAGE_LENGTH),
+  nonce: z.string().min(1).max(64),
+});
+
+export const messageEditSchema = z.object({
+  type: z.literal('message:edit'),
+  messageId: z.string().uuid(),
+  content: z.string().min(1).max(MAX_MESSAGE_LENGTH),
+});
+
+export const messageDeleteSchema = z.object({
+  type: z.literal('message:delete'),
+  messageId: z.string().uuid(),
+});
+
+// Typing event schemas
+export const typingSchema = z.object({
+  type: z.enum(['typing:start', 'typing:stop']),
+  channelId: z.string().uuid(),
+});
+
+// Voice event schemas
+export const voiceJoinSchema = z.object({
+  type: z.literal('voice:join'),
+  channelId: z.string().uuid(),
+});
+
+export const voiceLeaveSchema = z.object({
+  type: z.literal('voice:leave'),
+  channelId: z.string().uuid(),
+});
+
+export const voiceMuteSchema = z.object({
+  type: z.literal('voice:mute'),
+  channelId: z.string().uuid(),
+  muted: z.boolean(),
+});
+
+export const voiceDeafenSchema = z.object({
+  type: z.literal('voice:deafen'),
+  channelId: z.string().uuid(),
+  deafened: z.boolean(),
+});
+
+export const voiceStateUpdateSchema = z.object({
+  type: z.literal('voice:state_update'),
+  channelId: z.string().uuid(),
+  state: z.object({
+    muted: z.boolean().optional(),
+    deafened: z.boolean().optional(),
+    speaking: z.boolean().optional(),
+  }),
+});
+
+// Screen share event schemas
+export const screenShareStartSchema = z.object({
+  type: z.literal('voice:screen_start'),
+  channelId: z.string().uuid(),
+});
+
+export const screenShareStopSchema = z.object({
+  type: z.literal('voice:screen_stop'),
+  channelId: z.string().uuid(),
+});
+
+// Presence event schemas
+export const presenceUpdateSchema = z.object({
+  type: z.literal('presence:update'),
+  status: z.enum(['online', 'idle', 'dnd', 'offline']),
+});
+
+// Reaction event schemas
+export const reactionAddSchema = z.object({
+  type: z.literal('reaction:add'),
+  messageId: z.string().uuid(),
+  emoji: z.string().min(1).max(MAX_EMOJI_LENGTH),
+});
+
+export const reactionRemoveSchema = z.object({
+  type: z.literal('reaction:remove'),
+  messageId: z.string().uuid(),
+  emoji: z.string().min(1).max(MAX_EMOJI_LENGTH),
+});
+
+// Thread event schemas
+export const threadCreateSchema = z.object({
+  type: z.literal('thread:create'),
+  messageId: z.string().uuid(),
+  content: z.string().max(MAX_MESSAGE_LENGTH),
+  name: z.string().max(100).optional(),
+  nonce: z.string().min(1).max(64),
+});
+
+export const threadReplySchema = z.object({
+  type: z.literal('thread:reply'),
+  threadId: z.string().uuid(),
+  content: z.string().max(MAX_MESSAGE_LENGTH),
+  nonce: z.string().min(1).max(64),
+});
+
+// DM event schemas
+export const dmSendSchema = z.object({
+  type: z.literal('dm:send'),
+  conversationId: z.string().uuid(),
+  content: z.string().max(MAX_MESSAGE_LENGTH),
+  nonce: z.string().min(1).max(64),
+});
+
+export const dmEditSchema = z.object({
+  type: z.literal('dm:edit'),
+  messageId: z.string().uuid(),
+  content: z.string().min(1).max(MAX_MESSAGE_LENGTH),
+});
+
+export const dmDeleteSchema = z.object({
+  type: z.literal('dm:delete'),
+  messageId: z.string().uuid(),
+});
+
+export const dmTypingSchema = z.object({
+  type: z.literal('dm:typing'),
+  conversationId: z.string().uuid(),
+});
+
+export const dmReactionAddSchema = z.object({
+  type: z.literal('dm:reaction:add'),
+  messageId: z.string().uuid(),
+  emoji: z.string().min(1).max(MAX_EMOJI_LENGTH),
+});
+
+export const dmReactionRemoveSchema = z.object({
+  type: z.literal('dm:reaction:remove'),
+  messageId: z.string().uuid(),
+  emoji: z.string().min(1).max(MAX_EMOJI_LENGTH),
+});
+
+// Ping (heartbeat)
+export const pingSchema = z.object({
+  type: z.literal('ping'),
+});
+
+// Union of all message types for validation
+export const wsMessageSchema = z.discriminatedUnion('type', [
+  messageSendSchema,
+  messageEditSchema,
+  messageDeleteSchema,
+  typingSchema.extend({ type: z.literal('typing:start') }),
+  typingSchema.extend({ type: z.literal('typing:stop') }),
+  voiceJoinSchema,
+  voiceLeaveSchema,
+  voiceMuteSchema,
+  voiceDeafenSchema,
+  voiceStateUpdateSchema,
+  screenShareStartSchema,
+  screenShareStopSchema,
+  presenceUpdateSchema,
+  reactionAddSchema,
+  reactionRemoveSchema,
+  threadCreateSchema,
+  threadReplySchema,
+  dmSendSchema,
+  dmEditSchema,
+  dmDeleteSchema,
+  dmTypingSchema,
+  dmReactionAddSchema,
+  dmReactionRemoveSchema,
+  pingSchema,
+]);
+
+// Type for validated message
+export type ValidatedWSMessage = z.infer<typeof wsMessageSchema>;
+
+// Validate a raw message and return the typed result or error
+export function validateWSMessage(data: unknown):
+  | { ok: true; value: ValidatedWSMessage }
+  | { ok: false; error: string } {
+  const result = wsMessageSchema.safeParse(data);
+
+  if (!result.success) {
+    // Get first error message
+    const firstError = result.error.errors[0];
+    const path = firstError?.path.join('.') || 'unknown';
+    const message = firstError?.message || 'Invalid message format';
+    return {
+      ok: false,
+      error: `${path}: ${message}`,
+    };
+  }
+
+  return { ok: true, value: result.data };
+}

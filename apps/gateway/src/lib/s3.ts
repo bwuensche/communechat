@@ -3,14 +3,33 @@
 import { S3Client, PutObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
 import { nanoid } from 'nanoid';
 
+// Security: Validate S3 credentials
+function getS3Credentials(): { accessKeyId: string; secretAccessKey: string } {
+  const accessKeyId = process.env.S3_ACCESS_KEY;
+  const secretAccessKey = process.env.S3_SECRET_KEY;
+
+  if (!accessKeyId || !secretAccessKey) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('FATAL: S3_ACCESS_KEY and S3_SECRET_KEY must be set in production');
+    }
+    // Allow development defaults only in non-production
+    console.warn('WARNING: Using development S3 credentials. Set S3_ACCESS_KEY and S3_SECRET_KEY in production.');
+    return {
+      accessKeyId: 'commune',
+      secretAccessKey: 'commune123',
+    };
+  }
+
+  return { accessKeyId, secretAccessKey };
+}
+
+const s3Credentials = getS3Credentials();
+
 // Configuration for MinIO (S3-compatible storage)
 const s3Client = new S3Client({
   endpoint: process.env.S3_ENDPOINT || 'http://127.0.0.1:9000',
   region: process.env.S3_REGION || 'us-east-1',
-  credentials: {
-    accessKeyId: process.env.S3_ACCESS_KEY || 'commune',
-    secretAccessKey: process.env.S3_SECRET_KEY || 'commune123',
-  },
+  credentials: s3Credentials,
   forcePathStyle: true, // Required for MinIO
 });
 

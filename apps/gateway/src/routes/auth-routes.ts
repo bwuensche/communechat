@@ -18,8 +18,9 @@ import {
   verifyEmail,
   resendVerification,
 } from '../services/auth-service';
-import { checkRateLimit, resetRateLimit } from '../lib/redis';
+import { checkRateLimit, resetRateLimit, checkRateLimitGeneric, RATE_LIMITS } from '../lib/redis';
 import { authMiddleware } from '../middleware/auth-middleware';
+import { setAuthCookies, clearAuthCookies, getCookie, REFRESH_TOKEN_COOKIE } from '../lib/cookies';
 
 const authRoutes = new Hono();
 
@@ -34,6 +35,20 @@ function getClientIp(c: { req: { header: (name: string) => string | undefined } 
 
 // POST /api/v1/auth/register
 authRoutes.post('/register', zValidator('json', registerSchema), async (c) => {
+  const ip = getClientIp(c);
+
+  // Security: Rate limit registrations to prevent spam
+  const rateLimit = await checkRateLimitGeneric(ip, 'register', RATE_LIMITS.register);
+  if (!rateLimit.allowed) {
+    return c.json(
+      {
+        code: 'RATE_LIMITED',
+        message: `Too many registration attempts. Please try again in ${Math.ceil(rateLimit.resetIn / 60)} minutes.`,
+      },
+      429
+    );
+  }
+
   try {
     const { email, username, password } = c.req.valid('json');
 
@@ -76,7 +91,17 @@ authRoutes.post(
       );
     }
 
-    return c.json(result.value);
+    // Set httpOnly cookies for tokens
+    const { tokens, user } = result.value;
+    setAuthCookies(c, tokens.accessToken, tokens.refreshToken);
+
+    // Return user info (and tokens for backward compatibility)
+    return c.json({
+      user,
+      expiresIn: tokens.expiresIn,
+      // TODO: Remove after frontend migration
+      tokens,
+    });
   }
 );
 
@@ -85,6 +110,20 @@ authRoutes.post(
   '/resend-verification',
   zValidator('json', resendVerificationSchema),
   async (c) => {
+    const ip = getClientIp(c);
+
+    // Security: Rate limit verification resends to prevent email bombing
+    const rateLimit = await checkRateLimitGeneric(ip, 'resendVerification', RATE_LIMITS.resendVerification);
+    if (!rateLimit.allowed) {
+      return c.json(
+        {
+          code: 'RATE_LIMITED',
+          message: `Too many verification requests. Please try again in ${Math.ceil(rateLimit.resetIn / 60)} minutes.`,
+        },
+        429
+      );
+    }
+
     const { email } = c.req.valid('json');
 
     const result = await resendVerification(email);
@@ -133,32 +172,82 @@ authRoutes.post('/login', zValidator('json', loginSchema), async (c) => {
   // Reset rate limit on successful login
   await resetRateLimit(ip);
 
-  return c.json(result.value);
+  // Set httpOnly cookies for tokens
+  const { tokens, user } = result.value;
+  setAuthCookies(c, tokens.accessToken, tokens.refreshToken);
+
+  // Return user info and token expiry (but not the tokens themselves)
+  return c.json({
+    user,
+    expiresIn: tokens.expiresIn,
+    // Include tokens for backward compatibility during migration
+    // TODO: Remove tokens from response after frontend migration complete
+    tokens,
+  });
 });
 
 // POST /api/v1/auth/refresh
-authRoutes.post('/refresh', zValidator('json', refreshSchema), async (c) => {
-  const { refreshToken } = c.req.valid('json');
+authRoutes.post('/refresh', async (c) => {
+  // Try to get refresh token from cookie first, then fallback to body
+  let refreshToken = getCookie(c, REFRESH_TOKEN_COOKIE);
+
+  if (!refreshToken) {
+    // Fallback to body for backward compatibility
+    try {
+      const body = await c.req.json();
+      refreshToken = body.refreshToken;
+    } catch {
+      // No body provided
+    }
+  }
+
+  if (!refreshToken) {
+    return c.json(
+      { code: 'MISSING_TOKEN', message: 'Refresh token required' },
+      400
+    );
+  }
 
   const result = await refreshTokens(refreshToken);
 
   if (!result.ok) {
+    // Clear cookies on invalid token
+    clearAuthCookies(c);
     return c.json(
       { code: result.error.code, message: result.error.message },
       401
     );
   }
 
-  return c.json({ tokens: result.value });
+  // Set new cookies
+  setAuthCookies(c, result.value.accessToken, result.value.refreshToken);
+
+  // Return expiry info (and tokens for backward compatibility)
+  return c.json({
+    expiresIn: result.value.expiresIn,
+    // TODO: Remove after frontend migration
+    tokens: result.value,
+  });
 });
 
 // POST /api/v1/auth/logout
 authRoutes.post('/logout', authMiddleware, async (c) => {
-  // Get refresh token from header (optional)
-  const refreshToken = c.req.header('x-refresh-token');
+  // Try to get refresh token from cookie first, then header for backward compatibility
+  let refreshToken = getCookie(c, REFRESH_TOKEN_COOKIE);
+  if (!refreshToken) {
+    refreshToken = c.req.header('x-refresh-token');
+  }
+
+  // Always clear cookies, even if we can't find the refresh token
+  clearAuthCookies(c);
 
   if (refreshToken) {
-    await logoutUser(refreshToken);
+    try {
+      await logoutUser(refreshToken);
+    } catch (error) {
+      console.error('Logout error:', error);
+      // Continue anyway - session may already be invalid
+    }
   }
 
   return c.json({ success: true });

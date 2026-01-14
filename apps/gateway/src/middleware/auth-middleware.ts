@@ -2,6 +2,7 @@
 
 import type { Context, Next } from 'hono';
 import { verifyToken } from '../lib/jwt';
+import { getCookie, ACCESS_TOKEN_COOKIE } from '../lib/cookies';
 
 // Extend Hono context to include userId
 declare module 'hono' {
@@ -11,19 +12,26 @@ declare module 'hono' {
 }
 
 export async function authMiddleware(c: Context, next: Next) {
+  // Try to get token from Authorization header first (backward compatible)
   const authHeader = c.req.header('Authorization');
+  let token: string | undefined;
 
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    token = authHeader.slice(7); // Remove 'Bearer ' prefix
+  } else {
+    // Fallback to cookie
+    token = getCookie(c, ACCESS_TOKEN_COOKIE);
+  }
+
+  if (!token) {
     return c.json(
       {
         code: 'TOKEN_INVALID',
-        message: 'Missing or invalid authorization header',
+        message: 'Missing or invalid authorization',
       },
       401
     );
   }
-
-  const token = authHeader.slice(7); // Remove 'Bearer ' prefix
   const result = await verifyToken(token);
 
   if (!result.ok) {

@@ -22,12 +22,30 @@ import { internalRoutes } from './routes/internal-routes';
 import { cleanupDeletedServers } from './jobs/cleanup-deleted-servers';
 import { startIdleDetection } from './jobs/idle-detection';
 import { websocketHandler, upgradeToWebSocket, type WSData } from './ws/websocket-handler';
+import { securityHeaders } from './middleware/security-middleware';
 
 const app = new Hono();
 
+// Security: Parse allowed origins from environment
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || 'http://localhost:5173').split(',').map(o => o.trim());
+
 // Middleware
 app.use('*', logger());
-app.use('*', cors());
+app.use('*', cors({
+  origin: (origin) => {
+    // Allow requests with no origin (like mobile apps, curl, etc.)
+    if (!origin) return null;
+    // Check if origin is in allowed list
+    if (ALLOWED_ORIGINS.includes(origin)) return origin;
+    return null;
+  },
+  credentials: true,
+  allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+  allowHeaders: ['Content-Type', 'Authorization', 'X-Refresh-Token'],
+  exposeHeaders: ['Content-Length', 'X-Request-Id'],
+  maxAge: 86400, // 24 hours
+}));
+app.use('*', securityHeaders);
 
 // Global error handler - must be before routes
 app.onError((err, c) => {
@@ -116,6 +134,13 @@ export default {
     // Check if this is a WebSocket upgrade request to /ws
     const url = new URL(request.url);
     if (url.pathname === '/ws') {
+      // Security: Validate WebSocket origin
+      const origin = request.headers.get('origin');
+      if (origin && !ALLOWED_ORIGINS.includes(origin)) {
+        console.warn(`WebSocket connection rejected: unauthorized origin ${origin}`);
+        return new Response('Forbidden: Invalid origin', { status: 403 });
+      }
+
       // Authenticate and upgrade to WebSocket
       const wsData = await upgradeToWebSocket(request);
 

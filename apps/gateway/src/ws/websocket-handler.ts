@@ -75,12 +75,10 @@ import {
   type DMReactionRemovePayload,
 } from './dm-handlers';
 import { removeUserFromAllDMTyping } from './dm-typing-service';
+import { validateWSMessage } from './ws-validation';
 
-// Incoming WebSocket message types
-interface WSMessage {
-  type: string;
-  [key: string]: unknown;
-}
+// Maximum message size to prevent memory exhaustion
+const MAX_MESSAGE_SIZE = 256 * 1024; // 256KB
 
 /**
  * Get all server IDs for a user
@@ -158,10 +156,36 @@ export const websocketHandler = {
       return;
     }
 
+    // Security: Check message size to prevent memory exhaustion
+    const messageStr = typeof message === 'string' ? message : message.toString();
+    if (messageStr.length > MAX_MESSAGE_SIZE) {
+      ws.send(
+        JSON.stringify({
+          type: 'error',
+          code: 'MESSAGE_TOO_LARGE',
+          message: 'Message exceeds maximum size',
+        })
+      );
+      return;
+    }
+
     try {
-      const data = JSON.parse(
-        typeof message === 'string' ? message : message.toString()
-      ) as WSMessage;
+      const rawData = JSON.parse(messageStr);
+
+      // Security: Validate message structure with Zod
+      const validation = validateWSMessage(rawData);
+      if (!validation.ok) {
+        ws.send(
+          JSON.stringify({
+            type: 'error',
+            code: 'VALIDATION_ERROR',
+            message: validation.error,
+          })
+        );
+        return;
+      }
+
+      const data = validation.value;
 
       // Record activity for presence idle detection (F008)
       // Fire and forget - don't await to avoid latency
@@ -176,7 +200,7 @@ export const websocketHandler = {
           response = await handleMessageSend(
             userId,
             username,
-            data as unknown as MessageSendPayload
+            data as MessageSendPayload
           );
           ws.send(JSON.stringify(response));
           break;
@@ -184,7 +208,7 @@ export const websocketHandler = {
         case 'message:edit':
           response = await handleMessageEdit(
             userId,
-            data as unknown as MessageEditPayload
+            data as MessageEditPayload
           );
           ws.send(JSON.stringify(response));
           break;
@@ -192,22 +216,18 @@ export const websocketHandler = {
         case 'message:delete':
           response = await handleMessageDelete(
             userId,
-            data as unknown as MessageDeletePayload
+            data as MessageDeletePayload
           );
           ws.send(JSON.stringify(response));
           break;
 
         case 'typing:start':
-          await handleTypingStart(
-            userId,
-            username,
-            data as unknown as TypingPayload
-          );
+          await handleTypingStart(userId, username, data as TypingPayload);
           // No response needed for typing
           break;
 
         case 'typing:stop':
-          await handleTypingStop(userId, data as unknown as TypingPayload);
+          await handleTypingStop(userId, data as TypingPayload);
           // No response needed for typing
           break;
 
@@ -217,168 +237,113 @@ export const websocketHandler = {
 
         // Voice events (F006)
         case 'voice:join':
-          response = await handleVoiceJoin(
-            userId,
-            data as unknown as VoiceJoinPayload
-          );
+          response = await handleVoiceJoin(userId, data as VoiceJoinPayload);
           ws.send(JSON.stringify(response));
           break;
 
         case 'voice:leave':
-          response = await handleVoiceLeave(
-            userId,
-            data as unknown as VoiceLeavePayload
-          );
+          response = await handleVoiceLeave(userId, data as VoiceLeavePayload);
           ws.send(JSON.stringify(response));
           break;
 
         case 'voice:mute':
-          response = await handleVoiceMute(
-            userId,
-            data as unknown as VoiceMutePayload
-          );
+          response = await handleVoiceMute(userId, data as VoiceMutePayload);
           ws.send(JSON.stringify(response));
           break;
 
         case 'voice:deafen':
-          response = await handleVoiceDeafen(
-            userId,
-            data as unknown as VoiceDeafenPayload
-          );
+          response = await handleVoiceDeafen(userId, data as VoiceDeafenPayload);
           ws.send(JSON.stringify(response));
           break;
 
         case 'voice:state_update':
-          response = await handleVoiceStateUpdate(
-            userId,
-            data as unknown as VoiceStateUpdatePayload
-          );
+          response = await handleVoiceStateUpdate(userId, data as VoiceStateUpdatePayload);
           ws.send(JSON.stringify(response));
           break;
 
         // Screen share events (F007)
         case 'voice:screen_start':
-          response = await handleScreenShareStart(
-            userId,
-            data as unknown as ScreenShareStartPayload
-          );
+          response = await handleScreenShareStart(userId, data as ScreenShareStartPayload);
           ws.send(JSON.stringify(response));
           break;
 
         case 'voice:screen_stop':
-          response = await handleScreenShareStop(
-            userId,
-            data as unknown as ScreenShareStopPayload
-          );
+          response = await handleScreenShareStop(userId, data as ScreenShareStopPayload);
           ws.send(JSON.stringify(response));
           break;
 
         // Presence events (F008)
         case 'presence:update':
-          response = await handlePresenceUpdate(
-            userId,
-            data as unknown as PresenceUpdatePayload
-          );
+          response = await handlePresenceUpdate(userId, data as PresenceUpdatePayload);
           ws.send(JSON.stringify(response));
           break;
 
         // Reaction events (F012)
         case 'reaction:add':
-          response = await handleReactionAdd(
-            userId,
-            username,
-            data as unknown as ReactionAddPayload
-          );
+          response = await handleReactionAdd(userId, username, data as ReactionAddPayload);
           ws.send(JSON.stringify(response));
           break;
 
         case 'reaction:remove':
-          response = await handleReactionRemove(
-            userId,
-            data as unknown as ReactionRemovePayload
-          );
+          response = await handleReactionRemove(userId, data as ReactionRemovePayload);
           ws.send(JSON.stringify(response));
           break;
 
         // Thread events (F011)
         case 'thread:create':
-          response = await handleThreadCreate(
-            userId,
-            username,
-            data as unknown as ThreadCreatePayload
-          );
+          response = await handleThreadCreate(userId, username, data as ThreadCreatePayload);
           ws.send(JSON.stringify(response));
           break;
 
         case 'thread:reply':
-          response = await handleThreadReply(
-            userId,
-            username,
-            data as unknown as ThreadReplyPayload
-          );
+          response = await handleThreadReply(userId, username, data as ThreadReplyPayload);
           ws.send(JSON.stringify(response));
           break;
 
         // DM events (F013)
         case 'dm:send':
-          response = await handleDMSend(
-            userId,
-            username,
-            data as unknown as DMSendPayload
-          );
+          response = await handleDMSend(userId, username, data as DMSendPayload);
           ws.send(JSON.stringify(response));
           break;
 
         case 'dm:edit':
-          response = await handleDMEdit(
-            userId,
-            data as unknown as DMEditPayload
-          );
+          response = await handleDMEdit(userId, data as DMEditPayload);
           ws.send(JSON.stringify(response));
           break;
 
         case 'dm:delete':
-          response = await handleDMDelete(
-            userId,
-            data as unknown as DMDeletePayload
-          );
+          response = await handleDMDelete(userId, data as DMDeletePayload);
           ws.send(JSON.stringify(response));
           break;
 
         case 'dm:typing':
-          await handleDMTyping(
-            userId,
-            username,
-            data as unknown as DMTypingPayload
-          );
+          await handleDMTyping(userId, username, data as DMTypingPayload);
           // No response needed for typing
           break;
 
         case 'dm:reaction:add':
-          response = await handleDMReactionAdd(
-            userId,
-            username,
-            data as unknown as DMReactionAddPayload
-          );
+          response = await handleDMReactionAdd(userId, username, data as DMReactionAddPayload);
           ws.send(JSON.stringify(response));
           break;
 
         case 'dm:reaction:remove':
-          response = await handleDMReactionRemove(
-            userId,
-            data as unknown as DMReactionRemovePayload
-          );
+          response = await handleDMReactionRemove(userId, data as DMReactionRemovePayload);
           ws.send(JSON.stringify(response));
           break;
 
-        default:
+        // Note: default case should never be reached due to Zod validation
+        // but TypeScript needs it for exhaustiveness
+        default: {
+          // This should never happen as the message was validated
+          const _exhaustive: never = data;
           ws.send(
             JSON.stringify({
               type: 'error',
               code: 'UNKNOWN_EVENT',
-              message: `Unknown event type: ${data.type}`,
+              message: 'Unknown event type',
             })
           );
+        }
       }
     } catch (err) {
       console.error('Error processing WebSocket message:', err);
@@ -423,11 +388,39 @@ export const websocketHandler = {
  * Upgrade HTTP request to WebSocket
  * Returns the WSData if authentication succeeds, null otherwise
  */
+// Parse cookies from request header
+function parseCookies(cookieHeader: string | null): Record<string, string> {
+  if (!cookieHeader) return {};
+
+  const cookies: Record<string, string> = {};
+  const pairs = cookieHeader.split(';');
+
+  for (const pair of pairs) {
+    const [name, ...rest] = pair.split('=');
+    const trimmedName = name?.trim();
+    const value = rest.join('=').trim();
+
+    if (trimmedName && value) {
+      cookies[trimmedName] = decodeURIComponent(value);
+    }
+  }
+
+  return cookies;
+}
+
 export async function upgradeToWebSocket(
   request: Request
 ): Promise<WSData | null> {
-  const url = new URL(request.url);
-  const token = url.searchParams.get('token');
+  // Try to get token from cookie first (preferred - more secure)
+  const cookieHeader = request.headers.get('cookie');
+  const cookies = parseCookies(cookieHeader);
+  let token = cookies['access_token'];
+
+  // Fallback to query parameter for backward compatibility
+  if (!token) {
+    const url = new URL(request.url);
+    token = url.searchParams.get('token') || undefined;
+  }
 
   if (!token) {
     return null;

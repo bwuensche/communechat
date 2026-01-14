@@ -12,6 +12,77 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-14: Security Hardening for Production Deployment
+
+**What changed**: Comprehensive security review and hardening for first staging/production deployment. Implemented fixes for Critical and High priority security findings.
+
+**Impact**:
+
+1. **CORS & Headers**
+   - CORS now validates against `ALLOWED_ORIGINS` env variable (no longer accepts all origins)
+   - Security headers middleware: X-Frame-Options, X-Content-Type-Options, X-XSS-Protection, CSP, HSTS (prod)
+   - Referrer-Policy set to `no-referrer`
+
+2. **Authentication Security**
+   - JWT tokens moved to httpOnly secure cookies (XSS protection)
+   - JWT_SECRET now required in production (fails startup if missing)
+   - S3 credentials now required in production (no fallbacks)
+   - Auth middleware supports both cookies and Authorization header (backward compatible)
+
+3. **WebSocket Security**
+   - WebSocket upgrade validates Origin header against `ALLOWED_ORIGINS`
+   - All WebSocket messages validated with Zod schemas before processing
+   - Message size limit: 256KB max
+   - Cookie-based auth as fallback to query string token
+
+4. **Internal API Protection**
+   - Internal routes (`/api/v1/internal/*`) now require `X-Internal-Api-Key` header
+   - Service-to-service authentication for chat service communication
+
+5. **Rate Limiting Expansion**
+   - Register: 3 attempts per hour
+   - Resend verification: 3 attempts per 15 minutes
+   - File upload: 30 per minute
+   - Login: 5 attempts per 15 minutes (existing)
+
+6. **New `/security-scan` Skill**
+   - Automated security scanning for regular reviews
+   - Grep patterns for dangerous code
+   - Environment variable checklist
+   - Configuration validation
+
+**Files created**:
+- `apps/gateway/src/middleware/security-middleware.ts` - Security headers
+- `apps/gateway/src/lib/cookies.ts` - httpOnly cookie utilities
+- `apps/gateway/src/ws/ws-validation.ts` - WebSocket Zod schemas
+- `.claude/skills/security-scan.md` - Automated security scan skill
+
+**Files modified**:
+- `apps/gateway/src/index.ts` - CORS config, security headers, WebSocket origin validation
+- `apps/gateway/src/lib/jwt.ts` - Fail-fast for missing JWT_SECRET
+- `apps/gateway/src/lib/s3.ts` - Require credentials in production
+- `apps/gateway/src/lib/redis.ts` - Generic rate limiting function, RATE_LIMITS config
+- `apps/gateway/src/routes/auth-routes.ts` - Rate limiting, cookie auth
+- `apps/gateway/src/routes/internal-routes.ts` - Service token authentication
+- `apps/gateway/src/middleware/auth-middleware.ts` - Cookie fallback
+- `apps/gateway/src/ws/websocket-handler.ts` - Message validation, size limits
+- `.env.example` - New security env vars
+
+**Docs updated**:
+- `docs/architecture/COMPONENTS.md` - Security headers and authentication section
+
+**Environment Variables Added**:
+- `ALLOWED_ORIGINS` - Comma-separated list of allowed CORS origins
+- `INTERNAL_API_KEY` - Key for service-to-service authentication
+
+**For Developers**:
+- Set `ALLOWED_ORIGINS=http://localhost:5173` for local development
+- Set `INTERNAL_API_KEY` to any secure value for local dev
+- Production requires: JWT_SECRET, S3_ACCESS_KEY, S3_SECRET_KEY, INTERNAL_API_KEY, ALLOWED_ORIGINS
+- Run `/security-scan` before deployments to check for issues
+
+---
+
 ### 2026-01-14: Frontend UX + Design Review Implementation
 
 **What changed**: Comprehensive UX and accessibility improvements based on a frontend design review. Focus on keyboard accessibility, design token compliance, and consistent interaction patterns.

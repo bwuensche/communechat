@@ -3,9 +3,28 @@
 import { SignJWT, jwtVerify, type JWTPayload } from 'jose';
 import type { TokenPair } from '@commune/types';
 
-const JWT_SECRET = new TextEncoder().encode(
-  process.env.JWT_SECRET || 'development-secret-change-in-production'
-);
+// Security: Require JWT_SECRET in production
+function getJwtSecret(): Uint8Array {
+  const secret = process.env.JWT_SECRET;
+
+  if (!secret) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('FATAL: JWT_SECRET environment variable must be set in production');
+    }
+    // Allow development fallback only in non-production
+    console.warn('WARNING: Using development JWT secret. Set JWT_SECRET in production.');
+    return new TextEncoder().encode('development-secret-do-not-use-in-production');
+  }
+
+  // Warn if secret is too short
+  if (secret.length < 32) {
+    console.warn('WARNING: JWT_SECRET should be at least 32 characters for security');
+  }
+
+  return new TextEncoder().encode(secret);
+}
+
+const JWT_SECRET = getJwtSecret();
 
 const ACCESS_TOKEN_EXPIRY = '15m';
 const REFRESH_TOKEN_EXPIRY = '7d';

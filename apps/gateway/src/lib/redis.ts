@@ -46,27 +46,60 @@ export interface RateLimitResult {
   resetIn: number;
 }
 
-export async function checkRateLimit(ip: string): Promise<RateLimitResult> {
+// Rate limit configurations for different endpoints
+export interface RateLimitConfig {
+  maxAttempts: number;
+  windowSeconds: number;
+}
+
+export const RATE_LIMITS = {
+  login: { maxAttempts: 5, windowSeconds: 15 * 60 }, // 5 attempts per 15 min
+  register: { maxAttempts: 3, windowSeconds: 60 * 60 }, // 3 registrations per hour
+  resendVerification: { maxAttempts: 3, windowSeconds: 15 * 60 }, // 3 resends per 15 min
+  fileUpload: { maxAttempts: 30, windowSeconds: 60 }, // 30 uploads per minute
+} as const;
+
+// Generic rate limiting function
+export async function checkRateLimitGeneric(
+  identifier: string,
+  action: string,
+  config: RateLimitConfig
+): Promise<RateLimitResult> {
   const redis = getRedis();
-  const key = `ratelimit:${ip}:login`;
+  const key = `ratelimit:${identifier}:${action}`;
 
   const count = await redis.incr(key);
 
   if (count === 1) {
-    await redis.expire(key, RATE_LIMIT_TTL);
+    await redis.expire(key, config.windowSeconds);
   }
 
   const ttl = await redis.ttl(key);
 
   return {
-    allowed: count <= MAX_LOGIN_ATTEMPTS,
-    remaining: Math.max(0, MAX_LOGIN_ATTEMPTS - count),
-    resetIn: ttl > 0 ? ttl : RATE_LIMIT_TTL,
+    allowed: count <= config.maxAttempts,
+    remaining: Math.max(0, config.maxAttempts - count),
+    resetIn: ttl > 0 ? ttl : config.windowSeconds,
   };
+}
+
+// Legacy function for login (backward compatible)
+export async function checkRateLimit(ip: string): Promise<RateLimitResult> {
+  return checkRateLimitGeneric(ip, 'login', RATE_LIMITS.login);
 }
 
 export async function resetRateLimit(ip: string): Promise<void> {
   const redis = getRedis();
   const key = `ratelimit:${ip}:login`;
+  await redis.del(key);
+}
+
+// Generic rate limit reset
+export async function resetRateLimitGeneric(
+  identifier: string,
+  action: string
+): Promise<void> {
+  const redis = getRedis();
+  const key = `ratelimit:${identifier}:${action}`;
   await redis.del(key);
 }
