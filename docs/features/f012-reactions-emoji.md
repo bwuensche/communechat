@@ -161,6 +161,7 @@ const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🎉'];
 - `apps/gateway/src/ws/reaction-handlers.ts`
 - `apps/web/src/components/ReactionBar/`
 - `apps/web/src/components/EmojiPicker/`
+- `apps/web/src/components/ReactionTooltip/` (enhancement)
 - `packages/db/migrations/0002_add_message_reactions.sql`
 
 **Modified Files:**
@@ -175,3 +176,52 @@ const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🎉'];
 - `apps/gateway/src/lib/chat-client.ts`
 - `apps/web/src/stores/messages.ts`
 - `apps/web/src/components/MessageItem/MessageItem.tsx`
+
+---
+
+## Enhancements (2026-01-14)
+
+### Animation & Micro-interactions
+
+| Enhancement | Description |
+|-------------|-------------|
+| Reaction pop animation | New reactions animate in with a satisfying bounce (`reactionPop` keyframes) |
+| Staggered entrance | Multiple reactions appear with staggered delays (40ms increments) |
+| Counter flip animation | Count changes animate with a slot-machine style flip |
+| Wiggle on hover | Emoji wiggles playfully when hovering reaction badge |
+| Gradient glow | Active (user-reacted) badges have a subtle glow effect |
+| Fresh reaction pulse | Newly added reactions get an extra pulse animation |
+
+### Emoji Discovery Improvements
+
+| Enhancement | Description |
+|-------------|-------------|
+| Emoji search | Search bar with fuzzy matching on names and keywords |
+| Recently used | Last 16 emojis tracked in localStorage, shown in "Recent" tab |
+| Category tabs | Horizontal tabs for quick navigation: Recent, Smileys, Gestures, Hearts, Objects |
+| Keyboard navigation | Arrow keys navigate grid, Enter selects, Escape closes |
+| Extended emoji set | 120+ emojis with searchable names and keywords |
+| Glassmorphism UI | Picker has backdrop blur effect for modern look |
+
+### Rich Interactions
+
+| Enhancement | Description |
+|-------------|-------------|
+| ReactionTooltip component | Shows user avatars and names on hover (300ms delay) |
+| Quick react bar | 4 quick reaction buttons (👍 ❤️ 😂 😮) appear on message hover |
+| Slide-in animation | Action bar slides in with spring animation on message hover |
+
+### Files Added/Modified (Enhancement)
+
+**New Components:**
+- `apps/web/src/components/ReactionTooltip/ReactionTooltip.tsx`
+- `apps/web/src/components/ReactionTooltip/ReactionTooltip.module.css`
+- `apps/web/src/components/ReactionTooltip/index.ts`
+
+**Modified:**
+- `apps/web/src/components/ReactionBar/ReactionBar.tsx` - Added tooltip integration, counter animation
+- `apps/web/src/components/ReactionBar/ReactionBar.module.css` - Added animations, glow effects
+- `apps/web/src/components/EmojiPicker/EmojiPicker.tsx` - Added search, tabs, keyboard nav, recent emojis
+- `apps/web/src/components/EmojiPicker/EmojiPicker.module.css` - Added search, tabs, glassmorphism
+- `apps/web/src/components/MessageItem/MessageItem.tsx` - Added quick react bar
+- `apps/web/src/components/MessageItem/MessageItem.module.css` - Added quick react styles

@@ -1,5 +1,6 @@
 /* Reaction bar styles (F012) */
 /* Uses Commune design system tokens */
+/* Enhanced with animations and micro-interactions */
 
 .reactionBar {
   display: flex;
@@ -8,6 +9,14 @@
   margin-top: var(--space-2);
   align-items: center;
 }
+
+.reactionWrapper {
+  position: relative;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   REACTION BADGE - Core Styles
+   ═══════════════════════════════════════════════════════════════ */
 
 .reactionBadge {
   display: inline-flex;
@@ -22,31 +31,154 @@
   color: var(--color-text-secondary);
   cursor: pointer;
   transition: all var(--duration-fast) var(--ease-smooth);
+  /* Enable staggered entrance animation */
+  animation: reactionPop var(--duration-normal) var(--ease-spring) backwards;
 }
+
+/* Staggered entrance delays - up to 10 reactions */
+.reactionBadge:nth-child(1) { animation-delay: 0ms; }
+.reactionBadge:nth-child(2) { animation-delay: 40ms; }
+.reactionBadge:nth-child(3) { animation-delay: 80ms; }
+.reactionBadge:nth-child(4) { animation-delay: 120ms; }
+.reactionBadge:nth-child(5) { animation-delay: 160ms; }
+.reactionBadge:nth-child(6) { animation-delay: 200ms; }
+.reactionBadge:nth-child(7) { animation-delay: 240ms; }
+.reactionBadge:nth-child(8) { animation-delay: 280ms; }
+.reactionBadge:nth-child(9) { animation-delay: 320ms; }
+.reactionBadge:nth-child(10) { animation-delay: 360ms; }
 
 .reactionBadge:hover {
   background: var(--color-bg-elevated);
   border-color: var(--color-border-default);
 }
 
+/* ═══════════════════════════════════════════════════════════════
+   ACTIVE STATE - When user has reacted
+   ═══════════════════════════════════════════════════════════════ */
+
 .reactionBadge.active {
   background: rgba(var(--color-primary-500-rgb), 0.15);
   border-color: var(--color-primary-500);
   color: var(--color-primary-400);
+  /* Subtle glow effect */
+  box-shadow: 0 0 12px rgba(var(--color-primary-500-rgb), 0.25),
+              inset 0 0 8px rgba(var(--color-primary-500-rgb), 0.1);
 }
 
 .reactionBadge.active:hover {
   background: rgba(var(--color-primary-500-rgb), 0.25);
+  box-shadow: 0 0 16px rgba(var(--color-primary-500-rgb), 0.35),
+              inset 0 0 12px rgba(var(--color-primary-500-rgb), 0.15);
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   EMOJI - With wiggle animation on hover
+   ═══════════════════════════════════════════════════════════════ */
 
 .emoji {
   font-size: var(--text-sm);
   line-height: 1;
+  display: inline-block;
+  transition: transform var(--duration-fast) var(--ease-smooth);
 }
+
+.reactionBadge:hover .emoji {
+  animation: wiggle 0.4s ease;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   COUNT - With flip animation support
+   ═══════════════════════════════════════════════════════════════ */
 
 .count {
   font-weight: var(--font-medium);
   font-variant-numeric: tabular-nums;
+  position: relative;
+  display: inline-flex;
+  overflow: hidden;
+}
+
+.countInner {
+  display: inline-block;
+}
+
+.countInner.counting {
+  animation: countFlip var(--duration-normal) var(--ease-spring);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   KEYFRAME ANIMATIONS
+   ═══════════════════════════════════════════════════════════════ */
+
+/* Pop-in animation for new reactions */
+@keyframes reactionPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  50% {
+    transform: scale(1.12);
+  }
+  70% {
+    transform: scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Wiggle animation on hover */
+@keyframes wiggle {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  20% {
+    transform: rotate(-12deg);
+  }
+  40% {
+    transform: rotate(10deg);
+  }
+  60% {
+    transform: rotate(-8deg);
+  }
+  80% {
+    transform: rotate(5deg);
+  }
+}
+
+/* Counter flip animation */
+@keyframes countFlip {
+  0% {
+    transform: translateY(0);
+  }
+  30% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  31% {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+/* Pulse animation for fresh reactions */
+@keyframes reactionPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(var(--color-primary-500-rgb), 0.4);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(var(--color-primary-500-rgb), 0);
+  }
+}
+
+.reactionBadge.fresh {
+  animation: reactionPop var(--duration-normal) var(--ease-spring),
+             reactionPulse 0.6s ease-out 0.2s;
 }
 
 .addContainer {

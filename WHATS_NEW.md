@@ -12,6 +12,42 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-14: F012 Enhancements - Emoji Reactions Polish
+
+**What changed**: Major UX enhancements to the emoji reactions feature with animations, improved discovery, and rich interactions.
+
+**Impact**:
+
+1. **Animation & Micro-interactions**
+   - Reaction pop animation with satisfying bounce on new reactions
+   - Staggered entrance for multiple reactions (40ms increments)
+   - Counter flip animation when counts change (slot-machine style)
+   - Wiggle animation on hover for playful feedback
+   - Gradient glow effect on active (user-reacted) badges
+   - Fresh reaction pulse for newly added reactions
+
+2. **Emoji Discovery Improvements**
+   - Search bar with fuzzy matching on names and keywords
+   - Recently used emojis (16 tracked in localStorage)
+   - Category tabs: Recent, Smileys, Gestures, Hearts, Objects
+   - Full keyboard navigation (arrow keys, Enter, Escape)
+   - Extended emoji set (120+ with searchable metadata)
+   - Glassmorphism UI with backdrop blur
+
+3. **Rich Interactions**
+   - ReactionTooltip component showing user avatars on hover
+   - Quick react bar (👍 ❤️ 😂 😮) appears on message hover
+   - Slide-in animation for action bar
+
+**Files affected**:
+- `apps/web/src/components/ReactionBar/` - Animation enhancements, tooltip integration
+- `apps/web/src/components/EmojiPicker/` - Search, tabs, keyboard nav, recent emojis
+- `apps/web/src/components/ReactionTooltip/` - NEW component
+- `apps/web/src/components/MessageItem/` - Quick react bar
+- `docs/features/f012-reactions-emoji.md` - Updated documentation
+
+---
+
 ### 2026-01-14: F013 - Direct Messages Frontend
 
 **What changed**: Implemented the frontend UI for F013 Direct Messages, completing the feature.
