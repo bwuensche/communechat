@@ -17,6 +17,7 @@ import {
 import { authMiddleware } from '../middleware/auth-middleware';
 import { db, users } from '@commune/db';
 import { eq } from 'drizzle-orm';
+import { checkRateLimitGeneric, RATE_LIMITS } from '../lib/redis';
 
 const streamRoutes = new Hono();
 
@@ -31,6 +32,22 @@ streamRoutes.post(
     const userId = c.get('userId');
     const channelId = c.req.param('channelId');
     const { title, quality } = c.req.valid('json');
+
+    // Check rate limit
+    const rateLimit = await checkRateLimitGeneric(userId, 'streamStart', RATE_LIMITS.streamStart);
+    if (!rateLimit.allowed) {
+      c.header('X-RateLimit-Limit', String(RATE_LIMITS.streamStart.maxAttempts));
+      c.header('X-RateLimit-Remaining', String(rateLimit.remaining));
+      c.header('Retry-After', String(rateLimit.resetIn));
+      return c.json(
+        {
+          code: 'RATE_LIMIT_EXCEEDED',
+          message: `Too many stream start attempts. Try again in ${rateLimit.resetIn} seconds.`,
+          resetIn: rateLimit.resetIn,
+        },
+        429
+      );
+    }
 
     // Get user info
     const user = await db.query.users.findFirst({
@@ -138,6 +155,22 @@ streamRoutes.post('/voice/:channelId/stream/join', async (c) => {
   const userId = c.get('userId');
   const channelId = c.req.param('channelId');
 
+  // Check rate limit
+  const rateLimit = await checkRateLimitGeneric(userId, 'streamJoin', RATE_LIMITS.streamJoin);
+  if (!rateLimit.allowed) {
+    c.header('X-RateLimit-Limit', String(RATE_LIMITS.streamJoin.maxAttempts));
+    c.header('X-RateLimit-Remaining', String(rateLimit.remaining));
+    c.header('Retry-After', String(rateLimit.resetIn));
+    return c.json(
+      {
+        code: 'RATE_LIMIT_EXCEEDED',
+        message: `Too many stream join attempts. Try again in ${rateLimit.resetIn} seconds.`,
+        resetIn: rateLimit.resetIn,
+      },
+      429
+    );
+  }
+
   // Get user info
   const user = await db.query.users.findFirst({
     where: eq(users.id, userId),
@@ -201,6 +234,22 @@ streamRoutes.post(
     const userId = c.get('userId');
     const channelId = c.req.param('channelId');
     const { content } = c.req.valid('json');
+
+    // Check rate limit
+    const rateLimit = await checkRateLimitGeneric(userId, 'streamChat', RATE_LIMITS.streamChat);
+    if (!rateLimit.allowed) {
+      c.header('X-RateLimit-Limit', String(RATE_LIMITS.streamChat.maxAttempts));
+      c.header('X-RateLimit-Remaining', String(rateLimit.remaining));
+      c.header('Retry-After', String(rateLimit.resetIn));
+      return c.json(
+        {
+          code: 'RATE_LIMIT_EXCEEDED',
+          message: 'Slow down! You are sending messages too fast.',
+          resetIn: rateLimit.resetIn,
+        },
+        429
+      );
+    }
 
     // Get user info
     const user = await db.query.users.findFirst({

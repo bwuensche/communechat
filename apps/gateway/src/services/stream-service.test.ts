@@ -147,7 +147,7 @@ describe('Stream Service', () => {
       (global.fetch as any).mockResolvedValue({
         ok: false,
         status: 409,
-        text: () => Promise.resolve('Another user is already streaming'),
+        json: () => Promise.resolve({ code: 'ALREADY_STREAMING', message: 'Another user is already streaming' }),
       });
 
       const result = await streamService.startStream(
@@ -248,7 +248,7 @@ describe('Stream Service', () => {
       (global.fetch as any).mockResolvedValue({
         ok: false,
         status: 404,
-        text: () => Promise.resolve('No active stream'),
+        json: () => Promise.resolve({ code: 'NO_STREAM', message: 'No active stream in this channel' }),
       });
 
       const result = await streamService.endStream('channel1', 'user1');
@@ -384,7 +384,7 @@ describe('Stream Service', () => {
       (global.fetch as any).mockResolvedValue({
         ok: false,
         status: 404,
-        text: () => Promise.resolve('No active stream'),
+        json: () => Promise.resolve({ code: 'NO_STREAM', message: 'No active stream in this channel' }),
       });
 
       const result = await streamService.joinStream(
@@ -411,7 +411,7 @@ describe('Stream Service', () => {
       (global.fetch as any).mockResolvedValue({
         ok: false,
         status: 409,
-        text: () => Promise.resolve('Stream is full'),
+        json: () => Promise.resolve({ code: 'STREAM_FULL', message: 'Stream is full' }),
       });
 
       const result = await streamService.joinStream(
@@ -498,7 +498,7 @@ describe('Stream Service', () => {
       (global.fetch as any).mockResolvedValue({
         ok: false,
         status: 404,
-        text: () => Promise.resolve('User is not a viewer'),
+        json: () => Promise.resolve({ code: 'NOT_VIEWER', message: 'User is not a viewer' }),
       });
 
       const result = await streamService.leaveStream('channel1', 'user1');
@@ -561,7 +561,7 @@ describe('Stream Service', () => {
       (global.fetch as any).mockResolvedValue({
         ok: false,
         status: 404,
-        text: () => Promise.resolve('No active stream'),
+        json: () => Promise.resolve({ code: 'NO_STREAM', message: 'No active stream in this channel' }),
       });
 
       const result = await streamService.sendStreamChat(

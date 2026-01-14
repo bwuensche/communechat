@@ -57,6 +57,10 @@ export const RATE_LIMITS = {
   register: { maxAttempts: 3, windowSeconds: 60 * 60 }, // 3 registrations per hour
   resendVerification: { maxAttempts: 3, windowSeconds: 15 * 60 }, // 3 resends per 15 min
   fileUpload: { maxAttempts: 30, windowSeconds: 60 }, // 30 uploads per minute
+  // Stream operations (F014)
+  streamStart: { maxAttempts: 5, windowSeconds: 60 }, // 5 stream starts per minute
+  streamJoin: { maxAttempts: 10, windowSeconds: 60 }, // 10 stream joins per minute
+  streamChat: { maxAttempts: 30, windowSeconds: 60 }, // 30 chat messages per minute
 } as const;
 
 // Generic rate limiting function

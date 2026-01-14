@@ -16,6 +16,21 @@ import { getUserCurrentChannel } from './voice-service';
 // Media service URL
 const MEDIA_SERVICE_URL = process.env.MEDIA_SERVICE_URL || 'http://127.0.0.1:3002';
 
+// Media service error response type
+interface MediaServiceError {
+  code: string;
+  message: string;
+}
+
+// Parse media service error response
+async function parseMediaError(response: Response): Promise<MediaServiceError> {
+  try {
+    return await response.json() as MediaServiceError;
+  } catch {
+    return { code: 'UNKNOWN', message: 'Unknown error' };
+  }
+}
+
 // Error types
 export type StreamErrorCode =
   | 'NOT_MEMBER'
@@ -118,22 +133,22 @@ export async function startStream(
     });
 
     if (!response.ok) {
-      const errorText = await response.text();
+      const errorData = await parseMediaError(response);
       if (response.status === 409) {
         return {
           ok: false,
-          error: { code: 'ALREADY_STREAMING', message: 'Another user is already streaming in this channel' },
+          error: { code: 'ALREADY_STREAMING', message: errorData.message || 'Another user is already streaming in this channel' },
         };
       }
       if (response.status === 400) {
         return {
           ok: false,
-          error: { code: 'NOT_IN_CHANNEL', message: errorText || 'You are not in this voice channel' },
+          error: { code: 'NOT_IN_CHANNEL', message: errorData.message || 'You are not in this voice channel' },
         };
       }
       return {
         ok: false,
-        error: { code: 'MEDIA_SERVICE_ERROR', message: errorText || 'Failed to start stream' },
+        error: { code: 'MEDIA_SERVICE_ERROR', message: errorData.message || 'Failed to start stream' },
       };
     }
 
@@ -194,20 +209,19 @@ export async function endStream(
     });
 
     if (!response.ok) {
-      const errorText = await response.text();
+      const errorData = await parseMediaError(response);
       if (response.status === 404) {
-        const isNoStream = errorText.toLowerCase().includes('no active stream');
         return {
           ok: false,
           error: {
-            code: isNoStream ? 'NO_STREAM' : 'NOT_STREAMING',
-            message: errorText || 'You are not streaming',
+            code: errorData.code === 'NO_STREAM' ? 'NO_STREAM' : 'NOT_STREAMING',
+            message: errorData.message || 'You are not streaming',
           },
         };
       }
       return {
         ok: false,
-        error: { code: 'MEDIA_SERVICE_ERROR', message: errorText || 'Failed to end stream' },
+        error: { code: 'MEDIA_SERVICE_ERROR', message: errorData.message || 'Failed to end stream' },
       };
     }
   } catch (error) {
@@ -310,22 +324,22 @@ export async function joinStream(
     });
 
     if (!response.ok) {
-      const errorText = await response.text();
+      const errorData = await parseMediaError(response);
       if (response.status === 404) {
         return {
           ok: false,
-          error: { code: 'NO_STREAM', message: 'No active stream in this channel' },
+          error: { code: 'NO_STREAM', message: errorData.message || 'No active stream in this channel' },
         };
       }
       if (response.status === 409) {
         return {
           ok: false,
-          error: { code: 'STREAM_FULL', message: 'Stream is full' },
+          error: { code: 'STREAM_FULL', message: errorData.message || 'Stream is full' },
         };
       }
       return {
         ok: false,
-        error: { code: 'MEDIA_SERVICE_ERROR', message: errorText || 'Failed to join stream' },
+        error: { code: 'MEDIA_SERVICE_ERROR', message: errorData.message || 'Failed to join stream' },
       };
     }
 
@@ -387,16 +401,16 @@ export async function leaveStream(
     });
 
     if (!response.ok) {
-      const errorText = await response.text();
+      const errorData = await parseMediaError(response);
       if (response.status === 404) {
         return {
           ok: false,
-          error: { code: 'NOT_VIEWER', message: 'You are not a viewer of this stream' },
+          error: { code: 'NOT_VIEWER', message: errorData.message || 'You are not a viewer of this stream' },
         };
       }
       return {
         ok: false,
-        error: { code: 'MEDIA_SERVICE_ERROR', message: errorText || 'Failed to leave stream' },
+        error: { code: 'MEDIA_SERVICE_ERROR', message: errorData.message || 'Failed to leave stream' },
       };
     }
 
@@ -512,16 +526,16 @@ export async function sendStreamChat(
     });
 
     if (!response.ok) {
-      const errorText = await response.text();
+      const errorData = await parseMediaError(response);
       if (response.status === 404) {
         return {
           ok: false,
-          error: { code: 'NO_STREAM', message: 'No active stream in this channel' },
+          error: { code: 'NO_STREAM', message: errorData.message || 'No active stream in this channel' },
         };
       }
       return {
         ok: false,
-        error: { code: 'MEDIA_SERVICE_ERROR', message: errorText || 'Failed to send message' },
+        error: { code: 'MEDIA_SERVICE_ERROR', message: errorData.message || 'Failed to send message' },
       };
     }
 

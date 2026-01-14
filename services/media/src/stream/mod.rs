@@ -25,6 +25,11 @@ const MAX_VIEWERS: usize = 25;
 /// Maximum chat messages to keep in history
 const MAX_CHAT_MESSAGES: i64 = 200;
 
+/// TTL for stream keys (8 hours) - safety net for orphaned streams
+/// Normal cleanup happens via force_end_stream on disconnect, but this
+/// ensures streams are cleaned up even if cleanup fails
+const STREAM_TTL_SECONDS: i64 = 8 * 60 * 60;
+
 #[derive(Debug, Error)]
 pub enum StreamError {
     #[error("Redis error: {0}")]
@@ -264,6 +269,9 @@ pub async fn start_stream(
         }
     }
 
+    // Set TTL on stream key as safety net for orphaned streams
+    conn.expire::<_, ()>(&key, STREAM_TTL_SECONDS).await?;
+
     // Update participant's streaming state
     let participant_json: Option<String> = conn.hget(&participant_key, user_id).await?;
     if let Some(pjson) = participant_json {
@@ -415,11 +423,17 @@ pub async fn join_stream(
     conn.hset::<_, _, _, ()>(&viewers_key, user_id, viewer_json)
         .await?;
 
+    // Set TTL on viewers key (same as stream)
+    conn.expire::<_, ()>(&viewers_key, STREAM_TTL_SECONDS).await?;
+
     // Update viewer count
     let new_count: u32 = conn.hlen(&viewers_key).await?;
     stream.viewer_count = new_count;
     conn.set::<_, _, ()>(&stream_key, serde_json::to_string(&stream)?)
         .await?;
+
+    // Refresh stream TTL on activity
+    conn.expire::<_, ()>(&stream_key, STREAM_TTL_SECONDS).await?;
 
     // Get all viewers
     let viewers = get_viewers(state, channel_id).await?;
@@ -574,6 +588,12 @@ pub async fn send_chat_message(
     conn.ltrim::<_, ()>(&chat_key, 0, (MAX_CHAT_MESSAGES - 1) as isize)
         .await?;
 
+    // Set TTL on chat key (same as stream)
+    conn.expire::<_, ()>(&chat_key, STREAM_TTL_SECONDS).await?;
+
+    // Refresh stream TTL on activity
+    conn.expire::<_, ()>(&stream_key, STREAM_TTL_SECONDS).await?;
+
     Ok(message)
 }
 
@@ -711,32 +731,47 @@ pub async fn chat_history_handler(
 
 // Error handling
 
+/// JSON error response with code for proper error handling
+#[derive(Debug, Serialize)]
+pub struct ErrorResponse {
+    pub code: &'static str,
+    pub message: &'static str,
+}
+
 pub struct StreamAppError(StreamError);
 
 impl IntoResponse for StreamAppError {
     fn into_response(self) -> axum::response::Response {
-        let (status, message) = match &self.0 {
+        let (status, code, message) = match &self.0 {
             StreamError::AlreadyStreaming => {
-                (StatusCode::CONFLICT, "Another user is already streaming")
+                (StatusCode::CONFLICT, "ALREADY_STREAMING", "Another user is already streaming")
             }
             StreamError::NotInChannel => {
-                (StatusCode::BAD_REQUEST, "User is not in this voice channel")
+                (StatusCode::BAD_REQUEST, "NOT_IN_CHANNEL", "User is not in this voice channel")
             }
-            StreamError::NotStreaming => (StatusCode::NOT_FOUND, "User is not streaming"),
-            StreamError::NoStream => (StatusCode::NOT_FOUND, "No active stream in this channel"),
-            StreamError::StreamFull => (StatusCode::CONFLICT, "Stream is full"),
-            StreamError::NotViewer => (StatusCode::NOT_FOUND, "User is not a viewer"),
+            StreamError::NotStreaming => {
+                (StatusCode::NOT_FOUND, "NOT_STREAMING", "User is not streaming")
+            }
+            StreamError::NoStream => {
+                (StatusCode::NOT_FOUND, "NO_STREAM", "No active stream in this channel")
+            }
+            StreamError::StreamFull => {
+                (StatusCode::CONFLICT, "STREAM_FULL", "Stream is full")
+            }
+            StreamError::NotViewer => {
+                (StatusCode::NOT_FOUND, "NOT_VIEWER", "User is not a viewer")
+            }
             StreamError::Redis(e) => {
                 tracing::error!("Redis error: {:?}", e);
-                (StatusCode::INTERNAL_SERVER_ERROR, "Internal server error")
+                (StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "Internal server error")
             }
             StreamError::Serialization(e) => {
                 tracing::error!("Serialization error: {:?}", e);
-                (StatusCode::INTERNAL_SERVER_ERROR, "Internal server error")
+                (StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "Internal server error")
             }
         };
 
-        (status, message).into_response()
+        (status, Json(ErrorResponse { code, message })).into_response()
     }
 }
 
@@ -761,5 +796,121 @@ mod tests {
     fn test_stream_quality_default() {
         let quality: StreamQuality = Default::default();
         matches!(quality, StreamQuality::Hd1080p30);
+    }
+
+    #[test]
+    fn test_stream_ttl_is_reasonable() {
+        // TTL should be between 1 hour and 24 hours for safety
+        assert!(STREAM_TTL_SECONDS >= 3600, "TTL should be at least 1 hour");
+        assert!(STREAM_TTL_SECONDS <= 86400, "TTL should be at most 24 hours");
+    }
+
+    #[test]
+    fn test_max_viewers_limit() {
+        assert_eq!(MAX_VIEWERS, 25);
+    }
+
+    #[test]
+    fn test_max_chat_messages_limit() {
+        assert_eq!(MAX_CHAT_MESSAGES, 200);
+    }
+
+    #[test]
+    fn test_live_stream_serialization() {
+        let stream = LiveStream {
+            channel_id: "chan_123".to_string(),
+            streamer_id: "user_456".to_string(),
+            streamer_username: "TestUser".to_string(),
+            title: "Test Stream".to_string(),
+            quality: StreamQuality::Hd1080p30,
+            started_at: 1704067200,
+            viewer_count: 5,
+        };
+
+        let json = serde_json::to_string(&stream).unwrap();
+        assert!(json.contains("chan_123"));
+        assert!(json.contains("user_456"));
+        assert!(json.contains("1080p30"));
+
+        // Verify round-trip
+        let parsed: LiveStream = serde_json::from_str(&json).unwrap();
+        assert_eq!(parsed.channel_id, stream.channel_id);
+        assert_eq!(parsed.viewer_count, 5);
+    }
+
+    #[test]
+    fn test_stream_viewer_serialization() {
+        let viewer = StreamViewer {
+            user_id: "user_123".to_string(),
+            username: "Viewer1".to_string(),
+            avatar_url: Some("https://example.com/avatar.png".to_string()),
+            joined_at: 1704067200,
+        };
+
+        let json = serde_json::to_string(&viewer).unwrap();
+        assert!(json.contains("user_123"));
+        assert!(json.contains("Viewer1"));
+
+        let parsed: StreamViewer = serde_json::from_str(&json).unwrap();
+        assert_eq!(parsed.user_id, viewer.user_id);
+        assert!(parsed.avatar_url.is_some());
+    }
+
+    #[test]
+    fn test_stream_chat_message_serialization() {
+        let message = StreamChatMessage {
+            id: "msg_123".to_string(),
+            channel_id: "chan_456".to_string(),
+            author_id: "user_789".to_string(),
+            author_username: "ChatUser".to_string(),
+            author_avatar_url: None,
+            content: "Hello stream!".to_string(),
+            created_at: 1704067200,
+        };
+
+        let json = serde_json::to_string(&message).unwrap();
+        assert!(json.contains("msg_123"));
+        assert!(json.contains("Hello stream!"));
+
+        let parsed: StreamChatMessage = serde_json::from_str(&json).unwrap();
+        assert_eq!(parsed.content, "Hello stream!");
+        assert!(parsed.author_avatar_url.is_none());
+    }
+
+    #[test]
+    fn test_stream_quality_serialization() {
+        let q720 = StreamQuality::Hd720p30;
+        let q1080 = StreamQuality::Hd1080p30;
+        let q1080_60 = StreamQuality::Hd1080p60;
+
+        assert_eq!(serde_json::to_string(&q720).unwrap(), "\"720p30\"");
+        assert_eq!(serde_json::to_string(&q1080).unwrap(), "\"1080p30\"");
+        assert_eq!(serde_json::to_string(&q1080_60).unwrap(), "\"1080p60\"");
+
+        // Verify deserialization
+        let parsed: StreamQuality = serde_json::from_str("\"720p30\"").unwrap();
+        matches!(parsed, StreamQuality::Hd720p30);
+    }
+
+    #[test]
+    fn test_error_response_serialization() {
+        let error = ErrorResponse {
+            code: "TEST_ERROR",
+            message: "Test error message",
+        };
+
+        let json = serde_json::to_string(&error).unwrap();
+        assert!(json.contains("TEST_ERROR"));
+        assert!(json.contains("Test error message"));
+    }
+
+    #[test]
+    fn test_stream_error_display() {
+        let error = StreamError::AlreadyStreaming;
+        assert!(error.to_string().contains("already streaming"));
+
+        let error = StreamError::StreamFull;
+        assert!(error.to_string().contains("full"));
+        assert!(error.to_string().contains("25")); // MAX_VIEWERS
     }
 }
