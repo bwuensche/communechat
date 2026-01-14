@@ -1,9 +1,21 @@
-// MessageComposer component (F004c, F009)
+// MessageComposer component (F004c, F009, F012-messages)
 
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { useMessagesStore } from '../../stores/messages';
 import { FileUploader, validateFiles, MAX_FILES, ALLOWED_TYPES } from '../FileUploader/FileUploader';
+import { EmojiPicker } from '../EmojiPicker';
+import { EmojiAutocomplete } from '../EmojiAutocomplete';
+import { convertShortcodes } from '../../lib/emoji-data';
 import styles from './MessageComposer.module.css';
+
+// State for emoji autocomplete
+interface AutocompleteState {
+  isOpen: boolean;
+  query: string;
+  position: { top: number; left: number };
+  selectedIndex: number;
+  colonPosition: number; // Position of the : that started the query
+}
 
 interface MessageComposerProps {
   channelId: string;
@@ -23,7 +35,11 @@ export function MessageComposer({
   const [stagedFiles, setStagedFiles] = useState<File[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [isSending, setIsSending] = useState(false);
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [autocomplete, setAutocomplete] = useState<AutocompleteState | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const emojiButtonRef = useRef<HTMLButtonElement>(null);
+  const inputContainerRef = useRef<HTMLDivElement>(null);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isTypingRef = useRef(false);
   const dragCountRef = useRef(0);
@@ -72,6 +88,44 @@ export function MessageComposer({
     };
   }, [channelId, stopTyping]);
 
+  // Calculate popup position based on cursor
+  // Note: CSS handles actual positioning via absolute positioning in the input container
+  const calculateAutocompletePosition = useCallback(() => {
+    return { top: -8, left: 0 };
+  }, []);
+
+  // Detect :emoji pattern for autocomplete
+  const detectEmojiPattern = useCallback(
+    (text: string, cursorPos: number) => {
+      // Look backwards from cursor for a colon
+      const beforeCursor = text.substring(0, cursorPos);
+
+      // Match :word pattern at the end (after a space, start of line, or other non-word char)
+      const match = beforeCursor.match(/(?:^|[\s\n])(:([a-z0-9_+-]*))$/i);
+
+      if (match && match[2] !== undefined) {
+        const query = match[2];
+        const colonPosition = beforeCursor.lastIndexOf(':');
+
+        // Only show autocomplete if query has at least 2 characters
+        if (query.length >= 2) {
+          setAutocomplete({
+            isOpen: true,
+            query,
+            position: calculateAutocompletePosition(),
+            selectedIndex: 0,
+            colonPosition,
+          });
+          return;
+        }
+      }
+
+      // Close autocomplete if pattern doesn't match
+      setAutocomplete(null);
+    },
+    [calculateAutocompletePosition]
+  );
+
   // Handle input change
   const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const newContent = e.target.value;
@@ -81,11 +135,23 @@ export function MessageComposer({
       if (newContent.length > 0) {
         handleTypingStart();
       }
+
+      // Check for emoji autocomplete pattern
+      const cursorPos = e.target.selectionStart;
+      detectEmojiPattern(newContent, cursorPos);
     }
   };
 
   // Handle key press
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // If autocomplete is open, let it handle navigation keys
+    if (autocomplete?.isOpen) {
+      if (['ArrowUp', 'ArrowDown', 'Enter', 'Tab', 'Escape'].includes(e.key)) {
+        // These keys are handled by EmojiAutocomplete component
+        return;
+      }
+    }
+
     // Enter to send (without shift)
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
@@ -95,7 +161,8 @@ export function MessageComposer({
 
   // Handle submit
   const handleSubmit = async () => {
-    const trimmedContent = content.trim();
+    // Convert :shortcodes: to emoji before sending
+    const trimmedContent = convertShortcodes(content.trim());
     if ((!trimmedContent && stagedFiles.length === 0) || disabled || isSending) return;
 
     // Stop typing indicator
@@ -137,6 +204,82 @@ export function MessageComposer({
       stopTyping(channelId);
     }
   };
+
+  // Handle emoji selection from picker
+  const handleEmojiSelect = useCallback((emoji: string) => {
+    const textarea = textareaRef.current;
+    if (!textarea) {
+      // Fallback: append to end
+      setContent((prev) => prev + emoji);
+      setShowEmojiPicker(false);
+      return;
+    }
+
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+
+    // Insert emoji at cursor position
+    const newContent = content.substring(0, start) + emoji + content.substring(end);
+    setContent(newContent);
+    setShowEmojiPicker(false);
+
+    // Restore focus and set cursor position after emoji
+    requestAnimationFrame(() => {
+      textarea.focus();
+      const newCursorPos = start + emoji.length;
+      textarea.setSelectionRange(newCursorPos, newCursorPos);
+      adjustTextareaHeight();
+    });
+  }, [content, adjustTextareaHeight]);
+
+  // Toggle emoji picker
+  const toggleEmojiPicker = useCallback(() => {
+    setShowEmojiPicker((prev) => !prev);
+  }, []);
+
+  // Close emoji picker
+  const closeEmojiPicker = useCallback(() => {
+    setShowEmojiPicker(false);
+  }, []);
+
+  // Handle emoji selection from autocomplete (replaces :query with emoji)
+  const handleAutocompleteSelect = useCallback(
+    (emoji: string) => {
+      if (!autocomplete) return;
+
+      const textarea = textareaRef.current;
+      const colonPos = autocomplete.colonPosition;
+
+      // Replace :query with emoji
+      const beforeColon = content.substring(0, colonPos);
+      const afterCursor = content.substring(colonPos + autocomplete.query.length + 1); // +1 for the colon
+      const newContent = beforeColon + emoji + afterCursor;
+
+      setContent(newContent);
+      setAutocomplete(null);
+
+      // Restore focus and set cursor position after emoji
+      if (textarea) {
+        requestAnimationFrame(() => {
+          textarea.focus();
+          const newCursorPos = colonPos + emoji.length;
+          textarea.setSelectionRange(newCursorPos, newCursorPos);
+          adjustTextareaHeight();
+        });
+      }
+    },
+    [autocomplete, content, adjustTextareaHeight]
+  );
+
+  // Close autocomplete
+  const closeAutocomplete = useCallback(() => {
+    setAutocomplete(null);
+  }, []);
+
+  // Update autocomplete selected index
+  const updateAutocompleteIndex = useCallback((index: number) => {
+    setAutocomplete((prev) => (prev ? { ...prev, selectedIndex: index } : null));
+  }, []);
 
   // File handling (F009)
   const handleFilesSelected = useCallback((files: File[]) => {
@@ -226,7 +369,18 @@ export function MessageComposer({
         disabled={disabled || isSending}
       />
 
-      <div className={styles.inputContainer}>
+      <div className={styles.inputContainer} ref={inputContainerRef}>
+        {/* Emoji autocomplete popup */}
+        {autocomplete?.isOpen && (
+          <EmojiAutocomplete
+            query={autocomplete.query}
+            position={autocomplete.position}
+            selectedIndex={autocomplete.selectedIndex}
+            onSelect={handleAutocompleteSelect}
+            onClose={closeAutocomplete}
+            onSelectedIndexChange={updateAutocompleteIndex}
+          />
+        )}
         <textarea
           ref={textareaRef}
           className={styles.input}
@@ -240,15 +394,35 @@ export function MessageComposer({
           rows={1}
           aria-label={`Message ${channelName}`}
         />
-        <button
-          type="button"
-          className={styles.sendButton}
-          onClick={handleSubmit}
-          disabled={!canSend}
-          aria-label="Send message"
-        >
-          {isSending ? <LoadingIcon /> : <SendIcon />}
-        </button>
+        <div className={styles.buttonGroup}>
+          <div className={styles.emojiPickerWrapper}>
+            <button
+              ref={emojiButtonRef}
+              type="button"
+              className={styles.emojiButton}
+              onClick={toggleEmojiPicker}
+              disabled={disabled || isSending}
+              aria-label="Add emoji"
+              title="Add emoji (type :emoji: for shortcodes)"
+            >
+              <EmojiIcon />
+            </button>
+            {showEmojiPicker && (
+              <div className={styles.emojiPickerPopover}>
+                <EmojiPicker onSelect={handleEmojiSelect} onClose={closeEmojiPicker} />
+              </div>
+            )}
+          </div>
+          <button
+            type="button"
+            className={styles.sendButton}
+            onClick={handleSubmit}
+            disabled={!canSend}
+            aria-label="Send message"
+          >
+            {isSending ? <LoadingIcon /> : <SendIcon />}
+          </button>
+        </div>
       </div>
       {showCharCount && (
         <div
@@ -299,6 +473,27 @@ function LoadingIcon() {
     >
       <circle cx="12" cy="12" r="10" strokeOpacity="0.25" />
       <path d="M12 2a10 10 0 0 1 10 10" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+// Emoji icon component
+function EmojiIcon() {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle cx="12" cy="12" r="10" />
+      <path d="M8 14s1.5 2 4 2 4-2 4-2" />
+      <line x1="9" y1="9" x2="9.01" y2="9" />
+      <line x1="15" y1="9" x2="15.01" y2="9" />
     </svg>
   );
 }

@@ -225,3 +225,90 @@ const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🎉'];
 - `apps/web/src/components/EmojiPicker/EmojiPicker.module.css` - Added search, tabs, glassmorphism
 - `apps/web/src/components/MessageItem/MessageItem.tsx` - Added quick react bar
 - `apps/web/src/components/MessageItem/MessageItem.module.css` - Added quick react styles
+
+---
+
+## Enhancement: Emoji in Messages (2026-01-14)
+
+### Summary
+
+Users can now insert emojis directly in chat messages using three methods:
+1. **Emoji picker button** - Click the 😊 button to open the emoji picker
+2. **Colon shortcodes** - Type `:smile:` and it converts to 😊 on send
+3. **Auto-suggest popup** - Type `:sm` and see matching emoji suggestions
+
+### Features
+
+| Feature | Description |
+|---------|-------------|
+| Emoji picker in composer | Click emoji button next to send to open picker, insert at cursor position |
+| Colon shortcode syntax | Type `:shortcode:` (e.g., `:fire:`, `:thumbsup:`, `:heart:`) and it converts on send |
+| Auto-suggest popup | After typing `:` + 2 characters, shows up to 8 matching emojis |
+| Keyboard navigation | Arrow keys to navigate, Enter/Tab to select, Escape to close |
+| Cursor position aware | Emojis insert at cursor position, not just at end |
+| Common aliases | Supports Slack/Discord-style aliases like `:+1:`, `:lol:`, `:tada:` |
+
+### Supported Shortcodes (Sample)
+
+| Shortcode | Emoji | Aliases |
+|-----------|-------|---------|
+| `:smile:` | 😄 | |
+| `:thumbsup:` | 👍 | `:+1:`, `:thumbs_up:` |
+| `:heart:` | ❤️ | `:love:`, `:red_heart:` |
+| `:fire:` | 🔥 | `:lit:`, `:hot:` |
+| `:tada:` | 🎉 | `:party:`, `:celebrate:` |
+| `:rocket:` | 🚀 | `:ship_it:` |
+| `:100:` | 💯 | `:perfect:` |
+| `:check:` | ✅ | `:done:`, `:white_check_mark:` |
+| `:thinking:` | 🤔 | `:think:` |
+| `:pray:` | 🙏 | `:thanks:`, `:please:` |
+
+See `apps/web/src/lib/emoji-data.ts` for the full list of 300+ emojis and aliases.
+
+### Architecture
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                apps/web/src/lib/emoji-data.ts               │
+│  - EMOJI_DATABASE (300+ emojis by category)                 │
+│  - SHORTCODE_TO_EMOJI map (with aliases)                    │
+│  - searchEmojis() - fuzzy search by name/keywords           │
+│  - convertShortcodes() - transform :code: to emoji          │
+└─────────────────────────────────────────────────────────────┘
+                              │
+          ┌───────────────────┼───────────────────┐
+          ▼                   ▼                   ▼
+   EmojiPicker         MessageComposer      EmojiAutocomplete
+   (refactored)        DMComposer           (new component)
+```
+
+### Files Created
+
+| File | Purpose |
+|------|---------|
+| `apps/web/src/lib/emoji-data.ts` | Shared emoji database, shortcode maps, search & conversion utilities |
+| `apps/web/src/components/EmojiAutocomplete/EmojiAutocomplete.tsx` | Auto-suggest dropdown component |
+| `apps/web/src/components/EmojiAutocomplete/EmojiAutocomplete.module.css` | Autocomplete styles |
+| `apps/web/src/components/EmojiAutocomplete/index.ts` | Component re-export |
+
+### Files Modified
+
+| File | Changes |
+|------|---------|
+| `apps/web/src/components/EmojiPicker/EmojiPicker.tsx` | Refactored to import from shared emoji-data.ts |
+| `apps/web/src/components/MessageComposer/MessageComposer.tsx` | Added emoji button, autocomplete, shortcode conversion |
+| `apps/web/src/components/MessageComposer/MessageComposer.module.css` | Added emoji button and popover styles |
+| `apps/web/src/components/DMComposer/DMComposer.tsx` | Added emoji button, autocomplete, shortcode conversion |
+| `apps/web/src/components/DMComposer/DMComposer.module.css` | Added emoji button and popover styles |
+
+### Usage Examples
+
+```tsx
+// Typing in message composer:
+"Hello :wave:"        // Sends as: "Hello 👋"
+"Great job! :tada:"   // Sends as: "Great job! 🎉"
+":+1: :fire:"         // Sends as: "👍 🔥"
+
+// Click emoji button to open picker
+// Type :sm → autocomplete shows: 😄 :smile:, 😊 :blush:, 😏 :smirk:, etc.
+```

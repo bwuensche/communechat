@@ -1,6 +1,18 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { useDMStore } from '../../stores/dms';
+import { EmojiPicker } from '../EmojiPicker';
+import { EmojiAutocomplete } from '../EmojiAutocomplete';
+import { convertShortcodes } from '../../lib/emoji-data';
 import styles from './DMComposer.module.css';
+
+// State for emoji autocomplete
+interface AutocompleteState {
+  isOpen: boolean;
+  query: string;
+  position: { top: number; left: number };
+  selectedIndex: number;
+  colonPosition: number;
+}
 
 interface DMComposerProps {
   conversationId: string;
@@ -14,7 +26,10 @@ const TYPING_TIMEOUT = 3000;
 export function DMComposer({ conversationId, placeholder, disabled }: DMComposerProps) {
   const { sendMessage, startTyping } = useDMStore();
   const [content, setContent] = useState('');
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [autocomplete, setAutocomplete] = useState<AutocompleteState | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const inputContainerRef = useRef<HTMLDivElement>(null);
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const lastTypingRef = useRef<number>(0);
 
@@ -47,6 +62,37 @@ export function DMComposer({ conversationId, placeholder, disabled }: DMComposer
     }, TYPING_TIMEOUT);
   }, [conversationId, startTyping]);
 
+  // Calculate autocomplete position
+  const calculateAutocompletePosition = useCallback(() => {
+    return { top: -8, left: 0 };
+  }, []);
+
+  // Detect :emoji pattern for autocomplete
+  const detectEmojiPattern = useCallback(
+    (text: string, cursorPos: number) => {
+      const beforeCursor = text.substring(0, cursorPos);
+      const match = beforeCursor.match(/(?:^|[\s\n])(:([a-z0-9_+-]*))$/i);
+
+      if (match && match[2] !== undefined) {
+        const query = match[2];
+        const colonPosition = beforeCursor.lastIndexOf(':');
+
+        if (query.length >= 2) {
+          setAutocomplete({
+            isOpen: true,
+            query,
+            position: calculateAutocompletePosition(),
+            selectedIndex: 0,
+            colonPosition,
+          });
+          return;
+        }
+      }
+      setAutocomplete(null);
+    },
+    [calculateAutocompletePosition]
+  );
+
   const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const value = e.target.value;
     if (value.length <= MAX_LENGTH) {
@@ -54,11 +100,81 @@ export function DMComposer({ conversationId, placeholder, disabled }: DMComposer
       if (value.length > 0) {
         handleTyping();
       }
+      // Check for emoji autocomplete
+      const cursorPos = e.target.selectionStart;
+      detectEmojiPattern(value, cursorPos);
     }
   };
 
+  // Handle emoji selection from picker
+  const handleEmojiSelect = useCallback(
+    (emoji: string) => {
+      const textarea = textareaRef.current;
+      if (!textarea) {
+        setContent((prev) => prev + emoji);
+        setShowEmojiPicker(false);
+        return;
+      }
+
+      const start = textarea.selectionStart;
+      const end = textarea.selectionEnd;
+      const newContent = content.substring(0, start) + emoji + content.substring(end);
+      setContent(newContent);
+      setShowEmojiPicker(false);
+
+      requestAnimationFrame(() => {
+        textarea.focus();
+        const newCursorPos = start + emoji.length;
+        textarea.setSelectionRange(newCursorPos, newCursorPos);
+      });
+    },
+    [content]
+  );
+
+  // Handle emoji selection from autocomplete
+  const handleAutocompleteSelect = useCallback(
+    (emoji: string) => {
+      if (!autocomplete) return;
+
+      const textarea = textareaRef.current;
+      const colonPos = autocomplete.colonPosition;
+      const beforeColon = content.substring(0, colonPos);
+      const afterCursor = content.substring(colonPos + autocomplete.query.length + 1);
+      const newContent = beforeColon + emoji + afterCursor;
+
+      setContent(newContent);
+      setAutocomplete(null);
+
+      if (textarea) {
+        requestAnimationFrame(() => {
+          textarea.focus();
+          const newCursorPos = colonPos + emoji.length;
+          textarea.setSelectionRange(newCursorPos, newCursorPos);
+        });
+      }
+    },
+    [autocomplete, content]
+  );
+
+  const toggleEmojiPicker = useCallback(() => {
+    setShowEmojiPicker((prev) => !prev);
+  }, []);
+
+  const closeEmojiPicker = useCallback(() => {
+    setShowEmojiPicker(false);
+  }, []);
+
+  const closeAutocomplete = useCallback(() => {
+    setAutocomplete(null);
+  }, []);
+
+  const updateAutocompleteIndex = useCallback((index: number) => {
+    setAutocomplete((prev) => (prev ? { ...prev, selectedIndex: index } : null));
+  }, []);
+
   const handleSend = () => {
-    const trimmedContent = content.trim();
+    // Convert :shortcodes: to emoji before sending
+    const trimmedContent = convertShortcodes(content.trim());
     if (trimmedContent && !disabled) {
       sendMessage(conversationId, trimmedContent);
       setContent('');
@@ -69,6 +185,13 @@ export function DMComposer({ conversationId, placeholder, disabled }: DMComposer
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // If autocomplete is open, let it handle navigation keys
+    if (autocomplete?.isOpen) {
+      if (['ArrowUp', 'ArrowDown', 'Enter', 'Tab', 'Escape'].includes(e.key)) {
+        return;
+      }
+    }
+
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSend();
@@ -80,7 +203,18 @@ export function DMComposer({ conversationId, placeholder, disabled }: DMComposer
 
   return (
     <div className={styles.composer}>
-      <div className={styles.inputContainer}>
+      <div className={styles.inputContainer} ref={inputContainerRef}>
+        {/* Emoji autocomplete popup */}
+        {autocomplete?.isOpen && (
+          <EmojiAutocomplete
+            query={autocomplete.query}
+            position={autocomplete.position}
+            selectedIndex={autocomplete.selectedIndex}
+            onSelect={handleAutocompleteSelect}
+            onClose={closeAutocomplete}
+            onSelectedIndexChange={updateAutocompleteIndex}
+          />
+        )}
         <textarea
           ref={textareaRef}
           className={styles.input}
@@ -99,6 +233,37 @@ export function DMComposer({ conversationId, placeholder, disabled }: DMComposer
               {remainingChars}
             </span>
           )}
+          <div className={styles.emojiPickerWrapper}>
+            <button
+              type="button"
+              className={styles.emojiButton}
+              onClick={toggleEmojiPicker}
+              disabled={disabled}
+              aria-label="Add emoji"
+              title="Add emoji (type :emoji: for shortcodes)"
+            >
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <path d="M8 14s1.5 2 4 2 4-2 4-2" />
+                <line x1="9" y1="9" x2="9.01" y2="9" />
+                <line x1="15" y1="9" x2="15.01" y2="9" />
+              </svg>
+            </button>
+            {showEmojiPicker && (
+              <div className={styles.emojiPickerPopover}>
+                <EmojiPicker onSelect={handleEmojiSelect} onClose={closeEmojiPicker} />
+              </div>
+            )}
+          </div>
           <button
             className={styles.sendButton}
             onClick={handleSend}

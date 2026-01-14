@@ -12,6 +12,26 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-14: Emoji Support in Chat Messages
+
+**What changed**: Users can now insert emojis directly in chat messages using emoji picker, colon shortcodes (`:smile:` → 😊), and auto-suggest popup.
+
+**Impact**:
+
+1. **Emoji Picker Button** - New 😊 button in MessageComposer and DMComposer opens the emoji picker
+2. **Colon Shortcodes** - Type `:shortcode:` and it converts to emoji on send (e.g., `:fire:` → 🔥)
+3. **Auto-Suggest** - Type `:` + 2 characters to see matching emoji suggestions dropdown
+4. **300+ Emojis** - Extended emoji database with categories: Smileys, Gestures, Hearts, Objects, Nature, Food, Animals
+5. **Slack/Discord Aliases** - Common shortcuts like `:+1:`, `:tada:`, `:lol:` work as expected
+
+**Files**: See `docs/features/f012-reactions-emoji.md` "Enhancement: Emoji in Messages" section for full details.
+
+**New files**:
+- `apps/web/src/lib/emoji-data.ts` - Shared emoji database and utilities
+- `apps/web/src/components/EmojiAutocomplete/` - Auto-suggest dropdown component
+
+---
+
 ### 2026-01-14: Security Hardening for Production Deployment
 
 **What changed**: Comprehensive security review and hardening for first staging/production deployment. Implemented fixes for Critical and High priority security findings.
