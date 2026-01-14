@@ -208,14 +208,20 @@ CREATE TABLE messages (
   channel_id    UUID NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
   author_id     UUID NOT NULL REFERENCES users(id),
   content       TEXT NOT NULL,
+  thread_id     UUID,                              -- F011: Thread reply parent
+  link_previews JSONB,                             -- F015: OpenGraph preview metadata
+  pinned_at     TIMESTAMP,                         -- F016: null = not pinned
+  pinned_by     UUID REFERENCES users(id) ON DELETE SET NULL,  -- F016: who pinned
   edited_at     TIMESTAMP,
-  link_previews JSONB,  -- F015: OpenGraph preview metadata
+  deleted_at    TIMESTAMP,                         -- Soft delete
   created_at    TIMESTAMP DEFAULT NOW()
 );
 
 CREATE INDEX idx_messages_channel ON messages(channel_id);
 CREATE INDEX idx_messages_channel_created ON messages(channel_id, created_at DESC);
 CREATE INDEX idx_messages_author ON messages(author_id);
+CREATE INDEX idx_messages_thread ON messages(thread_id);                              -- F011
+CREATE INDEX idx_messages_channel_pinned ON messages(channel_id, pinned_at) WHERE pinned_at IS NOT NULL;  -- F016
 
 -- Full-text search
 CREATE INDEX idx_messages_content_search ON messages USING gin(to_tsvector('english', content));

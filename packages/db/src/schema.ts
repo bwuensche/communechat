@@ -240,6 +240,7 @@ export type NewChannelPermissionOverride =
 
 // Messages table (F004)
 // NOTE: threadId is added for F011 (Threads) - null for channel messages, set for thread replies
+// NOTE: pinnedAt/pinnedBy are added for F016 (Pinned Messages) - tracks pinned message metadata
 export const messages = pgTable(
   'messages',
   {
@@ -253,6 +254,8 @@ export const messages = pgTable(
     content: text('content').notNull(),
     threadId: uuid('thread_id'), // F011: null for channel messages, set for thread replies
     linkPreviews: jsonb('link_previews').$type<LinkPreview[]>(), // F015: link preview metadata
+    pinnedAt: timestamp('pinned_at'), // F016: null = not pinned, timestamp = when pinned
+    pinnedBy: uuid('pinned_by').references(() => users.id, { onDelete: 'set null' }), // F016: who pinned it
     editedAt: timestamp('edited_at'),
     deletedAt: timestamp('deleted_at'), // Soft delete
     createdAt: timestamp('created_at').defaultNow().notNull(),
@@ -268,6 +271,10 @@ export const messages = pgTable(
     threadCreatedIdx: index('idx_messages_thread_created').on( // F011
       table.threadId,
       table.createdAt
+    ),
+    channelPinnedIdx: index('idx_messages_channel_pinned').on( // F016: for fetching pinned messages per channel
+      table.channelId,
+      table.pinnedAt
     ),
     // NOTE: GIN full-text search index (F010) must be created via raw SQL migration:
     // CREATE INDEX idx_messages_content_search ON messages USING gin(to_tsvector('english', content));

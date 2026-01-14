@@ -12,6 +12,41 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-14: Pinned Messages (F016) - In Progress
+
+**What's happening**: Implementing ability to pin important messages in channels. Users with MANAGE_MESSAGES permission can pin up to 50 messages per channel, which appear in a dedicated side panel and with visual badges in chat.
+
+**Backend complete** ✅:
+- Database schema: `pinned_at` and `pinned_by` columns on messages table
+- Pin service with full business logic (pin/unpin/get)
+- REST API endpoints: POST /pins, DELETE /pins, GET /pins/channel/:channelId
+- Redis pub/sub events for real-time sync
+- WebSocket integration in Gateway
+
+**Frontend in progress** 🚧:
+- Messages store updates (planned)
+- MessageItem component updates (planned)
+- PinnedMessagesPanel component (planned)
+- ChannelHeader integration (planned)
+
+**Files created**:
+- `packages/db/migrations/0005_add_pinned_messages.sql`
+- `services/chat/src/services/pin-service.ts`
+- `services/chat/src/routes/pin-routes.ts`
+- `apps/gateway/src/ws/pin-handlers.ts`
+- `docs/features/f016-pinned-messages.md`
+
+**Files modified**:
+- `packages/db/src/schema.ts` - Added pin columns
+- `services/chat/src/lib/pubsub.ts` - Pin events
+- `services/chat/src/index.ts` - Route registration
+- `apps/gateway/src/lib/chat-client.ts` - Pin functions
+- `apps/gateway/src/ws/websocket-handler.ts` - Handler registration
+- `docs/architecture/DATA_MODEL.md`, `COMPONENTS.md` - Pin documentation
+- `BACKLOG.md` - Status updated to In Progress
+
+---
+
 ### 2026-01-14: Live Streaming (F014)
 
 **What changed**: Discord-style "Go Live" streaming for voice channels. Users can broadcast their screen to voice channel participants with viewer tracking, quality selection, and a dedicated stream chat overlay.

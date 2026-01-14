@@ -50,6 +50,11 @@ PUT    /messages/:id/reactions/:emoji    → { ok: boolean; value: Reaction }
 DELETE /messages/:id/reactions/:emoji    → { ok: boolean }
 GET    /messages/:id/reactions           → { ok: boolean; value: ReactionSummary[] }
 
+// Pinned Messages (F016)
+POST   /channels/:id/pins                → { messages: PinnedMessage[] }
+POST   /messages/:id/pin                 → { success: boolean }
+DELETE /messages/:id/pin                 → { success: boolean }
+
 // Search (F010)
 GET    /servers/:id/search         → { total: number, results: SearchResult[] }
   // Query params: q (required), channelId?, authorId?, before?, after?, hasFile?, hasLink?, limit?, offset?
@@ -118,6 +123,9 @@ interface ClientToServerEvents {
   // Reactions (F012)
   'reaction:add': (payload: { messageId: string; emoji: string }) => void;
   'reaction:remove': (payload: { messageId: string; emoji: string }) => void;
+  // Pinned Messages (F016)
+  'message:pin': (payload: { messageId: string }) => void;
+  'message:unpin': (payload: { messageId: string }) => void;
   // Direct Messages (F013)
   'dm:send': (payload: { conversationId: string; content: string; nonce?: string; fileIds?: string[] }) => void;
   'dm:edit': (payload: { messageId: string; content: string }) => void;
@@ -138,6 +146,10 @@ interface ServerToClientEvents {
   // Reactions (F012)
   'reaction:added': (payload: { messageId: string; emoji: string; userId: string; username: string }) => void;
   'reaction:removed': (payload: { messageId: string; emoji: string; userId: string }) => void;
+
+  // Pinned Messages (F016)
+  'message:pinned': (payload: { messageId: string; channelId: string; pinnedBy: { id: string; username: string }; pinnedAt: string }) => void;
+  'message:unpinned': (payload: { messageId: string; channelId: string }) => void;
 
   // Roles (F005)
   'role:created': (payload: { serverId: string; role: Role }) => void;

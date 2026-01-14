@@ -55,6 +55,12 @@ import {
   type ReactionRemovePayload,
 } from './reaction-handlers';
 import {
+  handleMessagePin,
+  handleMessageUnpin,
+  type MessagePinPayload,
+  type MessageUnpinPayload,
+} from './pin-handlers';
+import {
   handleThreadCreate,
   handleThreadReply,
   type ThreadCreatePayload,
@@ -298,6 +304,17 @@ export const websocketHandler = {
 
         case 'reaction:remove':
           response = await handleReactionRemove(userId, data as ReactionRemovePayload);
+          ws.send(JSON.stringify(response));
+          break;
+
+        // Pin events (F016)
+        case 'message:pin':
+          response = await handleMessagePin(userId, username, data as MessagePinPayload);
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'message:unpin':
+          response = await handleMessageUnpin(userId, data as MessageUnpinPayload);
           ws.send(JSON.stringify(response));
           break;
 

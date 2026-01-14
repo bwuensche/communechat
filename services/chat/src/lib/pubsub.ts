@@ -372,3 +372,61 @@ export async function publishThreadArchived(
   const channel = `server:${serverId}:messages`;
   await redis.publish(channel, JSON.stringify(event));
 }
+
+// Pin events (F016)
+export interface MessagePinnedEvent {
+  type: 'message:pinned';
+  channelId: string;
+  messageId: string;
+  pinnedBy: {
+    id: string;
+    username: string;
+  };
+  pinnedAt: Date;
+}
+
+export interface MessageUnpinnedEvent {
+  type: 'message:unpinned';
+  channelId: string;
+  messageId: string;
+}
+
+/**
+ * Publish a message:pinned event to Redis (F016)
+ */
+export async function publishMessagePinned(
+  serverId: string,
+  channelId: string,
+  messageId: string,
+  pinnedBy: { id: string; username: string },
+  pinnedAt: Date
+): Promise<void> {
+  const redis = getRedis();
+  const event: MessagePinnedEvent = {
+    type: 'message:pinned',
+    channelId,
+    messageId,
+    pinnedBy,
+    pinnedAt,
+  };
+  const channel = `server:${serverId}:messages`;
+  await redis.publish(channel, JSON.stringify(event));
+}
+
+/**
+ * Publish a message:unpinned event to Redis (F016)
+ */
+export async function publishMessageUnpinned(
+  serverId: string,
+  channelId: string,
+  messageId: string
+): Promise<void> {
+  const redis = getRedis();
+  const event: MessageUnpinnedEvent = {
+    type: 'message:unpinned',
+    channelId,
+    messageId,
+  };
+  const channel = `server:${serverId}:messages`;
+  await redis.publish(channel, JSON.stringify(event));
+}

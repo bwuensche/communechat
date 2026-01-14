@@ -726,6 +726,87 @@ export async function getThreadSummaries(
   }
 }
 
+// ============ Pin Operations (F016) ============
+
+export interface PinnedMessageWithAuthor {
+  id: string;
+  channelId: string;
+  content: string;
+  pinnedAt: Date;
+  pinnedBy: {
+    id: string;
+    username: string;
+  };
+  author: MessageAuthor;
+  createdAt: Date;
+}
+
+export interface PinMessageResult {
+  messageId: string;
+  channelId: string;
+  serverId: string;
+  pinnedAt: Date;
+}
+
+export interface UnpinMessageResult {
+  messageId: string;
+  channelId: string;
+  serverId: string;
+}
+
+export async function pinMessage(
+  messageId: string,
+  userId: string
+): Promise<ChatServiceResult<PinMessageResult>> {
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/pins`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messageId, userId }),
+      }
+    );
+    return await response.json() as ChatServiceResult<PinMessageResult>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+export async function unpinMessage(
+  messageId: string,
+  userId: string
+): Promise<ChatServiceResult<UnpinMessageResult>> {
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/pins`,
+      {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messageId, userId }),
+      }
+    );
+    return await response.json() as ChatServiceResult<UnpinMessageResult>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+export async function getPinnedMessages(
+  channelId: string,
+  userId: string
+): Promise<ChatServiceResult<PinnedMessageWithAuthor[]>> {
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/pins/channel/${channelId}?userId=${encodeURIComponent(userId)}`,
+      { method: 'GET' }
+    );
+    return await response.json() as ChatServiceResult<PinnedMessageWithAuthor[]>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
 // ============ Utility ============
 
 export async function getChannelInfo(
