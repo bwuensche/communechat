@@ -1,11 +1,12 @@
-// Plugins Service (F020b, F020c, F020d, F020e)
-// Handles plugin registry, installation, storage, sandbox execution, and event routing
+// Plugins Service (F020b, F020c, F020d, F020e, F020f)
+// Handles plugin registry, installation, storage, sandbox execution, event routing, and UI registration
 
 import { Hono } from 'hono';
 import { pluginRoutes } from './routes/plugin-routes';
 import { storageRoutes } from './routes/storage-routes';
 import { sandboxRoutes } from './routes/sandbox-routes';
 import { eventRoutes } from './routes/event-routes';
+import { uiRoutes } from './routes/ui-routes';
 import { initializeEnabledPlugins, shutdownAllSandboxes } from './services/sandbox-service';
 import { initializeEventRouter, shutdownEventRouter } from './services/event-router';
 
@@ -25,6 +26,9 @@ app.route('/sandbox', sandboxRoutes);
 
 // Mount event routes (F020e) - internal routes for event routing debugging
 app.route('/events', eventRoutes);
+
+// Mount UI routes (F020f) - internal routes for command/panel management
+app.route('/ui', uiRoutes);
 
 const port = process.env.PORT || 3003;
 

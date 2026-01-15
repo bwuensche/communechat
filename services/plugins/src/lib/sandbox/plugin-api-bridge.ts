@@ -1,7 +1,7 @@
-// Plugin API Bridge for F020d/F020e - Exposes controlled APIs to sandbox via Commune global
+// Plugin API Bridge for F020d/F020e/F020f - Exposes controlled APIs to sandbox via Commune global
 
-import type { PluginPermissionKey, PluginEventType } from '@commune/types';
-import type { SandboxPluginAPI } from './types';
+import type { PluginPermissionKey, PluginEventType, PluginCommandOption } from '@commune/types';
+import type { SandboxPluginAPI, PluginCommandRegistration, PluginPanelRegistration } from './types';
 
 /**
  * Permission denied error thrown when plugin lacks required permission
@@ -35,6 +35,16 @@ export interface EventCallbacks {
 }
 
 /**
+ * UI API callback type - called from sandbox to host (F020f)
+ */
+export interface UICallbacks {
+  registerCommand(command: PluginCommandRegistration): boolean;
+  unregisterCommand(name: string): boolean;
+  registerPanel(panel: PluginPanelRegistration): boolean;
+  unregisterPanel(id: string): boolean;
+}
+
+/**
  * Context passed to plugin API bridge
  */
 export interface PluginAPIContext {
@@ -44,6 +54,7 @@ export interface PluginAPIContext {
   permissions: PluginPermissionKey[];
   storageCallbacks: StorageCallbacks;
   eventCallbacks?: EventCallbacks;
+  uiCallbacks?: UICallbacks;
 }
 
 /**
@@ -197,12 +208,204 @@ function off(eventType, handler) {
   log.debug('Unregistered handler for', eventType);
 }
 
+// Valid command option types (F020f)
+const VALID_OPTION_TYPES = ['string', 'number', 'boolean', 'user', 'channel'];
+
+// Track registered commands and panels
+const __registeredCommands = new Map();
+const __registeredPanels = new Map();
+
+/**
+ * Register a slash command (F020f)
+ * @param command - Command configuration with name, description, options, and handler
+ */
+function registerCommand(command) {
+  if (!command || typeof command !== 'object') {
+    throw new Error('Command must be an object');
+  }
+  if (typeof command.name !== 'string' || command.name.length === 0) {
+    throw new Error('Command name must be a non-empty string');
+  }
+  if (!/^[a-z0-9_-]+$/.test(command.name)) {
+    throw new Error('Command name can only contain lowercase letters, numbers, underscores, and hyphens');
+  }
+  if (command.name.length > 32) {
+    throw new Error('Command name must be 32 characters or less');
+  }
+  if (typeof command.description !== 'string' || command.description.length === 0) {
+    throw new Error('Command description must be a non-empty string');
+  }
+  if (command.description.length > 100) {
+    throw new Error('Command description must be 100 characters or less');
+  }
+  if (typeof command.handler !== 'function') {
+    throw new Error('Command handler must be a function');
+  }
+
+  // Validate options if provided
+  if (command.options !== undefined) {
+    if (!Array.isArray(command.options)) {
+      throw new Error('Command options must be an array');
+    }
+    for (const opt of command.options) {
+      if (!opt || typeof opt !== 'object') {
+        throw new Error('Each option must be an object');
+      }
+      if (typeof opt.name !== 'string' || opt.name.length === 0) {
+        throw new Error('Option name must be a non-empty string');
+      }
+      if (typeof opt.description !== 'string') {
+        throw new Error('Option description must be a string');
+      }
+      if (!VALID_OPTION_TYPES.includes(opt.type)) {
+        throw new Error('Option type must be one of: ' + VALID_OPTION_TYPES.join(', '));
+      }
+    }
+  }
+
+  // Generate unique handler name
+  const handlerName = '__cmd_' + command.name + '_' + Date.now();
+
+  // Store handler globally
+  globalThis[handlerName] = command.handler;
+
+  // Build registration object
+  const registration = {
+    name: command.name,
+    description: command.description,
+    options: command.options || [],
+    handler: handlerName,
+  };
+
+  // Register with host
+  const success = __commune_ui_register_command(JSON.stringify(registration));
+  if (!success) {
+    delete globalThis[handlerName];
+    throw new Error('Failed to register command: ' + command.name);
+  }
+
+  // Track locally
+  __registeredCommands.set(command.name, { handlerName, handler: command.handler });
+
+  log.debug('Registered command:', command.name);
+}
+
+/**
+ * Unregister a slash command (F020f)
+ * @param name - Command name to unregister
+ */
+function unregisterCommand(name) {
+  if (typeof name !== 'string') {
+    throw new Error('Command name must be a string');
+  }
+
+  const registered = __registeredCommands.get(name);
+  if (!registered) return;
+
+  // Unregister with host
+  __commune_ui_unregister_command(name);
+
+  // Clean up
+  delete globalThis[registered.handlerName];
+  __registeredCommands.delete(name);
+
+  log.debug('Unregistered command:', name);
+}
+
+/**
+ * Register a UI panel (F020f)
+ * @param panel - Panel configuration with id, title, position, and render function
+ */
+function registerPanel(panel) {
+  if (!panel || typeof panel !== 'object') {
+    throw new Error('Panel must be an object');
+  }
+  if (typeof panel.id !== 'string' || panel.id.length === 0) {
+    throw new Error('Panel id must be a non-empty string');
+  }
+  if (!/^[a-z0-9_-]+$/.test(panel.id)) {
+    throw new Error('Panel id can only contain lowercase letters, numbers, underscores, and hyphens');
+  }
+  if (panel.id.length > 32) {
+    throw new Error('Panel id must be 32 characters or less');
+  }
+  if (typeof panel.title !== 'string' || panel.title.length === 0) {
+    throw new Error('Panel title must be a non-empty string');
+  }
+  if (panel.title.length > 50) {
+    throw new Error('Panel title must be 50 characters or less');
+  }
+  if (panel.icon !== undefined && typeof panel.icon !== 'string') {
+    throw new Error('Panel icon must be a string');
+  }
+  const validPositions = ['sidebar', 'modal', 'channel-header'];
+  if (!validPositions.includes(panel.position)) {
+    throw new Error('Panel position must be one of: ' + validPositions.join(', '));
+  }
+  if (typeof panel.render !== 'function') {
+    throw new Error('Panel render must be a function that returns HTML string');
+  }
+
+  // Generate unique render function name
+  const renderName = '__panel_' + panel.id + '_' + Date.now();
+
+  // Store render function globally
+  globalThis[renderName] = panel.render;
+
+  // Build registration object
+  const registration = {
+    id: panel.id,
+    title: panel.title,
+    icon: panel.icon || 'puzzle-piece',
+    position: panel.position,
+    render: renderName,
+  };
+
+  // Register with host
+  const success = __commune_ui_register_panel(JSON.stringify(registration));
+  if (!success) {
+    delete globalThis[renderName];
+    throw new Error('Failed to register panel: ' + panel.id);
+  }
+
+  // Track locally
+  __registeredPanels.set(panel.id, { renderName, render: panel.render });
+
+  log.debug('Registered panel:', panel.id);
+}
+
+/**
+ * Unregister a UI panel (F020f)
+ * @param id - Panel id to unregister
+ */
+function unregisterPanel(id) {
+  if (typeof id !== 'string') {
+    throw new Error('Panel id must be a string');
+  }
+
+  const registered = __registeredPanels.get(id);
+  if (!registered) return;
+
+  // Unregister with host
+  __commune_ui_unregister_panel(id);
+
+  // Clean up
+  delete globalThis[registered.renderName];
+  __registeredPanels.delete(id);
+
+  log.debug('Unregistered panel:', id);
+}
+
 export const Commune = Object.freeze({
   context,
   log,
   storage,
   on,
   off,
+  registerCommand,
+  unregisterCommand,
+  registerPanel,
+  unregisterPanel,
 });
 
 // Also expose as global for convenience

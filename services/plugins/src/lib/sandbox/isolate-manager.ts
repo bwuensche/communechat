@@ -12,9 +12,11 @@ import type {
   IsolateError,
   ExecutionResult,
   IsolateStatus,
+  PluginCommandRegistration,
+  PluginPanelRegistration,
 } from './types';
 import { DEFAULT_ISOLATE_CONFIG } from './types';
-import { createPluginAPIModuleCode, type StorageCallbacks } from './plugin-api-bridge';
+import { createPluginAPIModuleCode, type StorageCallbacks, type UICallbacks } from './plugin-api-bridge';
 
 /**
  * Managed isolate state including QuickJS context
@@ -26,7 +28,9 @@ interface ManagedIsolate {
   /** Registered event handlers from plugin (for F020e) */
   eventHandlers: Map<string, string>;
   /** Registered commands from plugin (for F020f) */
-  commands: Map<string, unknown>;
+  commands: Map<string, PluginCommandRegistration>;
+  /** Registered panels from plugin (for F020f) */
+  panels: Map<string, PluginPanelRegistration>;
 }
 
 /**
@@ -108,6 +112,7 @@ export class IsolateManager {
       storageCallbacks,
       eventHandlers: new Map(),
       commands: new Map(),
+      panels: new Map(),
     };
 
     this.isolates.set(installedPluginId, managed);
@@ -289,6 +294,65 @@ export class IsolateManager {
           // eslint-disable-next-line @typescript-eslint/no-require-imports
           const { unregisterEventHandler } = require('../../services/event-router') as typeof import('../../services/event-router');
           return unregisterEventHandler(instance.id, eventType as Parameters<typeof unregisterEventHandler>[1], handlerName);
+        },
+        // UI registration callbacks (F020f)
+        __commune_ui_register_command: (commandJson: string): boolean => {
+          try {
+            const command = JSON.parse(commandJson) as PluginCommandRegistration;
+            // Validate command structure
+            if (!command.name || !command.description || !command.handler) {
+              console.error(`[Plugin:${instance.pluginId}] Invalid command registration:`, command);
+              return false;
+            }
+            // Check if command already registered
+            if (managed.commands.has(command.name)) {
+              console.warn(`[Plugin:${instance.pluginId}] Command '${command.name}' already registered`);
+              return false;
+            }
+            // Store registration
+            managed.commands.set(command.name, command);
+            console.log(`[Plugin:${instance.pluginId}] Registered command: /${command.name}`);
+            return true;
+          } catch (error) {
+            console.error(`[Plugin:${instance.pluginId}] Command registration error:`, error);
+            return false;
+          }
+        },
+        __commune_ui_unregister_command: (name: string): boolean => {
+          const deleted = managed.commands.delete(name);
+          if (deleted) {
+            console.log(`[Plugin:${instance.pluginId}] Unregistered command: /${name}`);
+          }
+          return deleted;
+        },
+        __commune_ui_register_panel: (panelJson: string): boolean => {
+          try {
+            const panel = JSON.parse(panelJson) as PluginPanelRegistration;
+            // Validate panel structure
+            if (!panel.id || !panel.title || !panel.position || !panel.render) {
+              console.error(`[Plugin:${instance.pluginId}] Invalid panel registration:`, panel);
+              return false;
+            }
+            // Check if panel already registered
+            if (managed.panels.has(panel.id)) {
+              console.warn(`[Plugin:${instance.pluginId}] Panel '${panel.id}' already registered`);
+              return false;
+            }
+            // Store registration
+            managed.panels.set(panel.id, panel);
+            console.log(`[Plugin:${instance.pluginId}] Registered panel: ${panel.id} (${panel.position})`);
+            return true;
+          } catch (error) {
+            console.error(`[Plugin:${instance.pluginId}] Panel registration error:`, error);
+            return false;
+          }
+        },
+        __commune_ui_unregister_panel: (id: string): boolean => {
+          const deleted = managed.panels.delete(id);
+          if (deleted) {
+            console.log(`[Plugin:${instance.pluginId}] Unregistered panel: ${id}`);
+          }
+          return deleted;
         },
       },
 
@@ -537,6 +601,7 @@ export class IsolateManager {
     managed.instance.status = 'disposed';
     managed.eventHandlers.clear();
     managed.commands.clear();
+    managed.panels.clear();
 
     this.isolates.delete(installedPluginId);
 
@@ -588,6 +653,143 @@ export class IsolateManager {
    */
   getAllIsolates(): IsolateInstance[] {
     return Array.from(this.isolates.values()).map((m) => m.instance);
+  }
+
+  /**
+   * Get registered commands for a specific isolate (F020f)
+   */
+  getCommands(installedPluginId: string): PluginCommandRegistration[] {
+    const managed = this.isolates.get(installedPluginId);
+    if (!managed || managed.instance.status === 'disposed' || managed.instance.status === 'disabled') {
+      return [];
+    }
+    return Array.from(managed.commands.values());
+  }
+
+  /**
+   * Get registered panels for a specific isolate (F020f)
+   */
+  getPanels(installedPluginId: string): PluginPanelRegistration[] {
+    const managed = this.isolates.get(installedPluginId);
+    if (!managed || managed.instance.status === 'disposed' || managed.instance.status === 'disabled') {
+      return [];
+    }
+    return Array.from(managed.panels.values());
+  }
+
+  /**
+   * Get all commands for a server across all active plugins (F020f)
+   */
+  getCommandsForServer(serverId: string): Array<PluginCommandRegistration & { installedPluginId: string; pluginId: string }> {
+    const commands: Array<PluginCommandRegistration & { installedPluginId: string; pluginId: string }> = [];
+
+    for (const [installedPluginId, managed] of this.isolates) {
+      if (managed.instance.serverId !== serverId) continue;
+      if (managed.instance.status === 'disposed' || managed.instance.status === 'disabled') continue;
+
+      for (const command of managed.commands.values()) {
+        commands.push({
+          ...command,
+          installedPluginId,
+          pluginId: managed.instance.pluginId,
+        });
+      }
+    }
+
+    return commands;
+  }
+
+  /**
+   * Get all panels for a server across all active plugins (F020f)
+   */
+  getPanelsForServer(serverId: string): Array<PluginPanelRegistration & { installedPluginId: string; pluginId: string }> {
+    const panels: Array<PluginPanelRegistration & { installedPluginId: string; pluginId: string }> = [];
+
+    for (const [installedPluginId, managed] of this.isolates) {
+      if (managed.instance.serverId !== serverId) continue;
+      if (managed.instance.status === 'disposed' || managed.instance.status === 'disabled') continue;
+
+      for (const panel of managed.panels.values()) {
+        panels.push({
+          ...panel,
+          installedPluginId,
+          pluginId: managed.instance.pluginId,
+        });
+      }
+    }
+
+    return panels;
+  }
+
+  /**
+   * Execute a command handler (F020f)
+   */
+  async executeCommand(
+    installedPluginId: string,
+    commandName: string,
+    args: Record<string, unknown>
+  ): Promise<ExecutionResult> {
+    const managed = this.isolates.get(installedPluginId);
+    if (!managed) {
+      return {
+        ok: false,
+        error: { code: 'NOT_FOUND', message: 'Isolate not found' },
+        executionTimeMs: 0,
+      };
+    }
+
+    const command = managed.commands.get(commandName);
+    if (!command) {
+      return {
+        ok: false,
+        error: { code: 'NOT_FOUND', message: `Command '${commandName}' not found` },
+        executionTimeMs: 0,
+      };
+    }
+
+    // Execute the handler function
+    return this.executeHandler(installedPluginId, command.handler, [args]);
+  }
+
+  /**
+   * Render a panel and return HTML content (F020f)
+   */
+  async renderPanel(installedPluginId: string, panelId: string): Promise<ExecutionResult<string>> {
+    const managed = this.isolates.get(installedPluginId);
+    if (!managed) {
+      return {
+        ok: false,
+        error: { code: 'NOT_FOUND', message: 'Isolate not found' },
+        executionTimeMs: 0,
+      };
+    }
+
+    const panel = managed.panels.get(panelId);
+    if (!panel) {
+      return {
+        ok: false,
+        error: { code: 'NOT_FOUND', message: `Panel '${panelId}' not found` },
+        executionTimeMs: 0,
+      };
+    }
+
+    // Execute the render function - it should return an HTML string
+    const result = await this.executeHandler(installedPluginId, panel.render, []);
+
+    if (result.ok && typeof result.data === 'string') {
+      return {
+        ...result,
+        data: result.data,
+      };
+    } else if (result.ok) {
+      return {
+        ok: false,
+        error: { code: 'EXECUTION_ERROR', message: 'Panel render function must return a string' },
+        executionTimeMs: result.executionTimeMs,
+      };
+    }
+
+    return result as ExecutionResult<string>;
   }
 
   /**

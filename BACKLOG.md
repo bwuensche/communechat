@@ -226,13 +226,13 @@ Prioritized work queue for Commune. Features are specified before implementation
 | F020c | Plugin Storage System | ✅ Done | S | F020b |
 | F020d | V8 Isolate Sandbox | ✅ Done | L | F020c |
 | F020e | Plugin Event Routing | ✅ Done | M | F020d |
-| F020f | Plugin UI Registration | 📋 Ready | M | F020e |
+| F020f | Plugin UI Registration | ✅ Done | M | F020e |
 | F020g | Plugin Management UI | 📋 Ready | M | F020b |
 
 ### Plugin Permissions
 | ID | Feature | Status | Size | Deps |
 |----|---------|--------|------|------|
-| F021a | Permission Enforcement | ⏸️ Blocked | M | F020f |
+| F021a | Permission Enforcement | 📋 Ready | M | F020f |
 | F021b | Permission Grant UI | ⏸️ Blocked | S | F021a |
 
 ### Plugin Marketplace

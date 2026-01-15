@@ -12,6 +12,76 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-15: Plugin UI Registration (F020f) - Complete ✅
+
+**What changed**: Plugins can now register slash commands and UI panels that integrate with the Commune frontend.
+
+**Slash Commands**:
+- Plugins register commands via `Commune.registerCommand({ name, description, options, handler })`
+- Commands appear in autocomplete when users type `/` in the message composer
+- Support for typed options (string, number, boolean, user, channel)
+- Command execution runs handler in plugin sandbox
+
+**UI Panels**:
+- Plugins register panels via `Commune.registerPanel({ id, title, icon, position, render })`
+- Three panel positions: `sidebar`, `modal`, `channel-header`
+- Panels render HTML content from plugin sandbox
+- Content sanitized via DOMPurify (no script execution)
+
+**Plugin API Extensions**:
+```typescript
+// Register slash command
+Commune.registerCommand({
+  name: 'remind',
+  description: 'Set a reminder',
+  options: [
+    { name: 'time', type: 'string', required: true, description: 'When to remind' },
+    { name: 'message', type: 'string', required: true, description: 'Reminder text' }
+  ],
+  handler: async (args) => {
+    Commune.log.info('Reminder set:', args);
+  }
+});
+
+// Register sidebar panel
+Commune.registerPanel({
+  id: 'tasks',
+  title: 'Tasks',
+  icon: 'check-square',
+  position: 'sidebar',
+  render: () => '<div>Task list HTML...</div>'
+});
+```
+
+**Frontend Components**:
+- `CommandAutocomplete` - Shows matching commands when typing `/`
+- `CommandInputForm` - Collects command arguments before execution
+- `PluginSidebarPanel` - Renders sidebar panels with refresh/close controls
+- `PluginModalPanel` - Renders modal dialogs for plugin content
+
+**Files Created**:
+- `services/plugins/src/routes/ui-routes.ts` - Backend routes for commands/panels
+- `apps/gateway/src/routes/plugin-ui-routes.ts` - Public API routes
+- `apps/web/src/stores/plugins.ts` - Frontend state management
+- `apps/web/src/components/CommandAutocomplete/` - Command autocomplete UI
+- `apps/web/src/components/PluginSidebarPanel/` - Sidebar panel component
+- `apps/web/src/components/PluginModalPanel/` - Modal panel component
+- `apps/web/src/lib/sanitize.ts` - DOMPurify HTML sanitization
+
+---
+
+### 2026-01-15: Plugin Event Routing Fix (F020e) - Event Mapping Correction
+
+**What changed**: Corrected `mapEventType()` to properly handle `member:join` and `member:leave` events. Previously used a confusing `member:roles_updated` → `member:join` mapping.
+
+**Fix**: Event router now correctly maps:
+- `member:join` → `member:join`
+- `member:leave` → `member:leave`
+
+**Note**: Gateway/chat services don't currently publish these events, so plugins can register handlers but won't receive events until publisher implementation is added (future work).
+
+---
+
 ### 2026-01-15: Plugin Event Routing (F020e) - Complete ✅
 
 **What changed**: Plugins can now receive and respond to server events (messages, members, voice) based on their declared permissions. Events are routed from Redis pub/sub to plugin handlers executing in sandboxed isolates.

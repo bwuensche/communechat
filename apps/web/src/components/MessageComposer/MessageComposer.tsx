@@ -1,10 +1,12 @@
-// MessageComposer component (F004c, F009, F012-messages)
+// MessageComposer component (F004c, F009, F012-messages, F020f)
 
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { useMessagesStore } from '../../stores/messages';
+import { usePluginsStore, type PluginCommand } from '../../stores/plugins';
 import { FileUploader, validateFiles, MAX_FILES, ALLOWED_TYPES } from '../FileUploader/FileUploader';
 import { EmojiPicker } from '../EmojiPicker';
 import { EmojiAutocomplete } from '../EmojiAutocomplete';
+import { CommandAutocomplete, CommandInputForm } from '../CommandAutocomplete';
 import { convertShortcodes } from '../../lib/emoji-data';
 import styles from './MessageComposer.module.css';
 
@@ -17,9 +19,18 @@ interface AutocompleteState {
   colonPosition: number; // Position of the : that started the query
 }
 
+// State for command autocomplete (F020f)
+interface CommandAutocompleteState {
+  isOpen: boolean;
+  query: string;
+  position: { top: number; left: number };
+  selectedIndex: number;
+}
+
 interface MessageComposerProps {
   channelId: string;
   channelName: string;
+  serverId?: string; // Optional for command autocomplete (F020f)
   disabled?: boolean;
 }
 
@@ -29,6 +40,7 @@ const TYPING_DEBOUNCE_MS = 3000;
 export function MessageComposer({
   channelId,
   channelName,
+  serverId,
   disabled = false,
 }: MessageComposerProps) {
   const [content, setContent] = useState('');
@@ -37,6 +49,9 @@ export function MessageComposer({
   const [isSending, setIsSending] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [autocomplete, setAutocomplete] = useState<AutocompleteState | null>(null);
+  // Command autocomplete state (F020f)
+  const [commandAutocomplete, setCommandAutocomplete] = useState<CommandAutocompleteState | null>(null);
+  const [selectedCommand, setSelectedCommand] = useState<PluginCommand | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const emojiButtonRef = useRef<HTMLButtonElement>(null);
   const inputContainerRef = useRef<HTMLDivElement>(null);
@@ -45,6 +60,10 @@ export function MessageComposer({
   const dragCountRef = useRef(0);
 
   const { sendMessage, sendMessageWithFiles, startTyping, stopTyping } = useMessagesStore();
+
+  // Plugin commands (F020f)
+  const { getCommands, executeCommand, executingCommand } = usePluginsStore();
+  const commands = serverId ? getCommands(serverId) : [];
 
   // Auto-resize textarea
   const adjustTextareaHeight = useCallback(() => {
@@ -126,6 +145,32 @@ export function MessageComposer({
     [calculateAutocompletePosition]
   );
 
+  // Detect /command pattern for autocomplete (F020f)
+  const detectCommandPattern = useCallback(
+    (text: string) => {
+      // Only detect if commands are available
+      if (commands.length === 0) return;
+
+      // Match /command pattern at the start of the message
+      const match = text.match(/^\/([a-z0-9_-]*)$/i);
+
+      if (match) {
+        const query = match[1] || '';
+        setCommandAutocomplete({
+          isOpen: true,
+          query,
+          position: calculateAutocompletePosition(),
+          selectedIndex: 0,
+        });
+        return;
+      }
+
+      // Close command autocomplete if pattern doesn't match
+      setCommandAutocomplete(null);
+    },
+    [commands.length, calculateAutocompletePosition]
+  );
+
   // Handle input change
   const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const newContent = e.target.value;
@@ -136,18 +181,25 @@ export function MessageComposer({
         handleTypingStart();
       }
 
-      // Check for emoji autocomplete pattern
-      const cursorPos = e.target.selectionStart;
-      detectEmojiPattern(newContent, cursorPos);
+      // Check for command autocomplete pattern (F020f)
+      // Only if text starts with / and no emoji autocomplete is open
+      if (newContent.startsWith('/') && !autocomplete?.isOpen) {
+        detectCommandPattern(newContent);
+      } else {
+        setCommandAutocomplete(null);
+        // Check for emoji autocomplete pattern
+        const cursorPos = e.target.selectionStart;
+        detectEmojiPattern(newContent, cursorPos);
+      }
     }
   };
 
   // Handle key press
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     // If autocomplete is open, let it handle navigation keys
-    if (autocomplete?.isOpen) {
+    if (autocomplete?.isOpen || commandAutocomplete?.isOpen) {
       if (['ArrowUp', 'ArrowDown', 'Enter', 'Tab', 'Escape'].includes(e.key)) {
-        // These keys are handled by EmojiAutocomplete component
+        // These keys are handled by EmojiAutocomplete or CommandAutocomplete component
         return;
       }
     }
@@ -281,6 +333,53 @@ export function MessageComposer({
     setAutocomplete((prev) => (prev ? { ...prev, selectedIndex: index } : null));
   }, []);
 
+  // Command autocomplete handlers (F020f)
+  const handleCommandSelect = useCallback((command: PluginCommand) => {
+    // If command has no options, execute immediately
+    if (!command.options || command.options.length === 0) {
+      setSelectedCommand(command);
+    } else {
+      // Show command input form for options
+      setSelectedCommand(command);
+    }
+    setCommandAutocomplete(null);
+    setContent('');
+  }, []);
+
+  const closeCommandAutocomplete = useCallback(() => {
+    setCommandAutocomplete(null);
+  }, []);
+
+  const updateCommandAutocompleteIndex = useCallback((index: number) => {
+    setCommandAutocomplete((prev) => (prev ? { ...prev, selectedIndex: index } : null));
+  }, []);
+
+  // Execute command (F020f)
+  const handleCommandExecute = useCallback(
+    async (args: Record<string, unknown>) => {
+      if (!selectedCommand || !serverId) return;
+
+      const result = await executeCommand(serverId, selectedCommand.name, args);
+
+      // Clear selected command after execution
+      setSelectedCommand(null);
+
+      // Focus back on textarea
+      textareaRef.current?.focus();
+
+      // Log result for debugging (could show in UI later)
+      if (result) {
+        console.log(`Command /${selectedCommand.name} executed:`, result);
+      }
+    },
+    [selectedCommand, serverId, executeCommand]
+  );
+
+  const cancelCommandInput = useCallback(() => {
+    setSelectedCommand(null);
+    textareaRef.current?.focus();
+  }, []);
+
   // File handling (F009)
   const handleFilesSelected = useCallback((files: File[]) => {
     setStagedFiles((prev) => [...prev, ...files].slice(0, MAX_FILES));
@@ -370,6 +469,27 @@ export function MessageComposer({
       />
 
       <div className={styles.inputContainer} ref={inputContainerRef}>
+        {/* Command autocomplete popup (F020f) */}
+        {commandAutocomplete?.isOpen && commands.length > 0 && (
+          <CommandAutocomplete
+            commands={commands}
+            query={commandAutocomplete.query}
+            position={commandAutocomplete.position}
+            selectedIndex={commandAutocomplete.selectedIndex}
+            onSelect={handleCommandSelect}
+            onClose={closeCommandAutocomplete}
+            onSelectedIndexChange={updateCommandAutocompleteIndex}
+          />
+        )}
+        {/* Command input form for collecting arguments (F020f) */}
+        {selectedCommand && (
+          <CommandInputForm
+            command={selectedCommand}
+            onExecute={handleCommandExecute}
+            onCancel={cancelCommandInput}
+            executing={executingCommand}
+          />
+        )}
         {/* Emoji autocomplete popup */}
         {autocomplete?.isOpen && (
           <EmojiAutocomplete

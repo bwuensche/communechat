@@ -304,7 +304,8 @@ class EventRouter {
       'message:new': 'message:new',
       'message:updated': 'message:updated',
       'message:deleted': 'message:deleted',
-      'member:roles_updated': 'member:join', // Treat role updates as join-like events
+      'member:join': 'member:join',
+      'member:leave': 'member:leave',
       'voice:join': 'voice:join',
       'voice:leave': 'voice:leave',
     };

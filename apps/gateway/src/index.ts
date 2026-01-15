@@ -22,6 +22,7 @@ import { userRoutes } from './routes/user-routes';
 import { auditRoutes } from './routes/audit-routes';
 import { pluginRoutes } from './routes/plugin-routes';
 import { pluginStorageRoutes } from './routes/plugin-storage-routes';
+import { pluginUIRoutes } from './routes/plugin-ui-routes';
 import { internalRoutes } from './routes/internal-routes';
 import { cleanupDeletedServers } from './jobs/cleanup-deleted-servers';
 import { cleanupOldAuditLogs } from './services/audit-service';
@@ -125,6 +126,9 @@ app.route('/api/v1', pluginRoutes);
 
 // Plugin storage routes (F020c)
 app.route('/api/v1', pluginStorageRoutes);
+
+// Plugin UI routes (F020f)
+app.route('/api/v1', pluginUIRoutes);
 
 const port = process.env.PORT || 3000;
 

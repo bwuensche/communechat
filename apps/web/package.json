@@ -17,6 +17,7 @@
     "@commune/design-system": "workspace:*",
     "@commune/types": "workspace:*",
     "@commune/utils": "workspace:*",
+    "dompurify": "^3.0.8",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-router-dom": "^6.22.0",
@@ -24,6 +25,7 @@
     "livekit-client": "^2.0.0"
   },
   "devDependencies": {
+    "@types/dompurify": "^3.0.5",
     "@types/react": "^18.2.0",
     "@types/react-dom": "^18.2.0",
     "@vitejs/plugin-react": "^4.2.0",
