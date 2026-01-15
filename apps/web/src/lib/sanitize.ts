@@ -1,4 +1,4 @@
-// HTML Sanitization utility (F020f)
+// HTML Sanitization utility (F021f)
 // Uses DOMPurify to sanitize HTML content from plugins
 
 import DOMPurify from 'dompurify';

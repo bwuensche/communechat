@@ -1,4 +1,4 @@
-# Plan: F020e - Plugin Event Routing
+# Plan: F021e - Plugin Event Routing
 
 **Author**: Claude Agent | **Created**: 2026-01-15 | **Status**: Completed
 
@@ -13,7 +13,7 @@ Before implementing, complete these steps:
 - [x] Read feature spec: [docs/plans/plugin-system-bots.md](../plans/plugin-system-bots.md)
 - [x] Read relevant architecture: [docs/architecture/COMPONENTS.md](../architecture/COMPONENTS.md)
 - [x] Check [LEARNINGS.md](../../LEARNINGS.md) for related issues
-- [x] Verify dependencies are complete: F020d (V8 Isolate Sandbox) ✅
+- [x] Verify dependencies are complete: F021d (V8 Isolate Sandbox) ✅
 
 ## Approach
 
@@ -107,7 +107,7 @@ After implementation, update these docs (run `/docs-touched` to verify):
 
 - [x] `docs/features/f021-plugin-system.md` - Update implementation notes (skipped - no feature doc exists)
 - [x] `docs/architecture/COMPONENTS.md` - Add event routing internal routes (documented in WHATS_NEW instead)
-- [x] `BACKLOG.md` - Mark F020e complete, update F020f to Ready
+- [x] `BACKLOG.md` - Mark F021e complete, update F021f to Ready
 - [x] `WHATS_NEW.md` - Add entry for Plugin Event Routing
 
 ## Risks & Mitigations

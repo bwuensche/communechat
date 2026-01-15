@@ -125,13 +125,13 @@ app.route('/api/v1', auditRoutes);
 // Admin routes (F020) - Protected by globalAdminMiddleware
 app.route('/api/v1/admin', adminRoutes);
 
-// Plugin routes (F020b)
+// Plugin routes (F021b)
 app.route('/api/v1', pluginRoutes);
 
-// Plugin storage routes (F020c)
+// Plugin storage routes (F021c)
 app.route('/api/v1', pluginStorageRoutes);
 
-// Plugin UI routes (F020f)
+// Plugin UI routes (F021f)
 app.route('/api/v1', pluginUIRoutes);
 
 const port = process.env.PORT || 3000;

@@ -1,4 +1,4 @@
-// Plugin UI API routes (F020f)
+// Plugin UI API routes (F021f)
 // Gateway routes that proxy to Plugin Service for commands and panels
 
 import { Hono } from 'hono';

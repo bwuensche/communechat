@@ -1,4 +1,4 @@
-// HTTP client for Plugin Storage Service (F020c)
+// HTTP client for Plugin Storage Service (F021c)
 // Gateway uses this to proxy storage requests to the Plugin Service
 
 const PLUGIN_SERVICE_URL = process.env.PLUGIN_SERVICE_URL || 'http://localhost:3003';

@@ -1,4 +1,4 @@
-// Plugin routes for the Plugins Service (F020b)
+// Plugin routes for the Plugins Service (F021b)
 // These are internal routes - Gateway handles authentication
 
 import { Hono } from 'hono';

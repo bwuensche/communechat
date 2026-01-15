@@ -1,4 +1,4 @@
-// PluginModalPanel component (F020f)
+// PluginModalPanel component (F021f)
 // Modal dialog for plugin modal content
 
 import { useEffect, useCallback, useRef } from 'react';

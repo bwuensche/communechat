@@ -1,4 +1,4 @@
-// Plugin store (F020f + F020g) - Manages plugin commands, panels, and installed plugins
+// Plugin store (F021f + F021g) - Manages plugin commands, panels, and installed plugins
 
 import { create } from 'zustand';
 import type { PluginCategory, PluginPermissionKey } from '@commune/types';
@@ -103,7 +103,7 @@ interface PluginsState {
   lastCommandResult: CommandExecutionResult | null;
   lastCommandError: string | null;
 
-  // F020g: Installed plugins per server (serverId -> plugins)
+  // F021g: Installed plugins per server (serverId -> plugins)
   installedPlugins: Map<string, InstalledPluginWithDetails[]>;
   installedPluginsLoading: Map<string, boolean>;
   installedPluginsError: Map<string, string | null>;
@@ -120,7 +120,7 @@ interface PluginsState {
   openModalPanel: (panelId: string) => void;
   closeModalPanel: () => void;
 
-  // F020g: Installed plugins actions
+  // F021g: Installed plugins actions
   fetchInstalledPlugins: (serverId: string) => Promise<void>;
   togglePluginEnabled: (serverId: string, pluginId: string, enabled: boolean) => Promise<void>;
   updatePluginConfig: (serverId: string, pluginId: string, config: Record<string, unknown>) => Promise<void>;
@@ -136,7 +136,7 @@ interface PluginsState {
   isPanelVisible: (panelId: string) => boolean;
   getPanelContent: (panelId: string) => string | null;
 
-  // F020g: Installed plugins helpers
+  // F021g: Installed plugins helpers
   getInstalledPlugins: (serverId: string) => InstalledPluginWithDetails[];
   getInstalledPlugin: (serverId: string, pluginId: string) => InstalledPluginWithDetails | undefined;
   isInstalledPluginsLoading: (serverId: string) => boolean;
@@ -167,7 +167,7 @@ export const usePluginsStore = create<PluginsState>((set, get) => ({
   lastCommandResult: null,
   lastCommandError: null,
 
-  // F020g: Installed plugins state
+  // F021g: Installed plugins state
   installedPlugins: new Map(),
   installedPluginsLoading: new Map(),
   installedPluginsError: new Map(),
@@ -343,7 +343,7 @@ export const usePluginsStore = create<PluginsState>((set, get) => ({
     set({ activeModalPanelId: null });
   },
 
-  // F020g: Installed plugins actions
+  // F021g: Installed plugins actions
   fetchInstalledPlugins: async (serverId: string) => {
     // Set loading state
     set((state) => {
@@ -546,7 +546,7 @@ export const usePluginsStore = create<PluginsState>((set, get) => ({
     return get().panelContent.get(panelId) || null;
   },
 
-  // F020g: Installed plugins helpers
+  // F021g: Installed plugins helpers
   getInstalledPlugins: (serverId: string) => {
     return get().installedPlugins.get(serverId) || [];
   },

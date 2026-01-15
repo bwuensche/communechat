@@ -1,4 +1,4 @@
-// Plugin Storage API routes (F020c)
+// Plugin Storage API routes (F021c)
 // Gateway routes that proxy storage requests to Plugin Service
 
 import { Hono } from 'hono';

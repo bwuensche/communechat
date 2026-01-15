@@ -1,4 +1,4 @@
-// Plugins Service (F020b, F020c, F020d, F020e, F020f)
+// Plugins Service (F021b, F021c, F021d, F021e, F021f)
 // Handles plugin registry, installation, storage, sandbox execution, event routing, and UI registration
 
 import { Hono } from 'hono';
@@ -18,23 +18,23 @@ app.get('/health', (c) => c.json({ status: 'ok', service: 'plugins' }));
 // Mount plugin routes
 app.route('/plugins', pluginRoutes);
 
-// Mount storage routes (F020c)
+// Mount storage routes (F021c)
 app.route('/installed', storageRoutes);
 
-// Mount sandbox routes (F020d) - internal routes for sandbox control
+// Mount sandbox routes (F021d) - internal routes for sandbox control
 app.route('/sandbox', sandboxRoutes);
 
-// Mount event routes (F020e) - internal routes for event routing debugging
+// Mount event routes (F021e) - internal routes for event routing debugging
 app.route('/events', eventRoutes);
 
-// Mount UI routes (F020f) - internal routes for command/panel management
+// Mount UI routes (F021f) - internal routes for command/panel management
 app.route('/ui', uiRoutes);
 
 const port = process.env.PORT || 3003;
 
 console.log(`Plugins Service starting on port ${port}`);
 
-// F020d/F020e: Initialize event router and sandboxes for enabled plugins on startup
+// F021d/F021e: Initialize event router and sandboxes for enabled plugins on startup
 // This is async and non-blocking - the service will be available immediately
 (async () => {
   try {

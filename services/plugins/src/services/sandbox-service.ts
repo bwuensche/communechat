@@ -1,4 +1,4 @@
-// Sandbox Service for F020d/F020e - High-level orchestration of plugin sandboxes
+// Sandbox Service for F021d/F021e - High-level orchestration of plugin sandboxes
 // Integrates isolate manager with plugin registry, storage, and event routing
 
 import { db, plugins, installedPlugins } from '@commune/db';
@@ -188,7 +188,7 @@ export async function initializePluginSandbox(
     };
   }
 
-  // F020e: Register plugin for event routing
+  // F021e: Register plugin for event routing
   await registerPluginForEvents(
     installedPluginId,
     row.plugin.id,
@@ -254,7 +254,7 @@ export async function executePluginCode(
  * Called when plugin is disabled or uninstalled
  */
 export async function shutdownPluginSandbox(installedPluginId: string): Promise<void> {
-  // F020e: Unregister from event routing first
+  // F021e: Unregister from event routing first
   await unregisterPluginFromEvents(installedPluginId);
 
   const manager = getIsolateManager();

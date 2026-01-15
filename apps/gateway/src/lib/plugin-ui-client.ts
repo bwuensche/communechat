@@ -1,4 +1,4 @@
-// HTTP client for Plugin UI operations (F020f)
+// HTTP client for Plugin UI operations (F021f)
 // Gateway uses this to proxy UI-related requests to the Plugin Service
 
 const PLUGIN_SERVICE_URL = process.env.PLUGIN_SERVICE_URL || 'http://localhost:3003';

@@ -431,7 +431,7 @@ export type StartStreamInput = z.infer<typeof startStreamSchema>;
 export type StreamChatInput = z.infer<typeof streamChatSchema>;
 export type GetStreamChatQueryInput = z.infer<typeof getStreamChatQuerySchema>;
 
-// Plugin schemas (F020b)
+// Plugin schemas (F021b)
 export const pluginCategorySchema = z.enum([
   'moderation',
   'fun',
@@ -462,7 +462,7 @@ export type ListPluginsQueryInput = z.infer<typeof listPluginsQuerySchema>;
 export type InstallPluginInput = z.infer<typeof installPluginSchema>;
 export type UpdateInstalledPluginInput = z.infer<typeof updateInstalledPluginSchema>;
 
-// Plugin storage schemas (F020c)
+// Plugin storage schemas (F021c)
 export const storageKeySchema = z
   .string()
   .min(1, 'Storage key is required')

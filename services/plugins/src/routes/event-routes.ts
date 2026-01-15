@@ -1,4 +1,4 @@
-// Event Routes for F020e - Internal debugging endpoints for event routing
+// Event Routes for F021e - Internal debugging endpoints for event routing
 
 import { Hono } from 'hono';
 import { getEventRouter } from '../services/event-router';

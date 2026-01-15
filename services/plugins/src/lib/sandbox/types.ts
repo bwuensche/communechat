@@ -1,4 +1,4 @@
-// Sandbox types for F020d - V8 Isolate Sandbox (using QuickJS WebAssembly)
+// Sandbox types for F021d - V8 Isolate Sandbox (using QuickJS WebAssembly)
 
 import type { PluginPermissionKey } from '@commune/types';
 
@@ -190,7 +190,7 @@ export interface SandboxPluginAPI {
 }
 
 /**
- * Handler registration for plugin events (F020e preparation)
+ * Handler registration for plugin events (F021e preparation)
  */
 export interface PluginEventHandler {
   event: string;
@@ -198,7 +198,7 @@ export interface PluginEventHandler {
 }
 
 /**
- * Command registration for plugin commands (F020f preparation)
+ * Command registration for plugin commands (F021f preparation)
  */
 export interface PluginCommandRegistration {
   name: string;
@@ -213,7 +213,7 @@ export interface PluginCommandRegistration {
 }
 
 /**
- * Panel registration for plugin UI (F020f preparation)
+ * Panel registration for plugin UI (F021f preparation)
  */
 export interface PluginPanelRegistration {
   id: string;

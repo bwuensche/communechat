@@ -1,4 +1,4 @@
-// Plugin storage service (F020c)
+// Plugin storage service (F021c)
 // Key-value storage API for plugins, scoped per plugin installation
 
 import {

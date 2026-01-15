@@ -1,8 +1,8 @@
-# F020: Plugin Sandbox Runtime
+# F021: Plugin Sandbox Runtime
 
 > Secure extensibility framework enabling third-party plugins to run in isolated sandboxes with permission-based access to platform features.
 
-**Status**: ✅ Done (F020a-F020f) | 📋 Ready (F020g)
+**Status**: ✅ Done (F021a-F021f) | 📋 Ready (F021g)
 **Size**: L (Large - 7 subfeatures)
 **Dependencies**: F004 (Real-time Messaging)
 **Priority**: P2
@@ -17,13 +17,13 @@ The Plugin System provides a secure, extensible architecture for running third-p
 
 | ID | Name | Status | Size | Description |
 |----|------|--------|------|-------------|
-| F020a | Plugin Database Schema | ✅ Done | S | Database tables for plugins, installations, storage |
-| F020b | Plugin Registry Backend | ✅ Done | M | REST API for plugin management |
-| F020c | Plugin Storage System | ✅ Done | S | Key-value storage with 1MB quota |
-| F020d | V8 Isolate Sandbox | ✅ Done | L | QuickJS WebAssembly sandbox runtime |
-| F020e | Plugin Event Routing | ✅ Done | M | Permission-based event delivery |
-| F020f | Plugin UI Registration | ✅ Done | M | Slash commands and UI panels |
-| F020g | Plugin Management UI | 📋 Ready | M | Server Settings plugin tab |
+| F021a | Plugin Database Schema | ✅ Done | S | Database tables for plugins, installations, storage |
+| F021b | Plugin Registry Backend | ✅ Done | M | REST API for plugin management |
+| F021c | Plugin Storage System | ✅ Done | S | Key-value storage with 1MB quota |
+| F021d | V8 Isolate Sandbox | ✅ Done | L | QuickJS WebAssembly sandbox runtime |
+| F021e | Plugin Event Routing | ✅ Done | M | Permission-based event delivery |
+| F021f | Plugin UI Registration | ✅ Done | M | Slash commands and UI panels |
+| F021g | Plugin Management UI | 📋 Ready | M | Server Settings plugin tab |
 
 ---
 
@@ -35,10 +35,10 @@ The Plugin System provides a secure, extensible architecture for running third-p
 │  Auth middleware, public API routing                        │
 └──────┬─────────────────────────────────────────────────────┘
        │
-       ├── /api/v1/plugins/*           → Plugin Registry (F020b)
+       ├── /api/v1/plugins/*           → Plugin Registry (F021b)
        ├── /api/v1/servers/:id/plugins → Installed Plugins
-       ├── /api/v1/.../storage/*       → Plugin Storage (F020c)
-       └── /api/v1/.../commands/*      → UI Commands (F020f)
+       ├── /api/v1/.../storage/*       → Plugin Storage (F021c)
+       └── /api/v1/.../commands/*      → UI Commands (F021f)
                │
                ▼
 ┌─────────────────────────────────────────────────────────────┐
@@ -48,14 +48,14 @@ The Plugin System provides a secure, extensible architecture for running third-p
 │  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐         │
 │  │ Registry    │  │ Storage     │  │ Event       │         │
 │  │ Service     │  │ Service     │  │ Router      │         │
-│  │ (F020b)     │  │ (F020c)     │  │ (F020e)     │         │
+│  │ (F021b)     │  │ (F021c)     │  │ (F021e)     │         │
 │  └──────┬──────┘  └──────┬──────┘  └──────┬──────┘         │
 │         │                │                │                 │
 │         └────────────────┼────────────────┘                 │
 │                          │                                  │
 │                ┌─────────▼─────────┐                       │
 │                │  Sandbox Service  │                       │
-│                │  (F020d)          │                       │
+│                │  (F021d)          │                       │
 │                └─────────┬─────────┘                       │
 │                          │                                  │
 │                ┌─────────▼─────────┐                       │
@@ -75,7 +75,7 @@ The Plugin System provides a secure, extensible architecture for running third-p
 
 ---
 
-## F020a: Plugin Database Schema
+## F021a: Plugin Database Schema
 
 ### Tables
 
@@ -163,7 +163,7 @@ type PluginPermissionKey =
 
 ---
 
-## F020b: Plugin Registry Backend
+## F021b: Plugin Registry Backend
 
 ### API Endpoints
 
@@ -251,7 +251,7 @@ Content-Type: application/json
 
 ---
 
-## F020c: Plugin Storage System
+## F021c: Plugin Storage System
 
 ### Features
 
@@ -317,7 +317,7 @@ HTTP Status: 507 Insufficient Storage
 
 ---
 
-## F020d: V8 Isolate Sandbox
+## F021d: V8 Isolate Sandbox
 
 ### Implementation
 
@@ -363,11 +363,11 @@ Commune.context.pluginId: string
 Commune.context.serverId: string
 Commune.context.installedPluginId: string
 
-// Events (F020e)
+// Events (F021e)
 Commune.on(eventType: PluginEventType, handler: Function): void
 Commune.off(eventType: PluginEventType, handler: Function): void
 
-// UI Registration (F020f)
+// UI Registration (F021f)
 Commune.registerCommand(command: PluginCommand): void
 Commune.registerPanel(panel: PluginPanel): void
 ```
@@ -407,7 +407,7 @@ Blocked patterns (security):
 
 ---
 
-## F020e: Plugin Event Routing
+## F021e: Plugin Event Routing
 
 ### Permission-to-Event Mapping
 
@@ -490,7 +490,7 @@ interface VoiceEvent {
 
 ---
 
-## F020f: Plugin UI Registration
+## F021f: Plugin UI Registration
 
 ### Slash Commands
 
@@ -584,7 +584,7 @@ All panel HTML is sanitized using DOMPurify before rendering:
 
 ---
 
-## F020g: Plugin Management UI
+## F021g: Plugin Management UI
 
 **Status**: 📋 Ready (implementation complete)
 

@@ -1,4 +1,4 @@
-// Event Router tests (F020e)
+// Event Router tests (F021e)
 
 import { describe, it, expect, beforeEach, afterEach, beforeAll, vi } from 'vitest';
 import type { PluginPermissionKey, PluginEventType } from '@commune/types';

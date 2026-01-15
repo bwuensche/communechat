@@ -241,7 +241,7 @@ await playSound('message:sent');
 
 ---
 
-### 2026-01-15: Plugin UI Registration (F020f) - Complete ✅
+### 2026-01-15: Plugin UI Registration (F021f) - Complete ✅
 
 **What changed**: Plugins can now register slash commands and UI panels that integrate with the Commune frontend.
 
@@ -299,7 +299,7 @@ Commune.registerPanel({
 
 ---
 
-### 2026-01-15: Plugin Event Routing Fix (F020e) - Event Mapping Correction
+### 2026-01-15: Plugin Event Routing Fix (F021e) - Event Mapping Correction
 
 **What changed**: Corrected `mapEventType()` to properly handle `member:join` and `member:leave` events. Previously used a confusing `member:roles_updated` → `member:join` mapping.
 
@@ -311,7 +311,7 @@ Commune.registerPanel({
 
 ---
 
-### 2026-01-15: Plugin Event Routing (F020e) - Complete ✅
+### 2026-01-15: Plugin Event Routing (F021e) - Complete ✅
 
 **What changed**: Plugins can now receive and respond to server events (messages, members, voice) based on their declared permissions. Events are routed from Redis pub/sub to plugin handlers executing in sandboxed isolates.
 
@@ -357,15 +357,15 @@ Commune.off('message:new', handler);
 - `services/plugins/src/lib/sandbox/isolate-manager.ts` - Added event registration callbacks
 - `services/plugins/src/services/sandbox-service.ts` - Integrated event routing lifecycle
 - `services/plugins/src/index.ts` - Event router initialization and shutdown
-- `BACKLOG.md` - Updated F020e status to Done, F020f to Ready
+- `BACKLOG.md` - Updated F021e status to Done, F021f to Ready
 
 **Test Results**: 75 tests passed (4 test files: storage, sandbox, plugin, event-router)
 
-**Unblocks**: F020f (Plugin UI Registration)
+**Unblocks**: F021f (Plugin UI Registration)
 
 ---
 
-### 2026-01-15: V8 Isolate Sandbox (F020d) - Complete ✅
+### 2026-01-15: V8 Isolate Sandbox (F021d) - Complete ✅
 
 **What changed**: QuickJS WebAssembly sandbox runtime for executing plugin code in isolated environments. Replaces originally-specified `isolated-vm` (incompatible with Bun) with `@sebastianwessel/quickjs`. Enables secure execution of untrusted plugin code with memory/CPU limits and controlled API access.
 
@@ -375,7 +375,7 @@ Commune.off('message:new', handler);
 - Memory: 128MB per isolate
 - CPU time: 5 seconds per handler execution
 - Code size: 1MB max
-- Storage quota: 1MB per plugin per server (from F020c)
+- Storage quota: 1MB per plugin per server (from F021c)
 
 **Security Model**:
 | Can Access | Cannot Access |
@@ -426,17 +426,17 @@ Commune.off('message:new', handler);
 - `services/plugins/src/index.ts` - Mount sandbox routes, startup initialization, graceful shutdown
 - `services/plugins/src/services/plugin-service.ts` - Added sandbox lifecycle hooks (init on install, shutdown on uninstall, toggle on enable/disable)
 - `services/plugins/src/services/storage-service.ts` - Added `PLUGIN_SYSTEM_USER` constant and bypass for internal plugin calls
-- `BACKLOG.md` - Updated F020d status to Done, F020e to Ready
+- `BACKLOG.md` - Updated F021d status to Done, F021e to Ready
 
 **Test Results**: 52 tests passed (3 test files: storage, sandbox, plugin)
 
-**Unblocks**: F020e (Plugin Event Routing)
+**Unblocks**: F021e (Plugin Event Routing)
 
-**Next**: F020e will route events (messages, members, voice) to plugins based on permissions declared at install time.
+**Next**: F021e will route events (messages, members, voice) to plugins based on permissions declared at install time.
 
 ---
 
-### 2026-01-15: Plugin Storage System (F020c) - Complete ✅
+### 2026-01-15: Plugin Storage System (F021c) - Complete ✅
 
 **What changed**: Key-value storage API for plugins, allowing them to persist data scoped per plugin installation (pluginId + serverId). Enables plugins to store settings, state, and user preferences with a 1MB quota per installation.
 
@@ -473,13 +473,13 @@ Commune.off('message:new', handler);
 - `packages/utils/src/validation.ts` - Added storage schemas (storageKeySchema, storageValueSchema, storageListQuerySchema)
 - `services/plugins/src/index.ts` - Mount storage routes at `/installed`
 - `apps/gateway/src/index.ts` - Mount plugin storage routes
-- `BACKLOG.md` - Updated F020c status to Done, F020d to Ready
+- `BACKLOG.md` - Updated F021c status to Done, F021d to Ready
 
-**Unblocks**: F020d (V8 Isolate Sandbox)
+**Unblocks**: F021d (V8 Isolate Sandbox)
 
 ---
 
-### 2026-01-15: Plugin Registry Backend (F020b) - Complete ✅
+### 2026-01-15: Plugin Registry Backend (F021b) - Complete ✅
 
 **What changed**: REST API endpoints for managing plugins in the Commune platform. Enables listing plugins from the registry, viewing plugin details, installing/uninstalling plugins on servers, and managing plugin configuration.
 
@@ -512,11 +512,11 @@ Commune.off('message:new', handler);
 - `services/plugins/package.json` - Added drizzle-orm, @commune/permissions dependencies
 - `apps/gateway/src/index.ts` - Mount plugin routes
 
-**Unblocks**: F020c (Plugin Storage System), F020g (Plugin Management UI)
+**Unblocks**: F021c (Plugin Storage System), F021g (Plugin Management UI)
 
 ---
 
-### 2026-01-15: Plugin Database Schema (F020a) - Complete ✅
+### 2026-01-15: Plugin Database Schema (F021a) - Complete ✅
 
 **What changed**: Database foundation for the Plugin System is now complete. Three new tables enable plugin registration, per-server installation tracking, and isolated key-value storage per plugin.
 
@@ -536,7 +536,7 @@ Commune.off('message:new', handler);
 - `packages/db/migrations/0007_add_plugins.sql` - SQL migration
 - `packages/types/src/plugins/index.ts` - Updated types to match schema
 
-**Unblocks**: F020b (Plugin Registry Backend), F023a (Bot Database Schema)
+**Unblocks**: F021b (Plugin Registry Backend), F023a (Bot Database Schema)
 
 ---
 

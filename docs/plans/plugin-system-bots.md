@@ -2,7 +2,7 @@
 
 ## Overview
 
-This document refines the Plugin System (F020-F022) and Bot Framework (F023-F025) features from the Commune backlog into implementable subfeatures, each designed to be completed in a single session.
+This document refines the Plugin System (F021-F023) and Bot Framework (F023-F025) features from the Commune backlog into implementable subfeatures, each designed to be completed in a single session.
 
 ---
 
@@ -11,14 +11,14 @@ This document refines the Plugin System (F020-F022) and Bot Framework (F023-F025
 The current backlog has 6 large draft features. This refinement breaks them into **21 focused subfeatures** organized by implementation priority. Per user preference, the **Plugin System is implemented first** to establish the extensibility foundation, followed by the Bot Framework which builds on plugin patterns.
 
 **Key Decisions**:
-- Plugin System first (F020-F022) → Bot Framework second (F023-F025)
+- Plugin System first (F021-F023) → Bot Framework second (F023-F025)
 - Both OpenAI and Anthropic LLM support
 - Full plugin UI extensibility (commands + sidebar/modal panels)
 - Comprehensive bot tools (messaging, moderation, information)
 
 ---
 
-## Part 1: Plugin System (F020-F022)
+## Part 1: Plugin System (F021-F023)
 
 ### Why Plugins First?
 - **Foundation for extensibility**: Establishes patterns for sandboxed code execution
@@ -37,9 +37,9 @@ Plugins extend Commune with custom features:
 
 ---
 
-### F020: Plugin Sandbox Runtime (L → 6 subfeatures)
+### F021: Plugin Sandbox Runtime (L → 6 subfeatures)
 
-#### F020a: Plugin Database Schema & Migration
+#### F021a: Plugin Database Schema & Migration
 **Size**: S | **Dependencies**: F004 | **Session**: 1
 
 **What**: Create database tables for plugin registry and installations.
@@ -57,8 +57,8 @@ Plugins extend Commune with custom features:
 
 ---
 
-#### F020b: Plugin Registry Backend
-**Size**: M | **Dependencies**: F020a | **Session**: 1
+#### F021b: Plugin Registry Backend
+**Size**: M | **Dependencies**: F021a | **Session**: 1
 
 **What**: REST API for managing plugins.
 
@@ -80,8 +80,8 @@ Plugins extend Commune with custom features:
 
 ---
 
-#### F020c: Plugin Storage System
-**Size**: S | **Dependencies**: F020b | **Session**: 1
+#### F021c: Plugin Storage System
+**Size**: S | **Dependencies**: F021b | **Session**: 1
 
 **What**: Key-value storage API for plugins.
 
@@ -102,8 +102,8 @@ Plugins extend Commune with custom features:
 
 ---
 
-#### F020d: V8 Isolate Sandbox
-**Size**: L | **Dependencies**: F020c | **Session**: 1-2
+#### F021d: V8 Isolate Sandbox
+**Size**: L | **Dependencies**: F021c | **Session**: 1-2
 
 **What**: Execute plugin code in isolated V8 sandboxes.
 
@@ -130,8 +130,8 @@ Plugins extend Commune with custom features:
 
 ---
 
-#### F020e: Plugin Event Routing
-**Size**: M | **Dependencies**: F020d | **Session**: 1
+#### F021e: Plugin Event Routing
+**Size**: M | **Dependencies**: F021d | **Session**: 1
 
 **What**: Route events to plugins based on permissions.
 
@@ -151,8 +151,8 @@ Plugins extend Commune with custom features:
 
 ---
 
-#### F020f: Plugin UI Registration
-**Size**: M | **Dependencies**: F020e | **Session**: 1
+#### F021f: Plugin UI Registration
+**Size**: M | **Dependencies**: F021e | **Session**: 1
 
 **What**: Allow plugins to register commands and UI panels.
 
@@ -200,7 +200,7 @@ Plugins extend Commune with custom features:
 ### F021: Plugin Permissions System (M → 2 subfeatures)
 
 #### F021a: Permission Enforcement Backend
-**Size**: M | **Dependencies**: F020f | **Session**: 1
+**Size**: M | **Dependencies**: F021f | **Session**: 1
 
 **What**: Enforce plugin permissions on all API calls.
 
@@ -320,8 +320,8 @@ Plugins extend Commune with custom features:
 
 ---
 
-### F020g: Plugin Management UI
-**Size**: M | **Dependencies**: F020b, F022b | **Session**: 1
+### F021g: Plugin Management UI
+**Size**: M | **Dependencies**: F021b, F022b | **Session**: 1
 
 **What**: ServerSettings tab for managing installed plugins.
 
@@ -748,17 +748,17 @@ interface ChatResponse {
 ## Implementation Order
 
 ### Phase 1: Plugin Foundation (Sessions 1-6)
-1. F020a: Plugin Database Schema
-2. F020b: Plugin Registry Backend
-3. F020c: Plugin Storage System
-4. F020d: V8 Isolate Sandbox
-5. F020e: Plugin Event Routing
-6. F020f: Plugin UI Registration
+1. F021a: Plugin Database Schema
+2. F021b: Plugin Registry Backend
+3. F021c: Plugin Storage System
+4. F021d: V8 Isolate Sandbox
+5. F021e: Plugin Event Routing
+6. F021f: Plugin UI Registration
 
 ### Phase 2: Plugin Permissions & UI (Sessions 7-9)
 7. F021a: Permission Enforcement
 8. F021b: Permission Grant UI
-9. F020g: Plugin Management UI
+9. F021g: Plugin Management UI
 
 ### Phase 3: Plugin Marketplace (Sessions 10-11)
 10. F022a: Marketplace Backend
@@ -794,18 +794,18 @@ Replace the current P2 section in BACKLOG.md with:
 ### Plugin Runtime
 | ID | Feature | Status | Size | Deps |
 |----|---------|--------|------|------|
-| F020a | Plugin Database Schema | 📋 Ready | S | F004 |
-| F020b | Plugin Registry Backend | ⏸️ Blocked | M | F020a |
-| F020c | Plugin Storage System | ⏸️ Blocked | S | F020b |
-| F020d | V8 Isolate Sandbox | ⏸️ Blocked | L | F020c |
-| F020e | Plugin Event Routing | ⏸️ Blocked | M | F020d |
-| F020f | Plugin UI Registration | ⏸️ Blocked | M | F020e |
-| F020g | Plugin Management UI | ⏸️ Blocked | M | F020b |
+| F021a | Plugin Database Schema | 📋 Ready | S | F004 |
+| F021b | Plugin Registry Backend | ⏸️ Blocked | M | F021a |
+| F021c | Plugin Storage System | ⏸️ Blocked | S | F021b |
+| F021d | V8 Isolate Sandbox | ⏸️ Blocked | L | F021c |
+| F021e | Plugin Event Routing | ⏸️ Blocked | M | F021d |
+| F021f | Plugin UI Registration | ⏸️ Blocked | M | F021e |
+| F021g | Plugin Management UI | ⏸️ Blocked | M | F021b |
 
 ### Plugin Permissions
 | ID | Feature | Status | Size | Deps |
 |----|---------|--------|------|------|
-| F021a | Permission Enforcement | ⏸️ Blocked | M | F020f |
+| F021a | Permission Enforcement | ⏸️ Blocked | M | F021f |
 | F021b | Permission Grant UI | ⏸️ Blocked | S | F021a |
 
 ### Plugin Marketplace
@@ -818,7 +818,7 @@ Replace the current P2 section in BACKLOG.md with:
 ### Bot Framework
 | ID | Feature | Status | Size | Deps |
 |----|---------|--------|------|------|
-| F023a | Bot Database Schema | ⏸️ Blocked | S | F020a |
+| F023a | Bot Database Schema | ⏸️ Blocked | S | F021a |
 | F023b | Bot CRUD Backend | ⏸️ Blocked | M | F023a |
 | F023c | Bot Trigger Detection | ⏸️ Blocked | M | F023b |
 | F023d | Context Window Management | ⏸️ Blocked | M | F023c |
@@ -845,9 +845,9 @@ Replace the current P2 section in BACKLOG.md with:
 ## Dependency Graph
 
 ```
-F004 (Messages) ─┬─→ F020a (Plugin Schema) ─→ F020b ─→ F020c ─→ F020d ─→ F020e ─→ F020f
+F004 (Messages) ─┬─→ F021a (Plugin Schema) ─→ F021b ─→ F021c ─→ F021d ─→ F021e ─→ F021f
                  │                               │                              │
-                 │                               └──────────→ F020g ←──────────┘
+                 │                               └──────────→ F021g ←──────────┘
                  │                                              │
                  │                               F021a ←────────┘
                  │                                 │

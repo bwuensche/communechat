@@ -1,4 +1,4 @@
-// Plugin business logic (F020b)
+// Plugin business logic (F021b)
 // Handles plugin registry and installation management
 
 import {
@@ -278,7 +278,7 @@ export async function installPlugin(
     .set({ downloadCount: sql`${plugins.downloadCount} + 1` })
     .where(eq(plugins.id, pluginId));
 
-  // F020d: Initialize sandbox for newly installed plugin (async, don't block)
+  // F021d: Initialize sandbox for newly installed plugin (async, don't block)
   sandboxService.initializePluginSandbox(installed.id).catch((err) => {
     console.error(`[PluginService] Failed to initialize sandbox for ${installed.id}:`, err);
   });
@@ -346,7 +346,7 @@ export async function uninstallPlugin(
     };
   }
 
-  // F020d: Shutdown sandbox before uninstalling
+  // F021d: Shutdown sandbox before uninstalling
   await sandboxService.shutdownPluginSandbox(installation.id);
 
   // Delete the installation (cascades to plugin_storage)
@@ -448,7 +448,7 @@ export async function updateInstalledPlugin(
     };
   }
 
-  // F020d: Handle sandbox lifecycle when enabled status changes
+  // F021d: Handle sandbox lifecycle when enabled status changes
   if (updates.enabled !== undefined && updates.enabled !== installation.enabled) {
     if (updates.enabled) {
       // Plugin enabled - initialize sandbox

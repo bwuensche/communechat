@@ -1,4 +1,4 @@
-// Plugin storage service tests (F020c)
+// Plugin storage service tests (F021c)
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import * as storageService from './storage-service';

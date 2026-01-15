@@ -23,7 +23,7 @@
 
 ### A1. Plugin Marketplace UI
 
-**Rationale**: Currently plugins can only be installed via API. A marketplace UI would significantly improve discoverability and adoption. The backend (F020b) supports search, category filtering, and download counts - all ready for UI consumption.
+**Rationale**: Currently plugins can only be installed via API. A marketplace UI would significantly improve discoverability and adoption. The backend (F021b) supports search, category filtering, and download counts - all ready for UI consumption.
 
 **Evidence**:
 - [apps/gateway/src/routes/plugin-routes.ts](apps/gateway/src/routes/plugin-routes.ts): `GET /plugins` supports pagination, category filter

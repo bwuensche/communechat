@@ -51,7 +51,7 @@ Dependency graph showing how modules relate to each other.
 | `apps/web` | `packages/types`, `packages/design-system` | ✅ |
 | `apps/gateway` | `packages/types`, `packages/utils`, `packages/db` | ✅ |
 | `services/chat` | `packages/types`, `packages/utils`, `packages/db` | ✅ |
-| `services/plugins` | `packages/types`, `packages/utils`, `packages/db`, `@commune/permissions` | ✅ Partial (F020a-d done) |
+| `services/plugins` | `packages/types`, `packages/utils`, `packages/db`, `@commune/permissions` | ✅ Partial (F021a-d done) |
 | `services/bots` | `packages/types`, `packages/utils`, `packages/db` | 🚧 Stub |
 | `services/media` | (Rust - standalone, communicates via HTTP/Redis) | ✅ |
 
@@ -178,7 +178,7 @@ Dependency graph showing how modules relate to each other.
 **Depends On**: `@commune/types`, `@commune/utils`, `@commune/db`, `@commune/permissions`
 **External Deps**: hono, drizzle-orm, @sebastianwessel/quickjs (WebAssembly sandbox)
 
-**Status**: ✅ Partial (F020a-d complete)
+**Status**: ✅ Partial (F021a-d complete)
 
 ```json
 {

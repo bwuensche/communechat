@@ -1,4 +1,4 @@
-// Plugin API Bridge for F020d/F020e/F020f - Exposes controlled APIs to sandbox via Commune global
+// Plugin API Bridge for F021d/F021e/F021f - Exposes controlled APIs to sandbox via Commune global
 
 import type { PluginPermissionKey, PluginEventType, PluginCommandOption } from '@commune/types';
 import type { SandboxPluginAPI, PluginCommandRegistration, PluginPanelRegistration } from './types';
@@ -27,7 +27,7 @@ export interface StorageCallbacks {
 }
 
 /**
- * Event API callback type - called from sandbox to host (F020e)
+ * Event API callback type - called from sandbox to host (F021e)
  */
 export interface EventCallbacks {
   registerHandler(eventType: PluginEventType, handlerName: string): boolean;
@@ -35,7 +35,7 @@ export interface EventCallbacks {
 }
 
 /**
- * UI API callback type - called from sandbox to host (F020f)
+ * UI API callback type - called from sandbox to host (F021f)
  */
 export interface UICallbacks {
   registerCommand(command: PluginCommandRegistration): boolean;
@@ -85,7 +85,7 @@ const VALID_EVENT_TYPES: PluginEventType[] = [
  * - Commune.storage.get/set/delete/listKeys
  * - Commune.log.info/warn/error/debug
  * - Commune.context (read-only plugin info)
- * - Commune.on/off (event registration - F020e)
+ * - Commune.on/off (event registration - F021e)
  */
 export function createPluginAPIModuleCode(context: PluginAPIContext): string {
   const { installedPluginId, pluginId, serverId, permissions } = context;
@@ -133,14 +133,14 @@ const storage = {
   },
 };
 
-// Valid event types (F020e)
+// Valid event types (F021e)
 const VALID_EVENTS = ${JSON.stringify(VALID_EVENT_TYPES)};
 
 // Internal handler storage for in-sandbox tracking
 const __handlers = new Map();
 
 /**
- * Register an event handler (F020e)
+ * Register an event handler (F021e)
  * @param eventType - Event type ('message:new', 'message:updated', etc.)
  * @param handler - Handler function to call when event occurs
  */
@@ -180,7 +180,7 @@ function on(eventType, handler) {
 }
 
 /**
- * Unregister an event handler (F020e)
+ * Unregister an event handler (F021e)
  * @param eventType - Event type to unregister from
  * @param handler - Handler function to remove
  */
@@ -208,7 +208,7 @@ function off(eventType, handler) {
   log.debug('Unregistered handler for', eventType);
 }
 
-// Valid command option types (F020f)
+// Valid command option types (F021f)
 const VALID_OPTION_TYPES = ['string', 'number', 'boolean', 'user', 'channel'];
 
 // Track registered commands and panels
@@ -216,7 +216,7 @@ const __registeredCommands = new Map();
 const __registeredPanels = new Map();
 
 /**
- * Register a slash command (F020f)
+ * Register a slash command (F021f)
  * @param command - Command configuration with name, description, options, and handler
  */
 function registerCommand(command) {
@@ -291,7 +291,7 @@ function registerCommand(command) {
 }
 
 /**
- * Unregister a slash command (F020f)
+ * Unregister a slash command (F021f)
  * @param name - Command name to unregister
  */
 function unregisterCommand(name) {
@@ -313,7 +313,7 @@ function unregisterCommand(name) {
 }
 
 /**
- * Register a UI panel (F020f)
+ * Register a UI panel (F021f)
  * @param panel - Panel configuration with id, title, position, and render function
  */
 function registerPanel(panel) {
@@ -375,7 +375,7 @@ function registerPanel(panel) {
 }
 
 /**
- * Unregister a UI panel (F020f)
+ * Unregister a UI panel (F021f)
  * @param id - Panel id to unregister
  */
 function unregisterPanel(id) {

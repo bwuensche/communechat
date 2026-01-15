@@ -1,4 +1,4 @@
-// PluginSidebarPanel component (F020f)
+// PluginSidebarPanel component (F021f)
 // Slide-out panel for plugin sidebar content
 
 import { useEffect, useCallback } from 'react';

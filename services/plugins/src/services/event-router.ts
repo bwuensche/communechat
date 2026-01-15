@@ -1,4 +1,4 @@
-// Event Router for F020e - Routes events to plugins based on permissions
+// Event Router for F021e - Routes events to plugins based on permissions
 // Subscribes to Redis pub/sub and delivers events to plugin handlers
 
 import { getRedis } from '@commune/utils/redis';

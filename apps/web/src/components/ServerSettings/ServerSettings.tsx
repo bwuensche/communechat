@@ -1,4 +1,4 @@
-// Server settings component with tabs (F020g)
+// Server settings component with tabs (F021g)
 
 import { useState, useRef, useEffect } from 'react';
 import { useServerStore } from '../../stores/servers';

@@ -1,4 +1,4 @@
-// HTTP client for calling Plugin Service (F020b)
+// HTTP client for calling Plugin Service (F021b)
 // Gateway uses this to proxy requests to the separate Plugin Service
 
 import type { PluginCategory, PluginPermissionKey } from '@commune/types';

@@ -354,7 +354,7 @@ CREATE INDEX idx_audit_logs_actor ON audit_logs(actor_id);
 CREATE INDEX idx_audit_logs_action ON audit_logs(server_id, action_type);
 ```
 
-## Plugin System Tables (F020a)
+## Plugin System Tables (F021a)
 
 ### plugins
 

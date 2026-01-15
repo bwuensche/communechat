@@ -1,4 +1,4 @@
-// CommandAutocomplete component (F020f)
+// CommandAutocomplete component (F021f)
 // Auto-suggest popup for /command in message composer
 
 import { useEffect, useRef, useCallback, useState } from 'react';

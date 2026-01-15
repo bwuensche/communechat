@@ -1,4 +1,4 @@
-// MessageComposer component (F004c, F009, F012-messages, F020f)
+// MessageComposer component (F004c, F009, F012-messages, F021f)
 
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { useMessagesStore } from '../../stores/messages';
@@ -19,7 +19,7 @@ interface AutocompleteState {
   colonPosition: number; // Position of the : that started the query
 }
 
-// State for command autocomplete (F020f)
+// State for command autocomplete (F021f)
 interface CommandAutocompleteState {
   isOpen: boolean;
   query: string;
@@ -30,7 +30,7 @@ interface CommandAutocompleteState {
 interface MessageComposerProps {
   channelId: string;
   channelName: string;
-  serverId?: string; // Optional for command autocomplete (F020f)
+  serverId?: string; // Optional for command autocomplete (F021f)
   disabled?: boolean;
 }
 
@@ -49,7 +49,7 @@ export function MessageComposer({
   const [isSending, setIsSending] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [autocomplete, setAutocomplete] = useState<AutocompleteState | null>(null);
-  // Command autocomplete state (F020f)
+  // Command autocomplete state (F021f)
   const [commandAutocomplete, setCommandAutocomplete] = useState<CommandAutocompleteState | null>(null);
   const [selectedCommand, setSelectedCommand] = useState<PluginCommand | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -61,7 +61,7 @@ export function MessageComposer({
 
   const { sendMessage, sendMessageWithFiles, startTyping, stopTyping } = useMessagesStore();
 
-  // Plugin commands (F020f)
+  // Plugin commands (F021f)
   const { getCommands, executeCommand, executingCommand } = usePluginsStore();
   const commands = serverId ? getCommands(serverId) : [];
 
@@ -145,7 +145,7 @@ export function MessageComposer({
     [calculateAutocompletePosition]
   );
 
-  // Detect /command pattern for autocomplete (F020f)
+  // Detect /command pattern for autocomplete (F021f)
   const detectCommandPattern = useCallback(
     (text: string) => {
       // Only detect if commands are available
@@ -181,7 +181,7 @@ export function MessageComposer({
         handleTypingStart();
       }
 
-      // Check for command autocomplete pattern (F020f)
+      // Check for command autocomplete pattern (F021f)
       // Only if text starts with / and no emoji autocomplete is open
       if (newContent.startsWith('/') && !autocomplete?.isOpen) {
         detectCommandPattern(newContent);
@@ -333,7 +333,7 @@ export function MessageComposer({
     setAutocomplete((prev) => (prev ? { ...prev, selectedIndex: index } : null));
   }, []);
 
-  // Command autocomplete handlers (F020f)
+  // Command autocomplete handlers (F021f)
   const handleCommandSelect = useCallback((command: PluginCommand) => {
     // If command has no options, execute immediately
     if (!command.options || command.options.length === 0) {
@@ -354,7 +354,7 @@ export function MessageComposer({
     setCommandAutocomplete((prev) => (prev ? { ...prev, selectedIndex: index } : null));
   }, []);
 
-  // Execute command (F020f)
+  // Execute command (F021f)
   const handleCommandExecute = useCallback(
     async (args: Record<string, unknown>) => {
       if (!selectedCommand || !serverId) return;
@@ -469,7 +469,7 @@ export function MessageComposer({
       />
 
       <div className={styles.inputContainer} ref={inputContainerRef}>
-        {/* Command autocomplete popup (F020f) */}
+        {/* Command autocomplete popup (F021f) */}
         {commandAutocomplete?.isOpen && commands.length > 0 && (
           <CommandAutocomplete
             commands={commands}
@@ -481,7 +481,7 @@ export function MessageComposer({
             onSelectedIndexChange={updateCommandAutocompleteIndex}
           />
         )}
-        {/* Command input form for collecting arguments (F020f) */}
+        {/* Command input form for collecting arguments (F021f) */}
         {selectedCommand && (
           <CommandInputForm
             command={selectedCommand}

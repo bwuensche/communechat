@@ -1,4 +1,4 @@
-// Isolate Manager for F020d - Manages QuickJS sandbox instances
+// Isolate Manager for F021d - Manages QuickJS sandbox instances
 // Uses @sebastianwessel/quickjs for WebAssembly-based JavaScript sandboxing
 
 import variant from '@jitl/quickjs-ng-wasmfile-release-sync';
@@ -25,11 +25,11 @@ interface ManagedIsolate {
   instance: IsolateInstance;
   pluginCode: string;
   storageCallbacks: StorageCallbacks | null;
-  /** Registered event handlers from plugin (for F020e) */
+  /** Registered event handlers from plugin (for F021e) */
   eventHandlers: Map<string, string>;
-  /** Registered commands from plugin (for F020f) */
+  /** Registered commands from plugin (for F021f) */
   commands: Map<string, PluginCommandRegistration>;
-  /** Registered panels from plugin (for F020f) */
+  /** Registered panels from plugin (for F021f) */
   panels: Map<string, PluginPanelRegistration>;
 }
 
@@ -283,7 +283,7 @@ export class IsolateManager {
                         level === 'debug' ? console.debug : console.log;
           logFn(`[Plugin:${instance.pluginId}]`, ...args);
         },
-        // Event registration callbacks (F020e)
+        // Event registration callbacks (F021e)
         // Uses dynamic import to avoid circular dependency (isolate-manager ↔ event-router)
         __commune_event_register: (eventType: string, handlerName: string): boolean => {
           // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -295,7 +295,7 @@ export class IsolateManager {
           const { unregisterEventHandler } = require('../../services/event-router') as typeof import('../../services/event-router');
           return unregisterEventHandler(instance.id, eventType as Parameters<typeof unregisterEventHandler>[1], handlerName);
         },
-        // UI registration callbacks (F020f)
+        // UI registration callbacks (F021f)
         __commune_ui_register_command: (commandJson: string): boolean => {
           try {
             const command = JSON.parse(commandJson) as PluginCommandRegistration;
@@ -656,7 +656,7 @@ export class IsolateManager {
   }
 
   /**
-   * Get registered commands for a specific isolate (F020f)
+   * Get registered commands for a specific isolate (F021f)
    */
   getCommands(installedPluginId: string): PluginCommandRegistration[] {
     const managed = this.isolates.get(installedPluginId);
@@ -667,7 +667,7 @@ export class IsolateManager {
   }
 
   /**
-   * Get registered panels for a specific isolate (F020f)
+   * Get registered panels for a specific isolate (F021f)
    */
   getPanels(installedPluginId: string): PluginPanelRegistration[] {
     const managed = this.isolates.get(installedPluginId);
@@ -678,7 +678,7 @@ export class IsolateManager {
   }
 
   /**
-   * Get all commands for a server across all active plugins (F020f)
+   * Get all commands for a server across all active plugins (F021f)
    */
   getCommandsForServer(serverId: string): Array<PluginCommandRegistration & { installedPluginId: string; pluginId: string }> {
     const commands: Array<PluginCommandRegistration & { installedPluginId: string; pluginId: string }> = [];
@@ -700,7 +700,7 @@ export class IsolateManager {
   }
 
   /**
-   * Get all panels for a server across all active plugins (F020f)
+   * Get all panels for a server across all active plugins (F021f)
    */
   getPanelsForServer(serverId: string): Array<PluginPanelRegistration & { installedPluginId: string; pluginId: string }> {
     const panels: Array<PluginPanelRegistration & { installedPluginId: string; pluginId: string }> = [];
@@ -722,7 +722,7 @@ export class IsolateManager {
   }
 
   /**
-   * Execute a command handler (F020f)
+   * Execute a command handler (F021f)
    */
   async executeCommand(
     installedPluginId: string,
@@ -752,7 +752,7 @@ export class IsolateManager {
   }
 
   /**
-   * Render a panel and return HTML content (F020f)
+   * Render a panel and return HTML content (F021f)
    */
   async renderPanel(installedPluginId: string, panelId: string): Promise<ExecutionResult<string>> {
     const managed = this.isolates.get(installedPluginId);

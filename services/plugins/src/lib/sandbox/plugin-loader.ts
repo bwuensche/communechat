@@ -1,4 +1,4 @@
-// Plugin Loader for F020d - Fetches and validates plugin code from entryPoint URLs
+// Plugin Loader for F021d - Fetches and validates plugin code from entryPoint URLs
 
 import type { PluginLoadResult, PluginLoadError, LoadedPlugin } from './types';
 import { DEFAULT_ISOLATE_CONFIG } from './types';

@@ -1,4 +1,4 @@
-// Plugin service tests (F020b)
+// Plugin service tests (F021b)
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import * as pluginService from './plugin-service';
