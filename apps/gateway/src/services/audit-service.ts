@@ -1,15 +1,13 @@
 // Audit log business logic (F017)
 
-import { db, auditLogs, users, roles, channels, categories, members } from '@commune/db';
-import type { AuditLogRecord } from '@commune/db';
-import { eq, and, desc, lt, sql, inArray } from 'drizzle-orm';
+import { db, auditLogs, users, roles, channels, categories } from '@commune/db';
+import { eq, and, desc, lt, inArray } from 'drizzle-orm';
 import type {
   AuditActionType,
   AuditTargetType,
   AuditLogChanges,
   AuditLogMetadata,
   AuditLogEntryWithActor,
-  Permissions,
 } from '@commune/types';
 import {
   checkMembership,
@@ -119,9 +117,7 @@ async function getAuditLogEntryInternal(
       where: eq(users.id, entry.actorId),
     });
 
-    if (!actor) return null;
-
-    // Build base entry with actor
+    // Build base entry with actor (handle deleted actors gracefully)
     const result: AuditLogEntryWithActor = {
       id: entry.id,
       serverId: entry.serverId,
@@ -133,12 +129,19 @@ async function getAuditLogEntryInternal(
       reason: entry.reason,
       metadata: entry.metadata as AuditLogMetadata | null,
       createdAt: entry.createdAt,
-      actor: {
-        id: actor.id,
-        username: actor.username,
-        displayName: actor.displayName,
-        avatarUrl: actor.avatarUrl,
-      },
+      actor: actor
+        ? {
+            id: actor.id,
+            username: actor.username,
+            displayName: actor.displayName,
+            avatarUrl: actor.avatarUrl,
+          }
+        : {
+            id: entry.actorId,
+            username: '[Deleted User]',
+            displayName: 'Deleted User',
+            avatarUrl: null,
+          },
     };
 
     // Get target info if applicable
@@ -157,7 +160,7 @@ async function getAuditLogEntryInternal(
 }
 
 /**
- * Resolve target details based on target type
+ * Resolve target details based on target type (single target)
  */
 async function resolveTarget(
   targetType: AuditTargetType,
@@ -197,6 +200,84 @@ async function resolveTarget(
     console.error('Failed to resolve target:', error);
     return null;
   }
+}
+
+/**
+ * Batch resolve targets for multiple entries to avoid N+1 queries
+ * Groups targets by type and fetches all of each type in a single query
+ */
+async function resolveTargetsBatch(
+  entries: Array<{ targetType: string | null; targetId: string | null }>
+): Promise<Map<string, { id: string; name?: string; username?: string }>> {
+  const targetMap = new Map<string, { id: string; name?: string; username?: string }>();
+
+  // Group targets by type
+  const targetsByType: Record<string, string[]> = {};
+  for (const entry of entries) {
+    if (entry.targetType && entry.targetId) {
+      if (!targetsByType[entry.targetType]) {
+        targetsByType[entry.targetType] = [];
+      }
+      if (!targetsByType[entry.targetType].includes(entry.targetId)) {
+        targetsByType[entry.targetType].push(entry.targetId);
+      }
+    }
+  }
+
+  try {
+    // Batch fetch roles
+    if (targetsByType.role?.length) {
+      const roleRecords = await db.query.roles.findMany({
+        where: inArray(roles.id, targetsByType.role),
+      });
+      for (const role of roleRecords) {
+        targetMap.set(`role:${role.id}`, { id: role.id, name: role.name });
+      }
+    }
+
+    // Batch fetch channels
+    if (targetsByType.channel?.length) {
+      const channelRecords = await db.query.channels.findMany({
+        where: inArray(channels.id, targetsByType.channel),
+      });
+      for (const channel of channelRecords) {
+        targetMap.set(`channel:${channel.id}`, { id: channel.id, name: channel.name });
+      }
+    }
+
+    // Batch fetch categories
+    if (targetsByType.category?.length) {
+      const categoryRecords = await db.query.categories.findMany({
+        where: inArray(categories.id, targetsByType.category),
+      });
+      for (const category of categoryRecords) {
+        targetMap.set(`category:${category.id}`, { id: category.id, name: category.name });
+      }
+    }
+
+    // Batch fetch members (users)
+    if (targetsByType.member?.length) {
+      const userRecords = await db.query.users.findMany({
+        where: inArray(users.id, targetsByType.member),
+      });
+      for (const user of userRecords) {
+        targetMap.set(`member:${user.id}`, { id: user.id, username: user.username });
+      }
+    }
+
+    // For unknown types, just add the ID
+    for (const [type, ids] of Object.entries(targetsByType)) {
+      if (!['role', 'channel', 'category', 'member'].includes(type)) {
+        for (const id of ids) {
+          targetMap.set(`${type}:${id}`, { id });
+        }
+      }
+    }
+  } catch (error) {
+    console.error('Failed to batch resolve targets:', error);
+  }
+
+  return targetMap;
 }
 
 /**
@@ -294,20 +375,26 @@ export async function getAuditLogs(
     const hasMore = entries.length > limit;
     const resultEntries = entries.slice(0, limit);
 
-    // Get all actor IDs
+    // Batch fetch all actors
     const actorIds = [...new Set(resultEntries.map((e) => e.actorId))];
-    const actors = await db.query.users.findMany({
-      where: inArray(users.id, actorIds),
-    });
+    const actors = actorIds.length > 0
+      ? await db.query.users.findMany({
+          where: inArray(users.id, actorIds),
+        })
+      : [];
     const actorMap = new Map(actors.map((a) => [a.id, a]));
 
-    // Build result with actor details
+    // Batch fetch all targets (fixes N+1 query issue)
+    const targetMap = await resolveTargetsBatch(resultEntries);
+
+    // Build result with actor and target details
     const entriesWithActors: AuditLogEntryWithActor[] = [];
 
     for (const entry of resultEntries) {
       const actor = actorMap.get(entry.actorId);
-      if (!actor) continue; // Skip if actor not found
 
+      // Include entry even if actor was deleted (fixes deleted actor handling)
+      // Database uses SET NULL on user delete, but we still have the actorId
       const result: AuditLogEntryWithActor = {
         id: entry.id,
         serverId: entry.serverId,
@@ -319,20 +406,24 @@ export async function getAuditLogs(
         reason: entry.reason,
         metadata: entry.metadata as AuditLogMetadata | null,
         createdAt: entry.createdAt,
-        actor: {
-          id: actor.id,
-          username: actor.username,
-          displayName: actor.displayName,
-          avatarUrl: actor.avatarUrl,
-        },
+        actor: actor
+          ? {
+              id: actor.id,
+              username: actor.username,
+              displayName: actor.displayName,
+              avatarUrl: actor.avatarUrl,
+            }
+          : {
+              id: entry.actorId,
+              username: '[Deleted User]',
+              displayName: 'Deleted User',
+              avatarUrl: null,
+            },
       };
 
-      // Get target info if applicable
+      // Get target info from batch-loaded map
       if (entry.targetType && entry.targetId) {
-        const target = await resolveTarget(
-          entry.targetType as AuditTargetType,
-          entry.targetId
-        );
+        const target = targetMap.get(`${entry.targetType}:${entry.targetId}`);
         if (target) {
           result.target = target;
         }

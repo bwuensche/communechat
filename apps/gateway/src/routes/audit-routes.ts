@@ -6,6 +6,8 @@ import { z } from 'zod';
 
 import { getAuditLogs, getAuditLogEntry } from '../services/audit-service';
 import { authMiddleware } from '../middleware/auth-middleware';
+import { checkRateLimitGeneric, RATE_LIMITS } from '../lib/redis';
+import type { AuditActionType, AuditTargetType } from '@commune/types';
 
 const auditRoutes = new Hono();
 
@@ -31,13 +33,32 @@ auditRoutes.get(
     const serverId = c.req.param('serverId');
     const query = c.req.valid('query');
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const options: any = {};
+    // Rate limiting
+    const rateLimit = await checkRateLimitGeneric(userId, 'auditLogs', RATE_LIMITS.auditLogs);
+    if (!rateLimit.allowed) {
+      return c.json(
+        {
+          code: 'RATE_LIMIT_EXCEEDED',
+          message: 'Too many requests. Please slow down.',
+          resetIn: rateLimit.resetIn,
+        },
+        429
+      );
+    }
+
+    const options: {
+      limit?: number;
+      before?: string;
+      actionType?: AuditActionType;
+      actorId?: string;
+      targetType?: AuditTargetType;
+      targetId?: string;
+    } = {};
     if (query.limit) options.limit = query.limit;
     if (query.before) options.before = query.before;
-    if (query.actionType) options.actionType = query.actionType;
+    if (query.actionType) options.actionType = query.actionType as AuditActionType;
     if (query.actorId) options.actorId = query.actorId;
-    if (query.targetType) options.targetType = query.targetType;
+    if (query.targetType) options.targetType = query.targetType as AuditTargetType;
     if (query.targetId) options.targetId = query.targetId;
 
     const result = await getAuditLogs(serverId, userId, options);
@@ -68,6 +89,19 @@ auditRoutes.get(
 auditRoutes.get('/audit-logs/:id', async (c) => {
   const userId = c.get('userId');
   const entryId = c.req.param('id');
+
+  // Rate limiting
+  const rateLimit = await checkRateLimitGeneric(userId, 'auditLogs', RATE_LIMITS.auditLogs);
+  if (!rateLimit.allowed) {
+    return c.json(
+      {
+        code: 'RATE_LIMIT_EXCEEDED',
+        message: 'Too many requests. Please slow down.',
+        resetIn: rateLimit.resetIn,
+      },
+      429
+    );
+  }
 
   const result = await getAuditLogEntry(entryId, userId);
 

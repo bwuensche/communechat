@@ -11,6 +11,8 @@ Log of significant architectural decisions.
 | [ADR-003](003-livekit-for-media.md) | LiveKit for Media | Accepted | 2025-01 |
 | [ADR-004](004-postgres-redis-stack.md) | PostgreSQL + Redis Stack | Accepted | 2025-01 |
 | [ADR-005](005-chat-service-extraction.md) | Chat Service Extraction | Accepted | 2026-01 |
+| [ADR-006](006-client-side-password-hashing.md) | Client-Side Password Hashing | Accepted | 2026-01 |
+| [ADR-007](007-audit-logging.md) | Audit Logging System | Accepted | 2026-01 |
 
 ## Status Definitions
 
