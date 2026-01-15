@@ -189,3 +189,26 @@
   justify-content: center;
   border: 2px solid var(--color-bg-tertiary);
 }
+
+/* User Settings Button (F018) */
+.settingsButton {
+  width: var(--space-12);
+  height: var(--space-12);
+  border-radius: var(--radius-lg);
+  border: none;
+  background-color: var(--color-bg-elevated);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-smooth);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: auto;
+  padding-top: var(--space-2);
+}
+
+.settingsButton:hover {
+  border-radius: var(--radius-default);
+  background-color: var(--color-bg-hover);
+  color: var(--color-text-primary);
+}

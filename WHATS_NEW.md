@@ -12,6 +12,71 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-15: Audio Notifications & Sound Effects (F018) - Complete ✅
+
+**What changed**: Added warm, playful sound effects for key user interactions with granular customization and automatic DND respect.
+
+**Sound Events Implemented**:
+- Message sent/received - Confirmation and notification sounds
+- Mentions (@username) - Distinct alert ping
+- Direct messages - Personal notification tone
+- Voice channel join/leave - Welcome/departure sounds
+- Voice connected - Connection confirmation
+- Reactions, thread replies, uploads - Subtle interaction feedback
+- Errors - Soft alert sound
+
+**User Settings**:
+- Master enable/disable toggle for all sounds
+- Master volume slider (0-100%)
+- "Respect Do Not Disturb" checkbox - auto-mutes when status is DND
+- Per-sound enable/disable toggles organized by category
+- Individual volume sliders for each sound
+- Preview buttons to test sounds before enabling
+- Reset to defaults button
+- All preferences persist in localStorage
+
+**Technical Implementation**:
+```typescript
+// Audio types in @commune/types
+export type SoundEvent =
+  | 'message:sent' | 'message:received' | 'mention:received'
+  | 'dm:received' | 'voice:join' | 'voice:leave' | 'voice:connected'
+  | 'reaction:received' | 'thread:reply' | 'upload:complete' | 'error';
+
+// Audio store actions
+const { playSound, previewSound, setMasterVolume } = useAudioStore();
+await playSound('message:sent');
+```
+
+**WebSocket Integration**:
+- `message:new` triggers `message:received` (if channel inactive or window blurred)
+- `message:new` with @mention triggers `mention:received`
+- `dm:message:new` triggers `dm:received`
+- Voice events trigger corresponding sounds for users in same channel
+- Rate limiting: max 1 sound per 500ms per category
+
+**Files Created**:
+- `packages/types/src/audio/index.ts` - Sound types and preferences
+- `apps/web/src/services/audio.ts` - HTML5 Audio playback service with pooling
+- `apps/web/src/stores/audio.ts` - Zustand store with localStorage persistence
+- `apps/web/src/stores/audio.test.ts` - 18 comprehensive tests
+- `apps/web/src/hooks/useAudioNotifications.ts` - WebSocket event handlers
+- `apps/web/src/components/UserSettings/` - Settings modal with audio tab
+- `apps/web/public/sounds/*.mp3` - 11 placeholder sound files (production sounds needed)
+
+**UX Notes**:
+- Browser autoplay policy handled automatically (audio unlocked on first user interaction)
+- Sound categories: Messages, Voice, Interactions, System
+- Settings accessible via gear icon at bottom of server list
+- Volume calculation: `effectiveVolume = (masterVolume / 100) * (soundVolume / 100)`
+
+**Testing**:
+- Full test coverage including DND behavior, volume calculations, rate limiting
+- Tests use jsdom environment for DOM APIs
+- All tests passing
+
+---
+
 ### 2026-01-15: Plugin UI Registration (F020f) - Complete ✅
 
 **What changed**: Plugins can now register slash commands and UI panels that integrate with the Commune frontend.

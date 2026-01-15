@@ -7,6 +7,7 @@ import { ServerList } from './components/ServerList';
 import { CreateServerModal } from './components/CreateServerModal';
 import { InviteModal } from './components/InviteModal';
 import { ServerSettings } from './components/ServerSettings';
+import { UserSettings } from './components/UserSettings';
 import { ChannelList } from './components/ChannelList';
 import { CreateCategoryModal } from './components/CreateCategoryModal';
 import { CreateChannelModal } from './components/CreateChannelModal';
@@ -29,6 +30,8 @@ import { setupMessageHandlers, useMessagesStore } from './stores/messages';
 import { setupVoiceHandlers, useVoiceStore } from './stores/voice';
 import { setupThreadHandlers, useThreadsStore } from './stores/threads';
 import { setupDMHandlers, useDMStore } from './stores/dms';
+import { useAudioStore } from './stores/audio';
+import { setupAudioNotifications, initAudioOnInteraction } from './hooks/useAudioNotifications';
 import { VoiceStatusBar } from './components/VoiceStatusBar';
 import { ScreenShareViewer } from './components/ScreenShareViewer';
 import { ThreadPanel } from './components/ThreadPanel';
@@ -327,11 +330,13 @@ function JoinServerPage() {
 
 export default function App() {
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showUserSettings, setShowUserSettings] = useState(false);
   const [dmModeActive, setDmModeActive] = useState(false);
   const init = useAuthStore((state) => state.init);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const user = useAuthStore((state) => state.user);
   const { connect, disconnect } = useWebSocketStore();
+  const initAudio = useAudioStore((state) => state.init);
   const {
     sidebarOpen,
     createModalOpen,
@@ -359,6 +364,14 @@ export default function App() {
     init();
   }, [init]);
 
+  // Initialize audio on first user interaction (F018)
+  useEffect(() => {
+    if (isAuthenticated) {
+      initAudio();
+      initAudioOnInteraction();
+    }
+  }, [isAuthenticated, initAudio]);
+
   // Connect WebSocket when authenticated
   useEffect(() => {
     if (isAuthenticated) {
@@ -369,11 +382,13 @@ export default function App() {
         const voiceCleanup = setupVoiceHandlers();
         const threadCleanup = setupThreadHandlers();
         const dmCleanup = setupDMHandlers();
+        const audioCleanup = setupAudioNotifications(); // F018
         return () => {
           messageCleanup();
           voiceCleanup();
           threadCleanup();
           dmCleanup();
+          audioCleanup();
           disconnect();
         };
       }
@@ -397,6 +412,7 @@ export default function App() {
                 <ServerList
                   onCreateClick={() => setShowCreateModal(true)}
                   onDMClick={handleDMClick}
+                  onUserSettingsClick={() => setShowUserSettings(true)}
                   dmActive={dmModeActive && (sidebarOpen || currentConversationId !== null)}
                 />
 
@@ -424,6 +440,10 @@ export default function App() {
                   isOpen={createModalOpen}
                   onClose={closeCreateModal}
                   onConversationCreated={handleConversationCreated}
+                />
+                <UserSettings
+                  isOpen={showUserSettings}
+                  onClose={() => setShowUserSettings(false)}
                 />
               </div>
             </ProtectedRoute>
