@@ -1,8 +1,38 @@
-// Plugin store (F020f) - Manages plugin commands and panels
+// Plugin store (F020f + F020g) - Manages plugin commands, panels, and installed plugins
 
 import { create } from 'zustand';
+import type { PluginCategory, PluginPermissionKey } from '@commune/types';
 
 const API_BASE = '/api/v1';
+
+// Installed plugin with details (serialized for frontend)
+export interface InstalledPluginWithDetails {
+  id: string;
+  pluginId: string;
+  serverId: string;
+  enabled: boolean;
+  config: Record<string, unknown>;
+  installedBy: string;
+  installedAt: string;
+  updatedAt: string;
+  plugin: {
+    id: string;
+    name: string;
+    description: string;
+    version: string;
+    author: string;
+    iconUrl: string | null;
+    permissions: PluginPermissionKey[];
+    category: PluginCategory;
+    downloadCount: number;
+  };
+  installedByUser?: {
+    id: string;
+    username: string;
+    displayName: string | null;
+    avatarUrl: string | null;
+  };
+}
 
 // Command option type
 export interface PluginCommandOption {
@@ -73,6 +103,12 @@ interface PluginsState {
   lastCommandResult: CommandExecutionResult | null;
   lastCommandError: string | null;
 
+  // F020g: Installed plugins per server (serverId -> plugins)
+  installedPlugins: Map<string, InstalledPluginWithDetails[]>;
+  installedPluginsLoading: Map<string, boolean>;
+  installedPluginsError: Map<string, string | null>;
+  updatingPluginId: string | null;
+
   // Actions
   fetchCommands: (serverId: string) => Promise<void>;
   fetchPanels: (serverId: string) => Promise<void>;
@@ -84,6 +120,13 @@ interface PluginsState {
   openModalPanel: (panelId: string) => void;
   closeModalPanel: () => void;
 
+  // F020g: Installed plugins actions
+  fetchInstalledPlugins: (serverId: string) => Promise<void>;
+  togglePluginEnabled: (serverId: string, pluginId: string, enabled: boolean) => Promise<void>;
+  updatePluginConfig: (serverId: string, pluginId: string, config: Record<string, unknown>) => Promise<void>;
+  uninstallPlugin: (serverId: string, pluginId: string) => Promise<void>;
+  clearInstalledPluginsError: (serverId: string) => void;
+
   // Helpers
   getCommands: (serverId: string) => PluginCommand[];
   getPanels: (serverId: string) => PluginPanel[];
@@ -92,6 +135,12 @@ interface PluginsState {
   getChannelHeaderPanels: (serverId: string) => PluginPanel[];
   isPanelVisible: (panelId: string) => boolean;
   getPanelContent: (panelId: string) => string | null;
+
+  // F020g: Installed plugins helpers
+  getInstalledPlugins: (serverId: string) => InstalledPluginWithDetails[];
+  getInstalledPlugin: (serverId: string, pluginId: string) => InstalledPluginWithDetails | undefined;
+  isInstalledPluginsLoading: (serverId: string) => boolean;
+  getInstalledPluginsError: (serverId: string) => string | null;
 
   // Reset state for server change
   resetForServer: (serverId: string) => void;
@@ -117,6 +166,12 @@ export const usePluginsStore = create<PluginsState>((set, get) => ({
   executingCommand: false,
   lastCommandResult: null,
   lastCommandError: null,
+
+  // F020g: Installed plugins state
+  installedPlugins: new Map(),
+  installedPluginsLoading: new Map(),
+  installedPluginsError: new Map(),
+  updatingPluginId: null,
 
   fetchCommands: async (serverId: string) => {
     // Set loading state
@@ -288,6 +343,181 @@ export const usePluginsStore = create<PluginsState>((set, get) => ({
     set({ activeModalPanelId: null });
   },
 
+  // F020g: Installed plugins actions
+  fetchInstalledPlugins: async (serverId: string) => {
+    // Set loading state
+    set((state) => {
+      const installedPluginsLoading = new Map(state.installedPluginsLoading);
+      const installedPluginsError = new Map(state.installedPluginsError);
+      installedPluginsLoading.set(serverId, true);
+      installedPluginsError.set(serverId, null);
+      return { installedPluginsLoading, installedPluginsError };
+    });
+
+    try {
+      const response = await fetch(`${API_BASE}/servers/${serverId}/plugins`, {
+        headers: getAuthHeaders(),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || 'Failed to fetch installed plugins');
+      }
+
+      const data = await response.json();
+
+      set((state) => {
+        const installedPlugins = new Map(state.installedPlugins);
+        const installedPluginsLoading = new Map(state.installedPluginsLoading);
+        installedPlugins.set(serverId, data.plugins || []);
+        installedPluginsLoading.set(serverId, false);
+        return { installedPlugins, installedPluginsLoading };
+      });
+    } catch (error) {
+      console.error('Failed to fetch installed plugins:', error);
+      set((state) => {
+        const installedPluginsLoading = new Map(state.installedPluginsLoading);
+        const installedPluginsError = new Map(state.installedPluginsError);
+        installedPluginsLoading.set(serverId, false);
+        installedPluginsError.set(serverId, error instanceof Error ? error.message : 'Failed to fetch installed plugins');
+        return { installedPluginsLoading, installedPluginsError };
+      });
+    }
+  },
+
+  togglePluginEnabled: async (serverId: string, pluginId: string, enabled: boolean) => {
+    // Optimistic update
+    const previousPlugins = get().installedPlugins.get(serverId) || [];
+
+    set((state) => {
+      const installedPlugins = new Map(state.installedPlugins);
+      const serverPlugins = [...(installedPlugins.get(serverId) || [])];
+      const index = serverPlugins.findIndex((p) => p.pluginId === pluginId);
+      if (index >= 0 && serverPlugins[index]) {
+        serverPlugins[index] = { ...serverPlugins[index], enabled };
+        installedPlugins.set(serverId, serverPlugins);
+      }
+      return { installedPlugins, updatingPluginId: pluginId };
+    });
+
+    try {
+      const response = await fetch(`${API_BASE}/servers/${serverId}/plugins/${pluginId}`, {
+        method: 'PATCH',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ enabled }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || 'Failed to update plugin');
+      }
+
+      const data = await response.json();
+
+      // Update with server response
+      set((state) => {
+        const installedPlugins = new Map(state.installedPlugins);
+        const serverPlugins = [...(installedPlugins.get(serverId) || [])];
+        const index = serverPlugins.findIndex((p) => p.pluginId === pluginId);
+        if (index >= 0) {
+          serverPlugins[index] = data.installedPlugin;
+          installedPlugins.set(serverId, serverPlugins);
+        }
+        return { installedPlugins, updatingPluginId: null };
+      });
+    } catch (error) {
+      console.error('Failed to toggle plugin:', error);
+      // Revert optimistic update
+      set((state) => {
+        const installedPlugins = new Map(state.installedPlugins);
+        installedPlugins.set(serverId, previousPlugins);
+        const installedPluginsError = new Map(state.installedPluginsError);
+        installedPluginsError.set(serverId, error instanceof Error ? error.message : 'Failed to update plugin');
+        return { installedPlugins, installedPluginsError, updatingPluginId: null };
+      });
+    }
+  },
+
+  updatePluginConfig: async (serverId: string, pluginId: string, config: Record<string, unknown>) => {
+    set({ updatingPluginId: pluginId });
+
+    try {
+      const response = await fetch(`${API_BASE}/servers/${serverId}/plugins/${pluginId}`, {
+        method: 'PATCH',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ config }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || 'Failed to update plugin config');
+      }
+
+      const data = await response.json();
+
+      set((state) => {
+        const installedPlugins = new Map(state.installedPlugins);
+        const serverPlugins = [...(installedPlugins.get(serverId) || [])];
+        const index = serverPlugins.findIndex((p) => p.pluginId === pluginId);
+        if (index >= 0) {
+          serverPlugins[index] = data.installedPlugin;
+          installedPlugins.set(serverId, serverPlugins);
+        }
+        return { installedPlugins, updatingPluginId: null };
+      });
+    } catch (error) {
+      console.error('Failed to update plugin config:', error);
+      set((state) => {
+        const installedPluginsError = new Map(state.installedPluginsError);
+        installedPluginsError.set(serverId, error instanceof Error ? error.message : 'Failed to update plugin config');
+        return { installedPluginsError, updatingPluginId: null };
+      });
+      throw error; // Re-throw so the UI can handle it
+    }
+  },
+
+  uninstallPlugin: async (serverId: string, pluginId: string) => {
+    set({ updatingPluginId: pluginId });
+
+    try {
+      const response = await fetch(`${API_BASE}/servers/${serverId}/plugins/${pluginId}`, {
+        method: 'DELETE',
+        headers: getAuthHeaders(),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || 'Failed to uninstall plugin');
+      }
+
+      // Remove from local state
+      set((state) => {
+        const installedPlugins = new Map(state.installedPlugins);
+        const serverPlugins = (installedPlugins.get(serverId) || []).filter(
+          (p) => p.pluginId !== pluginId
+        );
+        installedPlugins.set(serverId, serverPlugins);
+        return { installedPlugins, updatingPluginId: null };
+      });
+    } catch (error) {
+      console.error('Failed to uninstall plugin:', error);
+      set((state) => {
+        const installedPluginsError = new Map(state.installedPluginsError);
+        installedPluginsError.set(serverId, error instanceof Error ? error.message : 'Failed to uninstall plugin');
+        return { installedPluginsError, updatingPluginId: null };
+      });
+      throw error; // Re-throw so the UI can handle it
+    }
+  },
+
+  clearInstalledPluginsError: (serverId: string) => {
+    set((state) => {
+      const installedPluginsError = new Map(state.installedPluginsError);
+      installedPluginsError.set(serverId, null);
+      return { installedPluginsError };
+    });
+  },
+
   getCommands: (serverId: string) => {
     return get().commands.get(serverId) || [];
   },
@@ -316,19 +546,39 @@ export const usePluginsStore = create<PluginsState>((set, get) => ({
     return get().panelContent.get(panelId) || null;
   },
 
+  // F020g: Installed plugins helpers
+  getInstalledPlugins: (serverId: string) => {
+    return get().installedPlugins.get(serverId) || [];
+  },
+
+  getInstalledPlugin: (serverId: string, pluginId: string) => {
+    const plugins = get().installedPlugins.get(serverId) || [];
+    return plugins.find((p) => p.pluginId === pluginId);
+  },
+
+  isInstalledPluginsLoading: (serverId: string) => {
+    return get().installedPluginsLoading.get(serverId) || false;
+  },
+
+  getInstalledPluginsError: (serverId: string) => {
+    return get().installedPluginsError.get(serverId) || null;
+  },
+
   resetForServer: (serverId: string) => {
-    // Clear all panel visibility when changing servers
+    // Clear all panel visibility and errors when changing servers
     set(() => ({
       panelVisibility: new Map(),
       panelContent: new Map(),
       activeModalPanelId: null,
       lastCommandResult: null,
       lastCommandError: null,
+      updatingPluginId: null,
     }));
 
     // Fetch fresh data for the new server
     get().fetchCommands(serverId);
     get().fetchPanels(serverId);
+    get().fetchInstalledPlugins(serverId);
   },
 }));
 
