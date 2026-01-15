@@ -13,6 +13,7 @@ export function DevicesTab() {
   // Audio meter state
   const [audioLevel, setAudioLevel] = useState(0);
   const [isTesting, setIsTesting] = useState(false);
+  const [audioMeterError, setAudioMeterError] = useState<string | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -20,6 +21,7 @@ export function DevicesTab() {
 
   // Camera preview state
   const [showCameraPreview, setShowCameraPreview] = useState(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const cameraStreamRef = useRef<MediaStream | null>(null);
 
@@ -51,6 +53,7 @@ export function DevicesTab() {
    */
   const startAudioMeter = useCallback(async () => {
     try {
+      setAudioMeterError(null);
       const constraints: MediaStreamConstraints = {
         audio: settings.devices.audioInput
           ? { deviceId: { exact: settings.devices.audioInput } }
@@ -86,7 +89,9 @@ export function DevicesTab() {
       updateLevel();
       setIsTesting(true);
     } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to access microphone';
       console.error('Failed to start audio meter:', err);
+      setAudioMeterError(message);
     }
   }, [settings.devices.audioInput]);
 
@@ -142,6 +147,7 @@ export function DevicesTab() {
    */
   const startCameraPreview = useCallback(async () => {
     try {
+      setCameraError(null);
       const constraints: MediaStreamConstraints = {
         video: settings.devices.videoInput
           ? { deviceId: { exact: settings.devices.videoInput } }
@@ -157,7 +163,9 @@ export function DevicesTab() {
 
       setShowCameraPreview(true);
     } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to access camera';
       console.error('Failed to start camera preview:', err);
+      setCameraError(message);
     }
   }, [settings.devices.videoInput]);
 
@@ -188,21 +196,29 @@ export function DevicesTab() {
     }
   }, [showCameraPreview, startCameraPreview, stopCameraPreview]);
 
+  // Track previous device values to detect changes
+  const prevAudioInputRef = useRef(settings.devices.audioInput);
+  const prevVideoInputRef = useRef(settings.devices.videoInput);
+
   // Restart audio meter when input device changes
   useEffect(() => {
-    if (isTesting) {
+    // Only restart if device actually changed and we're testing
+    if (prevAudioInputRef.current !== settings.devices.audioInput && isTesting) {
       stopAudioMeter();
       startAudioMeter();
     }
-  }, [settings.devices.audioInput]);
+    prevAudioInputRef.current = settings.devices.audioInput;
+  }, [settings.devices.audioInput, isTesting, stopAudioMeter, startAudioMeter]);
 
   // Restart camera preview when video device changes
   useEffect(() => {
-    if (showCameraPreview) {
+    // Only restart if device actually changed and preview is showing
+    if (prevVideoInputRef.current !== settings.devices.videoInput && showCameraPreview) {
       stopCameraPreview();
       startCameraPreview();
     }
-  }, [settings.devices.videoInput]);
+    prevVideoInputRef.current = settings.devices.videoInput;
+  }, [settings.devices.videoInput, showCameraPreview, stopCameraPreview, startCameraPreview]);
 
   const handleRequestPermission = async () => {
     await requestPermission('both');
@@ -274,6 +290,17 @@ export function DevicesTab() {
         >
           {isTesting ? 'Stop Test' : 'Test Microphone'}
         </button>
+
+        {audioMeterError && (
+          <div className={styles.errorMessage} role="alert">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="15" y1="9" x2="9" y2="15" />
+              <line x1="9" y1="9" x2="15" y2="15" />
+            </svg>
+            {audioMeterError}
+          </div>
+        )}
       </div>
 
       {/* Audio Output Section */}
@@ -348,6 +375,17 @@ export function DevicesTab() {
               playsInline
               muted
             />
+          </div>
+        )}
+
+        {cameraError && (
+          <div className={styles.errorMessage} role="alert">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="15" y1="9" x2="9" y2="15" />
+              <line x1="9" y1="9" x2="15" y2="15" />
+            </svg>
+            {cameraError}
           </div>
         )}
 

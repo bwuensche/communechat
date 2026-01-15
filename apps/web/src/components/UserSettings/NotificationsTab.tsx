@@ -1,10 +1,29 @@
 // Notification settings tab (F019)
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useSettingsStore, isInQuietHours } from '../../stores/settings';
 import { notificationService } from '../../services/notifications';
 import type { NotificationPermission } from '../../services/notifications';
 import styles from './NotificationsTab.module.css';
+
+/**
+ * Validates quiet hours time range
+ * Returns null if valid, or an error message if invalid
+ */
+function validateQuietHours(start: string, end: string): string | null {
+  // Check format (HH:MM)
+  const timeRegex = /^([01]?[0-9]|2[0-3]):[0-5][0-9]$/;
+  if (!timeRegex.test(start) || !timeRegex.test(end)) {
+    return 'Invalid time format. Use HH:MM.';
+  }
+
+  // Same time is invalid (0-minute quiet hours)
+  if (start === end) {
+    return 'Start and end times cannot be the same.';
+  }
+
+  return null;
+}
 
 const NOTIFICATION_TYPE_LABELS = {
   messages: { label: 'Messages', description: 'New messages in channels' },
@@ -26,6 +45,15 @@ export function NotificationsTab() {
 
   const [permission, setPermission] = useState<NotificationPermission>('default');
   const [isQuietNow, setIsQuietNow] = useState(false);
+
+  // Validate quiet hours
+  const quietHoursError = useMemo(() => {
+    if (!settings.notifications.quietHours.enabled) return null;
+    return validateQuietHours(
+      settings.notifications.quietHours.start,
+      settings.notifications.quietHours.end
+    );
+  }, [settings.notifications.quietHours]);
 
   // Check notification permission on mount
   useEffect(() => {
@@ -182,27 +210,53 @@ export function NotificationsTab() {
         </label>
 
         {settings.notifications.quietHours.enabled && (
-          <div className={styles.timeRange}>
-            <div className={styles.timeInput}>
-              <label className={styles.timeLabel}>From</label>
-              <input
-                type="time"
-                className={styles.time}
-                value={settings.notifications.quietHours.start}
-                onChange={(e) => setQuietHoursStart(e.target.value)}
-              />
+          <>
+            <div className={styles.timeRange}>
+              <div className={styles.timeInput}>
+                <label htmlFor="quiet-hours-start" className={styles.timeLabel}>From</label>
+                <input
+                  type="time"
+                  id="quiet-hours-start"
+                  className={`${styles.time} ${quietHoursError ? styles.timeError : ''}`}
+                  value={settings.notifications.quietHours.start}
+                  onChange={(e) => setQuietHoursStart(e.target.value)}
+                  aria-describedby={quietHoursError ? 'quiet-hours-error' : undefined}
+                />
+              </div>
+              <span className={styles.timeSeparator}>to</span>
+              <div className={styles.timeInput}>
+                <label htmlFor="quiet-hours-end" className={styles.timeLabel}>Until</label>
+                <input
+                  type="time"
+                  id="quiet-hours-end"
+                  className={`${styles.time} ${quietHoursError ? styles.timeError : ''}`}
+                  value={settings.notifications.quietHours.end}
+                  onChange={(e) => setQuietHoursEnd(e.target.value)}
+                  aria-describedby={quietHoursError ? 'quiet-hours-error' : undefined}
+                />
+              </div>
             </div>
-            <span className={styles.timeSeparator}>to</span>
-            <div className={styles.timeInput}>
-              <label className={styles.timeLabel}>Until</label>
-              <input
-                type="time"
-                className={styles.time}
-                value={settings.notifications.quietHours.end}
-                onChange={(e) => setQuietHoursEnd(e.target.value)}
-              />
-            </div>
-          </div>
+            {quietHoursError && (
+              <div id="quiet-hours-error" className={styles.validationError} role="alert">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <circle cx="12" cy="12" r="10" />
+                  <line x1="12" y1="8" x2="12" y2="12" />
+                  <line x1="12" y1="16" x2="12.01" y2="16" />
+                </svg>
+                {quietHoursError}
+              </div>
+            )}
+            {!quietHoursError && settings.notifications.quietHours.start > settings.notifications.quietHours.end && (
+              <p className={styles.quietHoursHint}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <circle cx="12" cy="12" r="10" />
+                  <line x1="12" y1="16" x2="12" y2="12" />
+                  <line x1="12" y1="8" x2="12.01" y2="8" />
+                </svg>
+                Quiet hours will span overnight (e.g., {settings.notifications.quietHours.start} to {settings.notifications.quietHours.end} next day)
+              </p>
+            )}
+          </>
         )}
       </div>
 

@@ -10,6 +10,15 @@ const VISIBILITY_OPTIONS: { value: VisibilityOption; label: string }[] = [
   { value: 'nobody', label: 'Nobody' },
 ];
 
+const VALID_VISIBILITY_VALUES: VisibilityOption[] = ['everyone', 'friends', 'nobody'];
+
+/**
+ * Type guard to validate visibility option values
+ */
+function isVisibilityOption(value: string): value is VisibilityOption {
+  return VALID_VISIBILITY_VALUES.includes(value as VisibilityOption);
+}
+
 export function PrivacyTab() {
   const {
     settings,
@@ -34,9 +43,15 @@ export function PrivacyTab() {
           </div>
           <div className={styles.selectWrapper}>
             <select
+              id="activity-status-select"
               className={styles.select}
               value={settings.privacy.showActivityStatus}
-              onChange={(e) => setShowActivityStatus(e.target.value as VisibilityOption)}
+              onChange={(e) => {
+                const value = e.target.value;
+                if (isVisibilityOption(value)) {
+                  setShowActivityStatus(value);
+                }
+              }}
             >
               {VISIBILITY_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -88,9 +103,15 @@ export function PrivacyTab() {
           </div>
           <div className={styles.selectWrapper}>
             <select
+              id="direct-messages-select"
               className={styles.select}
               value={settings.privacy.allowDirectMessages}
-              onChange={(e) => setAllowDirectMessages(e.target.value as VisibilityOption)}
+              onChange={(e) => {
+                const value = e.target.value;
+                if (isVisibilityOption(value)) {
+                  setAllowDirectMessages(value);
+                }
+              }}
             >
               {VISIBILITY_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>

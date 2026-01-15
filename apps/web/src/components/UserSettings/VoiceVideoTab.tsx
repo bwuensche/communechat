@@ -6,6 +6,11 @@ import type { ScreenShareQuality } from '@commune/types';
 import { SCREEN_SHARE_QUALITY_LABELS } from '@commune/types';
 import styles from './VoiceVideoTab.module.css';
 
+/**
+ * Type-safe array of screen share quality options
+ */
+const SCREEN_SHARE_QUALITIES: ScreenShareQuality[] = ['720p30', '1080p30', '1080p60'];
+
 export function VoiceVideoTab() {
   const {
     settings,
@@ -209,8 +214,8 @@ export function VoiceVideoTab() {
           Default quality when sharing your screen. Higher quality uses more bandwidth.
         </p>
 
-        <div className={styles.qualityOptions}>
-          {(Object.keys(SCREEN_SHARE_QUALITY_LABELS) as ScreenShareQuality[]).map((quality) => (
+        <div className={styles.qualityOptions} role="radiogroup" aria-label="Screen share quality">
+          {SCREEN_SHARE_QUALITIES.map((quality) => (
             <label key={quality} className={styles.qualityOption}>
               <input
                 type="radio"

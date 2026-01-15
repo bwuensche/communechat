@@ -1,6 +1,6 @@
 // User settings modal (F018, F019)
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { DevicesTab } from './DevicesTab';
 import { VoiceVideoTab } from './VoiceVideoTab';
 import { AudioTab } from './AudioTab';
@@ -27,23 +27,100 @@ interface UserSettingsProps {
 
 export function UserSettings({ isOpen, onClose }: UserSettingsProps) {
   const [activeTab, setActiveTab] = useState<TabId>('devices');
+  const modalRef = useRef<HTMLDivElement>(null);
+  const previousActiveElement = useRef<HTMLElement | null>(null);
 
-  // Close on escape key
+  // Focus trap: get all focusable elements
+  const getFocusableElements = useCallback(() => {
+    if (!modalRef.current) return [];
+    return Array.from(
+      modalRef.current.querySelectorAll<HTMLElement>(
+        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+      )
+    ).filter((el) => !el.hasAttribute('disabled'));
+  }, []);
+
+  // Handle keyboard navigation
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         onClose();
+        return;
+      }
+
+      // Focus trap with Tab key
+      if (e.key === 'Tab') {
+        const focusableElements = getFocusableElements();
+        if (focusableElements.length === 0) return;
+
+        const firstElement = focusableElements[0];
+        const lastElement = focusableElements[focusableElements.length - 1];
+
+        if (e.shiftKey) {
+          if (document.activeElement === firstElement) {
+            e.preventDefault();
+            lastElement.focus();
+          }
+        } else {
+          if (document.activeElement === lastElement) {
+            e.preventDefault();
+            firstElement.focus();
+          }
+        }
       }
     };
 
     if (isOpen) {
+      // Store the previously focused element
+      previousActiveElement.current = document.activeElement as HTMLElement;
       document.addEventListener('keydown', handleKeyDown);
+
+      // Focus the first focusable element in the modal
+      requestAnimationFrame(() => {
+        const focusableElements = getFocusableElements();
+        if (focusableElements.length > 0) {
+          focusableElements[0].focus();
+        }
+      });
     }
 
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
+      // Restore focus to previously focused element
+      if (previousActiveElement.current && !isOpen) {
+        previousActiveElement.current.focus();
+      }
     };
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, getFocusableElements]);
+
+  // Handle tab navigation with arrow keys
+  const handleTabKeyDown = useCallback(
+    (e: React.KeyboardEvent, currentIndex: number) => {
+      let newIndex = currentIndex;
+
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        newIndex = (currentIndex + 1) % TABS.length;
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        newIndex = (currentIndex - 1 + TABS.length) % TABS.length;
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        newIndex = 0;
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        newIndex = TABS.length - 1;
+      } else {
+        return;
+      }
+
+      setActiveTab(TABS[newIndex].id);
+      // Focus the new tab
+      const tabButtons = document.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+      tabButtons[newIndex]?.focus();
+    },
+    []
+  );
 
   if (!isOpen) return null;
 
@@ -55,7 +132,13 @@ export function UserSettings({ isOpen, onClose }: UserSettingsProps) {
 
   return (
     <div className={styles.overlay} onClick={handleOverlayClick}>
-      <div className={styles.modal} role="dialog" aria-labelledby="user-settings-title">
+      <div
+        ref={modalRef}
+        className={styles.modal}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="user-settings-title"
+      >
         <div className={styles.header}>
           <h2 id="user-settings-title" className={styles.title}>
             User Settings
@@ -81,19 +164,30 @@ export function UserSettings({ isOpen, onClose }: UserSettingsProps) {
           </button>
         </div>
 
-        <div className={styles.tabs}>
-          {TABS.map((tab) => (
+        <div className={styles.tabs} role="tablist" aria-label="Settings sections">
+          {TABS.map((tab, index) => (
             <button
               key={tab.id}
+              role="tab"
+              id={`tab-${tab.id}`}
+              aria-selected={activeTab === tab.id}
+              aria-controls={`tabpanel-${tab.id}`}
+              tabIndex={activeTab === tab.id ? 0 : -1}
               className={`${styles.tab} ${activeTab === tab.id ? styles.tabActive : ''}`}
               onClick={() => setActiveTab(tab.id)}
+              onKeyDown={(e) => handleTabKeyDown(e, index)}
             >
               {tab.label}
             </button>
           ))}
         </div>
 
-        <div className={styles.tabContent}>
+        <div
+          className={styles.tabContent}
+          role="tabpanel"
+          id={`tabpanel-${activeTab}`}
+          aria-labelledby={`tab-${activeTab}`}
+        >
           {activeTab === 'devices' && <DevicesTab />}
           {activeTab === 'voice' && <VoiceVideoTab />}
           {activeTab === 'audio' && <AudioTab />}

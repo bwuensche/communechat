@@ -71,15 +71,15 @@
 }
 
 .themePreviewDark {
-  background-color: #1a1918;
+  background-color: var(--color-neutral-900);
 }
 
 .themePreviewLight {
-  background-color: #f5f4f3;
+  background-color: var(--color-neutral-100);
 }
 
 .themePreviewSystem {
-  background: linear-gradient(135deg, #1a1918 50%, #f5f4f3 50%);
+  background: linear-gradient(135deg, var(--color-neutral-900) 50%, var(--color-neutral-100) 50%);
 }
 
 .themePreviewSidebar {

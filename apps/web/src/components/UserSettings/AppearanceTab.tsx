@@ -21,16 +21,24 @@ const FONT_SIZE_OPTIONS: { value: FontSizeOption; label: string }[] = [
   { value: 'large', label: 'Large' },
 ];
 
+// Selectors for optimized re-renders - only re-render when appearance settings change
+const selectAppearance = (state: ReturnType<typeof useSettingsStore.getState>) => state.settings.appearance;
+const selectSetTheme = (state: ReturnType<typeof useSettingsStore.getState>) => state.setTheme;
+const selectSetCompactMode = (state: ReturnType<typeof useSettingsStore.getState>) => state.setCompactMode;
+const selectSetReducedMotion = (state: ReturnType<typeof useSettingsStore.getState>) => state.setReducedMotion;
+const selectSetMessageDisplay = (state: ReturnType<typeof useSettingsStore.getState>) => state.setMessageDisplay;
+const selectSetFontSize = (state: ReturnType<typeof useSettingsStore.getState>) => state.setFontSize;
+const selectResetAppearance = (state: ReturnType<typeof useSettingsStore.getState>) => state.resetAppearance;
+
 export function AppearanceTab() {
-  const {
-    settings,
-    setTheme,
-    setCompactMode,
-    setReducedMotion,
-    setMessageDisplay,
-    setFontSize,
-    resetAppearance,
-  } = useSettingsStore();
+  // Use selectors to only subscribe to appearance settings, not entire settings object
+  const appearance = useSettingsStore(selectAppearance);
+  const setTheme = useSettingsStore(selectSetTheme);
+  const setCompactMode = useSettingsStore(selectSetCompactMode);
+  const setReducedMotion = useSettingsStore(selectSetReducedMotion);
+  const setMessageDisplay = useSettingsStore(selectSetMessageDisplay);
+  const setFontSize = useSettingsStore(selectSetFontSize);
+  const resetAppearance = useSettingsStore(selectResetAppearance);
 
   return (
     <div className={styles.container}>
@@ -42,13 +50,13 @@ export function AppearanceTab() {
           {THEME_OPTIONS.map((option) => (
             <label
               key={option.value}
-              className={`${styles.themeOption} ${settings.appearance.theme === option.value ? styles.themeOptionActive : ''}`}
+              className={`${styles.themeOption} ${appearance.theme === option.value ? styles.themeOptionActive : ''}`}
             >
               <input
                 type="radio"
                 name="theme"
                 className={styles.radioHidden}
-                checked={settings.appearance.theme === option.value}
+                checked={appearance.theme === option.value}
                 onChange={() => setTheme(option.value)}
               />
               <div className={`${styles.themePreview} ${styles[`themePreview${option.value.charAt(0).toUpperCase() + option.value.slice(1)}`]}`}>
@@ -64,7 +72,7 @@ export function AppearanceTab() {
                 <span className={styles.themeDescription}>{option.description}</span>
               </div>
               <div className={styles.radioIndicator}>
-                {settings.appearance.theme === option.value && (
+                {appearance.theme === option.value && (
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
                     <polyline points="20 6 9 17 4 12" />
                   </svg>
@@ -92,7 +100,7 @@ export function AppearanceTab() {
             <input
               type="checkbox"
               className={styles.checkbox}
-              checked={settings.appearance.compactMode}
+              checked={appearance.compactMode}
               onChange={(e) => setCompactMode(e.target.checked)}
             />
           </label>
@@ -107,7 +115,7 @@ export function AppearanceTab() {
             <input
               type="checkbox"
               className={styles.checkbox}
-              checked={settings.appearance.reducedMotion}
+              checked={appearance.reducedMotion}
               onChange={(e) => setReducedMotion(e.target.checked)}
             />
           </label>
@@ -124,13 +132,13 @@ export function AppearanceTab() {
           {MESSAGE_DISPLAY_OPTIONS.map((option) => (
             <label
               key={option.value}
-              className={`${styles.displayOption} ${settings.appearance.messageDisplay === option.value ? styles.displayOptionActive : ''}`}
+              className={`${styles.displayOption} ${appearance.messageDisplay === option.value ? styles.displayOptionActive : ''}`}
             >
               <input
                 type="radio"
                 name="messageDisplay"
                 className={styles.radioHidden}
-                checked={settings.appearance.messageDisplay === option.value}
+                checked={appearance.messageDisplay === option.value}
                 onChange={() => setMessageDisplay(option.value)}
               />
               <div className={`${styles.displayPreview} ${styles[`displayPreview${option.value.charAt(0).toUpperCase() + option.value.slice(1)}`]}`}>
@@ -187,13 +195,13 @@ export function AppearanceTab() {
           {FONT_SIZE_OPTIONS.map((option) => (
             <label
               key={option.value}
-              className={`${styles.fontSizeOption} ${settings.appearance.fontSize === option.value ? styles.fontSizeOptionActive : ''}`}
+              className={`${styles.fontSizeOption} ${appearance.fontSize === option.value ? styles.fontSizeOptionActive : ''}`}
             >
               <input
                 type="radio"
                 name="fontSize"
                 className={styles.radioHidden}
-                checked={settings.appearance.fontSize === option.value}
+                checked={appearance.fontSize === option.value}
                 onChange={() => setFontSize(option.value)}
               />
               <span className={styles.fontSizeLabel}>{option.label}</span>
