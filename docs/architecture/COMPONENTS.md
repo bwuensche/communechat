@@ -434,50 +434,200 @@ type VoiceEvent =
 
 ---
 
-## Plugin Runtime (services/plugins) {#plugins} 🚧 Planned
+## Plugin Runtime (services/plugins) {#plugins}
 
-### Internal API (🚧 Planned)
+**Status**: ✅ Partial (F020a-d complete, F020e-f pending)
+**Port**: 3003
+**Runtime**: Bun
+**Dependencies**: PostgreSQL (plugin registry, installations, storage), QuickJS WASM (sandbox execution)
 
+### Features Implemented
+
+- **F020a**: Plugin Database Schema - Registry, installations, key-value storage
+- **F020b**: Plugin Registry Backend - Install/uninstall, config management
+- **F020c**: Plugin Storage System - 1MB quota per plugin per server
+- **F020d**: V8 Isolate Sandbox - QuickJS WebAssembly sandbox with resource limits
+
+### Internal API
+
+**Plugin Registry Routes**:
 ```typescript
-// Plugin lifecycle
-POST   /plugins/install
-  body: { serverId: string; pluginId: string; version: string }
-  → Plugin
+// Public endpoints (no auth)
+GET    /plugins
+  query: { category?, search?, limit?, offset? }
+  → { ok: boolean; value: { plugins: Plugin[]; total: number } }
+
+GET    /plugins/:pluginId
+  → { ok: boolean; value: Plugin }
+
+// Admin endpoints (require ADMINISTRATOR permission)
+POST   /plugins/:pluginId/install
+  body: { serverId: string; userId: string; config?: Record<string, unknown> }
+  → { ok: boolean; value: InstalledPlugin }
 
 DELETE /plugins/:pluginId/servers/:serverId
-  → { success: boolean }
+  body: { userId: string }
+  → { ok: boolean; value: { pluginId: string; serverId: string } }
 
+PATCH  /plugins/:pluginId/servers/:serverId
+  body: { userId: string; enabled?: boolean; config?: Record<string, unknown> }
+  → { ok: boolean; value: InstalledPlugin }
+
+// List endpoints (require server membership)
 GET    /plugins/servers/:serverId
-  → Plugin[]
+  query: { userId: string }
+  → { ok: boolean; value: InstalledPlugin[] }
 
-// Plugin execution
-POST   /plugins/:pluginId/execute
-  body: { event: PluginEvent; context: PluginContext }
-  → { result: unknown }
+GET    /plugins/servers/:serverId/plugins/:pluginId
+  query: { userId: string }
+  → { ok: boolean; value: InstalledPlugin }
 ```
 
-### Plugin API (available to plugins)
+**Plugin Storage Routes**:
+```typescript
+// All endpoints require server membership
+// Write ops require plugin to have 'useStorage' permission
+
+GET    /installed/:installedPluginId/storage
+  query: { userId: string; prefix?: string }
+  → { ok: boolean; value: string[] }
+
+GET    /installed/:installedPluginId/storage/usage
+  → { ok: boolean; value: { usedBytes: number; quotaBytes: number; percentUsed: number } }
+
+GET    /installed/:installedPluginId/storage/all
+  query: { userId: string }
+  → { ok: boolean; value: StorageEntry[] }
+
+GET    /installed/:installedPluginId/storage/:key
+  query: { userId: string }
+  → { ok: boolean; value: StorageEntry }
+
+PUT    /installed/:installedPluginId/storage/:key
+  body: { userId: string; value: unknown }
+  → { ok: boolean; value: StorageEntry }
+
+DELETE /installed/:installedPluginId/storage/:key
+  body: { userId: string }
+  → { ok: boolean; value: { key: string } }
+```
+
+**Sandbox Control Routes** (internal):
+```typescript
+POST   /sandbox/:installedPluginId/init
+  → { ok: boolean; value: IsolateInstance }
+
+POST   /sandbox/:installedPluginId/execute
+  body: { handlerName: string; args: unknown[] }
+  → { ok: boolean; value: ExecutionResult }
+
+POST   /sandbox/:installedPluginId/eval
+  body: { code: string }
+  → { ok: boolean; value: ExecutionResult }
+
+POST   /sandbox/:installedPluginId/shutdown
+  → { ok: boolean; value: { installedPluginId: string } }
+
+POST   /sandbox/:installedPluginId/restart
+  → { ok: boolean; value: IsolateInstance }
+
+GET    /sandbox/:installedPluginId/status
+  → { ok: boolean; value: IsolateInstance }
+
+GET    /sandbox/all
+  → { ok: boolean; value: { sandboxes: IsolateInstance[]; count: number } }
+```
+
+### PluginAPI (exposed to sandboxed plugins)
+
+Plugins execute in isolated QuickJS WebAssembly sandboxes with the `Commune` global API:
 
 ```typescript
-interface PluginAPI {
-  // Messaging
-  sendMessage(channelId: string, content: string): Promise<void>;
-
-  // Storage
+// Available inside plugin sandbox via globalThis.Commune
+interface Commune {
+  // Storage (requires 'useStorage' permission)
   storage: {
-    get<T>(key: string): Promise<T | null>;
-    set<T>(key: string, value: T): Promise<void>;
+    get(key: string): Promise<unknown | null>;
+    set(key: string, value: unknown): Promise<void>;
     delete(key: string): Promise<void>;
+    listKeys(prefix?: string): Promise<string[]>;
   };
 
-  // Events
-  on(event: string, handler: (data: unknown) => void): void;
+  // Safe console replacement (always available)
+  log: {
+    info(...args: unknown[]): void;
+    warn(...args: unknown[]): void;
+    error(...args: unknown[]): void;
+    debug(...args: unknown[]): void;
+  };
 
-  // UI
-  registerCommand(name: string, handler: CommandHandler): void;
-  registerPanel(config: PanelConfig): void;
+  // Read-only context (always available)
+  context: {
+    readonly pluginId: string;
+    readonly serverId: string;
+    readonly installedPluginId: string;
+  };
 }
 ```
+
+**Example Plugin**:
+```javascript
+// Plugin code loaded from plugins.entryPoint URL
+export async function onMessageNew(event) {
+  Commune.log.info('New message received:', event.content);
+
+  // Store message count
+  const count = (await Commune.storage.get('messageCount')) || 0;
+  await Commune.storage.set('messageCount', count + 1);
+}
+```
+
+### Resource Limits
+
+| Resource | Limit | Enforcement |
+|----------|-------|-------------|
+| Memory | 128MB per isolate | QuickJS runtime |
+| CPU time | 5s per handler | QuickJS timeout |
+| Code size | 1MB max | Plugin loader |
+| Storage | 1MB per plugin/server | Storage service |
+| Crash recovery | 3 attempts | Isolate manager |
+
+### Security Model
+
+**Sandboxed plugins CANNOT access**:
+- Node.js/Bun APIs (fs, net, http, child_process)
+- Global scope (process, require, __dirname)
+- Environment variables
+- Other plugins' memory
+- External network requests
+
+**Sandboxed plugins CAN access**:
+- `Commune.storage.*` (if `useStorage` permission granted)
+- `Commune.log.*` (safe console with plugin prefix)
+- `Commune.context` (read-only plugin info)
+- Future: Events, commands, panels (F020e-f)
+
+### Sandbox Lifecycle
+
+1. **Initialize**: On plugin install (if enabled) or enable toggle
+2. **Execute**: Run handlers with CPU/memory limits
+3. **Crash Recovery**: Auto-restart up to 3 times
+4. **Disable**: After 3 crashes or admin action
+5. **Shutdown**: On plugin uninstall, disable, or service shutdown
+
+### WebSocket Events
+
+🚧 Planned for F020e (Plugin Event Routing):
+- `plugin:event:delivered` - Event routed to plugin
+- `plugin:status:changed` - Plugin enabled/disabled/crashed
+
+### Implementation Notes
+
+- Uses QuickJS (not V8 `isolated-vm`) due to Bun using JavaScriptCore
+- Storage operations from plugins use special `__PLUGIN_SYSTEM__` user to bypass membership checks
+- Plugin code fetched from `plugins.entryPoint` URL with 10s timeout
+- Sandboxes auto-initialize on service startup for enabled plugins
+- Graceful shutdown disposes all sandboxes on SIGTERM/SIGINT
 
 ---
 

@@ -13,6 +13,7 @@ import {
 import { eq, and, ilike, sql, or } from 'drizzle-orm';
 import type { PluginCategory, PluginPermissionKey } from '@commune/types';
 import { checkMembership, checkAdministratorPermission } from '../lib/permissions';
+import * as sandboxService from './sandbox-service';
 
 // Error types
 export type PluginErrorCode =
@@ -277,6 +278,11 @@ export async function installPlugin(
     .set({ downloadCount: sql`${plugins.downloadCount} + 1` })
     .where(eq(plugins.id, pluginId));
 
+  // F020d: Initialize sandbox for newly installed plugin (async, don't block)
+  sandboxService.initializePluginSandbox(installed.id).catch((err) => {
+    console.error(`[PluginService] Failed to initialize sandbox for ${installed.id}:`, err);
+  });
+
   return {
     ok: true,
     value: installedPluginToPublic(
@@ -339,6 +345,9 @@ export async function uninstallPlugin(
       },
     };
   }
+
+  // F020d: Shutdown sandbox before uninstalling
+  await sandboxService.shutdownPluginSandbox(installation.id);
 
   // Delete the installation (cascades to plugin_storage)
   await db
@@ -437,6 +446,21 @@ export async function updateInstalledPlugin(
       ok: false,
       error: { code: 'INVALID_INPUT', message: 'Failed to update plugin' },
     };
+  }
+
+  // F020d: Handle sandbox lifecycle when enabled status changes
+  if (updates.enabled !== undefined && updates.enabled !== installation.enabled) {
+    if (updates.enabled) {
+      // Plugin enabled - initialize sandbox
+      sandboxService.initializePluginSandbox(installation.id).catch((err) => {
+        console.error(`[PluginService] Failed to initialize sandbox for ${installation.id}:`, err);
+      });
+    } else {
+      // Plugin disabled - shutdown sandbox
+      sandboxService.shutdownPluginSandbox(installation.id).catch((err) => {
+        console.error(`[PluginService] Failed to shutdown sandbox for ${installation.id}:`, err);
+      });
+    }
   }
 
   // Get user info for response

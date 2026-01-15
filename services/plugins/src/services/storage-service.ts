@@ -14,6 +14,16 @@ import { checkMembership } from '../lib/permissions';
 // Storage quota: 1MB per plugin per server
 const STORAGE_QUOTA_BYTES = 1 * 1024 * 1024; // 1MB
 
+// Special system user ID for internal plugin calls (bypasses membership check)
+export const PLUGIN_SYSTEM_USER = '__PLUGIN_SYSTEM__';
+
+/**
+ * Check if user is the internal plugin system user
+ */
+function isSystemUser(userId: string): boolean {
+  return userId === PLUGIN_SYSTEM_USER;
+}
+
 // Error types
 export type StorageErrorCode =
   | 'NOT_MEMBER'
@@ -125,13 +135,15 @@ export async function listStorageKeys(
 
   const { installation } = installResult.value;
 
-  // Check membership
-  const memberResult = await checkMembership(userId, installation.serverId);
-  if (!memberResult.ok) {
-    return {
-      ok: false,
-      error: { code: memberResult.error.code, message: memberResult.error.message },
-    };
+  // Check membership (skip for system user)
+  if (!isSystemUser(userId)) {
+    const memberResult = await checkMembership(userId, installation.serverId);
+    if (!memberResult.ok) {
+      return {
+        ok: false,
+        error: { code: memberResult.error.code, message: memberResult.error.message },
+      };
+    }
   }
 
   // Build query
@@ -167,13 +179,15 @@ export async function getStorageValue(
 
   const { installation } = installResult.value;
 
-  // Check membership
-  const memberResult = await checkMembership(userId, installation.serverId);
-  if (!memberResult.ok) {
-    return {
-      ok: false,
-      error: { code: memberResult.error.code, message: memberResult.error.message },
-    };
+  // Check membership (skip for system user)
+  if (!isSystemUser(userId)) {
+    const memberResult = await checkMembership(userId, installation.serverId);
+    if (!memberResult.ok) {
+      return {
+        ok: false,
+        error: { code: memberResult.error.code, message: memberResult.error.message },
+      };
+    }
   }
 
   // Get the value
@@ -218,17 +232,19 @@ export async function setStorageValue(
 
   const { installation, plugin } = installResult.value;
 
-  // Check membership
-  const memberResult = await checkMembership(userId, installation.serverId);
-  if (!memberResult.ok) {
-    return {
-      ok: false,
-      error: { code: memberResult.error.code, message: memberResult.error.message },
-    };
+  // Check membership (skip for system user)
+  if (!isSystemUser(userId)) {
+    const memberResult = await checkMembership(userId, installation.serverId);
+    if (!memberResult.ok) {
+      return {
+        ok: false,
+        error: { code: memberResult.error.code, message: memberResult.error.message },
+      };
+    }
   }
 
-  // Check if plugin has useStorage permission
-  if (!hasStoragePermission(plugin.permissions)) {
+  // Check if plugin has useStorage permission (skip for system user - already validated)
+  if (!isSystemUser(userId) && !hasStoragePermission(plugin.permissions)) {
     return {
       ok: false,
       error: {
@@ -333,17 +349,19 @@ export async function deleteStorageValue(
 
   const { installation, plugin } = installResult.value;
 
-  // Check membership
-  const memberResult = await checkMembership(userId, installation.serverId);
-  if (!memberResult.ok) {
-    return {
-      ok: false,
-      error: { code: memberResult.error.code, message: memberResult.error.message },
-    };
+  // Check membership (skip for system user)
+  if (!isSystemUser(userId)) {
+    const memberResult = await checkMembership(userId, installation.serverId);
+    if (!memberResult.ok) {
+      return {
+        ok: false,
+        error: { code: memberResult.error.code, message: memberResult.error.message },
+      };
+    }
   }
 
-  // Check if plugin has useStorage permission
-  if (!hasStoragePermission(plugin.permissions)) {
+  // Check if plugin has useStorage permission (skip for system user)
+  if (!isSystemUser(userId) && !hasStoragePermission(plugin.permissions)) {
     return {
       ok: false,
       error: {
@@ -399,13 +417,15 @@ export async function getAllStorageEntries(
 
   const { installation } = installResult.value;
 
-  // Check membership
-  const memberResult = await checkMembership(userId, installation.serverId);
-  if (!memberResult.ok) {
-    return {
-      ok: false,
-      error: { code: memberResult.error.code, message: memberResult.error.message },
-    };
+  // Check membership (skip for system user)
+  if (!isSystemUser(userId)) {
+    const memberResult = await checkMembership(userId, installation.serverId);
+    if (!memberResult.ok) {
+      return {
+        ok: false,
+        error: { code: memberResult.error.code, message: memberResult.error.message },
+      };
+    }
   }
 
   const rows = await db

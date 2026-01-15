@@ -51,7 +51,7 @@ Dependency graph showing how modules relate to each other.
 | `apps/web` | `packages/types`, `packages/design-system` | ✅ |
 | `apps/gateway` | `packages/types`, `packages/utils`, `packages/db` | ✅ |
 | `services/chat` | `packages/types`, `packages/utils`, `packages/db` | ✅ |
-| `services/plugins` | `packages/types`, `packages/utils`, `packages/db` | 🚧 Stub |
+| `services/plugins` | `packages/types`, `packages/utils`, `packages/db`, `@commune/permissions` | ✅ Partial (F020a-d done) |
 | `services/bots` | `packages/types`, `packages/utils`, `packages/db` | 🚧 Stub |
 | `services/media` | (Rust - standalone, communicates via HTTP/Redis) | ✅ |
 
@@ -172,6 +172,31 @@ Dependency graph showing how modules relate to each other.
   }
 }
 ```
+
+### services/plugins
+**Purpose**: Plugin runtime, sandbox execution, storage
+**Depends On**: `@commune/types`, `@commune/utils`, `@commune/db`, `@commune/permissions`
+**External Deps**: hono, drizzle-orm, @sebastianwessel/quickjs (WebAssembly sandbox)
+
+**Status**: ✅ Partial (F020a-d complete)
+
+```json
+{
+  "name": "@commune/plugins",
+  "dependencies": {
+    "@commune/types": "workspace:*",
+    "@commune/utils": "workspace:*",
+    "@commune/db": "workspace:*",
+    "@commune/permissions": "workspace:*",
+    "hono": "^4.0.0",
+    "drizzle-orm": "^0.38.0",
+    "@sebastianwessel/quickjs": "^3.0.0",
+    "@jitl/quickjs-ng-wasmfile-release-sync": "^0.31.0"
+  }
+}
+```
+
+**Note on Sandbox**: Originally planned to use `isolated-vm` (V8 isolates), but Bun uses JavaScriptCore, not V8. Switched to QuickJS compiled to WebAssembly - works with any JS runtime (Bun, Node, Deno).
 
 ### services/media (Rust)
 **Purpose**: LiveKit integration, voice/video

@@ -12,6 +12,77 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-15: V8 Isolate Sandbox (F020d) - Complete ✅
+
+**What changed**: QuickJS WebAssembly sandbox runtime for executing plugin code in isolated environments. Replaces originally-specified `isolated-vm` (incompatible with Bun) with `@sebastianwessel/quickjs`. Enables secure execution of untrusted plugin code with memory/CPU limits and controlled API access.
+
+**Critical Discovery**: `isolated-vm` depends on V8 engine but Bun uses JavaScriptCore. Solution: QuickJS compiled to WebAssembly - works with any JS runtime.
+
+**Resource Limits**:
+- Memory: 128MB per isolate
+- CPU time: 5 seconds per handler execution
+- Code size: 1MB max
+- Storage quota: 1MB per plugin per server (from F020c)
+
+**Security Model**:
+| Can Access | Cannot Access |
+|------------|---------------|
+| `Commune.storage.*` (if `useStorage` perm) | Node.js/Bun APIs (fs, net, http) |
+| `Commune.log.*` (safe console) | Global scope (process, require) |
+| `Commune.context` (read-only info) | Environment variables |
+| | External network requests |
+
+**PluginAPI Exposed to Sandbox**:
+- `Commune.storage.get(key)` - Retrieve stored value
+- `Commune.storage.set(key, value)` - Store value (JSON-serializable)
+- `Commune.storage.delete(key)` - Delete stored value
+- `Commune.storage.listKeys(prefix?)` - List storage keys
+- `Commune.log.info/warn/error/debug()` - Logging with plugin prefix
+- `Commune.context.pluginId/serverId/installedPluginId` - Read-only context
+
+**Sandbox Lifecycle**:
+- Auto-initialize on plugin install (if enabled)
+- Auto-shutdown on plugin uninstall
+- Enable/disable toggles sandbox on/off
+- Crash recovery: Auto-restart up to 3 times, then disable plugin
+- Graceful shutdown: All sandboxes disposed on service shutdown
+
+**Internal Routes** (Plugin Service):
+| Method | Path | Description |
+|--------|------|-------------|
+| POST | `/sandbox/:installedPluginId/init` | Initialize sandbox |
+| POST | `/sandbox/:installedPluginId/execute` | Execute handler |
+| POST | `/sandbox/:installedPluginId/eval` | Execute code (debugging) |
+| POST | `/sandbox/:installedPluginId/shutdown` | Shutdown sandbox |
+| POST | `/sandbox/:installedPluginId/restart` | Restart sandbox |
+| GET | `/sandbox/:installedPluginId/status` | Get sandbox status |
+| GET | `/sandbox/all` | List all active sandboxes |
+
+**Files created**:
+- `services/plugins/src/lib/sandbox/types.ts` - Type definitions (isolates, configs, errors)
+- `services/plugins/src/lib/sandbox/isolate-manager.ts` - Core sandbox lifecycle (IsolateManager class)
+- `services/plugins/src/lib/sandbox/plugin-api-bridge.ts` - PluginAPI bridge to sandbox
+- `services/plugins/src/lib/sandbox/plugin-loader.ts` - Fetch/validate plugin code from URLs
+- `services/plugins/src/lib/sandbox/index.ts` - Re-exports
+- `services/plugins/src/services/sandbox-service.ts` - High-level orchestration (6 functions)
+- `services/plugins/src/services/sandbox-service.test.ts` - 18 test cases
+- `services/plugins/src/routes/sandbox-routes.ts` - Internal HTTP routes
+
+**Files modified**:
+- `services/plugins/package.json` - Removed `isolated-vm`, added `@sebastianwessel/quickjs` + WASM variant
+- `services/plugins/src/index.ts` - Mount sandbox routes, startup initialization, graceful shutdown
+- `services/plugins/src/services/plugin-service.ts` - Added sandbox lifecycle hooks (init on install, shutdown on uninstall, toggle on enable/disable)
+- `services/plugins/src/services/storage-service.ts` - Added `PLUGIN_SYSTEM_USER` constant and bypass for internal plugin calls
+- `BACKLOG.md` - Updated F020d status to Done, F020e to Ready
+
+**Test Results**: 52 tests passed (3 test files: storage, sandbox, plugin)
+
+**Unblocks**: F020e (Plugin Event Routing)
+
+**Next**: F020e will route events (messages, members, voice) to plugins based on permissions declared at install time.
+
+---
+
 ### 2026-01-15: Plugin Storage System (F020c) - Complete ✅
 
 **What changed**: Key-value storage API for plugins, allowing them to persist data scoped per plugin installation (pluginId + serverId). Enables plugins to store settings, state, and user preferences with a 1MB quota per installation.

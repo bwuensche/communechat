@@ -1,0 +1,615 @@
+// Isolate Manager for F020d - Manages QuickJS sandbox instances
+// Uses @sebastianwessel/quickjs for WebAssembly-based JavaScript sandboxing
+
+import variant from '@jitl/quickjs-ng-wasmfile-release-sync';
+import { loadQuickJs, type SandboxOptions } from '@sebastianwessel/quickjs';
+import type { PluginPermissionKey } from '@commune/types';
+
+import type {
+  IsolateConfig,
+  IsolateInstance,
+  IsolateResult,
+  IsolateError,
+  ExecutionResult,
+  IsolateStatus,
+} from './types';
+import { DEFAULT_ISOLATE_CONFIG } from './types';
+import { createPluginAPIModuleCode, type StorageCallbacks } from './plugin-api-bridge';
+
+/**
+ * Managed isolate state including QuickJS context
+ */
+interface ManagedIsolate {
+  instance: IsolateInstance;
+  pluginCode: string;
+  storageCallbacks: StorageCallbacks | null;
+  /** Registered event handlers from plugin (for F020e) */
+  eventHandlers: Map<string, string>;
+  /** Registered commands from plugin (for F020f) */
+  commands: Map<string, unknown>;
+}
+
+/**
+ * Global QuickJS runtime loader - initialized once
+ */
+let quickJsLoader: Awaited<ReturnType<typeof loadQuickJs>> | null = null;
+
+/**
+ * Initialize the QuickJS WebAssembly runtime
+ * Should be called once at service startup
+ */
+async function initializeQuickJs(): Promise<Awaited<ReturnType<typeof loadQuickJs>>> {
+  if (!quickJsLoader) {
+    console.log('[IsolateManager] Initializing QuickJS WebAssembly runtime...');
+    quickJsLoader = await loadQuickJs(variant);
+    console.log('[IsolateManager] QuickJS runtime initialized');
+  }
+  return quickJsLoader;
+}
+
+/**
+ * IsolateManager manages the lifecycle of QuickJS sandboxes for plugins
+ *
+ * Each installed plugin gets its own sandbox with:
+ * - Memory limits (128MB default)
+ * - CPU time limits (5s per handler)
+ * - Controlled API access via Commune global
+ * - Automatic crash recovery
+ */
+export class IsolateManager {
+  private isolates: Map<string, ManagedIsolate> = new Map();
+  private config: IsolateConfig;
+
+  constructor(config?: Partial<IsolateConfig>) {
+    this.config = { ...DEFAULT_ISOLATE_CONFIG, ...config };
+  }
+
+  /**
+   * Create and initialize a new isolate for a plugin
+   */
+  async createIsolate(
+    installedPluginId: string,
+    pluginId: string,
+    serverId: string,
+    pluginCode: string,
+    permissions: PluginPermissionKey[],
+    storageCallbacks: StorageCallbacks
+  ): Promise<IsolateResult<IsolateInstance>> {
+    // Check if isolate already exists
+    const existing = this.isolates.get(installedPluginId);
+    if (existing && existing.instance.status !== 'disposed') {
+      return {
+        ok: false,
+        error: {
+          code: 'INITIALIZATION_FAILED',
+          message: `Isolate already exists for plugin ${installedPluginId}`,
+        },
+      };
+    }
+
+    // Create instance record
+    const instance: IsolateInstance = {
+      id: installedPluginId,
+      pluginId,
+      serverId,
+      status: 'initializing',
+      createdAt: new Date(),
+      lastExecutedAt: null,
+      executionCount: 0,
+      errorCount: 0,
+      crashCount: 0,
+      permissions,
+    };
+
+    // Store managed isolate
+    const managed: ManagedIsolate = {
+      instance,
+      pluginCode,
+      storageCallbacks,
+      eventHandlers: new Map(),
+      commands: new Map(),
+    };
+
+    this.isolates.set(installedPluginId, managed);
+
+    // Initialize the sandbox and validate plugin code
+    try {
+      // Ensure QuickJS is loaded
+      await initializeQuickJs();
+
+      // Test that the code can be evaluated
+      const testResult = await this.testPluginCode(managed);
+      if (!testResult.ok) {
+        managed.instance.status = 'crashed';
+        return {
+          ok: false,
+          error: {
+            code: 'INITIALIZATION_FAILED',
+            message: `Plugin code validation failed: ${testResult.error}`,
+          },
+        };
+      }
+
+      managed.instance.status = 'ready';
+      console.log(`[IsolateManager] Isolate created for plugin ${pluginId} (${installedPluginId})`);
+
+      return { ok: true, value: instance };
+    } catch (error) {
+      managed.instance.status = 'crashed';
+      managed.instance.errorCount++;
+      return {
+        ok: false,
+        error: {
+          code: 'INITIALIZATION_FAILED',
+          message: error instanceof Error ? error.message : String(error),
+          stack: error instanceof Error ? error.stack : undefined,
+        },
+      };
+    }
+  }
+
+  /**
+   * Test that plugin code can be evaluated without errors
+   */
+  private async testPluginCode(
+    managed: ManagedIsolate
+  ): Promise<{ ok: true } | { ok: false; error: string }> {
+    try {
+      const { runSandboxed } = await initializeQuickJs();
+
+      const options = this.createSandboxOptions(managed, true);
+
+      // Run a simple validation - just ensure the code parses
+      const result = await runSandboxed(async ({ evalCode }) => {
+        // Wrap code to catch syntax errors
+        const wrappedCode = `
+          try {
+            ${managed.pluginCode}
+            'OK';
+          } catch (e) {
+            throw e;
+          }
+        `;
+        return evalCode(wrappedCode);
+      }, options);
+
+      if (!result.ok) {
+        return { ok: false, error: result.error?.message || 'Unknown error' };
+      }
+
+      return { ok: true };
+    } catch (error) {
+      return {
+        ok: false,
+        error: error instanceof Error ? error.message : String(error),
+      };
+    }
+  }
+
+  /**
+   * Create sandbox options for a managed isolate
+   */
+  private createSandboxOptions(managed: ManagedIsolate, isTest: boolean = false): SandboxOptions {
+    const { instance, storageCallbacks } = managed;
+
+    // Create API module code
+    const apiModuleCode = createPluginAPIModuleCode({
+      installedPluginId: instance.id,
+      pluginId: instance.pluginId,
+      serverId: instance.serverId,
+      permissions: instance.permissions,
+      storageCallbacks: storageCallbacks || {
+        get: async () => null,
+        set: async () => {},
+        delete: async () => {},
+        listKeys: async () => [],
+      },
+    });
+
+    // Storage callback wrappers for use inside sandbox
+    const storageGet = async (key: string): Promise<unknown | null> => {
+      if (!storageCallbacks) return null;
+      try {
+        return await storageCallbacks.get(key);
+      } catch (error) {
+        console.error(`[Plugin:${instance.pluginId}] Storage get error:`, error);
+        throw error;
+      }
+    };
+
+    const storageSet = async (key: string, value: string): Promise<void> => {
+      if (!storageCallbacks) return;
+      try {
+        // Value comes as JSON string from sandbox
+        const parsed = JSON.parse(value);
+        await storageCallbacks.set(key, parsed);
+      } catch (error) {
+        console.error(`[Plugin:${instance.pluginId}] Storage set error:`, error);
+        throw error;
+      }
+    };
+
+    const storageDelete = async (key: string): Promise<void> => {
+      if (!storageCallbacks) return;
+      try {
+        await storageCallbacks.delete(key);
+      } catch (error) {
+        console.error(`[Plugin:${instance.pluginId}] Storage delete error:`, error);
+        throw error;
+      }
+    };
+
+    const storageList = async (prefix: string): Promise<string[]> => {
+      if (!storageCallbacks) return [];
+      try {
+        return await storageCallbacks.listKeys(prefix || undefined);
+      } catch (error) {
+        console.error(`[Plugin:${instance.pluginId}] Storage list error:`, error);
+        throw error;
+      }
+    };
+
+    return {
+      // Resource limits
+      executionTimeout: isTest ? 2000 : this.config.cpuTimeLimitMs,
+      memoryLimit: this.config.memoryLimitBytes,
+      maxStackSize: this.config.maxStackSizeBytes,
+
+      // Disable network and filesystem access for security
+      allowFetch: false,
+      allowFs: false,
+
+      // Custom modules - expose our Commune API
+      nodeModules: {
+        'commune-api': {
+          'index.js': apiModuleCode,
+        },
+      },
+
+      // Environment variables - expose storage callbacks
+      env: {
+        __commune_storage_get: storageGet,
+        __commune_storage_set: storageSet,
+        __commune_storage_delete: storageDelete,
+        __commune_storage_list: storageList,
+        __commune_log: (level: string, args: unknown[]) => {
+          const logFn = level === 'error' ? console.error :
+                        level === 'warn' ? console.warn :
+                        level === 'debug' ? console.debug : console.log;
+          logFn(`[Plugin:${instance.pluginId}]`, ...args);
+        },
+      },
+
+      // Custom console logging
+      console: {
+        log: (...args) => console.log(`[Plugin:${instance.pluginId}]`, ...args),
+        warn: (...args) => console.warn(`[Plugin:${instance.pluginId}]`, ...args),
+        error: (...args) => console.error(`[Plugin:${instance.pluginId}]`, ...args),
+        info: (...args) => console.info(`[Plugin:${instance.pluginId}]`, ...args),
+        debug: (...args) => console.debug(`[Plugin:${instance.pluginId}]`, ...args),
+      },
+
+      // Limit timers to prevent abuse
+      maxTimeoutCount: 5,
+      maxIntervalCount: 2,
+    };
+  }
+
+  /**
+   * Execute a handler function in the plugin sandbox
+   */
+  async executeHandler(
+    installedPluginId: string,
+    handlerName: string,
+    args: unknown[]
+  ): Promise<ExecutionResult> {
+    const startTime = Date.now();
+
+    const managed = this.isolates.get(installedPluginId);
+    if (!managed) {
+      return {
+        ok: false,
+        error: { code: 'NOT_FOUND', message: 'Isolate not found' },
+        executionTimeMs: 0,
+      };
+    }
+
+    if (managed.instance.status === 'disposed') {
+      return {
+        ok: false,
+        error: { code: 'DISPOSED', message: 'Isolate has been disposed' },
+        executionTimeMs: 0,
+      };
+    }
+
+    if (managed.instance.status === 'disabled') {
+      return {
+        ok: false,
+        error: { code: 'DISABLED', message: 'Plugin is disabled due to repeated crashes' },
+        executionTimeMs: 0,
+      };
+    }
+
+    if (managed.instance.status === 'executing') {
+      return {
+        ok: false,
+        error: { code: 'EXECUTION_ERROR', message: 'Isolate is already executing' },
+        executionTimeMs: 0,
+      };
+    }
+
+    managed.instance.status = 'executing';
+
+    try {
+      const { runSandboxed } = await initializeQuickJs();
+      const options = this.createSandboxOptions(managed);
+
+      // Build execution code
+      const executionCode = `
+        import { Commune } from 'commune-api';
+
+        ${managed.pluginCode}
+
+        // Call the handler if it exists
+        const handler = globalThis['${handlerName}'] || (typeof ${handlerName} !== 'undefined' ? ${handlerName} : undefined);
+        if (typeof handler === 'function') {
+          const result = await handler(...${JSON.stringify(args)});
+          export default result;
+        } else {
+          export default { error: 'Handler not found: ${handlerName}' };
+        }
+      `;
+
+      const result = await runSandboxed(async ({ evalCode }) => {
+        return evalCode(executionCode);
+      }, options);
+
+      const executionTimeMs = Date.now() - startTime;
+
+      managed.instance.status = 'ready';
+      managed.instance.lastExecutedAt = new Date();
+      managed.instance.executionCount++;
+
+      // Reset crash count on successful execution
+      if (result.ok) {
+        managed.instance.crashCount = 0;
+      }
+
+      return {
+        ok: result.ok,
+        data: result.ok ? result.data : undefined,
+        error: result.ok ? undefined : {
+          code: 'EXECUTION_ERROR',
+          message: result.error?.message || 'Execution failed',
+        },
+        executionTimeMs,
+      };
+    } catch (error) {
+      const executionTimeMs = Date.now() - startTime;
+
+      // Check for timeout
+      if (executionTimeMs >= this.config.cpuTimeLimitMs - 100) {
+        managed.instance.status = 'ready';
+        managed.instance.errorCount++;
+        return {
+          ok: false,
+          error: {
+            code: 'TIMEOUT',
+            message: `Execution exceeded ${this.config.cpuTimeLimitMs}ms limit`,
+          },
+          executionTimeMs,
+        };
+      }
+
+      // Handle crash
+      await this.handleCrash(managed, error);
+
+      return {
+        ok: false,
+        error: {
+          code: 'EXECUTION_ERROR',
+          message: error instanceof Error ? error.message : String(error),
+          stack: error instanceof Error ? error.stack : undefined,
+        },
+        executionTimeMs,
+      };
+    }
+  }
+
+  /**
+   * Execute arbitrary code in the plugin sandbox (for testing/debugging)
+   */
+  async evalCode(installedPluginId: string, code: string): Promise<ExecutionResult> {
+    const startTime = Date.now();
+
+    const managed = this.isolates.get(installedPluginId);
+    if (!managed) {
+      return {
+        ok: false,
+        error: { code: 'NOT_FOUND', message: 'Isolate not found' },
+        executionTimeMs: 0,
+      };
+    }
+
+    if (managed.instance.status !== 'ready') {
+      return {
+        ok: false,
+        error: { code: 'EXECUTION_ERROR', message: `Isolate status: ${managed.instance.status}` },
+        executionTimeMs: 0,
+      };
+    }
+
+    managed.instance.status = 'executing';
+
+    try {
+      const { runSandboxed } = await initializeQuickJs();
+      const options = this.createSandboxOptions(managed);
+
+      const result = await runSandboxed(async ({ evalCode }) => {
+        const wrappedCode = `
+          import { Commune } from 'commune-api';
+          ${code}
+        `;
+        return evalCode(wrappedCode);
+      }, options);
+
+      const executionTimeMs = Date.now() - startTime;
+
+      managed.instance.status = 'ready';
+      managed.instance.lastExecutedAt = new Date();
+      managed.instance.executionCount++;
+
+      return {
+        ok: result.ok,
+        data: result.ok ? result.data : undefined,
+        error: result.ok ? undefined : {
+          code: 'EXECUTION_ERROR',
+          message: result.error?.message || 'Execution failed',
+        },
+        executionTimeMs,
+      };
+    } catch (error) {
+      const executionTimeMs = Date.now() - startTime;
+      managed.instance.status = 'ready';
+      managed.instance.errorCount++;
+
+      return {
+        ok: false,
+        error: {
+          code: 'EXECUTION_ERROR',
+          message: error instanceof Error ? error.message : String(error),
+        },
+        executionTimeMs,
+      };
+    }
+  }
+
+  /**
+   * Handle isolate crash - attempt restart if under threshold
+   */
+  private async handleCrash(managed: ManagedIsolate, error: unknown): Promise<void> {
+    managed.instance.status = 'crashed';
+    managed.instance.errorCount++;
+    managed.instance.crashCount++;
+
+    console.error(
+      `[IsolateManager] Plugin ${managed.instance.pluginId} crashed (${managed.instance.crashCount}/${this.config.maxRestartAttempts}):`,
+      error instanceof Error ? error.message : error
+    );
+
+    // Disable if too many crashes
+    if (managed.instance.crashCount >= this.config.maxRestartAttempts) {
+      managed.instance.status = 'disabled';
+      console.error(
+        `[IsolateManager] Plugin ${managed.instance.pluginId} disabled due to repeated crashes`
+      );
+      return;
+    }
+
+    // Schedule restart
+    setTimeout(() => {
+      if (managed.instance.status === 'crashed') {
+        managed.instance.status = 'ready';
+        console.log(`[IsolateManager] Plugin ${managed.instance.pluginId} restarted`);
+      }
+    }, this.config.restartDelayMs);
+  }
+
+  /**
+   * Dispose an isolate and clean up resources
+   */
+  async disposeIsolate(installedPluginId: string): Promise<void> {
+    const managed = this.isolates.get(installedPluginId);
+    if (!managed) return;
+
+    managed.instance.status = 'disposed';
+    managed.eventHandlers.clear();
+    managed.commands.clear();
+
+    this.isolates.delete(installedPluginId);
+
+    console.log(`[IsolateManager] Disposed isolate for ${managed.instance.pluginId}`);
+  }
+
+  /**
+   * Restart an isolate (dispose and recreate)
+   */
+  async restartIsolate(installedPluginId: string): Promise<IsolateResult<IsolateInstance>> {
+    const managed = this.isolates.get(installedPluginId);
+    if (!managed) {
+      return {
+        ok: false,
+        error: { code: 'NOT_FOUND', message: 'Isolate not found' },
+      };
+    }
+
+    const { pluginCode, storageCallbacks, instance } = managed;
+
+    // Dispose old isolate
+    await this.disposeIsolate(installedPluginId);
+
+    // Create new isolate
+    return this.createIsolate(
+      installedPluginId,
+      instance.pluginId,
+      instance.serverId,
+      pluginCode,
+      instance.permissions,
+      storageCallbacks || {
+        get: async () => null,
+        set: async () => {},
+        delete: async () => {},
+        listKeys: async () => [],
+      }
+    );
+  }
+
+  /**
+   * Get status of an isolate
+   */
+  getIsolateStatus(installedPluginId: string): IsolateInstance | undefined {
+    return this.isolates.get(installedPluginId)?.instance;
+  }
+
+  /**
+   * Get all active isolates
+   */
+  getAllIsolates(): IsolateInstance[] {
+    return Array.from(this.isolates.values()).map((m) => m.instance);
+  }
+
+  /**
+   * Dispose all isolates (for shutdown)
+   */
+  async disposeAll(): Promise<void> {
+    const ids = Array.from(this.isolates.keys());
+    for (const id of ids) {
+      await this.disposeIsolate(id);
+    }
+    console.log(`[IsolateManager] Disposed all ${ids.length} isolates`);
+  }
+
+  /**
+   * Get configuration
+   */
+  getConfig(): Readonly<IsolateConfig> {
+    return { ...this.config };
+  }
+}
+
+// Export singleton instance
+let isolateManagerInstance: IsolateManager | null = null;
+
+export function getIsolateManager(config?: Partial<IsolateConfig>): IsolateManager {
+  if (!isolateManagerInstance) {
+    isolateManagerInstance = new IsolateManager(config);
+  }
+  return isolateManagerInstance;
+}
+
+export function resetIsolateManager(): void {
+  if (isolateManagerInstance) {
+    isolateManagerInstance.disposeAll().catch(console.error);
+    isolateManagerInstance = null;
+  }
+}
