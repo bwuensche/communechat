@@ -20,6 +20,7 @@ import { threadRoutes } from './routes/thread-routes';
 import { dmRoutes } from './routes/dm-routes';
 import { userRoutes } from './routes/user-routes';
 import { auditRoutes } from './routes/audit-routes';
+import { pluginRoutes } from './routes/plugin-routes';
 import { internalRoutes } from './routes/internal-routes';
 import { cleanupDeletedServers } from './jobs/cleanup-deleted-servers';
 import { cleanupOldAuditLogs } from './services/audit-service';
@@ -117,6 +118,9 @@ app.route('/api/v1/users', userRoutes);
 
 // Audit log routes (F017)
 app.route('/api/v1', auditRoutes);
+
+// Plugin routes (F020b)
+app.route('/api/v1', pluginRoutes);
 
 const port = process.env.PORT || 3000;
 

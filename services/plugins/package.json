@@ -15,9 +15,11 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
+    "@commune/db": "workspace:*",
+    "@commune/permissions": "workspace:*",
     "@commune/types": "workspace:*",
     "@commune/utils": "workspace:*",
-    "@commune/db": "workspace:*",
+    "drizzle-orm": "^0.38.0",
     "hono": "^4.0.0",
     "isolated-vm": "^4.7.0"
   },

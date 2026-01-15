@@ -1,15 +1,20 @@
-// Plugins Service (Stub)
-// Will be implemented when F020-F022 are started
+// Plugins Service (F020b)
+// Handles plugin registry and installation management
 
 import { Hono } from 'hono';
+import { pluginRoutes } from './routes/plugin-routes';
 
 const app = new Hono();
 
-app.get('/health', (c) => c.json({ status: 'ok', service: 'plugins', note: 'stub implementation' }));
+// Health check
+app.get('/health', (c) => c.json({ status: 'ok', service: 'plugins' }));
+
+// Mount plugin routes
+app.route('/plugins', pluginRoutes);
 
 const port = process.env.PORT || 3003;
 
-console.log(`Plugins Service (stub) starting on port ${port}`);
+console.log(`Plugins Service starting on port ${port}`);
 
 export default {
   port,

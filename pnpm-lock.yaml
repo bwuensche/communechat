@@ -281,12 +281,18 @@ importers:
       '@commune/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@commune/permissions':
+        specifier: workspace:*
+        version: link:../../packages/permissions
       '@commune/types':
         specifier: workspace:*
         version: link:../../packages/types
       '@commune/utils':
         specifier: workspace:*
         version: link:../../packages/utils
+      drizzle-orm:
+        specifier: ^0.38.0
+        version: 0.38.4(@types/react@18.3.27)(bun-types@1.3.5)(postgres@3.4.8)(react@18.3.1)
       hono:
         specifier: ^4.0.0
         version: 4.11.3

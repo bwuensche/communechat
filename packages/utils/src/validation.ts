@@ -431,5 +431,36 @@ export type StartStreamInput = z.infer<typeof startStreamSchema>;
 export type StreamChatInput = z.infer<typeof streamChatSchema>;
 export type GetStreamChatQueryInput = z.infer<typeof getStreamChatQuerySchema>;
 
+// Plugin schemas (F020b)
+export const pluginCategorySchema = z.enum([
+  'moderation',
+  'fun',
+  'utilities',
+  'integrations',
+  'productivity',
+]);
+
+export const listPluginsQuerySchema = z.object({
+  category: pluginCategorySchema.optional(),
+  search: z.string().max(100, 'Search query must be at most 100 characters').optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+
+export const installPluginSchema = z.object({
+  config: z.record(z.unknown()).optional(),
+});
+
+export const updateInstalledPluginSchema = z.object({
+  enabled: z.boolean().optional(),
+  config: z.record(z.unknown()).optional(),
+});
+
+// Plugin type exports
+export type PluginCategoryInput = z.infer<typeof pluginCategorySchema>;
+export type ListPluginsQueryInput = z.infer<typeof listPluginsQuerySchema>;
+export type InstallPluginInput = z.infer<typeof installPluginSchema>;
+export type UpdateInstalledPluginInput = z.infer<typeof updateInstalledPluginSchema>;
+
 // Re-export zod for consumers
 export { z };

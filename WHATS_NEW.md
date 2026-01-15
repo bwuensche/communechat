@@ -12,6 +12,43 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-15: Plugin Registry Backend (F020b) - Complete ✅
+
+**What changed**: REST API endpoints for managing plugins in the Commune platform. Enables listing plugins from the registry, viewing plugin details, installing/uninstalling plugins on servers, and managing plugin configuration.
+
+**API Endpoints**:
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| GET | `/api/v1/plugins` | No | List all plugins (paginated, filterable by category/search) |
+| GET | `/api/v1/plugins/:id` | No | Get plugin details |
+| POST | `/api/v1/servers/:serverId/plugins/:pluginId/install` | Yes | Install plugin (requires ADMINISTRATOR) |
+| DELETE | `/api/v1/servers/:serverId/plugins/:pluginId` | Yes | Uninstall plugin (requires ADMINISTRATOR) |
+| PATCH | `/api/v1/servers/:serverId/plugins/:pluginId` | Yes | Update config/enabled (requires ADMINISTRATOR) |
+| GET | `/api/v1/servers/:serverId/plugins` | Yes | List installed plugins (requires membership) |
+
+**Architecture**:
+- Plugin Service (`services/plugins/`) handles business logic with Result<T> pattern
+- Gateway proxies requests via HTTP client, handles authentication
+- Permission checks: ADMINISTRATOR for install/uninstall/update, membership for listing installed
+
+**Files created**:
+- `services/plugins/src/lib/permissions.ts` - Permission checking utilities
+- `services/plugins/src/services/plugin-service.ts` - Core business logic (6 functions)
+- `services/plugins/src/services/plugin-service.test.ts` - 20 test cases
+- `services/plugins/src/routes/plugin-routes.ts` - Internal HTTP routes
+- `apps/gateway/src/lib/plugin-client.ts` - HTTP client for plugin service
+- `apps/gateway/src/routes/plugin-routes.ts` - Public API routes with auth
+
+**Files modified**:
+- `packages/utils/src/validation.ts` - Added Zod schemas (listPluginsQuerySchema, installPluginSchema, updateInstalledPluginSchema)
+- `services/plugins/src/index.ts` - Mount plugin routes
+- `services/plugins/package.json` - Added drizzle-orm, @commune/permissions dependencies
+- `apps/gateway/src/index.ts` - Mount plugin routes
+
+**Unblocks**: F020c (Plugin Storage System), F020g (Plugin Management UI)
+
+---
+
 ### 2026-01-15: Plugin Database Schema (F020a) - Complete ✅
 
 **What changed**: Database foundation for the Plugin System is now complete. Three new tables enable plugin registration, per-server installation tracking, and isolated key-value storage per plugin.
