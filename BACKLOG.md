@@ -218,14 +218,55 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ## P2 - Plugin System & Bots
 
-| ID | Feature | Status | Size | Dependencies |
-|----|---------|--------|------|--------------|
-| F020 | Plugin Sandbox Runtime | 💡 Draft | L | F004 |
-| F021 | Plugin Permissions System | 💡 Draft | M | F005, F020 |
-| F022 | Plugin Marketplace | 💡 Draft | L | F020, F021 |
-| F023 | Bot Framework | 💡 Draft | L | F004 |
-| F024 | LLM Bot Connectors | 💡 Draft | M | F023 |
-| F025 | Bot Tool Calling | 💡 Draft | M | F023 |
+### Plugin Runtime
+| ID | Feature | Status | Size | Deps |
+|----|---------|--------|------|------|
+| F020a | Plugin Database Schema | 📋 Ready | S | F004 |
+| F020b | Plugin Registry Backend | ⏸️ Blocked | M | F020a |
+| F020c | Plugin Storage System | ⏸️ Blocked | S | F020b |
+| F020d | V8 Isolate Sandbox | ⏸️ Blocked | L | F020c |
+| F020e | Plugin Event Routing | ⏸️ Blocked | M | F020d |
+| F020f | Plugin UI Registration | ⏸️ Blocked | M | F020e |
+| F020g | Plugin Management UI | ⏸️ Blocked | M | F020b |
+
+### Plugin Permissions
+| ID | Feature | Status | Size | Deps |
+|----|---------|--------|------|------|
+| F021a | Permission Enforcement | ⏸️ Blocked | M | F020f |
+| F021b | Permission Grant UI | ⏸️ Blocked | S | F021a |
+
+### Plugin Marketplace
+| ID | Feature | Status | Size | Deps |
+|----|---------|--------|------|------|
+| F022a | Marketplace Backend | ⏸️ Blocked | M | F021a |
+| F022b | Marketplace UI | ⏸️ Blocked | M | F022a |
+| F022c | Plugin Publishing | 💡 Draft | L | F022a |
+
+### Bot Framework
+| ID | Feature | Status | Size | Deps |
+|----|---------|--------|------|------|
+| F023a | Bot Database Schema | ⏸️ Blocked | S | F020a |
+| F023b | Bot CRUD Backend | ⏸️ Blocked | M | F023a |
+| F023c | Bot Trigger Detection | ⏸️ Blocked | M | F023b |
+| F023d | Context Window Management | ⏸️ Blocked | M | F023c |
+| F023e | Bot Management UI | ⏸️ Blocked | M | F023b |
+
+### LLM Connectors
+| ID | Feature | Status | Size | Deps |
+|----|---------|--------|------|------|
+| F024a | LLM Connector Interface | ⏸️ Blocked | S | F023c |
+| F024b | OpenAI Connector | ⏸️ Blocked | S | F024a |
+| F024c | Anthropic Connector | ⏸️ Blocked | S | F024a |
+
+### Bot Tools
+| ID | Feature | Status | Size | Deps |
+|----|---------|--------|------|------|
+| F025a | Tool Definition System | ⏸️ Blocked | S | F024b/c |
+| F025b | Tool Execution Engine | ⏸️ Blocked | M | F025a |
+| F025c | Messaging & Info Tools | ⏸️ Blocked | M | F025b |
+| F025d | Moderation Tools | ⏸️ Blocked | M | F025b |
+
+**Detailed specifications**: See [Plan: Plugin System & Bots](docs/plans/plugin-system-bots.md)
 
 ---
 
@@ -395,7 +436,21 @@ F001a (Auth Backend) ✅
 │
 └── F008 (Presence) ✅
 
-F004 + F005 ── F020 (Plugins) ── F021 (Plugin Perms) ── F022 (Marketplace)
-F004 ── F023 (Bots) ─┬── F024 (LLM Connectors)
-                     └── F025 (Tool Calling)
+F004 ─┬─→ F020a (Plugin Schema) ─→ F020b ─→ F020c ─→ F020d ─→ F020e ─→ F020f
+      │                               │                              │
+      │                               └──────────→ F020g ←──────────┘
+      │                                              │
+      │                               F021a ←────────┘
+      │                                 │
+      │                               F021b
+      │                                 │
+      │                               F022a ─→ F022b
+      │
+      └─→ F023a ─→ F023b ─┬→ F023c ─→ F023d
+                          │     │
+                          │     └─→ F024a ─┬→ F024b
+                          │                └→ F024c
+                          │                      │
+                          └─→ F023e         F025a ─→ F025b ─┬→ F025c
+                                                            └→ F025d
 ```
