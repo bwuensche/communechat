@@ -20,6 +20,7 @@ import { threadRoutes } from './routes/thread-routes';
 import { dmRoutes } from './routes/dm-routes';
 import { userRoutes } from './routes/user-routes';
 import { auditRoutes } from './routes/audit-routes';
+import { default as adminRoutes } from './routes/admin-routes'; // F020: Global Admin System
 import { pluginRoutes } from './routes/plugin-routes';
 import { pluginStorageRoutes } from './routes/plugin-storage-routes';
 import { pluginUIRoutes } from './routes/plugin-ui-routes';
@@ -120,6 +121,9 @@ app.route('/api/v1/users', userRoutes);
 
 // Audit log routes (F017)
 app.route('/api/v1', auditRoutes);
+
+// Admin routes (F020) - Protected by globalAdminMiddleware
+app.route('/api/v1/admin', adminRoutes);
 
 // Plugin routes (F020b)
 app.route('/api/v1', pluginRoutes);

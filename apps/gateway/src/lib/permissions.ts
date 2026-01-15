@@ -1,8 +1,8 @@
 // Permission utilities for role-based access control
 // Pure utility functions are imported from @commune/permissions
 
-import { db, members, memberRoles, roles, channelPermissionOverrides, channels } from '@commune/db';
-import { eq, and, desc, sql, inArray } from 'drizzle-orm';
+import { db, members, memberRoles, roles, channelPermissionOverrides, channels, globalAdmins } from '@commune/db';
+import { eq, and, desc, sql, inArray, isNull } from 'drizzle-orm';
 import { Permissions } from '@commune/types';
 import {
   computePermissions,
@@ -25,6 +25,17 @@ export {
 };
 
 export type { PermissionError, PermissionResult, UserPermissions };
+
+/**
+ * F020: Check if user is a global admin
+ * Global admins automatically have ADMINISTRATOR permission in all servers
+ */
+export async function isGlobalAdmin(userId: string): Promise<boolean> {
+  const admin = await db.query.globalAdmins.findFirst({
+    where: and(eq(globalAdmins.userId, userId), isNull(globalAdmins.revokedAt)),
+  });
+  return !!admin;
+}
 
 /**
  * Check if user is a member of a server
@@ -50,11 +61,25 @@ export async function checkMembership(
 /**
  * Get a user's combined permissions, role IDs, and highest role position for a server
  * This is the main function to use for permission checking
+ * F020: Global admins automatically have ADMINISTRATOR permission in all servers
  */
 export async function getUserServerPermissions(
   userId: string,
   serverId: string
 ): Promise<PermissionResult<UserPermissions>> {
+  // F020: Check if user is a global admin first (has ADMINISTRATOR in all servers)
+  if (await isGlobalAdmin(userId)) {
+    return {
+      ok: true,
+      value: {
+        isMember: true,
+        permissions: Permissions.ADMINISTRATOR, // All permission bits set
+        roleIds: [],
+        highestPosition: 999999, // Higher than any role position
+      },
+    };
+  }
+
   // Check membership
   const membership = await db.query.members.findFirst({
     where: and(eq(members.serverId, serverId), eq(members.userId, userId)),

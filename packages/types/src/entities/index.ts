@@ -8,6 +8,12 @@ export interface User {
   avatarUrl: string | null;
   status: PresenceStatus;
   customStatus: string | null;
+  // F020: Global admin fields
+  isGlobalAdmin?: boolean;
+  suspendedAt?: Date | null;
+  suspendedUntil?: Date | null;
+  emailVerified?: boolean;
+  passwordResetRequired?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }

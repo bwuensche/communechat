@@ -40,6 +40,12 @@ import { PinnedMessagesPanel } from './components/PinnedMessagesPanel/PinnedMess
 import { DMSidebar } from './components/DMSidebar';
 import { DMView } from './components/DMView';
 import { CreateDMModal } from './components/CreateDMModal';
+// F020: Global Admin System
+import { AdminDashboard } from './pages/Admin/Dashboard';
+import { AdminUsers } from './pages/Admin/Users';
+import { AdminServers } from './pages/Admin/Servers';
+import { AdminActivity } from './pages/Admin/Activity';
+import { AdminAdmins } from './pages/Admin/Admins';
 import styles from './App.module.css';
 
 function ServerView() {
@@ -454,6 +460,48 @@ export default function App() {
           element={
             <ProtectedRoute>
               <JoinServerPage />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* F020: Global Admin Routes - Protected with requireGlobalAdmin */}
+        <Route
+          path="/admin"
+          element={
+            <ProtectedRoute requireGlobalAdmin>
+              <AdminDashboard />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/users"
+          element={
+            <ProtectedRoute requireGlobalAdmin>
+              <AdminUsers />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/servers"
+          element={
+            <ProtectedRoute requireGlobalAdmin>
+              <AdminServers />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/activity"
+          element={
+            <ProtectedRoute requireGlobalAdmin>
+              <AdminActivity />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/admins"
+          element={
+            <ProtectedRoute requireGlobalAdmin>
+              <AdminAdmins />
             </ProtectedRoute>
           }
         />

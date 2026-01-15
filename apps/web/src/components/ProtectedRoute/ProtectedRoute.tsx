@@ -5,10 +5,12 @@ import styles from './ProtectedRoute.module.css';
 
 interface ProtectedRouteProps {
   children: ReactNode;
+  // F020: Require global admin access
+  requireGlobalAdmin?: boolean;
 }
 
-export function ProtectedRoute({ children }: ProtectedRouteProps) {
-  const { isAuthenticated, loading, saveIntendedRoute } = useAuthStore();
+export function ProtectedRoute({ children, requireGlobalAdmin = false }: ProtectedRouteProps) {
+  const { isAuthenticated, loading, user, saveIntendedRoute } = useAuthStore();
   const location = useLocation();
 
   useEffect(() => {
@@ -29,6 +31,11 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
+  }
+
+  // F020: Check global admin access if required
+  if (requireGlobalAdmin && !user?.isGlobalAdmin) {
+    return <Navigate to="/" replace />;
   }
 
   return <>{children}</>;

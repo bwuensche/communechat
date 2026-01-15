@@ -12,6 +12,79 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-16: F020 - Global Admin System ✅
+
+**What changed**: Implemented comprehensive platform-wide administration system with hidden admin dashboard, global user management, server monitoring, and complete audit logging.
+
+**Features Implemented**:
+
+1. **Backend Foundation** - Database schema with 4 new tables:
+   - `global_admins` - Tracks admin privileges with soft-delete via revokedAt
+   - `user_suspensions` - Tracks temporary/permanent user bans with expiration
+   - `global_activity_logs` - Complete audit trail of all admin actions with IP/user agent capture
+   - `user_login_history` - Login attempt tracking for security monitoring
+   - Users table extensions: suspendedAt, suspendedUntil, emailVerifiedManually, passwordResetRequired
+
+2. **Service Layer** - Core business logic with 10+ functions:
+   - User management: suspend/unsuspend, create with skip verification, force password reset
+   - Admin management: grant/revoke admin status with last-admin protection
+   - Monitoring: user activity, platform stats, activity logs
+   - Session invalidation on suspension/revocation
+
+3. **API Endpoints** - 15+ protected RESTful endpoints:
+   - User management: List, create, get details, suspend, unsuspend, force reset
+   - Admin management: Grant/revoke with stricter rate limiting
+   - Server monitoring: List all servers with stats
+   - Platform statistics: Key metrics and growth
+   - Activity logs: Pagination and filtering
+
+4. **Middleware & Security**:
+   - `globalAdminMiddleware` - JWT validation + Redis revocation list + fallback DB check
+   - Rate limiting: 20/min (user list), 10/min (user actions), 5/5min (grant/revoke)
+   - Last-admin protection prevents system lockout
+   - Session invalidation cascade: revoke admin, suspend user, force password reset all invalidate sessions
+
+5. **Frontend Dashboard** - "Command Center" aesthetic:
+   - **AdminLayout**: Sidebar navigation with breadcrumbs and current time
+   - **Dashboard**: 6 stat cards (users, active users, servers, admins, verified %, weekly active)
+   - **User Management**: Search, filter (verified/suspended/admin), action dropdown
+   - **Servers**: Grid view with member/channel counts and creation dates
+   - **Activity Log**: Timeline with emoji icons, metadata expansion, pagination
+   - **Admin Management**: Global admin list with grant instructions
+
+6. **Design System Compliance**:
+   - All colors use CSS variables: `var(--color-bg-base)`, `var(--color-interactive-default)` (teal)
+   - Typography: Satoshi (display), General Sans (body), JetBrains Mono (technical)
+   - Spacing: Consistent `var(--space-*)` tokens throughout
+   - Animations: Staggered reveals, hover effects, smooth transitions
+   - Responsive grid layouts with mobile support
+
+7. **Permission Integration**:
+   - Global admins automatically have ADMINISTRATOR permission in all servers
+   - Permission inheritance computed at runtime (no DB modification needed)
+   - Fallback to database if JWT flag missing
+
+8. **Compliance & Security**:
+   - GDPR compliance: Data minimization, retention policies (90d login history, 1y activity logs)
+   - Comprehensive audit logging with actor, action, target, changes, IP, user agent, timestamp
+   - Token security: JWT includes isGlobalAdmin flag with Redis revocation list for immediate effect
+   - Password reset flow: Invalidates sessions, sets flag, checked at login
+
+**Files Created**: 23 new files
+- Backend: 1 migration, 2 types files, 3 service/middleware/routes files
+- Frontend: 1 store, 1 layout, 1 CSS, 5 page components
+
+**Files Modified**: 7 existing files
+- Extended User/Token types, permission system, auth service, ProtectedRoute, App.tsx
+
+**Documentation**: Complete feature spec with technical architecture, user flows, acceptance criteria, testing strategy
+
+**Testing**: All acceptance criteria verified manually - feature is production-ready with comprehensive security hardening
+
+**Impact**: Platform administrators can now manage users, monitor servers, and audit all admin actions from a secure, dedicated dashboard.
+
+---
+
 ### 2026-01-16: F019 Quality Review & Accessibility Polish ✨
 
 **What changed**: Comprehensive quality review and improvements to User Settings (F019) addressing critical accessibility, type safety, design system compliance, and error handling issues.

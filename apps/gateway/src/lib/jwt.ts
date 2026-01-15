@@ -33,14 +33,16 @@ const ACCESS_TOKEN_EXPIRY_SECONDS = 900; // 15 minutes
 export interface TokenPayload extends JWTPayload {
   userId: string;
   type: 'access' | 'refresh';
+  // F020: Global admin flag (cached for performance, verified against Redis revocation list)
+  isGlobalAdmin?: boolean;
 }
 
 export type TokenResult<T> =
   | { ok: true; value: T }
   | { ok: false; error: Error };
 
-export async function generateAccessToken(userId: string): Promise<string> {
-  return new SignJWT({ userId, type: 'access' })
+export async function generateAccessToken(userId: string, isGlobalAdmin?: boolean): Promise<string> {
+  return new SignJWT({ userId, type: 'access', ...(isGlobalAdmin && { isGlobalAdmin }) })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
     .setExpirationTime(ACCESS_TOKEN_EXPIRY)
@@ -66,9 +68,9 @@ export async function verifyToken(
   }
 }
 
-export async function generateTokenPair(userId: string): Promise<TokenPair> {
+export async function generateTokenPair(userId: string, isGlobalAdmin?: boolean): Promise<TokenPair> {
   const [accessToken, refreshToken] = await Promise.all([
-    generateAccessToken(userId),
+    generateAccessToken(userId, isGlobalAdmin),
     generateRefreshToken(userId),
   ]);
 

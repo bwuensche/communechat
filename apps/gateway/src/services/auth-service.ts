@@ -1,7 +1,7 @@
 // Authentication service - business logic for auth operations
 
-import { db, users, type UserRecord } from '@commune/db';
-import { eq } from 'drizzle-orm';
+import { db, users, type UserRecord, globalAdmins, userLoginHistory } from '@commune/db';
+import { eq, and, isNull } from 'drizzle-orm';
 import type { User, AuthResponse, TokenPair, PresenceStatus } from '@commune/types';
 import { nanoid } from 'nanoid';
 
@@ -18,7 +18,9 @@ export type AuthErrorCode =
   | 'EMAIL_NOT_VERIFIED'
   | 'TOKEN_INVALID'
   | 'TOKEN_EXPIRED'
-  | 'VERIFICATION_TOKEN_INVALID';
+  | 'VERIFICATION_TOKEN_INVALID'
+  | 'ACCOUNT_SUSPENDED' // F020: User is suspended
+  | 'PASSWORD_RESET_REQUIRED'; // F020: Admin forced password reset
 
 export interface AuthError {
   code: AuthErrorCode;
@@ -205,10 +207,43 @@ export async function resendVerification(
   };
 }
 
+// F020: Helper function to track login attempt
+async function recordLoginAttempt(
+  userId: string,
+  success: boolean,
+  failureReason?: string,
+  ipAddress?: string,
+  userAgent?: string
+): Promise<void> {
+  try {
+    await db.insert(userLoginHistory).values({
+      userId,
+      ipAddress: ipAddress || '0.0.0.0',
+      userAgent: userAgent || null,
+      success,
+      failureReason: failureReason || null,
+      createdAt: new Date(),
+    });
+  } catch (error) {
+    console.error('Failed to record login attempt:', error);
+    // Don't throw - don't let logging errors break auth
+  }
+}
+
+// F020: Helper function to check if user is global admin
+async function getUserIsGlobalAdmin(userId: string): Promise<boolean> {
+  const admin = await db.query.globalAdmins.findFirst({
+    where: and(eq(globalAdmins.userId, userId), isNull(globalAdmins.revokedAt)),
+  });
+  return !!admin;
+}
+
 // Login user
 export async function loginUser(
   email: string,
-  password: string
+  password: string,
+  ipAddress?: string,
+  userAgent?: string
 ): Promise<AuthResult<AuthResponse>> {
   const normalizedEmail = email.toLowerCase();
 
@@ -218,15 +253,27 @@ export async function loginUser(
   });
 
   if (!user) {
+    // Record failed login attempt
+    await recordLoginAttempt(null as any, false, 'USER_NOT_FOUND', ipAddress, userAgent);
     return {
       ok: false,
       error: { code: 'INVALID_CREDENTIALS', message: 'Invalid email or password' },
     };
   }
 
+  // F020: Check if user is suspended
+  if (user.suspendedAt) {
+    await recordLoginAttempt(user.id, false, 'ACCOUNT_SUSPENDED', ipAddress, userAgent);
+    return {
+      ok: false,
+      error: { code: 'ACCOUNT_SUSPENDED', message: 'Your account has been suspended' },
+    };
+  }
+
   // Verify password
   const validPassword = await verifyPassword(user.passwordHash, password);
   if (!validPassword) {
+    await recordLoginAttempt(user.id, false, 'INVALID_PASSWORD', ipAddress, userAgent);
     return {
       ok: false,
       error: { code: 'INVALID_CREDENTIALS', message: 'Invalid email or password' },
@@ -235,6 +282,7 @@ export async function loginUser(
 
   // Check if email is verified
   if (!user.emailVerified) {
+    await recordLoginAttempt(user.id, false, 'EMAIL_NOT_VERIFIED', ipAddress, userAgent);
     return {
       ok: false,
       error: {
@@ -244,18 +292,42 @@ export async function loginUser(
     };
   }
 
+  // F020: Check if password reset is required
+  if (user.passwordResetRequired) {
+    await recordLoginAttempt(user.id, false, 'PASSWORD_RESET_REQUIRED', ipAddress, userAgent);
+    return {
+      ok: false,
+      error: {
+        code: 'PASSWORD_RESET_REQUIRED',
+        message: 'You must reset your password before logging in',
+      },
+    };
+  }
+
+  // F020: Check if user is global admin (for JWT claim)
+  const isAdmin = await getUserIsGlobalAdmin(user.id);
+
   // Generate tokens and create session
-  const tokens = await generateTokenPair(user.id);
+  const tokens = await generateTokenPair(user.id, isAdmin);
   await storeSession(tokens.refreshToken, {
     userId: user.id,
     deviceId: nanoid(),
     createdAt: new Date().toISOString(),
   });
 
+  // Record successful login
+  await recordLoginAttempt(user.id, true, null, ipAddress, userAgent);
+
+  // Enrich user object with admin flag
+  const userWithAdmin: User & { isGlobalAdmin?: boolean } = {
+    ...userToPublic(user),
+    isGlobalAdmin: isAdmin,
+  };
+
   return {
     ok: true,
     value: {
-      user: userToPublic(user),
+      user: userWithAdmin,
       tokens,
     },
   };

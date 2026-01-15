@@ -112,6 +112,27 @@ DELETE /dm/conversations/:id/participants/:uid  → { ok: true }
 // User Search (F013)
 GET    /users/search                            → { users: UserSearchResult[] }
        // Query: q (min 3 chars), limit? (default 10)
+
+// Global Admin System (F020) - Protected by globalAdminMiddleware
+// Rate limiting: User list (20/min), User actions (10/min), Grant/Revoke (5/5min), Stats (30/min)
+GET    /admin/users                             → { users: AdminUserInfo[], total: number, hasMore: boolean }
+       // Query: search?, verified?, suspended?, admin?, limit? (default 20), offset? (default 0)
+POST   /admin/users                             → { user: AdminUserInfo }
+       // Body: { email: string, username: string, password: string, grantGlobalAdmin?: boolean }
+GET    /admin/users/:id                         → { user: AdminUserInfo, activity: UserActivity[], serverCount: number }
+PATCH  /admin/users/:id/suspend                 → { suspension: UserSuspension }
+       // Body: { reason: string, expiresAt?: string (ISO8601) }
+PATCH  /admin/users/:id/unsuspend               → { success: boolean }
+POST   /admin/users/:id/force-reset             → { success: boolean }
+POST   /admin/users/:id/grant-admin             → { globalAdmin: GlobalAdmin }
+DELETE /admin/users/:id/revoke-admin            → { success: boolean }
+
+GET    /admin/servers                           → { servers: ServerSummary[], total: number, hasMore: boolean }
+       // Query: search?, limit? (default 20), offset? (default 0)
+
+GET    /admin/stats                             → { stats: PlatformStats }
+GET    /admin/activity                          → { logs: GlobalActivityLog[], total: number, hasMore: boolean }
+       // Query: actionType?, limit? (default 50), offset? (default 0)
 ```
 
 ### WebSocket Events

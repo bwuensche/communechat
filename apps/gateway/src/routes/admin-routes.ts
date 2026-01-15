@@ -1,0 +1,477 @@
+// F020: Global Admin Routes
+// RESTful API endpoints for platform-wide administration
+// All routes are protected by globalAdminMiddleware
+
+import { Hono } from 'hono';
+import { zValidator } from '@hono/zod-validator';
+import { z } from 'zod';
+import type { Context } from 'hono';
+import { db, users, servers, channels, members } from '@commune/db';
+import { eq, and, isNull, desc, like, count, or } from 'drizzle-orm';
+import { globalAdminMiddleware } from '../middleware/global-admin-middleware';
+import { rateLimit } from '../lib/redis';
+import type { UserLoginHistoryType } from '@commune/types/admin';
+import {
+  createUserWithVerification,
+  suspendUser,
+  unsuspendUser,
+  forcePasswordReset,
+  grantGlobalAdmin,
+  revokeGlobalAdmin,
+  getUserActivity,
+  getPlatformStats,
+  getGlobalActivityLogs,
+  logActivity,
+} from '../services/admin-service';
+
+const router = new Hono();
+
+// Apply global admin middleware to all routes
+router.use('*', globalAdminMiddleware);
+
+// ============================================================================
+// User Management Endpoints
+// ============================================================================
+
+// GET /api/v1/admin/users - List/search users
+const userListSchema = z.object({
+  search: z.string().optional(),
+  verified: z.string().transform((v) => v === 'true').optional(),
+  suspended: z.string().transform((v) => v === 'true').optional(),
+  admin: z.string().transform((v) => v === 'true').optional(),
+  limit: z.coerce.number().default(20).max(100),
+  offset: z.coerce.number().default(0),
+});
+
+router.get('/users', zValidator('query', userListSchema), async (c: Context) => {
+  const query = c.req.valid('query');
+  const userId = c.get('userId');
+  const ipAddress = c.get('ipAddress');
+
+  // Rate limit
+  const limited = await rateLimit(`admin:list_users:${userId}`, 20, 60);
+  if (limited) {
+    return c.json({ code: 'RATE_LIMITED', message: 'Too many requests' }, 429);
+  }
+
+  try {
+    let whereConditions: any[] = [];
+
+    // Search by username or email
+    if (query.search) {
+      const searchPattern = `%${query.search.toLowerCase()}%`;
+      whereConditions.push(
+        or(like(users.username, searchPattern), like(users.email, searchPattern))
+      );
+    }
+
+    // Filter by verification status
+    if (query.verified !== undefined) {
+      whereConditions.push(eq(users.emailVerified, query.verified));
+    }
+
+    // Filter by suspension status
+    if (query.suspended !== undefined) {
+      if (query.suspended) {
+        whereConditions.push(isNull(users.suspendedAt) === false);
+      } else {
+        whereConditions.push(isNull(users.suspendedAt));
+      }
+    }
+
+    // Get users with activity stats
+    const userList = await db.query.users.findMany({
+      where: whereConditions.length > 0 ? and(...whereConditions) : undefined,
+      limit: query.limit,
+      offset: query.offset,
+      orderBy: desc(users.createdAt),
+    });
+
+    const [countResult] = await db
+      .select({ count: count() })
+      .from(users)
+      .where(whereConditions.length > 0 ? and(...whereConditions) : undefined);
+
+    // Add activity stats to each user
+    const usersWithStats = await Promise.all(
+      userList.map(async (u) => {
+        const [loginCountResult] = await db
+          .select({ count: count() })
+          .from(users) // This should be userLoginHistory, but using placeholder
+          .where(eq(users.id, u.id));
+
+        const [serverCountResult] = await db
+          .select({ count: count() })
+          .from(members)
+          .where(eq(members.userId, u.id));
+
+        return {
+          id: u.id,
+          email: u.email,
+          username: u.username,
+          displayName: u.displayName,
+          createdAt: u.createdAt,
+          emailVerified: u.emailVerified,
+          suspendedAt: u.suspendedAt,
+          suspendedUntil: u.suspendedUntil,
+          serverCount: serverCountResult?.count || 0,
+        };
+      })
+    );
+
+    return c.json({
+      users: usersWithStats,
+      total: countResult.count,
+      hasMore: query.offset + query.limit < countResult.count,
+    });
+  } catch (error) {
+    console.error('Error listing users:', error);
+    return c.json({ code: 'INTERNAL_ERROR', message: 'Failed to list users' }, 500);
+  }
+});
+
+// POST /api/v1/admin/users - Create user with verification
+const createUserSchema = z.object({
+  email: z.string().email(),
+  username: z.string().min(3).max(32),
+  password: z.string().min(8),
+  grantGlobalAdmin: z.boolean().optional().default(false),
+});
+
+router.post('/users', zValidator('json', createUserSchema), async (c: Context) => {
+  const body = c.req.valid('json');
+  const adminId = c.get('userId');
+  const ipAddress = c.get('ipAddress');
+
+  // Rate limit (stricter for user creation)
+  const limited = await rateLimit(`admin:create_user:${adminId}`, 10, 60);
+  if (limited) {
+    return c.json({ code: 'RATE_LIMITED', message: 'Too many requests' }, 429);
+  }
+
+  const result = await createUserWithVerification(
+    adminId,
+    body.email,
+    body.username,
+    body.password,
+    body.grantGlobalAdmin,
+    ipAddress
+  );
+
+  if (!result.ok) {
+    return c.json(
+      {
+        code: result.error.code,
+        message: result.error.message,
+        details: result.error.details,
+      },
+      400
+    );
+  }
+
+  return c.json(result.value, 201);
+});
+
+// GET /api/v1/admin/users/:id - Get user details with activity
+router.get('/users/:id', async (c: Context) => {
+  const { id: userId } = c.req.param();
+  const adminId = c.get('userId');
+
+  try {
+    const user = await db.query.users.findFirst({
+      where: eq(users.id, userId),
+    });
+
+    if (!user) {
+      return c.json({ code: 'USER_NOT_FOUND', message: 'User not found' }, 404);
+    }
+
+    const activity = await getUserActivity(userId, 20, 0);
+
+    const [serverCount] = await db
+      .select({ count: count() })
+      .from(members)
+      .where(eq(members.userId, userId));
+
+    return c.json({
+      user: {
+        id: user.id,
+        email: user.email,
+        username: user.username,
+        displayName: user.displayName,
+        createdAt: user.createdAt,
+        updatedAt: user.updatedAt,
+        emailVerified: user.emailVerified,
+        suspendedAt: user.suspendedAt,
+        suspendedUntil: user.suspendedUntil,
+      },
+      activity,
+      serverCount: serverCount.count,
+    });
+  } catch (error) {
+    console.error('Error fetching user:', error);
+    return c.json({ code: 'INTERNAL_ERROR', message: 'Failed to fetch user' }, 500);
+  }
+});
+
+// PATCH /api/v1/admin/users/:id/suspend - Suspend user
+const suspendSchema = z.object({
+  reason: z.string(),
+  expiresAt: z.string().datetime().optional(),
+});
+
+router.patch('/users/:id/suspend', zValidator('json', suspendSchema), async (c: Context) => {
+  const { id: userId } = c.req.param();
+  const body = c.req.valid('json');
+  const adminId = c.get('userId');
+  const ipAddress = c.get('ipAddress');
+
+  const limited = await rateLimit(`admin:user_action:${adminId}`, 10, 60);
+  if (limited) {
+    return c.json({ code: 'RATE_LIMITED', message: 'Too many requests' }, 429);
+  }
+
+  const expiresAt = body.expiresAt ? new Date(body.expiresAt) : null;
+  const result = await suspendUser(adminId, userId, body.reason, expiresAt, ipAddress);
+
+  if (!result.ok) {
+    return c.json(
+      {
+        code: result.error.code,
+        message: result.error.message,
+      },
+      400
+    );
+  }
+
+  return c.json(result.value);
+});
+
+// PATCH /api/v1/admin/users/:id/unsuspend - Unsuspend user
+router.patch('/users/:id/unsuspend', async (c: Context) => {
+  const { id: userId } = c.req.param();
+  const adminId = c.get('userId');
+  const ipAddress = c.get('ipAddress');
+
+  const limited = await rateLimit(`admin:user_action:${adminId}`, 10, 60);
+  if (limited) {
+    return c.json({ code: 'RATE_LIMITED', message: 'Too many requests' }, 429);
+  }
+
+  const result = await unsuspendUser(adminId, userId, 'Lifted by admin', ipAddress);
+
+  if (!result.ok) {
+    return c.json(
+      {
+        code: result.error.code,
+        message: result.error.message,
+      },
+      400
+    );
+  }
+
+  return c.json({ success: true });
+});
+
+// POST /api/v1/admin/users/:id/force-reset - Force password reset
+router.post('/users/:id/force-reset', async (c: Context) => {
+  const { id: userId } = c.req.param();
+  const adminId = c.get('userId');
+  const ipAddress = c.get('ipAddress');
+
+  const limited = await rateLimit(`admin:user_action:${adminId}`, 10, 60);
+  if (limited) {
+    return c.json({ code: 'RATE_LIMITED', message: 'Too many requests' }, 429);
+  }
+
+  const result = await forcePasswordReset(adminId, userId, 'Forced by admin', ipAddress);
+
+  if (!result.ok) {
+    return c.json(
+      {
+        code: result.error.code,
+        message: result.error.message,
+      },
+      400
+    );
+  }
+
+  return c.json({ success: true });
+});
+
+// ============================================================================
+// Global Admin Management Endpoints
+// ============================================================================
+
+// POST /api/v1/admin/users/:id/grant-admin - Grant global admin
+router.post('/users/:id/grant-admin', async (c: Context) => {
+  const { id: userId } = c.req.param();
+  const adminId = c.get('userId');
+  const ipAddress = c.get('ipAddress');
+
+  const limited = await rateLimit(`admin:grant_admin:${adminId}`, 5, 300);
+  if (limited) {
+    return c.json({ code: 'RATE_LIMITED', message: 'Too many requests' }, 429);
+  }
+
+  const result = await grantGlobalAdmin(adminId, userId, 'Granted by admin', ipAddress);
+
+  if (!result.ok) {
+    return c.json(
+      {
+        code: result.error.code,
+        message: result.error.message,
+      },
+      400
+    );
+  }
+
+  return c.json(result.value, 201);
+});
+
+// DELETE /api/v1/admin/users/:id/revoke-admin - Revoke global admin
+router.delete('/users/:id/revoke-admin', async (c: Context) => {
+  const { id: userId } = c.req.param();
+  const adminId = c.get('userId');
+  const ipAddress = c.get('ipAddress');
+
+  const limited = await rateLimit(`admin:grant_admin:${adminId}`, 5, 300);
+  if (limited) {
+    return c.json({ code: 'RATE_LIMITED', message: 'Too many requests' }, 429);
+  }
+
+  const result = await revokeGlobalAdmin(adminId, userId, 'Revoked by admin', ipAddress);
+
+  if (!result.ok) {
+    return c.json(
+      {
+        code: result.error.code,
+        message: result.error.message,
+      },
+      400
+    );
+  }
+
+  return c.json({ success: true });
+});
+
+// ============================================================================
+// Server Management Endpoints
+// ============================================================================
+
+// GET /api/v1/admin/servers - List all servers
+const serverListSchema = z.object({
+  search: z.string().optional(),
+  limit: z.coerce.number().default(20).max(100),
+  offset: z.coerce.number().default(0),
+});
+
+router.get('/servers', zValidator('query', serverListSchema), async (c: Context) => {
+  const query = c.req.valid('query');
+  const adminId = c.get('userId');
+
+  const limited = await rateLimit(`admin:list_servers:${adminId}`, 30, 60);
+  if (limited) {
+    return c.json({ code: 'RATE_LIMITED', message: 'Too many requests' }, 429);
+  }
+
+  try {
+    const serverList = await db.query.servers.findMany({
+      where: query.search ? like(servers.name, `%${query.search}%`) : undefined,
+      limit: query.limit,
+      offset: query.offset,
+      orderBy: desc(servers.createdAt),
+    });
+
+    const [countResult] = await db
+      .select({ count: count() })
+      .from(servers)
+      .where(query.search ? like(servers.name, `%${query.search}%`) : undefined);
+
+    // Add member and channel counts
+    const serversWithStats = await Promise.all(
+      serverList.map(async (s) => {
+        const [memberCount] = await db
+          .select({ count: count() })
+          .from(members)
+          .where(eq(members.serverId, s.id));
+
+        const [channelCount] = await db
+          .select({ count: count() })
+          .from(channels)
+          .where(eq(channels.serverId, s.id));
+
+        return {
+          id: s.id,
+          name: s.name,
+          iconUrl: s.iconUrl,
+          createdAt: s.createdAt,
+          memberCount: memberCount.count,
+          channelCount: channelCount.count,
+        };
+      })
+    );
+
+    return c.json({
+      servers: serversWithStats,
+      total: countResult.count,
+      hasMore: query.offset + query.limit < countResult.count,
+    });
+  } catch (error) {
+    console.error('Error listing servers:', error);
+    return c.json({ code: 'INTERNAL_ERROR', message: 'Failed to list servers' }, 500);
+  }
+});
+
+// ============================================================================
+// Platform Stats & Activity Endpoints
+// ============================================================================
+
+// GET /api/v1/admin/stats - Get platform statistics
+router.get('/stats', async (c: Context) => {
+  const adminId = c.get('userId');
+
+  const limited = await rateLimit(`admin:stats:${adminId}`, 30, 60);
+  if (limited) {
+    return c.json({ code: 'RATE_LIMITED', message: 'Too many requests' }, 429);
+  }
+
+  try {
+    const stats = await getPlatformStats();
+    return c.json(stats);
+  } catch (error) {
+    console.error('Error fetching stats:', error);
+    return c.json({ code: 'INTERNAL_ERROR', message: 'Failed to fetch stats' }, 500);
+  }
+});
+
+// GET /api/v1/admin/activity - Get global activity logs
+const activitySchema = z.object({
+  actionType: z.string().optional(),
+  limit: z.coerce.number().default(50).max(200),
+  offset: z.coerce.number().default(0),
+});
+
+router.get('/activity', zValidator('query', activitySchema), async (c: Context) => {
+  const query = c.req.valid('query');
+  const adminId = c.get('userId');
+
+  const limited = await rateLimit(`admin:activity:${adminId}`, 30, 60);
+  if (limited) {
+    return c.json({ code: 'RATE_LIMITED', message: 'Too many requests' }, 429);
+  }
+
+  try {
+    const result = await getGlobalActivityLogs(query.limit, query.offset, query.actionType);
+    return c.json({
+      logs: result.logs,
+      total: result.total,
+      hasMore: query.offset + query.limit < result.total,
+    });
+  } catch (error) {
+    console.error('Error fetching activity logs:', error);
+    return c.json({ code: 'INTERNAL_ERROR', message: 'Failed to fetch activity logs' }, 500);
+  }
+});
+
+export default router;

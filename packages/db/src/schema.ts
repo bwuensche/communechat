@@ -31,7 +31,12 @@ export const users = pgTable(
     status: varchar('status', { length: 20 }).default('offline'),
     customStatus: varchar('custom_status', { length: 128 }),
     emailVerified: boolean('email_verified').default(false).notNull(),
+    emailVerifiedManually: boolean('email_verified_manually').default(false), // F020: admin verified email
     verificationToken: varchar('verification_token', { length: 64 }),
+    // F020: Global admin system fields
+    suspendedAt: timestamp('suspended_at'), // When user was suspended
+    suspendedUntil: timestamp('suspended_until'), // When suspension expires (null = permanent)
+    passwordResetRequired: boolean('password_reset_required').default(false), // F020: force password reset
     createdAt: timestamp('created_at').defaultNow().notNull(),
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
   },
@@ -41,6 +46,7 @@ export const users = pgTable(
     verificationTokenIdx: index('idx_users_verification_token').on(
       table.verificationToken
     ),
+    suspendedIdx: index('idx_users_suspended').on(table.suspendedAt), // F020
   })
 );
 
@@ -669,3 +675,117 @@ export const pluginStorage = pgTable(
 
 export type PluginStorageRecord = typeof pluginStorage.$inferSelect;
 export type NewPluginStorage = typeof pluginStorage.$inferInsert;
+
+// =============================================================================
+// F020: Global Admin System
+// =============================================================================
+
+// Global admins table - tracks who has global admin privileges
+export const globalAdmins = pgTable(
+  'global_admins',
+  {
+    userId: uuid('user_id')
+      .primaryKey()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    grantedBy: uuid('granted_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    grantedAt: timestamp('granted_at').notNull().defaultNow(),
+    revokedAt: timestamp('revoked_at'), // NULL = still admin, set = revoked at this time
+    reason: text('reason'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    revokedIdx: index('idx_global_admins_revoked').on(table.revokedAt),
+  })
+);
+
+export type GlobalAdminRecord = typeof globalAdmins.$inferSelect;
+export type NewGlobalAdmin = typeof globalAdmins.$inferInsert;
+
+// User suspensions table - tracks user bans/suspensions
+export const userSuspensions = pgTable(
+  'user_suspensions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    suspendedBy: uuid('suspended_by')
+      .notNull()
+      .references(() => globalAdmins.userId),
+    reason: text('reason').notNull(),
+    expiresAt: timestamp('expires_at'), // NULL = permanent suspension
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    liftedAt: timestamp('lifted_at'), // When suspension was lifted (NULL = still suspended)
+    liftedBy: uuid('lifted_by').references(() => globalAdmins.userId),
+  },
+  (table) => ({
+    userIdx: index('idx_user_suspensions_user').on(table.userId, table.liftedAt),
+    createdIdx: index('idx_user_suspensions_created').on(table.createdAt),
+  })
+);
+
+export type UserSuspensionRecord = typeof userSuspensions.$inferSelect;
+export type NewUserSuspension = typeof userSuspensions.$inferInsert;
+
+// Global activity logs table - audit trail for global admin actions
+export const globalActivityLogs = pgTable(
+  'global_activity_logs',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    actorId: uuid('actor_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    actionType: varchar('action_type', { length: 50 }).notNull(), // e.g., 'USER_SUSPENDED', 'ADMIN_GRANTED'
+    targetType: varchar('target_type', { length: 30 }), // 'user', 'server', 'system', etc.
+    targetId: uuid('target_id'),
+    changes: jsonb('changes').$type<Record<string, unknown>>(), // What changed
+    metadata: jsonb('metadata').$type<Record<string, unknown>>(), // Additional context
+    ipAddress: varchar('ip_address', { length: 45 }), // IPv4 or IPv6
+    userAgent: text('user_agent'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    actorIdx: index('idx_global_activity_logs_actor').on(
+      table.actorId,
+      table.createdAt
+    ),
+    targetIdx: index('idx_global_activity_logs_target').on(
+      table.targetType,
+      table.targetId,
+      table.createdAt
+    ),
+    actionIdx: index('idx_global_activity_logs_action').on(
+      table.actionType,
+      table.createdAt
+    ),
+    createdIdx: index('idx_global_activity_logs_created').on(table.createdAt),
+  })
+);
+
+export type GlobalActivityLogRecord = typeof globalActivityLogs.$inferSelect;
+export type NewGlobalActivityLog = typeof globalActivityLogs.$inferInsert;
+
+// User login history table - track login attempts for activity monitoring
+export const userLoginHistory = pgTable(
+  'user_login_history',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    ipAddress: varchar('ip_address', { length: 45 }).notNull(), // IPv4 or IPv6
+    userAgent: text('user_agent'),
+    success: boolean('success').notNull(),
+    failureReason: text('failure_reason'), // e.g., 'INVALID_CREDENTIALS', 'ACCOUNT_SUSPENDED'
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    userIdx: index('idx_user_login_history_user').on(table.userId, table.createdAt),
+    createdIdx: index('idx_user_login_history_created').on(table.createdAt),
+  })
+);
+
+export type UserLoginHistoryRecord = typeof userLoginHistory.$inferSelect;
+export type NewUserLoginHistory = typeof userLoginHistory.$inferInsert;

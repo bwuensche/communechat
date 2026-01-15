@@ -218,55 +218,89 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ---
 
+## F020: Global Admin System
+**Status**: ✅ Done | **Size**: L | **Priority**: High | **Complexity**: High
+
+**What**: Comprehensive platform-wide administration system with hidden admin dashboard, user management, server monitoring, and global audit logging.
+
+**Acceptance Criteria**:
+- [x] Migration creates 4 new tables and modifies users table
+- [x] Global admins can be granted/revoked with audit trail
+- [x] Global admins automatically have ADMINISTRATOR in all servers
+- [x] Suspending user invalidates sessions and prevents login
+- [x] Force password reset invalidates sessions and requires reset
+- [x] Create user with skip verification works
+- [x] Login attempts tracked with IP/user agent
+- [x] All admin actions logged
+- [x] Last admin protection prevents system lockout
+- [x] JWT tokens include isGlobalAdmin flag with revocation list
+- [x] 15+ endpoints implemented and protected
+- [x] Non-admins receive 403 FORBIDDEN
+- [x] Rate limiting applied
+- [x] /admin route only accessible to global admins
+- [x] Admin dashboard displays stats
+- [x] User management with search/filter/sort
+- [x] Suspend/unsuspend users
+- [x] Force password reset
+- [x] Create users with verification skipped
+- [x] Grant/revoke admin
+- [x] Server overview
+- [x] Activity log timeline
+- [x] Design system compliant (teal accents, proper fonts)
+
+**Technical Notes**: See [docs/features/f020-global-admin.md](docs/features/f020-global-admin.md). Complete implementation including database schema, service layer, API endpoints, middleware, and comprehensive frontend UI. Implements "Command Center" design aesthetic with teal accent color and design system tokens.
+
+---
+
 ## P2 - Plugin System & Bots
 
 ### Plugin Runtime
 | ID | Feature | Status | Size | Deps |
 |----|---------|--------|------|------|
-| F020a | Plugin Database Schema | ✅ Done | S | F004 |
-| F020b | Plugin Registry Backend | ✅ Done | M | F020a |
-| F020c | Plugin Storage System | ✅ Done | S | F020b |
-| F020d | V8 Isolate Sandbox | ✅ Done | L | F020c |
-| F020e | Plugin Event Routing | ✅ Done | M | F020d |
-| F020f | Plugin UI Registration | ✅ Done | M | F020e |
-| F020g | Plugin Management UI | 📋 Ready | M | F020b |
+| F021a | Plugin Database Schema | ✅ Done | S | F004 |
+| F021b | Plugin Registry Backend | ✅ Done | M | F021a |
+| F021c | Plugin Storage System | ✅ Done | S | F021b |
+| F021d | V8 Isolate Sandbox | ✅ Done | L | F021c |
+| F021e | Plugin Event Routing | ✅ Done | M | F021d |
+| F021f | Plugin UI Registration | ✅ Done | M | F021e |
+| F021g | Plugin Management UI | 📋 Ready | M | F021b |
 
 ### Plugin Permissions
 | ID | Feature | Status | Size | Deps |
 |----|---------|--------|------|------|
-| F021a | Permission Enforcement | 📋 Ready | M | F020f |
-| F021b | Permission Grant UI | ⏸️ Blocked | S | F021a |
+| F022a | Permission Enforcement | 📋 Ready | M | F021f |
+| F022b | Permission Grant UI | ⏸️ Blocked | S | F022a |
 
 ### Plugin Marketplace
 | ID | Feature | Status | Size | Deps |
 |----|---------|--------|------|------|
-| F022a | Marketplace Backend | ⏸️ Blocked | M | F021a |
-| F022b | Marketplace UI | ⏸️ Blocked | M | F022a |
-| F022c | Plugin Publishing | 💡 Draft | L | F022a |
+| F023a | Marketplace Backend | ⏸️ Blocked | M | F022a |
+| F023b | Marketplace UI | ⏸️ Blocked | M | F023a |
+| F023c | Plugin Publishing | 💡 Draft | L | F023a |
 
 ### Bot Framework
 | ID | Feature | Status | Size | Deps |
 |----|---------|--------|------|------|
-| F023a | Bot Database Schema | 📋 Ready | S | F020a |
-| F023b | Bot CRUD Backend | ⏸️ Blocked | M | F023a |
-| F023c | Bot Trigger Detection | ⏸️ Blocked | M | F023b |
-| F023d | Context Window Management | ⏸️ Blocked | M | F023c |
-| F023e | Bot Management UI | ⏸️ Blocked | M | F023b |
+| F024a | Bot Database Schema | 📋 Ready | S | F021a |
+| F024b | Bot CRUD Backend | ⏸️ Blocked | M | F024a |
+| F024c | Bot Trigger Detection | ⏸️ Blocked | M | F024b |
+| F024d | Context Window Management | ⏸️ Blocked | M | F024c |
+| F024e | Bot Management UI | ⏸️ Blocked | M | F024b |
 
 ### LLM Connectors
 | ID | Feature | Status | Size | Deps |
 |----|---------|--------|------|------|
-| F024a | LLM Connector Interface | ⏸️ Blocked | S | F023c |
-| F024b | OpenAI Connector | ⏸️ Blocked | S | F024a |
-| F024c | Anthropic Connector | ⏸️ Blocked | S | F024a |
+| F025a | LLM Connector Interface | ⏸️ Blocked | S | F024c |
+| F025b | OpenAI Connector | ⏸️ Blocked | S | F025a |
+| F025c | Anthropic Connector | ⏸️ Blocked | S | F025a |
 
 ### Bot Tools
 | ID | Feature | Status | Size | Deps |
 |----|---------|--------|------|------|
-| F025a | Tool Definition System | ⏸️ Blocked | S | F024b/c |
-| F025b | Tool Execution Engine | ⏸️ Blocked | M | F025a |
-| F025c | Messaging & Info Tools | ⏸️ Blocked | M | F025b |
-| F025d | Moderation Tools | ⏸️ Blocked | M | F025b |
+| F026a | Tool Definition System | ⏸️ Blocked | S | F025b/c |
+| F026b | Tool Execution Engine | ⏸️ Blocked | M | F026a |
+| F026c | Messaging & Info Tools | ⏸️ Blocked | M | F026b |
+| F026d | Moderation Tools | ⏸️ Blocked | M | F026b |
 
 **Detailed specifications**: See [Plan: Plugin System & Bots](docs/plans/plugin-system-bots.md)
 
@@ -436,23 +470,29 @@ F001a (Auth Backend) ✅
 │                      └── F005 (Roles) ✅ ─┬── F006 (Voice) ✅ ── F007 (Screen) ✅ ── F014 (Stream)
 │                                           └── F017 (Audit)
 │
-└── F008 (Presence) ✅
+├── F008 (Presence) ✅
+│
+├── F018 (Audio Notifications) ✅
+│
+├── F019 (User Settings) ✅
+│
+└── F020 (Global Admin System) ✅
 
-F004 ─┬─→ F020a (Plugin Schema) ─→ F020b ─→ F020c ─→ F020d ─→ F020e ─→ F020f
-      │                               │                              │
-      │                               └──────────→ F020g ←──────────┘
-      │                                              │
-      │                               F021a ←────────┘
-      │                                 │
-      │                               F021b
-      │                                 │
-      │                               F022a ─→ F022b
+F004 ─┬─→ F021a (Plugin Schema) ─→ F021b ─→ F021c ─→ F021d ─→ F021e ─→ F021f
+      │                                │                              │
+      │                                └──────────→ F021g ←──────────┘
+      │                                               │
+      │                                F022a ←────────┘
+      │                                  │
+      │                                F022b
+      │                                  │
+      │                                F023a ─→ F023b
       │
-      └─→ F023a ─→ F023b ─┬→ F023c ─→ F023d
+      └─→ F024a ─→ F024b ─┬→ F024c ─→ F024d
                           │     │
-                          │     └─→ F024a ─┬→ F024b
-                          │                └→ F024c
+                          │     └─→ F025a ─┬→ F025b
+                          │                └→ F025c
                           │                      │
-                          └─→ F023e         F025a ─→ F025b ─┬→ F025c
-                                                            └→ F025d
+                          └─→ F024e         F026a ─→ F026b ─┬→ F026c
+                                                            └→ F026d
 ```
