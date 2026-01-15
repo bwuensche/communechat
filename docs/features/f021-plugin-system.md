@@ -486,7 +486,7 @@ interface VoiceEvent {
 
 - [services/plugins/src/services/event-router.ts](../../services/plugins/src/services/event-router.ts)
 - [services/plugins/src/routes/event-routes.ts](../../services/plugins/src/routes/event-routes.ts)
-- [docs/plans/F020e-plugin-event-routing.md](../../docs/plans/F020e-plugin-event-routing.md)
+- [docs/plans/F021e-plugin-event-routing.md](../../docs/plans/F021e-plugin-event-routing.md)
 
 ---
 
@@ -693,6 +693,6 @@ REDIS_URL=redis://127.0.0.1:6379
 ## Related Documentation
 
 - [Plugin System Plan](../../docs/plans/plugin-system-bots.md) - Full specification
-- [F020e Plan](../../docs/plans/F020e-plugin-event-routing.md) - Event routing details
+- [F021e Plan](../../docs/plans/F021e-plugin-event-routing.md) - Event routing details
 - [Plugin Service MODULE.md](../../services/plugins/MODULE.md) - Service documentation
 - [BACKLOG.md](../../BACKLOG.md) - Feature status tracking

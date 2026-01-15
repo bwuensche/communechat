@@ -444,7 +444,7 @@
 **Rationale**: Plugin API is documented manually. Auto-generated docs from types would stay in sync.
 
 **Evidence**:
-- [docs/features/f020-plugin-system.md](docs/features/f020-plugin-system.md): Manual API documentation
+- [docs/features/f021-plugin-system.md](docs/features/f021-plugin-system.md): Manual API documentation
 - TypeScript types not used for doc generation
 
 **Effort**: S (Small - 1 week)

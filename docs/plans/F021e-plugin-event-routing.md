@@ -105,7 +105,7 @@ Before implementing, complete these steps:
 
 After implementation, update these docs (run `/docs-touched` to verify):
 
-- [x] `docs/features/f020-plugin-system.md` - Update implementation notes (skipped - no feature doc exists)
+- [x] `docs/features/f021-plugin-system.md` - Update implementation notes (skipped - no feature doc exists)
 - [x] `docs/architecture/COMPONENTS.md` - Add event routing internal routes (documented in WHATS_NEW instead)
 - [x] `BACKLOG.md` - Mark F020e complete, update F020f to Ready
 - [x] `WHATS_NEW.md` - Add entry for Plugin Event Routing
