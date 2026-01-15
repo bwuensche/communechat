@@ -266,7 +266,7 @@ export class IsolateManager {
         },
       },
 
-      // Environment variables - expose storage callbacks
+      // Environment variables - expose storage and event callbacks
       env: {
         __commune_storage_get: storageGet,
         __commune_storage_set: storageSet,
@@ -277,6 +277,18 @@ export class IsolateManager {
                         level === 'warn' ? console.warn :
                         level === 'debug' ? console.debug : console.log;
           logFn(`[Plugin:${instance.pluginId}]`, ...args);
+        },
+        // Event registration callbacks (F020e)
+        // Uses dynamic import to avoid circular dependency (isolate-manager ↔ event-router)
+        __commune_event_register: (eventType: string, handlerName: string): boolean => {
+          // eslint-disable-next-line @typescript-eslint/no-require-imports
+          const { registerEventHandler } = require('../../services/event-router') as typeof import('../../services/event-router');
+          return registerEventHandler(instance.id, eventType as Parameters<typeof registerEventHandler>[1], handlerName);
+        },
+        __commune_event_unregister: (eventType: string, handlerName: string): boolean => {
+          // eslint-disable-next-line @typescript-eslint/no-require-imports
+          const { unregisterEventHandler } = require('../../services/event-router') as typeof import('../../services/event-router');
+          return unregisterEventHandler(instance.id, eventType as Parameters<typeof unregisterEventHandler>[1], handlerName);
         },
       },
 

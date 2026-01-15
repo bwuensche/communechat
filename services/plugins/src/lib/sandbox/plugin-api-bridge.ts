@@ -1,6 +1,6 @@
-// Plugin API Bridge for F020d - Exposes controlled APIs to sandbox via Commune global
+// Plugin API Bridge for F020d/F020e - Exposes controlled APIs to sandbox via Commune global
 
-import type { PluginPermissionKey } from '@commune/types';
+import type { PluginPermissionKey, PluginEventType } from '@commune/types';
 import type { SandboxPluginAPI } from './types';
 
 /**
@@ -27,6 +27,14 @@ export interface StorageCallbacks {
 }
 
 /**
+ * Event API callback type - called from sandbox to host (F020e)
+ */
+export interface EventCallbacks {
+  registerHandler(eventType: PluginEventType, handlerName: string): boolean;
+  unregisterHandler(eventType: PluginEventType, handlerName: string): boolean;
+}
+
+/**
  * Context passed to plugin API bridge
  */
 export interface PluginAPIContext {
@@ -35,6 +43,7 @@ export interface PluginAPIContext {
   serverId: string;
   permissions: PluginPermissionKey[];
   storageCallbacks: StorageCallbacks;
+  eventCallbacks?: EventCallbacks;
 }
 
 /**
@@ -45,6 +54,19 @@ function hasPermission(permissions: PluginPermissionKey[], perm: PluginPermissio
 }
 
 /**
+ * Valid plugin event types for permission checking
+ */
+const VALID_EVENT_TYPES: PluginEventType[] = [
+  'message:new',
+  'message:updated',
+  'message:deleted',
+  'member:join',
+  'member:leave',
+  'voice:join',
+  'voice:leave',
+];
+
+/**
  * Create the Commune API module code that gets injected into the sandbox
  * This returns JavaScript code that will be loaded as a module in QuickJS
  *
@@ -52,6 +74,7 @@ function hasPermission(permissions: PluginPermissionKey[], perm: PluginPermissio
  * - Commune.storage.get/set/delete/listKeys
  * - Commune.log.info/warn/error/debug
  * - Commune.context (read-only plugin info)
+ * - Commune.on/off (event registration - F020e)
  */
 export function createPluginAPIModuleCode(context: PluginAPIContext): string {
   const { installedPluginId, pluginId, serverId, permissions } = context;
@@ -99,10 +122,87 @@ const storage = {
   },
 };
 
+// Valid event types (F020e)
+const VALID_EVENTS = ${JSON.stringify(VALID_EVENT_TYPES)};
+
+// Internal handler storage for in-sandbox tracking
+const __handlers = new Map();
+
+/**
+ * Register an event handler (F020e)
+ * @param eventType - Event type ('message:new', 'message:updated', etc.)
+ * @param handler - Handler function to call when event occurs
+ */
+function on(eventType, handler) {
+  if (typeof eventType !== 'string') {
+    throw new Error('Event type must be a string');
+  }
+  if (!VALID_EVENTS.includes(eventType)) {
+    throw new Error('Invalid event type: ' + eventType + '. Valid types: ' + VALID_EVENTS.join(', '));
+  }
+  if (typeof handler !== 'function') {
+    throw new Error('Handler must be a function');
+  }
+
+  // Generate unique handler name
+  const handlerName = '__handler_' + eventType.replace(/:/g, '_') + '_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+
+  // Store handler globally so it can be called
+  globalThis[handlerName] = handler;
+
+  // Track handler mapping
+  if (!__handlers.has(eventType)) {
+    __handlers.set(eventType, new Map());
+  }
+  __handlers.get(eventType).set(handler, handlerName);
+
+  // Register with host via callback
+  const success = __commune_event_register(eventType, handlerName);
+  if (!success) {
+    // Clean up on failure
+    delete globalThis[handlerName];
+    __handlers.get(eventType).delete(handler);
+    throw new Error('Failed to register handler for ' + eventType + ' - check plugin permissions');
+  }
+
+  log.debug('Registered handler for', eventType);
+}
+
+/**
+ * Unregister an event handler (F020e)
+ * @param eventType - Event type to unregister from
+ * @param handler - Handler function to remove
+ */
+function off(eventType, handler) {
+  if (typeof eventType !== 'string') {
+    throw new Error('Event type must be a string');
+  }
+  if (typeof handler !== 'function') {
+    throw new Error('Handler must be a function');
+  }
+
+  const eventHandlers = __handlers.get(eventType);
+  if (!eventHandlers) return;
+
+  const handlerName = eventHandlers.get(handler);
+  if (!handlerName) return;
+
+  // Unregister with host
+  __commune_event_unregister(eventType, handlerName);
+
+  // Clean up
+  delete globalThis[handlerName];
+  eventHandlers.delete(handler);
+
+  log.debug('Unregistered handler for', eventType);
+}
+
 export const Commune = Object.freeze({
   context,
   log,
   storage,
+  on,
+  off,
 });
 
 // Also expose as global for convenience

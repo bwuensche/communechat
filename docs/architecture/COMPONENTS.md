@@ -436,10 +436,10 @@ type VoiceEvent =
 
 ## Plugin Runtime (services/plugins) {#plugins}
 
-**Status**: ✅ Partial (F020a-d complete, F020e-f pending)
+**Status**: ✅ Partial (F020a-e complete, F020f pending)
 **Port**: 3003
 **Runtime**: Bun
-**Dependencies**: PostgreSQL (plugin registry, installations, storage), QuickJS WASM (sandbox execution)
+**Dependencies**: PostgreSQL (plugin registry, installations, storage), QuickJS WASM (sandbox execution), Redis (event pub/sub)
 
 ### Features Implemented
 
@@ -447,6 +447,7 @@ type VoiceEvent =
 - **F020b**: Plugin Registry Backend - Install/uninstall, config management
 - **F020c**: Plugin Storage System - 1MB quota per plugin per server
 - **F020d**: V8 Isolate Sandbox - QuickJS WebAssembly sandbox with resource limits
+- **F020e**: Plugin Event Routing - Route server events to plugins based on permissions
 
 ### Internal API
 
@@ -538,6 +539,19 @@ GET    /sandbox/all
   → { ok: boolean; value: { sandboxes: IsolateInstance[]; count: number } }
 ```
 
+**Event Routing Routes** (internal, F020e):
+```typescript
+GET    /events/stats
+  → { ok: boolean; data: { serverCount: number; pluginCount: number; servers: Array<{ serverId: string; pluginCount: number }> } }
+
+GET    /events/handlers/:installedPluginId
+  → { ok: boolean; data: { installedPluginId: string; handlers: Record<EventType, string[]> } }
+
+POST   /events/test/:installedPluginId
+  body: { eventType: string; eventData: unknown }
+  → { ok: boolean; data: { eventType: string; handlerCount: number; results: Array<{ handler: string; ok: boolean; error?: string }> } }
+```
+
 ### PluginAPI (exposed to sandboxed plugins)
 
 Plugins execute in isolated QuickJS WebAssembly sandboxes with the `Commune` global API:
@@ -567,19 +581,40 @@ interface Commune {
     readonly serverId: string;
     readonly installedPluginId: string;
   };
+
+  // Event handlers (F020e) - permission-based
+  on(eventType: PluginEventType, handler: (event: unknown) => void | Promise<void>): void;
+  off(eventType: PluginEventType, handler: (event: unknown) => void | Promise<void>): void;
 }
+
+// Event types and required permissions
+type PluginEventType =
+  | 'message:new'      // requires 'readMessages'
+  | 'message:updated'  // requires 'readMessages'
+  | 'message:deleted'  // requires 'readMessages'
+  | 'member:join'      // requires 'readMemberList'
+  | 'member:leave'     // requires 'readMemberList'
+  | 'voice:join'       // requires 'joinVoice'
+  | 'voice:leave';     // requires 'joinVoice'
 ```
 
 **Example Plugin**:
 ```javascript
 // Plugin code loaded from plugins.entryPoint URL
-export async function onMessageNew(event) {
-  Commune.log.info('New message received:', event.content);
 
-  // Store message count
+// Register event handler (F020e)
+Commune.on('message:new', async (event) => {
+  Commune.log.info('New message received:', event.message.content);
+
+  // Store message count (requires 'useStorage' permission)
   const count = (await Commune.storage.get('messageCount')) || 0;
   await Commune.storage.set('messageCount', count + 1);
-}
+});
+
+// Track member joins (requires 'readMemberList' permission)
+Commune.on('member:join', (event) => {
+  Commune.log.info('Member joined:', event.member.username);
+});
 ```
 
 ### Resource Limits
@@ -605,7 +640,8 @@ export async function onMessageNew(event) {
 - `Commune.storage.*` (if `useStorage` permission granted)
 - `Commune.log.*` (safe console with plugin prefix)
 - `Commune.context` (read-only plugin info)
-- Future: Events, commands, panels (F020e-f)
+- `Commune.on/off` (event handlers, permission-based - F020e)
+- Future: commands, panels (F020f)
 
 ### Sandbox Lifecycle
 
@@ -615,11 +651,21 @@ export async function onMessageNew(event) {
 4. **Disable**: After 3 crashes or admin action
 5. **Shutdown**: On plugin uninstall, disable, or service shutdown
 
-### WebSocket Events
+### Event Routing (F020e)
 
-🚧 Planned for F020e (Plugin Event Routing):
-- `plugin:event:delivered` - Event routed to plugin
-- `plugin:status:changed` - Plugin enabled/disabled/crashed
+Plugin service subscribes to Redis pub/sub channels for servers with active plugins:
+- Channel format: `server:{serverId}:messages`
+- Only subscribes when server has enabled plugins (efficient)
+- Events filtered by plugin permissions before delivery
+
+**Permission-to-Event Mapping**:
+| Permission | Events Received |
+|------------|-----------------|
+| `readMessages` | `message:new`, `message:updated`, `message:deleted` |
+| `readMemberList` | `member:join`, `member:leave` |
+| `joinVoice` | `voice:join`, `voice:leave` |
+
+**Event Queuing**: When a plugin is busy processing, events are queued (max 100, 10s TTL)
 
 ### Implementation Notes
 

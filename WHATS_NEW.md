@@ -12,6 +12,60 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-15: Plugin Event Routing (F020e) - Complete ✅
+
+**What changed**: Plugins can now receive and respond to server events (messages, members, voice) based on their declared permissions. Events are routed from Redis pub/sub to plugin handlers executing in sandboxed isolates.
+
+**Permission-to-Event Mapping**:
+| Permission | Allowed Events |
+|------------|----------------|
+| `readMessages` | `message:new`, `message:updated`, `message:deleted` |
+| `readMemberList` | `member:join`, `member:leave` |
+| `joinVoice` | `voice:join`, `voice:leave` |
+
+**Plugin API Extensions**:
+```typescript
+// Register event handler
+Commune.on('message:new', async (event) => {
+  Commune.log.info('New message:', event.message.content);
+});
+
+// Unregister event handler
+Commune.off('message:new', handler);
+```
+
+**Event Router Architecture**:
+- Server-scoped Redis subscriptions (only subscribes to servers with active plugins)
+- Automatic subscription management on plugin enable/disable
+- Event queuing when plugin is busy processing (max 100, 10s TTL)
+- Handler execution via isolate manager with timeout protection
+- Permission filtering before event delivery
+
+**Internal Routes** (Plugin Service):
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/events/stats` | Get event routing statistics |
+| GET | `/events/handlers/:installedPluginId` | Get handlers for a plugin |
+| POST | `/events/test/:installedPluginId` | Trigger test event (debugging) |
+
+**Files created**:
+- `services/plugins/src/services/event-router.ts` - Event router service
+- `services/plugins/src/services/event-router.test.ts` - 27 test cases
+- `services/plugins/src/routes/event-routes.ts` - Internal debugging routes
+
+**Files modified**:
+- `services/plugins/src/lib/sandbox/plugin-api-bridge.ts` - Added `Commune.on()` and `Commune.off()` methods
+- `services/plugins/src/lib/sandbox/isolate-manager.ts` - Added event registration callbacks
+- `services/plugins/src/services/sandbox-service.ts` - Integrated event routing lifecycle
+- `services/plugins/src/index.ts` - Event router initialization and shutdown
+- `BACKLOG.md` - Updated F020e status to Done, F020f to Ready
+
+**Test Results**: 75 tests passed (4 test files: storage, sandbox, plugin, event-router)
+
+**Unblocks**: F020f (Plugin UI Registration)
+
+---
+
 ### 2026-01-15: V8 Isolate Sandbox (F020d) - Complete ✅
 
 **What changed**: QuickJS WebAssembly sandbox runtime for executing plugin code in isolated environments. Replaces originally-specified `isolated-vm` (incompatible with Bun) with `@sebastianwessel/quickjs`. Enables secure execution of untrusted plugin code with memory/CPU limits and controlled API access.
