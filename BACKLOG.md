@@ -214,6 +214,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 | F016 | Pinned Messages | ✅ Done | S | F004 |
 | F017 | Audit Logs | ✅ Done | M | F005 |
 | F018 | Audio Notifications | ✅ Done | M | F008 |
+| F019 | User Settings | ✅ Done | L | F006, F008, F018 |
 
 ---
 

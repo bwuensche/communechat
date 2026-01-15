@@ -13,6 +13,7 @@ import {
   ScreenShareCaptureOptions,
 } from 'livekit-client';
 import { ScreenShareQuality } from '../stores/voice';
+import { useSettingsStore } from '../stores/settings';
 
 export interface LiveKitEventHandlers {
   onSpeakingChanged?: (participantId: string, speaking: boolean) => void;
@@ -41,16 +42,28 @@ class LiveKitService {
 
     this.eventHandlers = handlers || {};
 
+    // Get user settings for audio processing
+    const { settings } = useSettingsStore.getState();
+    const { devices, voice } = settings;
+
+    // Build audio capture options from user settings
+    const audioCaptureOptions: AudioCaptureOptions = {
+      autoGainControl: voice.autoGainControl,
+      echoCancellation: voice.echoCancellation,
+      noiseSuppression: voice.noiseSuppression,
+    };
+
+    // Add device ID if user selected a specific microphone
+    if (devices.audioInput) {
+      audioCaptureOptions.deviceId = devices.audioInput;
+    }
+
     const roomOptions: RoomOptions = {
       // Automatically manage subscriptions for best performance
       adaptiveStream: true,
       dynacast: true,
-      // Audio settings
-      audioCaptureDefaults: {
-        autoGainControl: true,
-        echoCancellation: true,
-        noiseSuppression: true,
-      } as AudioCaptureOptions,
+      // Audio settings from user preferences
+      audioCaptureDefaults: audioCaptureOptions,
     };
 
     this.room = new Room(roomOptions);
@@ -139,8 +152,12 @@ class LiveKitService {
 
     try {
       if (enabled) {
+        // Get default quality from user settings if not specified
+        const { settings } = useSettingsStore.getState();
+        const quality = options?.quality || settings.voice.defaultScreenShareQuality;
+
         // Map quality to video constraints
-        const videoConstraints = this.getScreenShareConstraints(options?.quality || '1080p30');
+        const videoConstraints = this.getScreenShareConstraints(quality);
 
         const screenShareOptions: ScreenShareCaptureOptions = {
           audio: true, // Include system audio if available

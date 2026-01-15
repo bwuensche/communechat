@@ -1,10 +1,24 @@
-// User settings modal (F018)
+// User settings modal (F018, F019)
 
 import { useState, useEffect } from 'react';
+import { DevicesTab } from './DevicesTab';
+import { VoiceVideoTab } from './VoiceVideoTab';
 import { AudioTab } from './AudioTab';
+import { AppearanceTab } from './AppearanceTab';
+import { NotificationsTab } from './NotificationsTab';
+import { PrivacyTab } from './PrivacyTab';
 import styles from './UserSettings.module.css';
 
-type TabId = 'audio';
+type TabId = 'devices' | 'voice' | 'audio' | 'appearance' | 'notifications' | 'privacy';
+
+const TABS: { id: TabId; label: string }[] = [
+  { id: 'devices', label: 'Devices' },
+  { id: 'voice', label: 'Voice & Video' },
+  { id: 'audio', label: 'Audio' },
+  { id: 'appearance', label: 'Appearance' },
+  { id: 'notifications', label: 'Notifications' },
+  { id: 'privacy', label: 'Privacy' },
+];
 
 interface UserSettingsProps {
   isOpen: boolean;
@@ -12,7 +26,7 @@ interface UserSettingsProps {
 }
 
 export function UserSettings({ isOpen, onClose }: UserSettingsProps) {
-  const [activeTab, setActiveTab] = useState<TabId>('audio');
+  const [activeTab, setActiveTab] = useState<TabId>('devices');
 
   // Close on escape key
   useEffect(() => {
@@ -68,17 +82,24 @@ export function UserSettings({ isOpen, onClose }: UserSettingsProps) {
         </div>
 
         <div className={styles.tabs}>
-          <button
-            className={`${styles.tab} ${activeTab === 'audio' ? styles.tabActive : ''}`}
-            onClick={() => setActiveTab('audio')}
-          >
-            Audio
-          </button>
-          {/* Future tabs: Profile, Notifications, Appearance */}
+          {TABS.map((tab) => (
+            <button
+              key={tab.id}
+              className={`${styles.tab} ${activeTab === tab.id ? styles.tabActive : ''}`}
+              onClick={() => setActiveTab(tab.id)}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
 
         <div className={styles.tabContent}>
+          {activeTab === 'devices' && <DevicesTab />}
+          {activeTab === 'voice' && <VoiceVideoTab />}
           {activeTab === 'audio' && <AudioTab />}
+          {activeTab === 'appearance' && <AppearanceTab />}
+          {activeTab === 'notifications' && <NotificationsTab />}
+          {activeTab === 'privacy' && <PrivacyTab />}
         </div>
       </div>
     </div>

@@ -12,6 +12,49 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-15: Enhanced User Settings (F019) - Complete ✅
+
+**What changed**: Expanded User Settings modal with comprehensive device selection, voice processing, appearance customization, notifications, and privacy controls.
+
+**New Settings Tabs**:
+- **Devices**: Microphone/speaker/camera selection with live audio meter and test buttons
+- **Voice & Video**: Echo cancellation, noise suppression, auto gain control, push-to-talk keybind, screen share quality
+- **Appearance**: Theme (Dark/Light/System), compact mode, reduced motion, message display density, font size
+- **Notifications**: Desktop notifications with permission flow, quiet hours, per-type toggles
+- **Privacy**: Activity status visibility, typing indicators, DM permissions
+
+**Key Features**:
+- Live audio level meter for microphone testing
+- Camera preview with device selection for future video calls
+- Push-to-talk keybind capture with keyboard event handling
+- System theme detection and automatic switching
+- Quiet hours with overnight span support (e.g., 22:00-08:00)
+- Device change auto-detection when hardware is plugged/unplugged
+
+**Technical Implementation**:
+```typescript
+// Settings store with localStorage persistence
+const { settings, setTheme, setAudioInput } = useSettingsStore();
+
+// Device enumeration hook
+const { devices, requestPermission } = useMediaDevices();
+
+// LiveKit integration uses selected devices
+const roomOptions = {
+  audioCaptureDefaults: {
+    deviceId: settings.devices.audioInput,
+    echoCancellation: settings.voice.echoCancellation,
+    noiseSuppression: settings.voice.noiseSuppression,
+  },
+};
+```
+
+**Files Created**: 15 new files (types, store, hook, service, 5 tab components with CSS)
+**Files Modified**: UserSettings.tsx, livekit.ts, types/index.ts
+**Storage Key**: `commune:userSettings` in localStorage
+
+---
+
 ### 2026-01-15: Audio Notifications & Sound Effects (F018) - Complete ✅
 
 **What changed**: Added warm, playful sound effects for key user interactions with granular customization and automatic DND respect.
