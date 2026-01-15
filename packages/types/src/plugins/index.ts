@@ -1,14 +1,39 @@
 // Plugin system types
 
+// Plugin permission keys (stored as JSONB array in database)
+export type PluginPermissionKey =
+  | 'readMessages'
+  | 'sendMessages'
+  | 'manageMessages'
+  | 'manageRoles'
+  | 'manageChannels'
+  | 'readMemberList'
+  | 'readPresence'
+  | 'joinVoice'
+  | 'useStorage';
+
+// Plugin categories for marketplace browsing
+export type PluginCategory =
+  | 'moderation'
+  | 'fun'
+  | 'utilities'
+  | 'integrations'
+  | 'productivity';
+
+// Plugin entity (from database)
 export interface Plugin {
   id: string;
   name: string;
   description: string;
   version: string;
   author: string;
-  iconUrl?: string;
-  permissions: PluginPermissions;
+  iconUrl: string | null;
+  permissions: PluginPermissionKey[];
   entryPoint: string;
+  category: PluginCategory;
+  downloadCount: number;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 export interface PluginPermissions {
@@ -33,13 +58,37 @@ export interface PluginPermissions {
   storageQuota: number; // bytes
 }
 
+// Installed plugin entity (from database)
 export interface InstalledPlugin {
+  id: string;
   pluginId: string;
   serverId: string;
   enabled: boolean;
   config: Record<string, unknown>;
-  installedAt: Date;
   installedBy: string;
+  installedAt: Date;
+  updatedAt: Date;
+}
+
+// Installed plugin with plugin details (for display)
+export interface InstalledPluginWithDetails extends InstalledPlugin {
+  plugin: Plugin;
+  installedByUser?: {
+    id: string;
+    username: string;
+    displayName: string | null;
+    avatarUrl: string | null;
+  };
+}
+
+// Plugin storage entry (from database)
+export interface PluginStorageEntry {
+  id: string;
+  installedPluginId: string;
+  key: string;
+  value: unknown;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 // Plugin API (exposed to sandboxed plugins)

@@ -22,6 +22,41 @@
       "when": 1768387200000,
       "tag": "0002_add_message_reactions",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1768473600000,
+      "tag": "0003_add_direct_messages",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1768560000000,
+      "tag": "0004_add_link_previews",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1768646400000,
+      "tag": "0005_add_pinned_messages",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1768732800000,
+      "tag": "0006_add_audit_logs",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1768819200000,
+      "tag": "0007_add_plugins",
+      "breakpoints": true
     }
   ]
 }

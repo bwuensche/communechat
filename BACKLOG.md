@@ -221,8 +221,8 @@ Prioritized work queue for Commune. Features are specified before implementation
 ### Plugin Runtime
 | ID | Feature | Status | Size | Deps |
 |----|---------|--------|------|------|
-| F020a | Plugin Database Schema | 📋 Ready | S | F004 |
-| F020b | Plugin Registry Backend | ⏸️ Blocked | M | F020a |
+| F020a | Plugin Database Schema | ✅ Done | S | F004 |
+| F020b | Plugin Registry Backend | 📋 Ready | M | F020a |
 | F020c | Plugin Storage System | ⏸️ Blocked | S | F020b |
 | F020d | V8 Isolate Sandbox | ⏸️ Blocked | L | F020c |
 | F020e | Plugin Event Routing | ⏸️ Blocked | M | F020d |
@@ -245,7 +245,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 ### Bot Framework
 | ID | Feature | Status | Size | Deps |
 |----|---------|--------|------|------|
-| F023a | Bot Database Schema | ⏸️ Blocked | S | F020a |
+| F023a | Bot Database Schema | 📋 Ready | S | F020a |
 | F023b | Bot CRUD Backend | ⏸️ Blocked | M | F023a |
 | F023c | Bot Trigger Detection | ⏸️ Blocked | M | F023b |
 | F023d | Context Window Management | ⏸️ Blocked | M | F023c |

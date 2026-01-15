@@ -555,3 +555,117 @@ export const auditLogs = pgTable(
 
 export type AuditLogRecord = typeof auditLogs.$inferSelect;
 export type NewAuditLog = typeof auditLogs.$inferInsert;
+
+// =============================================================================
+// F020: Plugin System
+// =============================================================================
+
+// Plugin permission keys for the permissions JSONB field
+export type PluginPermissionKey =
+  | 'readMessages'
+  | 'sendMessages'
+  | 'manageMessages'
+  | 'manageRoles'
+  | 'manageChannels'
+  | 'readMemberList'
+  | 'readPresence'
+  | 'joinVoice'
+  | 'useStorage';
+
+// Plugin categories for marketplace browsing
+export type PluginCategory =
+  | 'moderation'
+  | 'fun'
+  | 'utilities'
+  | 'integrations'
+  | 'productivity';
+
+// Plugins table - marketplace catalog of available plugins
+export const plugins = pgTable(
+  'plugins',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    name: varchar('name', { length: 64 }).notNull().unique(),
+    description: text('description').notNull(),
+    version: varchar('version', { length: 32 }).notNull(),
+    author: varchar('author', { length: 64 }).notNull(),
+    iconUrl: text('icon_url'),
+    permissions: jsonb('permissions').$type<PluginPermissionKey[]>().notNull(),
+    entryPoint: text('entry_point').notNull().unique(),
+    category: varchar('category', { length: 32 }).notNull().$type<PluginCategory>(),
+    downloadCount: integer('download_count').notNull().default(0),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    nameIdx: index('idx_plugins_name').on(table.name),
+    categoryIdx: index('idx_plugins_category').on(table.category),
+    downloadCountIdx: index('idx_plugins_download_count').on(table.downloadCount),
+  })
+);
+
+export type PluginRecord = typeof plugins.$inferSelect;
+export type NewPlugin = typeof plugins.$inferInsert;
+
+// Installed plugins table - plugins installed per server
+export const installedPlugins = pgTable(
+  'installed_plugins',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    pluginId: uuid('plugin_id')
+      .notNull()
+      .references(() => plugins.id, { onDelete: 'cascade' }),
+    serverId: uuid('server_id')
+      .notNull()
+      .references(() => servers.id, { onDelete: 'cascade' }),
+    enabled: boolean('enabled').notNull().default(true),
+    config: jsonb('config').$type<Record<string, unknown>>().default({}),
+    installedBy: uuid('installed_by')
+      .notNull()
+      .references(() => users.id, { onDelete: 'set null' }),
+    installedAt: timestamp('installed_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    pluginServerUnique: uniqueIndex('unique_plugin_server').on(
+      table.pluginId,
+      table.serverId
+    ),
+    serverIdx: index('idx_installed_plugins_server').on(table.serverId),
+    pluginIdx: index('idx_installed_plugins_plugin').on(table.pluginId),
+    enabledIdx: index('idx_installed_plugins_enabled').on(
+      table.serverId,
+      table.enabled
+    ),
+  })
+);
+
+export type InstalledPluginRecord = typeof installedPlugins.$inferSelect;
+export type NewInstalledPlugin = typeof installedPlugins.$inferInsert;
+
+// Plugin storage table - key-value storage per plugin installation
+export const pluginStorage = pgTable(
+  'plugin_storage',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    installedPluginId: uuid('installed_plugin_id')
+      .notNull()
+      .references(() => installedPlugins.id, { onDelete: 'cascade' }),
+    key: varchar('key', { length: 255 }).notNull(),
+    value: jsonb('value').$type<unknown>().notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    installKeyUnique: uniqueIndex('unique_installed_plugin_key').on(
+      table.installedPluginId,
+      table.key
+    ),
+    installedPluginIdx: index('idx_plugin_storage_installed').on(
+      table.installedPluginId
+    ),
+  })
+);
+
+export type PluginStorageRecord = typeof pluginStorage.$inferSelect;
+export type NewPluginStorage = typeof pluginStorage.$inferInsert;

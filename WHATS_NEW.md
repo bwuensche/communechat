@@ -12,6 +12,30 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-15: Plugin Database Schema (F020a) - Complete ✅
+
+**What changed**: Database foundation for the Plugin System is now complete. Three new tables enable plugin registration, per-server installation tracking, and isolated key-value storage per plugin.
+
+**Tables created**:
+- `plugins` - Marketplace catalog of available plugins (name, description, version, author, permissions, entry_point, category, download_count)
+- `installed_plugins` - Tracks plugins installed per server (plugin_id, server_id, enabled, config, installed_by)
+- `plugin_storage` - Key-value storage isolated per plugin installation (installed_plugin_id, key, value)
+
+**Key features**:
+- Unique constraints prevent duplicate plugin installs per server
+- Cascade deletes maintain referential integrity (plugin deletion removes all installations)
+- JSONB columns for flexible permissions array and plugin configuration
+- Indexes optimized for common query patterns (by category, download count, server)
+
+**Files created/modified**:
+- `packages/db/src/schema.ts` - Added Drizzle schema definitions for 3 tables + type exports
+- `packages/db/migrations/0007_add_plugins.sql` - SQL migration
+- `packages/types/src/plugins/index.ts` - Updated types to match schema
+
+**Unblocks**: F020b (Plugin Registry Backend), F023a (Bot Database Schema)
+
+---
+
 ### 2026-01-15: Audit Logs (F017) - Complete ✅
 
 **What changed**: Server administrators can now view a comprehensive audit log of all administrative actions taken within their server. Tracks role changes, member moderation, channel modifications, and server settings updates.
