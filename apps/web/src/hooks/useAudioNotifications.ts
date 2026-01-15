@@ -6,7 +6,7 @@
 import { useWebSocketStore } from '../stores/websocket';
 import { useAudioStore } from '../stores/audio';
 import { useAuthStore } from '../stores/auth';
-import { useChannelsStore } from '../stores/channels';
+import { useChannelStore } from '../stores/channels';
 import { useDMStore } from '../stores/dms';
 import { useVoiceStore } from '../stores/voice';
 import { audioService } from '../services/audio';
@@ -106,7 +106,7 @@ export function setupAudioNotifications(): () => void {
   const onMessageNew = (data: unknown) => {
     const event = data as MessageNewEvent;
     const currentUser = useAuthStore.getState().user;
-    const currentChannel = useChannelsStore.getState().currentChannel;
+    const currentChannel = useChannelStore.getState().currentChannel;
 
     // Skip own messages
     if (currentUser && event.message.author.id === currentUser.id) {

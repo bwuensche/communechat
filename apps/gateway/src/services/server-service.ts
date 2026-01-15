@@ -243,6 +243,41 @@ export async function getUserServers(
 }
 
 /**
+ * Check if user is a member of a server
+ */
+export async function checkServerMembership(
+  userId: string,
+  serverId: string
+): Promise<ServerResult<void>> {
+  try {
+    const membership = await db.query.members.findFirst({
+      where: and(eq(members.serverId, serverId), eq(members.userId, userId)),
+    });
+
+    if (!membership) {
+      return {
+        ok: false,
+        error: {
+          code: 'NOT_MEMBER',
+          message: 'You are not a member of this server',
+        },
+      };
+    }
+
+    return { ok: true, value: undefined };
+  } catch (error) {
+    console.error('Failed to check server membership:', error);
+    return {
+      ok: false,
+      error: {
+        code: 'SERVER_NOT_FOUND',
+        message: 'Failed to verify membership',
+      },
+    };
+  }
+}
+
+/**
  * Get detailed server info (requires membership)
  */
 export async function getServerDetails(
