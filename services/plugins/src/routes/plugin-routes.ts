@@ -160,4 +160,33 @@ pluginRoutes.get('/servers/:serverId', async (c) => {
   return c.json(result);
 });
 
+// GET /servers/:serverId/plugins/:pluginId - Get a specific installed plugin
+pluginRoutes.get('/servers/:serverId/plugins/:pluginId', async (c) => {
+  const serverId = c.req.param('serverId');
+  const pluginId = c.req.param('pluginId');
+  const userId = c.req.query('userId');
+
+  if (!userId) {
+    return c.json(
+      {
+        ok: false,
+        error: { code: 'INVALID_INPUT', message: 'userId query parameter is required' },
+      },
+      400
+    );
+  }
+
+  const result = await pluginService.getInstalledPlugin(serverId, pluginId, userId);
+
+  if (!result.ok) {
+    const status =
+      result.error.code === 'SERVER_NOT_FOUND' ? 404 :
+      result.error.code === 'PLUGIN_NOT_INSTALLED' ? 404 :
+      result.error.code === 'NOT_MEMBER' ? 403 :
+      400;
+    return c.json(result, status);
+  }
+  return c.json(result);
+});
+
 export { pluginRoutes };

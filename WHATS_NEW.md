@@ -12,6 +12,49 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-15: Plugin Storage System (F020c) - Complete ✅
+
+**What changed**: Key-value storage API for plugins, allowing them to persist data scoped per plugin installation (pluginId + serverId). Enables plugins to store settings, state, and user preferences with a 1MB quota per installation.
+
+**API Endpoints**:
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| GET | `/api/v1/servers/:serverId/plugins/:pluginId/storage` | Yes | List storage keys (optional prefix filter) |
+| GET | `/api/v1/servers/:serverId/plugins/:pluginId/storage/all` | Yes | Get all storage entries |
+| GET | `/api/v1/servers/:serverId/plugins/:pluginId/storage/usage` | Yes | Get storage usage statistics |
+| GET | `/api/v1/servers/:serverId/plugins/:pluginId/storage/:key` | Yes | Get a storage value |
+| PUT | `/api/v1/servers/:serverId/plugins/:pluginId/storage/:key` | Yes | Set a storage value (upsert) |
+| DELETE | `/api/v1/servers/:serverId/plugins/:pluginId/storage/:key` | Yes | Delete a storage value |
+
+**Permission Model**:
+- Read operations: Requires server membership
+- Write operations: Plugin must have `useStorage` permission declared at install time
+
+**Quota Enforcement**:
+- 1MB (1,048,576 bytes) per plugin per server
+- Calculated as sum of JSON-serialized values
+- Writes rejected with `QUOTA_EXCEEDED` (HTTP 507) when limit would be exceeded
+
+**Files created**:
+- `services/plugins/src/services/storage-service.ts` - Core storage business logic (6 functions)
+- `services/plugins/src/services/storage-service.test.ts` - 14 test cases
+- `services/plugins/src/routes/storage-routes.ts` - Internal HTTP routes
+- `apps/gateway/src/lib/plugin-storage-client.ts` - HTTP client for storage operations
+- `apps/gateway/src/routes/plugin-storage-routes.ts` - Public API routes with auth
+
+**Files modified**:
+- `services/plugins/src/services/plugin-service.ts` - Added `getInstalledPlugin()` function
+- `services/plugins/src/routes/plugin-routes.ts` - Added route for getting specific installed plugin
+- `apps/gateway/src/lib/plugin-client.ts` - Added `getInstalledPlugin()` client function
+- `packages/utils/src/validation.ts` - Added storage schemas (storageKeySchema, storageValueSchema, storageListQuerySchema)
+- `services/plugins/src/index.ts` - Mount storage routes at `/installed`
+- `apps/gateway/src/index.ts` - Mount plugin storage routes
+- `BACKLOG.md` - Updated F020c status to Done, F020d to Ready
+
+**Unblocks**: F020d (V8 Isolate Sandbox)
+
+---
+
 ### 2026-01-15: Plugin Registry Backend (F020b) - Complete ✅
 
 **What changed**: REST API endpoints for managing plugins in the Commune platform. Enables listing plugins from the registry, viewing plugin details, installing/uninstalling plugins on servers, and managing plugin configuration.

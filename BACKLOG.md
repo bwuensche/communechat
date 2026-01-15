@@ -223,8 +223,8 @@ Prioritized work queue for Commune. Features are specified before implementation
 |----|---------|--------|------|------|
 | F020a | Plugin Database Schema | ✅ Done | S | F004 |
 | F020b | Plugin Registry Backend | ✅ Done | M | F020a |
-| F020c | Plugin Storage System | 📋 Ready | S | F020b |
-| F020d | V8 Isolate Sandbox | ⏸️ Blocked | L | F020c |
+| F020c | Plugin Storage System | ✅ Done | S | F020b |
+| F020d | V8 Isolate Sandbox | 📋 Ready | L | F020c |
 | F020e | Plugin Event Routing | ⏸️ Blocked | M | F020d |
 | F020f | Plugin UI Registration | ⏸️ Blocked | M | F020e |
 | F020g | Plugin Management UI | 📋 Ready | M | F020b |

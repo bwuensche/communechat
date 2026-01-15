@@ -215,3 +215,22 @@ export async function getServerPlugins(
     return handleFetchError(error);
   }
 }
+
+/**
+ * Get a specific installed plugin by server and plugin ID
+ */
+export async function getInstalledPlugin(
+  serverId: string,
+  pluginId: string,
+  userId: string
+): Promise<PluginServiceResult<InstalledPluginPublic>> {
+  try {
+    const response = await fetchWithTimeout(
+      `${PLUGIN_SERVICE_URL}/plugins/servers/${serverId}/plugins/${pluginId}?userId=${encodeURIComponent(userId)}`,
+      { method: 'GET' }
+    );
+    return await response.json() as PluginServiceResult<InstalledPluginPublic>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}

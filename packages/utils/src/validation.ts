@@ -462,5 +462,24 @@ export type ListPluginsQueryInput = z.infer<typeof listPluginsQuerySchema>;
 export type InstallPluginInput = z.infer<typeof installPluginSchema>;
 export type UpdateInstalledPluginInput = z.infer<typeof updateInstalledPluginSchema>;
 
+// Plugin storage schemas (F020c)
+export const storageKeySchema = z
+  .string()
+  .min(1, 'Storage key is required')
+  .max(255, 'Storage key must be at most 255 characters');
+
+export const storageValueSchema = z.object({
+  value: z.unknown(),
+});
+
+export const storageListQuerySchema = z.object({
+  prefix: z.string().max(255, 'Prefix must be at most 255 characters').optional(),
+});
+
+// Plugin storage type exports
+export type StorageKeyInput = z.infer<typeof storageKeySchema>;
+export type StorageValueInput = z.infer<typeof storageValueSchema>;
+export type StorageListQueryInput = z.infer<typeof storageListQuerySchema>;
+
 // Re-export zod for consumers
 export { z };

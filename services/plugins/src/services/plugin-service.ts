@@ -514,3 +514,70 @@ export async function getServerPlugins(
     ),
   };
 }
+
+/**
+ * Get a specific installed plugin by server and plugin ID
+ * Useful for storage operations that need installedPluginId
+ * Requires server membership
+ */
+export async function getInstalledPlugin(
+  serverId: string,
+  pluginId: string,
+  userId: string
+): Promise<PluginResult<InstalledPluginPublic>> {
+  // Check server exists
+  const server = await db.query.servers.findFirst({
+    where: eq(servers.id, serverId),
+  });
+  if (!server) {
+    return {
+      ok: false,
+      error: { code: 'SERVER_NOT_FOUND', message: 'Server not found' },
+    };
+  }
+
+  // Check membership
+  const memberResult = await checkMembership(userId, serverId);
+  if (!memberResult.ok) {
+    return {
+      ok: false,
+      error: { code: memberResult.error.code, message: memberResult.error.message },
+    };
+  }
+
+  // Get the installed plugin
+  const result = await db
+    .select({
+      installation: installedPlugins,
+      plugin: plugins,
+      user: {
+        id: users.id,
+        username: users.username,
+        displayName: users.displayName,
+        avatarUrl: users.avatarUrl,
+      },
+    })
+    .from(installedPlugins)
+    .innerJoin(plugins, eq(installedPlugins.pluginId, plugins.id))
+    .leftJoin(users, eq(installedPlugins.installedBy, users.id))
+    .where(
+      and(
+        eq(installedPlugins.serverId, serverId),
+        eq(installedPlugins.pluginId, pluginId)
+      )
+    )
+    .limit(1);
+
+  const row = result[0];
+  if (!row) {
+    return {
+      ok: false,
+      error: { code: 'PLUGIN_NOT_INSTALLED', message: 'Plugin is not installed on this server' },
+    };
+  }
+
+  return {
+    ok: true,
+    value: installedPluginToPublic(row.installation, row.plugin, row.user ?? undefined),
+  };
+}
