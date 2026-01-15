@@ -1,6 +1,7 @@
 // Redis pub/sub wrapper for message broadcasting (F004b)
 
 import { getRedis, Redis } from '@commune/utils/redis';
+import type { AuditLogChanges, AuditLogMetadata } from '@commune/types';
 
 // Types for message events
 export interface MessageNewEvent {
@@ -374,6 +375,35 @@ export type StreamEvent =
   | StreamViewerLeftEvent
   | StreamChatEvent;
 
+// Audit log events (F017)
+export interface AuditLogEntryEvent {
+  type: 'audit:log_entry';
+  serverId: string;
+  entry: {
+    id: string;
+    serverId: string;
+    actorId: string;
+    actionType: string;
+    targetType: string | null;
+    targetId: string | null;
+    changes: AuditLogChanges | null;
+    reason: string | null;
+    metadata: AuditLogMetadata | null;
+    createdAt: Date;
+    actor: {
+      id: string;
+      username: string;
+      displayName: string | null;
+      avatarUrl: string | null;
+    };
+    target?: {
+      id: string;
+      name?: string;
+      username?: string;
+    };
+  };
+}
+
 export type RedisMessageEvent =
   | MessageNewEvent
   | MessageUpdatedEvent
@@ -403,7 +433,8 @@ export type RedisMessageEvent =
   | StreamEndedEvent
   | StreamViewerJoinedEvent
   | StreamViewerLeftEvent
-  | StreamChatEvent;
+  | StreamChatEvent
+  | AuditLogEntryEvent;
 
 // Singleton subscriber client (separate from main client for pub/sub)
 let subscriberClient: Redis | null = null;
@@ -552,6 +583,18 @@ export async function publishChannelEvent(
 export async function publishStreamEvent(
   serverId: string,
   event: StreamEvent
+): Promise<void> {
+  const redis = getRedis();
+  const channel = `server:${serverId}:messages`;
+  await redis.publish(channel, JSON.stringify(event));
+}
+
+/**
+ * Publish an audit log event to a server's channel (F017)
+ */
+export async function publishAuditEvent(
+  serverId: string,
+  event: AuditLogEntryEvent
 ): Promise<void> {
   const redis = getRedis();
   const channel = `server:${serverId}:messages`;

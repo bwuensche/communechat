@@ -77,6 +77,11 @@ GET    /servers/:id/members/:uid   → { member: MemberWithUser }
 PATCH  /servers/:id/members/:uid/roles → { member: MemberWithUser }
 PATCH  /servers/:id/members/:uid/nickname → { member: MemberWithUser }
 
+// Audit Logs (F017)
+GET    /servers/:id/audit-logs     → { entries: AuditLogEntryWithActor[], hasMore: boolean }
+       // Query: limit?, before? (cursor), actionType?, actorId?, targetType?, targetId?
+GET    /audit-logs/:id             → { entry: AuditLogEntryWithActor }
+
 // Channel Permission Overrides (F005)
 GET    /channels/:channelId/overrides           → ChannelOverride[]
 PUT    /channels/:channelId/overrides/:roleId   → ChannelOverride
@@ -159,6 +164,9 @@ interface ServerToClientEvents {
   'member:roles_updated': (payload: { serverId: string; member: Member }) => void;
   'channel:override_updated': (payload: { channelId: string; roleId: string; override: ChannelOverride }) => void;
   'channel:override_deleted': (payload: { channelId: string; roleId: string }) => void;
+
+  // Audit Logs (F017)
+  'audit:log_entry': (payload: { serverId: string; entry: AuditLogEntryWithActor }) => void;
 
   // Presence & Voice
   'presence:update': (payload: { userId: string; status: PresenceStatus }) => void;

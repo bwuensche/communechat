@@ -11,6 +11,7 @@ import {
   hasPermission,
 } from '../lib/permissions';
 import { publishRoleEvent } from '../lib/pubsub';
+import { createAuditLog, captureRoleChanges } from './audit-service';
 
 // Limits
 const MAX_ROLES_PER_SERVER = 50;
@@ -241,6 +242,18 @@ export async function createRole(
       },
     });
 
+    // Create audit log entry (F017)
+    await createAuditLog(serverId, userId, 'ROLE_CREATE', {
+      targetType: 'role',
+      targetId: newRole.id,
+      changes: captureRoleChanges(null, {
+        name: newRole.name,
+        color: newRole.color,
+        permissions: newRole.permissions,
+        position: newRole.position,
+      }),
+    });
+
     return { ok: true, value: roleToPublic(newRole) };
   } catch (error) {
     console.error('Failed to create role:', error);
@@ -375,6 +388,26 @@ export async function updateRole(
       },
     });
 
+    // Create audit log entry (F017)
+    await createAuditLog(role.serverId, userId, 'ROLE_UPDATE', {
+      targetType: 'role',
+      targetId: role.id,
+      changes: captureRoleChanges(
+        {
+          name: role.name,
+          color: role.color,
+          permissions: role.permissions,
+          position: role.position,
+        },
+        {
+          name: updated.name,
+          color: updated.color,
+          permissions: updated.permissions,
+          position: updated.position,
+        }
+      ),
+    });
+
     return { ok: true, value: roleToPublic(updated) };
   } catch (error) {
     console.error('Failed to update role:', error);
@@ -446,6 +479,21 @@ export async function deleteRole(
       type: 'role:deleted',
       serverId: role.serverId,
       roleId,
+    });
+
+    // Create audit log entry (F017)
+    await createAuditLog(role.serverId, userId, 'ROLE_DELETE', {
+      targetType: 'role',
+      targetId: role.id,
+      changes: captureRoleChanges(
+        {
+          name: role.name,
+          color: role.color,
+          permissions: role.permissions,
+          position: role.position,
+        },
+        null
+      ),
     });
 
     return { ok: true, value: { serverId: role.serverId } };

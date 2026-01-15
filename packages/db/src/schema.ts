@@ -499,3 +499,59 @@ export const dmMessageReactions = pgTable(
 
 export type DMMessageReactionRecord = typeof dmMessageReactions.$inferSelect;
 export type NewDMMessageReaction = typeof dmMessageReactions.$inferInsert;
+
+// =============================================================================
+// F017: Audit Logs
+// =============================================================================
+
+// Type for JSONB changes field (before/after state)
+export interface AuditLogChanges {
+  before?: Record<string, unknown>;
+  after?: Record<string, unknown>;
+}
+
+// Type for JSONB metadata field
+export interface AuditLogMetadata {
+  ip?: string;
+  userAgent?: string;
+  extra?: Record<string, unknown>;
+}
+
+// Audit logs table - tracks administrative actions for moderation review
+export const auditLogs = pgTable(
+  'audit_logs',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    serverId: uuid('server_id')
+      .notNull()
+      .references(() => servers.id, { onDelete: 'cascade' }),
+    actorId: uuid('actor_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'set null' }),
+    actionType: varchar('action_type', { length: 50 }).notNull(),
+    targetType: varchar('target_type', { length: 30 }),
+    targetId: uuid('target_id'),
+    changes: jsonb('changes').$type<AuditLogChanges>(),
+    reason: text('reason'),
+    metadata: jsonb('metadata').$type<AuditLogMetadata>(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    serverCreatedIdx: index('idx_audit_logs_server_created').on(
+      table.serverId,
+      table.createdAt
+    ),
+    actorIdx: index('idx_audit_logs_actor').on(table.actorId),
+    actionIdx: index('idx_audit_logs_action').on(
+      table.serverId,
+      table.actionType
+    ),
+    targetIdx: index('idx_audit_logs_target').on(
+      table.targetType,
+      table.targetId
+    ),
+  })
+);
+
+export type AuditLogRecord = typeof auditLogs.$inferSelect;
+export type NewAuditLog = typeof auditLogs.$inferInsert;

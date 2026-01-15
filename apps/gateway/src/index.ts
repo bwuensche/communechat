@@ -19,8 +19,10 @@ import { searchRoutes } from './routes/search-routes';
 import { threadRoutes } from './routes/thread-routes';
 import { dmRoutes } from './routes/dm-routes';
 import { userRoutes } from './routes/user-routes';
+import { auditRoutes } from './routes/audit-routes';
 import { internalRoutes } from './routes/internal-routes';
 import { cleanupDeletedServers } from './jobs/cleanup-deleted-servers';
+import { cleanupOldAuditLogs } from './services/audit-service';
 import { startIdleDetection } from './jobs/idle-detection';
 import { websocketHandler, upgradeToWebSocket, type WSData } from './ws/websocket-handler';
 import { securityHeaders } from './middleware/security-middleware';
@@ -113,6 +115,9 @@ app.route('/api/v1/dm', dmRoutes);
 // User routes (F013 - for DM discovery)
 app.route('/api/v1/users', userRoutes);
 
+// Audit log routes (F017)
+app.route('/api/v1', auditRoutes);
+
 const port = process.env.PORT || 3000;
 
 console.log(`Gateway starting on port ${port}`);
@@ -130,6 +135,24 @@ cleanupDeletedServers();
 
 // Start idle detection background job (F008)
 startIdleDetection();
+
+// Schedule audit log cleanup job (F017 - runs daily)
+setInterval(
+  async () => {
+    const deleted = await cleanupOldAuditLogs(90);
+    if (deleted > 0) {
+      console.log(`Audit log cleanup: deleted ${deleted} entries older than 90 days`);
+    }
+  },
+  24 * 60 * 60 * 1000 // 24 hours
+);
+
+// Run audit log cleanup once on startup
+cleanupOldAuditLogs(90).then((deleted) => {
+  if (deleted > 0) {
+    console.log(`Initial audit log cleanup: deleted ${deleted} entries`);
+  }
+});
 
 // Export Bun server configuration with WebSocket support
 export default {

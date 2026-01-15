@@ -12,6 +12,54 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-15: Audit Logs (F017) - Complete ✅
+
+**What changed**: Server administrators can now view a comprehensive audit log of all administrative actions taken within their server. Tracks role changes, member moderation, channel modifications, and server settings updates.
+
+**Features**:
+- Track 27 different action types (role create/update/delete, member kick/ban, channel modifications, etc.)
+- VIEW_AUDIT_LOG permission (bit 18) for granular access control
+- 90-day retention with automatic cleanup
+- Cursor-based pagination for efficient queries
+- Real-time WebSocket broadcast of new audit entries
+- Filterable by action type, actor, target type, and target ID
+- Before/after change tracking stored as JSONB
+
+**Backend** ✅:
+- Database: `audit_logs` table with server_id, actor_id, action_type, target_type, target_id, changes (JSONB), reason, metadata, created_at
+- Indexes for efficient queries: (server_id, created_at DESC), (actor_id), (server_id, action_type)
+- REST API: GET /servers/:serverId/audit-logs, GET /audit-logs/:id
+- Service integration with role-service and member-service
+- Daily cleanup job for 90-day retention
+- Redis pub/sub event `audit:log_entry` for real-time sync
+
+**Frontend** ✅:
+- Zustand store with entries, filters, pagination
+- AuditLogPanel component with expandable entries
+- Action type labels and icons
+- Filter controls (action type, actor)
+- Infinite scroll loading
+- Design system compliance
+
+**Files created**:
+- `packages/db/migrations/0006_add_audit_logs.sql`
+- `apps/gateway/src/services/audit-service.ts`
+- `apps/gateway/src/routes/audit-routes.ts`
+- `apps/web/src/stores/audit.ts`
+- `apps/web/src/components/AuditLogPanel/AuditLogPanel.tsx`
+- `apps/web/src/components/AuditLogPanel/AuditLogPanel.module.css`
+
+**Files modified**:
+- `packages/db/src/schema.ts` - Added auditLogs table
+- `packages/types/src/entities/index.ts` - Added VIEW_AUDIT_LOG, AuditActionType, AuditLogEntry types
+- `packages/types/src/events/index.ts` - Added audit:log_entry event
+- `apps/gateway/src/lib/pubsub.ts` - Added publishAuditEvent function
+- `apps/gateway/src/index.ts` - Registered audit routes and cleanup job
+- `apps/gateway/src/services/role-service.ts` - Added audit logging to role operations
+- `apps/gateway/src/services/member-service.ts` - Added audit logging to member operations
+
+---
+
 ### 2026-01-15: Pinned Messages (F016) - Complete ✅
 
 **What changed**: Users with MANAGE_MESSAGES permission can now pin up to 50 messages per channel. Pinned messages appear in a dedicated side panel with visual badges in chat. Includes real-time sync across all clients with elastic animations.

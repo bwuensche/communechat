@@ -203,6 +203,7 @@ export const Permissions = {
   BAN_MEMBERS: 1n << 15n,
   KICK_MEMBERS: 1n << 16n,
   ADD_REACTIONS: 1n << 17n,
+  VIEW_AUDIT_LOG: 1n << 18n,
 } as const;
 
 export type Permission = keyof typeof Permissions;
@@ -380,4 +381,100 @@ export interface StreamChatMessage {
   authorAvatarUrl: string | null;
   content: string;
   createdAt: Date;
+}
+
+// =============================================================================
+// F017: Audit Logs
+// =============================================================================
+
+// Audit action types - all administrative actions that are logged
+export type AuditActionType =
+  // Server actions
+  | 'SERVER_UPDATE'
+  | 'SERVER_DELETE'
+  // Role actions
+  | 'ROLE_CREATE'
+  | 'ROLE_UPDATE'
+  | 'ROLE_DELETE'
+  | 'ROLES_REORDER'
+  // Member actions
+  | 'MEMBER_JOIN'
+  | 'MEMBER_LEAVE'
+  | 'MEMBER_KICK'
+  | 'MEMBER_BAN'
+  | 'MEMBER_UNBAN'
+  | 'MEMBER_ROLES_UPDATE'
+  | 'MEMBER_NICKNAME_UPDATE'
+  // Channel actions
+  | 'CHANNEL_CREATE'
+  | 'CHANNEL_UPDATE'
+  | 'CHANNEL_DELETE'
+  // Category actions
+  | 'CATEGORY_CREATE'
+  | 'CATEGORY_UPDATE'
+  | 'CATEGORY_DELETE'
+  // Message moderation actions
+  | 'MESSAGE_DELETE_MOD'
+  | 'MESSAGES_BULK_DELETE'
+  | 'MESSAGE_PIN'
+  | 'MESSAGE_UNPIN'
+  // Invite actions
+  | 'INVITE_CREATE'
+  | 'INVITE_DELETE'
+  // Permission override actions
+  | 'PERMISSION_OVERRIDE_CREATE'
+  | 'PERMISSION_OVERRIDE_UPDATE'
+  | 'PERMISSION_OVERRIDE_DELETE';
+
+// Target types for audit log entries
+export type AuditTargetType =
+  | 'server'
+  | 'role'
+  | 'member'
+  | 'channel'
+  | 'category'
+  | 'message'
+  | 'invite'
+  | 'permission_override';
+
+// Before/after state for changes
+export interface AuditLogChanges {
+  before?: Record<string, unknown>;
+  after?: Record<string, unknown>;
+}
+
+// Additional metadata for audit entries
+export interface AuditLogMetadata {
+  ip?: string;
+  userAgent?: string;
+  extra?: Record<string, unknown>;
+}
+
+// Core audit log entry
+export interface AuditLogEntry {
+  id: string;
+  serverId: string;
+  actorId: string;
+  actionType: AuditActionType;
+  targetType: AuditTargetType | null;
+  targetId: string | null;
+  changes: AuditLogChanges | null;
+  reason: string | null;
+  metadata: AuditLogMetadata | null;
+  createdAt: Date;
+}
+
+// Audit log entry with actor details (for display)
+export interface AuditLogEntryWithActor extends AuditLogEntry {
+  actor: {
+    id: string;
+    username: string;
+    displayName: string | null;
+    avatarUrl: string | null;
+  };
+  target?: {
+    id: string;
+    name?: string; // For roles, channels, categories
+    username?: string; // For members
+  };
 }

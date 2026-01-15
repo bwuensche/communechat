@@ -13,6 +13,7 @@ import type {
   StreamViewer,
   StreamChatMessage,
   StreamQuality,
+  AuditLogEntryWithActor,
 } from '../entities';
 
 // Client → Server events
@@ -98,6 +99,8 @@ export interface ServerToClientEvents {
   'stream:viewer_joined': StreamViewerJoinedEvent;
   'stream:viewer_left': StreamViewerLeftEvent;
   'stream:chat': StreamChatEvent;
+  // Audit log events (F017)
+  'audit:log_entry': AuditLogEvent;
 }
 
 export interface MessageNewEvent extends Message {
@@ -395,3 +398,21 @@ export type RedisStreamEvent =
   | { type: 'stream:viewer_joined'; serverId: string; channelId: string; viewer: StreamViewer; viewerCount: number }
   | { type: 'stream:viewer_left'; serverId: string; channelId: string; userId: string; viewerCount: number }
   | { type: 'stream:chat'; serverId: string; channelId: string; message: StreamChatMessage };
+
+// =============================================================================
+// F017: Audit Log Events
+// =============================================================================
+
+// Server → Client audit log event
+export interface AuditLogEvent {
+  type: 'audit:log_entry';
+  serverId: string;
+  entry: AuditLogEntryWithActor;
+}
+
+// Redis pub/sub events for audit logs
+export type RedisAuditEvent = {
+  type: 'audit:log_entry';
+  serverId: string;
+  entry: AuditLogEntryWithActor;
+};

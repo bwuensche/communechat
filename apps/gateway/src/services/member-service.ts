@@ -10,6 +10,7 @@ import {
   getHighestRolePosition,
 } from '../lib/permissions';
 import { publishRoleEvent } from '../lib/pubsub';
+import { createAuditLog, captureMemberChanges } from './audit-service';
 
 // Error types
 export type MemberErrorCode =
@@ -378,6 +379,17 @@ export async function updateMemberRoles(
           joinedAt: result.value.joinedAt,
         },
       });
+
+      // Create audit log entry (F017)
+      // Note: We use validRoleIds as the new roles since they were just assigned
+      await createAuditLog(serverId, actorUserId, 'MEMBER_ROLES_UPDATE', {
+        targetType: 'member',
+        targetId: targetUserId,
+        changes: captureMemberChanges(
+          { roleIds: [], nickname: result.value.nickname }, // Old roles were cleared
+          { roleIds: validRoleIds, nickname: result.value.nickname }
+        ),
+      });
     }
 
     return result;
@@ -420,6 +432,13 @@ export async function updateMemberNickname(
   }
 
   try {
+    // Get old nickname before update
+    const oldMember = await db.query.members.findFirst({
+      where: and(eq(members.serverId, serverId), eq(members.userId, targetUserId)),
+    });
+
+    const oldNickname = oldMember?.nickname ?? null;
+
     // Update nickname
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const [updated]: any[] = await db
@@ -433,6 +452,19 @@ export async function updateMemberNickname(
         ok: false,
         error: { code: 'MEMBER_NOT_FOUND', message: 'Member not found' },
       };
+    }
+
+    // Create audit log entry (F017) - only if nickname actually changed
+    const newNickname = nickname?.trim() || null;
+    if (oldNickname !== newNickname) {
+      await createAuditLog(serverId, actorUserId, 'MEMBER_NICKNAME_UPDATE', {
+        targetType: 'member',
+        targetId: targetUserId,
+        changes: captureMemberChanges(
+          { roleIds: [], nickname: oldNickname },
+          { roleIds: [], nickname: newNickname }
+        ),
+      });
     }
 
     // Return updated member

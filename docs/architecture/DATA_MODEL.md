@@ -328,6 +328,27 @@ CREATE INDEX idx_dm_reactions_message ON dm_message_reactions(message_id);
 CREATE INDEX idx_dm_reactions_message_emoji ON dm_message_reactions(message_id, emoji);
 ```
 
+### audit_logs (F017)
+
+```sql
+CREATE TABLE audit_logs (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  server_id   UUID NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
+  actor_id    UUID NOT NULL REFERENCES users(id) ON DELETE SET NULL,
+  action_type VARCHAR(50) NOT NULL,
+  target_type VARCHAR(30),
+  target_id   UUID,
+  changes     JSONB,           -- { before?: {...}, after?: {...} }
+  reason      TEXT,            -- Optional reason for action
+  metadata    JSONB,           -- Additional context
+  created_at  TIMESTAMP DEFAULT NOW() NOT NULL
+);
+
+CREATE INDEX idx_audit_logs_server_created ON audit_logs(server_id, created_at DESC);
+CREATE INDEX idx_audit_logs_actor ON audit_logs(actor_id);
+CREATE INDEX idx_audit_logs_action ON audit_logs(server_id, action_type);
+```
+
 ### files table extension (F013)
 
 ```sql
@@ -425,6 +446,9 @@ const Permissions = {
 
   // Reactions (F012)
   ADD_REACTIONS:        1n << 17n,
+
+  // Audit (F017)
+  VIEW_AUDIT_LOG:       1n << 18n,
 } as const;
 
 // Default @everyone role
