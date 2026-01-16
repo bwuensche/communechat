@@ -20,8 +20,8 @@
   align-items: center;
   justify-content: space-between;
   padding: var(--space-3) var(--space-4);
-  background-color: var(--color-bg-secondary);
-  border-bottom: 1px solid var(--color-border);
+  background-color: var(--color-bg-elevated);
+  border-bottom: 1px solid var(--color-border-default);
 }
 
 .streamInfo {
@@ -137,6 +137,6 @@
   width: 320px;
   display: flex;
   flex-direction: column;
-  background-color: var(--color-bg-secondary);
-  border-left: 1px solid var(--color-border);
+  background-color: var(--color-bg-elevated);
+  border-left: 1px solid var(--color-border-default);
 }

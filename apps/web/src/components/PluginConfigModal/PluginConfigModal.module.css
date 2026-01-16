@@ -113,7 +113,7 @@
 
 .closeButton:hover {
   color: var(--color-text-primary);
-  background: var(--color-bg-hover);
+  background: var(--color-interactive-hover);
 }
 
 .form {
@@ -199,7 +199,7 @@
 }
 
 .toggle:hover {
-  border-color: var(--color-border-hover);
+  border-color: var(--color-border-strong);
 }
 
 .toggle.enabled {

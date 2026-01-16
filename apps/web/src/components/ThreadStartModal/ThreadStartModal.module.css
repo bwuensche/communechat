@@ -110,7 +110,7 @@
 }
 
 .cancelButton:hover {
-  background: var(--color-bg-hover);
+  background: var(--color-interactive-hover);
   color: var(--color-text-primary);
 }
 

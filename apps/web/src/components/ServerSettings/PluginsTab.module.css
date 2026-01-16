@@ -82,7 +82,7 @@
 }
 
 .pluginItem:hover {
-  background: var(--color-bg-hover);
+  background: var(--color-interactive-hover);
   border-color: var(--color-border-default);
 }
 
@@ -163,7 +163,7 @@
 }
 
 .toggle:hover {
-  border-color: var(--color-border-hover);
+  border-color: var(--color-border-strong);
 }
 
 .toggle.enabled {
@@ -200,7 +200,7 @@
 
 .actionButton:hover {
   color: var(--color-text-primary);
-  background: var(--color-bg-hover);
+  background: var(--color-interactive-hover);
 }
 
 .actionButton.danger:hover {

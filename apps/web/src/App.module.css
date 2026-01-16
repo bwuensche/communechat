@@ -105,7 +105,7 @@
   width: 240px;
   display: flex;
   flex-direction: column;
-  background-color: var(--color-bg-secondary);
+  background-color: var(--color-bg-elevated);
   border-right: 1px solid var(--color-border-subtle);
 }
 
@@ -187,7 +187,7 @@
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border-default);
   background: var(--color-bg-surface);
 }
 
@@ -208,7 +208,7 @@
   font-family: var(--font-body);
   font-size: var(--text-sm);
   color: var(--color-text-muted);
-  border-left: 1px solid var(--color-border);
+  border-left: 1px solid var(--color-border-default);
   padding-left: var(--space-3);
   margin-left: var(--space-2);
 }

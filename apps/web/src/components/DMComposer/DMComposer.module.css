@@ -117,12 +117,12 @@
 }
 
 .emojiButton:hover:not(:disabled) {
-  background: var(--color-bg-hover);
+  background: var(--color-interactive-hover);
   color: var(--color-text-primary);
 }
 
 .emojiButton:active:not(:disabled) {
-  background: var(--color-bg-active);
+  background: var(--color-interactive-active);
 }
 
 .emojiButton:disabled {

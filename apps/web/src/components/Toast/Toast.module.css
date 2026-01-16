@@ -226,7 +226,7 @@
   height: 100%;
   width: 100%;
   transform-origin: left;
-  animation: toastProgress var(--toast-duration, 5000ms) linear forwards;
+  animation: toastProgress var(--_toast-duration, 5000ms) linear forwards;
 }
 
 .progressSuccess {

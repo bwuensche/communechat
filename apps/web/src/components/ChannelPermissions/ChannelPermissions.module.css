@@ -51,11 +51,11 @@
 }
 
 .roleItem:hover {
-  background: var(--color-bg-hover);
+  background: var(--color-interactive-hover);
 }
 
 .roleItem.selected {
-  background: var(--color-bg-active);
+  background: var(--color-interactive-active);
   border-color: var(--color-primary-500);
 }
 
@@ -145,7 +145,7 @@
 }
 
 .resetButton:hover:not(:disabled) {
-  background: var(--color-bg-hover);
+  background: var(--color-interactive-hover);
   color: var(--color-text-primary);
 }
 

@@ -4,8 +4,8 @@
   display: flex;
   gap: var(--space-2);
   padding: var(--space-2);
-  background-color: var(--color-bg-secondary);
-  border-top: 1px solid var(--color-border);
+  background-color: var(--color-bg-elevated);
+  border-top: 1px solid var(--color-border-default);
 }
 
 .button {
@@ -25,7 +25,7 @@
 }
 
 .button:hover {
-  background-color: var(--color-bg-hover);
+  background-color: var(--color-interactive-hover);
   color: var(--color-text-primary);
 }
 

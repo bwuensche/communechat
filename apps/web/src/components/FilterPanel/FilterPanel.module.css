@@ -225,7 +225,7 @@
 }
 
 .select:hover {
-  border-color: var(--color-border-prominent);
+  border-color: var(--color-border-strong);
 }
 
 .select:focus {
@@ -325,7 +325,7 @@
 }
 
 .dateInput:hover {
-  border-color: var(--color-border-prominent);
+  border-color: var(--color-border-strong);
 }
 
 .dateInput:focus-within {
@@ -438,7 +438,7 @@
 }
 
 .searchInput:hover {
-  border-color: var(--color-border-prominent);
+  border-color: var(--color-border-strong);
 }
 
 .searchInput:focus-within {

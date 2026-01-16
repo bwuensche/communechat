@@ -48,7 +48,7 @@
 }
 
 .themeOption:hover {
-  background-color: var(--color-bg-hover);
+  background-color: var(--color-interactive-hover);
 }
 
 .themeOptionActive {
@@ -150,7 +150,7 @@
 }
 
 .toggleRow:hover {
-  background-color: var(--color-bg-hover);
+  background-color: var(--color-interactive-hover);
 }
 
 .toggleInfo {
@@ -202,7 +202,7 @@
 }
 
 .displayOption:hover {
-  background-color: var(--color-bg-hover);
+  background-color: var(--color-interactive-hover);
 }
 
 .displayOptionActive {
@@ -310,7 +310,7 @@
 }
 
 .fontSizeOption:hover {
-  background-color: var(--color-bg-hover);
+  background-color: var(--color-interactive-hover);
 }
 
 .fontSizeOptionActive {

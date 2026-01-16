@@ -59,6 +59,11 @@ const ruleFunction: stylelint.Rule = (primary, secondaryOptions, context) => {
       while ((match = varPattern.exec(decl.value)) !== null) {
         const tokenName = match[1]; // Extract --token-name
 
+        // Skip local/component-specific variables (--_ prefix convention)
+        if (tokenName.startsWith('--_')) {
+          continue;
+        }
+
         // Check if token is defined in Design System
         if (!validTokens.has(tokenName)) {
           const suggestions = findSimilarTokens(tokenName, validTokens);

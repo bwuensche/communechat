@@ -47,11 +47,11 @@
 
 .option:hover,
 .option.selected {
-  background: var(--color-bg-hover);
+  background: var(--color-interactive-hover);
 }
 
 .option:active {
-  background: var(--color-bg-active);
+  background: var(--color-interactive-active);
 }
 
 .emoji {

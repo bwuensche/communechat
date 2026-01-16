@@ -2,8 +2,8 @@
 
 .container {
   position: relative;
-  background-color: var(--color-bg-secondary);
-  border-top: 1px solid var(--color-border);
+  background-color: var(--color-bg-elevated);
+  border-top: 1px solid var(--color-border-default);
 }
 
 .error {

@@ -42,7 +42,7 @@
 }
 
 .closeButton:hover {
-  background-color: var(--color-bg-hover);
+  background-color: var(--color-interactive-hover);
   color: var(--color-text-primary);
 }
 

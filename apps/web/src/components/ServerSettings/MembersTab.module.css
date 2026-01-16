@@ -48,11 +48,11 @@
 
 .error {
   padding: var(--space-3) var(--space-4);
-  background: var(--color-error-bg);
+  background: var(--color-error-100);
   border-radius: var(--radius-default);
   font-family: var(--font-body);
   font-size: var(--text-sm);
-  color: var(--color-error-text);
+  color: var(--color-status-error);
 }
 
 .content {
@@ -92,12 +92,12 @@
 }
 
 .memberItem:hover {
-  background: var(--color-bg-hover);
+  background: var(--color-interactive-hover);
 }
 
 .memberItem.selected {
   border-color: var(--color-primary-500);
-  background: var(--color-bg-hover);
+  background: var(--color-interactive-hover);
 }
 
 /* Avatar wrapper for presence indicator positioning (F008) */
@@ -174,7 +174,7 @@
 .moreRoles {
   font-family: var(--font-body);
   font-size: var(--text-xs);
-  color: var(--color-text-tertiary);
+  color: var(--color-text-muted);
   margin-left: var(--space-1);
 }
 
@@ -215,7 +215,7 @@
 }
 
 .roleCheckbox:hover {
-  background: var(--color-bg-hover);
+  background: var(--color-interactive-hover);
 }
 
 .roleCheckbox input {
@@ -258,7 +258,7 @@
 }
 
 .cancelButton:hover {
-  background: var(--color-bg-hover);
+  background: var(--color-interactive-hover);
 }
 
 .saveButton {

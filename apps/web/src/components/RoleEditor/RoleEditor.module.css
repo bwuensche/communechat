@@ -76,7 +76,7 @@
 
 .hint {
   font-size: var(--text-xs);
-  color: var(--color-text-tertiary);
+  color: var(--color-text-muted);
 }
 
 .colorSection {
@@ -149,11 +149,11 @@
 
 .error {
   padding: var(--space-3) var(--space-4);
-  background: var(--color-error-bg);
+  background: var(--color-error-100);
   border-radius: var(--radius-default);
   font-family: var(--font-body);
   font-size: var(--text-sm);
-  color: var(--color-error-text);
+  color: var(--color-status-error);
   margin-top: var(--space-4);
 }
 
@@ -168,16 +168,16 @@
   font-family: var(--font-body);
   font-size: var(--text-sm);
   font-weight: var(--font-medium);
-  color: var(--color-error-text);
+  color: var(--color-status-error);
   background: transparent;
-  border: 1px solid var(--color-error-text);
+  border: 1px solid var(--color-status-error);
   border-radius: var(--radius-default);
   cursor: pointer;
   transition: background var(--duration-fast) var(--ease-smooth);
 }
 
 .deleteButton:hover {
-  background: var(--color-error-bg);
+  background: var(--color-error-100);
 }
 
 .actions {
@@ -203,7 +203,7 @@
 }
 
 .cancelButton:hover {
-  background: var(--color-bg-hover);
+  background: var(--color-interactive-hover);
 }
 
 .saveButton {
@@ -253,7 +253,7 @@
   font-size: var(--text-sm);
   font-weight: var(--font-medium);
   color: var(--color-text-inverse);
-  background: var(--color-error-text);
+  background: var(--color-status-error);
   border: none;
   border-radius: var(--radius-default);
   cursor: pointer;

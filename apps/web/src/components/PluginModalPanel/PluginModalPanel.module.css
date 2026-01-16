@@ -9,7 +9,7 @@
   align-items: center;
   justify-content: center;
   padding: var(--space-4);
-  background: var(--color-overlay);
+  background: var(--color-overlay-default);
   backdrop-filter: blur(4px);
   animation: fadeIn var(--duration-fast) var(--ease-smooth);
 }
@@ -29,7 +29,7 @@
   width: 100%;
   max-width: 560px;
   max-height: calc(100vh - var(--space-8));
-  background: var(--color-bg-secondary);
+  background: var(--color-bg-elevated);
   border: 1px solid var(--color-border-default);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-xl);
@@ -72,7 +72,7 @@
 .title {
   font-family: var(--font-display);
   font-size: var(--text-lg);
-  font-weight: var(--font-weight-semibold);
+  font-weight: var(--font-semibold);
   color: var(--color-text-primary);
   margin: 0;
   overflow: hidden;
@@ -104,7 +104,7 @@
 
 .iconButton:hover:not(:disabled) {
   color: var(--color-text-primary);
-  background: var(--color-bg-hover);
+  background: var(--color-interactive-hover);
 }
 
 .iconButton:disabled {
@@ -174,7 +174,7 @@
   padding: var(--space-2) var(--space-4);
   font-family: var(--font-body);
   font-size: var(--text-sm);
-  font-weight: var(--font-weight-medium);
+  font-weight: var(--font-medium);
   color: var(--color-text-primary);
   background: var(--color-bg-tertiary);
   border: 1px solid var(--color-border-default);
@@ -184,7 +184,7 @@
 }
 
 .closeButton:hover {
-  background: var(--color-bg-hover);
+  background: var(--color-interactive-hover);
 }
 
 .closeButton:focus-visible {
@@ -207,7 +207,7 @@
 .htmlContent h5,
 .htmlContent h6 {
   font-family: var(--font-display);
-  font-weight: var(--font-weight-semibold);
+  font-weight: var(--font-semibold);
   color: var(--color-text-primary);
   margin-top: var(--space-4);
   margin-bottom: var(--space-2);
@@ -254,7 +254,7 @@
   padding: var(--space-1) var(--space-2);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
-  background: var(--color-bg-code);
+  background: var(--color-bg-tertiary);
   border-radius: var(--radius-sm);
 }
 
@@ -263,7 +263,7 @@
   margin-bottom: var(--space-3);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
-  background: var(--color-bg-code);
+  background: var(--color-bg-tertiary);
   border-radius: var(--radius-default);
   overflow-x: auto;
 }
@@ -301,7 +301,7 @@
 }
 
 .htmlContent th {
-  font-weight: var(--font-weight-semibold);
+  font-weight: var(--font-semibold);
   background: var(--color-bg-subtle);
 }
 

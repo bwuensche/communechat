@@ -123,7 +123,7 @@ export const ToastItem = memo(function ToastItem({ toast, onDismiss }: ToastItem
       aria-live={toast.type === 'error' ? 'assertive' : 'polite'}
       style={
         toast.duration && toast.duration > 0
-          ? ({ '--toast-duration': `${toast.duration}ms` } as React.CSSProperties)
+          ? ({ '--_toast-duration': `${toast.duration}ms` } as React.CSSProperties)
           : undefined
       }
     >

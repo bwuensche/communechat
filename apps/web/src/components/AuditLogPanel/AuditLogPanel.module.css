@@ -48,7 +48,7 @@
 }
 
 .closeButton:hover {
-  background: var(--color-bg-hover);
+  background: var(--color-interactive-hover);
   color: var(--color-text-primary);
 }
 
@@ -79,7 +79,7 @@
 .filterSelect:focus {
   outline: none;
   border-color: var(--color-primary-500);
-  box-shadow: 0 0 0 2px var(--color-primary-500-alpha-20);
+  box-shadow: 0 0 0 2px rgba(var(--color-primary-500-rgb), 0.2);
 }
 
 /* Content container */
@@ -328,7 +328,7 @@
 }
 
 .loadMoreButton:hover:not(:disabled) {
-  background: var(--color-bg-hover);
+  background: var(--color-interactive-hover);
   color: var(--color-text-primary);
 }
 
