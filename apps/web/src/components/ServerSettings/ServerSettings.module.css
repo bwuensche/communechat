@@ -216,10 +216,10 @@
 .error {
   font-family: var(--font-body);
   font-size: var(--text-sm);
-  color: var(--color-danger-400);
+  color: var(--color-error-400);
   margin: 0 0 var(--space-4);
   padding: var(--space-3);
-  background-color: var(--color-danger-900);
+  background-color: var(--color-error-900);
   border-radius: var(--radius-default);
 }
 
@@ -234,7 +234,7 @@
   font-family: var(--font-body);
   font-size: var(--text-sm);
   font-weight: var(--font-semibold);
-  color: var(--color-danger-400);
+  color: var(--color-error-400);
   margin: 0 0 var(--space-3);
 }
 
@@ -243,9 +243,9 @@
   font-family: var(--font-body);
   font-size: var(--text-sm);
   font-weight: var(--font-medium);
-  color: var(--color-danger-400);
+  color: var(--color-error-400);
   background-color: transparent;
-  border: 1px solid var(--color-danger-400);
+  border: 1px solid var(--color-error-400);
   border-radius: var(--radius-default);
   padding: var(--space-2) var(--space-4);
   cursor: pointer;
@@ -254,9 +254,9 @@
 
 .deleteButton:hover,
 .leaveButton:hover {
-  background-color: var(--color-danger-500);
-  color: var(--color-text-inverse);
-  border-color: var(--color-danger-500);
+  background-color: var(--color-error-500);
+  color: var(--color-neutral-50);
+  border-color: var(--color-error-500);
 }
 
 .confirmSection {
@@ -282,8 +282,8 @@
   font-family: var(--font-body);
   font-size: var(--text-sm);
   font-weight: var(--font-medium);
-  color: var(--color-text-inverse);
-  background-color: var(--color-danger-500);
+  color: var(--color-neutral-50);
+  background-color: var(--color-error-500);
   border: none;
   border-radius: var(--radius-default);
   padding: var(--space-3) var(--space-6);
@@ -293,7 +293,7 @@
 
 .deleteConfirmButton:hover:not(:disabled),
 .leaveConfirmButton:hover:not(:disabled) {
-  background-color: var(--color-danger-600);
+  background-color: var(--color-error-600);
 }
 
 .deleteConfirmButton:disabled,
