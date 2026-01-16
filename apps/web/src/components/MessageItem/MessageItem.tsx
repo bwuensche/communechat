@@ -1,6 +1,6 @@
 // Single message display component (F004c, F009, F011, F012, F015)
 
-import { useState } from 'react';
+import { useState, useRef, useCallback } from 'react';
 import type { Message } from '../../stores/messages';
 import { useMessagesStore } from '../../stores/messages';
 import { useThreadsStore } from '../../stores/threads';
@@ -8,6 +8,7 @@ import { parseMarkdown } from '../../lib/markdown';
 import { AttachmentPreview } from '../AttachmentPreview/AttachmentPreview';
 import { LinkPreviews } from '../LinkPreviewCard';
 import { ReactionBar } from '../ReactionBar/ReactionBar';
+import { EmojiPicker } from '../EmojiPicker/EmojiPicker';
 import { ThreadIndicator } from '../ThreadIndicator';
 import { ConfirmationModal } from '../ConfirmationModal';
 import { ThreadStartModal } from '../ThreadStartModal';
@@ -29,6 +30,8 @@ export function MessageItem({ message, isOwn, isEditing, canManageMessages }: Me
   const [editContent, setEditContent] = useState(message.content);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showThreadModal, setShowThreadModal] = useState(false);
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const emojiButtonRef = useRef<HTMLButtonElement>(null);
 
   // Format timestamp
   const createdAt = new Date(message.createdAt);
@@ -95,6 +98,23 @@ export function MessageItem({ message, isOwn, isEditing, canManageMessages }: Me
       openThread(threadSummary.id);
     }
   };
+
+  // Emoji picker handlers
+  const handleToggleEmojiPicker = useCallback(() => {
+    setShowEmojiPicker((prev) => !prev);
+  }, []);
+
+  const handleEmojiSelect = useCallback(
+    (emoji: string) => {
+      addReaction(message.id, message.channelId, emoji);
+      setShowEmojiPicker(false);
+    },
+    [message.id, message.channelId, addReaction]
+  );
+
+  const handleCloseEmojiPicker = useCallback(() => {
+    setShowEmojiPicker(false);
+  }, []);
 
   return (
     <div
@@ -214,6 +234,36 @@ export function MessageItem({ message, isOwn, isEditing, canManageMessages }: Me
                 {emoji}
               </button>
             ))}
+            {/* Add reaction button with full emoji picker */}
+            <div className={styles.emojiPickerContainer}>
+              <button
+                ref={emojiButtonRef}
+                type="button"
+                className={styles.quickReactButton}
+                onClick={handleToggleEmojiPicker}
+                title="Add reaction"
+              >
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <circle cx="12" cy="12" r="10" />
+                  <line x1="12" y1="8" x2="12" y2="16" />
+                  <line x1="8" y1="12" x2="16" y2="12" />
+                </svg>
+              </button>
+              {showEmojiPicker && (
+                <div className={styles.emojiPickerPopover}>
+                  <EmojiPicker onSelect={handleEmojiSelect} onClose={handleCloseEmojiPicker} />
+                </div>
+              )}
+            </div>
           </div>
 
           <div className={styles.actionButtons}>

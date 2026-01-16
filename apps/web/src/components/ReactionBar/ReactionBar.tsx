@@ -3,7 +3,6 @@
 
 import { useState, useCallback, useEffect, useRef } from 'react';
 import type { ReactionSummary } from '../../stores/messages';
-import { EmojiPicker } from '../EmojiPicker/EmojiPicker';
 import { ReactionTooltip } from '../ReactionTooltip';
 import styles from './ReactionBar.module.css';
 
@@ -59,13 +58,10 @@ export function ReactionBar({
   onAddReaction,
   onRemoveReaction,
 }: ReactionBarProps) {
-  const [showPicker, setShowPicker] = useState(false);
-  const [pickerPosition, setPickerPosition] = useState<'above' | 'below'>('above');
   const [freshReactions, setFreshReactions] = useState<Set<string>>(new Set());
   const [hoveredReaction, setHoveredReaction] = useState<string | null>(null);
   const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const prevReactionsRef = useRef<string[]>([]);
-  const addContainerRef = useRef<HTMLDivElement>(null);
 
   // Track fresh (newly added) reactions for pulse animation
   useEffect(() => {
@@ -96,30 +92,6 @@ export function ReactionBar({
     },
     [messageId, channelId, onAddReaction, onRemoveReaction]
   );
-
-  const handleEmojiSelect = useCallback(
-    (emoji: string) => {
-      onAddReaction(messageId, channelId, emoji);
-      setShowPicker(false);
-    },
-    [messageId, channelId, onAddReaction]
-  );
-
-  const handleAddClick = useCallback(() => {
-    if (!showPicker && addContainerRef.current) {
-      // Calculate if there's enough space above for the picker (approx 450px height)
-      const rect = addContainerRef.current.getBoundingClientRect();
-      const spaceAbove = rect.top;
-      const pickerHeight = 450;
-
-      setPickerPosition(spaceAbove < pickerHeight ? 'below' : 'above');
-    }
-    setShowPicker((prev) => !prev);
-  }, [showPicker]);
-
-  const handleClosePicker = useCallback(() => {
-    setShowPicker(false);
-  }, []);
 
   // Build class names for reaction badge
   const getReactionClasses = (reaction: ReactionSummary): string => {
@@ -156,6 +128,11 @@ export function ReactionBar({
     };
   }, []);
 
+  // Don't render if there are no reactions
+  if (reactions.length === 0) {
+    return null;
+  }
+
   return (
     <div className={styles.reactionBar}>
       {reactions.map((reaction) => (
@@ -186,36 +163,6 @@ export function ReactionBar({
           )}
         </div>
       ))}
-
-      <div className={styles.addContainer} ref={addContainerRef}>
-        <button
-          type="button"
-          className={styles.addButton}
-          onClick={handleAddClick}
-          title="Add reaction"
-        >
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <circle cx="12" cy="12" r="10" />
-            <line x1="12" y1="8" x2="12" y2="16" />
-            <line x1="8" y1="12" x2="16" y2="12" />
-          </svg>
-        </button>
-
-        {showPicker && (
-          <div className={`${styles.emojiPickerPopover} ${pickerPosition === 'below' ? styles.popoverBelow : ''}`}>
-            <EmojiPicker onSelect={handleEmojiSelect} onClose={handleClosePicker} />
-          </div>
-        )}
-      </div>
     </div>
   );
 }
