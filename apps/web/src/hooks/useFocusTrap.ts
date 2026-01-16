@@ -61,6 +61,8 @@ export function useFocusTrap<T extends HTMLElement = HTMLDivElement>({
       const firstElement = focusableElements[0];
       const lastElement = focusableElements[focusableElements.length - 1];
 
+      if (!firstElement || !lastElement) return;
+
       // Shift+Tab on first element -> focus last
       if (e.shiftKey && document.activeElement === firstElement) {
         e.preventDefault();
@@ -88,8 +90,9 @@ export function useFocusTrap<T extends HTMLElement = HTMLDivElement>({
       // Use requestAnimationFrame to ensure the modal is rendered
       requestAnimationFrame(() => {
         const focusableElements = getFocusableElements();
-        if (focusableElements.length > 0) {
-          focusableElements[0].focus();
+        const firstFocusable = focusableElements[0];
+        if (firstFocusable) {
+          firstFocusable.focus();
         } else if (containerRef.current) {
           // If no focusable elements, focus the container itself
           containerRef.current.setAttribute('tabindex', '-1');

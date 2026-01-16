@@ -467,7 +467,6 @@ const SHORTCODE_ALIASES: Record<string, string> = {
   info: 'ℹ️',
   question: '❓',
   exclamation: '❗',
-  eyes: '👀',
   look: '👀',
   see: '👀',
   zzz: '😴',
@@ -677,11 +676,14 @@ export function extractShortcodes(text: string): Array<{ shortcode: string; star
     if (match.index > 0 && text[match.index - 1] === '\\') {
       continue;
     }
-    matches.push({
-      shortcode: match[1],
-      start: match.index,
-      end: match.index + match[0].length,
-    });
+    const shortcode = match[1];
+    if (shortcode) {
+      matches.push({
+        shortcode,
+        start: match.index,
+        end: match.index + match[0].length,
+      });
+    }
   }
 
   return matches;

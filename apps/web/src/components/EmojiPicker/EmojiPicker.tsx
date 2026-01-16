@@ -118,12 +118,14 @@ export function EmojiPicker({ onSelect, onClose }: EmojiPickerProps) {
           event.preventDefault();
           setFocusedIndex((prev) => Math.max(prev - cols, 0));
           break;
-        case 'Enter':
-          if (focusedIndex >= 0 && focusedIndex < emojiCount) {
+        case 'Enter': {
+          const selectedEmoji = displayedEmojis[focusedIndex];
+          if (focusedIndex >= 0 && selectedEmoji) {
             event.preventDefault();
-            handleEmojiSelect(displayedEmojis[focusedIndex].emoji);
+            handleEmojiSelect(selectedEmoji.emoji);
           }
           break;
+        }
       }
     };
 

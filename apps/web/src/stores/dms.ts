@@ -373,32 +373,33 @@ export const useDMStore = create<DMState>((set, get) => ({
       const conversationMessages = [...(messages.get(conversationId) || [])];
 
       const idx = conversationMessages.findIndex((m) => m.id === messageId);
-      if (idx !== -1) {
-        const message = conversationMessages[idx];
-        const reactions = [...(message.reactions || [])];
+      const message = conversationMessages[idx];
+      if (idx === -1 || !message) return state;
 
-        const reactionIdx = reactions.findIndex((r) => r.emoji === emoji);
-        if (reactionIdx !== -1) {
-          if (!reactions[reactionIdx].hasReacted) {
-            reactions[reactionIdx] = {
-              ...reactions[reactionIdx],
-              count: reactions[reactionIdx].count + 1,
-              userIds: [...reactions[reactionIdx].userIds, user.id],
-              hasReacted: true,
-            };
-          }
-        } else {
-          reactions.push({
-            emoji,
-            count: 1,
-            userIds: [user.id],
+      const reactions = [...(message.reactions || [])] as ReactionSummary[];
+
+      const reactionIdx = reactions.findIndex((r) => r.emoji === emoji);
+      const existingReaction = reactions[reactionIdx];
+      if (existingReaction) {
+        if (!existingReaction.hasReacted) {
+          reactions[reactionIdx] = {
+            ...existingReaction,
+            count: existingReaction.count + 1,
+            userIds: [...existingReaction.userIds, user.id],
             hasReacted: true,
-          });
+          };
         }
-
-        conversationMessages[idx] = { ...message, reactions };
-        messages.set(conversationId, conversationMessages);
+      } else {
+        reactions.push({
+          emoji,
+          count: 1,
+          userIds: [user.id],
+          hasReacted: true,
+        });
       }
+
+      conversationMessages[idx] = { ...message, reactions } as DMMessageOptimistic;
+      messages.set(conversationId, conversationMessages);
 
       return { messages };
     });
@@ -422,28 +423,28 @@ export const useDMStore = create<DMState>((set, get) => ({
       const conversationMessages = [...(messages.get(conversationId) || [])];
 
       const idx = conversationMessages.findIndex((m) => m.id === messageId);
-      if (idx !== -1) {
-        const message = conversationMessages[idx];
-        const reactions = [...(message.reactions || [])];
+      const message = conversationMessages[idx];
+      if (idx === -1 || !message) return state;
 
-        const reactionIdx = reactions.findIndex((r) => r.emoji === emoji);
-        if (reactionIdx !== -1 && reactions[reactionIdx].hasReacted) {
-          const reaction = reactions[reactionIdx];
-          if (reaction.count === 1) {
-            reactions.splice(reactionIdx, 1);
-          } else {
-            reactions[reactionIdx] = {
-              ...reaction,
-              count: reaction.count - 1,
-              userIds: reaction.userIds.filter((id) => id !== user.id),
-              hasReacted: false,
-            };
-          }
+      const reactions = [...(message.reactions || [])] as ReactionSummary[];
+
+      const reactionIdx = reactions.findIndex((r) => r.emoji === emoji);
+      const reaction = reactions[reactionIdx];
+      if (reaction && reaction.hasReacted) {
+        if (reaction.count === 1) {
+          reactions.splice(reactionIdx, 1);
+        } else {
+          reactions[reactionIdx] = {
+            ...reaction,
+            count: reaction.count - 1,
+            userIds: reaction.userIds.filter((id) => id !== user.id),
+            hasReacted: false,
+          };
         }
-
-        conversationMessages[idx] = { ...message, reactions };
-        messages.set(conversationId, conversationMessages);
       }
+
+      conversationMessages[idx] = { ...message, reactions } as DMMessageOptimistic;
+      messages.set(conversationId, conversationMessages);
 
       return { messages };
     });
@@ -603,32 +604,33 @@ export const useDMStore = create<DMState>((set, get) => ({
       const conversationMessages = [...(messages.get(conversationId) || [])];
 
       const idx = conversationMessages.findIndex((m) => m.id === messageId);
-      if (idx !== -1) {
-        const message = conversationMessages[idx];
-        const reactions = [...(message.reactions || [])] as ReactionSummary[];
+      const message = conversationMessages[idx];
+      if (idx === -1 || !message) return state;
 
-        const reactionIdx = reactions.findIndex((r) => r.emoji === emoji);
-        if (reactionIdx !== -1) {
-          if (!reactions[reactionIdx].userIds.includes(userId)) {
-            reactions[reactionIdx] = {
-              ...reactions[reactionIdx],
-              count: reactions[reactionIdx].count + 1,
-              userIds: [...reactions[reactionIdx].userIds, userId],
-              hasReacted: reactions[reactionIdx].hasReacted || userId === currentUserId,
-            };
-          }
-        } else {
-          reactions.push({
-            emoji,
-            count: 1,
-            userIds: [userId],
-            hasReacted: userId === currentUserId,
-          });
+      const reactions = [...(message.reactions || [])] as ReactionSummary[];
+
+      const reactionIdx = reactions.findIndex((r) => r.emoji === emoji);
+      const existingReaction = reactions[reactionIdx];
+      if (existingReaction) {
+        if (!existingReaction.userIds.includes(userId)) {
+          reactions[reactionIdx] = {
+            ...existingReaction,
+            count: existingReaction.count + 1,
+            userIds: [...existingReaction.userIds, userId],
+            hasReacted: existingReaction.hasReacted || userId === currentUserId,
+          };
         }
-
-        conversationMessages[idx] = { ...message, reactions };
-        messages.set(conversationId, conversationMessages);
+      } else {
+        reactions.push({
+          emoji,
+          count: 1,
+          userIds: [userId],
+          hasReacted: userId === currentUserId,
+        });
       }
+
+      conversationMessages[idx] = { ...message, reactions } as DMMessageOptimistic;
+      messages.set(conversationId, conversationMessages);
 
       return { messages };
     });
@@ -643,28 +645,28 @@ export const useDMStore = create<DMState>((set, get) => ({
       const conversationMessages = [...(messages.get(conversationId) || [])];
 
       const idx = conversationMessages.findIndex((m) => m.id === messageId);
-      if (idx !== -1) {
-        const message = conversationMessages[idx];
-        const reactions = [...(message.reactions || [])] as ReactionSummary[];
+      const message = conversationMessages[idx];
+      if (idx === -1 || !message) return state;
 
-        const reactionIdx = reactions.findIndex((r) => r.emoji === emoji);
-        if (reactionIdx !== -1) {
-          const reaction = reactions[reactionIdx];
-          if (reaction.count === 1) {
-            reactions.splice(reactionIdx, 1);
-          } else {
-            reactions[reactionIdx] = {
-              ...reaction,
-              count: reaction.count - 1,
-              userIds: reaction.userIds.filter((id) => id !== userId),
-              hasReacted: userId === currentUserId ? false : reaction.hasReacted,
-            };
-          }
+      const reactions = [...(message.reactions || [])] as ReactionSummary[];
+
+      const reactionIdx = reactions.findIndex((r) => r.emoji === emoji);
+      const reaction = reactions[reactionIdx];
+      if (reaction) {
+        if (reaction.count === 1) {
+          reactions.splice(reactionIdx, 1);
+        } else {
+          reactions[reactionIdx] = {
+            ...reaction,
+            count: reaction.count - 1,
+            userIds: reaction.userIds.filter((id) => id !== userId),
+            hasReacted: userId === currentUserId ? false : reaction.hasReacted,
+          };
         }
-
-        conversationMessages[idx] = { ...message, reactions };
-        messages.set(conversationId, conversationMessages);
       }
+
+      conversationMessages[idx] = { ...message, reactions } as DMMessageOptimistic;
+      messages.set(conversationId, conversationMessages);
 
       return { messages };
     });

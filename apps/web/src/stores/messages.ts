@@ -515,35 +515,36 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
       const channelMessages = [...(messages.get(channelId) || [])];
 
       const idx = channelMessages.findIndex((m) => m.id === messageId);
-      if (idx !== -1) {
-        const message = channelMessages[idx];
-        const reactions = [...(message.reactions || [])];
+      const message = channelMessages[idx];
+      if (idx === -1 || !message) return state;
 
-        // Find existing reaction for this emoji
-        const reactionIdx = reactions.findIndex((r) => r.emoji === emoji);
-        if (reactionIdx !== -1) {
-          // Add user to existing reaction if not already there
-          if (!reactions[reactionIdx].hasReacted) {
-            reactions[reactionIdx] = {
-              ...reactions[reactionIdx],
-              count: reactions[reactionIdx].count + 1,
-              userIds: [...reactions[reactionIdx].userIds, user.id],
-              hasReacted: true,
-            };
-          }
-        } else {
-          // Create new reaction
-          reactions.push({
-            emoji,
-            count: 1,
-            userIds: [user.id],
+      const reactions = [...(message.reactions || [])];
+
+      // Find existing reaction for this emoji
+      const reactionIdx = reactions.findIndex((r) => r.emoji === emoji);
+      const existingReaction = reactions[reactionIdx];
+      if (existingReaction) {
+        // Add user to existing reaction if not already there
+        if (!existingReaction.hasReacted) {
+          reactions[reactionIdx] = {
+            ...existingReaction,
+            count: existingReaction.count + 1,
+            userIds: [...existingReaction.userIds, user.id],
             hasReacted: true,
-          });
+          };
         }
-
-        channelMessages[idx] = { ...message, reactions };
-        messages.set(channelId, channelMessages);
+      } else {
+        // Create new reaction
+        reactions.push({
+          emoji,
+          count: 1,
+          userIds: [user.id],
+          hasReacted: true,
+        });
       }
+
+      channelMessages[idx] = { ...message, reactions } as Message;
+      messages.set(channelId, channelMessages);
 
       return { messages };
     });
@@ -566,31 +567,31 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
       const channelMessages = [...(messages.get(channelId) || [])];
 
       const idx = channelMessages.findIndex((m) => m.id === messageId);
-      if (idx !== -1) {
-        const message = channelMessages[idx];
-        const reactions = [...(message.reactions || [])];
+      const message = channelMessages[idx];
+      if (idx === -1 || !message) return state;
 
-        // Find the reaction for this emoji
-        const reactionIdx = reactions.findIndex((r) => r.emoji === emoji);
-        if (reactionIdx !== -1 && reactions[reactionIdx].hasReacted) {
-          const reaction = reactions[reactionIdx];
-          if (reaction.count === 1) {
-            // Remove the reaction entirely
-            reactions.splice(reactionIdx, 1);
-          } else {
-            // Decrement count and remove user
-            reactions[reactionIdx] = {
-              ...reaction,
-              count: reaction.count - 1,
-              userIds: reaction.userIds.filter((id) => id !== user.id),
-              hasReacted: false,
-            };
-          }
+      const reactions = [...(message.reactions || [])];
+
+      // Find the reaction for this emoji
+      const reactionIdx = reactions.findIndex((r) => r.emoji === emoji);
+      const reaction = reactions[reactionIdx];
+      if (reaction && reaction.hasReacted) {
+        if (reaction.count === 1) {
+          // Remove the reaction entirely
+          reactions.splice(reactionIdx, 1);
+        } else {
+          // Decrement count and remove user
+          reactions[reactionIdx] = {
+            ...reaction,
+            count: reaction.count - 1,
+            userIds: reaction.userIds.filter((id) => id !== user.id),
+            hasReacted: false,
+          };
         }
-
-        channelMessages[idx] = { ...message, reactions };
-        messages.set(channelId, channelMessages);
       }
+
+      channelMessages[idx] = { ...message, reactions } as Message;
+      messages.set(channelId, channelMessages);
 
       return { messages };
     });
@@ -614,35 +615,36 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
       const channelMessages = [...(messages.get(channelId) || [])];
 
       const idx = channelMessages.findIndex((m) => m.id === messageId);
-      if (idx !== -1) {
-        const message = channelMessages[idx];
-        const reactions = [...(message.reactions || [])];
+      const message = channelMessages[idx];
+      if (idx === -1 || !message) return state;
 
-        // Find existing reaction for this emoji
-        const reactionIdx = reactions.findIndex((r) => r.emoji === reaction.emoji);
-        if (reactionIdx !== -1) {
-          // Update existing reaction if user not already in list
-          if (!reactions[reactionIdx].userIds.includes(reaction.userId)) {
-            reactions[reactionIdx] = {
-              ...reactions[reactionIdx],
-              count: reactions[reactionIdx].count + 1,
-              userIds: [...reactions[reactionIdx].userIds, reaction.userId],
-              hasReacted: reactions[reactionIdx].hasReacted || reaction.userId === currentUserId,
-            };
-          }
-        } else {
-          // Create new reaction
-          reactions.push({
-            emoji: reaction.emoji,
-            count: 1,
-            userIds: [reaction.userId],
-            hasReacted: reaction.userId === currentUserId,
-          });
+      const reactions = [...(message.reactions || [])];
+
+      // Find existing reaction for this emoji
+      const reactionIdx = reactions.findIndex((r) => r.emoji === reaction.emoji);
+      const existingReaction = reactions[reactionIdx];
+      if (existingReaction) {
+        // Update existing reaction if user not already in list
+        if (!existingReaction.userIds.includes(reaction.userId)) {
+          reactions[reactionIdx] = {
+            ...existingReaction,
+            count: existingReaction.count + 1,
+            userIds: [...existingReaction.userIds, reaction.userId],
+            hasReacted: existingReaction.hasReacted || reaction.userId === currentUserId,
+          };
         }
-
-        channelMessages[idx] = { ...message, reactions };
-        messages.set(channelId, channelMessages);
+      } else {
+        // Create new reaction
+        reactions.push({
+          emoji: reaction.emoji,
+          count: 1,
+          userIds: [reaction.userId],
+          hasReacted: reaction.userId === currentUserId,
+        });
       }
+
+      channelMessages[idx] = { ...message, reactions } as Message;
+      messages.set(channelId, channelMessages);
 
       return { messages };
     });
@@ -657,31 +659,31 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
       const channelMessages = [...(messages.get(channelId) || [])];
 
       const idx = channelMessages.findIndex((m) => m.id === messageId);
-      if (idx !== -1) {
-        const message = channelMessages[idx];
-        const reactions = [...(message.reactions || [])];
+      const message = channelMessages[idx];
+      if (idx === -1 || !message) return state;
 
-        // Find the reaction for this emoji
-        const reactionIdx = reactions.findIndex((r) => r.emoji === emoji);
-        if (reactionIdx !== -1) {
-          const reaction = reactions[reactionIdx];
-          if (reaction.count === 1) {
-            // Remove the reaction entirely
-            reactions.splice(reactionIdx, 1);
-          } else {
-            // Decrement count and remove user
-            reactions[reactionIdx] = {
-              ...reaction,
-              count: reaction.count - 1,
-              userIds: reaction.userIds.filter((id) => id !== userId),
-              hasReacted: userId === currentUserId ? false : reaction.hasReacted,
-            };
-          }
+      const reactions = [...(message.reactions || [])];
+
+      // Find the reaction for this emoji
+      const reactionIdx = reactions.findIndex((r) => r.emoji === emoji);
+      const reaction = reactions[reactionIdx];
+      if (reaction) {
+        if (reaction.count === 1) {
+          // Remove the reaction entirely
+          reactions.splice(reactionIdx, 1);
+        } else {
+          // Decrement count and remove user
+          reactions[reactionIdx] = {
+            ...reaction,
+            count: reaction.count - 1,
+            userIds: reaction.userIds.filter((id) => id !== userId),
+            hasReacted: userId === currentUserId ? false : reaction.hasReacted,
+          };
         }
-
-        channelMessages[idx] = { ...message, reactions };
-        messages.set(channelId, channelMessages);
       }
+
+      channelMessages[idx] = { ...message, reactions } as Message;
+      messages.set(channelId, channelMessages);
 
       return { messages };
     });
@@ -739,21 +741,21 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
       const channelMessages = [...(messages.get(channelId) || [])];
 
       const idx = channelMessages.findIndex((m) => m.id === messageId);
-      if (idx !== -1) {
-        const message = channelMessages[idx];
-        channelMessages[idx] = {
-          ...message,
-          isPinned: true,
-          pinnedAt: new Date().toISOString(),
-          pinnedBy: {
-            id: user.id,
-            username: user.username,
-            displayName: user.displayName || user.username,
-            avatarUrl: user.avatarUrl || null,
-          },
-        };
-        messages.set(channelId, channelMessages);
-      }
+      const message = channelMessages[idx];
+      if (idx === -1 || !message) return state;
+
+      channelMessages[idx] = {
+        ...message,
+        isPinned: true,
+        pinnedAt: new Date().toISOString(),
+        pinnedBy: {
+          id: user.id,
+          username: user.username,
+          displayName: user.displayName || user.username,
+          avatarUrl: user.avatarUrl || null,
+        },
+      } as Message;
+      messages.set(channelId, channelMessages);
 
       return { messages };
     });
@@ -773,14 +775,14 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
       const channelMessages = [...(messages.get(channelId) || [])];
 
       const idx = channelMessages.findIndex((m) => m.id === messageId);
-      if (idx !== -1) {
-        const message = channelMessages[idx];
+      const message = channelMessages[idx];
+      if (idx !== -1 && message) {
         channelMessages[idx] = {
           ...message,
           isPinned: false,
           pinnedAt: null,
           pinnedBy: undefined,
-        };
+        } as Message;
         messages.set(channelId, channelMessages);
       }
 
@@ -838,26 +840,27 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
 
   // Pin event handlers (F016)
   handleMessagePinned: (data: { messageId: string; channelId: string; pinnedBy: { id: string; username: string; displayName: string; avatarUrl: string | null }; pinnedAt: string; message: PinnedMessageWithAuthor }) => {
-    const { messageId, channelId, pinnedBy, pinnedAt, message } = data;
+    const { messageId, channelId, pinnedBy, pinnedAt, message: pinnedMessage } = data;
 
     set((state) => {
       // Update message in main messages array
       const messages = new Map(state.messages);
       const channelMessages = [...(messages.get(channelId) || [])];
       const idx = channelMessages.findIndex((m) => m.id === messageId);
-      if (idx !== -1) {
+      const existingMessage = channelMessages[idx];
+      if (idx !== -1 && existingMessage) {
         channelMessages[idx] = {
-          ...channelMessages[idx],
+          ...existingMessage,
           isPinned: true,
           pinnedAt,
           pinnedBy,
-        };
+        } as Message;
         messages.set(channelId, channelMessages);
       }
 
       // Add to pinned messages cache (prepend - newest first)
       const pinnedMessages = new Map(state.pinnedMessages);
-      const pins = [message, ...(pinnedMessages.get(channelId) || [])];
+      const pins = [pinnedMessage, ...(pinnedMessages.get(channelId) || [])];
       pinnedMessages.set(channelId, pins);
 
       return { messages, pinnedMessages };
@@ -872,13 +875,14 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
       const messages = new Map(state.messages);
       const channelMessages = [...(messages.get(channelId) || [])];
       const idx = channelMessages.findIndex((m) => m.id === messageId);
-      if (idx !== -1) {
+      const message = channelMessages[idx];
+      if (idx !== -1 && message) {
         channelMessages[idx] = {
-          ...channelMessages[idx],
+          ...message,
           isPinned: false,
           pinnedAt: null,
           pinnedBy: undefined,
-        };
+        } as Message;
         messages.set(channelId, channelMessages);
       }
 

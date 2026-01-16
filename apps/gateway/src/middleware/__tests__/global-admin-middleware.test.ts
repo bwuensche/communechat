@@ -26,7 +26,7 @@ describe('globalAdminMiddleware', () => {
     mockContext = {
       req: {
         header: vi.fn(),
-      },
+      } as unknown as Context['req'],
       json: jsonMock,
       set: vi.fn(),
       get: vi.fn(),

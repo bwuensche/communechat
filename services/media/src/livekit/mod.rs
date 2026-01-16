@@ -65,8 +65,8 @@ impl TokenGenerator {
         let grants = VideoGrants {
             room: room_name.to_string(),
             room_join: true,
-            can_publish: can_publish,
-            can_subscribe: can_subscribe,
+            can_publish,
+            can_subscribe,
             can_publish_data: true, // Allow data channel for events
             ..Default::default()
         };

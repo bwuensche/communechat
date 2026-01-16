@@ -137,7 +137,11 @@ export async function handleDMSend(
 
   return {
     type: 'dm:message:new',
-    message: result.value.message,
+    message: {
+      ...result.value.message,
+      attachments: result.value.message.attachments ?? [],
+      reactions: result.value.message.reactions ?? [],
+    },
     nonce,
   };
 }

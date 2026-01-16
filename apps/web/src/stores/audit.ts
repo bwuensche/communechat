@@ -161,6 +161,8 @@ export const useAuditStore = create<AuditState>((set, get) => ({
     try {
       // Get the last entry ID for cursor pagination
       const lastEntry = currentEntries[currentEntries.length - 1];
+      if (!lastEntry) return; // No entries to load more from
+
       const filters = state.filters.get(serverId);
 
       // Build query params
@@ -278,10 +280,10 @@ export const ACTION_TYPE_LABELS: Record<string, string> = {
 
 // Setup WebSocket handlers
 export function setupAuditHandlers(): void {
-  const ws = useWebSocketStore.getState();
+  const { addHandler } = useWebSocketStore.getState();
 
   // Register handler for audit log events
-  ws.on('audit:log_entry', (data: unknown) => {
+  addHandler('audit:log_entry', (data: unknown) => {
     useAuditStore.getState().handleAuditLogEntry(
       data as Parameters<AuditState['handleAuditLogEntry']>[0]
     );

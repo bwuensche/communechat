@@ -5,12 +5,11 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import type { Context } from 'hono';
 import { db, users, servers, channels, members, userLoginHistory, globalAdmins } from '@commune/db';
 import { eq, and, isNull, desc, like, count, or, not, inArray, SQL } from 'drizzle-orm';
 import { globalAdminMiddleware } from '../middleware/global-admin-middleware';
 import { rateLimit } from '../lib/redis';
-import type { UserLoginHistoryType } from '@commune/types/admin';
+import type { UserLoginHistory } from '@commune/types/admin';
 import {
   createUserWithVerification,
   suspendUser,
@@ -23,8 +22,17 @@ import {
   getGlobalActivityLogs,
   logActivity,
 } from '../services/admin-service';
+import type { Context } from 'hono';
 
 const router = new Hono();
+
+// Helper to get IP address from context (set by globalAdminMiddleware)
+function getIpAddress(c: Context): string | null {
+  const xForwardedFor = c.req.header('x-forwarded-for');
+  return xForwardedFor
+    ? xForwardedFor.split(',')[0]?.trim() ?? null
+    : c.req.header('cf-connecting-ip') ?? null;
+}
 
 // Apply global admin middleware to all routes
 router.use('*', globalAdminMiddleware);
@@ -43,10 +51,9 @@ const userListSchema = z.object({
   offset: z.coerce.number().default(0),
 });
 
-router.get('/users', zValidator('query', userListSchema), async (c: Context) => {
-  const query = c.req.valid('query');
-  const userId = c.get('userId');
-  const ipAddress = c.get('ipAddress');
+router.get('/users', zValidator('query', userListSchema), async (c) => {
+  const query = c.req.valid('query') as z.infer<typeof userListSchema>;
+  const userId = c.get('userId') as string;
 
   // Rate limit
   const limited = await rateLimit(`admin:list_users:${userId}`, 20, 60);
@@ -161,8 +168,8 @@ router.get('/users', zValidator('query', userListSchema), async (c: Context) => 
 
     return c.json({
       users: usersWithStats,
-      total: countResult.count,
-      hasMore: query.offset + query.limit < countResult.count,
+      total: countResult?.count ?? 0,
+      hasMore: query.offset + query.limit < (countResult?.count ?? 0),
     });
   } catch (error) {
     console.error('Error listing users:', error);
@@ -178,10 +185,10 @@ const createUserSchema = z.object({
   grantGlobalAdmin: z.boolean().optional().default(false),
 });
 
-router.post('/users', zValidator('json', createUserSchema), async (c: Context) => {
-  const body = c.req.valid('json');
-  const adminId = c.get('userId');
-  const ipAddress = c.get('ipAddress');
+router.post('/users', zValidator('json', createUserSchema), async (c) => {
+  const body = c.req.valid('json') as z.infer<typeof createUserSchema>;
+  const adminId = c.get('userId') as string;
+  const ipAddress = getIpAddress(c);
 
   // Rate limit (stricter for user creation)
   const limited = await rateLimit(`admin:create_user:${adminId}`, 10, 60);
@@ -213,9 +220,8 @@ router.post('/users', zValidator('json', createUserSchema), async (c: Context) =
 });
 
 // GET /api/v1/admin/users/:id - Get user details with activity
-router.get('/users/:id', async (c: Context) => {
+router.get('/users/:id', async (c) => {
   const { id: userId } = c.req.param();
-  const adminId = c.get('userId');
 
   try {
     const user = await db.query.users.findFirst({
@@ -246,7 +252,7 @@ router.get('/users/:id', async (c: Context) => {
         suspendedUntil: user.suspendedUntil,
       },
       activity,
-      serverCount: serverCount.count,
+      serverCount: serverCount?.count ?? 0,
     });
   } catch (error) {
     console.error('Error fetching user:', error);
@@ -260,11 +266,11 @@ const suspendSchema = z.object({
   expiresAt: z.string().datetime().optional(),
 });
 
-router.patch('/users/:id/suspend', zValidator('json', suspendSchema), async (c: Context) => {
+router.patch('/users/:id/suspend', zValidator('json', suspendSchema), async (c) => {
   const { id: userId } = c.req.param();
-  const body = c.req.valid('json');
-  const adminId = c.get('userId');
-  const ipAddress = c.get('ipAddress');
+  const body = c.req.valid('json') as z.infer<typeof suspendSchema>;
+  const adminId = c.get('userId') as string;
+  const ipAddress = getIpAddress(c);
 
   const limited = await rateLimit(`admin:user_action:${adminId}`, 10, 60);
   if (limited) {
@@ -288,10 +294,10 @@ router.patch('/users/:id/suspend', zValidator('json', suspendSchema), async (c: 
 });
 
 // PATCH /api/v1/admin/users/:id/unsuspend - Unsuspend user
-router.patch('/users/:id/unsuspend', async (c: Context) => {
+router.patch('/users/:id/unsuspend', async (c) => {
   const { id: userId } = c.req.param();
-  const adminId = c.get('userId');
-  const ipAddress = c.get('ipAddress');
+  const adminId = c.get('userId') as string;
+  const ipAddress = getIpAddress(c);
 
   const limited = await rateLimit(`admin:user_action:${adminId}`, 10, 60);
   if (limited) {
@@ -318,11 +324,11 @@ const forceResetSchema = z.object({
   reason: z.string().min(1).max(500).optional().default('Forced by admin'),
 });
 
-router.post('/users/:id/force-reset', zValidator('json', forceResetSchema), async (c: Context) => {
+router.post('/users/:id/force-reset', zValidator('json', forceResetSchema), async (c) => {
   const { id: userId } = c.req.param();
-  const body = c.req.valid('json');
-  const adminId = c.get('userId');
-  const ipAddress = c.get('ipAddress');
+  const body = c.req.valid('json') as z.infer<typeof forceResetSchema>;
+  const adminId = c.get('userId') as string;
+  const ipAddress = getIpAddress(c);
 
   const limited = await rateLimit(`admin:user_action:${adminId}`, 10, 60);
   if (limited) {
@@ -349,10 +355,10 @@ router.post('/users/:id/force-reset', zValidator('json', forceResetSchema), asyn
 // ============================================================================
 
 // POST /api/v1/admin/users/:id/grant-admin - Grant global admin
-router.post('/users/:id/grant-admin', async (c: Context) => {
+router.post('/users/:id/grant-admin', async (c) => {
   const { id: userId } = c.req.param();
-  const adminId = c.get('userId');
-  const ipAddress = c.get('ipAddress');
+  const adminId = c.get('userId') as string;
+  const ipAddress = getIpAddress(c);
 
   const limited = await rateLimit(`admin:grant_admin:${adminId}`, 5, 300);
   if (limited) {
@@ -375,10 +381,10 @@ router.post('/users/:id/grant-admin', async (c: Context) => {
 });
 
 // DELETE /api/v1/admin/users/:id/revoke-admin - Revoke global admin
-router.delete('/users/:id/revoke-admin', async (c: Context) => {
+router.delete('/users/:id/revoke-admin', async (c) => {
   const { id: userId } = c.req.param();
-  const adminId = c.get('userId');
-  const ipAddress = c.get('ipAddress');
+  const adminId = c.get('userId') as string;
+  const ipAddress = getIpAddress(c);
 
   const limited = await rateLimit(`admin:grant_admin:${adminId}`, 5, 300);
   if (limited) {
@@ -411,8 +417,8 @@ const serverListSchema = z.object({
   offset: z.coerce.number().default(0),
 });
 
-router.get('/servers', zValidator('query', serverListSchema), async (c: Context) => {
-  const query = c.req.valid('query');
+router.get('/servers', zValidator('query', serverListSchema), async (c) => {
+  const query = c.req.valid('query') as z.infer<typeof serverListSchema>;
   const adminId = c.get('userId');
 
   const limited = await rateLimit(`admin:list_servers:${adminId}`, 30, 60);
@@ -451,16 +457,16 @@ router.get('/servers', zValidator('query', serverListSchema), async (c: Context)
           name: s.name,
           iconUrl: s.iconUrl,
           createdAt: s.createdAt,
-          memberCount: memberCount.count,
-          channelCount: channelCount.count,
+          memberCount: memberCount?.count ?? 0,
+          channelCount: channelCount?.count ?? 0,
         };
       })
     );
 
     return c.json({
       servers: serversWithStats,
-      total: countResult.count,
-      hasMore: query.offset + query.limit < countResult.count,
+      total: countResult?.count ?? 0,
+      hasMore: query.offset + query.limit < (countResult?.count ?? 0),
     });
   } catch (error) {
     console.error('Error listing servers:', error);
@@ -473,8 +479,8 @@ router.get('/servers', zValidator('query', serverListSchema), async (c: Context)
 // ============================================================================
 
 // GET /api/v1/admin/stats - Get platform statistics
-router.get('/stats', async (c: Context) => {
-  const adminId = c.get('userId');
+router.get('/stats', async (c) => {
+  const adminId = c.get('userId') as string;
 
   const limited = await rateLimit(`admin:stats:${adminId}`, 30, 60);
   if (limited) {
@@ -497,8 +503,8 @@ const activitySchema = z.object({
   offset: z.coerce.number().default(0),
 });
 
-router.get('/activity', zValidator('query', activitySchema), async (c: Context) => {
-  const query = c.req.valid('query');
+router.get('/activity', zValidator('query', activitySchema), async (c) => {
+  const query = c.req.valid('query') as z.infer<typeof activitySchema>;
   const adminId = c.get('userId');
 
   const limited = await rateLimit(`admin:activity:${adminId}`, 30, 60);

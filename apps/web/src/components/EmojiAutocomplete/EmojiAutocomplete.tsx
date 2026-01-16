@@ -65,12 +65,14 @@ export function EmojiAutocomplete({
           onSelectedIndexChange(Math.max(selectedIndex - 1, 0));
           break;
         case 'Enter':
-        case 'Tab':
-          if (results.length > 0 && selectedIndex >= 0 && selectedIndex < results.length) {
+        case 'Tab': {
+          const selectedEmoji = results[selectedIndex];
+          if (results.length > 0 && selectedIndex >= 0 && selectedEmoji) {
             event.preventDefault();
-            onSelect(results[selectedIndex].emoji);
+            onSelect(selectedEmoji.emoji);
           }
           break;
+        }
         case 'Escape':
           event.preventDefault();
           onClose();

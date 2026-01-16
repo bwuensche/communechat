@@ -9,7 +9,7 @@ import {
   globalActivityLogs,
   userLoginHistory,
 } from '@commune/db';
-import { eq, and, isNull, desc, gt, lt, count } from 'drizzle-orm';
+import { eq, and, isNull, isNotNull, desc, gt, lt, count } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import type {
   AdminResult,
@@ -130,7 +130,7 @@ export async function createUserWithVerification(
       })
       .returning({ id: users.id, email: users.email, username: users.username });
 
-    const userId = newUser[0].id;
+    const userId = newUser[0]!.id;
 
     // Grant global admin if requested
     if (grantGlobalAdmin) {
@@ -225,7 +225,7 @@ export async function suspendUser(
       ipAddress
     );
 
-    return { ok: true, value: suspension[0] };
+    return { ok: true, value: suspension[0]! };
   } catch (error) {
     return { ok: false, error: adminError('INVALID_REQUEST', 'Failed to suspend user', { error: String(error) }) };
   }
@@ -383,7 +383,7 @@ export async function grantGlobalAdmin(
       ipAddress
     );
 
-    return { ok: true, value: admin[0] };
+    return { ok: true, value: admin[0]! };
   } catch (error) {
     return { ok: false, error: adminError('INVALID_REQUEST', 'Failed to grant admin', { error: String(error) }) };
   }
@@ -412,7 +412,7 @@ export async function revokeGlobalAdmin(
     .from(globalAdmins)
     .where(isNull(globalAdmins.revokedAt));
 
-  if (adminCount[0].count <= 1) {
+  if (adminCount[0] && adminCount[0].count <= 1) {
     return {
       ok: false,
       error: adminError('LAST_ADMIN_CANNOT_BE_REVOKED', 'Cannot revoke the last global admin'),
@@ -480,7 +480,7 @@ export async function getUserActivity(
   return {
     loginHistory: logins,
     suspensionHistory: suspensions,
-    total: countResult.count,
+    total: countResult?.count ?? 0,
   };
 }
 
@@ -528,22 +528,22 @@ export async function getPlatformStats(): Promise<{
       .from(userLoginHistory)
       .where(and(gt(userLoginHistory.createdAt, month), eq(userLoginHistory.success, true))),
     db.select({ count: count() }).from(globalAdmins).where(isNull(globalAdmins.revokedAt)),
-    db.select({ count: count() }).from(users).where(gt(users.suspendedAt, null)),
+    db.select({ count: count() }).from(users).where(isNotNull(users.suspendedAt)),
     db.select({ count: count() }).from(users).where(eq(users.emailVerified, true)),
     db.select({ count: count() }).from(users).where(gt(users.createdAt, today)),
   ]);
 
   return {
-    totalUsers: totalUsersResult[0].count,
+    totalUsers: totalUsersResult[0]?.count ?? 0,
     activeUsers: {
-      today: activeUsersTodayResult[0].count,
-      week: activeUsersWeekResult[0].count,
-      month: activeUsersMonthResult[0].count,
+      today: activeUsersTodayResult[0]?.count ?? 0,
+      week: activeUsersWeekResult[0]?.count ?? 0,
+      month: activeUsersMonthResult[0]?.count ?? 0,
     },
-    globalAdminCount: adminCountResult[0].count,
-    suspendedUserCount: suspendedCountResult[0].count,
-    emailVerifiedCount: verifiedCountResult[0].count,
-    registrationsToday: registrationsTodayResult[0].count,
+    globalAdminCount: adminCountResult[0]?.count ?? 0,
+    suspendedUserCount: suspendedCountResult[0]?.count ?? 0,
+    emailVerifiedCount: verifiedCountResult[0]?.count ?? 0,
+    registrationsToday: registrationsTodayResult[0]?.count ?? 0,
   };
 }
 
@@ -575,7 +575,7 @@ export async function getGlobalActivityLogs(
 
   return {
     logs,
-    total: countResult[0].count,
+    total: countResult[0]?.count ?? 0,
   };
 }
 

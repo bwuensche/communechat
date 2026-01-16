@@ -253,7 +253,7 @@ const TimelineEvent = memo(function TimelineEvent({ event, index, onClick }: Tim
           <div className={styles.user}>
             <UserAvatar
               userId={event.user.id}
-              username={event.user.username}
+              name={event.user.username}
               src={event.user.avatarUrl}
               size="xs"
             />

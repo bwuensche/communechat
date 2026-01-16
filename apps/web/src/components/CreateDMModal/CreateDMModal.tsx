@@ -72,9 +72,10 @@ export function CreateDMModal({ isOpen, onClose, onConversationCreated }: Create
     setIsCreating(true);
     try {
       let conversation;
-      if (selectedUsers.length === 1) {
+      const firstUser = selectedUsers[0];
+      if (selectedUsers.length === 1 && firstUser) {
         // 1:1 DM
-        conversation = await findOrCreateDM(selectedUsers[0].id);
+        conversation = await findOrCreateDM(firstUser.id);
       } else {
         // Group DM
         conversation = await createGroupDM(

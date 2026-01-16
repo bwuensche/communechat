@@ -10,7 +10,8 @@
     "./entities": "./src/entities/index.ts",
     "./api": "./src/api/index.ts",
     "./events": "./src/events/index.ts",
-    "./plugins": "./src/plugins/index.ts"
+    "./plugins": "./src/plugins/index.ts",
+    "./admin": "./src/admin/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

@@ -22,6 +22,7 @@ pub enum VoiceError {
     #[error("Serialization error: {0}")]
     Serialization(#[from] serde_json::Error),
     #[error("User not in channel")]
+    #[allow(dead_code)]
     NotInChannel,
 }
 

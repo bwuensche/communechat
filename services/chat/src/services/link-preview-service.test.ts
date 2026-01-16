@@ -12,7 +12,7 @@ vi.mock('@commune/utils/redis', () => ({
 }));
 
 // Mock global fetch
-const mockFetch = vi.fn();
+const mockFetch = vi.fn() as unknown as typeof fetch & ReturnType<typeof vi.fn>;
 global.fetch = mockFetch;
 
 describe('Link Preview Service (F015)', () => {
@@ -120,11 +120,11 @@ describe('Link Preview Service (F015)', () => {
       const previews = await getLinkPreviews(['https://example.com']);
 
       expect(previews.length).toBe(1);
-      expect(previews[0].url).toBe('https://example.com');
-      expect(previews[0].title).toBe('Example OG Title');
-      expect(previews[0].description).toBe('This is the OG description');
-      expect(previews[0].image).toBe('https://example.com/image.jpg');
-      expect(previews[0].siteName).toBe('Example Site');
+      expect(previews[0]!.url).toBe('https://example.com');
+      expect(previews[0]!.title).toBe('Example OG Title');
+      expect(previews[0]!.description).toBe('This is the OG description');
+      expect(previews[0]!.image).toBe('https://example.com/image.jpg');
+      expect(previews[0]!.siteName).toBe('Example Site');
     });
 
     it('should return cached preview if available', async () => {
@@ -148,7 +148,7 @@ describe('Link Preview Service (F015)', () => {
       const previews = await getLinkPreviews(['https://cached.com']);
 
       expect(previews.length).toBe(1);
-      expect(previews[0].title).toBe('Cached Title');
+      expect(previews[0]!.title).toBe('Cached Title');
       expect(mockFetch).not.toHaveBeenCalled();
     });
 
@@ -216,7 +216,7 @@ describe('Link Preview Service (F015)', () => {
       const previews = await getLinkPreviews(['https://simple.com']);
 
       expect(previews.length).toBe(1);
-      expect(previews[0].title).toBe('Fallback Title');
+      expect(previews[0]!.title).toBe('Fallback Title');
     });
   });
 
@@ -250,7 +250,7 @@ describe('Link Preview Service (F015)', () => {
 
       expect(result).not.toBeNull();
       expect(result?.length).toBe(1);
-      expect(result?.[0].title).toBe('Test Page');
+      expect(result?.[0]!.title).toBe('Test Page');
     });
 
     it('should return null if all URL fetches fail', async () => {

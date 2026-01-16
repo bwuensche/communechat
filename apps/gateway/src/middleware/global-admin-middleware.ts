@@ -88,7 +88,7 @@ export async function globalAdminMiddleware(c: Context, next: Next) {
   // Extract IP address from proxy headers (take first IP from X-Forwarded-For if present)
   const xForwardedFor = c.req.header('x-forwarded-for');
   const clientIp = xForwardedFor
-    ? xForwardedFor.split(',')[0].trim()
+    ? xForwardedFor.split(',')[0]?.trim() ?? null
     : c.req.header('cf-connecting-ip') || null;
   c.set('ipAddress', clientIp);
   c.set('userAgent', c.req.header('user-agent') || null);

@@ -29,7 +29,7 @@ async function resolveInstalledPluginId(
   userId: string
 ): Promise<
   | { ok: true; installedPluginId: string }
-  | { ok: false; status: number; error: { code: string; message: string } }
+  | { ok: false; status: 400 | 403 | 404; error: { code: string; message: string } }
 > {
   const result = await pluginClient.getInstalledPlugin(serverId, pluginId, userId);
   if (!result.ok) {
@@ -225,7 +225,7 @@ pluginStorageRoutes.delete(
 /**
  * Map error codes to HTTP status codes
  */
-function getStatusCode(code: string): number {
+function getStatusCode(code: string): 400 | 403 | 404 | 503 | 507 {
   switch (code) {
     case 'NOT_MEMBER':
     case 'PERMISSION_DENIED':

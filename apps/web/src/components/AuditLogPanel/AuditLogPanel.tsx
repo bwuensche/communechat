@@ -154,7 +154,7 @@ function AuditLogItem({ entry }: AuditLogItemProps) {
             />
           ) : (
             <div className={styles.avatarPlaceholder}>
-              {entry.actor.username[0].toUpperCase()}
+              {(entry.actor.username[0] ?? '?').toUpperCase()}
             </div>
           )}
         </div>

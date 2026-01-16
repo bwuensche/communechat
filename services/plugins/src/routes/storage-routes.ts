@@ -167,7 +167,7 @@ storageRoutes.delete('/:installedPluginId/storage/:key', async (c) => {
 /**
  * Map error codes to HTTP status codes
  */
-function getStatusCode(code: string): number {
+function getStatusCode(code: string): 400 | 403 | 404 | 507 {
   switch (code) {
     case 'NOT_MEMBER':
     case 'PERMISSION_DENIED':

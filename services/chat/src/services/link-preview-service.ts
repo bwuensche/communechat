@@ -64,10 +64,10 @@ function parseOpenGraph(html: string, url: string): LinkPreview {
     );
 
     let match = html.match(propertyRegex);
-    if (match) return match[1];
+    if (match) return match[1] ?? null;
 
     match = html.match(contentFirstRegex);
-    if (match) return match[1];
+    if (match) return match[1] ?? null;
 
     return null;
   };
@@ -77,7 +77,7 @@ function parseOpenGraph(html: string, url: string): LinkPreview {
   const title =
     getMeta('og:title') ||
     getMeta('twitter:title') ||
-    (titleTagMatch ? titleTagMatch[1].trim() : null);
+    (titleTagMatch?.[1] ? titleTagMatch[1].trim() : null);
 
   // Get description: og:description > twitter:description > meta description
   const description =

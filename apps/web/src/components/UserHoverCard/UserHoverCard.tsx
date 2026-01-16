@@ -323,7 +323,7 @@ export const UserHoverCard = memo(function UserHoverCard({
           <div className={styles.header}>
             <UserAvatar
               userId={user.id}
-              username={user.username}
+              name={user.username}
               src={user.avatarUrl}
               size="lg"
               status={user.status}

@@ -56,6 +56,8 @@ export function UserSettings({ isOpen, onClose }: UserSettingsProps) {
         const firstElement = focusableElements[0];
         const lastElement = focusableElements[focusableElements.length - 1];
 
+        if (!firstElement || !lastElement) return;
+
         if (e.shiftKey) {
           if (document.activeElement === firstElement) {
             e.preventDefault();
@@ -78,8 +80,9 @@ export function UserSettings({ isOpen, onClose }: UserSettingsProps) {
       // Focus the first focusable element in the modal
       requestAnimationFrame(() => {
         const focusableElements = getFocusableElements();
-        if (focusableElements.length > 0) {
-          focusableElements[0].focus();
+        const firstFocusable = focusableElements[0];
+        if (firstFocusable) {
+          firstFocusable.focus();
         }
       });
     }
@@ -114,7 +117,8 @@ export function UserSettings({ isOpen, onClose }: UserSettingsProps) {
         return;
       }
 
-      setActiveTab(TABS[newIndex].id);
+      const newTab = TABS[newIndex];
+      if (newTab) setActiveTab(newTab.id);
       // Focus the new tab
       const tabButtons = document.querySelectorAll<HTMLButtonElement>('[role="tab"]');
       tabButtons[newIndex]?.focus();

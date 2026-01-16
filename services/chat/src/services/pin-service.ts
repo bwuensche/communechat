@@ -165,7 +165,7 @@ export async function pinMessage(
         )
       );
 
-    if (pinCount.count >= PIN_LIMIT_PER_CHANNEL) {
+    if (pinCount && pinCount.count >= PIN_LIMIT_PER_CHANNEL) {
       return {
         ok: false,
         error: {
@@ -315,7 +315,7 @@ export async function getPinnedMessages(
       pinner_id: string | null;
     }
 
-    const result: PinnedMessageWithAuthor[] = (pinnedMessages.rows as RawPin[]).map((row) => ({
+    const result: PinnedMessageWithAuthor[] = ((pinnedMessages as unknown as { rows: RawPin[] }).rows).map((row) => ({
       id: row.id,
       channelId,
       content: row.content,

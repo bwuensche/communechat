@@ -72,7 +72,7 @@ describe('Stream Routes', () => {
       });
 
       expect(response.status).toBe(429);
-      const body = await response.json();
+      const body = (await response.json()) as { code: string; resetIn: number };
       expect(body.code).toBe('RATE_LIMIT_EXCEEDED');
       expect(body.resetIn).toBe(45);
     });
@@ -92,7 +92,7 @@ describe('Stream Routes', () => {
       });
 
       expect(response.status).toBe(404);
-      const body = await response.json();
+      const body = (await response.json()) as { code: string };
       expect(body.code).toBe('NOT_FOUND');
     });
 
@@ -127,7 +127,7 @@ describe('Stream Routes', () => {
       });
 
       expect(response.status).toBe(200);
-      const body = await response.json();
+      const body = (await response.json()) as { stream: { channelId: string; title: string } };
       expect(body.stream.channelId).toBe('channel1');
       expect(body.stream.title).toBe('Test Stream');
     });
@@ -155,7 +155,7 @@ describe('Stream Routes', () => {
       });
 
       expect(response.status).toBe(409);
-      const body = await response.json();
+      const body = (await response.json()) as Record<string, unknown>;
       expect(body.code).toBe('ALREADY_STREAMING');
     });
   });
@@ -174,7 +174,7 @@ describe('Stream Routes', () => {
       });
 
       expect(response.status).toBe(429);
-      const body = await response.json();
+      const body = (await response.json()) as Record<string, unknown>;
       expect(body.code).toBe('RATE_LIMIT_EXCEEDED');
     });
 
@@ -218,7 +218,7 @@ describe('Stream Routes', () => {
       });
 
       expect(response.status).toBe(200);
-      const body = await response.json();
+      const body = (await response.json()) as { stream: { channelId: string }; viewers: unknown[] };
       expect(body.stream.channelId).toBe('channel1');
       expect(body.viewers).toHaveLength(1);
     });
@@ -239,7 +239,7 @@ describe('Stream Routes', () => {
       });
 
       expect(response.status).toBe(429);
-      const body = await response.json();
+      const body = (await response.json()) as Record<string, unknown>;
       expect(body.code).toBe('RATE_LIMIT_EXCEEDED');
       expect(body.message).toContain('Slow down');
     });
@@ -276,7 +276,7 @@ describe('Stream Routes', () => {
       });
 
       expect(response.status).toBe(200);
-      const body = await response.json();
+      const body = (await response.json()) as { message: { content: string } };
       expect(body.message.content).toBe('Hello stream!');
     });
 
@@ -304,7 +304,7 @@ describe('Stream Routes', () => {
       });
 
       expect(response.status).toBe(404);
-      const body = await response.json();
+      const body = (await response.json()) as Record<string, unknown>;
       expect(body.code).toBe('NO_STREAM');
     });
   });
@@ -322,7 +322,7 @@ describe('Stream Routes', () => {
       });
 
       expect(response.status).toBe(200);
-      const body = await response.json();
+      const body = (await response.json()) as Record<string, unknown>;
       expect(body.success).toBe(true);
     });
 
@@ -361,7 +361,7 @@ describe('Stream Routes', () => {
       });
 
       expect(response.status).toBe(200);
-      const body = await response.json();
+      const body = (await response.json()) as { stream: { title: string; viewerCount: number } };
       expect(body.stream.title).toBe('Active Stream');
       expect(body.stream.viewerCount).toBe(5);
     });
@@ -377,7 +377,7 @@ describe('Stream Routes', () => {
       });
 
       expect(response.status).toBe(200);
-      const body = await response.json();
+      const body = (await response.json()) as Record<string, unknown>;
       expect(body.stream).toBeNull();
     });
   });

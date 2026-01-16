@@ -102,6 +102,17 @@ export const reactionRemoveSchema = z.object({
   emoji: z.string().min(1).max(MAX_EMOJI_LENGTH),
 });
 
+// Pin event schemas (F016)
+export const messagePinSchema = z.object({
+  type: z.literal('message:pin'),
+  messageId: z.string().uuid(),
+});
+
+export const messageUnpinSchema = z.object({
+  type: z.literal('message:unpin'),
+  messageId: z.string().uuid(),
+});
+
 // Thread event schemas
 export const threadCreateSchema = z.object({
   type: z.literal('thread:create'),
@@ -205,6 +216,8 @@ export const wsMessageSchema = z.discriminatedUnion('type', [
   presenceUpdateSchema,
   reactionAddSchema,
   reactionRemoveSchema,
+  messagePinSchema,
+  messageUnpinSchema,
   threadCreateSchema,
   threadReplySchema,
   dmSendSchema,

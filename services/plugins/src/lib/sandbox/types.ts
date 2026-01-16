@@ -85,7 +85,8 @@ export type IsolateErrorCode =
   | 'DISPOSED'
   | 'NOT_FOUND'
   | 'DISABLED'
-  | 'INITIALIZATION_FAILED';
+  | 'INITIALIZATION_FAILED'
+  | 'INVALID_INPUT';
 
 /**
  * Error returned from isolate operations

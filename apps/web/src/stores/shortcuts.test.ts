@@ -148,8 +148,8 @@ describe('shortcuts store', () => {
 
       expect(Object.keys(categories)).toContain('Navigation');
       expect(Object.keys(categories)).toContain('Actions');
-      expect(categories['Navigation'].length).toBe(2);
-      expect(categories['Actions'].length).toBe(1);
+      expect(categories['Navigation']!.length).toBe(2);
+      expect(categories['Actions']!.length).toBe(1);
     });
 
     it('should use General as default category', () => {
@@ -165,7 +165,7 @@ describe('shortcuts store', () => {
 
       const categories = useShortcutsStore.getState().getShortcutsByCategory();
       expect(Object.keys(categories)).toContain('General');
-      expect(categories['General'].length).toBe(1);
+      expect(categories['General']!.length).toBe(1);
     });
   });
 

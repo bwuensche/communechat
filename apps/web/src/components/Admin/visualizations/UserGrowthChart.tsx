@@ -65,7 +65,10 @@ export const UserGrowthChart = memo(function UserGrowthChart({
 
     const linePath = points.map((p, i) => (i === 0 ? `M${p.x},${p.y}` : `L${p.x},${p.y}`)).join(' ');
 
-    const areaPath = `${linePath} L${points[points.length - 1].x},${padding.top + chartHeight} L${padding.left},${padding.top + chartHeight} Z`;
+    const lastPoint = points[points.length - 1];
+    const areaPath = lastPoint
+      ? `${linePath} L${lastPoint.x},${padding.top + chartHeight} L${padding.left},${padding.top + chartHeight} Z`
+      : '';
 
     const yLabels = [0, Math.round(max / 2), max];
 
@@ -143,7 +146,7 @@ export const UserGrowthChart = memo(function UserGrowthChart({
           <g key={i}>
             {/* Invisible hitbox */}
             <rect
-              x={points[i]?.x - chartWidth / data.length / 2}
+              x={(points[i]?.x ?? 0) - chartWidth / data.length / 2}
               y={padding.top}
               width={chartWidth / data.length}
               height={chartHeight}

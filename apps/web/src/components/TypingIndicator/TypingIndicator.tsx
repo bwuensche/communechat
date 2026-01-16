@@ -3,21 +3,48 @@
 import { useMessagesStore } from '../../stores/messages';
 import styles from './TypingIndicator.module.css';
 
-interface TypingIndicatorProps {
-  channelId: string;
-  currentUserId: string;
+// User type for direct users prop
+interface TypingUser {
+  userId?: string;
+  id?: string;
+  username?: string;
+  displayName?: string;
 }
 
-export function TypingIndicator({
-  channelId,
-  currentUserId,
-}: TypingIndicatorProps) {
+// Channel-based props (fetches from store)
+interface ChannelTypingIndicatorProps {
+  channelId: string;
+  currentUserId: string;
+  users?: never;
+}
+
+// User-array-based props (direct users)
+interface UsersTypingIndicatorProps {
+  users: TypingUser[];
+  channelId?: never;
+  currentUserId?: never;
+}
+
+export type TypingIndicatorProps = ChannelTypingIndicatorProps | UsersTypingIndicatorProps;
+
+export function TypingIndicator(props: TypingIndicatorProps) {
   const { typingUsers } = useMessagesStore();
 
-  // Get typing users for this channel, excluding current user
-  const users = (typingUsers.get(channelId) || []).filter(
-    (user) => user.id !== currentUserId
-  );
+  let users: Array<{ username: string }>;
+
+  if ('users' in props && props.users) {
+    // Direct users array provided
+    users = props.users.map((u) => ({
+      username: u.username || u.displayName || 'User',
+    }));
+  } else if ('channelId' in props && props.channelId) {
+    // Fetch from store by channelId
+    users = (typingUsers.get(props.channelId) || [])
+      .filter((user) => user.id !== props.currentUserId)
+      .map((u) => ({ username: u.username }));
+  } else {
+    users = [];
+  }
 
   if (users.length === 0) {
     return null;

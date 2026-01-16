@@ -228,7 +228,7 @@ export function getDefaultDeviceOption(kind: 'audioinput' | 'audiooutput' | 'vid
 
   return {
     deviceId: '',
-    label: labels[kind],
+    label: labels[kind] ?? 'Default Device',
     kind,
   };
 }

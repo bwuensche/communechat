@@ -1,11 +1,10 @@
 // Event Router for F021e - Routes events to plugins based on permissions
 // Subscribes to Redis pub/sub and delivers events to plugin handlers
 
-import { getRedis } from '@commune/utils/redis';
+import { getRedis, Redis } from '@commune/utils/redis';
 import { db, installedPlugins, plugins } from '@commune/db';
 import { eq, and } from 'drizzle-orm';
 import type { PluginPermissionKey, PluginEventType } from '@commune/types';
-import type { Redis } from 'ioredis';
 
 import { getIsolateManager } from '../lib/sandbox/isolate-manager';
 
@@ -73,7 +72,7 @@ class EventRouter {
       });
     });
 
-    this.subscriber.on('error', (err) => {
+    this.subscriber.on('error', (err: Error) => {
       console.error('[EventRouter] Redis subscriber error:', err);
     });
 
@@ -271,7 +270,7 @@ class EventRouter {
 
     // Extract serverId from channel name (server:${serverId}:messages)
     const match = channel.match(/^server:([^:]+):messages$/);
-    if (!match) return;
+    if (!match || !match[1]) return;
 
     const serverId = match[1];
     const pluginIds = this.serverSubscriptions.get(serverId);
@@ -435,6 +434,8 @@ class EventRouter {
     const now = Date.now();
     while (queue.length > 0) {
       const item = queue[0];
+      if (!item) break;
+
       if (now - item.timestamp > 10000) {
         queue.shift(); // Discard old events
         continue;

@@ -72,22 +72,25 @@ export function AdminDashboard() {
   // Generate mock growth chart data
   const growthData = useMemo(() => {
     if (!stats) return [];
-    const data = [];
+    const data: Array<{ date: string; registrations: number }> = [];
     const avgDaily = stats.registrationsToday;
     for (let i = 29; i >= 0; i--) {
       const date = new Date();
       date.setDate(date.getDate() - i);
-      data.push({
-        date: date.toISOString().split('T')[0],
-        registrations: Math.max(0, Math.round(avgDaily + (Math.random() - 0.5) * avgDaily * 0.8)),
-      });
+      const dateStr = date.toISOString().split('T')[0];
+      if (dateStr) {
+        data.push({
+          date: dateStr,
+          registrations: Math.max(0, Math.round(avgDaily + (Math.random() - 0.5) * avgDaily * 0.8)),
+        });
+      }
     }
     return data;
   }, [stats]);
 
   // Generate mock heatmap data
   const heatmapData = useMemo(() => {
-    const data = [];
+    const data: Array<{ dayOfWeek: number; hour: number; count: number }> = [];
     for (let day = 0; day < 7; day++) {
       for (let hour = 0; hour < 24; hour++) {
         // More activity during business hours
@@ -95,7 +98,7 @@ export function AdminDashboard() {
         // Less activity on weekends
         const dayModifier = day >= 5 ? 0.5 : 1;
         data.push({
-          day,
+          dayOfWeek: day,
           hour,
           count: Math.round(baseActivity * dayModifier * (0.5 + Math.random())),
         });
@@ -105,12 +108,13 @@ export function AdminDashboard() {
   }, []);
 
   // Transform activity logs for MiniActivityFeed
-  const recentActivity = useMemo(() => {
+  const recentActivityLogs = useMemo(() => {
     return activityLogs.slice(0, 5).map((log) => ({
       id: log.id,
-      type: log.actionType.toLowerCase().replace(/_/g, '-') as 'user-joined' | 'user-banned' | 'server-created' | 'message-flagged' | 'role-updated' | 'settings-changed',
-      message: `${log.actionType.replace(/_/g, ' ').toLowerCase()}${log.targetType ? ` on ${log.targetType}` : ''}`,
-      timestamp: log.createdAt,
+      actionType: log.actionType,
+      targetType: log.targetType ?? undefined,
+      targetId: log.targetId ?? undefined,
+      createdAt: log.createdAt,
     }));
   }, [activityLogs]);
 
@@ -122,7 +126,7 @@ export function AdminDashboard() {
             <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '28px' }}>
               Platform Dashboard
             </h1>
-            <PlatformHealthIndicator status="checking" />
+            <PlatformHealthIndicator status="degraded" />
           </div>
 
           {/* Loading Skeleton */}
@@ -167,10 +171,10 @@ export function AdminDashboard() {
           <PlatformHealthIndicator
             status="healthy"
             services={[
-              { name: 'API Gateway', status: 'healthy', latency: 45 },
-              { name: 'Database', status: 'healthy', latency: 12 },
-              { name: 'Redis Cache', status: 'healthy', latency: 3 },
-              { name: 'WebSocket', status: 'healthy', latency: 8 },
+              { name: 'API Gateway', status: 'up', latency: 45 },
+              { name: 'Database', status: 'up', latency: 12 },
+              { name: 'Redis Cache', status: 'up', latency: 3 },
+              { name: 'WebSocket', status: 'up', latency: 8 },
             ]}
           />
         </div>
@@ -182,8 +186,8 @@ export function AdminDashboard() {
             <div className={styles.statValue}>{stats.totalUsers.toLocaleString()}</div>
             <Sparkline
               data={generateSparklineData(stats.totalUsers, 0.5)}
-              trend={userTrend}
-              trendLabel="today"
+              trend={userTrend > 0 ? 'up' : userTrend < 0 ? 'down' : 'flat'}
+              percentChange={userTrend}
               height={40}
             />
           </div>
@@ -193,8 +197,8 @@ export function AdminDashboard() {
             <div className={styles.statValue}>{stats.activeUsers.today.toLocaleString()}</div>
             <Sparkline
               data={generateSparklineData(stats.activeUsers.today, activeTrend > 0 ? 0.3 : -0.2)}
-              trend={activeTrend}
-              trendLabel="vs avg"
+              trend={activeTrend > 0 ? 'up' : activeTrend < 0 ? 'down' : 'flat'}
+              percentChange={activeTrend}
               height={40}
             />
           </div>
@@ -204,8 +208,8 @@ export function AdminDashboard() {
             <div className={styles.statValue}>{stats.totalServers.toLocaleString()}</div>
             <Sparkline
               data={generateSparklineData(stats.totalServers, 0.3)}
-              trend={stats.newServersToday > 0 ? (stats.newServersToday / stats.totalServers) * 100 : 0}
-              trendLabel="today"
+              trend={stats.newServersToday > 0 ? 'up' : 'flat'}
+              percentChange={stats.newServersToday > 0 ? (stats.newServersToday / stats.totalServers) * 100 : 0}
               height={40}
             />
           </div>
@@ -223,8 +227,8 @@ export function AdminDashboard() {
             <div className={styles.statValue}>{((stats.emailVerifiedCount / stats.totalUsers) * 100).toFixed(0)}%</div>
             <Sparkline
               data={generateSparklineData(stats.emailVerifiedCount, 0.2)}
-              trend={2.1}
-              trendLabel="week"
+              trend="up"
+              percentChange={2.1}
               height={40}
             />
           </div>
@@ -280,22 +284,24 @@ export function AdminDashboard() {
 
         {/* User Growth Chart */}
         <div style={{ marginBottom: 'var(--space-8)' }}>
+          <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '18px', marginBottom: 'var(--space-4)' }}>User Growth (30 Days)</h2>
           <UserGrowthChart
             data={growthData}
-            title="User Growth (30 Days)"
           />
         </div>
 
         {/* Activity Heatmap and Recent Activity Grid */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 350px', gap: 'var(--space-6)', marginBottom: 'var(--space-8)' }}>
-          <ActivityHeatmap
-            data={heatmapData}
-            title="Activity by Hour"
-          />
+          <div>
+            <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '18px', marginBottom: 'var(--space-4)' }}>Activity by Hour</h2>
+            <ActivityHeatmap
+              data={heatmapData}
+            />
+          </div>
           <MiniActivityFeed
-            activities={recentActivity}
-            title="Recent Activity"
-            onViewAll={() => navigate('/admin/activity')}
+            logs={recentActivityLogs}
+            maxItems={5}
+            viewAllHref="/admin/activity"
           />
         </div>
 

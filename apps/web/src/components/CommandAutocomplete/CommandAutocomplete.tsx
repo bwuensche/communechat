@@ -68,12 +68,14 @@ export function CommandAutocomplete({
           onSelectedIndexChange(Math.max(selectedIndex - 1, 0));
           break;
         case 'Enter':
-        case 'Tab':
-          if (results.length > 0 && selectedIndex >= 0 && selectedIndex < results.length) {
+        case 'Tab': {
+          const selectedCommand = results[selectedIndex];
+          if (results.length > 0 && selectedIndex >= 0 && selectedCommand) {
             event.preventDefault();
-            onSelect(results[selectedIndex]);
+            onSelect(selectedCommand);
           }
           break;
+        }
         case 'Escape':
           event.preventDefault();
           onClose();

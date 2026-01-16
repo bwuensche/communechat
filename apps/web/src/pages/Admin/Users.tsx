@@ -433,13 +433,13 @@ export function AdminUsers() {
           </div>
 
           {usersLoading && !users.length ? (
-            <SkeletonTableRows rows={5} columns={5} />
+            <SkeletonTableRows count={5} columns={5} />
           ) : users.length === 0 ? (
             <div className={styles.empty} role="status">No users found</div>
           ) : (
-            users.map((user, index) => (
+            users.map((userWithActivity, index) => (
               <div
-                key={user.id}
+                key={userWithActivity.user.id}
                 className={styles.tableRow}
                 role="row"
                 style={{ animationDelay: `${index * 30}ms` }}
@@ -447,17 +447,17 @@ export function AdminUsers() {
                 <div className={styles.tableCell} role="cell">
                   <UserHoverCard
                     user={{
-                      id: user.id,
-                      username: user.username,
-                      displayName: user.username,
+                      id: userWithActivity.user.id,
+                      username: userWithActivity.user.username,
+                      displayName: userWithActivity.user.username,
                       avatarUrl: null,
-                      status: user.suspendedAt ? 'offline' : 'online',
-                      joinedAt: user.createdAt,
+                      status: userWithActivity.suspendedAt ? 'offline' : 'online',
+                      joinedAt: userWithActivity.user.createdAt,
                       stats: {
                         messages: Math.floor(Math.random() * 1000),
                         servers: Math.floor(Math.random() * 10),
                       },
-                      roles: user.isGlobalAdmin ? ['Admin'] : [],
+                      roles: userWithActivity.isGlobalAdmin ? ['Admin'] : [],
                     }}
                     actions={[
                       {
@@ -475,26 +475,26 @@ export function AdminUsers() {
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
                       <UserAvatar
-                        userId={user.id}
-                        username={user.username}
+                        userId={userWithActivity.user.id}
+                        name={userWithActivity.user.username}
                         size="sm"
-                        status={user.suspendedAt ? 'offline' : 'online'}
+                        status={userWithActivity.suspendedAt ? 'offline' : 'online'}
                         interactive
                       />
-                      <span style={{ fontWeight: 'var(--font-medium)' }}>{user.username}</span>
+                      <span style={{ fontWeight: 'var(--font-medium)' }}>{userWithActivity.user.username}</span>
                     </div>
                   </UserHoverCard>
                 </div>
-                <div className={styles.tableCellMono} role="cell">{user.email}</div>
+                <div className={styles.tableCellMono} role="cell">{userWithActivity.user.email}</div>
                 <div role="cell">
                   <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
-                    {user.emailVerified && <span className={styles.badge + ' ' + styles.success}>Verified</span>}
-                    {user.suspendedAt && <span className={styles.badge + ' ' + styles.error}>Suspended</span>}
-                    {user.isGlobalAdmin && <span className={styles.badge + ' ' + styles.primary}>Admin</span>}
+                    {userWithActivity.user.emailVerified && <span className={styles.badge + ' ' + styles.success}>Verified</span>}
+                    {userWithActivity.suspendedAt && <span className={styles.badge + ' ' + styles.error}>Suspended</span>}
+                    {userWithActivity.isGlobalAdmin && <span className={styles.badge + ' ' + styles.primary}>Admin</span>}
                   </div>
                 </div>
                 <div className={styles.tableCell} role="cell">
-                  {new Date(user.createdAt).toLocaleDateString()}
+                  {new Date(userWithActivity.user.createdAt).toLocaleDateString()}
                 </div>
                 <div role="cell">
                   <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
@@ -502,31 +502,31 @@ export function AdminUsers() {
                       className={styles.button + ' ' + styles.secondary}
                       disabled={actionLoading}
                       onClick={() =>
-                        user.suspendedAt
-                          ? openConfirmModal('unsuspend', user.id, user.username)
-                          : openSuspendModal(user.id, user.username)
+                        userWithActivity.suspendedAt
+                          ? openConfirmModal('unsuspend', userWithActivity.user.id, userWithActivity.user.username)
+                          : openSuspendModal(userWithActivity.user.id, userWithActivity.user.username)
                       }
                       style={{ fontSize: 'var(--text-xs)', padding: 'var(--space-2) var(--space-3)' }}
-                      aria-label={user.suspendedAt ? `Unsuspend ${user.username}` : `Suspend ${user.username}`}
+                      aria-label={userWithActivity.suspendedAt ? `Unsuspend ${userWithActivity.user.username}` : `Suspend ${userWithActivity.user.username}`}
                     >
-                      {user.suspendedAt ? 'Unsuspend' : 'Suspend'}
+                      {userWithActivity.suspendedAt ? 'Unsuspend' : 'Suspend'}
                     </button>
                     <button
                       className={styles.button + ' ' + styles.secondary}
                       disabled={actionLoading}
-                      onClick={() => openConfirmModal('forceReset', user.id, user.username)}
+                      onClick={() => openConfirmModal('forceReset', userWithActivity.user.id, userWithActivity.user.username)}
                       style={{ fontSize: 'var(--text-xs)', padding: 'var(--space-2) var(--space-3)' }}
-                      aria-label={`Force password reset for ${user.username}`}
+                      aria-label={`Force password reset for ${userWithActivity.user.username}`}
                     >
                       Force Reset
                     </button>
-                    {!user.isGlobalAdmin ? (
+                    {!userWithActivity.isGlobalAdmin ? (
                       <button
                         className={styles.button + ' ' + styles.secondary}
                         disabled={actionLoading}
-                        onClick={() => openConfirmModal('grantAdmin', user.id, user.username)}
+                        onClick={() => openConfirmModal('grantAdmin', userWithActivity.user.id, userWithActivity.user.username)}
                         style={{ fontSize: 'var(--text-xs)', padding: 'var(--space-2) var(--space-3)' }}
-                        aria-label={`Grant admin privileges to ${user.username}`}
+                        aria-label={`Grant admin privileges to ${userWithActivity.user.username}`}
                       >
                         Make Admin
                       </button>
@@ -534,9 +534,9 @@ export function AdminUsers() {
                       <button
                         className={styles.button + ' ' + styles.danger}
                         disabled={actionLoading}
-                        onClick={() => openConfirmModal('revokeAdmin', user.id, user.username)}
+                        onClick={() => openConfirmModal('revokeAdmin', userWithActivity.user.id, userWithActivity.user.username)}
                         style={{ fontSize: 'var(--text-xs)', padding: 'var(--space-2) var(--space-3)' }}
-                        aria-label={`Revoke admin privileges from ${user.username}`}
+                        aria-label={`Revoke admin privileges from ${userWithActivity.user.username}`}
                       >
                         Revoke Admin
                       </button>

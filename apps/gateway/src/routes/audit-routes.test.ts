@@ -3,6 +3,7 @@
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { Hono } from 'hono';
+import type { AuditActionType, AuditTargetType } from '@commune/types';
 import { auditRoutes } from './audit-routes';
 
 // Mock dependencies
@@ -59,7 +60,7 @@ describe('Audit Routes', () => {
           id: 'audit-1',
           serverId: 'server-1',
           actorId: 'actor-1',
-          actionType: 'ROLE_CREATE',
+          actionType: 'ROLE_CREATE' as AuditActionType,
           targetType: null,
           targetId: null,
           changes: null,
@@ -85,9 +86,9 @@ describe('Audit Routes', () => {
       });
 
       expect(response.status).toBe(200);
-      const body = await response.json();
+      const body = (await response.json()) as { entries: Array<{ createdAt: string }>; hasMore: boolean };
       expect(body.entries).toHaveLength(1);
-      expect(body.entries[0].createdAt).toBe('2024-01-01T00:00:00.000Z');
+      expect(body.entries[0]!.createdAt).toBe('2024-01-01T00:00:00.000Z');
       expect(body.hasMore).toBe(false);
     });
 
@@ -102,7 +103,7 @@ describe('Audit Routes', () => {
       });
 
       expect(response.status).toBe(403);
-      const body = await response.json();
+      const body = (await response.json()) as Record<string, unknown>;
       expect(body.code).toBe('NOT_MEMBER');
     });
 
@@ -117,7 +118,7 @@ describe('Audit Routes', () => {
       });
 
       expect(response.status).toBe(403);
-      const body = await response.json();
+      const body = (await response.json()) as Record<string, unknown>;
       expect(body.code).toBe('PERMISSION_DENIED');
     });
 
@@ -136,7 +137,7 @@ describe('Audit Routes', () => {
         'test-user-id',
         expect.objectContaining({
           limit: 10,
-          actionType: 'ROLE_CREATE',
+          actionType: 'ROLE_CREATE' as AuditActionType,
         })
       );
     });
@@ -196,7 +197,7 @@ describe('Audit Routes', () => {
         'server-1',
         'test-user-id',
         expect.objectContaining({
-          targetType: 'role',
+          targetType: 'role' as AuditTargetType,
           targetId: targetId,
         })
       );
@@ -227,7 +228,7 @@ describe('Audit Routes', () => {
       });
 
       expect(response.status).toBe(200);
-      const body = await response.json();
+      const body = (await response.json()) as Record<string, unknown>;
       expect(body.hasMore).toBe(true);
     });
 
@@ -237,8 +238,8 @@ describe('Audit Routes', () => {
           id: 'audit-1',
           serverId: 'server-1',
           actorId: 'actor-1',
-          actionType: 'ROLE_UPDATE',
-          targetType: 'role',
+          actionType: 'ROLE_UPDATE' as AuditActionType,
+          targetType: 'role' as AuditTargetType,
           targetId: 'role-1',
           changes: { before: { name: 'Old' }, after: { name: 'New' } },
           reason: 'Updated role',
@@ -267,8 +268,8 @@ describe('Audit Routes', () => {
       });
 
       expect(response.status).toBe(200);
-      const body = await response.json();
-      expect(body.entries[0].createdAt).toBe('2024-06-15T12:30:00.000Z');
+      const body = (await response.json()) as { entries: Array<{ createdAt: string }> };
+      expect(body.entries[0]!.createdAt).toBe('2024-06-15T12:30:00.000Z');
     });
   });
 
@@ -278,7 +279,7 @@ describe('Audit Routes', () => {
         id: 'audit-1',
         serverId: 'server-1',
         actorId: 'actor-1',
-        actionType: 'ROLE_CREATE',
+        actionType: 'ROLE_CREATE' as AuditActionType,
         targetType: null,
         targetId: null,
         changes: null,
@@ -303,7 +304,7 @@ describe('Audit Routes', () => {
       });
 
       expect(response.status).toBe(200);
-      const body = await response.json();
+      const body = (await response.json()) as { entry: { id: string; createdAt: string } };
       expect(body.entry.id).toBe('audit-1');
       expect(body.entry.createdAt).toBe('2024-01-01T00:00:00.000Z');
     });
@@ -319,7 +320,7 @@ describe('Audit Routes', () => {
       });
 
       expect(response.status).toBe(404);
-      const body = await response.json();
+      const body = (await response.json()) as Record<string, unknown>;
       expect(body.code).toBe('AUDIT_LOG_NOT_FOUND');
     });
 
@@ -334,7 +335,7 @@ describe('Audit Routes', () => {
       });
 
       expect(response.status).toBe(403);
-      const body = await response.json();
+      const body = (await response.json()) as Record<string, unknown>;
       expect(body.code).toBe('NOT_MEMBER');
     });
 
@@ -349,7 +350,7 @@ describe('Audit Routes', () => {
       });
 
       expect(response.status).toBe(403);
-      const body = await response.json();
+      const body = (await response.json()) as Record<string, unknown>;
       expect(body.code).toBe('PERMISSION_DENIED');
     });
 
@@ -358,8 +359,8 @@ describe('Audit Routes', () => {
         id: 'audit-1',
         serverId: 'server-1',
         actorId: 'actor-1',
-        actionType: 'ROLE_UPDATE',
-        targetType: 'role',
+        actionType: 'ROLE_UPDATE' as AuditActionType,
+        targetType: 'role' as AuditTargetType,
         targetId: 'role-1',
         changes: { before: { name: 'Old' }, after: { name: 'New' } },
         reason: null,
@@ -387,7 +388,7 @@ describe('Audit Routes', () => {
       });
 
       expect(response.status).toBe(200);
-      const body = await response.json();
+      const body = (await response.json()) as { entry: { target: { name: string } } };
       expect(body.entry.target).toBeDefined();
       expect(body.entry.target.name).toBe('New');
     });

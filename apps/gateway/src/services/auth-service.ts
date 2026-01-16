@@ -316,7 +316,7 @@ export async function loginUser(
   });
 
   // Record successful login
-  await recordLoginAttempt(user.id, true, null, ipAddress, userAgent);
+  await recordLoginAttempt(user.id, true, undefined, ipAddress, userAgent);
 
   // Enrich user object with admin flag
   const userWithAdmin: User & { isGlobalAdmin?: boolean } = {

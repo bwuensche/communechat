@@ -161,7 +161,12 @@ class LiveKitService {
 
         const screenShareOptions: ScreenShareCaptureOptions = {
           audio: true, // Include system audio if available
-          video: videoConstraints,
+          video: true,
+          resolution: {
+            width: (videoConstraints.width as { ideal: number })?.ideal ?? 1920,
+            height: (videoConstraints.height as { ideal: number })?.ideal ?? 1080,
+            frameRate: (videoConstraints.frameRate as { ideal: number })?.ideal ?? 30,
+          },
         };
 
         await this.room.localParticipant.setScreenShareEnabled(true, screenShareOptions);

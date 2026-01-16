@@ -45,13 +45,13 @@ export function AdminAdmins() {
           ) : adminUsers.length === 0 ? (
             <div className={styles.empty}>No global admins found</div>
           ) : (
-            adminUsers.map((user) => (
-              <div key={user.id} className={styles.tableRow}>
+            adminUsers.map((userWithActivity) => (
+              <div key={userWithActivity.user.id} className={styles.tableRow}>
                 <div className={styles.tableCell} style={{ fontWeight: '600' }}>
-                  👑 {user.username}
+                  👑 {userWithActivity.user.username}
                 </div>
-                <div className={styles.tableCellMono}>{user.email}</div>
-                <div className={styles.tableCell}>{new Date(user.createdAt).toLocaleDateString()}</div>
+                <div className={styles.tableCellMono}>{userWithActivity.user.email}</div>
+                <div className={styles.tableCell}>{new Date(userWithActivity.user.createdAt).toLocaleDateString()}</div>
               </div>
             ))
           )}

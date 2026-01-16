@@ -218,8 +218,8 @@ async function resolveTargetsBatch(
       if (!targetsByType[entry.targetType]) {
         targetsByType[entry.targetType] = [];
       }
-      if (!targetsByType[entry.targetType].includes(entry.targetId)) {
-        targetsByType[entry.targetType].push(entry.targetId);
+      if (!targetsByType[entry.targetType]!.includes(entry.targetId)) {
+        targetsByType[entry.targetType]!.push(entry.targetId);
       }
     }
   }

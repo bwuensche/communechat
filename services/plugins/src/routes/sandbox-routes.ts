@@ -26,7 +26,7 @@ async function getServerIdForPlugin(installedPluginId: string): Promise<string |
 async function checkSandboxAuth(
   installedPluginId: string,
   userId: string | undefined
-): Promise<{ ok: true } | { ok: false; error: { code: string; message: string }; status: number }> {
+): Promise<{ ok: true } | { ok: false; error: { code: string; message: string }; status: 401 | 403 | 404 }> {
   if (!userId) {
     return {
       ok: false,

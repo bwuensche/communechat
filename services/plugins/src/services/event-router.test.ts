@@ -239,7 +239,7 @@ describe('Event Router - Plugin Lifecycle', () => {
     const stats = router.getStats();
     expect(stats.pluginCount).toBe(2);
     expect(stats.serverCount).toBe(1);
-    expect(stats.servers[0].pluginCount).toBe(2);
+    expect(stats.servers[0]!.pluginCount).toBe(2);
   });
 
   it('should maintain server subscription when one plugin unregistered', async () => {

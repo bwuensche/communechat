@@ -25,9 +25,9 @@ describe('toast store', () => {
 
       const toasts = useToastStore.getState().toasts;
       expect(toasts.length).toBe(1);
-      expect(toasts[0].id).toBe(id);
-      expect(toasts[0].title).toBe('Test Toast');
-      expect(toasts[0].type).toBe('success');
+      expect(toasts[0]!.id).toBe(id);
+      expect(toasts[0]!.title).toBe('Test Toast');
+      expect(toasts[0]!.type).toBe('success');
     });
 
     it('should generate unique IDs for each toast', () => {
@@ -42,23 +42,23 @@ describe('toast store', () => {
       useToastStore.getState().addToast({ type: 'info', title: 'Test' });
       const after = Date.now();
 
-      const toast = useToastStore.getState().toasts[0];
+      const toast = useToastStore.getState().toasts[0]!;
       expect(toast.createdAt).toBeGreaterThanOrEqual(before);
       expect(toast.createdAt).toBeLessThanOrEqual(after);
     });
 
     it('should use default duration based on type', () => {
       useToastStore.getState().addToast({ type: 'success', title: 'Success' });
-      expect(useToastStore.getState().toasts[0].duration).toBe(5000);
+      expect(useToastStore.getState().toasts[0]!.duration).toBe(5000);
 
       useToastStore.getState().addToast({ type: 'error', title: 'Error' });
-      expect(useToastStore.getState().toasts[1].duration).toBe(8000);
+      expect(useToastStore.getState().toasts[1]!.duration).toBe(8000);
 
       useToastStore.getState().addToast({ type: 'warning', title: 'Warning' });
-      expect(useToastStore.getState().toasts[2].duration).toBe(6000);
+      expect(useToastStore.getState().toasts[2]!.duration).toBe(6000);
 
       useToastStore.getState().addToast({ type: 'info', title: 'Info' });
-      expect(useToastStore.getState().toasts[3].duration).toBe(5000);
+      expect(useToastStore.getState().toasts[3]!.duration).toBe(5000);
     });
 
     it('should allow custom duration', () => {
@@ -68,7 +68,7 @@ describe('toast store', () => {
         duration: 10000,
       });
 
-      expect(useToastStore.getState().toasts[0].duration).toBe(10000);
+      expect(useToastStore.getState().toasts[0]!.duration).toBe(10000);
     });
 
     it('should include optional message', () => {
@@ -78,7 +78,7 @@ describe('toast store', () => {
         message: 'Detailed message',
       });
 
-      expect(useToastStore.getState().toasts[0].message).toBe('Detailed message');
+      expect(useToastStore.getState().toasts[0]!.message).toBe('Detailed message');
     });
 
     it('should include optional action', () => {
@@ -89,7 +89,7 @@ describe('toast store', () => {
         action: { label: 'Undo', onClick },
       });
 
-      const toast = useToastStore.getState().toasts[0];
+      const toast = useToastStore.getState().toasts[0]!;
       expect(toast.action?.label).toBe('Undo');
       toast.action?.onClick();
       expect(onClick).toHaveBeenCalled();
@@ -135,7 +135,7 @@ describe('toast store', () => {
 
       const toasts = useToastStore.getState().toasts;
       expect(toasts.length).toBe(1);
-      expect(toasts[0].id).toBe(id2);
+      expect(toasts[0]!.id).toBe(id2);
     });
 
     it('should do nothing if ID does not exist', () => {
@@ -189,9 +189,9 @@ describe('toast store', () => {
       useToastStore.getState().addToast({ type: 'warning', title: 'Third', duration: 0 });
 
       const toasts = useToastStore.getState().toasts;
-      expect(toasts[0].title).toBe('First');
-      expect(toasts[1].title).toBe('Second');
-      expect(toasts[2].title).toBe('Third');
+      expect(toasts[0]!.title).toBe('First');
+      expect(toasts[1]!.title).toBe('Second');
+      expect(toasts[2]!.title).toBe('Third');
     });
 
     it('should handle concurrent auto-remove timers', () => {
@@ -202,7 +202,7 @@ describe('toast store', () => {
 
       vi.advanceTimersByTime(1000);
       expect(useToastStore.getState().toasts.length).toBe(1);
-      expect(useToastStore.getState().toasts[0].title).toBe('Long');
+      expect(useToastStore.getState().toasts[0]!.title).toBe('Long');
 
       vi.advanceTimersByTime(4000);
       expect(useToastStore.getState().toasts.length).toBe(0);

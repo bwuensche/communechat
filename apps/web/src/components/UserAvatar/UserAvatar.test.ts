@@ -45,7 +45,7 @@ describe('generateAvatarColor', () => {
       const color = generateAvatarColor(id);
       const match = color.match(/hsl\((\d+),/);
       expect(match).not.toBeNull();
-      const hue = parseInt(match![1], 10);
+      const hue = parseInt(match![1]!, 10);
       expect(hue).toBeGreaterThanOrEqual(0);
       expect(hue).toBeLessThan(360);
     });

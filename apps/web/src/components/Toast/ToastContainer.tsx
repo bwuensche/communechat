@@ -30,7 +30,7 @@ interface ToastContainerProps {
 // ============================================================================
 
 function getPositionClass(position: ToastPosition): string {
-  const positionMap: Record<ToastPosition, string> = {
+  const positionMap: Record<ToastPosition, string | undefined> = {
     'top-right': styles.topRight,
     'top-left': styles.topLeft,
     'bottom-right': styles.bottomRight,
@@ -38,7 +38,7 @@ function getPositionClass(position: ToastPosition): string {
     'top-center': styles.topCenter,
     'bottom-center': styles.bottomCenter,
   };
-  return positionMap[position] || styles.topRight;
+  return positionMap[position] ?? styles.topRight ?? '';
 }
 
 // ============================================================================

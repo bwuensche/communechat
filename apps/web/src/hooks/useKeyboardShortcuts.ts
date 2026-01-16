@@ -43,7 +43,7 @@ interface ParsedCombo {
  */
 function parseCombo(combo: string): ParsedCombo {
   const parts = combo.toLowerCase().split('+');
-  const key = parts[parts.length - 1];
+  const key = parts[parts.length - 1] ?? '';
 
   return {
     key,

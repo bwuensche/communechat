@@ -289,7 +289,7 @@ describe('Audit Service', () => {
         ok: true,
         value: { permissions: Permissions.VIEW_AUDIT_LOG },
       });
-      (hasPermission as any).mockImplementation((perms, perm) => {
+      (hasPermission as any).mockImplementation((perms: bigint, perm: bigint) => {
         return perm === Permissions.VIEW_AUDIT_LOG;
       });
       (db.query.auditLogs.findMany as any).mockResolvedValue(mockEntries);
@@ -312,7 +312,7 @@ describe('Audit Service', () => {
         ok: true,
         value: { permissions: Permissions.ADMINISTRATOR },
       });
-      (hasPermission as any).mockImplementation((perms, perm) => {
+      (hasPermission as any).mockImplementation((perms: bigint, perm: bigint) => {
         return perm === Permissions.ADMINISTRATOR;
       });
       (db.query.auditLogs.findMany as any).mockResolvedValue(mockEntries);
@@ -508,8 +508,8 @@ describe('Audit Service', () => {
       if (result.ok) {
         // Entry should still be returned with placeholder actor
         expect(result.value.entries).toHaveLength(1);
-        expect(result.value.entries[0].actor.username).toBe('[Deleted User]');
-        expect(result.value.entries[0].actor.displayName).toBe('Deleted User');
+        expect(result.value.entries[0]!.actor.username).toBe('[Deleted User]');
+        expect(result.value.entries[0]!.actor.displayName).toBe('Deleted User');
       }
     });
   });

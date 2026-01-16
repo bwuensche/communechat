@@ -32,6 +32,7 @@ pub enum ScreenShareError {
 
 /// Screen share quality options
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[allow(dead_code)]
 pub enum ScreenShareQuality {
     #[serde(rename = "720p30")]
     Hd720p30,

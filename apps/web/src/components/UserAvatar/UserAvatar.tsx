@@ -77,10 +77,12 @@ function getInitials(name: string): string {
   if (!trimmed) return '?';
 
   const parts = trimmed.split(/\s+/);
+  const firstPart = parts[0] ?? '';
+  const lastPart = parts[parts.length - 1] ?? '';
   if (parts.length === 1) {
-    return parts[0].charAt(0).toUpperCase();
+    return firstPart.charAt(0).toUpperCase();
   }
-  return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
+  return (firstPart.charAt(0) + lastPart.charAt(0)).toUpperCase();
 }
 
 /**
@@ -90,14 +92,14 @@ function getPresenceDotSize(size: AvatarSize): string {
   switch (size) {
     case 'xs':
     case 'sm':
-      return styles.presenceDotSm;
+      return styles.presenceDotSm ?? '';
     case 'md':
-      return styles.presenceDotMd;
+      return styles.presenceDotMd ?? '';
     case 'lg':
     case 'xl':
-      return styles.presenceDotLg;
+      return styles.presenceDotLg ?? '';
     default:
-      return styles.presenceDotMd;
+      return styles.presenceDotMd ?? '';
   }
 }
 

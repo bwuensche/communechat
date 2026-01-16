@@ -75,12 +75,12 @@ describe('groupEventsByTime', () => {
     const groups = groupEventsByTime(events);
 
     expect(groups.length).toBe(3);
-    expect(groups[0].label).toBe('Today');
-    expect(groups[0].events.length).toBe(1);
-    expect(groups[1].label).toBe('Yesterday');
-    expect(groups[1].events.length).toBe(1);
-    expect(groups[2].label).toBe('This Week');
-    expect(groups[2].events.length).toBe(1);
+    expect(groups[0]!.label).toBe('Today');
+    expect(groups[0]!.events.length).toBe(1);
+    expect(groups[1]!.label).toBe('Yesterday');
+    expect(groups[1]!.events.length).toBe(1);
+    expect(groups[2]!.label).toBe('This Week');
+    expect(groups[2]!.events.length).toBe(1);
   });
 
   it('should maintain group order: Today, Yesterday, This Week, This Month, Older', () => {
@@ -113,7 +113,7 @@ describe('groupEventsByTime', () => {
     const groups = groupEventsByTime(events);
 
     expect(groups.length).toBe(1);
-    expect(groups[0].label).toBe('Today');
+    expect(groups[0]!.label).toBe('Today');
   });
 
   it('should include multiple events in the same group', () => {
@@ -126,8 +126,8 @@ describe('groupEventsByTime', () => {
     const groups = groupEventsByTime(events);
 
     expect(groups.length).toBe(1);
-    expect(groups[0].label).toBe('Today');
-    expect(groups[0].events.length).toBe(3);
+    expect(groups[0]!.label).toBe('Today');
+    expect(groups[0]!.events.length).toBe(3);
   });
 
   it('should not include empty groups', () => {
