@@ -84,7 +84,13 @@ export async function globalAdminMiddleware(c: Context, next: Next) {
   // Set context for downstream handlers
   c.set('userId', userId);
   c.set('isGlobalAdmin', true);
-  c.set('ipAddress', c.req.header('x-forwarded-for') || c.req.header('cf-connecting-ip') || null);
+
+  // Extract IP address from proxy headers (take first IP from X-Forwarded-For if present)
+  const xForwardedFor = c.req.header('x-forwarded-for');
+  const clientIp = xForwardedFor
+    ? xForwardedFor.split(',')[0].trim()
+    : c.req.header('cf-connecting-ip') || null;
+  c.set('ipAddress', clientIp);
   c.set('userAgent', c.req.header('user-agent') || null);
 
   return next();

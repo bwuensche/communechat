@@ -309,6 +309,51 @@ CSS using design system tokens exclusively:
 - `apps/web/src/components/ProtectedRoute/ProtectedRoute.tsx` - Added requireGlobalAdmin prop
 - `apps/web/src/App.tsx` - Added 5 admin routes
 
+### Quality Improvements (2026-01-16)
+
+Post-implementation code review identified and fixed several issues to ensure production readiness:
+
+**Performance Optimizations**:
+- Fixed N+1 query problem in user list endpoint (reduced from 40+ queries to 3 queries per page)
+  - Now uses batch queries with `GROUP BY` for login counts and server counts
+  - Changed from individual `Promise.all()` queries to aggregated queries with `inArray()` + `groupBy()`
+- Login count now correctly queries `userLoginHistory` table instead of `users` table
+
+**Security Enhancements**:
+- Added self-promotion prevention in `grantGlobalAdmin()` function
+  - Prevents admin from granting privileges to themselves
+  - Returns `PERMISSION_DENIED` error with clear message
+- Improved IP extraction in middleware to handle proxy chains
+  - Now correctly extracts first IP from `X-Forwarded-For` header when multiple proxies present
+  - Handles both Cloudflare (`CF-Connecting-IP`) and standard reverse proxy headers
+
+**Accessibility Improvements**:
+- Replaced browser `prompt()` and `alert()` with accessible modal dialogs
+  - Full ARIA support: `role="dialog"`, `aria-modal`, `aria-labelledby`, `aria-describedby`
+  - Keyboard navigation: Escape to close, Tab for focus management, autoFocus on primary actions
+  - Proper focus management with refs for modal and form inputs
+  - Success/error feedback with dedicated result modals
+- Added comprehensive ARIA labels to all admin interface elements
+  - Buttons have descriptive `aria-label` attributes
+  - Tables use proper semantic roles (`role="table"`, `role="row"`, `role="cell"`)
+  - Search and filter sections have `role="search"` and `aria-label`
+  - Loading states use `role="status"` and `aria-live="polite"`
+
+**Bug Fixes**:
+- Implemented missing admin filter functionality in user list endpoint
+  - Filter now correctly joins with `globalAdmins` table to show/hide admins
+- Added body validation to force password reset endpoint
+  - Now validates `reason` field with Zod schema (min 1 char, max 500 chars)
+- Fixed suspended filter to use `not(isNull(...))` instead of `isNull(...) === false`
+- Improved type safety by replacing `any[]` with `SQL[]` for Drizzle ORM conditions
+
+**Design System Compliance**:
+- Replaced 8 hardcoded color values with design system CSS variables
+  - Badge colors: `#10b981` → `var(--color-success-500)`, etc.
+  - Error states: `#ef4444` → `var(--color-error-500)`
+  - Used RGB variables for transparency: `rgba(var(--color-success-500-rgb), 0.2)`
+- Added new modal styles for accessible dialogs: `.modalDescription`, `.modalActions`, `.formTextarea`
+
 ## Testing Strategy
 
 **Unit Tests**:

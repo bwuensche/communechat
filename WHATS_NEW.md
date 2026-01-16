@@ -85,6 +85,56 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ---
 
+### 2026-01-16: F020 Quality Review & Production Hardening ✨
+
+**What changed**: Comprehensive quality review and improvements to Global Admin System (F020) addressing critical performance, security, accessibility, and design system compliance issues discovered during post-implementation review.
+
+**Quality Improvements**:
+
+1. **Performance Optimizations**
+   - Fixed N+1 query problem in user list endpoint (40+ queries → 3 queries per page load)
+   - Implemented batch queries with `GROUP BY` for login counts and server counts
+   - Changed from individual `Promise.all()` queries to aggregated queries using `inArray()` + `groupBy()`
+   - Login count now correctly queries `userLoginHistory` table instead of `users` table
+
+2. **Security Enhancements**
+   - Added self-promotion prevention in `grantGlobalAdmin()` function
+   - Prevents admin from granting privileges to themselves with `PERMISSION_DENIED` error
+   - Improved IP extraction in middleware to handle proxy chains correctly
+   - Now extracts first IP from `X-Forwarded-For` header when multiple proxies present
+   - Handles both Cloudflare (`CF-Connecting-IP`) and standard reverse proxy headers
+
+3. **Accessibility Improvements**
+   - Replaced browser `prompt()` and `alert()` with accessible modal dialogs
+   - Full ARIA support: `role="dialog"`, `aria-modal`, `aria-labelledby`, `aria-describedby`
+   - Keyboard navigation: Escape to close, Tab for focus management, autoFocus on primary actions
+   - Proper focus management with refs for modal and form inputs
+   - Success/error feedback with dedicated result modals
+   - Added comprehensive ARIA labels to all admin interface elements
+   - Tables use proper semantic roles (`role="table"`, `role="row"`, `role="cell"`)
+   - Search and filter sections have `role="search"` and descriptive labels
+   - Loading states use `role="status"` and `aria-live="polite"`
+
+4. **Bug Fixes**
+   - Implemented missing admin filter functionality in user list endpoint
+   - Added body validation to force password reset endpoint (Zod schema with reason validation)
+   - Fixed suspended filter to use `not(isNull(...))` instead of `isNull(...) === false`
+   - Improved type safety by replacing `any[]` with `SQL[]` for Drizzle ORM conditions
+
+5. **Design System Compliance**
+   - Replaced 8 hardcoded color values with design system CSS variables
+   - Badge colors: `#10b981` → `var(--color-success-500)`, `#ef4444` → `var(--color-error-500)`
+   - Used RGB variables for transparency: `rgba(var(--color-success-500-rgb), 0.2)`
+   - Added new modal styles for accessible dialogs: `.modalDescription`, `.modalActions`, `.formTextarea`
+
+**Files Modified**: 5 files (admin-routes.ts, admin-service.ts, global-admin-middleware.ts, Users.tsx, Admin.css)
+
+**Test Results**: Self-promotion test passes, 0 lint errors
+
+**Impact**: F020 now meets professional production standards for performance, security, accessibility, and user experience. All Critical and High Priority issues from the quality review have been resolved. Admin interface is fully accessible to screen reader users and provides a polished, professional experience.
+
+---
+
 ### 2026-01-16: F019 Quality Review & Accessibility Polish ✨
 
 **What changed**: Comprehensive quality review and improvements to User Settings (F019) addressing critical accessibility, type safety, design system compliance, and error handling issues.

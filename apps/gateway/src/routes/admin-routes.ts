@@ -6,8 +6,8 @@ import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import type { Context } from 'hono';
-import { db, users, servers, channels, members } from '@commune/db';
-import { eq, and, isNull, desc, like, count, or } from 'drizzle-orm';
+import { db, users, servers, channels, members, userLoginHistory, globalAdmins } from '@commune/db';
+import { eq, and, isNull, desc, like, count, or, not, inArray, SQL } from 'drizzle-orm';
 import { globalAdminMiddleware } from '../middleware/global-admin-middleware';
 import { rateLimit } from '../lib/redis';
 import type { UserLoginHistoryType } from '@commune/types/admin';
@@ -55,14 +55,15 @@ router.get('/users', zValidator('query', userListSchema), async (c: Context) => 
   }
 
   try {
-    let whereConditions: any[] = [];
+    const whereConditions: SQL[] = [];
 
     // Search by username or email
     if (query.search) {
       const searchPattern = `%${query.search.toLowerCase()}%`;
-      whereConditions.push(
-        or(like(users.username, searchPattern), like(users.email, searchPattern))
-      );
+      const searchCondition = or(like(users.username, searchPattern), like(users.email, searchPattern));
+      if (searchCondition) {
+        whereConditions.push(searchCondition);
+      }
     }
 
     // Filter by verification status
@@ -73,9 +74,36 @@ router.get('/users', zValidator('query', userListSchema), async (c: Context) => 
     // Filter by suspension status
     if (query.suspended !== undefined) {
       if (query.suspended) {
-        whereConditions.push(isNull(users.suspendedAt) === false);
+        whereConditions.push(not(isNull(users.suspendedAt)));
       } else {
         whereConditions.push(isNull(users.suspendedAt));
+      }
+    }
+
+    // Filter by admin status
+    if (query.admin !== undefined) {
+      // Get list of active admin user IDs
+      const adminUserIds = await db
+        .select({ userId: globalAdmins.userId })
+        .from(globalAdmins)
+        .where(isNull(globalAdmins.revokedAt));
+
+      const adminIds = adminUserIds.map((a) => a.userId);
+
+      if (query.admin) {
+        // Show only admins
+        if (adminIds.length > 0) {
+          whereConditions.push(inArray(users.id, adminIds));
+        } else {
+          // No admins exist, return empty result
+          return c.json({ users: [], total: 0, hasMore: false });
+        }
+      } else {
+        // Show only non-admins
+        if (adminIds.length > 0) {
+          whereConditions.push(not(inArray(users.id, adminIds)));
+        }
+        // If no admins, all users are non-admins (no filter needed)
       }
     }
 
@@ -92,32 +120,44 @@ router.get('/users', zValidator('query', userListSchema), async (c: Context) => 
       .from(users)
       .where(whereConditions.length > 0 ? and(...whereConditions) : undefined);
 
-    // Add activity stats to each user
-    const usersWithStats = await Promise.all(
-      userList.map(async (u) => {
-        const [loginCountResult] = await db
-          .select({ count: count() })
-          .from(users) // This should be userLoginHistory, but using placeholder
-          .where(eq(users.id, u.id));
+    // Batch fetch login counts and server counts to avoid N+1 queries
+    const userIds = userList.map((u) => u.id);
 
-        const [serverCountResult] = await db
-          .select({ count: count() })
+    // Batch fetch login counts
+    const loginCounts = userIds.length > 0
+      ? await db
+          .select({ userId: userLoginHistory.userId, count: count() })
+          .from(userLoginHistory)
+          .where(inArray(userLoginHistory.userId, userIds))
+          .groupBy(userLoginHistory.userId)
+      : [];
+
+    const loginCountMap = new Map(loginCounts.map((lc) => [lc.userId, lc.count]));
+
+    // Batch fetch server counts
+    const serverCounts = userIds.length > 0
+      ? await db
+          .select({ userId: members.userId, count: count() })
           .from(members)
-          .where(eq(members.userId, u.id));
+          .where(inArray(members.userId, userIds))
+          .groupBy(members.userId)
+      : [];
 
-        return {
-          id: u.id,
-          email: u.email,
-          username: u.username,
-          displayName: u.displayName,
-          createdAt: u.createdAt,
-          emailVerified: u.emailVerified,
-          suspendedAt: u.suspendedAt,
-          suspendedUntil: u.suspendedUntil,
-          serverCount: serverCountResult?.count || 0,
-        };
-      })
-    );
+    const serverCountMap = new Map(serverCounts.map((sc) => [sc.userId, sc.count]));
+
+    // Build response with stats
+    const usersWithStats = userList.map((u) => ({
+      id: u.id,
+      email: u.email,
+      username: u.username,
+      displayName: u.displayName,
+      createdAt: u.createdAt,
+      emailVerified: u.emailVerified,
+      suspendedAt: u.suspendedAt,
+      suspendedUntil: u.suspendedUntil,
+      loginCount: loginCountMap.get(u.id) || 0,
+      serverCount: serverCountMap.get(u.id) || 0,
+    }));
 
     return c.json({
       users: usersWithStats,
@@ -274,8 +314,13 @@ router.patch('/users/:id/unsuspend', async (c: Context) => {
 });
 
 // POST /api/v1/admin/users/:id/force-reset - Force password reset
-router.post('/users/:id/force-reset', async (c: Context) => {
+const forceResetSchema = z.object({
+  reason: z.string().min(1).max(500).optional().default('Forced by admin'),
+});
+
+router.post('/users/:id/force-reset', zValidator('json', forceResetSchema), async (c: Context) => {
   const { id: userId } = c.req.param();
+  const body = c.req.valid('json');
   const adminId = c.get('userId');
   const ipAddress = c.get('ipAddress');
 
@@ -284,7 +329,7 @@ router.post('/users/:id/force-reset', async (c: Context) => {
     return c.json({ code: 'RATE_LIMITED', message: 'Too many requests' }, 429);
   }
 
-  const result = await forcePasswordReset(adminId, userId, 'Forced by admin', ipAddress);
+  const result = await forcePasswordReset(adminId, userId, body.reason, ipAddress);
 
   if (!result.ok) {
     return c.json(

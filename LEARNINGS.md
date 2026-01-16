@@ -12,6 +12,9 @@ Solutions to problems encountered during development. **Read this before debuggi
 
 | Symptom | Solution | See |
 |---------|----------|-----|
+| Multiple queries per user in list | Use batch queries with `inArray()` + `groupBy()` | L006 |
+| Browser prompts not accessible | Build modal with `role="dialog"` and ARIA | L006 |
+| Hardcoded colors in CSS | Use design system variables `var(--color-*)` | L006 |
 | JSON.stringify cannot serialize BigInt | Use `serializeRole()` from `lib/serializers.ts` | L001 |
 | File upload fails with 500 error | Run `bash tools/scripts/setup-minio.sh` to create S3 buckets | L002 |
 | Internal endpoints return 401 | Use separate router for internal routes (no auth) | L003 |
@@ -21,6 +24,47 @@ Solutions to problems encountered during development. **Read this before debuggi
 ---
 
 ## Active Learnings
+
+### L006: Code quality anti-patterns discovered during F020 review
+**Date**: 2026-01-16
+**Symptoms**: Multiple quality issues found during post-implementation review of F020 Global Admin System: N+1 query problem, incorrect table references, browser prompts instead of modals, hardcoded colors, missing validation.
+**Root Causes**:
+1. **N+1 Query Problem**: Using individual queries in `Promise.all()` instead of batch queries
+   - Example: Fetching 20 users, then 40 individual queries for login/server counts
+   - Result: 41+ queries instead of 3
+2. **Wrong Table Reference**: Querying `users` table instead of `userLoginHistory` for login counts
+   - Returned user count (1) instead of actual login attempt count
+3. **Accessibility Issues**: Using browser `prompt()` and `alert()` instead of proper UI
+   - Not accessible to screen readers, cannot be styled, poor UX
+4. **Design System Violations**: Hardcoded hex colors instead of CSS variables
+   - Example: `#10b981` instead of `var(--color-success-500)`
+5. **Missing Validation**: Endpoints accepting arbitrary body without Zod schema validation
+
+**Solutions**:
+- **For N+1 queries**: Use batch queries with `inArray()` + `groupBy()`
+  ```typescript
+  // Bad: 40+ queries
+  await Promise.all(users.map(u => db.select().from(table).where(eq(table.userId, u.id))))
+
+  // Good: 1 query
+  await db.select().from(table).where(inArray(table.userId, userIds)).groupBy(table.userId)
+  ```
+- **For table references**: Double-check the table name matches your intent
+  - When querying for "login count", you need `userLoginHistory` not `users`
+- **For accessibility**: Build proper modal components with `role="dialog"`, ARIA attributes
+  - Never use browser `prompt()`, `alert()`, or `confirm()` in production UI
+- **For design system**: Always use CSS variables from design tokens
+  - Search for `var(--color-` in design system docs to find the right variable
+- **For validation**: Add Zod schema to all endpoints that accept request bodies
+
+**Prevention Checklist**:
+- [ ] Before writing queries, check if you're fetching data in a loop → use batch queries
+- [ ] When referencing tables, verify the table name matches what you're trying to fetch
+- [ ] For user interactions requiring input, build proper form modals with ARIA support
+- [ ] When adding colors, check design system first (`packages/design-system/src/css/tokens.css`)
+- [ ] All POST/PATCH/PUT endpoints must have Zod validation via `zValidator()`
+
+**Files**: `admin-routes.ts`, `admin-service.ts`, `global-admin-middleware.ts`, `Users.tsx`, `Admin.css`
 
 ### L005: Component folders must include index.ts export file
 **Date**: 2026-01-14

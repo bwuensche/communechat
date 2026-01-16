@@ -338,6 +338,11 @@ export async function grantGlobalAdmin(
   reason: string = 'Granted by admin',
   ipAddress: string | null = null
 ): Promise<AdminResult<GlobalAdmin>> {
+  // Prevent self-promotion
+  if (adminId === targetUserId) {
+    return { ok: false, error: adminError('PERMISSION_DENIED', 'Cannot grant admin privileges to yourself') };
+  }
+
   // Verify user exists
   const user = await db.query.users.findFirst({
     where: eq(users.id, targetUserId),
