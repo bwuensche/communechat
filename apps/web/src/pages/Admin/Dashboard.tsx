@@ -16,7 +16,7 @@ import {
 } from '../../components/Admin/visualizations';
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts';
 import { KeyboardShortcutsModal } from '../../components/KeyboardShortcutsModal';
-import styles from '../../components/Admin/Admin.css';
+import styles from '../../components/Admin/Admin.module.css';
 
 export function AdminDashboard() {
   const navigate = useNavigate();

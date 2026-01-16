@@ -39,7 +39,7 @@ const userListSchema = z.object({
   verified: z.string().transform((v) => v === 'true').optional(),
   suspended: z.string().transform((v) => v === 'true').optional(),
   admin: z.string().transform((v) => v === 'true').optional(),
-  limit: z.coerce.number().default(20).max(100),
+  limit: z.coerce.number().max(100).default(20),
   offset: z.coerce.number().default(0),
 });
 
@@ -407,7 +407,7 @@ router.delete('/users/:id/revoke-admin', async (c: Context) => {
 // GET /api/v1/admin/servers - List all servers
 const serverListSchema = z.object({
   search: z.string().optional(),
-  limit: z.coerce.number().default(20).max(100),
+  limit: z.coerce.number().max(100).default(20),
   offset: z.coerce.number().default(0),
 });
 
@@ -493,7 +493,7 @@ router.get('/stats', async (c: Context) => {
 // GET /api/v1/admin/activity - Get global activity logs
 const activitySchema = z.object({
   actionType: z.string().optional(),
-  limit: z.coerce.number().default(50).max(200),
+  limit: z.coerce.number().max(200).default(50),
   offset: z.coerce.number().default(0),
 });
 

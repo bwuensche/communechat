@@ -78,7 +78,6 @@ CREATE INDEX IF NOT EXISTS idx_users_suspended ON users(suspended_at) WHERE susp
 -- Add a check constraint to ensure password_reset_required is only set when emailVerified
 ALTER TABLE users
 ADD CONSTRAINT check_password_reset_with_verified
-CHECK (password_reset_required = FALSE OR email_verified = TRUE)
-DEFERRABLE INITIALLY DEFERRED;
+CHECK (password_reset_required = FALSE OR email_verified = TRUE);
 
 -- Commit message: feat: add global admin system tables (F020)

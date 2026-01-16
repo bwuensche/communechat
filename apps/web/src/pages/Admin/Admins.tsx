@@ -4,7 +4,7 @@
 import { useEffect } from 'react';
 import { useAdminStore } from '../../stores/admin';
 import { AdminLayout } from '../../components/Admin/AdminLayout';
-import styles from '../../components/Admin/Admin.css';
+import styles from '../../components/Admin/Admin.module.css';
 
 export function AdminAdmins() {
   const { users, usersLoading, usersError, setUserFilters, searchUsers } = useAdminStore();

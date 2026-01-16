@@ -4,7 +4,7 @@
 import { ReactNode } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../../stores/auth';
-import styles from './Admin.css';
+import styles from './Admin.module.css';
 
 interface AdminLayoutProps {
   children: ReactNode;

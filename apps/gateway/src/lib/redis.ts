@@ -2,6 +2,8 @@
 
 import { getRedis } from '@commune/utils/redis';
 
+export const redis = getRedis();
+
 const SESSION_TTL = 60 * 60 * 24 * 7; // 7 days in seconds
 const RATE_LIMIT_TTL = 60 * 15; // 15 minutes in seconds
 const MAX_LOGIN_ATTEMPTS = 5;
@@ -108,4 +110,19 @@ export async function resetRateLimitGeneric(
   const redis = getRedis();
   const key = `ratelimit:${identifier}:${action}`;
   await redis.del(key);
+}
+
+// Simple rate limit function for route handlers
+export async function rateLimit(
+  key: string,
+  maxAttempts: number,
+  windowSeconds: number
+): Promise<boolean> {
+  const count = await redis.incr(key);
+
+  if (count === 1) {
+    await redis.expire(key, windowSeconds);
+  }
+
+  return count > maxAttempts;
 }

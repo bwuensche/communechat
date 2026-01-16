@@ -10,7 +10,7 @@ import { UserHoverCard } from '../../components/UserHoverCard';
 import { SkeletonTableRows } from '../../components/Skeleton';
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts';
 import { KeyboardShortcutsModal } from '../../components/KeyboardShortcutsModal';
-import styles from '../../components/Admin/Admin.css';
+import styles from '../../components/Admin/Admin.module.css';
 
 interface ModalState {
   type: 'suspend' | 'unsuspend' | 'forceReset' | 'grantAdmin' | 'revokeAdmin' | 'success' | 'error' | null;

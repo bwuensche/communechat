@@ -8,7 +8,7 @@ import { AdminLayout } from '../../components/Admin/AdminLayout';
 import { ActivityTimeline, ActivityEvent, ActivityType } from '../../components/ActivityTimeline';
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts';
 import { KeyboardShortcutsModal } from '../../components/KeyboardShortcutsModal';
-import styles from '../../components/Admin/Admin.css';
+import styles from '../../components/Admin/Admin.module.css';
 
 // Map admin action types to ActivityTimeline types
 const ACTION_TYPE_MAP: Record<string, ActivityType> = {
