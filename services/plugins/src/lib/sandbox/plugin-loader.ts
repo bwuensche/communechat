@@ -13,14 +13,77 @@ const ALLOWED_PROTOCOLS = ['https:'];
 const DEV_ALLOWED_PROTOCOLS = ['https:', 'http:'];
 
 /**
+ * Private/internal IP ranges that should be blocked (SSRF protection)
+ */
+const PRIVATE_IP_PATTERNS = [
+  // IPv4 loopback
+  /^127\./,
+  // IPv4 private ranges
+  /^10\./,
+  /^172\.(1[6-9]|2[0-9]|3[0-1])\./,
+  /^192\.168\./,
+  // IPv4 link-local
+  /^169\.254\./,
+  // IPv6 loopback
+  /^::1$/,
+  /^0:0:0:0:0:0:0:1$/,
+  // IPv6 private ranges
+  /^fc00:/i,
+  /^fd[0-9a-f]{2}:/i,
+  /^fe80:/i,
+  // Localhost variants
+  /^localhost$/i,
+  /^localhost\./i,
+];
+
+/**
+ * Check if a hostname resolves to a private/internal IP address
+ */
+function isPrivateHost(hostname: string): boolean {
+  // Check against known private patterns
+  for (const pattern of PRIVATE_IP_PATTERNS) {
+    if (pattern.test(hostname)) {
+      return true;
+    }
+  }
+
+  // Block .local domains (mDNS)
+  if (hostname.endsWith('.local')) {
+    return true;
+  }
+
+  // Block .internal domains
+  if (hostname.endsWith('.internal')) {
+    return true;
+  }
+
+  return false;
+}
+
+/**
  * Validate that a URL is allowed for plugin loading
+ * Checks protocol and blocks private/internal IP addresses (SSRF protection)
  */
 export function isValidPluginUrl(url: string): boolean {
   try {
     const parsed = new URL(url);
     const allowedProtocols =
       process.env.NODE_ENV === 'development' ? DEV_ALLOWED_PROTOCOLS : ALLOWED_PROTOCOLS;
-    return allowedProtocols.includes(parsed.protocol);
+
+    // Check protocol
+    if (!allowedProtocols.includes(parsed.protocol)) {
+      return false;
+    }
+
+    // SSRF protection: Block private/internal IP addresses
+    // In development, allow localhost for local plugin testing
+    if (process.env.NODE_ENV !== 'development') {
+      if (isPrivateHost(parsed.hostname)) {
+        return false;
+      }
+    }
+
+    return true;
   } catch {
     return false;
   }
@@ -212,19 +275,55 @@ export async function loadPluginCode(
 /**
  * Validate plugin code structure (called after loading)
  * Checks for required exports and disallowed patterns
+ *
+ * Security: Blocks dangerous JavaScript patterns that could bypass the sandbox
  */
 export function validatePluginCode(code: string): { valid: boolean; errors: string[] } {
   const errors: string[] = [];
 
   // Check for disallowed patterns
+  // These patterns detect various ways to execute arbitrary code
   const disallowedPatterns = [
+    // eval variations
     { pattern: /\beval\s*\(/, message: 'eval() is not allowed in plugins' },
-    { pattern: /\bFunction\s*\(/, message: 'Function constructor is not allowed in plugins' },
+    { pattern: /\beval\s*`/, message: 'eval with template literals is not allowed' },
+    { pattern: /\(\s*0\s*,\s*eval\s*\)/, message: 'Indirect eval is not allowed' },
+    { pattern: /\[\s*['"]eval['"]\s*\]/, message: 'eval property access is not allowed' },
+    { pattern: /globalThis\s*\.\s*eval/, message: 'globalThis.eval is not allowed' },
+    { pattern: /window\s*\.\s*eval/, message: 'window.eval is not allowed' },
+
+    // Function constructor variations
+    { pattern: /\bFunction\s*\(/, message: 'Function constructor is not allowed' },
+    { pattern: /\bnew\s+Function\b/, message: 'new Function is not allowed' },
+    { pattern: /\[\s*['"]Function['"]\s*\]/, message: 'Function property access is not allowed' },
+
+    // Dynamic imports
     {
       pattern: /\bimport\s*\(\s*[^)]*\bhttp/i,
       message: 'Dynamic imports from URLs are not allowed',
     },
+    { pattern: /\bimport\s*\(/, message: 'Dynamic import() is not allowed in plugins' },
+
+    // CommonJS
     { pattern: /\brequire\s*\(/, message: 'CommonJS require() is not allowed, use ES imports' },
+
+    // WebAssembly (could bypass sandbox)
+    { pattern: /\bWebAssembly\b/, message: 'WebAssembly is not allowed in plugins' },
+
+    // Dangerous globals that shouldn't be accessed
+    { pattern: /\bprocess\s*\./, message: 'process object access is not allowed' },
+    { pattern: /\b__dirname\b/, message: '__dirname is not allowed' },
+    { pattern: /\b__filename\b/, message: '__filename is not allowed' },
+
+    // setTimeout/setInterval with string argument (code execution)
+    {
+      pattern: /\bsetTimeout\s*\(\s*['"`]/,
+      message: 'setTimeout with string argument is not allowed',
+    },
+    {
+      pattern: /\bsetInterval\s*\(\s*['"`]/,
+      message: 'setInterval with string argument is not allowed',
+    },
   ];
 
   for (const { pattern, message } of disallowedPatterns) {

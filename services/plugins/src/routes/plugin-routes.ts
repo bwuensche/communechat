@@ -1,9 +1,26 @@
 // Plugin routes for the Plugins Service (F021b)
 // These are internal routes - Gateway handles authentication
+//
+// SECURITY NOTE: These routes trust the userId passed by the Gateway.
+// This is secure ONLY if:
+// 1. The plugins service is not directly accessible from outside the internal network
+// 2. The Gateway properly authenticates requests and passes the verified userId
+// 3. Service-to-service communication is secured (e.g., via network policies or mTLS)
 
 import { Hono } from 'hono';
 import type { PluginCategory } from '@commune/types';
 import * as pluginService from '../services/plugin-service';
+
+/**
+ * Validate that a userId is a valid UUID format
+ * This provides defense-in-depth against malformed or malicious userIds
+ */
+function isValidUserId(userId: unknown): userId is string {
+  if (typeof userId !== 'string') return false;
+  // UUID v4 format: xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx
+  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  return uuidRegex.test(userId);
+}
 
 const pluginRoutes = new Hono();
 
@@ -40,11 +57,21 @@ pluginRoutes.post('/:pluginId/install', async (c) => {
   const body = await c.req.json();
   const { serverId, userId, config } = body;
 
-  if (!serverId || !userId) {
+  if (!serverId) {
     return c.json(
       {
         ok: false,
-        error: { code: 'INVALID_INPUT', message: 'serverId and userId are required' },
+        error: { code: 'INVALID_INPUT', message: 'serverId is required' },
+      },
+      400
+    );
+  }
+
+  if (!isValidUserId(userId)) {
+    return c.json(
+      {
+        ok: false,
+        error: { code: 'INVALID_INPUT', message: 'userId must be a valid UUID' },
       },
       400
     );
@@ -72,11 +99,11 @@ pluginRoutes.delete('/:pluginId/servers/:serverId', async (c) => {
   const body = await c.req.json();
   const { userId } = body;
 
-  if (!userId) {
+  if (!isValidUserId(userId)) {
     return c.json(
       {
         ok: false,
-        error: { code: 'INVALID_INPUT', message: 'userId is required' },
+        error: { code: 'INVALID_INPUT', message: 'userId must be a valid UUID' },
       },
       400
     );
@@ -103,11 +130,11 @@ pluginRoutes.patch('/:pluginId/servers/:serverId', async (c) => {
   const body = await c.req.json();
   const { userId, enabled, config } = body;
 
-  if (!userId) {
+  if (!isValidUserId(userId)) {
     return c.json(
       {
         ok: false,
-        error: { code: 'INVALID_INPUT', message: 'userId is required' },
+        error: { code: 'INVALID_INPUT', message: 'userId must be a valid UUID' },
       },
       400
     );
@@ -138,11 +165,11 @@ pluginRoutes.get('/servers/:serverId', async (c) => {
   const serverId = c.req.param('serverId');
   const userId = c.req.query('userId');
 
-  if (!userId) {
+  if (!isValidUserId(userId)) {
     return c.json(
       {
         ok: false,
-        error: { code: 'INVALID_INPUT', message: 'userId query parameter is required' },
+        error: { code: 'INVALID_INPUT', message: 'userId query parameter must be a valid UUID' },
       },
       400
     );
@@ -166,11 +193,11 @@ pluginRoutes.get('/servers/:serverId/plugins/:pluginId', async (c) => {
   const pluginId = c.req.param('pluginId');
   const userId = c.req.query('userId');
 
-  if (!userId) {
+  if (!isValidUserId(userId)) {
     return c.json(
       {
         ok: false,
-        error: { code: 'INVALID_INPUT', message: 'userId query parameter is required' },
+        error: { code: 'INVALID_INPUT', message: 'userId query parameter must be a valid UUID' },
       },
       400
     );

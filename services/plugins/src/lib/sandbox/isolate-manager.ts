@@ -372,6 +372,21 @@ export class IsolateManager {
   }
 
   /**
+   * Validate handler name to prevent code injection
+   * Handler names must be valid JavaScript identifiers
+   */
+  private isValidHandlerName(name: string): boolean {
+    // Must be a valid JavaScript identifier:
+    // - Starts with letter, underscore, or $
+    // - Contains only letters, digits, underscores, or $
+    // - Not empty and not too long (max 128 chars)
+    if (!name || name.length > 128) {
+      return false;
+    }
+    return /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(name);
+  }
+
+  /**
    * Execute a handler function in the plugin sandbox
    */
   async executeHandler(
@@ -380,6 +395,15 @@ export class IsolateManager {
     args: unknown[]
   ): Promise<ExecutionResult> {
     const startTime = Date.now();
+
+    // SECURITY: Validate handler name to prevent code injection
+    if (!this.isValidHandlerName(handlerName)) {
+      return {
+        ok: false,
+        error: { code: 'INVALID_INPUT', message: 'Invalid handler name: must be a valid identifier' },
+        executionTimeMs: 0,
+      };
+    }
 
     const managed = this.isolates.get(installedPluginId);
     if (!managed) {

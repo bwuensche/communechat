@@ -69,7 +69,7 @@ describe('Plugin Loader Utilities', () => {
       `;
       const result = validatePluginCode(code);
       expect(result.valid).toBe(false);
-      expect(result.errors).toContain('Function constructor is not allowed in plugins');
+      expect(result.errors).toContain('new Function is not allowed');
     });
 
     it('should reject code with CommonJS require', () => {
