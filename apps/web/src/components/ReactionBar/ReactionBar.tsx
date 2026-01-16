@@ -60,10 +60,12 @@ export function ReactionBar({
   onRemoveReaction,
 }: ReactionBarProps) {
   const [showPicker, setShowPicker] = useState(false);
+  const [pickerPosition, setPickerPosition] = useState<'above' | 'below'>('above');
   const [freshReactions, setFreshReactions] = useState<Set<string>>(new Set());
   const [hoveredReaction, setHoveredReaction] = useState<string | null>(null);
   const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const prevReactionsRef = useRef<string[]>([]);
+  const addContainerRef = useRef<HTMLDivElement>(null);
 
   // Track fresh (newly added) reactions for pulse animation
   useEffect(() => {
@@ -104,8 +106,16 @@ export function ReactionBar({
   );
 
   const handleAddClick = useCallback(() => {
+    if (!showPicker && addContainerRef.current) {
+      // Calculate if there's enough space above for the picker (approx 450px height)
+      const rect = addContainerRef.current.getBoundingClientRect();
+      const spaceAbove = rect.top;
+      const pickerHeight = 450;
+
+      setPickerPosition(spaceAbove < pickerHeight ? 'below' : 'above');
+    }
     setShowPicker((prev) => !prev);
-  }, []);
+  }, [showPicker]);
 
   const handleClosePicker = useCallback(() => {
     setShowPicker(false);
@@ -177,7 +187,7 @@ export function ReactionBar({
         </div>
       ))}
 
-      <div className={styles.addContainer}>
+      <div className={styles.addContainer} ref={addContainerRef}>
         <button
           type="button"
           className={styles.addButton}
@@ -201,7 +211,9 @@ export function ReactionBar({
         </button>
 
         {showPicker && (
-          <EmojiPicker onSelect={handleEmojiSelect} onClose={handleClosePicker} />
+          <div className={`${styles.emojiPickerPopover} ${pickerPosition === 'below' ? styles.popoverBelow : ''}`}>
+            <EmojiPicker onSelect={handleEmojiSelect} onClose={handleClosePicker} />
+          </div>
         )}
       </div>
     </div>
