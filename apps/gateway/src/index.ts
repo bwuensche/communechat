@@ -17,6 +17,7 @@ import { presenceRoutes } from './routes/presence-routes';
 import { fileRoutes } from './routes/file-routes';
 import { searchRoutes } from './routes/search-routes';
 import { threadRoutes } from './routes/thread-routes';
+import { pinRoutes } from './routes/pin-routes';
 import { dmRoutes } from './routes/dm-routes';
 import { userRoutes } from './routes/user-routes';
 import { auditRoutes } from './routes/audit-routes';
@@ -112,6 +113,9 @@ app.route('/api/v1', searchRoutes);
 
 // Thread routes (F011)
 app.route('/api/v1', threadRoutes);
+
+// Pin routes (F016)
+app.route('/api/v1', pinRoutes);
 
 // DM routes (F013)
 app.route('/api/v1/dm', dmRoutes);

@@ -27,6 +27,7 @@ Pinned messages allow users with MANAGE_MESSAGES permission to pin up to 50 mess
    - Pin badge on pinned messages in chat thread
    - Pin/Unpin button in message action bar (hover overlay)
    - Dedicated pinned messages panel (side drawer, 420px width)
+   - Pinned message banner at top of chat showing most recently pinned message
 
 3. **Pinned Messages Panel**
    - Opens from channel header icon
@@ -134,6 +135,15 @@ Pinned messages allow users with MANAGE_MESSAGES permission to pin up to 50 mess
   - Jump to message button
 - Use design system tokens for all styling
 
+**PinnedMessageBanner Component** (NEW):
+- Banner at top of chat area showing most recently pinned message
+- Displays: pin icon, author avatar, truncated message content, timestamp
+- "+X more" badge when multiple messages are pinned (clickable to open panel)
+- Click banner to jump to original message in chat
+- Keyboard accessible (focusable, Enter key works)
+- Real-time updates when pins change
+- Uses design system tokens for styling
+
 **ChannelHeader Component** (`apps/web/src/components/ChannelHeader/`):
 - Add pin icon button showing pinned message count badge
 - Toggle pinned messages panel on click
@@ -151,8 +161,9 @@ Pinned messages allow users with MANAGE_MESSAGES permission to pin up to 50 mess
 - [x] MessageItem component updated (frontend)
 - [x] PinnedMessagesPanel component created (frontend)
 - [x] ChannelHeader updated with pin button (frontend)
+- [x] PinnedMessageBanner component created (frontend)
 - [x] Feature spec completed (this document)
-- [ ] Tests written and passing
+- [x] Tests written (pin-service.test.ts)
 - [x] Documentation updated
 
 ## Edge Cases Handled
@@ -239,7 +250,10 @@ Pinned messages allow users with MANAGE_MESSAGES permission to pin up to 50 mess
 6. Created `apps/web/src/components/ChannelHeader/ChannelHeader.tsx` - Header with pin button
 7. Created `apps/web/src/components/ChannelHeader/ChannelHeader.module.css` - Header styles
 8. Updated `apps/web/src/App.tsx` - Integration and permission checks
-9. Updated `apps/web/src/components/MessageList/MessageList.tsx` - Pass canManageMessages prop
+9. Updated `apps/web/src/components/MessageList/MessageList.tsx` - Pass canManageMessages prop, render banner
+10. Created `apps/web/src/components/PinnedMessageBanner/PinnedMessageBanner.tsx` - Banner at top of chat showing latest pin
+11. Created `apps/web/src/components/PinnedMessageBanner/PinnedMessageBanner.module.css` - Banner styles
+12. Created `apps/web/src/components/PinnedMessageBanner/index.ts` - Component export
 
 ## Implementation Progress
 
@@ -264,9 +278,10 @@ Pinned messages allow users with MANAGE_MESSAGES permission to pin up to 50 mess
 - ChannelHeader with pin icon button
 - Full App.tsx integration with permission checks
 
-**Phase 5: Testing & Documentation** - ⏳ PENDING
-- Backend tests
-- Frontend tests (deferred)
+**Phase 5: Testing & Documentation** - ✅ COMPLETE
+- Backend tests (pin-service.test.ts)
+- Frontend tests (deferred to future)
+- Documentation updated
 
 ## Notes
 

@@ -12,6 +12,7 @@ Solutions to problems encountered during development. **Read this before debuggi
 
 | Symptom | Solution | See |
 |---------|----------|-----|
+| `db.execute()` result undefined on `.rows` | Drizzle returns array directly, not `{ rows: [] }` | L007 |
 | Multiple queries per user in list | Use batch queries with `inArray()` + `groupBy()` | L006 |
 | Browser prompts not accessible | Build modal with `role="dialog"` and ARIA | L006 |
 | Hardcoded colors in CSS | Use design system variables `var(--color-*)` | L006 |
@@ -24,6 +25,24 @@ Solutions to problems encountered during development. **Read this before debuggi
 ---
 
 ## Active Learnings
+
+### L007: Drizzle db.execute() returns rows directly, not wrapped in { rows: [] }
+**Date**: 2026-01-16
+**Symptoms**: `TypeError: Cannot read properties of undefined (reading 'map')` when processing raw SQL query results from `db.execute()`. Catch block returns generic error hiding the real issue.
+**Root Cause**: Code assumed `db.execute()` returns `{ rows: RawData[] }` (like some PostgreSQL clients), but Drizzle returns the rows directly as an array. Accessing `.rows` on an array returns `undefined`.
+**Solution**: Access the result directly without `.rows`:
+```typescript
+// Wrong - assumes { rows: [] } wrapper
+const result = ((queryResult as unknown as { rows: T[] }).rows).map(...)
+
+// Correct - Drizzle returns array directly
+const result = (queryResult as unknown as T[]).map(...)
+```
+**Prevention**:
+- When using `db.execute()` for raw SQL, remember it returns rows directly
+- Add type safety to raw SQL queries or use query builder where possible
+- Test raw SQL queries with console.log to verify return structure
+**Files**: `services/chat/src/services/pin-service.ts`
 
 ### L006: Code quality anti-patterns discovered during F020 review
 **Date**: 2026-01-16

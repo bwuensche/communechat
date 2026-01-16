@@ -121,6 +121,7 @@ export function MessageItem({ message, isOwn, isEditing, canManageMessages }: Me
       className={`${styles.message} ${message.pending ? styles.pending : ''} ${
         isEditing ? styles.editing : ''
       }`}
+      data-message-id={message.id}
     >
       {/* Avatar */}
       <div className={styles.avatar}>

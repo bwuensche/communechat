@@ -207,16 +207,22 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
 
       const data = await response.json();
 
+      // Transform messages to derive isPinned from pinnedAt (F016)
+      const transformedMessages = data.messages.map((msg: Message) => ({
+        ...msg,
+        isPinned: Boolean(msg.pinnedAt),
+      }));
+
       set((state) => {
         const messages = new Map(state.messages);
         const existing = messages.get(channelId) || [];
 
         if (before) {
           // Prepend older messages
-          messages.set(channelId, [...data.messages, ...existing]);
+          messages.set(channelId, [...transformedMessages, ...existing]);
         } else {
           // Replace with new messages
-          messages.set(channelId, data.messages);
+          messages.set(channelId, transformedMessages);
         }
 
         const hasMore = new Map(state.hasMore);
@@ -422,7 +428,9 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
   },
 
   handleMessageNew: (data: { message: Message; nonce?: string }) => {
-    const { message, nonce } = data;
+    const { message: rawMessage, nonce } = data;
+    // F016: Derive isPinned from pinnedAt
+    const message = { ...rawMessage, isPinned: Boolean(rawMessage.pinnedAt) };
 
     set((state) => {
       const messages = new Map(state.messages);
@@ -457,7 +465,9 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
   },
 
   handleMessageUpdated: (data: { message: Message }) => {
-    const { message } = data;
+    const { message: rawMessage } = data;
+    // F016: Derive isPinned from pinnedAt
+    const message = { ...rawMessage, isPinned: Boolean(rawMessage.pinnedAt) };
 
     set((state) => {
       const messages = new Map(state.messages);
@@ -734,6 +744,7 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
 
   pinMessage: (messageId: string, channelId: string) => {
     const user = JSON.parse(localStorage.getItem('user') || '{}');
+    const pinnedAt = new Date().toISOString();
 
     // Optimistic update - mark message as pinned immediately
     set((state) => {
@@ -744,20 +755,41 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
       const message = channelMessages[idx];
       if (idx === -1 || !message) return state;
 
+      const pinnedBy = {
+        id: user.id,
+        username: user.username,
+        displayName: user.displayName || user.username,
+        avatarUrl: user.avatarUrl || null,
+      };
+
       channelMessages[idx] = {
         ...message,
         isPinned: true,
-        pinnedAt: new Date().toISOString(),
-        pinnedBy: {
-          id: user.id,
-          username: user.username,
-          displayName: user.displayName || user.username,
-          avatarUrl: user.avatarUrl || null,
-        },
+        pinnedAt,
+        pinnedBy,
       } as Message;
       messages.set(channelId, channelMessages);
 
-      return { messages };
+      // F016: Also add to pinnedMessages cache (prepend - newest first)
+      const pinnedMessages = new Map(state.pinnedMessages);
+      const newPinnedMessage: PinnedMessageWithAuthor = {
+        id: message.id,
+        channelId,
+        content: message.content,
+        author: message.author,
+        createdAt: message.createdAt,
+        editedAt: message.editedAt || null,
+        isPinned: true,
+        pinnedAt,
+        pinnedBy,
+        attachments: message.attachments,
+        reactions: message.reactions,
+        linkPreviews: message.linkPreviews,
+      };
+      const pins = [newPinnedMessage, ...(pinnedMessages.get(channelId) || [])];
+      pinnedMessages.set(channelId, pins);
+
+      return { messages, pinnedMessages };
     });
 
     // Send via WebSocket
@@ -839,7 +871,7 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
   },
 
   // Pin event handlers (F016)
-  handleMessagePinned: (data: { messageId: string; channelId: string; pinnedBy: { id: string; username: string; displayName: string; avatarUrl: string | null }; pinnedAt: string; message: PinnedMessageWithAuthor }) => {
+  handleMessagePinned: (data: { messageId: string; channelId: string; pinnedBy: { id: string; username: string; displayName?: string; avatarUrl?: string | null }; pinnedAt: string; message?: PinnedMessageWithAuthor }) => {
     const { messageId, channelId, pinnedBy, pinnedAt, message: pinnedMessage } = data;
 
     set((state) => {
@@ -848,20 +880,52 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
       const channelMessages = [...(messages.get(channelId) || [])];
       const idx = channelMessages.findIndex((m) => m.id === messageId);
       const existingMessage = channelMessages[idx];
+
+      const fullPinnedBy = {
+        id: pinnedBy.id,
+        username: pinnedBy.username,
+        displayName: pinnedBy.displayName || pinnedBy.username,
+        avatarUrl: pinnedBy.avatarUrl || null,
+      };
+
       if (idx !== -1 && existingMessage) {
         channelMessages[idx] = {
           ...existingMessage,
           isPinned: true,
           pinnedAt,
-          pinnedBy,
+          pinnedBy: fullPinnedBy,
         } as Message;
         messages.set(channelId, channelMessages);
       }
 
-      // Add to pinned messages cache (prepend - newest first)
+      // Add to pinned messages cache (prepend - newest first) if not already there
       const pinnedMessages = new Map(state.pinnedMessages);
-      const pins = [pinnedMessage, ...(pinnedMessages.get(channelId) || [])];
-      pinnedMessages.set(channelId, pins);
+      const existingPins = pinnedMessages.get(channelId) || [];
+
+      // Skip if already in cache (from optimistic update)
+      if (existingPins.some((p) => p.id === messageId)) {
+        return { messages };
+      }
+
+      // Construct pinned message from existing message data if not provided
+      const newPinnedMessage: PinnedMessageWithAuthor = pinnedMessage || (existingMessage ? {
+        id: existingMessage.id,
+        channelId,
+        content: existingMessage.content,
+        author: existingMessage.author,
+        createdAt: existingMessage.createdAt,
+        editedAt: existingMessage.editedAt || null,
+        isPinned: true,
+        pinnedAt,
+        pinnedBy: fullPinnedBy,
+        attachments: existingMessage.attachments,
+        reactions: existingMessage.reactions,
+        linkPreviews: existingMessage.linkPreviews,
+      } : null) as PinnedMessageWithAuthor;
+
+      if (newPinnedMessage) {
+        pinnedMessages.set(channelId, [newPinnedMessage, ...existingPins]);
+      }
 
       return { messages, pinnedMessages };
     });

@@ -12,6 +12,53 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-16: F016 Bug Fixes & Pinned Message Banner
+
+**What changed**: Fixed multiple bugs in the pinned messages feature and added a Pinned Message Banner that displays the most recently pinned message at the top of the chat area.
+
+**Bug Fixes**:
+
+1. **404 error on pins endpoint** (L007)
+   - Root cause: `pin-service.ts` assumed `db.execute()` returns `{ rows: [...] }` but Drizzle returns rows directly as an array
+   - Fix: Changed `((result as { rows: T[] }).rows).map(...)` to `(result as T[]).map(...)`
+
+2. **Pinned messages not showing as pinned in chat**
+   - Root cause: Server didn't include `pinnedAt`/`pinnedBy` in message responses; frontend didn't derive `isPinned`
+   - Fix: Added fields to `MessageWithAuthor` type, updated `messageToPublic()`, and added `isPinned` derivation in frontend store
+
+3. **PinnedMessageBanner crash**
+   - Symptom: `TypeError: Cannot read properties of undefined (reading 'author')`
+   - Root cause: `pinMessage` optimistic update added to `messages` array but not to `pinnedMessages` cache
+   - Fix: Updated `pinMessage` to also populate `pinnedMessages` cache with full author info
+
+**New Feature - Pinned Message Banner**:
+- Shows the most recently pinned message at the top of the chat area
+- Displays pin icon, author avatar, truncated message content, and timestamp
+- "+X more" badge when multiple messages are pinned (clickable to open panel)
+- Click banner to jump to original message in chat
+- Keyboard accessible (focusable, Enter key works)
+- Real-time updates when pins change
+
+**Files created**:
+- `apps/web/src/components/PinnedMessageBanner/PinnedMessageBanner.tsx` - Banner component
+- `apps/web/src/components/PinnedMessageBanner/PinnedMessageBanner.module.css` - Styles
+- `apps/web/src/components/PinnedMessageBanner/index.ts` - Export
+- `services/chat/src/services/pin-service.test.ts` - Regression tests
+
+**Files modified**:
+- `services/chat/src/services/pin-service.ts` - Fixed `db.execute()` return format
+- `services/chat/src/services/message-service.ts` - Added `pinnedAt`/`pinnedBy` to messages
+- `apps/web/src/stores/messages.ts` - Fixed pin state handling, added banner support
+- `apps/web/src/components/MessageList/MessageList.tsx` - Added banner
+- `apps/web/src/components/MessageItem/MessageItem.tsx` - Added `data-message-id` for jump
+- `apps/web/src/components/MessageItem/MessageItem.module.css` - Added highlight animation
+- `apps/gateway/src/lib/pubsub.ts` - Added missing pin event types to union
+- `LEARNINGS.md` - Added L007 entry
+
+**Impact**: Pinned messages feature now works correctly - pin/unpin toggle, badge display, banner, and real-time sync all functional.
+
+---
+
 ### 2026-01-16: Fixed Vite CJS Node API Deprecation Warning
 
 **What changed**: Migrated `apps/web` from CommonJS to ES modules to resolve Vite's CJS Node API deprecation warning.

@@ -315,7 +315,7 @@ export async function getPinnedMessages(
       pinner_id: string | null;
     }
 
-    const result: PinnedMessageWithAuthor[] = ((pinnedMessages as unknown as { rows: RawPin[] }).rows).map((row) => ({
+    const result: PinnedMessageWithAuthor[] = (pinnedMessages as unknown as RawPin[]).map((row) => ({
       id: row.id,
       channelId,
       content: row.content,

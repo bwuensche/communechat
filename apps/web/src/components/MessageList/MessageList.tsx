@@ -3,6 +3,7 @@
 import { useEffect, useRef, useCallback } from 'react';
 import { useMessagesStore } from '../../stores/messages';
 import { MessageItem } from '../MessageItem/MessageItem';
+import { PinnedMessageBanner } from '../PinnedMessageBanner/PinnedMessageBanner';
 import styles from './MessageList.module.css';
 
 interface MessageListProps {
@@ -21,6 +22,7 @@ export function MessageList({ channelId, currentUserId, canManageMessages }: Mes
   const {
     getChannelMessages,
     fetchMessages,
+    fetchPinnedMessages,
     hasMore,
     loading,
     editingMessageId,
@@ -34,6 +36,11 @@ export function MessageList({ channelId, currentUserId, canManageMessages }: Mes
   useEffect(() => {
     fetchMessages(channelId);
   }, [channelId, fetchMessages]);
+
+  // Fetch pinned messages for banner (F016)
+  useEffect(() => {
+    fetchPinnedMessages(channelId);
+  }, [channelId, fetchPinnedMessages]);
 
   // Track scroll position
   const handleScroll = useCallback(() => {
@@ -109,6 +116,9 @@ export function MessageList({ channelId, currentUserId, canManageMessages }: Mes
           This is the beginning of the conversation
         </div>
       )}
+
+      {/* Pinned Message Banner (F016) */}
+      <PinnedMessageBanner channelId={channelId} />
 
       {/* Empty state */}
       {!isLoading && messages.length === 0 && (

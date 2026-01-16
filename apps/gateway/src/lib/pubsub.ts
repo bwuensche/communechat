@@ -206,6 +206,26 @@ export interface ReactionRemovedEvent {
 
 export type ReactionEvent = ReactionAddedEvent | ReactionRemovedEvent;
 
+// Pin events (F016)
+export interface MessagePinnedEvent {
+  type: 'message:pinned';
+  channelId: string;
+  messageId: string;
+  pinnedBy: {
+    id: string;
+    username: string;
+  };
+  pinnedAt: Date;
+}
+
+export interface MessageUnpinnedEvent {
+  type: 'message:unpinned';
+  channelId: string;
+  messageId: string;
+}
+
+export type PinEvent = MessagePinnedEvent | MessageUnpinnedEvent;
+
 // DM events (F013)
 export interface DMMessageNewEvent {
   type: 'dm:message:new';
@@ -422,6 +442,8 @@ export type RedisMessageEvent =
   | ChannelOverrideDeletedEvent
   | ReactionAddedEvent
   | ReactionRemovedEvent
+  | MessagePinnedEvent
+  | MessageUnpinnedEvent
   | DMMessageNewEvent
   | DMMessageUpdatedEvent
   | DMMessageDeletedEvent

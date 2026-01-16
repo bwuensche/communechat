@@ -53,6 +53,9 @@ export interface MessageWithAuthor {
   attachments: Attachment[];
   reactions: ReactionSummary[];
   linkPreviews?: LinkPreview[]; // F015
+  // F016: Pin status
+  pinnedAt: Date | null;
+  pinnedBy: string | null;
 }
 
 /**
@@ -152,6 +155,9 @@ function messageToPublic(
     reactions: record.deletedAt ? [] : reactions,
     // F015: Include link previews from DB or passed value
     linkPreviews: record.deletedAt ? undefined : (linkPreviews || record.linkPreviews || undefined),
+    // F016: Include pin status
+    pinnedAt: record.pinnedAt,
+    pinnedBy: record.pinnedBy,
   };
 }
 
