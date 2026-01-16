@@ -29,6 +29,9 @@ vi.mock('@commune/db', () => ({
       users: {
         findFirst: vi.fn(),
       },
+      globalAdmins: {
+        findFirst: vi.fn().mockResolvedValue(null),
+      },
     },
   },
   messages: {
@@ -63,6 +66,10 @@ vi.mock('@commune/db', () => ({
     username: 'username',
     displayName: 'displayName',
     avatarUrl: 'avatarUrl',
+  },
+  globalAdmins: {
+    userId: 'userId',
+    revokedAt: 'revokedAt',
   },
 }));
 

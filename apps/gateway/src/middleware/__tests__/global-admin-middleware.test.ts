@@ -16,6 +16,11 @@ describe('globalAdminMiddleware', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.resetAllMocks();
+
+    // Reset mock implementations to default state
+    vi.mocked(jwtLib.verifyToken).mockReset();
+    vi.mocked(permissionsLib.isGlobalAdmin).mockReset();
 
     jsonMock = vi.fn();
     mockContext = {
@@ -269,11 +274,15 @@ describe('globalAdminMiddleware', () => {
 
     it('should handle malformed Authorization header', async () => {
       (mockContext.req as any).header.mockReturnValue('NotBearer token');
+      vi.mocked(jwtLib.verifyToken).mockResolvedValueOnce({ ok: false } as any);
 
       await globalAdminMiddleware(mockContext as Context, mockNext);
 
-      // Should either fail validation or be rejected
-      // Behavior depends on implementation
+      expect(jsonMock).toHaveBeenCalledWith(
+        expect.objectContaining({ code: 'INVALID_TOKEN' }),
+        401
+      );
+      expect(mockNext).not.toHaveBeenCalled();
     });
   });
 });

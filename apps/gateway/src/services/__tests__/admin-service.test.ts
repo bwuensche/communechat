@@ -2,12 +2,132 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { db } from '@commune/db';
 import * as adminService from '../admin-service';
 
-// Mock database
-vi.mock('@commune/db');
+// Mock database with proper chainable query builder
+vi.mock('@commune/db', () => {
+  const mockChainableSelect = {
+    from: vi.fn().mockReturnValue({
+      where: vi.fn().mockResolvedValue([{ count: 10 }]),
+    }),
+  };
+
+  return {
+    db: {
+      select: vi.fn().mockReturnValue(mockChainableSelect),
+      insert: vi.fn().mockReturnValue({
+        values: vi.fn().mockReturnValue({
+          returning: vi.fn().mockResolvedValue([{
+            id: 'mock-id',
+            userId: 'user-id',
+            reason: 'mock-reason',
+            createdAt: new Date(),
+          }]),
+        }),
+      }),
+      update: vi.fn().mockReturnValue({
+        set: vi.fn().mockReturnValue({
+          where: vi.fn().mockResolvedValue(undefined),
+        }),
+      }),
+      delete: vi.fn().mockReturnValue({
+        where: vi.fn().mockResolvedValue(undefined),
+      }),
+      query: {
+        users: {
+          findFirst: vi.fn().mockResolvedValue({
+            id: 'user-id',
+            email: 'user@example.com',
+            username: 'testuser',
+          }),
+        },
+        globalAdmins: {
+          findFirst: vi.fn().mockResolvedValue(null),
+          findMany: vi.fn().mockResolvedValue([
+            { userId: 'admin-id' },
+            { userId: 'other-admin-id' },
+          ]),
+        },
+        globalActivityLogs: {
+          findMany: vi.fn().mockResolvedValue([]),
+        },
+        userSuspensions: {
+          findFirst: vi.fn().mockResolvedValue(null),
+        },
+      },
+    },
+    users: {},
+    globalAdmins: {},
+    userSuspensions: {},
+    globalActivityLogs: {},
+    userLoginHistory: {},
+  };
+});
+
+// Mock Redis
+vi.mock('../lib/redis', () => ({
+  redis: {
+    keys: vi.fn().mockResolvedValue([]),
+    del: vi.fn().mockResolvedValue(undefined),
+    set: vi.fn().mockResolvedValue(undefined),
+  },
+}));
+
+// Mock password hashing
+vi.mock('../lib/password', () => ({
+  hashPassword: vi.fn().mockResolvedValue('hashedpassword'),
+}));
 
 describe('admin-service', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+
+    // Reset default mock behaviors
+    (db.query.users.findFirst as any).mockImplementation((args: any) => {
+      const userId = args?.where?._value?.right;
+      if (userId === 'nonexistent-id') return null;
+      return Promise.resolve({
+        id: userId || 'user-id',
+        email: 'user@example.com',
+        username: 'testuser',
+      });
+    });
+
+    (db.query.globalAdmins.findFirst as any).mockImplementation((args: any) => {
+      const userId = args?.where?._left?._value?.right;
+      if (userId === 'user-id' || userId === 'admin-id') {
+        return Promise.resolve({
+          userId,
+          grantedBy: 'admin-id',
+          grantedAt: new Date(),
+        });
+      }
+      return Promise.resolve(null);
+    });
+
+    (db.insert as any).mockReturnValue({
+      values: vi.fn().mockReturnValue({
+        returning: vi.fn().mockResolvedValue([{
+          id: 'new-user-id',
+          email: 'newuser@example.com',
+          username: 'newuser',
+        }]),
+      }),
+    });
+
+    // Fix select mock to always return proper count structure
+    (db.select as any).mockImplementation(() => {
+      const fromResult = {
+        where: vi.fn().mockResolvedValue([{ count: 10 }]),
+      };
+      // Make from() also return a promise-like object for queries without where()
+      const fromMock = vi.fn().mockReturnValue(fromResult);
+      // Add then() to make it thenable (promise-like) for Promise.all()
+      Object.assign(fromResult, {
+        then: (resolve: any) => resolve([{ count: 10 }]),
+      });
+      return {
+        from: fromMock,
+      };
+    });
   });
 
   describe('suspendUser', () => {
@@ -24,6 +144,9 @@ describe('admin-service', () => {
     });
 
     it('should return error if user not found', async () => {
+      // Override mock: user not found
+      (db.query.users.findFirst as any).mockResolvedValueOnce(null);
+
       const result = await adminService.suspendUser(
         'admin-id',
         'nonexistent-id',
@@ -51,6 +174,9 @@ describe('admin-service', () => {
 
   describe('grantGlobalAdmin', () => {
     it('should grant global admin status', async () => {
+      // Override mock: user exists but is not yet an admin
+      (db.query.globalAdmins.findFirst as any).mockResolvedValueOnce(null);
+
       const result = await adminService.grantGlobalAdmin(
         'admin-id',
         'user-id',
@@ -75,6 +201,19 @@ describe('admin-service', () => {
 
   describe('revokeGlobalAdmin', () => {
     it('should revoke global admin status', async () => {
+      // Override mock: user is an admin and there are multiple admins
+      (db.query.globalAdmins.findFirst as any).mockResolvedValueOnce({
+        userId: 'user-id',
+        grantedBy: 'admin-id',
+        grantedAt: new Date(),
+      });
+      // Mock count query to return 2 admins
+      (db.select as any).mockReturnValueOnce({
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockResolvedValue([{ count: 2 }]),
+        }),
+      });
+
       const result = await adminService.revokeGlobalAdmin(
         'admin-id',
         'user-id',
@@ -86,6 +225,19 @@ describe('admin-service', () => {
     });
 
     it('should prevent revoking last admin', async () => {
+      // Override mock: user is an admin but is the last one
+      (db.query.globalAdmins.findFirst as any).mockResolvedValueOnce({
+        userId: 'admin-id',
+        grantedBy: 'admin-id',
+        grantedAt: new Date(),
+      });
+      // Mock count query to return 1 admin
+      (db.select as any).mockReturnValueOnce({
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockResolvedValue([{ count: 1 }]),
+        }),
+      });
+
       const result = await adminService.revokeGlobalAdmin(
         'admin-id',
         'admin-id',
@@ -102,6 +254,10 @@ describe('admin-service', () => {
 
   describe('createUserWithVerification', () => {
     it('should create user with verified email', async () => {
+      // Override mock: email and username don't exist yet
+      (db.query.users.findFirst as any).mockResolvedValueOnce(null); // email check
+      (db.query.users.findFirst as any).mockResolvedValueOnce(null); // username check
+
       const result = await adminService.createUserWithVerification(
         'admin-id',
         'newuser@example.com',
@@ -115,6 +271,10 @@ describe('admin-service', () => {
     });
 
     it('should support granting admin on creation', async () => {
+      // Override mock: email and username don't exist yet
+      (db.query.users.findFirst as any).mockResolvedValueOnce(null); // email check
+      (db.query.users.findFirst as any).mockResolvedValueOnce(null); // username check
+
       const result = await adminService.createUserWithVerification(
         'admin-id',
         'admin@example.com',
@@ -184,10 +344,13 @@ describe('admin-service', () => {
 
       expect(stats).toHaveProperty('totalUsers');
       expect(stats).toHaveProperty('activeUsers');
-      expect(stats).toHaveProperty('totalServers');
+      expect(stats.activeUsers).toHaveProperty('today');
+      expect(stats.activeUsers).toHaveProperty('week');
+      expect(stats.activeUsers).toHaveProperty('month');
       expect(stats).toHaveProperty('globalAdminCount');
-      expect(stats).toHaveProperty('emailVerifiedPercentage');
-      expect(stats).toHaveProperty('weeklyActiveUsers');
+      expect(stats).toHaveProperty('suspendedUserCount');
+      expect(stats).toHaveProperty('emailVerifiedCount');
+      expect(stats).toHaveProperty('registrationsToday');
     });
   });
 

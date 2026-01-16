@@ -28,6 +28,9 @@ vi.mock('@commune/db', () => ({
       roles: {
         findFirst: vi.fn(),
       },
+      globalAdmins: {
+        findFirst: vi.fn().mockResolvedValue(null),
+      },
     },
   },
   categories: {
@@ -58,6 +61,10 @@ vi.mock('@commune/db', () => ({
   roles: {
     id: 'id',
     permissions: 'permissions',
+  },
+  globalAdmins: {
+    userId: 'userId',
+    revokedAt: 'revokedAt',
   },
 }));
 
