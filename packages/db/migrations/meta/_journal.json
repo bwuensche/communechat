@@ -71,6 +71,13 @@
       "when": 1768581576000,
       "tag": "0009_add_soundboard",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1768668000000,
+      "tag": "0010_add_game_system",
+      "breakpoints": true
     }
   ]
 }

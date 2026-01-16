@@ -16,7 +16,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ## Feature ID Registry
 
-**Next Available Feature ID: F029**
+**Next Available Feature ID: F030**
 
 > **IMPORTANT**: Before creating a new feature:
 > 1. Use this number for your new feature
@@ -521,6 +521,40 @@ Prioritized work queue for Commune. Features are specified before implementation
 - **Features**: Max 5 URLs per message, 3-second timeout per fetch, fallback to title tag
 - **Frontend**: LinkPreviewCard component with favicon, site name, title, description, image thumbnail
 - **Tests**: Link preview service tests covering URL extraction, OpenGraph parsing, caching, timeout
+
+### F029: Bomberman Multiplayer Game
+**Status**: ✅ Done | **Size**: XL | **Dependencies**: F021 (Plugin System)
+
+**What**: Classic Bomberman multiplayer game for up to 8 players with multiple preset maps, real-time gameplay, and leaderboards. Accessible via `/bomberman` command in any text channel.
+
+**Acceptance Criteria**:
+- [x] Game Service microservice running 60 tick/sec game loop
+- [x] WebSocket integration through Gateway for real-time gameplay
+- [x] Canvas-based frontend rendering at 60fps
+- [x] 4 preset maps (Classic, Maze, Open Arena, Crossfire)
+- [x] Full game mechanics: movement, bombs, explosions, power-ups
+- [x] Client-side prediction with server reconciliation
+- [x] Lobby system with ready status and map selection
+- [x] Player leaderboard per server
+- [x] Default plugin auto-installed on all servers
+- [x] Modal overlay UI matching voice call interface
+
+**Technical Implementation**:
+- **Database**: game_maps, game_sessions, game_session_players, game_player_stats tables
+- **Game Service** (port 3005): Hono server with 60 tick/sec loop, physics, bomb/powerup systems
+- **Gateway**: WebSocket handlers for game:* events routing to Game Service
+- **Frontend**: Zustand store, Canvas rendering, keyboard controls (WASD/Arrows + Space)
+- **Plugin**: Bomberman default plugin (UUID: 00000000-0000-0000-0000-000000000001)
+- **Architecture**: Hybrid - Game loop in service (overcomes plugin sandbox 5s CPU limit)
+- **Real-time**: Redis pub/sub for broadcasting state updates (20 updates/sec to clients)
+
+**Game Mechanics**:
+- Grid-based movement with smooth interpolation
+- Bombs explode in cross pattern after 3 seconds
+- Destructible blocks drop power-ups (25% chance)
+- Power-ups: Extra Bombs 💣, Bigger Range 🔥, Speed Boost 👟
+- Win condition: Last player standing
+- Sudden death: Arena shrinks after time limit
 
 </details>
 

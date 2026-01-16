@@ -206,6 +206,61 @@ export const effectTriggerSchema = z.object({
   effectType: z.enum(['fireworks', 'hearts', 'thumbsUp', 'confetti', 'spaghettiMonster', 'sparkles']),
 });
 
+// Game event schemas (F029 - Bomberman)
+export const gameCreateSchema = z.object({
+  type: z.literal('game:create'),
+  channelId: z.string().uuid(),
+  mapId: z.string().uuid().optional(),
+  settings: z.object({
+    initialBombs: z.number().min(1).max(3).optional(),
+    initialRange: z.number().min(1).max(4).optional(),
+    timeLimit: z.number().min(0).max(600).optional(),
+    suddenDeath: z.boolean().optional(),
+    maxPlayers: z.number().min(2).max(8).optional(),
+  }).optional(),
+});
+
+export const gameJoinSchema = z.object({
+  type: z.literal('game:join'),
+  gameId: z.string().uuid(),
+});
+
+export const gameLeaveSchema = z.object({
+  type: z.literal('game:leave'),
+  gameId: z.string().uuid(),
+});
+
+export const gameReadySchema = z.object({
+  type: z.literal('game:ready'),
+  gameId: z.string().uuid(),
+  ready: z.boolean(),
+});
+
+export const gameStartSchema = z.object({
+  type: z.literal('game:start'),
+  gameId: z.string().uuid(),
+});
+
+export const gameMoveSchema = z.object({
+  type: z.literal('game:move'),
+  gameId: z.string().uuid(),
+  direction: z.enum(['up', 'down', 'left', 'right']),
+  sequence: z.number().int().nonnegative(),
+});
+
+export const gameStopMoveSchema = z.object({
+  type: z.literal('game:stop_move'),
+  gameId: z.string().uuid(),
+  direction: z.enum(['up', 'down', 'left', 'right']),
+  sequence: z.number().int().nonnegative(),
+});
+
+export const gameBombSchema = z.object({
+  type: z.literal('game:bomb'),
+  gameId: z.string().uuid(),
+  sequence: z.number().int().nonnegative(),
+});
+
 // Union of all message types for validation
 export const wsMessageSchema = z.discriminatedUnion('type', [
   messageSendSchema,
@@ -240,6 +295,15 @@ export const wsMessageSchema = z.discriminatedUnion('type', [
   streamChatWsSchema,
   pingSchema,
   effectTriggerSchema,
+  // Game events (F029 - Bomberman)
+  gameCreateSchema,
+  gameJoinSchema,
+  gameLeaveSchema,
+  gameReadySchema,
+  gameStartSchema,
+  gameMoveSchema,
+  gameStopMoveSchema,
+  gameBombSchema,
 ]);
 
 // Type for validated message

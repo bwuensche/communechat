@@ -1,8 +1,9 @@
-// MessageComposer component (F004c, F009, F012-messages, F021f)
+// MessageComposer component (F004c, F009, F012-messages, F021f, F029)
 
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { useMessagesStore } from '../../stores/messages';
 import { usePluginsStore, type PluginCommand } from '../../stores/plugins';
+import { useBombermanStore } from '../../stores/bomberman';
 import { FileUploader, validateFiles, MAX_FILES, ALLOWED_TYPES } from '../FileUploader/FileUploader';
 import { EmojiPicker } from '../EmojiPicker';
 import { EmojiAutocomplete } from '../EmojiAutocomplete';
@@ -354,10 +355,22 @@ export function MessageComposer({
     setCommandAutocomplete((prev) => (prev ? { ...prev, selectedIndex: index } : null));
   }, []);
 
-  // Execute command (F021f)
+  // Bomberman store (F029)
+  const { createGame } = useBombermanStore();
+
+  // Execute command (F021f, F029)
   const handleCommandExecute = useCallback(
     async (args: Record<string, unknown>) => {
       if (!selectedCommand || !serverId) return;
+
+      // Special handling for Bomberman command (F029)
+      if (selectedCommand.name === 'bomberman') {
+        // Create game and open modal directly
+        await createGame(channelId);
+        setSelectedCommand(null);
+        textareaRef.current?.focus();
+        return;
+      }
 
       const result = await executeCommand(serverId, selectedCommand.name, args);
 
@@ -367,12 +380,21 @@ export function MessageComposer({
       // Focus back on textarea
       textareaRef.current?.focus();
 
+      // Check for special actions in result (F029)
+      if (result?.result && typeof result.result === 'object') {
+        const resultData = result.result as { action?: string };
+        if (resultData.action === 'openBombermanGame') {
+          createGame(channelId);
+          return;
+        }
+      }
+
       // Log result for debugging (could show in UI later)
       if (result) {
         console.log(`Command /${selectedCommand.name} executed:`, result);
       }
     },
-    [selectedCommand, serverId, executeCommand]
+    [selectedCommand, serverId, channelId, executeCommand, createGame]
   );
 
   const cancelCommandInput = useCallback(() => {

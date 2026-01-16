@@ -8,3 +8,4 @@ export * from './settings';
 export * from './admin';
 export * from './soundboard';
 export * from './effects';
+export * from './game';

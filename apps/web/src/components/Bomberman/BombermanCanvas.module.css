@@ -1,0 +1,17 @@
+/* Bomberman canvas styles (F029) */
+
+.canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: var(--radius-default);
+  box-shadow: var(--shadow-lg);
+  outline: none;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.canvas:focus {
+  outline: 2px solid var(--color-primary-500);
+  outline-offset: 2px;
+}

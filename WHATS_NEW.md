@@ -12,6 +12,56 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-17: F029 Bomberman Multiplayer Game
+
+**What changed**: Added classic Bomberman multiplayer game as a default plugin, accessible via `/bomberman` command in text channels. Supports up to 8 players with real-time gameplay at 60 ticks/second.
+
+**Game Features**:
+- Classic Bomberman mechanics: grid-based movement, bombs with cross-pattern explosions
+- 4 preset maps: Classic (15x13), Maze (17x15), Open Arena (13x11), Crossfire (15x15)
+- 3 power-up types: Extra Bombs 💣, Bigger Range 🔥, Speed Boost 👟
+- Lobby system with player ready status and map selection
+- Modal overlay UI matching voice call interface
+- Keyboard controls: WASD/Arrows for movement, Spacebar to place bombs
+- Server-scoped leaderboards tracking wins, kills, deaths, win streaks
+- Auto-installed on all servers as default plugin
+
+**Architecture**:
+- New Game Service microservice (port 3005) running 60 tick/sec game loop
+- Hybrid architecture: game logic in service to overcome plugin sandbox CPU limits
+- WebSocket integration through Gateway for real-time client communication
+- Canvas-based rendering at 60fps with client-side prediction
+- Redis pub/sub for broadcasting state updates (20/sec) to all players
+
+**Files created**:
+- `services/game/` - New microservice with game engine (game-loop, physics, bomb-system, powerup-system)
+- `packages/db/migrations/0010_add_game_system.sql` - Database migration for game tables
+- `packages/types/src/game/index.ts` - Game type definitions (498 lines)
+- `apps/gateway/src/ws/game-handlers.ts` - WebSocket event handlers
+- `apps/web/src/stores/bomberman.ts` - Zustand store for game state
+- `apps/web/src/components/Bomberman/` - Game UI components (Game, Lobby, Canvas, HUD, EndScreen)
+- `public/plugins/bomberman/bundle.js` - Plugin bundle registering /bomberman command
+- `services/game/Dockerfile` - Docker configuration for game service
+
+**Files modified**:
+- `apps/gateway/src/ws/websocket-handler.ts` - Added game event routing
+- `apps/web/src/App.tsx` - Integrated BombermanGame component
+- `apps/web/src/components/MessageComposer/MessageComposer.tsx` - Special handling for /bomberman command
+- `docker-compose.yml` - Added game service configuration
+- `packages/db/migrations/meta/_journal.json` - Registered migration
+
+**Database Tables**:
+- `game_maps` - Preset and custom map layouts
+- `game_sessions` - Historical game records
+- `game_session_players` - Per-match player statistics
+- `game_player_stats` - Aggregated leaderboard data per server
+
+**Key Technical Decisions**:
+- Game Service needed due to plugin sandbox 5-second CPU limit (game loop requires continuous execution)
+- Client-side prediction with input sequence reconciliation for responsive controls
+- 60 tick/sec server loop, 20 updates/sec broadcast rate for bandwidth efficiency
+- Canvas rendering for performance (60fps with hundreds of particles during explosions)
+
 ### 2026-01-16: F028 Visual Effects
 
 **What changed**: Added screen-wide visual effects feature allowing users to send particle animations (fireworks, hearts, confetti, etc.) visible to everyone in a channel, with synchronized sound effects.

@@ -97,6 +97,25 @@ import {
   handleEffectTrigger,
   type EffectTriggerPayload,
 } from './effect-handlers';
+import {
+  handleGameCreate,
+  handleGameJoin,
+  handleGameLeave,
+  handleGameReady,
+  handleGameStart,
+  handleGameMove,
+  handleGameStopMove,
+  handleGameBomb,
+  handleGameDisconnect,
+  type GameCreatePayload,
+  type GameJoinPayload,
+  type GameLeavePayload,
+  type GameReadyPayload,
+  type GameStartPayload,
+  type GameMovePayload,
+  type GameStopMovePayload,
+  type GameBombPayload,
+} from './game-handlers';
 import { validateWSMessage } from './ws-validation';
 
 // Maximum message size to prevent memory exhaustion
@@ -396,6 +415,47 @@ export const websocketHandler = {
           ws.send(JSON.stringify(response));
           break;
 
+        // Game events (F029 - Bomberman)
+        case 'game:create':
+          response = await handleGameCreate(userId, data as GameCreatePayload);
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'game:join':
+          response = await handleGameJoin(userId, data as GameJoinPayload);
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'game:leave':
+          response = await handleGameLeave(userId, data as GameLeavePayload);
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'game:ready':
+          response = await handleGameReady(userId, data as GameReadyPayload);
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'game:start':
+          response = await handleGameStart(userId, data as GameStartPayload);
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'game:move':
+          response = await handleGameMove(userId, data as GameMovePayload);
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'game:stop_move':
+          response = await handleGameStopMove(userId, data as GameStopMovePayload);
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'game:bomb':
+          response = await handleGameBomb(userId, data as GameBombPayload);
+          ws.send(JSON.stringify(response));
+          break;
+
         // Note: default case should never be reached due to Zod validation
         // but TypeScript needs it for exhaustiveness
         default: {
@@ -440,6 +500,9 @@ export const websocketHandler = {
 
       // Remove from all voice channels (F006)
       await handleVoiceDisconnect(userId);
+
+      // Leave any active games (F029)
+      await handleGameDisconnect(userId);
 
       // Set user as offline (F008)
       await handlePresenceOffline(userId);

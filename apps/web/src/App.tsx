@@ -42,6 +42,8 @@ import { useSoundboardStore } from './stores/soundboard';
 import { VisualEffectsPanel } from './components/VisualEffectsPanel';
 import { VisualEffectsOverlay } from './components/VisualEffectsOverlay';
 import { useVisualEffectsStore, setupVisualEffectsHandlers } from './stores/visualEffects';
+import { BombermanGame } from './components/Bomberman';
+import { setupBombermanHandlers } from './stores/bomberman';
 import { DMSidebar } from './components/DMSidebar';
 import { DMView } from './components/DMView';
 import { CreateDMModal } from './components/CreateDMModal';
@@ -461,6 +463,7 @@ export default function App() {
         const dmCleanup = setupDMHandlers();
         const audioCleanup = setupAudioNotifications(); // F018
         const effectsCleanup = setupVisualEffectsHandlers(); // F028
+        const bombermanCleanup = setupBombermanHandlers(); // F029
         return () => {
           messageCleanup();
           voiceCleanup();
@@ -468,6 +471,7 @@ export default function App() {
           dmCleanup();
           audioCleanup();
           effectsCleanup();
+          bombermanCleanup();
           disconnect();
         };
       }
@@ -478,6 +482,9 @@ export default function App() {
     <div className={styles.app}>
       {/* Visual Effects Overlay (F028) - renders above content */}
       <VisualEffectsOverlay />
+
+      {/* Bomberman Game Modal (F029) */}
+      <BombermanGame />
 
       <Routes>
         {/* Public routes */}

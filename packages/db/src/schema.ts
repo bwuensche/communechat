@@ -854,3 +854,147 @@ export const userSoundFavorites = pgTable(
 
 export type UserSoundFavoriteRecord = typeof userSoundFavorites.$inferSelect;
 export type NewUserSoundFavorite = typeof userSoundFavorites.$inferInsert;
+
+// =============================================================================
+// F029: Bomberman Game System
+// =============================================================================
+
+// Cell types for game map grid
+export type GameCellType = 0 | 1 | 2 | 3; // 0=empty, 1=indestructible, 2=destructible, 3=spawn
+
+// Spawn point position
+export interface SpawnPoint {
+  x: number;
+  y: number;
+}
+
+// Game settings stored in sessions
+export interface BombermanGameSettings {
+  initialBombs: number;
+  initialRange: number;
+  timeLimit: number; // seconds, 0 = unlimited
+  suddenDeath: boolean;
+  maxPlayers: number;
+}
+
+// Game maps table - stores preset and custom map layouts
+export const gameMaps = pgTable(
+  'game_maps',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    name: varchar('name', { length: 64 }).notNull(),
+    gameType: varchar('game_type', { length: 32 }).notNull().default('bomberman'),
+    width: integer('width').notNull(),
+    height: integer('height').notNull(),
+    cells: jsonb('cells').$type<GameCellType[][]>().notNull(),
+    spawnPoints: jsonb('spawn_points').$type<SpawnPoint[]>().notNull(),
+    isDefault: boolean('is_default').notNull().default(false),
+    isPublic: boolean('is_public').notNull().default(true),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    serverId: uuid('server_id').references(() => servers.id, { onDelete: 'cascade' }),
+    playCount: integer('play_count').notNull().default(0),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    typeIdx: index('idx_game_maps_type').on(table.gameType, table.isPublic),
+    serverIdx: index('idx_game_maps_server').on(table.serverId),
+    defaultIdx: index('idx_game_maps_default').on(table.isDefault, table.gameType),
+  })
+);
+
+export type GameMapRecord = typeof gameMaps.$inferSelect;
+export type NewGameMap = typeof gameMaps.$inferInsert;
+
+// Game sessions table - historical record of completed games
+export const gameSessions = pgTable(
+  'game_sessions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    channelId: uuid('channel_id')
+      .notNull()
+      .references(() => channels.id, { onDelete: 'cascade' }),
+    serverId: uuid('server_id')
+      .notNull()
+      .references(() => servers.id, { onDelete: 'cascade' }),
+    gameType: varchar('game_type', { length: 32 }).notNull().default('bomberman'),
+    mapId: uuid('map_id').references(() => gameMaps.id, { onDelete: 'set null' }),
+    hostId: uuid('host_id')
+      .notNull()
+      .references(() => users.id),
+    winnerId: uuid('winner_id').references(() => users.id),
+    status: varchar('status', { length: 20 }).notNull().default('completed'),
+    settings: jsonb('settings').$type<BombermanGameSettings>().notNull(),
+    playerCount: integer('player_count').notNull().default(0),
+    durationMs: integer('duration_ms'),
+    startedAt: timestamp('started_at'),
+    endedAt: timestamp('ended_at'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    serverIdx: index('idx_game_sessions_server').on(table.serverId, table.createdAt),
+    channelIdx: index('idx_game_sessions_channel').on(table.channelId, table.createdAt),
+    hostIdx: index('idx_game_sessions_host').on(table.hostId),
+  })
+);
+
+export type GameSessionRecord = typeof gameSessions.$inferSelect;
+export type NewGameSession = typeof gameSessions.$inferInsert;
+
+// Game session players table - per-match player statistics
+export const gameSessionPlayers = pgTable(
+  'game_session_players',
+  {
+    sessionId: uuid('session_id')
+      .notNull()
+      .references(() => gameSessions.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    placement: integer('placement'),
+    kills: integer('kills').notNull().default(0),
+    deaths: integer('deaths').notNull().default(0),
+    bombsPlaced: integer('bombs_placed').notNull().default(0),
+    powerupsCollected: integer('powerups_collected').notNull().default(0),
+    blocksDestroyed: integer('blocks_destroyed').notNull().default(0),
+    survivalTimeMs: integer('survival_time_ms'),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.sessionId, table.userId] }),
+    userIdx: index('idx_game_session_players_user').on(table.userId),
+  })
+);
+
+export type GameSessionPlayerRecord = typeof gameSessionPlayers.$inferSelect;
+export type NewGameSessionPlayer = typeof gameSessionPlayers.$inferInsert;
+
+// Player stats table - aggregated leaderboard data per server
+export const gamePlayerStats = pgTable(
+  'game_player_stats',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    serverId: uuid('server_id')
+      .notNull()
+      .references(() => servers.id, { onDelete: 'cascade' }),
+    gameType: varchar('game_type', { length: 32 }).notNull().default('bomberman'),
+    gamesPlayed: integer('games_played').notNull().default(0),
+    wins: integer('wins').notNull().default(0),
+    totalKills: integer('total_kills').notNull().default(0),
+    totalDeaths: integer('total_deaths').notNull().default(0),
+    totalBombs: integer('total_bombs').notNull().default(0),
+    totalPowerups: integer('total_powerups').notNull().default(0),
+    winStreak: integer('win_streak').notNull().default(0),
+    bestWinStreak: integer('best_win_streak').notNull().default(0),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.userId, table.serverId, table.gameType] }),
+    serverWinsIdx: index('idx_game_player_stats_server_wins').on(table.serverId, table.wins),
+    serverGamesIdx: index('idx_game_player_stats_server_games').on(table.serverId, table.gamesPlayed),
+  })
+);
+
+export type GamePlayerStatsRecord = typeof gamePlayerStats.$inferSelect;
+export type NewGamePlayerStats = typeof gamePlayerStats.$inferInsert;
