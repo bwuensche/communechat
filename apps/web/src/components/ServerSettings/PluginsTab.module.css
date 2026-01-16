@@ -48,8 +48,8 @@
   padding: var(--space-3);
   font-family: var(--font-body);
   font-size: var(--text-sm);
-  color: var(--color-danger-400);
-  background-color: var(--color-danger-900);
+  color: var(--color-error-400);
+  background-color: var(--color-error-900);
   border-radius: var(--radius-default);
 }
 
@@ -204,8 +204,8 @@
 }
 
 .actionButton.danger:hover {
-  color: var(--color-danger-400);
-  background: var(--color-danger-900);
+  color: var(--color-error-400);
+  background: var(--color-error-900);
 }
 
 /* Uninstall confirmation */
@@ -251,8 +251,8 @@
   font-family: var(--font-body);
   font-size: var(--text-sm);
   font-weight: var(--font-medium);
-  color: var(--color-text-inverse);
-  background: var(--color-danger-500);
+  color: var(--color-neutral-50);
+  background: var(--color-error-500);
   border: none;
   border-radius: var(--radius-default);
   cursor: pointer;
@@ -260,7 +260,7 @@
 }
 
 .uninstallButton:hover:not(:disabled) {
-  background: var(--color-danger-600);
+  background: var(--color-error-600);
 }
 
 .uninstallButton:disabled {

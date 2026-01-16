@@ -191,7 +191,7 @@
 }
 
 .required {
-  color: var(--color-danger-500);
+  color: var(--color-error-500);
   margin-left: var(--space-1);
 }
 

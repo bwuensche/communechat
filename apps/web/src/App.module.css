@@ -301,9 +301,9 @@
 .error {
   font-family: var(--font-body);
   font-size: var(--text-sm);
-  color: var(--color-danger-400);
+  color: var(--color-error-400);
   padding: var(--space-3);
-  background-color: var(--color-danger-900);
+  background-color: var(--color-error-900);
   border-radius: var(--radius-default);
   margin-bottom: var(--space-4);
 }

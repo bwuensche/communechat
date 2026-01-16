@@ -1,0 +1,32 @@
+{
+  "name": "@commune/stylelint-plugin-commune",
+  "version": "0.1.0",
+  "description": "Stylelint plugin to enforce Commune Design System token usage",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest",
+    "lint": "eslint src/"
+  },
+  "keywords": [
+    "stylelint",
+    "stylelint-plugin",
+    "css",
+    "design-system",
+    "tokens"
+  ],
+  "dependencies": {
+    "postcss": "^8.4.0",
+    "stylelint": "^16.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "typescript": "^5.0.0",
+    "vitest": "^1.0.0"
+  },
+  "peerDependencies": {
+    "stylelint": "^16.0.0"
+  }
+}
