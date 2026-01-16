@@ -335,3 +335,427 @@
   25% { transform: translateX(-4px); }
   75% { transform: translateX(4px); }
 }
+
+/* =========================
+   CINEMATIC MODAL ANIMATIONS
+   ========================= */
+@keyframes backdropReveal {
+  from {
+    opacity: 0;
+    backdrop-filter: blur(0px);
+    -webkit-backdrop-filter: blur(0px);
+  }
+  to {
+    opacity: 1;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+}
+
+@keyframes backdropDismiss {
+  from {
+    opacity: 1;
+    backdrop-filter: blur(8px);
+  }
+  to {
+    opacity: 0;
+    backdrop-filter: blur(0px);
+  }
+}
+
+@keyframes modalEnter {
+  0% {
+    opacity: 0;
+    transform: scale(0.9) translateY(20px);
+    filter: blur(4px);
+  }
+  40% {
+    opacity: 1;
+    filter: blur(0px);
+  }
+  70% {
+    transform: scale(1.02) translateY(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+    filter: blur(0px);
+  }
+}
+
+@keyframes modalExit {
+  from {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.95) translateY(10px);
+    filter: blur(2px);
+  }
+}
+
+@keyframes modalContentStagger {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* =========================
+   STAGGERED REVEAL ANIMATIONS
+   ========================= */
+@keyframes staggerFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes staggerScaleIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  60% {
+    transform: scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes tableRowReveal {
+  0% {
+    opacity: 0;
+    transform: translateX(-8px);
+    background-color: rgba(28, 173, 179, 0.05);
+  }
+  70% {
+    background-color: rgba(28, 173, 179, 0.03);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+    background-color: transparent;
+  }
+}
+
+/* =========================
+   SKELETON & LOADING ANIMATIONS
+   ========================= */
+@keyframes shimmerWave {
+  0% {
+    transform: translateX(-100%);
+  }
+  50%, 100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes skeletonPulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.6;
+  }
+}
+
+/* =========================
+   MICRO-INTERACTION ANIMATIONS
+   ========================= */
+@keyframes focusRingPulse {
+  0%, 100% {
+    box-shadow:
+      0 0 0 2px var(--color-interactive-default),
+      0 0 0 4px transparent;
+  }
+  50% {
+    box-shadow:
+      0 0 0 2px var(--color-interactive-default),
+      0 0 0 6px rgba(28, 173, 179, 0.2);
+  }
+}
+
+@keyframes buttonPress {
+  0% { transform: scale(1); }
+  50% { transform: scale(0.97); }
+  100% { transform: scale(1); }
+}
+
+@keyframes ripple {
+  0% {
+    transform: scale(0);
+    opacity: 0.6;
+  }
+  100% {
+    transform: scale(4);
+    opacity: 0;
+  }
+}
+
+@keyframes checkmark {
+  from { stroke-dashoffset: 24; }
+  to { stroke-dashoffset: 0; }
+}
+
+/* =========================
+   ATTENTION EFFECT ANIMATIONS
+   ========================= */
+@keyframes glowPulse {
+  0%, 100% {
+    box-shadow:
+      0 0 0 0 rgba(28, 173, 179, 0),
+      0 0 20px rgba(28, 173, 179, 0.2);
+  }
+  50% {
+    box-shadow:
+      0 0 0 8px rgba(28, 173, 179, 0),
+      0 0 30px rgba(28, 173, 179, 0.4);
+  }
+}
+
+@keyframes glowIntense {
+  0%, 100% {
+    box-shadow:
+      0 0 5px rgba(28, 173, 179, 0.5),
+      0 0 20px rgba(28, 173, 179, 0.3);
+  }
+  50% {
+    box-shadow:
+      0 0 10px rgba(28, 173, 179, 0.7),
+      0 0 40px rgba(28, 173, 179, 0.5);
+  }
+}
+
+@keyframes shakeError {
+  0%, 100% { transform: translateX(0); }
+  10%, 30%, 50%, 70%, 90% { transform: translateX(-6px); }
+  20%, 40%, 60%, 80% { transform: translateX(6px); }
+}
+
+@keyframes badgePopIn {
+  0% {
+    opacity: 0;
+    transform: scale(0) rotate(-180deg);
+  }
+  60% {
+    transform: scale(1.2) rotate(10deg);
+  }
+  80% {
+    transform: scale(0.9) rotate(-5deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes badgeBounce {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.25); }
+}
+
+@keyframes dotPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.5);
+    opacity: 0.7;
+  }
+}
+
+@keyframes attentionRing {
+  0% {
+    box-shadow: 0 0 0 0 rgba(28, 173, 179, 0.6);
+  }
+  100% {
+    box-shadow: 0 0 0 12px rgba(28, 173, 179, 0);
+  }
+}
+
+@keyframes highlightFlash {
+  from {
+    background-color: rgba(28, 173, 179, 0.3);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+
+/* =========================
+   TOAST NOTIFICATION ANIMATIONS
+   ========================= */
+@keyframes toastSlideIn {
+  0% {
+    opacity: 0;
+    transform: translateX(100%) scale(0.95);
+  }
+  60% {
+    transform: translateX(-5%) scale(1);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes toastSlideOut {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+}
+
+@keyframes toastProgress {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+/* =========================
+   PAGE TRANSITION ANIMATIONS
+   ========================= */
+@keyframes pageEnter {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes pageExit {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(-20px);
+  }
+}
+
+/* =========================
+   CHART/VISUALIZATION ANIMATIONS
+   ========================= */
+@keyframes drawLine {
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes chartReveal {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cellReveal {
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes healthPulse {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(2);
+    opacity: 0;
+  }
+}
+
+/* =========================
+   HOVER CARD ANIMATIONS
+   ========================= */
+@keyframes hoverCardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes hoverCardExit {
+  to {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+
+/* =========================
+   TIMELINE ANIMATIONS
+   ========================= */
+@keyframes timelineEventEnter {
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes detailsExpand {
+  from {
+    opacity: 0;
+    max-height: 0;
+  }
+  to {
+    opacity: 1;
+    max-height: 500px;
+  }
+}
+
+/* =========================
+   FILTER ANIMATIONS
+   ========================= */
+@keyframes pillEnter {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes filterSlideDown {
+  from {
+    opacity: 0;
+    max-height: 0;
+  }
+  to {
+    opacity: 1;
+    max-height: 400px;
+  }
+}

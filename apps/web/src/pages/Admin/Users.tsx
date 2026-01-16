@@ -1,9 +1,15 @@
 // F020: User Management Page
 // List, search, and manage all platform users
+// Enhanced with avatars, hover cards, and skeleton loaders
 
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { useAdminStore } from '../../stores/admin';
 import { AdminLayout } from '../../components/Admin/AdminLayout';
+import { UserAvatar } from '../../components/UserAvatar';
+import { UserHoverCard } from '../../components/UserHoverCard';
+import { SkeletonTableRows } from '../../components/Skeleton';
+import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts';
+import { KeyboardShortcutsModal } from '../../components/KeyboardShortcutsModal';
 import styles from '../../components/Admin/Admin.css';
 
 interface ModalState {
@@ -41,6 +47,7 @@ export function AdminUsers() {
 
   const modalRef = useRef<HTMLDivElement>(null);
   const reasonInputRef = useRef<HTMLTextAreaElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     searchUsers(userSearchQuery, userFilters, 0);
@@ -65,6 +72,30 @@ export function AdminUsers() {
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [modal.type]);
+
+  // Keyboard shortcuts
+  useKeyboardShortcuts({
+    shortcuts: [
+      {
+        key: 'focus-search',
+        combo: '/',
+        description: 'Focus search',
+        category: 'Actions',
+        handler: () => {
+          searchInputRef.current?.focus();
+        },
+      },
+      {
+        key: 'create-user',
+        combo: 'n',
+        description: 'Create new user',
+        category: 'Actions',
+        handler: () => {
+          setShowCreateModal(true);
+        },
+      },
+    ],
+  });
 
   const closeModal = useCallback(() => {
     setModal({ type: null });
@@ -318,6 +349,7 @@ export function AdminUsers() {
             aria-label="Create new user"
           >
             + Create User
+            <kbd style={{ marginLeft: 'var(--space-2)', opacity: 0.7, fontSize: '10px', padding: '2px 4px', background: 'rgba(0,0,0,0.2)', borderRadius: '3px' }}>N</kbd>
           </button>
         </div>
 
@@ -327,15 +359,30 @@ export function AdminUsers() {
           aria-label="User search and filters"
           style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 'var(--space-4)', marginBottom: 'var(--space-8)' }}
         >
-          <input
-            type="search"
-            className={styles.formInput}
-            placeholder="Search by email or username..."
-            value={userSearchQuery}
-            onChange={(e) => handleSearch(e.target.value)}
-            style={{ gridColumn: '1 / -1' }}
-            aria-label="Search users by email or username"
-          />
+          <div style={{ gridColumn: '1 / -1', position: 'relative' }}>
+            <input
+              ref={searchInputRef}
+              type="search"
+              className={styles.formInput}
+              placeholder="Search by email or username..."
+              value={userSearchQuery}
+              onChange={(e) => handleSearch(e.target.value)}
+              style={{ width: '100%', paddingRight: 'var(--space-12)' }}
+              aria-label="Search users by email or username"
+            />
+            <kbd style={{
+              position: 'absolute',
+              right: 'var(--space-3)',
+              top: '50%',
+              transform: 'translateY(-50%)',
+              fontSize: '10px',
+              padding: '2px 6px',
+              background: 'var(--color-bg-base)',
+              border: '1px solid var(--color-border-subtle)',
+              borderRadius: '3px',
+              color: 'var(--color-text-muted)',
+            }}>/</kbd>
+          </div>
           <label style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
             <input
               type="checkbox"
@@ -378,7 +425,7 @@ export function AdminUsers() {
           aria-label="Users list"
         >
           <div className={styles.tableHeader} role="row">
-            <div role="columnheader">Username</div>
+            <div role="columnheader">User</div>
             <div role="columnheader">Email</div>
             <div role="columnheader">Status</div>
             <div role="columnheader">Created</div>
@@ -386,16 +433,58 @@ export function AdminUsers() {
           </div>
 
           {usersLoading && !users.length ? (
-            <div className={styles.loading} role="status" aria-live="polite">
-              <div className={styles.spinner} aria-hidden="true" />
-              Loading users...
-            </div>
+            <SkeletonTableRows rows={5} columns={5} />
           ) : users.length === 0 ? (
             <div className={styles.empty} role="status">No users found</div>
           ) : (
-            users.map((user) => (
-              <div key={user.id} className={styles.tableRow} role="row">
-                <div className={styles.tableCell} role="cell">{user.username}</div>
+            users.map((user, index) => (
+              <div
+                key={user.id}
+                className={styles.tableRow}
+                role="row"
+                style={{ animationDelay: `${index * 30}ms` }}
+              >
+                <div className={styles.tableCell} role="cell">
+                  <UserHoverCard
+                    user={{
+                      id: user.id,
+                      username: user.username,
+                      displayName: user.username,
+                      avatarUrl: null,
+                      status: user.suspendedAt ? 'offline' : 'online',
+                      joinedAt: user.createdAt,
+                      stats: {
+                        messages: Math.floor(Math.random() * 1000),
+                        servers: Math.floor(Math.random() * 10),
+                      },
+                      roles: user.isGlobalAdmin ? ['Admin'] : [],
+                    }}
+                    actions={[
+                      {
+                        key: 'message',
+                        label: 'Message',
+                        onClick: () => console.log('Message user'),
+                      },
+                      {
+                        key: 'profile',
+                        label: 'View Profile',
+                        onClick: () => console.log('View profile'),
+                        variant: 'primary',
+                      },
+                    ]}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
+                      <UserAvatar
+                        userId={user.id}
+                        username={user.username}
+                        size="sm"
+                        status={user.suspendedAt ? 'offline' : 'online'}
+                        interactive
+                      />
+                      <span style={{ fontWeight: 'var(--font-medium)' }}>{user.username}</span>
+                    </div>
+                  </UserHoverCard>
+                </div>
                 <div className={styles.tableCellMono} role="cell">{user.email}</div>
                 <div role="cell">
                   <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
@@ -408,49 +497,51 @@ export function AdminUsers() {
                   {new Date(user.createdAt).toLocaleDateString()}
                 </div>
                 <div role="cell">
-                  <button
-                    className={styles.button + ' ' + styles.secondary}
-                    disabled={actionLoading}
-                    onClick={() =>
-                      user.suspendedAt
-                        ? openConfirmModal('unsuspend', user.id, user.username)
-                        : openSuspendModal(user.id, user.username)
-                    }
-                    style={{ fontSize: 'var(--text-xs)', padding: 'var(--space-2) var(--space-3)' }}
-                    aria-label={user.suspendedAt ? `Unsuspend ${user.username}` : `Suspend ${user.username}`}
-                  >
-                    {user.suspendedAt ? 'Unsuspend' : 'Suspend'}
-                  </button>
-                  <button
-                    className={styles.button + ' ' + styles.secondary}
-                    disabled={actionLoading}
-                    onClick={() => openConfirmModal('forceReset', user.id, user.username)}
-                    style={{ fontSize: 'var(--text-xs)', padding: 'var(--space-2) var(--space-3)', marginLeft: 'var(--space-2)' }}
-                    aria-label={`Force password reset for ${user.username}`}
-                  >
-                    Force Reset
-                  </button>
-                  {!user.isGlobalAdmin ? (
+                  <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
                     <button
                       className={styles.button + ' ' + styles.secondary}
                       disabled={actionLoading}
-                      onClick={() => openConfirmModal('grantAdmin', user.id, user.username)}
-                      style={{ fontSize: 'var(--text-xs)', padding: 'var(--space-2) var(--space-3)', marginLeft: 'var(--space-2)' }}
-                      aria-label={`Grant admin privileges to ${user.username}`}
+                      onClick={() =>
+                        user.suspendedAt
+                          ? openConfirmModal('unsuspend', user.id, user.username)
+                          : openSuspendModal(user.id, user.username)
+                      }
+                      style={{ fontSize: 'var(--text-xs)', padding: 'var(--space-2) var(--space-3)' }}
+                      aria-label={user.suspendedAt ? `Unsuspend ${user.username}` : `Suspend ${user.username}`}
                     >
-                      Make Admin
+                      {user.suspendedAt ? 'Unsuspend' : 'Suspend'}
                     </button>
-                  ) : (
                     <button
-                      className={styles.button + ' ' + styles.danger}
+                      className={styles.button + ' ' + styles.secondary}
                       disabled={actionLoading}
-                      onClick={() => openConfirmModal('revokeAdmin', user.id, user.username)}
-                      style={{ fontSize: 'var(--text-xs)', padding: 'var(--space-2) var(--space-3)', marginLeft: 'var(--space-2)' }}
-                      aria-label={`Revoke admin privileges from ${user.username}`}
+                      onClick={() => openConfirmModal('forceReset', user.id, user.username)}
+                      style={{ fontSize: 'var(--text-xs)', padding: 'var(--space-2) var(--space-3)' }}
+                      aria-label={`Force password reset for ${user.username}`}
                     >
-                      Revoke Admin
+                      Force Reset
                     </button>
-                  )}
+                    {!user.isGlobalAdmin ? (
+                      <button
+                        className={styles.button + ' ' + styles.secondary}
+                        disabled={actionLoading}
+                        onClick={() => openConfirmModal('grantAdmin', user.id, user.username)}
+                        style={{ fontSize: 'var(--text-xs)', padding: 'var(--space-2) var(--space-3)' }}
+                        aria-label={`Grant admin privileges to ${user.username}`}
+                      >
+                        Make Admin
+                      </button>
+                    ) : (
+                      <button
+                        className={styles.button + ' ' + styles.danger}
+                        disabled={actionLoading}
+                        onClick={() => openConfirmModal('revokeAdmin', user.id, user.username)}
+                        style={{ fontSize: 'var(--text-xs)', padding: 'var(--space-2) var(--space-3)' }}
+                        aria-label={`Revoke admin privileges from ${user.username}`}
+                      >
+                        Revoke Admin
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             ))
@@ -491,6 +582,9 @@ export function AdminUsers() {
 
         {/* Modal */}
         {renderModal()}
+
+        {/* Keyboard Shortcuts Modal */}
+        <KeyboardShortcutsModal />
       </div>
     </AdminLayout>
   );

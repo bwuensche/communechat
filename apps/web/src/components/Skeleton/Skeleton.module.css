@@ -1,0 +1,272 @@
+/* Skeleton Component Styles
+ * Premium loading states with shimmer animation
+ * Uses design system tokens exclusively
+ */
+
+/* Base skeleton with shimmer effect */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--color-bg-subtle);
+  border-radius: var(--radius-default);
+}
+
+/* Shimmer overlay */
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(var(--color-white-rgb), 0.04) 20%,
+    rgba(var(--color-white-rgb), 0.08) 50%,
+    rgba(var(--color-white-rgb), 0.04) 80%,
+    transparent 100%
+  );
+  animation: shimmerWave 1.5s var(--ease-smooth) infinite;
+}
+
+/* Pulse animation alternative */
+.pulse::after {
+  animation: skeletonPulse 2s var(--ease-smooth) infinite;
+  background: transparent;
+}
+
+/* No animation */
+.none::after {
+  animation: none;
+  background: transparent;
+}
+
+/* ============================================================================
+ * Variants
+ * ============================================================================ */
+
+/* Text variant */
+.text {
+  height: 1em;
+  border-radius: var(--radius-sm);
+  margin-bottom: var(--space-2);
+}
+
+.text:last-child {
+  width: 70%;
+}
+
+/* Avatar variant */
+.avatar {
+  border-radius: var(--radius-full);
+}
+
+/* Card variant */
+.card {
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  min-height: 120px;
+  background-color: var(--color-bg-elevated);
+  border: 1px solid var(--color-border-subtle);
+}
+
+/* Table row variant */
+.tableRow {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-6);
+  align-items: center;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+/* Button variant */
+.button {
+  border-radius: var(--radius-default);
+}
+
+/* Badge variant */
+.badge {
+  border-radius: var(--radius-full);
+}
+
+/* ============================================================================
+ * Sizes
+ * ============================================================================ */
+
+/* Text sizes */
+.textSm {
+  height: 12px;
+}
+
+.textMd {
+  height: 16px;
+}
+
+.textLg {
+  height: 20px;
+}
+
+/* Avatar sizes */
+.avatarXs {
+  width: 24px;
+  height: 24px;
+}
+
+.avatarSm {
+  width: 32px;
+  height: 32px;
+}
+
+.avatarMd {
+  width: 40px;
+  height: 40px;
+}
+
+.avatarLg {
+  width: 56px;
+  height: 56px;
+}
+
+.avatarXl {
+  width: 80px;
+  height: 80px;
+}
+
+/* Button sizes */
+.buttonSm {
+  height: 32px;
+  width: 80px;
+}
+
+.buttonMd {
+  height: 36px;
+  width: 100px;
+}
+
+.buttonLg {
+  height: 44px;
+  width: 120px;
+}
+
+/* ============================================================================
+ * Specialized Compound Skeletons
+ * ============================================================================ */
+
+/* User row: avatar + text */
+.userRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+}
+
+.userRowAvatar {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-full);
+  flex-shrink: 0;
+}
+
+.userRowText {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.userRowName {
+  height: 14px;
+  width: 120px;
+  border-radius: var(--radius-sm);
+}
+
+.userRowMeta {
+  height: 12px;
+  width: 80px;
+  border-radius: var(--radius-sm);
+}
+
+/* Stat card skeleton */
+.statCard {
+  padding: var(--space-6);
+  background: linear-gradient(135deg, var(--color-bg-elevated) 0%, rgba(28, 173, 179, 0.02) 100%);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.statLabel {
+  height: 12px;
+  width: 80px;
+  border-radius: var(--radius-sm);
+}
+
+.statValue {
+  height: 32px;
+  width: 100px;
+  border-radius: var(--radius-sm);
+}
+
+.statChange {
+  height: 12px;
+  width: 60px;
+  border-radius: var(--radius-sm);
+}
+
+/* Table skeleton */
+.tableContainer {
+  background-color: var(--color-bg-elevated);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.tableHeader {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-6);
+  background-color: var(--color-bg-base);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.tableHeaderCell {
+  height: 14px;
+  border-radius: var(--radius-sm);
+}
+
+.tableRowCell {
+  height: 16px;
+  border-radius: var(--radius-sm);
+}
+
+/* Staggered shimmer delays */
+.tableRow:nth-child(1) .skeleton::after { animation-delay: 0ms; }
+.tableRow:nth-child(2) .skeleton::after { animation-delay: 100ms; }
+.tableRow:nth-child(3) .skeleton::after { animation-delay: 200ms; }
+.tableRow:nth-child(4) .skeleton::after { animation-delay: 300ms; }
+.tableRow:nth-child(5) .skeleton::after { animation-delay: 400ms; }
+
+/* ============================================================================
+ * Transition States
+ * ============================================================================ */
+
+/* Fade out when content loads */
+.fadeOut {
+  animation: fadeOut var(--duration-normal) var(--ease-smooth) forwards;
+}
+
+/* Content fade in after skeleton */
+.contentFadeIn {
+  animation: staggerFadeUp var(--duration-normal) var(--ease-smooth);
+}
+
+/* ============================================================================
+ * Reduced Motion
+ * ============================================================================ */
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after {
+    animation: skeletonPulse 2s var(--ease-smooth) infinite;
+    background: transparent;
+  }
+}

@@ -1,10 +1,27 @@
 // F020: Global Activity Log
 // View all admin actions across the platform
+// Enhanced with ActivityTimeline component
 
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useAdminStore } from '../../stores/admin';
 import { AdminLayout } from '../../components/Admin/AdminLayout';
+import { ActivityTimeline, ActivityEvent, ActivityType } from '../../components/ActivityTimeline';
+import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts';
+import { KeyboardShortcutsModal } from '../../components/KeyboardShortcutsModal';
 import styles from '../../components/Admin/Admin.css';
+
+// Map admin action types to ActivityTimeline types
+const ACTION_TYPE_MAP: Record<string, ActivityType> = {
+  USER_CREATED: 'user_registered',
+  USER_SUSPENDED: 'user_banned',
+  USER_UNSUSPENDED: 'user_unbanned',
+  USER_EMAIL_VERIFIED: 'login',
+  USER_PASSWORD_RESET_FORCED: 'settings_changed',
+  USER_DELETED: 'user_banned',
+  ADMIN_GRANTED: 'role_assigned',
+  ADMIN_REVOKED: 'role_removed',
+  SYSTEM_SETTING_CHANGED: 'settings_changed',
+};
 
 export function AdminActivity() {
   const {
@@ -22,107 +39,160 @@ export function AdminActivity() {
     fetchActivityLogs(0);
   }, []);
 
-  const actionIcons: Record<string, string> = {
-    USER_CREATED: '✨',
-    USER_SUSPENDED: '🚫',
-    USER_UNSUSPENDED: '✅',
-    USER_EMAIL_VERIFIED: '📧',
-    USER_PASSWORD_RESET_FORCED: '🔐',
-    USER_DELETED: '🗑️',
-    ADMIN_GRANTED: '👑',
-    ADMIN_REVOKED: '👤',
-    SYSTEM_SETTING_CHANGED: '⚙️',
+  // Keyboard shortcuts
+  useKeyboardShortcuts({
+    shortcuts: [
+      {
+        key: 'refresh',
+        combo: 'r',
+        description: 'Refresh activity',
+        category: 'Actions',
+        handler: () => {
+          fetchActivityLogs(activityPage);
+        },
+      },
+      {
+        key: 'first-page',
+        combo: 'shift+arrowleft',
+        description: 'First page',
+        category: 'Navigation',
+        handler: () => {
+          setActivityPage(0);
+        },
+      },
+      {
+        key: 'prev-page',
+        combo: 'arrowleft',
+        description: 'Previous page',
+        category: 'Navigation',
+        handler: () => {
+          if (activityPage > 0) {
+            setActivityPage(activityPage - 1);
+          }
+        },
+      },
+      {
+        key: 'next-page',
+        combo: 'arrowright',
+        description: 'Next page',
+        category: 'Navigation',
+        handler: () => {
+          if (activityPage < Math.ceil(activityTotal / activityPageSize) - 1) {
+            setActivityPage(activityPage + 1);
+          }
+        },
+      },
+    ],
+  });
+
+  // Transform activity logs to ActivityTimeline events
+  const timelineEvents: ActivityEvent[] = useMemo(() => {
+    return activityLogs.map((log) => ({
+      id: log.id,
+      type: ACTION_TYPE_MAP[log.actionType] || 'custom',
+      timestamp: log.createdAt,
+      title: log.actionType.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()),
+      description: log.metadata?.reason as string | undefined,
+      metadata: {
+        ...(log.targetType && { target: log.targetType }),
+        ...(log.ipAddress && { ipAddress: log.ipAddress }),
+        ...Object.fromEntries(
+          Object.entries(log.metadata || {}).filter(([key]) => key !== 'reason')
+        ),
+      },
+    }));
+  }, [activityLogs]);
+
+  const handleEventClick = (event: ActivityEvent) => {
+    console.log('Event clicked:', event);
   };
 
   return (
     <AdminLayout>
       <div>
-        <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '28px', marginBottom: 'var(--space-8)' }}>
-          Activity Log
-        </h1>
-
-        {activityError && <div className={styles.error}>{activityError}</div>}
-
-        {/* Activity Timeline */}
-        {activityLoading && !activityLogs.length ? (
-          <div className={styles.loading}>
-            <div className={styles.spinner} />
-            Loading activity logs...
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-8)' }}>
+          <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '28px' }}>
+            Activity Log
+          </h1>
+          <div style={{ display: 'flex', gap: 'var(--space-2)', alignItems: 'center' }}>
+            <button
+              className={styles.button + ' ' + styles.secondary}
+              onClick={() => fetchActivityLogs(activityPage)}
+              disabled={activityLoading}
+            >
+              Refresh
+              <kbd style={{ marginLeft: 'var(--space-2)', opacity: 0.7, fontSize: '10px', padding: '2px 4px', background: 'rgba(0,0,0,0.2)', borderRadius: '3px' }}>R</kbd>
+            </button>
           </div>
-        ) : activityLogs.length === 0 ? (
-          <div className={styles.empty}>No activity recorded</div>
-        ) : (
-          <div className={styles.timeline}>
-            {activityLogs.map((log) => (
-              <div key={log.id} className={styles.timelineItem}>
-                <div className={styles.timelineIcon}>
-                  {actionIcons[log.actionType] || '📋'}
-                </div>
-                <div className={styles.timelineContent}>
-                  <div className={styles.timelineHeader}>
-                    <span className={styles.timelineAction}>{log.actionType}</span>
-                    {log.targetType && (
-                      <span style={{ fontSize: '12px', color: 'var(--color-text-secondary)' }}>
-                        on {log.targetType}
-                      </span>
-                    )}
-                  </div>
-                  <div className={styles.timelineMeta}>
-                    {new Date(log.createdAt).toLocaleString()}
-                    {log.ipAddress && ` • IP: ${log.ipAddress}`}
-                  </div>
-                  {log.metadata?.reason && (
-                    <div style={{ fontSize: '12px', color: 'var(--color-text-primary)', marginTop: 'var(--space-2)' }}>
-                      Reason: {log.metadata.reason}
-                    </div>
-                  )}
-                  {log.metadata && Object.keys(log.metadata).length > 0 && (
-                    <details style={{ marginTop: 'var(--space-2)' }}>
-                      <summary style={{ fontSize: '12px', cursor: 'pointer', color: 'var(--color-text-secondary)' }}>
-                        Details
-                      </summary>
-                      <pre
-                        style={{
-                          fontSize: '11px',
-                          backgroundColor: 'var(--color-bg-base)',
-                          padding: 'var(--space-2)',
-                          borderRadius: 'var(--radius-default)',
-                          marginTop: 'var(--space-2)',
-                          overflow: 'auto',
-                        }}
-                      >
-                        {JSON.stringify(log.metadata, null, 2)}
-                      </pre>
-                    </details>
-                  )}
-                </div>
-              </div>
-            ))}
+        </div>
+
+        {activityError && (
+          <div className={styles.error} role="alert">
+            {activityError}
           </div>
         )}
 
+        {/* Activity Timeline */}
+        <ActivityTimeline
+          events={timelineEvents}
+          onEventClick={handleEventClick}
+          loading={activityLoading && !activityLogs.length}
+          emptyMessage="No activity recorded"
+          groupByTime={true}
+          initialLimit={50}
+        />
+
         {/* Pagination */}
         {activityLogs.length > 0 && (
-          <div style={{ display: 'flex', gap: 'var(--space-4)', justifyContent: 'center', marginTop: 'var(--space-8)' }}>
+          <nav
+            aria-label="Activity pagination"
+            style={{
+              display: 'flex',
+              gap: 'var(--space-4)',
+              justifyContent: 'center',
+              marginTop: 'var(--space-8)',
+              paddingTop: 'var(--space-6)',
+              borderTop: '1px solid var(--color-border-subtle)',
+            }}
+          >
             <button
               className={styles.button + ' ' + styles.secondary}
               disabled={activityPage === 0 || activityLoading}
               onClick={() => setActivityPage(Math.max(0, activityPage - 1))}
+              aria-label="Go to previous page"
             >
               ← Previous
+              <kbd style={{ marginLeft: 'var(--space-2)', opacity: 0.5, fontSize: '9px' }}>←</kbd>
             </button>
-            <div style={{ display: 'flex', alignItems: 'center', fontSize: '13px' }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                fontSize: 'var(--text-sm)',
+                color: 'var(--color-text-secondary)',
+              }}
+              aria-live="polite"
+              aria-atomic="true"
+            >
               Page {activityPage + 1} of {Math.ceil(activityTotal / activityPageSize)}
+              <span style={{ marginLeft: 'var(--space-2)', color: 'var(--color-text-muted)' }}>
+                ({activityTotal} total)
+              </span>
             </div>
             <button
               className={styles.button + ' ' + styles.secondary}
               disabled={activityPage >= Math.ceil(activityTotal / activityPageSize) - 1 || activityLoading}
               onClick={() => setActivityPage(activityPage + 1)}
+              aria-label="Go to next page"
             >
               Next →
+              <kbd style={{ marginLeft: 'var(--space-2)', opacity: 0.5, fontSize: '9px' }}>→</kbd>
             </button>
-          </div>
+          </nav>
         )}
+
+        {/* Keyboard Shortcuts Modal */}
+        <KeyboardShortcutsModal />
       </div>
     </AdminLayout>
   );

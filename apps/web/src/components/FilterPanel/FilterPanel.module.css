@@ -1,0 +1,651 @@
+/* Filter Panel Styles
+ * Collapsible filter sidebar with multiple filter types
+ * Uses design system tokens exclusively
+ */
+
+/* ============================================================================
+ * Panel Container
+ * ============================================================================ */
+
+.panel {
+  background-color: var(--color-bg-elevated);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  transition: all var(--duration-normal) var(--ease-smooth);
+}
+
+.panel.collapsed {
+  background-color: var(--color-bg-base);
+}
+
+/* ============================================================================
+ * Header
+ * ============================================================================ */
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.collapsed .header {
+  border-bottom-color: transparent;
+}
+
+.headerToggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--color-text-primary);
+  cursor: pointer;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
+  transition: color var(--duration-fast) var(--ease-smooth);
+}
+
+.headerToggle:hover {
+  color: var(--color-interactive-default);
+}
+
+.headerToggle svg {
+  color: var(--color-text-muted);
+}
+
+.headerTitle {
+  font-family: var(--font-display);
+  font-weight: var(--font-bold);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: var(--font-bold);
+  color: var(--color-bg-base);
+  background-color: var(--color-interactive-default);
+  border-radius: var(--radius-full);
+  animation: badgePopIn var(--duration-normal) var(--ease-spring);
+}
+
+.chevron {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: auto;
+  color: var(--color-text-muted);
+  transition: transform var(--duration-fast) var(--ease-smooth);
+}
+
+.collapsed .chevron {
+  transform: rotate(180deg);
+}
+
+.clearButton {
+  padding: var(--space-1) var(--space-2);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  background: none;
+  border: none;
+  cursor: pointer;
+  transition: color var(--duration-fast) var(--ease-smooth);
+}
+
+.clearButton:hover {
+  color: var(--color-status-error);
+}
+
+/* ============================================================================
+ * Pills (Active Filters)
+ * ============================================================================ */
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.pillsCompact {
+  padding: var(--space-2) var(--space-4);
+  border-bottom: none;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  background-color: color-mix(in srgb, var(--color-primary-500) 15%, transparent);
+  border-radius: var(--radius-full);
+  animation: pillEnter var(--duration-normal) var(--ease-spring) backwards;
+}
+
+.pillLabel {
+  color: var(--color-text-muted);
+}
+
+.pillValue {
+  font-weight: var(--font-medium);
+  color: var(--color-primary-400);
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pillRemove {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--color-text-muted);
+  background: none;
+  border: none;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-smooth);
+}
+
+.pillRemove:hover {
+  color: var(--color-status-error);
+  background-color: color-mix(in srgb, var(--color-status-error) 15%, transparent);
+}
+
+/* ============================================================================
+ * Content
+ * ============================================================================ */
+
+.content {
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  animation: contentReveal var(--duration-normal) var(--ease-smooth);
+}
+
+/* ============================================================================
+ * Filter Field
+ * ============================================================================ */
+
+.filterField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.filterLabel {
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: var(--font-medium);
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* ============================================================================
+ * Select
+ * ============================================================================ */
+
+.select {
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+  background-color: var(--color-bg-base);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-default);
+  cursor: pointer;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2398948f' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right var(--space-2) center;
+  padding-right: var(--space-8);
+  transition: all var(--duration-fast) var(--ease-smooth);
+}
+
+.select:hover {
+  border-color: var(--color-border-prominent);
+}
+
+.select:focus {
+  outline: none;
+  border-color: var(--color-interactive-default);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-interactive-default) 25%, transparent);
+}
+
+/* ============================================================================
+ * Checkbox Group (Multi-select)
+ * ============================================================================ */
+
+.checkboxGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: pointer;
+}
+
+.checkbox input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.checkboxBox {
+  width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--color-bg-base);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-sm);
+  transition: all var(--duration-fast) var(--ease-smooth);
+}
+
+.checkbox input:checked + .checkboxBox {
+  background-color: var(--color-interactive-default);
+  border-color: var(--color-interactive-default);
+}
+
+.checkbox input:checked + .checkboxBox::after {
+  content: '';
+  width: 10px;
+  height: 6px;
+  border-left: 2px solid var(--color-bg-base);
+  border-bottom: 2px solid var(--color-bg-base);
+  transform: rotate(-45deg) translateY(-1px);
+}
+
+.checkbox:hover .checkboxBox {
+  border-color: var(--color-interactive-default);
+}
+
+.checkbox input:focus-visible + .checkboxBox {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-interactive-default) 25%, transparent);
+}
+
+.checkboxLabel {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+}
+
+.checkboxCount {
+  color: var(--color-text-muted);
+  margin-left: var(--space-1);
+}
+
+/* ============================================================================
+ * Date Range
+ * ============================================================================ */
+
+.dateRange {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.dateInput {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background-color: var(--color-bg-base);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-default);
+  transition: all var(--duration-fast) var(--ease-smooth);
+}
+
+.dateInput:hover {
+  border-color: var(--color-border-prominent);
+}
+
+.dateInput:focus-within {
+  border-color: var(--color-interactive-default);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-interactive-default) 25%, transparent);
+}
+
+.dateInput svg {
+  color: var(--color-text-muted);
+  flex-shrink: 0;
+}
+
+.dateInput input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+  background: none;
+  border: none;
+  outline: none;
+}
+
+.dateInput input::-webkit-calendar-picker-indicator {
+  display: none;
+}
+
+.dateSeparator {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+/* ============================================================================
+ * Toggle (Boolean)
+ * ============================================================================ */
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  cursor: pointer;
+}
+
+.toggle input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.toggleTrack {
+  position: relative;
+  width: 40px;
+  height: 22px;
+  background-color: var(--color-bg-subtle);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-full);
+  transition: all var(--duration-fast) var(--ease-smooth);
+}
+
+.toggle input:checked + .toggleTrack {
+  background-color: var(--color-interactive-default);
+  border-color: var(--color-interactive-default);
+}
+
+.toggleThumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  background-color: var(--color-text-muted);
+  border-radius: var(--radius-full);
+  transition: all var(--duration-fast) var(--ease-smooth);
+}
+
+.toggle input:checked + .toggleTrack .toggleThumb {
+  transform: translateX(18px);
+  background-color: var(--color-bg-base);
+}
+
+.toggle:hover .toggleTrack {
+  border-color: var(--color-interactive-default);
+}
+
+.toggle input:focus-visible + .toggleTrack {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-interactive-default) 25%, transparent);
+}
+
+.toggleLabel {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+}
+
+/* ============================================================================
+ * Search Input
+ * ============================================================================ */
+
+.searchInput {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background-color: var(--color-bg-base);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-default);
+  transition: all var(--duration-fast) var(--ease-smooth);
+}
+
+.searchInput:hover {
+  border-color: var(--color-border-prominent);
+}
+
+.searchInput:focus-within {
+  border-color: var(--color-interactive-default);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-interactive-default) 25%, transparent);
+}
+
+.searchInput svg {
+  color: var(--color-text-muted);
+  flex-shrink: 0;
+}
+
+.searchInput input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+  background: none;
+  border: none;
+  outline: none;
+}
+
+.searchInput input::placeholder {
+  color: var(--color-text-muted);
+}
+
+/* ============================================================================
+ * Presets
+ * ============================================================================ */
+
+.presets {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.presetsHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-2);
+}
+
+.presetsTitle {
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: var(--font-medium);
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.savePresetButton {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: var(--font-medium);
+  color: var(--color-interactive-default);
+  background: none;
+  border: none;
+  cursor: pointer;
+  transition: opacity var(--duration-fast) var(--ease-smooth);
+}
+
+.savePresetButton:hover {
+  opacity: 0.8;
+}
+
+.savePresetForm {
+  display: flex;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+  animation: contentReveal var(--duration-fast) var(--ease-smooth);
+}
+
+.presetNameInput {
+  flex: 1;
+  padding: var(--space-2);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+  background-color: var(--color-bg-base);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-default);
+  outline: none;
+}
+
+.presetNameInput:focus {
+  border-color: var(--color-interactive-default);
+}
+
+.savePresetConfirm {
+  padding: var(--space-2) var(--space-3);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
+  color: var(--color-bg-base);
+  background-color: var(--color-interactive-default);
+  border: none;
+  border-radius: var(--radius-default);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-smooth);
+}
+
+.savePresetConfirm:hover:not(:disabled) {
+  background-color: var(--color-interactive-hover);
+}
+
+.savePresetConfirm:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.presetList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.presetItem {
+  display: flex;
+  align-items: center;
+  background-color: var(--color-bg-base);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-default);
+  overflow: hidden;
+}
+
+.presetButton {
+  padding: var(--space-2) var(--space-3);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: var(--font-medium);
+  color: var(--color-text-primary);
+  background: none;
+  border: none;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-smooth);
+}
+
+.presetButton:hover {
+  background-color: var(--color-bg-subtle);
+}
+
+.presetDelete {
+  padding: var(--space-1) var(--space-2);
+  font-size: 14px;
+  line-height: 1;
+  color: var(--color-text-muted);
+  background: none;
+  border: none;
+  border-left: 1px solid var(--color-border-subtle);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-smooth);
+}
+
+.presetDelete:hover {
+  color: var(--color-status-error);
+  background-color: color-mix(in srgb, var(--color-status-error) 10%, transparent);
+}
+
+/* ============================================================================
+ * Animations
+ * ============================================================================ */
+
+@keyframes pillEnter {
+  0% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes contentReveal {
+  0% {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ============================================================================
+ * Reduced Motion
+ * ============================================================================ */
+
+@media (prefers-reduced-motion: reduce) {
+  .pill,
+  .content,
+  .savePresetForm {
+    animation: none;
+  }
+
+  .badge {
+    animation: none;
+  }
+
+  .chevron {
+    transition: none;
+  }
+}
