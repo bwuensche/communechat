@@ -37,6 +37,8 @@ import { ScreenShareViewer } from './components/ScreenShareViewer';
 import { ThreadPanel } from './components/ThreadPanel';
 import { ChannelHeader } from './components/ChannelHeader/ChannelHeader';
 import { PinnedMessagesPanel } from './components/PinnedMessagesPanel/PinnedMessagesPanel';
+import { SoundboardPanel } from './components/SoundboardPanel';
+import { useSoundboardStore } from './stores/soundboard';
 import { DMSidebar } from './components/DMSidebar';
 import { DMView } from './components/DMView';
 import { CreateDMModal } from './components/CreateDMModal';
@@ -56,6 +58,7 @@ function ServerView() {
   const { activeThreadId, closeThread } = useThreadsStore();
   const { showPinnedPanel, togglePinnedPanel } = useMessagesStore();
   const { open: openSearch } = useSearchStore();
+  const { togglePanel: toggleSoundboardPanel, isPanelOpen: isSoundboardPanelOpen, closePanel: closeSoundboardPanel } = useSoundboardStore();
   const [screenShareDismissed, setScreenShareDismissed] = useState(false);
 
   // Cmd+K to open search
@@ -126,6 +129,23 @@ function ServerView() {
     );
   })();
 
+  // Check soundboard permissions (F027)
+  const soundboardPermissions = (() => {
+    if (!currentServerDetails) return { canUse: false, canManage: false };
+    const roles = currentServerDetails.roles.filter((role) =>
+      currentServerDetails.member.roleIds.includes(role.id) || role.isDefault
+    );
+    let permissions = 0n;
+    for (const role of roles) {
+      permissions |= parsePermissions(role.permissions);
+    }
+    const isAdmin = (permissions & PERMISSIONS.ADMINISTRATOR) !== 0n;
+    return {
+      canUse: isAdmin || (permissions & PERMISSIONS.USE_SOUNDBOARD) !== 0n,
+      canManage: isAdmin || (permissions & PERMISSIONS.MANAGE_SOUNDBOARD) !== 0n,
+    };
+  })();
+
   const handleCreateChannel = (categoryId?: string) => {
     setCreateChannelCategoryId(categoryId);
     setShowCreateChannelModal(true);
@@ -140,6 +160,9 @@ function ServerView() {
   const pinnedPanelOpen = currentChannel
     ? showPinnedPanel.get(currentChannel.id) || false
     : false;
+
+  // Get soundboard panel state (F027)
+  const soundboardPanelOpen = currentServer ? isSoundboardPanelOpen(currentServer.id) : false;
 
   if (!currentServer) {
     return (
@@ -210,7 +233,11 @@ function ServerView() {
           )}
           {currentChannel && user ? (
             <>
-              <ChannelHeader channel={currentChannel} />
+              <ChannelHeader
+                channel={currentChannel}
+                onSoundboardToggle={soundboardPermissions.canUse ? () => toggleSoundboardPanel(currentServer.id) : undefined}
+                soundboardOpen={soundboardPanelOpen}
+              />
               <MessageList
                 channelId={currentChannel.id}
                 currentUserId={user.id}
@@ -242,6 +269,15 @@ function ServerView() {
             channelId={currentChannel.id}
             canManageMessages={canManageMessages}
             onClose={() => togglePinnedPanel(currentChannel.id)}
+          />
+        )}
+
+        {/* Soundboard Panel (F027) */}
+        {soundboardPanelOpen && (
+          <SoundboardPanel
+            serverId={currentServer.id}
+            canManage={soundboardPermissions.canManage}
+            onClose={() => closeSoundboardPanel(currentServer.id)}
           />
         )}
       </div>

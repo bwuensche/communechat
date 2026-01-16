@@ -210,6 +210,8 @@ export const Permissions = {
   KICK_MEMBERS: 1n << 16n,
   ADD_REACTIONS: 1n << 17n,
   VIEW_AUDIT_LOG: 1n << 18n,
+  USE_SOUNDBOARD: 1n << 19n,
+  MANAGE_SOUNDBOARD: 1n << 20n,
 } as const;
 
 export type Permission = keyof typeof Permissions;
@@ -221,7 +223,8 @@ export const DEFAULT_PERMISSIONS =
   Permissions.SPEAK |
   Permissions.EMBED_LINKS |
   Permissions.ATTACH_FILES |
-  Permissions.ADD_REACTIONS;
+  Permissions.ADD_REACTIONS |
+  Permissions.USE_SOUNDBOARD;
 
 // Channel permission override (F005)
 export interface ChannelPermissionOverride {

@@ -183,19 +183,20 @@ export function getDefaultAudioPreferences(): AudioPreferences {
 
 /**
  * Sound file paths (relative to /sounds/)
+ * Generated using scripts/generate-notification-sounds.ts
  */
 export const SOUND_FILES: Record<SoundEvent, string> = {
-  'message:sent': 'message-send.mp3',
-  'message:received': 'message-receive.mp3',
-  'mention:received': 'mention.mp3',
-  'dm:received': 'dm-receive.mp3',
-  'voice:join': 'voice-join.mp3',
-  'voice:leave': 'voice-leave.mp3',
-  'voice:connected': 'voice-connected.mp3',
-  'reaction:received': 'reaction-add.mp3',
-  'thread:reply': 'thread-reply.mp3',
-  'upload:complete': 'upload-complete.mp3',
-  'error': 'error.mp3',
+  'message:sent': 'message-send.wav',
+  'message:received': 'message-receive.wav',
+  'mention:received': 'mention.wav',
+  'dm:received': 'dm-receive.wav',
+  'voice:join': 'voice-join.wav',
+  'voice:leave': 'voice-leave.wav',
+  'voice:connected': 'voice-connected.wav',
+  'reaction:received': 'reaction-add.wav',
+  'thread:reply': 'thread-reply.wav',
+  'upload:complete': 'upload-complete.wav',
+  'error': 'error.wav',
 };
 
 /**

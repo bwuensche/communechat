@@ -207,6 +207,33 @@ class AudioService {
   }
 
   /**
+   * Play a soundboard sound from URL (F027)
+   * Bypasses rate limiting since soundboard has its own controls
+   */
+  async playSoundboardSound(url: string, volume: number): Promise<void> {
+    try {
+      const audio = new Audio(url);
+      audio.volume = Math.max(0, Math.min(1, volume));
+      await audio.play();
+
+      // Return a promise that resolves when playback ends
+      return new Promise((resolve) => {
+        audio.addEventListener('ended', () => resolve(), { once: true });
+        audio.addEventListener('error', () => resolve(), { once: true });
+      });
+    } catch (error) {
+      if (error instanceof Error) {
+        if (error.name === 'NotAllowedError') {
+          console.debug('Audio playback blocked by browser policy');
+          this.audioContextUnlocked = false;
+        } else {
+          console.error('Soundboard playback error:', error);
+        }
+      }
+    }
+  }
+
+  /**
    * Check if browser supports audio playback
    */
   isSupported(): boolean {

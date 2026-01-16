@@ -57,6 +57,13 @@
       "when": 1768819200000,
       "tag": "0007_add_plugins",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1768581550377,
+      "tag": "0008_military_catseye",
+      "breakpoints": true
     }
   ]
 }

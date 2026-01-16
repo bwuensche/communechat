@@ -789,3 +789,68 @@ export const userLoginHistory = pgTable(
 
 export type UserLoginHistoryRecord = typeof userLoginHistory.$inferSelect;
 export type NewUserLoginHistory = typeof userLoginHistory.$inferInsert;
+
+// =============================================================================
+// F027: Soundboard
+// =============================================================================
+
+// Server sounds table - audio clips uploaded to server soundboards
+export const serverSounds = pgTable(
+  'server_sounds',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    serverId: uuid('server_id')
+      .notNull()
+      .references(() => servers.id, { onDelete: 'cascade' }),
+    name: varchar('name', { length: 64 }).notNull(),
+    filename: varchar('filename', { length: 255 }).notNull(),
+    s3Key: varchar('s3_key', { length: 255 }).notNull(),
+    duration: integer('duration').notNull(), // milliseconds
+    size: integer('size').notNull(), // bytes
+    contentType: varchar('content_type', { length: 100 }).notNull(),
+    uploaderId: uuid('uploader_id')
+      .notNull()
+      .references(() => users.id),
+    volume: integer('volume').notNull().default(70), // default playback volume 0-100
+    playCount: integer('play_count').notNull().default(0),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    serverIdx: index('idx_server_sounds_server').on(table.serverId),
+    serverNameIdx: index('idx_server_sounds_server_name').on(
+      table.serverId,
+      table.name
+    ),
+    uploaderIdx: index('idx_server_sounds_uploader').on(table.uploaderId),
+  })
+);
+
+export type ServerSoundRecord = typeof serverSounds.$inferSelect;
+export type NewServerSound = typeof serverSounds.$inferInsert;
+
+// User sound favorites table - tracks user's favorite sounds per server
+export const userSoundFavorites = pgTable(
+  'user_sound_favorites',
+  {
+    soundId: uuid('sound_id')
+      .notNull()
+      .references(() => serverSounds.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    serverId: uuid('server_id')
+      .notNull()
+      .references(() => servers.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.soundId, table.userId] }),
+    userServerIdx: index('idx_user_sound_favorites_user_server').on(
+      table.userId,
+      table.serverId
+    ),
+  })
+);
+
+export type UserSoundFavoriteRecord = typeof userSoundFavorites.$inferSelect;
+export type NewUserSoundFavorite = typeof userSoundFavorites.$inferInsert;

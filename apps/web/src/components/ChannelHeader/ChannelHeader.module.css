@@ -1,4 +1,4 @@
-/* Channel Header styles (F016) */
+/* Channel Header styles (F016, F027) */
 /* Uses Commune design system tokens */
 
 .channelHeader {
@@ -8,6 +8,12 @@
   padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--color-border-subtle);
   background: var(--color-bg-base);
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .channelInfo {
@@ -100,4 +106,91 @@
   font-size: var(--text-sm);
   font-weight: var(--font-semibold);
   color: var(--color-primary-300);
+}
+
+/* Soundboard button (F027) - distinctive music note with pulse animation */
+.soundboardButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  background: var(--color-neutral-900);
+  border: 1px solid var(--color-border-default);
+  color: var(--color-text-muted);
+  cursor: pointer;
+  border-radius: var(--radius-default);
+  transition: all var(--duration-fast) var(--ease-smooth);
+  position: relative;
+  overflow: hidden;
+}
+
+/* Subtle radial gradient background on hover */
+.soundboardButton::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at center, var(--color-primary-900), transparent 70%);
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-smooth);
+}
+
+.soundboardButton:hover {
+  border-color: var(--color-primary-600);
+  color: var(--color-primary-400);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(28, 173, 179, 0.15);
+}
+
+.soundboardButton:hover::before {
+  opacity: 1;
+}
+
+.soundboardButton:active {
+  transform: translateY(0);
+}
+
+.soundboardButton svg {
+  position: relative;
+  z-index: 1;
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Bounce animation on hover */
+.soundboardButton:hover svg {
+  transform: scale(1.15);
+}
+
+/* Active state when panel is open */
+.soundboardButton.active {
+  background: var(--color-primary-900);
+  border-color: var(--color-primary-500);
+  color: var(--color-primary-300);
+}
+
+.soundboardButton.active::before {
+  opacity: 1;
+}
+
+/* Subtle pulse animation when active */
+.soundboardButton.active::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: var(--radius-default);
+  background: transparent;
+  border: 2px solid var(--color-primary-500);
+  animation: soundboardPulse 2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes soundboardPulse {
+  0%, 100% {
+    opacity: 0.3;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.6;
+    transform: scale(1.05);
+  }
 }

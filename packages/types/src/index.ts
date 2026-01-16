@@ -6,3 +6,4 @@ export * from './plugins';
 export * from './audio';
 export * from './settings';
 export * from './admin';
+export * from './soundboard';

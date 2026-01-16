@@ -133,6 +133,28 @@ GET    /admin/servers                           → { servers: ServerSummary[], 
 GET    /admin/stats                             → { stats: PlatformStats }
 GET    /admin/activity                          → { logs: GlobalActivityLog[], total: number, hasMore: boolean }
        // Query: actionType?, limit? (default 50), offset? (default 0)
+
+// Soundboard (F027)
+POST   /servers/:id/sounds                       → { sound: ServerSoundWithUrl }
+       // Body: FormData with file (audio, max 5MB/30s), name
+       // Permission: MANAGE_SOUNDBOARD
+GET    /servers/:id/sounds                       → { sounds: ServerSoundWithUrl[] }
+       // Permission: USE_SOUNDBOARD
+GET    /sounds/:id                               → { sound: ServerSoundWithUrl }
+       // Permission: USE_SOUNDBOARD
+PATCH  /sounds/:id                               → { sound: ServerSoundWithUrl }
+       // Body: { name?: string, volume?: number }
+       // Permission: MANAGE_SOUNDBOARD or owner
+DELETE /sounds/:id                               → { success: boolean }
+       // Permission: MANAGE_SOUNDBOARD or owner
+POST   /sounds/:id/play                          → { success: boolean }
+       // Records playback, increments playCount
+POST   /sounds/:id/favorite                      → { success: boolean }
+       // Permission: USE_SOUNDBOARD
+DELETE /sounds/:id/favorite                      → { success: boolean }
+       // Permission: USE_SOUNDBOARD
+GET    /servers/:id/sounds/favorites             → { favoriteIds: string[] }
+       // Permission: USE_SOUNDBOARD
 ```
 
 ### WebSocket Events

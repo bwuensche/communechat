@@ -499,6 +499,46 @@ CREATE INDEX idx_files_dm_conversation ON files(dm_conversation_id);
 CREATE INDEX idx_files_dm_message ON files(dm_message_id);
 ```
 
+## Soundboard Tables (F027)
+
+### server_sounds
+
+```sql
+CREATE TABLE server_sounds (
+  id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  server_id    UUID NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
+  name         VARCHAR(100) NOT NULL,
+  filename     VARCHAR(255) NOT NULL,
+  s3_key       VARCHAR(512) NOT NULL,
+  duration     INTEGER NOT NULL,              -- Duration in milliseconds
+  size         INTEGER NOT NULL,              -- File size in bytes
+  content_type VARCHAR(100) NOT NULL,         -- MIME type
+  uploader_id  UUID NOT NULL REFERENCES users(id) ON DELETE SET NULL,
+  volume       INTEGER DEFAULT 100 NOT NULL,  -- Default volume 0-100
+  play_count   INTEGER DEFAULT 0 NOT NULL,
+  created_at   TIMESTAMP DEFAULT NOW() NOT NULL,
+  updated_at   TIMESTAMP DEFAULT NOW() NOT NULL
+);
+
+CREATE INDEX idx_server_sounds_server ON server_sounds(server_id);
+CREATE INDEX idx_server_sounds_uploader ON server_sounds(uploader_id);
+CREATE INDEX idx_server_sounds_server_name ON server_sounds(server_id, name);
+```
+
+### user_sound_favorites
+
+```sql
+CREATE TABLE user_sound_favorites (
+  sound_id   UUID NOT NULL REFERENCES server_sounds(id) ON DELETE CASCADE,
+  user_id    UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  server_id  UUID NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
+  created_at TIMESTAMP DEFAULT NOW() NOT NULL,
+  PRIMARY KEY (sound_id, user_id)
+);
+
+CREATE INDEX idx_sound_favorites_user_server ON user_sound_favorites(user_id, server_id);
+```
+
 ## Redis Data Structures
 
 ### Presence (user online status)

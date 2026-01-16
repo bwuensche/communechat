@@ -25,6 +25,7 @@ import { default as adminRoutes } from './routes/admin-routes'; // F020: Global 
 import { pluginRoutes } from './routes/plugin-routes';
 import { pluginStorageRoutes } from './routes/plugin-storage-routes';
 import { pluginUIRoutes } from './routes/plugin-ui-routes';
+import { soundboardRoutes } from './routes/soundboard-routes';
 import { internalRoutes } from './routes/internal-routes';
 import { cleanupDeletedServers } from './jobs/cleanup-deleted-servers';
 import { cleanupOldAuditLogs } from './services/audit-service';
@@ -137,6 +138,9 @@ app.route('/api/v1', pluginStorageRoutes);
 
 // Plugin UI routes (F021f)
 app.route('/api/v1', pluginUIRoutes);
+
+// Soundboard routes (F027)
+app.route('/api/v1', soundboardRoutes);
 
 const port = process.env.PORT || 3000;
 

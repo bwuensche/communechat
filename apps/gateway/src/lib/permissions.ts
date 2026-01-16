@@ -374,6 +374,54 @@ export async function checkAttachFilesPermission(
 }
 
 /**
+ * Check if user can use soundboard in a server (USE_SOUNDBOARD or ADMINISTRATOR)
+ * F027: Soundboard feature
+ */
+export async function checkUseSoundboardPermission(
+  userId: string,
+  serverId: string
+): Promise<PermissionResult<UserPermissions>> {
+  const permResult = await getUserServerPermissions(userId, serverId);
+  if (!permResult.ok) return permResult;
+
+  if (!hasPermission(permResult.value.permissions, Permissions.USE_SOUNDBOARD)) {
+    return {
+      ok: false,
+      error: {
+        code: 'PERMISSION_DENIED',
+        message: 'You do not have permission to use the soundboard',
+      },
+    };
+  }
+
+  return permResult;
+}
+
+/**
+ * Check if user can manage soundboard in a server (MANAGE_SOUNDBOARD or ADMINISTRATOR)
+ * F027: Soundboard feature
+ */
+export async function checkManageSoundboardPermission(
+  userId: string,
+  serverId: string
+): Promise<PermissionResult<UserPermissions>> {
+  const permResult = await getUserServerPermissions(userId, serverId);
+  if (!permResult.ok) return permResult;
+
+  if (!hasPermission(permResult.value.permissions, Permissions.MANAGE_SOUNDBOARD)) {
+    return {
+      ok: false,
+      error: {
+        code: 'PERMISSION_DENIED',
+        message: 'You do not have permission to manage the soundboard',
+      },
+    };
+  }
+
+  return permResult;
+}
+
+/**
  * Get all channel IDs in a server that the user has VIEW_CHANNELS permission for (F010)
  * This respects channel-level permission overrides
  */

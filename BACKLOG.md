@@ -16,12 +16,12 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ## Feature ID Registry
 
-**Next Available Feature ID: F027**
+**Next Available Feature ID: F028**
 
 > **IMPORTANT**: Before creating a new feature:
 > 1. Use this number for your new feature
 > 2. Increment it immediately after reserving
-> 3. Sub-features (F027a, F027b) still consume the base number F027
+> 3. Sub-features (F028a, F028b) still consume the base number F028
 
 ---
 
@@ -30,7 +30,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 ### Feature ID Rules
 1. **Check "Next Available Feature ID"** above before creating any feature
 2. **Increment the counter** after reserving a number (even if just drafting)
-3. **Sub-features** use letter suffixes (F027a, F027b, F027c):
+3. **Sub-features** use letter suffixes (F028a, F028b, F028c):
    - All sub-features share one base number
    - The base number is consumed even without a standalone FXXX entry
 4. **Never reuse** a feature ID, even if cancelled
@@ -38,8 +38,8 @@ Prioritized work queue for Commune. Features are specified before implementation
 ### Quick Reference
 | Scenario | Action |
 |----------|--------|
-| New simple feature | Use F027, update counter to F028 |
-| New complex feature with 3 parts | Use F027a, F027b, F027c, update counter to F028 |
+| New simple feature | Use F028, update counter to F029 |
+| New complex feature with 3 parts | Use F028a, F028b, F028c, update counter to F029 |
 | Bug fix | No feature ID needed |
 | Existing feature work | No counter change needed |
 
@@ -246,6 +246,8 @@ Prioritized work queue for Commune. Features are specified before implementation
 | F017 | Audit Logs | ✅ Done | M | F005 |
 | F018 | Audio Notifications | ✅ Done | M | F008 |
 | F019 | User Settings | ✅ Done | L | F006, F008, F018 |
+| F020 | Global Admin System | ✅ Done | L | F005 |
+| F027 | Soundboard | ✅ Done | M | F005, F018 |
 
 ---
 
@@ -280,6 +282,24 @@ Prioritized work queue for Commune. Features are specified before implementation
 - [x] Design system compliant (teal accents, proper fonts)
 
 **Technical Notes**: See [docs/features/f020-global-admin.md](docs/features/f020-global-admin.md). Complete implementation including database schema, service layer, API endpoints, middleware, and comprehensive frontend UI. Implements "Command Center" design aesthetic with teal accent color and design system tokens.
+
+---
+
+## F027: Soundboard
+**Status**: ✅ Done | **Size**: M | **Dependencies**: F005, F018
+
+**What**: Discord-style server soundboard where admins upload short audio clips that members can play. Includes procedurally generated notification sounds.
+
+**Acceptance Criteria**:
+- [x] Admins can upload audio files to server soundboard (max 5MB, 30s duration)
+- [x] Supported formats: MP3, WAV, OGG, AAC, M4A
+- [x] Members with USE_SOUNDBOARD permission can play sounds
+- [x] Users can favorite sounds for quick access
+- [x] Sound playback respects volume settings and rate limiting
+- [x] Search/filter sounds by name
+- [x] 11 procedurally generated notification sounds (F018 replacement)
+
+**Technical Notes**: See [docs/features/f027-soundboard.md](docs/features/f027-soundboard.md). Uses S3/MinIO for storage, music-metadata for audio validation. Frontend SoundboardPanel component with zustand store. Procedural sounds generated using sine wave synthesis.
 
 ---
 

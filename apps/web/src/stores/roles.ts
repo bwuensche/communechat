@@ -448,6 +448,10 @@ export const PERMISSIONS = {
   ADMINISTRATOR: 1n << 14n,
   BAN_MEMBERS: 1n << 15n,
   KICK_MEMBERS: 1n << 16n,
+  ADD_REACTIONS: 1n << 17n,
+  VIEW_AUDIT_LOG: 1n << 18n,
+  USE_SOUNDBOARD: 1n << 19n,
+  MANAGE_SOUNDBOARD: 1n << 20n,
 } as const;
 
 export type PermissionKey = keyof typeof PERMISSIONS;
@@ -541,6 +545,26 @@ export const PERMISSION_METADATA: Record<
     label: 'Kick Members',
     description: 'Allows members to kick users from the server',
     category: 'Admin',
+  },
+  ADD_REACTIONS: {
+    label: 'Add Reactions',
+    description: 'Allows members to add reactions to messages',
+    category: 'Text',
+  },
+  VIEW_AUDIT_LOG: {
+    label: 'View Audit Log',
+    description: 'Allows members to view the server audit log',
+    category: 'Admin',
+  },
+  USE_SOUNDBOARD: {
+    label: 'Use Soundboard',
+    description: 'Allows members to play sounds from the soundboard',
+    category: 'Voice',
+  },
+  MANAGE_SOUNDBOARD: {
+    label: 'Manage Soundboard',
+    description: 'Allows members to upload and delete soundboard sounds',
+    category: 'Voice',
   },
 };
 

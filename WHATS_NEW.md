@@ -12,6 +12,57 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-16: F027 Soundboard & Procedural Notification Sounds
+
+**What changed**: Added Discord-style server soundboard feature and replaced F018 placeholder notification sounds with procedurally generated WAV files.
+
+**Soundboard Feature**:
+- Server admins can upload audio clips (max 5MB, 30s duration)
+- Supported formats: MP3, WAV, OGG, AAC, M4A
+- Members with USE_SOUNDBOARD permission can play sounds
+- Users can favorite sounds for quick access
+- Search/filter sounds by name
+- Volume control and play count tracking
+
+**New Permissions**:
+- `USE_SOUNDBOARD` (1n << 19n) - Can play sounds (default for members)
+- `MANAGE_SOUNDBOARD` (1n << 20n) - Can upload/delete sounds
+
+**Procedural Sound Generation**:
+- Created script to generate 11 notification sounds using sine wave synthesis
+- Replaced 44-byte placeholder MP3s with real WAV audio files
+- Sounds include: message-send, message-receive, mention, dm-receive, voice events, reactions, errors
+
+**Files created**:
+- `packages/types/src/soundboard/index.ts` - Sound and favorite types
+- `packages/db/migrations/0009_add_soundboard.sql` - Database migration
+- `apps/gateway/src/lib/audio.ts` - Audio validation utilities
+- `apps/gateway/src/services/soundboard-service.ts` - CRUD and S3 operations
+- `apps/gateway/src/routes/soundboard-routes.ts` - REST API endpoints
+- `apps/web/src/stores/soundboard.ts` - Zustand state management
+- `apps/web/src/components/SoundboardPanel/` - UI components
+- `scripts/generate-notification-sounds.ts` - Sound generator
+- `apps/web/public/sounds/*.wav` - 11 generated notification sounds
+- `apps/web/src/stores/soundboard.test.ts` - Frontend store tests
+- `apps/gateway/src/services/soundboard-service.test.ts` - Backend service tests
+
+**Files modified**:
+- `packages/types/src/entities/index.ts` - Added soundboard permissions
+- `packages/types/src/audio/index.ts` - Changed SOUND_FILES to .wav extensions
+- `packages/db/src/schema.ts` - Added soundboard tables
+- `apps/gateway/src/index.ts` - Registered soundboard routes
+- `apps/web/src/services/audio.ts` - Added playSoundboardSound method
+- `apps/web/src/App.tsx` - Integrated SoundboardPanel with permission checks
+- `apps/web/src/components/ChannelHeader/ChannelHeader.tsx` - Added soundboard toggle button
+- `apps/web/src/components/ChannelHeader/ChannelHeader.module.css` - Button styles with pulse animation
+- `apps/web/src/stores/roles.ts` - Added USE_SOUNDBOARD and MANAGE_SOUNDBOARD to frontend PERMISSIONS
+
+**UI Integration**: Soundboard button (music note icon) appears in the channel header next to the pin button. Click to toggle the soundboard panel. Button has teal accent on hover and pulse animation when active.
+
+**Documentation**: See [docs/features/f027-soundboard.md](docs/features/f027-soundboard.md)
+
+---
+
 ### 2026-01-16: F016 Bug Fixes & Pinned Message Banner
 
 **What changed**: Fixed multiple bugs in the pinned messages feature and added a Pinned Message Banner that displays the most recently pinned message at the top of the chat area.
