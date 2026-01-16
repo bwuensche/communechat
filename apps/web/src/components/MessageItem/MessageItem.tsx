@@ -229,7 +229,10 @@ export function MessageItem({ message, isOwn, isEditing, canManageMessages }: Me
                 key={emoji}
                 type="button"
                 className={styles.quickReactButton}
-                onClick={() => addReaction(message.id, message.channelId, emoji)}
+                onClick={(e) => {
+                  addReaction(message.id, message.channelId, emoji);
+                  e.currentTarget.blur();
+                }}
                 title={`React with ${emoji}`}
               >
                 {emoji}
@@ -241,10 +244,13 @@ export function MessageItem({ message, isOwn, isEditing, canManageMessages }: Me
                 ref={emojiButtonRef}
                 type="button"
                 className={styles.quickReactButton}
-                onClick={handleToggleEmojiPicker}
+                onClick={(e) => {
+                  handleToggleEmojiPicker();
+                  e.currentTarget.blur();
+                }}
                 title="Add reaction"
               >
-+
+                +
               </button>
               {showEmojiPicker && (
                 <div className={styles.emojiPickerPopover}>

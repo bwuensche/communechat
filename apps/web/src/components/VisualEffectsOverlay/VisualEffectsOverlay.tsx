@@ -72,13 +72,11 @@ export function VisualEffectsOverlay() {
   // Get attribution for current effect
   const currentEffect = activeEffects.find((e) => e.id === currentEffectRef.current);
 
-  // Don't render if no effects
-  if (activeEffects.length === 0 && !particleSystemRef.current?.isAnimating()) {
-    return null;
-  }
+  // Check if we should show the overlay (but always render canvas for initialization)
+  const isActive = activeEffects.length > 0 || particleSystemRef.current?.isAnimating();
 
   return (
-    <div className={styles.overlay}>
+    <div className={styles.overlay} style={{ display: isActive ? undefined : 'none' }}>
       <canvas ref={canvasRef} className={styles.canvas} />
 
       {/* Attribution toast */}
