@@ -61,7 +61,7 @@ export function ChannelList({
 
     // Text channel rendering
     return (
-      <button
+      <div
         key={channel.id}
         className={`${styles.channel} ${
           currentChannel?.id === channel.id ? styles.active : ''
@@ -71,6 +71,13 @@ export function ChannelList({
           if (canManageChannels) {
             e.preventDefault();
             onEditChannel(channel);
+          }
+        }}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            selectChannel(channel.id);
           }
         }}
       >
@@ -92,7 +99,7 @@ export function ChannelList({
             </svg>
           </button>
         )}
-      </button>
+      </div>
     );
   };
 
@@ -101,9 +108,16 @@ export function ChannelList({
 
     return (
       <div key={category.id} className={styles.category}>
-        <button
+        <div
           className={styles.categoryHeader}
           onClick={() => toggleCategory(category.id)}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              toggleCategory(category.id);
+            }
+          }}
         >
           <span
             className={`${styles.collapseIcon} ${isCollapsed ? styles.collapsed : ''}`}
@@ -127,7 +141,7 @@ export function ChannelList({
               +
             </button>
           )}
-        </button>
+        </div>
         {!isCollapsed && (
           <div className={styles.channelList}>
             {category.channels.map(renderChannel)}
