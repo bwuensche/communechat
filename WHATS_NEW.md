@@ -12,6 +12,27 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-16: Fixed Vite CJS Node API Deprecation Warning
+
+**What changed**: Migrated `apps/web` from CommonJS to ES modules to resolve Vite's CJS Node API deprecation warning.
+
+**Files changed**:
+- `apps/web/package.json` - Added `"type": "module"` to enable ESM
+- `apps/web/vite.config.ts` - Updated to use `import.meta.url` instead of `__dirname` for ESM compatibility
+
+**Impact**:
+- Removes deprecation warning when running `pnpm dev`
+- Aligns with Vite best practices and ECMAScript standard
+- Future-proofs the web app for Vite 6+ upgrades
+- No action needed for other packages (only affects `apps/web`)
+
+**Verification**:
+- All 130 tests pass
+- TypeScript compilation succeeds
+- Dev server starts cleanly without warnings
+
+---
+
 ### 2026-01-16: Frontend UX & Visual Enhancement Suite ✨
 
 **What changed**: Comprehensive visual transformation of the Admin interface with cinematic animations, data visualizations, and premium UI components following the "Command Center Elegance" design philosophy.

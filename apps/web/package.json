@@ -2,6 +2,7 @@
   "name": "@commune/web",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "description": "Web client for Commune",
   "scripts": {
     "dev": "vite",
