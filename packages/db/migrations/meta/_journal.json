@@ -1,5 +1,5 @@
 {
-  "version": "6",
+  "version": "7",
   "dialect": "postgresql",
   "entries": [
     {
@@ -61,8 +61,15 @@
     {
       "idx": 8,
       "version": "7",
-      "when": 1768581550377,
-      "tag": "0008_military_catseye",
+      "when": 1768541097000,
+      "tag": "0008_add_global_admin_system",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1768581576000,
+      "tag": "0009_add_soundboard",
       "breakpoints": true
     }
   ]

@@ -108,6 +108,7 @@ No database changes. Preferences stored in localStorage (`commune:audioPreferenc
 ## Dependencies
 
 - **Requires**: F008 (Presence & Status) - for DND status check
+- **Enhanced by**: F027 (Soundboard) - provided procedurally generated notification sounds
 - **Blocks**: None
 
 ## Implementation Notes
@@ -159,4 +160,4 @@ Max 1 sound per 500ms per category to prevent spam on rapid events.
 
 - Volume sliders were integrated directly into AudioTab.tsx rather than creating a separate VolumeSlider component (simpler, no reusability needed yet)
 - All tests pass with proper mock setup for localStorage, presence store, and audio service
-- Placeholder MP3 files (44 bytes) are included; production-ready sounds should be sourced separately
+- Placeholder MP3 files were replaced by F027 with procedurally generated WAV files (`/public/sounds/*.wav`)
