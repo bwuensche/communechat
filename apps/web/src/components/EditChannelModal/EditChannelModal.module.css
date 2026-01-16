@@ -301,5 +301,5 @@
 .permissionsContent {
   flex: 1;
   min-height: 400px;
-  overflow: hidden;
+  overflow-y: auto;
 }
