@@ -18,10 +18,10 @@ export function AudioTab() {
   } = useAudioStore();
 
   const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({
-    messages: true,
-    voice: true,
+    messages: false,
+    voice: false,
     interactions: false,
-    system: true,
+    system: false,
   });
 
   const soundsByCategory = getSoundsByCategory();
