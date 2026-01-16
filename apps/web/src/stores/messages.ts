@@ -2,6 +2,7 @@
 
 import { create } from 'zustand';
 import { useWebSocketStore } from './websocket';
+import { playMessageSentSound, playUploadCompleteSound, playErrorSound } from '../hooks/useAudioNotifications';
 
 const API_BASE = '/api/v1';
 
@@ -349,9 +350,15 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
         ),
       }));
 
+      // F018: Play upload complete sound
+      playUploadCompleteSound();
+
       return data.file as Attachment;
     } catch (error) {
       console.error('File upload failed:', error);
+
+      // F018: Play error sound
+      playErrorSound();
 
       // Mark as failed
       set((state) => ({
@@ -431,6 +438,11 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
     const { message: rawMessage, nonce } = data;
     // F016: Derive isPinned from pinnedAt
     const message = { ...rawMessage, isPinned: Boolean(rawMessage.pinnedAt) };
+
+    // F018: Play message sent sound if this is our message (indicated by nonce)
+    if (nonce) {
+      playMessageSentSound();
+    }
 
     set((state) => {
       const messages = new Map(state.messages);

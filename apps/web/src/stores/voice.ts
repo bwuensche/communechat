@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import { useWebSocketStore } from './websocket';
 import { useAuthStore } from './auth';
 import { livekitService } from '../services/livekit';
+import { playVoiceConnectedSound } from '../hooks/useAudioNotifications';
 
 // Voice participant from server
 export interface VoiceParticipant {
@@ -194,6 +195,9 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
       if (localMuted) {
         await livekitService.setMicrophoneEnabled(false);
       }
+
+      // F018: Play voice connected sound
+      playVoiceConnectedSound();
 
     } catch (error) {
       set({
