@@ -25,7 +25,7 @@ const meta = {
   url: 'https://github.com/your-org/commune/blob/main/packages/stylelint-plugin-commune/docs/no-undefined-tokens.md',
 };
 
-const ruleFunction: stylelint.Rule = (primary, secondaryOptions, context) => {
+const ruleFunction: stylelint.Rule = (primary, _secondaryOptions, _context) => {
   return (root, result) => {
     const validOptions = stylelint.utils.validateOptions(result, ruleName, {
       actual: primary,

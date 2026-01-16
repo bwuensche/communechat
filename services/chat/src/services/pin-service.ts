@@ -149,6 +149,10 @@ export async function pinMessage(
       };
     }
 
+    // Check membership first
+    const memberCheck = await checkMembershipWrap(userId, serverId);
+    if (!memberCheck.ok) return memberCheck;
+
     // Check MANAGE_MESSAGES permission
     const permCheck = await checkManagePermission(userId, serverId);
     if (!permCheck.ok) return permCheck;
@@ -219,6 +223,10 @@ export async function unpinMessage(
         error: { code: 'MESSAGE_NOT_PINNED', message: 'Message is not pinned' },
       };
     }
+
+    // Check membership first
+    const memberCheck = await checkMembershipWrap(userId, serverId);
+    if (!memberCheck.ok) return memberCheck;
 
     // Check MANAGE_MESSAGES permission
     const permCheck = await checkManagePermission(userId, serverId);

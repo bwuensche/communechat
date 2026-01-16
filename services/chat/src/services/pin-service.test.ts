@@ -96,9 +96,7 @@ describe('Chat Service - Pin Service', () => {
       // Mock count query (second db.select call - current pinned messages count)
       (db.select as any).mockReturnValueOnce({
         from: vi.fn().mockReturnValue({
-          where: vi.fn().mockReturnValue({
-            execute: vi.fn().mockResolvedValue([{ count: 10 }]),
-          }),
+          where: vi.fn().mockResolvedValue([{ count: 10 }]),
         }),
       });
 
@@ -324,9 +322,7 @@ describe('Chat Service - Pin Service', () => {
       // Mock count query returning 50 (second db.select call)
       (db.select as any).mockReturnValueOnce({
         from: vi.fn().mockReturnValue({
-          where: vi.fn().mockReturnValue({
-            execute: vi.fn().mockResolvedValue([{ count: 50 }]),
-          }),
+          where: vi.fn().mockResolvedValue([{ count: 50 }]),
         }),
       });
 
@@ -467,7 +463,7 @@ describe('Chat Service - Pin Service', () => {
         }),
       });
 
-      (checkManageMessagesPermission as any).mockResolvedValue({
+      (checkMembership as any).mockResolvedValue({
         ok: false,
         error: { code: 'NOT_MEMBER', message: 'Not a member' },
       });
@@ -535,35 +531,33 @@ describe('Chat Service - Pin Service', () => {
       const mockResults = [
         {
           id: 'msg1',
-          channelId: 'ch1',
+          channel_id: 'ch1',
           content: 'Message 1',
-          pinnedAt: new Date('2024-01-02'),
-          createdAt: new Date('2024-01-01'),
-          pinnedByUser: { id: 'user1', username: 'pinner1' },
-          author: {
-            id: 'author1',
-            username: 'author1',
-            displayName: 'Author One',
-            avatarUrl: null,
-          },
+          pinned_at: new Date('2024-01-02'),
+          message_created_at: new Date('2024-01-01'),
+          author_id: 'author1',
+          author_username: 'author1',
+          author_display_name: 'Author One',
+          author_avatar_url: null,
+          pinner_id: 'user1',
+          pinner_username: 'pinner1',
         },
         {
           id: 'msg2',
-          channelId: 'ch1',
+          channel_id: 'ch1',
           content: 'Message 2',
-          pinnedAt: new Date('2024-01-01'),
-          createdAt: new Date('2024-01-01'),
-          pinnedByUser: { id: 'user2', username: 'pinner2' },
-          author: {
-            id: 'author2',
-            username: 'author2',
-            displayName: 'Author Two',
-            avatarUrl: null,
-          },
+          pinned_at: new Date('2024-01-01'),
+          message_created_at: new Date('2024-01-01'),
+          author_id: 'author2',
+          author_username: 'author2',
+          author_display_name: 'Author Two',
+          author_avatar_url: null,
+          pinner_id: 'user2',
+          pinner_username: 'pinner2',
         },
       ];
 
-      (db.execute as any).mockResolvedValue({ rows: mockResults });
+      (db.execute as any).mockResolvedValue(mockResults);
 
       const result = await pinService.getPinnedMessages('ch1', 'user1');
 
@@ -583,7 +577,7 @@ describe('Chat Service - Pin Service', () => {
 
       (db.query.channels.findFirst as any).mockResolvedValue(mockChannel);
       (checkMembership as any).mockResolvedValue({ ok: true, value: true });
-      (db.execute as any).mockResolvedValue({ rows: [] });
+      (db.execute as any).mockResolvedValue([]);
 
       const result = await pinService.getPinnedMessages('ch1', 'user1');
 

@@ -393,15 +393,44 @@ export async function updateSound(
 /**
  * Record a sound playback (increments play count)
  */
-export async function recordPlayback(soundId: string): Promise<void> {
+export async function recordPlayback(
+  soundId: string,
+  userId: string
+): Promise<SoundboardResult<true>> {
   try {
+    // Find sound
+    const sound = await db.query.serverSounds.findFirst({
+      where: eq(serverSounds.id, soundId),
+    });
+
+    if (!sound) {
+      return {
+        ok: false,
+        error: { code: 'SOUND_NOT_FOUND', message: 'Sound not found' },
+      };
+    }
+
+    // Check USE_SOUNDBOARD permission
+    const permCheck = await checkUseSoundboardPermission(userId, sound.serverId);
+    if (!permCheck.ok) {
+      return {
+        ok: false,
+        error: { code: permCheck.error.code as SoundboardErrorCode, message: permCheck.error.message },
+      };
+    }
+
     await db
       .update(serverSounds)
       .set({ playCount: sql`${serverSounds.playCount} + 1` })
       .where(eq(serverSounds.id, soundId));
+
+    return { ok: true, value: true };
   } catch (error) {
-    // Non-critical, just log
-    console.warn('Failed to record sound playback:', error);
+    console.error('Failed to record sound playback:', error);
+    return {
+      ok: false,
+      error: { code: 'SOUND_NOT_FOUND', message: 'Failed to record playback' },
+    };
   }
 }
 
@@ -436,15 +465,24 @@ export async function addFavorite(
       };
     }
 
-    // Add to favorites (ignore if already exists)
-    await db
-      .insert(userSoundFavorites)
-      .values({
-        soundId,
-        userId,
-        serverId: sound.serverId,
-      })
-      .onConflictDoNothing();
+    // Check if already favorited
+    const existing = await db.query.userSoundFavorites.findFirst({
+      where: and(
+        eq(userSoundFavorites.soundId, soundId),
+        eq(userSoundFavorites.userId, userId)
+      ),
+    });
+
+    // Add to favorites if not already exists
+    if (!existing) {
+      await db
+        .insert(userSoundFavorites)
+        .values({
+          soundId,
+          userId,
+          serverId: sound.serverId,
+        });
+    }
 
     return { ok: true, value: true };
   } catch (error) {

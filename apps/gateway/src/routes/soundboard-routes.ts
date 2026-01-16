@@ -195,10 +195,15 @@ soundboardRoutes.post(
   '/sounds/:soundId/play',
   zValidator('param', soundParamsSchema),
   async (c) => {
+    const userId = c.get('userId');
     const { soundId } = c.req.valid('param');
 
-    // Fire and forget - don't wait for result
-    recordPlayback(soundId);
+    const result = await recordPlayback(soundId, userId);
+
+    if (!result.ok) {
+      const { code, message } = result.error;
+      return c.json({ code, message }, getErrorStatus(code));
+    }
 
     return c.json({ success: true });
   }
