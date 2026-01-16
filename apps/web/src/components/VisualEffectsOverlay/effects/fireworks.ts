@@ -200,10 +200,15 @@ export const fireworksEffect: EffectDefinition = {
     if (particle.custom.isRocket) {
       // Draw rocket trail
       if (particle.custom.trail.length > 1) {
+        const firstPoint = particle.custom.trail[0];
+        if (!firstPoint) return;
+
         ctx.beginPath();
-        ctx.moveTo(particle.custom.trail[0].x, particle.custom.trail[0].y);
+        ctx.moveTo(firstPoint.x, firstPoint.y);
         for (let i = 1; i < particle.custom.trail.length; i++) {
-          ctx.lineTo(particle.custom.trail[i].x, particle.custom.trail[i].y);
+          const point = particle.custom.trail[i];
+          if (!point) continue;
+          ctx.lineTo(point.x, point.y);
         }
         ctx.strokeStyle = particle.color;
         ctx.lineWidth = 2;

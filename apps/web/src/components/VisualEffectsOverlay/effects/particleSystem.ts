@@ -235,7 +235,12 @@ export function randomInt(min: number, max: number): number {
  * Pick random element from array
  */
 export function randomPick<T>(arr: T[]): T {
-  return arr[randomInt(0, arr.length - 1)];
+  const index = randomInt(0, arr.length - 1);
+  const item = arr[index];
+  if (item === undefined) {
+    throw new Error('randomPick: array access returned undefined');
+  }
+  return item;
 }
 
 /**
@@ -287,7 +292,11 @@ export function createColorGradient(colors: string[], steps: number): string[] {
     const segment = Math.min(Math.floor(i * segmentSize), colors.length - 2);
     // Note: t would be used for interpolation in a full implementation
     const _t = (i * segmentSize) % 1 || 0;
-    gradient.push(colors[segment]); // Simplified - just pick nearest color
+    const color = colors[segment];
+    if (color === undefined) {
+      throw new Error('createColorGradient: segment index out of bounds');
+    }
+    gradient.push(color); // Simplified - just pick nearest color
   }
 
   return gradient;

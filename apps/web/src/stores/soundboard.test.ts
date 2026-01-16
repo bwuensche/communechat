@@ -40,7 +40,6 @@ const mockSounds: ServerSoundWithUrl[] = [
     volume: 100,
     playCount: 50,
     createdAt: new Date('2024-01-01'),
-    updatedAt: new Date('2024-01-01'),
     url: 'https://cdn.example.com/soundboard/server-1/sound-1_airhorn.mp3',
     uploaderName: 'TestUser',
   },
@@ -57,7 +56,6 @@ const mockSounds: ServerSoundWithUrl[] = [
     volume: 80,
     playCount: 25,
     createdAt: new Date('2024-01-02'),
-    updatedAt: new Date('2024-01-02'),
     url: 'https://cdn.example.com/soundboard/server-1/sound-2_drumroll.mp3',
     uploaderName: 'AnotherUser',
   },
@@ -74,7 +72,6 @@ const mockSounds: ServerSoundWithUrl[] = [
     volume: 90,
     playCount: 10,
     createdAt: new Date('2024-01-03'),
-    updatedAt: new Date('2024-01-03'),
     url: 'https://cdn.example.com/soundboard/server-1/sound-3_applause.mp3',
     uploaderName: 'TestUser',
   },
@@ -143,7 +140,7 @@ describe('Soundboard Store', () => {
 
       const sounds = getSoundsForServer('server-1');
       expect(sounds).toHaveLength(3);
-      expect(sounds[0].name).toBe('Airhorn');
+      expect(sounds[0]?.name).toBe('Airhorn');
     });
 
     it('should set loading state during fetch', async () => {
@@ -291,10 +288,13 @@ describe('Soundboard Store', () => {
 
       mockFetch.mockResolvedValueOnce({ ok: true });
 
-      await playSound(mockSounds[0]);
+      const sound = mockSounds[0];
+      if (!sound) throw new Error('Test setup error: mockSounds[0] is undefined');
+
+      await playSound(sound);
 
       expect(audioService.playSoundboardSound).toHaveBeenCalledWith(
-        mockSounds[0].url,
+        sound.url,
         expect.any(Number)
       );
     });
@@ -305,7 +305,9 @@ describe('Soundboard Store', () => {
       mockFetch.mockResolvedValueOnce({ ok: true });
 
       // Start playing
-      const playPromise = playSound(mockSounds[0]);
+      const sound = mockSounds[0];
+      if (!sound) throw new Error('Test setup error: mockSounds[0] is undefined');
+      const playPromise = playSound(sound);
 
       // Check playingId is set
       expect(useSoundboardStore.getState().playingId).toBe('sound-1');
@@ -318,7 +320,9 @@ describe('Soundboard Store', () => {
 
       mockFetch.mockResolvedValueOnce({ ok: true });
 
-      await playSound(mockSounds[0]);
+      const sound = mockSounds[0];
+      if (!sound) throw new Error('Test setup error: mockSounds[0] is undefined');
+      await playSound(sound);
 
       // Wait for the fire-and-forget fetch
       await new Promise((r) => setTimeout(r, 10));
@@ -416,7 +420,7 @@ describe('filterSounds', () => {
   it('should filter sounds by name (case insensitive)', () => {
     const result = filterSounds(mockSounds, 'air');
     expect(result).toHaveLength(1);
-    expect(result[0].name).toBe('Airhorn');
+    expect(result[0]?.name).toBe('Airhorn');
   });
 
   it('should return empty array when no matches', () => {
@@ -427,7 +431,7 @@ describe('filterSounds', () => {
   it('should trim whitespace from query', () => {
     const result = filterSounds(mockSounds, '  drum  ');
     expect(result).toHaveLength(1);
-    expect(result[0].name).toBe('Drum Roll');
+    expect(result[0]?.name).toBe('Drum Roll');
   });
 });
 
@@ -436,7 +440,7 @@ describe('sortSoundsWithFavorites', () => {
     const favorites = new Set(['sound-3']); // Applause is favorite
     const result = sortSoundsWithFavorites(mockSounds, favorites);
 
-    expect(result[0].id).toBe('sound-3'); // Favorite first
+    expect(result[0]?.id).toBe('sound-3'); // Favorite first
   });
 
   it('should sort by play count within non-favorites', () => {
@@ -444,9 +448,9 @@ describe('sortSoundsWithFavorites', () => {
     const result = sortSoundsWithFavorites(mockSounds, favorites);
 
     // Should be sorted by playCount descending: 50, 25, 10
-    expect(result[0].playCount).toBe(50);
-    expect(result[1].playCount).toBe(25);
-    expect(result[2].playCount).toBe(10);
+    expect(result[0]?.playCount).toBe(50);
+    expect(result[1]?.playCount).toBe(25);
+    expect(result[2]?.playCount).toBe(10);
   });
 
   it('should not mutate original array', () => {

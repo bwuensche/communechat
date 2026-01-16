@@ -18,6 +18,10 @@ export function PinnedMessageBanner({ channelId }: PinnedMessageBannerProps) {
 
   // Get the most recently pinned message (pins are ordered by pinnedAt DESC)
   const latestPin = pins[0];
+
+  // Type guard - should never happen after length check, but TypeScript needs it
+  if (!latestPin) return null;
+
   const additionalCount = pins.length - 1;
 
   const handleClick = () => {
@@ -37,7 +41,7 @@ export function PinnedMessageBanner({ channelId }: PinnedMessageBannerProps) {
   };
 
   // Format timestamp
-  const formatTime = (date: Date) => {
+  const formatTime = (date: string | Date) => {
     const d = new Date(date);
     return d.toLocaleDateString(undefined, {
       month: 'short',

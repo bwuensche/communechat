@@ -242,7 +242,7 @@ describe('useVisualEffectsStore', () => {
 
       useVisualEffectsStore.getState().removeEffect('effect-1');
       expect(useVisualEffectsStore.getState().activeEffects).toHaveLength(1);
-      expect(useVisualEffectsStore.getState().activeEffects[0].id).toBe('effect-2');
+      expect(useVisualEffectsStore.getState().activeEffects[0]?.id).toBe('effect-2');
     });
 
     it('should clear all effects', () => {

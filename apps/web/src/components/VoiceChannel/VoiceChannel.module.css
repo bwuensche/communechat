@@ -99,7 +99,7 @@
   border: none;
   border-radius: var(--radius-default);
   background-color: transparent;
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
   cursor: pointer;
   opacity: 0;
   transition: opacity var(--duration-fast) var(--ease-smooth),
@@ -111,6 +111,7 @@
 }
 
 .editButton:hover {
+  color: var(--color-primary-400);
   background-color: var(--color-interactive-hover);
 }
 

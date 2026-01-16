@@ -23,6 +23,7 @@ export interface ServerSound {
  */
 export interface ServerSoundWithUrl extends ServerSound {
   url: string;
+  uploaderName?: string; // Optional uploader display name
 }
 
 /**
