@@ -21,6 +21,7 @@ Solutions to problems encountered during development. **Read this before debuggi
 | Internal endpoints return 401 | Use separate router for internal routes (no auth) | L003 |
 | Ghost users stuck in voice rooms | Stale Redis data without TTL - now fixed with auto-expiration | L004 |
 | Component import fails at runtime | Missing index.ts export file | L005 |
+| Feature ID conflict/duplicate | Check "Next Available Feature ID" in BACKLOG.md | L008 |
 
 ---
 
@@ -43,6 +44,20 @@ const result = (queryResult as unknown as T[]).map(...)
 - Add type safety to raw SQL queries or use query builder where possible
 - Test raw SQL queries with console.log to verify return structure
 **Files**: `services/chat/src/services/pin-service.ts`
+
+### L008: Feature ID F020 was duplicated causing confusion
+**Date**: 2026-01-16
+**Symptoms**: F020a-F020g was assigned to Plugin System, then F020 was separately assigned to Global Admin System. Git history has conflicting references. Required renumbering Plugin System to F021a-F021g.
+**Root Cause**: No explicit tracking of "next available feature number" in BACKLOG.md. When scanning a long file, easy to miss that F020 was already allocated to sub-features.
+**Solution**:
+1. Added "Next Available Feature ID: F027" tracker to top of BACKLOG.md
+2. Added "Adding New Features" guidelines section with rules for sub-features
+3. Updated CLAUDE.md workflow to include feature ID reservation step
+**Prevention**:
+- Always check BACKLOG.md's "Next Available Feature ID" before creating new features
+- Increment the counter immediately after reserving, even if just drafting
+- Sub-features (Fxxxa, Fxxxb) consume their base number - don't reuse it for standalone features
+**Files**: `BACKLOG.md`, `CLAUDE.md`, `LEARNINGS.md`
 
 ### L006: Code quality anti-patterns discovered during F020 review
 **Date**: 2026-01-16

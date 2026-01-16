@@ -53,6 +53,10 @@ Use these slash commands to navigate and maintain documentation:
 
 For features (FXXX items from BACKLOG), cross-service changes, schema migrations, or any change touching 5+ files:
 
+0. **Reserve feature ID**: If creating a NEW feature:
+   - Check BACKLOG.md's "Next Available Feature ID" section
+   - Use that number and immediately increment the counter
+   - Skip this step if working on an existing feature
 1. **Create a plan** in `docs/plans/FXXX-feature-name.md`
    - Use [docs/plans/TEMPLATE.md](docs/plans/TEMPLATE.md)
    - Use frontend-design skill when planning fromtend implementations

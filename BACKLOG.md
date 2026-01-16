@@ -14,6 +14,37 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ---
 
+## Feature ID Registry
+
+**Next Available Feature ID: F027**
+
+> **IMPORTANT**: Before creating a new feature:
+> 1. Use this number for your new feature
+> 2. Increment it immediately after reserving
+> 3. Sub-features (F027a, F027b) still consume the base number F027
+
+---
+
+## Adding New Features
+
+### Feature ID Rules
+1. **Check "Next Available Feature ID"** above before creating any feature
+2. **Increment the counter** after reserving a number (even if just drafting)
+3. **Sub-features** use letter suffixes (F027a, F027b, F027c):
+   - All sub-features share one base number
+   - The base number is consumed even without a standalone FXXX entry
+4. **Never reuse** a feature ID, even if cancelled
+
+### Quick Reference
+| Scenario | Action |
+|----------|--------|
+| New simple feature | Use F027, update counter to F028 |
+| New complex feature with 3 parts | Use F027a, F027b, F027c, update counter to F028 |
+| Bug fix | No feature ID needed |
+| Existing feature work | No counter change needed |
+
+---
+
 ## P0 - MVP (Text + Voice + Screen Share)
 
 ### F001a: User Authentication (Backend)
