@@ -16,7 +16,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ## Feature ID Registry
 
-**Next Available Feature ID: F028**
+**Next Available Feature ID: F029**
 
 > **IMPORTANT**: Before creating a new feature:
 > 1. Use this number for your new feature
@@ -248,6 +248,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 | F019 | User Settings | ✅ Done | L | F006, F008, F018 |
 | F020 | Global Admin System | ✅ Done | L | F005 |
 | F027 | Soundboard | ✅ Done | M | F005, F018 |
+| F028 | Visual Effects | ✅ Done | M | F005, F018 |
 
 ---
 
@@ -300,6 +301,25 @@ Prioritized work queue for Commune. Features are specified before implementation
 - [x] 11 procedurally generated notification sounds (F018 replacement)
 
 **Technical Notes**: See [docs/features/f027-soundboard.md](docs/features/f027-soundboard.md). Uses S3/MinIO for storage, music-metadata for audio validation. Frontend SoundboardPanel component with zustand store. Procedural sounds generated using sine wave synthesis.
+
+---
+
+## F028: Visual Effects
+**Status**: ✅ Done | **Size**: M | **Dependencies**: F005, F018
+
+**What**: Screen-wide visual particle effects (fireworks, hearts, confetti, etc.) that users can send for everyone in a channel to see, with synchronized sound effects.
+
+**Acceptance Criteria**:
+- [x] Users with USE_VISUAL_EFFECTS permission can send 6 effect types
+- [x] Effects broadcast to all channel members in real-time via WebSocket
+- [x] Canvas-based particle system with unique animations per effect type
+- [x] 5 second rate limit per user prevents spam
+- [x] Procedurally generated sound effects for each effect type
+- [x] Users can toggle effects on/off and control sound volume
+- [x] Respects prefers-reduced-motion accessibility setting
+- [x] Attribution toast shows who triggered the effect
+
+**Technical Notes**: See [docs/features/f028-visual-effects.md](docs/features/f028-visual-effects.md). Custom particle system engine with per-effect physics. Effects: fireworks, hearts, thumbsUp, confetti, sparkles, spaghettiMonster. WebSocket events: effect:trigger, effect:triggered.
 
 ---
 

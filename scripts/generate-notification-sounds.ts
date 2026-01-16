@@ -1,7 +1,7 @@
 /**
- * Procedural Notification Sound Generator (F027)
+ * Procedural Notification Sound Generator (F027, F028)
  *
- * Generates 11 notification sounds using pure audio synthesis.
+ * Generates notification sounds and visual effect sounds using pure audio synthesis.
  * Outputs WAV files that can be used directly or converted to MP3.
  *
  * Usage:
@@ -155,6 +155,72 @@ function sweep(startFreq: number, endFreq: number, duration: number): Float32Arr
   return buffer;
 }
 
+/**
+ * Generate white noise
+ */
+function noise(duration: number): Float32Array {
+  const samples = Math.floor(duration * SAMPLE_RATE);
+  const buffer = new Float32Array(samples);
+  for (let i = 0; i < samples; i++) {
+    buffer[i] = Math.random() * 2 - 1;
+  }
+  return buffer;
+}
+
+/**
+ * Apply bandpass filter (simple approximation)
+ */
+function bandpass(buffer: Float32Array, lowFreq: number, highFreq: number): Float32Array {
+  const result = new Float32Array(buffer.length);
+  const lowCutoff = lowFreq / SAMPLE_RATE;
+  const highCutoff = highFreq / SAMPLE_RATE;
+
+  // Simple moving average for low-pass, then subtract for band-pass effect
+  const lowPassWindow = Math.floor(1 / highCutoff);
+  const highPassWindow = Math.floor(1 / lowCutoff);
+
+  // Low-pass first
+  for (let i = 0; i < buffer.length; i++) {
+    let sum = 0;
+    const windowSize = Math.min(lowPassWindow, i + 1, buffer.length - i);
+    for (let j = 0; j < windowSize; j++) {
+      if (i - j >= 0) sum += buffer[i - j];
+    }
+    result[i] = sum / windowSize;
+  }
+
+  // Simple high-pass by subtracting smoothed version
+  const temp = new Float32Array(result.length);
+  for (let i = 0; i < result.length; i++) {
+    let sum = 0;
+    const windowSize = Math.min(highPassWindow, i + 1, result.length - i);
+    for (let j = 0; j < windowSize; j++) {
+      if (i - j >= 0) sum += result[i - j];
+    }
+    temp[i] = result[i] - sum / windowSize;
+  }
+
+  return temp;
+}
+
+/**
+ * Delay a buffer (add leading silence)
+ */
+function delay(buffer: Float32Array, delayTime: number): Float32Array {
+  const delaySamples = Math.floor(delayTime * SAMPLE_RATE);
+  const result = new Float32Array(buffer.length + delaySamples);
+  result.set(buffer, delaySamples);
+  return result;
+}
+
+/**
+ * Create a pitched burst (short tone with envelope)
+ */
+function burst(frequency: number, duration: number, attack = 0.005): Float32Array {
+  const tone = sine(frequency, duration);
+  return applyADEnvelope(tone, attack, duration - attack);
+}
+
 // Sound generators
 const SOUNDS: SoundConfig[] = [
   {
@@ -268,6 +334,163 @@ const SOUNDS: SoundConfig[] = [
       const gap = silence(0.05);
       const tone2 = applyDecay(sine(349, 0.15), 0.18);
       return volume(concat(tone1, gap, tone2), 0.8);
+    },
+  },
+
+  // ===============================
+  // Visual Effect Sounds (F028)
+  // ===============================
+
+  {
+    name: 'Effect: Fireworks',
+    filename: 'effect-fireworks.wav',
+    generator: () => {
+      // Launch whistle + explosion burst + crackle tail
+      const whistle = applyDecay(sweep(400, 1200, 0.15), 0.15);
+
+      // Explosion - layered noise bursts
+      const explosion1 = applyDecay(bandpass(noise(0.1), 200, 2000), 0.1);
+      const explosion2 = applyDecay(bandpass(noise(0.08), 400, 3000), 0.08);
+
+      // Crackle - multiple small bursts
+      const crackle1 = delay(applyDecay(bandpass(noise(0.03), 1000, 4000), 0.03), 0.02);
+      const crackle2 = delay(applyDecay(bandpass(noise(0.025), 1200, 5000), 0.025), 0.05);
+      const crackle3 = delay(applyDecay(bandpass(noise(0.02), 1500, 6000), 0.02), 0.08);
+
+      const launchPhase = volume(whistle, 0.4);
+      const explosionPhase = delay(
+        mix(volume(explosion1, 0.7), volume(explosion2, 0.5)),
+        0.12
+      );
+      const cracklePhase = delay(
+        mix(volume(crackle1, 0.3), volume(crackle2, 0.25), volume(crackle3, 0.2)),
+        0.18
+      );
+
+      return mix(launchPhase, explosionPhase, cracklePhase);
+    },
+  },
+  {
+    name: 'Effect: Hearts',
+    filename: 'effect-hearts.wav',
+    generator: () => {
+      // Soft, warm ascending chime with shimmer
+      const base = applyADEnvelope(sine(523, 0.3), 0.02, 0.3); // C5
+      const third = applyADEnvelope(sine(659, 0.25), 0.03, 0.25); // E5
+      const fifth = applyADEnvelope(sine(784, 0.2), 0.04, 0.2); // G5
+
+      // Add subtle shimmer (high frequency modulation)
+      const shimmer = applyDecay(sine(2093, 0.15), 0.2); // C7
+
+      return mix(
+        volume(base, 0.35),
+        volume(delay(third, 0.05), 0.3),
+        volume(delay(fifth, 0.1), 0.25),
+        volume(delay(shimmer, 0.08), 0.1)
+      );
+    },
+  },
+  {
+    name: 'Effect: Thumbs Up',
+    filename: 'effect-thumbsup.wav',
+    generator: () => {
+      // Satisfying click/pop with subtle confirmation tone
+      const click = applyDecay(bandpass(noise(0.015), 2000, 8000), 0.015);
+      const pop = applyDecay(sine(880, 0.05), 0.05);
+      const confirm = applyADEnvelope(sine(1046, 0.08), 0.01, 0.08);
+
+      return mix(
+        volume(click, 0.5),
+        volume(pop, 0.4),
+        volume(delay(confirm, 0.03), 0.3)
+      );
+    },
+  },
+  {
+    name: 'Effect: Confetti',
+    filename: 'effect-confetti.wav',
+    generator: () => {
+      // Party horn fanfare
+      const horn1 = applyADEnvelope(triangle(392, 0.15), 0.01, 0.15); // G4
+      const horn2 = applyADEnvelope(triangle(494, 0.15), 0.01, 0.15); // B4
+      const horn3 = applyADEnvelope(triangle(587, 0.2), 0.01, 0.2); // D5
+
+      // Add some noise texture for party horn buzz
+      const buzz = applyDecay(bandpass(noise(0.1), 300, 1500), 0.1);
+
+      // Sparkle overtones
+      const sparkle1 = delay(applyDecay(sine(1568, 0.08), 0.1), 0.15); // G6
+      const sparkle2 = delay(applyDecay(sine(1976, 0.06), 0.08), 0.18); // B6
+
+      return mix(
+        volume(horn1, 0.3),
+        volume(delay(horn2, 0.03), 0.3),
+        volume(delay(horn3, 0.06), 0.35),
+        volume(buzz, 0.15),
+        volume(sparkle1, 0.15),
+        volume(sparkle2, 0.1)
+      );
+    },
+  },
+  {
+    name: 'Effect: Spaghetti Monster',
+    filename: 'effect-spaghetti.wav',
+    generator: () => {
+      // Silly wobble sound - frequency modulated tones
+      const samples = Math.floor(0.4 * SAMPLE_RATE);
+      const wobble = new Float32Array(samples);
+
+      // Create wobbling tone with changing frequency
+      for (let i = 0; i < samples; i++) {
+        const t = i / SAMPLE_RATE;
+        // Base frequency wobbles between 200-400 Hz
+        const wobbleFreq = 8; // 8 Hz wobble rate
+        const freq = 300 + 100 * Math.sin(2 * Math.PI * wobbleFreq * t);
+        wobble[i] = Math.sin(2 * Math.PI * freq * t) * 0.5;
+        // Add harmonic for character
+        wobble[i] += Math.sin(2 * Math.PI * freq * 1.5 * t) * 0.3;
+      }
+
+      const wobbleSound = applyADEnvelope(wobble, 0.02, 0.4);
+
+      // Boing sound
+      const boing = sweep(600, 200, 0.15);
+      const boingEnv = applyADEnvelope(boing, 0.01, 0.15);
+
+      // Splat
+      const splat = applyDecay(bandpass(noise(0.08), 200, 1000), 0.08);
+
+      return mix(
+        volume(wobbleSound, 0.5),
+        volume(delay(boingEnv, 0.1), 0.35),
+        volume(delay(splat, 0.25), 0.25)
+      );
+    },
+  },
+  {
+    name: 'Effect: Sparkles',
+    filename: 'effect-sparkles.wav',
+    generator: () => {
+      // Multiple twinkling chimes at different times and pitches
+      const chimes: Float32Array[] = [];
+
+      // High frequency sparkle tones
+      const frequencies = [2093, 2349, 2637, 2794, 3136, 3520]; // C7-A7
+      const timings = [0, 0.04, 0.08, 0.12, 0.18, 0.25];
+
+      for (let i = 0; i < frequencies.length; i++) {
+        const chime = applyDecay(sine(frequencies[i], 0.1), 0.12);
+        const delayedChime = delay(volume(chime, 0.2 + Math.random() * 0.15), timings[i]);
+        chimes.push(delayedChime);
+      }
+
+      // Add soft base tone for warmth
+      const warmth = applyADEnvelope(sine(1046, 0.25), 0.02, 0.25);
+
+      return mix(
+        ...chimes,
+        volume(warmth, 0.2)
+      );
     },
   },
 ];

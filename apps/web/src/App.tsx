@@ -39,6 +39,9 @@ import { ChannelHeader } from './components/ChannelHeader/ChannelHeader';
 import { PinnedMessagesPanel } from './components/PinnedMessagesPanel/PinnedMessagesPanel';
 import { SoundboardPanel } from './components/SoundboardPanel';
 import { useSoundboardStore } from './stores/soundboard';
+import { VisualEffectsPanel } from './components/VisualEffectsPanel';
+import { VisualEffectsOverlay } from './components/VisualEffectsOverlay';
+import { useVisualEffectsStore, setupVisualEffectsHandlers } from './stores/visualEffects';
 import { DMSidebar } from './components/DMSidebar';
 import { DMView } from './components/DMView';
 import { CreateDMModal } from './components/CreateDMModal';
@@ -59,6 +62,7 @@ function ServerView() {
   const { showPinnedPanel, togglePinnedPanel } = useMessagesStore();
   const { open: openSearch } = useSearchStore();
   const { togglePanel: toggleSoundboardPanel, isPanelOpen: isSoundboardPanelOpen, closePanel: closeSoundboardPanel } = useSoundboardStore();
+  const { togglePanel: toggleEffectsPanel, isPanelOpen: isEffectsPanelOpen, closePanel: closeEffectsPanel } = useVisualEffectsStore();
   const [screenShareDismissed, setScreenShareDismissed] = useState(false);
 
   // Cmd+K to open search
@@ -146,6 +150,22 @@ function ServerView() {
     };
   })();
 
+  // Check visual effects permission (F028)
+  const canUseVisualEffects = (() => {
+    if (!currentServerDetails) return false;
+    const roles = currentServerDetails.roles.filter((role) =>
+      currentServerDetails.member.roleIds.includes(role.id) || role.isDefault
+    );
+    let permissions = 0n;
+    for (const role of roles) {
+      permissions |= parsePermissions(role.permissions);
+    }
+    return (
+      (permissions & PERMISSIONS.ADMINISTRATOR) !== 0n ||
+      (permissions & PERMISSIONS.USE_VISUAL_EFFECTS) !== 0n
+    );
+  })();
+
   const handleCreateChannel = (categoryId?: string) => {
     setCreateChannelCategoryId(categoryId);
     setShowCreateChannelModal(true);
@@ -163,6 +183,9 @@ function ServerView() {
 
   // Get soundboard panel state (F027)
   const soundboardPanelOpen = currentServer ? isSoundboardPanelOpen(currentServer.id) : false;
+
+  // Get visual effects panel state (F028)
+  const effectsPanelOpen = currentServer ? isEffectsPanelOpen(currentServer.id) : false;
 
   if (!currentServer) {
     return (
@@ -237,6 +260,8 @@ function ServerView() {
                 channel={currentChannel}
                 onSoundboardToggle={soundboardPermissions.canUse ? () => toggleSoundboardPanel(currentServer.id) : undefined}
                 soundboardOpen={soundboardPanelOpen}
+                onEffectsToggle={canUseVisualEffects ? () => toggleEffectsPanel(currentServer.id) : undefined}
+                effectsOpen={effectsPanelOpen}
               />
               <MessageList
                 channelId={currentChannel.id}
@@ -278,6 +303,16 @@ function ServerView() {
             serverId={currentServer.id}
             canManage={soundboardPermissions.canManage}
             onClose={() => closeSoundboardPanel(currentServer.id)}
+          />
+        )}
+
+        {/* Visual Effects Panel (F028) */}
+        {effectsPanelOpen && currentChannel && (
+          <VisualEffectsPanel
+            serverId={currentServer.id}
+            channelId={currentChannel.id}
+            hasPermission={canUseVisualEffects}
+            onClose={() => closeEffectsPanel(currentServer.id)}
           />
         )}
       </div>
@@ -425,12 +460,14 @@ export default function App() {
         const threadCleanup = setupThreadHandlers();
         const dmCleanup = setupDMHandlers();
         const audioCleanup = setupAudioNotifications(); // F018
+        const effectsCleanup = setupVisualEffectsHandlers(); // F028
         return () => {
           messageCleanup();
           voiceCleanup();
           threadCleanup();
           dmCleanup();
           audioCleanup();
+          effectsCleanup();
           disconnect();
         };
       }
@@ -439,6 +476,9 @@ export default function App() {
 
   return (
     <div className={styles.app}>
+      {/* Visual Effects Overlay (F028) - renders above content */}
+      <VisualEffectsOverlay />
+
       <Routes>
         {/* Public routes */}
         <Route path="/login" element={<LoginPage />} />

@@ -15,6 +15,7 @@ import type {
   StreamQuality,
   AuditLogEntryWithActor,
 } from '../entities';
+import type { VisualEffectType, VisualEffect } from '../effects';
 
 // Client → Server events
 export interface ClientToServerEvents {
@@ -40,6 +41,8 @@ export interface ClientToServerEvents {
   'stream:join': StreamJoinPayload;
   'stream:leave': StreamLeavePayload;
   'stream:chat': StreamChatPayload;
+  // Visual effects events (F028)
+  'effect:trigger': EffectTriggerPayload;
 }
 
 export interface MessageSendPayload {
@@ -101,6 +104,8 @@ export interface ServerToClientEvents {
   'stream:chat': StreamChatEvent;
   // Audit log events (F017)
   'audit:log_entry': AuditLogEvent;
+  // Visual effects events (F028)
+  'effect:triggered': EffectTriggeredEvent;
 }
 
 export interface MessageNewEvent extends Message {
@@ -415,4 +420,26 @@ export type RedisAuditEvent = {
   type: 'audit:log_entry';
   serverId: string;
   entry: AuditLogEntryWithActor;
+};
+
+// =============================================================================
+// F028: Visual Effects Events
+// =============================================================================
+
+// Client → Server payload
+export interface EffectTriggerPayload {
+  channelId: string;
+  effectType: VisualEffectType;
+}
+
+// Server → Client event
+export interface EffectTriggeredEvent {
+  type: 'effect:triggered';
+  effect: VisualEffect;
+}
+
+// Redis pub/sub events for visual effects
+export type RedisEffectEvent = {
+  type: 'effect:triggered';
+  effect: VisualEffect;
 };

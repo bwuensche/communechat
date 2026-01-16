@@ -199,6 +199,13 @@ export const pingSchema = z.object({
   type: z.literal('ping'),
 });
 
+// Visual effects event schemas (F028)
+export const effectTriggerSchema = z.object({
+  type: z.literal('effect:trigger'),
+  channelId: z.string().uuid(),
+  effectType: z.enum(['fireworks', 'hearts', 'thumbsUp', 'confetti', 'spaghettiMonster', 'sparkles']),
+});
+
 // Union of all message types for validation
 export const wsMessageSchema = z.discriminatedUnion('type', [
   messageSendSchema,
@@ -232,6 +239,7 @@ export const wsMessageSchema = z.discriminatedUnion('type', [
   streamLeaveSchema,
   streamChatWsSchema,
   pingSchema,
+  effectTriggerSchema,
 ]);
 
 // Type for validated message

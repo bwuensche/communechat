@@ -422,6 +422,30 @@ export async function checkManageSoundboardPermission(
 }
 
 /**
+ * Check if user can use visual effects in a server (USE_VISUAL_EFFECTS or ADMINISTRATOR)
+ * F028: Visual Effects feature
+ */
+export async function checkUseVisualEffectsPermission(
+  userId: string,
+  serverId: string
+): Promise<PermissionResult<UserPermissions>> {
+  const permResult = await getUserServerPermissions(userId, serverId);
+  if (!permResult.ok) return permResult;
+
+  if (!hasPermission(permResult.value.permissions, Permissions.USE_VISUAL_EFFECTS)) {
+    return {
+      ok: false,
+      error: {
+        code: 'PERMISSION_DENIED',
+        message: 'You do not have permission to use visual effects',
+      },
+    };
+  }
+
+  return permResult;
+}
+
+/**
  * Get all channel IDs in a server that the user has VIEW_CHANNELS permission for (F010)
  * This respects channel-level permission overrides
  */

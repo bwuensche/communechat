@@ -93,6 +93,10 @@ import {
   type StreamLeavePayload,
   type StreamChatPayload,
 } from './stream-handlers';
+import {
+  handleEffectTrigger,
+  type EffectTriggerPayload,
+} from './effect-handlers';
 import { validateWSMessage } from './ws-validation';
 
 // Maximum message size to prevent memory exhaustion
@@ -383,6 +387,12 @@ export const websocketHandler = {
 
         case 'stream:chat':
           response = await handleStreamChat(userId, data as StreamChatPayload);
+          ws.send(JSON.stringify(response));
+          break;
+
+        // Visual effects events (F028)
+        case 'effect:trigger':
+          response = await handleEffectTrigger(userId, username, data as EffectTriggerPayload);
           ws.send(JSON.stringify(response));
           break;
 

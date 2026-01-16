@@ -452,6 +452,7 @@ export const PERMISSIONS = {
   VIEW_AUDIT_LOG: 1n << 18n,
   USE_SOUNDBOARD: 1n << 19n,
   MANAGE_SOUNDBOARD: 1n << 20n,
+  USE_VISUAL_EFFECTS: 1n << 21n,
 } as const;
 
 export type PermissionKey = keyof typeof PERMISSIONS;
@@ -565,6 +566,11 @@ export const PERMISSION_METADATA: Record<
     label: 'Manage Soundboard',
     description: 'Allows members to upload and delete soundboard sounds',
     category: 'Voice',
+  },
+  USE_VISUAL_EFFECTS: {
+    label: 'Use Visual Effects',
+    description: 'Allows members to send visual effects (fireworks, confetti, etc.) to the channel',
+    category: 'Fun',
   },
 };
 

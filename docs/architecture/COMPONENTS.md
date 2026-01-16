@@ -181,6 +181,8 @@ interface ClientToServerEvents {
   'dm:typing': (payload: { conversationId: string }) => void;
   'dm:reaction:add': (payload: { messageId: string; emoji: string }) => void;
   'dm:reaction:remove': (payload: { messageId: string; emoji: string }) => void;
+  // Visual Effects (F028)
+  'effect:trigger': (payload: { channelId: string; effectType: VisualEffectType }) => void;
 }
 
 // Server → Client
@@ -225,6 +227,9 @@ interface ServerToClientEvents {
   'dm:reaction:added': (payload: { conversationId: string; messageId: string; emoji: string; userId: string; username: string }) => void;
   'dm:reaction:removed': (payload: { conversationId: string; messageId: string; emoji: string; userId: string }) => void;
   'dm:conversation:new': (payload: { conversation: DMConversationPreview }) => void;
+
+  // Visual Effects (F028)
+  'effect:triggered': (payload: { effect: VisualEffect }) => void;
 }
 ```
 

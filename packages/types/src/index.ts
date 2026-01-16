@@ -7,3 +7,4 @@ export * from './audio';
 export * from './settings';
 export * from './admin';
 export * from './soundboard';
+export * from './effects';

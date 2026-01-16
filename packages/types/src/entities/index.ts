@@ -212,6 +212,7 @@ export const Permissions = {
   VIEW_AUDIT_LOG: 1n << 18n,
   USE_SOUNDBOARD: 1n << 19n,
   MANAGE_SOUNDBOARD: 1n << 20n,
+  USE_VISUAL_EFFECTS: 1n << 21n,
 } as const;
 
 export type Permission = keyof typeof Permissions;
@@ -224,7 +225,8 @@ export const DEFAULT_PERMISSIONS =
   Permissions.EMBED_LINKS |
   Permissions.ATTACH_FILES |
   Permissions.ADD_REACTIONS |
-  Permissions.USE_SOUNDBOARD;
+  Permissions.USE_SOUNDBOARD |
+  Permissions.USE_VISUAL_EFFECTS;
 
 // Channel permission override (F005)
 export interface ChannelPermissionOverride {

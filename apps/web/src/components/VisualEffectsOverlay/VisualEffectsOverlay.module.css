@@ -1,0 +1,71 @@
+/* Visual Effects Overlay styles (F028) */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1400; /* Above content, below modals (z-modal is 1200) */
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Attribution toast */
+.attribution {
+  position: absolute;
+  bottom: var(--space-6);
+  left: var(--space-6);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-full);
+  box-shadow: var(--shadow-lg);
+  animation: slideIn var(--duration-normal) var(--ease-spring);
+  pointer-events: auto;
+}
+
+.attributionEmoji {
+  font-size: var(--text-lg);
+  line-height: 1;
+}
+
+.attributionText {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+  white-space: nowrap;
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .attribution {
+    animation: fadeIn var(--duration-normal) ease-out;
+  }
+
+  @keyframes fadeIn {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}

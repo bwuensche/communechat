@@ -12,6 +12,46 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-16: F028 Visual Effects
+
+**What changed**: Added screen-wide visual effects feature allowing users to send particle animations (fireworks, hearts, confetti, etc.) visible to everyone in a channel, with synchronized sound effects.
+
+**Visual Effects Feature**:
+- 6 effect types: Fireworks, Hearts, Thumbs Up, Confetti, Sparkles, Spaghetti Monster
+- Canvas-based particle system with unique physics per effect type
+- Effects broadcast to all channel members via WebSocket
+- 5-second cooldown between effects per user (server-enforced)
+- Procedural sound effects for each effect type
+- User controls: master toggle, sound toggle, volume slider
+- Respects `prefers-reduced-motion` accessibility setting
+- Attribution toast shows who triggered each effect
+
+**New Permission**:
+- `USE_VISUAL_EFFECTS` (1n << 21n) - Can send visual effects (default for members)
+
+**Files created**:
+- `packages/types/src/effects/index.ts` - Effect type definitions
+- `apps/gateway/src/ws/effect-handlers.ts` - WebSocket handler
+- `apps/web/src/stores/visualEffects.ts` - Zustand state management
+- `apps/web/src/components/VisualEffectsOverlay/` - Canvas renderer and particle system
+- `apps/web/src/components/VisualEffectsPanel/` - UI panel and effect buttons
+- `apps/web/public/sounds/effect-*.wav` - 6 procedural effect sounds
+- Test files for store and handlers
+- `docs/features/f028-visual-effects.md` - Feature documentation
+
+**Files modified**:
+- `packages/types/src/entities/index.ts` - Added USE_VISUAL_EFFECTS permission
+- `packages/types/src/events/index.ts` - Added effect event types
+- `apps/gateway/src/ws/websocket-handler.ts` - Registered effect handler
+- `apps/gateway/src/lib/permissions.ts` - Added permission check
+- `apps/web/src/stores/roles.ts` - Added permission to frontend
+- `apps/web/src/components/ChannelHeader/` - Added effects button
+- `apps/web/src/App.tsx` - Integrated panel and overlay
+- `scripts/generate-notification-sounds.ts` - Added effect sounds
+- `BACKLOG.md` - Added F028 entry
+
+---
+
 ### 2026-01-16: F027 Soundboard & Procedural Notification Sounds
 
 **What changed**: Added Discord-style server soundboard feature and replaced F018 placeholder notification sounds with procedurally generated WAV files.
