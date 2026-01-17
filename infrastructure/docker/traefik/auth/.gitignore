@@ -1,0 +1,2 @@
+# Ignore actual htpasswd file (contains secrets)
+.htpasswd

@@ -36,6 +36,14 @@ http:
           Server: ""  # Remove server header
 
     # =========================================================================
+    # Basic Authentication (friends-only access)
+    # =========================================================================
+    basic-auth:
+      basicAuth:
+        usersFile: "/etc/traefik/auth/.htpasswd"
+        removeHeader: true
+
+    # =========================================================================
     # Rate Limiting
     # =========================================================================
     rate-limit-default:
@@ -70,7 +78,7 @@ http:
     # admin-whitelist:
     #   ipWhiteList:
     #     sourceRange:
-    #       - "10.100.0.0/24"  # WireGuard VPN only
+    #       - "10.253.47.0/24"  # WireGuard VPN only
 
   # ===========================================================================
   # Routers for LiveKit (since it uses host networking)

@@ -133,7 +133,7 @@ resource "hcloud_firewall_attachment" "commune" {
 #
 # After applying this configuration:
 # 1. Ensure WireGuard is configured and running on the server
-# 2. SSH will only be accessible via the WireGuard VPN interface (10.100.0.1)
+# 2. SSH will only be accessible via the WireGuard VPN interface (10.253.47.1)
 # 3. The server will NOT respond to SSH on the public IP
 #
 # To import the existing server into Terraform state:

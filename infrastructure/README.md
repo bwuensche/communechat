@@ -24,7 +24,7 @@ Domain: communechat.space
 │  ├── 50000-60000/udp → LiveKit (WebRTC media)                   │
 │  └── 51820/udp → WireGuard VPN (admin IPs only)                 │
 ├─────────────────────────────────────────────────────────────────┤
-│  SSH NOT EXPOSED - Only via WireGuard VPN (10.100.0.1:2222)     │
+│  SSH NOT EXPOSED - Only via WireGuard VPN (10.253.47.1:2222)     │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -61,12 +61,12 @@ Create `/etc/wireguard/commune.conf` on your local machine:
 ```ini
 [Interface]
 PrivateKey = <YOUR_PRIVATE_KEY_FROM_PREREQUISITES>
-Address = 10.100.0.2/32
+Address = 10.253.47.2/32
 
 [Peer]
 PublicKey = <SERVER_PUBLIC_KEY_FROM_BOOTSTRAP>
 Endpoint = 49.13.157.223:51820
-AllowedIPs = 10.100.0.0/24
+AllowedIPs = 10.253.47.0/24
 PersistentKeepalive = 25
 ```
 
@@ -75,7 +75,7 @@ PersistentKeepalive = 25
 sudo wg-quick up commune
 
 # Test SSH via VPN
-ssh -p 2222 commune@10.100.0.1
+ssh -p 2222 commune@10.253.47.1
 ```
 
 ### Step 3: Apply Terraform Firewall
@@ -101,10 +101,10 @@ cd scripts
 ./secrets-init.sh > ../docker/.env.prod
 
 # Copy to server via VPN
-scp -P 2222 -r ../docker commune@10.100.0.1:/opt/commune/
+scp -P 2222 -r ../docker commune@10.253.47.1:/opt/commune/
 
 # SSH to server and deploy
-ssh -p 2222 commune@10.100.0.1
+ssh -p 2222 commune@10.253.47.1
 cd /opt/commune
 ./scripts/deploy.sh
 ```
@@ -146,7 +146,7 @@ infrastructure/
 
 ### View Logs
 ```bash
-ssh -p 2222 commune@10.100.0.1
+ssh -p 2222 commune@10.253.47.1
 cd /opt/commune
 ./scripts/deploy.sh --logs          # All services
 ./scripts/deploy.sh --logs gateway  # Specific service

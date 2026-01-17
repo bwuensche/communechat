@@ -29,6 +29,7 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - ./traefik/traefik.yml:/etc/traefik/traefik.yml:ro
       - ./traefik/dynamic:/etc/traefik/dynamic:ro
+      - ./traefik/auth:/etc/traefik/auth:ro
       - traefik_certs:/letsencrypt
       - traefik_logs:/var/log/traefik
     networks:
@@ -172,6 +173,7 @@ services:
       - "traefik.http.routers.minio-console.tls.certresolver=letsencrypt"
       - "traefik.http.routers.minio-console.service=minio-console"
       - "traefik.http.services.minio-console.loadbalancer.server.port=9001"
+      - "traefik.http.routers.minio-console.middlewares=basic-auth@file"
 
   # ===========================================================================
   # APPLICATION - Gateway (REST + WebSocket)
@@ -188,6 +190,8 @@ services:
       - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       - REDIS_URL=redis://:${REDIS_PASSWORD}@redis:6379
       - CHAT_SERVICE_URL=http://chat:3001
+      - GAME_SERVICE_URL=http://bomberman:3005
+      - SETTLERS_SERVICE_URL=http://settlers:3006
       - JWT_SECRET=${JWT_SECRET}
       - JWT_ACCESS_EXPIRES_IN=15m
       - JWT_REFRESH_EXPIRES_IN=7d
@@ -223,7 +227,7 @@ services:
       - "traefik.http.routers.gateway.tls.certresolver=letsencrypt"
       - "traefik.http.services.gateway.loadbalancer.server.port=3000"
       # Security headers middleware
-      - "traefik.http.routers.gateway.middlewares=security-headers@file"
+      - "traefik.http.routers.gateway.middlewares=basic-auth@file,security-headers@file"
 
   # ===========================================================================
   # APPLICATION - Chat Service
@@ -256,6 +260,66 @@ services:
       start_period: 30s
 
   # ===========================================================================
+  # APPLICATION - Bomberman Game Service
+  # ===========================================================================
+  bomberman:
+    build:
+      context: ../..
+      dockerfile: services/bomberman/Dockerfile
+    container_name: commune-bomberman
+    restart: unless-stopped
+    environment:
+      - PORT=3005
+      - NODE_ENV=production
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      - REDIS_URL=redis://:${REDIS_PASSWORD}@redis:6379
+      - GATEWAY_URL=http://gateway:3000
+      - INTERNAL_API_KEY=${INTERNAL_API_KEY}
+    networks:
+      - internal
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3005/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  # ===========================================================================
+  # APPLICATION - Settlers Game Service
+  # ===========================================================================
+  settlers:
+    build:
+      context: ../..
+      dockerfile: services/settlers/Dockerfile
+    container_name: commune-settlers
+    restart: unless-stopped
+    environment:
+      - PORT=3006
+      - NODE_ENV=production
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      - REDIS_URL=redis://:${REDIS_PASSWORD}@redis:6379
+      - GATEWAY_URL=http://gateway:3000
+      - INTERNAL_API_KEY=${INTERNAL_API_KEY}
+    networks:
+      - internal
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3006/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  # ===========================================================================
   # FRONTEND - Static Web App
   # ===========================================================================
   web:
@@ -277,7 +341,7 @@ services:
       - "traefik.http.middlewares.www-redirect.redirectregex.regex=^https://www\\.(.+)"
       - "traefik.http.middlewares.www-redirect.redirectregex.replacement=https://$${1}"
       - "traefik.http.middlewares.www-redirect.redirectregex.permanent=true"
-      - "traefik.http.routers.web.middlewares=www-redirect,security-headers@file"
+      - "traefik.http.routers.web.middlewares=www-redirect,basic-auth@file,security-headers@file"
 
 # =============================================================================
 # NETWORKS

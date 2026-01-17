@@ -6,15 +6,15 @@
 # It will:
 # 1. Update system packages
 # 2. Create admin user with SSH key
-# 3. Install Docker, WireGuard, and security tools
+# 3. Install WireGuard and security tools (Docker is preinstalled)
 # 4. Configure WireGuard VPN server
-# 5. Harden SSH to only listen on WireGuard interface
-# 6. Configure UFW firewall as backup
+# 5. Configure UFW firewall (SSH remains open on all interfaces)
+# 6. Configure fail2ban
 #
 # After running this script:
 # 1. Configure WireGuard client on your local machine
-# 2. Test VPN connection
-# 3. SSH will ONLY work via VPN (10.100.0.1:2222)
+# 2. Test VPN connection: ssh -p 22 commune@10.253.47.1
+# 3. Once VPN works, run: ./lockdown-ssh.sh
 # =============================================================================
 
 set -euo pipefail
@@ -29,15 +29,15 @@ ADMIN_USER="commune"
 # Your SSH public key (paste your id_ed25519.pub or id_rsa.pub content here)
 ADMIN_SSH_KEY="PASTE_YOUR_SSH_PUBLIC_KEY_HERE"
 
-# WireGuard server configuration
+# WireGuard server configuration (using uncommon range to avoid conflicts)
 WG_SERVER_PRIVATE_KEY=""  # Will be generated if empty
-WG_SERVER_ADDRESS="10.100.0.1/24"
+WG_SERVER_ADDRESS="10.253.47.1/24"
 WG_SERVER_PORT="51820"
 
 # Your WireGuard client public key (generate on your local machine first)
 # Run: wg genkey | tee privatekey | wg pubkey > publickey
 WG_CLIENT_PUBLIC_KEY="PASTE_YOUR_WIREGUARD_CLIENT_PUBLIC_KEY_HERE"
-WG_CLIENT_ADDRESS="10.100.0.2/32"
+WG_CLIENT_ADDRESS="10.253.47.2/32"
 
 # =============================================================================
 # VALIDATION
@@ -65,9 +65,12 @@ echo "Admin User: $ADMIN_USER"
 echo "WireGuard Server: $WG_SERVER_ADDRESS"
 echo "=============================================="
 echo ""
+echo "NOTE: SSH will remain accessible on all interfaces."
+echo "      Run lockdown-ssh.sh AFTER testing WireGuard."
+echo ""
 
 # Confirm before proceeding
-read -p "This will reconfigure SSH. Continue? (yes/no): " confirm
+read -p "Continue with bootstrap? (yes/no): " confirm
 if [[ "$confirm" != "yes" ]]; then
     echo "Aborted."
     exit 1
@@ -77,18 +80,16 @@ fi
 # 1. SYSTEM UPDATE
 # =============================================================================
 
-echo "[1/7] Updating system packages..."
+echo "[1/6] Updating system packages..."
 apt update
 DEBIAN_FRONTEND=noninteractive apt upgrade -y
 
 # =============================================================================
-# 2. INSTALL PACKAGES
+# 2. INSTALL PACKAGES (Docker is preinstalled on Hetzner)
 # =============================================================================
 
-echo "[2/7] Installing required packages..."
+echo "[2/6] Installing required packages..."
 DEBIAN_FRONTEND=noninteractive apt install -y \
-    docker.io \
-    docker-compose-plugin \
     wireguard \
     ufw \
     fail2ban \
@@ -99,15 +100,20 @@ DEBIAN_FRONTEND=noninteractive apt install -y \
     unzip \
     jq
 
-# Enable Docker
-systemctl enable docker
-systemctl start docker
+# Ensure Docker is enabled (should already be on Hetzner)
+if command -v docker &> /dev/null; then
+    systemctl enable docker
+    systemctl start docker
+    echo "Docker is available and running."
+else
+    echo "WARNING: Docker not found. Install manually if needed."
+fi
 
 # =============================================================================
 # 3. CREATE ADMIN USER
 # =============================================================================
 
-echo "[3/7] Creating admin user: $ADMIN_USER..."
+echo "[3/6] Creating admin user: $ADMIN_USER..."
 
 # Create user if doesn't exist
 if ! id "$ADMIN_USER" &>/dev/null; then
@@ -126,7 +132,7 @@ chown -R "$ADMIN_USER:$ADMIN_USER" "/home/$ADMIN_USER/.ssh"
 # 4. CONFIGURE WIREGUARD
 # =============================================================================
 
-echo "[4/7] Configuring WireGuard VPN..."
+echo "[4/6] Configuring WireGuard VPN..."
 
 # Generate server private key if not provided
 if [[ -z "$WG_SERVER_PRIVATE_KEY" ]]; then
@@ -169,13 +175,93 @@ echo "(Save this for your client configuration)"
 echo ""
 
 # =============================================================================
-# 5. HARDEN SSH
+# 5. CONFIGURE UFW FIREWALL (SSH stays open on all interfaces for now)
 # =============================================================================
 
-echo "[5/7] Hardening SSH configuration..."
+echo "[5/6] Configuring UFW firewall..."
+
+# Reset UFW to defaults
+ufw --force reset
+
+# Default policies
+ufw default deny incoming
+ufw default allow outgoing
+
+# Allow services
+ufw allow 22/tcp comment 'SSH (temporary - will be locked down later)'
+ufw allow 80/tcp comment 'HTTP'
+ufw allow 443/tcp comment 'HTTPS'
+ufw allow 7880/tcp comment 'LiveKit Signal'
+ufw allow 7881/tcp comment 'LiveKit TURN'
+ufw allow 50000:60000/udp comment 'LiveKit Media'
+ufw allow 51820/udp comment 'WireGuard VPN'
+
+# Enable UFW
+ufw --force enable
+
+# =============================================================================
+# 6. CONFIGURE FAIL2BAN
+# =============================================================================
+
+echo "[6/6] Configuring fail2ban..."
+
+cat > /etc/fail2ban/jail.local << 'EOF'
+[DEFAULT]
+bantime = 1h
+findtime = 10m
+maxretry = 3
+banaction = ufw
+
+[sshd]
+enabled = true
+port = 22
+filter = sshd
+logpath = /var/log/auth.log
+maxretry = 3
+EOF
+
+systemctl enable fail2ban
+systemctl restart fail2ban
+
+# =============================================================================
+# CREATE APPLICATION DIRECTORY
+# =============================================================================
+
+mkdir -p /opt/commune
+chown "$ADMIN_USER:$ADMIN_USER" /opt/commune
+
+# =============================================================================
+# SAVE LOCKDOWN SCRIPT
+# =============================================================================
+
+cat > /opt/commune/lockdown-ssh.sh << 'LOCKDOWN_EOF'
+#!/bin/bash
+# =============================================================================
+# SSH Lockdown Script
+# =============================================================================
+# Run this AFTER verifying WireGuard VPN works!
+# This script restricts SSH to only work via the WireGuard interface.
+# =============================================================================
+
+set -euo pipefail
+
+echo "=============================================="
+echo "  SSH Lockdown - VPN Only Access"
+echo "=============================================="
+echo ""
+echo "WARNING: After this script runs, SSH will ONLY work via WireGuard!"
+echo "         Make sure you can connect via: ssh commune@10.253.47.1"
+echo ""
+read -p "Have you tested VPN SSH access? (yes/no): " confirm
+if [[ "$confirm" != "yes" ]]; then
+    echo "Aborted. Test VPN first!"
+    exit 1
+fi
+
+echo "[1/3] Creating hardened SSH configuration..."
 
 # Backup original sshd_config
-cp /etc/ssh/sshd_config /etc/ssh/sshd_config.backup
+cp /etc/ssh/sshd_config /etc/ssh/sshd_config.backup.$(date +%Y%m%d)
 
 # Create hardened SSH configuration
 cat > /etc/ssh/sshd_config.d/99-commune-hardening.conf << 'EOF'
@@ -183,7 +269,7 @@ cat > /etc/ssh/sshd_config.d/99-commune-hardening.conf << 'EOF'
 # SSH only accessible via WireGuard VPN
 
 # Listen ONLY on WireGuard interface
-ListenAddress 10.100.0.1
+ListenAddress 10.253.47.1
 Port 2222
 
 # Authentication
@@ -207,38 +293,13 @@ ClientAliveInterval 300
 ClientAliveCountMax 2
 EOF
 
-# =============================================================================
-# 6. CONFIGURE UFW FIREWALL
-# =============================================================================
+echo "[2/3] Updating firewall rules..."
 
-echo "[6/7] Configuring UFW firewall..."
+# Remove public SSH access, add VPN-only SSH
+ufw delete allow 22/tcp
+ufw allow in on wg0 to any port 2222 proto tcp comment 'SSH via VPN only'
 
-# Reset UFW to defaults
-ufw --force reset
-
-# Default policies
-ufw default deny incoming
-ufw default allow outgoing
-
-# Allow services
-ufw allow 80/tcp comment 'HTTP'
-ufw allow 443/tcp comment 'HTTPS'
-ufw allow 7880/tcp comment 'LiveKit Signal'
-ufw allow 7881/tcp comment 'LiveKit TURN'
-ufw allow 50000:60000/udp comment 'LiveKit Media'
-ufw allow 51820/udp comment 'WireGuard VPN'
-
-# SSH only on WireGuard interface
-ufw allow in on wg0 to any port 2222 proto tcp comment 'SSH via VPN'
-
-# Enable UFW
-ufw --force enable
-
-# =============================================================================
-# 7. CONFIGURE FAIL2BAN
-# =============================================================================
-
-echo "[7/7] Configuring fail2ban..."
+echo "[3/3] Updating fail2ban for new SSH port..."
 
 cat > /etc/fail2ban/jail.local << 'EOF'
 [DEFAULT]
@@ -255,15 +316,27 @@ logpath = /var/log/auth.log
 maxretry = 3
 EOF
 
-systemctl enable fail2ban
 systemctl restart fail2ban
 
-# =============================================================================
-# CREATE APPLICATION DIRECTORY
-# =============================================================================
+echo ""
+echo "=============================================="
+echo "  Restarting SSH..."
+echo "=============================================="
+echo ""
+echo "After restart, connect via:"
+echo "  ssh -p 2222 commune@10.253.47.1"
+echo ""
+read -p "Press Enter to restart SSH..."
 
-mkdir -p /opt/commune
-chown "$ADMIN_USER:$ADMIN_USER" /opt/commune
+systemctl restart sshd
+
+echo ""
+echo "SSH locked down. Connect via WireGuard only."
+echo "If locked out, use Hetzner Console for emergency access."
+LOCKDOWN_EOF
+
+chmod +x /opt/commune/lockdown-ssh.sh
+chown "$ADMIN_USER:$ADMIN_USER" /opt/commune/lockdown-ssh.sh
 
 # =============================================================================
 # FINAL STEPS
@@ -278,30 +351,29 @@ echo "IMPORTANT: Save these values for your WireGuard client config:"
 echo ""
 echo "  Server Public Key: $WG_SERVER_PUBLIC_KEY"
 echo "  Server Endpoint: $(curl -s ifconfig.me):$WG_SERVER_PORT"
-echo "  Server Internal IP: 10.100.0.1"
+echo "  Server Internal IP: 10.253.47.1"
 echo ""
 echo "Create this config on your LOCAL machine (/etc/wireguard/commune.conf):"
 echo ""
 echo "  [Interface]"
 echo "  PrivateKey = <YOUR_CLIENT_PRIVATE_KEY>"
-echo "  Address = 10.100.0.2/32"
+echo "  Address = 10.253.47.2/32"
 echo ""
 echo "  [Peer]"
 echo "  PublicKey = $WG_SERVER_PUBLIC_KEY"
 echo "  Endpoint = $(curl -s ifconfig.me):$WG_SERVER_PORT"
-echo "  AllowedIPs = 10.100.0.0/24"
+echo "  AllowedIPs = 10.253.47.0/24"
 echo "  PersistentKeepalive = 25"
 echo ""
-echo "Then on your local machine:"
-echo "  sudo wg-quick up commune"
-echo "  ssh -p 2222 $ADMIN_USER@10.100.0.1"
+echo "=============================================="
+echo "  NEXT STEPS"
+echo "=============================================="
 echo ""
-echo "WARNING: After restarting SSH, you can ONLY connect via WireGuard!"
+echo "1. On your LOCAL machine, create the WireGuard config above"
+echo "2. Start VPN: sudo wg-quick up commune"
+echo "3. Test VPN SSH: ssh $ADMIN_USER@10.253.47.1"
+echo "4. Once VPN works, lock down SSH:"
+echo "   ssh $ADMIN_USER@10.253.47.1 'sudo /opt/commune/lockdown-ssh.sh'"
 echo ""
-read -p "Press Enter to restart SSH and apply changes..."
-
-systemctl restart sshd
-
+echo "SSH remains open on port 22 until you run the lockdown script."
 echo ""
-echo "SSH restarted. Connect via WireGuard now."
-echo "If locked out, use Hetzner Console for emergency access."
