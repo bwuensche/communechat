@@ -12,6 +12,47 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-17: F033 Quality Review Fixes
+
+**What changed**: Comprehensive quality review of Settlers of Mars identified and fixed critical bugs, security issues, and added test coverage.
+
+**Critical Bug Fixes**:
+1. **Longest Road Calculation** - Fixed algorithm that was incorrectly counting all tubes instead of tracing connected paths. Implemented proper DFS path-tracing that respects opponent settlements blocking roads.
+2. **Tech Deck Memory Leak** - Fixed memory leak where tech decks were never cleaned up when games ended. Created `tech-deck-storage.ts` module with proper cleanup on game removal.
+
+**Security & Validation**:
+- Added Zod schema validation for all API endpoints (prevents invalid coordinates, negative resources, etc.)
+- Added trade propose turn check (can only propose trades during your turn in correct phase)
+- Input validation for hex coordinates, vertex coords, edge coords, and resource quantities
+
+**New Features**:
+- **Player Reconnection** - Disconnected players can rejoin within 5 minutes with full state preserved
+- **Game Expiry** - Abandoned games automatically cleaned up after 30 minutes of inactivity
+- **Event Emitter Abstraction** - Decoupled game logic from pub/sub for better testability
+
+**Test Coverage**:
+- Added 63 unit tests across 3 test files (game-engine, hex-math, trade-manager)
+- Created test utilities with factories for players, boards, hexes, and trades
+
+**Code Quality**:
+- Extracted `findPlayer` and `getPlayer` helpers to reduce code duplication
+- Separated pub/sub concerns from game logic via event emitter pattern
+
+**Files Created**:
+- `services/settlers/src/engine/helpers.ts` - Player lookup utilities
+- `services/settlers/src/engine/tech-deck-storage.ts` - Tech deck memory management
+- `services/settlers/src/lib/event-emitter.ts` - Pub/sub abstraction
+- `services/settlers/src/lib/validation.ts` - Zod validation schemas
+- `services/settlers/src/test-utils.ts` - Test factories
+- `services/settlers/src/engine/*.test.ts` - Unit tests
+
+**Files Modified**:
+- `services/settlers/src/engine/game-engine.ts` - DFS longest road, event emitter integration
+- `services/settlers/src/sessions/session-manager.ts` - Reconnection, game expiry, cleanup
+- `services/settlers/src/routes/internal-routes.ts` - Validation, reconnection endpoints
+
+---
+
 ### 2026-01-17: F033 Settlers of Mars
 
 **What changed**: Added a turn-based multiplayer strategy game inspired by Settlers of Catan, themed for Mars colonization. Supports 3-6 players.

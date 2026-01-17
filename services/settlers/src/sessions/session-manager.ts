@@ -19,6 +19,16 @@ import {
   publishPlayerLeft,
   publishPlayerReady,
 } from '../lib/pubsub';
+import { cleanupTechDeck } from '../engine/tech-deck-storage';
+
+/**
+ * Disconnected player tracking
+ */
+export interface DisconnectedPlayer {
+  playerId: string;
+  gameId: string;
+  disconnectedAt: number;
+}
 
 /**
  * Active game instance (either in lobby or playing)
@@ -28,6 +38,8 @@ export interface SettlersGameInstance {
   state: SettlersGameState | null; // null while in lobby
   pendingTrade: TradeOffer | null; // Current active trade offer
   turnActions: TurnAction[];       // Actions taken this turn
+  lastActivityAt: number;          // Timestamp of last activity (for expiry)
+  disconnectedPlayers: Map<string, number>; // playerId -> disconnectedAt timestamp
 }
 
 /**
@@ -41,11 +53,24 @@ export interface TurnAction {
 }
 
 /**
+ * Session configuration constants
+ */
+const SESSION_CONFIG = {
+  /** Time in ms before a disconnected player can no longer reconnect (5 minutes) */
+  RECONNECT_TIMEOUT_MS: 5 * 60 * 1000,
+  /** Time in ms before an inactive game is expired (30 minutes) */
+  GAME_EXPIRY_MS: 30 * 60 * 1000,
+  /** Interval for running cleanup tasks (1 minute) */
+  CLEANUP_INTERVAL_MS: 60 * 1000,
+} as const;
+
+/**
  * Session Manager - Singleton that tracks all active Settlers games
  */
 class SessionManager {
   private games: Map<string, SettlersGameInstance> = new Map();
   private playerToGame: Map<string, string> = new Map(); // userId -> gameId
+  private cleanupInterval: ReturnType<typeof setInterval> | null = null;
 
   /**
    * Create a new game lobby
@@ -106,6 +131,8 @@ class SessionManager {
       state: null,
       pendingTrade: null,
       turnActions: [],
+      lastActivityAt: now,
+      disconnectedPlayers: new Map(),
     };
 
     this.games.set(gameId, instance);
@@ -377,6 +404,222 @@ class SessionManager {
     const instance = this.games.get(gameId);
     if (instance) {
       instance.state = state;
+      instance.lastActivityAt = Date.now();
+    }
+  }
+
+  /**
+   * Mark a player as disconnected (but keep them in the game)
+   * Used when a player's connection drops during an active game.
+   */
+  handlePlayerDisconnect(gameId: string, playerId: string): void {
+    const instance = this.games.get(gameId);
+    if (!instance) return;
+
+    // Only track disconnection for games in progress
+    if (instance.state) {
+      const player = instance.state.players.find((p) => p.id === playerId);
+      if (player) {
+        player.connected = false;
+        instance.disconnectedPlayers.set(playerId, Date.now());
+      }
+
+      // If it was their turn, advance to next player
+      if (instance.state.activePlayerId === playerId) {
+        this.advanceToNextPlayer(gameId);
+      }
+    }
+  }
+
+  /**
+   * Attempt to reconnect a player to their game
+   * Returns the game instance if successful, null if reconnection failed
+   */
+  async reconnectPlayer(
+    playerId: string,
+    username: string,
+    avatarUrl: string | null
+  ): Promise<{ instance: SettlersGameInstance; reconnected: boolean } | null> {
+    // Check if player was in a game
+    const gameId = this.playerToGame.get(playerId);
+    if (!gameId) {
+      return null;
+    }
+
+    const instance = this.games.get(gameId);
+    if (!instance) {
+      // Clean up stale mapping
+      this.playerToGame.delete(playerId);
+      return null;
+    }
+
+    // Check if player is in the disconnected list
+    const disconnectedAt = instance.disconnectedPlayers.get(playerId);
+    if (disconnectedAt) {
+      const now = Date.now();
+      const elapsed = now - disconnectedAt;
+
+      // Check if reconnection window has expired
+      if (elapsed > SESSION_CONFIG.RECONNECT_TIMEOUT_MS) {
+        // Too late to reconnect - remove from game
+        instance.disconnectedPlayers.delete(playerId);
+        await this.leaveGame(gameId, playerId);
+        return null;
+      }
+
+      // Reconnect the player
+      instance.disconnectedPlayers.delete(playerId);
+
+      // Update player state
+      if (instance.state) {
+        const player = instance.state.players.find((p) => p.id === playerId);
+        if (player) {
+          player.connected = true;
+          player.username = username; // Update in case it changed
+          player.avatarUrl = avatarUrl;
+        }
+      }
+
+      // Also update lobby player info
+      const lobbyPlayer = instance.lobby.players.find((p) => p.id === playerId);
+      if (lobbyPlayer) {
+        lobbyPlayer.username = username;
+        lobbyPlayer.avatarUrl = avatarUrl;
+      }
+
+      instance.lastActivityAt = Date.now();
+
+      return { instance, reconnected: true };
+    }
+
+    // Player is still in game and not disconnected
+    return { instance, reconnected: false };
+  }
+
+  /**
+   * Check if a player can reconnect to a game
+   */
+  canReconnect(playerId: string): { canReconnect: boolean; gameId?: string; timeRemaining?: number } {
+    const gameId = this.playerToGame.get(playerId);
+    if (!gameId) {
+      return { canReconnect: false };
+    }
+
+    const instance = this.games.get(gameId);
+    if (!instance) {
+      return { canReconnect: false };
+    }
+
+    const disconnectedAt = instance.disconnectedPlayers.get(playerId);
+    if (!disconnectedAt) {
+      // Player is in game but not disconnected
+      return { canReconnect: true, gameId };
+    }
+
+    const now = Date.now();
+    const elapsed = now - disconnectedAt;
+    const timeRemaining = SESSION_CONFIG.RECONNECT_TIMEOUT_MS - elapsed;
+
+    if (timeRemaining <= 0) {
+      return { canReconnect: false };
+    }
+
+    return { canReconnect: true, gameId, timeRemaining };
+  }
+
+  /**
+   * Update last activity timestamp for a game
+   */
+  touchGame(gameId: string): void {
+    const instance = this.games.get(gameId);
+    if (instance) {
+      instance.lastActivityAt = Date.now();
+    }
+  }
+
+  /**
+   * Start the cleanup interval
+   */
+  startCleanup(): void {
+    if (this.cleanupInterval) return;
+
+    this.cleanupInterval = setInterval(() => {
+      this.cleanupExpiredGames();
+      this.cleanupExpiredDisconnects();
+    }, SESSION_CONFIG.CLEANUP_INTERVAL_MS);
+  }
+
+  /**
+   * Stop the cleanup interval
+   */
+  stopCleanup(): void {
+    if (this.cleanupInterval) {
+      clearInterval(this.cleanupInterval);
+      this.cleanupInterval = null;
+    }
+  }
+
+  /**
+   * Clean up games that have been inactive for too long
+   */
+  private cleanupExpiredGames(): void {
+    const now = Date.now();
+
+    for (const [gameId, instance] of this.games) {
+      const elapsed = now - instance.lastActivityAt;
+
+      if (elapsed > SESSION_CONFIG.GAME_EXPIRY_MS) {
+        // Game has expired - remove it
+        console.log(`Removing expired game ${gameId} (inactive for ${elapsed}ms)`);
+        this.removeGame(gameId);
+      }
+    }
+  }
+
+  /**
+   * Clean up players who have been disconnected for too long
+   */
+  private cleanupExpiredDisconnects(): void {
+    const now = Date.now();
+
+    for (const [gameId, instance] of this.games) {
+      for (const [playerId, disconnectedAt] of instance.disconnectedPlayers) {
+        const elapsed = now - disconnectedAt;
+
+        if (elapsed > SESSION_CONFIG.RECONNECT_TIMEOUT_MS) {
+          // Player's reconnect window has expired
+          console.log(`Removing disconnected player ${playerId} from game ${gameId}`);
+          instance.disconnectedPlayers.delete(playerId);
+
+          // Remove from turn order if game is in progress
+          if (instance.state) {
+            const playerIndex = instance.state.turnOrder.indexOf(playerId);
+            if (playerIndex !== -1) {
+              instance.state.turnOrder.splice(playerIndex, 1);
+            }
+
+            // Remove player from players array
+            const playerStateIndex = instance.state.players.findIndex((p) => p.id === playerId);
+            if (playerStateIndex !== -1) {
+              instance.state.players.splice(playerStateIndex, 1);
+            }
+          }
+
+          // Remove from lobby
+          const lobbyIndex = instance.lobby.players.findIndex((p) => p.id === playerId);
+          if (lobbyIndex !== -1) {
+            instance.lobby.players.splice(lobbyIndex, 1);
+          }
+
+          // Clean up player mapping
+          this.playerToGame.delete(playerId);
+
+          // If no players left, remove the game
+          if (instance.lobby.players.length === 0) {
+            this.removeGame(gameId);
+          }
+        }
+      }
     }
   }
 
@@ -391,6 +634,8 @@ class SessionManager {
         this.playerToGame.delete(player.id);
       }
       this.games.delete(gameId);
+      // Clean up tech deck to prevent memory leak
+      cleanupTechDeck(gameId);
     }
   }
 }

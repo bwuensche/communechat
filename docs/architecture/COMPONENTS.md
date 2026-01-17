@@ -626,6 +626,13 @@ POST   /internal/bank-trade                      → { ok: boolean, error?: stri
 POST   /internal/buy-tech-card                   → { ok: boolean, error?: string }
 POST   /internal/play-tech-card                  → { ok: boolean, error?: string }
 
+// Reconnection support
+GET    /internal/player/:playerId/can-reconnect  → { canReconnect: boolean, gameId?: string, timeRemaining?: number }
+POST   /internal/reconnect                       → { ok: boolean, instance?: SettlersGameInstance, reconnected: boolean }
+       // Body: { playerId, username, avatarUrl }
+POST   /internal/disconnect                      → { ok: boolean, error?: string }
+       // Body: { gameId, playerId }
+
 // Game queries
 GET    /internal/game/:id                        → { ok: boolean, lobby?: SettlersGameLobby, state?: SettlersGameState }
 GET    /internal/player/:playerId/game           → { ok: boolean, game?: { id: string } | null }
@@ -674,9 +681,13 @@ type SettlersEvent =
 - `src/engine/trade-manager.ts` - Player-to-player trading
 - `src/engine/trading-post.ts` - Bank/port trades
 - `src/engine/victory-checker.ts` - VP calculation
-- `src/sessions/session-manager.ts` - Game instance tracking
+- `src/engine/helpers.ts` - Player lookup utilities
+- `src/engine/tech-deck-storage.ts` - Tech deck memory management
+- `src/sessions/session-manager.ts` - Game instance tracking with reconnection
 - `src/routes/internal-routes.ts` - Gateway API endpoints
 - `src/lib/pubsub.ts` - Redis publishing helpers
+- `src/lib/event-emitter.ts` - Pub/sub abstraction layer
+- `src/lib/validation.ts` - Zod request validation schemas
 
 ---
 

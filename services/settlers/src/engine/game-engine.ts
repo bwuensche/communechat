@@ -18,6 +18,7 @@ import type {
   TechCard,
   TradeOffer,
   SetupState,
+  EdgeDirection,
 } from '@commune/types';
 import {
   EMPTY_RESOURCE_HAND,
@@ -61,18 +62,9 @@ import {
   canTrade,
   canBuild,
 } from './state-machine';
-import { hexEquals, vertexEquals } from './hex-math';
-import {
-  publishGameStarted,
-  publishGameState,
-  publishDiceRolled,
-  publishStructureBuilt,
-  publishDustStormMoved,
-  publishPhaseChanged,
-  publishTurnEnded,
-  publishVictory,
-  publishGameEnded,
-} from '../lib/pubsub';
+import { hexEquals, vertexEquals, edgeKey, getVerticesOfEdge, getEdgesAtVertex, normalizeEdge } from './hex-math';
+import { findPlayer } from './helpers';
+import { gameEventEmitter } from '../lib/event-emitter';
 
 // =============================================================================
 // Result Types
@@ -175,7 +167,7 @@ export async function startGame(gameId: string): Promise<ActionResult> {
   instance.state = state;
 
   // Publish events
-  await publishGameStarted(lobby.serverId, gameId, state);
+  await gameEventEmitter.emitGameStarted(lobby.serverId, gameId, state);
 
   return { success: true, state };
 }
@@ -232,14 +224,14 @@ export async function handleRollDice(gameId: string, playerId: string): Promise<
   }
 
   // Publish events
-  await publishDiceRolled(
+  await gameEventEmitter.emitDiceRolled(
     state.serverId,
     gameId,
     dice,
     total,
     resourcesDistributed
   );
-  await publishGameState(state.serverId, gameId, state);
+  await gameEventEmitter.emitGameState(state.serverId, gameId, state);
 
   return { success: true, state };
 }
@@ -308,7 +300,7 @@ async function handleBuildOutpost(
     return { success: false, error: validation.error };
   }
 
-  const player = state.players.find((p) => p.id === playerId);
+  const player = findPlayer(state, playerId);
   if (!player) {
     return { success: false, error: 'Player not found' };
   }
@@ -354,14 +346,14 @@ async function handleBuildOutpost(
   checkVictory(instance);
 
   // Publish events
-  await publishStructureBuilt(
+  await gameEventEmitter.emitStructureBuilt(
     state.serverId,
     instance.lobby.id,
     playerId,
     'outpost',
     outpost
   );
-  await publishGameState(state.serverId, instance.lobby.id, state);
+  await gameEventEmitter.emitGameState(state.serverId, instance.lobby.id, state);
 
   return { success: true, state };
 }
@@ -428,14 +420,14 @@ async function handleBuildDome(
   checkVictory(instance);
 
   // Publish events
-  await publishStructureBuilt(
+  await gameEventEmitter.emitStructureBuilt(
     state.serverId,
     instance.lobby.id,
     playerId,
     'dome',
     dome
   );
-  await publishGameState(state.serverId, instance.lobby.id, state);
+  await gameEventEmitter.emitGameState(state.serverId, instance.lobby.id, state);
 
   return { success: true, state };
 }
@@ -502,14 +494,14 @@ async function handleBuildTube(
   checkVictory(instance);
 
   // Publish events
-  await publishStructureBuilt(
+  await gameEventEmitter.emitStructureBuilt(
     state.serverId,
     instance.lobby.id,
     playerId,
     'tube',
     tube
   );
-  await publishGameState(state.serverId, instance.lobby.id, state);
+  await gameEventEmitter.emitGameState(state.serverId, instance.lobby.id, state);
 
   return { success: true, state };
 }
@@ -580,15 +572,15 @@ export async function handleMoveDustStorm(
   state.phase = 'trading';
 
   // Publish events
-  await publishDustStormMoved(
+  await gameEventEmitter.emitDustStormMoved(
     state.serverId,
     gameId,
     targetHex,
     stealFromPlayerId || null,
     stolenResource
   );
-  await publishPhaseChanged(state.serverId, gameId, state.phase);
-  await publishGameState(state.serverId, gameId, state);
+  await gameEventEmitter.emitPhaseChanged(state.serverId, gameId, state.phase);
+  await gameEventEmitter.emitGameState(state.serverId, gameId, state);
 
   return { success: true, state };
 }
@@ -629,10 +621,10 @@ export async function handleDiscard(
   // Check if discard phase is complete
   if (isDiscardPhaseComplete(state)) {
     state.phase = 'dust_storm_move';
-    await publishPhaseChanged(state.serverId, gameId, state.phase);
+    await gameEventEmitter.emitPhaseChanged(state.serverId, gameId, state.phase);
   }
 
-  await publishGameState(state.serverId, gameId, state);
+  await gameEventEmitter.emitGameState(state.serverId, gameId, state);
 
   return { success: true, state };
 }
@@ -678,15 +670,15 @@ export async function handleEndTurn(gameId: string, playerId: string): Promise<A
   sessionManager.clearTurnActions(gameId);
 
   // Publish events
-  await publishTurnEnded(
+  await gameEventEmitter.emitTurnEnded(
     state.serverId,
     gameId,
     previousPlayerId,
     nextPlayerId,
     state.turn
   );
-  await publishPhaseChanged(state.serverId, gameId, state.phase);
-  await publishGameState(state.serverId, gameId, state);
+  await gameEventEmitter.emitPhaseChanged(state.serverId, gameId, state.phase);
+  await gameEventEmitter.emitGameState(state.serverId, gameId, state);
 
   return { success: true, state };
 }
@@ -717,7 +709,7 @@ async function advanceSetupPhase(instance: SettlersGameInstance): Promise<void> 
     state.turn = 1;
     state.activePlayerId = state.turnOrder[0];
 
-    await publishPhaseChanged(state.serverId, instance.lobby.id, state.phase);
+    await gameEventEmitter.emitPhaseChanged(state.serverId, instance.lobby.id, state.phase);
     return;
   }
 
@@ -765,21 +757,124 @@ function checkVictory(instance: SettlersGameInstance): void {
       }
 
       // Publish victory (async, fire and forget)
-      publishVictory(state.serverId, instance.lobby.id, player.id, finalScores);
+      gameEventEmitter.emitVictory(state.serverId, instance.lobby.id, player.id, finalScores);
       return;
     }
   }
 }
 
 /**
+ * Calculate the longest connected road length for a player.
+ * Uses DFS to trace all connected paths starting from each tube.
+ */
+function calculateLongestRoad(state: SettlersGameState, playerId: string): number {
+  const playerTubes = state.board.tubes.filter((t) => t.ownerId === playerId);
+  if (playerTubes.length === 0) return 0;
+
+  // Build a map of normalized edge keys to tubes
+  const tubeByEdgeKey = new Map<string, Tube>();
+  for (const tube of playerTubes) {
+    const normalizedEdge = normalizeEdge(tube.edge);
+    tubeByEdgeKey.set(edgeKey(normalizedEdge), tube);
+  }
+
+  // Build adjacency: for each tube, find which other tubes share a vertex
+  const adjacency = new Map<string, Set<string>>();
+  for (const tube of playerTubes) {
+    const normalizedEdge = normalizeEdge(tube.edge);
+    const key = edgeKey(normalizedEdge);
+    if (!adjacency.has(key)) {
+      adjacency.set(key, new Set());
+    }
+
+    // Get the two vertices of this edge
+    const vertices = getVerticesOfEdge(tube.edge);
+
+    // For each vertex, find edges connected to it
+    for (const vertex of vertices) {
+      // Check if this vertex is blocked by another player's settlement/city
+      const blockedBySettlement = isVertexBlockedByOpponent(state, vertex, playerId);
+      if (blockedBySettlement) continue;
+
+      // Get all edges at this vertex
+      const connectedEdges = getEdgesAtVertex(vertex);
+
+      // Check each connected edge
+      for (const connectedEdge of connectedEdges) {
+        const normalizedConnected = normalizeEdge(connectedEdge);
+        const connectedKey = edgeKey(normalizedConnected);
+
+        // Skip self and non-owned tubes
+        if (connectedKey === key) continue;
+        if (!tubeByEdgeKey.has(connectedKey)) continue;
+
+        adjacency.get(key)!.add(connectedKey);
+      }
+    }
+  }
+
+  // DFS to find longest path
+  let maxLength = 0;
+
+  function dfs(current: string, visited: Set<string>, length: number): void {
+    maxLength = Math.max(maxLength, length);
+
+    const neighbors = adjacency.get(current);
+    if (!neighbors) return;
+
+    for (const neighbor of neighbors) {
+      if (!visited.has(neighbor)) {
+        visited.add(neighbor);
+        dfs(neighbor, visited, length + 1);
+        visited.delete(neighbor);
+      }
+    }
+  }
+
+  // Start DFS from each tube
+  for (const tube of playerTubes) {
+    const normalizedEdge = normalizeEdge(tube.edge);
+    const startKey = edgeKey(normalizedEdge);
+    const visited = new Set<string>([startKey]);
+    dfs(startKey, visited, 1);
+  }
+
+  return maxLength;
+}
+
+/**
+ * Check if a vertex is blocked by an opponent's outpost or dome.
+ * In Catan, opponent settlements break the road.
+ */
+function isVertexBlockedByOpponent(
+  state: SettlersGameState,
+  vertex: VertexCoord,
+  playerId: string
+): boolean {
+  // Check outposts
+  for (const outpost of state.board.outposts) {
+    if (outpost.ownerId !== playerId && vertexEquals(outpost.vertex, vertex)) {
+      return true;
+    }
+  }
+
+  // Check domes
+  for (const dome of state.board.domes) {
+    if (dome.ownerId !== playerId && vertexEquals(dome.vertex, vertex)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/**
  * Update longest road tracking
  */
 function updateLongestRoad(state: SettlersGameState): void {
-  // Calculate longest road for each player
+  // Calculate longest road for each player using proper path tracing
   for (const player of state.players) {
-    const playerTubes = state.board.tubes.filter((t) => t.ownerId === player.id);
-    // Simplified: just count tubes (proper implementation would trace connected paths)
-    player.longestTubeLength = playerTubes.length;
+    player.longestTubeLength = calculateLongestRoad(state, player.id);
   }
 
   // Find player with longest road (minimum 5)

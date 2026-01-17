@@ -63,6 +63,11 @@ POST   /internal/buy-tech-card       → { ok: boolean }
 POST   /internal/play-tech-card      → { ok: boolean }
 POST   /internal/end-turn            → { ok: boolean }
 
+// Reconnection support (added in quality review)
+GET    /internal/player/:playerId/can-reconnect → { canReconnect: boolean; gameId?; timeRemaining? }
+POST   /internal/reconnect            → { ok: boolean; instance?; reconnected: boolean }
+POST   /internal/disconnect           → { ok: boolean }
+
 // WebSocket Events (Client → Server)
 settlers:create    → Create game lobby
 settlers:join      → Join existing game
@@ -182,7 +187,13 @@ interface EdgeCoord { hex: HexCoord; direction: EdgeDirection; }
 - `src/engine/trade-manager.ts` - Player trading
 - `src/engine/trading-post.ts` - Bank trades
 - `src/engine/victory-checker.ts` - VP calculation
+- `src/engine/helpers.ts` - Player lookup utilities
+- `src/engine/tech-deck-storage.ts` - Tech deck memory management
+- `src/lib/event-emitter.ts` - Pub/sub abstraction layer
+- `src/lib/validation.ts` - Zod schema validation
 - `src/routes/internal-routes.ts` - All endpoints
+- `src/test-utils.ts` - Test factories
+- `src/engine/*.test.ts` - Unit tests (63 tests)
 
 **Frontend (apps/web/src/components/Settlers/)**:
 - `board/HexGrid.tsx` - Main SVG renderer

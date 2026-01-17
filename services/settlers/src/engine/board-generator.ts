@@ -127,6 +127,7 @@ function placeNumbers(
   const shuffledNumbers = shuffle([...numbers]);
 
   // Simple placement with swap attempts for bad placements
+  // eslint-disable-next-line prefer-const -- mutated with splice
   let numbersToPlace = [...shuffledNumbers];
 
   for (const hex of numberableHexes) {

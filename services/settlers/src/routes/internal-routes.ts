@@ -19,9 +19,18 @@ import {
   playRoadBuildingCard,
   createTechDeck,
 } from '../engine/technology-deck';
+import { getTechDeck, setTechDeck } from '../engine/tech-deck-storage';
 import { publishGameState, publishTradeProposed, publishTradeResponded, publishTradeCompleted, publishTradeCancelled } from '../lib/pubsub';
+import {
+  validateBody,
+  ValidationError,
+  createGameSchema,
+  buildSchema,
+  moveDustStormSchema,
+  tradeProposeSchema,
+} from '../lib/validation';
+import { canTrade } from '../engine/state-machine';
 import type {
-  SettlersGameSettings,
   SettlersStructureType,
   VertexCoord,
   EdgeCoord,
@@ -29,28 +38,29 @@ import type {
   SettlersResourceHand,
   SettlersResourceType,
 } from '@commune/types';
+import type { Context } from 'hono';
 
 export const internalRoutes = new Hono();
 
-// Tech deck storage (in production, this would be in the game state)
-const techDecks: Map<string, ReturnType<typeof createTechDeck>> = new Map();
+/**
+ * Error handler for validation errors
+ */
+function handleError(c: Context, error: unknown) {
+  if (error instanceof ValidationError) {
+    return c.json({ ok: false, error: `Validation error: ${error.message}` }, 400);
+  }
+  const message = error instanceof Error ? error.message : 'Unknown error';
+  return c.json({ ok: false, error: message }, 400);
+}
 
 /**
  * POST /internal/create
  * Create a new Settlers game
  */
 internalRoutes.post('/create', async (c) => {
-  const body = await c.req.json<{
-    channelId: string;
-    serverId: string;
-    hostId: string;
-    hostUsername: string;
-    hostAvatarUrl: string | null;
-    mapId?: string;
-    settings?: Partial<SettlersGameSettings>;
-  }>();
-
   try {
+    const body = await validateBody(c, createGameSchema);
+
     const lobby = await sessionManager.createGame(
       body.channelId,
       body.serverId,
@@ -63,8 +73,7 @@ internalRoutes.post('/create', async (c) => {
 
     return c.json({ ok: true, game: lobby });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to create game';
-    return c.json({ ok: false, error: message }, 400);
+    return handleError(c, error);
   }
 });
 
@@ -156,7 +165,7 @@ internalRoutes.post('/start', async (c) => {
     }
 
     // Create tech deck for this game
-    techDecks.set(body.gameId, createTechDeck());
+    setTechDeck(body.gameId, createTechDeck());
 
     const result = await gameEngine.startGame(body.gameId);
     if (!result.success) {
@@ -198,19 +207,14 @@ internalRoutes.post('/roll-dice', async (c) => {
  * Build a structure
  */
 internalRoutes.post('/build', async (c) => {
-  const body = await c.req.json<{
-    gameId: string;
-    playerId: string;
-    structureType: SettlersStructureType;
-    location: VertexCoord | EdgeCoord;
-  }>();
-
   try {
+    const body = await validateBody(c, buildSchema);
+
     const result = await gameEngine.handleBuild(
       body.gameId,
       body.playerId,
-      body.structureType,
-      body.location
+      body.structureType as SettlersStructureType,
+      body.location as VertexCoord | EdgeCoord
     );
 
     if (!result.success) {
@@ -219,8 +223,7 @@ internalRoutes.post('/build', async (c) => {
 
     return c.json({ ok: true, state: result.state });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to build';
-    return c.json({ ok: false, error: message }, 400);
+    return handleError(c, error);
   }
 });
 
@@ -229,18 +232,13 @@ internalRoutes.post('/build', async (c) => {
  * Move the dust storm (robber)
  */
 internalRoutes.post('/move-dust-storm', async (c) => {
-  const body = await c.req.json<{
-    gameId: string;
-    playerId: string;
-    targetHex: HexCoord;
-    stealFromPlayerId?: string;
-  }>();
-
   try {
+    const body = await validateBody(c, moveDustStormSchema);
+
     const result = await gameEngine.handleMoveDustStorm(
       body.gameId,
       body.playerId,
-      body.targetHex,
+      body.targetHex as HexCoord,
       body.stealFromPlayerId
     );
 
@@ -250,8 +248,7 @@ internalRoutes.post('/move-dust-storm', async (c) => {
 
     return c.json({ ok: true, state: result.state });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to move dust storm';
-    return c.json({ ok: false, error: message }, 400);
+    return handleError(c, error);
   }
 });
 
@@ -289,24 +286,29 @@ internalRoutes.post('/discard', async (c) => {
  * Propose a trade to other players
  */
 internalRoutes.post('/trade/propose', async (c) => {
-  const body = await c.req.json<{
-    gameId: string;
-    playerId: string;
-    offering: Partial<SettlersResourceHand>;
-    requesting: Partial<SettlersResourceHand>;
-  }>();
-
   try {
+    const body = await validateBody(c, tradeProposeSchema);
+
     const instance = sessionManager.getGame(body.gameId);
     if (!instance?.state) {
       return c.json({ ok: false, error: 'Game not found' }, 404);
     }
 
+    // Verify it's the player's turn (trading is only allowed during your turn)
+    if (instance.state.activePlayerId !== body.playerId) {
+      return c.json({ ok: false, error: 'Can only propose trades during your turn' }, 403);
+    }
+
+    // Verify the game is in a phase that allows trading
+    if (!canTrade(instance.state.phase)) {
+      return c.json({ ok: false, error: 'Cannot trade in current phase' }, 400);
+    }
+
     const result = createTradeOffer(
       instance.state,
       body.playerId,
-      body.offering,
-      body.requesting
+      body.offering as Partial<SettlersResourceHand>,
+      body.requesting as Partial<SettlersResourceHand>
     );
 
     if (!result.success) {
@@ -321,8 +323,7 @@ internalRoutes.post('/trade/propose', async (c) => {
 
     return c.json({ ok: true, trade: result.trade });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to propose trade';
-    return c.json({ ok: false, error: message }, 400);
+    return handleError(c, error);
   }
 });
 
@@ -516,7 +517,7 @@ internalRoutes.post('/buy-tech-card', async (c) => {
       return c.json({ ok: false, error: 'Game not found' }, 404);
     }
 
-    const deck = techDecks.get(body.gameId);
+    const deck = getTechDeck(body.gameId);
     if (!deck) {
       return c.json({ ok: false, error: 'Tech deck not found' }, 500);
     }
@@ -696,4 +697,76 @@ internalRoutes.get('/player/:playerId/game', async (c) => {
       channelId: instance.lobby.channelId,
     },
   });
+});
+
+/**
+ * GET /internal/player/:playerId/can-reconnect
+ * Check if a player can reconnect to a game they were disconnected from
+ */
+internalRoutes.get('/player/:playerId/can-reconnect', async (c) => {
+  const playerId = c.req.param('playerId');
+
+  const result = sessionManager.canReconnect(playerId);
+
+  return c.json({
+    ok: true,
+    ...result,
+  });
+});
+
+/**
+ * POST /internal/reconnect
+ * Reconnect a player to their game after disconnection
+ */
+internalRoutes.post('/reconnect', async (c) => {
+  const body = await c.req.json<{
+    playerId: string;
+    username: string;
+    avatarUrl: string | null;
+  }>();
+
+  try {
+    const result = await sessionManager.reconnectPlayer(
+      body.playerId,
+      body.username,
+      body.avatarUrl
+    );
+
+    if (!result) {
+      return c.json({ ok: false, error: 'Cannot reconnect - no active game found or reconnect window expired' }, 400);
+    }
+
+    return c.json({
+      ok: true,
+      reconnected: result.reconnected,
+      game: {
+        id: result.instance.lobby.id,
+        status: result.instance.lobby.status,
+        channelId: result.instance.lobby.channelId,
+      },
+      state: result.instance.state,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Failed to reconnect';
+    return c.json({ ok: false, error: message }, 400);
+  }
+});
+
+/**
+ * POST /internal/disconnect
+ * Handle a player disconnecting from a game (keeps them in game for reconnection)
+ */
+internalRoutes.post('/disconnect', async (c) => {
+  const body = await c.req.json<{
+    gameId: string;
+    playerId: string;
+  }>();
+
+  try {
+    sessionManager.handlePlayerDisconnect(body.gameId, body.playerId);
+    return c.json({ ok: true });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Failed to handle disconnect';
+    return c.json({ ok: false, error: message }, 400);
+  }
 });
