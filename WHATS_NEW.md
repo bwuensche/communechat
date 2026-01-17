@@ -12,6 +12,32 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-17: F030 Enhanced Slash Command Autocomplete
+
+**What changed**: Improved the slash command autocomplete with fuzzy search, recent commands history, and a command preview panel.
+
+**New Features**:
+- **Fuzzy matching**: Type partial commands with typos (e.g., "bmbr" matches "bomberman")
+- **Recent commands**: Shows up to 3 most recently used commands per server at the top
+- **Preview panel**: Displays command description and options before you select (hidden on mobile)
+- **Match highlighting**: Matched characters are highlighted in search results
+
+**Files Created**:
+- `apps/web/src/lib/command-search.ts` - Custom fuzzy search algorithm (no external dependencies)
+- `apps/web/src/lib/command-search.test.ts` - 22 unit tests for fuzzy search
+- `apps/web/src/stores/recentCommands.ts` - Zustand store with localStorage persistence
+- `apps/web/src/stores/recentCommands.test.ts` - 15 unit tests for recent commands
+- `apps/web/src/components/CommandAutocomplete/CommandPreviewPanel.tsx` - Preview panel component
+
+**Files Modified**:
+- `apps/web/src/components/CommandAutocomplete/CommandAutocomplete.tsx` - Integrated fuzzy search, recent commands, preview panel
+- `apps/web/src/components/CommandAutocomplete/CommandAutocomplete.module.css` - Added styles for preview panel and sections
+- `apps/web/src/components/MessageComposer/MessageComposer.tsx` - Pass serverId to CommandAutocomplete
+
+**Impact**: Command discovery is now much easier with forgiving search and visual previews. Recent commands save time for frequently used commands.
+
+---
+
 ### 2026-01-17: F029 Bug Fixes - Bomberman Command Not Working
 
 **What changed**: Fixed critical bugs preventing `/bomberman` command from being recognized and games from being created.

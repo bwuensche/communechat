@@ -16,7 +16,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ## Feature ID Registry
 
-**Next Available Feature ID: F030**
+**Next Available Feature ID: F031**
 
 > **IMPORTANT**: Before creating a new feature:
 > 1. Use this number for your new feature
@@ -557,6 +557,28 @@ Prioritized work queue for Commune. Features are specified before implementation
 - Sudden death: Arena shrinks after time limit
 
 </details>
+
+---
+
+### F030: Enhanced Slash Command Autocomplete
+**Status**: ✅ Done | **Size**: S | **Dependencies**: F021f (Plugin UI Registration)
+
+**What**: Improve slash command autocomplete with fuzzy search, recent commands history, and command preview panel.
+
+**Acceptance Criteria**:
+- [x] Fuzzy matching for command names (e.g., "bmbr" matches "bomberman")
+- [x] Recent commands section showing up to 3 most recently used commands per server
+- [x] Command preview panel showing full description and options before selection
+- [x] Recent commands persisted in localStorage per server (30-day TTL)
+- [x] Match highlighting in fuzzy search results
+- [x] Responsive design - preview panel hidden on mobile screens
+
+**Technical Implementation**:
+- `apps/web/src/lib/command-search.ts`: Custom fuzzy search algorithm (no external dependencies)
+- `apps/web/src/stores/recentCommands.ts`: Zustand store with localStorage persistence
+- `apps/web/src/components/CommandAutocomplete/CommandPreviewPanel.tsx`: Preview panel component
+- Enhanced `CommandAutocomplete.tsx` with integrated fuzzy search and recent commands
+- 37 unit tests covering fuzzy search and recent commands functionality
 
 ---
 

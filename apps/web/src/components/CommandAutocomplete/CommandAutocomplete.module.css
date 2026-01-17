@@ -2,9 +2,7 @@
 /* Uses design system tokens - no hardcoded values */
 
 .autocomplete {
-  position: absolute;
-  bottom: calc(100% + var(--space-1));
-  left: 0;
+  position: relative;
   z-index: var(--z-popover);
   min-width: 280px;
   max-width: 400px;
@@ -296,4 +294,191 @@
 .executeButton:focus-visible {
   outline: 2px solid var(--color-primary-500);
   outline-offset: 2px;
+}
+
+/* F030: Recent Commands Section */
+.recentSection {
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: var(--font-medium);
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.sectionIcon {
+  width: 14px;
+  height: 14px;
+  color: var(--color-text-muted);
+}
+
+/* F030: Fuzzy Match Highlighting */
+.matchHighlight {
+  color: var(--color-primary-400);
+  font-weight: var(--font-semibold);
+}
+
+/* F030: Preview Panel */
+.autocompleteContainer {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-end;
+  pointer-events: none;
+  transform: translateY(calc(-1 * var(--space-1)));
+}
+
+.autocompleteContainer > * {
+  pointer-events: auto;
+}
+
+.previewPanel {
+  width: 280px;
+  max-height: 380px;
+  overflow-y: auto;
+  background: var(--color-bg-overlay);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-default);
+  box-shadow: var(--shadow-lg);
+  animation: slideIn var(--duration-fast) var(--ease-smooth);
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.previewHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--color-border-default);
+  background: var(--color-bg-subtle);
+}
+
+.previewCommandName {
+  font-family: var(--font-mono);
+  font-size: var(--text-base);
+  font-weight: var(--font-semibold);
+  color: var(--color-primary-400);
+}
+
+.previewPluginBadge {
+  padding: var(--space-1) var(--space-2);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  background: var(--color-bg-tertiary);
+  border-radius: var(--radius-sm);
+}
+
+.previewDescription {
+  padding: var(--space-3);
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  line-height: 1.5;
+}
+
+.previewOptions {
+  padding: var(--space-3);
+  border-top: 1px solid var(--color-border-default);
+}
+
+.previewOptionsHeader {
+  display: block;
+  margin-bottom: var(--space-2);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: var(--font-medium);
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.previewOptionsList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.previewOption {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: var(--space-2);
+  align-items: baseline;
+}
+
+.previewOptionName {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+}
+
+.previewOptionType {
+  padding: 0 var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-info-400);
+  background: rgba(59, 130, 246, 0.1);
+  border-radius: var(--radius-sm);
+}
+
+.previewOptionDescription {
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.previewFooter {
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--color-border-default);
+  background: var(--color-bg-subtle);
+  border-radius: 0 0 var(--radius-default) var(--radius-default);
+}
+
+.previewHint {
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.previewHint kbd {
+  display: inline-block;
+  padding: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  background: var(--color-bg-tertiary);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-sm);
+}
+
+/* F030: Responsive - Hide preview on narrow screens */
+@media (max-width: 768px) {
+  .previewPanel {
+    display: none;
+  }
 }

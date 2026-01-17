@@ -120,10 +120,18 @@ export function MessageComposer({
     };
   }, [channelId, stopTyping]);
 
-  // Calculate popup position based on cursor
-  // Note: CSS handles actual positioning via absolute positioning in the input container
+  // Calculate popup position based on input container
+  // Uses fixed positioning to overlay messages instead of pushing them
   const calculateAutocompletePosition = useCallback(() => {
-    return { top: -8, left: 0 };
+    if (!inputContainerRef.current) {
+      return { top: 0, left: 0 };
+    }
+    const rect = inputContainerRef.current.getBoundingClientRect();
+    // Position the bottom of autocomplete at the top of the input
+    return {
+      top: rect.top,
+      left: rect.left,
+    };
   }, []);
 
   // Detect :emoji pattern for autocomplete
@@ -528,13 +536,14 @@ export function MessageComposer({
       />
 
       <div className={styles.inputContainer} ref={inputContainerRef}>
-        {/* Command autocomplete popup (F021f) */}
+        {/* Command autocomplete popup (F021f, F030) */}
         {commandAutocomplete?.isOpen && commands.length > 0 && (
           <CommandAutocomplete
             commands={commands}
             query={commandAutocomplete.query}
             position={commandAutocomplete.position}
             selectedIndex={commandAutocomplete.selectedIndex}
+            serverId={serverId}
             onSelect={handleCommandSelect}
             onClose={closeCommandAutocomplete}
             onSelectedIndexChange={updateCommandAutocompleteIndex}
