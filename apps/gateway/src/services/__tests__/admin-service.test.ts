@@ -59,6 +59,9 @@ vi.mock('@commune/db', () => {
     userSuspensions: {},
     globalActivityLogs: {},
     userLoginHistory: {},
+    servers: {},
+    channels: {},
+    messages: {},
   };
 });
 
