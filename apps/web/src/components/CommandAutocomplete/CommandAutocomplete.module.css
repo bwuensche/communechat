@@ -74,9 +74,30 @@
   transition: background var(--duration-fast) var(--ease-smooth);
 }
 
-.option:hover,
+.option:hover {
+  background: var(--color-bg-subtle);
+}
+
 .option.selected {
-  background: var(--color-interactive-hover);
+  background: var(--color-primary-500);
+}
+
+/* Text contrast adjustments for selected state */
+.option.selected .commandName {
+  color: var(--color-text-inverse);
+}
+
+.option.selected .commandDescription {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.option.selected .optionsBadge {
+  background: rgba(255, 255, 255, 0.15);
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.option.selected .matchHighlight {
+  color: var(--color-text-inverse);
 }
 
 .option:active {

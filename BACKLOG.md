@@ -16,7 +16,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ## Feature ID Registry
 
-**Next Available Feature ID: F032**
+**Next Available Feature ID: F033**
 
 > **IMPORTANT**: Before creating a new feature:
 > 1. Use this number for your new feature
@@ -250,6 +250,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 | F027 | Soundboard | ✅ Done | M | F005, F018 |
 | F028 | Visual Effects | ✅ Done | M | F005, F018 |
 | F031 | Bug Report & Feature Request | ✅ Done | M | F001, F009, F020 |
+| F032 | Slash Commands Pack | ✅ Done | S | F004, F021f |
 
 ---
 
@@ -341,6 +342,27 @@ Prioritized work queue for Commune. Features are specified before implementation
 - [x] Slide-over detail panel for viewing/editing reports
 
 **Technical Notes**: See [docs/features/f031-bug-report-feature-request.md](docs/features/f031-bug-report-feature-request.md). Database: feedback_reports and feedback_attachments tables. Service layer with Result<T> pattern. Frontend: FeedbackModal, FeedbackTrigger, Admin Reports page with ReportDetailSlideOver.
+
+---
+
+## F032: Slash Commands Pack
+**Status**: ✅ Done | **Size**: S | **Dependencies**: F004, F021f
+
+**What**: Collection of fun and useful client-side slash commands: dice rolling, coin flipping, Magic 8-Ball, random picking, virtual hugs with hearts effect, public shoutouts, and countdown timers.
+
+**Acceptance Criteria**:
+- [x] `/coinflip` - Flip a coin with heads or tails result
+- [x] `/roll` - Roll dice with notation support (XdY+Z)
+- [x] `/pick` - Randomly pick from comma or space-separated options
+- [x] `/8ball` - Magic 8-Ball answers yes/no questions
+- [x] `/hug` - Virtual hug with hearts visual effect (F028)
+- [x] `/shoutout` - Public recognition for a user
+- [x] `/countdown` - Start a countdown timer (max 1 hour)
+- [x] All commands appear in slash command autocomplete
+- [x] Invalid input shows helpful error messages
+- [x] Commands execute instantly (client-side)
+
+**Technical Notes**: See [docs/features/f032-slash-commands.md](docs/features/f032-slash-commands.md). Utility functions in `apps/web/src/lib/slash-commands.ts`. Commands added to BUILTIN_COMMANDS array in MessageComposer. Unit tests with 30+ test cases covering dice parsing, edge cases, and formatting.
 
 ---
 

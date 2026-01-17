@@ -1,14 +1,30 @@
-// MessageComposer component (F004c, F009, F012-messages, F021f, F029)
+// MessageComposer component (F004c, F009, F012-messages, F021f, F029, F032)
 
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { useMessagesStore } from '../../stores/messages';
 import { usePluginsStore, type PluginCommand } from '../../stores/plugins';
 import { useBombermanStore } from '../../stores/bomberman';
-import { FileUploader, validateFiles, MAX_FILES, ALLOWED_TYPES } from '../FileUploader/FileUploader';
+import { useVisualEffectsStore } from '../../stores/visualEffects';
+import { FileUploader, validateFiles, MAX_FILES } from '../FileUploader/FileUploader';
 import { EmojiPicker } from '../EmojiPicker';
 import { EmojiAutocomplete } from '../EmojiAutocomplete';
 import { CommandAutocomplete, CommandInputForm } from '../CommandAutocomplete';
 import { convertShortcodes } from '../../lib/emoji-data';
+import {
+  rollDice,
+  formatDiceRoll,
+  flipCoin,
+  formatCoinFlip,
+  shake8Ball,
+  format8Ball,
+  pickRandom,
+  formatPick,
+  formatHug,
+  formatShoutout,
+  createCountdown,
+  formatCountdown,
+  formatCountdownComplete,
+} from '../../lib/slash-commands';
 import styles from './MessageComposer.module.css';
 
 // State for emoji autocomplete
@@ -38,12 +54,116 @@ interface MessageComposerProps {
 const MAX_CONTENT_LENGTH = 2000;
 const TYPING_DEBOUNCE_MS = 3000;
 
-// Built-in commands (always available, handled client-side) - F029
+// Built-in commands (always available, handled client-side) - F029, F032
 const BUILTIN_COMMANDS: PluginCommand[] = [
   {
     name: 'bomberman',
     description: 'Start a Bomberman game in this channel',
     options: [],
+    pluginId: 'builtin',
+    installedPluginId: 'builtin',
+  },
+  // F032: Slash Commands Pack
+  {
+    name: 'coinflip',
+    description: 'Flip a coin - heads or tails',
+    options: [],
+    pluginId: 'builtin',
+    installedPluginId: 'builtin',
+  },
+  {
+    name: 'roll',
+    description: 'Roll dice (e.g., 2d20+5)',
+    options: [
+      {
+        name: 'dice',
+        description: 'Dice notation like 1d6, 2d20, or 3d6+5',
+        type: 'string',
+        required: false,
+      },
+    ],
+    pluginId: 'builtin',
+    installedPluginId: 'builtin',
+  },
+  {
+    name: 'pick',
+    description: 'Randomly pick from a list of options',
+    options: [
+      {
+        name: 'options',
+        description: 'Options separated by commas or spaces',
+        type: 'string',
+        required: true,
+      },
+    ],
+    pluginId: 'builtin',
+    installedPluginId: 'builtin',
+  },
+  {
+    name: '8ball',
+    description: 'Ask the Magic 8-Ball a question',
+    options: [
+      {
+        name: 'question',
+        description: 'Your question for the Magic 8-Ball',
+        type: 'string',
+        required: true,
+      },
+    ],
+    pluginId: 'builtin',
+    installedPluginId: 'builtin',
+  },
+  {
+    name: 'hug',
+    description: 'Send a virtual hug to someone with hearts',
+    options: [
+      {
+        name: 'user',
+        description: 'The person to hug',
+        type: 'user',
+        required: true,
+      },
+    ],
+    pluginId: 'builtin',
+    installedPluginId: 'builtin',
+  },
+  {
+    name: 'shoutout',
+    description: 'Give someone public recognition',
+    options: [
+      {
+        name: 'user',
+        description: 'The person to shoutout',
+        type: 'user',
+        required: true,
+      },
+      {
+        name: 'reason',
+        description: 'Why they deserve recognition',
+        type: 'string',
+        required: false,
+      },
+    ],
+    pluginId: 'builtin',
+    installedPluginId: 'builtin',
+  },
+  {
+    name: 'countdown',
+    description: 'Start a countdown timer',
+    options: [
+      {
+        name: 'name',
+        description: 'Name for the countdown',
+        type: 'string',
+        required: true,
+      },
+      {
+        name: 'duration',
+        description: 'Duration in seconds (max 3600)',
+        type: 'number',
+        required: true,
+      },
+    ],
     pluginId: 'builtin',
     installedPluginId: 'builtin',
   },
@@ -357,6 +477,19 @@ export function MessageComposer({
   // Bomberman store (F029) - must be before handleCommandSelect
   const { createGame } = useBombermanStore();
 
+  // Visual effects store (F032)
+  const { triggerEffect } = useVisualEffectsStore();
+
+  // Helper to check if command is built-in (F032)
+  const isBuiltinCommand = useCallback((commandName: string) => {
+    return BUILTIN_COMMANDS.some(cmd => cmd.name === commandName);
+  }, []);
+
+  // Helper to get current user
+  const getCurrentUser = useCallback(() => {
+    return JSON.parse(localStorage.getItem('user') || '{}');
+  }, []);
+
   // Command autocomplete handlers (F021f)
   const handleCommandSelect = useCallback(async (command: PluginCommand) => {
     setCommandAutocomplete(null);
@@ -369,6 +502,17 @@ export function MessageComposer({
       // Special handling for Bomberman command (F029) - execute immediately
       if (command.name === 'bomberman') {
         await createGame(channelId);
+        setSelectedCommand(null);
+        textareaRef.current?.focus();
+        return;
+      }
+
+      // F032: Handle coinflip (no options)
+      if (command.name === 'coinflip') {
+        const user = getCurrentUser();
+        const result = flipCoin();
+        const message = formatCoinFlip(result, user.username || 'Someone');
+        sendMessage(channelId, message);
         setSelectedCommand(null);
         textareaRef.current?.focus();
         return;
@@ -393,7 +537,7 @@ export function MessageComposer({
       // Show command input form for options
       setSelectedCommand(command);
     }
-  }, [channelId, serverId, createGame, executeCommand]);
+  }, [channelId, serverId, createGame, executeCommand, getCurrentUser, sendMessage]);
 
   const closeCommandAutocomplete = useCallback(() => {
     setCommandAutocomplete(null);
@@ -403,19 +547,134 @@ export function MessageComposer({
     setCommandAutocomplete((prev) => (prev ? { ...prev, selectedIndex: index } : null));
   }, []);
 
-  // Execute command (F021f, F029)
+  // Execute command (F021f, F029, F032)
   const handleCommandExecute = useCallback(
     async (args: Record<string, unknown>) => {
-      if (!selectedCommand || !serverId) return;
+      if (!selectedCommand) return;
+
+      const user = getCurrentUser();
+      const username = user.username || 'Someone';
 
       // Special handling for Bomberman command (F029)
       if (selectedCommand.name === 'bomberman') {
-        // Create game and open modal directly
         await createGame(channelId);
         setSelectedCommand(null);
         textareaRef.current?.focus();
         return;
       }
+
+      // F032: Handle built-in commands with options
+      if (isBuiltinCommand(selectedCommand.name)) {
+        try {
+          let message: string;
+
+          switch (selectedCommand.name) {
+            case 'roll': {
+              const diceNotation = (args.dice as string) || '1d6';
+              const result = rollDice(diceNotation);
+              message = formatDiceRoll(result, username);
+              break;
+            }
+
+            case 'pick': {
+              const options = args.options as string;
+              if (!options) {
+                console.error('No options provided for /pick');
+                setSelectedCommand(null);
+                textareaRef.current?.focus();
+                return;
+              }
+              const choice = pickRandom(options);
+              message = formatPick(choice, options, username);
+              break;
+            }
+
+            case '8ball': {
+              const question = args.question as string;
+              if (!question) {
+                console.error('No question provided for /8ball');
+                setSelectedCommand(null);
+                textareaRef.current?.focus();
+                return;
+              }
+              const answer = shake8Ball();
+              message = format8Ball(question, answer, username);
+              break;
+            }
+
+            case 'hug': {
+              const recipientUsername = args.user as string;
+              if (!recipientUsername) {
+                console.error('No user provided for /hug');
+                setSelectedCommand(null);
+                textareaRef.current?.focus();
+                return;
+              }
+              message = formatHug(username, recipientUsername);
+              // Trigger hearts visual effect (F028)
+              if (serverId) {
+                triggerEffect('hearts', channelId, serverId);
+              }
+              break;
+            }
+
+            case 'shoutout': {
+              const recipientUsername = args.user as string;
+              const reason = args.reason as string | undefined;
+              if (!recipientUsername) {
+                console.error('No user provided for /shoutout');
+                setSelectedCommand(null);
+                textareaRef.current?.focus();
+                return;
+              }
+              message = formatShoutout(username, recipientUsername, reason);
+              break;
+            }
+
+            case 'countdown': {
+              const name = args.name as string;
+              const duration = args.duration as number;
+              if (!name || !duration) {
+                console.error('Missing name or duration for /countdown');
+                setSelectedCommand(null);
+                textareaRef.current?.focus();
+                return;
+              }
+              const countdownState = createCountdown(name, duration);
+              message = formatCountdown(countdownState, username);
+
+              // Schedule the completion message
+              setTimeout(() => {
+                const completeMessage = formatCountdownComplete(name);
+                sendMessage(channelId, completeMessage);
+              }, duration * 1000);
+              break;
+            }
+
+            default:
+              console.error('Unknown built-in command:', selectedCommand.name);
+              setSelectedCommand(null);
+              textareaRef.current?.focus();
+              return;
+          }
+
+          sendMessage(channelId, message);
+          setSelectedCommand(null);
+          textareaRef.current?.focus();
+          return;
+        } catch (error) {
+          const errorMessage = error instanceof Error ? error.message : 'Command failed';
+          console.error('Built-in command error:', errorMessage);
+          // Post error message to channel
+          sendMessage(channelId, `❌ Command error: ${errorMessage}`);
+          setSelectedCommand(null);
+          textareaRef.current?.focus();
+          return;
+        }
+      }
+
+      // Non-builtin commands require serverId
+      if (!serverId) return;
 
       const result = await executeCommand(serverId, selectedCommand.name, args);
 
@@ -439,7 +698,7 @@ export function MessageComposer({
         console.log(`Command /${selectedCommand.name} executed:`, result);
       }
     },
-    [selectedCommand, serverId, channelId, executeCommand, createGame]
+    [selectedCommand, serverId, channelId, executeCommand, createGame, getCurrentUser, isBuiltinCommand, sendMessage, triggerEffect]
   );
 
   const cancelCommandInput = useCallback(() => {

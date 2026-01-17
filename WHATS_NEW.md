@@ -12,6 +12,42 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-17: F032 Slash Commands Pack
+
+**What changed**: Added 7 fun and useful client-side slash commands that execute instantly without server round-trips.
+
+**New Commands**:
+| Command | Description |
+|---------|-------------|
+| `/coinflip` | Flip a coin - heads or tails |
+| `/roll` | Roll dice with notation support (d6, 2d20+5, etc.) |
+| `/pick` | Randomly pick from comma or space-separated options |
+| `/8ball` | Magic 8-Ball answers yes/no questions |
+| `/hug` | Virtual hug with hearts visual effect |
+| `/shoutout` | Give someone public recognition |
+| `/countdown` | Start a countdown timer (max 1 hour) |
+
+**Technical Details**:
+- All commands execute client-side for instant feedback
+- `/hug` integrates with F028 Visual Effects to trigger hearts animation
+- `/roll` supports full dice notation: XdY+Z (e.g., 2d20+5, 3d6-2)
+- `/countdown` posts completion message when timer expires
+- 44 unit tests cover dice parsing, edge cases, and formatting
+
+**UI Fix**: Improved selected command visibility in autocomplete dropdown - text now uses inverse colors (white) on teal background for proper contrast.
+
+**Files Created**:
+- `apps/web/src/lib/slash-commands.ts` - Command utility functions
+- `apps/web/src/lib/slash-commands.test.ts` - Unit tests
+- `docs/features/f032-slash-commands.md` - Feature documentation
+
+**Files Modified**:
+- `apps/web/src/components/MessageComposer/MessageComposer.tsx` - Added commands and execution logic
+- `apps/web/src/components/CommandAutocomplete/CommandAutocomplete.module.css` - Fixed selected state contrast
+- `BACKLOG.md` - Added F032, incremented next ID to F033
+
+---
+
 ### 2026-01-17: F020 & F031 Critical Bug Fixes
 
 **What changed**: Fixed multiple runtime errors in the admin dashboard that prevented admins from accessing Users, Activity, and Reports sections.
