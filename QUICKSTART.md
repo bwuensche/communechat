@@ -16,6 +16,7 @@ docker-compose up -d              # Start PostgreSQL, Redis, LiveKit, MinIO
 bash tools/scripts/setup-minio.sh # Create S3 buckets
 pnpm install                      # Install dependencies
 pnpm db:migrate                   # Run migrations
+pnpm db:admin                     # Create admin user (admin/admin)
 
 # Verify it works
 pnpm test

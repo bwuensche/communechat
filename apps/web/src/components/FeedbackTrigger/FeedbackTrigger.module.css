@@ -1,0 +1,43 @@
+/* F031: Feedback Trigger Styles */
+/* Inline button style matching server header actions */
+
+.trigger {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  background-color: var(--color-bg-elevated);
+  color: var(--color-text-primary);
+  border: none;
+  border-radius: var(--radius-default);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-smooth);
+}
+
+.trigger:hover {
+  background-color: var(--color-bg-tertiary);
+}
+
+.trigger svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.label {
+  display: inline;
+}
+
+/* On small screens, hide the label and just show icon */
+@media (max-width: 768px) {
+  .trigger {
+    padding: var(--space-2);
+  }
+
+  .label {
+    display: none;
+  }
+}

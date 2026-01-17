@@ -397,13 +397,26 @@ Post-implementation code review identified and fixed several issues to ensure pr
 ## Deployment Notes
 
 1. Run migration: `pnpm db:migrate`
-2. Bootstrap first admin via SQL:
+2. Bootstrap first admin:
+
+   **Option A: Using script (recommended for local development):**
+   ```bash
+   pnpm tsx scripts/create-admin.ts
+   ```
+   Creates user "admin" with password "admin" (customize via env vars).
+
+   **Option B: Manual SQL (production):**
    ```sql
+   -- First, create a user account through normal registration
+   -- Then grant admin privileges:
    INSERT INTO global_admins (user_id, granted_by, reason)
    VALUES ('your-user-uuid', 'your-user-uuid', 'Initial bootstrap');
    ```
+
 3. First admin logs in and receives `isGlobalAdmin: true` in JWT
 4. Access `/admin` dashboard (hidden route)
+
+See [scripts/README.md](../../scripts/README.md) for script documentation.
 
 ## Performance Considerations
 

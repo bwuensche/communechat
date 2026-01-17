@@ -16,7 +16,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ## Feature ID Registry
 
-**Next Available Feature ID: F031**
+**Next Available Feature ID: F032**
 
 > **IMPORTANT**: Before creating a new feature:
 > 1. Use this number for your new feature
@@ -249,6 +249,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 | F020 | Global Admin System | ✅ Done | L | F005 |
 | F027 | Soundboard | ✅ Done | M | F005, F018 |
 | F028 | Visual Effects | ✅ Done | M | F005, F018 |
+| F031 | Bug Report & Feature Request | ✅ Done | M | F001, F009, F020 |
 
 ---
 
@@ -320,6 +321,26 @@ Prioritized work queue for Commune. Features are specified before implementation
 - [x] Attribution toast shows who triggered the effect
 
 **Technical Notes**: See [docs/features/f028-visual-effects.md](docs/features/f028-visual-effects.md). Custom particle system engine with per-effect physics. Effects: fireworks, hearts, thumbsUp, confetti, sparkles, spaghettiMonster. WebSocket events: effect:trigger, effect:triggered.
+
+---
+
+## F031: Bug Report & Feature Request System
+**Status**: ✅ Done | **Size**: M | **Dependencies**: F001, F009, F020
+
+**What**: User feedback system allowing submission of bug reports or feature requests from anywhere in the app. Includes type-specific fields, system info capture, and file attachments. Global admins manage submissions through Admin > Reports dashboard with status workflow.
+
+**Acceptance Criteria**:
+- [x] Floating trigger button in bottom-right corner opens feedback modal
+- [x] Toggle between Bug Report and Feature Request types
+- [x] Bug reports: title, description, severity, steps to reproduce, expected/actual behavior
+- [x] Feature requests: title, description, use case, priority suggestion
+- [x] System info auto-captured (browser, OS, screen size, URL)
+- [x] File attachments supported
+- [x] Admin dashboard with filterable table and statistics
+- [x] Status workflow: open → in_review → planned → in_progress → resolved/wont_fix
+- [x] Slide-over detail panel for viewing/editing reports
+
+**Technical Notes**: See [docs/features/f031-bug-report-feature-request.md](docs/features/f031-bug-report-feature-request.md). Database: feedback_reports and feedback_attachments tables. Service layer with Result<T> pattern. Frontend: FeedbackModal, FeedbackTrigger, Admin Reports page with ReportDetailSlideOver.
 
 ---
 

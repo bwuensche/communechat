@@ -12,6 +12,51 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-17: F031 Bug Report & Feature Request System
+
+**What changed**: Added a comprehensive user feedback system allowing users to submit bug reports or feature requests from anywhere in the app. Global admins can manage submissions through a new Admin > Reports dashboard.
+
+**User Features**:
+- Floating trigger button (bottom-right corner) opens feedback modal
+- Toggle between Bug Report and Feature Request types
+- Bug reports: title, description, severity (critical/high/medium/low), steps to reproduce, expected/actual behavior
+- Feature requests: title, description, use case, priority suggestion
+- System info auto-captured on submission (browser, OS, screen size, URL)
+- File attachments supported
+
+**Admin Features**:
+- New "Reports" section in Admin dashboard
+- Summary statistics: open bugs, pending features, resolved this week
+- Filterable table with type, status, severity filters and search
+- Status workflow: open → in_review → planned → in_progress → resolved/wont_fix
+- Slide-over detail panel for viewing/editing reports
+- Assign to admin, add notes, mark resolution
+- Delete with confirmation
+
+**Files Created**:
+- `packages/db/migrations/0011_add_feedback_reports.sql` - Database migration
+- `packages/types/src/feedback/index.ts` - TypeScript types and interfaces
+- `apps/gateway/src/services/feedback-service.ts` - CRUD service with Result pattern
+- `apps/gateway/src/routes/feedback-routes.ts` - User and admin API routes
+- `apps/web/src/stores/feedback.ts` - User feedback submission store
+- `apps/web/src/stores/adminFeedback.ts` - Admin feedback management store
+- `apps/web/src/components/FeedbackModal/` - Submission modal component
+- `apps/web/src/components/FeedbackTrigger/` - Floating trigger button
+- `apps/web/src/pages/Admin/Reports.tsx` - Admin reports dashboard
+- `apps/web/src/components/Admin/ReportDetailSlideOver/` - Detail view slide-over
+- `docs/features/f031-bug-report-feature-request.md` - Feature documentation
+
+**Files Modified**:
+- `packages/db/src/schema.ts` - Added Drizzle schema definitions
+- `packages/types/src/index.ts` - Export feedback types
+- `apps/gateway/src/index.ts` - Mount feedback routes
+- `apps/web/src/components/Admin/AdminLayout.tsx` - Added Reports nav item
+- `apps/web/src/App.tsx` - Added route and feedback components
+
+**Impact**: Users can now easily report bugs and request features. Platform admins have centralized feedback management with status tracking.
+
+---
+
 ### 2026-01-17: F030 Enhanced Slash Command Autocomplete
 
 **What changed**: Improved the slash command autocomplete with fuzzy search, recent commands history, and a command preview panel.

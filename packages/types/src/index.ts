@@ -9,3 +9,4 @@ export * from './admin';
 export * from './soundboard';
 export * from './effects';
 export * from './game';
+export * from './feedback';

@@ -26,6 +26,7 @@ import { pluginRoutes } from './routes/plugin-routes';
 import { pluginStorageRoutes } from './routes/plugin-storage-routes';
 import { pluginUIRoutes } from './routes/plugin-ui-routes';
 import { soundboardRoutes } from './routes/soundboard-routes';
+import { feedbackRoutes, adminFeedbackRoutes } from './routes/feedback-routes'; // F031: Bug Reports & Feature Requests
 import { internalRoutes } from './routes/internal-routes';
 import { cleanupDeletedServers } from './jobs/cleanup-deleted-servers';
 import { cleanupOldAuditLogs } from './services/audit-service';
@@ -141,6 +142,12 @@ app.route('/api/v1', pluginUIRoutes);
 
 // Soundboard routes (F027)
 app.route('/api/v1', soundboardRoutes);
+
+// Feedback routes (F031) - User routes for submitting reports
+app.route('/api/v1/feedback', feedbackRoutes);
+
+// Admin feedback routes (F031) - Admin management of reports
+app.route('/api/v1/admin/feedback', adminFeedbackRoutes);
 
 const port = process.env.PORT || 3000;
 

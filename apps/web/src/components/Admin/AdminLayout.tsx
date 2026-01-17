@@ -19,6 +19,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
     { label: 'Dashboard', path: '/admin', icon: '📊' },
     { label: 'Users', path: '/admin/users', icon: '👥' },
     { label: 'Servers', path: '/admin/servers', icon: '🏢' },
+    { label: 'Reports', path: '/admin/reports', icon: '📋' }, // F031
     { label: 'Activity', path: '/admin/activity', icon: '📝' },
     { label: 'Admins', path: '/admin/admins', icon: '🔐' },
   ];

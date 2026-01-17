@@ -53,6 +53,10 @@ import { AdminUsers } from './pages/Admin/Users';
 import { AdminServers } from './pages/Admin/Servers';
 import { AdminActivity } from './pages/Admin/Activity';
 import { AdminAdmins } from './pages/Admin/Admins';
+import { AdminReports } from './pages/Admin/Reports'; // F031
+// F031: Bug Report and Feature Request System
+import { FeedbackModal } from './components/FeedbackModal';
+import { FeedbackTrigger } from './components/FeedbackTrigger';
 import styles from './App.module.css';
 
 function ServerView() {
@@ -232,6 +236,7 @@ function ServerView() {
           >
             Settings
           </button>
+          <FeedbackTrigger />
         </div>
       </header>
 
@@ -589,7 +594,19 @@ export default function App() {
             </ProtectedRoute>
           }
         />
+        {/* F031: Reports Route */}
+        <Route
+          path="/admin/reports"
+          element={
+            <ProtectedRoute requireGlobalAdmin>
+              <AdminReports />
+            </ProtectedRoute>
+          }
+        />
       </Routes>
+
+      {/* F031: Feedback Modal - Available to authenticated users */}
+      {isAuthenticated && <FeedbackModal />}
     </div>
   );
 }

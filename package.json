@@ -19,7 +19,8 @@
     "db:generate": "pnpm --filter @commune/db generate",
     "db:migrate": "pnpm --filter @commune/db migrate",
     "db:push": "pnpm --filter @commune/db push",
-    "db:studio": "pnpm --filter @commune/db studio"
+    "db:studio": "pnpm --filter @commune/db studio",
+    "db:admin": "tsx scripts/create-admin.ts"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.2",

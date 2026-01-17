@@ -998,3 +998,100 @@ export const gamePlayerStats = pgTable(
 
 export type GamePlayerStatsRecord = typeof gamePlayerStats.$inferSelect;
 export type NewGamePlayerStats = typeof gamePlayerStats.$inferInsert;
+
+// =============================================================================
+// F031: Bug Report and Feature Request System
+// =============================================================================
+
+// Type for feedback report type
+export type FeedbackType = 'bug' | 'feature';
+
+// Type for feedback status workflow
+export type FeedbackStatus =
+  | 'open'
+  | 'in_review'
+  | 'planned'
+  | 'in_progress'
+  | 'resolved'
+  | 'wont_fix';
+
+// Type for bug severity
+export type BugSeverity = 'critical' | 'high' | 'medium' | 'low';
+
+// Type for system info JSONB
+export interface FeedbackSystemInfo {
+  userAgent?: string;
+  platform?: string;
+  screenWidth?: number;
+  screenHeight?: number;
+  currentUrl?: string;
+  timestamp?: string;
+}
+
+// Feedback reports table - stores bug reports and feature requests
+export const feedbackReports = pgTable(
+  'feedback_reports',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    reporterId: uuid('reporter_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    type: varchar('type', { length: 20 }).notNull().$type<FeedbackType>(),
+    status: varchar('status', { length: 20 }).notNull().default('open').$type<FeedbackStatus>(),
+    title: varchar('title', { length: 255 }).notNull(),
+    description: text('description').notNull(),
+    // Bug-specific fields
+    stepsToReproduce: text('steps_to_reproduce'),
+    expectedBehavior: text('expected_behavior'),
+    actualBehavior: text('actual_behavior'),
+    severity: varchar('severity', { length: 20 }).$type<BugSeverity>(),
+    // Feature-specific fields
+    useCase: text('use_case'),
+    prioritySuggestion: varchar('priority_suggestion', { length: 20 }).$type<BugSeverity>(),
+    // System context (captured automatically)
+    systemInfo: jsonb('system_info').$type<FeedbackSystemInfo>(),
+    // Admin workflow fields
+    assigneeId: uuid('assignee_id').references(() => users.id, { onDelete: 'set null' }),
+    adminNotes: text('admin_notes'),
+    resolution: text('resolution'),
+    // Timestamps
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+    resolvedAt: timestamp('resolved_at'),
+  },
+  (table) => ({
+    statusIdx: index('idx_feedback_reports_status').on(table.status, table.createdAt),
+    typeIdx: index('idx_feedback_reports_type').on(table.type, table.status),
+    reporterIdx: index('idx_feedback_reports_reporter').on(table.reporterId),
+    assigneeIdx: index('idx_feedback_reports_assignee').on(table.assigneeId),
+    createdIdx: index('idx_feedback_reports_created').on(table.createdAt),
+  })
+);
+
+export type FeedbackReportRecord = typeof feedbackReports.$inferSelect;
+export type NewFeedbackReport = typeof feedbackReports.$inferInsert;
+
+// Feedback attachments table - file attachments for reports
+export const feedbackAttachments = pgTable(
+  'feedback_attachments',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    reportId: uuid('report_id')
+      .notNull()
+      .references(() => feedbackReports.id, { onDelete: 'cascade' }),
+    uploaderId: uuid('uploader_id')
+      .notNull()
+      .references(() => users.id),
+    filename: varchar('filename', { length: 255 }).notNull(),
+    size: bigint('size', { mode: 'number' }).notNull(),
+    contentType: varchar('content_type', { length: 100 }).notNull(),
+    s3Key: varchar('s3_key', { length: 255 }).notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    reportIdx: index('idx_feedback_attachments_report').on(table.reportId),
+  })
+);
+
+export type FeedbackAttachmentRecord = typeof feedbackAttachments.$inferSelect;
+export type NewFeedbackAttachment = typeof feedbackAttachments.$inferInsert;
