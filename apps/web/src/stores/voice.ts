@@ -140,7 +140,7 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
+          'X-Auth-Token': token,
         },
       });
 
@@ -226,7 +226,7 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
+            'X-Auth-Token': token,
           },
         });
       }
@@ -336,7 +336,7 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
+          'X-Auth-Token': token,
         },
         body: JSON.stringify({ quality }),
       });
@@ -372,7 +372,7 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
+            'X-Auth-Token': token,
           },
         });
       }

@@ -162,7 +162,7 @@ interface MessagesState {
 function getAuthHeaders(): HeadersInit {
   const token = localStorage.getItem('accessToken');
   return token
-    ? { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
+    ? { 'X-Auth-Token': token, 'Content-Type': 'application/json' }
     : { 'Content-Type': 'application/json' };
 }
 
@@ -331,7 +331,7 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
       const response = await fetch(`${API_BASE}/channels/${channelId}/files`, {
         method: 'POST',
         headers: {
-          Authorization: `Bearer ${localStorage.getItem('accessToken')}`,
+          'X-Auth-Token': localStorage.getItem('accessToken') || '',
         },
         body: formData,
       });

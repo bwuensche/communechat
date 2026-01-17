@@ -101,7 +101,7 @@ describe('auth store', () => {
 
       // Verify user data was fetched
       expect(mockFetch).toHaveBeenCalledWith('/api/v1/users/@me', {
-        headers: { Authorization: 'Bearer new-access-token' },
+        headers: { 'X-Auth-Token': 'new-access-token' },
       });
 
       // Verify state was updated correctly

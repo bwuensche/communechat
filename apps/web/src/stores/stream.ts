@@ -111,7 +111,7 @@ export const useStreamStore = create<StreamState>((set, get) => ({
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
+          'X-Auth-Token': token,
         },
         body: JSON.stringify({ title, quality }),
       });
@@ -157,7 +157,7 @@ export const useStreamStore = create<StreamState>((set, get) => ({
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
+            'X-Auth-Token': token,
           },
         });
       }
@@ -189,7 +189,7 @@ export const useStreamStore = create<StreamState>((set, get) => ({
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
+          'X-Auth-Token': token,
         },
       });
 
@@ -234,7 +234,7 @@ export const useStreamStore = create<StreamState>((set, get) => ({
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
+            'X-Auth-Token': token,
           },
         });
       }
@@ -270,7 +270,7 @@ export const useStreamStore = create<StreamState>((set, get) => ({
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
+          'X-Auth-Token': token,
         },
         body: JSON.stringify({ content }),
       });

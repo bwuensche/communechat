@@ -15,8 +15,17 @@ import { redis } from '../lib/redis';
  * 4. Fallback: Query database to verify admin status (in case JWT is stale)
  */
 export async function globalAdminMiddleware(c: Context, next: Next) {
-  const authHeader = c.req.header('Authorization');
-  const token = authHeader?.replace('Bearer ', '');
+  // Try X-Auth-Token first (used when basic-auth strips Authorization header)
+  const authToken = c.req.header('X-Auth-Token');
+  let token: string | undefined;
+
+  if (authToken) {
+    token = authToken;
+  } else {
+    // Fallback to Authorization header for backwards compatibility
+    const authHeader = c.req.header('Authorization');
+    token = authHeader?.replace('Bearer ', '');
+  }
 
   if (!token) {
     return c.json(

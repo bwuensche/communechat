@@ -259,8 +259,27 @@ describe('globalAdminMiddleware', () => {
   });
 
   describe('token format handling', () => {
-    it('should strip Bearer prefix from token', async () => {
-      (mockContext.req as any).header.mockReturnValue('Bearer my-token-123');
+    it('should use X-Auth-Token header directly without Bearer prefix', async () => {
+      (mockContext.req as any).header = vi.fn((name) => {
+        if (name === 'X-Auth-Token') return 'my-token-123';
+        return undefined;
+      });
+      vi.mocked(jwtLib.verifyToken).mockResolvedValueOnce({
+        ok: true,
+        value: { userId: 'admin-id', isGlobalAdmin: true },
+      } as any);
+      vi.mocked(permissionsLib.isGlobalAdmin).mockResolvedValueOnce(true);
+
+      await globalAdminMiddleware(mockContext as Context, mockNext);
+
+      expect(jwtLib.verifyToken).toHaveBeenCalledWith('my-token-123');
+    });
+
+    it('should fallback to Authorization header and strip Bearer prefix', async () => {
+      (mockContext.req as any).header = vi.fn((name) => {
+        if (name === 'Authorization') return 'Bearer my-token-123';
+        return undefined;
+      });
       vi.mocked(jwtLib.verifyToken).mockResolvedValueOnce({
         ok: true,
         value: { userId: 'admin-id', isGlobalAdmin: true },
@@ -273,7 +292,10 @@ describe('globalAdminMiddleware', () => {
     });
 
     it('should handle malformed Authorization header', async () => {
-      (mockContext.req as any).header.mockReturnValue('NotBearer token');
+      (mockContext.req as any).header = vi.fn((name) => {
+        if (name === 'Authorization') return 'NotBearer token';
+        return undefined;
+      });
       vi.mocked(jwtLib.verifyToken).mockResolvedValueOnce({ ok: false } as any);
 
       await globalAdminMiddleware(mockContext as Context, mockNext);

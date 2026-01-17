@@ -87,7 +87,7 @@ interface ChannelState {
 
 function getAuthHeaders(): HeadersInit {
   const token = localStorage.getItem('accessToken');
-  return token ? { Authorization: `Bearer ${token}` } : {};
+  return token ? { 'X-Auth-Token': token } : {};
 }
 
 export const useChannelStore = create<ChannelState>((set, get) => ({

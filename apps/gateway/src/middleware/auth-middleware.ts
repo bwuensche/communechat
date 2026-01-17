@@ -12,15 +12,21 @@ declare module 'hono' {
 }
 
 export async function authMiddleware(c: Context, next: Next) {
-  // Try to get token from Authorization header first (backward compatible)
-  const authHeader = c.req.header('Authorization');
+  // Try to get token from X-Auth-Token header first (used when basic-auth strips Authorization header)
+  const authToken = c.req.header('X-Auth-Token');
   let token: string | undefined;
 
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    token = authHeader.slice(7); // Remove 'Bearer ' prefix
+  if (authToken) {
+    token = authToken;
   } else {
-    // Fallback to cookie
-    token = getCookie(c, ACCESS_TOKEN_COOKIE);
+    // Fallback to Authorization header for backwards compatibility
+    const authHeader = c.req.header('Authorization');
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      token = authHeader.slice(7); // Remove 'Bearer ' prefix
+    } else {
+      // Fallback to cookie
+      token = getCookie(c, ACCESS_TOKEN_COOKIE);
+    }
   }
 
   if (!token) {

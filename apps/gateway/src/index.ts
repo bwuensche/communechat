@@ -51,7 +51,7 @@ app.use('*', cors({
   },
   credentials: true,
   allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-  allowHeaders: ['Content-Type', 'Authorization', 'X-Refresh-Token'],
+  allowHeaders: ['Content-Type', 'Authorization', 'X-Auth-Token', 'X-Refresh-Token'],
   exposeHeaders: ['Content-Length', 'X-Request-Id'],
   maxAge: 86400, // 24 hours
 }));

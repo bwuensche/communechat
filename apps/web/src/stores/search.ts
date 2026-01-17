@@ -67,7 +67,7 @@ interface SearchState {
 function getAuthHeaders(): HeadersInit {
   const token = localStorage.getItem('accessToken');
   return token
-    ? { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
+    ? { 'X-Auth-Token': token, 'Content-Type': 'application/json' }
     : { 'Content-Type': 'application/json' };
 }
 

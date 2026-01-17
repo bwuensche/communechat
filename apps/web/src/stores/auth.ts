@@ -185,7 +185,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         await fetch(`${API_BASE}/auth/logout`, {
           method: 'POST',
           headers: {
-            Authorization: `Bearer ${accessToken}`,
+            'X-Auth-Token': accessToken,
             'X-Refresh-Token': refreshToken || '',
           },
         });
@@ -252,7 +252,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       // F020: Fetch updated user data to get latest admin status
       try {
         const userResponse = await fetch(`${API_BASE}/users/@me`, {
-          headers: { Authorization: `Bearer ${data.tokens.accessToken}` },
+          headers: { 'X-Auth-Token': data.tokens.accessToken },
         });
 
         if (userResponse.ok) {

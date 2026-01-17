@@ -74,7 +74,7 @@ export const usePresenceStore = create<PresenceState>((set, get) => ({
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
+          'X-Auth-Token': token,
         },
         body: JSON.stringify({ status }),
       });
@@ -106,7 +106,7 @@ export const usePresenceStore = create<PresenceState>((set, get) => ({
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
+          'X-Auth-Token': token,
         },
         body: JSON.stringify({ customStatus: text }),
       });
@@ -142,7 +142,7 @@ export const usePresenceStore = create<PresenceState>((set, get) => ({
 
       const response = await fetch('/api/v1/users/@me/presence', {
         headers: {
-          Authorization: `Bearer ${token}`,
+          'X-Auth-Token': token,
         },
       });
 
@@ -169,7 +169,7 @@ export const usePresenceStore = create<PresenceState>((set, get) => ({
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
+          'X-Auth-Token': token,
         },
         body: JSON.stringify({ userIds }),
       });

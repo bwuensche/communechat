@@ -99,7 +99,7 @@ export const useAuditStore = create<AuditState>((set, get) => ({
 
       const response = await fetch(url, {
         headers: {
-          Authorization: `Bearer ${localStorage.getItem('access_token')}`,
+          'X-Auth-Token': localStorage.getItem('accessToken') || '',
         },
       });
 
@@ -177,7 +177,7 @@ export const useAuditStore = create<AuditState>((set, get) => ({
 
       const response = await fetch(url, {
         headers: {
-          Authorization: `Bearer ${localStorage.getItem('access_token')}`,
+          'X-Auth-Token': localStorage.getItem('accessToken') || '',
         },
       });
 

@@ -48,7 +48,7 @@ interface ServerState {
 
 function getAuthHeaders(): HeadersInit {
   const token = localStorage.getItem('accessToken');
-  return token ? { Authorization: `Bearer ${token}` } : {};
+  return token ? { 'X-Auth-Token': token } : {};
 }
 
 export const useServerStore = create<ServerState>((set, get) => ({
