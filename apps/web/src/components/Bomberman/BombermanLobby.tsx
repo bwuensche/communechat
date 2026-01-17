@@ -188,7 +188,7 @@ function PlayerCard({ player, isLocal, isHost }: PlayerCardProps) {
   return (
     <div
       className={`${styles.playerCard} ${isLocal ? styles.localPlayer : ''}`}
-      style={{ '--player-color': player.color } as React.CSSProperties}
+      style={{ '--_player-color': player.color } as React.CSSProperties}
     >
       <div className={styles.playerAvatar}>
         {player.avatarUrl ? (

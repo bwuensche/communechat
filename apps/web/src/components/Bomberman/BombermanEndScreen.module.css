@@ -99,7 +99,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: var(--color-bg-secondary);
+  background-color: var(--color-bg-elevated);
   font-family: var(--font-display);
   font-size: 32px;
   font-weight: 600;

@@ -139,11 +139,11 @@ function EffectPreview({ type }: { type: VisualEffectType }) {
   return (
     <div className={`${styles.preview} ${previewClass || ''}`}>
       {/* CSS animations handle the preview effects */}
-      <span className={styles.particle} style={{ '--delay': '0s' } as React.CSSProperties} />
-      <span className={styles.particle} style={{ '--delay': '0.1s' } as React.CSSProperties} />
-      <span className={styles.particle} style={{ '--delay': '0.2s' } as React.CSSProperties} />
-      <span className={styles.particle} style={{ '--delay': '0.3s' } as React.CSSProperties} />
-      <span className={styles.particle} style={{ '--delay': '0.4s' } as React.CSSProperties} />
+      <span className={styles.particle} style={{ '--_delay': '0s' } as React.CSSProperties} />
+      <span className={styles.particle} style={{ '--_delay': '0.1s' } as React.CSSProperties} />
+      <span className={styles.particle} style={{ '--_delay': '0.2s' } as React.CSSProperties} />
+      <span className={styles.particle} style={{ '--_delay': '0.3s' } as React.CSSProperties} />
+      <span className={styles.particle} style={{ '--_delay': '0.4s' } as React.CSSProperties} />
     </div>
   );
 }

@@ -139,7 +139,7 @@
   height: 6px;
   border-radius: 50%;
   opacity: 0;
-  animation-delay: var(--delay);
+  animation-delay: var(--_delay);
 }
 
 /* Fireworks preview - sparks shooting outward */
@@ -159,11 +159,11 @@
 @keyframes sparkOut {
   0% {
     opacity: 1;
-    transform: translate(-50%, -50%) rotate(var(--angle)) translateY(0);
+    transform: translate(-50%, -50%) rotate(var(--_angle)) translateY(0);
   }
   100% {
     opacity: 0;
-    transform: translate(-50%, -50%) rotate(var(--angle)) translateY(-30px);
+    transform: translate(-50%, -50%) rotate(var(--_angle)) translateY(-30px);
   }
 }
 
@@ -275,11 +275,11 @@
 @keyframes noodleWobble {
   0%, 100% {
     opacity: 1;
-    transform: translateX(var(--translate-x, 0)) rotate(-15deg);
+    transform: translateX(var(--_translate-x, 0)) rotate(-15deg);
   }
   50% {
     opacity: 1;
-    transform: translateX(var(--translate-x, 0)) rotate(15deg);
+    transform: translateX(var(--_translate-x, 0)) rotate(15deg);
   }
 }
 
