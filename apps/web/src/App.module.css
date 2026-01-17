@@ -7,7 +7,8 @@
 
 .layout {
   display: flex;
-  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
 }
 
 /* Empty state */
@@ -41,6 +42,8 @@
   flex: 1;
   display: flex;
   flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .serverHeader {
@@ -98,6 +101,8 @@
 .serverContent {
   flex: 1;
   display: flex;
+  min-height: 0;
+  overflow: hidden;
 }
 
 /* Channel sidebar */
