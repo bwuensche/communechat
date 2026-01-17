@@ -12,6 +12,44 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-17: F033 Settlers of Mars
+
+**What changed**: Added a turn-based multiplayer strategy game inspired by Settlers of Catan, themed for Mars colonization. Supports 3-6 players.
+
+**Game Features**:
+- Mars-themed resources: Water, Energy, Minerals, Oxygen, Carbon
+- Hexagonal board with Ice Caps, Solar Fields, Mineral Deposits, Oxygen Farms, Methane Vents
+- Build outposts (settlements), domes (cities), and tubes (roads)
+- Dust Storm (robber equivalent) blocks production and allows stealing
+- Terraforming track with VP rewards for contributions
+- Technology cards for special abilities
+- Player-to-player and bank trading
+
+**Technical Details**:
+- New dedicated Hono service on port 3006 (`services/settlers/`)
+- Turn-based state machine for game phases
+- Axial hex coordinate system for board math
+- SVG-based interactive hex grid renderer
+- Redis pub/sub for real-time state synchronization
+- Zustand store for frontend state management
+- `/settlers` plugin command to start games
+
+**Files Created**:
+- `packages/types/src/settlers/index.ts` - All game types
+- `services/settlers/` - Complete backend service (15+ files)
+- `apps/web/src/stores/settlers.ts` - Zustand store
+- `apps/web/src/components/Settlers/` - All UI components (20+ files)
+- `apps/gateway/src/ws/settlers-handlers.ts` - WebSocket handlers
+- `public/plugins/settlers/bundle.js` - Plugin command
+- `docs/features/f033-settlers-of-mars.md` - Feature documentation
+
+**Files Modified**:
+- `apps/gateway/src/ws/websocket-handler.ts` - Added settlers event routing
+- `docker-compose.yml` - Added settlers service entry
+- `BACKLOG.md` - Added F033, incremented next ID to F034
+
+---
+
 ### 2026-01-17: F032 Slash Commands Pack
 
 **What changed**: Added 7 fun and useful client-side slash commands that execute instantly without server round-trips.

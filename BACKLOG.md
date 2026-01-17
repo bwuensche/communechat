@@ -16,7 +16,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ## Feature ID Registry
 
-**Next Available Feature ID: F033**
+**Next Available Feature ID: F034**
 
 > **IMPORTANT**: Before creating a new feature:
 > 1. Use this number for your new feature
@@ -251,6 +251,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 | F028 | Visual Effects | ✅ Done | M | F005, F018 |
 | F031 | Bug Report & Feature Request | ✅ Done | M | F001, F009, F020 |
 | F032 | Slash Commands Pack | ✅ Done | S | F004, F021f |
+| F033 | Settlers of Mars | ✅ Done | XL | F021 |
 
 ---
 
@@ -363,6 +364,29 @@ Prioritized work queue for Commune. Features are specified before implementation
 - [x] Commands execute instantly (client-side)
 
 **Technical Notes**: See [docs/features/f032-slash-commands.md](docs/features/f032-slash-commands.md). Utility functions in `apps/web/src/lib/slash-commands.ts`. Commands added to BUILTIN_COMMANDS array in MessageComposer. Unit tests with 30+ test cases covering dice parsing, edge cases, and formatting.
+
+---
+
+## F033: Settlers of Mars
+**Status**: ✅ Done | **Size**: XL | **Dependencies**: F021 (Plugin System)
+
+**What**: Turn-based multiplayer strategy game inspired by Settlers of Catan, themed for Mars colonization. Supports 3-6 players competing to colonize Mars by collecting resources, building structures, and terraforming the planet.
+
+**Acceptance Criteria**:
+- [x] `/settlers` command starts a new game lobby
+- [x] 3-6 players can join a game session
+- [x] Host can start game when all players ready
+- [x] Hexagonal board renders with Mars-themed terrain
+- [x] Players roll dice and collect resources (Water, Energy, Minerals, Oxygen, Carbon)
+- [x] Players can build outposts, domes, and tubes
+- [x] Dust Storm (robber equivalent) blocks hex production
+- [x] Players can trade with each other and the bank
+- [x] Terraforming track provides VP bonuses
+- [x] Technology cards provide special abilities
+- [x] Game ends when player reaches 10 VP (3-4 players) or 12 VP (5-6 players)
+- [x] Victory modal shows final standings
+
+**Technical Notes**: See [docs/features/f033-settlers-of-mars.md](docs/features/f033-settlers-of-mars.md). Dedicated Hono service on port 3006. Uses axial hex coordinate system for board. Turn-based state machine for game phases. Redis pub/sub for real-time state sync. SVG-based hex grid renderer.
 
 ---
 

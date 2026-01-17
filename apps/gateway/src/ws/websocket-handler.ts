@@ -116,6 +116,43 @@ import {
   type GameStopMovePayload,
   type GameBombPayload,
 } from './game-handlers';
+import {
+  handleSettlersCreate,
+  handleSettlersJoin,
+  handleSettlersLeave,
+  handleSettlersReady,
+  handleSettlersStart,
+  handleSettlersRollDice,
+  handleSettlersBuild,
+  handleSettlersMoveDustStorm,
+  handleSettlersDiscard,
+  handleSettlersTradePropose,
+  handleSettlersTradeRespond,
+  handleSettlersTradeComplete,
+  handleSettlersTradeCancel,
+  handleSettlersBankTrade,
+  handleSettlersBuyTechCard,
+  handleSettlersPlayTechCard,
+  handleSettlersEndTurn,
+  handleSettlersDisconnect,
+  type SettlersCreatePayload,
+  type SettlersJoinPayload,
+  type SettlersLeavePayload,
+  type SettlersReadyPayload,
+  type SettlersStartPayload,
+  type SettlersRollDicePayload,
+  type SettlersBuildPayload,
+  type SettlersMoveDustStormPayload,
+  type SettlersDiscardPayload,
+  type SettlersTradeProposePayload,
+  type SettlersTradeRespondPayload,
+  type SettlersTradeCompletePayload,
+  type SettlersTradeCancelPayload,
+  type SettlersBankTradePayload,
+  type SettlersBuyTechCardPayload,
+  type SettlersPlayTechCardPayload,
+  type SettlersEndTurnPayload,
+} from './settlers-handlers';
 import { validateWSMessage } from './ws-validation';
 
 // Maximum message size to prevent memory exhaustion
@@ -456,6 +493,92 @@ export const websocketHandler = {
           ws.send(JSON.stringify(response));
           break;
 
+        // Settlers events (Settlers of Mars)
+        case 'settlers:create':
+          response = await handleSettlersCreate(userId, data as SettlersCreatePayload);
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'settlers:join':
+          response = await handleSettlersJoin(userId, data as SettlersJoinPayload);
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'settlers:leave':
+          response = await handleSettlersLeave(userId, data as SettlersLeavePayload);
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'settlers:ready':
+          response = await handleSettlersReady(userId, data as SettlersReadyPayload);
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'settlers:start':
+          response = await handleSettlersStart(userId, data as SettlersStartPayload);
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'settlers:roll_dice':
+          response = await handleSettlersRollDice(userId, data as SettlersRollDicePayload);
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'settlers:build':
+          response = await handleSettlersBuild(userId, data as SettlersBuildPayload);
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'settlers:move_dust_storm':
+          response = await handleSettlersMoveDustStorm(userId, data as SettlersMoveDustStormPayload);
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'settlers:discard':
+          response = await handleSettlersDiscard(userId, data as SettlersDiscardPayload);
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'settlers:trade_propose':
+          response = await handleSettlersTradePropose(userId, data as SettlersTradeProposePayload);
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'settlers:trade_respond':
+          response = await handleSettlersTradeRespond(userId, data as SettlersTradeRespondPayload);
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'settlers:trade_complete':
+          response = await handleSettlersTradeComplete(userId, data as SettlersTradeCompletePayload);
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'settlers:trade_cancel':
+          response = await handleSettlersTradeCancel(userId, data as SettlersTradeCancelPayload);
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'settlers:bank_trade':
+          response = await handleSettlersBankTrade(userId, data as SettlersBankTradePayload);
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'settlers:buy_tech_card':
+          response = await handleSettlersBuyTechCard(userId, data as SettlersBuyTechCardPayload);
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'settlers:play_tech_card':
+          response = await handleSettlersPlayTechCard(userId, data as SettlersPlayTechCardPayload);
+          ws.send(JSON.stringify(response));
+          break;
+
+        case 'settlers:end_turn':
+          response = await handleSettlersEndTurn(userId, data as SettlersEndTurnPayload);
+          ws.send(JSON.stringify(response));
+          break;
+
         // Note: default case should never be reached due to Zod validation
         // but TypeScript needs it for exhaustiveness
         default: {
@@ -503,6 +626,9 @@ export const websocketHandler = {
 
       // Leave any active games (F029)
       await handleGameDisconnect(userId);
+
+      // Leave any active Settlers games
+      await handleSettlersDisconnect(userId);
 
       // Set user as offline (F008)
       await handlePresenceOffline(userId);
