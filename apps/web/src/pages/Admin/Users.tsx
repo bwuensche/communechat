@@ -10,6 +10,7 @@ import { UserHoverCard } from '../../components/UserHoverCard';
 import { SkeletonTableRows } from '../../components/Skeleton';
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts';
 import { KeyboardShortcutsModal } from '../../components/KeyboardShortcutsModal';
+import { hashPassword } from '../../lib/crypto';
 import styles from '../../components/Admin/Admin.module.css';
 
 interface ModalState {
@@ -38,6 +39,7 @@ export function AdminUsers() {
     forcePasswordReset,
     grantAdmin,
     revokeAdmin,
+    createUser,
   } = useAdminStore();
 
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -45,9 +47,31 @@ export function AdminUsers() {
   const [modal, setModal] = useState<ModalState>({ type: null });
   const [suspendReason, setSuspendReason] = useState('');
 
+  // Create user form state
+  const [newUserEmail, setNewUserEmail] = useState('');
+  const [newUserUsername, setNewUserUsername] = useState('');
+  const [newUserPassword, setNewUserPassword] = useState('');
+  const [newUserGrantAdmin, setNewUserGrantAdmin] = useState(false);
+  const [createUserError, setCreateUserError] = useState('');
+  const [isCreatingUser, setIsCreatingUser] = useState(false);
+
   const modalRef = useRef<HTMLDivElement>(null);
   const reasonInputRef = useRef<HTMLTextAreaElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+
+  const closeModal = useCallback(() => {
+    setModal({ type: null });
+    setSuspendReason('');
+  }, []);
+
+  const closeCreateModal = useCallback(() => {
+    setShowCreateModal(false);
+    setNewUserEmail('');
+    setNewUserUsername('');
+    setNewUserPassword('');
+    setNewUserGrantAdmin(false);
+    setCreateUserError('');
+  }, []);
 
   useEffect(() => {
     searchUsers(userSearchQuery, userFilters, 0);
@@ -62,16 +86,20 @@ export function AdminUsers() {
     }
   }, [modal.type]);
 
-  // Handle escape key to close modal
+  // Handle escape key to close modals
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && modal.type) {
-        closeModal();
+      if (e.key === 'Escape') {
+        if (showCreateModal) {
+          closeCreateModal();
+        } else if (modal.type) {
+          closeModal();
+        }
       }
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [modal.type]);
+  }, [modal.type, showCreateModal, closeCreateModal, closeModal]);
 
   // Keyboard shortcuts - memoize to prevent infinite re-renders
   const keyboardShortcuts = useMemo(
@@ -101,11 +129,6 @@ export function AdminUsers() {
   useKeyboardShortcuts({
     shortcuts: keyboardShortcuts,
   });
-
-  const closeModal = useCallback(() => {
-    setModal({ type: null });
-    setSuspendReason('');
-  }, []);
 
   const handleSearch = (query: string) => {
     setUserSearchQuery(query);
@@ -202,6 +225,37 @@ export function AdminUsers() {
       setModal({ type: 'error', message: 'Failed to revoke admin privileges. Please try again.' });
     } finally {
       setActionLoading(false);
+    }
+  };
+
+  const handleCreateUser = async () => {
+    // Validate inputs
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(newUserEmail)) {
+      setCreateUserError('Please enter a valid email address.');
+      return;
+    }
+    if (newUserUsername.length < 3 || newUserUsername.length > 32) {
+      setCreateUserError('Username must be between 3 and 32 characters.');
+      return;
+    }
+    if (newUserPassword.length < 8) {
+      setCreateUserError('Password must be at least 8 characters.');
+      return;
+    }
+
+    setIsCreatingUser(true);
+    setCreateUserError('');
+    try {
+      // Hash password client-side before sending (SHA-256)
+      const passwordHash = await hashPassword(newUserPassword);
+      await createUser(newUserEmail, newUserUsername, passwordHash, newUserGrantAdmin);
+      closeCreateModal();
+      setModal({ type: 'success', message: `User ${newUserUsername} has been created successfully.` });
+    } catch (error) {
+      setCreateUserError(error instanceof Error ? error.message : 'Failed to create user. Please try again.');
+    } finally {
+      setIsCreatingUser(false);
     }
   };
 
@@ -585,8 +639,125 @@ export function AdminUsers() {
           </nav>
         )}
 
-        {/* Modal */}
+        {/* Action Modal */}
         {renderModal()}
+
+        {/* Create User Modal */}
+        {showCreateModal && (
+          <div
+            className={styles.modalOverlay}
+            onClick={closeCreateModal}
+            role="presentation"
+          >
+            <div
+              className={styles.modal}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="create-user-title"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h2 id="create-user-title" className={styles.modalTitle}>
+                Create New User
+              </h2>
+              <p className={styles.modalDescription}>
+                Create a new user account. They will receive login credentials.
+              </p>
+
+              {createUserError && (
+                <div className={styles.error} role="alert" style={{ marginBottom: 'var(--space-4)' }}>
+                  {createUserError}
+                </div>
+              )}
+
+              <div className={styles.formGroup}>
+                <label htmlFor="new-user-email" className={styles.formLabel}>
+                  Email <span aria-hidden="true">*</span>
+                </label>
+                <input
+                  id="new-user-email"
+                  type="email"
+                  className={styles.formInput}
+                  value={newUserEmail}
+                  onChange={(e) => setNewUserEmail(e.target.value)}
+                  placeholder="user@example.com"
+                  required
+                  aria-required="true"
+                  autoFocus
+                />
+              </div>
+
+              <div className={styles.formGroup}>
+                <label htmlFor="new-user-username" className={styles.formLabel}>
+                  Username <span aria-hidden="true">*</span>
+                </label>
+                <input
+                  id="new-user-username"
+                  type="text"
+                  className={styles.formInput}
+                  value={newUserUsername}
+                  onChange={(e) => setNewUserUsername(e.target.value)}
+                  placeholder="username"
+                  minLength={3}
+                  maxLength={32}
+                  required
+                  aria-required="true"
+                />
+                <small style={{ color: 'var(--color-text-muted)', fontSize: 'var(--text-xs)' }}>
+                  3-32 characters
+                </small>
+              </div>
+
+              <div className={styles.formGroup}>
+                <label htmlFor="new-user-password" className={styles.formLabel}>
+                  Password <span aria-hidden="true">*</span>
+                </label>
+                <input
+                  id="new-user-password"
+                  type="password"
+                  className={styles.formInput}
+                  value={newUserPassword}
+                  onChange={(e) => setNewUserPassword(e.target.value)}
+                  placeholder="••••••••"
+                  minLength={8}
+                  required
+                  aria-required="true"
+                />
+                <small style={{ color: 'var(--color-text-muted)', fontSize: 'var(--text-xs)' }}>
+                  Minimum 8 characters
+                </small>
+              </div>
+
+              <div className={styles.formGroup}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={newUserGrantAdmin}
+                    onChange={(e) => setNewUserGrantAdmin(e.target.checked)}
+                  />
+                  <span>Grant global admin privileges</span>
+                </label>
+              </div>
+
+              <div className={styles.modalActions}>
+                <button
+                  className={`${styles.button} ${styles.secondary}`}
+                  onClick={closeCreateModal}
+                  disabled={isCreatingUser}
+                >
+                  Cancel
+                </button>
+                <button
+                  className={`${styles.button} ${styles.primary}`}
+                  onClick={handleCreateUser}
+                  disabled={isCreatingUser || !newUserEmail || !newUserUsername || !newUserPassword}
+                  aria-busy={isCreatingUser}
+                >
+                  {isCreatingUser ? 'Creating...' : 'Create User'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Keyboard Shortcuts Modal */}
         <KeyboardShortcutsModal />
