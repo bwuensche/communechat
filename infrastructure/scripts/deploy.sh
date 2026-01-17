@@ -20,8 +20,16 @@ set -euo pipefail
 
 # Configuration
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-INFRA_DIR="$(dirname "$SCRIPT_DIR")"
-DOCKER_DIR="$INFRA_DIR/docker"
+# Docker directory is sibling to scripts/, or same level if script is at root
+if [[ -d "$SCRIPT_DIR/../docker" ]]; then
+    DOCKER_DIR="$(cd "$SCRIPT_DIR/../docker" && pwd)"
+elif [[ -d "$SCRIPT_DIR/docker" ]]; then
+    DOCKER_DIR="$(cd "$SCRIPT_DIR/docker" && pwd)"
+else
+    echo "Error: Cannot find docker directory"
+    echo "Expected at: $SCRIPT_DIR/../docker or $SCRIPT_DIR/docker"
+    exit 1
+fi
 COMPOSE_FILE="$DOCKER_DIR/docker-compose.prod.yml"
 ENV_FILE="$DOCKER_DIR/.env.prod"
 
@@ -66,6 +74,46 @@ check_prerequisites() {
     log_info "Prerequisites OK"
 }
 
+load_images() {
+    log_info "Loading Docker images from tarballs..."
+
+    IMAGES_DIR="/opt/commune/images"
+
+    if [[ ! -d "$IMAGES_DIR" ]]; then
+        log_error "Images directory not found: $IMAGES_DIR"
+        log_info "Run build-push.sh locally first to build and transfer images"
+        exit 1
+    fi
+
+    # Load current tag
+    if [[ -f "$IMAGES_DIR/CURRENT_TAG" ]]; then
+        IMAGE_TAG=$(cat "$IMAGES_DIR/CURRENT_TAG")
+        log_info "Using image tag: $IMAGE_TAG"
+        export IMAGE_TAG
+    else
+        log_warn "CURRENT_TAG file not found, using 'latest'"
+        export IMAGE_TAG="latest"
+    fi
+
+    # Load each tarball
+    local loaded=0
+    for tarball in "$IMAGES_DIR"/*.tar.gz; do
+        if [[ -f "$tarball" ]]; then
+            log_info "Loading $(basename "$tarball")..."
+            gunzip -c "$tarball" | docker load
+            ((loaded++))
+        fi
+    done
+
+    if [[ $loaded -eq 0 ]]; then
+        log_error "No image tarballs found in $IMAGES_DIR"
+        log_info "Run build-push.sh locally first"
+        exit 1
+    fi
+
+    log_info "Loaded $loaded images"
+}
+
 pull_images() {
     log_info "Pulling latest images..."
     docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" pull
@@ -73,7 +121,7 @@ pull_images() {
 
 build_images() {
     log_info "Building application images..."
-    docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" build
+    docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" --profile migrate build
 }
 
 run_migrations() {
@@ -81,11 +129,11 @@ run_migrations() {
 
     # Wait for database to be ready
     log_info "Waiting for database..."
-    docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" up -d postgres
+    docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" up -d postgres redis
     sleep 5
 
-    # Run migrations via gateway container
-    docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" run --rm gateway bun run db:migrate
+    # Run migrations via dedicated migrate service
+    docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" --profile migrate run --rm migrate
 
     log_info "Migrations complete"
 }
@@ -172,7 +220,18 @@ show_endpoints() {
 
 full_deploy() {
     check_prerequisites
-    pull_images
+    load_images
+    run_migrations
+    setup_minio
+    deploy_stack
+    health_check
+    cleanup
+    show_endpoints
+}
+
+full_deploy_build() {
+    log_info "Using legacy build mode (building images on server)..."
+    check_prerequisites
     build_images
     run_migrations
     setup_minio
@@ -187,6 +246,9 @@ full_deploy() {
 # =============================================================================
 
 case "${1:-}" in
+    --build)
+        full_deploy_build
+        ;;
     --pull-only)
         check_prerequisites
         pull_images
@@ -213,7 +275,8 @@ case "${1:-}" in
         echo "Usage: $0 [OPTION]"
         echo ""
         echo "Options:"
-        echo "  (none)       Full deployment"
+        echo "  (none)       Full deployment (loads pre-built images from tarballs)"
+        echo "  --build      Legacy mode: build images on server from source"
         echo "  --pull-only  Only pull images"
         echo "  --migrate    Only run database migrations"
         echo "  --restart    Restart all services"

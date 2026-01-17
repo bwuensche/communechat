@@ -85,6 +85,9 @@ infrastructure/docker/traefik/certs/
 *.key
 *.crt
 
+# Docker image tarballs (built locally, transferred to server)
+infrastructure/docker/images/
+
 # SSH keys (should never be in repo)
 id_rsa*
 id_ed25519*

@@ -1,41 +1,46 @@
 # Chat Service Dockerfile
 # Build from repo root: docker build -f services/chat/Dockerfile .
 
-FROM oven/bun:1-alpine
-
+# Stage 1: Install dependencies with pnpm
+FROM node:22-slim AS deps
+RUN corepack enable && corepack prepare pnpm@9.0.0 --activate
 WORKDIR /app
 
-# Copy package files for dependency installation
-COPY package.json pnpm-lock.yaml ./
-COPY pnpm-workspace.yaml ./
-
-# Copy workspace packages that chat service depends on
+COPY pnpm-workspace.yaml package.json pnpm-lock.yaml tsconfig.base.json ./
 COPY packages/types/package.json packages/types/
 COPY packages/utils/package.json packages/utils/
 COPY packages/db/package.json packages/db/
+COPY packages/permissions/package.json packages/permissions/
 COPY services/chat/package.json services/chat/
 
-# Install dependencies
-RUN bun install --frozen-lockfile
+RUN pnpm install --frozen-lockfile
 
-# Copy source code
-COPY packages/types/ packages/types/
-COPY packages/utils/ packages/utils/
-COPY packages/db/ packages/db/
-COPY services/chat/ services/chat/
+# Stage 2: Build with bun
+FROM oven/bun:1 AS build
+WORKDIR /app
 
-# Build packages (if needed)
-WORKDIR /app/packages/types
-RUN bun run build || true
+COPY --from=deps /app/node_modules ./node_modules
+COPY --from=deps /app/packages ./packages
+COPY --from=deps /app/services/chat/node_modules ./services/chat/node_modules
 
-WORKDIR /app/packages/utils
-RUN bun run build || true
+COPY packages/types packages/types
+COPY packages/utils packages/utils
+COPY packages/db packages/db
+COPY packages/permissions packages/permissions
+COPY services/chat services/chat
+COPY tsconfig.base.json ./
 
-WORKDIR /app/packages/db
-RUN bun run build || true
+RUN bun build ./services/chat/src/index.ts --outdir=./services/chat/dist --target=bun
 
-# Run chat service
-WORKDIR /app/services/chat
+# Stage 3: Runtime
+FROM oven/bun:1-slim AS runtime
+RUN apt-get update && apt-get install -y --no-install-recommends wget && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+
+COPY --from=build /app/services/chat/dist ./dist
+COPY --from=build /app/services/chat/package.json ./
+
+USER bun
 EXPOSE 3001
 
-CMD ["bun", "run", "src/index.ts"]
+CMD ["bun", "run", "dist/index.js"]
