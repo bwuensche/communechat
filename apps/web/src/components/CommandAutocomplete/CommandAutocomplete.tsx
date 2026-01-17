@@ -207,10 +207,12 @@ export function CommandAutocomplete({
     return (
       <div
         ref={containerRef}
-        className={styles.autocomplete}
-        style={{ top: position.top, left: position.left }}
+        className={styles.autocompleteContainer}
+        style={{ position: 'fixed', top: position.top, left: position.left }}
       >
-        <div className={styles.noResults}>No commands matching "/{query}"</div>
+        <div className={styles.autocomplete}>
+          <div className={styles.noResults}>No commands matching "/{query}"</div>
+        </div>
       </div>
     );
   }
