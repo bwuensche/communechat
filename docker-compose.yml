@@ -106,11 +106,11 @@ services:
   #     timeout: 3s
   #     retries: 3
 
-  # game:
+  # bomberman:
   #   build:
   #     context: .
-  #     dockerfile: services/game/Dockerfile
-  #   container_name: commune-game
+  #     dockerfile: services/bomberman/Dockerfile
+  #   container_name: commune-bomberman
   #   ports:
   #     - "3005:3005"
   #   environment:

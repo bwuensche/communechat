@@ -207,8 +207,8 @@ Recent changes for returning agents. **Read this before starting work.**
 **Files Modified**:
 - `apps/web/src/components/MessageComposer/MessageComposer.tsx` - Added built-in commands array
 - `apps/web/src/App.tsx` - Added serverId prop to MessageComposer
-- `services/game/src/sessions/session-manager.ts` - Fixed runtime constant imports
-- `services/game/src/maps/map-loader.ts` - Added fallback Classic map
+- `services/bomberman/src/sessions/session-manager.ts` - Fixed runtime constant imports
+- `services/bomberman/src/maps/map-loader.ts` - Added fallback Classic map
 - `apps/web/src/stores/bomberman.ts` - Fixed TypeScript errors, added GameCellType import
 - `apps/web/src/components/Bomberman/BombermanCanvas.tsx` - Fixed TypeScript errors with explicit type annotations
 
@@ -231,21 +231,21 @@ Recent changes for returning agents. **Read this before starting work.**
 - Auto-installed on all servers as default plugin
 
 **Architecture**:
-- New Game Service microservice (port 3005) running 60 tick/sec game loop
+- New Bomberman Service microservice (port 3005) running 60 tick/sec game loop
 - Hybrid architecture: game logic in service to overcome plugin sandbox CPU limits
 - WebSocket integration through Gateway for real-time client communication
 - Canvas-based rendering at 60fps with client-side prediction
 - Redis pub/sub for broadcasting state updates (20/sec) to all players
 
 **Files created**:
-- `services/game/` - New microservice with game engine (game-loop, physics, bomb-system, powerup-system)
+- `services/bomberman/` - New microservice with game engine (game-loop, physics, bomb-system, powerup-system)
 - `packages/db/migrations/0010_add_game_system.sql` - Database migration for game tables
 - `packages/types/src/game/index.ts` - Game type definitions (498 lines)
 - `apps/gateway/src/ws/game-handlers.ts` - WebSocket event handlers
 - `apps/web/src/stores/bomberman.ts` - Zustand store for game state
 - `apps/web/src/components/Bomberman/` - Game UI components (Game, Lobby, Canvas, HUD, EndScreen)
 - `public/plugins/bomberman/bundle.js` - Plugin bundle registering /bomberman command
-- `services/game/Dockerfile` - Docker configuration for game service
+- `services/bomberman/Dockerfile` - Docker configuration for bomberman service
 
 **Files modified**:
 - `apps/gateway/src/ws/websocket-handler.ts` - Added game event routing

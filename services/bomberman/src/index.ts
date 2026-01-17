@@ -1,5 +1,5 @@
-// Game Service
-// Handles real-time multiplayer games for Commune (Bomberman, etc.)
+// Bomberman Service
+// Real-time multiplayer Bomberman game for Commune
 
 import { Hono } from 'hono';
 import { logger } from 'hono/logger';
@@ -18,7 +18,7 @@ app.use('*', logger());
 // Health check
 app.get('/health', (c) => c.json({
   status: 'ok',
-  service: 'game',
+  service: 'bomberman',
   activeGames: sessionManager.getActiveGameCount(),
 }));
 
@@ -58,7 +58,7 @@ process.on('SIGINT', () => {
 
 const port = process.env.PORT || 3005;
 
-console.log(`Game Service starting on port ${port}`);
+console.log(`Bomberman Service starting on port ${port}`);
 
 export default {
   port,

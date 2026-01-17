@@ -483,7 +483,7 @@ type VoiceEvent =
 
 ---
 
-## Game Service (services/game) {#game}
+## Bomberman Service (services/bomberman) {#bomberman}
 
 **Status**: ✅ Implemented (F029)
 **Port**: 3005
@@ -492,7 +492,7 @@ type VoiceEvent =
 
 ### Purpose
 
-Handles real-time multiplayer games for Commune. Currently implements Bomberman with support for up to 8 concurrent players. Runs a dedicated 60 tick/second game loop to overcome plugin sandbox CPU limitations.
+Real-time multiplayer Bomberman game for Commune with support for up to 8 concurrent players. Runs a dedicated 60 tick/second game loop to overcome plugin sandbox CPU limitations.
 
 ### Internal REST API
 
@@ -502,7 +502,7 @@ Called by Gateway WebSocket handlers. Not exposed publicly.
 // Base URL: http://localhost:3005
 
 // Health check
-GET    /health                                   → { status: 'ok', service: 'game', activeGames: number }
+GET    /health                                   → { status: 'ok', service: 'bomberman', activeGames: number }
 
 // Game management (called by Gateway via WebSocket)
 POST   /internal/create                          → { ok: boolean, game?: GameLobby, error?: string }
@@ -530,7 +530,7 @@ GET    /stats/:serverId/:userId                  → { ok: boolean, stats: Playe
 GET    /maps/:serverId                           → { ok: boolean, maps: MapInfo[] }
 ```
 
-### Redis Pub/Sub Events (Published by Game Service)
+### Redis Pub/Sub Events (Published by Bomberman Service)
 
 ```typescript
 // Channel: game:{serverId}:events

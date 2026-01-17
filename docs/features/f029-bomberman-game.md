@@ -57,7 +57,7 @@ The plugin sandbox has strict limitations (5s CPU time, HTML-only rendering), ma
 |-----------|--------|---------|
 | packages/types | New | Game types (GameLobby, GameState, PlayerState, Bomb, Explosion, PowerUp) |
 | packages/db | Modify | Add game tables (game_maps, game_sessions, game_session_players, game_player_stats) |
-| services/game | New | Entire microservice for game logic (60 tick loop) |
+| services/bomberman | New | Entire microservice for game logic (60 tick loop) |
 | apps/gateway | Modify | Add WebSocket handlers for game:* events |
 | apps/web | New | Bomberman UI components and Zustand store |
 | docker-compose.yml | Modify | Add game service |
@@ -334,7 +334,7 @@ Maps are 2D grids with cell types:
 **New Files:**
 - `packages/types/src/game/index.ts` - Game type definitions (498 lines)
 - `packages/db/migrations/0010_add_game_system.sql` - Database schema
-- `services/game/` - Entire microservice:
+- `services/bomberman/` - Entire microservice:
   - `src/index.ts` - Hono server (port 3005)
   - `src/engine/game-loop.ts` - 60 tick/sec loop
   - `src/engine/physics.ts` - Collision detection
@@ -365,8 +365,8 @@ Maps are 2D grids with cell types:
 - `apps/web/src/components/MessageComposer/MessageComposer.tsx` - Added BUILTIN_COMMANDS, special handling for /bomberman
 - `docker-compose.yml` - Added game service (port 3005)
 - `packages/db/migrations/meta/_journal.json` - Registered migration
-- `services/game/src/sessions/session-manager.ts` - Fixed runtime constant imports
-- `services/game/src/maps/map-loader.ts` - Added hardcoded fallback map
+- `services/bomberman/src/sessions/session-manager.ts` - Fixed runtime constant imports
+- `services/bomberman/src/maps/map-loader.ts` - Added hardcoded fallback map
 
 ---
 
