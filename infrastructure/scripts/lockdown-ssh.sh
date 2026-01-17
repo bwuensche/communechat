@@ -32,7 +32,7 @@ if [[ "$confirm" != "yes" ]]; then
     exit 1
 fi
 
-echo "[1/3] Creating hardened SSH configuration..."
+echo "[1/4] Creating hardened SSH configuration..."
 
 # Backup original sshd_config
 cp /etc/ssh/sshd_config /etc/ssh/sshd_config.backup.$(date +%Y%m%d)
@@ -67,13 +67,26 @@ ClientAliveInterval 300
 ClientAliveCountMax 2
 EOF
 
-echo "[2/3] Updating firewall rules..."
+echo "[2/4] Configuring systemd socket activation for Ubuntu 24.04..."
+
+# Ubuntu 24.04 uses ssh.socket for socket activation
+# The Port directive in sshd_config is ignored when socket activation is used
+# We must override the socket configuration to use our custom port
+mkdir -p /etc/systemd/system/ssh.socket.d
+cat > /etc/systemd/system/ssh.socket.d/override.conf << EOF
+[Socket]
+# Clear default ListenStream and set custom port
+ListenStream=
+ListenStream=$VPN_SERVER_IP:$SSH_PORT
+EOF
+
+echo "[3/4] Updating firewall rules..."
 
 # Remove public SSH access, add VPN-only SSH
 ufw delete allow 22/tcp
 ufw allow in on wg0 to any port $SSH_PORT proto tcp comment 'SSH via VPN only'
 
-echo "[3/3] Updating fail2ban for new SSH port..."
+echo "[4/4] Updating fail2ban for new SSH port..."
 
 cat > /etc/fail2ban/jail.local << EOF
 [DEFAULT]
@@ -102,7 +115,11 @@ echo "  ssh -p $SSH_PORT $ADMIN_USER@$VPN_SERVER_IP"
 echo ""
 read -p "Press Enter to restart SSH..."
 
-systemctl restart sshd
+# Ubuntu 24.04 uses ssh.service (not sshd) and ssh.socket for socket activation
+# We need to reload systemd to pick up the socket override, then restart both
+systemctl daemon-reload
+systemctl restart ssh.socket
+systemctl restart ssh
 
 echo ""
 echo "SSH locked down. Connect via WireGuard only."
