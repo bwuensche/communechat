@@ -190,6 +190,8 @@ export function MessageComposer({
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isTypingRef = useRef(false);
   const dragCountRef = useRef(0);
+  // Track countdown timeout IDs for cleanup on unmount (F032 memory leak fix)
+  const countdownTimeoutsRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
 
   const { sendMessage, sendMessageWithFiles, startTyping, stopTyping } = useMessagesStore();
 
@@ -239,6 +241,16 @@ export function MessageComposer({
       }
     };
   }, [channelId, stopTyping]);
+
+  // Clear countdown timeouts on unmount (F032 memory leak fix)
+  useEffect(() => {
+    return () => {
+      countdownTimeoutsRef.current.forEach((timeoutId) => {
+        clearTimeout(timeoutId);
+      });
+      countdownTimeoutsRef.current.clear();
+    };
+  }, []);
 
   // Calculate popup position based on input container
   // Uses fixed positioning to overlay messages instead of pushing them
@@ -579,7 +591,7 @@ export function MessageComposer({
             case 'pick': {
               const options = args.options as string;
               if (!options) {
-                console.error('No options provided for /pick');
+                sendMessage(channelId, `❌ **/pick** requires options. Usage: \`/pick option1, option2, option3\``);
                 setSelectedCommand(null);
                 textareaRef.current?.focus();
                 return;
@@ -592,7 +604,7 @@ export function MessageComposer({
             case '8ball': {
               const question = args.question as string;
               if (!question) {
-                console.error('No question provided for /8ball');
+                sendMessage(channelId, `❌ **/8ball** requires a question. Usage: \`/8ball Will it rain tomorrow?\``);
                 setSelectedCommand(null);
                 textareaRef.current?.focus();
                 return;
@@ -605,7 +617,7 @@ export function MessageComposer({
             case 'hug': {
               const recipientUsername = args.user as string;
               if (!recipientUsername) {
-                console.error('No user provided for /hug');
+                sendMessage(channelId, `❌ **/hug** requires a user. Usage: \`/hug @username\``);
                 setSelectedCommand(null);
                 textareaRef.current?.focus();
                 return;
@@ -622,7 +634,7 @@ export function MessageComposer({
               const recipientUsername = args.user as string;
               const reason = args.reason as string | undefined;
               if (!recipientUsername) {
-                console.error('No user provided for /shoutout');
+                sendMessage(channelId, `❌ **/shoutout** requires a user. Usage: \`/shoutout @username [reason]\``);
                 setSelectedCommand(null);
                 textareaRef.current?.focus();
                 return;
@@ -635,7 +647,7 @@ export function MessageComposer({
               const name = args.name as string;
               const duration = args.duration as number;
               if (!name || !duration) {
-                console.error('Missing name or duration for /countdown');
+                sendMessage(channelId, `❌ **/countdown** requires a name and duration. Usage: \`/countdown name 60\``);
                 setSelectedCommand(null);
                 textareaRef.current?.focus();
                 return;
@@ -643,16 +655,18 @@ export function MessageComposer({
               const countdownState = createCountdown(name, duration);
               message = formatCountdown(countdownState, username);
 
-              // Schedule the completion message
-              setTimeout(() => {
+              // Schedule the completion message with cleanup tracking
+              const timeoutId = setTimeout(() => {
+                countdownTimeoutsRef.current.delete(timeoutId);
                 const completeMessage = formatCountdownComplete(name);
                 sendMessage(channelId, completeMessage);
               }, duration * 1000);
+              countdownTimeoutsRef.current.add(timeoutId);
               break;
             }
 
             default:
-              console.error('Unknown built-in command:', selectedCommand.name);
+              sendMessage(channelId, `❌ Unknown command: **/${selectedCommand.name}**`);
               setSelectedCommand(null);
               textareaRef.current?.focus();
               return;

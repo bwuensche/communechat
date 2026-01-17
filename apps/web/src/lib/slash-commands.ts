@@ -1,5 +1,16 @@
 // Slash command utilities (F032)
 
+// Dice roll limits
+const DICE_COUNT_MIN = 1;
+const DICE_COUNT_MAX = 100;
+const DICE_SIDES_MIN = 2;
+const DICE_SIDES_MAX = 1000;
+const MODIFIER_MIN = -1000;
+const MODIFIER_MAX = 1000;
+
+// Countdown limits
+const COUNTDOWN_MAX_SECONDS = 3600; // 1 hour
+
 /**
  * Result from rolling dice
  */
@@ -32,14 +43,14 @@ export function rollDice(notation: string): DiceRollResult {
   const modifier = match[3] ? parseInt(match[3], 10) : 0;
 
   // Validate limits
-  if (diceCount < 1 || diceCount > 100) {
-    throw new Error('Dice count must be between 1 and 100');
+  if (diceCount < DICE_COUNT_MIN || diceCount > DICE_COUNT_MAX) {
+    throw new Error(`Dice count must be between ${DICE_COUNT_MIN} and ${DICE_COUNT_MAX}`);
   }
-  if (sides < 2 || sides > 1000) {
-    throw new Error('Die sides must be between 2 and 1000');
+  if (sides < DICE_SIDES_MIN || sides > DICE_SIDES_MAX) {
+    throw new Error(`Die sides must be between ${DICE_SIDES_MIN} and ${DICE_SIDES_MAX}`);
   }
-  if (modifier < -1000 || modifier > 1000) {
-    throw new Error('Modifier must be between -1000 and +1000');
+  if (modifier < MODIFIER_MIN || modifier > MODIFIER_MAX) {
+    throw new Error(`Modifier must be between ${MODIFIER_MIN} and +${MODIFIER_MAX}`);
   }
 
   // Roll the dice
@@ -89,8 +100,7 @@ export function flipCoin(): 'Heads' | 'Tails' {
  * Format coin flip result as a message
  */
 export function formatCoinFlip(result: 'Heads' | 'Tails', username: string): string {
-  const emoji = result === 'Heads' ? '🪙' : '🪙';
-  return `${emoji} **@${username}** flipped a coin: **${result}**`;
+  return `🪙 **@${username}** flipped a coin: **${result}**`;
 }
 
 // Magic 8-ball responses
@@ -212,8 +222,8 @@ export function createCountdown(name: string, durationSeconds: number): Countdow
   if (durationSeconds <= 0) {
     throw new Error('Duration must be greater than 0');
   }
-  if (durationSeconds > 3600) {
-    throw new Error('Duration cannot exceed 1 hour (3600 seconds)');
+  if (durationSeconds > COUNTDOWN_MAX_SECONDS) {
+    throw new Error(`Duration cannot exceed 1 hour (${COUNTDOWN_MAX_SECONDS} seconds)`);
   }
 
   return {

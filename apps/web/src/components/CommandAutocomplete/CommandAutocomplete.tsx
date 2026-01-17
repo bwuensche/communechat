@@ -239,13 +239,26 @@ export function CommandAutocomplete({
   // Calculate the index offset for "All Commands" section
   const allCommandsStartIndex = recentItems.length;
 
+  // Generate unique ID for option at given index (for aria-activedescendant)
+  const getOptionId = (index: number) => `command-option-${index}`;
+
+  // Get the ID of the currently selected option
+  const activeDescendantId = allItems.length > 0 && selectedIndex >= 0
+    ? getOptionId(selectedIndex)
+    : undefined;
+
   return (
     <div
       ref={containerRef}
       className={styles.autocompleteContainer}
       style={{ position: 'fixed', top: position.top, left: position.left }}
     >
-      <div className={styles.autocomplete} role="listbox" aria-label="Command suggestions">
+      <div
+        className={styles.autocomplete}
+        role="listbox"
+        aria-label="Command suggestions"
+        aria-activedescendant={activeDescendantId}
+      >
         <div className={styles.header}>
           <span className={styles.headerIcon}>⌘</span>
           <span className={styles.headerText}>Commands</span>
@@ -261,6 +274,7 @@ export function CommandAutocomplete({
             {recentItems.map((item, index) => (
               <button
                 key={`recent-${item.command.pluginId}-${item.command.name}`}
+                id={getOptionId(index)}
                 type="button"
                 data-command-item
                 className={`${styles.option} ${index === selectedIndex ? styles.selected : ''}`}
@@ -297,6 +311,7 @@ export function CommandAutocomplete({
               return (
                 <button
                   key={`all-${item.command.pluginId}-${item.command.name}`}
+                  id={getOptionId(globalIndex)}
                   type="button"
                   data-command-item
                   className={`${styles.option} ${globalIndex === selectedIndex ? styles.selected : ''}`}
