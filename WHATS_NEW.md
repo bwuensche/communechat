@@ -12,6 +12,27 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-18: Fix Basic Auth Popup Issue with X-Auth-Token Header
+
+**What changed**: JWT authentication now uses `X-Auth-Token` custom header instead of `Authorization: Bearer` to work with Traefik's basic-auth middleware.
+
+**Problem**: In staging, Traefik's basic-auth middleware validates the `Authorization` header and then strips it (`removeHeader: true`). This meant the gateway never received the JWT token, causing 401 errors and repeated basic-auth popups on the admin page.
+
+**Solution**:
+- Frontend sends JWT in `X-Auth-Token` header (passes through Traefik untouched)
+- Gateway checks `X-Auth-Token` first, falls back to `Authorization` for backwards compatibility
+- Browser still sends `Authorization: Basic` for Traefik basic-auth (cached after first prompt)
+
+**Files Modified**:
+- `apps/gateway/src/middleware/auth-middleware.ts` - Check X-Auth-Token first
+- `apps/gateway/src/middleware/global-admin-middleware.ts` - Same pattern
+- `apps/gateway/src/index.ts` - Add X-Auth-Token to CORS allowHeaders
+- All 16 frontend stores - Use X-Auth-Token header for API calls
+
+**Impact**: No infrastructure changes needed. Traefik passes custom headers by default.
+
+---
+
 ### 2026-01-17: F033 Quality Review Fixes
 
 **What changed**: Comprehensive quality review of Settlers of Mars identified and fixed critical bugs, security issues, and added test coverage.

@@ -269,13 +269,17 @@ The gateway applies these security measures:
 - Credentials allowed for cookie-based auth
 - Default: `http://localhost:5173` (development)
 
-**Token Authentication** (supports both methods):
+**Token Authentication** (supports multiple methods):
 1. **httpOnly Cookies** (preferred): Tokens set as secure cookies on login
-2. **Authorization Header** (backward compatible): `Bearer <token>`
+2. **X-Auth-Token Header** (recommended for API calls): Raw JWT token without prefix
+3. **Authorization Header** (fallback): `Bearer <token>` - Note: stripped by Traefik basic-auth in staging
 
 **WebSocket Authentication**:
 1. **Cookies** (preferred): Reads `access_token` cookie
-2. **Query Parameter** (backward compatible): `?token=<token>`
+2. **Query Parameter** (required when basic-auth enabled): `?token=<token>`
+
+> **Note**: In staging environments with Traefik basic-auth, use `X-Auth-Token` header instead of
+> `Authorization: Bearer`. The basic-auth middleware strips the Authorization header after validation.
 
 **Rate Limiting**:
 - Login: 5 attempts per 15 minutes
