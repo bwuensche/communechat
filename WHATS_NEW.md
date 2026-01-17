@@ -12,6 +12,40 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-17: F020 Global Admin Dashboard Accessibility Fixes
+
+**What changed**: Fixed critical accessibility issues preventing global admins from accessing the admin dashboard, plus resolved an infinite loop bug in keyboard shortcuts hook.
+
+**Bug Fixes**:
+- Added visible "Admin" button in sidebar for global admins (shield icon, teal accent)
+- Fixed token refresh to preserve admin status across refresh cycles
+- Frontend now refreshes user data during token rotation to detect admin status changes
+- Fixed infinite loop in keyboard shortcuts hook causing AdminDashboard to crash
+
+**Technical Details**:
+- Admin button appears between "Create Server" and "Settings" buttons
+- Backend `refreshTokens()` now includes `isGlobalAdmin` flag in new JWT tokens
+- Frontend auth store fetches `/api/v1/users/@me` after token refresh to sync admin status
+- Admin promotions/demotions now take effect within ~12 minutes (next token refresh)
+- Keyboard shortcuts hook now uses `getState()` pattern to avoid dependency array issues
+
+**Files Modified**:
+- [apps/web/src/components/ServerList/ServerList.tsx](apps/web/src/components/ServerList/ServerList.tsx:15-105) - Added admin button with conditional rendering
+- [apps/web/src/components/ServerList/ServerList.module.css](apps/web/src/components/ServerList/ServerList.module.css:193-213) - Added admin button styles
+- [apps/gateway/src/services/auth-service.ts](apps/gateway/src/services/auth-service.ts:336-365) - Include admin flag in token refresh
+- [apps/web/src/stores/auth.ts](apps/web/src/stores/auth.ts:215-290) - Fetch updated user data on token refresh
+- [apps/web/src/hooks/useKeyboardShortcuts.ts](apps/web/src/hooks/useKeyboardShortcuts.ts:127-144) - Fix infinite loop with getState()
+- [apps/web/src/pages/Admin/Dashboard.tsx](apps/web/src/pages/Admin/Dashboard.tsx:33-63) - Memoize shortcuts array
+
+**Tests Added** (20 new tests):
+- [apps/gateway/src/services/auth-service.test.ts](apps/gateway/src/services/auth-service.test.ts) - Token refresh with admin flag (5 tests)
+- [apps/web/src/stores/auth.test.ts](apps/web/src/stores/auth.test.ts) - User refresh on token refresh (7 tests)
+- [apps/web/src/hooks/useKeyboardShortcuts.test.ts](apps/web/src/hooks/useKeyboardShortcuts.test.ts) - Regression tests for infinite loop fix (8 tests)
+
+**Impact**: Global admins can now easily discover and access the admin dashboard without needing to manually type `/admin` in the URL. Admin dashboard no longer crashes on load.
+
+---
+
 ### 2026-01-17: F031 Bug Report & Feature Request System
 
 **What changed**: Added a comprehensive user feedback system allowing users to submit bug reports or feature requests from anywhere in the app. Global admins can manage submissions through a new Admin > Reports dashboard.

@@ -349,8 +349,11 @@ export async function refreshTokens(
   // Delete old session (token rotation)
   await deleteSession(refreshToken);
 
-  // Generate new tokens
-  const tokens = await generateTokenPair(session.userId);
+  // F020: Check if user is global admin (for JWT claim)
+  const isAdmin = await getUserIsGlobalAdmin(session.userId);
+
+  // Generate new tokens with admin flag
+  const tokens = await generateTokenPair(session.userId, isAdmin);
 
   // Store new session
   await storeSession(tokens.refreshToken, {

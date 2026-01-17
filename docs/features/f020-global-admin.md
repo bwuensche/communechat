@@ -118,6 +118,13 @@ All protected with `globalAdminMiddleware` and rate-limited:
 
 ### Frontend Components
 
+**Admin Button in ServerList** - Primary entry point to admin dashboard
+- Visible only when `user?.isGlobalAdmin === true`
+- Shield icon with teal accent color (design system compliant)
+- Positioned between "Create Server" and "Settings" buttons in sidebar
+- Navigates to `/admin` route on click
+- Auto-appears/disappears when admin status changes (within 12min token refresh)
+
 **AdminLayout** - Main layout with sidebar navigation
 - Sidebar with 5 main sections: Dashboard, Users, Servers, Activity, Admins
 - Header with breadcrumbs and current time
@@ -214,7 +221,14 @@ CSS using design system tokens exclusively:
 3. `POST /api/v1/admin/users/:id/grant-admin` called
 4. Service grants admin, logs action, deletes any revocation flags
 5. New admin's next login includes `isGlobalAdmin: true` in JWT
-6. New admin can access `/admin` dashboard
+6. Admin button appears in sidebar, admin can access `/admin` dashboard
+
+**Token Refresh Behavior** (2026-01-17 fix):
+- Admin status is cached in JWT tokens (15min expiry)
+- When promoted to admin while logged in: Admin button appears within ~12min (next proactive token refresh)
+- When demoted from admin while logged in: Admin button disappears within ~12min
+- Token refresh endpoint checks current admin status and includes flag in new JWT
+- Frontend fetches updated user data (`/api/v1/users/@me`) after each token refresh
 
 ### Suspending a User
 
@@ -300,7 +314,7 @@ CSS using design system tokens exclusively:
 
 **Backend**:
 - `apps/gateway/src/lib/permissions.ts` - Added global admin check
-- `apps/gateway/src/services/auth-service.ts` - Added login tracking, suspension checks
+- `apps/gateway/src/services/auth-service.ts` - Added login tracking, suspension checks, token refresh admin flag (2026-01-17)
 - `apps/gateway/src/lib/jwt.ts` - Added isGlobalAdmin flag to tokens
 - `apps/gateway/src/index.ts` - Registered admin routes
 - `packages/db/src/schema.ts` - Added admin system tables
@@ -308,6 +322,11 @@ CSS using design system tokens exclusively:
 **Frontend**:
 - `apps/web/src/components/ProtectedRoute/ProtectedRoute.tsx` - Added requireGlobalAdmin prop
 - `apps/web/src/App.tsx` - Added 5 admin routes
+- `apps/web/src/components/ServerList/ServerList.tsx` - Added admin button with shield icon (2026-01-17)
+- `apps/web/src/components/ServerList/ServerList.module.css` - Added admin button styles (2026-01-17)
+- `apps/web/src/stores/auth.ts` - Fetch user data on token refresh (2026-01-17)
+- `apps/web/src/hooks/useKeyboardShortcuts.ts` - Fixed infinite loop bug (2026-01-17)
+- `apps/web/src/pages/Admin/Dashboard.tsx` - Memoized shortcuts to prevent crashes (2026-01-17)
 
 ### Quality Improvements (2026-01-16)
 
@@ -353,6 +372,43 @@ Post-implementation code review identified and fixed several issues to ensure pr
   - Error states: `#ef4444` → `var(--color-error-500)`
   - Used RGB variables for transparency: `rgba(var(--color-success-500-rgb), 0.2)`
 - Added new modal styles for accessible dialogs: `.modalDescription`, `.modalActions`, `.formTextarea`
+
+### Bug Fixes & Test Coverage (2026-01-17)
+
+Post-deployment discovered and resolved critical accessibility and stability issues:
+
+**Accessibility Fixes**:
+- Added visible "Admin" button in ServerList sidebar with shield icon and teal accent
+  - Only visible to global admins (`user?.isGlobalAdmin === true`)
+  - Positioned between "Create Server" and "Settings" buttons
+  - Navigates to `/admin` route on click
+- Fixed dashboard previously requiring manual URL entry
+
+**Token Refresh Improvements**:
+- Backend `refreshTokens()` now includes `isGlobalAdmin` flag in new JWT tokens
+- Frontend auth store fetches updated user data (`/api/v1/users/@me`) after token refresh
+- Admin promotions/demotions now detected within ~12 minutes (next token refresh cycle)
+- Prevents loss of admin status during 15-minute token rotation
+
+**Stability Fixes**:
+- Fixed infinite loop in `useKeyboardShortcuts` hook causing AdminDashboard to crash
+  - Changed from destructuring store functions to using `getState()` pattern
+  - Removed store functions from dependency array to prevent re-render loops
+- Memoized keyboard shortcuts array in AdminDashboard component
+
+**Test Coverage** (20 new tests added):
+- `apps/gateway/src/services/auth-service.test.ts` - Token refresh with admin flag (5 tests)
+  - Validates admin flag inclusion/exclusion based on status
+  - Verifies revoked admins don't receive flag
+  - Tests token rotation and session storage
+- `apps/web/src/stores/auth.test.ts` - User data refresh on token refresh (7 tests)
+  - Validates user data fetched after token refresh
+  - Tests admin promotion/demotion detection
+  - Verifies graceful degradation if user fetch fails
+- `apps/web/src/hooks/useKeyboardShortcuts.test.ts` - Regression tests for infinite loop (8 tests)
+  - Validates `getState()` pattern prevents re-renders
+  - Tests rapid register/unregister cycles (100 iterations)
+  - Verifies store update counts
 
 ## Testing Strategy
 

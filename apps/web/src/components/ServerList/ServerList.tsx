@@ -1,8 +1,10 @@
 // Server list sidebar component
 
 import { useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useServerStore } from '../../stores/servers';
 import { useDMStore } from '../../stores/dms';
+import { useAuthStore } from '../../stores/auth';
 import styles from './ServerList.module.css';
 
 interface ServerListProps {
@@ -16,6 +18,8 @@ export function ServerList({ onCreateClick, onDMClick, onUserSettingsClick, dmAc
   const { servers, currentServer, fetchServers, selectServer, loading } =
     useServerStore();
   const { getTotalUnreadCount } = useDMStore();
+  const { user } = useAuthStore();
+  const navigate = useNavigate();
 
   const unreadDMCount = getTotalUnreadCount();
 
@@ -82,6 +86,20 @@ export function ServerList({ onCreateClick, onDMClick, onUserSettingsClick, dmAc
         >
           <span className={styles.addIcon}>+</span>
         </button>
+
+        {/* Admin Dashboard Button (F020) */}
+        {user?.isGlobalAdmin && (
+          <button
+            className={styles.adminButton}
+            onClick={() => navigate('/admin')}
+            title="Admin Dashboard"
+            aria-label="Admin Dashboard"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            </svg>
+          </button>
+        )}
 
         {/* User Settings Button (F018) */}
         {onUserSettingsClick && (

@@ -1,0 +1,199 @@
+/**
+ * Auth Service Tests
+ * Tests for authentication service including token refresh with admin flag
+ */
+
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+
+// Mock dependencies before importing the service
+vi.mock('@commune/db', () => {
+  return {
+    db: {
+      query: {
+        users: {
+          findFirst: vi.fn(),
+        },
+        globalAdmins: {
+          findFirst: vi.fn(),
+        },
+      },
+      insert: vi.fn().mockReturnValue({
+        values: vi.fn().mockReturnValue({
+          returning: vi.fn().mockResolvedValue([{ id: 'new-user-id' }]),
+        }),
+      }),
+      update: vi.fn().mockReturnValue({
+        set: vi.fn().mockReturnValue({
+          where: vi.fn().mockResolvedValue(undefined),
+        }),
+      }),
+    },
+    users: {},
+    globalAdmins: {},
+    userLoginHistory: {},
+  };
+});
+
+vi.mock('../lib/redis', () => ({
+  getSession: vi.fn(),
+  storeSession: vi.fn().mockResolvedValue(undefined),
+  deleteSession: vi.fn().mockResolvedValue(undefined),
+}));
+
+vi.mock('../lib/jwt', () => ({
+  generateTokenPair: vi.fn(),
+}));
+
+vi.mock('../lib/password', () => ({
+  hashPassword: vi.fn().mockResolvedValue('hashedpassword'),
+  verifyPassword: vi.fn().mockResolvedValue(true),
+}));
+
+vi.mock('../lib/email', () => ({
+  sendVerificationEmail: vi.fn().mockResolvedValue(undefined),
+}));
+
+import { db } from '@commune/db';
+import { getSession, storeSession, deleteSession } from '../lib/redis';
+import { generateTokenPair } from '../lib/jwt';
+import { refreshTokens } from './auth-service';
+
+describe('auth-service', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  describe('refreshTokens', () => {
+    it('should return error for invalid refresh token', async () => {
+      (getSession as any).mockResolvedValue(null);
+
+      const result = await refreshTokens('invalid-token');
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe('TOKEN_INVALID');
+      }
+    });
+
+    it('should include isGlobalAdmin flag for admin users', async () => {
+      const mockSession = {
+        userId: 'admin-user-id',
+        deviceId: 'device-123',
+        createdAt: new Date().toISOString(),
+      };
+
+      const mockTokens = {
+        accessToken: 'new-access-token',
+        refreshToken: 'new-refresh-token',
+        expiresIn: 900,
+      };
+
+      (getSession as any).mockResolvedValue(mockSession);
+      (generateTokenPair as any).mockResolvedValue(mockTokens);
+
+      // Mock user is a global admin
+      (db.query.globalAdmins.findFirst as any).mockResolvedValue({
+        userId: 'admin-user-id',
+        grantedBy: 'another-admin',
+        grantedAt: new Date(),
+        revokedAt: null,
+      });
+
+      const result = await refreshTokens('valid-refresh-token');
+
+      expect(result.ok).toBe(true);
+      expect(deleteSession).toHaveBeenCalledWith('valid-refresh-token');
+      expect(generateTokenPair).toHaveBeenCalledWith('admin-user-id', true);
+      expect(storeSession).toHaveBeenCalled();
+    });
+
+    it('should not include isGlobalAdmin flag for non-admin users', async () => {
+      const mockSession = {
+        userId: 'regular-user-id',
+        deviceId: 'device-123',
+        createdAt: new Date().toISOString(),
+      };
+
+      const mockTokens = {
+        accessToken: 'new-access-token',
+        refreshToken: 'new-refresh-token',
+        expiresIn: 900,
+      };
+
+      (getSession as any).mockResolvedValue(mockSession);
+      (generateTokenPair as any).mockResolvedValue(mockTokens);
+
+      // Mock user is NOT a global admin
+      (db.query.globalAdmins.findFirst as any).mockResolvedValue(null);
+
+      const result = await refreshTokens('valid-refresh-token');
+
+      expect(result.ok).toBe(true);
+      expect(generateTokenPair).toHaveBeenCalledWith('regular-user-id', false);
+    });
+
+    it('should not include isGlobalAdmin flag for revoked admins', async () => {
+      const mockSession = {
+        userId: 'revoked-admin-id',
+        deviceId: 'device-123',
+        createdAt: new Date().toISOString(),
+      };
+
+      const mockTokens = {
+        accessToken: 'new-access-token',
+        refreshToken: 'new-refresh-token',
+        expiresIn: 900,
+      };
+
+      (getSession as any).mockResolvedValue(mockSession);
+      (generateTokenPair as any).mockResolvedValue(mockTokens);
+
+      // Mock admin record exists but is revoked (revokedAt is set)
+      // The query should return null because we filter by isNull(revokedAt)
+      (db.query.globalAdmins.findFirst as any).mockResolvedValue(null);
+
+      const result = await refreshTokens('valid-refresh-token');
+
+      expect(result.ok).toBe(true);
+      expect(generateTokenPair).toHaveBeenCalledWith('revoked-admin-id', false);
+    });
+
+    it('should rotate tokens and store new session', async () => {
+      const mockSession = {
+        userId: 'user-id',
+        deviceId: 'device-123',
+        createdAt: new Date().toISOString(),
+      };
+
+      const mockTokens = {
+        accessToken: 'new-access-token',
+        refreshToken: 'new-refresh-token',
+        expiresIn: 900,
+      };
+
+      (getSession as any).mockResolvedValue(mockSession);
+      (generateTokenPair as any).mockResolvedValue(mockTokens);
+      (db.query.globalAdmins.findFirst as any).mockResolvedValue(null);
+
+      const result = await refreshTokens('old-refresh-token');
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value.accessToken).toBe('new-access-token');
+        expect(result.value.refreshToken).toBe('new-refresh-token');
+      }
+
+      // Should delete old session
+      expect(deleteSession).toHaveBeenCalledWith('old-refresh-token');
+
+      // Should store new session with new refresh token
+      expect(storeSession).toHaveBeenCalledWith(
+        'new-refresh-token',
+        expect.objectContaining({
+          userId: 'user-id',
+          deviceId: 'device-123',
+        })
+      );
+    });
+  });
+});

@@ -116,7 +116,7 @@ export function useKeyboardShortcuts({
   enabled = true,
   scope,
 }: UseKeyboardShortcutsOptions) {
-  const { registerShortcut, unregisterShortcut, openHelpModal } = useShortcutsStore();
+  const { openHelpModal } = useShortcutsStore();
   const shortcutsRef = useRef(shortcuts);
 
   // Update ref when shortcuts change
@@ -125,8 +125,12 @@ export function useKeyboardShortcuts({
   }, [shortcuts]);
 
   // Register shortcuts on mount
+  // NOTE: We use getState() instead of destructuring to avoid infinite loops
+  // when the store functions are included in the dependency array
   useEffect(() => {
     if (!enabled) return;
+
+    const { registerShortcut, unregisterShortcut } = useShortcutsStore.getState();
 
     shortcuts.forEach((shortcut) => {
       registerShortcut(shortcut);
@@ -137,7 +141,7 @@ export function useKeyboardShortcuts({
         unregisterShortcut(shortcut.key);
       });
     };
-  }, [shortcuts, enabled, registerShortcut, unregisterShortcut]);
+  }, [shortcuts, enabled]);
 
   // Global keyboard listener
   useEffect(() => {

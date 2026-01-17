@@ -249,12 +249,43 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       localStorage.setItem('refreshToken', data.tokens.refreshToken);
       localStorage.setItem('tokenExpiresAt', expiresAt.toString());
 
-      // Update state
-      set({
-        accessToken: data.tokens.accessToken,
-        refreshToken: data.tokens.refreshToken,
-        tokenExpiresAt: expiresAt,
-      });
+      // F020: Fetch updated user data to get latest admin status
+      try {
+        const userResponse = await fetch(`${API_BASE}/users/@me`, {
+          headers: { Authorization: `Bearer ${data.tokens.accessToken}` },
+        });
+
+        if (userResponse.ok) {
+          const userData = await userResponse.json();
+          const updatedUser = userData.data || userData;
+
+          // Update localStorage with new user data
+          localStorage.setItem('user', JSON.stringify(updatedUser));
+
+          // Update state with new tokens AND user data
+          set({
+            accessToken: data.tokens.accessToken,
+            refreshToken: data.tokens.refreshToken,
+            tokenExpiresAt: expiresAt,
+            user: updatedUser,
+          });
+        } else {
+          // Fallback: just update tokens if user fetch fails
+          set({
+            accessToken: data.tokens.accessToken,
+            refreshToken: data.tokens.refreshToken,
+            tokenExpiresAt: expiresAt,
+          });
+        }
+      } catch (_userError) {
+        // Fallback: just update tokens if user fetch fails
+        console.warn('Failed to fetch updated user data');
+        set({
+          accessToken: data.tokens.accessToken,
+          refreshToken: data.tokens.refreshToken,
+          tokenExpiresAt: expiresAt,
+        });
+      }
     } catch (error) {
       const isNetworkError =
         error instanceof TypeError ||

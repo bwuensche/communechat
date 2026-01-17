@@ -30,9 +30,9 @@ export function AdminDashboard() {
     return () => clearInterval(interval);
   }, [fetchStats, fetchActivityLogs]);
 
-  // Keyboard shortcuts
-  useKeyboardShortcuts({
-    shortcuts: [
+  // Keyboard shortcuts - memoize to prevent infinite re-renders
+  const keyboardShortcuts = useMemo(
+    () => [
       {
         key: 'nav-users',
         combo: 'g+u',
@@ -55,6 +55,11 @@ export function AdminDashboard() {
         handler: () => navigate('/admin/activity'),
       },
     ],
+    [navigate]
+  );
+
+  useKeyboardShortcuts({
+    shortcuts: keyboardShortcuts,
   });
 
   // Generate mock sparkline data based on stats
