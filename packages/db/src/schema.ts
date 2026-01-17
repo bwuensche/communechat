@@ -879,7 +879,7 @@ export interface BombermanGameSettings {
 
 // Game maps table - stores preset and custom map layouts
 export const gameMaps = pgTable(
-  'game_maps',
+  'bomberman_maps',
   {
     id: uuid('id').defaultRandom().primaryKey(),
     name: varchar('name', { length: 64 }).notNull(),
@@ -897,9 +897,9 @@ export const gameMaps = pgTable(
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
   },
   (table) => ({
-    typeIdx: index('idx_game_maps_type').on(table.gameType, table.isPublic),
-    serverIdx: index('idx_game_maps_server').on(table.serverId),
-    defaultIdx: index('idx_game_maps_default').on(table.isDefault, table.gameType),
+    typeIdx: index('idx_bomberman_maps_type').on(table.gameType, table.isPublic),
+    serverIdx: index('idx_bomberman_maps_server').on(table.serverId),
+    defaultIdx: index('idx_bomberman_maps_default').on(table.isDefault, table.gameType),
   })
 );
 
@@ -908,7 +908,7 @@ export type NewGameMap = typeof gameMaps.$inferInsert;
 
 // Game sessions table - historical record of completed games
 export const gameSessions = pgTable(
-  'game_sessions',
+  'bomberman_sessions',
   {
     id: uuid('id').defaultRandom().primaryKey(),
     channelId: uuid('channel_id')
@@ -932,9 +932,9 @@ export const gameSessions = pgTable(
     createdAt: timestamp('created_at').defaultNow().notNull(),
   },
   (table) => ({
-    serverIdx: index('idx_game_sessions_server').on(table.serverId, table.createdAt),
-    channelIdx: index('idx_game_sessions_channel').on(table.channelId, table.createdAt),
-    hostIdx: index('idx_game_sessions_host').on(table.hostId),
+    serverIdx: index('idx_bomberman_sessions_server').on(table.serverId, table.createdAt),
+    channelIdx: index('idx_bomberman_sessions_channel').on(table.channelId, table.createdAt),
+    hostIdx: index('idx_bomberman_sessions_host').on(table.hostId),
   })
 );
 
@@ -943,7 +943,7 @@ export type NewGameSession = typeof gameSessions.$inferInsert;
 
 // Game session players table - per-match player statistics
 export const gameSessionPlayers = pgTable(
-  'game_session_players',
+  'bomberman_session_players',
   {
     sessionId: uuid('session_id')
       .notNull()
@@ -961,7 +961,7 @@ export const gameSessionPlayers = pgTable(
   },
   (table) => ({
     pk: primaryKey({ columns: [table.sessionId, table.userId] }),
-    userIdx: index('idx_game_session_players_user').on(table.userId),
+    userIdx: index('idx_bomberman_session_players_user').on(table.userId),
   })
 );
 
@@ -970,7 +970,7 @@ export type NewGameSessionPlayer = typeof gameSessionPlayers.$inferInsert;
 
 // Player stats table - aggregated leaderboard data per server
 export const gamePlayerStats = pgTable(
-  'game_player_stats',
+  'bomberman_player_stats',
   {
     userId: uuid('user_id')
       .notNull()
@@ -991,8 +991,8 @@ export const gamePlayerStats = pgTable(
   },
   (table) => ({
     pk: primaryKey({ columns: [table.userId, table.serverId, table.gameType] }),
-    serverWinsIdx: index('idx_game_player_stats_server_wins').on(table.serverId, table.wins),
-    serverGamesIdx: index('idx_game_player_stats_server_games').on(table.serverId, table.gamesPlayed),
+    serverWinsIdx: index('idx_bomberman_player_stats_server_wins').on(table.serverId, table.wins),
+    serverGamesIdx: index('idx_bomberman_player_stats_server_games').on(table.serverId, table.gamesPlayed),
   })
 );
 

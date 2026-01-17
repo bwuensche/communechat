@@ -3,7 +3,7 @@
 -- =============================================================================
 
 -- Game maps table - stores preset and custom map layouts
-CREATE TABLE IF NOT EXISTS "game_maps" (
+CREATE TABLE IF NOT EXISTS "bomberman_maps" (
   "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   "name" varchar(64) NOT NULL,
   "game_type" varchar(32) NOT NULL DEFAULT 'bomberman',
@@ -20,17 +20,17 @@ CREATE TABLE IF NOT EXISTS "game_maps" (
   "updated_at" timestamp NOT NULL DEFAULT now()
 );
 
-CREATE INDEX IF NOT EXISTS "idx_game_maps_type" ON "game_maps" ("game_type", "is_public");
-CREATE INDEX IF NOT EXISTS "idx_game_maps_server" ON "game_maps" ("server_id");
-CREATE INDEX IF NOT EXISTS "idx_game_maps_default" ON "game_maps" ("is_default", "game_type");
+CREATE INDEX IF NOT EXISTS "idx_bomberman_maps_type" ON "bomberman_maps" ("game_type", "is_public");
+CREATE INDEX IF NOT EXISTS "idx_bomberman_maps_server" ON "bomberman_maps" ("server_id");
+CREATE INDEX IF NOT EXISTS "idx_bomberman_maps_default" ON "bomberman_maps" ("is_default", "game_type");
 
 -- Game sessions table - historical record of completed games
-CREATE TABLE IF NOT EXISTS "game_sessions" (
+CREATE TABLE IF NOT EXISTS "bomberman_sessions" (
   "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   "channel_id" uuid NOT NULL REFERENCES "channels"("id") ON DELETE CASCADE,
   "server_id" uuid NOT NULL REFERENCES "servers"("id") ON DELETE CASCADE,
   "game_type" varchar(32) NOT NULL DEFAULT 'bomberman',
-  "map_id" uuid REFERENCES "game_maps"("id") ON DELETE SET NULL,
+  "map_id" uuid REFERENCES "bomberman_maps"("id") ON DELETE SET NULL,
   "host_id" uuid NOT NULL REFERENCES "users"("id"),
   "winner_id" uuid REFERENCES "users"("id"),
   "status" varchar(20) NOT NULL DEFAULT 'completed',
@@ -42,13 +42,13 @@ CREATE TABLE IF NOT EXISTS "game_sessions" (
   "created_at" timestamp NOT NULL DEFAULT now()
 );
 
-CREATE INDEX IF NOT EXISTS "idx_game_sessions_server" ON "game_sessions" ("server_id", "created_at" DESC);
-CREATE INDEX IF NOT EXISTS "idx_game_sessions_channel" ON "game_sessions" ("channel_id", "created_at" DESC);
-CREATE INDEX IF NOT EXISTS "idx_game_sessions_host" ON "game_sessions" ("host_id");
+CREATE INDEX IF NOT EXISTS "idx_bomberman_sessions_server" ON "bomberman_sessions" ("server_id", "created_at" DESC);
+CREATE INDEX IF NOT EXISTS "idx_bomberman_sessions_channel" ON "bomberman_sessions" ("channel_id", "created_at" DESC);
+CREATE INDEX IF NOT EXISTS "idx_bomberman_sessions_host" ON "bomberman_sessions" ("host_id");
 
 -- Game session players table - per-match player statistics
-CREATE TABLE IF NOT EXISTS "game_session_players" (
-  "session_id" uuid NOT NULL REFERENCES "game_sessions"("id") ON DELETE CASCADE,
+CREATE TABLE IF NOT EXISTS "bomberman_session_players" (
+  "session_id" uuid NOT NULL REFERENCES "bomberman_sessions"("id") ON DELETE CASCADE,
   "user_id" uuid NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
   "placement" integer,              -- Final placement (1st, 2nd, etc.)
   "kills" integer NOT NULL DEFAULT 0,
@@ -60,10 +60,10 @@ CREATE TABLE IF NOT EXISTS "game_session_players" (
   PRIMARY KEY ("session_id", "user_id")
 );
 
-CREATE INDEX IF NOT EXISTS "idx_game_session_players_user" ON "game_session_players" ("user_id");
+CREATE INDEX IF NOT EXISTS "idx_bomberman_session_players_user" ON "bomberman_session_players" ("user_id");
 
 -- Player stats table - aggregated leaderboard data per server
-CREATE TABLE IF NOT EXISTS "game_player_stats" (
+CREATE TABLE IF NOT EXISTS "bomberman_player_stats" (
   "user_id" uuid NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
   "server_id" uuid NOT NULL REFERENCES "servers"("id") ON DELETE CASCADE,
   "game_type" varchar(32) NOT NULL DEFAULT 'bomberman',
@@ -79,15 +79,15 @@ CREATE TABLE IF NOT EXISTS "game_player_stats" (
   PRIMARY KEY ("user_id", "server_id", "game_type")
 );
 
-CREATE INDEX IF NOT EXISTS "idx_game_player_stats_server_wins" ON "game_player_stats" ("server_id", "wins" DESC);
-CREATE INDEX IF NOT EXISTS "idx_game_player_stats_server_games" ON "game_player_stats" ("server_id", "games_played" DESC);
+CREATE INDEX IF NOT EXISTS "idx_bomberman_player_stats_server_wins" ON "bomberman_player_stats" ("server_id", "wins" DESC);
+CREATE INDEX IF NOT EXISTS "idx_bomberman_player_stats_server_games" ON "bomberman_player_stats" ("server_id", "games_played" DESC);
 
 -- =============================================================================
 -- Default Bomberman Maps
 -- =============================================================================
 
 -- Classic 15x13 map with standard layout
-INSERT INTO "game_maps" ("name", "game_type", "width", "height", "cells", "spawn_points", "is_default", "is_public") VALUES
+INSERT INTO "bomberman_maps" ("name", "game_type", "width", "height", "cells", "spawn_points", "is_default", "is_public") VALUES
 (
   'Classic',
   'bomberman',
