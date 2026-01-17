@@ -19,4 +19,4 @@ tls:
         - X25519
         - CurveP384
         - CurveP256
-      # sniStrict: true  # Disabled - blocks ACME challenge when no cert exists yet
+      sniStrict: true

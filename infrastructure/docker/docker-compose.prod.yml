@@ -273,12 +273,32 @@ services:
       start_period: 30s
     labels:
       - "traefik.enable=true"
+
+      # Router 1: API subdomain (existing)
       - "traefik.http.routers.gateway.rule=Host(`api.${DOMAIN}`)"
       - "traefik.http.routers.gateway.entrypoints=websecure"
       - "traefik.http.routers.gateway.tls.certresolver=letsencrypt"
-      - "traefik.http.services.gateway.loadbalancer.server.port=3000"
-      # Security headers middleware
+      - "traefik.http.routers.gateway.service=gateway"
       - "traefik.http.routers.gateway.middlewares=basic-auth@file,security-headers@file"
+
+      # Router 2: API path on main domain (for relative /api/* requests)
+      - "traefik.http.routers.gateway-api.rule=Host(`${DOMAIN}`) && PathPrefix(`/api`)"
+      - "traefik.http.routers.gateway-api.entrypoints=websecure"
+      - "traefik.http.routers.gateway-api.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.gateway-api.service=gateway"
+      - "traefik.http.routers.gateway-api.middlewares=basic-auth@file,security-headers@file"
+      - "traefik.http.routers.gateway-api.priority=100"
+
+      # Router 3: WebSocket on main domain (for relative /ws connections)
+      - "traefik.http.routers.gateway-ws.rule=Host(`${DOMAIN}`) && PathPrefix(`/ws`)"
+      - "traefik.http.routers.gateway-ws.entrypoints=websecure"
+      - "traefik.http.routers.gateway-ws.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.gateway-ws.service=gateway"
+      - "traefik.http.routers.gateway-ws.middlewares=basic-auth@file,security-headers@file"
+      - "traefik.http.routers.gateway-ws.priority=100"
+
+      # Service definition
+      - "traefik.http.services.gateway.loadbalancer.server.port=3000"
 
   # ===========================================================================
   # APPLICATION - Chat Service
