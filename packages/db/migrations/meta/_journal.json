@@ -85,6 +85,13 @@
       "when": 1768754400000,
       "tag": "0011_add_feedback_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1768840800000,
+      "tag": "0012_add_settlers_plugin",
+      "breakpoints": true
     }
   ]
 }
