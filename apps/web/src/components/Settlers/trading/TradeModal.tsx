@@ -2,8 +2,18 @@
 
 import React, { useState } from 'react';
 import type { SettlersResourceHand, SettlersResourceType, SettlersPlayerState } from '@commune/types';
+import { SETTLERS_CONSTANTS } from '@commune/types';
 import { ResourceSelector, ResourceSummary } from './ResourceSelector';
 import { BankTrade } from './BankTrade';
+
+// Default bank trade ratios (4:1 without trading post bonuses)
+const DEFAULT_TRADE_RATIOS: Record<SettlersResourceType, number> = {
+  water: SETTLERS_CONSTANTS.DEFAULT_TRADE_RATIO,
+  energy: SETTLERS_CONSTANTS.DEFAULT_TRADE_RATIO,
+  minerals: SETTLERS_CONSTANTS.DEFAULT_TRADE_RATIO,
+  oxygen: SETTLERS_CONSTANTS.DEFAULT_TRADE_RATIO,
+  carbon: SETTLERS_CONSTANTS.DEFAULT_TRADE_RATIO,
+};
 
 type TradeTab = 'player' | 'bank';
 
@@ -188,7 +198,7 @@ export const TradeModal: React.FC<TradeModalProps> = ({
                           background: selectedPlayer === player.id ? 'var(--color-neutral-100)' : player.color,
                         }}
                       />
-                      {player.name}
+                      {player.username}
                     </button>
                   ))}
                 </div>
@@ -327,7 +337,7 @@ export const TradeModal: React.FC<TradeModalProps> = ({
           ) : (
             <BankTrade
               playerResources={localPlayer.resources}
-              tradeRatios={localPlayer.tradeRatios}
+              tradeRatios={DEFAULT_TRADE_RATIOS}
               onTrade={onBankTrade}
               onClose={onClose}
             />

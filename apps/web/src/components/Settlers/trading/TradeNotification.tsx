@@ -61,7 +61,7 @@ export const TradeNotification: React.FC<TradeNotificationProps> = ({
             color: 'var(--color-text-primary)',
           }}
         >
-          {fromPlayer.name}
+          {fromPlayer.username}
         </span>
         <span
           style={{
@@ -305,7 +305,7 @@ export const OutgoingTradeStatus: React.FC<OutgoingTradeStatusProps> = ({
           color: 'var(--color-text-secondary)',
         }}
       >
-        Trade {targetPlayer ? `with ${targetPlayer.name}` : 'broadcast'}:
+        Trade {targetPlayer ? `with ${targetPlayer.username}` : 'broadcast'}:
       </span>
 
       <span

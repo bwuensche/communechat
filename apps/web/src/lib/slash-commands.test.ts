@@ -44,14 +44,14 @@ describe('slash-commands', () => {
       const result = rollDice('1d6+5');
       expect(result.notation).toBe('1d6+5');
       expect(result.modifier).toBe(5);
-      expect(result.total).toBe(result.rolls[0] + 5);
+      expect(result.total).toBe(result.rolls[0]! + 5);
     });
 
     it('should handle negative modifier', () => {
       const result = rollDice('1d6-3');
       expect(result.notation).toBe('1d6-3');
       expect(result.modifier).toBe(-3);
-      expect(result.total).toBe(result.rolls[0] - 3);
+      expect(result.total).toBe(result.rolls[0]! - 3);
     });
 
     it('should roll d20', () => {

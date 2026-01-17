@@ -142,7 +142,7 @@ export const PlayerList: React.FC<PlayerListProps> = ({
                       whiteSpace: 'nowrap',
                     }}
                   >
-                    {player.name}
+                    {player.username}
                   </span>
                   {isLocalPlayer && (
                     <span
@@ -331,7 +331,7 @@ export const CurrentPlayerIndicator: React.FC<CurrentPlayerIndicatorProps> = ({
           color: 'var(--color-text-primary)',
         }}
       >
-        {isLocal ? 'Your Turn' : `${player.name}'s Turn`}
+        {isLocal ? 'Your Turn' : `${player.username}'s Turn`}
       </span>
     </div>
   );

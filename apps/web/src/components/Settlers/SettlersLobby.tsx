@@ -24,12 +24,12 @@ interface SettlersLobbyProps {
 }
 
 const AVAILABLE_COLORS: Array<{ color: SettlersPlayerColor; label: string }> = [
-  { color: '#EF4444', label: 'Mars Red' },
-  { color: '#3B82F6', label: 'Terraform Blue' },
-  { color: '#22C55E', label: 'Colony Green' },
-  { color: '#F59E0B', label: 'Solar Yellow' },
-  { color: '#8B5CF6', label: 'Nebula Purple' },
-  { color: '#EC4899', label: 'Aurora Pink' },
+  { color: '#DC2626', label: 'Mars Red' },
+  { color: '#2563EB', label: 'Terraform Blue' },
+  { color: '#16A34A', label: 'Colony Green' },
+  { color: '#CA8A04', label: 'Solar Yellow' },
+  { color: '#9333EA', label: 'Nebula Purple' },
+  { color: '#EA580C', label: 'Aurora Orange' },
 ];
 
 export const SettlersLobby: React.FC<SettlersLobbyProps> = ({
@@ -327,7 +327,7 @@ export const SettlersLobby: React.FC<SettlersLobbyProps> = ({
           <li>Build outposts, domes, and tubes</li>
           <li>Trade with other players</li>
           <li>Contribute to terraforming for bonus VP</li>
-          <li>First to {players.length > 4 ? SETTLERS_CONSTANTS.VICTORY_POINTS_5_6 : SETTLERS_CONSTANTS.VICTORY_POINTS_3_4} VP wins!</li>
+          <li>First to {players.length > 4 ? SETTLERS_CONSTANTS.VP_EXTENDED : SETTLERS_CONSTANTS.VP_STANDARD} VP wins!</li>
         </ul>
       </div>
 

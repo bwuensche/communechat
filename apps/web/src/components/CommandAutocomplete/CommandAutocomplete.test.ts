@@ -5,14 +5,16 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { PluginCommand } from '../../stores/plugins';
 
 // Test utilities
+type OptionType = 'string' | 'number' | 'boolean' | 'user' | 'channel';
+
 const createCommand = (
   name: string,
   description: string,
-  options?: { name: string; type: string; required: boolean }[]
+  options?: { name: string; type: OptionType; required: boolean; description?: string }[]
 ): PluginCommand => ({
   name,
   description,
-  options: options || [],
+  options: (options || []).map(opt => ({ ...opt, description: opt.description || '' })),
   pluginId: 'test-plugin',
   installedPluginId: 'test-installed',
 });
@@ -20,11 +22,11 @@ const createCommand = (
 const createBuiltinCommand = (
   name: string,
   description: string,
-  options?: { name: string; type: string; required: boolean }[]
+  options?: { name: string; type: OptionType; required: boolean; description?: string }[]
 ): PluginCommand => ({
   name,
   description,
-  options: options || [],
+  options: (options || []).map(opt => ({ ...opt, description: opt.description || '' })),
   pluginId: 'builtin',
   installedPluginId: 'builtin',
 });
@@ -337,7 +339,7 @@ describe('CommandAutocomplete', () => {
     });
 
     it('should return all recent when query is empty', () => {
-      const query = '';
+      const query: string = '';
       const recentCommands = sampleCommands.slice(0, 3);
 
       const matchingRecent = recentCommands.filter((cmd) => {

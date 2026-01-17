@@ -2,7 +2,7 @@
 
 import React from 'react';
 import type { SettlersGamePhase, SettlersResourceHand } from '@commune/types';
-import { BUILDING_COSTS } from '@commune/types';
+import { BUILDING_COSTS, TECH_CARD_COST } from '@commune/types';
 
 interface ActionBarProps {
   phase: SettlersGamePhase;
@@ -93,9 +93,9 @@ const ActionButton: React.FC<ActionButtonProps> = ({
   );
 };
 
-const canAfford = (resources: SettlersResourceHand, cost: SettlersResourceHand): boolean => {
+const canAfford = (resources: SettlersResourceHand, cost: Partial<SettlersResourceHand>): boolean => {
   return (Object.keys(cost) as Array<keyof SettlersResourceHand>).every(
-    (resource) => resources[resource] >= cost[resource]
+    (resource) => resources[resource] >= (cost[resource] ?? 0)
   );
 };
 
@@ -121,7 +121,7 @@ export const ActionBar: React.FC<ActionBarProps> = ({
   const canAffordOutpost = canAfford(resources, BUILDING_COSTS.outpost);
   const canAffordDome = canAfford(resources, BUILDING_COSTS.dome);
   const canAffordTube = canAfford(resources, BUILDING_COSTS.tube);
-  const canAffordTechCard = canAfford(resources, BUILDING_COSTS.techCard);
+  const canAffordTechCard = canAfford(resources, TECH_CARD_COST);
 
   // Phase-specific message
   const getPhaseMessage = (): string => {

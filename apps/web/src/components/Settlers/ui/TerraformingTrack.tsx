@@ -1,21 +1,21 @@
 // TerraformingTrack Component - Displays global terraforming progress
 
 import React from 'react';
-import type { TerraformingTrack as TerraformingTrackType, TerraformingType } from '@commune/types';
-import { TERRAFORM_CONFIG } from '@commune/types';
+import type { TerraformTrackType } from '@commune/types';
+import { TERRAFORM_CONFIG, TERRAFORM_VP_PER_CONTRIBUTION } from '@commune/types';
 
 interface TerraformingTrackProps {
-  track: TerraformingTrackType;
+  track: Record<TerraformTrackType, number>;
   compact?: boolean;
 }
 
-const TRACK_CONFIG: Record<TerraformingType, { label: string; emoji: string; color: string }> = {
+const TRACK_CONFIG: Record<TerraformTrackType, { label: string; emoji: string; color: string }> = {
   temperature: {
     label: 'Temperature',
     emoji: '🌡️',
     color: 'var(--color-error-500)',
   },
-  atmosphere: {
+  oxygen: {
     label: 'Atmosphere',
     emoji: '💨',
     color: 'var(--color-primary-500)',
@@ -27,13 +27,12 @@ const TRACK_CONFIG: Record<TerraformingType, { label: string; emoji: string; col
   },
 };
 
-const TRACK_ORDER: TerraformingType[] = ['temperature', 'atmosphere', 'water'];
+const TRACK_ORDER: TerraformTrackType[] = ['temperature', 'oxygen', 'water'];
 
 export const TerraformingTrack: React.FC<TerraformingTrackProps> = ({
   track,
   compact = false,
 }) => {
-  const maxLevel = TERRAFORM_CONFIG.MAX_TRACK_LEVEL;
 
   return (
     <div
@@ -90,7 +89,9 @@ export const TerraformingTrack: React.FC<TerraformingTrackProps> = ({
       >
         {TRACK_ORDER.map((type) => {
           const config = TRACK_CONFIG[type];
+          const terraformConfig = TERRAFORM_CONFIG[type];
           const level = track[type];
+          const maxLevel = terraformConfig.max;
           const percentage = (level / maxLevel) * 100;
 
           return (
@@ -177,7 +178,7 @@ export const TerraformingTrack: React.FC<TerraformingTrackProps> = ({
             borderRadius: 'var(--radius-sm)',
           }}
         >
-          +{TERRAFORM_CONFIG.VP_PER_CONTRIBUTION} VP per contribution
+          +{TERRAFORM_VP_PER_CONTRIBUTION} VP per contribution
         </div>
       )}
     </div>
@@ -188,12 +189,10 @@ export const TerraformingTrack: React.FC<TerraformingTrackProps> = ({
  * Mini terraforming display for inline use
  */
 interface MiniTerraformingProps {
-  track: TerraformingTrackType;
+  track: Record<TerraformTrackType, number>;
 }
 
 export const MiniTerraforming: React.FC<MiniTerraformingProps> = ({ track }) => {
-  const maxLevel = TERRAFORM_CONFIG.MAX_TRACK_LEVEL;
-
   return (
     <div
       style={{
@@ -204,7 +203,9 @@ export const MiniTerraforming: React.FC<MiniTerraformingProps> = ({ track }) => 
     >
       {TRACK_ORDER.map((type) => {
         const config = TRACK_CONFIG[type];
+        const terraformConfig = TERRAFORM_CONFIG[type];
         const level = track[type];
+        const maxLevel = terraformConfig.max;
         const percentage = (level / maxLevel) * 100;
 
         return (

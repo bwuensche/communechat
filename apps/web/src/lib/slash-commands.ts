@@ -39,7 +39,7 @@ export function rollDice(notation: string): DiceRollResult {
   }
 
   const diceCount = match[1] ? parseInt(match[1], 10) : 1;
-  const sides = parseInt(match[2], 10);
+  const sides = parseInt(match[2]!, 10);
   const modifier = match[3] ? parseInt(match[3], 10) : 0;
 
   // Validate limits
@@ -76,7 +76,7 @@ export function rollDice(notation: string): DiceRollResult {
 export function formatDiceRoll(result: DiceRollResult, username: string): string {
   const rollsStr = result.rolls.length > 1
     ? `[${result.rolls.join(', ')}]`
-    : result.rolls[0].toString();
+    : result.rolls[0]!.toString();
 
   const modifierStr = result.modifier !== 0
     ? ` ${result.modifier > 0 ? '+' : ''}${result.modifier}`
@@ -144,7 +144,7 @@ const ALL_EIGHT_BALL_RESPONSES = [
  */
 export function shake8Ball(): string {
   const index = Math.floor(Math.random() * ALL_EIGHT_BALL_RESPONSES.length);
-  return ALL_EIGHT_BALL_RESPONSES[index];
+  return ALL_EIGHT_BALL_RESPONSES[index]!;
 }
 
 /**
@@ -172,7 +172,7 @@ export function pickRandom(optionsString: string): string {
   }
 
   const index = Math.floor(Math.random() * options.length);
-  return options[index];
+  return options[index]!;
 }
 
 /**

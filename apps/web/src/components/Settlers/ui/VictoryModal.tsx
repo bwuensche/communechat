@@ -68,7 +68,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
             marginBottom: 'var(--space-2)',
           }}
         >
-          {isLocalWinner ? 'Victory!' : `${winner.name} Wins!`}
+          {isLocalWinner ? 'Victory!' : `${winner.username} Wins!`}
         </h2>
 
         <p
@@ -147,7 +147,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
                   color: 'var(--color-text-primary)',
                 }}
               >
-                {winner.name}
+                {winner.username}
               </span>
             </div>
             <div
@@ -225,7 +225,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
                     textAlign: 'left',
                   }}
                 >
-                  {player.name}
+                  {player.username}
                   {player.id === localPlayerId && (
                     <span style={{ color: 'var(--color-primary-500)', marginLeft: 'var(--space-1)' }}>
                       (You)

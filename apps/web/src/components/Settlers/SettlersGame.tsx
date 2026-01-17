@@ -17,14 +17,11 @@ interface SettlersGameProps {
 
 export const SettlersGame: React.FC<SettlersGameProps> = ({ onClose }) => {
   const {
-    sessionId,
+    lobby,
     localPlayerId,
     gameState,
-    lobbyState,
     placementMode,
     validPlacements,
-    lastDiceRoll,
-    isRolling,
     error,
     // Actions
     createGame,
@@ -33,35 +30,42 @@ export const SettlersGame: React.FC<SettlersGameProps> = ({ onClose }) => {
     setReady,
     startGame,
     rollDice,
-    buildStructure,
+    build,
     moveDustStorm,
     endTurn,
     setPlacementMode,
     clearError,
   } = useSettlersStore();
 
+  // Derive sessionId and lobbyState from store data
+  const sessionId = lobby?.id || gameState?.id;
+  const lobbyState = lobby;
+  // Use last dice roll from game state
+  const lastDiceRoll = gameState?.lastDiceRoll ? { dice1: gameState.lastDiceRoll[0], dice2: gameState.lastDiceRoll[1] } : null;
+  const isRolling = false; // Could be a UI state if needed
+
   const [showTrade, setShowTrade] = useState(false);
 
   // Get current player info
   const localPlayer = gameState?.players.find((p) => p.id === localPlayerId);
-  const currentPlayer = gameState?.players.find((p) => p.id === gameState.currentPlayerId);
-  const isCurrentPlayer = localPlayerId === gameState?.currentPlayerId;
+  const currentPlayer = gameState?.players.find((p) => p.id === gameState?.activePlayerId);
+  const isCurrentPlayer = localPlayerId === gameState?.activePlayerId;
 
   // Handle vertex click (for outpost/dome placement)
   const handleVertexClick = useCallback((vertex: VertexCoord) => {
     if (placementMode === 'outpost' || placementMode === 'dome') {
-      buildStructure(placementMode, vertex);
+      build(placementMode, vertex);
       setPlacementMode(null);
     }
-  }, [placementMode, buildStructure, setPlacementMode]);
+  }, [placementMode, build, setPlacementMode]);
 
   // Handle edge click (for tube placement)
   const handleEdgeClick = useCallback((edge: EdgeCoord) => {
     if (placementMode === 'tube') {
-      buildStructure('tube', undefined, edge);
+      build('tube', edge);
       setPlacementMode(null);
     }
-  }, [placementMode, buildStructure, setPlacementMode]);
+  }, [placementMode, build, setPlacementMode]);
 
   // Handle hex click (for dust storm movement)
   const handleHexClick = useCallback((hex: HexCoord) => {
@@ -123,7 +127,7 @@ export const SettlersGame: React.FC<SettlersGameProps> = ({ onClose }) => {
             }}
           >
             <button
-              onClick={() => createGame()}
+              onClick={() => createGame('default')}
               style={{
                 padding: 'var(--space-3) var(--space-4)',
                 background: 'var(--color-primary-500)',
@@ -268,12 +272,21 @@ export const SettlersGame: React.FC<SettlersGameProps> = ({ onClose }) => {
         </button>
 
         <SettlersLobby
-          sessionId={sessionId}
-          players={lobbyState.players}
+          sessionId={sessionId || ''}
+          players={lobbyState.players.map(p => ({
+            id: p.id,
+            name: p.username,
+            color: p.color,
+            isReady: p.ready,
+            isHost: p.id === lobbyState.hostId,
+          }))}
           localPlayerId={localPlayerId || ''}
           isHost={lobbyState.hostId === localPlayerId}
-          isReady={lobbyState.players.find((p) => p.id === localPlayerId)?.isReady || false}
-          onReady={setReady}
+          isReady={lobbyState.players.find((p: { id: string }) => p.id === localPlayerId)?.ready || false}
+          onReady={() => {
+            const currentReady = lobbyState?.players.find((p: { id: string }) => p.id === localPlayerId)?.ready || false;
+            setReady(!currentReady);
+          }}
           onStart={startGame}
           onLeave={leaveGame}
         />
@@ -390,13 +403,17 @@ export const SettlersGame: React.FC<SettlersGameProps> = ({ onClose }) => {
       >
         <PlayerList
           players={gameState.players}
-          currentPlayerId={gameState.currentPlayerId}
+          currentPlayerId={gameState.activePlayerId}
           localPlayerId={localPlayerId || ''}
-          longestRoadPlayerId={gameState.longestRoadPlayerId || undefined}
-          largestArmyPlayerId={gameState.largestArmyPlayerId || undefined}
+          longestRoadPlayerId={gameState.longestRoadHolder || undefined}
+          largestArmyPlayerId={gameState.largestArmyHolder || undefined}
         />
 
-        <TerraformingTrack track={gameState.terraforming} />
+        <TerraformingTrack track={{
+          temperature: gameState.terraformTracks.temperature.current,
+          oxygen: gameState.terraformTracks.oxygen.current,
+          water: gameState.terraformTracks.water.current,
+        }} />
       </div>
 
       {/* Main game board */}
@@ -458,8 +475,7 @@ export const SettlersGame: React.FC<SettlersGameProps> = ({ onClose }) => {
       >
         <ResourcePanel
           resources={localPlayer.resources}
-          tradeRatios={localPlayer.tradeRatios}
-          showRatios={true}
+          showRatios={false}
         />
 
         <ActionBar
@@ -546,7 +562,7 @@ export const SettlersGame: React.FC<SettlersGameProps> = ({ onClose }) => {
             color: 'var(--color-text-muted)',
           }}
         >
-          Turn {gameState.turnNumber}
+          Turn {gameState.turn}
         </span>
 
         <span

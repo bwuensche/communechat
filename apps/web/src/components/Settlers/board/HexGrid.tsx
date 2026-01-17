@@ -228,7 +228,7 @@ export const HexGrid: React.FC<HexGridProps> = ({
               y1={pos.y1}
               x2={pos.x2}
               y2={pos.y2}
-              color={owner?.color || '#888'}
+              color={owner?.color ?? '#DC2626'}
             />
           );
         })}
@@ -246,7 +246,7 @@ export const HexGrid: React.FC<HexGridProps> = ({
               outpost={outpost}
               x={pos.x}
               y={pos.y}
-              color={owner?.color || '#888'}
+              color={owner?.color ?? '#DC2626'}
             />
           );
         })}
@@ -261,7 +261,7 @@ export const HexGrid: React.FC<HexGridProps> = ({
               dome={dome}
               x={pos.x}
               y={pos.y}
-              color={owner?.color || '#888'}
+              color={owner?.color ?? '#DC2626'}
             />
           );
         })}
