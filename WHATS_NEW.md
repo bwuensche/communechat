@@ -12,6 +12,41 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-17: F020 & F031 Critical Bug Fixes
+
+**What changed**: Fixed multiple runtime errors in the admin dashboard that prevented admins from accessing Users, Activity, and Reports sections.
+
+**Bug Fixes**:
+1. **Dashboard stats error** - Fixed `Cannot read properties of undefined (reading 'toLocaleString')` by adding missing stats fields (`totalServers`, `totalChannels`, `totalMessages`, `newServersToday`) to `getPlatformStats()` function
+2. **Activity/Users infinite loop** - Fixed `Maximum update depth exceeded` error by memoizing keyboard shortcuts arrays with `useMemo()` (see LEARNINGS.md L010)
+3. **Reports 403 errors** - Fixed admin feedback endpoints returning 403 Forbidden:
+   - Removed redundant `authMiddleware` from admin feedback routes
+   - Reordered route mounting (specific `/admin/feedback` before general `/admin`)
+   - Fixed SQL template syntax - replaced `sql\`...\`` with proper Drizzle operators (`gte()`, `inArray()`)
+4. **Users page crash** - Fixed `Cannot read properties of undefined (reading 'id')` by restructuring API response to match `UserWithActivity` TypeScript interface (see LEARNINGS.md L011)
+
+**Technical Details**:
+- `admin-service.ts:getPlatformStats()` - Added server/channel/message count queries
+- `Activity.tsx`, `Users.tsx` - Wrapped shortcuts in `useMemo()` to prevent re-render loops
+- `feedback-service.ts` - Replaced 4 SQL template literals with Drizzle operators
+- `admin-routes.ts:/admin/users` - Changed from flat structure to nested `{ user: {...}, isGlobalAdmin, ... }` structure
+- Added batch queries for `isGlobalAdmin` and `lastLoginAt` to avoid N+1 queries
+
+**Files Modified**:
+- [apps/gateway/src/services/admin-service.ts](apps/gateway/src/services/admin-service.ts) - Added missing stats fields
+- [apps/web/src/pages/Admin/Activity.tsx](apps/web/src/pages/Admin/Activity.tsx) - Memoized shortcuts
+- [apps/web/src/pages/Admin/Users.tsx](apps/web/src/pages/Admin/Users.tsx) - Memoized shortcuts
+- [apps/gateway/src/routes/feedback-routes.ts](apps/gateway/src/routes/feedback-routes.ts) - Removed redundant middleware
+- [apps/gateway/src/index.ts](apps/gateway/src/index.ts) - Reordered route mounting
+- [apps/gateway/src/services/feedback-service.ts](apps/gateway/src/services/feedback-service.ts) - Fixed SQL templates (4 occurrences)
+- [apps/gateway/src/routes/admin-routes.ts](apps/gateway/src/routes/admin-routes.ts) - Fixed response structure
+- [docs/architecture/COMPONENTS.md](docs/architecture/COMPONENTS.md) - Updated API docs
+- [LEARNINGS.md](LEARNINGS.md) - Added L011 for API type mismatches
+
+**Impact**: All admin dashboard sections now work correctly. No more crashes or 403 errors.
+
+---
+
 ### 2026-01-17: F020 Global Admin Dashboard Accessibility Fixes
 
 **What changed**: Fixed critical accessibility issues preventing global admins from accessing the admin dashboard, plus resolved an infinite loop bug in keyboard shortcuts hook.

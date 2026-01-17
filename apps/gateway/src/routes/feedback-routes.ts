@@ -167,8 +167,7 @@ feedbackRoutes.get('/:id', async (c) => {
 // Create a separate router for admin routes
 const adminFeedbackRoutes = new Hono();
 
-// Apply both auth and admin middleware
-adminFeedbackRoutes.use('*', authMiddleware);
+// Apply global admin middleware (already includes auth check)
 adminFeedbackRoutes.use('*', globalAdminMiddleware);
 
 // GET /api/v1/admin/feedback - List all reports with filters

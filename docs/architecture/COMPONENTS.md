@@ -115,8 +115,9 @@ GET    /users/search                            → { users: UserSearchResult[] 
 
 // Global Admin System (F020) - Protected by globalAdminMiddleware
 // Rate limiting: User list (20/min), User actions (10/min), Grant/Revoke (5/5min), Stats (30/min)
-GET    /admin/users                             → { users: AdminUserInfo[], total: number, hasMore: boolean }
+GET    /admin/users                             → { users: UserWithActivity[], total: number, hasMore: boolean }
        // Query: search?, verified?, suspended?, admin?, limit? (default 20), offset? (default 0)
+       // UserWithActivity: { user: User, isGlobalAdmin: boolean, suspendedAt: Date|null, suspendedUntil: Date|null, lastLoginAt: Date|null, loginCount: number, serverCount: number }
 POST   /admin/users                             → { user: AdminUserInfo }
        // Body: { email: string, username: string, password: string, grantGlobalAdmin?: boolean }
 GET    /admin/users/:id                         → { user: AdminUserInfo, activity: UserActivity[], serverCount: number }

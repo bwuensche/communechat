@@ -2,7 +2,7 @@
 // List, search, and manage all platform users
 // Enhanced with avatars, hover cards, and skeleton loaders
 
-import { useEffect, useState, useRef, useCallback } from 'react';
+import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { useAdminStore } from '../../stores/admin';
 import { AdminLayout } from '../../components/Admin/AdminLayout';
 import { UserAvatar } from '../../components/UserAvatar';
@@ -73,9 +73,9 @@ export function AdminUsers() {
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [modal.type]);
 
-  // Keyboard shortcuts
-  useKeyboardShortcuts({
-    shortcuts: [
+  // Keyboard shortcuts - memoize to prevent infinite re-renders
+  const keyboardShortcuts = useMemo(
+    () => [
       {
         key: 'focus-search',
         combo: '/',
@@ -95,6 +95,11 @@ export function AdminUsers() {
         },
       },
     ],
+    []
+  );
+
+  useKeyboardShortcuts({
+    shortcuts: keyboardShortcuts,
   });
 
   const closeModal = useCallback(() => {

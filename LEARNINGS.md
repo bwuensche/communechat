@@ -23,10 +23,78 @@ Solutions to problems encountered during development. **Read this before debuggi
 | Component import fails at runtime | Missing index.ts export file | L005 |
 | Feature ID conflict/duplicate | Check "Next Available Feature ID" in BACKLOG.md | L008 |
 | Constants undefined at runtime | Used `import type` for runtime values - use regular import | L009 |
+| "Maximum update depth exceeded" with useKeyboardShortcuts | Wrap shortcuts array in `useMemo()` | L010 |
+| API returns flat structure, frontend expects nested | Backend response must match TypeScript interface exactly | L011 |
 
 ---
 
 ## Active Learnings
+
+### L011: API response structure must match TypeScript interface exactly
+**Date**: 2026-01-17
+**Symptoms**: `Cannot read properties of undefined (reading 'id')` at Users.tsx:455. Frontend code tries to access `userWithActivity.user.id` but `user` is undefined.
+**Root Cause**: Backend API returned flat structure `{ id, email, username, ... }` but TypeScript interface `UserWithActivity` defined nested structure with `user` object. Frontend code relied on the interface, causing runtime errors when shape didn't match.
+**Solution**: Update backend response to match the interface:
+```typescript
+// Wrong - flat structure (doesn't match UserWithActivity interface)
+const usersWithStats = userList.map((u) => ({
+  id: u.id,
+  email: u.email,
+  username: u.username,
+  loginCount: loginCountMap.get(u.id) || 0,
+  serverCount: serverCountMap.get(u.id) || 0,
+}));
+
+// Correct - nested structure matching UserWithActivity interface
+const usersWithStats = userList.map((u) => ({
+  user: {  // Nested user object
+    id: u.id,
+    email: u.email,
+    username: u.username,
+    // ... all User interface fields
+  },
+  isGlobalAdmin: adminSet.has(u.id),
+  loginCount: loginCountMap.get(u.id) || 0,
+  serverCount: serverCountMap.get(u.id) || 0,
+}));
+```
+**Prevention**:
+- When creating API endpoints, import and use the corresponding TypeScript interface from `@commune/types`
+- Test API responses with actual API calls (curl) and verify structure matches interface
+- Use TypeScript's return type annotation on API handlers to catch shape mismatches at compile time
+- When frontend expects nested data, check backend response structure before debugging frontend code
+**Files**: `apps/gateway/src/routes/admin-routes.ts`, `packages/types/src/admin/index.ts`
+
+### L010: useKeyboardShortcuts requires memoized shortcuts array to prevent infinite loops
+**Date**: 2026-01-17
+**Symptoms**: `Maximum update depth exceeded. This can happen when a component repeatedly calls setState inside componentWillUpdate or componentDidUpdate.` Error occurs when navigating to pages using `useKeyboardShortcuts` hook.
+**Root Cause**: The `useKeyboardShortcuts` hook has `shortcuts` in its dependency array. When the shortcuts array is defined inline (not memoized), every render creates a new array reference. The hook detects the "change", calls `unregisterShortcut`/`registerShortcut` on the Zustand store, which triggers a state update and re-render, creating an infinite loop.
+**Solution**: Always wrap the shortcuts array in `useMemo()`:
+```typescript
+// Wrong - creates new array on every render → infinite loop
+useKeyboardShortcuts({
+  shortcuts: [
+    { key: 'refresh', combo: 'r', handler: () => {...} },
+  ],
+});
+
+// Correct - stable array reference
+const keyboardShortcuts = useMemo(
+  () => [
+    { key: 'refresh', combo: 'r', handler: () => {...} },
+  ],
+  [/* dependencies used in handlers */]
+);
+
+useKeyboardShortcuts({
+  shortcuts: keyboardShortcuts,
+});
+```
+**Prevention**:
+- When using `useKeyboardShortcuts`, always define shortcuts with `useMemo()`
+- Include any state/props used in handlers as dependencies
+- Look for this pattern when debugging "Maximum update depth exceeded" errors
+**Files**: `apps/web/src/pages/Admin/Activity.tsx`, `apps/web/src/pages/Admin/Users.tsx`, `apps/web/src/pages/Admin/Dashboard.tsx`
 
 ### L009: `import type` strips runtime constants, causing undefined at runtime
 **Date**: 2026-01-17

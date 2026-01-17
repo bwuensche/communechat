@@ -128,6 +128,10 @@ app.route('/api/v1/users', userRoutes);
 // Audit log routes (F017)
 app.route('/api/v1', auditRoutes);
 
+// Admin feedback routes (F031) - Admin management of reports
+// NOTE: Must be mounted BEFORE general admin routes (more specific path first)
+app.route('/api/v1/admin/feedback', adminFeedbackRoutes);
+
 // Admin routes (F020) - Protected by globalAdminMiddleware
 app.route('/api/v1/admin', adminRoutes);
 
@@ -145,9 +149,6 @@ app.route('/api/v1', soundboardRoutes);
 
 // Feedback routes (F031) - User routes for submitting reports
 app.route('/api/v1/feedback', feedbackRoutes);
-
-// Admin feedback routes (F031) - Admin management of reports
-app.route('/api/v1/admin/feedback', adminFeedbackRoutes);
 
 const port = process.env.PORT || 3000;
 

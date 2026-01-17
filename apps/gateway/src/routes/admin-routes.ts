@@ -152,16 +152,53 @@ router.get('/users', zValidator('query', userListSchema), async (c) => {
 
     const serverCountMap = new Map(serverCounts.map((sc) => [sc.userId, sc.count]));
 
-    // Build response with stats
+    // Batch fetch global admin status
+    const adminUserIds = userIds.length > 0
+      ? await db
+          .select({ userId: globalAdmins.userId })
+          .from(globalAdmins)
+          .where(and(inArray(globalAdmins.userId, userIds), isNull(globalAdmins.revokedAt)))
+      : [];
+    const adminSet = new Set(adminUserIds.map((a) => a.userId));
+
+    // Batch fetch last login times
+    const lastLogins = userIds.length > 0
+      ? await db
+          .select({
+            userId: userLoginHistory.userId,
+            lastLogin: userLoginHistory.createdAt,
+          })
+          .from(userLoginHistory)
+          .where(inArray(userLoginHistory.userId, userIds))
+          .orderBy(desc(userLoginHistory.createdAt))
+      : [];
+
+    // Group by userId and get the most recent login
+    const lastLoginMap = new Map<string, Date>();
+    for (const login of lastLogins) {
+      if (!lastLoginMap.has(login.userId)) {
+        lastLoginMap.set(login.userId, login.lastLogin);
+      }
+    }
+
+    // Build response matching UserWithActivity interface
     const usersWithStats = userList.map((u) => ({
-      id: u.id,
-      email: u.email,
-      username: u.username,
-      displayName: u.displayName,
-      createdAt: u.createdAt,
-      emailVerified: u.emailVerified,
+      user: {
+        id: u.id,
+        email: u.email,
+        username: u.username,
+        displayName: u.displayName,
+        avatarUrl: u.avatarUrl,
+        status: u.status,
+        customStatus: u.customStatus,
+        createdAt: u.createdAt,
+        updatedAt: u.updatedAt,
+        emailVerified: u.emailVerified,
+      },
+      isGlobalAdmin: adminSet.has(u.id),
       suspendedAt: u.suspendedAt,
       suspendedUntil: u.suspendedUntil,
+      lastLoginAt: lastLoginMap.get(u.id) || null,
       loginCount: loginCountMap.get(u.id) || 0,
       serverCount: serverCountMap.get(u.id) || 0,
     }));

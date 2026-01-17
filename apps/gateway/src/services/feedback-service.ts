@@ -8,7 +8,7 @@ import {
   users,
   globalAdmins,
 } from '@commune/db';
-import { eq, and, isNull, desc, asc, count, sql, or, ilike } from 'drizzle-orm';
+import { eq, and, isNull, desc, asc, count, sql, or, ilike, gte, inArray } from 'drizzle-orm';
 import type {
   FeedbackResult,
   FeedbackError,
@@ -371,7 +371,7 @@ export async function listReports(
           avatarUrl: users.avatarUrl,
         })
         .from(users)
-        .where(sql`${users.id} = ANY(${assigneeIds})`);
+        .where(inArray(users.id, assigneeIds as string[]));
 
       for (const assignee of assignees) {
         assigneeMap.set(assignee.id, assignee);
@@ -559,12 +559,12 @@ export async function getStats(adminId: string): Promise<FeedbackResult<Feedback
     const [submittedThisWeek] = await db
       .select({ count: count() })
       .from(feedbackReports)
-      .where(sql`${feedbackReports.createdAt} >= ${weekAgo}`);
+      .where(gte(feedbackReports.createdAt, weekAgo));
 
     const [resolvedThisWeek] = await db
       .select({ count: count() })
       .from(feedbackReports)
-      .where(sql`${feedbackReports.resolvedAt} >= ${weekAgo}`);
+      .where(gte(feedbackReports.resolvedAt, weekAgo));
 
     const total = (bugCount?.count ?? 0) + (featureCount?.count ?? 0);
 
@@ -738,7 +738,7 @@ async function getAttachmentCounts(reportIds: string[]): Promise<Map<string, num
       count: count(),
     })
     .from(feedbackAttachments)
-    .where(sql`${feedbackAttachments.reportId} = ANY(${reportIds})`)
+    .where(inArray(feedbackAttachments.reportId, reportIds))
     .groupBy(feedbackAttachments.reportId);
 
   return new Map(counts.map((c) => [c.reportId, c.count]));

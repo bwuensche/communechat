@@ -373,7 +373,46 @@ Post-implementation code review identified and fixed several issues to ensure pr
   - Used RGB variables for transparency: `rgba(var(--color-success-500-rgb), 0.2)`
 - Added new modal styles for accessible dialogs: `.modalDescription`, `.modalActions`, `.formTextarea`
 
-### Bug Fixes & Test Coverage (2026-01-17)
+### Critical Bug Fixes (2026-01-17 - Evening)
+
+Post-deployment testing revealed multiple runtime errors preventing admin dashboard usage:
+
+**Dashboard Stats Error**:
+- Missing fields in `getPlatformStats()`: `totalServers`, `totalChannels`, `totalMessages`, `newServersToday`
+- Caused `Cannot read properties of undefined (reading 'toLocaleString')` in Dashboard.tsx
+- Fixed by adding queries for server/channel/message counts
+
+**Activity & Users Infinite Loop**:
+- Keyboard shortcuts array defined inline without memoization
+- Caused `Maximum update depth exceeded` error
+- Fixed by wrapping shortcuts in `useMemo()` (documented in LEARNINGS.md L010)
+- Applied to Activity.tsx and Users.tsx
+
+**Admin Feedback 403 Errors** (F031 integration):
+- Redundant `authMiddleware` on admin feedback routes (already has `globalAdminMiddleware`)
+- Routes mounted in wrong order (general `/admin` before specific `/admin/feedback`)
+- SQL template syntax errors in feedback-service.ts (4 occurrences)
+- Fixed by removing redundant middleware, reordering routes, and using Drizzle operators (`gte()`, `inArray()`)
+
+**Users Page Type Mismatch**:
+- API returned flat structure but TypeScript interface expected nested structure
+- Caused `Cannot read properties of undefined (reading 'id')` in Users.tsx:455
+- Fixed by restructuring response to match `UserWithActivity` interface
+- Added batch queries for `isGlobalAdmin` and `lastLoginAt` to avoid N+1 queries
+- Documented in LEARNINGS.md L011
+
+**Files Modified**:
+- `apps/gateway/src/services/admin-service.ts` - Added missing stats
+- `apps/web/src/pages/Admin/Activity.tsx` - Memoized shortcuts
+- `apps/web/src/pages/Admin/Users.tsx` - Memoized shortcuts
+- `apps/gateway/src/routes/feedback-routes.ts` - Removed redundant middleware
+- `apps/gateway/src/index.ts` - Reordered routes
+- `apps/gateway/src/services/feedback-service.ts` - Fixed SQL templates
+- `apps/gateway/src/routes/admin-routes.ts` - Fixed response structure
+- `docs/architecture/COMPONENTS.md` - Updated API docs
+- `LEARNINGS.md` - Added L010, L011
+
+### Bug Fixes & Test Coverage (2026-01-17 - Afternoon)
 
 Post-deployment discovered and resolved critical accessibility and stability issues:
 

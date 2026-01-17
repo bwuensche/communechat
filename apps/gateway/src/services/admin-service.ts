@@ -8,6 +8,9 @@ import {
   userSuspensions,
   globalActivityLogs,
   userLoginHistory,
+  servers,
+  channels,
+  messages,
 } from '@commune/db';
 import { eq, and, isNull, isNotNull, desc, gt, lt, count } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
@@ -494,10 +497,14 @@ export async function getPlatformStats(): Promise<{
     week: number;
     month: number;
   };
+  totalServers: number;
+  totalChannels: number;
+  totalMessages: number;
   globalAdminCount: number;
   suspendedUserCount: number;
   emailVerifiedCount: number;
   registrationsToday: number;
+  newServersToday: number;
 }> {
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -509,10 +516,14 @@ export async function getPlatformStats(): Promise<{
     activeUsersTodayResult,
     activeUsersWeekResult,
     activeUsersMonthResult,
+    totalServersResult,
+    totalChannelsResult,
+    totalMessagesResult,
     adminCountResult,
     suspendedCountResult,
     verifiedCountResult,
     registrationsTodayResult,
+    newServersTodayResult,
   ] = await Promise.all([
     db.select({ count: count() }).from(users),
     db
@@ -527,10 +538,14 @@ export async function getPlatformStats(): Promise<{
       .select({ count: count() })
       .from(userLoginHistory)
       .where(and(gt(userLoginHistory.createdAt, month), eq(userLoginHistory.success, true))),
+    db.select({ count: count() }).from(servers),
+    db.select({ count: count() }).from(channels),
+    db.select({ count: count() }).from(messages),
     db.select({ count: count() }).from(globalAdmins).where(isNull(globalAdmins.revokedAt)),
     db.select({ count: count() }).from(users).where(isNotNull(users.suspendedAt)),
     db.select({ count: count() }).from(users).where(eq(users.emailVerified, true)),
     db.select({ count: count() }).from(users).where(gt(users.createdAt, today)),
+    db.select({ count: count() }).from(servers).where(gt(servers.createdAt, today)),
   ]);
 
   return {
@@ -540,10 +555,14 @@ export async function getPlatformStats(): Promise<{
       week: activeUsersWeekResult[0]?.count ?? 0,
       month: activeUsersMonthResult[0]?.count ?? 0,
     },
+    totalServers: totalServersResult[0]?.count ?? 0,
+    totalChannels: totalChannelsResult[0]?.count ?? 0,
+    totalMessages: totalMessagesResult[0]?.count ?? 0,
     globalAdminCount: adminCountResult[0]?.count ?? 0,
     suspendedUserCount: suspendedCountResult[0]?.count ?? 0,
     emailVerifiedCount: verifiedCountResult[0]?.count ?? 0,
     registrationsToday: registrationsTodayResult[0]?.count ?? 0,
+    newServersToday: newServersTodayResult[0]?.count ?? 0,
   };
 }
 

@@ -39,9 +39,9 @@ export function AdminActivity() {
     fetchActivityLogs(0);
   }, []);
 
-  // Keyboard shortcuts
-  useKeyboardShortcuts({
-    shortcuts: [
+  // Keyboard shortcuts - memoize to prevent infinite re-renders
+  const keyboardShortcuts = useMemo(
+    () => [
       {
         key: 'refresh',
         combo: 'r',
@@ -83,6 +83,11 @@ export function AdminActivity() {
         },
       },
     ],
+    [activityPage, activityTotal, activityPageSize, setActivityPage, fetchActivityLogs]
+  );
+
+  useKeyboardShortcuts({
+    shortcuts: keyboardShortcuts,
   });
 
   // Transform activity logs to ActivityTimeline events
