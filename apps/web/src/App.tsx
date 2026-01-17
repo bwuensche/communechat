@@ -277,6 +277,7 @@ function ServerView() {
               <MessageComposer
                 channelId={currentChannel.id}
                 channelName={currentChannel.name}
+                serverId={currentServer.id}
               />
             </>
           ) : (

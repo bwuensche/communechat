@@ -180,8 +180,10 @@ function drawMap(
   tileSize: number
 ) {
   for (let y = 0; y < cells.length; y++) {
-    for (let x = 0; x < cells[y].length; x++) {
-      const cell = cells[y][x];
+    const row: GameCellType[] | undefined = cells[y];
+    if (!row) continue;
+    for (let x = 0; x < row.length; x++) {
+      const cell = row[x];
       if (cell === CELL_INDESTRUCTIBLE) {
         drawIndestructibleWall(ctx, x, y, tileSize);
       } else if (cell === CELL_DESTRUCTIBLE) {
@@ -443,8 +445,10 @@ function drawMinimap(
 
   // Draw cells
   for (let y = 0; y < state.map.cells.length; y++) {
-    for (let x = 0; x < state.map.cells[y].length; x++) {
-      const cell = state.map.cells[y][x];
+    const row: GameCellType[] | undefined = state.map.cells[y];
+    if (!row) continue;
+    for (let x = 0; x < row.length; x++) {
+      const cell = row[x];
       if (cell === CELL_INDESTRUCTIBLE) {
         ctx.fillStyle = '#4a5568';
         ctx.fillRect(mx + x * cellWidth, my + y * cellHeight, cellWidth, cellHeight);

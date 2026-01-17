@@ -13,8 +13,10 @@ import type {
   Bomb,
   Explosion,
   PowerUp,
+  GameCellType,
 } from '@commune/types';
 import { useWebSocketStore } from './websocket';
+import { useAuthStore } from './auth';
 
 // =============================================================================
 // Types
@@ -293,25 +295,36 @@ export const useBombermanStore = create<BombermanState>()(
       // =======================================================================
 
       handleGameCreated: (game) => {
+        const { user } = useAuthStore.getState();
         set({
           phase: 'lobby',
           lobby: game,
+          localPlayerId: user?.id || null,
           creating: false,
           modalOpen: true,
         });
       },
 
       handlePlayerJoined: (gameId, player) => {
+        const { user } = useAuthStore.getState();
         set((state) => {
           if (!state.lobby || state.lobby.id !== gameId) return state;
 
-          return {
+          const updates: Partial<BombermanState> = {
             lobby: {
               ...state.lobby,
               players: [...state.lobby.players, player],
             },
             joining: false,
           };
+
+          // If this is the local player joining, set localPlayerId
+          if (player.id === user?.id) {
+            updates.localPlayerId = player.id;
+            updates.modalOpen = true;
+          }
+
+          return updates;
         });
       },
 
@@ -409,7 +422,8 @@ export const useBombermanStore = create<BombermanState>()(
           newMap.cells = newMap.cells.map((row) => [...row]);
 
           for (const block of destroyedBlocks) {
-            newMap.cells[block.y][block.x] = 0; // Empty
+            const row: GameCellType[] | undefined = newMap.cells[block.y];
+            if (row) row[block.x] = 0; // Empty
           }
 
           // Mark killed players as dead
@@ -576,95 +590,96 @@ export function setupBombermanHandlers(): () => void {
   const { addHandler, removeHandler } = useWebSocketStore.getState();
   const store = useBombermanStore.getState();
 
-  const handleGameEvent = (data: Record<string, unknown>) => {
-    const type = data.type as string;
+  const handleGameEvent = (data: unknown) => {
+    const eventData = data as Record<string, unknown>;
+    const type = eventData.type as string;
 
     switch (type) {
       case 'game:created':
-        store.handleGameCreated(data.game as GameLobby);
+        store.handleGameCreated(eventData.game as GameLobby);
         break;
 
       case 'game:player_joined':
         store.handlePlayerJoined(
-          data.gameId as string,
-          data.player as LobbyPlayer
+          eventData.gameId as string,
+          eventData.player as LobbyPlayer
         );
         break;
 
       case 'game:player_left':
         store.handlePlayerLeft(
-          data.gameId as string,
-          data.playerId as string
+          eventData.gameId as string,
+          eventData.playerId as string
         );
         break;
 
       case 'game:player_ready':
         store.handlePlayerReady(
-          data.gameId as string,
-          data.playerId as string,
-          data.ready as boolean
+          eventData.gameId as string,
+          eventData.playerId as string,
+          eventData.ready as boolean
         );
         break;
 
       case 'game:started':
         store.handleGameStarted(
-          data.gameId as string,
-          data.state as GameState
+          eventData.gameId as string,
+          eventData.state as GameState
         );
         break;
 
       case 'game:state':
         store.handleStateUpdate(
-          data.gameId as string,
-          data.tick as number,
-          data.delta as GameStateDelta
+          eventData.gameId as string,
+          eventData.tick as number,
+          eventData.delta as GameStateDelta
         );
         break;
 
       case 'game:bomb_placed':
         store.handleBombPlaced(
-          data.gameId as string,
-          data.bomb as Bomb
+          eventData.gameId as string,
+          eventData.bomb as Bomb
         );
         break;
 
       case 'game:explosion':
         store.handleExplosion(
-          data.gameId as string,
-          data.explosion as Explosion,
-          data.destroyedBlocks as { x: number; y: number }[],
-          data.killedPlayers as string[],
-          data.spawnedPowerUps as PowerUp[]
+          eventData.gameId as string,
+          eventData.explosion as Explosion,
+          eventData.destroyedBlocks as { x: number; y: number }[],
+          eventData.killedPlayers as string[],
+          eventData.spawnedPowerUps as PowerUp[]
         );
         break;
 
       case 'game:player_died':
         store.handlePlayerDied(
-          data.gameId as string,
-          data.playerId as string,
-          data.killedBy as string
+          eventData.gameId as string,
+          eventData.playerId as string,
+          eventData.killedBy as string
         );
         break;
 
       case 'game:powerup_collected':
         store.handlePowerUpCollected(
-          data.gameId as string,
-          data.playerId as string,
-          data.powerUp as PowerUp
+          eventData.gameId as string,
+          eventData.playerId as string,
+          eventData.powerUp as PowerUp
         );
         break;
 
       case 'game:ended':
         store.handleGameEnded(
-          data.gameId as string,
-          data.winnerId as string | null
+          eventData.gameId as string,
+          eventData.winnerId as string | null
         );
         break;
 
       case 'game:error':
         store.handleGameError(
-          data.code as string,
-          data.message as string
+          eventData.code as string,
+          eventData.message as string
         );
         break;
     }

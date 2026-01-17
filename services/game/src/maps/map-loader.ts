@@ -4,6 +4,33 @@ import { db, gameMaps } from '@commune/db';
 import { eq, and, or, isNull } from 'drizzle-orm';
 import type { GameMap, GameCellType, SpawnPoint, MapInfo } from '@commune/types';
 
+// Hardcoded fallback map when database has no maps
+const FALLBACK_CLASSIC_MAP: GameMap = {
+  id: 'fallback-classic',
+  name: 'Classic',
+  width: 15,
+  height: 13,
+  cells: [
+    [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+    [1,3,0,2,2,2,2,2,2,2,2,2,0,3,1],
+    [1,0,1,2,1,2,1,2,1,2,1,2,1,0,1],
+    [1,2,2,2,2,2,2,2,2,2,2,2,2,2,1],
+    [1,2,1,2,1,2,1,2,1,2,1,2,1,2,1],
+    [1,2,2,2,2,2,2,2,2,2,2,2,2,2,1],
+    [1,2,1,2,1,2,1,2,1,2,1,2,1,2,1],
+    [1,2,2,2,2,2,2,2,2,2,2,2,2,2,1],
+    [1,2,1,2,1,2,1,2,1,2,1,2,1,2,1],
+    [1,2,2,2,2,2,2,2,2,2,2,2,2,2,1],
+    [1,0,1,2,1,2,1,2,1,2,1,2,1,0,1],
+    [1,3,0,2,2,2,2,2,2,2,2,2,0,3,1],
+    [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+  ] as GameCellType[][],
+  spawnPoints: [
+    {x:1,y:1},{x:13,y:1},{x:1,y:11},{x:13,y:11},
+    {x:7,y:1},{x:7,y:11},{x:1,y:6},{x:13,y:6}
+  ],
+};
+
 /**
  * Map Loader - Handles loading and caching of game maps
  */
@@ -58,7 +85,9 @@ class MapLoader {
           where: eq(gameMaps.isDefault, true),
         });
         if (!anyDefault) {
-          return null;
+          // Use hardcoded fallback if no maps in database
+          console.log('No maps in database, using fallback Classic map');
+          return FALLBACK_CLASSIC_MAP;
         }
         return this.recordToMap(anyDefault);
       }

@@ -38,6 +38,17 @@ interface MessageComposerProps {
 const MAX_CONTENT_LENGTH = 2000;
 const TYPING_DEBOUNCE_MS = 3000;
 
+// Built-in commands (always available, handled client-side) - F029
+const BUILTIN_COMMANDS: PluginCommand[] = [
+  {
+    name: 'bomberman',
+    description: 'Start a Bomberman game in this channel',
+    options: [],
+    pluginId: 'builtin',
+    installedPluginId: 'builtin',
+  },
+];
+
 export function MessageComposer({
   channelId,
   channelName,
@@ -62,9 +73,10 @@ export function MessageComposer({
 
   const { sendMessage, sendMessageWithFiles, startTyping, stopTyping } = useMessagesStore();
 
-  // Plugin commands (F021f)
+  // Plugin commands (F021f) + built-in commands (F029)
   const { getCommands, executeCommand, executingCommand } = usePluginsStore();
-  const commands = serverId ? getCommands(serverId) : [];
+  const pluginCommands = serverId ? getCommands(serverId) : [];
+  const commands = [...BUILTIN_COMMANDS, ...pluginCommands];
 
   // Auto-resize textarea
   const adjustTextareaHeight = useCallback(() => {
@@ -334,18 +346,46 @@ export function MessageComposer({
     setAutocomplete((prev) => (prev ? { ...prev, selectedIndex: index } : null));
   }, []);
 
+  // Bomberman store (F029) - must be before handleCommandSelect
+  const { createGame } = useBombermanStore();
+
   // Command autocomplete handlers (F021f)
-  const handleCommandSelect = useCallback((command: PluginCommand) => {
+  const handleCommandSelect = useCallback(async (command: PluginCommand) => {
+    setCommandAutocomplete(null);
+    setContent('');
+
     // If command has no options, execute immediately
     if (!command.options || command.options.length === 0) {
       setSelectedCommand(command);
+
+      // Special handling for Bomberman command (F029) - execute immediately
+      if (command.name === 'bomberman') {
+        await createGame(channelId);
+        setSelectedCommand(null);
+        textareaRef.current?.focus();
+        return;
+      }
+
+      // For other no-option commands, execute through normal flow
+      if (serverId) {
+        const result = await executeCommand(serverId, command.name, {});
+        setSelectedCommand(null);
+        textareaRef.current?.focus();
+
+        // Check for special actions in result
+        if (result?.result && typeof result.result === 'object') {
+          const resultData = result.result as { action?: string; channelId?: string };
+          if (resultData.action === 'openBombermanGame') {
+            const targetChannelId = resultData.channelId || channelId;
+            await createGame(targetChannelId);
+          }
+        }
+      }
     } else {
       // Show command input form for options
       setSelectedCommand(command);
     }
-    setCommandAutocomplete(null);
-    setContent('');
-  }, []);
+  }, [channelId, serverId, createGame, executeCommand]);
 
   const closeCommandAutocomplete = useCallback(() => {
     setCommandAutocomplete(null);
@@ -354,9 +394,6 @@ export function MessageComposer({
   const updateCommandAutocompleteIndex = useCallback((index: number) => {
     setCommandAutocomplete((prev) => (prev ? { ...prev, selectedIndex: index } : null));
   }, []);
-
-  // Bomberman store (F029)
-  const { createGame } = useBombermanStore();
 
   // Execute command (F021f, F029)
   const handleCommandExecute = useCallback(

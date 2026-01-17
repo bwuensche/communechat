@@ -12,6 +12,34 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-17: F029 Bug Fixes - Bomberman Command Not Working
+
+**What changed**: Fixed critical bugs preventing `/bomberman` command from being recognized and games from being created.
+
+**Issues Fixed**:
+1. **Command not triggering**: `/bomberman` was sent as regular message instead of command
+   - Root cause: Commands never fetched (`resetForServer()` never called) → `detectCommandPattern()` early returned
+   - Fix: Added `BUILTIN_COMMANDS` array in MessageComposer with bomberman command
+   - Fix: Added `serverId` prop to MessageComposer in App.tsx
+2. **Game creation failing (400 error)**: Map not found error from game service
+   - Root cause: `DEFAULT_GAME_SETTINGS`, `PLAYER_COLORS`, `GAME_CONSTANTS` imported with `import type` → undefined at runtime
+   - Fix: Changed to regular imports in session-manager.ts
+   - Fix: Added hardcoded fallback map in map-loader.ts when database has no maps
+3. **TypeScript errors**: Possibly undefined array access
+   - Fix: Added explicit type annotations for `GameCellType[] | undefined` in BombermanCanvas and bomberman store
+
+**Files Modified**:
+- `apps/web/src/components/MessageComposer/MessageComposer.tsx` - Added built-in commands array
+- `apps/web/src/App.tsx` - Added serverId prop to MessageComposer
+- `services/game/src/sessions/session-manager.ts` - Fixed runtime constant imports
+- `services/game/src/maps/map-loader.ts` - Added fallback Classic map
+- `apps/web/src/stores/bomberman.ts` - Fixed TypeScript errors, added GameCellType import
+- `apps/web/src/components/Bomberman/BombermanCanvas.tsx` - Fixed TypeScript errors with explicit type annotations
+
+**Impact**: `/bomberman` command now works correctly, games can be created even without database maps
+
+---
+
 ### 2026-01-17: F029 Bomberman Multiplayer Game
 
 **What changed**: Added classic Bomberman multiplayer game as a default plugin, accessible via `/bomberman` command in text channels. Supports up to 8 players with real-time gameplay at 60 ticks/second.

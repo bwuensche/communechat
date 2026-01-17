@@ -22,10 +22,34 @@ Solutions to problems encountered during development. **Read this before debuggi
 | Ghost users stuck in voice rooms | Stale Redis data without TTL - now fixed with auto-expiration | L004 |
 | Component import fails at runtime | Missing index.ts export file | L005 |
 | Feature ID conflict/duplicate | Check "Next Available Feature ID" in BACKLOG.md | L008 |
+| Constants undefined at runtime | Used `import type` for runtime values - use regular import | L009 |
 
 ---
 
 ## Active Learnings
+
+### L009: `import type` strips runtime constants, causing undefined at runtime
+**Date**: 2026-01-17
+**Symptoms**: Game service returns 400 error with "Map not found". Constants like `DEFAULT_GAME_SETTINGS`, `PLAYER_COLORS` are undefined at runtime despite being imported.
+**Root Cause**: TypeScript's `import type` syntax is for type-only imports - it's completely erased during compilation. Using it for runtime constants makes them `undefined`.
+**Solution**: Separate type imports from value imports:
+```typescript
+// Wrong - constants become undefined
+import type {
+  GameLobby,
+  DEFAULT_GAME_SETTINGS,  // ← This is a const, not a type!
+  PLAYER_COLORS,
+} from '@commune/types';
+
+// Correct - separate imports
+import type { GameLobby } from '@commune/types';
+import { DEFAULT_GAME_SETTINGS, PLAYER_COLORS } from '@commune/types';
+```
+**Prevention**:
+- Only use `import type` for actual types (interfaces, type aliases)
+- Runtime constants, enums, and classes need regular imports
+- If unsure, use regular import - TypeScript will tree-shake unused code
+**Files**: `services/game/src/sessions/session-manager.ts`
 
 ### L007: Drizzle db.execute() returns rows directly, not wrapped in { rows: [] }
 **Date**: 2026-01-16

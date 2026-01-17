@@ -5,9 +5,11 @@ import type {
   GameState,
   LobbyPlayer,
   BombermanGameSettings,
+  PlayerColor,
+} from '@commune/types';
+import {
   DEFAULT_GAME_SETTINGS,
   PLAYER_COLORS,
-  PlayerColor,
   GAME_CONSTANTS,
 } from '@commune/types';
 import { mapLoader } from '../maps/map-loader';
