@@ -52,6 +52,8 @@ certificatesResolvers:
       # Use HTTP challenge (port 80)
       httpChallenge:
         entryPoint: web
+      # Use ISRG Root X1 chain for better compatibility
+      preferredChain: "ISRG Root X1"
       # Use production server (comment out for testing with staging)
       # caServer: https://acme-staging-v02.api.letsencrypt.org/directory
 

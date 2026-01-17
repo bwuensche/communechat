@@ -1,0 +1,27 @@
+# Web app Dockerfile-specific ignore
+# This overrides the root .dockerignore when building with apps/web/Dockerfile
+
+node_modules
+**/node_modules
+dist
+**/dist
+.turbo
+**/.turbo
+.git
+.env*
+!.env.example
+*.md
+.vscode
+.idea
+coverage
+
+# Exclude services not needed for web build
+services
+
+# Exclude packages not needed for web build
+packages/db
+packages/permissions
+packages/stylelint-plugin-commune
+
+# Exclude other apps
+apps/gateway

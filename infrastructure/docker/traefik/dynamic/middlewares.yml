@@ -9,8 +9,8 @@ http:
     # =========================================================================
     security-headers:
       headers:
-        # HSTS - Force HTTPS
-        stsSeconds: 31536000
+        # HSTS - Force HTTPS (2 years for HSTS preload eligibility)
+        stsSeconds: 63072000
         stsIncludeSubdomains: true
         stsPreload: true
         forceSTSHeader: true
@@ -18,7 +18,7 @@ http:
         # Prevent MIME type sniffing
         contentTypeNosniff: true
 
-        # XSS Protection
+        # XSS Protection (legacy browsers)
         browserXssFilter: true
 
         # Clickjacking protection
@@ -27,13 +27,13 @@ http:
         # Referrer policy
         referrerPolicy: "strict-origin-when-cross-origin"
 
-        # Permissions policy
-        permissionsPolicy: "camera=(), microphone=(), geolocation=(), payment=()"
+        # Permissions policy (comprehensive)
+        permissionsPolicy: "accelerometer=(), ambient-light-sensor=(), autoplay=(), battery=(), camera=(), cross-origin-isolated=(), display-capture=(), document-domain=(), encrypted-media=(), execution-while-not-rendered=(), execution-while-out-of-viewport=(), fullscreen=(), geolocation=(), gyroscope=(), keyboard-map=(), magnetometer=(), microphone=(), midi=(), navigation-override=(), payment=(), picture-in-picture=(), publickey-credentials-get=(), screen-wake-lock=(), sync-xhr=(), usb=(), web-share=(), xr-spatial-tracking=()"
 
         # Custom headers
         customResponseHeaders:
           X-Robots-Tag: "noindex, nofollow, nosnippet, noarchive"
-          Server: ""  # Remove server header
+          Server: ""
 
     # =========================================================================
     # Basic Authentication (friends-only access)

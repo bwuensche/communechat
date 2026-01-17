@@ -79,6 +79,7 @@ SERVICES=(
     "bomberman:services/bomberman/Dockerfile"
     "settlers:services/settlers/Dockerfile"
     "migrate:packages/db/Dockerfile.migrate"
+    "web:apps/web/Dockerfile"
 )
 
 echo "=============================================="
