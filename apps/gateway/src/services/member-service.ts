@@ -1,26 +1,26 @@
 // Member business logic (F005)
 
-import { db, members, memberRoles, roles, users } from '@commune/db';
-import { eq, and, desc, gt, sql } from 'drizzle-orm';
-import type { Member } from '@commune/types';
+import { db, members, memberRoles, roles, users } from "@commune/db";
+import { eq, and, desc, gt, sql } from "drizzle-orm";
+import type { Member } from "@commune/types";
 import {
   checkManageRolesPermission,
   checkMembership,
   canManageRole,
   getHighestRolePosition,
-} from '../lib/permissions';
-import { publishRoleEvent } from '../lib/pubsub';
-import { createAuditLog, captureMemberChanges } from './audit-service';
+} from "../lib/permissions";
+import { publishRoleEvent } from "../lib/pubsub";
+import { createAuditLog, captureMemberChanges } from "./audit-service";
 
 // Error types
 export type MemberErrorCode =
-  | 'NOT_MEMBER'
-  | 'PERMISSION_DENIED'
-  | 'MEMBER_NOT_FOUND'
-  | 'ROLE_NOT_FOUND'
-  | 'CANNOT_MODIFY_HIGHER_MEMBER'
-  | 'CANNOT_ASSIGN_HIGHER_ROLE'
-  | 'INVALID_INPUT';
+  | "NOT_MEMBER"
+  | "PERMISSION_DENIED"
+  | "MEMBER_NOT_FOUND"
+  | "ROLE_NOT_FOUND"
+  | "CANNOT_MODIFY_HIGHER_MEMBER"
+  | "CANNOT_ASSIGN_HIGHER_ROLE"
+  | "INVALID_INPUT";
 
 export interface MemberError {
   code: MemberErrorCode;
@@ -52,7 +52,7 @@ export interface MemberWithUser {
 export async function getServerMembers(
   serverId: string,
   userId: string,
-  options: { limit?: number; after?: string } = {}
+  options: { limit?: number; after?: string } = {},
 ): Promise<MemberResult<{ members: MemberWithUser[]; hasMore: boolean }>> {
   const { limit = 50, after } = options;
 
@@ -61,7 +61,10 @@ export async function getServerMembers(
   if (!memberCheck.ok) {
     return {
       ok: false,
-      error: { code: memberCheck.error.code, message: memberCheck.error.message },
+      error: {
+        code: memberCheck.error.code,
+        message: memberCheck.error.message,
+      },
     };
   }
 
@@ -99,7 +102,9 @@ export async function getServerMembers(
 
     // Check if there are more members
     const hasMore = memberRecords.length > limit;
-    const resultMembers = hasMore ? memberRecords.slice(0, limit) : memberRecords;
+    const resultMembers = hasMore
+      ? memberRecords.slice(0, limit)
+      : memberRecords;
 
     // Get role IDs for each member
     const memberUserIds = resultMembers.map((r) => r.member.userId);
@@ -116,12 +121,12 @@ export async function getServerMembers(
         .where(
           and(
             eq(memberRoles.serverId, serverId),
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+
             sql`${memberRoles.userId} IN (${sql.join(
               memberUserIds.map((id) => sql`${id}`),
-              sql`, `
-            )})`
-          )
+              sql`, `,
+            )})`,
+          ),
         );
     }
 
@@ -153,10 +158,10 @@ export async function getServerMembers(
       value: { members: membersWithRoles, hasMore },
     };
   } catch (error) {
-    console.error('Failed to get server members:', error);
+    console.error("Failed to get server members:", error);
     return {
       ok: false,
-      error: { code: 'INVALID_INPUT', message: 'Failed to fetch members' },
+      error: { code: "INVALID_INPUT", message: "Failed to fetch members" },
     };
   }
 }
@@ -167,14 +172,17 @@ export async function getServerMembers(
 export async function getMember(
   serverId: string,
   targetUserId: string,
-  actorUserId: string
+  actorUserId: string,
 ): Promise<MemberResult<MemberWithUser>> {
   // Check actor membership
   const memberCheck = await checkMembership(actorUserId, serverId);
   if (!memberCheck.ok) {
     return {
       ok: false,
-      error: { code: memberCheck.error.code, message: memberCheck.error.message },
+      error: {
+        code: memberCheck.error.code,
+        message: memberCheck.error.message,
+      },
     };
   }
 
@@ -192,14 +200,16 @@ export async function getMember(
       })
       .from(members)
       .innerJoin(users, eq(members.userId, users.id))
-      .where(and(eq(members.serverId, serverId), eq(members.userId, targetUserId)))
+      .where(
+        and(eq(members.serverId, serverId), eq(members.userId, targetUserId)),
+      )
       .limit(1);
 
     const record = memberRecord[0];
     if (!record) {
       return {
         ok: false,
-        error: { code: 'MEMBER_NOT_FOUND', message: 'Member not found' },
+        error: { code: "MEMBER_NOT_FOUND", message: "Member not found" },
       };
     }
 
@@ -210,8 +220,8 @@ export async function getMember(
       .where(
         and(
           eq(memberRoles.serverId, serverId),
-          eq(memberRoles.userId, targetUserId)
-        )
+          eq(memberRoles.userId, targetUserId),
+        ),
       );
 
     return {
@@ -231,10 +241,10 @@ export async function getMember(
       },
     };
   } catch (error) {
-    console.error('Failed to get member:', error);
+    console.error("Failed to get member:", error);
     return {
       ok: false,
-      error: { code: 'INVALID_INPUT', message: 'Failed to fetch member' },
+      error: { code: "INVALID_INPUT", message: "Failed to fetch member" },
     };
   }
 }
@@ -246,7 +256,7 @@ export async function updateMemberRoles(
   serverId: string,
   targetUserId: string,
   actorUserId: string,
-  roleIds: string[]
+  roleIds: string[],
 ): Promise<MemberResult<MemberWithUser>> {
   // Check MANAGE_ROLES permission
   const permCheck = await checkManageRolesPermission(actorUserId, serverId);
@@ -262,13 +272,16 @@ export async function updateMemberRoles(
   try {
     // Check target member exists
     const targetMember = await db.query.members.findFirst({
-      where: and(eq(members.serverId, serverId), eq(members.userId, targetUserId)),
+      where: and(
+        eq(members.serverId, serverId),
+        eq(members.userId, targetUserId),
+      ),
     });
 
     if (!targetMember) {
       return {
         ok: false,
-        error: { code: 'MEMBER_NOT_FOUND', message: 'Member not found' },
+        error: { code: "MEMBER_NOT_FOUND", message: "Member not found" },
       };
     }
 
@@ -280,8 +293,8 @@ export async function updateMemberRoles(
       .where(
         and(
           eq(memberRoles.serverId, serverId),
-          eq(memberRoles.userId, targetUserId)
-        )
+          eq(memberRoles.userId, targetUserId),
+        ),
       );
 
     // Get target's highest position
@@ -295,8 +308,9 @@ export async function updateMemberRoles(
       return {
         ok: false,
         error: {
-          code: 'CANNOT_MODIFY_HIGHER_MEMBER',
-          message: 'You cannot modify roles of members with equal or higher position',
+          code: "CANNOT_MODIFY_HIGHER_MEMBER",
+          message:
+            "You cannot modify roles of members with equal or higher position",
         },
       };
     }
@@ -315,7 +329,10 @@ export async function updateMemberRoles(
       if (!role) {
         return {
           ok: false,
-          error: { code: 'ROLE_NOT_FOUND', message: `Role ${roleId} not found` },
+          error: {
+            code: "ROLE_NOT_FOUND",
+            message: `Role ${roleId} not found`,
+          },
         };
       }
 
@@ -329,8 +346,9 @@ export async function updateMemberRoles(
         return {
           ok: false,
           error: {
-            code: 'CANNOT_ASSIGN_HIGHER_ROLE',
-            message: 'You cannot assign roles with equal or higher position than your highest role',
+            code: "CANNOT_ASSIGN_HIGHER_ROLE",
+            message:
+              "You cannot assign roles with equal or higher position than your highest role",
           },
         };
       }
@@ -347,8 +365,8 @@ export async function updateMemberRoles(
         .where(
           and(
             eq(memberRoles.serverId, serverId),
-            eq(memberRoles.userId, targetUserId)
-          )
+            eq(memberRoles.userId, targetUserId),
+          ),
         );
 
       // Add new roles
@@ -358,7 +376,7 @@ export async function updateMemberRoles(
             userId: targetUserId,
             serverId,
             roleId,
-          }))
+          })),
         );
       }
     });
@@ -369,7 +387,7 @@ export async function updateMemberRoles(
     // Publish member roles updated event
     if (result.ok) {
       await publishRoleEvent(serverId, {
-        type: 'member:roles_updated',
+        type: "member:roles_updated",
         serverId,
         member: {
           userId: result.value.userId,
@@ -382,22 +400,25 @@ export async function updateMemberRoles(
 
       // Create audit log entry (F017)
       // Note: We use validRoleIds as the new roles since they were just assigned
-      await createAuditLog(serverId, actorUserId, 'MEMBER_ROLES_UPDATE', {
-        targetType: 'member',
+      await createAuditLog(serverId, actorUserId, "MEMBER_ROLES_UPDATE", {
+        targetType: "member",
         targetId: targetUserId,
         changes: captureMemberChanges(
           { roleIds: [], nickname: result.value.nickname }, // Old roles were cleared
-          { roleIds: validRoleIds, nickname: result.value.nickname }
+          { roleIds: validRoleIds, nickname: result.value.nickname },
         ),
       });
     }
 
     return result;
   } catch (error) {
-    console.error('Failed to update member roles:', error);
+    console.error("Failed to update member roles:", error);
     return {
       ok: false,
-      error: { code: 'INVALID_INPUT', message: 'Failed to update member roles' },
+      error: {
+        code: "INVALID_INPUT",
+        message: "Failed to update member roles",
+      },
     };
   }
 }
@@ -409,14 +430,17 @@ export async function updateMemberNickname(
   serverId: string,
   targetUserId: string,
   actorUserId: string,
-  nickname: string | null
+  nickname: string | null,
 ): Promise<MemberResult<MemberWithUser>> {
   // Check membership
   const memberCheck = await checkMembership(actorUserId, serverId);
   if (!memberCheck.ok) {
     return {
       ok: false,
-      error: { code: memberCheck.error.code, message: memberCheck.error.message },
+      error: {
+        code: memberCheck.error.code,
+        message: memberCheck.error.message,
+      },
     };
   }
 
@@ -434,7 +458,10 @@ export async function updateMemberNickname(
   try {
     // Get old nickname before update
     const oldMember = await db.query.members.findFirst({
-      where: and(eq(members.serverId, serverId), eq(members.userId, targetUserId)),
+      where: and(
+        eq(members.serverId, serverId),
+        eq(members.userId, targetUserId),
+      ),
     });
 
     const oldNickname = oldMember?.nickname ?? null;
@@ -444,25 +471,27 @@ export async function updateMemberNickname(
     const [updated]: any[] = await db
       .update(members)
       .set({ nickname: nickname?.trim() || null })
-      .where(and(eq(members.serverId, serverId), eq(members.userId, targetUserId)))
+      .where(
+        and(eq(members.serverId, serverId), eq(members.userId, targetUserId)),
+      )
       .returning();
 
     if (!updated) {
       return {
         ok: false,
-        error: { code: 'MEMBER_NOT_FOUND', message: 'Member not found' },
+        error: { code: "MEMBER_NOT_FOUND", message: "Member not found" },
       };
     }
 
     // Create audit log entry (F017) - only if nickname actually changed
     const newNickname = nickname?.trim() || null;
     if (oldNickname !== newNickname) {
-      await createAuditLog(serverId, actorUserId, 'MEMBER_NICKNAME_UPDATE', {
-        targetType: 'member',
+      await createAuditLog(serverId, actorUserId, "MEMBER_NICKNAME_UPDATE", {
+        targetType: "member",
         targetId: targetUserId,
         changes: captureMemberChanges(
           { roleIds: [], nickname: oldNickname },
-          { roleIds: [], nickname: newNickname }
+          { roleIds: [], nickname: newNickname },
         ),
       });
     }
@@ -470,10 +499,10 @@ export async function updateMemberNickname(
     // Return updated member
     return getMember(serverId, targetUserId, actorUserId);
   } catch (error) {
-    console.error('Failed to update member nickname:', error);
+    console.error("Failed to update member nickname:", error);
     return {
       ok: false,
-      error: { code: 'INVALID_INPUT', message: 'Failed to update nickname' },
+      error: { code: "INVALID_INPUT", message: "Failed to update nickname" },
     };
   }
 }
