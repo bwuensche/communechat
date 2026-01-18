@@ -29,6 +29,8 @@ entryPoints:
   websecure:
     address: ":443"
     http:
+      middlewares:
+        - security-headers@file
       tls:
         certResolver: letsencrypt
     # Enable HTTP/2

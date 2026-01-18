@@ -27,8 +27,8 @@ export const securityHeaders: MiddlewareHandler = async (c, next) => {
   // Don't send referrer information
   c.header('Referrer-Policy', 'no-referrer');
 
-  // Permissions policy - disable unnecessary browser features
-  c.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  // Permissions policy - allow camera/mic/screen for communication app
+  c.header('Permissions-Policy', 'camera=(self), microphone=(self), display-capture=(self), fullscreen=(self), geolocation=()');
 
   // Content Security Policy
   c.header('Content-Security-Policy', CSP_POLICY);

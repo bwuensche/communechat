@@ -204,7 +204,7 @@ services:
       - "traefik.http.routers.minio-console.tls.certresolver=letsencrypt"
       - "traefik.http.routers.minio-console.service=minio-console"
       - "traefik.http.services.minio-console.loadbalancer.server.port=9001"
-      - "traefik.http.routers.minio-console.middlewares=basic-auth@file"
+      - "traefik.http.routers.minio-console.middlewares=basic-auth@file,security-headers@file"
 
   # ===========================================================================
   # DATABASE MIGRATIONS

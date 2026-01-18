@@ -27,8 +27,8 @@ http:
         # Referrer policy
         referrerPolicy: "strict-origin-when-cross-origin"
 
-        # Permissions policy (comprehensive)
-        permissionsPolicy: "accelerometer=(), ambient-light-sensor=(), autoplay=(), battery=(), camera=(), cross-origin-isolated=(), display-capture=(), document-domain=(), encrypted-media=(), execution-while-not-rendered=(), execution-while-out-of-viewport=(), fullscreen=(), geolocation=(), gyroscope=(), keyboard-map=(), magnetometer=(), microphone=(), midi=(), navigation-override=(), payment=(), picture-in-picture=(), publickey-credentials-get=(), screen-wake-lock=(), sync-xhr=(), usb=(), web-share=(), xr-spatial-tracking=()"
+        # Permissions policy - allow camera/mic/screen for communication app
+        permissionsPolicy: "camera=(self), microphone=(self), display-capture=(self), fullscreen=(self), autoplay=(self), picture-in-picture=(self), accelerometer=(), ambient-light-sensor=(), battery=(), geolocation=(), gyroscope=(), magnetometer=(), midi=(), payment=(), usb=(), xr-spatial-tracking=()"
 
         # Custom headers
         customResponseHeaders:
@@ -88,6 +88,8 @@ http:
       rule: "Host(`livekit.communechat.space`)"
       entryPoints:
         - websecure
+      middlewares:
+        - security-headers
       service: livekit-signal
       tls:
         certResolver: letsencrypt
