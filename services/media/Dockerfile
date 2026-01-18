@@ -1,15 +1,14 @@
-FROM rust:1.75-slim-bookworm as builder
+FROM rust:1.83-slim-bookworm AS builder
 WORKDIR /app
 
 # Install build dependencies
 RUN apt-get update && apt-get install -y pkg-config libssl-dev && rm -rf /var/lib/apt/lists/*
 
-# Copy Cargo files and build dependencies (cache layer)
+# Copy Cargo files and source
 COPY services/media/Cargo.toml services/media/Cargo.lock ./
-RUN mkdir src && echo "fn main() {}" > src/main.rs && cargo build --release && rm -rf src
-
-# Copy source and build
 COPY services/media/src ./src
+
+# Build release binary
 RUN cargo build --release
 
 # Runtime stage
