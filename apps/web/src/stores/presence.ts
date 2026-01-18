@@ -173,9 +173,13 @@ export const usePresenceStore = create<PresenceState>((set, get) => ({
       const user = useAuthStore.getState().user;
       if (!user) return;
 
+      const csrfToken = getCsrfToken();
       const response = await fetch("/api/v1/users/presence/batch", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
+        },
         credentials: "include",
         body: JSON.stringify({ userIds }),
       });
