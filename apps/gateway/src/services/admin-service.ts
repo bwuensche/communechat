@@ -12,7 +12,7 @@ import {
   channels,
   messages,
 } from '@commune/db';
-import { eq, and, isNull, isNotNull, desc, gt, lt, count } from 'drizzle-orm';
+import { eq, and, isNull, isNotNull, desc, gt, lt, count, sql } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import type {
   AdminResult,
@@ -527,15 +527,15 @@ export async function getPlatformStats(): Promise<{
   ] = await Promise.all([
     db.select({ count: count() }).from(users),
     db
-      .select({ count: count() })
+      .select({ count: sql<number>`COUNT(DISTINCT ${userLoginHistory.userId})` })
       .from(userLoginHistory)
       .where(and(gt(userLoginHistory.createdAt, today), eq(userLoginHistory.success, true))),
     db
-      .select({ count: count() })
+      .select({ count: sql<number>`COUNT(DISTINCT ${userLoginHistory.userId})` })
       .from(userLoginHistory)
       .where(and(gt(userLoginHistory.createdAt, week), eq(userLoginHistory.success, true))),
     db
-      .select({ count: count() })
+      .select({ count: sql<number>`COUNT(DISTINCT ${userLoginHistory.userId})` })
       .from(userLoginHistory)
       .where(and(gt(userLoginHistory.createdAt, month), eq(userLoginHistory.success, true))),
     db.select({ count: count() }).from(servers),

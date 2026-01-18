@@ -513,8 +513,7 @@ export function AdminUsers() {
                       status: userWithActivity.suspendedAt ? 'offline' : 'online',
                       joinedAt: userWithActivity.user.createdAt,
                       stats: {
-                        messages: Math.floor(Math.random() * 1000),
-                        servers: Math.floor(Math.random() * 10),
+                        servers: userWithActivity.serverCount,
                       },
                       roles: userWithActivity.isGlobalAdmin ? ['Admin'] : [],
                     }}
