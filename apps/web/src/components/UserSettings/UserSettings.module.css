@@ -5,8 +5,9 @@
   inset: 0;
   background-color: var(--color-overlay-default);
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
+  padding-top: 8vh;
   z-index: var(--z-modal);
   animation: fadeIn var(--duration-fast) var(--ease-smooth);
 }
@@ -20,12 +21,24 @@
   }
 }
 
+@media (max-height: 700px) {
+  .overlay {
+    padding-top: 5vh;
+  }
+}
+
+@media (max-height: 500px) {
+  .overlay {
+    padding-top: 2vh;
+  }
+}
+
 .modal {
   background-color: var(--color-bg-surface);
   border-radius: var(--radius-lg);
   width: 100%;
   max-width: 600px;
-  max-height: 90vh;
+  max-height: 85vh;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -124,4 +137,14 @@
   flex: 1;
   overflow-y: auto;
   padding: var(--space-6);
+  animation: tabFadeIn var(--duration-fast) var(--ease-smooth);
+}
+
+@keyframes tabFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
