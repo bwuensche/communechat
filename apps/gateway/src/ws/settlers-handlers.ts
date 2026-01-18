@@ -198,13 +198,13 @@ async function callSettlersService<T>(
       return { ok: false, error: 'Settlers service unavailable' };
     }
 
-    const data = await response.json();
+    const data = (await response.json()) as { ok: boolean; error?: string };
 
     if (!data.ok) {
       return { ok: false, error: data.error || 'Unknown error' };
     }
 
-    return { ok: true, data };
+    return { ok: true, data: data as T };
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
     if (!errorMessage.includes('ECONNREFUSED') && !errorMessage.includes('fetch failed')) {

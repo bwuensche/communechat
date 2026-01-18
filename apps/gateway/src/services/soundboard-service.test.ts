@@ -72,7 +72,7 @@ vi.mock('../lib/s3', () => ({
 vi.mock('../lib/audio', () => ({
   validateSoundboardAudio: vi.fn().mockResolvedValue({
     ok: true,
-    metadata: { duration: 2000, format: 'mp3' },
+    metadata: { duration: 2000, format: 'mp3', channels: 2, sampleRate: 44100 },
   }),
   getAudioExtension: vi.fn().mockReturnValue('mp3'),
   getValidationErrorMessage: vi.fn((error) => error.message),
@@ -80,9 +80,15 @@ vi.mock('../lib/audio', () => ({
 
 // Mock permissions
 vi.mock('../lib/permissions', () => ({
-  checkUseSoundboardPermission: vi.fn().mockResolvedValue({ ok: true }),
-  checkManageSoundboardPermission: vi.fn().mockResolvedValue({ ok: true }),
-  checkMembership: vi.fn().mockResolvedValue({ ok: true }),
+  checkUseSoundboardPermission: vi.fn().mockResolvedValue({
+    ok: true,
+    value: { isMember: true, permissions: BigInt(0), roleIds: [], highestPosition: 0 }
+  }),
+  checkManageSoundboardPermission: vi.fn().mockResolvedValue({
+    ok: true,
+    value: { isMember: true, permissions: BigInt(0), roleIds: [], highestPosition: 0 }
+  }),
+  checkMembership: vi.fn().mockResolvedValue({ ok: true, value: true }),
 }));
 
 // Mock data
@@ -90,6 +96,11 @@ const mockServer = {
   id: 'server-1',
   name: 'Test Server',
   ownerId: 'user-1',
+  createdAt: new Date('2024-01-01'),
+  updatedAt: new Date('2024-01-01'),
+  iconUrl: null,
+  description: null,
+  deletedAt: null,
 };
 
 const mockSound = {
@@ -122,7 +133,7 @@ describe('Soundboard Service', () => {
   describe('getSounds', () => {
     it('should return sounds for a server', async () => {
       const { checkUseSoundboardPermission } = await import('../lib/permissions');
-      vi.mocked(checkUseSoundboardPermission).mockResolvedValue({ ok: true });
+      vi.mocked(checkUseSoundboardPermission).mockResolvedValue({ ok: true, value: { isMember: true, permissions: BigInt(0), roleIds: [], highestPosition: 0 } });
 
       vi.mocked(db.query.serverSounds.findMany).mockResolvedValue([mockSound]);
 
@@ -131,8 +142,8 @@ describe('Soundboard Service', () => {
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toHaveLength(1);
-        expect(result.value[0].name).toBe('Airhorn');
-        expect(result.value[0].url).toContain('cdn.example.com');
+        expect(result.value[0]!.name).toBe('Airhorn');
+        expect(result.value[0]!.url).toContain('cdn.example.com');
       }
     });
 
@@ -155,7 +166,7 @@ describe('Soundboard Service', () => {
   describe('getSound', () => {
     it('should return a single sound by ID', async () => {
       const { checkUseSoundboardPermission } = await import('../lib/permissions');
-      vi.mocked(checkUseSoundboardPermission).mockResolvedValue({ ok: true });
+      vi.mocked(checkUseSoundboardPermission).mockResolvedValue({ ok: true, value: { isMember: true, permissions: BigInt(0), roleIds: [], highestPosition: 0 } });
 
       vi.mocked(db.query.serverSounds.findFirst).mockResolvedValue(mockSound);
 
@@ -169,7 +180,7 @@ describe('Soundboard Service', () => {
     });
 
     it('should return error when sound not found', async () => {
-      vi.mocked(db.query.serverSounds.findFirst).mockResolvedValue(null);
+      vi.mocked(db.query.serverSounds.findFirst).mockResolvedValue(undefined);
 
       const result = await soundboardService.getSound('nonexistent', 'user-1');
 
@@ -183,7 +194,7 @@ describe('Soundboard Service', () => {
   describe('deleteSound', () => {
     it('should allow owner to delete their sound', async () => {
       const { checkMembership } = await import('../lib/permissions');
-      vi.mocked(checkMembership).mockResolvedValue({ ok: true });
+      vi.mocked(checkMembership).mockResolvedValue({ ok: true, value: true });
 
       vi.mocked(db.query.serverSounds.findFirst).mockResolvedValue(mockSound);
 
@@ -200,7 +211,7 @@ describe('Soundboard Service', () => {
 
     it('should allow admin to delete any sound', async () => {
       const { checkManageSoundboardPermission, checkMembership } = await import('../lib/permissions');
-      vi.mocked(checkManageSoundboardPermission).mockResolvedValue({ ok: true });
+      vi.mocked(checkManageSoundboardPermission).mockResolvedValue({ ok: true, value: { isMember: true, permissions: BigInt(0), roleIds: [], highestPosition: 0 } });
 
       vi.mocked(db.query.serverSounds.findFirst).mockResolvedValue(mockSound);
 
@@ -238,7 +249,7 @@ describe('Soundboard Service', () => {
     });
 
     it('should return error when sound not found', async () => {
-      vi.mocked(db.query.serverSounds.findFirst).mockResolvedValue(null);
+      vi.mocked(db.query.serverSounds.findFirst).mockResolvedValue(undefined);
 
       const result = await soundboardService.deleteSound('nonexistent', 'user-1');
 
@@ -252,7 +263,7 @@ describe('Soundboard Service', () => {
   describe('recordPlayback', () => {
     it('should increment play count', async () => {
       const { checkUseSoundboardPermission } = await import('../lib/permissions');
-      vi.mocked(checkUseSoundboardPermission).mockResolvedValue({ ok: true });
+      vi.mocked(checkUseSoundboardPermission).mockResolvedValue({ ok: true, value: { isMember: true, permissions: BigInt(0), roleIds: [], highestPosition: 0 } });
 
       vi.mocked(db.query.serverSounds.findFirst).mockResolvedValue(mockSound);
 
@@ -271,7 +282,7 @@ describe('Soundboard Service', () => {
     });
 
     it('should return error when sound not found', async () => {
-      vi.mocked(db.query.serverSounds.findFirst).mockResolvedValue(null);
+      vi.mocked(db.query.serverSounds.findFirst).mockResolvedValue(undefined);
 
       const result = await soundboardService.recordPlayback('nonexistent', 'user-1');
 
@@ -285,10 +296,10 @@ describe('Soundboard Service', () => {
   describe('addFavorite', () => {
     it('should add sound to favorites', async () => {
       const { checkUseSoundboardPermission } = await import('../lib/permissions');
-      vi.mocked(checkUseSoundboardPermission).mockResolvedValue({ ok: true });
+      vi.mocked(checkUseSoundboardPermission).mockResolvedValue({ ok: true, value: { isMember: true, permissions: BigInt(0), roleIds: [], highestPosition: 0 } });
 
       vi.mocked(db.query.serverSounds.findFirst).mockResolvedValue(mockSound);
-      vi.mocked(db.query.userSoundFavorites.findFirst).mockResolvedValue(null);
+      vi.mocked(db.query.userSoundFavorites.findFirst).mockResolvedValue(undefined);
 
       // Mock insert chain
       const mockInsert = vi.fn().mockReturnValue({
@@ -304,7 +315,7 @@ describe('Soundboard Service', () => {
 
     it('should return ok if already favorited', async () => {
       const { checkUseSoundboardPermission } = await import('../lib/permissions');
-      vi.mocked(checkUseSoundboardPermission).mockResolvedValue({ ok: true });
+      vi.mocked(checkUseSoundboardPermission).mockResolvedValue({ ok: true, value: { isMember: true, permissions: BigInt(0), roleIds: [], highestPosition: 0 } });
 
       vi.mocked(db.query.serverSounds.findFirst).mockResolvedValue(mockSound);
       vi.mocked(db.query.userSoundFavorites.findFirst).mockResolvedValue(mockFavorite);
@@ -320,7 +331,7 @@ describe('Soundboard Service', () => {
   describe('removeFavorite', () => {
     it('should remove sound from favorites', async () => {
       const { checkUseSoundboardPermission } = await import('../lib/permissions');
-      vi.mocked(checkUseSoundboardPermission).mockResolvedValue({ ok: true });
+      vi.mocked(checkUseSoundboardPermission).mockResolvedValue({ ok: true, value: { isMember: true, permissions: BigInt(0), roleIds: [], highestPosition: 0 } });
 
       vi.mocked(db.query.serverSounds.findFirst).mockResolvedValue(mockSound);
 
@@ -340,7 +351,7 @@ describe('Soundboard Service', () => {
   describe('getFavorites', () => {
     it('should return user favorites for a server', async () => {
       const { checkUseSoundboardPermission } = await import('../lib/permissions');
-      vi.mocked(checkUseSoundboardPermission).mockResolvedValue({ ok: true });
+      vi.mocked(checkUseSoundboardPermission).mockResolvedValue({ ok: true, value: { isMember: true, permissions: BigInt(0), roleIds: [], highestPosition: 0 } });
 
       vi.mocked(db.query.userSoundFavorites.findMany).mockResolvedValue([mockFavorite]);
 
@@ -370,7 +381,7 @@ describe('Soundboard Service', () => {
 
   describe('uploadSound', () => {
     it('should reject when server not found', async () => {
-      vi.mocked(db.query.servers.findFirst).mockResolvedValue(null);
+      vi.mocked(db.query.servers.findFirst).mockResolvedValue(undefined);
 
       const mockFile = new File(['audio data'], 'test.mp3', { type: 'audio/mpeg' });
       const result = await soundboardService.uploadSound('server-1', 'user-1', mockFile, 'Test Sound');
@@ -401,12 +412,12 @@ describe('Soundboard Service', () => {
 
     it('should reject invalid audio file', async () => {
       const { checkManageSoundboardPermission } = await import('../lib/permissions');
-      vi.mocked(checkManageSoundboardPermission).mockResolvedValue({ ok: true });
+      vi.mocked(checkManageSoundboardPermission).mockResolvedValue({ ok: true, value: { isMember: true, permissions: BigInt(0), roleIds: [], highestPosition: 0 } });
 
       const { validateSoundboardAudio } = await import('../lib/audio');
       vi.mocked(validateSoundboardAudio).mockResolvedValue({
         ok: false,
-        error: { code: 'INVALID_TYPE', message: 'Unsupported audio format' },
+        error: { code: 'INVALID_TYPE', allowedTypes: ['audio/mpeg', 'audio/wav'], actualType: 'text/plain' },
       });
 
       vi.mocked(db.query.servers.findFirst).mockResolvedValue(mockServer);
@@ -422,12 +433,12 @@ describe('Soundboard Service', () => {
 
     it('should reject duplicate sound name', async () => {
       const { checkManageSoundboardPermission } = await import('../lib/permissions');
-      vi.mocked(checkManageSoundboardPermission).mockResolvedValue({ ok: true });
+      vi.mocked(checkManageSoundboardPermission).mockResolvedValue({ ok: true, value: { isMember: true, permissions: BigInt(0), roleIds: [], highestPosition: 0 } });
 
       const { validateSoundboardAudio } = await import('../lib/audio');
       vi.mocked(validateSoundboardAudio).mockResolvedValue({
         ok: true,
-        metadata: { duration: 2000, format: 'mp3' },
+        metadata: { duration: 2000, format: 'mp3', channels: 2, sampleRate: 44100 },
       });
 
       vi.mocked(db.query.servers.findFirst).mockResolvedValue(mockServer);

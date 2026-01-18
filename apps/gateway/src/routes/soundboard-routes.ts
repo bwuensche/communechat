@@ -44,7 +44,9 @@ const updateBodySchema = z.object({
 /**
  * Map error codes to HTTP status codes
  */
-function getErrorStatus(code: string): number {
+function getErrorStatus(
+  code: string
+): 400 | 403 | 404 | 413 | 500 {
   switch (code) {
     case 'NOT_MEMBER':
     case 'PERMISSION_DENIED':

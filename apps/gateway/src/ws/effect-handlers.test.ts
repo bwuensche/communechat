@@ -110,12 +110,8 @@ describe('handleEffectTrigger', () => {
         type: 'text',
         position: 0,
         createdAt: new Date(),
-        updatedAt: new Date(),
         categoryId: null,
         topic: null,
-        slowModeSeconds: null,
-        nsfw: false,
-        permissionOverrides: [],
       });
 
       vi.mocked(checkUseVisualEffectsPermission).mockResolvedValue({
@@ -147,17 +143,13 @@ describe('handleEffectTrigger', () => {
         type: 'text',
         position: 0,
         createdAt: new Date(),
-        updatedAt: new Date(),
         categoryId: null,
         topic: null,
-        slowModeSeconds: null,
-        nsfw: false,
-        permissionOverrides: [],
       });
 
       vi.mocked(checkUseVisualEffectsPermission).mockResolvedValue({
         ok: true,
-        value: { permissions: 0n },
+        value: { isMember: true, permissions: BigInt(0), roleIds: [], highestPosition: 0 },
       });
 
       // User is rate limited
@@ -188,17 +180,13 @@ describe('handleEffectTrigger', () => {
         type: 'text',
         position: 0,
         createdAt: new Date(),
-        updatedAt: new Date(),
         categoryId: null,
         topic: null,
-        slowModeSeconds: null,
-        nsfw: false,
-        permissionOverrides: [],
       });
 
       vi.mocked(checkUseVisualEffectsPermission).mockResolvedValue({
         ok: true,
-        value: { permissions: 0n },
+        value: { isMember: true, permissions: BigInt(0), roleIds: [], highestPosition: 0 },
       });
 
       // User is not rate limited

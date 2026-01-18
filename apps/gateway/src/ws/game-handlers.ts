@@ -123,13 +123,13 @@ async function callGameService<T>(
       return { ok: false, error: 'Game service unavailable' };
     }
 
-    const data = await response.json();
+    const data = (await response.json()) as { ok: boolean; error?: string };
 
     if (!data.ok) {
       return { ok: false, error: data.error || 'Unknown error' };
     }
 
-    return { ok: true, data };
+    return { ok: true, data: data as T };
   } catch (error) {
     // Silently handle connection errors (game service not running)
     // Only log if it's not a connection refused error

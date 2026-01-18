@@ -4,7 +4,7 @@ export interface User {
   id: string;
   email: string;
   username: string;
-  displayName: string;
+  displayName: string | null;
   avatarUrl: string | null;
   status: PresenceStatus;
   customStatus: string | null;

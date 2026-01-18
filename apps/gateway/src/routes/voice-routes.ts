@@ -129,7 +129,7 @@ voiceRoutes.post('/voice/:channelId/screen/start', async (c) => {
   let quality: ScreenShareQuality = '1080p30';
   try {
     const body = await c.req.json();
-    if (body.quality && ['720p30', '1080p30', '1080p60'].includes(body.quality)) {
+    if (body.quality && ['720p30', '1080p30', '1080p60', '1440p30', '1440p60'].includes(body.quality)) {
       quality = body.quality;
     }
   } catch {

@@ -339,7 +339,7 @@ export interface StreamStartedEvent {
     streamerId: string;
     streamerUsername: string;
     title: string;
-    quality: '720p30' | '1080p30' | '1080p60';
+    quality: '720p30' | '1080p30' | '1080p60' | '1440p30' | '1440p60';
     startedAt: Date;
     viewerCount: number;
   };

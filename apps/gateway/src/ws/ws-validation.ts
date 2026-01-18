@@ -170,7 +170,7 @@ export const streamStartSchema = z.object({
   type: z.literal('stream:start'),
   channelId: z.string().uuid(),
   title: z.string().max(MAX_STREAM_TITLE_LENGTH).optional(),
-  quality: z.enum(['720p30', '1080p30', '1080p60']).optional(),
+  quality: z.enum(['720p30', '1080p30', '1080p60', '1440p30', '1440p60']).optional(),
 });
 
 export const streamEndSchema = z.object({
@@ -261,6 +261,112 @@ export const gameBombSchema = z.object({
   sequence: z.number().int().nonnegative(),
 });
 
+// Settlers events (F030 - Settlers of Mars)
+export const settlersCreateSchema = z.object({
+  type: z.literal('settlers:create'),
+  channelId: z.string().uuid(),
+  mapId: z.string().optional(),
+  settings: z.any().optional(),
+});
+
+export const settlersJoinSchema = z.object({
+  type: z.literal('settlers:join'),
+  gameId: z.string().uuid(),
+});
+
+export const settlersLeaveSchema = z.object({
+  type: z.literal('settlers:leave'),
+  gameId: z.string().uuid(),
+});
+
+export const settlersReadySchema = z.object({
+  type: z.literal('settlers:ready'),
+  gameId: z.string().uuid(),
+  ready: z.boolean(),
+});
+
+export const settlersStartSchema = z.object({
+  type: z.literal('settlers:start'),
+  gameId: z.string().uuid(),
+});
+
+export const settlersRollDiceSchema = z.object({
+  type: z.literal('settlers:roll_dice'),
+  gameId: z.string().uuid(),
+});
+
+export const settlersBuildSchema = z.object({
+  type: z.literal('settlers:build'),
+  gameId: z.string().uuid(),
+  structureType: z.string(),
+  location: z.any(),
+});
+
+export const settlersMoveDustStormSchema = z.object({
+  type: z.literal('settlers:move_dust_storm'),
+  gameId: z.string().uuid(),
+  targetHex: z.any(),
+  stealFromPlayerId: z.string().optional(),
+});
+
+export const settlersDiscardSchema = z.object({
+  type: z.literal('settlers:discard'),
+  gameId: z.string().uuid(),
+  resources: z.any(),
+});
+
+export const settlersTradeProposeSchema = z.object({
+  type: z.literal('settlers:trade_propose'),
+  gameId: z.string().uuid(),
+  offering: z.any(),
+  requesting: z.any(),
+});
+
+export const settlersTradeRespondSchema = z.object({
+  type: z.literal('settlers:trade_respond'),
+  gameId: z.string().uuid(),
+  tradeId: z.string(),
+  accept: z.boolean(),
+});
+
+export const settlersTradeCompleteSchema = z.object({
+  type: z.literal('settlers:trade_complete'),
+  gameId: z.string().uuid(),
+  tradeId: z.string(),
+  acceptingPlayerId: z.string(),
+});
+
+export const settlersTradeCancelSchema = z.object({
+  type: z.literal('settlers:trade_cancel'),
+  gameId: z.string().uuid(),
+  tradeId: z.string(),
+});
+
+export const settlersBankTradeSchema = z.object({
+  type: z.literal('settlers:bank_trade'),
+  gameId: z.string().uuid(),
+  giving: z.any(),
+  receiving: z.any(),
+});
+
+export const settlersBuyTechCardSchema = z.object({
+  type: z.literal('settlers:buy_tech_card'),
+  gameId: z.string().uuid(),
+});
+
+export const settlersPlayTechCardSchema = z.object({
+  type: z.literal('settlers:play_tech_card'),
+  gameId: z.string().uuid(),
+  cardId: z.string(),
+  cardType: z.string(),
+  data: z.any().optional(),
+});
+
+export const settlersEndTurnSchema = z.object({
+  type: z.literal('settlers:end_turn'),
+  gameId: z.string().uuid(),
+});
+
 // Union of all message types for validation
 export const wsMessageSchema = z.discriminatedUnion('type', [
   messageSendSchema,
@@ -304,6 +410,24 @@ export const wsMessageSchema = z.discriminatedUnion('type', [
   gameMoveSchema,
   gameStopMoveSchema,
   gameBombSchema,
+  // Settlers events (F030 - Settlers of Mars)
+  settlersCreateSchema,
+  settlersJoinSchema,
+  settlersLeaveSchema,
+  settlersReadySchema,
+  settlersStartSchema,
+  settlersRollDiceSchema,
+  settlersBuildSchema,
+  settlersMoveDustStormSchema,
+  settlersDiscardSchema,
+  settlersTradeProposeSchema,
+  settlersTradeRespondSchema,
+  settlersTradeCompleteSchema,
+  settlersTradeCancelSchema,
+  settlersBankTradeSchema,
+  settlersBuyTechCardSchema,
+  settlersPlayTechCardSchema,
+  settlersEndTurnSchema,
 ]);
 
 // Type for validated message
