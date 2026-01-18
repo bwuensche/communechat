@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <defs>
+    <!-- Warm teal gradient for depth and approachability -->
+    <linearGradient id="warmTeal" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38c7cd"/>
+      <stop offset="100%" stop-color="#1a8a93"/>
+    </linearGradient>
+    <!-- Lighter accent for the overlapping bubble -->
+    <linearGradient id="lightTeal" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#76dfe2"/>
+      <stop offset="100%" stop-color="#1cadb3"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Background circle - creates a sense of wholeness and unity -->
+  <circle cx="16" cy="16" r="15" fill="#1a1917" stroke="#2a2825" stroke-width="0.5"/>
+
+  <!-- Primary speech bubble - larger, grounding element -->
+  <path
+    d="M7 11
+       C7 8, 9.5 6, 13 6
+       L19 6
+       C22.5 6, 25 8, 25 11
+       L25 15
+       C25 18, 22.5 20, 19 20
+       L14 20
+       L10 24
+       L11 20
+       C9 20, 7 18, 7 15
+       Z"
+    fill="url(#warmTeal)"
+    opacity="0.95"
+  />
+
+  <!-- Secondary speech bubble - overlapping to suggest dialogue/community -->
+  <path
+    d="M12 14
+       C12 11.5, 14 10, 17 10
+       L22 10
+       C24.5 10, 26 11.5, 26 14
+       L26 18
+       C26 20.5, 24.5 22, 22 22
+       L18 22
+       L21 26
+       L17 22
+       C14 22, 12 20.5, 12 18
+       Z"
+    fill="url(#lightTeal)"
+    opacity="0.9"
+  />
+
+  <!-- Subtle connection dots - representing people/community members -->
+  <circle cx="14" cy="13" r="1.2" fill="#fafaf8" opacity="0.9"/>
+  <circle cx="17.5" cy="13" r="1.2" fill="#fafaf8" opacity="0.9"/>
+  <circle cx="21" cy="16" r="1.2" fill="#fafaf8" opacity="0.85"/>
+</svg>

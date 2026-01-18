@@ -76,6 +76,7 @@ fi
 SERVICES=(
     "gateway:apps/gateway/Dockerfile"
     "chat:services/chat/Dockerfile"
+    "media:services/media/Dockerfile"
     "bomberman:services/bomberman/Dockerfile"
     "settlers:services/settlers/Dockerfile"
     "migrate:packages/db/Dockerfile.migrate"

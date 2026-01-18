@@ -12,6 +12,53 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-18: Production Fixes - CSP and Voice Chat
+
+**What changed**: Fixed Content Security Policy errors blocking fonts and audio, and resolved voice chat 502 errors by deploying the media service.
+
+**Issue 1: CSP Errors**
+
+Browser console showed CSP violations preventing fonts and audio from loading:
+
+- External font stylesheets blocked (Fontshare, Google Fonts)
+- Data URI audio blocked (used for audio context unlock)
+- `frame-ancestors` warning (ignored in meta tags)
+
+**Fix**: Updated CSP in [apps/web/index.html](apps/web/index.html):
+
+- Added `https://api.fontshare.com` and `https://fonts.googleapis.com` to `style-src`
+- Added font CDN domains to `font-src` (including `fonts.gstatic.com`)
+- Added `data:` to `media-src` for audio context unlock
+- Removed `frame-ancestors` from meta tag (only works via HTTP headers)
+
+**Issue 2: Voice Chat 502 Bad Gateway**
+
+Users got "MEDIA_SERVICE_ERROR: Failed to connect to voice server" when joining voice channels. The media service (Rust) existed but was never deployed to production.
+
+**Fix**: Containerized and deployed media service:
+
+- Created [services/media/Dockerfile](services/media/Dockerfile)
+- Added media service to [docker-compose.prod.yml](infrastructure/docker/docker-compose.prod.yml)
+- Set `MEDIA_SERVICE_URL=http://media:3002` in gateway environment
+- Added media to build pipeline in [build-push.sh](infrastructure/scripts/build-push.sh)
+
+**Files Modified**:
+
+- [apps/web/index.html](apps/web/index.html) - CSP policy update
+- [services/media/Dockerfile](services/media/Dockerfile) - New Dockerfile
+- [infrastructure/docker/docker-compose.prod.yml](infrastructure/docker/docker-compose.prod.yml) - Media container + env var
+- [infrastructure/scripts/build-push.sh](infrastructure/scripts/build-push.sh) - Build list update
+
+**Impact**:
+
+- Fonts now load correctly (Satoshi, General Sans, JetBrains Mono)
+- Notification sounds work (audio context unlock)
+- Voice chat functional in production (LiveKit token generation works)
+
+**Deployment**: Requires rebuild and redeploy via `build-push.sh` and `deploy.sh`
+
+---
+
 ### 2026-01-18: Spectacular Fireworks Visual Effect Enhancement
 
 **What changed**: The fireworks effect has been completely redesigned for maximum visual impact using psychology-driven design principles. The effect transforms from simple orange circles and stripes to a mind-blowing celebration.
