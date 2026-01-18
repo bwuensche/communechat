@@ -18,6 +18,11 @@
       "cache": false,
       "persistent": true
     },
+    "test:integration": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "env": ["DATABASE_TEST_URL", "REDIS_URL", "JWT_SECRET"]
+    },
     "lint": {
       "dependsOn": ["^build"]
     },

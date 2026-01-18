@@ -1,0 +1,30 @@
+{
+  "name": "@commune/test-utils",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Integration test utilities for Commune",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./db": "./src/db.ts",
+    "./setup": "./src/setup.ts",
+    "./auth-client": "./src/auth-client.ts",
+    "./factories": "./src/factories/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src/",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@commune/db": "workspace:*",
+    "@commune/types": "workspace:*",
+    "argon2": "^0.31.0",
+    "drizzle-orm": "^0.38.0",
+    "postgres": "^3.4.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.3.0"
+  }
+}

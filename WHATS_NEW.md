@@ -12,6 +12,40 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-18: Integration Test Infrastructure
+
+**What changed**: Added integration test infrastructure for end-to-end testing of API workflows like login/logout/relogin with CSRF validation.
+
+**New package**: `@commune/test-utils` provides:
+
+- `TestAuthClient` - Simulates browser auth with cookie persistence and CSRF handling
+- `testDb` - Drizzle client for the `commune_test` database
+- Test factories: `createTestUser()`, `createTestServer()`, `createTestChannel()`, `createTestMessage()`, `createTestThread()`
+- Database utilities: `truncateAllTables()`, `createTestDatabase()`
+
+**Running integration tests**:
+
+```bash
+# 1. Setup test database
+pnpm db:test:setup
+
+# 2. Start services with test database (see docs/guides/integration-testing.md)
+
+# 3. Run tests
+pnpm test:integration
+```
+
+**Files added**:
+
+- `packages/test-utils/` - New test utilities package
+- `apps/gateway/src/__integration__/` - Integration tests for gateway
+- `apps/gateway/vitest.integration.config.ts` - Vitest config for integration tests
+- `scripts/setup-test-db.ts` - Creates commune_test database
+- `scripts/start-integration-services.sh` - Helper to start services
+- `docs/guides/integration-testing.md` - Guide for writing integration tests
+
+---
+
 ### 2026-01-18: Thread Summaries Batch Loading and CSRF Fix
 
 **What changed**: Added batch loading for thread summaries and fixed CSRF token missing in the thread summaries endpoint.
