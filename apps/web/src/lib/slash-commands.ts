@@ -32,10 +32,16 @@ export interface DiceRollResult {
  */
 export function rollDice(notation: string): DiceRollResult {
   // Parse notation: XdY, XdY+Z, XdY-Z, or dY (shorthand for 1dY)
-  const match = notation.toLowerCase().trim().match(/^(\d*)d(\d+)([+-]\d+)?$/);
+  // eslint-disable-next-line security/detect-unsafe-regex -- Dice notation is short and bounded
+  const match = notation
+    .toLowerCase()
+    .trim()
+    .match(/^(\d*)d(\d+)([+-]\d+)?$/);
 
   if (!match) {
-    throw new Error(`Invalid dice notation: ${notation}. Use format like 2d6 or 1d20+5`);
+    throw new Error(
+      `Invalid dice notation: ${notation}. Use format like 2d6 or 1d20+5`,
+    );
   }
 
   const diceCount = match[1] ? parseInt(match[1], 10) : 1;
@@ -44,13 +50,19 @@ export function rollDice(notation: string): DiceRollResult {
 
   // Validate limits
   if (diceCount < DICE_COUNT_MIN || diceCount > DICE_COUNT_MAX) {
-    throw new Error(`Dice count must be between ${DICE_COUNT_MIN} and ${DICE_COUNT_MAX}`);
+    throw new Error(
+      `Dice count must be between ${DICE_COUNT_MIN} and ${DICE_COUNT_MAX}`,
+    );
   }
   if (sides < DICE_SIDES_MIN || sides > DICE_SIDES_MAX) {
-    throw new Error(`Die sides must be between ${DICE_SIDES_MIN} and ${DICE_SIDES_MAX}`);
+    throw new Error(
+      `Die sides must be between ${DICE_SIDES_MIN} and ${DICE_SIDES_MAX}`,
+    );
   }
   if (modifier < MODIFIER_MIN || modifier > MODIFIER_MAX) {
-    throw new Error(`Modifier must be between ${MODIFIER_MIN} and +${MODIFIER_MAX}`);
+    throw new Error(
+      `Modifier must be between ${MODIFIER_MIN} and +${MODIFIER_MAX}`,
+    );
   }
 
   // Roll the dice
@@ -73,18 +85,24 @@ export function rollDice(notation: string): DiceRollResult {
 /**
  * Format dice roll result as a message
  */
-export function formatDiceRoll(result: DiceRollResult, username: string): string {
-  const rollsStr = result.rolls.length > 1
-    ? `[${result.rolls.join(', ')}]`
-    : result.rolls[0]!.toString();
+export function formatDiceRoll(
+  result: DiceRollResult,
+  username: string,
+): string {
+  const rollsStr =
+    result.rolls.length > 1
+      ? `[${result.rolls.join(", ")}]`
+      : result.rolls[0]!.toString();
 
-  const modifierStr = result.modifier !== 0
-    ? ` ${result.modifier > 0 ? '+' : ''}${result.modifier}`
-    : '';
+  const modifierStr =
+    result.modifier !== 0
+      ? ` ${result.modifier > 0 ? "+" : ""}${result.modifier}`
+      : "";
 
-  const calculationStr = result.rolls.length > 1 || result.modifier !== 0
-    ? `${rollsStr}${modifierStr} = `
-    : '';
+  const calculationStr =
+    result.rolls.length > 1 || result.modifier !== 0
+      ? `${rollsStr}${modifierStr} = `
+      : "";
 
   return `🎲 **@${username}** rolled **${result.notation}**\n${calculationStr}**${result.total}**`;
 }
@@ -92,45 +110,48 @@ export function formatDiceRoll(result: DiceRollResult, username: string): string
 /**
  * Flip a coin - returns "Heads" or "Tails"
  */
-export function flipCoin(): 'Heads' | 'Tails' {
-  return Math.random() < 0.5 ? 'Heads' : 'Tails';
+export function flipCoin(): "Heads" | "Tails" {
+  return Math.random() < 0.5 ? "Heads" : "Tails";
 }
 
 /**
  * Format coin flip result as a message
  */
-export function formatCoinFlip(result: 'Heads' | 'Tails', username: string): string {
+export function formatCoinFlip(
+  result: "Heads" | "Tails",
+  username: string,
+): string {
   return `🪙 **@${username}** flipped a coin: **${result}**`;
 }
 
 // Magic 8-ball responses
 const EIGHT_BALL_POSITIVE = [
-  'It is certain',
-  'It is decidedly so',
-  'Without a doubt',
-  'Yes definitely',
-  'You may rely on it',
-  'As I see it, yes',
-  'Most likely',
-  'Outlook good',
-  'Yes',
-  'Signs point to yes',
+  "It is certain",
+  "It is decidedly so",
+  "Without a doubt",
+  "Yes definitely",
+  "You may rely on it",
+  "As I see it, yes",
+  "Most likely",
+  "Outlook good",
+  "Yes",
+  "Signs point to yes",
 ];
 
 const EIGHT_BALL_NEUTRAL = [
-  'Reply hazy, try again',
-  'Ask again later',
-  'Better not tell you now',
-  'Cannot predict now',
-  'Concentrate and ask again',
+  "Reply hazy, try again",
+  "Ask again later",
+  "Better not tell you now",
+  "Cannot predict now",
+  "Concentrate and ask again",
 ];
 
 const EIGHT_BALL_NEGATIVE = [
-  'Don\'t count on it',
-  'My reply is no',
-  'My sources say no',
-  'Outlook not so good',
-  'Very doubtful',
+  "Don't count on it",
+  "My reply is no",
+  "My sources say no",
+  "Outlook not so good",
+  "Very doubtful",
 ];
 
 const ALL_EIGHT_BALL_RESPONSES = [
@@ -150,7 +171,11 @@ export function shake8Ball(): string {
 /**
  * Format 8-ball result as a message
  */
-export function format8Ball(question: string, answer: string, username: string): string {
+export function format8Ball(
+  question: string,
+  answer: string,
+  username: string,
+): string {
   return `🎱 **@${username}** asks: *"${question}"*\n\n**${answer}**`;
 }
 
@@ -160,15 +185,20 @@ export function format8Ball(question: string, answer: string, username: string):
  */
 export function pickRandom(optionsString: string): string {
   // Try comma-separated first, then fall back to space-separated
-  let options = optionsString.split(',').map(s => s.trim()).filter(s => s.length > 0);
+  let options = optionsString
+    .split(",")
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
 
   if (options.length < 2) {
     // Try space-separated
-    options = optionsString.split(/\s+/).filter(s => s.length > 0);
+    options = optionsString.split(/\s+/).filter((s) => s.length > 0);
   }
 
   if (options.length < 2) {
-    throw new Error('Please provide at least 2 options, separated by commas or spaces');
+    throw new Error(
+      "Please provide at least 2 options, separated by commas or spaces",
+    );
   }
 
   const index = Math.floor(Math.random() * options.length);
@@ -178,7 +208,11 @@ export function pickRandom(optionsString: string): string {
 /**
  * Format pick result as a message
  */
-export function formatPick(choice: string, options: string, username: string): string {
+export function formatPick(
+  choice: string,
+  options: string,
+  username: string,
+): string {
   return `🎯 **@${username}** asked me to pick from: *${options}*\n\nI choose: **${choice}**`;
 }
 
@@ -200,8 +234,12 @@ export function formatHug(sender: string, recipient: string): string {
 /**
  * Format shoutout message
  */
-export function formatShoutout(sender: string, recipient: string, reason?: string): string {
-  const reasonStr = reason ? ` for *${reason}*` : '';
+export function formatShoutout(
+  sender: string,
+  recipient: string,
+  reason?: string,
+): string {
+  const reasonStr = reason ? ` for *${reason}*` : "";
   return `📣 **@${sender}** wants to give a shoutout to **@${recipient}**${reasonStr}! 🌟`;
 }
 
@@ -218,17 +256,22 @@ export interface CountdownState {
  * Create countdown state
  * Max duration: 3600 seconds (1 hour)
  */
-export function createCountdown(name: string, durationSeconds: number): CountdownState {
+export function createCountdown(
+  name: string,
+  durationSeconds: number,
+): CountdownState {
   if (durationSeconds <= 0) {
-    throw new Error('Duration must be greater than 0');
+    throw new Error("Duration must be greater than 0");
   }
   if (durationSeconds > COUNTDOWN_MAX_SECONDS) {
-    throw new Error(`Duration cannot exceed 1 hour (${COUNTDOWN_MAX_SECONDS} seconds)`);
+    throw new Error(
+      `Duration cannot exceed 1 hour (${COUNTDOWN_MAX_SECONDS} seconds)`,
+    );
   }
 
   return {
     name,
-    endTime: Date.now() + (durationSeconds * 1000),
+    endTime: Date.now() + durationSeconds * 1000,
     duration: durationSeconds,
   };
 }
@@ -237,7 +280,7 @@ export function createCountdown(name: string, durationSeconds: number): Countdow
  * Format remaining time as MM:SS or HH:MM:SS
  */
 export function formatTimeRemaining(milliseconds: number): string {
-  if (milliseconds <= 0) return '00:00';
+  if (milliseconds <= 0) return "00:00";
 
   const totalSeconds = Math.ceil(milliseconds / 1000);
   const hours = Math.floor(totalSeconds / 3600);
@@ -245,15 +288,18 @@ export function formatTimeRemaining(milliseconds: number): string {
   const seconds = totalSeconds % 60;
 
   if (hours > 0) {
-    return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+    return `${hours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`;
   }
-  return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+  return `${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`;
 }
 
 /**
  * Format countdown message
  */
-export function formatCountdown(state: CountdownState, username: string): string {
+export function formatCountdown(
+  state: CountdownState,
+  username: string,
+): string {
   const remaining = state.endTime - Date.now();
   if (remaining <= 0) {
     return `⏰ **${state.name}** countdown finished! 🎉`;

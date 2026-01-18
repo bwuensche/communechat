@@ -1,48 +1,38 @@
 /**
  * Auth Store Tests
- * Tests for authentication store including token refresh with user data sync
+ * Tests for authentication store with cookie-based auth
+ * Tokens are stored in httpOnly cookies (not accessible to JS)
  */
 
-import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { useAuthStore } from './auth';
+import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
+import { useAuthStore } from "./auth";
 
 // Mock fetch
 const mockFetch = vi.fn();
 global.fetch = mockFetch;
 
-// Mock localStorage
-const localStorageMock = (() => {
-  let store: Record<string, string> = {};
-  return {
-    getItem: vi.fn((key: string) => store[key] || null),
-    setItem: vi.fn((key: string, value: string) => {
-      store[key] = value;
-    }),
-    removeItem: vi.fn((key: string) => {
-      delete store[key];
-    }),
-    clear: vi.fn(() => {
-      store = {};
-    }),
-  };
-})();
-Object.defineProperty(global, 'localStorage', { value: localStorageMock });
+// Mock BroadcastChannel
+global.BroadcastChannel = vi.fn().mockImplementation(() => ({
+  postMessage: vi.fn(),
+  onmessage: null,
+  close: vi.fn(),
+}));
 
-describe('auth store', () => {
+describe("auth store", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    localStorageMock.clear();
 
     // Reset store state
     useAuthStore.setState({
       user: null,
       isAuthenticated: false,
-      accessToken: null,
-      refreshToken: null,
       tokenExpiresAt: null,
       loading: false,
       error: null,
+      initializing: false,
       intendedRoute: null,
+      passwordChangeLoading: false,
+      passwordChangeError: null,
     });
   });
 
@@ -50,40 +40,36 @@ describe('auth store', () => {
     vi.clearAllMocks();
   });
 
-  describe('refresh', () => {
-    it('should update user data after successful token refresh', async () => {
-      // Setup initial state with a refresh token
+  describe("refresh", () => {
+    it("should update user data after successful token refresh", async () => {
+      // Setup initial state (authenticated via cookies)
       useAuthStore.setState({
-        refreshToken: 'old-refresh-token',
-        accessToken: 'old-access-token',
         isAuthenticated: true,
         user: {
-          id: 'user-123',
-          username: 'testuser',
-          email: 'test@example.com',
+          id: "user-123",
+          username: "testuser",
+          email: "test@example.com",
           isGlobalAdmin: false,
         } as any,
       });
 
-      // Mock token refresh response
-      const newTokens = {
-        accessToken: 'new-access-token',
-        refreshToken: 'new-refresh-token',
+      // Mock token refresh response (server reads refresh token from cookie)
+      const refreshResponse = {
         expiresIn: 900,
       };
 
       // Mock updated user data with admin status
       const updatedUser = {
-        id: 'user-123',
-        username: 'testuser',
-        email: 'test@example.com',
+        id: "user-123",
+        username: "testuser",
+        email: "test@example.com",
         isGlobalAdmin: true, // User was promoted to admin
       };
 
       mockFetch
         .mockResolvedValueOnce({
           ok: true,
-          json: () => Promise.resolve({ tokens: newTokens }),
+          json: () => Promise.resolve(refreshResponse),
         })
         .mockResolvedValueOnce({
           ok: true,
@@ -92,48 +78,42 @@ describe('auth store', () => {
 
       await useAuthStore.getState().refresh();
 
-      // Verify token refresh was called
-      expect(mockFetch).toHaveBeenCalledWith('/api/v1/auth/refresh', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken: 'old-refresh-token' }),
+      // Verify token refresh was called with credentials for cookies
+      expect(mockFetch).toHaveBeenCalledWith("/api/v1/auth/refresh", {
+        method: "POST",
+        credentials: "include",
       });
 
-      // Verify user data was fetched
-      expect(mockFetch).toHaveBeenCalledWith('/api/v1/users/@me', {
-        headers: { 'X-Auth-Token': 'new-access-token' },
+      // Verify user data was fetched with credentials
+      expect(mockFetch).toHaveBeenCalledWith("/api/v1/users/@me", {
+        credentials: "include",
       });
 
       // Verify state was updated correctly
       const state = useAuthStore.getState();
-      expect(state.accessToken).toBe('new-access-token');
-      expect(state.refreshToken).toBe('new-refresh-token');
       expect(state.user?.isGlobalAdmin).toBe(true);
+      expect(state.tokenExpiresAt).toBeGreaterThan(Date.now());
     });
 
-    it('should still update tokens if user fetch fails', async () => {
+    it("should still update expiry if user fetch fails", async () => {
       useAuthStore.setState({
-        refreshToken: 'old-refresh-token',
-        accessToken: 'old-access-token',
         isAuthenticated: true,
         user: {
-          id: 'user-123',
-          username: 'testuser',
-          email: 'test@example.com',
+          id: "user-123",
+          username: "testuser",
+          email: "test@example.com",
           isGlobalAdmin: false,
         } as any,
       });
 
-      const newTokens = {
-        accessToken: 'new-access-token',
-        refreshToken: 'new-refresh-token',
+      const refreshResponse = {
         expiresIn: 900,
       };
 
       mockFetch
         .mockResolvedValueOnce({
           ok: true,
-          json: () => Promise.resolve({ tokens: newTokens }),
+          json: () => Promise.resolve(refreshResponse),
         })
         .mockResolvedValueOnce({
           ok: false,
@@ -142,30 +122,17 @@ describe('auth store', () => {
 
       await useAuthStore.getState().refresh();
 
-      // Tokens should still be updated even if user fetch fails
+      // Token expiry should still be updated even if user fetch fails
       const state = useAuthStore.getState();
-      expect(state.accessToken).toBe('new-access-token');
-      expect(state.refreshToken).toBe('new-refresh-token');
+      expect(state.tokenExpiresAt).toBeGreaterThan(Date.now());
       // User should remain unchanged since fetch failed
       expect(state.user?.isGlobalAdmin).toBe(false);
     });
 
-    it('should throw error when no refresh token available', async () => {
+    it("should logout on 401 response", async () => {
       useAuthStore.setState({
-        refreshToken: null,
-      });
-
-      await expect(useAuthStore.getState().refresh()).rejects.toThrow(
-        'No refresh token available'
-      );
-    });
-
-    it('should logout on 401 response', async () => {
-      useAuthStore.setState({
-        refreshToken: 'expired-token',
-        accessToken: 'old-access-token',
         isAuthenticated: true,
-        user: { id: 'user-123' } as any,
+        user: { id: "user-123" } as any,
       });
 
       mockFetch.mockResolvedValueOnce({
@@ -174,7 +141,7 @@ describe('auth store', () => {
       });
 
       await expect(useAuthStore.getState().refresh()).rejects.toThrow(
-        'Session expired'
+        "Session expired",
       );
 
       // Should be logged out
@@ -183,38 +150,32 @@ describe('auth store', () => {
       expect(state.user).toBeNull();
     });
 
-    it('should detect admin promotion during token refresh', async () => {
+    it("should detect admin promotion during token refresh", async () => {
       // Start as non-admin
       useAuthStore.setState({
-        refreshToken: 'refresh-token',
-        accessToken: 'access-token',
         isAuthenticated: true,
         user: {
-          id: 'user-123',
-          username: 'testuser',
-          email: 'test@example.com',
+          id: "user-123",
+          username: "testuser",
+          email: "test@example.com",
           isGlobalAdmin: false,
         } as any,
       });
 
-      const newTokens = {
-        accessToken: 'new-access-token',
-        refreshToken: 'new-refresh-token',
-        expiresIn: 900,
-      };
+      const refreshResponse = { expiresIn: 900 };
 
       // User was promoted to admin since last refresh
       const promotedUser = {
-        id: 'user-123',
-        username: 'testuser',
-        email: 'test@example.com',
+        id: "user-123",
+        username: "testuser",
+        email: "test@example.com",
         isGlobalAdmin: true,
       };
 
       mockFetch
         .mockResolvedValueOnce({
           ok: true,
-          json: () => Promise.resolve({ tokens: newTokens }),
+          json: () => Promise.resolve(refreshResponse),
         })
         .mockResolvedValueOnce({
           ok: true,
@@ -230,38 +191,32 @@ describe('auth store', () => {
       expect(useAuthStore.getState().user?.isGlobalAdmin).toBe(true);
     });
 
-    it('should detect admin demotion during token refresh', async () => {
+    it("should detect admin demotion during token refresh", async () => {
       // Start as admin
       useAuthStore.setState({
-        refreshToken: 'refresh-token',
-        accessToken: 'access-token',
         isAuthenticated: true,
         user: {
-          id: 'user-123',
-          username: 'testuser',
-          email: 'test@example.com',
+          id: "user-123",
+          username: "testuser",
+          email: "test@example.com",
           isGlobalAdmin: true,
         } as any,
       });
 
-      const newTokens = {
-        accessToken: 'new-access-token',
-        refreshToken: 'new-refresh-token',
-        expiresIn: 900,
-      };
+      const refreshResponse = { expiresIn: 900 };
 
       // User was demoted from admin since last refresh
       const demotedUser = {
-        id: 'user-123',
-        username: 'testuser',
-        email: 'test@example.com',
+        id: "user-123",
+        username: "testuser",
+        email: "test@example.com",
         isGlobalAdmin: false,
       };
 
       mockFetch
         .mockResolvedValueOnce({
           ok: true,
-          json: () => Promise.resolve({ tokens: newTokens }),
+          json: () => Promise.resolve(refreshResponse),
         })
         .mockResolvedValueOnce({
           ok: true,
@@ -277,34 +232,19 @@ describe('auth store', () => {
       expect(useAuthStore.getState().user?.isGlobalAdmin).toBe(false);
     });
 
-    it('should update localStorage with new user data', async () => {
+    it("should use credentials include for cookie auth", async () => {
       useAuthStore.setState({
-        refreshToken: 'refresh-token',
-        accessToken: 'access-token',
         isAuthenticated: true,
-        user: {
-          id: 'user-123',
-          username: 'testuser',
-          isGlobalAdmin: false,
-        } as any,
+        user: { id: "user-123" } as any,
       });
 
-      const newTokens = {
-        accessToken: 'new-access-token',
-        refreshToken: 'new-refresh-token',
-        expiresIn: 900,
-      };
-
-      const updatedUser = {
-        id: 'user-123',
-        username: 'testuser',
-        isGlobalAdmin: true,
-      };
+      const refreshResponse = { expiresIn: 900 };
+      const updatedUser = { id: "user-123", username: "test" };
 
       mockFetch
         .mockResolvedValueOnce({
           ok: true,
-          json: () => Promise.resolve({ tokens: newTokens }),
+          json: () => Promise.resolve(refreshResponse),
         })
         .mockResolvedValueOnce({
           ok: true,
@@ -313,11 +253,13 @@ describe('auth store', () => {
 
       await useAuthStore.getState().refresh();
 
-      // Verify localStorage was updated
-      expect(localStorageMock.setItem).toHaveBeenCalledWith(
-        'user',
-        JSON.stringify(updatedUser)
-      );
+      // Both calls should include credentials for cookie auth
+      expect(mockFetch.mock.calls[0][1]).toMatchObject({
+        credentials: "include",
+      });
+      expect(mockFetch.mock.calls[1][1]).toMatchObject({
+        credentials: "include",
+      });
     });
   });
 });

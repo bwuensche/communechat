@@ -1,8 +1,8 @@
 // Search store for message search (F010)
 
-import { create } from 'zustand';
+import { create } from "zustand";
 
-const API_BASE = '/api/v1';
+const API_BASE = "/api/v1";
 
 // Search result types (matching backend)
 export interface SearchResultAuthor {
@@ -63,18 +63,10 @@ interface SearchState {
   clear: () => void;
 }
 
-// Get auth headers from localStorage
-function getAuthHeaders(): HeadersInit {
-  const token = localStorage.getItem('accessToken');
-  return token
-    ? { 'X-Auth-Token': token, 'Content-Type': 'application/json' }
-    : { 'Content-Type': 'application/json' };
-}
-
 export const useSearchStore = create<SearchState>((set, get) => ({
   // Initial state
   isOpen: false,
-  query: '',
+  query: "",
   results: [],
   total: 0,
   loading: false,
@@ -89,7 +81,7 @@ export const useSearchStore = create<SearchState>((set, get) => ({
   close: () => {
     set({
       isOpen: false,
-      query: '',
+      query: "",
       results: [],
       total: 0,
       error: null,
@@ -116,12 +108,16 @@ export const useSearchStore = create<SearchState>((set, get) => ({
 
     // Require at least 2 characters
     if (query.length < 2) {
-      set({ error: 'Search query must be at least 2 characters', results: [], total: 0 });
+      set({
+        error: "Search query must be at least 2 characters",
+        results: [],
+        total: 0,
+      });
       return;
     }
 
     if (!currentServerId) {
-      set({ error: 'No server selected', results: [], total: 0 });
+      set({ error: "No server selected", results: [], total: 0 });
       return;
     }
 
@@ -131,26 +127,28 @@ export const useSearchStore = create<SearchState>((set, get) => ({
       // Build query parameters
       const params = new URLSearchParams({
         q: query,
-        limit: '25',
-        offset: '0',
+        limit: "25",
+        offset: "0",
       });
 
       // Add filters
-      if (filters.channelId) params.set('channelId', filters.channelId);
-      if (filters.authorId) params.set('authorId', filters.authorId);
-      if (filters.before) params.set('before', filters.before);
-      if (filters.after) params.set('after', filters.after);
-      if (filters.hasFile !== undefined) params.set('hasFile', String(filters.hasFile));
-      if (filters.hasLink !== undefined) params.set('hasLink', String(filters.hasLink));
+      if (filters.channelId) params.set("channelId", filters.channelId);
+      if (filters.authorId) params.set("authorId", filters.authorId);
+      if (filters.before) params.set("before", filters.before);
+      if (filters.after) params.set("after", filters.after);
+      if (filters.hasFile !== undefined)
+        params.set("hasFile", String(filters.hasFile));
+      if (filters.hasLink !== undefined)
+        params.set("hasLink", String(filters.hasLink));
 
       const response = await fetch(
         `${API_BASE}/servers/${currentServerId}/search?${params}`,
-        { headers: getAuthHeaders() }
+        { credentials: "include" },
       );
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.message || 'Search failed');
+        throw new Error(errorData.message || "Search failed");
       }
 
       const data = await response.json();
@@ -160,9 +158,9 @@ export const useSearchStore = create<SearchState>((set, get) => ({
         loading: false,
       });
     } catch (error) {
-      console.error('Search failed:', error);
+      console.error("Search failed:", error);
       set({
-        error: error instanceof Error ? error.message : 'Search failed',
+        error: error instanceof Error ? error.message : "Search failed",
         loading: false,
         results: [],
         total: 0,
@@ -183,25 +181,27 @@ export const useSearchStore = create<SearchState>((set, get) => ({
     try {
       const params = new URLSearchParams({
         q: query,
-        limit: '25',
+        limit: "25",
         offset: String(results.length),
       });
 
       // Add filters
-      if (filters.channelId) params.set('channelId', filters.channelId);
-      if (filters.authorId) params.set('authorId', filters.authorId);
-      if (filters.before) params.set('before', filters.before);
-      if (filters.after) params.set('after', filters.after);
-      if (filters.hasFile !== undefined) params.set('hasFile', String(filters.hasFile));
-      if (filters.hasLink !== undefined) params.set('hasLink', String(filters.hasLink));
+      if (filters.channelId) params.set("channelId", filters.channelId);
+      if (filters.authorId) params.set("authorId", filters.authorId);
+      if (filters.before) params.set("before", filters.before);
+      if (filters.after) params.set("after", filters.after);
+      if (filters.hasFile !== undefined)
+        params.set("hasFile", String(filters.hasFile));
+      if (filters.hasLink !== undefined)
+        params.set("hasLink", String(filters.hasLink));
 
       const response = await fetch(
         `${API_BASE}/servers/${currentServerId}/search?${params}`,
-        { headers: getAuthHeaders() }
+        { credentials: "include" },
       );
 
       if (!response.ok) {
-        throw new Error('Failed to load more results');
+        throw new Error("Failed to load more results");
       }
 
       const data = await response.json();
@@ -210,14 +210,14 @@ export const useSearchStore = create<SearchState>((set, get) => ({
         loading: false,
       }));
     } catch (error) {
-      console.error('Load more failed:', error);
+      console.error("Load more failed:", error);
       set({ loading: false });
     }
   },
 
   clear: () => {
     set({
-      query: '',
+      query: "",
       results: [],
       total: 0,
       error: null,

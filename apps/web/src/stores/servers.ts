@@ -1,10 +1,11 @@
 // Server state management with Zustand
 
-import { create } from 'zustand';
-import type { Server, Member, Channel } from '@commune/types';
-import type { SerializedRole } from './roles';
+import { create } from "zustand";
+import type { Server, Member, Channel } from "@commune/types";
+import type { SerializedRole } from "./roles";
+import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
 
-const API_BASE = '/api/v1';
+const API_BASE = "/api/v1";
 
 // ServerDetails uses SerializedRole because the API returns permissions as strings
 // (BigInt cannot be serialized to JSON directly)
@@ -27,28 +28,23 @@ interface ServerState {
   createServer: (
     name: string,
     description?: string,
-    iconFile?: File
+    iconFile?: File,
   ) => Promise<Server>;
   selectServer: (serverId: string) => Promise<void>;
   updateServer: (
     serverId: string,
-    updates: { name?: string; description?: string; iconFile?: File }
+    updates: { name?: string; description?: string; iconFile?: File },
   ) => Promise<void>;
   deleteServer: (serverId: string) => Promise<void>;
   leaveServer: (serverId: string) => Promise<void>;
   createInvite: (
     serverId: string,
     maxUses?: number,
-    expiresIn?: number
+    expiresIn?: number,
   ) => Promise<{ code: string; url: string; expiresAt: string | null }>;
   joinViaInvite: (code: string) => Promise<Server>;
   clearError: () => void;
   reset: () => void;
-}
-
-function getAuthHeaders(): HeadersInit {
-  const token = localStorage.getItem('accessToken');
-  return token ? { 'X-Auth-Token': token } : {};
 }
 
 export const useServerStore = create<ServerState>((set, get) => ({
@@ -62,12 +58,12 @@ export const useServerStore = create<ServerState>((set, get) => ({
     set({ loading: true, error: null });
     try {
       const response = await fetch(`${API_BASE}/servers`, {
-        headers: getAuthHeaders(),
+        credentials: "include",
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to fetch servers');
+        throw new Error(error.message || "Failed to fetch servers");
       }
 
       const data = await response.json();
@@ -81,19 +77,21 @@ export const useServerStore = create<ServerState>((set, get) => ({
     set({ loading: true, error: null });
     try {
       const formData = new FormData();
-      formData.append('name', name);
-      if (description) formData.append('description', description);
-      if (iconFile) formData.append('icon', iconFile);
+      formData.append("name", name);
+      if (description) formData.append("description", description);
+      if (iconFile) formData.append("icon", iconFile);
 
+      const csrfToken = getCsrfToken();
       const response = await fetch(`${API_BASE}/servers`, {
-        method: 'POST',
-        headers: getAuthHeaders(),
+        method: "POST",
+        credentials: "include",
+        headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
         body: formData,
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to create server');
+        throw new Error(error.message || "Failed to create server");
       }
 
       const data = await response.json();
@@ -113,12 +111,12 @@ export const useServerStore = create<ServerState>((set, get) => ({
     set({ loading: true, error: null });
     try {
       const response = await fetch(`${API_BASE}/servers/${serverId}`, {
-        headers: getAuthHeaders(),
+        credentials: "include",
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to fetch server details');
+        throw new Error(error.message || "Failed to fetch server details");
       }
 
       const data = await response.json();
@@ -140,26 +138,28 @@ export const useServerStore = create<ServerState>((set, get) => ({
     set({ loading: true, error: null });
     try {
       const formData = new FormData();
-      if (updates.name) formData.append('name', updates.name);
+      if (updates.name) formData.append("name", updates.name);
       if (updates.description !== undefined)
-        formData.append('description', updates.description);
-      if (updates.iconFile) formData.append('icon', updates.iconFile);
+        formData.append("description", updates.description);
+      if (updates.iconFile) formData.append("icon", updates.iconFile);
 
+      const csrfToken = getCsrfToken();
       const response = await fetch(`${API_BASE}/servers/${serverId}`, {
-        method: 'PATCH',
-        headers: getAuthHeaders(),
+        method: "PATCH",
+        credentials: "include",
+        headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
         body: formData,
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to update server');
+        throw new Error(error.message || "Failed to update server");
       }
 
       const data = await response.json();
       set((state) => ({
         servers: state.servers.map((s) =>
-          s.id === serverId ? data.server : s
+          s.id === serverId ? data.server : s,
         ),
         currentServer:
           state.currentServer?.id === serverId
@@ -176,14 +176,16 @@ export const useServerStore = create<ServerState>((set, get) => ({
   deleteServer: async (serverId) => {
     set({ loading: true, error: null });
     try {
+      const csrfToken = getCsrfToken();
       const response = await fetch(`${API_BASE}/servers/${serverId}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
+        method: "DELETE",
+        credentials: "include",
+        headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to delete server');
+        throw new Error(error.message || "Failed to delete server");
       }
 
       set((state) => ({
@@ -205,17 +207,19 @@ export const useServerStore = create<ServerState>((set, get) => ({
   leaveServer: async (serverId) => {
     set({ loading: true, error: null });
     try {
+      const csrfToken = getCsrfToken();
       const response = await fetch(
         `${API_BASE}/servers/${serverId}/members/@me`,
         {
-          method: 'DELETE',
-          headers: getAuthHeaders(),
-        }
+          method: "DELETE",
+          credentials: "include",
+          headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
+        },
       );
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to leave server');
+        throw new Error(error.message || "Failed to leave server");
       }
 
       set((state) => ({
@@ -237,18 +241,20 @@ export const useServerStore = create<ServerState>((set, get) => ({
   createInvite: async (serverId, maxUses, expiresIn) => {
     set({ loading: true, error: null });
     try {
+      const csrfToken = getCsrfToken();
       const response = await fetch(`${API_BASE}/servers/${serverId}/invites`, {
-        method: 'POST',
+        method: "POST",
         headers: {
-          ...getAuthHeaders(),
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
+          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
         },
+        credentials: "include",
         body: JSON.stringify({ maxUses, expiresIn }),
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to create invite');
+        throw new Error(error.message || "Failed to create invite");
       }
 
       const data = await response.json();
@@ -263,14 +269,16 @@ export const useServerStore = create<ServerState>((set, get) => ({
   joinViaInvite: async (code) => {
     set({ loading: true, error: null });
     try {
+      const csrfToken = getCsrfToken();
       const response = await fetch(`${API_BASE}/invites/${code}/join`, {
-        method: 'POST',
-        headers: getAuthHeaders(),
+        method: "POST",
+        credentials: "include",
+        headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to join server');
+        throw new Error(error.message || "Failed to join server");
       }
 
       const data = await response.json();

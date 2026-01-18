@@ -1,10 +1,11 @@
 // Threads store (F011)
 
-import { create } from 'zustand';
-import { useWebSocketStore } from './websocket';
-import type { MessageAuthor, Attachment, ReactionSummary } from './messages';
+import { create } from "zustand";
+import { useWebSocketStore } from "./websocket";
+import { useAuthStore } from "./auth";
+import type { MessageAuthor, Attachment, ReactionSummary } from "./messages";
 
-const API_BASE = '/api/v1';
+const API_BASE = "/api/v1";
 
 // Thread summary for display on parent messages
 export interface ThreadSummary {
@@ -81,15 +82,40 @@ interface ThreadsState {
   // Actions
   openThread: (threadId: string) => Promise<void>;
   closeThread: () => void;
-  createThread: (messageId: string, channelId: string, content: string, name?: string) => void;
+  createThread: (
+    messageId: string,
+    channelId: string,
+    content: string,
+    name?: string,
+  ) => void;
   replyToThread: (threadId: string, content: string) => void;
   fetchThreadMessages: (threadId: string, before?: string) => Promise<void>;
 
   // WebSocket handlers
-  handleThreadCreated: (data: { thread: ThreadWithPreview; firstReply: ThreadMessage }) => void;
-  handleThreadReply: (data: { threadId: string; channelId: string; parentMessageId: string; message: ThreadMessage; replyCount: number }) => void;
-  handleThreadUpdated: (data: { threadId: string; channelId: string; parentMessageId: string; replyCount: number; lastReplyAt: string; lastReplyAuthorId: string }) => void;
-  handleThreadArchived: (data: { threadId: string; channelId: string; parentMessageId: string }) => void;
+  handleThreadCreated: (data: {
+    thread: ThreadWithPreview;
+    firstReply: ThreadMessage;
+  }) => void;
+  handleThreadReply: (data: {
+    threadId: string;
+    channelId: string;
+    parentMessageId: string;
+    message: ThreadMessage;
+    replyCount: number;
+  }) => void;
+  handleThreadUpdated: (data: {
+    threadId: string;
+    channelId: string;
+    parentMessageId: string;
+    replyCount: number;
+    lastReplyAt: string;
+    lastReplyAuthorId: string;
+  }) => void;
+  handleThreadArchived: (data: {
+    threadId: string;
+    channelId: string;
+    parentMessageId: string;
+  }) => void;
 
   // Helpers
   setThreadSummary: (messageId: string, summary: ThreadSummary) => void;
@@ -97,12 +123,9 @@ interface ThreadsState {
   getThreadSummary: (messageId: string) => ThreadSummary | undefined;
 }
 
-// Get auth headers from localStorage
-function getAuthHeaders(): HeadersInit {
-  const token = localStorage.getItem('accessToken');
-  return token
-    ? { 'X-Auth-Token': token, 'Content-Type': 'application/json' }
-    : { 'Content-Type': 'application/json' };
+// Helper to get current user from auth store
+function getCurrentUser() {
+  return useAuthStore.getState().user;
 }
 
 // Generate a unique nonce for optimistic updates
@@ -124,11 +147,11 @@ export const useThreadsStore = create<ThreadsState>((set, get) => ({
     // Fetch thread details
     try {
       const response = await fetch(`${API_BASE}/threads/${threadId}`, {
-        headers: getAuthHeaders(),
+        credentials: "include",
       });
 
       if (!response.ok) {
-        throw new Error('Failed to fetch thread');
+        throw new Error("Failed to fetch thread");
       }
 
       const data = await response.json();
@@ -137,7 +160,7 @@ export const useThreadsStore = create<ThreadsState>((set, get) => ({
       // Fetch thread messages
       await get().fetchThreadMessages(threadId);
     } catch (error) {
-      console.error('Failed to open thread:', error);
+      console.error("Failed to open thread:", error);
     }
   },
 
@@ -145,12 +168,17 @@ export const useThreadsStore = create<ThreadsState>((set, get) => ({
     set({ activeThreadId: null, activeThread: null });
   },
 
-  createThread: (messageId: string, channelId: string, content: string, name?: string) => {
+  createThread: (
+    messageId: string,
+    channelId: string,
+    content: string,
+    name?: string,
+  ) => {
     const nonce = generateNonce();
     const { send } = useWebSocketStore.getState();
 
     send({
-      type: 'thread:create',
+      type: "thread:create",
       messageId,
       content,
       name,
@@ -160,19 +188,19 @@ export const useThreadsStore = create<ThreadsState>((set, get) => ({
 
   replyToThread: (threadId: string, content: string) => {
     const nonce = generateNonce();
-    const user = JSON.parse(localStorage.getItem('user') || '{}');
+    const user = getCurrentUser() || {};
     const thread = get().activeThread;
 
     // Create optimistic message
     const optimisticMessage: ThreadMessage = {
       id: nonce,
       threadId,
-      channelId: thread?.channelId || '',
+      channelId: thread?.channelId || "",
       content,
       author: {
-        id: user.id || '',
-        username: user.username || 'You',
-        displayName: user.displayName || user.username || 'You',
+        id: user.id || "",
+        username: user.username || "You",
+        displayName: user.displayName || user.username || "You",
         avatarUrl: user.avatarUrl || null,
       },
       editedAt: null,
@@ -192,7 +220,7 @@ export const useThreadsStore = create<ThreadsState>((set, get) => ({
     // Send via WebSocket
     const { send } = useWebSocketStore.getState();
     send({
-      type: 'thread:reply',
+      type: "thread:reply",
       threadId,
       content,
       nonce,
@@ -208,16 +236,16 @@ export const useThreadsStore = create<ThreadsState>((set, get) => ({
     });
 
     try {
-      const params = new URLSearchParams({ limit: '50' });
-      if (before) params.set('before', before);
+      const params = new URLSearchParams({ limit: "50" });
+      if (before) params.set("before", before);
 
       const response = await fetch(
         `${API_BASE}/threads/${threadId}/messages?${params}`,
-        { headers: getAuthHeaders() }
+        { credentials: "include" },
       );
 
       if (!response.ok) {
-        throw new Error('Failed to fetch thread messages');
+        throw new Error("Failed to fetch thread messages");
       }
 
       const data = await response.json();
@@ -243,7 +271,7 @@ export const useThreadsStore = create<ThreadsState>((set, get) => ({
         return { threadMessages, threadHasMore, threadLoading };
       });
     } catch (error) {
-      console.error('Failed to fetch thread messages:', error);
+      console.error("Failed to fetch thread messages:", error);
       set((state) => {
         const threadLoading = new Map(state.threadLoading);
         threadLoading.set(threadId, false);
@@ -281,7 +309,12 @@ export const useThreadsStore = create<ThreadsState>((set, get) => ({
         }
       }
 
-      return { threadSummaries, threadMessages, activeThread: state.activeThreadId === thread.id ? thread : state.activeThread };
+      return {
+        threadSummaries,
+        threadMessages,
+        activeThread:
+          state.activeThreadId === thread.id ? thread : state.activeThread,
+      };
     });
   },
 
@@ -297,7 +330,11 @@ export const useThreadsStore = create<ThreadsState>((set, get) => ({
         const messages = threadMessages.get(threadId) || [];
 
         // Check for optimistic update by nonce
-        const nonceIdx = messages.findIndex((m) => m.nonce && m.nonce === (message as ThreadMessage & { nonce?: string }).nonce);
+        const nonceIdx = messages.findIndex(
+          (m) =>
+            m.nonce &&
+            m.nonce === (message as ThreadMessage & { nonce?: string }).nonce,
+        );
         if (nonceIdx !== -1) {
           // Replace optimistic message
           messages[nonceIdx] = { ...message, pending: false };
@@ -328,11 +365,16 @@ export const useThreadsStore = create<ThreadsState>((set, get) => ({
 
       // Update active thread reply count
       const activeThread = state.activeThread;
-      const updatedActiveThread = activeThread && activeThread.id === threadId
-        ? { ...activeThread, replyCount }
-        : activeThread;
+      const updatedActiveThread =
+        activeThread && activeThread.id === threadId
+          ? { ...activeThread, replyCount }
+          : activeThread;
 
-      return { threadMessages, threadSummaries, activeThread: updatedActiveThread };
+      return {
+        threadMessages,
+        threadSummaries,
+        activeThread: updatedActiveThread,
+      };
     });
   },
 
@@ -361,9 +403,10 @@ export const useThreadsStore = create<ThreadsState>((set, get) => ({
     set((state) => {
       // Update active thread if it's the archived one
       const activeThread = state.activeThread;
-      const updatedActiveThread = activeThread && activeThread.id === threadId
-        ? { ...activeThread, archivedAt: new Date().toISOString() }
-        : activeThread;
+      const updatedActiveThread =
+        activeThread && activeThread.id === threadId
+          ? { ...activeThread, archivedAt: new Date().toISOString() }
+          : activeThread;
 
       // Update thread summary
       const threadSummaries = new Map(state.threadSummaries);
@@ -410,23 +453,44 @@ export function setupThreadHandlers(): () => void {
   } = useThreadsStore.getState();
 
   const onThreadCreated = (data: unknown) =>
-    handleThreadCreated(data as { thread: ThreadWithPreview; firstReply: ThreadMessage });
+    handleThreadCreated(
+      data as { thread: ThreadWithPreview; firstReply: ThreadMessage },
+    );
   const onThreadReply = (data: unknown) =>
-    handleThreadReply(data as { threadId: string; channelId: string; parentMessageId: string; message: ThreadMessage; replyCount: number });
+    handleThreadReply(
+      data as {
+        threadId: string;
+        channelId: string;
+        parentMessageId: string;
+        message: ThreadMessage;
+        replyCount: number;
+      },
+    );
   const onThreadUpdated = (data: unknown) =>
-    handleThreadUpdated(data as { threadId: string; channelId: string; parentMessageId: string; replyCount: number; lastReplyAt: string; lastReplyAuthorId: string });
+    handleThreadUpdated(
+      data as {
+        threadId: string;
+        channelId: string;
+        parentMessageId: string;
+        replyCount: number;
+        lastReplyAt: string;
+        lastReplyAuthorId: string;
+      },
+    );
   const onThreadArchived = (data: unknown) =>
-    handleThreadArchived(data as { threadId: string; channelId: string; parentMessageId: string });
+    handleThreadArchived(
+      data as { threadId: string; channelId: string; parentMessageId: string },
+    );
 
-  addHandler('thread:created', onThreadCreated);
-  addHandler('thread:reply', onThreadReply);
-  addHandler('thread:updated', onThreadUpdated);
-  addHandler('thread:archived', onThreadArchived);
+  addHandler("thread:created", onThreadCreated);
+  addHandler("thread:reply", onThreadReply);
+  addHandler("thread:updated", onThreadUpdated);
+  addHandler("thread:archived", onThreadArchived);
 
   return () => {
-    removeHandler('thread:created', onThreadCreated);
-    removeHandler('thread:reply', onThreadReply);
-    removeHandler('thread:updated', onThreadUpdated);
-    removeHandler('thread:archived', onThreadArchived);
+    removeHandler("thread:created", onThreadCreated);
+    removeHandler("thread:reply", onThreadReply);
+    removeHandler("thread:updated", onThreadUpdated);
+    removeHandler("thread:archived", onThreadArchived);
   };
 }

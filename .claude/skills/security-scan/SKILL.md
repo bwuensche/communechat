@@ -13,6 +13,7 @@ Run comprehensive security checks to identify vulnerabilities, misconfigurations
 ```
 
 **Scope options:**
+
 - `full` (default) - Complete security scan
 - `critical` - Only critical security patterns
 - `auth` - Authentication and authorization focus
@@ -132,6 +133,7 @@ Generate a security report with:
 ## Integration
 
 This skill should be run:
+
 - Before each deployment
 - Weekly as part of maintenance
 - After major dependency updates
@@ -146,6 +148,7 @@ This skill should be run:
 ## Files to Monitor
 
 Key security-sensitive files:
+
 - `apps/gateway/src/lib/jwt.ts` - JWT configuration
 - `apps/gateway/src/lib/cookies.ts` - Cookie security
 - `apps/gateway/src/lib/s3.ts` - S3 credentials

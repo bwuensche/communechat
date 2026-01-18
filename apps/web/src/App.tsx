@@ -1,64 +1,70 @@
 // Main application component
 
-import { useState, useEffect } from 'react';
-import { Routes, Route } from 'react-router-dom';
-import type { Channel } from '@commune/types';
-import { ServerList } from './components/ServerList';
-import { CreateServerModal } from './components/CreateServerModal';
-import { InviteModal } from './components/InviteModal';
-import { ServerSettings } from './components/ServerSettings';
-import { UserSettings } from './components/UserSettings';
-import { ChannelList } from './components/ChannelList';
-import { CreateCategoryModal } from './components/CreateCategoryModal';
-import { CreateChannelModal } from './components/CreateChannelModal';
-import { EditChannelModal } from './components/EditChannelModal';
-import { MessageList } from './components/MessageList/MessageList';
-import { MessageComposer } from './components/MessageComposer/MessageComposer';
-import { TypingIndicator } from './components/TypingIndicator/TypingIndicator';
-import { ProtectedRoute } from './components/ProtectedRoute';
-import { LoginPage } from './pages/LoginPage';
-import { RegisterPage } from './pages/RegisterPage';
-import { VerifyEmailPage } from './pages/VerifyEmailPage';
-import { SearchModal } from './components/SearchModal';
-import { useServerStore } from './stores/servers';
-import { useChannelStore } from './stores/channels';
-import { useSearchStore } from './stores/search';
-import { useAuthStore } from './stores/auth';
-import { parsePermissions, PERMISSIONS } from './stores/roles';
-import { useWebSocketStore, getAuthToken } from './stores/websocket';
-import { setupMessageHandlers, useMessagesStore } from './stores/messages';
-import { setupVoiceHandlers, useVoiceStore } from './stores/voice';
-import { setupThreadHandlers, useThreadsStore } from './stores/threads';
-import { setupDMHandlers, useDMStore } from './stores/dms';
-import { setupStreamHandlers } from './stores/stream';
-import { useAudioStore } from './stores/audio';
-import { setupAudioNotifications, initAudioOnInteraction } from './hooks/useAudioNotifications';
-import { VoiceStatusBar } from './components/VoiceStatusBar';
-import { ScreenShareViewer } from './components/ScreenShareViewer';
-import { ThreadPanel } from './components/ThreadPanel';
-import { ChannelHeader } from './components/ChannelHeader/ChannelHeader';
-import { PinnedMessagesPanel } from './components/PinnedMessagesPanel/PinnedMessagesPanel';
-import { SoundboardPanel } from './components/SoundboardPanel';
-import { useSoundboardStore } from './stores/soundboard';
-import { VisualEffectsPanel } from './components/VisualEffectsPanel';
-import { VisualEffectsOverlay } from './components/VisualEffectsOverlay';
-import { useVisualEffectsStore, setupVisualEffectsHandlers } from './stores/visualEffects';
-import { BombermanGame } from './components/Bomberman';
-import { setupBombermanHandlers } from './stores/bomberman';
-import { DMSidebar } from './components/DMSidebar';
-import { DMView } from './components/DMView';
-import { CreateDMModal } from './components/CreateDMModal';
+import { useState, useEffect } from "react";
+import { Routes, Route } from "react-router-dom";
+import type { Channel } from "@commune/types";
+import { ServerList } from "./components/ServerList";
+import { CreateServerModal } from "./components/CreateServerModal";
+import { InviteModal } from "./components/InviteModal";
+import { ServerSettings } from "./components/ServerSettings";
+import { UserSettings } from "./components/UserSettings";
+import { ChannelList } from "./components/ChannelList";
+import { CreateCategoryModal } from "./components/CreateCategoryModal";
+import { CreateChannelModal } from "./components/CreateChannelModal";
+import { EditChannelModal } from "./components/EditChannelModal";
+import { MessageList } from "./components/MessageList/MessageList";
+import { MessageComposer } from "./components/MessageComposer/MessageComposer";
+import { TypingIndicator } from "./components/TypingIndicator/TypingIndicator";
+import { ProtectedRoute } from "./components/ProtectedRoute";
+import { LoginPage } from "./pages/LoginPage";
+import { RegisterPage } from "./pages/RegisterPage";
+import { VerifyEmailPage } from "./pages/VerifyEmailPage";
+import { SearchModal } from "./components/SearchModal";
+import { useServerStore } from "./stores/servers";
+import { useChannelStore } from "./stores/channels";
+import { useSearchStore } from "./stores/search";
+import { useAuthStore } from "./stores/auth";
+import { parsePermissions, PERMISSIONS } from "./stores/roles";
+import { useWebSocketStore } from "./stores/websocket";
+import { setupMessageHandlers, useMessagesStore } from "./stores/messages";
+import { setupVoiceHandlers, useVoiceStore } from "./stores/voice";
+import { setupThreadHandlers, useThreadsStore } from "./stores/threads";
+import { setupDMHandlers, useDMStore } from "./stores/dms";
+import { setupStreamHandlers } from "./stores/stream";
+import { useAudioStore } from "./stores/audio";
+import {
+  setupAudioNotifications,
+  initAudioOnInteraction,
+} from "./hooks/useAudioNotifications";
+import { VoiceStatusBar } from "./components/VoiceStatusBar";
+import { ScreenShareViewer } from "./components/ScreenShareViewer";
+import { ThreadPanel } from "./components/ThreadPanel";
+import { ChannelHeader } from "./components/ChannelHeader/ChannelHeader";
+import { PinnedMessagesPanel } from "./components/PinnedMessagesPanel/PinnedMessagesPanel";
+import { SoundboardPanel } from "./components/SoundboardPanel";
+import { useSoundboardStore } from "./stores/soundboard";
+import { VisualEffectsPanel } from "./components/VisualEffectsPanel";
+import { VisualEffectsOverlay } from "./components/VisualEffectsOverlay";
+import {
+  useVisualEffectsStore,
+  setupVisualEffectsHandlers,
+} from "./stores/visualEffects";
+import { BombermanGame } from "./components/Bomberman";
+import { setupBombermanHandlers } from "./stores/bomberman";
+import { DMSidebar } from "./components/DMSidebar";
+import { DMView } from "./components/DMView";
+import { CreateDMModal } from "./components/CreateDMModal";
 // F020: Global Admin System
-import { AdminDashboard } from './pages/Admin/Dashboard';
-import { AdminUsers } from './pages/Admin/Users';
-import { AdminServers } from './pages/Admin/Servers';
-import { AdminActivity } from './pages/Admin/Activity';
-import { AdminAdmins } from './pages/Admin/Admins';
-import { AdminReports } from './pages/Admin/Reports'; // F031
+import { AdminDashboard } from "./pages/Admin/Dashboard";
+import { AdminUsers } from "./pages/Admin/Users";
+import { AdminServers } from "./pages/Admin/Servers";
+import { AdminActivity } from "./pages/Admin/Activity";
+import { AdminAdmins } from "./pages/Admin/Admins";
+import { AdminReports } from "./pages/Admin/Reports"; // F031
 // F031: Bug Report and Feature Request System
-import { FeedbackModal } from './components/FeedbackModal';
-import { FeedbackTrigger } from './components/FeedbackTrigger';
-import styles from './App.module.css';
+import { FeedbackModal } from "./components/FeedbackModal";
+import { FeedbackTrigger } from "./components/FeedbackTrigger";
+import styles from "./App.module.css";
 
 function ServerView() {
   const { currentServer, currentServerDetails } = useServerStore();
@@ -68,14 +74,22 @@ function ServerView() {
   const { activeThreadId, closeThread } = useThreadsStore();
   const { showPinnedPanel, togglePinnedPanel } = useMessagesStore();
   const { open: openSearch } = useSearchStore();
-  const { togglePanel: toggleSoundboardPanel, isPanelOpen: isSoundboardPanelOpen, closePanel: closeSoundboardPanel } = useSoundboardStore();
-  const { togglePanel: toggleEffectsPanel, isPanelOpen: isEffectsPanelOpen, closePanel: closeEffectsPanel } = useVisualEffectsStore();
+  const {
+    togglePanel: toggleSoundboardPanel,
+    isPanelOpen: isSoundboardPanelOpen,
+    closePanel: closeSoundboardPanel,
+  } = useSoundboardStore();
+  const {
+    togglePanel: toggleEffectsPanel,
+    isPanelOpen: isEffectsPanelOpen,
+    closePanel: closeEffectsPanel,
+  } = useVisualEffectsStore();
   const [screenShareDismissed, setScreenShareDismissed] = useState(false);
 
   // Cmd+K to open search
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+      if ((e.metaKey || e.ctrlKey) && e.key === "k") {
         e.preventDefault();
         if (currentServer) {
           openSearch(currentServer.id);
@@ -83,8 +97,8 @@ function ServerView() {
       }
     };
 
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
   }, [currentServer, openSearch]);
 
   // Reset dismissed state when screen sharer changes
@@ -92,13 +106,16 @@ function ServerView() {
     setScreenShareDismissed(false);
   }, [currentScreenSharer]);
 
-  const showScreenShare = voiceConnected && currentScreenSharer !== null && !screenShareDismissed;
+  const showScreenShare =
+    voiceConnected && currentScreenSharer !== null && !screenShareDismissed;
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showCreateCategoryModal, setShowCreateCategoryModal] = useState(false);
   const [showCreateChannelModal, setShowCreateChannelModal] = useState(false);
   const [showEditChannelModal, setShowEditChannelModal] = useState(false);
-  const [createChannelCategoryId, setCreateChannelCategoryId] = useState<string | undefined>();
+  const [createChannelCategoryId, setCreateChannelCategoryId] = useState<
+    string | undefined
+  >();
   const [editingChannel, setEditingChannel] = useState<Channel | null>(null);
 
   // Fetch channels when server changes
@@ -111,8 +128,9 @@ function ServerView() {
   // Check if user can manage channels
   const canManageChannels = (() => {
     if (!currentServerDetails) return false;
-    const roles = currentServerDetails.roles.filter((role) =>
-      currentServerDetails.member.roleIds.includes(role.id) || role.isDefault
+    const roles = currentServerDetails.roles.filter(
+      (role) =>
+        currentServerDetails.member.roleIds.includes(role.id) || role.isDefault,
     );
     let permissions = 0n;
     for (const role of roles) {
@@ -127,8 +145,9 @@ function ServerView() {
   // Check if user can manage messages (F016: Pin messages)
   const canManageMessages = (() => {
     if (!currentServerDetails) return false;
-    const roles = currentServerDetails.roles.filter((role) =>
-      currentServerDetails.member.roleIds.includes(role.id) || role.isDefault
+    const roles = currentServerDetails.roles.filter(
+      (role) =>
+        currentServerDetails.member.roleIds.includes(role.id) || role.isDefault,
     );
     let permissions = 0n;
     for (const role of roles) {
@@ -143,8 +162,9 @@ function ServerView() {
   // Check soundboard permissions (F027)
   const soundboardPermissions = (() => {
     if (!currentServerDetails) return { canUse: false, canManage: false };
-    const roles = currentServerDetails.roles.filter((role) =>
-      currentServerDetails.member.roleIds.includes(role.id) || role.isDefault
+    const roles = currentServerDetails.roles.filter(
+      (role) =>
+        currentServerDetails.member.roleIds.includes(role.id) || role.isDefault,
     );
     let permissions = 0n;
     for (const role of roles) {
@@ -153,15 +173,17 @@ function ServerView() {
     const isAdmin = (permissions & PERMISSIONS.ADMINISTRATOR) !== 0n;
     return {
       canUse: isAdmin || (permissions & PERMISSIONS.USE_SOUNDBOARD) !== 0n,
-      canManage: isAdmin || (permissions & PERMISSIONS.MANAGE_SOUNDBOARD) !== 0n,
+      canManage:
+        isAdmin || (permissions & PERMISSIONS.MANAGE_SOUNDBOARD) !== 0n,
     };
   })();
 
   // Check visual effects permission (F028)
   const canUseVisualEffects = (() => {
     if (!currentServerDetails) return false;
-    const roles = currentServerDetails.roles.filter((role) =>
-      currentServerDetails.member.roleIds.includes(role.id) || role.isDefault
+    const roles = currentServerDetails.roles.filter(
+      (role) =>
+        currentServerDetails.member.roleIds.includes(role.id) || role.isDefault,
     );
     let permissions = 0n;
     for (const role of roles) {
@@ -189,10 +211,14 @@ function ServerView() {
     : false;
 
   // Get soundboard panel state (F027)
-  const soundboardPanelOpen = currentServer ? isSoundboardPanelOpen(currentServer.id) : false;
+  const soundboardPanelOpen = currentServer
+    ? isSoundboardPanelOpen(currentServer.id)
+    : false;
 
   // Get visual effects panel state (F028)
-  const effectsPanelOpen = currentServer ? isEffectsPanelOpen(currentServer.id) : false;
+  const effectsPanelOpen = currentServer
+    ? isEffectsPanelOpen(currentServer.id)
+    : false;
 
   if (!currentServer) {
     return (
@@ -209,7 +235,9 @@ function ServerView() {
         <div className={styles.serverInfo}>
           <h1 className={styles.serverName}>{currentServer.name}</h1>
           {currentServer.description && (
-            <p className={styles.serverDescription}>{currentServer.description}</p>
+            <p className={styles.serverDescription}>
+              {currentServer.description}
+            </p>
           )}
         </div>
         <div className={styles.serverActions}>
@@ -219,7 +247,15 @@ function ServerView() {
             title="Search messages (Ctrl+K)"
             aria-label="Search messages"
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              aria-hidden="true"
+            >
               <circle cx="11" cy="11" r="8" />
               <path d="M21 21l-4.35-4.35" />
             </svg>
@@ -259,16 +295,26 @@ function ServerView() {
         <main className={styles.chatArea}>
           {showScreenShare && (
             <div className={styles.screenShareOverlay}>
-              <ScreenShareViewer onClose={() => setScreenShareDismissed(true)} />
+              <ScreenShareViewer
+                onClose={() => setScreenShareDismissed(true)}
+              />
             </div>
           )}
           {currentChannel && user ? (
             <>
               <ChannelHeader
                 channel={currentChannel}
-                onSoundboardToggle={soundboardPermissions.canUse ? () => toggleSoundboardPanel(currentServer.id) : undefined}
+                onSoundboardToggle={
+                  soundboardPermissions.canUse
+                    ? () => toggleSoundboardPanel(currentServer.id)
+                    : undefined
+                }
                 soundboardOpen={soundboardPanelOpen}
-                onEffectsToggle={canUseVisualEffects ? () => toggleEffectsPanel(currentServer.id) : undefined}
+                onEffectsToggle={
+                  canUseVisualEffects
+                    ? () => toggleEffectsPanel(currentServer.id)
+                    : undefined
+                }
                 effectsOpen={effectsPanelOpen}
               />
               <MessageList
@@ -375,7 +421,7 @@ function JoinServerPage() {
 
   const handleJoin = async () => {
     // Extract code from URL
-    const code = window.location.pathname.split('/invite/')[1];
+    const code = window.location.pathname.split("/invite/")[1];
     if (code) {
       try {
         await joinViaInvite(code);
@@ -408,7 +454,7 @@ function JoinServerPage() {
         disabled={loading}
         className={styles.joinButton}
       >
-        {loading ? 'Joining...' : 'Accept Invite'}
+        {loading ? "Joining..." : "Accept Invite"}
       </button>
     </div>
   );
@@ -458,32 +504,29 @@ export default function App() {
     }
   }, [isAuthenticated, initAudio]);
 
-  // Connect WebSocket when authenticated
+  // Connect WebSocket when authenticated (auth via httpOnly cookies)
   useEffect(() => {
     if (isAuthenticated) {
-      const token = getAuthToken();
-      if (token) {
-        connect(token);
-        const messageCleanup = setupMessageHandlers();
-        const voiceCleanup = setupVoiceHandlers();
-        const threadCleanup = setupThreadHandlers();
-        const dmCleanup = setupDMHandlers();
-        const streamCleanup = setupStreamHandlers(); // F014
-        const audioCleanup = setupAudioNotifications(); // F018
-        const effectsCleanup = setupVisualEffectsHandlers(); // F028
-        const bombermanCleanup = setupBombermanHandlers(); // F029
-        return () => {
-          messageCleanup();
-          voiceCleanup();
-          threadCleanup();
-          dmCleanup();
-          streamCleanup();
-          audioCleanup();
-          effectsCleanup();
-          bombermanCleanup();
-          disconnect();
-        };
-      }
+      connect();
+      const messageCleanup = setupMessageHandlers();
+      const voiceCleanup = setupVoiceHandlers();
+      const threadCleanup = setupThreadHandlers();
+      const dmCleanup = setupDMHandlers();
+      const streamCleanup = setupStreamHandlers(); // F014
+      const audioCleanup = setupAudioNotifications(); // F018
+      const effectsCleanup = setupVisualEffectsHandlers(); // F028
+      const bombermanCleanup = setupBombermanHandlers(); // F029
+      return () => {
+        messageCleanup();
+        voiceCleanup();
+        threadCleanup();
+        dmCleanup();
+        streamCleanup();
+        audioCleanup();
+        effectsCleanup();
+        bombermanCleanup();
+        disconnect();
+      };
     }
   }, [isAuthenticated, connect, disconnect]);
 
@@ -511,12 +554,15 @@ export default function App() {
                   onCreateClick={() => setShowCreateModal(true)}
                   onDMClick={handleDMClick}
                   onUserSettingsClick={() => setShowUserSettings(true)}
-                  dmActive={dmModeActive && (sidebarOpen || currentConversationId !== null)}
+                  dmActive={
+                    dmModeActive &&
+                    (sidebarOpen || currentConversationId !== null)
+                  }
                 />
 
                 {/* Main content: ServerView or DMView */}
                 {dmModeActive && currentConversationId ? (
-                  <DMView currentUserId={user?.id || ''} />
+                  <DMView currentUserId={user?.id || ""} />
                 ) : (
                   <ServerView />
                 )}
@@ -524,7 +570,7 @@ export default function App() {
                 {/* DM Sidebar */}
                 {sidebarOpen && (
                   <DMSidebar
-                    currentUserId={user?.id || ''}
+                    currentUserId={user?.id || ""}
                     onClose={toggleSidebar}
                   />
                 )}

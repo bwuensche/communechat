@@ -6,23 +6,23 @@
  * in the Design System's tokens.css file.
  */
 
-import stylelint from 'stylelint';
-import { loadValidTokens, findSimilarTokens } from '../utils/extract-tokens.js';
+import stylelint from "stylelint";
+import { loadValidTokens, findSimilarTokens } from "../utils/extract-tokens.js";
 
-const ruleName = '@commune/no-undefined-tokens';
+const ruleName = "@commune/no-undefined-tokens";
 
 const messages = stylelint.utils.ruleMessages(ruleName, {
   undefined: (token: string, suggestions: string[]) => {
     const suggestionText =
       suggestions.length > 0
-        ? ` Did you mean ${suggestions.map((s) => `'${s}'`).join(', ')}?`
-        : '';
+        ? ` Did you mean ${suggestions.map((s) => `'${s}'`).join(", ")}?`
+        : "";
     return `Undefined Design System token: '${token}'.${suggestionText}`;
   },
 });
 
 const meta = {
-  url: 'https://github.com/your-org/commune/blob/main/packages/stylelint-plugin-commune/docs/no-undefined-tokens.md',
+  url: "https://github.com/your-org/commune/blob/main/packages/stylelint-plugin-commune/docs/no-undefined-tokens.md",
 };
 
 const ruleFunction: stylelint.Rule = (primary, _secondaryOptions, _context) => {
@@ -53,6 +53,7 @@ const ruleFunction: stylelint.Rule = (primary, _secondaryOptions, _context) => {
     // Walk through all declarations in the CSS
     root.walkDecls((decl) => {
       // Match var(--token-name) patterns in the declaration value
+      // eslint-disable-next-line security/detect-unsafe-regex -- Pattern bounded by CSS value length
       const varPattern = /var\((--[\w-]+)(?:,\s*[^)]+)?\)/g;
 
       let match;
@@ -60,7 +61,7 @@ const ruleFunction: stylelint.Rule = (primary, _secondaryOptions, _context) => {
         const tokenName = match[1]; // Extract --token-name
 
         // Skip local/component-specific variables (--_ prefix convention)
-        if (tokenName.startsWith('--_')) {
+        if (tokenName.startsWith("--_")) {
           continue;
         }
 

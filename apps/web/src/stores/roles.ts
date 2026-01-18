@@ -1,13 +1,14 @@
 // Role and member state management with Zustand (F005)
 
-import { create } from 'zustand';
-import type { Role } from '@commune/types';
-import { useWebSocketStore } from './websocket';
+import { create } from "zustand";
+import type { Role } from "@commune/types";
+import { useWebSocketStore } from "./websocket";
+import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
 
-const API_BASE = '/api/v1';
+const API_BASE = "/api/v1";
 
 // Role with permissions as string for JSON serialization
-export interface SerializedRole extends Omit<Role, 'permissions'> {
+export interface SerializedRole extends Omit<Role, "permissions"> {
   permissions: string;
 }
 
@@ -37,50 +38,50 @@ interface RolesState {
   fetchRoles: (serverId: string) => Promise<void>;
   createRole: (
     serverId: string,
-    data: { name: string; color?: string | null; permissions?: string }
+    data: { name: string; color?: string | null; permissions?: string },
   ) => Promise<SerializedRole>;
   updateRole: (
     roleId: string,
-    updates: { name?: string; color?: string | null; permissions?: string }
+    updates: { name?: string; color?: string | null; permissions?: string },
   ) => Promise<void>;
   deleteRole: (roleId: string) => Promise<void>;
   reorderRoles: (
     serverId: string,
-    positions: Array<{ id: string; position: number }>
+    positions: Array<{ id: string; position: number }>,
   ) => Promise<void>;
 
   // Member actions
-  fetchMembers: (serverId: string, options?: { limit?: number; after?: string }) => Promise<void>;
+  fetchMembers: (
+    serverId: string,
+    options?: { limit?: number; after?: string },
+  ) => Promise<void>;
   updateMemberRoles: (
     serverId: string,
     userId: string,
-    roleIds: string[]
+    roleIds: string[],
   ) => Promise<void>;
   updateMemberNickname: (
     serverId: string,
     userId: string,
-    nickname: string | null
+    nickname: string | null,
   ) => Promise<void>;
 
   // WebSocket event handlers
   handleRoleCreated: (data: { role: SerializedRole }) => void;
   handleRoleUpdated: (data: { role: SerializedRole }) => void;
   handleRoleDeleted: (data: { roleId: string }) => void;
-  handleRolesReordered: (data: { positions: Array<{ id: string; position: number }> }) => void;
-  handleMemberRolesUpdated: (data: { member: Omit<MemberWithUser, 'user'> }) => void;
+  handleRolesReordered: (data: {
+    positions: Array<{ id: string; position: number }>;
+  }) => void;
+  handleMemberRolesUpdated: (data: {
+    member: Omit<MemberWithUser, "user">;
+  }) => void;
 
   // Helpers
   getRoleById: (roleId: string) => SerializedRole | undefined;
   getMembersByRole: (roleId: string) => MemberWithUser[];
   clearError: () => void;
   reset: () => void;
-}
-
-function getAuthHeaders(): HeadersInit {
-  const token = localStorage.getItem('accessToken');
-  return token
-    ? { 'X-Auth-Token': token, 'Content-Type': 'application/json' }
-    : { 'Content-Type': 'application/json' };
 }
 
 export const useRolesStore = create<RolesState>((set, get) => ({
@@ -93,12 +94,13 @@ export const useRolesStore = create<RolesState>((set, get) => ({
     set({ loading: true, error: null });
     try {
       const response = await fetch(`${API_BASE}/servers/${serverId}/roles`, {
-        headers: getAuthHeaders(),
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to fetch roles');
+        throw new Error(error.message || "Failed to fetch roles");
       }
 
       const data = await response.json();
@@ -111,21 +113,26 @@ export const useRolesStore = create<RolesState>((set, get) => ({
   createRole: async (serverId, data) => {
     set({ loading: true, error: null });
     try {
+      const csrfToken = getCsrfToken();
       const response = await fetch(`${API_BASE}/servers/${serverId}/roles`, {
-        method: 'POST',
-        headers: getAuthHeaders(),
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
+        },
+        credentials: "include",
         body: JSON.stringify(data),
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to create role');
+        throw new Error(error.message || "Failed to create role");
       }
 
       const result = await response.json();
       set((state) => ({
         roles: [...state.roles, result.role].sort(
-          (a, b) => b.position - a.position
+          (a, b) => b.position - a.position,
         ),
         loading: false,
       }));
@@ -140,15 +147,20 @@ export const useRolesStore = create<RolesState>((set, get) => ({
   updateRole: async (roleId, updates) => {
     set({ loading: true, error: null });
     try {
+      const csrfToken = getCsrfToken();
       const response = await fetch(`${API_BASE}/roles/${roleId}`, {
-        method: 'PATCH',
-        headers: getAuthHeaders(),
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
+        },
+        credentials: "include",
         body: JSON.stringify(updates),
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to update role');
+        throw new Error(error.message || "Failed to update role");
       }
 
       const result = await response.json();
@@ -165,14 +177,16 @@ export const useRolesStore = create<RolesState>((set, get) => ({
   deleteRole: async (roleId) => {
     set({ loading: true, error: null });
     try {
+      const csrfToken = getCsrfToken();
       const response = await fetch(`${API_BASE}/roles/${roleId}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
+        method: "DELETE",
+        headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
+        credentials: "include",
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to delete role');
+        throw new Error(error.message || "Failed to delete role");
       }
 
       set((state) => ({
@@ -193,18 +207,23 @@ export const useRolesStore = create<RolesState>((set, get) => ({
   reorderRoles: async (serverId, positions) => {
     set({ loading: true, error: null });
     try {
+      const csrfToken = getCsrfToken();
       const response = await fetch(
         `${API_BASE}/servers/${serverId}/roles/positions`,
         {
-          method: 'PATCH',
-          headers: getAuthHeaders(),
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
+          },
+          credentials: "include",
           body: JSON.stringify({ roles: positions }),
-        }
+        },
       );
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to reorder roles');
+        throw new Error(error.message || "Failed to reorder roles");
       }
 
       // Update local positions
@@ -230,20 +249,21 @@ export const useRolesStore = create<RolesState>((set, get) => ({
     set({ loading: true, error: null });
     try {
       const params = new URLSearchParams();
-      if (options.limit) params.set('limit', options.limit.toString());
-      if (options.after) params.set('after', options.after);
+      if (options.limit) params.set("limit", options.limit.toString());
+      if (options.after) params.set("after", options.after);
 
       const url = `${API_BASE}/servers/${serverId}/members${
-        params.toString() ? `?${params.toString()}` : ''
+        params.toString() ? `?${params.toString()}` : ""
       }`;
 
       const response = await fetch(url, {
-        headers: getAuthHeaders(),
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to fetch members');
+        throw new Error(error.message || "Failed to fetch members");
       }
 
       const data = await response.json();
@@ -265,24 +285,29 @@ export const useRolesStore = create<RolesState>((set, get) => ({
   updateMemberRoles: async (serverId, userId, roleIds) => {
     set({ loading: true, error: null });
     try {
+      const csrfToken = getCsrfToken();
       const response = await fetch(
         `${API_BASE}/servers/${serverId}/members/${userId}/roles`,
         {
-          method: 'PATCH',
-          headers: getAuthHeaders(),
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
+          },
+          credentials: "include",
           body: JSON.stringify({ roleIds }),
-        }
+        },
       );
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to update member roles');
+        throw new Error(error.message || "Failed to update member roles");
       }
 
       const result = await response.json();
       set((state) => ({
         members: state.members.map((m) =>
-          m.userId === userId ? result.member : m
+          m.userId === userId ? result.member : m,
         ),
         loading: false,
       }));
@@ -295,24 +320,29 @@ export const useRolesStore = create<RolesState>((set, get) => ({
   updateMemberNickname: async (serverId, userId, nickname) => {
     set({ loading: true, error: null });
     try {
+      const csrfToken = getCsrfToken();
       const response = await fetch(
         `${API_BASE}/servers/${serverId}/members/${userId}/nickname`,
         {
-          method: 'PATCH',
-          headers: getAuthHeaders(),
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
+          },
+          credentials: "include",
           body: JSON.stringify({ nickname }),
-        }
+        },
       );
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to update nickname');
+        throw new Error(error.message || "Failed to update nickname");
       }
 
       const result = await response.json();
       set((state) => ({
         members: state.members.map((m) =>
-          m.userId === userId ? result.member : m
+          m.userId === userId ? result.member : m,
         ),
         loading: false,
       }));
@@ -384,7 +414,7 @@ export const useRolesStore = create<RolesState>((set, get) => ({
       members: state.members.map((m) =>
         m.userId === member.userId
           ? { ...m, roleIds: member.roleIds, nickname: member.nickname }
-          : m
+          : m,
       ),
     }));
   },
@@ -409,23 +439,25 @@ export function setupRoleHandlers(): () => void {
   const onRoleDeleted = (data: unknown) =>
     handleRoleDeleted(data as { roleId: string });
   const onRolesReordered = (data: unknown) =>
-    handleRolesReordered(data as { positions: Array<{ id: string; position: number }> });
+    handleRolesReordered(
+      data as { positions: Array<{ id: string; position: number }> },
+    );
   const onMemberRolesUpdated = (data: unknown) =>
-    handleMemberRolesUpdated(data as { member: Omit<MemberWithUser, 'user'> });
+    handleMemberRolesUpdated(data as { member: Omit<MemberWithUser, "user"> });
 
-  addHandler('role:created', onRoleCreated);
-  addHandler('role:updated', onRoleUpdated);
-  addHandler('role:deleted', onRoleDeleted);
-  addHandler('roles:reordered', onRolesReordered);
-  addHandler('member:roles_updated', onMemberRolesUpdated);
+  addHandler("role:created", onRoleCreated);
+  addHandler("role:updated", onRoleUpdated);
+  addHandler("role:deleted", onRoleDeleted);
+  addHandler("roles:reordered", onRolesReordered);
+  addHandler("member:roles_updated", onMemberRolesUpdated);
 
   // Return cleanup function
   return () => {
-    removeHandler('role:created', onRoleCreated);
-    removeHandler('role:updated', onRoleUpdated);
-    removeHandler('role:deleted', onRoleDeleted);
-    removeHandler('roles:reordered', onRolesReordered);
-    removeHandler('member:roles_updated', onMemberRolesUpdated);
+    removeHandler("role:created", onRoleCreated);
+    removeHandler("role:updated", onRoleUpdated);
+    removeHandler("role:deleted", onRoleDeleted);
+    removeHandler("roles:reordered", onRolesReordered);
+    removeHandler("member:roles_updated", onMemberRolesUpdated);
   };
 }
 
@@ -463,119 +495,123 @@ export const PERMISSION_METADATA: Record<
   { label: string; description: string; category: string }
 > = {
   VIEW_CHANNELS: {
-    label: 'View Channels',
-    description: 'Allows members to view channels',
-    category: 'General',
+    label: "View Channels",
+    description: "Allows members to view channels",
+    category: "General",
   },
   MANAGE_CHANNELS: {
-    label: 'Manage Channels',
-    description: 'Allows members to create, edit, and delete channels',
-    category: 'General',
+    label: "Manage Channels",
+    description: "Allows members to create, edit, and delete channels",
+    category: "General",
   },
   MANAGE_ROLES: {
-    label: 'Manage Roles',
-    description: 'Allows members to create, edit, and delete roles',
-    category: 'General',
+    label: "Manage Roles",
+    description: "Allows members to create, edit, and delete roles",
+    category: "General",
   },
   MANAGE_SERVER: {
-    label: 'Manage Server',
-    description: 'Allows members to change server settings',
-    category: 'General',
+    label: "Manage Server",
+    description: "Allows members to change server settings",
+    category: "General",
   },
   SEND_MESSAGES: {
-    label: 'Send Messages',
-    description: 'Allows members to send messages in text channels',
-    category: 'Text',
+    label: "Send Messages",
+    description: "Allows members to send messages in text channels",
+    category: "Text",
   },
   MANAGE_MESSAGES: {
-    label: 'Manage Messages',
-    description: 'Allows members to delete messages from other users',
-    category: 'Text',
+    label: "Manage Messages",
+    description: "Allows members to delete messages from other users",
+    category: "Text",
   },
   EMBED_LINKS: {
-    label: 'Embed Links',
-    description: 'Allows links to show previews',
-    category: 'Text',
+    label: "Embed Links",
+    description: "Allows links to show previews",
+    category: "Text",
   },
   ATTACH_FILES: {
-    label: 'Attach Files',
-    description: 'Allows members to upload files',
-    category: 'Text',
+    label: "Attach Files",
+    description: "Allows members to upload files",
+    category: "Text",
   },
   MENTION_EVERYONE: {
-    label: 'Mention Everyone',
-    description: 'Allows members to use @everyone and @here',
-    category: 'Text',
+    label: "Mention Everyone",
+    description: "Allows members to use @everyone and @here",
+    category: "Text",
   },
   CONNECT: {
-    label: 'Connect',
-    description: 'Allows members to join voice channels',
-    category: 'Voice',
+    label: "Connect",
+    description: "Allows members to join voice channels",
+    category: "Voice",
   },
   SPEAK: {
-    label: 'Speak',
-    description: 'Allows members to speak in voice channels',
-    category: 'Voice',
+    label: "Speak",
+    description: "Allows members to speak in voice channels",
+    category: "Voice",
   },
   MUTE_MEMBERS: {
-    label: 'Mute Members',
-    description: 'Allows members to mute others in voice channels',
-    category: 'Voice',
+    label: "Mute Members",
+    description: "Allows members to mute others in voice channels",
+    category: "Voice",
   },
   DEAFEN_MEMBERS: {
-    label: 'Deafen Members',
-    description: 'Allows members to deafen others in voice channels',
-    category: 'Voice',
+    label: "Deafen Members",
+    description: "Allows members to deafen others in voice channels",
+    category: "Voice",
   },
   MOVE_MEMBERS: {
-    label: 'Move Members',
-    description: 'Allows members to move others between voice channels',
-    category: 'Voice',
+    label: "Move Members",
+    description: "Allows members to move others between voice channels",
+    category: "Voice",
   },
   ADMINISTRATOR: {
-    label: 'Administrator',
-    description: 'Grants all permissions and bypasses channel overrides',
-    category: 'Admin',
+    label: "Administrator",
+    description: "Grants all permissions and bypasses channel overrides",
+    category: "Admin",
   },
   BAN_MEMBERS: {
-    label: 'Ban Members',
-    description: 'Allows members to ban users from the server',
-    category: 'Admin',
+    label: "Ban Members",
+    description: "Allows members to ban users from the server",
+    category: "Admin",
   },
   KICK_MEMBERS: {
-    label: 'Kick Members',
-    description: 'Allows members to kick users from the server',
-    category: 'Admin',
+    label: "Kick Members",
+    description: "Allows members to kick users from the server",
+    category: "Admin",
   },
   ADD_REACTIONS: {
-    label: 'Add Reactions',
-    description: 'Allows members to add reactions to messages',
-    category: 'Text',
+    label: "Add Reactions",
+    description: "Allows members to add reactions to messages",
+    category: "Text",
   },
   VIEW_AUDIT_LOG: {
-    label: 'View Audit Log',
-    description: 'Allows members to view the server audit log',
-    category: 'Admin',
+    label: "View Audit Log",
+    description: "Allows members to view the server audit log",
+    category: "Admin",
   },
   USE_SOUNDBOARD: {
-    label: 'Use Soundboard',
-    description: 'Allows members to play sounds from the soundboard',
-    category: 'Voice',
+    label: "Use Soundboard",
+    description: "Allows members to play sounds from the soundboard",
+    category: "Voice",
   },
   MANAGE_SOUNDBOARD: {
-    label: 'Manage Soundboard',
-    description: 'Allows members to upload and delete soundboard sounds',
-    category: 'Voice',
+    label: "Manage Soundboard",
+    description: "Allows members to upload and delete soundboard sounds",
+    category: "Voice",
   },
   USE_VISUAL_EFFECTS: {
-    label: 'Use Visual Effects',
-    description: 'Allows members to send visual effects (fireworks, confetti, etc.) to the channel',
-    category: 'Fun',
+    label: "Use Visual Effects",
+    description:
+      "Allows members to send visual effects (fireworks, confetti, etc.) to the channel",
+    category: "Fun",
   },
 };
 
 // Helper to check if a permission is set
-export function hasPermission(permissions: bigint, permission: bigint): boolean {
+export function hasPermission(
+  permissions: bigint,
+  permission: bigint,
+): boolean {
   if ((permissions & PERMISSIONS.ADMINISTRATOR) !== 0n) return true;
   return (permissions & permission) === permission;
 }
@@ -592,7 +628,7 @@ export function parsePermissions(permissionsStr: string): bigint {
 // Helper to toggle a permission
 export function togglePermission(
   permissions: bigint,
-  permission: bigint
+  permission: bigint,
 ): bigint {
   return permissions ^ permission;
 }
@@ -601,7 +637,7 @@ export function togglePermission(
 export function setPermission(
   permissions: bigint,
   permission: bigint,
-  enabled: boolean
+  enabled: boolean,
 ): bigint {
   if (enabled) {
     return permissions | permission;

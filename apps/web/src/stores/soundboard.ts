@@ -1,9 +1,9 @@
 // Soundboard state management (F027)
 
-import { create } from 'zustand';
-import type { ServerSoundWithUrl } from '@commune/types';
-import { useAuthStore } from './auth';
-import { audioService } from '../services/audio';
+import { create } from "zustand";
+import type { ServerSoundWithUrl } from "@commune/types";
+import { audioService } from "../services/audio";
+import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
 
 interface SoundboardState {
   // Data
@@ -28,7 +28,10 @@ interface SoundboardState {
   // Actions - Sound management
   uploadSound: (serverId: string, file: File, name: string) => Promise<void>;
   deleteSound: (soundId: string) => Promise<void>;
-  updateSound: (soundId: string, updates: { name?: string; volume?: number }) => Promise<void>;
+  updateSound: (
+    soundId: string,
+    updates: { name?: string; volume?: number },
+  ) => Promise<void>;
 
   // Actions - Playback
   playSound: (sound: ServerSoundWithUrl, volume?: number) => Promise<void>;
@@ -51,24 +54,13 @@ interface SoundboardState {
   isPanelOpen: (serverId: string) => boolean;
 }
 
-/**
- * Get auth header for API requests
- */
-function getAuthHeader(): Record<string, string> {
-  const token = useAuthStore.getState().accessToken;
-  if (!token) {
-    throw new Error('Not authenticated');
-  }
-  return { Authorization: `Bearer ${token}` };
-}
-
 export const useSoundboardStore = create<SoundboardState>((set, get) => ({
   sounds: new Map(),
   favorites: new Map(),
   loading: new Map(),
   uploading: false,
   error: null,
-  searchQuery: '',
+  searchQuery: "",
   previewVolume: 70,
   showPanel: new Map(),
   playingId: null,
@@ -82,12 +74,12 @@ export const useSoundboardStore = create<SoundboardState>((set, get) => ({
 
     try {
       const response = await fetch(`/api/v1/servers/${serverId}/sounds`, {
-        headers: getAuthHeader(),
+        credentials: "include",
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to fetch sounds');
+        throw new Error(error.message || "Failed to fetch sounds");
       }
 
       const data = await response.json();
@@ -105,7 +97,7 @@ export const useSoundboardStore = create<SoundboardState>((set, get) => ({
         newLoading.set(serverId, false);
         return {
           loading: newLoading,
-          error: err instanceof Error ? err.message : 'Failed to fetch sounds',
+          error: err instanceof Error ? err.message : "Failed to fetch sounds",
         };
       });
     }
@@ -113,13 +105,16 @@ export const useSoundboardStore = create<SoundboardState>((set, get) => ({
 
   fetchFavorites: async (serverId: string) => {
     try {
-      const response = await fetch(`/api/v1/servers/${serverId}/sounds/favorites`, {
-        headers: getAuthHeader(),
-      });
+      const response = await fetch(
+        `/api/v1/servers/${serverId}/sounds/favorites`,
+        {
+          credentials: "include",
+        },
+      );
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to fetch favorites');
+        throw new Error(error.message || "Failed to fetch favorites");
       }
 
       const data = await response.json();
@@ -130,7 +125,7 @@ export const useSoundboardStore = create<SoundboardState>((set, get) => ({
         return { favorites: newFavorites };
       });
     } catch (err) {
-      console.error('Failed to fetch favorites:', err);
+      console.error("Failed to fetch favorites:", err);
     }
   },
 
@@ -139,18 +134,20 @@ export const useSoundboardStore = create<SoundboardState>((set, get) => ({
 
     try {
       const formData = new FormData();
-      formData.append('file', file);
-      formData.append('name', name);
+      formData.append("file", file);
+      formData.append("name", name);
 
+      const csrfToken = getCsrfToken();
       const response = await fetch(`/api/v1/servers/${serverId}/sounds`, {
-        method: 'POST',
-        headers: getAuthHeader(),
+        method: "POST",
+        credentials: "include",
+        headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
         body: formData,
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to upload sound');
+        throw new Error(error.message || "Failed to upload sound");
       }
 
       const data = await response.json();
@@ -165,7 +162,7 @@ export const useSoundboardStore = create<SoundboardState>((set, get) => ({
     } catch (err) {
       set({
         uploading: false,
-        error: err instanceof Error ? err.message : 'Failed to upload sound',
+        error: err instanceof Error ? err.message : "Failed to upload sound",
       });
       throw err;
     }
@@ -175,14 +172,16 @@ export const useSoundboardStore = create<SoundboardState>((set, get) => ({
     set({ error: null });
 
     try {
+      const csrfToken = getCsrfToken();
       const response = await fetch(`/api/v1/sounds/${soundId}`, {
-        method: 'DELETE',
-        headers: getAuthHeader(),
+        method: "DELETE",
+        credentials: "include",
+        headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to delete sound');
+        throw new Error(error.message || "Failed to delete sound");
       }
 
       // Remove the sound from the store
@@ -191,35 +190,40 @@ export const useSoundboardStore = create<SoundboardState>((set, get) => ({
         for (const [serverId, serverSounds] of newSounds) {
           newSounds.set(
             serverId,
-            serverSounds.filter((s) => s.id !== soundId)
+            serverSounds.filter((s) => s.id !== soundId),
           );
         }
         return { sounds: newSounds };
       });
     } catch (err) {
       set({
-        error: err instanceof Error ? err.message : 'Failed to delete sound',
+        error: err instanceof Error ? err.message : "Failed to delete sound",
       });
       throw err;
     }
   },
 
-  updateSound: async (soundId: string, updates: { name?: string; volume?: number }) => {
+  updateSound: async (
+    soundId: string,
+    updates: { name?: string; volume?: number },
+  ) => {
     set({ error: null });
 
     try {
+      const csrfToken = getCsrfToken();
       const response = await fetch(`/api/v1/sounds/${soundId}`, {
-        method: 'PATCH',
+        method: "PATCH",
         headers: {
-          ...getAuthHeader(),
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
+          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
         },
+        credentials: "include",
         body: JSON.stringify(updates),
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to update sound');
+        throw new Error(error.message || "Failed to update sound");
       }
 
       const data = await response.json();
@@ -239,7 +243,7 @@ export const useSoundboardStore = create<SoundboardState>((set, get) => ({
       });
     } catch (err) {
       set({
-        error: err instanceof Error ? err.message : 'Failed to update sound',
+        error: err instanceof Error ? err.message : "Failed to update sound",
       });
       throw err;
     }
@@ -257,21 +261,26 @@ export const useSoundboardStore = create<SoundboardState>((set, get) => ({
 
     try {
       // Calculate effective volume
-      const effectiveVolume = ((volume ?? sound.volume) / 100) * (previewVolume / 100);
+      const effectiveVolume =
+        ((volume ?? sound.volume) / 100) * (previewVolume / 100);
 
       // Play the sound
       await audioService.playSoundboardSound(sound.url, effectiveVolume);
 
       // Record playback (fire and forget)
+      const playbackCsrfToken = getCsrfToken();
       fetch(`/api/v1/sounds/${sound.id}/play`, {
-        method: 'POST',
-        headers: getAuthHeader(),
+        method: "POST",
+        credentials: "include",
+        headers: playbackCsrfToken
+          ? { [CSRF_HEADER_NAME]: playbackCsrfToken }
+          : undefined,
       }).catch(() => {});
 
       set({ playingId: null });
     } catch (err) {
       set({ playingId: null });
-      console.error('Failed to play sound:', err);
+      console.error("Failed to play sound:", err);
     }
   },
 
@@ -299,9 +308,11 @@ export const useSoundboardStore = create<SoundboardState>((set, get) => ({
     });
 
     try {
+      const csrfToken = getCsrfToken();
       const response = await fetch(`/api/v1/sounds/${soundId}/favorite`, {
-        method: isFavorite ? 'DELETE' : 'POST',
-        headers: getAuthHeader(),
+        method: isFavorite ? "DELETE" : "POST",
+        credentials: "include",
+        headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
       });
 
       if (!response.ok) {
@@ -313,10 +324,10 @@ export const useSoundboardStore = create<SoundboardState>((set, get) => ({
         });
 
         const error = await response.json();
-        throw new Error(error.message || 'Failed to update favorite');
+        throw new Error(error.message || "Failed to update favorite");
       }
     } catch (err) {
-      console.error('Failed to toggle favorite:', err);
+      console.error("Failed to toggle favorite:", err);
     }
   },
 
@@ -380,13 +391,13 @@ export const useSoundboardStore = create<SoundboardState>((set, get) => ({
  */
 export function filterSounds(
   sounds: ServerSoundWithUrl[],
-  query: string
+  query: string,
 ): ServerSoundWithUrl[] {
   if (!query.trim()) return sounds;
 
   const lowerQuery = query.toLowerCase().trim();
   return sounds.filter((sound) =>
-    sound.name.toLowerCase().includes(lowerQuery)
+    sound.name.toLowerCase().includes(lowerQuery),
   );
 }
 
@@ -395,7 +406,7 @@ export function filterSounds(
  */
 export function sortSoundsWithFavorites(
   sounds: ServerSoundWithUrl[],
-  favorites: Set<string>
+  favorites: Set<string>,
 ): ServerSoundWithUrl[] {
   return [...sounds].sort((a, b) => {
     const aFav = favorites.has(a.id) ? 0 : 1;

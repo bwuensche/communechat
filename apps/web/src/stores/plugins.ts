@@ -1,9 +1,10 @@
 // Plugin store (F021f + F021g) - Manages plugin commands, panels, and installed plugins
 
-import { create } from 'zustand';
-import type { PluginCategory, PluginPermissionKey } from '@commune/types';
+import { create } from "zustand";
+import type { PluginCategory, PluginPermissionKey } from "@commune/types";
+import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
 
-const API_BASE = '/api/v1';
+const API_BASE = "/api/v1";
 
 // Installed plugin with details (serialized for frontend)
 export interface InstalledPluginWithDetails {
@@ -38,7 +39,7 @@ export interface InstalledPluginWithDetails {
 export interface PluginCommandOption {
   name: string;
   description: string;
-  type: 'string' | 'number' | 'boolean' | 'user' | 'channel';
+  type: "string" | "number" | "boolean" | "user" | "channel";
   required: boolean;
 }
 
@@ -56,7 +57,7 @@ export interface PluginPanel {
   id: string;
   title: string;
   icon: string;
-  position: 'sidebar' | 'modal' | 'channel-header';
+  position: "sidebar" | "modal" | "channel-header";
   pluginId: string;
   installedPluginId: string;
 }
@@ -112,7 +113,11 @@ interface PluginsState {
   // Actions
   fetchCommands: (serverId: string) => Promise<void>;
   fetchPanels: (serverId: string) => Promise<void>;
-  executeCommand: (serverId: string, commandName: string, args: Record<string, unknown>) => Promise<CommandExecutionResult | null>;
+  executeCommand: (
+    serverId: string,
+    commandName: string,
+    args: Record<string, unknown>,
+  ) => Promise<CommandExecutionResult | null>;
   renderPanel: (serverId: string, panelId: string) => Promise<string | null>;
 
   // Panel visibility
@@ -122,8 +127,16 @@ interface PluginsState {
 
   // F021g: Installed plugins actions
   fetchInstalledPlugins: (serverId: string) => Promise<void>;
-  togglePluginEnabled: (serverId: string, pluginId: string, enabled: boolean) => Promise<void>;
-  updatePluginConfig: (serverId: string, pluginId: string, config: Record<string, unknown>) => Promise<void>;
+  togglePluginEnabled: (
+    serverId: string,
+    pluginId: string,
+    enabled: boolean,
+  ) => Promise<void>;
+  updatePluginConfig: (
+    serverId: string,
+    pluginId: string,
+    config: Record<string, unknown>,
+  ) => Promise<void>;
   uninstallPlugin: (serverId: string, pluginId: string) => Promise<void>;
   clearInstalledPluginsError: (serverId: string) => void;
 
@@ -138,20 +151,15 @@ interface PluginsState {
 
   // F021g: Installed plugins helpers
   getInstalledPlugins: (serverId: string) => InstalledPluginWithDetails[];
-  getInstalledPlugin: (serverId: string, pluginId: string) => InstalledPluginWithDetails | undefined;
+  getInstalledPlugin: (
+    serverId: string,
+    pluginId: string,
+  ) => InstalledPluginWithDetails | undefined;
   isInstalledPluginsLoading: (serverId: string) => boolean;
   getInstalledPluginsError: (serverId: string) => string | null;
 
   // Reset state for server change
   resetForServer: (serverId: string) => void;
-}
-
-// Get auth headers from localStorage
-function getAuthHeaders(): HeadersInit {
-  const token = localStorage.getItem('accessToken');
-  return token
-    ? { 'X-Auth-Token': token, 'Content-Type': 'application/json' }
-    : { 'Content-Type': 'application/json' };
 }
 
 export const usePluginsStore = create<PluginsState>((set, get) => ({
@@ -182,12 +190,15 @@ export const usePluginsStore = create<PluginsState>((set, get) => ({
     });
 
     try {
-      const response = await fetch(`${API_BASE}/servers/${serverId}/plugins/commands`, {
-        headers: getAuthHeaders(),
-      });
+      const response = await fetch(
+        `${API_BASE}/servers/${serverId}/plugins/commands`,
+        {
+          credentials: "include",
+        },
+      );
 
       if (!response.ok) {
-        throw new Error('Failed to fetch commands');
+        throw new Error("Failed to fetch commands");
       }
 
       const data = await response.json();
@@ -200,7 +211,7 @@ export const usePluginsStore = create<PluginsState>((set, get) => ({
         return { commands, commandsLoading };
       });
     } catch (error) {
-      console.error('Failed to fetch plugin commands:', error);
+      console.error("Failed to fetch plugin commands:", error);
       set((state) => {
         const commandsLoading = new Map(state.commandsLoading);
         commandsLoading.set(serverId, false);
@@ -218,12 +229,15 @@ export const usePluginsStore = create<PluginsState>((set, get) => ({
     });
 
     try {
-      const response = await fetch(`${API_BASE}/servers/${serverId}/plugins/panels`, {
-        headers: getAuthHeaders(),
-      });
+      const response = await fetch(
+        `${API_BASE}/servers/${serverId}/plugins/panels`,
+        {
+          credentials: "include",
+        },
+      );
 
       if (!response.ok) {
-        throw new Error('Failed to fetch panels');
+        throw new Error("Failed to fetch panels");
       }
 
       const data = await response.json();
@@ -236,7 +250,7 @@ export const usePluginsStore = create<PluginsState>((set, get) => ({
         return { panels, panelsLoading };
       });
     } catch (error) {
-      console.error('Failed to fetch plugin panels:', error);
+      console.error("Failed to fetch plugin panels:", error);
       set((state) => {
         const panelsLoading = new Map(state.panelsLoading);
         panelsLoading.set(serverId, false);
@@ -245,22 +259,31 @@ export const usePluginsStore = create<PluginsState>((set, get) => ({
     }
   },
 
-  executeCommand: async (serverId: string, commandName: string, args: Record<string, unknown>) => {
+  executeCommand: async (
+    serverId: string,
+    commandName: string,
+    args: Record<string, unknown>,
+  ) => {
     set({ executingCommand: true, lastCommandError: null });
 
     try {
+      const csrfToken = getCsrfToken();
       const response = await fetch(
         `${API_BASE}/servers/${serverId}/plugins/commands/${commandName}/execute`,
         {
-          method: 'POST',
-          headers: getAuthHeaders(),
+          method: "POST",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+            ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
+          },
           body: JSON.stringify({ args }),
-        }
+        },
       );
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Command execution failed');
+        throw new Error(error.message || "Command execution failed");
       }
 
       const result: CommandExecutionResult = await response.json();
@@ -273,8 +296,9 @@ export const usePluginsStore = create<PluginsState>((set, get) => ({
 
       return result;
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Command execution failed';
-      console.error('Command execution error:', error);
+      const errorMessage =
+        error instanceof Error ? error.message : "Command execution failed";
+      console.error("Command execution error:", error);
       set({
         executingCommand: false,
         lastCommandResult: null,
@@ -293,16 +317,18 @@ export const usePluginsStore = create<PluginsState>((set, get) => ({
     });
 
     try {
+      const csrfToken = getCsrfToken();
       const response = await fetch(
         `${API_BASE}/servers/${serverId}/plugins/panels/${panelId}/render`,
         {
-          method: 'POST',
-          headers: getAuthHeaders(),
-        }
+          method: "POST",
+          credentials: "include",
+          headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
+        },
       );
 
       if (!response.ok) {
-        throw new Error('Failed to render panel');
+        throw new Error("Failed to render panel");
       }
 
       const data: PanelRenderResult = await response.json();
@@ -317,7 +343,7 @@ export const usePluginsStore = create<PluginsState>((set, get) => ({
 
       return data.html;
     } catch (error) {
-      console.error('Panel render error:', error);
+      console.error("Panel render error:", error);
       set((state) => {
         const panelContentLoading = new Map(state.panelContentLoading);
         panelContentLoading.set(panelId, false);
@@ -356,12 +382,14 @@ export const usePluginsStore = create<PluginsState>((set, get) => ({
 
     try {
       const response = await fetch(`${API_BASE}/servers/${serverId}/plugins`, {
-        headers: getAuthHeaders(),
+        credentials: "include",
       });
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.message || 'Failed to fetch installed plugins');
+        throw new Error(
+          errorData.message || "Failed to fetch installed plugins",
+        );
       }
 
       const data = await response.json();
@@ -374,18 +402,27 @@ export const usePluginsStore = create<PluginsState>((set, get) => ({
         return { installedPlugins, installedPluginsLoading };
       });
     } catch (error) {
-      console.error('Failed to fetch installed plugins:', error);
+      console.error("Failed to fetch installed plugins:", error);
       set((state) => {
         const installedPluginsLoading = new Map(state.installedPluginsLoading);
         const installedPluginsError = new Map(state.installedPluginsError);
         installedPluginsLoading.set(serverId, false);
-        installedPluginsError.set(serverId, error instanceof Error ? error.message : 'Failed to fetch installed plugins');
+        installedPluginsError.set(
+          serverId,
+          error instanceof Error
+            ? error.message
+            : "Failed to fetch installed plugins",
+        );
         return { installedPluginsLoading, installedPluginsError };
       });
     }
   },
 
-  togglePluginEnabled: async (serverId: string, pluginId: string, enabled: boolean) => {
+  togglePluginEnabled: async (
+    serverId: string,
+    pluginId: string,
+    enabled: boolean,
+  ) => {
     // Optimistic update
     const previousPlugins = get().installedPlugins.get(serverId) || [];
 
@@ -401,15 +438,23 @@ export const usePluginsStore = create<PluginsState>((set, get) => ({
     });
 
     try {
-      const response = await fetch(`${API_BASE}/servers/${serverId}/plugins/${pluginId}`, {
-        method: 'PATCH',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({ enabled }),
-      });
+      const csrfToken = getCsrfToken();
+      const response = await fetch(
+        `${API_BASE}/servers/${serverId}/plugins/${pluginId}`,
+        {
+          method: "PATCH",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+            ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
+          },
+          body: JSON.stringify({ enabled }),
+        },
+      );
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.message || 'Failed to update plugin');
+        throw new Error(errorData.message || "Failed to update plugin");
       }
 
       const data = await response.json();
@@ -426,31 +471,50 @@ export const usePluginsStore = create<PluginsState>((set, get) => ({
         return { installedPlugins, updatingPluginId: null };
       });
     } catch (error) {
-      console.error('Failed to toggle plugin:', error);
+      console.error("Failed to toggle plugin:", error);
       // Revert optimistic update
       set((state) => {
         const installedPlugins = new Map(state.installedPlugins);
         installedPlugins.set(serverId, previousPlugins);
         const installedPluginsError = new Map(state.installedPluginsError);
-        installedPluginsError.set(serverId, error instanceof Error ? error.message : 'Failed to update plugin');
-        return { installedPlugins, installedPluginsError, updatingPluginId: null };
+        installedPluginsError.set(
+          serverId,
+          error instanceof Error ? error.message : "Failed to update plugin",
+        );
+        return {
+          installedPlugins,
+          installedPluginsError,
+          updatingPluginId: null,
+        };
       });
     }
   },
 
-  updatePluginConfig: async (serverId: string, pluginId: string, config: Record<string, unknown>) => {
+  updatePluginConfig: async (
+    serverId: string,
+    pluginId: string,
+    config: Record<string, unknown>,
+  ) => {
     set({ updatingPluginId: pluginId });
 
     try {
-      const response = await fetch(`${API_BASE}/servers/${serverId}/plugins/${pluginId}`, {
-        method: 'PATCH',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({ config }),
-      });
+      const csrfToken = getCsrfToken();
+      const response = await fetch(
+        `${API_BASE}/servers/${serverId}/plugins/${pluginId}`,
+        {
+          method: "PATCH",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+            ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
+          },
+          body: JSON.stringify({ config }),
+        },
+      );
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.message || 'Failed to update plugin config');
+        throw new Error(errorData.message || "Failed to update plugin config");
       }
 
       const data = await response.json();
@@ -466,10 +530,15 @@ export const usePluginsStore = create<PluginsState>((set, get) => ({
         return { installedPlugins, updatingPluginId: null };
       });
     } catch (error) {
-      console.error('Failed to update plugin config:', error);
+      console.error("Failed to update plugin config:", error);
       set((state) => {
         const installedPluginsError = new Map(state.installedPluginsError);
-        installedPluginsError.set(serverId, error instanceof Error ? error.message : 'Failed to update plugin config');
+        installedPluginsError.set(
+          serverId,
+          error instanceof Error
+            ? error.message
+            : "Failed to update plugin config",
+        );
         return { installedPluginsError, updatingPluginId: null };
       });
       throw error; // Re-throw so the UI can handle it
@@ -480,30 +549,38 @@ export const usePluginsStore = create<PluginsState>((set, get) => ({
     set({ updatingPluginId: pluginId });
 
     try {
-      const response = await fetch(`${API_BASE}/servers/${serverId}/plugins/${pluginId}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
-      });
+      const csrfToken = getCsrfToken();
+      const response = await fetch(
+        `${API_BASE}/servers/${serverId}/plugins/${pluginId}`,
+        {
+          method: "DELETE",
+          credentials: "include",
+          headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
+        },
+      );
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.message || 'Failed to uninstall plugin');
+        throw new Error(errorData.message || "Failed to uninstall plugin");
       }
 
       // Remove from local state
       set((state) => {
         const installedPlugins = new Map(state.installedPlugins);
         const serverPlugins = (installedPlugins.get(serverId) || []).filter(
-          (p) => p.pluginId !== pluginId
+          (p) => p.pluginId !== pluginId,
         );
         installedPlugins.set(serverId, serverPlugins);
         return { installedPlugins, updatingPluginId: null };
       });
     } catch (error) {
-      console.error('Failed to uninstall plugin:', error);
+      console.error("Failed to uninstall plugin:", error);
       set((state) => {
         const installedPluginsError = new Map(state.installedPluginsError);
-        installedPluginsError.set(serverId, error instanceof Error ? error.message : 'Failed to uninstall plugin');
+        installedPluginsError.set(
+          serverId,
+          error instanceof Error ? error.message : "Failed to uninstall plugin",
+        );
         return { installedPluginsError, updatingPluginId: null };
       });
       throw error; // Re-throw so the UI can handle it
@@ -527,15 +604,21 @@ export const usePluginsStore = create<PluginsState>((set, get) => ({
   },
 
   getSidebarPanels: (serverId: string) => {
-    return get().getPanels(serverId).filter((p) => p.position === 'sidebar');
+    return get()
+      .getPanels(serverId)
+      .filter((p) => p.position === "sidebar");
   },
 
   getModalPanels: (serverId: string) => {
-    return get().getPanels(serverId).filter((p) => p.position === 'modal');
+    return get()
+      .getPanels(serverId)
+      .filter((p) => p.position === "modal");
   },
 
   getChannelHeaderPanels: (serverId: string) => {
-    return get().getPanels(serverId).filter((p) => p.position === 'channel-header');
+    return get()
+      .getPanels(serverId)
+      .filter((p) => p.position === "channel-header");
   },
 
   isPanelVisible: (panelId: string) => {
@@ -585,13 +668,13 @@ export const usePluginsStore = create<PluginsState>((set, get) => ({
 // Helper to filter commands by prefix (for autocomplete)
 export function filterCommandsByPrefix(
   commands: PluginCommand[],
-  prefix: string
+  prefix: string,
 ): PluginCommand[] {
   if (!prefix) return commands;
   const lowerPrefix = prefix.toLowerCase();
   return commands.filter(
     (cmd) =>
       cmd.name.toLowerCase().startsWith(lowerPrefix) ||
-      cmd.description.toLowerCase().includes(lowerPrefix)
+      cmd.description.toLowerCase().includes(lowerPrefix),
   );
 }

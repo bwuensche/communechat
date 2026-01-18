@@ -1,7 +1,7 @@
 // F031: Admin Feedback Store
 // State management for admin feedback management dashboard
 
-import { create } from 'zustand';
+import { create } from "zustand";
 import type {
   FeedbackType,
   FeedbackStatus,
@@ -9,7 +9,8 @@ import type {
   FeedbackReportListItem,
   FeedbackReportWithDetails,
   FeedbackStats,
-} from '@commune/types/feedback';
+} from "@commune/types/feedback";
+import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
 
 interface Assignee {
   id: string;
@@ -31,8 +32,8 @@ interface AdminFeedbackState {
   severityFilter: BugSeverity | null;
   assigneeFilter: string | null;
   searchQuery: string;
-  sortBy: 'created_at' | 'updated_at' | 'status';
-  sortOrder: 'asc' | 'desc';
+  sortBy: "created_at" | "updated_at" | "status";
+  sortOrder: "asc" | "desc";
 
   // Pagination
   page: number;
@@ -70,8 +71,8 @@ interface AdminFeedbackState {
   setSeverityFilter: (severity: BugSeverity | null) => void;
   setAssigneeFilter: (assigneeId: string | null) => void;
   setSearchQuery: (query: string) => void;
-  setSortBy: (sortBy: 'created_at' | 'updated_at' | 'status') => void;
-  setSortOrder: (order: 'asc' | 'desc') => void;
+  setSortBy: (sortBy: "created_at" | "updated_at" | "status") => void;
+  setSortOrder: (order: "asc" | "desc") => void;
   setPage: (page: number) => void;
 
   // UI state
@@ -86,18 +87,7 @@ interface UpdateReportData {
   resolution?: string;
 }
 
-const API_BASE = '/api/v1/admin/feedback';
-
-// Helper function to get auth headers
-function getAuthHeaders(): HeadersInit {
-  const token = localStorage.getItem('accessToken');
-  return token
-    ? {
-        'X-Auth-Token': token,
-        'Content-Type': 'application/json',
-      }
-    : { 'Content-Type': 'application/json' };
-}
+const API_BASE = "/api/v1/admin/feedback";
 
 export const useAdminFeedbackStore = create<AdminFeedbackState>((set, get) => ({
   // Initial state
@@ -110,9 +100,9 @@ export const useAdminFeedbackStore = create<AdminFeedbackState>((set, get) => ({
   statusFilter: null,
   severityFilter: null,
   assigneeFilter: null,
-  searchQuery: '',
-  sortBy: 'created_at',
-  sortOrder: 'desc',
+  searchQuery: "",
+  sortBy: "created_at",
+  sortOrder: "desc",
 
   page: 0,
   pageSize: 20,
@@ -144,14 +134,14 @@ export const useAdminFeedbackStore = create<AdminFeedbackState>((set, get) => ({
         sortOrder: state.sortOrder,
       });
 
-      if (state.typeFilter) params.set('type', state.typeFilter);
-      if (state.statusFilter) params.set('status', state.statusFilter);
-      if (state.severityFilter) params.set('severity', state.severityFilter);
-      if (state.assigneeFilter) params.set('assigneeId', state.assigneeFilter);
-      if (state.searchQuery) params.set('search', state.searchQuery);
+      if (state.typeFilter) params.set("type", state.typeFilter);
+      if (state.statusFilter) params.set("status", state.statusFilter);
+      if (state.severityFilter) params.set("severity", state.severityFilter);
+      if (state.assigneeFilter) params.set("assigneeId", state.assigneeFilter);
+      if (state.searchQuery) params.set("search", state.searchQuery);
 
       const res = await fetch(`${API_BASE}?${params}`, {
-        headers: getAuthHeaders(),
+        credentials: "include",
       });
 
       if (!res.ok) {
@@ -166,7 +156,8 @@ export const useAdminFeedbackStore = create<AdminFeedbackState>((set, get) => ({
       });
     } catch (error) {
       set({
-        reportsError: error instanceof Error ? error.message : 'Failed to fetch reports',
+        reportsError:
+          error instanceof Error ? error.message : "Failed to fetch reports",
         reportsLoading: false,
       });
     }
@@ -177,7 +168,7 @@ export const useAdminFeedbackStore = create<AdminFeedbackState>((set, get) => ({
 
     try {
       const res = await fetch(`${API_BASE}/${id}`, {
-        headers: getAuthHeaders(),
+        credentials: "include",
       });
 
       if (!res.ok) {
@@ -191,7 +182,8 @@ export const useAdminFeedbackStore = create<AdminFeedbackState>((set, get) => ({
       });
     } catch (error) {
       set({
-        selectedReportError: error instanceof Error ? error.message : 'Failed to fetch report',
+        selectedReportError:
+          error instanceof Error ? error.message : "Failed to fetch report",
         selectedReportLoading: false,
       });
     }
@@ -202,7 +194,7 @@ export const useAdminFeedbackStore = create<AdminFeedbackState>((set, get) => ({
 
     try {
       const res = await fetch(`${API_BASE}/stats`, {
-        headers: getAuthHeaders(),
+        credentials: "include",
       });
 
       if (!res.ok) {
@@ -216,7 +208,8 @@ export const useAdminFeedbackStore = create<AdminFeedbackState>((set, get) => ({
       });
     } catch (error) {
       set({
-        statsError: error instanceof Error ? error.message : 'Failed to fetch stats',
+        statsError:
+          error instanceof Error ? error.message : "Failed to fetch stats",
         statsLoading: false,
       });
     }
@@ -227,7 +220,7 @@ export const useAdminFeedbackStore = create<AdminFeedbackState>((set, get) => ({
 
     try {
       const res = await fetch(`${API_BASE}/assignees`, {
-        headers: getAuthHeaders(),
+        credentials: "include",
       });
 
       if (!res.ok) {
@@ -248,15 +241,20 @@ export const useAdminFeedbackStore = create<AdminFeedbackState>((set, get) => ({
     set({ updating: true, updateError: null });
 
     try {
+      const csrfToken = getCsrfToken();
       const res = await fetch(`${API_BASE}/${id}`, {
-        method: 'PATCH',
-        headers: getAuthHeaders(),
+        method: "PATCH",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
+        },
         body: JSON.stringify(data),
       });
 
       if (!res.ok) {
         const error = await res.json();
-        throw new Error(error.message || 'Failed to update report');
+        throw new Error(error.message || "Failed to update report");
       }
 
       const updated = await res.json();
@@ -264,11 +262,12 @@ export const useAdminFeedbackStore = create<AdminFeedbackState>((set, get) => ({
       // Update in the reports list
       set((state) => ({
         reports: state.reports.map((r) =>
-          r.id === id ? { ...r, ...updated } : r
+          r.id === id ? { ...r, ...updated } : r,
         ),
-        selectedReport: state.selectedReport?.id === id
-          ? { ...state.selectedReport, ...updated }
-          : state.selectedReport,
+        selectedReport:
+          state.selectedReport?.id === id
+            ? { ...state.selectedReport, ...updated }
+            : state.selectedReport,
         updating: false,
       }));
 
@@ -276,7 +275,8 @@ export const useAdminFeedbackStore = create<AdminFeedbackState>((set, get) => ({
       get().fetchStats();
     } catch (error) {
       set({
-        updateError: error instanceof Error ? error.message : 'Failed to update',
+        updateError:
+          error instanceof Error ? error.message : "Failed to update",
         updating: false,
       });
       throw error;
@@ -287,21 +287,24 @@ export const useAdminFeedbackStore = create<AdminFeedbackState>((set, get) => ({
     set({ updating: true, updateError: null });
 
     try {
+      const csrfToken = getCsrfToken();
       const res = await fetch(`${API_BASE}/${id}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
+        method: "DELETE",
+        credentials: "include",
+        headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
       });
 
       if (!res.ok) {
         const error = await res.json();
-        throw new Error(error.message || 'Failed to delete report');
+        throw new Error(error.message || "Failed to delete report");
       }
 
       // Remove from the reports list
       set((state) => ({
         reports: state.reports.filter((r) => r.id !== id),
         reportsTotal: state.reportsTotal - 1,
-        selectedReport: state.selectedReport?.id === id ? null : state.selectedReport,
+        selectedReport:
+          state.selectedReport?.id === id ? null : state.selectedReport,
         updating: false,
       }));
 
@@ -309,7 +312,8 @@ export const useAdminFeedbackStore = create<AdminFeedbackState>((set, get) => ({
       get().fetchStats();
     } catch (error) {
       set({
-        updateError: error instanceof Error ? error.message : 'Failed to delete',
+        updateError:
+          error instanceof Error ? error.message : "Failed to delete",
         updating: false,
       });
       throw error;

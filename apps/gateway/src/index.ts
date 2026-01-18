@@ -1,154 +1,172 @@
 // Commune API Gateway
 // Entry point for the gateway service
 
-import { Hono } from 'hono';
-import { cors } from 'hono/cors';
-import { logger } from 'hono/logger';
+import { Hono } from "hono";
+import { cors } from "hono/cors";
+import { logger } from "hono/logger";
 
-import { authRoutes } from './routes/auth-routes';
-import { serverRoutes } from './routes/server-routes';
-import { inviteRoutes } from './routes/invite-routes';
-import { channelRoutes } from './routes/channel-routes';
-import { messageRoutes } from './routes/message-routes';
-import { roleRoutes } from './routes/role-routes';
-import { voiceRoutes } from './routes/voice-routes';
-import { streamRoutes } from './routes/stream-routes';
-import { presenceRoutes } from './routes/presence-routes';
-import { fileRoutes } from './routes/file-routes';
-import { searchRoutes } from './routes/search-routes';
-import { threadRoutes } from './routes/thread-routes';
-import { pinRoutes } from './routes/pin-routes';
-import { dmRoutes } from './routes/dm-routes';
-import { userRoutes } from './routes/user-routes';
-import { auditRoutes } from './routes/audit-routes';
-import { default as adminRoutes } from './routes/admin-routes'; // F020: Global Admin System
-import { pluginRoutes } from './routes/plugin-routes';
-import { pluginStorageRoutes } from './routes/plugin-storage-routes';
-import { pluginUIRoutes } from './routes/plugin-ui-routes';
-import { soundboardRoutes } from './routes/soundboard-routes';
-import { feedbackRoutes, adminFeedbackRoutes } from './routes/feedback-routes'; // F031: Bug Reports & Feature Requests
-import { internalRoutes } from './routes/internal-routes';
-import { cleanupDeletedServers } from './jobs/cleanup-deleted-servers';
-import { cleanupOldAuditLogs } from './services/audit-service';
-import { startIdleDetection } from './jobs/idle-detection';
-import { websocketHandler, upgradeToWebSocket, type WSData } from './ws/websocket-handler';
-import { securityHeaders } from './middleware/security-middleware';
+import { authRoutes } from "./routes/auth-routes";
+import { serverRoutes } from "./routes/server-routes";
+import { inviteRoutes } from "./routes/invite-routes";
+import { channelRoutes } from "./routes/channel-routes";
+import { messageRoutes } from "./routes/message-routes";
+import { roleRoutes } from "./routes/role-routes";
+import { voiceRoutes } from "./routes/voice-routes";
+import { streamRoutes } from "./routes/stream-routes";
+import { presenceRoutes } from "./routes/presence-routes";
+import { fileRoutes } from "./routes/file-routes";
+import { searchRoutes } from "./routes/search-routes";
+import { threadRoutes } from "./routes/thread-routes";
+import { pinRoutes } from "./routes/pin-routes";
+import { dmRoutes } from "./routes/dm-routes";
+import { userRoutes } from "./routes/user-routes";
+import { auditRoutes } from "./routes/audit-routes";
+import { default as adminRoutes } from "./routes/admin-routes"; // F020: Global Admin System
+import { pluginRoutes } from "./routes/plugin-routes";
+import { pluginStorageRoutes } from "./routes/plugin-storage-routes";
+import { pluginUIRoutes } from "./routes/plugin-ui-routes";
+import { soundboardRoutes } from "./routes/soundboard-routes";
+import { feedbackRoutes, adminFeedbackRoutes } from "./routes/feedback-routes"; // F031: Bug Reports & Feature Requests
+import { internalRoutes } from "./routes/internal-routes";
+import { cleanupDeletedServers } from "./jobs/cleanup-deleted-servers";
+import { cleanupOldAuditLogs } from "./services/audit-service";
+import { startIdleDetection } from "./jobs/idle-detection";
+import {
+  websocketHandler,
+  upgradeToWebSocket,
+  type WSData,
+} from "./ws/websocket-handler";
+import { securityHeaders } from "./middleware/security-middleware";
+import { csrfMiddleware } from "./middleware/csrf-middleware";
 
 const app = new Hono();
 
 // Security: Parse allowed origins from environment
-const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || 'http://localhost:5173').split(',').map(o => o.trim());
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "http://localhost:5173")
+  .split(",")
+  .map((o) => o.trim());
 
 // Middleware
-app.use('*', logger());
-app.use('*', cors({
-  origin: (origin) => {
-    // Allow requests with no origin (like mobile apps, curl, etc.)
-    if (!origin) return null;
-    // Check if origin is in allowed list
-    if (ALLOWED_ORIGINS.includes(origin)) return origin;
-    return null;
-  },
-  credentials: true,
-  allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-  allowHeaders: ['Content-Type', 'Authorization', 'X-Auth-Token', 'X-Refresh-Token'],
-  exposeHeaders: ['Content-Length', 'X-Request-Id'],
-  maxAge: 86400, // 24 hours
-}));
-app.use('*', securityHeaders);
+app.use("*", logger());
+app.use(
+  "*",
+  cors({
+    origin: (origin) => {
+      // Allow requests with no origin (like mobile apps, curl, etc.)
+      if (!origin) return null;
+      // Check if origin is in allowed list
+      if (ALLOWED_ORIGINS.includes(origin)) return origin;
+      return null;
+    },
+    credentials: true,
+    allowMethods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
+    allowHeaders: [
+      "Content-Type",
+      "Authorization",
+      "X-Auth-Token",
+      "X-Refresh-Token",
+      "X-CSRF-Token",
+    ],
+    exposeHeaders: ["Content-Length", "X-Request-Id"],
+    maxAge: 86400, // 24 hours
+  }),
+);
+app.use("*", securityHeaders);
+app.use("*", csrfMiddleware);
 
 // Global error handler - must be before routes
 app.onError((err, c) => {
-  console.error('Unhandled error:', err);
+  console.error("Unhandled error:", err);
   return c.json(
     {
-      code: 'INTERNAL_ERROR',
-      message: process.env.NODE_ENV === 'production'
-        ? 'An internal error occurred'
-        : err.message,
+      code: "INTERNAL_ERROR",
+      message:
+        process.env.NODE_ENV === "production"
+          ? "An internal error occurred"
+          : err.message,
     },
-    500
+    500,
   );
 });
 
 // Health check
-app.get('/health', (c) => c.json({ status: 'ok' }));
+app.get("/health", (c) => c.json({ status: "ok" }));
 
 // API routes
-app.get('/api/v1', (c) => c.json({ message: 'Commune API v1' }));
+app.get("/api/v1", (c) => c.json({ message: "Commune API v1" }));
 
 // Internal routes (no auth - for service-to-service communication)
-app.route('/api/v1/internal', internalRoutes);
+app.route("/api/v1/internal", internalRoutes);
 
 // Auth routes
-app.route('/api/v1/auth', authRoutes);
+app.route("/api/v1/auth", authRoutes);
 
 // Server routes
-app.route('/api/v1/servers', serverRoutes);
+app.route("/api/v1/servers", serverRoutes);
 
 // Invite routes
-app.route('/api/v1/invites', inviteRoutes);
+app.route("/api/v1/invites", inviteRoutes);
 
 // Channel routes (mounted at root to support mixed paths)
-app.route('/api/v1', channelRoutes);
+app.route("/api/v1", channelRoutes);
 
 // Message routes (mounted at root to support mixed paths)
-app.route('/api/v1', messageRoutes);
+app.route("/api/v1", messageRoutes);
 
 // Role and member routes (mounted at root to support mixed paths)
-app.route('/api/v1', roleRoutes);
+app.route("/api/v1", roleRoutes);
 
 // Voice routes (F006)
-app.route('/api/v1', voiceRoutes);
+app.route("/api/v1", voiceRoutes);
 
 // Stream routes (F014)
-app.route('/api/v1', streamRoutes);
+app.route("/api/v1", streamRoutes);
 
 // Presence routes (F008)
-app.route('/api/v1', presenceRoutes);
+app.route("/api/v1", presenceRoutes);
 
 // File routes (F009)
-app.route('/api/v1', fileRoutes);
+app.route("/api/v1", fileRoutes);
 
 // Search routes (F010)
-app.route('/api/v1', searchRoutes);
+app.route("/api/v1", searchRoutes);
 
 // Thread routes (F011)
-app.route('/api/v1', threadRoutes);
+app.route("/api/v1", threadRoutes);
 
 // Pin routes (F016)
-app.route('/api/v1', pinRoutes);
+app.route("/api/v1", pinRoutes);
 
 // DM routes (F013)
-app.route('/api/v1/dm', dmRoutes);
+app.route("/api/v1/dm", dmRoutes);
 
 // User routes (F013 - for DM discovery)
-app.route('/api/v1/users', userRoutes);
+app.route("/api/v1/users", userRoutes);
 
 // Audit log routes (F017)
-app.route('/api/v1', auditRoutes);
+app.route("/api/v1", auditRoutes);
 
 // Admin feedback routes (F031) - Admin management of reports
 // NOTE: Must be mounted BEFORE general admin routes (more specific path first)
-app.route('/api/v1/admin/feedback', adminFeedbackRoutes);
+app.route("/api/v1/admin/feedback", adminFeedbackRoutes);
 
 // Admin routes (F020) - Protected by globalAdminMiddleware
-app.route('/api/v1/admin', adminRoutes);
+app.route("/api/v1/admin", adminRoutes);
 
 // Plugin routes (F021b)
-app.route('/api/v1', pluginRoutes);
+app.route("/api/v1", pluginRoutes);
 
 // Plugin storage routes (F021c)
-app.route('/api/v1', pluginStorageRoutes);
+app.route("/api/v1", pluginStorageRoutes);
 
 // Plugin UI routes (F021f)
-app.route('/api/v1', pluginUIRoutes);
+app.route("/api/v1", pluginUIRoutes);
 
 // Soundboard routes (F027)
-app.route('/api/v1', soundboardRoutes);
+app.route("/api/v1", soundboardRoutes);
 
 // Feedback routes (F031) - User routes for submitting reports
-app.route('/api/v1/feedback', feedbackRoutes);
+app.route("/api/v1/feedback", feedbackRoutes);
 
 const port = process.env.PORT || 3000;
 
@@ -159,7 +177,7 @@ setInterval(
   () => {
     cleanupDeletedServers();
   },
-  24 * 60 * 60 * 1000 // 24 hours
+  24 * 60 * 60 * 1000, // 24 hours
 );
 
 // Run cleanup once on startup
@@ -173,10 +191,12 @@ setInterval(
   async () => {
     const deleted = await cleanupOldAuditLogs(90);
     if (deleted > 0) {
-      console.log(`Audit log cleanup: deleted ${deleted} entries older than 90 days`);
+      console.log(
+        `Audit log cleanup: deleted ${deleted} entries older than 90 days`,
+      );
     }
   },
-  24 * 60 * 60 * 1000 // 24 hours
+  24 * 60 * 60 * 1000, // 24 hours
 );
 
 // Run audit log cleanup once on startup
@@ -192,19 +212,21 @@ export default {
   fetch: async (request: Request, server: any) => {
     // Check if this is a WebSocket upgrade request to /ws
     const url = new URL(request.url);
-    if (url.pathname === '/ws') {
+    if (url.pathname === "/ws") {
       // Security: Validate WebSocket origin
-      const origin = request.headers.get('origin');
+      const origin = request.headers.get("origin");
       if (origin && !ALLOWED_ORIGINS.includes(origin)) {
-        console.warn(`WebSocket connection rejected: unauthorized origin ${origin}`);
-        return new Response('Forbidden: Invalid origin', { status: 403 });
+        console.warn(
+          `WebSocket connection rejected: unauthorized origin ${origin}`,
+        );
+        return new Response("Forbidden: Invalid origin", { status: 403 });
       }
 
       // Authenticate and upgrade to WebSocket
       const wsData = await upgradeToWebSocket(request);
 
       if (!wsData) {
-        return new Response('Unauthorized', { status: 401 });
+        return new Response("Unauthorized", { status: 401 });
       }
 
       const success = server.upgrade(request, {
@@ -216,7 +238,7 @@ export default {
         return undefined;
       }
 
-      return new Response('WebSocket upgrade failed', { status: 500 });
+      return new Response("WebSocket upgrade failed", { status: 500 });
     }
 
     // Handle regular HTTP requests with Hono

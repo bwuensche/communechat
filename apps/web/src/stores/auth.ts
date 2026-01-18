@@ -1,22 +1,23 @@
-import { create } from 'zustand';
-import type { User, AuthResponse, TokenPair } from '@commune/types';
-import { hashPassword } from '../lib/crypto';
+import { create } from "zustand";
+import type { User } from "@commune/types";
+import { hashPassword } from "../lib/crypto";
+import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
 
-const API_BASE = '/api/v1';
+const API_BASE = "/api/v1";
 
 interface AuthState {
   // User state
   user: User | null;
   isAuthenticated: boolean;
 
-  // Token state
-  accessToken: string | null;
-  refreshToken: string | null;
+  // Token expiry tracking (for proactive refresh scheduling)
+  // Note: Actual tokens are stored in httpOnly cookies, not accessible to JS
   tokenExpiresAt: number | null;
 
   // UI state
   loading: boolean;
   error: string | null;
+  initializing: boolean;
 
   // Password change state
   passwordChangeLoading: boolean;
@@ -27,11 +28,18 @@ interface AuthState {
 
   // Actions
   login: (email: string, password: string) => Promise<void>;
-  register: (email: string, username: string, password: string) => Promise<void>;
+  register: (
+    email: string,
+    username: string,
+    password: string,
+  ) => Promise<void>;
   logout: () => Promise<void>;
   refresh: (retryCount?: number) => Promise<void>;
   init: () => Promise<void>;
-  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
+  changePassword: (
+    currentPassword: string,
+    newPassword: string,
+  ) => Promise<void>;
   saveIntendedRoute: (route: string) => void;
   clearIntendedRoute: () => void;
   clearError: () => void;
@@ -41,6 +49,9 @@ interface AuthState {
 
 // Token refresh interval ID
 let refreshIntervalId: NodeJS.Timeout | null = null;
+
+// BroadcastChannel for multi-tab logout sync
+let logoutChannel: BroadcastChannel | null = null;
 
 // Start proactive token refresh
 function startTokenRefresh(refresh: () => Promise<void>) {
@@ -53,10 +64,10 @@ function startTokenRefresh(refresh: () => Promise<void>) {
   refreshIntervalId = setInterval(
     () => {
       refresh().catch((err) => {
-        console.error('Proactive token refresh failed:', err);
+        console.error("Proactive token refresh failed:", err);
       });
     },
-    12 * 60 * 1000
+    12 * 60 * 1000,
   );
 }
 
@@ -72,11 +83,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   // Initial state
   user: null,
   isAuthenticated: false,
-  accessToken: null,
-  refreshToken: null,
   tokenExpiresAt: null,
   loading: false,
   error: null,
+  initializing: true,
   passwordChangeLoading: false,
   passwordChangeError: null,
   intendedRoute: null,
@@ -90,8 +100,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const passwordHash = await hashPassword(password);
 
       const response = await fetch(`${API_BASE}/auth/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include", // Send and receive httpOnly cookies
         body: JSON.stringify({ email, password: passwordHash }),
       });
 
@@ -99,35 +110,27 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         const error = await response.json();
 
         // Handle specific error codes
-        if (error.code === 'EMAIL_NOT_VERIFIED') {
-          throw new Error('Please verify your email before logging in.');
+        if (error.code === "EMAIL_NOT_VERIFIED") {
+          throw new Error("Please verify your email before logging in.");
         }
-        if (error.code === 'RATE_LIMITED') {
-          throw new Error('Too many login attempts. Please try again later.');
+        if (error.code === "RATE_LIMITED") {
+          throw new Error("Too many login attempts. Please try again later.");
         }
-        if (error.code === 'INVALID_CREDENTIALS') {
-          throw new Error('Invalid email or password.');
+        if (error.code === "INVALID_CREDENTIALS") {
+          throw new Error("Invalid email or password.");
         }
 
-        throw new Error(error.message || 'Login failed');
+        throw new Error(error.message || "Login failed");
       }
 
-      const data: AuthResponse = await response.json();
+      const data = await response.json();
 
-      // Calculate token expiry
-      const expiresAt = Date.now() + data.tokens.expiresIn * 1000;
+      // Calculate token expiry from server response
+      const expiresAt = Date.now() + data.expiresIn * 1000;
 
-      // Store in localStorage
-      localStorage.setItem('accessToken', data.tokens.accessToken);
-      localStorage.setItem('refreshToken', data.tokens.refreshToken);
-      localStorage.setItem('tokenExpiresAt', expiresAt.toString());
-      localStorage.setItem('user', JSON.stringify(data.user));
-
-      // Update state
+      // Update state (tokens are in httpOnly cookies, not stored in JS)
       set({
         user: data.user,
-        accessToken: data.tokens.accessToken,
-        refreshToken: data.tokens.refreshToken,
         tokenExpiresAt: expiresAt,
         isAuthenticated: true,
         loading: false,
@@ -151,8 +154,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const passwordHash = await hashPassword(password);
 
       const response = await fetch(`${API_BASE}/auth/register`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({ email, username, password: passwordHash }),
       });
 
@@ -160,14 +164,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         const error = await response.json();
 
         // Handle specific error codes
-        if (error.code === 'EMAIL_EXISTS') {
-          throw new Error('An account with this email already exists.');
+        if (error.code === "EMAIL_EXISTS") {
+          throw new Error("An account with this email already exists.");
         }
-        if (error.code === 'USERNAME_EXISTS') {
-          throw new Error('This username is already taken.');
+        if (error.code === "USERNAME_EXISTS") {
+          throw new Error("This username is already taken.");
         }
 
-        throw new Error(error.message || 'Registration failed');
+        throw new Error(error.message || "Registration failed");
       }
 
       // Backend returns { message: "Verification email sent..." }
@@ -182,37 +186,30 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   // Logout action
   logout: async () => {
-    const { accessToken, refreshToken } = get();
-
     // Stop token refresh interval
     stopTokenRefresh();
 
     // Call backend logout (best effort - don't block on failure)
-    if (accessToken) {
-      try {
-        await fetch(`${API_BASE}/auth/logout`, {
-          method: 'POST',
-          headers: {
-            'X-Auth-Token': accessToken,
-            'X-Refresh-Token': refreshToken || '',
-          },
-        });
-      } catch (error) {
-        console.error('Logout request failed:', error);
-      }
+    // Server will clear httpOnly cookies
+    try {
+      const csrfToken = getCsrfToken();
+      await fetch(`${API_BASE}/auth/logout`, {
+        method: "POST",
+        credentials: "include", // Send cookies for server to invalidate
+        headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
+      });
+    } catch (error) {
+      console.error("Logout request failed:", error);
     }
 
-    // Clear localStorage
-    localStorage.removeItem('accessToken');
-    localStorage.removeItem('refreshToken');
-    localStorage.removeItem('tokenExpiresAt');
-    localStorage.removeItem('user');
+    // Broadcast logout to other tabs
+    if (logoutChannel) {
+      logoutChannel.postMessage({ type: "logout" });
+    }
 
     // Reset state
     set({
       user: null,
-      accessToken: null,
-      refreshToken: null,
       tokenExpiresAt: null,
       isAuthenticated: false,
       loading: false,
@@ -222,140 +219,131 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   // Refresh token action
   refresh: async (retryCount = 0) => {
-    const { refreshToken } = get();
-
-    if (!refreshToken) {
-      throw new Error('No refresh token available');
-    }
-
     const MAX_RETRIES = 3;
 
     try {
+      // Server reads refresh token from httpOnly cookie
       const response = await fetch(`${API_BASE}/auth/refresh`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken }),
+        method: "POST",
+        credentials: "include", // Send cookies
       });
 
       if (!response.ok) {
         // Token expired or invalid - force logout
         if (response.status === 401) {
           get().logout();
-          throw new Error('Session expired. Please log in again.');
+          throw new Error("Session expired. Please log in again.");
         }
 
-        throw new Error('Failed to refresh token');
+        throw new Error("Failed to refresh token");
       }
 
-      const data: { tokens: TokenPair } = await response.json();
+      const data = await response.json();
 
       // Calculate new expiry
-      const expiresAt = Date.now() + data.tokens.expiresIn * 1000;
+      const expiresAt = Date.now() + data.expiresIn * 1000;
 
-      // Update tokens in localStorage (backend rotates refresh token)
-      localStorage.setItem('accessToken', data.tokens.accessToken);
-      localStorage.setItem('refreshToken', data.tokens.refreshToken);
-      localStorage.setItem('tokenExpiresAt', expiresAt.toString());
-
-      // F020: Fetch updated user data to get latest admin status
+      // Fetch updated user data to get latest admin status (F020)
       try {
         const userResponse = await fetch(`${API_BASE}/users/@me`, {
-          headers: { 'X-Auth-Token': data.tokens.accessToken },
+          credentials: "include",
         });
 
         if (userResponse.ok) {
           const userData = await userResponse.json();
           const updatedUser = userData.data || userData;
 
-          // Update localStorage with new user data
-          localStorage.setItem('user', JSON.stringify(updatedUser));
-
-          // Update state with new tokens AND user data
+          // Update state with new expiry and user data
           set({
-            accessToken: data.tokens.accessToken,
-            refreshToken: data.tokens.refreshToken,
             tokenExpiresAt: expiresAt,
             user: updatedUser,
           });
         } else {
-          // Fallback: just update tokens if user fetch fails
-          set({
-            accessToken: data.tokens.accessToken,
-            refreshToken: data.tokens.refreshToken,
-            tokenExpiresAt: expiresAt,
-          });
+          // Fallback: just update expiry if user fetch fails
+          set({ tokenExpiresAt: expiresAt });
         }
       } catch (_userError) {
-        // Fallback: just update tokens if user fetch fails
-        console.warn('Failed to fetch updated user data');
-        set({
-          accessToken: data.tokens.accessToken,
-          refreshToken: data.tokens.refreshToken,
-          tokenExpiresAt: expiresAt,
-        });
+        console.warn("Failed to fetch updated user data");
+        set({ tokenExpiresAt: expiresAt });
       }
     } catch (error) {
       const isNetworkError =
         error instanceof TypeError ||
-        (error as Error).message.includes('fetch') ||
-        (error as Error).message.includes('network');
+        (error as Error).message.includes("fetch") ||
+        (error as Error).message.includes("network");
 
       // Retry on network errors with exponential backoff
       if (retryCount < MAX_RETRIES && isNetworkError) {
         const delay = Math.pow(2, retryCount) * 1000; // 1s, 2s, 4s
         console.warn(
-          `Token refresh failed, retrying in ${delay}ms (attempt ${retryCount + 1}/${MAX_RETRIES})`
+          `Token refresh failed, retrying in ${delay}ms (attempt ${retryCount + 1}/${MAX_RETRIES})`,
         );
         await new Promise((resolve) => setTimeout(resolve, delay));
         return get().refresh(retryCount + 1);
       }
 
-      console.error('Token refresh failed:', error);
+      console.error("Token refresh failed:", error);
       throw error;
     }
   },
 
   // Initialize auth state on app startup
   init: async () => {
-    const accessToken = localStorage.getItem('accessToken');
-    const refreshToken = localStorage.getItem('refreshToken');
-    const tokenExpiresAt = localStorage.getItem('tokenExpiresAt');
-    const userJson = localStorage.getItem('user');
-
-    if (!accessToken || !refreshToken || !userJson) {
-      return; // Not logged in
-    }
+    set({ initializing: true });
 
     try {
-      const expiresAt = parseInt(tokenExpiresAt || '0', 10);
-      const user: User = JSON.parse(userJson);
+      // Check if we're authenticated by calling the /me endpoint
+      // The server will read the httpOnly cookie and verify the token
+      const response = await fetch(`${API_BASE}/users/@me`, {
+        credentials: "include",
+      });
 
-      // Check if token is expired or close to expiring (< 3 min remaining)
-      if (Date.now() >= expiresAt - 3 * 60 * 1000) {
-        // Token expired or will expire soon - try refresh
-        try {
-          await get().refresh();
-        } catch (error) {
-          // Refresh failed - logout
-          get().logout();
-          return;
+      if (!response.ok) {
+        // Not authenticated or token expired
+        if (response.status === 401) {
+          // Try to refresh the token
+          try {
+            await get().refresh();
+            // Refresh succeeded, try getting user again
+            const retryResponse = await fetch(`${API_BASE}/users/@me`, {
+              credentials: "include",
+            });
+            if (retryResponse.ok) {
+              const userData = await retryResponse.json();
+              const user = userData.data || userData;
+              set({
+                user,
+                isAuthenticated: true,
+                initializing: false,
+              });
+              startTokenRefresh(get().refresh);
+              return;
+            }
+          } catch {
+            // Refresh failed, user is not authenticated
+          }
         }
+
+        // Not authenticated
+        set({ initializing: false });
+        return;
       }
+
+      const userData = await response.json();
+      const user = userData.data || userData;
 
       // Set authenticated state
       set({
         user,
-        accessToken,
-        refreshToken,
-        tokenExpiresAt: expiresAt,
         isAuthenticated: true,
+        initializing: false,
       });
 
       // Start token refresh interval
       startTokenRefresh(get().refresh);
     } catch (error) {
-      console.error('Auth init failed:', error);
-      get().logout();
+      console.error("Auth init failed:", error);
+      set({ initializing: false });
     }
   },
 
@@ -383,13 +371,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const currentPasswordHash = await hashPassword(currentPassword);
       const newPasswordHash = await hashPassword(newPassword);
 
-      const { accessToken } = get();
+      const csrfToken = getCsrfToken();
       const response = await fetch(`${API_BASE}/users/me/password`, {
-        method: 'POST',
+        method: "POST",
         headers: {
-          'Content-Type': 'application/json',
-          ...(accessToken && { 'X-Auth-Token': accessToken }),
+          "Content-Type": "application/json",
+          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
         },
+        credentials: "include",
         body: JSON.stringify({
           currentPassword: currentPasswordHash,
           newPassword: newPasswordHash,
@@ -398,13 +387,15 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
       if (!response.ok) {
         const error = await response.json();
-        if (error.code === 'INVALID_CREDENTIALS') {
-          throw new Error('Current password is incorrect');
+        if (error.code === "INVALID_CREDENTIALS") {
+          throw new Error("Current password is incorrect");
         }
-        if (error.code === 'RATE_LIMITED') {
-          throw new Error(error.message || 'Too many attempts. Please try again later.');
+        if (error.code === "RATE_LIMITED") {
+          throw new Error(
+            error.message || "Too many attempts. Please try again later.",
+          );
         }
-        throw new Error(error.message || 'Failed to change password');
+        throw new Error(error.message || "Failed to change password");
       }
 
       set({ passwordChangeLoading: false });
@@ -425,12 +416,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     stopTokenRefresh();
     set({
       user: null,
-      accessToken: null,
-      refreshToken: null,
       tokenExpiresAt: null,
       isAuthenticated: false,
       loading: false,
       error: null,
+      initializing: false,
       passwordChangeLoading: false,
       passwordChangeError: null,
       intendedRoute: null,
@@ -438,12 +428,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 }));
 
-// Listen for storage events (multi-tab logout)
-if (typeof window !== 'undefined') {
-  window.addEventListener('storage', (e) => {
-    if (e.key === 'accessToken' && !e.newValue) {
-      // Token removed - user logged out in another tab
+// Set up multi-tab logout synchronization using BroadcastChannel
+if (typeof window !== "undefined" && "BroadcastChannel" in window) {
+  logoutChannel = new BroadcastChannel("auth_logout");
+  logoutChannel.onmessage = (event) => {
+    if (event.data?.type === "logout") {
+      // Another tab logged out, reset our state
       useAuthStore.getState().reset();
     }
-  });
+  };
 }

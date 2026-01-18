@@ -1,9 +1,10 @@
 // Channel state management with Zustand
 
-import { create } from 'zustand';
-import type { Channel, Category } from '@commune/types';
+import { create } from "zustand";
+import type { Channel, Category } from "@commune/types";
+import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
 
-const API_BASE = '/api/v1';
+const API_BASE = "/api/v1";
 
 interface CategoryWithChannels extends Category {
   channels: Channel[];
@@ -42,17 +43,17 @@ interface ChannelState {
   createCategory: (serverId: string, name: string) => Promise<Category>;
   updateCategory: (
     categoryId: string,
-    updates: { name?: string; position?: number }
+    updates: { name?: string; position?: number },
   ) => Promise<void>;
   deleteCategory: (categoryId: string) => Promise<void>;
   createChannel: (
     serverId: string,
     data: {
       name: string;
-      type: 'text' | 'voice';
+      type: "text" | "voice";
       categoryId?: string | null;
       topic?: string;
-    }
+    },
   ) => Promise<Channel>;
   updateChannel: (
     channelId: string,
@@ -61,13 +62,17 @@ interface ChannelState {
       topic?: string | null;
       categoryId?: string | null;
       position?: number;
-    }
+    },
   ) => Promise<void>;
   deleteChannel: (channelId: string) => Promise<void>;
   selectChannel: (channelId: string | null) => void;
   reorderChannels: (
     serverId: string,
-    positions: Array<{ id: string; position: number; categoryId?: string | null }>
+    positions: Array<{
+      id: string;
+      position: number;
+      categoryId?: string | null;
+    }>,
   ) => Promise<void>;
 
   // Channel override actions (F005)
@@ -76,18 +81,13 @@ interface ChannelState {
     channelId: string,
     roleId: string,
     allow: string,
-    deny: string
+    deny: string,
   ) => Promise<ChannelOverride>;
   deleteChannelOverride: (channelId: string, roleId: string) => Promise<void>;
   getOverridesForChannel: (channelId: string) => ChannelOverride[];
 
   clearError: () => void;
   reset: () => void;
-}
-
-function getAuthHeaders(): HeadersInit {
-  const token = localStorage.getItem('accessToken');
-  return token ? { 'X-Auth-Token': token } : {};
 }
 
 export const useChannelStore = create<ChannelState>((set, get) => ({
@@ -102,12 +102,12 @@ export const useChannelStore = create<ChannelState>((set, get) => ({
     set({ loading: true, error: null });
     try {
       const response = await fetch(`${API_BASE}/servers/${serverId}/channels`, {
-        headers: getAuthHeaders(),
+        credentials: "include",
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to fetch channels');
+        throw new Error(error.message || "Failed to fetch channels");
       }
 
       const data: ChannelsResponse = await response.json();
@@ -124,21 +124,23 @@ export const useChannelStore = create<ChannelState>((set, get) => ({
   createCategory: async (serverId, name) => {
     set({ loading: true, error: null });
     try {
+      const csrfToken = getCsrfToken();
       const response = await fetch(
         `${API_BASE}/servers/${serverId}/categories`,
         {
-          method: 'POST',
+          method: "POST",
           headers: {
-            ...getAuthHeaders(),
-            'Content-Type': 'application/json',
+            "Content-Type": "application/json",
+            ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
           },
+          credentials: "include",
           body: JSON.stringify({ name }),
-        }
+        },
       );
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to create category');
+        throw new Error(error.message || "Failed to create category");
       }
 
       const data = await response.json();
@@ -162,25 +164,27 @@ export const useChannelStore = create<ChannelState>((set, get) => ({
   updateCategory: async (categoryId, updates) => {
     set({ loading: true, error: null });
     try {
+      const csrfToken = getCsrfToken();
       const response = await fetch(`${API_BASE}/categories/${categoryId}`, {
-        method: 'PATCH',
+        method: "PATCH",
         headers: {
-          ...getAuthHeaders(),
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
+          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
         },
+        credentials: "include",
         body: JSON.stringify(updates),
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to update category');
+        throw new Error(error.message || "Failed to update category");
       }
 
       const data = await response.json();
 
       set((state) => ({
         categories: state.categories.map((cat) =>
-          cat.id === categoryId ? { ...cat, ...data.category } : cat
+          cat.id === categoryId ? { ...cat, ...data.category } : cat,
         ),
         loading: false,
       }));
@@ -193,14 +197,16 @@ export const useChannelStore = create<ChannelState>((set, get) => ({
   deleteCategory: async (categoryId) => {
     set({ loading: true, error: null });
     try {
+      const csrfToken = getCsrfToken();
       const response = await fetch(`${API_BASE}/categories/${categoryId}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
+        method: "DELETE",
+        credentials: "include",
+        headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to delete category');
+        throw new Error(error.message || "Failed to delete category");
       }
 
       // Move channels to uncategorized
@@ -225,18 +231,20 @@ export const useChannelStore = create<ChannelState>((set, get) => ({
   createChannel: async (serverId, data) => {
     set({ loading: true, error: null });
     try {
+      const csrfToken = getCsrfToken();
       const response = await fetch(`${API_BASE}/servers/${serverId}/channels`, {
-        method: 'POST',
+        method: "POST",
         headers: {
-          ...getAuthHeaders(),
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
+          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
         },
+        credentials: "include",
         body: JSON.stringify(data),
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to create channel');
+        throw new Error(error.message || "Failed to create channel");
       }
 
       const result = await response.json();
@@ -249,7 +257,7 @@ export const useChannelStore = create<ChannelState>((set, get) => ({
             categories: state.categories.map((cat) =>
               cat.id === newChannel.categoryId
                 ? { ...cat, channels: [...cat.channels, newChannel] }
-                : cat
+                : cat,
             ),
             loading: false,
           };
@@ -272,18 +280,20 @@ export const useChannelStore = create<ChannelState>((set, get) => ({
   updateChannel: async (channelId, updates) => {
     set({ loading: true, error: null });
     try {
+      const csrfToken = getCsrfToken();
       const response = await fetch(`${API_BASE}/channels/${channelId}`, {
-        method: 'PATCH',
+        method: "PATCH",
         headers: {
-          ...getAuthHeaders(),
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
+          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
         },
+        credentials: "include",
         body: JSON.stringify(updates),
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to update channel');
+        throw new Error(error.message || "Failed to update channel");
       }
 
       const data = await response.json();
@@ -307,11 +317,13 @@ export const useChannelStore = create<ChannelState>((set, get) => ({
 
         let newUncategorized = state.uncategorized;
         if (!channelToMove) {
-          const idx = state.uncategorized.findIndex((ch) => ch.id === channelId);
+          const idx = state.uncategorized.findIndex(
+            (ch) => ch.id === channelId,
+          );
           if (idx !== -1) {
             channelToMove = state.uncategorized[idx];
             newUncategorized = state.uncategorized.filter(
-              (ch) => ch.id !== channelId
+              (ch) => ch.id !== channelId,
             );
           }
         }
@@ -322,7 +334,7 @@ export const useChannelStore = create<ChannelState>((set, get) => ({
             categories: newCategories.map((cat) =>
               cat.id === updatedChannel.categoryId
                 ? { ...cat, channels: [...cat.channels, updatedChannel] }
-                : cat
+                : cat,
             ),
             uncategorized: newUncategorized,
             currentChannel:
@@ -352,14 +364,16 @@ export const useChannelStore = create<ChannelState>((set, get) => ({
   deleteChannel: async (channelId) => {
     set({ loading: true, error: null });
     try {
+      const csrfToken = getCsrfToken();
       const response = await fetch(`${API_BASE}/channels/${channelId}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
+        method: "DELETE",
+        credentials: "include",
+        headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to delete channel');
+        throw new Error(error.message || "Failed to delete channel");
       }
 
       set((state) => ({
@@ -405,21 +419,23 @@ export const useChannelStore = create<ChannelState>((set, get) => ({
   reorderChannels: async (serverId, positions) => {
     set({ loading: true, error: null });
     try {
+      const csrfToken = getCsrfToken();
       const response = await fetch(
         `${API_BASE}/servers/${serverId}/channels/positions`,
         {
-          method: 'PATCH',
+          method: "PATCH",
           headers: {
-            ...getAuthHeaders(),
-            'Content-Type': 'application/json',
+            "Content-Type": "application/json",
+            ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
           },
+          credentials: "include",
           body: JSON.stringify({ channels: positions }),
-        }
+        },
       );
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to reorder channels');
+        throw new Error(error.message || "Failed to reorder channels");
       }
 
       // Refetch to get updated order
@@ -433,13 +449,16 @@ export const useChannelStore = create<ChannelState>((set, get) => ({
   // Channel override actions (F005)
   fetchChannelOverrides: async (channelId) => {
     try {
-      const response = await fetch(`${API_BASE}/channels/${channelId}/overrides`, {
-        headers: getAuthHeaders(),
-      });
+      const response = await fetch(
+        `${API_BASE}/channels/${channelId}/overrides`,
+        {
+          credentials: "include",
+        },
+      );
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to fetch channel overrides');
+        throw new Error(error.message || "Failed to fetch channel overrides");
       }
 
       const data = await response.json();
@@ -460,21 +479,23 @@ export const useChannelStore = create<ChannelState>((set, get) => ({
 
   setChannelOverride: async (channelId, roleId, allow, deny) => {
     try {
+      const csrfToken = getCsrfToken();
       const response = await fetch(
         `${API_BASE}/channels/${channelId}/overrides/${roleId}`,
         {
-          method: 'PUT',
+          method: "PUT",
           headers: {
-            ...getAuthHeaders(),
-            'Content-Type': 'application/json',
+            "Content-Type": "application/json",
+            ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
           },
+          credentials: "include",
           body: JSON.stringify({ allow, deny }),
-        }
+        },
       );
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to set channel override');
+        throw new Error(error.message || "Failed to set channel override");
       }
 
       const data = await response.json();
@@ -502,17 +523,19 @@ export const useChannelStore = create<ChannelState>((set, get) => ({
 
   deleteChannelOverride: async (channelId, roleId) => {
     try {
+      const csrfToken = getCsrfToken();
       const response = await fetch(
         `${API_BASE}/channels/${channelId}/overrides/${roleId}`,
         {
-          method: 'DELETE',
-          headers: getAuthHeaders(),
-        }
+          method: "DELETE",
+          credentials: "include",
+          headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
+        },
       );
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to delete channel override');
+        throw new Error(error.message || "Failed to delete channel override");
       }
 
       set((state) => {
@@ -520,7 +543,7 @@ export const useChannelStore = create<ChannelState>((set, get) => ({
         const existing = newOverrides.get(channelId) || [];
         newOverrides.set(
           channelId,
-          existing.filter((o) => o.roleId !== roleId)
+          existing.filter((o) => o.roleId !== roleId),
         );
         return { channelOverrides: newOverrides };
       });

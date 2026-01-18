@@ -1,13 +1,18 @@
 // Presence state management (F008)
 
-import { create } from 'zustand';
-import { useWebSocketStore } from './websocket';
-import { useAuthStore } from './auth';
-import type { PresenceStatus, PresenceData, PresenceActivity } from '@commune/types';
+import { create } from "zustand";
+import { useWebSocketStore } from "./websocket";
+import { useAuthStore } from "./auth";
+import type {
+  PresenceStatus,
+  PresenceData,
+  PresenceActivity,
+} from "@commune/types";
+import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
 
 // Presence event from WebSocket
 interface PresenceUpdateEvent {
-  type: 'presence:update';
+  type: "presence:update";
   userId: string;
   status: PresenceStatus;
   customStatus?: string;
@@ -43,7 +48,7 @@ interface PresenceState {
 }
 
 export const usePresenceStore = create<PresenceState>((set, get) => ({
-  myStatus: 'offline',
+  myStatus: "offline",
   myCustomStatus: null,
   userPresence: new Map(),
   loading: false,
@@ -58,36 +63,38 @@ export const usePresenceStore = create<PresenceState>((set, get) => ({
 
       if (connected) {
         send({
-          type: 'presence:update',
+          type: "presence:update",
           status,
           customStatus: get().myCustomStatus,
         });
       }
 
       // Also update via REST API for persistence
-      const token = useAuthStore.getState().accessToken;
-      if (!token) {
-        throw new Error('Not authenticated');
+      const user = useAuthStore.getState().user;
+      if (!user) {
+        throw new Error("Not authenticated");
       }
 
-      const response = await fetch('/api/v1/users/@me/presence', {
-        method: 'PATCH',
+      const csrfToken = getCsrfToken();
+      const response = await fetch("/api/v1/users/@me/presence", {
+        method: "PATCH",
         headers: {
-          'Content-Type': 'application/json',
-          'X-Auth-Token': token,
+          "Content-Type": "application/json",
+          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
         },
+        credentials: "include",
         body: JSON.stringify({ status }),
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to update status');
+        throw new Error(error.message || "Failed to update status");
       }
 
       set({ myStatus: status, loading: false });
     } catch (err) {
       set({
-        error: err instanceof Error ? err.message : 'Failed to update status',
+        error: err instanceof Error ? err.message : "Failed to update status",
         loading: false,
       });
     }
@@ -97,23 +104,25 @@ export const usePresenceStore = create<PresenceState>((set, get) => ({
     set({ loading: true, error: null });
 
     try {
-      const token = useAuthStore.getState().accessToken;
-      if (!token) {
-        throw new Error('Not authenticated');
+      const user = useAuthStore.getState().user;
+      if (!user) {
+        throw new Error("Not authenticated");
       }
 
-      const response = await fetch('/api/v1/users/@me/presence', {
-        method: 'PATCH',
+      const csrfToken = getCsrfToken();
+      const response = await fetch("/api/v1/users/@me/presence", {
+        method: "PATCH",
         headers: {
-          'Content-Type': 'application/json',
-          'X-Auth-Token': token,
+          "Content-Type": "application/json",
+          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
         },
+        credentials: "include",
         body: JSON.stringify({ customStatus: text }),
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to update custom status');
+        throw new Error(error.message || "Failed to update custom status");
       }
 
       set({ myCustomStatus: text, loading: false });
@@ -122,14 +131,15 @@ export const usePresenceStore = create<PresenceState>((set, get) => ({
       const { send, connected } = useWebSocketStore.getState();
       if (connected) {
         send({
-          type: 'presence:update',
+          type: "presence:update",
           status: get().myStatus,
           customStatus: text,
         });
       }
     } catch (err) {
       set({
-        error: err instanceof Error ? err.message : 'Failed to update custom status',
+        error:
+          err instanceof Error ? err.message : "Failed to update custom status",
         loading: false,
       });
     }
@@ -137,24 +147,22 @@ export const usePresenceStore = create<PresenceState>((set, get) => ({
 
   fetchMyPresence: async () => {
     try {
-      const token = useAuthStore.getState().accessToken;
-      if (!token) return;
+      const user = useAuthStore.getState().user;
+      if (!user) return;
 
-      const response = await fetch('/api/v1/users/@me/presence', {
-        headers: {
-          'X-Auth-Token': token,
-        },
+      const response = await fetch("/api/v1/users/@me/presence", {
+        credentials: "include",
       });
 
       if (response.ok) {
         const data = await response.json();
         set({
-          myStatus: data.status || 'offline',
+          myStatus: data.status || "offline",
           myCustomStatus: data.customStatus || null,
         });
       }
     } catch (err) {
-      console.error('Failed to fetch presence:', err);
+      console.error("Failed to fetch presence:", err);
     }
   },
 
@@ -162,15 +170,13 @@ export const usePresenceStore = create<PresenceState>((set, get) => ({
     if (userIds.length === 0) return;
 
     try {
-      const token = useAuthStore.getState().accessToken;
-      if (!token) return;
+      const user = useAuthStore.getState().user;
+      if (!user) return;
 
-      const response = await fetch('/api/v1/users/presence/batch', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Auth-Token': token,
-        },
+      const response = await fetch("/api/v1/users/presence/batch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({ userIds }),
       });
 
@@ -186,7 +192,7 @@ export const usePresenceStore = create<PresenceState>((set, get) => ({
         set({ userPresence: newPresence });
       }
     } catch (err) {
-      console.error('Failed to fetch users presence:', err);
+      console.error("Failed to fetch users presence:", err);
     }
   },
 
@@ -221,7 +227,11 @@ export const usePresenceStore = create<PresenceState>((set, get) => ({
 
   isUserOnline: (userId: string) => {
     const presence = get().userPresence.get(userId);
-    return presence?.status === 'online' || presence?.status === 'idle' || presence?.status === 'dnd';
+    return (
+      presence?.status === "online" ||
+      presence?.status === "idle" ||
+      presence?.status === "dnd"
+    );
   },
 
   clearError: () => set({ error: null }),
@@ -237,18 +247,18 @@ export function setupPresenceHandlers(): () => void {
 
   const onPresenceUpdate = (data: unknown) => {
     const event = data as PresenceUpdateEvent;
-    if (event.type === 'presence:update') {
+    if (event.type === "presence:update") {
       store.handlePresenceUpdate(event);
     }
   };
 
-  addHandler('presence:update', onPresenceUpdate);
+  addHandler("presence:update", onPresenceUpdate);
 
   // Fetch initial presence
   store.fetchMyPresence();
 
   // Return cleanup function
   return () => {
-    removeHandler('presence:update', onPresenceUpdate);
+    removeHandler("presence:update", onPresenceUpdate);
   };
 }

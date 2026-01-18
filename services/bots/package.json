@@ -15,12 +15,12 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.17.0",
+    "@commune/db": "workspace:*",
     "@commune/types": "workspace:*",
     "@commune/utils": "workspace:*",
-    "@commune/db": "workspace:*",
-    "hono": "^4.0.0",
-    "openai": "^4.28.0",
-    "@anthropic-ai/sdk": "^0.17.0"
+    "hono": "^4.11.4",
+    "openai": "^4.28.0"
   },
   "devDependencies": {
     "@types/bun": "^1.0.0",

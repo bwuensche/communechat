@@ -19,10 +19,10 @@
     "@commune/permissions": "workspace:*",
     "@commune/types": "workspace:*",
     "@commune/utils": "workspace:*",
-    "drizzle-orm": "^0.38.0",
-    "hono": "^4.0.0",
+    "@jitl/quickjs-ng-wasmfile-release-sync": "^0.31.0",
     "@sebastianwessel/quickjs": "^3.0.0",
-    "@jitl/quickjs-ng-wasmfile-release-sync": "^0.31.0"
+    "drizzle-orm": "^0.38.0",
+    "hono": "^4.11.4"
   },
   "devDependencies": {
     "@types/bun": "^1.0.0",

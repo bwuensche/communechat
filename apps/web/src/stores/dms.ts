@@ -1,15 +1,17 @@
 // DM store with optimistic updates (F013)
 
-import { create } from 'zustand';
-import { useWebSocketStore } from './websocket';
+import { create } from "zustand";
+import { useWebSocketStore } from "./websocket";
+import { useAuthStore } from "./auth";
 import type {
   DMConversationPreview,
   DMConversationWithParticipants,
   DMMessageWithAuthor,
   ReactionSummary,
-} from '@commune/types';
+} from "@commune/types";
+import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
 
-const API_BASE = '/api/v1';
+const API_BASE = "/api/v1";
 
 // Typing user for DMs
 export interface DMTypingUser {
@@ -61,8 +63,13 @@ interface DMState {
   fetchConversations: () => Promise<void>;
   openConversation: (conversationId: string) => Promise<void>;
   closeConversation: () => void;
-  findOrCreateDM: (userId: string) => Promise<DMConversationWithParticipants | null>;
-  createGroupDM: (userIds: string[], name?: string) => Promise<DMConversationWithParticipants | null>;
+  findOrCreateDM: (
+    userId: string,
+  ) => Promise<DMConversationWithParticipants | null>;
+  createGroupDM: (
+    userIds: string[],
+    name?: string,
+  ) => Promise<DMConversationWithParticipants | null>;
 
   // Actions - Messages
   fetchMessages: (conversationId: string, before?: string) => Promise<void>;
@@ -75,8 +82,16 @@ interface DMState {
   startTyping: (conversationId: string) => void;
 
   // Actions - Reactions
-  addReaction: (messageId: string, conversationId: string, emoji: string) => void;
-  removeReaction: (messageId: string, conversationId: string, emoji: string) => void;
+  addReaction: (
+    messageId: string,
+    conversationId: string,
+    emoji: string,
+  ) => void;
+  removeReaction: (
+    messageId: string,
+    conversationId: string,
+    emoji: string,
+  ) => void;
 
   // Actions - User search
   searchUsers: (query: string) => Promise<void>;
@@ -88,25 +103,48 @@ interface DMState {
   closeCreateModal: () => void;
 
   // WebSocket event handlers
-  handleDMMessageNew: (data: { message: DMMessageWithAuthor; conversationId: string; nonce?: string }) => void;
-  handleDMMessageUpdated: (data: { message: DMMessageWithAuthor; conversationId: string }) => void;
-  handleDMMessageDeleted: (data: { messageId: string; conversationId: string }) => void;
-  handleDMTypingUpdate: (data: { conversationId: string; users: DMTypingUser[] }) => void;
-  handleDMReactionAdded: (data: { messageId: string; conversationId: string; emoji: string; userId: string; username: string }) => void;
-  handleDMReactionRemoved: (data: { messageId: string; conversationId: string; emoji: string; userId: string }) => void;
-  handleDMConversationNew: (data: { conversation: DMConversationPreview }) => void;
+  handleDMMessageNew: (data: {
+    message: DMMessageWithAuthor;
+    conversationId: string;
+    nonce?: string;
+  }) => void;
+  handleDMMessageUpdated: (data: {
+    message: DMMessageWithAuthor;
+    conversationId: string;
+  }) => void;
+  handleDMMessageDeleted: (data: {
+    messageId: string;
+    conversationId: string;
+  }) => void;
+  handleDMTypingUpdate: (data: {
+    conversationId: string;
+    users: DMTypingUser[];
+  }) => void;
+  handleDMReactionAdded: (data: {
+    messageId: string;
+    conversationId: string;
+    emoji: string;
+    userId: string;
+    username: string;
+  }) => void;
+  handleDMReactionRemoved: (data: {
+    messageId: string;
+    conversationId: string;
+    emoji: string;
+    userId: string;
+  }) => void;
+  handleDMConversationNew: (data: {
+    conversation: DMConversationPreview;
+  }) => void;
 
   // Helpers
   getConversationMessages: (conversationId: string) => DMMessageOptimistic[];
   getTotalUnreadCount: () => number;
 }
 
-// Get auth headers from localStorage
-function getAuthHeaders(): HeadersInit {
-  const token = localStorage.getItem('accessToken');
-  return token
-    ? { 'X-Auth-Token': token, 'Content-Type': 'application/json' }
-    : { 'Content-Type': 'application/json' };
+// Helper to get current user from auth store
+function getCurrentUser() {
+  return useAuthStore.getState().user;
 }
 
 // Generate a unique nonce for optimistic updates
@@ -124,7 +162,7 @@ export const useDMStore = create<DMState>((set, get) => ({
   messagesLoading: new Map(),
   messagesHasMore: new Map(),
   typingUsers: new Map(),
-  searchQuery: '',
+  searchQuery: "",
   searchResults: [],
   searchLoading: false,
   sidebarOpen: false,
@@ -137,17 +175,18 @@ export const useDMStore = create<DMState>((set, get) => ({
 
     try {
       const response = await fetch(`${API_BASE}/dm/conversations`, {
-        headers: getAuthHeaders(),
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
       });
 
       if (!response.ok) {
-        throw new Error('Failed to fetch DM conversations');
+        throw new Error("Failed to fetch DM conversations");
       }
 
       const data = await response.json();
       set({ conversations: data.conversations, conversationsLoading: false });
     } catch (error) {
-      console.error('Failed to fetch DM conversations:', error);
+      console.error("Failed to fetch DM conversations:", error);
       set({ conversationsLoading: false });
     }
   },
@@ -157,12 +196,16 @@ export const useDMStore = create<DMState>((set, get) => ({
     set({ currentConversationId: conversationId });
 
     try {
-      const response = await fetch(`${API_BASE}/dm/conversations/${conversationId}`, {
-        headers: getAuthHeaders(),
-      });
+      const response = await fetch(
+        `${API_BASE}/dm/conversations/${conversationId}`,
+        {
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+        },
+      );
 
       if (!response.ok) {
-        throw new Error('Failed to fetch conversation');
+        throw new Error("Failed to fetch conversation");
       }
 
       const data = await response.json();
@@ -174,7 +217,7 @@ export const useDMStore = create<DMState>((set, get) => ({
         await get().fetchMessages(conversationId);
       }
     } catch (error) {
-      console.error('Failed to open conversation:', error);
+      console.error("Failed to open conversation:", error);
     }
   },
 
@@ -185,14 +228,22 @@ export const useDMStore = create<DMState>((set, get) => ({
   // Find or create 1:1 DM
   findOrCreateDM: async (userId: string) => {
     try {
-      const response = await fetch(`${API_BASE}/dm/conversations/find-or-create`, {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({ targetUserId: userId }),
-      });
+      const csrfToken = getCsrfToken();
+      const response = await fetch(
+        `${API_BASE}/dm/conversations/find-or-create`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
+          },
+          credentials: "include",
+          body: JSON.stringify({ targetUserId: userId }),
+        },
+      );
 
       if (!response.ok) {
-        throw new Error('Failed to find or create DM');
+        throw new Error("Failed to find or create DM");
       }
 
       const data = await response.json();
@@ -203,7 +254,7 @@ export const useDMStore = create<DMState>((set, get) => ({
 
       return conversation;
     } catch (error) {
-      console.error('Failed to find or create DM:', error);
+      console.error("Failed to find or create DM:", error);
       return null;
     }
   },
@@ -211,14 +262,19 @@ export const useDMStore = create<DMState>((set, get) => ({
   // Create group DM
   createGroupDM: async (userIds: string[], name?: string) => {
     try {
+      const csrfToken = getCsrfToken();
       const response = await fetch(`${API_BASE}/dm/conversations`, {
-        method: 'POST',
-        headers: getAuthHeaders(),
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
+        },
+        credentials: "include",
         body: JSON.stringify({ participantIds: userIds, name }),
       });
 
       if (!response.ok) {
-        throw new Error('Failed to create group DM');
+        throw new Error("Failed to create group DM");
       }
 
       const data = await response.json();
@@ -229,7 +285,7 @@ export const useDMStore = create<DMState>((set, get) => ({
 
       return conversation;
     } catch (error) {
-      console.error('Failed to create group DM:', error);
+      console.error("Failed to create group DM:", error);
       return null;
     }
   },
@@ -243,16 +299,16 @@ export const useDMStore = create<DMState>((set, get) => ({
     });
 
     try {
-      const params = new URLSearchParams({ limit: '50' });
-      if (before) params.set('before', before);
+      const params = new URLSearchParams({ limit: "50" });
+      if (before) params.set("before", before);
 
       const response = await fetch(
         `${API_BASE}/dm/conversations/${conversationId}/messages?${params}`,
-        { headers: getAuthHeaders() }
+        { credentials: "include" },
       );
 
       if (!response.ok) {
-        throw new Error('Failed to fetch DM messages');
+        throw new Error("Failed to fetch DM messages");
       }
 
       const data = await response.json();
@@ -278,7 +334,7 @@ export const useDMStore = create<DMState>((set, get) => ({
         return { messages, messagesHasMore: hasMore, messagesLoading: loading };
       });
     } catch (error) {
-      console.error('Failed to fetch DM messages:', error);
+      console.error("Failed to fetch DM messages:", error);
       set((state) => {
         const loading = new Map(state.messagesLoading);
         loading.set(conversationId, false);
@@ -290,21 +346,21 @@ export const useDMStore = create<DMState>((set, get) => ({
   // Send a DM message
   sendMessage: (conversationId: string, content: string) => {
     const nonce = generateNonce();
-    const user = JSON.parse(localStorage.getItem('user') || '{}');
+    const user = getCurrentUser() || {};
 
     // Create optimistic message
     const optimisticMessage: DMMessageOptimistic = {
       id: nonce,
       conversationId,
-      authorId: user.id || '',
+      authorId: user.id || "",
       content,
       editedAt: null,
       deletedAt: null,
       createdAt: new Date(),
       author: {
-        id: user.id || '',
-        username: user.username || 'You',
-        displayName: user.displayName || user.username || 'You',
+        id: user.id || "",
+        username: user.username || "You",
+        displayName: user.displayName || user.username || "You",
         avatarUrl: user.avatarUrl || null,
       },
       nonce,
@@ -315,14 +371,17 @@ export const useDMStore = create<DMState>((set, get) => ({
     set((state) => {
       const messages = new Map(state.messages);
       const conversationMessages = messages.get(conversationId) || [];
-      messages.set(conversationId, [...conversationMessages, optimisticMessage]);
+      messages.set(conversationId, [
+        ...conversationMessages,
+        optimisticMessage,
+      ]);
       return { messages };
     });
 
     // Send via WebSocket
     const { send } = useWebSocketStore.getState();
     send({
-      type: 'dm:send',
+      type: "dm:send",
       conversationId,
       content,
       nonce,
@@ -333,7 +392,7 @@ export const useDMStore = create<DMState>((set, get) => ({
   editMessage: (messageId: string, content: string) => {
     const { send } = useWebSocketStore.getState();
     send({
-      type: 'dm:edit',
+      type: "dm:edit",
       messageId,
       content,
     });
@@ -345,7 +404,7 @@ export const useDMStore = create<DMState>((set, get) => ({
   deleteMessage: (messageId: string) => {
     const { send } = useWebSocketStore.getState();
     send({
-      type: 'dm:delete',
+      type: "dm:delete",
       messageId,
     });
   },
@@ -358,14 +417,14 @@ export const useDMStore = create<DMState>((set, get) => ({
   startTyping: (conversationId: string) => {
     const { send } = useWebSocketStore.getState();
     send({
-      type: 'dm:typing',
+      type: "dm:typing",
       conversationId,
     });
   },
 
   // Add reaction to a DM message
   addReaction: (messageId: string, conversationId: string, emoji: string) => {
-    const user = JSON.parse(localStorage.getItem('user') || '{}');
+    const user = getCurrentUser() || {};
 
     // Optimistic update
     set((state) => {
@@ -398,7 +457,10 @@ export const useDMStore = create<DMState>((set, get) => ({
         });
       }
 
-      conversationMessages[idx] = { ...message, reactions } as DMMessageOptimistic;
+      conversationMessages[idx] = {
+        ...message,
+        reactions,
+      } as DMMessageOptimistic;
       messages.set(conversationId, conversationMessages);
 
       return { messages };
@@ -407,15 +469,19 @@ export const useDMStore = create<DMState>((set, get) => ({
     // Send via WebSocket
     const { send } = useWebSocketStore.getState();
     send({
-      type: 'dm:reaction:add',
+      type: "dm:reaction:add",
       messageId,
       emoji,
     });
   },
 
   // Remove reaction from a DM message
-  removeReaction: (messageId: string, conversationId: string, emoji: string) => {
-    const user = JSON.parse(localStorage.getItem('user') || '{}');
+  removeReaction: (
+    messageId: string,
+    conversationId: string,
+    emoji: string,
+  ) => {
+    const user = getCurrentUser() || {};
 
     // Optimistic update
     set((state) => {
@@ -443,7 +509,10 @@ export const useDMStore = create<DMState>((set, get) => ({
         }
       }
 
-      conversationMessages[idx] = { ...message, reactions } as DMMessageOptimistic;
+      conversationMessages[idx] = {
+        ...message,
+        reactions,
+      } as DMMessageOptimistic;
       messages.set(conversationId, conversationMessages);
 
       return { messages };
@@ -452,7 +521,7 @@ export const useDMStore = create<DMState>((set, get) => ({
     // Send via WebSocket
     const { send } = useWebSocketStore.getState();
     send({
-      type: 'dm:reaction:remove',
+      type: "dm:reaction:remove",
       messageId,
       emoji,
     });
@@ -470,23 +539,23 @@ export const useDMStore = create<DMState>((set, get) => ({
     try {
       const response = await fetch(
         `${API_BASE}/users/search?q=${encodeURIComponent(query)}`,
-        { headers: getAuthHeaders() }
+        { credentials: "include" },
       );
 
       if (!response.ok) {
-        throw new Error('Failed to search users');
+        throw new Error("Failed to search users");
       }
 
       const data = await response.json();
       set({ searchResults: data.users, searchLoading: false });
     } catch (error) {
-      console.error('Failed to search users:', error);
+      console.error("Failed to search users:", error);
       set({ searchResults: [], searchLoading: false });
     }
   },
 
   clearSearch: () => {
-    set({ searchQuery: '', searchResults: [] });
+    set({ searchQuery: "", searchResults: [] });
   },
 
   // UI actions
@@ -499,7 +568,7 @@ export const useDMStore = create<DMState>((set, get) => ({
   },
 
   closeCreateModal: () => {
-    set({ createModalOpen: false, searchQuery: '', searchResults: [] });
+    set({ createModalOpen: false, searchQuery: "", searchResults: [] });
   },
 
   // WebSocket event handlers
@@ -512,13 +581,20 @@ export const useDMStore = create<DMState>((set, get) => ({
 
       if (nonce) {
         // Find and replace optimistic message
-        const optimisticIdx = conversationMessages.findIndex((m) => m.nonce === nonce);
+        const optimisticIdx = conversationMessages.findIndex(
+          (m) => m.nonce === nonce,
+        );
         if (optimisticIdx !== -1) {
-          const realMessageIdx = conversationMessages.findIndex((m) => m.id === message.id);
+          const realMessageIdx = conversationMessages.findIndex(
+            (m) => m.id === message.id,
+          );
           if (realMessageIdx !== -1 && realMessageIdx !== optimisticIdx) {
             conversationMessages.splice(optimisticIdx, 1);
           } else {
-            conversationMessages[optimisticIdx] = { ...message, pending: false };
+            conversationMessages[optimisticIdx] = {
+              ...message,
+              pending: false,
+            };
           }
           messages.set(conversationId, conversationMessages);
           return { messages };
@@ -539,7 +615,7 @@ export const useDMStore = create<DMState>((set, get) => ({
               lastMessageAt: message.createdAt,
               lastMessagePreview: message.content.substring(0, 100),
             }
-          : c
+          : c,
       );
 
       return { messages, conversations };
@@ -575,7 +651,7 @@ export const useDMStore = create<DMState>((set, get) => ({
       if (idx !== -1 && existingMessage) {
         conversationMessages[idx] = {
           ...existingMessage,
-          content: '[deleted]',
+          content: "[deleted]",
           deletedAt: new Date(),
         };
         messages.set(conversationId, conversationMessages);
@@ -597,7 +673,7 @@ export const useDMStore = create<DMState>((set, get) => ({
 
   handleDMReactionAdded: (data) => {
     const { messageId, conversationId, emoji, userId } = data;
-    const currentUserId = JSON.parse(localStorage.getItem('user') || '{}').id;
+    const currentUserId = getCurrentUser() || {}.id;
 
     set((state) => {
       const messages = new Map(state.messages);
@@ -629,7 +705,10 @@ export const useDMStore = create<DMState>((set, get) => ({
         });
       }
 
-      conversationMessages[idx] = { ...message, reactions } as DMMessageOptimistic;
+      conversationMessages[idx] = {
+        ...message,
+        reactions,
+      } as DMMessageOptimistic;
       messages.set(conversationId, conversationMessages);
 
       return { messages };
@@ -638,7 +717,7 @@ export const useDMStore = create<DMState>((set, get) => ({
 
   handleDMReactionRemoved: (data) => {
     const { messageId, conversationId, emoji, userId } = data;
-    const currentUserId = JSON.parse(localStorage.getItem('user') || '{}').id;
+    const currentUserId = getCurrentUser() || {}.id;
 
     set((state) => {
       const messages = new Map(state.messages);
@@ -665,7 +744,10 @@ export const useDMStore = create<DMState>((set, get) => ({
         }
       }
 
-      conversationMessages[idx] = { ...message, reactions } as DMMessageOptimistic;
+      conversationMessages[idx] = {
+        ...message,
+        reactions,
+      } as DMMessageOptimistic;
       messages.set(conversationId, conversationMessages);
 
       return { messages };
@@ -692,7 +774,10 @@ export const useDMStore = create<DMState>((set, get) => ({
   },
 
   getTotalUnreadCount: () => {
-    return get().conversations.reduce((total, c) => total + (c.unreadCount || 0), 0);
+    return get().conversations.reduce(
+      (total, c) => total + (c.unreadCount || 0),
+      0,
+    );
   },
 }));
 
@@ -711,36 +796,63 @@ export function setupDMHandlers(): () => void {
 
   // Wrap handlers for type safety
   const onDMMessageNew = (data: unknown) =>
-    handleDMMessageNew(data as { message: DMMessageWithAuthor; conversationId: string; nonce?: string });
+    handleDMMessageNew(
+      data as {
+        message: DMMessageWithAuthor;
+        conversationId: string;
+        nonce?: string;
+      },
+    );
   const onDMMessageUpdated = (data: unknown) =>
-    handleDMMessageUpdated(data as { message: DMMessageWithAuthor; conversationId: string });
+    handleDMMessageUpdated(
+      data as { message: DMMessageWithAuthor; conversationId: string },
+    );
   const onDMMessageDeleted = (data: unknown) =>
-    handleDMMessageDeleted(data as { messageId: string; conversationId: string });
+    handleDMMessageDeleted(
+      data as { messageId: string; conversationId: string },
+    );
   const onDMTypingUpdate = (data: unknown) =>
-    handleDMTypingUpdate(data as { conversationId: string; users: DMTypingUser[] });
+    handleDMTypingUpdate(
+      data as { conversationId: string; users: DMTypingUser[] },
+    );
   const onDMReactionAdded = (data: unknown) =>
-    handleDMReactionAdded(data as { messageId: string; conversationId: string; emoji: string; userId: string; username: string });
+    handleDMReactionAdded(
+      data as {
+        messageId: string;
+        conversationId: string;
+        emoji: string;
+        userId: string;
+        username: string;
+      },
+    );
   const onDMReactionRemoved = (data: unknown) =>
-    handleDMReactionRemoved(data as { messageId: string; conversationId: string; emoji: string; userId: string });
+    handleDMReactionRemoved(
+      data as {
+        messageId: string;
+        conversationId: string;
+        emoji: string;
+        userId: string;
+      },
+    );
   const onDMConversationNew = (data: unknown) =>
     handleDMConversationNew(data as { conversation: DMConversationPreview });
 
-  addHandler('dm:message:new', onDMMessageNew);
-  addHandler('dm:message:updated', onDMMessageUpdated);
-  addHandler('dm:message:deleted', onDMMessageDeleted);
-  addHandler('dm:typing:update', onDMTypingUpdate);
-  addHandler('dm:reaction:added', onDMReactionAdded);
-  addHandler('dm:reaction:removed', onDMReactionRemoved);
-  addHandler('dm:conversation:new', onDMConversationNew);
+  addHandler("dm:message:new", onDMMessageNew);
+  addHandler("dm:message:updated", onDMMessageUpdated);
+  addHandler("dm:message:deleted", onDMMessageDeleted);
+  addHandler("dm:typing:update", onDMTypingUpdate);
+  addHandler("dm:reaction:added", onDMReactionAdded);
+  addHandler("dm:reaction:removed", onDMReactionRemoved);
+  addHandler("dm:conversation:new", onDMConversationNew);
 
   // Return cleanup function
   return () => {
-    removeHandler('dm:message:new', onDMMessageNew);
-    removeHandler('dm:message:updated', onDMMessageUpdated);
-    removeHandler('dm:message:deleted', onDMMessageDeleted);
-    removeHandler('dm:typing:update', onDMTypingUpdate);
-    removeHandler('dm:reaction:added', onDMReactionAdded);
-    removeHandler('dm:reaction:removed', onDMReactionRemoved);
-    removeHandler('dm:conversation:new', onDMConversationNew);
+    removeHandler("dm:message:new", onDMMessageNew);
+    removeHandler("dm:message:updated", onDMMessageUpdated);
+    removeHandler("dm:message:deleted", onDMMessageDeleted);
+    removeHandler("dm:typing:update", onDMTypingUpdate);
+    removeHandler("dm:reaction:added", onDMReactionAdded);
+    removeHandler("dm:reaction:removed", onDMReactionRemoved);
+    removeHandler("dm:conversation:new", onDMConversationNew);
   };
 }

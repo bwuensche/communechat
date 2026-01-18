@@ -1,6 +1,6 @@
 // WebSocket connection store (F004c)
 
-import { create } from 'zustand';
+import { create } from "zustand";
 
 // Event handler type
 type EventHandler = (data: unknown) => void;
@@ -13,7 +13,7 @@ interface WebSocketState {
   error: string | null;
 
   // Actions
-  connect: (token: string) => void;
+  connect: () => void;
   disconnect: () => void;
   send: (event: unknown) => void;
 
@@ -37,7 +37,7 @@ export const useWebSocketStore = create<WebSocketState>((set, get) => ({
   connecting: false,
   error: null,
 
-  connect: (token: string) => {
+  connect: () => {
     const { socket, connecting } = get();
 
     // Don't connect if already connected or connecting
@@ -47,18 +47,25 @@ export const useWebSocketStore = create<WebSocketState>((set, get) => ({
 
     set({ connecting: true, error: null });
 
-    // Build WebSocket URL
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    // Build WebSocket URL - auth via httpOnly cookies (sent automatically by browser)
+    // Token removed from URL for security - URLs are logged in browser history,
+    // server logs, proxy logs, and referer headers
+    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
     const host = window.location.host;
-    const wsUrl = `${protocol}//${host}/ws?token=${encodeURIComponent(token)}`;
+    const wsUrl = `${protocol}//${host}/ws`;
 
     try {
       const newSocket = new WebSocket(wsUrl);
 
       newSocket.onopen = () => {
-        console.log('WebSocket connected');
+        console.log("WebSocket connected");
         reconnectAttempts = 0;
-        set({ socket: newSocket, connected: true, connecting: false, error: null });
+        set({
+          socket: newSocket,
+          connected: true,
+          connecting: false,
+          error: null,
+        });
       };
 
       newSocket.onmessage = (event) => {
@@ -79,38 +86,42 @@ export const useWebSocketStore = create<WebSocketState>((set, get) => ({
           }
 
           // Also call wildcard handlers
-          const wildcardHandlers = handlers.get('*');
+          const wildcardHandlers = handlers.get("*");
           if (wildcardHandlers) {
             wildcardHandlers.forEach((handler) => {
               try {
                 handler(data);
               } catch (err) {
-                console.error('Error in wildcard WebSocket handler:', err);
+                console.error("Error in wildcard WebSocket handler:", err);
               }
             });
           }
         } catch (err) {
-          console.error('Error parsing WebSocket message:', err);
+          console.error("Error parsing WebSocket message:", err);
         }
       };
 
       newSocket.onerror = (event) => {
-        console.error('WebSocket error:', event);
-        set({ error: 'WebSocket connection error' });
+        console.error("WebSocket error:", event);
+        set({ error: "WebSocket connection error" });
       };
 
       newSocket.onclose = (event) => {
-        console.log('WebSocket closed:', event.code, event.reason);
+        console.log("WebSocket closed:", event.code, event.reason);
         set({ socket: null, connected: false, connecting: false });
 
         // Attempt reconnection if not a normal close
+        // Auth handled via cookies, no token needed
         if (event.code !== 1000 && event.code !== 4001) {
-          attemptReconnect(token);
+          attemptReconnect();
         }
       };
     } catch (err) {
-      console.error('Failed to create WebSocket:', err);
-      set({ connecting: false, error: 'Failed to create WebSocket connection' });
+      console.error("Failed to create WebSocket:", err);
+      set({
+        connecting: false,
+        error: "Failed to create WebSocket connection",
+      });
     }
   },
 
@@ -125,7 +136,7 @@ export const useWebSocketStore = create<WebSocketState>((set, get) => ({
     reconnectAttempts = 0;
 
     if (socket) {
-      socket.close(1000, 'User initiated disconnect');
+      socket.close(1000, "User initiated disconnect");
       set({ socket: null, connected: false, connecting: false });
     }
   },
@@ -137,10 +148,10 @@ export const useWebSocketStore = create<WebSocketState>((set, get) => ({
       try {
         socket.send(JSON.stringify(event));
       } catch (err) {
-        console.error('Error sending WebSocket message:', err);
+        console.error("Error sending WebSocket message:", err);
       }
     } else {
-      console.warn('WebSocket not connected, cannot send message');
+      console.warn("WebSocket not connected, cannot send message");
     }
   },
 
@@ -157,24 +168,24 @@ export const useWebSocketStore = create<WebSocketState>((set, get) => ({
 }));
 
 // Attempt to reconnect with exponential backoff
-function attemptReconnect(token: string) {
+function attemptReconnect() {
   if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
-    console.log('Max reconnection attempts reached');
-    useWebSocketStore.setState({ error: 'Connection lost. Please refresh the page.' });
+    console.log("Max reconnection attempts reached");
+    useWebSocketStore.setState({
+      error: "Connection lost. Please refresh the page.",
+    });
     return;
   }
 
   const delay = RECONNECT_BASE_DELAY * Math.pow(2, reconnectAttempts);
   reconnectAttempts++;
 
-  console.log(`Reconnecting in ${delay}ms (attempt ${reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS})`);
+  console.log(
+    `Reconnecting in ${delay}ms (attempt ${reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS})`,
+  );
 
   reconnectTimeoutId = setTimeout(() => {
-    useWebSocketStore.getState().connect(token);
+    // Auth handled via httpOnly cookies - browser sends them automatically
+    useWebSocketStore.getState().connect();
   }, delay);
-}
-
-// Helper to get auth token from localStorage (matches auth store pattern)
-export function getAuthToken(): string | null {
-  return localStorage.getItem('accessToken');
 }

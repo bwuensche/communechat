@@ -1,14 +1,15 @@
 // F031: Feedback Store
 // State management for bug report and feature request modal
 
-import { create } from 'zustand';
+import { create } from "zustand";
 import type {
   FeedbackType,
   BugSeverity,
   FeedbackSystemInfo,
   FeedbackReport,
   FeedbackReportListItem,
-} from '@commune/types/feedback';
+} from "@commune/types/feedback";
+import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
 
 interface FeedbackState {
   // Modal state
@@ -50,18 +51,7 @@ interface FeatureRequestData {
   prioritySuggestion?: BugSeverity;
 }
 
-const API_BASE = '/api/v1/feedback';
-
-// Helper function to get auth headers
-function getAuthHeaders(): HeadersInit {
-  const token = localStorage.getItem('accessToken');
-  return token
-    ? {
-        'X-Auth-Token': token,
-        'Content-Type': 'application/json',
-      }
-    : { 'Content-Type': 'application/json' };
-}
+const API_BASE = "/api/v1/feedback";
 
 // Capture system info automatically
 function captureSystemInfo(): FeedbackSystemInfo {
@@ -92,7 +82,7 @@ export const useFeedbackStore = create<FeedbackState>((set, get) => ({
   openModal: (type) => {
     set({
       isModalOpen: true,
-      modalType: type ?? 'bug',
+      modalType: type ?? "bug",
       submitError: null,
       submitSuccess: false,
     });
@@ -119,11 +109,16 @@ export const useFeedbackStore = create<FeedbackState>((set, get) => ({
     set({ submitting: true, submitError: null, submitSuccess: false });
     try {
       const systemInfo = captureSystemInfo();
+      const csrfToken = getCsrfToken();
       const res = await fetch(API_BASE, {
-        method: 'POST',
-        headers: getAuthHeaders(),
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
+        },
+        credentials: "include",
         body: JSON.stringify({
-          type: 'bug',
+          type: "bug",
           title: data.title,
           description: data.description,
           severity: data.severity,
@@ -136,14 +131,15 @@ export const useFeedbackStore = create<FeedbackState>((set, get) => ({
 
       if (!res.ok) {
         const error = await res.json();
-        throw new Error(error.message || 'Failed to submit bug report');
+        throw new Error(error.message || "Failed to submit bug report");
       }
 
       set({ submitting: false, submitSuccess: true });
     } catch (error) {
       set({
         submitting: false,
-        submitError: error instanceof Error ? error.message : 'Failed to submit',
+        submitError:
+          error instanceof Error ? error.message : "Failed to submit",
       });
       throw error;
     }
@@ -153,11 +149,16 @@ export const useFeedbackStore = create<FeedbackState>((set, get) => ({
     set({ submitting: true, submitError: null, submitSuccess: false });
     try {
       const systemInfo = captureSystemInfo();
+      const csrfToken = getCsrfToken();
       const res = await fetch(API_BASE, {
-        method: 'POST',
-        headers: getAuthHeaders(),
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
+        },
+        credentials: "include",
         body: JSON.stringify({
-          type: 'feature',
+          type: "feature",
           title: data.title,
           description: data.description,
           useCase: data.useCase,
@@ -168,14 +169,15 @@ export const useFeedbackStore = create<FeedbackState>((set, get) => ({
 
       if (!res.ok) {
         const error = await res.json();
-        throw new Error(error.message || 'Failed to submit feature request');
+        throw new Error(error.message || "Failed to submit feature request");
       }
 
       set({ submitting: false, submitSuccess: true });
     } catch (error) {
       set({
         submitting: false,
-        submitError: error instanceof Error ? error.message : 'Failed to submit',
+        submitError:
+          error instanceof Error ? error.message : "Failed to submit",
       });
       throw error;
     }
@@ -189,11 +191,12 @@ export const useFeedbackStore = create<FeedbackState>((set, get) => ({
         offset: String(offset),
       });
       const res = await fetch(`${API_BASE}/mine?${params}`, {
-        headers: getAuthHeaders(),
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
       });
 
       if (!res.ok) {
-        throw new Error('Failed to fetch reports');
+        throw new Error("Failed to fetch reports");
       }
 
       const data = await res.json();
@@ -204,7 +207,8 @@ export const useFeedbackStore = create<FeedbackState>((set, get) => ({
       });
     } catch (error) {
       set({
-        myReportsError: error instanceof Error ? error.message : 'Failed to fetch',
+        myReportsError:
+          error instanceof Error ? error.message : "Failed to fetch",
         myReportsLoading: false,
       });
     }

@@ -12,24 +12,64 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-18: Security Prevention Infrastructure
+
+**What changed**: Implemented automated security tooling to prevent vulnerabilities before they're committed.
+
+**New Security Tools**:
+
+- **ESLint Security Plugin**: 12 rules detecting dangerous patterns (unsafe regex, eval, command injection, timing attacks, etc.)
+- **Husky Pre-commit Hooks**: Automatically runs lint + prettier on staged files before commit
+- **lint-staged**: Runs security checks only on changed files for fast feedback
+- **pnpm audit Scripts**: `pnpm audit` and `pnpm security` for dependency vulnerability scanning
+
+**Vulnerability Fixes**:
+
+- Fixed Hono JWT algorithm confusion (HIGH) - updated to >=4.11.4
+- Fixed tar path traversal (HIGH) - added pnpm override to >=7.5.3
+- Fixed 5 unsafe regex patterns with proper escaping or bounded quantifiers
+
+**Files Modified**:
+
+- `eslint.config.mjs` - Added security plugin configuration
+- `package.json` - Added dependencies (eslint-plugin-security, husky, lint-staged, prettier), audit scripts, pnpm overrides
+- `.husky/pre-commit` - Pre-commit hook script
+- Various files - Added eslint-disable comments for safe regex patterns (IP validation, CSS tokens, dice notation)
+
+**New Scripts**:
+
+- `pnpm audit` - Check for dependency vulnerabilities
+- `pnpm audit:fix` - Auto-fix vulnerabilities where possible
+- `pnpm security` - Run both audit and lint
+
+**Impact**: Pre-commit hooks now block commits that fail security checks. eslint-plugin-security catches 80-95% of common vulnerabilities automatically. All HIGH severity dependency vulnerabilities resolved.
+
+**Developer Experience**: Pre-commit hooks run automatically - commits only succeed if code passes lint and prettier. Run `pnpm security` manually to check for vulnerabilities.
+
+---
+
 ### 2026-01-18: F014 Live Streaming Security & Bug Fixes
 
 **What changed**: Fixed critical bug and added security hardening to live streaming feature.
 
 **Critical Fix**:
+
 - WebSocket stream handlers were never registered in App.tsx, making the feature non-functional for real-time updates
 
 **Security Fixes**:
+
 - Added XSS sanitization for stream chat messages (HTML entity encoding)
 - Added rate limiting for WebSocket stream operations (start: 5/min, join: 10/min, chat: 30/min)
 - Added input validation for title (max 200 chars) and chat content (max 2000 chars)
 - Fixed viewer count race condition using atomic Lua script
 
 **Bug Fixes**:
+
 - Stream duration timer now updates every second (was frozen at render time)
 - Fixed race condition where `stream:ended` event was published even when media service call failed
 
 **Files Modified**:
+
 - `apps/web/src/App.tsx` - Register stream WebSocket handlers
 - `apps/web/src/components/StreamViewer/StreamViewer.tsx` - Fix duration timer
 - `apps/gateway/src/services/stream-service.ts` - XSS sanitization, event publish fix
@@ -48,10 +88,12 @@ Recent changes for returning agents. **Read this before starting work.**
 **What changed**: Added 1440p (2560×1440) resolution options for screen sharing and live streaming features.
 
 **New Resolution Options**:
+
 - `1440p30` - 1440p at 30fps (higher resolution, lower bandwidth than 1440p60)
 - `1440p60` - 1440p at 60fps (best quality)
 
 **Files Modified**:
+
 - `packages/types/src/settings/index.ts` - Added 1440p options to ScreenShareQuality type and labels
 - `packages/types/src/entities/index.ts` - Added 1440p options to StreamQuality type
 - `apps/web/src/stores/voice.ts` - Updated local ScreenShareQuality type
@@ -73,12 +115,14 @@ Recent changes for returning agents. **Read this before starting work.**
 **Problem**: During token refresh, the frontend calls `/api/v1/users/@me` to fetch updated user data including the `isGlobalAdmin` flag. This endpoint didn't exist, causing 404 errors and preventing admin status updates until re-login.
 
 **Solution**:
+
 - Added `GET /api/v1/users/@me` endpoint to user-routes.ts
 - Returns current authenticated user's full data including `isGlobalAdmin` flag
 - Fetches fresh admin status from database (not from JWT claims) to catch real-time admin role changes
 - Returns complete User object for frontend flexibility (includes suspension status, email verification, etc.)
 
 **Files Modified**:
+
 - `apps/gateway/src/routes/user-routes.ts` - Added new endpoint handler
 
 **Impact**: Token refresh now completes successfully and admin status changes are reflected immediately when users are promoted/demoted without requiring re-login.
@@ -92,6 +136,7 @@ Recent changes for returning agents. **Read this before starting work.**
 **Bug Fix**: Admin force password reset was returning 500 error with "Malformed JSON in request body". The frontend was sending a POST request with no body, but the backend expected valid JSON. Fixed by adding `body: JSON.stringify({})` to the fetch call.
 
 **New Feature - User Password Change**:
+
 - New "Account" tab in User Settings modal (appears first)
 - Password change form with current/new/confirm password fields
 - Client-side validation (min 8 chars, passwords match)
@@ -100,6 +145,7 @@ Recent changes for returning agents. **Read this before starting work.**
 - Rate limited to 5 attempts per hour
 
 **Files Modified**:
+
 - `apps/gateway/src/services/auth-service.ts` - Added `changePassword()` function
 - `apps/gateway/src/routes/user-routes.ts` - Added password change endpoint
 - `apps/gateway/src/lib/redis.ts` - Added passwordChange rate limit config
@@ -119,11 +165,13 @@ Recent changes for returning agents. **Read this before starting work.**
 **Problem**: In staging, Traefik's basic-auth middleware validates the `Authorization` header and then strips it (`removeHeader: true`). This meant the gateway never received the JWT token, causing 401 errors and repeated basic-auth popups on the admin page.
 
 **Solution**:
+
 - Frontend sends JWT in `X-Auth-Token` header (passes through Traefik untouched)
 - Gateway checks `X-Auth-Token` first, falls back to `Authorization` for backwards compatibility
 - Browser still sends `Authorization: Basic` for Traefik basic-auth (cached after first prompt)
 
 **Files Modified**:
+
 - `apps/gateway/src/middleware/auth-middleware.ts` - Check X-Auth-Token first
 - `apps/gateway/src/middleware/global-admin-middleware.ts` - Same pattern
 - `apps/gateway/src/index.ts` - Add X-Auth-Token to CORS allowHeaders
@@ -138,28 +186,34 @@ Recent changes for returning agents. **Read this before starting work.**
 **What changed**: Comprehensive quality review of Settlers of Mars identified and fixed critical bugs, security issues, and added test coverage.
 
 **Critical Bug Fixes**:
+
 1. **Longest Road Calculation** - Fixed algorithm that was incorrectly counting all tubes instead of tracing connected paths. Implemented proper DFS path-tracing that respects opponent settlements blocking roads.
 2. **Tech Deck Memory Leak** - Fixed memory leak where tech decks were never cleaned up when games ended. Created `tech-deck-storage.ts` module with proper cleanup on game removal.
 
 **Security & Validation**:
+
 - Added Zod schema validation for all API endpoints (prevents invalid coordinates, negative resources, etc.)
 - Added trade propose turn check (can only propose trades during your turn in correct phase)
 - Input validation for hex coordinates, vertex coords, edge coords, and resource quantities
 
 **New Features**:
+
 - **Player Reconnection** - Disconnected players can rejoin within 5 minutes with full state preserved
 - **Game Expiry** - Abandoned games automatically cleaned up after 30 minutes of inactivity
 - **Event Emitter Abstraction** - Decoupled game logic from pub/sub for better testability
 
 **Test Coverage**:
+
 - Added 63 unit tests across 3 test files (game-engine, hex-math, trade-manager)
 - Created test utilities with factories for players, boards, hexes, and trades
 
 **Code Quality**:
+
 - Extracted `findPlayer` and `getPlayer` helpers to reduce code duplication
 - Separated pub/sub concerns from game logic via event emitter pattern
 
 **Files Created**:
+
 - `services/settlers/src/engine/helpers.ts` - Player lookup utilities
 - `services/settlers/src/engine/tech-deck-storage.ts` - Tech deck memory management
 - `services/settlers/src/lib/event-emitter.ts` - Pub/sub abstraction
@@ -168,6 +222,7 @@ Recent changes for returning agents. **Read this before starting work.**
 - `services/settlers/src/engine/*.test.ts` - Unit tests
 
 **Files Modified**:
+
 - `services/settlers/src/engine/game-engine.ts` - DFS longest road, event emitter integration
 - `services/settlers/src/sessions/session-manager.ts` - Reconnection, game expiry, cleanup
 - `services/settlers/src/routes/internal-routes.ts` - Validation, reconnection endpoints
@@ -179,6 +234,7 @@ Recent changes for returning agents. **Read this before starting work.**
 **What changed**: Added a turn-based multiplayer strategy game inspired by Settlers of Catan, themed for Mars colonization. Supports 3-6 players.
 
 **Game Features**:
+
 - Mars-themed resources: Water, Energy, Minerals, Oxygen, Carbon
 - Hexagonal board with Ice Caps, Solar Fields, Mineral Deposits, Oxygen Farms, Methane Vents
 - Build outposts (settlements), domes (cities), and tubes (roads)
@@ -188,6 +244,7 @@ Recent changes for returning agents. **Read this before starting work.**
 - Player-to-player and bank trading
 
 **Technical Details**:
+
 - New dedicated Hono service on port 3006 (`services/settlers/`)
 - Turn-based state machine for game phases
 - Axial hex coordinate system for board math
@@ -197,6 +254,7 @@ Recent changes for returning agents. **Read this before starting work.**
 - `/settlers` plugin command to start games
 
 **Files Created**:
+
 - `packages/types/src/settlers/index.ts` - All game types
 - `services/settlers/` - Complete backend service (15+ files)
 - `apps/web/src/stores/settlers.ts` - Zustand store
@@ -206,6 +264,7 @@ Recent changes for returning agents. **Read this before starting work.**
 - `docs/features/f033-settlers-of-mars.md` - Feature documentation
 
 **Files Modified**:
+
 - `apps/gateway/src/ws/websocket-handler.ts` - Added settlers event routing
 - `docker-compose.yml` - Added settlers service entry
 - `BACKLOG.md` - Added F033, incremented next ID to F034
@@ -228,6 +287,7 @@ Recent changes for returning agents. **Read this before starting work.**
 | `/countdown` | Start a countdown timer (max 1 hour) |
 
 **Technical Details**:
+
 - All commands execute client-side for instant feedback
 - `/hug` integrates with F028 Visual Effects to trigger hearts animation
 - `/roll` supports full dice notation: XdY+Z (e.g., 2d20+5, 3d6-2)
@@ -237,11 +297,13 @@ Recent changes for returning agents. **Read this before starting work.**
 **UI Fix**: Improved selected command visibility in autocomplete dropdown - text now uses inverse colors (white) on teal background for proper contrast.
 
 **Files Created**:
+
 - `apps/web/src/lib/slash-commands.ts` - Command utility functions
 - `apps/web/src/lib/slash-commands.test.ts` - Unit tests
 - `docs/features/f032-slash-commands.md` - Feature documentation
 
 **Files Modified**:
+
 - `apps/web/src/components/MessageComposer/MessageComposer.tsx` - Added commands and execution logic
 - `apps/web/src/components/CommandAutocomplete/CommandAutocomplete.module.css` - Fixed selected state contrast
 - `BACKLOG.md` - Added F032, incremented next ID to F033
@@ -253,6 +315,7 @@ Recent changes for returning agents. **Read this before starting work.**
 **What changed**: Fixed multiple runtime errors in the admin dashboard that prevented admins from accessing Users, Activity, and Reports sections.
 
 **Bug Fixes**:
+
 1. **Dashboard stats error** - Fixed `Cannot read properties of undefined (reading 'toLocaleString')` by adding missing stats fields (`totalServers`, `totalChannels`, `totalMessages`, `newServersToday`) to `getPlatformStats()` function
 2. **Activity/Users infinite loop** - Fixed `Maximum update depth exceeded` error by memoizing keyboard shortcuts arrays with `useMemo()` (see LEARNINGS.md L010)
 3. **Reports 403 errors** - Fixed admin feedback endpoints returning 403 Forbidden:
@@ -262,6 +325,7 @@ Recent changes for returning agents. **Read this before starting work.**
 4. **Users page crash** - Fixed `Cannot read properties of undefined (reading 'id')` by restructuring API response to match `UserWithActivity` TypeScript interface (see LEARNINGS.md L011)
 
 **Technical Details**:
+
 - `admin-service.ts:getPlatformStats()` - Added server/channel/message count queries
 - `Activity.tsx`, `Users.tsx` - Wrapped shortcuts in `useMemo()` to prevent re-render loops
 - `feedback-service.ts` - Replaced 4 SQL template literals with Drizzle operators
@@ -269,6 +333,7 @@ Recent changes for returning agents. **Read this before starting work.**
 - Added batch queries for `isGlobalAdmin` and `lastLoginAt` to avoid N+1 queries
 
 **Files Modified**:
+
 - [apps/gateway/src/services/admin-service.ts](apps/gateway/src/services/admin-service.ts) - Added missing stats fields
 - [apps/web/src/pages/Admin/Activity.tsx](apps/web/src/pages/Admin/Activity.tsx) - Memoized shortcuts
 - [apps/web/src/pages/Admin/Users.tsx](apps/web/src/pages/Admin/Users.tsx) - Memoized shortcuts
@@ -288,12 +353,14 @@ Recent changes for returning agents. **Read this before starting work.**
 **What changed**: Fixed critical accessibility issues preventing global admins from accessing the admin dashboard, plus resolved an infinite loop bug in keyboard shortcuts hook.
 
 **Bug Fixes**:
+
 - Added visible "Admin" button in sidebar for global admins (shield icon, teal accent)
 - Fixed token refresh to preserve admin status across refresh cycles
 - Frontend now refreshes user data during token rotation to detect admin status changes
 - Fixed infinite loop in keyboard shortcuts hook causing AdminDashboard to crash
 
 **Technical Details**:
+
 - Admin button appears between "Create Server" and "Settings" buttons
 - Backend `refreshTokens()` now includes `isGlobalAdmin` flag in new JWT tokens
 - Frontend auth store fetches `/api/v1/users/@me` after token refresh to sync admin status
@@ -301,6 +368,7 @@ Recent changes for returning agents. **Read this before starting work.**
 - Keyboard shortcuts hook now uses `getState()` pattern to avoid dependency array issues
 
 **Files Modified**:
+
 - [apps/web/src/components/ServerList/ServerList.tsx](apps/web/src/components/ServerList/ServerList.tsx:15-105) - Added admin button with conditional rendering
 - [apps/web/src/components/ServerList/ServerList.module.css](apps/web/src/components/ServerList/ServerList.module.css:193-213) - Added admin button styles
 - [apps/gateway/src/services/auth-service.ts](apps/gateway/src/services/auth-service.ts:336-365) - Include admin flag in token refresh
@@ -309,6 +377,7 @@ Recent changes for returning agents. **Read this before starting work.**
 - [apps/web/src/pages/Admin/Dashboard.tsx](apps/web/src/pages/Admin/Dashboard.tsx:33-63) - Memoize shortcuts array
 
 **Tests Added** (20 new tests):
+
 - [apps/gateway/src/services/auth-service.test.ts](apps/gateway/src/services/auth-service.test.ts) - Token refresh with admin flag (5 tests)
 - [apps/web/src/stores/auth.test.ts](apps/web/src/stores/auth.test.ts) - User refresh on token refresh (7 tests)
 - [apps/web/src/hooks/useKeyboardShortcuts.test.ts](apps/web/src/hooks/useKeyboardShortcuts.test.ts) - Regression tests for infinite loop fix (8 tests)
@@ -322,6 +391,7 @@ Recent changes for returning agents. **Read this before starting work.**
 **What changed**: Added a comprehensive user feedback system allowing users to submit bug reports or feature requests from anywhere in the app. Global admins can manage submissions through a new Admin > Reports dashboard.
 
 **User Features**:
+
 - Floating trigger button (bottom-right corner) opens feedback modal
 - Toggle between Bug Report and Feature Request types
 - Bug reports: title, description, severity (critical/high/medium/low), steps to reproduce, expected/actual behavior
@@ -330,6 +400,7 @@ Recent changes for returning agents. **Read this before starting work.**
 - File attachments supported
 
 **Admin Features**:
+
 - New "Reports" section in Admin dashboard
 - Summary statistics: open bugs, pending features, resolved this week
 - Filterable table with type, status, severity filters and search
@@ -339,6 +410,7 @@ Recent changes for returning agents. **Read this before starting work.**
 - Delete with confirmation
 
 **Files Created**:
+
 - `packages/db/migrations/0011_add_feedback_reports.sql` - Database migration
 - `packages/types/src/feedback/index.ts` - TypeScript types and interfaces
 - `apps/gateway/src/services/feedback-service.ts` - CRUD service with Result pattern
@@ -352,6 +424,7 @@ Recent changes for returning agents. **Read this before starting work.**
 - `docs/features/f031-bug-report-feature-request.md` - Feature documentation
 
 **Files Modified**:
+
 - `packages/db/src/schema.ts` - Added Drizzle schema definitions
 - `packages/types/src/index.ts` - Export feedback types
 - `apps/gateway/src/index.ts` - Mount feedback routes
@@ -367,12 +440,14 @@ Recent changes for returning agents. **Read this before starting work.**
 **What changed**: Improved the slash command autocomplete with fuzzy search, recent commands history, and a command preview panel.
 
 **New Features**:
+
 - **Fuzzy matching**: Type partial commands with typos (e.g., "bmbr" matches "bomberman")
 - **Recent commands**: Shows up to 3 most recently used commands per server at the top
 - **Preview panel**: Displays command description and options before you select (hidden on mobile)
 - **Match highlighting**: Matched characters are highlighted in search results
 
 **Files Created**:
+
 - `apps/web/src/lib/command-search.ts` - Custom fuzzy search algorithm (no external dependencies)
 - `apps/web/src/lib/command-search.test.ts` - 22 unit tests for fuzzy search
 - `apps/web/src/stores/recentCommands.ts` - Zustand store with localStorage persistence
@@ -380,6 +455,7 @@ Recent changes for returning agents. **Read this before starting work.**
 - `apps/web/src/components/CommandAutocomplete/CommandPreviewPanel.tsx` - Preview panel component
 
 **Files Modified**:
+
 - `apps/web/src/components/CommandAutocomplete/CommandAutocomplete.tsx` - Integrated fuzzy search, recent commands, preview panel
 - `apps/web/src/components/CommandAutocomplete/CommandAutocomplete.module.css` - Added styles for preview panel and sections
 - `apps/web/src/components/MessageComposer/MessageComposer.tsx` - Pass serverId to CommandAutocomplete
@@ -393,6 +469,7 @@ Recent changes for returning agents. **Read this before starting work.**
 **What changed**: Fixed critical bugs preventing `/bomberman` command from being recognized and games from being created.
 
 **Issues Fixed**:
+
 1. **Command not triggering**: `/bomberman` was sent as regular message instead of command
    - Root cause: Commands never fetched (`resetForServer()` never called) → `detectCommandPattern()` early returned
    - Fix: Added `BUILTIN_COMMANDS` array in MessageComposer with bomberman command
@@ -405,6 +482,7 @@ Recent changes for returning agents. **Read this before starting work.**
    - Fix: Added explicit type annotations for `GameCellType[] | undefined` in BombermanCanvas and bomberman store
 
 **Files Modified**:
+
 - `apps/web/src/components/MessageComposer/MessageComposer.tsx` - Added built-in commands array
 - `apps/web/src/App.tsx` - Added serverId prop to MessageComposer
 - `services/bomberman/src/sessions/session-manager.ts` - Fixed runtime constant imports
@@ -421,6 +499,7 @@ Recent changes for returning agents. **Read this before starting work.**
 **What changed**: Added classic Bomberman multiplayer game as a default plugin, accessible via `/bomberman` command in text channels. Supports up to 8 players with real-time gameplay at 60 ticks/second.
 
 **Game Features**:
+
 - Classic Bomberman mechanics: grid-based movement, bombs with cross-pattern explosions
 - 4 preset maps: Classic (15x13), Maze (17x15), Open Arena (13x11), Crossfire (15x15)
 - 3 power-up types: Extra Bombs 💣, Bigger Range 🔥, Speed Boost 👟
@@ -431,6 +510,7 @@ Recent changes for returning agents. **Read this before starting work.**
 - Auto-installed on all servers as default plugin
 
 **Architecture**:
+
 - New Bomberman Service microservice (port 3005) running 60 tick/sec game loop
 - Hybrid architecture: game logic in service to overcome plugin sandbox CPU limits
 - WebSocket integration through Gateway for real-time client communication
@@ -438,6 +518,7 @@ Recent changes for returning agents. **Read this before starting work.**
 - Redis pub/sub for broadcasting state updates (20/sec) to all players
 
 **Files created**:
+
 - `services/bomberman/` - New microservice with game engine (game-loop, physics, bomb-system, powerup-system)
 - `packages/db/migrations/0010_add_game_system.sql` - Database migration for game tables
 - `packages/types/src/game/index.ts` - Game type definitions (498 lines)
@@ -448,6 +529,7 @@ Recent changes for returning agents. **Read this before starting work.**
 - `services/bomberman/Dockerfile` - Docker configuration for bomberman service
 
 **Files modified**:
+
 - `apps/gateway/src/ws/websocket-handler.ts` - Added game event routing
 - `apps/web/src/App.tsx` - Integrated BombermanGame component
 - `apps/web/src/components/MessageComposer/MessageComposer.tsx` - Special handling for /bomberman command
@@ -455,12 +537,14 @@ Recent changes for returning agents. **Read this before starting work.**
 - `packages/db/migrations/meta/_journal.json` - Registered migration
 
 **Database Tables**:
+
 - `game_maps` - Preset and custom map layouts
 - `game_sessions` - Historical game records
 - `game_session_players` - Per-match player statistics
 - `game_player_stats` - Aggregated leaderboard data per server
 
 **Key Technical Decisions**:
+
 - Game Service needed due to plugin sandbox 5-second CPU limit (game loop requires continuous execution)
 - Client-side prediction with input sequence reconciliation for responsive controls
 - 60 tick/sec server loop, 20 updates/sec broadcast rate for bandwidth efficiency
@@ -471,6 +555,7 @@ Recent changes for returning agents. **Read this before starting work.**
 **What changed**: Added screen-wide visual effects feature allowing users to send particle animations (fireworks, hearts, confetti, etc.) visible to everyone in a channel, with synchronized sound effects.
 
 **Visual Effects Feature**:
+
 - 6 effect types: Fireworks, Hearts, Thumbs Up, Confetti, Sparkles, Spaghetti Monster
 - Canvas-based particle system with unique physics per effect type
 - Effects broadcast to all channel members via WebSocket
@@ -481,9 +566,11 @@ Recent changes for returning agents. **Read this before starting work.**
 - Attribution toast shows who triggered each effect
 
 **New Permission**:
+
 - `USE_VISUAL_EFFECTS` (1n << 21n) - Can send visual effects (default for members)
 
 **Files created**:
+
 - `packages/types/src/effects/index.ts` - Effect type definitions
 - `apps/gateway/src/ws/effect-handlers.ts` - WebSocket handler
 - `apps/web/src/stores/visualEffects.ts` - Zustand state management
@@ -494,6 +581,7 @@ Recent changes for returning agents. **Read this before starting work.**
 - `docs/features/f028-visual-effects.md` - Feature documentation
 
 **Files modified**:
+
 - `packages/types/src/entities/index.ts` - Added USE_VISUAL_EFFECTS permission
 - `packages/types/src/events/index.ts` - Added effect event types
 - `apps/gateway/src/ws/websocket-handler.ts` - Registered effect handler
@@ -511,6 +599,7 @@ Recent changes for returning agents. **Read this before starting work.**
 **What changed**: Added Discord-style server soundboard feature and replaced F018 placeholder notification sounds with procedurally generated WAV files.
 
 **Soundboard Feature**:
+
 - Server admins can upload audio clips (max 5MB, 30s duration)
 - Supported formats: MP3, WAV, OGG, AAC, M4A
 - Members with USE_SOUNDBOARD permission can play sounds
@@ -519,15 +608,18 @@ Recent changes for returning agents. **Read this before starting work.**
 - Volume control and play count tracking
 
 **New Permissions**:
+
 - `USE_SOUNDBOARD` (1n << 19n) - Can play sounds (default for members)
 - `MANAGE_SOUNDBOARD` (1n << 20n) - Can upload/delete sounds
 
 **Procedural Sound Generation**:
+
 - Created script to generate 11 notification sounds using sine wave synthesis
 - Replaced 44-byte placeholder MP3s with real WAV audio files
 - Sounds include: message-send, message-receive, mention, dm-receive, voice events, reactions, errors
 
 **Files created**:
+
 - `packages/types/src/soundboard/index.ts` - Sound and favorite types
 - `packages/db/migrations/0009_add_soundboard.sql` - Database migration
 - `apps/gateway/src/lib/audio.ts` - Audio validation utilities
@@ -541,6 +633,7 @@ Recent changes for returning agents. **Read this before starting work.**
 - `apps/gateway/src/services/soundboard-service.test.ts` - Backend service tests
 
 **Files modified**:
+
 - `packages/types/src/entities/index.ts` - Added soundboard permissions
 - `packages/types/src/audio/index.ts` - Changed SOUND_FILES to .wav extensions
 - `packages/db/src/schema.ts` - Added soundboard tables
@@ -577,6 +670,7 @@ Recent changes for returning agents. **Read this before starting work.**
    - Fix: Updated `pinMessage` to also populate `pinnedMessages` cache with full author info
 
 **New Feature - Pinned Message Banner**:
+
 - Shows the most recently pinned message at the top of the chat area
 - Displays pin icon, author avatar, truncated message content, and timestamp
 - "+X more" badge when multiple messages are pinned (clickable to open panel)
@@ -585,12 +679,14 @@ Recent changes for returning agents. **Read this before starting work.**
 - Real-time updates when pins change
 
 **Files created**:
+
 - `apps/web/src/components/PinnedMessageBanner/PinnedMessageBanner.tsx` - Banner component
 - `apps/web/src/components/PinnedMessageBanner/PinnedMessageBanner.module.css` - Styles
 - `apps/web/src/components/PinnedMessageBanner/index.ts` - Export
 - `services/chat/src/services/pin-service.test.ts` - Regression tests
 
 **Files modified**:
+
 - `services/chat/src/services/pin-service.ts` - Fixed `db.execute()` return format
 - `services/chat/src/services/message-service.ts` - Added `pinnedAt`/`pinnedBy` to messages
 - `apps/web/src/stores/messages.ts` - Fixed pin state handling, added banner support
@@ -609,16 +705,19 @@ Recent changes for returning agents. **Read this before starting work.**
 **What changed**: Migrated `apps/web` from CommonJS to ES modules to resolve Vite's CJS Node API deprecation warning.
 
 **Files changed**:
+
 - `apps/web/package.json` - Added `"type": "module"` to enable ESM
 - `apps/web/vite.config.ts` - Updated to use `import.meta.url` instead of `__dirname` for ESM compatibility
 
 **Impact**:
+
 - Removes deprecation warning when running `pnpm dev`
 - Aligns with Vite best practices and ECMAScript standard
 - Future-proofs the web app for Vite 6+ upgrades
 - No action needed for other packages (only affects `apps/web`)
 
 **Verification**:
+
 - All 130 tests pass
 - TypeScript compilation succeeds
 - Dev server starts cleanly without warnings
@@ -666,6 +765,7 @@ Recent changes for returning agents. **Read this before starting work.**
    - Activity: Timeline view with time grouping, expandable events
 
 **Files created**: 32 new files
+
 ```
 apps/web/src/components/
 ├── Skeleton/ (3 files)
@@ -681,18 +781,21 @@ apps/web/src/stores/shortcuts.ts, toast.ts
 ```
 
 **Files modified**:
+
 - `packages/design-system/src/css/tokens.css` - Animation keyframes
 - `apps/web/src/pages/Admin/Dashboard.tsx` - Visualizations integration
 - `apps/web/src/pages/Admin/Users.tsx` - Avatars, hover cards, skeletons
 - `apps/web/src/pages/Admin/Activity.tsx` - Timeline view
 
 **Design System Compliance**:
+
 - 100% CSS custom property usage (colors, spacing, typography)
 - Satoshi (display), General Sans (body), JetBrains Mono (mono) fonts
 - Teal primary accent (`--color-primary-500`)
 - Dark theme with warm neutral grays
 
 **For Developers**:
+
 - Import visualizations from `components/Admin/visualizations`
 - Toast API: `const toast = useToast(); toast.success('Done!')`
 - Keyboard shortcuts: Pass array to `useKeyboardShortcuts({ shortcuts: [...] })`
@@ -759,10 +862,12 @@ apps/web/src/stores/shortcuts.ts, toast.ts
    - Password reset flow: Invalidates sessions, sets flag, checked at login
 
 **Files Created**: 23 new files
+
 - Backend: 1 migration, 2 types files, 3 service/middleware/routes files
 - Frontend: 1 store, 1 layout, 1 CSS, 5 page components
 
 **Files Modified**: 7 existing files
+
 - Extended User/Token types, permission system, auth service, ProtectedRoute, App.tsx
 
 **Documentation**: Complete feature spec with technical architecture, user flows, acceptance criteria, testing strategy
@@ -876,6 +981,7 @@ apps/web/src/stores/shortcuts.ts, toast.ts
 **What changed**: Expanded User Settings modal with comprehensive device selection, voice processing, appearance customization, notifications, and privacy controls.
 
 **New Settings Tabs**:
+
 - **Devices**: Microphone/speaker/camera selection with live audio meter and test buttons
 - **Voice & Video**: Echo cancellation, noise suppression, auto gain control, push-to-talk keybind, screen share quality
 - **Appearance**: Theme (Dark/Light/System), compact mode, reduced motion, message display density, font size
@@ -883,6 +989,7 @@ apps/web/src/stores/shortcuts.ts, toast.ts
 - **Privacy**: Activity status visibility, typing indicators, DM permissions
 
 **Key Features**:
+
 - Live audio level meter for microphone testing
 - Camera preview with device selection for future video calls
 - Push-to-talk keybind capture with keyboard event handling
@@ -891,6 +998,7 @@ apps/web/src/stores/shortcuts.ts, toast.ts
 - Device change auto-detection when hardware is plugged/unplugged
 
 **Technical Implementation**:
+
 ```typescript
 // Settings store with localStorage persistence
 const { settings, setTheme, setAudioInput } = useSettingsStore();
@@ -919,6 +1027,7 @@ const roomOptions = {
 **What changed**: Added warm, playful sound effects for key user interactions with granular customization and automatic DND respect.
 
 **Sound Events Implemented**:
+
 - Message sent/received - Confirmation and notification sounds
 - Mentions (@username) - Distinct alert ping
 - Direct messages - Personal notification tone
@@ -928,6 +1037,7 @@ const roomOptions = {
 - Errors - Soft alert sound
 
 **User Settings**:
+
 - Master enable/disable toggle for all sounds
 - Master volume slider (0-100%)
 - "Respect Do Not Disturb" checkbox - auto-mutes when status is DND
@@ -938,19 +1048,29 @@ const roomOptions = {
 - All preferences persist in localStorage
 
 **Technical Implementation**:
+
 ```typescript
 // Audio types in @commune/types
 export type SoundEvent =
-  | 'message:sent' | 'message:received' | 'mention:received'
-  | 'dm:received' | 'voice:join' | 'voice:leave' | 'voice:connected'
-  | 'reaction:received' | 'thread:reply' | 'upload:complete' | 'error';
+  | "message:sent"
+  | "message:received"
+  | "mention:received"
+  | "dm:received"
+  | "voice:join"
+  | "voice:leave"
+  | "voice:connected"
+  | "reaction:received"
+  | "thread:reply"
+  | "upload:complete"
+  | "error";
 
 // Audio store actions
 const { playSound, previewSound, setMasterVolume } = useAudioStore();
-await playSound('message:sent');
+await playSound("message:sent");
 ```
 
 **WebSocket Integration**:
+
 - `message:new` triggers `message:received` (if channel inactive or window blurred)
 - `message:new` with @mention triggers `mention:received`
 - `dm:message:new` triggers `dm:received`
@@ -958,6 +1078,7 @@ await playSound('message:sent');
 - Rate limiting: max 1 sound per 500ms per category
 
 **Files Created**:
+
 - `packages/types/src/audio/index.ts` - Sound types and preferences
 - `apps/web/src/services/audio.ts` - HTML5 Audio playback service with pooling
 - `apps/web/src/stores/audio.ts` - Zustand store with localStorage persistence
@@ -967,12 +1088,14 @@ await playSound('message:sent');
 - `apps/web/public/sounds/*.mp3` - 11 placeholder sound files (production sounds needed)
 
 **UX Notes**:
+
 - Browser autoplay policy handled automatically (audio unlocked on first user interaction)
 - Sound categories: Messages, Voice, Interactions, System
 - Settings accessible via gear icon at bottom of server list
 - Volume calculation: `effectiveVolume = (masterVolume / 100) * (soundVolume / 100)`
 
 **Testing**:
+
 - Full test coverage including DND behavior, volume calculations, rate limiting
 - Tests use jsdom environment for DOM APIs
 - All tests passing
@@ -984,49 +1107,64 @@ await playSound('message:sent');
 **What changed**: Plugins can now register slash commands and UI panels that integrate with the Commune frontend.
 
 **Slash Commands**:
+
 - Plugins register commands via `Commune.registerCommand({ name, description, options, handler })`
 - Commands appear in autocomplete when users type `/` in the message composer
 - Support for typed options (string, number, boolean, user, channel)
 - Command execution runs handler in plugin sandbox
 
 **UI Panels**:
+
 - Plugins register panels via `Commune.registerPanel({ id, title, icon, position, render })`
 - Three panel positions: `sidebar`, `modal`, `channel-header`
 - Panels render HTML content from plugin sandbox
 - Content sanitized via DOMPurify (no script execution)
 
 **Plugin API Extensions**:
+
 ```typescript
 // Register slash command
 Commune.registerCommand({
-  name: 'remind',
-  description: 'Set a reminder',
+  name: "remind",
+  description: "Set a reminder",
   options: [
-    { name: 'time', type: 'string', required: true, description: 'When to remind' },
-    { name: 'message', type: 'string', required: true, description: 'Reminder text' }
+    {
+      name: "time",
+      type: "string",
+      required: true,
+      description: "When to remind",
+    },
+    {
+      name: "message",
+      type: "string",
+      required: true,
+      description: "Reminder text",
+    },
   ],
   handler: async (args) => {
-    Commune.log.info('Reminder set:', args);
-  }
+    Commune.log.info("Reminder set:", args);
+  },
 });
 
 // Register sidebar panel
 Commune.registerPanel({
-  id: 'tasks',
-  title: 'Tasks',
-  icon: 'check-square',
-  position: 'sidebar',
-  render: () => '<div>Task list HTML...</div>'
+  id: "tasks",
+  title: "Tasks",
+  icon: "check-square",
+  position: "sidebar",
+  render: () => "<div>Task list HTML...</div>",
 });
 ```
 
 **Frontend Components**:
+
 - `CommandAutocomplete` - Shows matching commands when typing `/`
 - `CommandInputForm` - Collects command arguments before execution
 - `PluginSidebarPanel` - Renders sidebar panels with refresh/close controls
 - `PluginModalPanel` - Renders modal dialogs for plugin content
 
 **Files Created**:
+
 - `services/plugins/src/routes/ui-routes.ts` - Backend routes for commands/panels
 - `apps/gateway/src/routes/plugin-ui-routes.ts` - Public API routes
 - `apps/web/src/stores/plugins.ts` - Frontend state management
@@ -1042,6 +1180,7 @@ Commune.registerPanel({
 **What changed**: Corrected `mapEventType()` to properly handle `member:join` and `member:leave` events. Previously used a confusing `member:roles_updated` → `member:join` mapping.
 
 **Fix**: Event router now correctly maps:
+
 - `member:join` → `member:join`
 - `member:leave` → `member:leave`
 
@@ -1061,17 +1200,19 @@ Commune.registerPanel({
 | `joinVoice` | `voice:join`, `voice:leave` |
 
 **Plugin API Extensions**:
+
 ```typescript
 // Register event handler
-Commune.on('message:new', async (event) => {
-  Commune.log.info('New message:', event.message.content);
+Commune.on("message:new", async (event) => {
+  Commune.log.info("New message:", event.message.content);
 });
 
 // Unregister event handler
-Commune.off('message:new', handler);
+Commune.off("message:new", handler);
 ```
 
 **Event Router Architecture**:
+
 - Server-scoped Redis subscriptions (only subscribes to servers with active plugins)
 - Automatic subscription management on plugin enable/disable
 - Event queuing when plugin is busy processing (max 100, 10s TTL)
@@ -1086,11 +1227,13 @@ Commune.off('message:new', handler);
 | POST | `/events/test/:installedPluginId` | Trigger test event (debugging) |
 
 **Files created**:
+
 - `services/plugins/src/services/event-router.ts` - Event router service
 - `services/plugins/src/services/event-router.test.ts` - 27 test cases
 - `services/plugins/src/routes/event-routes.ts` - Internal debugging routes
 
 **Files modified**:
+
 - `services/plugins/src/lib/sandbox/plugin-api-bridge.ts` - Added `Commune.on()` and `Commune.off()` methods
 - `services/plugins/src/lib/sandbox/isolate-manager.ts` - Added event registration callbacks
 - `services/plugins/src/services/sandbox-service.ts` - Integrated event routing lifecycle
@@ -1110,6 +1253,7 @@ Commune.off('message:new', handler);
 **Critical Discovery**: `isolated-vm` depends on V8 engine but Bun uses JavaScriptCore. Solution: QuickJS compiled to WebAssembly - works with any JS runtime.
 
 **Resource Limits**:
+
 - Memory: 128MB per isolate
 - CPU time: 5 seconds per handler execution
 - Code size: 1MB max
@@ -1124,6 +1268,7 @@ Commune.off('message:new', handler);
 | | External network requests |
 
 **PluginAPI Exposed to Sandbox**:
+
 - `Commune.storage.get(key)` - Retrieve stored value
 - `Commune.storage.set(key, value)` - Store value (JSON-serializable)
 - `Commune.storage.delete(key)` - Delete stored value
@@ -1132,6 +1277,7 @@ Commune.off('message:new', handler);
 - `Commune.context.pluginId/serverId/installedPluginId` - Read-only context
 
 **Sandbox Lifecycle**:
+
 - Auto-initialize on plugin install (if enabled)
 - Auto-shutdown on plugin uninstall
 - Enable/disable toggles sandbox on/off
@@ -1150,6 +1296,7 @@ Commune.off('message:new', handler);
 | GET | `/sandbox/all` | List all active sandboxes |
 
 **Files created**:
+
 - `services/plugins/src/lib/sandbox/types.ts` - Type definitions (isolates, configs, errors)
 - `services/plugins/src/lib/sandbox/isolate-manager.ts` - Core sandbox lifecycle (IsolateManager class)
 - `services/plugins/src/lib/sandbox/plugin-api-bridge.ts` - PluginAPI bridge to sandbox
@@ -1160,6 +1307,7 @@ Commune.off('message:new', handler);
 - `services/plugins/src/routes/sandbox-routes.ts` - Internal HTTP routes
 
 **Files modified**:
+
 - `services/plugins/package.json` - Removed `isolated-vm`, added `@sebastianwessel/quickjs` + WASM variant
 - `services/plugins/src/index.ts` - Mount sandbox routes, startup initialization, graceful shutdown
 - `services/plugins/src/services/plugin-service.ts` - Added sandbox lifecycle hooks (init on install, shutdown on uninstall, toggle on enable/disable)
@@ -1189,15 +1337,18 @@ Commune.off('message:new', handler);
 | DELETE | `/api/v1/servers/:serverId/plugins/:pluginId/storage/:key` | Yes | Delete a storage value |
 
 **Permission Model**:
+
 - Read operations: Requires server membership
 - Write operations: Plugin must have `useStorage` permission declared at install time
 
 **Quota Enforcement**:
+
 - 1MB (1,048,576 bytes) per plugin per server
 - Calculated as sum of JSON-serialized values
 - Writes rejected with `QUOTA_EXCEEDED` (HTTP 507) when limit would be exceeded
 
 **Files created**:
+
 - `services/plugins/src/services/storage-service.ts` - Core storage business logic (6 functions)
 - `services/plugins/src/services/storage-service.test.ts` - 14 test cases
 - `services/plugins/src/routes/storage-routes.ts` - Internal HTTP routes
@@ -1205,6 +1356,7 @@ Commune.off('message:new', handler);
 - `apps/gateway/src/routes/plugin-storage-routes.ts` - Public API routes with auth
 
 **Files modified**:
+
 - `services/plugins/src/services/plugin-service.ts` - Added `getInstalledPlugin()` function
 - `services/plugins/src/routes/plugin-routes.ts` - Added route for getting specific installed plugin
 - `apps/gateway/src/lib/plugin-client.ts` - Added `getInstalledPlugin()` client function
@@ -1232,11 +1384,13 @@ Commune.off('message:new', handler);
 | GET | `/api/v1/servers/:serverId/plugins` | Yes | List installed plugins (requires membership) |
 
 **Architecture**:
+
 - Plugin Service (`services/plugins/`) handles business logic with Result<T> pattern
 - Gateway proxies requests via HTTP client, handles authentication
 - Permission checks: ADMINISTRATOR for install/uninstall/update, membership for listing installed
 
 **Files created**:
+
 - `services/plugins/src/lib/permissions.ts` - Permission checking utilities
 - `services/plugins/src/services/plugin-service.ts` - Core business logic (6 functions)
 - `services/plugins/src/services/plugin-service.test.ts` - 20 test cases
@@ -1245,6 +1399,7 @@ Commune.off('message:new', handler);
 - `apps/gateway/src/routes/plugin-routes.ts` - Public API routes with auth
 
 **Files modified**:
+
 - `packages/utils/src/validation.ts` - Added Zod schemas (listPluginsQuerySchema, installPluginSchema, updateInstalledPluginSchema)
 - `services/plugins/src/index.ts` - Mount plugin routes
 - `services/plugins/package.json` - Added drizzle-orm, @commune/permissions dependencies
@@ -1259,17 +1414,20 @@ Commune.off('message:new', handler);
 **What changed**: Database foundation for the Plugin System is now complete. Three new tables enable plugin registration, per-server installation tracking, and isolated key-value storage per plugin.
 
 **Tables created**:
+
 - `plugins` - Marketplace catalog of available plugins (name, description, version, author, permissions, entry_point, category, download_count)
 - `installed_plugins` - Tracks plugins installed per server (plugin_id, server_id, enabled, config, installed_by)
 - `plugin_storage` - Key-value storage isolated per plugin installation (installed_plugin_id, key, value)
 
 **Key features**:
+
 - Unique constraints prevent duplicate plugin installs per server
 - Cascade deletes maintain referential integrity (plugin deletion removes all installations)
 - JSONB columns for flexible permissions array and plugin configuration
 - Indexes optimized for common query patterns (by category, download count, server)
 
 **Files created/modified**:
+
 - `packages/db/src/schema.ts` - Added Drizzle schema definitions for 3 tables + type exports
 - `packages/db/migrations/0007_add_plugins.sql` - SQL migration
 - `packages/types/src/plugins/index.ts` - Updated types to match schema
@@ -1283,6 +1441,7 @@ Commune.off('message:new', handler);
 **What changed**: Server administrators can now view a comprehensive audit log of all administrative actions taken within their server. Tracks role changes, member moderation, channel modifications, and server settings updates.
 
 **Features**:
+
 - Track 27 different action types (role create/update/delete, member kick/ban, channel modifications, etc.)
 - VIEW_AUDIT_LOG permission (bit 18) for granular access control
 - 90-day retention with automatic cleanup
@@ -1292,6 +1451,7 @@ Commune.off('message:new', handler);
 - Before/after change tracking stored as JSONB
 
 **Backend** ✅:
+
 - Database: `audit_logs` table with server_id, actor_id, action_type, target_type, target_id, changes (JSONB), reason, metadata, created_at
 - Indexes for efficient queries: (server_id, created_at DESC), (actor_id), (server_id, action_type)
 - REST API: GET /servers/:serverId/audit-logs, GET /audit-logs/:id
@@ -1300,6 +1460,7 @@ Commune.off('message:new', handler);
 - Redis pub/sub event `audit:log_entry` for real-time sync
 
 **Frontend** ✅:
+
 - Zustand store with entries, filters, pagination
 - AuditLogPanel component with expandable entries
 - Action type labels and icons
@@ -1308,6 +1469,7 @@ Commune.off('message:new', handler);
 - Design system compliance
 
 **Files created**:
+
 - `packages/db/migrations/0006_add_audit_logs.sql`
 - `apps/gateway/src/services/audit-service.ts`
 - `apps/gateway/src/routes/audit-routes.ts`
@@ -1316,6 +1478,7 @@ Commune.off('message:new', handler);
 - `apps/web/src/components/AuditLogPanel/AuditLogPanel.module.css`
 
 **Files modified**:
+
 - `packages/db/src/schema.ts` - Added auditLogs table
 - `packages/types/src/entities/index.ts` - Added VIEW_AUDIT_LOG, AuditActionType, AuditLogEntry types
 - `packages/types/src/events/index.ts` - Added audit:log_entry event
@@ -1331,6 +1494,7 @@ Commune.off('message:new', handler);
 **What changed**: Users with MANAGE_MESSAGES permission can now pin up to 50 messages per channel. Pinned messages appear in a dedicated side panel with visual badges in chat. Includes real-time sync across all clients with elastic animations.
 
 **Features**:
+
 - Pin/unpin button in message action bar (hover overlay)
 - Pin badge on pinned messages with animated appearance
 - Pin icon in channel header showing count of pinned messages
@@ -1340,6 +1504,7 @@ Commune.off('message:new', handler);
 - Kinetic animations: pin icons rotate 45° on hover, elastic panel slide-in
 
 **Backend** ✅:
+
 - Database schema: `pinned_at` and `pinned_by` columns on messages table
 - Pin service with full business logic (pin/unpin/get)
 - REST API endpoints: POST /pins, DELETE /pins, GET /pins/channel/:channelId
@@ -1347,6 +1512,7 @@ Commune.off('message:new', handler);
 - WebSocket integration in Gateway
 
 **Frontend** ✅:
+
 - Messages store with pin state, actions, WebSocket handlers
 - MessageItem component with pin badge and button
 - PinnedMessagesPanel component with loading/empty states
@@ -1355,6 +1521,7 @@ Commune.off('message:new', handler);
 - Design system compliance (no hardcoded values)
 
 **Files created**:
+
 - `packages/db/migrations/0005_add_pinned_messages.sql`
 - `services/chat/src/services/pin-service.ts`
 - `services/chat/src/routes/pin-routes.ts`
@@ -1366,6 +1533,7 @@ Commune.off('message:new', handler);
 - `docs/features/f016-pinned-messages.md`
 
 **Files modified**:
+
 - `packages/db/src/schema.ts` - Added pin columns
 - `services/chat/src/lib/pubsub.ts` - Pin events
 - `services/chat/src/index.ts` - Route registration
@@ -1380,6 +1548,7 @@ Commune.off('message:new', handler);
 - `BACKLOG.md` - Status updated to Done
 
 **Design Implementation**:
+
 - Elastic spring animations (cubic-bezier(0.34, 1.56, 0.64, 1))
 - Rotating pin icons (45° on hover for pin, -45° for unpin)
 - Message hover lift effect (scale 1.01 with left border accent)
@@ -1403,12 +1572,14 @@ Commune.off('message:new', handler);
 6. **Auto-Cleanup** - Stream ends when streamer leaves, viewers removed on leave
 
 **Technical Details**:
+
 - Streams are mutually exclusive with screen share (both use same LiveKit track)
 - Stream state stored in Redis (ephemeral, no database tables)
 - Only one stream allowed per voice channel at a time
 - Requires SPEAK permission to start streaming
 
 **Files created**:
+
 - `services/media/src/stream/mod.rs` - Rust stream state management
 - `apps/gateway/src/services/stream-service.ts` - Business logic
 - `apps/gateway/src/routes/stream-routes.ts` - REST endpoints
@@ -1420,6 +1591,7 @@ Commune.off('message:new', handler);
 - `apps/web/src/components/ViewerList/` - Viewer sidebar
 
 **Files modified**:
+
 - `apps/gateway/src/index.ts`, `pubsub.ts`, `ws-validation.ts`, `websocket-handler.ts`
 - `apps/web/src/components/VoiceControls/` - Added Go Live button
 - `packages/types/src/entities/index.ts`, `events/index.ts` - Stream types
@@ -1444,6 +1616,7 @@ Commune.off('message:new', handler);
 **Files**: See `docs/features/f012-reactions-emoji.md` "Enhancement: Emoji in Messages" section for full details.
 
 **New files**:
+
 - `apps/web/src/lib/emoji-data.ts` - Shared emoji database and utilities
 - `apps/web/src/components/EmojiAutocomplete/` - Auto-suggest dropdown component
 
@@ -1489,12 +1662,14 @@ Commune.off('message:new', handler);
    - Configuration validation
 
 **Files created**:
+
 - `apps/gateway/src/middleware/security-middleware.ts` - Security headers
 - `apps/gateway/src/lib/cookies.ts` - httpOnly cookie utilities
 - `apps/gateway/src/ws/ws-validation.ts` - WebSocket Zod schemas
 - `.claude/skills/security-scan.md` - Automated security scan skill
 
 **Files modified**:
+
 - `apps/gateway/src/index.ts` - CORS config, security headers, WebSocket origin validation
 - `apps/gateway/src/lib/jwt.ts` - Fail-fast for missing JWT_SECRET
 - `apps/gateway/src/lib/s3.ts` - Require credentials in production
@@ -1506,13 +1681,16 @@ Commune.off('message:new', handler);
 - `.env.example` - New security env vars
 
 **Docs updated**:
+
 - `docs/architecture/COMPONENTS.md` - Security headers and authentication section
 
 **Environment Variables Added**:
+
 - `ALLOWED_ORIGINS` - Comma-separated list of allowed CORS origins
 - `INTERNAL_API_KEY` - Key for service-to-service authentication
 
 **For Developers**:
+
 - Set `ALLOWED_ORIGINS=http://localhost:5173` for local development
 - Set `INTERNAL_API_KEY` to any secure value for local dev
 - Production requires: JWT_SECRET, S3_ACCESS_KEY, S3_SECRET_KEY, INTERNAL_API_KEY, ALLOWED_ORIGINS
@@ -1544,6 +1722,7 @@ Commune.off('message:new', handler);
    - Hardcoded `z-index: 1000` replaced with `var(--z-modal)` in 4 files
 
 **Files created**:
+
 - `apps/web/src/hooks/useFocusTrap.ts` - Focus trap hook
 - `apps/web/src/components/ConfirmationModal/` - Styled confirmation dialog
 - `apps/web/src/components/ThreadStartModal/` - Thread start dialog
@@ -1577,6 +1756,7 @@ Commune.off('message:new', handler);
    - Integrated into both MessageItem and DMMessageItem
 
 **Files affected**:
+
 - `packages/types/src/entities/index.ts` - LinkPreview interface
 - `packages/db/src/schema.ts` - linkPreviews columns
 - `packages/db/migrations/0004_add_link_previews.sql` - NEW migration
@@ -1591,10 +1771,12 @@ Commune.off('message:new', handler);
 - `apps/web/src/stores/messages.ts` - LinkPreview type
 
 **Docs updated**:
+
 - `docs/features/f015-link-previews.md` - NEW feature doc
 - `BACKLOG.md` - F015 marked as Done
 
 **For Developers**:
+
 - Max 5 URLs extracted per message
 - Previews are fetched synchronously during message creation with timeout fallback
 - Cache key format: `link-preview:${url}`
@@ -1630,6 +1812,7 @@ Commune.off('message:new', handler);
    - Slide-in animation for action bar
 
 **Files affected**:
+
 - `apps/web/src/components/ReactionBar/` - Animation enhancements, tooltip integration
 - `apps/web/src/components/EmojiPicker/` - Search, tabs, keyboard nav, recent emojis
 - `apps/web/src/components/ReactionTooltip/` - NEW component
@@ -1665,6 +1848,7 @@ Commune.off('message:new', handler);
    - WebSocket handlers registered on auth
 
 **Files affected**:
+
 - `apps/web/src/stores/dms.ts` - NEW DM store
 - `apps/web/src/components/DMSidebar/` - NEW
 - `apps/web/src/components/DMConversationItem/` - NEW
@@ -1679,10 +1863,12 @@ Commune.off('message:new', handler);
 - `apps/web/src/App.tsx` - DM layout integration, WebSocket handlers
 
 **Docs updated**:
+
 - `docs/features/f013-direct-messages.md` - Frontend implementation section
 - `WHATS_NEW.md` - This entry
 
 **For Developers**:
+
 - DM components follow same patterns as channel messaging (MessageItem, MessageList, etc.)
 - Use design system tokens in all component CSS
 - Optimistic updates use nonce pattern for message correlation
@@ -1714,6 +1900,7 @@ Commune.off('message:new', handler);
    - Typing indicators per conversation
 
 **Files affected**:
+
 - `packages/types/src/entities/index.ts` - DM type definitions
 - `packages/db/src/schema.ts` - DM tables (conversations, participants, messages, reactions)
 - `packages/db/drizzle/0003_add_direct_messages.sql` - NEW migration
@@ -1733,12 +1920,14 @@ Commune.off('message:new', handler);
 - `apps/gateway/src/lib/pubsub.ts` - DM event types
 
 **Docs updated**:
+
 - `docs/features/f013-direct-messages.md` - NEW feature doc
 - `docs/architecture/DATA_MODEL.md` - DM tables section
 - `docs/architecture/COMPONENTS.md` - DM API endpoints, WebSocket events, types
 - `BACKLOG.md` - F013 marked as Done
 
 **For Developers**:
+
 - DM permissions are participant-based, not role-based - simply check if user is in conversation
 - Use `findOrCreate` endpoint for 1:1 DMs to avoid duplicates
 - Group DM creator can add/remove participants
@@ -1772,6 +1961,7 @@ Commune.off('message:new', handler);
    - Thread handlers integrated into App.tsx
 
 **Files affected**:
+
 - `packages/types/src/entities/index.ts` - Thread, ThreadSummary, ThreadWithPreview interfaces
 - `packages/types/src/events/index.ts` - Thread event types
 - `packages/db/src/schema.ts` - threads table, messages.threadId
@@ -1816,6 +2006,7 @@ Commune.off('message:new', handler);
    - Click to toggle reaction on/off
 
 **Files affected**:
+
 - `packages/types/src/entities/index.ts` - ADD_REACTIONS permission, Reaction/ReactionSummary types
 - `packages/db/src/schema.ts` - messageReactions table
 - `packages/db/migrations/0002_add_message_reactions.sql` - NEW migration
@@ -1831,6 +2022,7 @@ Commune.off('message:new', handler);
 - `apps/web/src/stores/messages.ts` - Reaction actions and handlers
 
 **Docs updated**:
+
 - `docs/architecture/DATA_MODEL.md` - message_reactions table, ADD_REACTIONS permission
 - `docs/architecture/COMPONENTS.md` - Reaction API endpoints, WebSocket events
 - `BACKLOG.md` - F012 marked as Done
@@ -1858,6 +2050,7 @@ Commune.off('message:new', handler);
    - Added test coverage for member service functions
 
 **Files affected**:
+
 - `packages/permissions/` - NEW shared package
 - `apps/gateway/src/services/channel-override-service.ts` - NEW backend service
 - `apps/gateway/src/routes/channel-routes.ts` - New API endpoints
@@ -1870,10 +2063,12 @@ Commune.off('message:new', handler);
 - `apps/web/src/stores/channels.ts` - Channel override actions
 
 **Docs updated**:
+
 - `docs/features/f005-roles-permissions.md` - Implementation notes
 - `docs/architecture/COMPONENTS.md` - Channel override API endpoints
 
 **For Developers**:
+
 - Channel overrides use formula: `(base_perms & ~deny) | allow`
 - Import permission utilities from `@commune/permissions` in both Gateway and Chat Service
 - ChannelPermissionGrid uses tri-state: inherit (default), allow (green), deny (red)
@@ -1885,10 +2080,12 @@ Commune.off('message:new', handler);
 **What changed**: Fixed screen sharing where both the sharer and viewers saw a black screen instead of the shared content.
 
 **Root causes fixed**:
+
 1. `ScreenShareViewer` component existed but was never rendered in the UI - it needed to be imported and mounted in App.tsx
 2. Incorrect LiveKit API call - code used `participant.getTrack()` which doesn't exist in livekit-client v2.x, should be `participant.getTrackPublication()`
 
 **Files affected**:
+
 - `apps/web/src/App.tsx` - Imported and rendered ScreenShareViewer as overlay when screen sharing is active
 - `apps/web/src/App.module.css` - Added overlay styles and positioning for screen share viewer
 - `apps/web/src/services/livekit.ts` - Fixed API calls from `getTrack()` to `getTrackPublication()` in both attach/detach methods
@@ -1902,11 +2099,13 @@ Commune.off('message:new', handler);
 **What changed**: Fixed speaking indicators not appearing when users speak in voice channels.
 
 **Root causes fixed**:
+
 1. Gateway had no WebSocket handler for `voice:state_update` messages - speaking state updates were silently dropped
 2. `updateVoiceState` function didn't support `speaking` parameter
 3. LiveKit speaking listeners weren't set up for local participant or existing remote participants
 
 **Files affected**:
+
 - `apps/gateway/src/ws/websocket-handler.ts` - Added `voice:state_update` case
 - `apps/gateway/src/ws/voice-handlers.ts` - Added `handleVoiceStateUpdate` handler
 - `apps/gateway/src/services/voice-service.ts` - Extended `updateVoiceState` to support speaking
@@ -1920,6 +2119,7 @@ Commune.off('message:new', handler);
 **What changed**: Completed LiveKit client SDK integration for F006 Voice Rooms. Voice channels are now fully functional with real-time audio communication.
 
 **Impact**:
+
 - Voice channel creation enabled (removed "Coming Soon" UI blocker)
 - LiveKit room connection working with audio track management
 - Mute/deafen/push-to-talk controls functional
@@ -1928,6 +2128,7 @@ Commune.off('message:new', handler);
 - All 6 TODOs in voice store implemented
 
 **Implementation details**:
+
 - New LiveKit service layer (`apps/web/src/services/livekit.ts`) handles:
   - Room connection/disconnection with cleanup
   - Audio track publication/subscription
@@ -1938,6 +2139,7 @@ Commune.off('message:new', handler);
 - Screen share tracks automatically attached to video elements
 
 **Files affected**:
+
 - `apps/web/src/services/livekit.ts` - NEW: LiveKit service layer
 - `apps/web/src/stores/voice.ts` - Implemented all 6 TODOs
 - `apps/web/src/components/CreateChannelModal/CreateChannelModal.tsx` - Removed voice blocker
@@ -1945,16 +2147,19 @@ Commune.off('message:new', handler);
 - `services/media/package.json` - NEW: Package wrapper for `pnpm dev` integration
 
 **Docs updated**:
+
 - `docs/features/f006-voice-rooms.md` - Added LiveKit integration section
 - `WHATS_NEW.md` - This entry
 
 **Gotchas**:
+
 - Requires LiveKit server running (`docker-compose up -d`)
 - Browser must support WebRTC APIs
 - Microphone permissions required on first join
 - Media service (Rust) now auto-starts with `pnpm dev` (via package.json wrapper)
 
 **For Developers**:
+
 - Voice channels work exactly like text channels but with type: 'voice'
 - Audio automatically flows through LiveKit room
 - Speaking indicators sync via WebSocket events
@@ -1968,16 +2173,19 @@ Commune.off('message:new', handler);
 **What changed**: Fixed two critical bugs preventing file attachments from displaying in messages.
 
 **Issues Fixed**:
+
 1. **Duplicate messages**: Race condition between WebSocket and REST responses caused messages to appear twice
 2. **Missing attachments**: Internal file linking endpoint was protected by auth middleware, returning 401 errors
 
 **Impact**:
+
 - Messages with file attachments now display correctly with S3 URLs
 - Single message display (no more duplicates)
 - File-only messages (no text) are now allowed
 - Internal service-to-service endpoints moved to separate router without auth
 
 **Files affected**:
+
 - `apps/web/src/stores/messages.ts` - Fixed race condition in `handleMessageNew`
 - `apps/gateway/src/routes/internal-routes.ts` - New router for internal endpoints (no auth)
 - `apps/gateway/src/index.ts` - Mount internal router separately
@@ -1985,11 +2193,13 @@ Commune.off('message:new', handler);
 - `packages/utils/src/validation.ts` - Allow file-only messages
 
 **Technical Details**:
+
 - Race condition: WebSocket message could arrive before REST response, causing optimistic message to persist
 - Auth issue: `/files/internal/*` pattern matched by `/files/:fileId` auth middleware
 - Solution: Separate router at `/api/v1/internal/*` with no auth middleware applied
 
 **For Developers**:
+
 - Internal endpoints are now at `/api/v1/internal/files/link` and `/api/v1/internal/files/batch`
 - These endpoints are for service-to-service communication only (no user auth required)
 - Always check if real message exists before replacing optimistic message
@@ -2001,22 +2211,26 @@ Commune.off('message:new', handler);
 **What changed**: Fixed file upload 500 error by implementing automated S3 bucket creation. MinIO starts with no buckets by default, causing upload failures.
 
 **Impact**:
+
 - New setup script: `tools/scripts/setup-minio.sh` creates required buckets
 - Added to QUICKSTART.md as part of initial setup
 - Separated buckets: `commune-files` (attachments), `commune-avatars` (icons)
 - Code updated to use `S3_BUCKET_FILES` and `S3_BUCKET_AVATARS` env vars
 
 **Files affected**:
+
 - `tools/scripts/setup-minio.sh` - New automated bucket creation script
 - `apps/gateway/src/lib/s3.ts` - Use separate bucket constants
 - `QUICKSTART.md` - Added setup-minio.sh to initial setup steps
 - `.env.example` - Clarified S3 bucket environment variables
 
 **Docs updated**:
+
 - `LEARNINGS.md` - Added L002 about bucket initialization requirement
 - `docs/architecture/INTEGRATIONS.md` - Added MinIO setup instructions
 
 **For Developers**:
+
 - If you get "ConnectionRefused" or 500 error on file upload, run the setup script
 - Script is idempotent (safe to run multiple times)
 - Buckets are created with public-read access for direct URL access
@@ -2030,18 +2244,21 @@ Commune.off('message:new', handler);
 **What changed**: Passwords are now hashed client-side with SHA-256 before transmission to the server.
 
 **Impact**:
+
 - Frontend hashes passwords with SHA-256 (64-char hex) before sending to backend
 - Server hashes the SHA-256 hash again with Argon2id before storing
 - Database reset required - all existing users must re-register
 - Old password hashes are incompatible with new format
 
 **Security Benefits**:
+
 - Passwords never transmitted in plaintext (even with SSL offloading)
 - Server logs don't contain plaintext passwords (only SHA-256 hashes)
 - Defense-in-depth: Two independent security layers
 - Safe for future Nginx SSL-offloading deployment
 
 **Migration Required**:
+
 ```bash
 cd packages/db
 pnpm drizzle-kit generate:pg
@@ -2049,6 +2266,7 @@ pnpm drizzle-kit push:pg
 ```
 
 **Files affected**:
+
 - `apps/web/src/lib/crypto.ts` - New SHA-256 hashing utility (Web Crypto API)
 - `apps/web/src/stores/auth.ts` - Hash passwords before API calls
 - `apps/web/src/components/LoginForm/` - Updated validation (client-side)
@@ -2058,11 +2276,13 @@ pnpm drizzle-kit push:pg
 - `packages/db/migrations/0001_*.sql` - Database reset migration
 
 **Docs updated**:
+
 - `docs/adr/006-client-side-password-hashing.md` - Full security architecture
 - `docs/architecture/COMPONENTS.md` - Auth endpoint security notes
 - `docs/features/f001-user-authentication.md` - Security architecture section
 
 **For Developers**:
+
 - Any future password features (reset, change) MUST follow the same double-hash approach
 - Client validates plaintext (min 8 chars), server validates hash format (64 hex chars)
 - Password parameter in API requests is now SHA-256 hash, NOT plaintext
@@ -2074,12 +2294,14 @@ pnpm drizzle-kit push:pg
 **What changed**: Messages, channels, categories, and search extracted from Gateway into dedicated Chat Service.
 
 **Impact**:
+
 - New service: `services/chat/` (port 3001)
 - Gateway now proxies chat operations via HTTP client
 - WebSocket handlers remain in Gateway, subscribe to Redis pub/sub
 - Business logic moved; Gateway is now stateless for chat
 
 **Architecture**:
+
 ```
 Client -> Gateway (auth) -> Chat Service (logic) -> PostgreSQL
                 ^                    |
@@ -2087,11 +2309,13 @@ Client -> Gateway (auth) -> Chat Service (logic) -> PostgreSQL
 ```
 
 **Files affected**:
+
 - `services/chat/` - New service (routes, services, handlers)
 - `apps/gateway/src/lib/chat-client.ts` - New typed HTTP client
 - `apps/gateway/src/routes/messages.ts` - Now proxies to chat service
 
 **Docs updated**:
+
 - `docs/architecture/COMPONENTS.md` - Chat Service section added
 - `docs/adr/005-chat-service-extraction.md` - Decision recorded
 
@@ -2102,21 +2326,25 @@ Client -> Gateway (auth) -> Chat Service (logic) -> PostgreSQL
 **What changed**: Full-text search across messages with filters.
 
 **Impact**:
+
 - New REST endpoint: `GET /servers/:id/search`
 - PostgreSQL GIN index on messages.content
 - Frontend SearchModal component with filter panel
 
 **Key decisions**:
+
 - PostgreSQL full-text search (not Elasticsearch) per ADR-004
 - Filters: channel, author, date range, has:file, has:link
 - Permission-aware: only searches channels user can view
 
 **Files affected**:
+
 - `services/chat/src/search/` - Search service
 - `apps/web/src/components/Search/` - SearchModal, SearchResultItem
 - `packages/db/` - GIN index migration
 
 **Docs updated**:
+
 - `docs/features/f010-message-search.md` - Implementation notes
 - `BACKLOG.md` - F010 marked complete
 
@@ -2127,21 +2355,25 @@ Client -> Gateway (auth) -> Chat Service (logic) -> PostgreSQL
 **What changed**: Text channels and categories within servers.
 
 **Impact**:
+
 - Admins can create categories to organize channels
 - Channels have unique names within categories, optional topics
 - Position-based ordering for drag-drop reordering
 - Limits: 500 channels, 50 categories per server
 
 **Key decisions**:
+
 - Channel-level permission overrides deferred to F005
 - Channel names lowercase with hyphens (no spaces)
 
 **Files affected**:
+
 - `packages/db/src/schema/channels.ts` - Channels and categories tables
 - `apps/gateway/src/services/channel-service.ts` - CRUD operations
 - `apps/web/src/components/ChannelList/` - Channel sidebar UI
 
 **Docs updated**:
+
 - `docs/features/f003-channel-system.md` - Complete
 
 ---
@@ -2151,22 +2383,26 @@ Client -> Gateway (auth) -> Chat Service (logic) -> PostgreSQL
 **What changed**: Users can create and manage servers (communities).
 
 **Impact**:
+
 - Server creation with name and optional icon
 - Invite system with codes, expiration, and use limits
 - Default "@everyone" role and "general" channel on creation
 - Soft delete with 30-day cleanup
 
 **Implementation details**:
+
 - S3 for icon storage
 - Members table with composite PK (userId, serverId)
 - Invites use 10-character unique codes
 
 **Files affected**:
+
 - `packages/db/src/schema/servers.ts` - Servers, members, roles, invites tables
 - `apps/gateway/src/services/server-service.ts` - Server management
 - `apps/web/src/components/Server/` - ServerList, CreateServerModal, InviteModal
 
 **Docs updated**:
+
 - `docs/features/f002-server-management.md` - Complete
 
 ---
@@ -2176,28 +2412,33 @@ Client -> Gateway (auth) -> Chat Service (logic) -> PostgreSQL
 **What changed**: Full authentication system with email verification.
 
 **Impact**:
+
 - Registration with email, username, password
 - Email verification flow (dev mode logs to console)
 - JWT tokens: 15min access + 7d refresh with rotation
 - Rate limiting: 5 failed login attempts per 15 min
 
 **Implementation details**:
+
 - Password hashing: argon2id with secure parameters
 - Redis session storage with TTL
 - Frontend: Zustand auth store with proactive token refresh (12 min)
 - Protected routes with route memory (redirect back after login)
 
 **Files affected**:
+
 - `packages/db/src/schema/users.ts` - Users table
 - `apps/gateway/src/routes/auth.ts` - Auth endpoints
 - `apps/web/src/stores/auth.ts` - Auth state management
 - `apps/web/src/components/Auth/` - LoginForm, RegisterForm components
 
 **Docs updated**:
+
 - `docs/features/f001-user-authentication.md` - Complete
 - `docs/architecture/DATA_MODEL.md` - User schema
 
 **Gotchas**:
+
 - Email verification required before login
 - Multi-tab logout support via storage events
 
@@ -2208,23 +2449,27 @@ Client -> Gateway (auth) -> Chat Service (logic) -> PostgreSQL
 **What changed**: Users can attach files to messages.
 
 **Impact**:
+
 - Files table in database (id, uploaderId, channelId, filename, s3Key, etc.)
 - S3 upload with thumbnail generation for images
 - Inline image preview in messages
 
 **Gotchas**:
+
 - Max file size: 25MB (configurable via env)
 - Thumbnails generated for images only (400px max)
 - Files soft-deleted when parent message deleted
 - Requires ATTACH_FILES permission
 
 **Files affected**:
+
 - `packages/db/src/schema/files.ts` - Files table
 - `services/chat/src/services/file-service.ts` - Upload/delete logic
 - `apps/web/src/components/Message/AttachmentPreview.tsx` - UI
 - `apps/web/src/components/Message/FileUploader.tsx` - Drag-drop, paste
 
 **Docs updated**:
+
 - `docs/features/f009-file-uploads.md` - Complete
 
 ---
@@ -2234,17 +2479,20 @@ Client -> Gateway (auth) -> Chat Service (logic) -> PostgreSQL
 **What changed**: Real-time user presence and custom status.
 
 **Impact**:
+
 - Users show online/idle/dnd/offline
 - Custom status text (128 chars)
 - Activity tracking ("In channel Y")
 - Idle detection after 5 minutes
 
 **Implementation details**:
+
 - Redis HASH for ephemeral presence state
 - Background job (60s interval) for idle transitions
 - Status text persisted to PostgreSQL
 
 **Files affected**:
+
 - `apps/gateway/src/services/presence-service.ts`
 - `apps/gateway/src/jobs/idle-detector.ts`
 - `apps/web/src/components/Presence/` - PresenceIndicator, StatusPicker
@@ -2259,11 +2507,13 @@ Client -> Gateway (auth) -> Chat Service (logic) -> PostgreSQL
 **What changed**: Screen sharing in voice channels.
 
 **Impact**:
+
 - Single screen share per voice channel (enforced via Redis SETNX)
 - Quality options: 720p30, 1080p30, 1080p60
 - Auto-stop on disconnect
 
 **Files affected**:
+
 - `services/media/src/screen/` - Rust screen share handlers
 - `apps/gateway/src/services/voice-service.ts` - Gateway integration
 - `apps/web/src/components/Voice/ScreenShareViewer.tsx`
@@ -2275,11 +2525,13 @@ Client -> Gateway (auth) -> Chat Service (logic) -> PostgreSQL
 **What changed**: Real-time voice communication in voice channels.
 
 **Impact**:
+
 - LiveKit integration for WebRTC
 - Mute/deafen/push-to-talk
 - Speaking indicators
 
 **Files affected**:
+
 - `services/media/` - Rust media service with LiveKit
 - `apps/gateway/src/services/voice-service.ts`
 - `apps/web/src/stores/voice.ts` - Zustand voice store
@@ -2291,12 +2543,14 @@ Client -> Gateway (auth) -> Chat Service (logic) -> PostgreSQL
 **What changed**: Customizable roles with granular permissions.
 
 **Impact**:
+
 - 17 permissions as BIGINT flags
 - Channel-level overrides with deny/allow masks
 - Permission computation: `(base_perms & ~deny) | allow`
 - Role hierarchy (higher position = more authority)
 
 **Files affected**:
+
 - `apps/gateway/src/lib/permissions.ts` - Permission utilities
 - `apps/gateway/src/services/role-service.ts`
 - `apps/web/src/components/ServerSettings/RolesTab.tsx`
@@ -2308,11 +2562,13 @@ Client -> Gateway (auth) -> Chat Service (logic) -> PostgreSQL
 **What changed**: Full messaging system with WebSocket real-time delivery.
 
 **Impact (split into 3 parts)**:
+
 - F004a: Messages table, REST API, cursor pagination
 - F004b: WebSocket with JWT auth, Redis pub/sub, typing indicators
 - F004c: Frontend with infinite scroll, markdown, optimistic updates
 
 **Key patterns**:
+
 - Nonce pattern for optimistic UI
 - 10-second typing indicator timeout
 - Cursor-based pagination (50 default, 100 max)
@@ -2333,15 +2589,19 @@ When adding entries, use this format:
 **What changed**: [1-2 sentences]
 
 **Impact**:
+
 - [Key change 1]
 - [Key change 2]
 
 **Files affected**:
+
 - `path/to/changed/files`
 
 **Docs updated**:
+
 - [List of updated docs]
 
 **Gotchas** (optional):
+
 - [Non-obvious things to know]
 ```

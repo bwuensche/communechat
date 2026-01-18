@@ -1,38 +1,44 @@
 // Live streaming state management (F014)
 
-import { create } from 'zustand';
-import { useWebSocketStore } from './websocket';
-import { useAuthStore } from './auth';
-import type { LiveStream, StreamViewer, StreamChatMessage, StreamQuality } from '@commune/types';
+import { create } from "zustand";
+import { useWebSocketStore } from "./websocket";
+import { useAuthStore } from "./auth";
+import type {
+  LiveStream,
+  StreamViewer,
+  StreamChatMessage,
+  StreamQuality,
+} from "@commune/types";
+import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
 
 // Stream events from WebSocket
 interface StreamStartedEvent {
-  type: 'stream:started';
+  type: "stream:started";
   stream: LiveStream;
 }
 
 interface StreamEndedEvent {
-  type: 'stream:ended';
+  type: "stream:ended";
   channelId: string;
   streamerId: string;
 }
 
 interface StreamViewerJoinedEvent {
-  type: 'stream:viewer_joined';
+  type: "stream:viewer_joined";
   channelId: string;
   viewer: StreamViewer;
   viewerCount: number;
 }
 
 interface StreamViewerLeftEvent {
-  type: 'stream:viewer_left';
+  type: "stream:viewer_left";
   channelId: string;
   userId: string;
   viewerCount: number;
 }
 
 interface StreamChatEvent {
-  type: 'stream:chat';
+  type: "stream:chat";
   channelId: string;
   message: StreamChatMessage;
 }
@@ -65,7 +71,11 @@ interface StreamState {
   chatInputVisible: boolean;
 
   // Actions
-  startStream: (channelId: string, title?: string, quality?: StreamQuality) => Promise<void>;
+  startStream: (
+    channelId: string,
+    title?: string,
+    quality?: StreamQuality,
+  ) => Promise<void>;
   endStream: () => Promise<void>;
   joinStream: (channelId: string) => Promise<void>;
   leaveStream: () => Promise<void>;
@@ -98,27 +108,33 @@ export const useStreamStore = create<StreamState>((set, get) => ({
   error: null,
   chatInputVisible: true,
 
-  startStream: async (channelId: string, title?: string, quality: StreamQuality = '1080p30') => {
+  startStream: async (
+    channelId: string,
+    title?: string,
+    quality: StreamQuality = "1080p30",
+  ) => {
     set({ loading: true, error: null });
 
     try {
-      const token = useAuthStore.getState().accessToken;
-      if (!token) {
-        throw new Error('Not authenticated');
+      const user = useAuthStore.getState().user;
+      if (!user) {
+        throw new Error("Not authenticated");
       }
 
+      const csrfToken = getCsrfToken();
       const response = await fetch(`/api/v1/voice/${channelId}/stream/start`, {
-        method: 'POST',
+        method: "POST",
         headers: {
-          'Content-Type': 'application/json',
-          'X-Auth-Token': token,
+          "Content-Type": "application/json",
+          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
         },
+        credentials: "include",
         body: JSON.stringify({ title, quality }),
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to start stream');
+        throw new Error(error.message || "Failed to start stream");
       }
 
       const data = await response.json();
@@ -136,7 +152,8 @@ export const useStreamStore = create<StreamState>((set, get) => ({
     } catch (error) {
       set({
         loading: false,
-        error: error instanceof Error ? error.message : 'Failed to start stream',
+        error:
+          error instanceof Error ? error.message : "Failed to start stream",
       });
     }
   },
@@ -151,18 +168,14 @@ export const useStreamStore = create<StreamState>((set, get) => ({
     set({ loading: true });
 
     try {
-      const token = useAuthStore.getState().accessToken;
-      if (token) {
-        await fetch(`/api/v1/voice/${currentChannelId}/stream/end`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Auth-Token': token,
-          },
-        });
-      }
+      const csrfToken = getCsrfToken();
+      await fetch(`/api/v1/voice/${currentChannelId}/stream/end`, {
+        method: "POST",
+        credentials: "include",
+        headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
+      });
     } catch (error) {
-      console.error('Error ending stream:', error);
+      console.error("Error ending stream:", error);
     }
 
     set({
@@ -180,22 +193,21 @@ export const useStreamStore = create<StreamState>((set, get) => ({
     set({ loading: true, error: null });
 
     try {
-      const token = useAuthStore.getState().accessToken;
-      if (!token) {
-        throw new Error('Not authenticated');
+      const user = useAuthStore.getState().user;
+      if (!user) {
+        throw new Error("Not authenticated");
       }
 
+      const csrfToken = getCsrfToken();
       const response = await fetch(`/api/v1/voice/${channelId}/stream/join`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Auth-Token': token,
-        },
+        method: "POST",
+        credentials: "include",
+        headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to join stream');
+        throw new Error(error.message || "Failed to join stream");
       }
 
       const data = await response.json();
@@ -213,7 +225,7 @@ export const useStreamStore = create<StreamState>((set, get) => ({
     } catch (error) {
       set({
         loading: false,
-        error: error instanceof Error ? error.message : 'Failed to join stream',
+        error: error instanceof Error ? error.message : "Failed to join stream",
       });
     }
   },
@@ -228,18 +240,14 @@ export const useStreamStore = create<StreamState>((set, get) => ({
     set({ loading: true });
 
     try {
-      const token = useAuthStore.getState().accessToken;
-      if (token) {
-        await fetch(`/api/v1/voice/${currentChannelId}/stream/leave`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Auth-Token': token,
-          },
-        });
-      }
+      const csrfToken = getCsrfToken();
+      await fetch(`/api/v1/voice/${currentChannelId}/stream/leave`, {
+        method: "POST",
+        credentials: "include",
+        headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
+      });
     } catch (error) {
-      console.error('Error leaving stream:', error);
+      console.error("Error leaving stream:", error);
     }
 
     set({
@@ -261,29 +269,35 @@ export const useStreamStore = create<StreamState>((set, get) => ({
     }
 
     try {
-      const token = useAuthStore.getState().accessToken;
-      if (!token) {
-        throw new Error('Not authenticated');
+      const user = useAuthStore.getState().user;
+      if (!user) {
+        throw new Error("Not authenticated");
       }
 
-      const response = await fetch(`/api/v1/voice/${currentChannelId}/stream/chat`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Auth-Token': token,
+      const csrfToken = getCsrfToken();
+      const response = await fetch(
+        `/api/v1/voice/${currentChannelId}/stream/chat`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
+          },
+          credentials: "include",
+          body: JSON.stringify({ content }),
         },
-        body: JSON.stringify({ content }),
-      });
+      );
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to send message');
+        throw new Error(error.message || "Failed to send message");
       }
 
       // Message will be added via WebSocket event
     } catch (error) {
       set({
-        error: error instanceof Error ? error.message : 'Failed to send message',
+        error:
+          error instanceof Error ? error.message : "Failed to send message",
       });
     }
   },
@@ -346,7 +360,10 @@ export const useStreamStore = create<StreamState>((set, get) => ({
     }
 
     set((state) => ({
-      viewers: [...state.viewers.filter((v) => v.userId !== data.viewer.userId), data.viewer],
+      viewers: [
+        ...state.viewers.filter((v) => v.userId !== data.viewer.userId),
+        data.viewer,
+      ],
       viewerCount: data.viewerCount,
     }));
   },
@@ -407,50 +424,50 @@ export function setupStreamHandlers(): () => void {
 
   const onStreamStarted = (data: unknown) => {
     const event = data as StreamStartedEvent;
-    if (event.type === 'stream:started') {
+    if (event.type === "stream:started") {
       store.handleStreamStarted(event);
     }
   };
 
   const onStreamEnded = (data: unknown) => {
     const event = data as StreamEndedEvent;
-    if (event.type === 'stream:ended') {
+    if (event.type === "stream:ended") {
       store.handleStreamEnded(event);
     }
   };
 
   const onViewerJoined = (data: unknown) => {
     const event = data as StreamViewerJoinedEvent;
-    if (event.type === 'stream:viewer_joined') {
+    if (event.type === "stream:viewer_joined") {
       store.handleViewerJoined(event);
     }
   };
 
   const onViewerLeft = (data: unknown) => {
     const event = data as StreamViewerLeftEvent;
-    if (event.type === 'stream:viewer_left') {
+    if (event.type === "stream:viewer_left") {
       store.handleViewerLeft(event);
     }
   };
 
   const onStreamChat = (data: unknown) => {
     const event = data as StreamChatEvent;
-    if (event.type === 'stream:chat') {
+    if (event.type === "stream:chat") {
       store.handleStreamChat(event);
     }
   };
 
-  addHandler('stream:started', onStreamStarted);
-  addHandler('stream:ended', onStreamEnded);
-  addHandler('stream:viewer_joined', onViewerJoined);
-  addHandler('stream:viewer_left', onViewerLeft);
-  addHandler('stream:chat', onStreamChat);
+  addHandler("stream:started", onStreamStarted);
+  addHandler("stream:ended", onStreamEnded);
+  addHandler("stream:viewer_joined", onViewerJoined);
+  addHandler("stream:viewer_left", onViewerLeft);
+  addHandler("stream:chat", onStreamChat);
 
   return () => {
-    removeHandler('stream:started', onStreamStarted);
-    removeHandler('stream:ended', onStreamEnded);
-    removeHandler('stream:viewer_joined', onViewerJoined);
-    removeHandler('stream:viewer_left', onViewerLeft);
-    removeHandler('stream:chat', onStreamChat);
+    removeHandler("stream:started", onStreamStarted);
+    removeHandler("stream:ended", onStreamEnded);
+    removeHandler("stream:viewer_joined", onViewerJoined);
+    removeHandler("stream:viewer_left", onViewerLeft);
+    removeHandler("stream:chat", onStreamChat);
   };
 }

@@ -1,12 +1,25 @@
 // Search service with PostgreSQL full-text search (F010)
 
-import { db, messages, channels, users, files } from '@commune/db';
-import { sql, and, eq, inArray, lt, gt, desc, isNull, isNotNull } from 'drizzle-orm';
-import { getViewableChannelIds } from '../lib/permissions';
-import type { SearchResults, SearchResult } from '@commune/types';
+import { db, messages, channels, users, files } from "@commune/db";
+import {
+  sql,
+  and,
+  eq,
+  inArray,
+  lt,
+  gt,
+  desc,
+  isNull,
+  isNotNull,
+} from "drizzle-orm";
+import { getViewableChannelIds } from "../lib/permissions";
+import type { SearchResults, SearchResult } from "@commune/types";
 
 // Error types
-export type SearchErrorCode = 'NOT_MEMBER' | 'PERMISSION_DENIED' | 'INVALID_INPUT';
+export type SearchErrorCode =
+  | "NOT_MEMBER"
+  | "PERMISSION_DENIED"
+  | "INVALID_INPUT";
 
 export interface SearchError {
   code: SearchErrorCode;
@@ -36,9 +49,19 @@ export interface SearchOptions {
 export async function searchMessages(
   userId: string,
   serverId: string,
-  options: SearchOptions
+  options: SearchOptions,
 ): Promise<SearchServiceResult<SearchResults>> {
-  const { q, channelId, authorId, before, after, hasFile, hasLink, limit, offset } = options;
+  const {
+    q,
+    channelId,
+    authorId,
+    before,
+    after,
+    hasFile,
+    hasLink,
+    limit,
+    offset,
+  } = options;
 
   try {
     // 1. Get viewable channels for user
@@ -46,7 +69,10 @@ export async function searchMessages(
     if (!channelResult.ok) {
       return {
         ok: false,
-        error: { code: channelResult.error.code, message: channelResult.error.message },
+        error: {
+          code: channelResult.error.code,
+          message: channelResult.error.message,
+        },
       };
     }
 
@@ -57,7 +83,10 @@ export async function searchMessages(
       if (!allowedChannelIds.includes(channelId)) {
         return {
           ok: false,
-          error: { code: 'PERMISSION_DENIED', message: 'Cannot search in this channel' },
+          error: {
+            code: "PERMISSION_DENIED",
+            message: "Cannot search in this channel",
+          },
         };
       }
       allowedChannelIds = [channelId];
@@ -125,12 +154,14 @@ export async function searchMessages(
           and(
             ...conditions,
             searchCondition,
-            inArray(messages.id, messagesWithFiles)
-          )
+            inArray(messages.id, messagesWithFiles),
+          ),
         )
         .orderBy(
-          desc(sql`ts_rank(to_tsvector('english', ${messages.content}), plainto_tsquery('english', ${q}))`),
-          desc(messages.createdAt)
+          desc(
+            sql`ts_rank(to_tsvector('english', ${messages.content}), plainto_tsquery('english', ${q}))`,
+          ),
+          desc(messages.createdAt),
         )
         .limit(limit)
         .offset(offset);
@@ -155,8 +186,10 @@ export async function searchMessages(
         .innerJoin(channels, eq(messages.channelId, channels.id))
         .where(and(...conditions, searchCondition))
         .orderBy(
-          desc(sql`ts_rank(to_tsvector('english', ${messages.content}), plainto_tsquery('english', ${q}))`),
-          desc(messages.createdAt)
+          desc(
+            sql`ts_rank(to_tsvector('english', ${messages.content}), plainto_tsquery('english', ${q}))`,
+          ),
+          desc(messages.createdAt),
         )
         .limit(limit)
         .offset(offset);
@@ -172,8 +205,8 @@ export async function searchMessages(
             db
               .selectDistinct({ messageId: files.messageId })
               .from(files)
-              .where(isNotNull(files.messageId))
-          )
+              .where(isNotNull(files.messageId)),
+          ),
         )
       : and(...conditions, searchCondition);
 
@@ -207,17 +240,30 @@ export async function searchMessages(
 
     return { ok: true, value: { total, results: searchResults } };
   } catch (error) {
-    console.error('Search failed:', error);
+    console.error("Search failed:", error);
     return {
       ok: false,
-      error: { code: 'INVALID_INPUT', message: 'Search failed' },
+      error: { code: "INVALID_INPUT", message: "Search failed" },
     };
   }
 }
 
 /**
+ * Escape HTML special characters to prevent XSS
+ */
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#x27;");
+}
+
+/**
  * Generate highlighted snippets with <mark> tags around matches
  * Returns up to 2 sentence snippets containing search terms
+ * Content is HTML-escaped to prevent XSS attacks
  */
 function generateHighlights(content: string, query: string): string[] {
   // Extract search words (ignore very short words)
@@ -227,7 +273,7 @@ function generateHighlights(content: string, query: string): string[] {
     .filter((w) => w.length > 1);
 
   if (words.length === 0) {
-    return [truncateContent(content)];
+    return [escapeHtml(truncateContent(content))];
   }
 
   // Split content into sentences
@@ -240,14 +286,16 @@ function generateHighlights(content: string, query: string): string[] {
 
     // Check if any search word is in this sentence
     if (words.some((word) => lower.includes(word))) {
-      let highlighted = sentence.trim();
+      // HTML-escape the sentence first to prevent XSS
+      let highlighted = escapeHtml(sentence.trim());
 
       // Wrap matching words with <mark> tags
+      // Note: we search for escaped versions since content is now escaped
       for (const word of words) {
         // Escape special regex characters in the word
-        const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        const regex = new RegExp(`(${escaped})`, 'gi');
-        highlighted = highlighted.replace(regex, '<mark>$1</mark>');
+        const escaped = escapeHtml(word).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const regex = new RegExp(`(${escaped})`, "gi");
+        highlighted = highlighted.replace(regex, "<mark>$1</mark>");
       }
 
       highlights.push(highlighted);
@@ -257,9 +305,9 @@ function generateHighlights(content: string, query: string): string[] {
     }
   }
 
-  // If no highlights found, return truncated content
+  // If no highlights found, return truncated content (escaped)
   if (highlights.length === 0) {
-    return [truncateContent(content)];
+    return [escapeHtml(truncateContent(content))];
   }
 
   return highlights;
@@ -272,5 +320,5 @@ function truncateContent(content: string, maxLength: number = 150): string {
   if (content.length <= maxLength) {
     return content;
   }
-  return content.substring(0, maxLength) + '...';
+  return content.substring(0, maxLength) + "...";
 }

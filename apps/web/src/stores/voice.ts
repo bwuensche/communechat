@@ -1,10 +1,11 @@
 // Voice room state management (F006)
 
-import { create } from 'zustand';
-import { useWebSocketStore } from './websocket';
-import { useAuthStore } from './auth';
-import { livekitService } from '../services/livekit';
-import { playVoiceConnectedSound } from '../hooks/useAudioNotifications';
+import { create } from "zustand";
+import { useWebSocketStore } from "./websocket";
+import { useAuthStore } from "./auth";
+import { livekitService } from "../services/livekit";
+import { playVoiceConnectedSound } from "../hooks/useAudioNotifications";
+import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
 
 // Voice participant from server
 export interface VoiceParticipant {
@@ -19,7 +20,7 @@ export interface VoiceParticipant {
 
 // Voice events from WebSocket
 interface VoiceJoinEvent {
-  type: 'voice:join';
+  type: "voice:join";
   channelId: string;
   userId: string;
   username: string;
@@ -32,13 +33,13 @@ interface VoiceJoinEvent {
 }
 
 interface VoiceLeaveEvent {
-  type: 'voice:leave';
+  type: "voice:leave";
   channelId: string;
   userId: string;
 }
 
 interface VoiceStateUpdateEvent {
-  type: 'voice:state_update';
+  type: "voice:state_update";
   channelId: string;
   userId: string;
   state: {
@@ -52,7 +53,12 @@ interface VoiceStateUpdateEvent {
 type VoiceEvent = VoiceJoinEvent | VoiceLeaveEvent | VoiceStateUpdateEvent;
 
 // Screen share quality type (F007)
-export type ScreenShareQuality = '720p30' | '1080p30' | '1080p60' | '1440p30' | '1440p60';
+export type ScreenShareQuality =
+  | "720p30"
+  | "1080p30"
+  | "1080p60"
+  | "1440p30"
+  | "1440p60";
 
 interface VoiceState {
   // Current voice connection
@@ -131,22 +137,21 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
     set({ connecting: true, error: null });
 
     try {
-      const token = useAuthStore.getState().accessToken;
-      if (!token) {
-        throw new Error('Not authenticated');
+      const user = useAuthStore.getState().user;
+      if (!user) {
+        throw new Error("Not authenticated");
       }
 
+      const csrfToken = getCsrfToken();
       const response = await fetch(`/api/v1/voice/${channelId}/join`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Auth-Token': token,
-        },
+        method: "POST",
+        credentials: "include",
+        headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to join voice channel');
+        throw new Error(error.message || "Failed to join voice channel");
       }
 
       const data = await response.json();
@@ -177,7 +182,7 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
           const { send } = useWebSocketStore.getState();
           if (get().currentChannelId === channelId) {
             send({
-              type: 'voice:state_update',
+              type: "voice:state_update",
               channelId,
               userId: participantId,
               state: { speaking },
@@ -185,7 +190,7 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
           }
         },
         onError: (error: Error) => {
-          console.error('LiveKit error:', error);
+          console.error("LiveKit error:", error);
           set({ error: error.message });
         },
       });
@@ -198,11 +203,13 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
 
       // F018: Play voice connected sound
       playVoiceConnectedSound();
-
     } catch (error) {
       set({
         connecting: false,
-        error: error instanceof Error ? error.message : 'Failed to join voice channel',
+        error:
+          error instanceof Error
+            ? error.message
+            : "Failed to join voice channel",
       });
     }
   },
@@ -220,18 +227,14 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
     }
 
     try {
-      const token = useAuthStore.getState().accessToken;
-      if (token) {
-        await fetch(`/api/v1/voice/${currentChannelId}/leave`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Auth-Token': token,
-          },
-        });
-      }
+      const csrfToken = getCsrfToken();
+      await fetch(`/api/v1/voice/${currentChannelId}/leave`, {
+        method: "POST",
+        credentials: "include",
+        headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
+      });
     } catch (error) {
-      console.error('Error leaving voice channel:', error);
+      console.error("Error leaving voice channel:", error);
     }
 
     // Disconnect from LiveKit
@@ -260,14 +263,14 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
     // Send state update via WebSocket
     const { send } = useWebSocketStore.getState();
     send({
-      type: 'voice:mute',
+      type: "voice:mute",
       channelId: currentChannelId,
       muted: newMuted,
     });
 
     // Update LiveKit local participant mute state
     livekitService.setMicrophoneEnabled(!newMuted).catch((error) => {
-      console.error('Failed to update microphone state:', error);
+      console.error("Failed to update microphone state:", error);
       // Revert state on error
       set({ localMuted: !newMuted });
     });
@@ -291,7 +294,7 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
     // Send state update via WebSocket
     const { send } = useWebSocketStore.getState();
     send({
-      type: 'voice:deafen',
+      type: "voice:deafen",
       channelId: currentChannelId,
       deafened: newDeafened,
     });
@@ -312,12 +315,12 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
 
     // Enable/disable microphone based on PTT state
     livekitService.setMicrophoneEnabled(active).catch((error) => {
-      console.error('Failed to update microphone for PTT:', error);
+      console.error("Failed to update microphone for PTT:", error);
     });
   },
 
   // Screen share actions (F007)
-  startScreenShare: async (quality: ScreenShareQuality = '1080p30') => {
+  startScreenShare: async (quality: ScreenShareQuality = "1080p30") => {
     const { currentChannelId, connected } = get();
 
     if (!connected || !currentChannelId) {
@@ -327,33 +330,40 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
     set({ screenShareError: null });
 
     try {
-      const token = useAuthStore.getState().accessToken;
-      if (!token) {
-        throw new Error('Not authenticated');
+      const user = useAuthStore.getState().user;
+      if (!user) {
+        throw new Error("Not authenticated");
       }
 
-      const response = await fetch(`/api/v1/voice/${currentChannelId}/screen/start`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Auth-Token': token,
+      const csrfToken = getCsrfToken();
+      const response = await fetch(
+        `/api/v1/voice/${currentChannelId}/screen/start`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
+          },
+          credentials: "include",
+          body: JSON.stringify({ quality }),
         },
-        body: JSON.stringify({ quality }),
-      });
+      );
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to start screen share');
+        throw new Error(error.message || "Failed to start screen share");
       }
 
       set({ isScreenSharing: true, screenShareError: null });
 
       // Call LiveKit to actually enable screen share
       await livekitService.setScreenShareEnabled(true, { quality });
-
     } catch (error) {
       set({
-        screenShareError: error instanceof Error ? error.message : 'Failed to start screen share',
+        screenShareError:
+          error instanceof Error
+            ? error.message
+            : "Failed to start screen share",
       });
     }
   },
@@ -366,22 +376,17 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
     }
 
     try {
-      const token = useAuthStore.getState().accessToken;
-      if (token) {
-        await fetch(`/api/v1/voice/${currentChannelId}/screen/stop`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Auth-Token': token,
-          },
-        });
-      }
+      const csrfToken = getCsrfToken();
+      await fetch(`/api/v1/voice/${currentChannelId}/screen/stop`, {
+        method: "POST",
+        credentials: "include",
+        headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
+      });
 
       // Call LiveKit to disable screen share
       await livekitService.setScreenShareEnabled(false);
-
     } catch (error) {
-      console.error('Error stopping screen share:', error);
+      console.error("Error stopping screen share:", error);
     }
 
     set({ isScreenSharing: false });
@@ -391,7 +396,8 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
 
   handleVoiceJoin: (data: VoiceJoinEvent) => {
     set((state) => {
-      const channelParticipants = state.participants.get(data.channelId) || new Map();
+      const channelParticipants =
+        state.participants.get(data.channelId) || new Map();
       const updatedParticipants = new Map(channelParticipants);
 
       updatedParticipants.set(data.userId, {
@@ -443,9 +449,15 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
       const updatedParticipant = {
         ...participant,
         ...(data.state.muted !== undefined && { muted: data.state.muted }),
-        ...(data.state.deafened !== undefined && { deafened: data.state.deafened }),
-        ...(data.state.streaming !== undefined && { streaming: data.state.streaming }),
-        ...(data.state.speaking !== undefined && { speaking: data.state.speaking }),
+        ...(data.state.deafened !== undefined && {
+          deafened: data.state.deafened,
+        }),
+        ...(data.state.streaming !== undefined && {
+          streaming: data.state.streaming,
+        }),
+        ...(data.state.speaking !== undefined && {
+          speaking: data.state.speaking,
+        }),
       };
 
       const updatedParticipants = new Map(channelParticipants);
@@ -456,7 +468,10 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
 
       // Track currentScreenSharer (F007)
       const updates: Partial<VoiceState> = { participants: newParticipants };
-      if (data.state.streaming !== undefined && data.channelId === state.currentChannelId) {
+      if (
+        data.state.streaming !== undefined &&
+        data.channelId === state.currentChannelId
+      ) {
         if (data.state.streaming) {
           updates.currentScreenSharer = data.userId;
         } else if (state.currentScreenSharer === data.userId) {
@@ -487,32 +502,32 @@ export function setupVoiceHandlers(): () => void {
 
   const onVoiceJoin = (data: unknown) => {
     const event = data as VoiceJoinEvent;
-    if (event.type === 'voice:join') {
+    if (event.type === "voice:join") {
       store.handleVoiceJoin(event);
     }
   };
 
   const onVoiceLeave = (data: unknown) => {
     const event = data as VoiceLeaveEvent;
-    if (event.type === 'voice:leave') {
+    if (event.type === "voice:leave") {
       store.handleVoiceLeave(event);
     }
   };
 
   const onVoiceStateUpdate = (data: unknown) => {
     const event = data as VoiceStateUpdateEvent;
-    if (event.type === 'voice:state_update') {
+    if (event.type === "voice:state_update") {
       store.handleVoiceStateUpdate(event);
     }
   };
 
-  addHandler('voice:join', onVoiceJoin);
-  addHandler('voice:leave', onVoiceLeave);
-  addHandler('voice:state_update', onVoiceStateUpdate);
+  addHandler("voice:join", onVoiceJoin);
+  addHandler("voice:leave", onVoiceLeave);
+  addHandler("voice:state_update", onVoiceStateUpdate);
 
   return () => {
-    removeHandler('voice:join', onVoiceJoin);
-    removeHandler('voice:leave', onVoiceLeave);
-    removeHandler('voice:state_update', onVoiceStateUpdate);
+    removeHandler("voice:join", onVoiceJoin);
+    removeHandler("voice:leave", onVoiceLeave);
+    removeHandler("voice:state_update", onVoiceStateUpdate);
   };
 }

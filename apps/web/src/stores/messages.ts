@@ -1,10 +1,16 @@
 // Messages store with optimistic updates (F004c)
 
-import { create } from 'zustand';
-import { useWebSocketStore } from './websocket';
-import { playMessageSentSound, playUploadCompleteSound, playErrorSound } from '../hooks/useAudioNotifications';
+import { create } from "zustand";
+import { useWebSocketStore } from "./websocket";
+import { useAuthStore } from "./auth";
+import {
+  playMessageSentSound,
+  playUploadCompleteSound,
+  playErrorSound,
+} from "../hooks/useAudioNotifications";
+import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
 
-const API_BASE = '/api/v1';
+const API_BASE = "/api/v1";
 
 // Message author
 export interface MessageAuthor {
@@ -42,7 +48,7 @@ export interface LinkPreview {
   image: string | null;
   siteName: string | null;
   favicon: string | null;
-  type: 'article' | 'video' | 'image' | 'rich' | 'link';
+  type: "article" | "video" | "image" | "rich" | "link";
   fetchedAt: number;
 }
 
@@ -123,7 +129,11 @@ interface MessagesState {
   // Actions
   fetchMessages: (channelId: string, before?: string) => Promise<void>;
   sendMessage: (channelId: string, content: string, fileIds?: string[]) => void;
-  sendMessageWithFiles: (channelId: string, content: string, files: File[]) => Promise<void>;
+  sendMessageWithFiles: (
+    channelId: string,
+    content: string,
+    files: File[],
+  ) => Promise<void>;
   uploadFile: (channelId: string, file: File) => Promise<Attachment | null>;
   editMessage: (messageId: string, content: string) => void;
   deleteMessage: (messageId: string) => void;
@@ -144,26 +154,52 @@ interface MessagesState {
   // WebSocket event handlers
   handleMessageNew: (data: { message: Message; nonce?: string }) => void;
   handleMessageUpdated: (data: { message: Message }) => void;
-  handleMessageDeleted: (data: { messageId: string; channelId: string }) => void;
-  handleTypingUpdate: (data: { channelId: string; users: TypingUser[] }) => void;
+  handleMessageDeleted: (data: {
+    messageId: string;
+    channelId: string;
+  }) => void;
+  handleTypingUpdate: (data: {
+    channelId: string;
+    users: TypingUser[];
+  }) => void;
   // Reaction event handlers (F012)
-  handleReactionAdded: (data: { messageId: string; channelId: string; reaction: { emoji: string; userId: string; username: string } }) => void;
-  handleReactionRemoved: (data: { messageId: string; channelId: string; emoji: string; userId: string }) => void;
+  handleReactionAdded: (data: {
+    messageId: string;
+    channelId: string;
+    reaction: { emoji: string; userId: string; username: string };
+  }) => void;
+  handleReactionRemoved: (data: {
+    messageId: string;
+    channelId: string;
+    emoji: string;
+    userId: string;
+  }) => void;
   // Pin event handlers (F016)
-  handleMessagePinned: (data: { messageId: string; channelId: string; pinnedBy: { id: string; username: string; displayName: string; avatarUrl: string | null }; pinnedAt: string; message: PinnedMessageWithAuthor }) => void;
-  handleMessageUnpinned: (data: { messageId: string; channelId: string }) => void;
+  handleMessagePinned: (data: {
+    messageId: string;
+    channelId: string;
+    pinnedBy: {
+      id: string;
+      username: string;
+      displayName: string;
+      avatarUrl: string | null;
+    };
+    pinnedAt: string;
+    message: PinnedMessageWithAuthor;
+  }) => void;
+  handleMessageUnpinned: (data: {
+    messageId: string;
+    channelId: string;
+  }) => void;
 
   // Helpers
   getChannelMessages: (channelId: string) => Message[];
   clearChannelMessages: (channelId: string) => void;
 }
 
-// Get auth headers from localStorage
-function getAuthHeaders(): HeadersInit {
-  const token = localStorage.getItem('accessToken');
-  return token
-    ? { 'X-Auth-Token': token, 'Content-Type': 'application/json' }
-    : { 'Content-Type': 'application/json' };
+// Helper to get current user from auth store
+function getCurrentUser() {
+  return useAuthStore.getState().user;
 }
 
 // Generate a unique nonce for optimistic updates
@@ -192,18 +228,18 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
     });
 
     try {
-      const params = new URLSearchParams({ limit: '50' });
-      if (before) params.set('before', before);
+      const params = new URLSearchParams({ limit: "50" });
+      if (before) params.set("before", before);
 
       const response = await fetch(
         `${API_BASE}/channels/${channelId}/messages?${params}`,
-        { headers: getAuthHeaders() }
+        { credentials: "include" },
       );
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        console.error('Fetch messages error:', response.status, errorData);
-        throw new Error(errorData.message || 'Failed to fetch messages');
+        console.error("Fetch messages error:", response.status, errorData);
+        throw new Error(errorData.message || "Failed to fetch messages");
       }
 
       const data = await response.json();
@@ -235,7 +271,7 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
         return { messages, hasMore, loading };
       });
     } catch (error) {
-      console.error('Failed to fetch messages:', error);
+      console.error("Failed to fetch messages:", error);
       set((state) => {
         const loading = new Map(state.loading);
         loading.set(channelId, false);
@@ -246,7 +282,7 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
 
   sendMessage: (channelId: string, content: string, fileIds?: string[]) => {
     const nonce = generateNonce();
-    const user = JSON.parse(localStorage.getItem('user') || '{}');
+    const user = getCurrentUser() || {};
 
     // Create optimistic message
     const optimisticMessage: Message = {
@@ -254,9 +290,9 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
       channelId,
       content,
       author: {
-        id: user.id || '',
-        username: user.username || 'You',
-        displayName: user.displayName || user.username || 'You',
+        id: user.id || "",
+        username: user.username || "You",
+        displayName: user.displayName || user.username || "You",
         avatarUrl: user.avatarUrl || null,
       },
       editedAt: null,
@@ -276,13 +312,18 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
     // If there are file attachments, use REST API; otherwise use WebSocket
     if (fileIds && fileIds.length > 0) {
       // Send via REST API to include file IDs
+      const csrfToken = getCsrfToken();
       fetch(`${API_BASE}/channels/${channelId}/messages`, {
-        method: 'POST',
-        headers: getAuthHeaders(),
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
+        },
+        credentials: "include",
         body: JSON.stringify({ content, fileIds }),
       })
         .then((response) => {
-          if (!response.ok) throw new Error('Failed to send message');
+          if (!response.ok) throw new Error("Failed to send message");
           return response.json();
         })
         .then((data) => {
@@ -290,14 +331,18 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
           get().handleMessageNew({ message: data.message, nonce });
         })
         .catch((error) => {
-          console.error('Failed to send message:', error);
+          console.error("Failed to send message:", error);
           // Mark message as failed
           set((state) => {
             const messages = new Map(state.messages);
             const channelMessages = [...(messages.get(channelId) || [])];
             const idx = channelMessages.findIndex((m) => m.nonce === nonce);
             if (idx !== -1) {
-              channelMessages[idx] = { ...channelMessages[idx], error: 'Failed to send', pending: false } as Message;
+              channelMessages[idx] = {
+                ...channelMessages[idx],
+                error: "Failed to send",
+                pending: false,
+              } as Message;
               messages.set(channelId, channelMessages);
             }
             return { messages };
@@ -307,7 +352,7 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
       // Send via WebSocket
       const { send } = useWebSocketStore.getState();
       send({
-        type: 'message:send',
+        type: "message:send",
         channelId,
         content,
         nonce,
@@ -316,29 +361,35 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
   },
 
   // Upload a single file and return the attachment
-  uploadFile: async (channelId: string, file: File): Promise<Attachment | null> => {
+  uploadFile: async (
+    channelId: string,
+    file: File,
+  ): Promise<Attachment | null> => {
     const tempId = generateNonce();
 
     // Add to progress tracking
     set((state) => ({
-      uploadingFiles: [...state.uploadingFiles, { fileId: tempId, filename: file.name, progress: 0 }],
+      uploadingFiles: [
+        ...state.uploadingFiles,
+        { fileId: tempId, filename: file.name, progress: 0 },
+      ],
     }));
 
     try {
       const formData = new FormData();
-      formData.append('file', file);
+      formData.append("file", file);
 
+      const csrfToken = getCsrfToken();
       const response = await fetch(`${API_BASE}/channels/${channelId}/files`, {
-        method: 'POST',
-        headers: {
-          'X-Auth-Token': localStorage.getItem('accessToken') || '',
-        },
+        method: "POST",
+        credentials: "include",
+        headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
         body: formData,
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Upload failed');
+        throw new Error(error.message || "Upload failed");
       }
 
       const data = await response.json();
@@ -346,7 +397,7 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
       // Update progress to complete
       set((state) => ({
         uploadingFiles: state.uploadingFiles.map((u) =>
-          u.fileId === tempId ? { ...u, progress: 100 } : u
+          u.fileId === tempId ? { ...u, progress: 100 } : u,
         ),
       }));
 
@@ -355,7 +406,7 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
 
       return data.file as Attachment;
     } catch (error) {
-      console.error('File upload failed:', error);
+      console.error("File upload failed:", error);
 
       // F018: Play error sound
       playErrorSound();
@@ -364,8 +415,11 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
       set((state) => ({
         uploadingFiles: state.uploadingFiles.map((u) =>
           u.fileId === tempId
-            ? { ...u, error: error instanceof Error ? error.message : 'Upload failed' }
-            : u
+            ? {
+                ...u,
+                error: error instanceof Error ? error.message : "Upload failed",
+              }
+            : u,
         ),
       }));
 
@@ -374,17 +428,29 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
   },
 
   // Upload files and send message together
-  sendMessageWithFiles: async (channelId: string, content: string, files: File[]) => {
+  sendMessageWithFiles: async (
+    channelId: string,
+    content: string,
+    files: File[],
+  ) => {
     // Upload all files first
-    const uploadPromises = files.map((file) => get().uploadFile(channelId, file));
+    const uploadPromises = files.map((file) =>
+      get().uploadFile(channelId, file),
+    );
     const attachments = await Promise.all(uploadPromises);
 
     // Filter out failed uploads
-    const successfulAttachments = attachments.filter((a): a is Attachment => a !== null);
+    const successfulAttachments = attachments.filter(
+      (a): a is Attachment => a !== null,
+    );
     const fileIds = successfulAttachments.map((a) => a.id);
 
     // Send message with file IDs
-    get().sendMessage(channelId, content, fileIds.length > 0 ? fileIds : undefined);
+    get().sendMessage(
+      channelId,
+      content,
+      fileIds.length > 0 ? fileIds : undefined,
+    );
 
     // Clear upload progress after a delay
     setTimeout(() => get().clearUploadProgress(), 2000);
@@ -397,7 +463,7 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
   editMessage: (messageId: string, content: string) => {
     const { send } = useWebSocketStore.getState();
     send({
-      type: 'message:edit',
+      type: "message:edit",
       messageId,
       content,
     });
@@ -409,7 +475,7 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
   deleteMessage: (messageId: string) => {
     const { send } = useWebSocketStore.getState();
     send({
-      type: 'message:delete',
+      type: "message:delete",
       messageId,
     });
   },
@@ -417,7 +483,7 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
   startTyping: (channelId: string) => {
     const { send } = useWebSocketStore.getState();
     send({
-      type: 'typing:start',
+      type: "typing:start",
       channelId,
     });
   },
@@ -425,7 +491,7 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
   stopTyping: (channelId: string) => {
     const { send } = useWebSocketStore.getState();
     send({
-      type: 'typing:stop',
+      type: "typing:stop",
       channelId,
     });
   },
@@ -450,10 +516,14 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
 
       if (nonce) {
         // Find and replace optimistic message
-        const optimisticIdx = channelMessages.findIndex((m) => m.nonce === nonce);
+        const optimisticIdx = channelMessages.findIndex(
+          (m) => m.nonce === nonce,
+        );
         if (optimisticIdx !== -1) {
           // Check if real message already exists (from WebSocket that arrived first)
-          const realMessageIdx = channelMessages.findIndex((m) => m.id === message.id);
+          const realMessageIdx = channelMessages.findIndex(
+            (m) => m.id === message.id,
+          );
           if (realMessageIdx !== -1 && realMessageIdx !== optimisticIdx) {
             // Real message already exists, remove optimistic and keep real
             channelMessages.splice(optimisticIdx, 1);
@@ -508,7 +578,7 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
         // Show as deleted instead of removing
         channelMessages[idx] = {
           ...existingMessage,
-          content: '[deleted]',
+          content: "[deleted]",
         };
         messages.set(channelId, channelMessages);
       }
@@ -529,7 +599,7 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
 
   // Reaction actions (F012)
   addReaction: (messageId: string, channelId: string, emoji: string) => {
-    const user = JSON.parse(localStorage.getItem('user') || '{}');
+    const user = getCurrentUser() || {};
 
     // Optimistic update - add reaction immediately
     set((state) => {
@@ -574,14 +644,14 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
     // Send via WebSocket
     const { send } = useWebSocketStore.getState();
     send({
-      type: 'reaction:add',
+      type: "reaction:add",
       messageId,
       emoji,
     });
   },
 
   removeReaction: (messageId: string, channelId: string, emoji: string) => {
-    const user = JSON.parse(localStorage.getItem('user') || '{}');
+    const user = getCurrentUser() || {};
 
     // Optimistic update - remove reaction immediately
     set((state) => {
@@ -621,16 +691,20 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
     // Send via WebSocket
     const { send } = useWebSocketStore.getState();
     send({
-      type: 'reaction:remove',
+      type: "reaction:remove",
       messageId,
       emoji,
     });
   },
 
   // Reaction event handlers (F012)
-  handleReactionAdded: (data: { messageId: string; channelId: string; reaction: { emoji: string; userId: string; username: string } }) => {
+  handleReactionAdded: (data: {
+    messageId: string;
+    channelId: string;
+    reaction: { emoji: string; userId: string; username: string };
+  }) => {
     const { messageId, channelId, reaction } = data;
-    const currentUserId = JSON.parse(localStorage.getItem('user') || '{}').id;
+    const currentUserId = getCurrentUser()?.id;
 
     set((state) => {
       const messages = new Map(state.messages);
@@ -643,7 +717,9 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
       const reactions = [...(message.reactions || [])];
 
       // Find existing reaction for this emoji
-      const reactionIdx = reactions.findIndex((r) => r.emoji === reaction.emoji);
+      const reactionIdx = reactions.findIndex(
+        (r) => r.emoji === reaction.emoji,
+      );
       const existingReaction = reactions[reactionIdx];
       if (existingReaction) {
         // Update existing reaction if user not already in list
@@ -652,7 +728,8 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
             ...existingReaction,
             count: existingReaction.count + 1,
             userIds: [...existingReaction.userIds, reaction.userId],
-            hasReacted: existingReaction.hasReacted || reaction.userId === currentUserId,
+            hasReacted:
+              existingReaction.hasReacted || reaction.userId === currentUserId,
           };
         }
       } else {
@@ -672,9 +749,14 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
     });
   },
 
-  handleReactionRemoved: (data: { messageId: string; channelId: string; emoji: string; userId: string }) => {
+  handleReactionRemoved: (data: {
+    messageId: string;
+    channelId: string;
+    emoji: string;
+    userId: string;
+  }) => {
     const { messageId, channelId, emoji, userId } = data;
-    const currentUserId = JSON.parse(localStorage.getItem('user') || '{}').id;
+    const currentUserId = getCurrentUser()?.id;
 
     set((state) => {
       const messages = new Map(state.messages);
@@ -721,16 +803,20 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
     });
 
     try {
-      const user = JSON.parse(localStorage.getItem('user') || '{}');
+      const user = getCurrentUser();
       const response = await fetch(
-        `${API_BASE}/pins/channel/${channelId}?userId=${user.id}`,
-        { headers: getAuthHeaders() }
+        `${API_BASE}/pins/channel/${channelId}?userId=${user?.id || ""}`,
+        { credentials: "include" },
       );
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        console.error('Fetch pinned messages error:', response.status, errorData);
-        throw new Error(errorData.message || 'Failed to fetch pinned messages');
+        console.error(
+          "Fetch pinned messages error:",
+          response.status,
+          errorData,
+        );
+        throw new Error(errorData.message || "Failed to fetch pinned messages");
       }
 
       const data = await response.json();
@@ -745,7 +831,7 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
         return { pinnedMessages, pinnedMessagesLoading };
       });
     } catch (error) {
-      console.error('Failed to fetch pinned messages:', error);
+      console.error("Failed to fetch pinned messages:", error);
       set((state) => {
         const pinnedMessagesLoading = new Map(state.pinnedMessagesLoading);
         pinnedMessagesLoading.set(channelId, false);
@@ -755,7 +841,7 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
   },
 
   pinMessage: (messageId: string, channelId: string) => {
-    const user = JSON.parse(localStorage.getItem('user') || '{}');
+    const user = getCurrentUser() || {};
     const pinnedAt = new Date().toISOString();
 
     // Optimistic update - mark message as pinned immediately
@@ -807,7 +893,7 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
     // Send via WebSocket
     const { send } = useWebSocketStore.getState();
     send({
-      type: 'message:pin',
+      type: "message:pin",
       messageId,
     });
   },
@@ -832,7 +918,9 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
 
       // Remove from pinned messages cache
       const pinnedMessages = new Map(state.pinnedMessages);
-      const pins = (pinnedMessages.get(channelId) || []).filter((m) => m.id !== messageId);
+      const pins = (pinnedMessages.get(channelId) || []).filter(
+        (m) => m.id !== messageId,
+      );
       pinnedMessages.set(channelId, pins);
 
       return { messages, pinnedMessages };
@@ -841,7 +929,7 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
     // Send via WebSocket
     const { send } = useWebSocketStore.getState();
     send({
-      type: 'message:unpin',
+      type: "message:unpin",
       messageId,
     });
   },
@@ -865,26 +953,45 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
 
   jumpToMessage: (messageId: string, _channelId: string) => {
     // Find message element by data attribute
-    const messageElement = document.querySelector(`[data-message-id="${messageId}"]`);
+    const messageElement = document.querySelector(
+      `[data-message-id="${messageId}"]`,
+    );
 
     if (messageElement) {
       // Scroll into view with smooth behavior
-      messageElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      messageElement.scrollIntoView({ behavior: "smooth", block: "center" });
 
       // Add temporary highlight class (if you add CSS for this)
-      messageElement.classList.add('message-highlight');
+      messageElement.classList.add("message-highlight");
       setTimeout(() => {
-        messageElement.classList.remove('message-highlight');
+        messageElement.classList.remove("message-highlight");
       }, 2000);
     } else {
-      console.warn('Message not found in viewport:', messageId);
+      console.warn("Message not found in viewport:", messageId);
       // TODO: Could show a toast "Message not visible - load more history"
     }
   },
 
   // Pin event handlers (F016)
-  handleMessagePinned: (data: { messageId: string; channelId: string; pinnedBy: { id: string; username: string; displayName?: string; avatarUrl?: string | null }; pinnedAt: string; message?: PinnedMessageWithAuthor }) => {
-    const { messageId, channelId, pinnedBy, pinnedAt, message: pinnedMessage } = data;
+  handleMessagePinned: (data: {
+    messageId: string;
+    channelId: string;
+    pinnedBy: {
+      id: string;
+      username: string;
+      displayName?: string;
+      avatarUrl?: string | null;
+    };
+    pinnedAt: string;
+    message?: PinnedMessageWithAuthor;
+  }) => {
+    const {
+      messageId,
+      channelId,
+      pinnedBy,
+      pinnedAt,
+      message: pinnedMessage,
+    } = data;
 
     set((state) => {
       // Update message in main messages array
@@ -920,20 +1027,24 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
       }
 
       // Construct pinned message from existing message data if not provided
-      const newPinnedMessage: PinnedMessageWithAuthor = pinnedMessage || (existingMessage ? {
-        id: existingMessage.id,
-        channelId,
-        content: existingMessage.content,
-        author: existingMessage.author,
-        createdAt: existingMessage.createdAt,
-        editedAt: existingMessage.editedAt || null,
-        isPinned: true,
-        pinnedAt,
-        pinnedBy: fullPinnedBy,
-        attachments: existingMessage.attachments,
-        reactions: existingMessage.reactions,
-        linkPreviews: existingMessage.linkPreviews,
-      } : null) as PinnedMessageWithAuthor;
+      const newPinnedMessage: PinnedMessageWithAuthor =
+        pinnedMessage ||
+        ((existingMessage
+          ? {
+              id: existingMessage.id,
+              channelId,
+              content: existingMessage.content,
+              author: existingMessage.author,
+              createdAt: existingMessage.createdAt,
+              editedAt: existingMessage.editedAt || null,
+              isPinned: true,
+              pinnedAt,
+              pinnedBy: fullPinnedBy,
+              attachments: existingMessage.attachments,
+              reactions: existingMessage.reactions,
+              linkPreviews: existingMessage.linkPreviews,
+            }
+          : null) as PinnedMessageWithAuthor);
 
       if (newPinnedMessage) {
         pinnedMessages.set(channelId, [newPinnedMessage, ...existingPins]);
@@ -964,7 +1075,9 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
 
       // Remove from pinned messages cache
       const pinnedMessages = new Map(state.pinnedMessages);
-      const pins = (pinnedMessages.get(channelId) || []).filter((m) => m.id !== messageId);
+      const pins = (pinnedMessages.get(channelId) || []).filter(
+        (m) => m.id !== messageId,
+      );
       pinnedMessages.set(channelId, pins);
 
       return { messages, pinnedMessages };
@@ -1009,33 +1122,59 @@ export function setupMessageHandlers(): () => void {
     handleTypingUpdate(data as { channelId: string; users: TypingUser[] });
   // Reaction handlers (F012)
   const onReactionAdded = (data: unknown) =>
-    handleReactionAdded(data as { messageId: string; channelId: string; reaction: { emoji: string; userId: string; username: string } });
+    handleReactionAdded(
+      data as {
+        messageId: string;
+        channelId: string;
+        reaction: { emoji: string; userId: string; username: string };
+      },
+    );
   const onReactionRemoved = (data: unknown) =>
-    handleReactionRemoved(data as { messageId: string; channelId: string; emoji: string; userId: string });
+    handleReactionRemoved(
+      data as {
+        messageId: string;
+        channelId: string;
+        emoji: string;
+        userId: string;
+      },
+    );
   // Pin handlers (F016)
   const onMessagePinned = (data: unknown) =>
-    handleMessagePinned(data as { messageId: string; channelId: string; pinnedBy: { id: string; username: string; displayName: string; avatarUrl: string | null }; pinnedAt: string; message: PinnedMessageWithAuthor });
+    handleMessagePinned(
+      data as {
+        messageId: string;
+        channelId: string;
+        pinnedBy: {
+          id: string;
+          username: string;
+          displayName: string;
+          avatarUrl: string | null;
+        };
+        pinnedAt: string;
+        message: PinnedMessageWithAuthor;
+      },
+    );
   const onMessageUnpinned = (data: unknown) =>
     handleMessageUnpinned(data as { messageId: string; channelId: string });
 
-  addHandler('message:new', onMessageNew);
-  addHandler('message:updated', onMessageUpdated);
-  addHandler('message:deleted', onMessageDeleted);
-  addHandler('typing:update', onTypingUpdate);
-  addHandler('reaction:added', onReactionAdded);
-  addHandler('reaction:removed', onReactionRemoved);
-  addHandler('message:pinned', onMessagePinned);
-  addHandler('message:unpinned', onMessageUnpinned);
+  addHandler("message:new", onMessageNew);
+  addHandler("message:updated", onMessageUpdated);
+  addHandler("message:deleted", onMessageDeleted);
+  addHandler("typing:update", onTypingUpdate);
+  addHandler("reaction:added", onReactionAdded);
+  addHandler("reaction:removed", onReactionRemoved);
+  addHandler("message:pinned", onMessagePinned);
+  addHandler("message:unpinned", onMessageUnpinned);
 
   // Return cleanup function
   return () => {
-    removeHandler('message:new', onMessageNew);
-    removeHandler('message:updated', onMessageUpdated);
-    removeHandler('message:deleted', onMessageDeleted);
-    removeHandler('typing:update', onTypingUpdate);
-    removeHandler('reaction:added', onReactionAdded);
-    removeHandler('reaction:removed', onReactionRemoved);
-    removeHandler('message:pinned', onMessagePinned);
-    removeHandler('message:unpinned', onMessageUnpinned);
+    removeHandler("message:new", onMessageNew);
+    removeHandler("message:updated", onMessageUpdated);
+    removeHandler("message:deleted", onMessageDeleted);
+    removeHandler("typing:update", onTypingUpdate);
+    removeHandler("reaction:added", onReactionAdded);
+    removeHandler("reaction:removed", onReactionRemoved);
+    removeHandler("message:pinned", onMessagePinned);
+    removeHandler("message:unpinned", onMessageUnpinned);
   };
 }
