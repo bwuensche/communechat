@@ -123,14 +123,15 @@
   align-items: center;
   justify-content: center;
   background-color: #000;
+  position: relative;
+  overflow: hidden;
 }
 
-.videoPlaceholder {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-4);
-  color: var(--color-text-muted);
+.video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background-color: var(--color-bg-tertiary);
 }
 
 .sidebar {

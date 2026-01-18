@@ -12,6 +12,21 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-18: Go Live Stream Video Fix
+
+**What changed**: Fixed Go Live (F014) stream video not rendering for viewers.
+
+**Problem**: When a user clicked "Go Live", the stream metadata and chat worked, but the `StreamViewer` component only showed a placeholder instead of the actual video stream.
+
+**Solution**: Wired up the existing `livekitService.attachScreenShareTrack()` method (used by F007 Screen Share) to the `StreamViewer` component. Both features use the same underlying LiveKit screen share track.
+
+**Files changed**:
+
+- `apps/web/src/components/StreamViewer/StreamViewer.tsx` - Added video element and LiveKit track attachment
+- `apps/web/src/components/StreamViewer/StreamViewer.module.css` - Added video styling
+
+---
+
 ### 2026-01-18: Voice Channel Improvements
 
 **What changed**: Fixed speaking indicator bug, added noise gate, per-member volume control, and local mute functionality.
