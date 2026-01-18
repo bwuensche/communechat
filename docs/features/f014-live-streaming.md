@@ -16,7 +16,7 @@ Discord-style "Go Live" streaming for voice channels. Users can broadcast their 
 ## Acceptance Criteria
 
 - [x] Users in voice channels can "Go Live" to start streaming
-- [x] Stream title and quality selection (720p30, 1080p30, 1080p60)
+- [x] Stream title and quality selection (720p30, 1080p30, 1080p60, 1440p30, 1440p60)
 - [x] Only one active stream per voice channel
 - [x] Viewer list with count (max 25 viewers)
 - [x] Dedicated stream chat overlay
@@ -65,7 +65,7 @@ POST   /voice/:channelId/stream/chat    → { message: StreamChatMessage }
 GET    /voice/:channelId/stream/chat    → { messages: StreamChatMessage[] }
 
 // WebSocket Events (Client → Server)
-'stream:start': { channelId: string; title?: string; quality?: '720p30' | '1080p30' | '1080p60' }
+'stream:start': { channelId: string; title?: string; quality?: '720p30' | '1080p30' | '1080p60' | '1440p30' | '1440p60' }
 'stream:end': { channelId: string }
 'stream:join': { channelId: string }
 'stream:leave': { channelId: string }
@@ -84,7 +84,7 @@ interface LiveStream {
   streamerId: string;
   streamerUsername: string;
   title: string;
-  quality: '720p30' | '1080p30' | '1080p60';
+  quality: '720p30' | '1080p30' | '1080p60' | '1440p30' | '1440p60';
   startedAt: Date;
   viewerCount: number;
 }

@@ -3,7 +3,7 @@
 /**
  * Screen share quality presets
  */
-export type ScreenShareQuality = '720p30' | '1080p30' | '1080p60';
+export type ScreenShareQuality = '720p30' | '1080p30' | '1080p60' | '1440p30' | '1440p60';
 
 /**
  * Theme options
@@ -229,4 +229,6 @@ export const SCREEN_SHARE_QUALITY_LABELS: Record<ScreenShareQuality, string> = {
   '720p30': '720p 30fps',
   '1080p30': '1080p 30fps',
   '1080p60': '1080p 60fps',
+  '1440p30': '1440p 30fps',
+  '1440p60': '1440p 60fps',
 };

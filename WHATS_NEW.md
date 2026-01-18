@@ -12,6 +12,29 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-18: Add 1440p Resolution Support for Screen Sharing and Live Streaming
+
+**What changed**: Added 1440p (2560×1440) resolution options for screen sharing and live streaming features.
+
+**New Resolution Options**:
+- `1440p30` - 1440p at 30fps (higher resolution, lower bandwidth than 1440p60)
+- `1440p60` - 1440p at 60fps (best quality)
+
+**Files Modified**:
+- `packages/types/src/settings/index.ts` - Added 1440p options to ScreenShareQuality type and labels
+- `packages/types/src/entities/index.ts` - Added 1440p options to StreamQuality type
+- `apps/web/src/stores/voice.ts` - Updated local ScreenShareQuality type
+- `apps/web/src/services/livekit.ts` - Added 2560×1440 resolution constraints
+- `apps/web/src/components/GoLiveModal/GoLiveModal.tsx` - Added 1440p options to quality picker
+- `apps/web/src/components/UserSettings/VoiceVideoTab.tsx` - Added 1440p options to settings
+- `services/media/src/stream/mod.rs` - Added Qhd1440p30 and Qhd1440p60 enum variants
+- `services/media/src/screen/mod.rs` - Added Qhd1440p30 and Qhd1440p60 enum variants
+- `docs/features/f014-live-streaming.md` - Updated documentation
+
+**Impact**: Users can now select 1440p resolution for screen sharing and streaming, providing higher quality options for users with high-resolution displays and adequate bandwidth.
+
+---
+
 ### 2026-01-18: Fix Admin Page 404 Error - Add GET /api/v1/users/@me Endpoint
 
 **What changed**: Fixed 404 errors on the admin page by implementing the missing `GET /api/v1/users/@me` endpoint.

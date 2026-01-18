@@ -356,6 +356,18 @@ class LiveKitService {
           height: { ideal: 1080 },
           frameRate: { ideal: 60 },
         };
+      case '1440p30':
+        return {
+          width: { ideal: 2560 },
+          height: { ideal: 1440 },
+          frameRate: { ideal: 30 },
+        };
+      case '1440p60':
+        return {
+          width: { ideal: 2560 },
+          height: { ideal: 1440 },
+          frameRate: { ideal: 60 },
+        };
       default:
         return {
           width: { ideal: 1920 },

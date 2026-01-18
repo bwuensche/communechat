@@ -52,7 +52,7 @@ interface VoiceStateUpdateEvent {
 type VoiceEvent = VoiceJoinEvent | VoiceLeaveEvent | VoiceStateUpdateEvent;
 
 // Screen share quality type (F007)
-export type ScreenShareQuality = '720p30' | '1080p30' | '1080p60';
+export type ScreenShareQuality = '720p30' | '1080p30' | '1080p60' | '1440p30' | '1440p60';
 
 interface VoiceState {
   // Current voice connection

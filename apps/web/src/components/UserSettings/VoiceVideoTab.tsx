@@ -9,7 +9,7 @@ import styles from './VoiceVideoTab.module.css';
 /**
  * Type-safe array of screen share quality options
  */
-const SCREEN_SHARE_QUALITIES: ScreenShareQuality[] = ['720p30', '1080p30', '1080p60'];
+const SCREEN_SHARE_QUALITIES: ScreenShareQuality[] = ['720p30', '1080p30', '1080p60', '1440p30', '1440p60'];
 
 export function VoiceVideoTab() {
   const {

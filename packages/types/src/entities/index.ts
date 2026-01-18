@@ -362,7 +362,7 @@ export interface LinkPreview {
 // =============================================================================
 
 // Stream quality options (same as screen share)
-export type StreamQuality = '720p30' | '1080p30' | '1080p60';
+export type StreamQuality = '720p30' | '1080p30' | '1080p60' | '1440p30' | '1440p60';
 
 // Live stream metadata
 export interface LiveStream {

@@ -60,6 +60,10 @@ pub enum StreamQuality {
     Hd1080p30,
     #[serde(rename = "1080p60")]
     Hd1080p60,
+    #[serde(rename = "1440p30")]
+    Qhd1440p30,
+    #[serde(rename = "1440p60")]
+    Qhd1440p60,
 }
 
 /// Live stream metadata stored in Redis

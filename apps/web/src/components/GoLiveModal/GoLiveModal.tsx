@@ -13,7 +13,9 @@ interface GoLiveModalProps {
 const QUALITY_OPTIONS: { value: StreamQuality; label: string; description: string }[] = [
   { value: '720p30', label: '720p 30fps', description: 'Lower bandwidth' },
   { value: '1080p30', label: '1080p 30fps', description: 'Balanced quality' },
-  { value: '1080p60', label: '1080p 60fps', description: 'Best quality' },
+  { value: '1080p60', label: '1080p 60fps', description: 'High quality' },
+  { value: '1440p30', label: '1440p 30fps', description: 'Higher resolution' },
+  { value: '1440p60', label: '1440p 60fps', description: 'Best quality' },
 ];
 
 export function GoLiveModal({ channelId, onClose }: GoLiveModalProps) {
