@@ -445,7 +445,7 @@ export const useDMStore = create<DMState>((set, get) => ({
       );
 
       if (userExistingReactionIdx !== -1) {
-        const userExistingReaction = reactions[userExistingReactionIdx];
+        const userExistingReaction = reactions[userExistingReactionIdx]!;
         if (userExistingReaction.emoji === emoji) {
           // User clicking same emoji they already reacted with - no change (idempotent)
           return state;
@@ -458,7 +458,7 @@ export const useDMStore = create<DMState>((set, get) => ({
         } else {
           // Decrement count and remove user
           reactions[userExistingReactionIdx] = {
-            ...userExistingReaction,
+            emoji: userExistingReaction.emoji,
             count: userExistingReaction.count - 1,
             userIds: userExistingReaction.userIds.filter(
               (id) => id !== user.id,
@@ -472,10 +472,11 @@ export const useDMStore = create<DMState>((set, get) => ({
       const newEmojiIdx = reactions.findIndex((r) => r.emoji === emoji);
       if (newEmojiIdx !== -1) {
         // Add user to existing reaction for this emoji
+        const existingReaction = reactions[newEmojiIdx]!;
         reactions[newEmojiIdx] = {
-          ...reactions[newEmojiIdx],
-          count: reactions[newEmojiIdx].count + 1,
-          userIds: [...reactions[newEmojiIdx].userIds, user.id],
+          emoji: existingReaction.emoji,
+          count: existingReaction.count + 1,
+          userIds: [...existingReaction.userIds, user.id],
           hasReacted: true,
         };
       } else {
