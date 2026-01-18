@@ -70,11 +70,12 @@ import styles from "./App.module.css";
 
 function ServerView() {
   const { currentServer, currentServerDetails } = useServerStore();
-  const { currentChannel, fetchChannels } = useChannelStore();
+  const { currentChannel, fetchChannels, selectChannel } = useChannelStore();
   const { user } = useAuthStore();
   const { currentScreenSharer, connected: voiceConnected } = useVoiceStore();
   const { activeThreadId, closeThread } = useThreadsStore();
-  const { showPinnedPanel, togglePinnedPanel } = useMessagesStore();
+  const { showPinnedPanel, togglePinnedPanel, jumpToMessage } =
+    useMessagesStore();
   const { open: openSearch } = useSearchStore();
   const {
     togglePanel: toggleSoundboardPanel,
@@ -412,7 +413,17 @@ function ServerView() {
         }}
       />
 
-      <SearchModal />
+      <SearchModal
+        onNavigateToMessage={(channelId, messageId) => {
+          if (currentChannel?.id !== channelId) {
+            selectChannel(channelId);
+          }
+          // Delay to allow channel switch and messages to load
+          setTimeout(() => {
+            jumpToMessage(messageId, channelId);
+          }, 100);
+        }}
+      />
     </div>
   );
 }

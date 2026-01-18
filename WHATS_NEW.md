@@ -12,6 +12,26 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-18: Search Result Navigation Fix
+
+**What changed**: Fixed bug where clicking a search result would close the modal but not navigate to the message.
+
+**Root cause**: `SearchModal` component was rendered without the `onNavigateToMessage` prop in `App.tsx`.
+
+**Fix**:
+
+- Added `selectChannel` and `jumpToMessage` to store hooks in `ServerView`
+- Passed `onNavigateToMessage` prop to `SearchModal` with navigation logic:
+  - Switches channel if message is in a different channel
+  - Calls `jumpToMessage` after 100ms delay to allow channel to load
+
+**Files changed**:
+
+- `apps/web/src/App.tsx` - Added navigation handler to SearchModal
+- `apps/web/src/components/SearchModal/SearchModal.test.ts` - New regression tests
+
+---
+
 ### 2026-01-18: One Reaction Per User Per Message
 
 **What changed**: Reactions now follow a "one reaction per user per message" model instead of "one per emoji per user per message". When a user clicks a different emoji, their existing reaction is replaced.
