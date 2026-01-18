@@ -1,22 +1,24 @@
 // Thread start modal component - replaces browser prompt dialogs
 
-import { useState, useId, useEffect } from 'react';
-import { useFocusTrap } from '../../hooks/useFocusTrap';
-import styles from './ThreadStartModal.module.css';
+import { useState, useId, useEffect } from "react";
+import { useFocusTrap } from "../../hooks/useFocusTrap";
+import styles from "./ThreadStartModal.module.css";
 
 interface ThreadStartModalProps {
   isOpen: boolean;
-  onStart: (content: string) => void;
+  onStart: (content: string) => boolean;
   onCancel: () => void;
+  error?: string;
 }
 
 export function ThreadStartModal({
   isOpen,
   onStart,
   onCancel,
+  error,
 }: ThreadStartModalProps) {
   const modalId = useId();
-  const [content, setContent] = useState('');
+  const [content, setContent] = useState("");
 
   // Focus trap for accessibility
   const focusTrapRef = useFocusTrap<HTMLDivElement>({
@@ -28,7 +30,7 @@ export function ThreadStartModal({
   // Reset content when modal opens
   useEffect(() => {
     if (isOpen) {
-      setContent('');
+      setContent("");
     }
   }, [isOpen]);
 
@@ -42,13 +44,15 @@ export function ThreadStartModal({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Escape') {
+    if (e.key === "Escape") {
       onCancel();
     }
   };
 
-  const handleTextareaKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+  const handleTextareaKeyDown = (
+    e: React.KeyboardEvent<HTMLTextAreaElement>,
+  ) => {
+    if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       if (content.trim()) {
         onStart(content.trim());
@@ -57,7 +61,11 @@ export function ThreadStartModal({
   };
 
   return (
-    <div className={styles.overlay} onClick={onCancel} onKeyDown={handleKeyDown}>
+    <div
+      className={styles.overlay}
+      onClick={onCancel}
+      onKeyDown={handleKeyDown}
+    >
       <div
         ref={focusTrapRef}
         className={styles.modal}
@@ -70,8 +78,10 @@ export function ThreadStartModal({
           Start a Thread
         </h2>
         <p className={styles.description}>
-          Threads help keep conversations organized. Start with your first reply.
+          Threads help keep conversations organized. Start with your first
+          reply.
         </p>
+        {error && <p className={styles.error}>{error}</p>}
         <form onSubmit={handleSubmit}>
           <textarea
             className={styles.textarea}

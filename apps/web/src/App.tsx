@@ -64,6 +64,8 @@ import { AdminReports } from "./pages/Admin/Reports"; // F031
 // F031: Bug Report and Feature Request System
 import { FeedbackModal } from "./components/FeedbackModal";
 import { FeedbackTrigger } from "./components/FeedbackTrigger";
+// Toast notifications
+import { ToastContainer } from "./components/Toast";
 import styles from "./App.module.css";
 
 function ServerView() {
@@ -656,6 +658,9 @@ export default function App() {
 
       {/* F031: Feedback Modal - Available to authenticated users */}
       {isAuthenticated && <FeedbackModal />}
+
+      {/* Toast notifications */}
+      <ToastContainer position="bottom-right" />
     </div>
   );
 }

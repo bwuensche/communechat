@@ -15,7 +15,7 @@ interface WebSocketState {
   // Actions
   connect: () => void;
   disconnect: () => void;
-  send: (event: unknown) => void;
+  send: (event: unknown) => boolean;
 
   // Event handler management
   addHandler: (type: string, handler: EventHandler) => void;
@@ -147,11 +147,14 @@ export const useWebSocketStore = create<WebSocketState>((set, get) => ({
     if (socket && connected) {
       try {
         socket.send(JSON.stringify(event));
+        return true;
       } catch (err) {
         console.error("Error sending WebSocket message:", err);
+        return false;
       }
     } else {
       console.warn("WebSocket not connected, cannot send message");
+      return false;
     }
   },
 

@@ -1,18 +1,19 @@
 // Single message display component (F004c, F009, F011, F012, F015)
 
-import { useState, useRef, useCallback } from 'react';
-import type { Message } from '../../stores/messages';
-import { useMessagesStore } from '../../stores/messages';
-import { useThreadsStore } from '../../stores/threads';
-import { parseMarkdown } from '../../lib/markdown';
-import { AttachmentPreview } from '../AttachmentPreview/AttachmentPreview';
-import { LinkPreviews } from '../LinkPreviewCard';
-import { ReactionBar } from '../ReactionBar/ReactionBar';
-import { EmojiPicker } from '../EmojiPicker/EmojiPicker';
-import { ThreadIndicator } from '../ThreadIndicator';
-import { ConfirmationModal } from '../ConfirmationModal';
-import { ThreadStartModal } from '../ThreadStartModal';
-import styles from './MessageItem.module.css';
+import { useState, useRef, useCallback } from "react";
+import type { Message } from "../../stores/messages";
+import { useMessagesStore } from "../../stores/messages";
+import { useThreadsStore } from "../../stores/threads";
+import { useToast } from "../../hooks/useToast";
+import { parseMarkdown } from "../../lib/markdown";
+import { AttachmentPreview } from "../AttachmentPreview/AttachmentPreview";
+import { LinkPreviews } from "../LinkPreviewCard";
+import { ReactionBar } from "../ReactionBar/ReactionBar";
+import { EmojiPicker } from "../EmojiPicker/EmojiPicker";
+import { ThreadIndicator } from "../ThreadIndicator";
+import { ConfirmationModal } from "../ConfirmationModal";
+import { ThreadStartModal } from "../ThreadStartModal";
+import styles from "./MessageItem.module.css";
 
 interface MessageItemProps {
   message: Message;
@@ -21,15 +22,32 @@ interface MessageItemProps {
   canManageMessages?: boolean; // F016: Permission to pin/unpin
 }
 
-export function MessageItem({ message, isOwn, isEditing, canManageMessages }: MessageItemProps) {
-  const { editMessage, deleteMessage, setEditingMessage, addReaction, removeReaction, pinMessage, unpinMessage } = useMessagesStore();
+export function MessageItem({
+  message,
+  isOwn,
+  isEditing,
+  canManageMessages,
+}: MessageItemProps) {
+  const {
+    editMessage,
+    deleteMessage,
+    setEditingMessage,
+    addReaction,
+    removeReaction,
+    pinMessage,
+    unpinMessage,
+  } = useMessagesStore();
   const { openThread, createThread, getThreadSummary } = useThreadsStore();
-  const isDeleted = message.content === '[deleted]';
+  const toast = useToast();
+  const isDeleted = message.content === "[deleted]";
   const threadSummary = getThreadSummary(message.id);
 
   const [editContent, setEditContent] = useState(message.content);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showThreadModal, setShowThreadModal] = useState(false);
+  const [threadModalError, setThreadModalError] = useState<
+    string | undefined
+  >();
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const emojiButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -39,12 +57,12 @@ export function MessageItem({ message, isOwn, isEditing, canManageMessages }: Me
   const isToday = createdAt.toDateString() === today.toDateString();
 
   const formattedTime = isToday
-    ? createdAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    ? createdAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
     : createdAt.toLocaleDateString([], {
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
       });
 
   const handleStartEdit = () => {
@@ -75,22 +93,35 @@ export function MessageItem({ message, isOwn, isEditing, canManageMessages }: Me
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       handleSaveEdit();
-    } else if (e.key === 'Escape') {
+    } else if (e.key === "Escape") {
       handleCancelEdit();
     }
   };
 
   // Thread handlers (F011)
   const handleStartThread = () => {
+    setThreadModalError(undefined);
     setShowThreadModal(true);
   };
 
-  const handleConfirmStartThread = (content: string) => {
-    createThread(message.id, message.channelId, content);
-    setShowThreadModal(false);
+  const handleConfirmStartThread = (content: string): boolean => {
+    const success = createThread(message.id, message.channelId, content);
+    if (success) {
+      setShowThreadModal(false);
+      setThreadModalError(undefined);
+    } else {
+      setThreadModalError(
+        "Unable to start thread. Please check your connection and try again.",
+      );
+      toast.error(
+        "Connection Error",
+        "Unable to start thread. Please check your connection.",
+      );
+    }
+    return success;
   };
 
   const handleOpenThread = () => {
@@ -109,7 +140,7 @@ export function MessageItem({ message, isOwn, isEditing, canManageMessages }: Me
       addReaction(message.id, message.channelId, emoji);
       setShowEmojiPicker(false);
     },
-    [message.id, message.channelId, addReaction]
+    [message.id, message.channelId, addReaction],
   );
 
   const handleCloseEmojiPicker = useCallback(() => {
@@ -118,8 +149,8 @@ export function MessageItem({ message, isOwn, isEditing, canManageMessages }: Me
 
   return (
     <div
-      className={`${styles.message} ${message.pending ? styles.pending : ''} ${
-        isEditing ? styles.editing : ''
+      className={`${styles.message} ${message.pending ? styles.pending : ""} ${
+        isEditing ? styles.editing : ""
       }`}
       data-message-id={message.id}
     >
@@ -133,7 +164,7 @@ export function MessageItem({ message, isOwn, isEditing, canManageMessages }: Me
           />
         ) : (
           <div className={styles.avatarPlaceholder}>
-            {message.author.username[0]?.toUpperCase() || '?'}
+            {message.author.username[0]?.toUpperCase() || "?"}
           </div>
         )}
       </div>
@@ -147,15 +178,22 @@ export function MessageItem({ message, isOwn, isEditing, canManageMessages }: Me
           {message.editedAt && !isDeleted && (
             <span className={styles.edited}>(edited)</span>
           )}
-          {message.pending && <span className={styles.sending}>sending...</span>}
+          {message.pending && (
+            <span className={styles.sending}>sending...</span>
+          )}
           {/* Pin Badge (F016) */}
           {message.isPinned && message.pinnedBy && (
             <span
               className={styles.pinBadge}
               title={`Pinned by ${message.pinnedBy.displayName || message.pinnedBy.username}`}
             >
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M16 12V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z"/>
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+              >
+                <path d="M16 12V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z" />
               </svg>
               Pinned
             </span>
@@ -187,9 +225,11 @@ export function MessageItem({ message, isOwn, isEditing, canManageMessages }: Me
         )}
 
         {/* Link Previews (F015) */}
-        {!isDeleted && message.linkPreviews && message.linkPreviews.length > 0 && (
-          <LinkPreviews previews={message.linkPreviews} />
-        )}
+        {!isDeleted &&
+          message.linkPreviews &&
+          message.linkPreviews.length > 0 && (
+            <LinkPreviews previews={message.linkPreviews} />
+          )}
 
         {/* Attachments (F009) */}
         {message.attachments && message.attachments.length > 0 && (
@@ -224,7 +264,7 @@ export function MessageItem({ message, isOwn, isEditing, canManageMessages }: Me
         <div className={styles.actions}>
           {/* Quick React Bar */}
           <div className={styles.quickReactBar}>
-            {['👍', '❤️', '😂', '😮'].map((emoji) => (
+            {["👍", "❤️", "😂", "😮"].map((emoji) => (
               <button
                 key={emoji}
                 type="button"
@@ -254,7 +294,10 @@ export function MessageItem({ message, isOwn, isEditing, canManageMessages }: Me
               </button>
               {showEmojiPicker && (
                 <div className={styles.emojiPickerPopover}>
-                  <EmojiPicker onSelect={handleEmojiSelect} onClose={handleCloseEmojiPicker} />
+                  <EmojiPicker
+                    onSelect={handleEmojiSelect}
+                    onClose={handleCloseEmojiPicker}
+                  />
                 </div>
               )}
             </div>
@@ -268,7 +311,12 @@ export function MessageItem({ message, isOwn, isEditing, canManageMessages }: Me
                 onClick={handleStartThread}
                 title="Start thread"
               >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                >
                   <path d="M4 4h16v12H5.17L4 17.17V4m0-2c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2H4z" />
                 </svg>
               </button>
@@ -276,7 +324,7 @@ export function MessageItem({ message, isOwn, isEditing, canManageMessages }: Me
             {/* Pin/Unpin (F016) - only for users with MANAGE_MESSAGES permission */}
             {canManageMessages && (
               <button
-                className={`${styles.actionButton} ${message.isPinned ? styles.pinned : ''}`}
+                className={`${styles.actionButton} ${message.isPinned ? styles.pinned : ""}`}
                 onClick={() => {
                   if (message.isPinned) {
                     unpinMessage(message.id, message.channelId);
@@ -284,16 +332,20 @@ export function MessageItem({ message, isOwn, isEditing, canManageMessages }: Me
                     pinMessage(message.id, message.channelId);
                   }
                 }}
-                title={message.isPinned ? 'Unpin message' : 'Pin message'}
+                title={message.isPinned ? "Unpin message" : "Pin message"}
                 type="button"
               >
                 <svg
                   width="16"
                   height="16"
                   viewBox="0 0 24 24"
-                  fill={message.isPinned ? 'var(--color-primary-500)' : 'currentColor'}
+                  fill={
+                    message.isPinned
+                      ? "var(--color-primary-500)"
+                      : "currentColor"
+                  }
                 >
-                  <path d="M16 12V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z"/>
+                  <path d="M16 12V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z" />
                 </svg>
               </button>
             )}
@@ -304,7 +356,12 @@ export function MessageItem({ message, isOwn, isEditing, canManageMessages }: Me
                 onClick={handleStartEdit}
                 title="Edit message"
               >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                >
                   <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" />
                 </svg>
               </button>
@@ -316,7 +373,12 @@ export function MessageItem({ message, isOwn, isEditing, canManageMessages }: Me
                 onClick={handleDelete}
                 title="Delete message"
               >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                >
                   <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" />
                 </svg>
               </button>
@@ -341,7 +403,11 @@ export function MessageItem({ message, isOwn, isEditing, canManageMessages }: Me
       <ThreadStartModal
         isOpen={showThreadModal}
         onStart={handleConfirmStartThread}
-        onCancel={() => setShowThreadModal(false)}
+        onCancel={() => {
+          setShowThreadModal(false);
+          setThreadModalError(undefined);
+        }}
+        error={threadModalError}
       />
     </div>
   );

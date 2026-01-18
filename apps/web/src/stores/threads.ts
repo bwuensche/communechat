@@ -88,7 +88,7 @@ interface ThreadsState {
     channelId: string,
     content: string,
     name?: string,
-  ) => void;
+  ) => boolean;
   replyToThread: (threadId: string, content: string) => void;
   fetchThreadMessages: (threadId: string, before?: string) => Promise<void>;
 
@@ -178,7 +178,7 @@ export const useThreadsStore = create<ThreadsState>((set, get) => ({
     const nonce = generateNonce();
     const { send } = useWebSocketStore.getState();
 
-    send({
+    return send({
       type: "thread:create",
       messageId,
       content,
