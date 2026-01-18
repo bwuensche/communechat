@@ -1,29 +1,29 @@
 // WebSocket visual effects event handlers (F028)
 // Handles effect:trigger events and broadcasts to channel members
 
-import { db, channels } from '@commune/db';
-import { eq } from 'drizzle-orm';
-import { checkUseVisualEffectsPermission } from '../lib/permissions';
-import { broadcastToChannel } from './connection-manager';
-import { redis } from '../lib/redis';
-import type { VisualEffectType, VisualEffect, EFFECT_CONFIGS } from '@commune/types';
+import { db, channels } from "@commune/db";
+import { eq } from "drizzle-orm";
+import { checkUseVisualEffectsPermission } from "../lib/permissions";
+import { broadcastToChannel } from "./connection-manager";
+import { redis } from "../lib/redis";
+import type { VisualEffectType, VisualEffect } from "@commune/types";
 
 // Client -> Server event types
 export interface EffectTriggerPayload {
-  type: 'effect:trigger';
+  type: "effect:trigger";
   channelId: string;
   effectType: VisualEffectType;
 }
 
 // Server -> Client event types
 export interface EffectTriggeredResponse {
-  type: 'effect:triggered';
+  type: "effect:triggered";
   effect: VisualEffect;
 }
 
 // Error response
 export interface ErrorResponse {
-  type: 'error';
+  type: "error";
   code: string;
   message: string;
   originalType?: string;
@@ -33,7 +33,7 @@ export type EffectWSResponse = ErrorResponse | EffectTriggeredResponse;
 
 // Rate limit constants
 const USER_COOLDOWN_MS = 5000; // 5 seconds between effects per user
-const RATE_LIMIT_KEY_PREFIX = 'effect:ratelimit:';
+const RATE_LIMIT_KEY_PREFIX = "effect:ratelimit:";
 
 // Effect durations (milliseconds)
 const EFFECT_DURATIONS: Record<VisualEffectType, number> = {
@@ -59,7 +59,7 @@ async function isRateLimited(userId: string): Promise<boolean> {
  */
 async function setRateLimit(userId: string): Promise<void> {
   const key = `${RATE_LIMIT_KEY_PREFIX}${userId}`;
-  await redis.set(key, '1', 'PX', USER_COOLDOWN_MS);
+  await redis.set(key, "1", "PX", USER_COOLDOWN_MS);
 }
 
 /**
@@ -76,17 +76,17 @@ function generateEffectId(): string {
 export async function handleEffectTrigger(
   userId: string,
   username: string,
-  payload: EffectTriggerPayload
+  payload: EffectTriggerPayload,
 ): Promise<EffectWSResponse> {
   const { channelId, effectType } = payload;
 
   // Validate payload
   if (!channelId || !effectType) {
     return {
-      type: 'error',
-      code: 'INVALID_PAYLOAD',
-      message: 'Missing channelId or effectType',
-      originalType: 'effect:trigger',
+      type: "error",
+      code: "INVALID_PAYLOAD",
+      message: "Missing channelId or effectType",
+      originalType: "effect:trigger",
     };
   }
 
@@ -97,31 +97,34 @@ export async function handleEffectTrigger(
 
   if (!channel) {
     return {
-      type: 'error',
-      code: 'CHANNEL_NOT_FOUND',
-      message: 'Channel not found',
-      originalType: 'effect:trigger',
+      type: "error",
+      code: "CHANNEL_NOT_FOUND",
+      message: "Channel not found",
+      originalType: "effect:trigger",
     };
   }
 
   // Check permission
-  const permResult = await checkUseVisualEffectsPermission(userId, channel.serverId);
+  const permResult = await checkUseVisualEffectsPermission(
+    userId,
+    channel.serverId,
+  );
   if (!permResult.ok) {
     return {
-      type: 'error',
+      type: "error",
       code: permResult.error.code,
       message: permResult.error.message,
-      originalType: 'effect:trigger',
+      originalType: "effect:trigger",
     };
   }
 
   // Check rate limit
   if (await isRateLimited(userId)) {
     return {
-      type: 'error',
-      code: 'RATE_LIMITED',
-      message: 'Please wait before sending another effect',
-      originalType: 'effect:trigger',
+      type: "error",
+      code: "RATE_LIMITED",
+      message: "Please wait before sending another effect",
+      originalType: "effect:trigger",
     };
   }
 
@@ -144,7 +147,7 @@ export async function handleEffectTrigger(
 
   // Broadcast to all channel members (including sender)
   const broadcastEvent: EffectTriggeredResponse = {
-    type: 'effect:triggered',
+    type: "effect:triggered",
     effect,
   };
 

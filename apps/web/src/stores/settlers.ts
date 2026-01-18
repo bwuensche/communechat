@@ -1,7 +1,7 @@
 // Settlers of Mars game state management
 
-import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { create } from "zustand";
+import { persist } from "zustand/middleware";
 import type {
   SettlersGameLobby,
   SettlersGameState,
@@ -17,9 +17,9 @@ import type {
   TradeOffer,
   TechCard,
   TerraformTrackType,
-} from '@commune/types';
-import { useWebSocketStore } from './websocket';
-import { useAuthStore } from './auth';
+} from "@commune/types";
+import { useWebSocketStore } from "./websocket";
+import { useAuthStore } from "./auth";
 
 // =============================================================================
 // Types
@@ -32,7 +32,7 @@ interface SettlersSettings {
   showTradeRatios: boolean;
 }
 
-type SettlersPhase = 'none' | 'lobby' | 'setup' | 'playing' | 'ended';
+type SettlersPhase = "none" | "lobby" | "setup" | "playing" | "ended";
 
 interface SettlersState extends SettlersSettings {
   // Current game phase
@@ -61,7 +61,7 @@ interface SettlersState extends SettlersSettings {
   joining: boolean;
 
   // Placement mode
-  placementMode: 'outpost' | 'dome' | 'tube' | 'dust_storm' | null;
+  placementMode: "outpost" | "dome" | "tube" | "dust_storm" | null;
   validPlacements: VertexCoord[] | EdgeCoord[] | HexCoord[];
 
   // Trading state
@@ -74,7 +74,7 @@ interface SettlersState extends SettlersSettings {
   createGame: (
     channelId: string,
     mapId?: string,
-    settings?: Partial<SettlersGameSettings>
+    settings?: Partial<SettlersGameSettings>,
   ) => Promise<void>;
   joinGame: (gameId: string) => Promise<void>;
   leaveGame: () => Promise<void>;
@@ -83,7 +83,10 @@ interface SettlersState extends SettlersSettings {
 
   // Actions - Gameplay
   rollDice: () => void;
-  build: (structureType: SettlersStructureType, location: VertexCoord | EdgeCoord) => void;
+  build: (
+    structureType: SettlersStructureType,
+    location: VertexCoord | EdgeCoord,
+  ) => void;
   moveDustStorm: (targetHex: HexCoord, stealFromPlayerId?: string) => void;
   discard: (resources: Partial<SettlersResourceHand>) => void;
   endTurn: () => void;
@@ -91,14 +94,14 @@ interface SettlersState extends SettlersSettings {
   // Actions - Trading
   proposeTrade: (
     offering: Partial<SettlersResourceHand>,
-    requesting: Partial<SettlersResourceHand>
+    requesting: Partial<SettlersResourceHand>,
   ) => void;
   respondToTrade: (tradeId: string, accept: boolean) => void;
   completeTrade: (tradeId: string, acceptingPlayerId: string) => void;
   cancelTrade: (tradeId: string) => void;
   bankTrade: (
     giving: Partial<SettlersResourceHand>,
-    receiving: Partial<SettlersResourceHand>
+    receiving: Partial<SettlersResourceHand>,
   ) => void;
 
   // Actions - Tech Cards
@@ -109,7 +112,7 @@ interface SettlersState extends SettlersSettings {
     data?: {
       targetResource?: SettlersResourceType;
       resources?: [SettlersResourceType, SettlersResourceType];
-    }
+    },
   ) => void;
 
   // Actions - State updates (from WebSocket)
@@ -123,14 +126,14 @@ interface SettlersState extends SettlersSettings {
     gameId: string,
     dice: [number, number],
     total: number,
-    resourcesDistributed: Record<string, Partial<SettlersResourceHand>>
+    resourcesDistributed: Record<string, Partial<SettlersResourceHand>>,
   ) => void;
   handleTradeProposed: (gameId: string, trade: TradeOffer) => void;
   handleTradeResponded: (
     gameId: string,
     tradeId: string,
     playerId: string,
-    response: 'accepted' | 'rejected'
+    response: "accepted" | "rejected",
   ) => void;
   handleTradeCompleted: (gameId: string, tradeId: string) => void;
   handleTradeCancelled: (gameId: string, tradeId: string) => void;
@@ -138,19 +141,25 @@ interface SettlersState extends SettlersSettings {
     gameId: string,
     track: TerraformTrackType,
     playerId: string,
-    newValue: number
+    newValue: number,
   ) => void;
   handleVictory: (
     gameId: string,
     winnerId: string,
-    finalScores: Record<string, { visible: number; hidden: number; total: number }>
+    finalScores: Record<
+      string,
+      { visible: number; hidden: number; total: number }
+    >,
   ) => void;
   handleGameError: (code: string, message: string) => void;
 
   // Actions - UI
   openModal: () => void;
   closeModal: () => void;
-  setPlacementMode: (mode: SettlersState['placementMode'], validPlacements?: SettlersState['validPlacements']) => void;
+  setPlacementMode: (
+    mode: SettlersState["placementMode"],
+    validPlacements?: SettlersState["validPlacements"],
+  ) => void;
   clearPlacementMode: () => void;
   setPlayingTechCard: (card: TechCard | null) => void;
   fetchMaps: (serverId?: string) => Promise<void>;
@@ -166,7 +175,7 @@ interface SettlersState extends SettlersSettings {
   // Helpers
   isLocalPlayer: (playerId: string) => boolean;
   getLocalPlayer: () => SettlersLobbyPlayer | null;
-  getLocalPlayerState: () => SettlersGameState['players'][0] | null;
+  getLocalPlayerState: () => SettlersGameState["players"][0] | null;
   canStart: () => boolean;
   isMyTurn: () => boolean;
 }
@@ -187,7 +196,7 @@ export const useSettlersStore = create<SettlersState>()(
     (set, get) => ({
       // Initial state
       ...DEFAULT_SETTINGS,
-      phase: 'none',
+      phase: "none",
       lobby: null,
       gameState: null,
       localPlayerId: null,
@@ -212,7 +221,7 @@ export const useSettlersStore = create<SettlersState>()(
 
         try {
           send({
-            type: 'settlers:create',
+            type: "settlers:create",
             channelId,
             mapId,
             settings,
@@ -220,7 +229,8 @@ export const useSettlersStore = create<SettlersState>()(
         } catch (error) {
           set({
             creating: false,
-            error: error instanceof Error ? error.message : 'Failed to create game',
+            error:
+              error instanceof Error ? error.message : "Failed to create game",
           });
         }
       },
@@ -232,13 +242,14 @@ export const useSettlersStore = create<SettlersState>()(
 
         try {
           send({
-            type: 'settlers:join',
+            type: "settlers:join",
             gameId,
           });
         } catch (error) {
           set({
             joining: false,
-            error: error instanceof Error ? error.message : 'Failed to join game',
+            error:
+              error instanceof Error ? error.message : "Failed to join game",
           });
         }
       },
@@ -250,12 +261,12 @@ export const useSettlersStore = create<SettlersState>()(
         if (!lobby) return;
 
         send({
-          type: 'settlers:leave',
+          type: "settlers:leave",
           gameId: lobby.id,
         });
 
         set({
-          phase: 'none',
+          phase: "none",
           lobby: null,
           gameState: null,
           localPlayerId: null,
@@ -272,7 +283,7 @@ export const useSettlersStore = create<SettlersState>()(
         if (!lobby) return;
 
         send({
-          type: 'settlers:ready',
+          type: "settlers:ready",
           gameId: lobby.id,
           ready,
         });
@@ -285,7 +296,7 @@ export const useSettlersStore = create<SettlersState>()(
         if (!lobby) return;
 
         send({
-          type: 'settlers:start',
+          type: "settlers:start",
           gameId: lobby.id,
         });
       },
@@ -298,10 +309,10 @@ export const useSettlersStore = create<SettlersState>()(
         const { send } = useWebSocketStore.getState();
         const { gameState } = get();
 
-        if (!gameState || gameState.phase !== 'roll_dice') return;
+        if (!gameState || gameState.phase !== "roll_dice") return;
 
         send({
-          type: 'settlers:roll_dice',
+          type: "settlers:roll_dice",
           gameId: gameState.id,
         });
       },
@@ -313,7 +324,7 @@ export const useSettlersStore = create<SettlersState>()(
         if (!gameState) return;
 
         send({
-          type: 'settlers:build',
+          type: "settlers:build",
           gameId: gameState.id,
           structureType,
           location,
@@ -329,7 +340,7 @@ export const useSettlersStore = create<SettlersState>()(
         if (!gameState) return;
 
         send({
-          type: 'settlers:move_dust_storm',
+          type: "settlers:move_dust_storm",
           gameId: gameState.id,
           targetHex,
           stealFromPlayerId,
@@ -345,7 +356,7 @@ export const useSettlersStore = create<SettlersState>()(
         if (!gameState) return;
 
         send({
-          type: 'settlers:discard',
+          type: "settlers:discard",
           gameId: gameState.id,
           resources,
         });
@@ -358,7 +369,7 @@ export const useSettlersStore = create<SettlersState>()(
         if (!gameState) return;
 
         send({
-          type: 'settlers:end_turn',
+          type: "settlers:end_turn",
           gameId: gameState.id,
         });
       },
@@ -374,7 +385,7 @@ export const useSettlersStore = create<SettlersState>()(
         if (!gameState) return;
 
         send({
-          type: 'settlers:trade_propose',
+          type: "settlers:trade_propose",
           gameId: gameState.id,
           offering,
           requesting,
@@ -388,7 +399,7 @@ export const useSettlersStore = create<SettlersState>()(
         if (!gameState) return;
 
         send({
-          type: 'settlers:trade_respond',
+          type: "settlers:trade_respond",
           gameId: gameState.id,
           tradeId,
           accept,
@@ -402,7 +413,7 @@ export const useSettlersStore = create<SettlersState>()(
         if (!gameState) return;
 
         send({
-          type: 'settlers:trade_complete',
+          type: "settlers:trade_complete",
           gameId: gameState.id,
           tradeId,
           acceptingPlayerId,
@@ -416,7 +427,7 @@ export const useSettlersStore = create<SettlersState>()(
         if (!gameState) return;
 
         send({
-          type: 'settlers:trade_cancel',
+          type: "settlers:trade_cancel",
           gameId: gameState.id,
           tradeId,
         });
@@ -429,7 +440,7 @@ export const useSettlersStore = create<SettlersState>()(
         if (!gameState) return;
 
         send({
-          type: 'settlers:bank_trade',
+          type: "settlers:bank_trade",
           gameId: gameState.id,
           giving,
           receiving,
@@ -447,7 +458,7 @@ export const useSettlersStore = create<SettlersState>()(
         if (!gameState) return;
 
         send({
-          type: 'settlers:buy_tech_card',
+          type: "settlers:buy_tech_card",
           gameId: gameState.id,
         });
       },
@@ -459,7 +470,7 @@ export const useSettlersStore = create<SettlersState>()(
         if (!gameState) return;
 
         send({
-          type: 'settlers:play_tech_card',
+          type: "settlers:play_tech_card",
           gameId: gameState.id,
           cardId,
           cardType,
@@ -476,7 +487,7 @@ export const useSettlersStore = create<SettlersState>()(
       handleGameCreated: (game) => {
         const { user } = useAuthStore.getState();
         set({
-          phase: 'lobby',
+          phase: "lobby",
           lobby: game,
           localPlayerId: user?.id || null,
           creating: false,
@@ -528,7 +539,7 @@ export const useSettlersStore = create<SettlersState>()(
             lobby: {
               ...state.lobby,
               players: state.lobby.players.map((p) =>
-                p.id === playerId ? { ...p, ready } : p
+                p.id === playerId ? { ...p, ready } : p,
               ),
             },
           };
@@ -537,7 +548,8 @@ export const useSettlersStore = create<SettlersState>()(
 
       handleGameStarted: (gameId, state) => {
         set({
-          phase: state.phase === 'setup_initial_placement' ? 'setup' : 'playing',
+          phase:
+            state.phase === "setup_initial_placement" ? "setup" : "playing",
           gameState: state,
         });
       },
@@ -549,11 +561,11 @@ export const useSettlersStore = create<SettlersState>()(
           }
 
           // Update phase based on game state
-          let phase: SettlersPhase = 'playing';
-          if (state.phase === 'setup_initial_placement') {
-            phase = 'setup';
-          } else if (state.phase === 'game_over') {
-            phase = 'ended';
+          let phase: SettlersPhase = "playing";
+          if (state.phase === "setup_initial_placement") {
+            phase = "setup";
+          } else if (state.phase === "game_over") {
+            phase = "ended";
           }
 
           return {
@@ -564,7 +576,7 @@ export const useSettlersStore = create<SettlersState>()(
         });
       },
 
-      handleDiceRolled: (gameId, dice, total, resourcesDistributed) => {
+      handleDiceRolled: (_gameId, dice, total, _resourcesDistributed) => {
         // Could show animation or notification here
         console.log(`Dice rolled: ${dice[0]} + ${dice[1]} = ${total}`);
       },
@@ -585,7 +597,8 @@ export const useSettlersStore = create<SettlersState>()(
 
       handleTradeResponded: (gameId, tradeId, playerId, response) => {
         set((state) => {
-          if (!state.pendingTrade || state.pendingTrade.id !== tradeId) return state;
+          if (!state.pendingTrade || state.pendingTrade.id !== tradeId)
+            return state;
 
           return {
             pendingTrade: {
@@ -599,11 +612,11 @@ export const useSettlersStore = create<SettlersState>()(
         });
       },
 
-      handleTradeCompleted: (gameId, tradeId) => {
+      handleTradeCompleted: (_gameId, _tradeId) => {
         set({ pendingTrade: null });
       },
 
-      handleTradeCancelled: (gameId, tradeId) => {
+      handleTradeCancelled: (_gameId, _tradeId) => {
         set({ pendingTrade: null });
       },
 
@@ -612,8 +625,8 @@ export const useSettlersStore = create<SettlersState>()(
         console.log(`${track} track advanced to ${newValue}`);
       },
 
-      handleVictory: (gameId, winnerId, finalScores) => {
-        set({ phase: 'ended' });
+      handleVictory: (_gameId, _winnerId, _finalScores) => {
+        set({ phase: "ended" });
       },
 
       handleGameError: (code, message) => {
@@ -647,7 +660,7 @@ export const useSettlersStore = create<SettlersState>()(
         try {
           const url = serverId
             ? `/api/settlers/maps?serverId=${serverId}`
-            : '/api/settlers/maps';
+            : "/api/settlers/maps";
           const response = await fetch(url);
           const data = await response.json();
 
@@ -655,7 +668,7 @@ export const useSettlersStore = create<SettlersState>()(
             set({ availableMaps: data.maps });
           }
         } catch (error) {
-          console.error('Failed to fetch maps:', error);
+          console.error("Failed to fetch maps:", error);
         }
       },
 
@@ -663,7 +676,7 @@ export const useSettlersStore = create<SettlersState>()(
 
       reset: () =>
         set({
-          phase: 'none',
+          phase: "none",
           lobby: null,
           gameState: null,
           localPlayerId: null,
@@ -681,7 +694,8 @@ export const useSettlersStore = create<SettlersState>()(
       // =======================================================================
 
       setSoundEnabled: (enabled) => set({ soundEnabled: enabled }),
-      setSoundVolume: (volume) => set({ soundVolume: Math.max(0, Math.min(100, volume)) }),
+      setSoundVolume: (volume) =>
+        set({ soundVolume: Math.max(0, Math.min(100, volume)) }),
       setShowResourceCounts: (show) => set({ showResourceCounts: show }),
       setShowTradeRatios: (show) => set({ showTradeRatios: show }),
 
@@ -724,15 +738,15 @@ export const useSettlersStore = create<SettlersState>()(
       },
     }),
     {
-      name: 'settlers-settings',
+      name: "settlers-settings",
       partialize: (state) => ({
         soundEnabled: state.soundEnabled,
         soundVolume: state.soundVolume,
         showResourceCounts: state.showResourceCounts,
         showTradeRatios: state.showTradeRatios,
       }),
-    }
-  )
+    },
+  ),
 );
 
 // =============================================================================
@@ -748,106 +762,112 @@ export function setupSettlersHandlers(): () => void {
     const type = eventData.type as string;
 
     switch (type) {
-      case 'settlers:created':
+      case "settlers:created":
         store.handleGameCreated(eventData.game as SettlersGameLobby);
         break;
 
-      case 'settlers:player_joined':
+      case "settlers:player_joined":
         store.handlePlayerJoined(
           eventData.gameId as string,
-          eventData.player as SettlersLobbyPlayer
+          eventData.player as SettlersLobbyPlayer,
         );
         break;
 
-      case 'settlers:player_left':
+      case "settlers:player_left":
         store.handlePlayerLeft(
           eventData.gameId as string,
-          eventData.playerId as string
+          eventData.playerId as string,
         );
         break;
 
-      case 'settlers:player_ready':
+      case "settlers:player_ready":
         store.handlePlayerReady(
           eventData.gameId as string,
           eventData.playerId as string,
-          eventData.ready as boolean
+          eventData.ready as boolean,
         );
         break;
 
-      case 'settlers:started':
+      case "settlers:started":
         store.handleGameStarted(
           eventData.gameId as string,
-          eventData.state as SettlersGameState
+          eventData.state as SettlersGameState,
         );
         break;
 
-      case 'settlers:state':
+      case "settlers:state":
         store.handleStateUpdate(
           eventData.gameId as string,
-          eventData.state as SettlersGameState
+          eventData.state as SettlersGameState,
         );
         break;
 
-      case 'settlers:dice_rolled':
+      case "settlers:dice_rolled":
         store.handleDiceRolled(
           eventData.gameId as string,
           eventData.dice as [number, number],
           eventData.total as number,
-          eventData.resourcesDistributed as Record<string, Partial<SettlersResourceHand>>
+          eventData.resourcesDistributed as Record<
+            string,
+            Partial<SettlersResourceHand>
+          >,
         );
         break;
 
-      case 'settlers:trade_proposed':
+      case "settlers:trade_proposed":
         store.handleTradeProposed(
           eventData.gameId as string,
-          eventData.trade as TradeOffer
+          eventData.trade as TradeOffer,
         );
         break;
 
-      case 'settlers:trade_responded':
+      case "settlers:trade_responded":
         store.handleTradeResponded(
           eventData.gameId as string,
           eventData.tradeId as string,
           eventData.playerId as string,
-          eventData.response as 'accepted' | 'rejected'
+          eventData.response as "accepted" | "rejected",
         );
         break;
 
-      case 'settlers:trade_completed':
+      case "settlers:trade_completed":
         store.handleTradeCompleted(
           eventData.gameId as string,
-          eventData.tradeId as string
+          eventData.tradeId as string,
         );
         break;
 
-      case 'settlers:trade_cancelled':
+      case "settlers:trade_cancelled":
         store.handleTradeCancelled(
           eventData.gameId as string,
-          eventData.tradeId as string
+          eventData.tradeId as string,
         );
         break;
 
-      case 'settlers:terraform_progress':
+      case "settlers:terraform_progress":
         store.handleTerraformProgress(
           eventData.gameId as string,
           eventData.track as TerraformTrackType,
           eventData.playerId as string,
-          eventData.newValue as number
+          eventData.newValue as number,
         );
         break;
 
-      case 'settlers:victory':
+      case "settlers:victory":
         store.handleVictory(
           eventData.gameId as string,
           eventData.winnerId as string,
-          eventData.finalScores as Record<string, { visible: number; hidden: number; total: number }>
+          eventData.finalScores as Record<
+            string,
+            { visible: number; hidden: number; total: number }
+          >,
         );
         break;
 
-      case 'settlers:error':
+      case "settlers:error":
         store.handleGameError(
           eventData.code as string,
-          eventData.message as string
+          eventData.message as string,
         );
         break;
     }
@@ -855,24 +875,24 @@ export function setupSettlersHandlers(): () => void {
 
   // Register handlers for all settlers events
   const settlersEventTypes = [
-    'settlers:created',
-    'settlers:joined',
-    'settlers:player_joined',
-    'settlers:player_left',
-    'settlers:player_ready',
-    'settlers:started',
-    'settlers:state',
-    'settlers:dice_rolled',
-    'settlers:structure_built',
-    'settlers:dust_storm_moved',
-    'settlers:trade_proposed',
-    'settlers:trade_responded',
-    'settlers:trade_completed',
-    'settlers:trade_cancelled',
-    'settlers:terraform_progress',
-    'settlers:victory',
-    'settlers:ended',
-    'settlers:error',
+    "settlers:created",
+    "settlers:joined",
+    "settlers:player_joined",
+    "settlers:player_left",
+    "settlers:player_ready",
+    "settlers:started",
+    "settlers:state",
+    "settlers:dice_rolled",
+    "settlers:structure_built",
+    "settlers:dust_storm_moved",
+    "settlers:trade_proposed",
+    "settlers:trade_responded",
+    "settlers:trade_completed",
+    "settlers:trade_cancelled",
+    "settlers:terraform_progress",
+    "settlers:victory",
+    "settlers:ended",
+    "settlers:error",
   ];
 
   for (const eventType of settlersEventTypes) {

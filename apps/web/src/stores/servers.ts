@@ -47,7 +47,7 @@ interface ServerState {
   reset: () => void;
 }
 
-export const useServerStore = create<ServerState>((set, get) => ({
+export const useServerStore = create<ServerState>((set) => ({
   servers: [],
   currentServer: null,
   currentServerDetails: null,

@@ -44,7 +44,6 @@ describe("Thread Summaries After Relogin", () => {
   let testUser: { user: UserRecord; password: string };
   let testServer: { server: ServerRecord; defaultChannel?: ChannelRecord };
   let testMessageId: string;
-  let testThreadId: string;
 
   beforeAll(async () => {
     // Create a fresh test client
@@ -83,7 +82,6 @@ describe("Thread Summaries After Relogin", () => {
     });
 
     testMessageId = threadResult.parentMessage.id;
-    testThreadId = threadResult.thread.id;
   });
 
   it("should load thread summaries after initial login", async () => {

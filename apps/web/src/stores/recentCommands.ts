@@ -1,11 +1,11 @@
 // Recent commands store (F030)
 // Tracks recently used slash commands per server with localStorage persistence
 
-import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
-import type { PluginCommand } from './plugins';
+import { create } from "zustand";
+import { persist } from "zustand/middleware";
+import type { PluginCommand } from "./plugins";
 
-const STORAGE_KEY = 'commune:recentCommands';
+const STORAGE_KEY = "commune:recentCommands";
 const MAX_RECENT_COMMANDS = 10;
 const COMMAND_HISTORY_TTL_DAYS = 30;
 
@@ -36,7 +36,8 @@ export const useRecentCommandsStore = create<RecentCommandsState>()(
         set((state) => {
           const serverRecents = [...(state.recentByServer[serverId] || [])];
           const existingIndex = serverRecents.findIndex(
-            (r) => r.commandName === command.name && r.pluginId === command.pluginId
+            (r) =>
+              r.commandName === command.name && r.pluginId === command.pluginId,
           );
 
           if (existingIndex >= 0) {
@@ -80,6 +81,7 @@ export const useRecentCommandsStore = create<RecentCommandsState>()(
 
       clearRecentCommands: (serverId: string) => {
         set((state) => {
+          // eslint-disable-next-line @typescript-eslint/no-unused-vars
           const { [serverId]: _, ...rest } = state.recentByServer;
           return { recentByServer: rest };
         });
@@ -92,8 +94,8 @@ export const useRecentCommandsStore = create<RecentCommandsState>()(
     {
       name: STORAGE_KEY,
       version: 1,
-    }
-  )
+    },
+  ),
 );
 
 /**
@@ -102,13 +104,14 @@ export const useRecentCommandsStore = create<RecentCommandsState>()(
  */
 export function resolveRecentCommands(
   recentCommands: RecentCommand[],
-  availableCommands: PluginCommand[]
+  availableCommands: PluginCommand[],
 ): PluginCommand[] {
   return recentCommands
     .map((recent) =>
       availableCommands.find(
-        (cmd) => cmd.name === recent.commandName && cmd.pluginId === recent.pluginId
-      )
+        (cmd) =>
+          cmd.name === recent.commandName && cmd.pluginId === recent.pluginId,
+      ),
     )
     .filter((cmd): cmd is PluginCommand => cmd !== undefined);
 }

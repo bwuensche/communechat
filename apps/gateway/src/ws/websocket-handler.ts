@@ -696,6 +696,7 @@ export const websocketHandler = {
         // but TypeScript needs it for exhaustiveness
         default: {
           // This should never happen as the message was validated
+          // eslint-disable-next-line @typescript-eslint/no-unused-vars
           const _exhaustive: never = data;
           ws.send(
             JSON.stringify({

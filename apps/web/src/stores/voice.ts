@@ -50,8 +50,6 @@ interface VoiceStateUpdateEvent {
   };
 }
 
-type VoiceEvent = VoiceJoinEvent | VoiceLeaveEvent | VoiceStateUpdateEvent;
-
 // Screen share quality type (F007)
 export type ScreenShareQuality =
   | "720p30"

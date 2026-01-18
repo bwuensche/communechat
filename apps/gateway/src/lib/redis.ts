@@ -1,12 +1,10 @@
 // Gateway-specific Redis helpers for sessions and rate limiting
 
-import { getRedis } from '@commune/utils/redis';
+import { getRedis } from "@commune/utils/redis";
 
 export const redis = getRedis();
 
 const SESSION_TTL = 60 * 60 * 24 * 7; // 7 days in seconds
-const RATE_LIMIT_TTL = 60 * 15; // 15 minutes in seconds
-const MAX_LOGIN_ATTEMPTS = 5;
 
 export interface SessionData {
   userId: string;
@@ -18,15 +16,15 @@ export interface SessionData {
 
 export async function storeSession(
   refreshToken: string,
-  data: SessionData
+  data: SessionData,
 ): Promise<void> {
   const redis = getRedis();
   const key = `session:${refreshToken}`;
-  await redis.set(key, JSON.stringify(data), 'EX', SESSION_TTL);
+  await redis.set(key, JSON.stringify(data), "EX", SESSION_TTL);
 }
 
 export async function getSession(
-  refreshToken: string
+  refreshToken: string,
 ): Promise<SessionData | null> {
   const redis = getRedis();
   const key = `session:${refreshToken}`;
@@ -73,7 +71,7 @@ export const RATE_LIMITS = {
 export async function checkRateLimitGeneric(
   identifier: string,
   action: string,
-  config: RateLimitConfig
+  config: RateLimitConfig,
 ): Promise<RateLimitResult> {
   const redis = getRedis();
   const key = `ratelimit:${identifier}:${action}`;
@@ -95,7 +93,7 @@ export async function checkRateLimitGeneric(
 
 // Legacy function for login (backward compatible)
 export async function checkRateLimit(ip: string): Promise<RateLimitResult> {
-  return checkRateLimitGeneric(ip, 'login', RATE_LIMITS.login);
+  return checkRateLimitGeneric(ip, "login", RATE_LIMITS.login);
 }
 
 export async function resetRateLimit(ip: string): Promise<void> {
@@ -107,7 +105,7 @@ export async function resetRateLimit(ip: string): Promise<void> {
 // Generic rate limit reset
 export async function resetRateLimitGeneric(
   identifier: string,
-  action: string
+  action: string,
 ): Promise<void> {
   const redis = getRedis();
   const key = `ratelimit:${identifier}:${action}`;
@@ -118,7 +116,7 @@ export async function resetRateLimitGeneric(
 export async function rateLimit(
   key: string,
   maxAttempts: number,
-  windowSeconds: number
+  windowSeconds: number,
 ): Promise<boolean> {
   const count = await redis.incr(key);
 

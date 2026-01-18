@@ -1,68 +1,67 @@
 // WebSocket game event handlers (F029 - Bomberman)
 // Handles game:* events and routes them to the Game Service
 
-import { db, channels, members } from '@commune/db';
-import { eq, and } from 'drizzle-orm';
-import { broadcastToChannel, sendToUser } from './connection-manager';
+import { db, channels, members } from "@commune/db";
+import { eq, and } from "drizzle-orm";
 import type {
   BombermanGameSettings,
   Direction,
   GameLobby,
   LobbyPlayer,
-  GameState,
-} from '@commune/types';
+} from "@commune/types";
 
 // Game Service URL
-const GAME_SERVICE_URL = process.env.GAME_SERVICE_URL || 'http://localhost:3005';
+const GAME_SERVICE_URL =
+  process.env.GAME_SERVICE_URL || "http://localhost:3005";
 
 // =============================================================================
 // Client -> Server Event Types (Payloads)
 // =============================================================================
 
 export interface GameCreatePayload {
-  type: 'game:create';
+  type: "game:create";
   channelId: string;
   mapId?: string;
   settings?: Partial<BombermanGameSettings>;
 }
 
 export interface GameJoinPayload {
-  type: 'game:join';
+  type: "game:join";
   gameId: string;
 }
 
 export interface GameLeavePayload {
-  type: 'game:leave';
+  type: "game:leave";
   gameId: string;
 }
 
 export interface GameReadyPayload {
-  type: 'game:ready';
+  type: "game:ready";
   gameId: string;
   ready: boolean;
 }
 
 export interface GameStartPayload {
-  type: 'game:start';
+  type: "game:start";
   gameId: string;
 }
 
 export interface GameMovePayload {
-  type: 'game:move';
+  type: "game:move";
   gameId: string;
   direction: Direction;
   sequence: number;
 }
 
 export interface GameStopMovePayload {
-  type: 'game:stop_move';
+  type: "game:stop_move";
   gameId: string;
   direction: Direction;
   sequence: number;
 }
 
 export interface GameBombPayload {
-  type: 'game:bomb';
+  type: "game:bomb";
   gameId: string;
   sequence: number;
 }
@@ -72,18 +71,18 @@ export interface GameBombPayload {
 // =============================================================================
 
 export interface GameCreatedResponse {
-  type: 'game:created';
+  type: "game:created";
   game: GameLobby;
 }
 
 export interface GameJoinedResponse {
-  type: 'game:joined';
+  type: "game:joined";
   player: LobbyPlayer;
   game: GameLobby;
 }
 
 export interface GameErrorResponse {
-  type: 'game:error';
+  type: "game:error";
   code: string;
   message: string;
   originalType?: string;
@@ -93,10 +92,10 @@ export type GameWSResponse =
   | GameCreatedResponse
   | GameJoinedResponse
   | GameErrorResponse
-  | { type: 'game:left' }
-  | { type: 'game:ready_set'; ready: boolean }
-  | { type: 'game:starting' }
-  | { type: 'game:input_ack'; sequence: number };
+  | { type: "game:left" }
+  | { type: "game:ready_set"; ready: boolean }
+  | { type: "game:starting" }
+  | { type: "game:input_ack"; sequence: number };
 
 // =============================================================================
 // Internal HTTP client to Game Service
@@ -104,29 +103,29 @@ export type GameWSResponse =
 
 async function callGameService<T>(
   endpoint: string,
-  method: 'GET' | 'POST' = 'POST',
-  body?: unknown
+  method: "GET" | "POST" = "POST",
+  body?: unknown,
 ): Promise<{ ok: true; data: T } | { ok: false; error: string }> {
   try {
     const response = await fetch(`${GAME_SERVICE_URL}${endpoint}`, {
       method,
       headers: {
-        'Content-Type': 'application/json',
+        "Content-Type": "application/json",
       },
       body: body ? JSON.stringify(body) : undefined,
     });
 
     // Check if response is JSON
-    const contentType = response.headers.get('content-type');
-    if (!contentType || !contentType.includes('application/json')) {
+    const contentType = response.headers.get("content-type");
+    if (!contentType || !contentType.includes("application/json")) {
       console.error(`Game service returned non-JSON response for ${endpoint}`);
-      return { ok: false, error: 'Game service unavailable' };
+      return { ok: false, error: "Game service unavailable" };
     }
 
     const data = (await response.json()) as { ok: boolean; error?: string };
 
     if (!data.ok) {
-      return { ok: false, error: data.error || 'Unknown error' };
+      return { ok: false, error: data.error || "Unknown error" };
     }
 
     return { ok: true, data: data as T };
@@ -134,10 +133,13 @@ async function callGameService<T>(
     // Silently handle connection errors (game service not running)
     // Only log if it's not a connection refused error
     const errorMessage = error instanceof Error ? error.message : String(error);
-    if (!errorMessage.includes('ECONNREFUSED') && !errorMessage.includes('fetch failed')) {
+    if (
+      !errorMessage.includes("ECONNREFUSED") &&
+      !errorMessage.includes("fetch failed")
+    ) {
       console.error(`Error calling game service ${endpoint}:`, error);
     }
-    return { ok: false, error: 'Failed to connect to game service' };
+    return { ok: false, error: "Failed to connect to game service" };
   }
 }
 
@@ -164,7 +166,7 @@ async function getUserInfo(userId: string): Promise<{
 }
 
 async function getChannelServer(
-  channelId: string
+  channelId: string,
 ): Promise<{ serverId: string } | null> {
   const channel = await db.query.channels.findFirst({
     where: eq(channels.id, channelId),
@@ -177,7 +179,10 @@ async function getChannelServer(
   return { serverId: channel.serverId };
 }
 
-async function isUserInServer(userId: string, serverId: string): Promise<boolean> {
+async function isUserInServer(
+  userId: string,
+  serverId: string,
+): Promise<boolean> {
   const member = await db.query.members.findFirst({
     where: and(eq(members.userId, userId), eq(members.serverId, serverId)),
   });
@@ -194,7 +199,7 @@ async function isUserInServer(userId: string, serverId: string): Promise<boolean
  */
 export async function handleGameCreate(
   userId: string,
-  payload: GameCreatePayload
+  payload: GameCreatePayload,
 ): Promise<GameWSResponse> {
   const { channelId, mapId, settings } = payload;
 
@@ -202,20 +207,20 @@ export async function handleGameCreate(
   const channelInfo = await getChannelServer(channelId);
   if (!channelInfo) {
     return {
-      type: 'game:error',
-      code: 'CHANNEL_NOT_FOUND',
-      message: 'Channel not found',
-      originalType: 'game:create',
+      type: "game:error",
+      code: "CHANNEL_NOT_FOUND",
+      message: "Channel not found",
+      originalType: "game:create",
     };
   }
 
   // Check user is in server
   if (!(await isUserInServer(userId, channelInfo.serverId))) {
     return {
-      type: 'game:error',
-      code: 'NOT_IN_SERVER',
-      message: 'You are not a member of this server',
-      originalType: 'game:create',
+      type: "game:error",
+      code: "NOT_IN_SERVER",
+      message: "You are not a member of this server",
+      originalType: "game:create",
     };
   }
 
@@ -223,35 +228,39 @@ export async function handleGameCreate(
   const userInfo = await getUserInfo(userId);
   if (!userInfo) {
     return {
-      type: 'game:error',
-      code: 'USER_NOT_FOUND',
-      message: 'User not found',
-      originalType: 'game:create',
+      type: "game:error",
+      code: "USER_NOT_FOUND",
+      message: "User not found",
+      originalType: "game:create",
     };
   }
 
   // Call game service
-  const result = await callGameService<{ game: GameLobby }>('/internal/create', 'POST', {
-    channelId,
-    serverId: channelInfo.serverId,
-    hostId: userId,
-    hostUsername: userInfo.username,
-    hostAvatarUrl: userInfo.avatarUrl,
-    mapId,
-    settings,
-  });
+  const result = await callGameService<{ game: GameLobby }>(
+    "/internal/create",
+    "POST",
+    {
+      channelId,
+      serverId: channelInfo.serverId,
+      hostId: userId,
+      hostUsername: userInfo.username,
+      hostAvatarUrl: userInfo.avatarUrl,
+      mapId,
+      settings,
+    },
+  );
 
   if (!result.ok) {
     return {
-      type: 'game:error',
-      code: 'CREATE_FAILED',
+      type: "game:error",
+      code: "CREATE_FAILED",
       message: result.error,
-      originalType: 'game:create',
+      originalType: "game:create",
     };
   }
 
   return {
-    type: 'game:created',
+    type: "game:created",
     game: result.data.game,
   };
 }
@@ -261,7 +270,7 @@ export async function handleGameCreate(
  */
 export async function handleGameJoin(
   userId: string,
-  payload: GameJoinPayload
+  payload: GameJoinPayload,
 ): Promise<GameWSResponse> {
   const { gameId } = payload;
 
@@ -269,35 +278,42 @@ export async function handleGameJoin(
   const userInfo = await getUserInfo(userId);
   if (!userInfo) {
     return {
-      type: 'game:error',
-      code: 'USER_NOT_FOUND',
-      message: 'User not found',
-      originalType: 'game:join',
+      type: "game:error",
+      code: "USER_NOT_FOUND",
+      message: "User not found",
+      originalType: "game:join",
     };
   }
 
   // Call game service
-  const result = await callGameService<{ player: LobbyPlayer }>('/internal/join', 'POST', {
-    gameId,
-    playerId: userId,
-    username: userInfo.username,
-    avatarUrl: userInfo.avatarUrl,
-  });
+  const result = await callGameService<{ player: LobbyPlayer }>(
+    "/internal/join",
+    "POST",
+    {
+      gameId,
+      playerId: userId,
+      username: userInfo.username,
+      avatarUrl: userInfo.avatarUrl,
+    },
+  );
 
   if (!result.ok) {
     return {
-      type: 'game:error',
-      code: 'JOIN_FAILED',
+      type: "game:error",
+      code: "JOIN_FAILED",
       message: result.error,
-      originalType: 'game:join',
+      originalType: "game:join",
     };
   }
 
   // Get updated game state
-  const gameResult = await callGameService<{ lobby: GameLobby }>(`/internal/game/${gameId}`, 'GET');
+  const gameResult = await callGameService<{ lobby: GameLobby }>(
+    `/internal/game/${gameId}`,
+    "GET",
+  );
 
   return {
-    type: 'game:joined',
+    type: "game:joined",
     player: result.data.player,
     game: gameResult.ok ? gameResult.data.lobby : ({} as GameLobby),
   };
@@ -308,25 +324,25 @@ export async function handleGameJoin(
  */
 export async function handleGameLeave(
   userId: string,
-  payload: GameLeavePayload
+  payload: GameLeavePayload,
 ): Promise<GameWSResponse> {
   const { gameId } = payload;
 
-  const result = await callGameService('/internal/leave', 'POST', {
+  const result = await callGameService("/internal/leave", "POST", {
     gameId,
     playerId: userId,
   });
 
   if (!result.ok) {
     return {
-      type: 'game:error',
-      code: 'LEAVE_FAILED',
+      type: "game:error",
+      code: "LEAVE_FAILED",
       message: result.error,
-      originalType: 'game:leave',
+      originalType: "game:leave",
     };
   }
 
-  return { type: 'game:left' };
+  return { type: "game:left" };
 }
 
 /**
@@ -334,11 +350,11 @@ export async function handleGameLeave(
  */
 export async function handleGameReady(
   userId: string,
-  payload: GameReadyPayload
+  payload: GameReadyPayload,
 ): Promise<GameWSResponse> {
   const { gameId, ready } = payload;
 
-  const result = await callGameService('/internal/ready', 'POST', {
+  const result = await callGameService("/internal/ready", "POST", {
     gameId,
     playerId: userId,
     ready,
@@ -346,14 +362,14 @@ export async function handleGameReady(
 
   if (!result.ok) {
     return {
-      type: 'game:error',
-      code: 'READY_FAILED',
+      type: "game:error",
+      code: "READY_FAILED",
       message: result.error,
-      originalType: 'game:ready',
+      originalType: "game:ready",
     };
   }
 
-  return { type: 'game:ready_set', ready };
+  return { type: "game:ready_set", ready };
 }
 
 /**
@@ -361,25 +377,25 @@ export async function handleGameReady(
  */
 export async function handleGameStart(
   userId: string,
-  payload: GameStartPayload
+  payload: GameStartPayload,
 ): Promise<GameWSResponse> {
   const { gameId } = payload;
 
-  const result = await callGameService('/internal/start', 'POST', {
+  const result = await callGameService("/internal/start", "POST", {
     gameId,
     playerId: userId,
   });
 
   if (!result.ok) {
     return {
-      type: 'game:error',
-      code: 'START_FAILED',
+      type: "game:error",
+      code: "START_FAILED",
       message: result.error,
-      originalType: 'game:start',
+      originalType: "game:start",
     };
   }
 
-  return { type: 'game:starting' };
+  return { type: "game:starting" };
 }
 
 /**
@@ -387,28 +403,28 @@ export async function handleGameStart(
  */
 export async function handleGameMove(
   userId: string,
-  payload: GameMovePayload
+  payload: GameMovePayload,
 ): Promise<GameWSResponse> {
   const { gameId, direction, sequence } = payload;
 
-  const result = await callGameService('/internal/input', 'POST', {
+  const result = await callGameService("/internal/input", "POST", {
     gameId,
     playerId: userId,
-    type: 'move',
+    type: "move",
     direction,
     sequence,
   });
 
   if (!result.ok) {
     return {
-      type: 'game:error',
-      code: 'INPUT_FAILED',
+      type: "game:error",
+      code: "INPUT_FAILED",
       message: result.error,
-      originalType: 'game:move',
+      originalType: "game:move",
     };
   }
 
-  return { type: 'game:input_ack', sequence };
+  return { type: "game:input_ack", sequence };
 }
 
 /**
@@ -416,28 +432,28 @@ export async function handleGameMove(
  */
 export async function handleGameStopMove(
   userId: string,
-  payload: GameStopMovePayload
+  payload: GameStopMovePayload,
 ): Promise<GameWSResponse> {
   const { gameId, direction, sequence } = payload;
 
-  const result = await callGameService('/internal/input', 'POST', {
+  const result = await callGameService("/internal/input", "POST", {
     gameId,
     playerId: userId,
-    type: 'stop_move',
+    type: "stop_move",
     direction,
     sequence,
   });
 
   if (!result.ok) {
     return {
-      type: 'game:error',
-      code: 'INPUT_FAILED',
+      type: "game:error",
+      code: "INPUT_FAILED",
       message: result.error,
-      originalType: 'game:stop_move',
+      originalType: "game:stop_move",
     };
   }
 
-  return { type: 'game:input_ack', sequence };
+  return { type: "game:input_ack", sequence };
 }
 
 /**
@@ -445,27 +461,27 @@ export async function handleGameStopMove(
  */
 export async function handleGameBomb(
   userId: string,
-  payload: GameBombPayload
+  payload: GameBombPayload,
 ): Promise<GameWSResponse> {
   const { gameId, sequence } = payload;
 
-  const result = await callGameService('/internal/input', 'POST', {
+  const result = await callGameService("/internal/input", "POST", {
     gameId,
     playerId: userId,
-    type: 'bomb',
+    type: "bomb",
     sequence,
   });
 
   if (!result.ok) {
     return {
-      type: 'game:error',
-      code: 'INPUT_FAILED',
+      type: "game:error",
+      code: "INPUT_FAILED",
       message: result.error,
-      originalType: 'game:bomb',
+      originalType: "game:bomb",
     };
   }
 
-  return { type: 'game:input_ack', sequence };
+  return { type: "game:input_ack", sequence };
 }
 
 /**
@@ -476,16 +492,16 @@ export async function handleGameDisconnect(userId: string): Promise<void> {
     // Check if player is in a game
     const result = await callGameService<{ game: { id: string } | null }>(
       `/internal/player/${userId}/game`,
-      'GET'
+      "GET",
     );
 
     if (result.ok && result.data.game) {
-      await callGameService('/internal/leave', 'POST', {
+      await callGameService("/internal/leave", "POST", {
         gameId: result.data.game.id,
         playerId: userId,
       });
     }
   } catch (error) {
-    console.error('Error handling game disconnect:', error);
+    console.error("Error handling game disconnect:", error);
   }
 }

@@ -1,8 +1,8 @@
 // Settings store tests (F019)
 
-import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { useSettingsStore, isInQuietHours } from './settings';
-import { getDefaultUserSettings } from '@commune/types';
+import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
+import { useSettingsStore, isInQuietHours } from "./settings";
+import { getDefaultUserSettings } from "@commune/types";
 
 // Mock localStorage
 const localStorageMock = (() => {
@@ -22,7 +22,7 @@ const localStorageMock = (() => {
   };
 })();
 
-Object.defineProperty(window, 'localStorage', {
+Object.defineProperty(window, "localStorage", {
   value: localStorageMock,
 });
 
@@ -34,7 +34,7 @@ const mockClassList = {
   remove: vi.fn(),
 };
 
-Object.defineProperty(document, 'documentElement', {
+Object.defineProperty(document, "documentElement", {
   value: {
     setAttribute: mockSetAttribute,
     style: {
@@ -46,9 +46,9 @@ Object.defineProperty(document, 'documentElement', {
 });
 
 // Mock matchMedia for system theme
-Object.defineProperty(window, 'matchMedia', {
+Object.defineProperty(window, "matchMedia", {
   value: vi.fn().mockImplementation((query: string) => ({
-    matches: query === '(prefers-color-scheme: dark)',
+    matches: query === "(prefers-color-scheme: dark)",
     media: query,
     onchange: null,
     addListener: vi.fn(),
@@ -59,7 +59,7 @@ Object.defineProperty(window, 'matchMedia', {
   })),
 });
 
-describe('Settings Store', () => {
+describe("Settings Store", () => {
   beforeEach(() => {
     localStorageMock.clear();
     vi.clearAllMocks();
@@ -73,49 +73,64 @@ describe('Settings Store', () => {
     localStorageMock.clear();
   });
 
-  describe('initialization', () => {
-    it('should start with default settings', () => {
+  describe("initialization", () => {
+    it("should start with default settings", () => {
       const { settings } = useSettingsStore.getState();
       const defaults = getDefaultUserSettings();
 
       expect(settings.devices.audioInput).toBe(defaults.devices.audioInput);
-      expect(settings.voice.echoCancellation).toBe(defaults.voice.echoCancellation);
+      expect(settings.voice.echoCancellation).toBe(
+        defaults.voice.echoCancellation,
+      );
       expect(settings.appearance.theme).toBe(defaults.appearance.theme);
-      expect(settings.notifications.desktopEnabled).toBe(defaults.notifications.desktopEnabled);
-      expect(settings.privacy.showTypingIndicator).toBe(defaults.privacy.showTypingIndicator);
+      expect(settings.notifications.desktopEnabled).toBe(
+        defaults.notifications.desktopEnabled,
+      );
+      expect(settings.privacy.showTypingIndicator).toBe(
+        defaults.privacy.showTypingIndicator,
+      );
     });
   });
 
-  describe('device settings', () => {
-    it('should set audio input device', () => {
+  describe("device settings", () => {
+    it("should set audio input device", () => {
       const { setAudioInput } = useSettingsStore.getState();
 
-      setAudioInput('device-123');
-      expect(useSettingsStore.getState().settings.devices.audioInput).toBe('device-123');
+      setAudioInput("device-123");
+      expect(useSettingsStore.getState().settings.devices.audioInput).toBe(
+        "device-123",
+      );
 
       setAudioInput(null);
-      expect(useSettingsStore.getState().settings.devices.audioInput).toBe(null);
+      expect(useSettingsStore.getState().settings.devices.audioInput).toBe(
+        null,
+      );
     });
 
-    it('should set audio output device', () => {
+    it("should set audio output device", () => {
       const { setAudioOutput } = useSettingsStore.getState();
 
-      setAudioOutput('speaker-456');
-      expect(useSettingsStore.getState().settings.devices.audioOutput).toBe('speaker-456');
+      setAudioOutput("speaker-456");
+      expect(useSettingsStore.getState().settings.devices.audioOutput).toBe(
+        "speaker-456",
+      );
     });
 
-    it('should set video input device', () => {
+    it("should set video input device", () => {
       const { setVideoInput } = useSettingsStore.getState();
 
-      setVideoInput('camera-789');
-      expect(useSettingsStore.getState().settings.devices.videoInput).toBe('camera-789');
+      setVideoInput("camera-789");
+      expect(useSettingsStore.getState().settings.devices.videoInput).toBe(
+        "camera-789",
+      );
     });
 
-    it('should reset devices to defaults', () => {
-      const { setAudioInput, setAudioOutput, resetDevices } = useSettingsStore.getState();
+    it("should reset devices to defaults", () => {
+      const { setAudioInput, setAudioOutput, resetDevices } =
+        useSettingsStore.getState();
 
-      setAudioInput('device-123');
-      setAudioOutput('speaker-456');
+      setAudioInput("device-123");
+      setAudioOutput("speaker-456");
 
       resetDevices();
 
@@ -125,70 +140,93 @@ describe('Settings Store', () => {
     });
   });
 
-  describe('voice settings', () => {
-    it('should set echo cancellation', () => {
+  describe("voice settings", () => {
+    it("should set echo cancellation", () => {
       const { setEchoCancellation } = useSettingsStore.getState();
 
       setEchoCancellation(false);
-      expect(useSettingsStore.getState().settings.voice.echoCancellation).toBe(false);
+      expect(useSettingsStore.getState().settings.voice.echoCancellation).toBe(
+        false,
+      );
 
       setEchoCancellation(true);
-      expect(useSettingsStore.getState().settings.voice.echoCancellation).toBe(true);
+      expect(useSettingsStore.getState().settings.voice.echoCancellation).toBe(
+        true,
+      );
     });
 
-    it('should set noise suppression', () => {
+    it("should set noise suppression", () => {
       const { setNoiseSuppression } = useSettingsStore.getState();
 
       setNoiseSuppression(false);
-      expect(useSettingsStore.getState().settings.voice.noiseSuppression).toBe(false);
+      expect(useSettingsStore.getState().settings.voice.noiseSuppression).toBe(
+        false,
+      );
     });
 
-    it('should set auto gain control', () => {
+    it("should set auto gain control", () => {
       const { setAutoGainControl } = useSettingsStore.getState();
 
       setAutoGainControl(false);
-      expect(useSettingsStore.getState().settings.voice.autoGainControl).toBe(false);
+      expect(useSettingsStore.getState().settings.voice.autoGainControl).toBe(
+        false,
+      );
     });
 
-    it('should set voice sensitivity', () => {
+    it("should set voice sensitivity", () => {
       const { setVoiceSensitivity } = useSettingsStore.getState();
 
       setVoiceSensitivity(75);
-      expect(useSettingsStore.getState().settings.voice.voiceSensitivity).toBe(75);
+      expect(useSettingsStore.getState().settings.voice.voiceSensitivity).toBe(
+        75,
+      );
     });
 
-    it('should clamp voice sensitivity between 0 and 100', () => {
+    it("should clamp voice sensitivity between 0 and 100", () => {
       const { setVoiceSensitivity } = useSettingsStore.getState();
 
       setVoiceSensitivity(-10);
-      expect(useSettingsStore.getState().settings.voice.voiceSensitivity).toBe(0);
+      expect(useSettingsStore.getState().settings.voice.voiceSensitivity).toBe(
+        0,
+      );
 
       setVoiceSensitivity(150);
-      expect(useSettingsStore.getState().settings.voice.voiceSensitivity).toBe(100);
+      expect(useSettingsStore.getState().settings.voice.voiceSensitivity).toBe(
+        100,
+      );
     });
 
-    it('should set push-to-talk key', () => {
+    it("should set push-to-talk key", () => {
       const { setPushToTalkKey } = useSettingsStore.getState();
 
-      setPushToTalkKey('Space');
-      expect(useSettingsStore.getState().settings.voice.pushToTalkKey).toBe('Space');
+      setPushToTalkKey("Space");
+      expect(useSettingsStore.getState().settings.voice.pushToTalkKey).toBe(
+        "Space",
+      );
 
       setPushToTalkKey(null);
-      expect(useSettingsStore.getState().settings.voice.pushToTalkKey).toBe(null);
+      expect(useSettingsStore.getState().settings.voice.pushToTalkKey).toBe(
+        null,
+      );
     });
 
-    it('should set default screen share quality', () => {
+    it("should set default screen share quality", () => {
       const { setDefaultScreenShareQuality } = useSettingsStore.getState();
 
-      setDefaultScreenShareQuality('720p30');
-      expect(useSettingsStore.getState().settings.voice.defaultScreenShareQuality).toBe('720p30');
+      setDefaultScreenShareQuality("720p30");
+      expect(
+        useSettingsStore.getState().settings.voice.defaultScreenShareQuality,
+      ).toBe("720p30");
 
-      setDefaultScreenShareQuality('1080p60');
-      expect(useSettingsStore.getState().settings.voice.defaultScreenShareQuality).toBe('1080p60');
+      setDefaultScreenShareQuality("1080p60");
+      expect(
+        useSettingsStore.getState().settings.voice.defaultScreenShareQuality,
+      ).toBe("1080p60");
     });
 
-    it('should reset voice settings to defaults', () => {
-      const { setEchoCancellation, setNoiseSuppression, resetVoice } = useSettingsStore.getState();
+    it("should reset voice settings to defaults", () => {
+      const { setEchoCancellation, setNoiseSuppression, resetVoice } =
+        useSettingsStore.getState();
 
       setEchoCancellation(false);
       setNoiseSuppression(false);
@@ -201,121 +239,157 @@ describe('Settings Store', () => {
     });
   });
 
-  describe('appearance settings', () => {
-    it('should set theme and apply to DOM', () => {
+  describe("appearance settings", () => {
+    it("should set theme and apply to DOM", () => {
       const { setTheme } = useSettingsStore.getState();
 
-      setTheme('light');
-      expect(useSettingsStore.getState().settings.appearance.theme).toBe('light');
-      expect(mockSetAttribute).toHaveBeenCalledWith('data-theme', 'light');
+      setTheme("light");
+      expect(useSettingsStore.getState().settings.appearance.theme).toBe(
+        "light",
+      );
+      expect(mockSetAttribute).toHaveBeenCalledWith("data-theme", "light");
 
-      setTheme('dark');
-      expect(useSettingsStore.getState().settings.appearance.theme).toBe('dark');
-      expect(mockSetAttribute).toHaveBeenCalledWith('data-theme', 'dark');
+      setTheme("dark");
+      expect(useSettingsStore.getState().settings.appearance.theme).toBe(
+        "dark",
+      );
+      expect(mockSetAttribute).toHaveBeenCalledWith("data-theme", "dark");
     });
 
-    it('should set system theme based on media query', () => {
+    it("should set system theme based on media query", () => {
       const { setTheme } = useSettingsStore.getState();
 
-      setTheme('system');
-      expect(useSettingsStore.getState().settings.appearance.theme).toBe('system');
+      setTheme("system");
+      expect(useSettingsStore.getState().settings.appearance.theme).toBe(
+        "system",
+      );
       // Since our mock returns dark for prefers-color-scheme: dark
-      expect(mockSetAttribute).toHaveBeenCalledWith('data-theme', 'dark');
+      expect(mockSetAttribute).toHaveBeenCalledWith("data-theme", "dark");
     });
 
-    it('should set compact mode', () => {
+    it("should set compact mode", () => {
       const { setCompactMode } = useSettingsStore.getState();
 
       setCompactMode(true);
-      expect(useSettingsStore.getState().settings.appearance.compactMode).toBe(true);
-      expect(mockClassList.add).toHaveBeenCalledWith('compact-mode');
+      expect(useSettingsStore.getState().settings.appearance.compactMode).toBe(
+        true,
+      );
+      expect(mockClassList.add).toHaveBeenCalledWith("compact-mode");
 
       setCompactMode(false);
-      expect(mockClassList.remove).toHaveBeenCalledWith('compact-mode');
+      expect(mockClassList.remove).toHaveBeenCalledWith("compact-mode");
     });
 
-    it('should set reduced motion', () => {
+    it("should set reduced motion", () => {
       const { setReducedMotion } = useSettingsStore.getState();
 
       setReducedMotion(true);
-      expect(useSettingsStore.getState().settings.appearance.reducedMotion).toBe(true);
-      expect(mockClassList.add).toHaveBeenCalledWith('reduce-motion');
+      expect(
+        useSettingsStore.getState().settings.appearance.reducedMotion,
+      ).toBe(true);
+      expect(mockClassList.add).toHaveBeenCalledWith("reduce-motion");
     });
 
-    it('should set message display mode', () => {
+    it("should set message display mode", () => {
       const { setMessageDisplay } = useSettingsStore.getState();
 
-      setMessageDisplay('compact');
-      expect(useSettingsStore.getState().settings.appearance.messageDisplay).toBe('compact');
-      expect(mockSetAttribute).toHaveBeenCalledWith('data-message-display', 'compact');
+      setMessageDisplay("compact");
+      expect(
+        useSettingsStore.getState().settings.appearance.messageDisplay,
+      ).toBe("compact");
+      expect(mockSetAttribute).toHaveBeenCalledWith(
+        "data-message-display",
+        "compact",
+      );
     });
 
-    it('should set font size', () => {
+    it("should set font size", () => {
       const { setFontSize } = useSettingsStore.getState();
 
-      setFontSize('large');
-      expect(useSettingsStore.getState().settings.appearance.fontSize).toBe('large');
-      expect(mockSetProperty).toHaveBeenCalledWith('--base-font-size', '18px');
+      setFontSize("large");
+      expect(useSettingsStore.getState().settings.appearance.fontSize).toBe(
+        "large",
+      );
+      expect(mockSetProperty).toHaveBeenCalledWith("--base-font-size", "18px");
 
-      setFontSize('small');
-      expect(mockSetProperty).toHaveBeenCalledWith('--base-font-size', '14px');
+      setFontSize("small");
+      expect(mockSetProperty).toHaveBeenCalledWith("--base-font-size", "14px");
     });
 
-    it('should reset appearance settings to defaults', () => {
-      const { setTheme, setCompactMode, resetAppearance } = useSettingsStore.getState();
+    it("should reset appearance settings to defaults", () => {
+      const { setTheme, setCompactMode, resetAppearance } =
+        useSettingsStore.getState();
 
-      setTheme('light');
+      setTheme("light");
       setCompactMode(true);
 
       resetAppearance();
 
       const { settings } = useSettingsStore.getState();
-      expect(settings.appearance.theme).toBe('dark');
+      expect(settings.appearance.theme).toBe("dark");
       expect(settings.appearance.compactMode).toBe(false);
     });
   });
 
-  describe('notification settings', () => {
-    it('should set desktop notifications enabled', () => {
+  describe("notification settings", () => {
+    it("should set desktop notifications enabled", () => {
       const { setDesktopNotificationsEnabled } = useSettingsStore.getState();
 
       setDesktopNotificationsEnabled(true);
-      expect(useSettingsStore.getState().settings.notifications.desktopEnabled).toBe(true);
+      expect(
+        useSettingsStore.getState().settings.notifications.desktopEnabled,
+      ).toBe(true);
 
       setDesktopNotificationsEnabled(false);
-      expect(useSettingsStore.getState().settings.notifications.desktopEnabled).toBe(false);
+      expect(
+        useSettingsStore.getState().settings.notifications.desktopEnabled,
+      ).toBe(false);
     });
 
-    it('should set notification type toggles', () => {
+    it("should set notification type toggles", () => {
       const { setNotificationType } = useSettingsStore.getState();
 
-      setNotificationType('messages', false);
-      expect(useSettingsStore.getState().settings.notifications.types.messages).toBe(false);
+      setNotificationType("messages", false);
+      expect(
+        useSettingsStore.getState().settings.notifications.types.messages,
+      ).toBe(false);
 
-      setNotificationType('mentions', false);
-      expect(useSettingsStore.getState().settings.notifications.types.mentions).toBe(false);
+      setNotificationType("mentions", false);
+      expect(
+        useSettingsStore.getState().settings.notifications.types.mentions,
+      ).toBe(false);
     });
 
-    it('should set quiet hours enabled', () => {
+    it("should set quiet hours enabled", () => {
       const { setQuietHoursEnabled } = useSettingsStore.getState();
 
       setQuietHoursEnabled(true);
-      expect(useSettingsStore.getState().settings.notifications.quietHours.enabled).toBe(true);
+      expect(
+        useSettingsStore.getState().settings.notifications.quietHours.enabled,
+      ).toBe(true);
     });
 
-    it('should set quiet hours times', () => {
-      const { setQuietHoursStart, setQuietHoursEnd } = useSettingsStore.getState();
-
-      setQuietHoursStart('23:00');
-      expect(useSettingsStore.getState().settings.notifications.quietHours.start).toBe('23:00');
-
-      setQuietHoursEnd('07:00');
-      expect(useSettingsStore.getState().settings.notifications.quietHours.end).toBe('07:00');
-    });
-
-    it('should reset notification settings to defaults', () => {
-      const { setDesktopNotificationsEnabled, setQuietHoursEnabled, resetNotifications } =
+    it("should set quiet hours times", () => {
+      const { setQuietHoursStart, setQuietHoursEnd } =
         useSettingsStore.getState();
+
+      setQuietHoursStart("23:00");
+      expect(
+        useSettingsStore.getState().settings.notifications.quietHours.start,
+      ).toBe("23:00");
+
+      setQuietHoursEnd("07:00");
+      expect(
+        useSettingsStore.getState().settings.notifications.quietHours.end,
+      ).toBe("07:00");
+    });
+
+    it("should reset notification settings to defaults", () => {
+      const {
+        setDesktopNotificationsEnabled,
+        setQuietHoursEnabled,
+        resetNotifications,
+      } = useSettingsStore.getState();
 
       setDesktopNotificationsEnabled(true);
       setQuietHoursEnabled(true);
@@ -328,51 +402,61 @@ describe('Settings Store', () => {
     });
   });
 
-  describe('privacy settings', () => {
-    it('should set activity status visibility', () => {
+  describe("privacy settings", () => {
+    it("should set activity status visibility", () => {
       const { setShowActivityStatus } = useSettingsStore.getState();
 
-      setShowActivityStatus('friends');
-      expect(useSettingsStore.getState().settings.privacy.showActivityStatus).toBe('friends');
+      setShowActivityStatus("friends");
+      expect(
+        useSettingsStore.getState().settings.privacy.showActivityStatus,
+      ).toBe("friends");
 
-      setShowActivityStatus('nobody');
-      expect(useSettingsStore.getState().settings.privacy.showActivityStatus).toBe('nobody');
+      setShowActivityStatus("nobody");
+      expect(
+        useSettingsStore.getState().settings.privacy.showActivityStatus,
+      ).toBe("nobody");
     });
 
-    it('should set typing indicator', () => {
+    it("should set typing indicator", () => {
       const { setShowTypingIndicator } = useSettingsStore.getState();
 
       setShowTypingIndicator(false);
-      expect(useSettingsStore.getState().settings.privacy.showTypingIndicator).toBe(false);
+      expect(
+        useSettingsStore.getState().settings.privacy.showTypingIndicator,
+      ).toBe(false);
 
       setShowTypingIndicator(true);
-      expect(useSettingsStore.getState().settings.privacy.showTypingIndicator).toBe(true);
+      expect(
+        useSettingsStore.getState().settings.privacy.showTypingIndicator,
+      ).toBe(true);
     });
 
-    it('should set direct messages permission', () => {
+    it("should set direct messages permission", () => {
       const { setAllowDirectMessages } = useSettingsStore.getState();
 
-      setAllowDirectMessages('friends');
-      expect(useSettingsStore.getState().settings.privacy.allowDirectMessages).toBe('friends');
+      setAllowDirectMessages("friends");
+      expect(
+        useSettingsStore.getState().settings.privacy.allowDirectMessages,
+      ).toBe("friends");
     });
 
-    it('should reset privacy settings to defaults', () => {
+    it("should reset privacy settings to defaults", () => {
       const { setShowActivityStatus, setShowTypingIndicator, resetPrivacy } =
         useSettingsStore.getState();
 
-      setShowActivityStatus('nobody');
+      setShowActivityStatus("nobody");
       setShowTypingIndicator(false);
 
       resetPrivacy();
 
       const { settings } = useSettingsStore.getState();
-      expect(settings.privacy.showActivityStatus).toBe('everyone');
+      expect(settings.privacy.showActivityStatus).toBe("everyone");
       expect(settings.privacy.showTypingIndicator).toBe(true);
     });
   });
 
-  describe('reset all', () => {
-    it('should reset all settings to defaults', () => {
+  describe("reset all", () => {
+    it("should reset all settings to defaults", () => {
       const {
         setAudioInput,
         setTheme,
@@ -381,8 +465,8 @@ describe('Settings Store', () => {
         resetAll,
       } = useSettingsStore.getState();
 
-      setAudioInput('device-123');
-      setTheme('light');
+      setAudioInput("device-123");
+      setTheme("light");
       setDesktopNotificationsEnabled(true);
       setShowTypingIndicator(false);
 
@@ -393,80 +477,87 @@ describe('Settings Store', () => {
 
       expect(settings.devices.audioInput).toBe(defaults.devices.audioInput);
       expect(settings.appearance.theme).toBe(defaults.appearance.theme);
-      expect(settings.notifications.desktopEnabled).toBe(defaults.notifications.desktopEnabled);
-      expect(settings.privacy.showTypingIndicator).toBe(defaults.privacy.showTypingIndicator);
+      expect(settings.notifications.desktopEnabled).toBe(
+        defaults.notifications.desktopEnabled,
+      );
+      expect(settings.privacy.showTypingIndicator).toBe(
+        defaults.privacy.showTypingIndicator,
+      );
     });
   });
 
-  describe('quiet hours logic', () => {
-    it('should return false when quiet hours disabled', () => {
+  describe("quiet hours logic", () => {
+    it("should return false when quiet hours disabled", () => {
       const { setQuietHoursEnabled } = useSettingsStore.getState();
       setQuietHoursEnabled(false);
 
       expect(isInQuietHours()).toBe(false);
     });
 
-    it('should detect overnight quiet hours', () => {
+    it("should detect overnight quiet hours", () => {
       const { setQuietHoursEnabled, setQuietHoursStart, setQuietHoursEnd } =
         useSettingsStore.getState();
 
       setQuietHoursEnabled(true);
-      setQuietHoursStart('22:00');
-      setQuietHoursEnd('08:00');
+      setQuietHoursStart("22:00");
+      setQuietHoursEnd("08:00");
 
       // This test is time-dependent, so we just verify the function runs without error
       const result = isInQuietHours();
-      expect(typeof result).toBe('boolean');
+      expect(typeof result).toBe("boolean");
     });
 
-    it('should detect same-day quiet hours', () => {
+    it("should detect same-day quiet hours", () => {
       const { setQuietHoursEnabled, setQuietHoursStart, setQuietHoursEnd } =
         useSettingsStore.getState();
 
       setQuietHoursEnabled(true);
-      setQuietHoursStart('14:00');
-      setQuietHoursEnd('16:00');
+      setQuietHoursStart("14:00");
+      setQuietHoursEnd("16:00");
 
       // This test is time-dependent, just verify it returns boolean
       const result = isInQuietHours();
-      expect(typeof result).toBe('boolean');
+      expect(typeof result).toBe("boolean");
     });
   });
 
-  describe('persistence', () => {
-    it('should persist settings to localStorage', async () => {
-      const { setAudioInput, setTheme, setDesktopNotificationsEnabled } = useSettingsStore.getState();
+  describe("persistence", () => {
+    it("should persist settings to localStorage", async () => {
+      const { setAudioInput, setTheme, setDesktopNotificationsEnabled } =
+        useSettingsStore.getState();
 
-      setAudioInput('device-123');
-      setTheme('light');
+      setAudioInput("device-123");
+      setTheme("light");
       setDesktopNotificationsEnabled(true);
 
       // Zustand persist middleware is async, wait a tick
       await new Promise((resolve) => setTimeout(resolve, 0));
 
       // Check that localStorage was updated
-      const stored = localStorageMock.getItem('commune:userSettings');
       // Note: In test environment, the mock localStorage may not be hooked up
       // to Zustand's persist middleware. We verify state was set correctly instead.
       const { settings } = useSettingsStore.getState();
-      expect(settings.devices.audioInput).toBe('device-123');
-      expect(settings.appearance.theme).toBe('light');
+      expect(settings.devices.audioInput).toBe("device-123");
+      expect(settings.appearance.theme).toBe("light");
       expect(settings.notifications.desktopEnabled).toBe(true);
     });
 
-    it('should merge persisted state with defaults on rehydration', () => {
+    it("should merge persisted state with defaults on rehydration", () => {
       // Simulate persisted state with partial settings (as if from an older version)
       const partialPersistedState = {
         state: {
           settings: {
-            devices: { audioInput: 'saved-device' },
+            devices: { audioInput: "saved-device" },
             // Missing other settings - should be filled from defaults
-          }
+          },
         },
-        version: 0
+        version: 0,
       };
 
-      localStorageMock.setItem('commune:userSettings', JSON.stringify(partialPersistedState));
+      localStorageMock.setItem(
+        "commune:userSettings",
+        JSON.stringify(partialPersistedState),
+      );
 
       // Manually trigger rehydration by resetting the store
       // The Zustand persist middleware's merge function should handle this
@@ -475,12 +566,12 @@ describe('Settings Store', () => {
       // Since Zustand persist is async, we can test the merge behavior
       // by verifying our defaults are correct
       expect(defaults.voice.echoCancellation).toBe(true);
-      expect(defaults.appearance.theme).toBe('dark');
+      expect(defaults.appearance.theme).toBe("dark");
       expect(defaults.notifications.desktopEnabled).toBe(false);
     });
 
-    it('should handle corrupted localStorage gracefully', () => {
-      localStorageMock.setItem('commune:userSettings', 'invalid-json');
+    it("should handle corrupted localStorage gracefully", () => {
+      localStorageMock.setItem("commune:userSettings", "invalid-json");
 
       // The store should still work with defaults
       const { settings } = useSettingsStore.getState();
@@ -489,11 +580,11 @@ describe('Settings Store', () => {
       expect(settings.devices.audioInput).toBe(defaults.devices.audioInput);
     });
 
-    it('should preserve nested notification types when merging', () => {
+    it("should preserve nested notification types when merging", () => {
       const { setNotificationType } = useSettingsStore.getState();
 
-      setNotificationType('messages', false);
-      setNotificationType('mentions', false);
+      setNotificationType("messages", false);
+      setNotificationType("mentions", false);
 
       const { settings } = useSettingsStore.getState();
       expect(settings.notifications.types.messages).toBe(false);
@@ -503,18 +594,18 @@ describe('Settings Store', () => {
       expect(settings.notifications.types.voiceActivity).toBe(true);
     });
 
-    it('should preserve nested quiet hours when merging', () => {
+    it("should preserve nested quiet hours when merging", () => {
       const { setQuietHoursEnabled, setQuietHoursStart, setQuietHoursEnd } =
         useSettingsStore.getState();
 
       setQuietHoursEnabled(true);
-      setQuietHoursStart('23:00');
-      setQuietHoursEnd('07:00');
+      setQuietHoursStart("23:00");
+      setQuietHoursEnd("07:00");
 
       const { settings } = useSettingsStore.getState();
       expect(settings.notifications.quietHours.enabled).toBe(true);
-      expect(settings.notifications.quietHours.start).toBe('23:00');
-      expect(settings.notifications.quietHours.end).toBe('07:00');
+      expect(settings.notifications.quietHours.start).toBe("23:00");
+      expect(settings.notifications.quietHours.end).toBe("07:00");
     });
   });
 });

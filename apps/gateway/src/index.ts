@@ -31,11 +31,7 @@ import { internalRoutes } from "./routes/internal-routes";
 import { cleanupDeletedServers } from "./jobs/cleanup-deleted-servers";
 import { cleanupOldAuditLogs } from "./services/audit-service";
 import { startIdleDetection } from "./jobs/idle-detection";
-import {
-  websocketHandler,
-  upgradeToWebSocket,
-  type WSData,
-} from "./ws/websocket-handler";
+import { websocketHandler, upgradeToWebSocket } from "./ws/websocket-handler";
 import { securityHeaders } from "./middleware/security-middleware";
 import { csrfMiddleware } from "./middleware/csrf-middleware";
 
