@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import { useWebSocketStore } from "./websocket";
 import { useAuthStore } from "./auth";
+import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
 import type { User } from "@commune/types";
 import type { MessageAuthor, Attachment, ReactionSummary } from "./messages";
 
@@ -103,6 +104,7 @@ interface ThreadsState {
     parentMessageId: string;
     message: ThreadMessage;
     replyCount: number;
+    nonce?: string;
   }) => void;
   handleThreadUpdated: (data: {
     threadId: string;
@@ -122,6 +124,7 @@ interface ThreadsState {
   setThreadSummary: (messageId: string, summary: ThreadSummary) => void;
   setThreadSummaries: (summaries: Record<string, ThreadSummary>) => void;
   getThreadSummary: (messageId: string) => ThreadSummary | undefined;
+  fetchThreadSummaries: (messageIds: string[]) => Promise<void>;
 }
 
 // Helper to get current user from auth store
@@ -330,11 +333,9 @@ export const useThreadsStore = create<ThreadsState>((set, get) => ({
       if (state.activeThreadId === threadId) {
         const messages = threadMessages.get(threadId) || [];
 
-        // Check for optimistic update by nonce
+        // Check for optimistic update by nonce (nonce is at event level, not on message)
         const nonceIdx = messages.findIndex(
-          (m) =>
-            m.nonce &&
-            m.nonce === (message as ThreadMessage & { nonce?: string }).nonce,
+          (m) => m.nonce && data.nonce && m.nonce === data.nonce,
         );
         if (nonceIdx !== -1) {
           // Replace optimistic message
@@ -441,6 +442,32 @@ export const useThreadsStore = create<ThreadsState>((set, get) => ({
   getThreadSummary: (messageId: string) => {
     return get().threadSummaries.get(messageId);
   },
+
+  fetchThreadSummaries: async (messageIds) => {
+    if (messageIds.length === 0) return;
+
+    try {
+      const csrfToken = getCsrfToken();
+      const response = await fetch(`${API_BASE}/threads/summaries`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
+        },
+        credentials: "include",
+        body: JSON.stringify({ messageIds }),
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        if (data.summaries) {
+          get().setThreadSummaries(data.summaries);
+        }
+      }
+    } catch (error) {
+      console.error("Failed to fetch thread summaries:", error);
+    }
+  },
 }));
 
 // Setup WebSocket event handlers for threads
@@ -465,6 +492,7 @@ export function setupThreadHandlers(): () => void {
         parentMessageId: string;
         message: ThreadMessage;
         replyCount: number;
+        nonce?: string;
       },
     );
   const onThreadUpdated = (data: unknown) =>
