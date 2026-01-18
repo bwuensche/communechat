@@ -31,6 +31,7 @@ Solutions to problems encountered during development. **Read this before debuggi
 | LiveKit "invalid API key" 401 errors                      | Use `LIVEKIT_KEYS="key: secret"` (space after colon)          | L015 |
 | Docker build fails with "path not found"                  | Check .dockerignore isn't excluding source directories        | L016 |
 | Cargo fails with "lock file version not understood"       | Update Rust version (v4 requires 1.77+)                       | L017 |
+| POST request returns 403 `CSRF_HEADER_MISSING`            | Add CSRF token to fetch headers (see L018)                    | L018 |
 
 ---
 
@@ -213,6 +214,69 @@ head -3 Cargo.lock
 **Alternative**: Downgrade lock file by using older Rust locally (not recommended - lose dependency resolution improvements).
 
 **Files**: [services/media/Dockerfile](services/media/Dockerfile), [services/media/Cargo.lock](services/media/Cargo.lock)
+
+---
+
+### L018: POST requests in frontend stores require CSRF token
+
+**Date**: 2026-01-18
+**Category**: Security/Frontend
+**Severity**: Medium (feature broken but detectable)
+**Symptoms**: POST requests return 403 Forbidden with error `CSRF_HEADER_MISSING`. The endpoint works in tests or tools like Postman but fails from the browser.
+**Root Cause**: Frontend store uses raw `fetch()` for POST request without including CSRF token in headers. Most stores already import and use CSRF utilities, but new endpoints can miss this pattern.
+
+**How it happens**:
+
+1. Developer adds new POST endpoint to backend
+2. Adds corresponding `fetch()` call in frontend store
+3. Uses simple headers: `{ "Content-Type": "application/json" }`
+4. Forgets to include `X-CSRF-Token` header
+5. Request fails with 403 in production (CSRF middleware rejects it)
+
+**Pattern that causes this**:
+
+```typescript
+// WRONG - missing CSRF token
+const response = await fetch(`${API_BASE}/threads/summaries`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json" }, // Missing CSRF!
+  credentials: "include",
+  body: JSON.stringify({ messageIds }),
+});
+```
+
+**Solution**: Import and use CSRF utilities from `../lib/api`:
+
+```typescript
+import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
+
+const csrfToken = getCsrfToken();
+const response = await fetch(`${API_BASE}/threads/summaries`, {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+    ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
+  },
+  credentials: "include",
+  body: JSON.stringify({ messageIds }),
+});
+```
+
+**Alternative**: Use `apiPost()` from `../lib/api` which handles CSRF automatically:
+
+```typescript
+import { apiPost } from "../lib/api";
+
+const response = await apiPost("/threads/summaries", { messageIds });
+```
+
+**Prevention**: Before adding any `fetch()` with method POST/PUT/PATCH/DELETE:
+
+1. Check if the store imports `getCsrfToken` and `CSRF_HEADER_NAME`
+2. If not, add the import
+3. Follow the spread pattern: `...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {})`
+
+**Files**: [apps/web/src/stores/threads.ts](apps/web/src/stores/threads.ts), [apps/web/src/lib/api.ts](apps/web/src/lib/api.ts)
 
 ---
 

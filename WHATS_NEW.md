@@ -12,6 +12,31 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-18: Thread Summaries Batch Loading and CSRF Fix
+
+**What changed**: Added batch loading for thread summaries and fixed CSRF token missing in the thread summaries endpoint.
+
+**New endpoint**: `POST /api/v1/threads/summaries` accepts an array of message IDs and returns thread summaries for messages that have threads. This prevents N+1 queries when displaying channel messages with thread indicators.
+
+**CSRF fix**: The `fetchThreadSummaries` function in `apps/web/src/stores/threads.ts` was using raw `fetch()` without the CSRF token, causing 403 Forbidden errors. Added `getCsrfToken()` and `CSRF_HEADER_NAME` to the request headers.
+
+**Other improvements**:
+
+- Thread replies now pass `nonce` through the entire flow for optimistic update matching
+- Main channel message list now excludes thread replies (they only appear in thread view)
+- Added regression tests for threads store CSRF handling
+
+**Files affected**:
+
+- `apps/gateway/src/routes/thread-routes.ts` - New summaries endpoint
+- `apps/web/src/stores/threads.ts` - CSRF fix and fetchThreadSummaries
+- `apps/web/src/components/MessageList/MessageList.tsx` - Fetch summaries on load
+- `services/chat/src/services/thread-service.ts` - Nonce parameter
+- `services/chat/src/lib/pubsub.ts` - Nonce in ThreadReplyEvent
+- `docs/architecture/COMPONENTS.md` - Thread API documentation
+
+---
+
 ### 2026-01-18: Media Service Build and LiveKit Authentication Fixes
 
 **What changed**: Fixed Docker build failures for the media service and resolved LiveKit authentication issues preventing voice channel connections in production.

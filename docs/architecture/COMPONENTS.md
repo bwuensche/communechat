@@ -55,6 +55,18 @@ POST   /channels/:id/pins                → { messages: PinnedMessage[] }
 POST   /messages/:id/pin                 → { success: boolean }
 DELETE /messages/:id/pin                 → { success: boolean }
 
+// Threads (F011)
+POST   /messages/:id/thread              → { thread: ThreadWithPreview, firstReply: Message }
+       // Body: { content: string, name?: string, nonce?: string }
+GET    /threads/:id                      → { thread: ThreadWithPreview }
+GET    /threads/:id/messages             → { messages: ThreadMessage[], hasMore: boolean }
+POST   /threads/:id/messages             → { message: ThreadMessage, replyCount: number }
+       // Body: { content: string, fileIds?: string[], nonce?: string }
+GET    /channels/:id/threads             → { threads: ThreadWithPreview[] }
+POST   /threads/:id/archive              → { threadId: string, channelId: string }
+POST   /threads/summaries                → { summaries: Record<string, ThreadSummary> }
+       // Body: { messageIds: string[] } - batch load thread summaries for messages
+
 // Search (F010)
 GET    /servers/:id/search         → { total: number, results: SearchResult[] }
   // Query params: q (required), channelId?, authorId?, before?, after?, hasFile?, hasLink?, limit?, offset?
@@ -171,74 +183,182 @@ GET    /servers/:id/sounds/favorites             → { favoriteIds: string[] }
 ```typescript
 // Client → Server
 interface ClientToServerEvents {
-  'message:send': (payload: { channelId: string; content: string }) => void;
-  'message:edit': (payload: { messageId: string; content: string }) => void;
-  'message:delete': (payload: { messageId: string }) => void;
-  'typing:start': (payload: { channelId: string }) => void;
-  'typing:stop': (payload: { channelId: string }) => void;
-  'presence:update': (payload: { status: PresenceStatus }) => void;
+  "message:send": (payload: { channelId: string; content: string }) => void;
+  "message:edit": (payload: { messageId: string; content: string }) => void;
+  "message:delete": (payload: { messageId: string }) => void;
+  "typing:start": (payload: { channelId: string }) => void;
+  "typing:stop": (payload: { channelId: string }) => void;
+  "presence:update": (payload: { status: PresenceStatus }) => void;
   // Reactions (F012)
-  'reaction:add': (payload: { messageId: string; emoji: string }) => void;
-  'reaction:remove': (payload: { messageId: string; emoji: string }) => void;
+  "reaction:add": (payload: { messageId: string; emoji: string }) => void;
+  "reaction:remove": (payload: { messageId: string; emoji: string }) => void;
   // Pinned Messages (F016)
-  'message:pin': (payload: { messageId: string }) => void;
-  'message:unpin': (payload: { messageId: string }) => void;
+  "message:pin": (payload: { messageId: string }) => void;
+  "message:unpin": (payload: { messageId: string }) => void;
+  // Threads (F011)
+  "thread:create": (payload: {
+    messageId: string;
+    content: string;
+    name?: string;
+    nonce: string;
+  }) => void;
+  "thread:reply": (payload: {
+    threadId: string;
+    content: string;
+    nonce: string;
+  }) => void;
   // Direct Messages (F013)
-  'dm:send': (payload: { conversationId: string; content: string; nonce?: string; fileIds?: string[] }) => void;
-  'dm:edit': (payload: { messageId: string; content: string }) => void;
-  'dm:delete': (payload: { messageId: string }) => void;
-  'dm:typing': (payload: { conversationId: string }) => void;
-  'dm:reaction:add': (payload: { messageId: string; emoji: string }) => void;
-  'dm:reaction:remove': (payload: { messageId: string; emoji: string }) => void;
+  "dm:send": (payload: {
+    conversationId: string;
+    content: string;
+    nonce?: string;
+    fileIds?: string[];
+  }) => void;
+  "dm:edit": (payload: { messageId: string; content: string }) => void;
+  "dm:delete": (payload: { messageId: string }) => void;
+  "dm:typing": (payload: { conversationId: string }) => void;
+  "dm:reaction:add": (payload: { messageId: string; emoji: string }) => void;
+  "dm:reaction:remove": (payload: { messageId: string; emoji: string }) => void;
   // Visual Effects (F028)
-  'effect:trigger': (payload: { channelId: string; effectType: VisualEffectType }) => void;
+  "effect:trigger": (payload: {
+    channelId: string;
+    effectType: VisualEffectType;
+  }) => void;
 }
 
 // Server → Client
 interface ServerToClientEvents {
   // Messages (F004)
-  'message:new': (message: Message) => void;
-  'message:updated': (message: Message) => void;
-  'message:deleted': (payload: { messageId: string; channelId: string }) => void;
-  'typing:update': (payload: { channelId: string; users: string[] }) => void;
+  "message:new": (message: Message) => void;
+  "message:updated": (message: Message) => void;
+  "message:deleted": (payload: {
+    messageId: string;
+    channelId: string;
+  }) => void;
+  "typing:update": (payload: { channelId: string; users: string[] }) => void;
 
   // Reactions (F012)
-  'reaction:added': (payload: { messageId: string; emoji: string; userId: string; username: string }) => void;
-  'reaction:removed': (payload: { messageId: string; emoji: string; userId: string }) => void;
+  "reaction:added": (payload: {
+    messageId: string;
+    emoji: string;
+    userId: string;
+    username: string;
+  }) => void;
+  "reaction:removed": (payload: {
+    messageId: string;
+    emoji: string;
+    userId: string;
+  }) => void;
 
   // Pinned Messages (F016)
-  'message:pinned': (payload: { messageId: string; channelId: string; pinnedBy: { id: string; username: string }; pinnedAt: string }) => void;
-  'message:unpinned': (payload: { messageId: string; channelId: string }) => void;
+  "message:pinned": (payload: {
+    messageId: string;
+    channelId: string;
+    pinnedBy: { id: string; username: string };
+    pinnedAt: string;
+  }) => void;
+  "message:unpinned": (payload: {
+    messageId: string;
+    channelId: string;
+  }) => void;
+
+  // Threads (F011)
+  "thread:created": (payload: {
+    thread: ThreadWithPreview;
+    firstReply: Message;
+  }) => void;
+  "thread:reply": (payload: {
+    threadId: string;
+    channelId: string;
+    parentMessageId: string;
+    message: ThreadMessage;
+    replyCount: number;
+    nonce?: string;
+  }) => void;
+  "thread:updated": (payload: {
+    threadId: string;
+    channelId: string;
+    parentMessageId: string;
+    replyCount: number;
+    lastReplyAt: string;
+    lastReplyAuthorId: string;
+  }) => void;
+  "thread:archived": (payload: {
+    threadId: string;
+    channelId: string;
+    parentMessageId: string;
+  }) => void;
 
   // Roles (F005)
-  'role:created': (payload: { serverId: string; role: Role }) => void;
-  'role:updated': (payload: { serverId: string; role: Role }) => void;
-  'role:deleted': (payload: { serverId: string; roleId: string }) => void;
-  'roles:reordered': (payload: { serverId: string; positions: Array<{ id: string; position: number }> }) => void;
-  'member:roles_updated': (payload: { serverId: string; member: Member }) => void;
-  'channel:override_updated': (payload: { channelId: string; roleId: string; override: ChannelOverride }) => void;
-  'channel:override_deleted': (payload: { channelId: string; roleId: string }) => void;
+  "role:created": (payload: { serverId: string; role: Role }) => void;
+  "role:updated": (payload: { serverId: string; role: Role }) => void;
+  "role:deleted": (payload: { serverId: string; roleId: string }) => void;
+  "roles:reordered": (payload: {
+    serverId: string;
+    positions: Array<{ id: string; position: number }>;
+  }) => void;
+  "member:roles_updated": (payload: {
+    serverId: string;
+    member: Member;
+  }) => void;
+  "channel:override_updated": (payload: {
+    channelId: string;
+    roleId: string;
+    override: ChannelOverride;
+  }) => void;
+  "channel:override_deleted": (payload: {
+    channelId: string;
+    roleId: string;
+  }) => void;
 
   // Audit Logs (F017)
-  'audit:log_entry': (payload: { serverId: string; entry: AuditLogEntryWithActor }) => void;
+  "audit:log_entry": (payload: {
+    serverId: string;
+    entry: AuditLogEntryWithActor;
+  }) => void;
 
   // Presence & Voice
-  'presence:update': (payload: { userId: string; status: PresenceStatus }) => void;
-  'voice:state': (payload: VoiceState) => void;
-  'member:join': (member: Member) => void;
-  'member:leave': (payload: { serverId: string; userId: string }) => void;
+  "presence:update": (payload: {
+    userId: string;
+    status: PresenceStatus;
+  }) => void;
+  "voice:state": (payload: VoiceState) => void;
+  "member:join": (member: Member) => void;
+  "member:leave": (payload: { serverId: string; userId: string }) => void;
 
   // Direct Messages (F013)
-  'dm:message:new': (payload: { message: DMMessageWithAuthor; nonce?: string }) => void;
-  'dm:message:updated': (payload: { message: DMMessageWithAuthor }) => void;
-  'dm:message:deleted': (payload: { conversationId: string; messageId: string }) => void;
-  'dm:typing:update': (payload: { conversationId: string; users: { userId: string; username: string }[] }) => void;
-  'dm:reaction:added': (payload: { conversationId: string; messageId: string; emoji: string; userId: string; username: string }) => void;
-  'dm:reaction:removed': (payload: { conversationId: string; messageId: string; emoji: string; userId: string }) => void;
-  'dm:conversation:new': (payload: { conversation: DMConversationPreview }) => void;
+  "dm:message:new": (payload: {
+    message: DMMessageWithAuthor;
+    nonce?: string;
+  }) => void;
+  "dm:message:updated": (payload: { message: DMMessageWithAuthor }) => void;
+  "dm:message:deleted": (payload: {
+    conversationId: string;
+    messageId: string;
+  }) => void;
+  "dm:typing:update": (payload: {
+    conversationId: string;
+    users: { userId: string; username: string }[];
+  }) => void;
+  "dm:reaction:added": (payload: {
+    conversationId: string;
+    messageId: string;
+    emoji: string;
+    userId: string;
+    username: string;
+  }) => void;
+  "dm:reaction:removed": (payload: {
+    conversationId: string;
+    messageId: string;
+    emoji: string;
+    userId: string;
+  }) => void;
+  "dm:conversation:new": (payload: {
+    conversation: DMConversationPreview;
+  }) => void;
 
   // Visual Effects (F028)
-  'effect:triggered': (payload: { effect: VisualEffect }) => void;
+  "effect:triggered": (payload: { effect: VisualEffect }) => void;
 }
 ```
 
@@ -266,6 +386,7 @@ GET    /files/batch               → { ok: boolean; value?: Record<string, Atta
 The gateway applies these security measures:
 
 **HTTP Security Headers** (via `security-middleware.ts`):
+
 - `X-Frame-Options: DENY` - Prevents clickjacking
 - `X-Content-Type-Options: nosniff` - Prevents MIME sniffing
 - `Content-Security-Policy` - Restrictive CSP for API responses
@@ -273,16 +394,19 @@ The gateway applies these security measures:
 - `Referrer-Policy: no-referrer` - No referrer leakage
 
 **CORS Configuration**:
+
 - Origins controlled via `ALLOWED_ORIGINS` env var (comma-separated)
 - Credentials allowed for cookie-based auth
 - Default: `http://localhost:5173` (development)
 
 **Token Authentication** (supports multiple methods):
+
 1. **httpOnly Cookies** (preferred): Tokens set as secure cookies on login
 2. **X-Auth-Token Header** (recommended for API calls): Raw JWT token without prefix
 3. **Authorization Header** (fallback): `Bearer <token>` - Note: stripped by Traefik basic-auth in staging
 
 **WebSocket Authentication**:
+
 1. **Cookies** (preferred): Reads `access_token` cookie
 2. **Query Parameter** (required when basic-auth enabled): `?token=<token>`
 
@@ -290,6 +414,7 @@ The gateway applies these security measures:
 > `Authorization: Bearer`. The basic-auth middleware strips the Authorization header after validation.
 
 **Rate Limiting**:
+
 - Login: 5 attempts per 15 minutes
 - Registration: 3 per hour
 - Verification resend: 3 per 15 minutes
@@ -318,7 +443,11 @@ The gateway applies these security measures:
 interface AuthStore {
   user: User | null;
   isAuthenticated: boolean;
-  register: (email: string, username: string, password: string) => Promise<void>;
+  register: (
+    email: string,
+    username: string,
+    password: string,
+  ) => Promise<void>;
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
@@ -448,9 +577,9 @@ GET    /search
 ```typescript
 // Channel: server:{serverId}:messages
 type MessageEvent =
-  | { type: 'message:new'; message: Message }
-  | { type: 'message:updated'; message: Message }
-  | { type: 'message:deleted'; messageId: string; channelId: string };
+  | { type: "message:new"; message: Message }
+  | { type: "message:updated"; message: Message }
+  | { type: "message:deleted"; messageId: string; channelId: string };
 ```
 
 ---
@@ -487,10 +616,10 @@ POST   /rooms/:channelId/screen-share/stop
 ```typescript
 // Channel: server:{serverId}:voice
 type VoiceEvent =
-  | { type: 'voice:join'; userId: string; channelId: string }
-  | { type: 'voice:leave'; userId: string; channelId: string }
-  | { type: 'voice:mute'; userId: string; muted: boolean }
-  | { type: 'voice:screen'; userId: string; sharing: boolean };
+  | { type: "voice:join"; userId: string; channelId: string }
+  | { type: "voice:leave"; userId: string; channelId: string }
+  | { type: "voice:mute"; userId: string; muted: boolean }
+  | { type: "voice:screen"; userId: string; sharing: boolean };
 ```
 
 ---
@@ -547,17 +676,44 @@ GET    /maps/:serverId                           → { ok: boolean, maps: MapInf
 ```typescript
 // Channel: game:{serverId}:events
 type GameEvent =
-  | { type: 'game:created'; game: GameLobby }
-  | { type: 'game:player_joined'; gameId: string; player: LobbyPlayer }
-  | { type: 'game:player_left'; gameId: string; playerId: string }
-  | { type: 'game:player_ready'; gameId: string; playerId: string; ready: boolean }
-  | { type: 'game:started'; gameId: string; state: GameState }
-  | { type: 'game:state'; gameId: string; tick: number; delta: GameStateDelta }
-  | { type: 'game:bomb_placed'; gameId: string; bomb: Bomb }
-  | { type: 'game:explosion'; gameId: string; explosion: Explosion; destroyedBlocks: SpawnPoint[]; killedPlayers: string[]; spawnedPowerUps: PowerUp[] }
-  | { type: 'game:player_died'; gameId: string; playerId: string; killedBy: string }
-  | { type: 'game:powerup_collected'; gameId: string; playerId: string; powerUp: PowerUp }
-  | { type: 'game:ended'; gameId: string; winnerId: string | null; stats: GameEndStats };
+  | { type: "game:created"; game: GameLobby }
+  | { type: "game:player_joined"; gameId: string; player: LobbyPlayer }
+  | { type: "game:player_left"; gameId: string; playerId: string }
+  | {
+      type: "game:player_ready";
+      gameId: string;
+      playerId: string;
+      ready: boolean;
+    }
+  | { type: "game:started"; gameId: string; state: GameState }
+  | { type: "game:state"; gameId: string; tick: number; delta: GameStateDelta }
+  | { type: "game:bomb_placed"; gameId: string; bomb: Bomb }
+  | {
+      type: "game:explosion";
+      gameId: string;
+      explosion: Explosion;
+      destroyedBlocks: SpawnPoint[];
+      killedPlayers: string[];
+      spawnedPowerUps: PowerUp[];
+    }
+  | {
+      type: "game:player_died";
+      gameId: string;
+      playerId: string;
+      killedBy: string;
+    }
+  | {
+      type: "game:powerup_collected";
+      gameId: string;
+      playerId: string;
+      powerUp: PowerUp;
+    }
+  | {
+      type: "game:ended";
+      gameId: string;
+      winnerId: string | null;
+      stats: GameEndStats;
+    };
 ```
 
 ### Architecture Notes
@@ -655,20 +811,54 @@ GET    /internal/player/:playerId/game           → { ok: boolean, game?: { id:
 ```typescript
 // Channel: settlers:{serverId}:events
 type SettlersEvent =
-  | { type: 'settlers:lobby_update'; game: SettlersGameLobby }
-  | { type: 'settlers:player_joined'; gameId: string; player: SettlersLobbyPlayer }
-  | { type: 'settlers:player_left'; gameId: string; playerId: string }
-  | { type: 'settlers:player_ready'; gameId: string; playerId: string; ready: boolean }
-  | { type: 'settlers:game_started'; gameId: string; state: SettlersGameState }
-  | { type: 'settlers:state_update'; gameId: string; state: SettlersGameState }
-  | { type: 'settlers:dice_rolled'; gameId: string; dice1: number; dice2: number; playerId: string }
-  | { type: 'settlers:resources_collected'; gameId: string; distributions: ResourceDistribution[] }
-  | { type: 'settlers:structure_built'; gameId: string; structure: Structure; playerId: string }
-  | { type: 'settlers:dust_storm_moved'; gameId: string; hex: HexCoord; stolenResource?: { from: string; to: string; resource: ResourceType } }
-  | { type: 'settlers:trade_proposed'; gameId: string; trade: TradeOffer }
-  | { type: 'settlers:trade_completed'; gameId: string; tradeId: string }
-  | { type: 'settlers:turn_ended'; gameId: string; nextPlayerId: string }
-  | { type: 'settlers:game_over'; gameId: string; winnerId: string; finalScores: PlayerScore[] };
+  | { type: "settlers:lobby_update"; game: SettlersGameLobby }
+  | {
+      type: "settlers:player_joined";
+      gameId: string;
+      player: SettlersLobbyPlayer;
+    }
+  | { type: "settlers:player_left"; gameId: string; playerId: string }
+  | {
+      type: "settlers:player_ready";
+      gameId: string;
+      playerId: string;
+      ready: boolean;
+    }
+  | { type: "settlers:game_started"; gameId: string; state: SettlersGameState }
+  | { type: "settlers:state_update"; gameId: string; state: SettlersGameState }
+  | {
+      type: "settlers:dice_rolled";
+      gameId: string;
+      dice1: number;
+      dice2: number;
+      playerId: string;
+    }
+  | {
+      type: "settlers:resources_collected";
+      gameId: string;
+      distributions: ResourceDistribution[];
+    }
+  | {
+      type: "settlers:structure_built";
+      gameId: string;
+      structure: Structure;
+      playerId: string;
+    }
+  | {
+      type: "settlers:dust_storm_moved";
+      gameId: string;
+      hex: HexCoord;
+      stolenResource?: { from: string; to: string; resource: ResourceType };
+    }
+  | { type: "settlers:trade_proposed"; gameId: string; trade: TradeOffer }
+  | { type: "settlers:trade_completed"; gameId: string; tradeId: string }
+  | { type: "settlers:turn_ended"; gameId: string; nextPlayerId: string }
+  | {
+      type: "settlers:game_over";
+      gameId: string;
+      winnerId: string;
+      finalScores: PlayerScore[];
+    };
 ```
 
 ### Architecture Notes
@@ -721,6 +911,7 @@ type SettlersEvent =
 ### Internal API
 
 **Plugin Registry Routes**:
+
 ```typescript
 // Public endpoints (no auth)
 GET    /plugins
@@ -754,6 +945,7 @@ GET    /plugins/servers/:serverId/plugins/:pluginId
 ```
 
 **Plugin Storage Routes**:
+
 ```typescript
 // All endpoints require server membership
 // Write ops require plugin to have 'useStorage' permission
@@ -783,6 +975,7 @@ DELETE /installed/:installedPluginId/storage/:key
 ```
 
 **Sandbox Control Routes** (internal):
+
 ```typescript
 POST   /sandbox/:installedPluginId/init
   → { ok: boolean; value: IsolateInstance }
@@ -809,6 +1002,7 @@ GET    /sandbox/all
 ```
 
 **Event Routing Routes** (internal, F021e):
+
 ```typescript
 GET    /events/stats
   → { ok: boolean; data: { serverCount: number; pluginCount: number; servers: Array<{ serverId: string; pluginCount: number }> } }
@@ -852,60 +1046,69 @@ interface Commune {
   };
 
   // Event handlers (F021e) - permission-based
-  on(eventType: PluginEventType, handler: (event: unknown) => void | Promise<void>): void;
-  off(eventType: PluginEventType, handler: (event: unknown) => void | Promise<void>): void;
+  on(
+    eventType: PluginEventType,
+    handler: (event: unknown) => void | Promise<void>,
+  ): void;
+  off(
+    eventType: PluginEventType,
+    handler: (event: unknown) => void | Promise<void>,
+  ): void;
 }
 
 // Event types and required permissions
 type PluginEventType =
-  | 'message:new'      // requires 'readMessages'
-  | 'message:updated'  // requires 'readMessages'
-  | 'message:deleted'  // requires 'readMessages'
-  | 'member:join'      // requires 'readMemberList'
-  | 'member:leave'     // requires 'readMemberList'
-  | 'voice:join'       // requires 'joinVoice'
-  | 'voice:leave';     // requires 'joinVoice'
+  | "message:new" // requires 'readMessages'
+  | "message:updated" // requires 'readMessages'
+  | "message:deleted" // requires 'readMessages'
+  | "member:join" // requires 'readMemberList'
+  | "member:leave" // requires 'readMemberList'
+  | "voice:join" // requires 'joinVoice'
+  | "voice:leave"; // requires 'joinVoice'
 ```
 
 **Example Plugin**:
+
 ```javascript
 // Plugin code loaded from plugins.entryPoint URL
 
 // Register event handler (F021e)
-Commune.on('message:new', async (event) => {
-  Commune.log.info('New message received:', event.message.content);
+Commune.on("message:new", async (event) => {
+  Commune.log.info("New message received:", event.message.content);
 
   // Store message count (requires 'useStorage' permission)
-  const count = (await Commune.storage.get('messageCount')) || 0;
-  await Commune.storage.set('messageCount', count + 1);
+  const count = (await Commune.storage.get("messageCount")) || 0;
+  await Commune.storage.set("messageCount", count + 1);
 });
 
 // Track member joins (requires 'readMemberList' permission)
-Commune.on('member:join', (event) => {
-  Commune.log.info('Member joined:', event.member.username);
+Commune.on("member:join", (event) => {
+  Commune.log.info("Member joined:", event.member.username);
 });
 ```
 
 ### Resource Limits
 
-| Resource | Limit | Enforcement |
-|----------|-------|-------------|
-| Memory | 128MB per isolate | QuickJS runtime |
-| CPU time | 5s per handler | QuickJS timeout |
-| Code size | 1MB max | Plugin loader |
-| Storage | 1MB per plugin/server | Storage service |
-| Crash recovery | 3 attempts | Isolate manager |
+| Resource       | Limit                 | Enforcement     |
+| -------------- | --------------------- | --------------- |
+| Memory         | 128MB per isolate     | QuickJS runtime |
+| CPU time       | 5s per handler        | QuickJS timeout |
+| Code size      | 1MB max               | Plugin loader   |
+| Storage        | 1MB per plugin/server | Storage service |
+| Crash recovery | 3 attempts            | Isolate manager |
 
 ### Security Model
 
 **Sandboxed plugins CANNOT access**:
+
 - Node.js/Bun APIs (fs, net, http, child_process)
-- Global scope (process, require, __dirname)
+- Global scope (process, require, \_\_dirname)
 - Environment variables
 - Other plugins' memory
 - External network requests
 
 **Sandboxed plugins CAN access**:
+
 - `Commune.storage.*` (if `useStorage` permission granted)
 - `Commune.log.*` (safe console with plugin prefix)
 - `Commune.context` (read-only plugin info)
@@ -923,6 +1126,7 @@ Commune.on('member:join', (event) => {
 ### Event Routing (F021e)
 
 Plugin service subscribes to Redis pub/sub channels for servers with active plugins:
+
 - Channel format: `server:{serverId}:messages`
 - Only subscribes when server has enabled plugins (efficient)
 - Events filtered by plugin permissions before delivery
@@ -976,7 +1180,7 @@ POST   /bots/:botId/message
 
 ```typescript
 interface LLMConnector {
-  readonly provider: 'openai' | 'anthropic' | 'custom';
+  readonly provider: "openai" | "anthropic" | "custom";
 
   chat(params: {
     messages: ChatMessage[];
@@ -1023,7 +1227,7 @@ interface Channel {
   serverId: string;
   categoryId?: string;
   name: string;
-  type: 'text' | 'voice';
+  type: "text" | "voice";
   position: number;
   createdAt: Date;
 }
@@ -1054,14 +1258,24 @@ interface Role {
   position: number;
 }
 
-type PresenceStatus = 'online' | 'idle' | 'dnd' | 'offline';
+type PresenceStatus = "online" | "idle" | "dnd" | "offline";
 
 // Search (F010)
 interface SearchResult {
-  message: { id: string; content: string; editedAt: string | null; createdAt: string };
-  highlights: string[];  // Matched snippets with <mark> tags
+  message: {
+    id: string;
+    content: string;
+    editedAt: string | null;
+    createdAt: string;
+  };
+  highlights: string[]; // Matched snippets with <mark> tags
   channel: { id: string; name: string };
-  author: { id: string; username: string; displayName: string; avatarUrl: string | null };
+  author: {
+    id: string;
+    username: string;
+    displayName: string;
+    avatarUrl: string | null;
+  };
 }
 
 interface SearchFilters {
@@ -1077,8 +1291,8 @@ interface SearchFilters {
 interface DMConversation {
   id: string;
   isGroup: boolean;
-  name: string | null;        // Only for group DMs
-  iconUrl: string | null;     // Only for group DMs
+  name: string | null; // Only for group DMs
+  iconUrl: string | null; // Only for group DMs
   creatorId: string;
   lastMessageAt: Date | null;
   lastMessagePreview: string | null;
