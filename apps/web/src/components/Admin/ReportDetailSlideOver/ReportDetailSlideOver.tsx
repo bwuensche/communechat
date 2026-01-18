@@ -1,22 +1,26 @@
 // F031: Report Detail Slide-Over Component
 // Slide-over panel for viewing and managing feedback report details
 
-import { useState, useEffect } from 'react';
-import { useAdminFeedbackStore } from '../../../stores/adminFeedback';
+import { useState, useEffect } from "react";
+import { useAdminFeedbackStore } from "../../../stores/adminFeedback";
+import { FeedbackAttachmentItem } from "./FeedbackAttachmentItem";
 import {
   FEEDBACK_STATUS_LABELS,
   BUG_SEVERITY_LABELS,
   FEEDBACK_TYPE_LABELS,
-} from '@commune/types/feedback';
-import type { FeedbackStatus } from '@commune/types/feedback';
-import styles from './ReportDetailSlideOver.module.css';
+} from "@commune/types/feedback";
+import type { FeedbackStatus } from "@commune/types/feedback";
+import styles from "./ReportDetailSlideOver.module.css";
 
 interface ReportDetailSlideOverProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
-export function ReportDetailSlideOver({ isOpen, onClose }: ReportDetailSlideOverProps) {
+export function ReportDetailSlideOver({
+  isOpen,
+  onClose,
+}: ReportDetailSlideOverProps) {
   const {
     selectedReport,
     selectedReportLoading,
@@ -29,10 +33,10 @@ export function ReportDetailSlideOver({ isOpen, onClose }: ReportDetailSlideOver
     clearUpdateError,
   } = useAdminFeedbackStore();
 
-  const [status, setStatus] = useState<FeedbackStatus>('open');
+  const [status, setStatus] = useState<FeedbackStatus>("open");
   const [assigneeId, setAssigneeId] = useState<string | null>(null);
-  const [adminNotes, setAdminNotes] = useState('');
-  const [resolution, setResolution] = useState('');
+  const [adminNotes, setAdminNotes] = useState("");
+  const [resolution, setResolution] = useState("");
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   // Sync form state when selectedReport changes
@@ -40,20 +44,20 @@ export function ReportDetailSlideOver({ isOpen, onClose }: ReportDetailSlideOver
     if (selectedReport) {
       setStatus(selectedReport.status);
       setAssigneeId(selectedReport.assigneeId);
-      setAdminNotes(selectedReport.adminNotes || '');
-      setResolution(selectedReport.resolution || '');
+      setAdminNotes(selectedReport.adminNotes || "");
+      setResolution(selectedReport.resolution || "");
     }
   }, [selectedReport]);
 
   // Handle escape key
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
+      if (e.key === "Escape" && isOpen) {
         onClose();
       }
     };
-    document.addEventListener('keydown', handleEscape);
-    return () => document.removeEventListener('keydown', handleEscape);
+    document.addEventListener("keydown", handleEscape);
+    return () => document.removeEventListener("keydown", handleEscape);
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
@@ -85,12 +89,12 @@ export function ReportDetailSlideOver({ isOpen, onClose }: ReportDetailSlideOver
     }
   };
 
-  const hasChanges = selectedReport && (
-    status !== selectedReport.status ||
-    assigneeId !== selectedReport.assigneeId ||
-    adminNotes !== (selectedReport.adminNotes || '') ||
-    resolution !== (selectedReport.resolution || '')
-  );
+  const hasChanges =
+    selectedReport &&
+    (status !== selectedReport.status ||
+      assigneeId !== selectedReport.assigneeId ||
+      adminNotes !== (selectedReport.adminNotes || "") ||
+      resolution !== (selectedReport.resolution || ""));
 
   return (
     <>
@@ -101,8 +105,19 @@ export function ReportDetailSlideOver({ isOpen, onClose }: ReportDetailSlideOver
       <div className={styles.panel}>
         {/* Header */}
         <div className={styles.header}>
-          <button className={styles.closeButton} onClick={onClose} aria-label="Close">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <button
+            className={styles.closeButton}
+            onClick={onClose}
+            aria-label="Close"
+          >
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
               <path d="M18 6L6 18M6 6l12 12" />
             </svg>
           </button>
@@ -119,11 +134,15 @@ export function ReportDetailSlideOver({ isOpen, onClose }: ReportDetailSlideOver
             <>
               {/* Type and Status Badges */}
               <div className={styles.badgeRow}>
-                <span className={`${styles.typeBadge} ${styles[selectedReport.type]}`}>
+                <span
+                  className={`${styles.typeBadge} ${styles[selectedReport.type]}`}
+                >
                   {FEEDBACK_TYPE_LABELS[selectedReport.type]}
                 </span>
                 {selectedReport.severity && (
-                  <span className={`${styles.severityBadge} ${styles[`severity-${selectedReport.severity}`]}`}>
+                  <span
+                    className={`${styles.severityBadge} ${styles[`severity-${selectedReport.severity}`]}`}
+                  >
                     {BUG_SEVERITY_LABELS[selectedReport.severity]}
                   </span>
                 )}
@@ -136,7 +155,8 @@ export function ReportDetailSlideOver({ isOpen, onClose }: ReportDetailSlideOver
               <div className={styles.metaRow}>
                 <span className={styles.metaLabel}>Submitted by</span>
                 <span className={styles.metaValue}>
-                  {selectedReport.reporter?.displayName || selectedReport.reporter?.username}
+                  {selectedReport.reporter?.displayName ||
+                    selectedReport.reporter?.username}
                 </span>
                 <span className={styles.metaDate}>
                   {new Date(selectedReport.createdAt).toLocaleString()}
@@ -146,30 +166,45 @@ export function ReportDetailSlideOver({ isOpen, onClose }: ReportDetailSlideOver
               {/* Description */}
               <div className={styles.section}>
                 <h4 className={styles.sectionTitle}>Description</h4>
-                <p className={styles.description}>{selectedReport.description}</p>
+                <p className={styles.description}>
+                  {selectedReport.description}
+                </p>
               </div>
 
               {/* Bug-specific fields */}
-              {selectedReport.type === 'bug' && (
+              {selectedReport.type === "bug" && (
                 <>
                   {selectedReport.stepsToReproduce && (
                     <div className={styles.section}>
-                      <h4 className={styles.sectionTitle}>Steps to Reproduce</h4>
-                      <pre className={styles.preformatted}>{selectedReport.stepsToReproduce}</pre>
+                      <h4 className={styles.sectionTitle}>
+                        Steps to Reproduce
+                      </h4>
+                      <pre className={styles.preformatted}>
+                        {selectedReport.stepsToReproduce}
+                      </pre>
                     </div>
                   )}
-                  {(selectedReport.expectedBehavior || selectedReport.actualBehavior) && (
+                  {(selectedReport.expectedBehavior ||
+                    selectedReport.actualBehavior) && (
                     <div className={styles.behaviorGrid}>
                       {selectedReport.expectedBehavior && (
                         <div className={styles.section}>
-                          <h4 className={styles.sectionTitle}>Expected Behavior</h4>
-                          <p className={styles.description}>{selectedReport.expectedBehavior}</p>
+                          <h4 className={styles.sectionTitle}>
+                            Expected Behavior
+                          </h4>
+                          <p className={styles.description}>
+                            {selectedReport.expectedBehavior}
+                          </p>
                         </div>
                       )}
                       {selectedReport.actualBehavior && (
                         <div className={styles.section}>
-                          <h4 className={styles.sectionTitle}>Actual Behavior</h4>
-                          <p className={styles.description}>{selectedReport.actualBehavior}</p>
+                          <h4 className={styles.sectionTitle}>
+                            Actual Behavior
+                          </h4>
+                          <p className={styles.description}>
+                            {selectedReport.actualBehavior}
+                          </p>
                         </div>
                       )}
                     </div>
@@ -178,7 +213,7 @@ export function ReportDetailSlideOver({ isOpen, onClose }: ReportDetailSlideOver
               )}
 
               {/* Feature-specific fields */}
-              {selectedReport.type === 'feature' && selectedReport.useCase && (
+              {selectedReport.type === "feature" && selectedReport.useCase && (
                 <div className={styles.section}>
                   <h4 className={styles.sectionTitle}>Use Case</h4>
                   <p className={styles.description}>{selectedReport.useCase}</p>
@@ -192,25 +227,53 @@ export function ReportDetailSlideOver({ isOpen, onClose }: ReportDetailSlideOver
                   <div className={styles.systemInfo}>
                     {selectedReport.systemInfo.platform && (
                       <div className={styles.systemInfoItem}>
-                        <span className={styles.systemInfoLabel}>Platform:</span>
+                        <span className={styles.systemInfoLabel}>
+                          Platform:
+                        </span>
                         <span>{selectedReport.systemInfo.platform}</span>
                       </div>
                     )}
-                    {selectedReport.systemInfo.screenWidth && selectedReport.systemInfo.screenHeight && (
-                      <div className={styles.systemInfoItem}>
-                        <span className={styles.systemInfoLabel}>Screen:</span>
-                        <span>{selectedReport.systemInfo.screenWidth}x{selectedReport.systemInfo.screenHeight}</span>
-                      </div>
-                    )}
+                    {selectedReport.systemInfo.screenWidth &&
+                      selectedReport.systemInfo.screenHeight && (
+                        <div className={styles.systemInfoItem}>
+                          <span className={styles.systemInfoLabel}>
+                            Screen:
+                          </span>
+                          <span>
+                            {selectedReport.systemInfo.screenWidth}x
+                            {selectedReport.systemInfo.screenHeight}
+                          </span>
+                        </div>
+                      )}
                     {selectedReport.systemInfo.currentUrl && (
                       <div className={styles.systemInfoItem}>
                         <span className={styles.systemInfoLabel}>URL:</span>
-                        <span className={styles.systemInfoUrl}>{selectedReport.systemInfo.currentUrl}</span>
+                        <span className={styles.systemInfoUrl}>
+                          {selectedReport.systemInfo.currentUrl}
+                        </span>
                       </div>
                     )}
                   </div>
                 </div>
               )}
+
+              {/* Attachments */}
+              {selectedReport.attachments &&
+                selectedReport.attachments.length > 0 && (
+                  <div className={styles.section}>
+                    <h4 className={styles.sectionTitle}>
+                      Attachments ({selectedReport.attachments.length})
+                    </h4>
+                    <div className={styles.attachmentsList}>
+                      {selectedReport.attachments.map((attachment) => (
+                        <FeedbackAttachmentItem
+                          key={attachment.id}
+                          attachment={attachment}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
 
               {/* Admin Section */}
               <div className={styles.adminSection}>
@@ -221,12 +284,18 @@ export function ReportDetailSlideOver({ isOpen, onClose }: ReportDetailSlideOver
                   <label className={styles.formLabel}>Status</label>
                   <select
                     value={status}
-                    onChange={(e) => setStatus(e.target.value as FeedbackStatus)}
+                    onChange={(e) =>
+                      setStatus(e.target.value as FeedbackStatus)
+                    }
                     className={styles.formSelect}
                   >
-                    {Object.entries(FEEDBACK_STATUS_LABELS).map(([value, label]) => (
-                      <option key={value} value={value}>{label}</option>
-                    ))}
+                    {Object.entries(FEEDBACK_STATUS_LABELS).map(
+                      ([value, label]) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ),
+                    )}
                   </select>
                 </div>
 
@@ -234,7 +303,7 @@ export function ReportDetailSlideOver({ isOpen, onClose }: ReportDetailSlideOver
                 <div className={styles.formGroup}>
                   <label className={styles.formLabel}>Assignee</label>
                   <select
-                    value={assigneeId || ''}
+                    value={assigneeId || ""}
                     onChange={(e) => setAssigneeId(e.target.value || null)}
                     className={styles.formSelect}
                   >
@@ -274,7 +343,12 @@ export function ReportDetailSlideOver({ isOpen, onClose }: ReportDetailSlideOver
                 {updateError && (
                   <div className={styles.error}>
                     {updateError}
-                    <button onClick={clearUpdateError} className={styles.dismissError}>Dismiss</button>
+                    <button
+                      onClick={clearUpdateError}
+                      className={styles.dismissError}
+                    >
+                      Dismiss
+                    </button>
                   </div>
                 )}
               </div>
@@ -301,7 +375,7 @@ export function ReportDetailSlideOver({ isOpen, onClose }: ReportDetailSlideOver
                 disabled={updating || !hasChanges}
                 className={styles.saveButton}
               >
-                {updating ? 'Saving...' : 'Save Changes'}
+                {updating ? "Saving..." : "Save Changes"}
               </button>
             </div>
           </div>
@@ -314,7 +388,8 @@ export function ReportDetailSlideOver({ isOpen, onClose }: ReportDetailSlideOver
           <div className={styles.modal}>
             <h3 className={styles.modalTitle}>Delete Report?</h3>
             <p className={styles.modalDescription}>
-              This will permanently delete this report and all its attachments. This action cannot be undone.
+              This will permanently delete this report and all its attachments.
+              This action cannot be undone.
             </p>
             <div className={styles.modalActions}>
               <button
@@ -328,7 +403,7 @@ export function ReportDetailSlideOver({ isOpen, onClose }: ReportDetailSlideOver
                 disabled={updating}
                 className={styles.confirmDeleteButton}
               >
-                {updating ? 'Deleting...' : 'Delete Report'}
+                {updating ? "Deleting..." : "Delete Report"}
               </button>
             </div>
           </div>

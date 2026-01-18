@@ -1,0 +1,167 @@
+/* F031: Feedback Attachment Uploader Styles */
+
+.container {
+  margin-top: var(--space-4);
+}
+
+.hiddenInput {
+  display: none;
+}
+
+.dropZone {
+  border: 2px dashed var(--color-border-subtle);
+  border-radius: var(--radius-default);
+  padding: var(--space-4);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-smooth);
+  background-color: var(--color-bg-tertiary);
+}
+
+.dropZone:hover:not(.disabled) {
+  border-color: var(--color-primary-500);
+  background-color: rgba(28, 173, 179, 0.05);
+}
+
+.dropZone.dragging {
+  border-color: var(--color-primary-500);
+  background-color: rgba(28, 173, 179, 0.1);
+}
+
+.dropZone.disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.dropContent {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+}
+
+.dropContent svg {
+  color: var(--color-text-secondary);
+}
+
+.dropText {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
+  color: var(--color-text-secondary);
+}
+
+.dropHint {
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+/* Staged files list */
+.stagedFiles {
+  margin-top: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.stagedFile {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  background-color: var(--color-bg-tertiary);
+  border-radius: var(--radius-default);
+  border: 1px solid var(--color-border-subtle);
+}
+
+.thumbnail {
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  flex-shrink: 0;
+}
+
+.fileIcon {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--color-bg-elevated);
+  border-radius: var(--radius-sm);
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+}
+
+.fileInfo {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.fileName {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fileSize {
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.removeButton {
+  background: none;
+  border: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  padding: var(--space-1);
+  border-radius: var(--radius-default);
+  transition: all var(--duration-fast) var(--ease-smooth);
+  flex-shrink: 0;
+}
+
+.removeButton:hover:not(:disabled) {
+  color: var(--color-error-400);
+  background-color: rgba(239, 68, 68, 0.1);
+}
+
+.removeButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Errors */
+.errors {
+  margin-top: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.error {
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  color: var(--color-error-400);
+  background-color: rgba(239, 68, 68, 0.1);
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+}
+
+/* Uploading indicator */
+.uploading {
+  margin-top: var(--space-2);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-primary-400);
+  text-align: center;
+  padding: var(--space-2);
+}

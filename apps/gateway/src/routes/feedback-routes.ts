@@ -17,7 +17,17 @@ import {
   deleteReport,
   getStats,
   getGlobalAdmins,
+  addAttachment,
+  deleteAttachment,
+  exportReports,
 } from "../services/feedback-service";
+import { uploadFile, deleteFile, getFileUrl } from "../lib/s3";
+import { nanoid } from "nanoid";
+import {
+  MAX_ATTACHMENTS_PER_REPORT,
+  MAX_ATTACHMENT_SIZE,
+  ALLOWED_ATTACHMENT_TYPES,
+} from "@commune/types/feedback";
 import type {
   BugSeverity,
   FeedbackStatus,
@@ -103,6 +113,24 @@ const updateReportSchema = z.object({
   assigneeId: z.string().uuid().nullable().optional(),
   adminNotes: z.string().max(5000).optional(),
   resolution: z.string().max(2000).optional(),
+});
+
+const exportQuerySchema = z.object({
+  format: z.enum(["markdown", "json"]).default("markdown"),
+  type: z.enum(["bug", "feature"]).optional(),
+  status: z
+    .enum([
+      "open",
+      "in_review",
+      "planned",
+      "in_progress",
+      "resolved",
+      "wont_fix",
+    ])
+    .optional(),
+  severity: z.enum(["critical", "high", "medium", "low"]).optional(),
+  dateFrom: z.string().optional(),
+  dateTo: z.string().optional(),
 });
 
 // ============================================================================
@@ -199,6 +227,123 @@ feedbackRoutes.get("/:id", async (c) => {
   return c.json(result.value);
 });
 
+// POST /api/v1/feedback/:reportId/attachments - Upload attachment
+feedbackRoutes.post("/:reportId/attachments", async (c) => {
+  const userId = c.get("userId") as string;
+  const reportId = c.req.param("reportId");
+
+  // Rate limit: 20 uploads per hour
+  const limited = await rateLimit(`feedback:upload:${userId}`, 20, 3600);
+  if (limited) {
+    return c.json(
+      {
+        code: "RATE_LIMITED",
+        message: "Too many uploads. Please try again later.",
+      },
+      429,
+    );
+  }
+
+  try {
+    // Parse multipart form data
+    const formData = await c.req.formData();
+    const file = formData.get("file");
+
+    if (!file || !(file instanceof File)) {
+      return c.json(
+        { code: "INVALID_REQUEST", message: "No file provided" },
+        400,
+      );
+    }
+
+    // Validate file size
+    if (file.size > MAX_ATTACHMENT_SIZE) {
+      return c.json(
+        { code: "FILE_TOO_LARGE", message: "File must be under 5MB" },
+        400,
+      );
+    }
+
+    // Validate file type
+    if (!ALLOWED_ATTACHMENT_TYPES.includes(file.type)) {
+      return c.json(
+        {
+          code: "INVALID_FILE_TYPE",
+          message:
+            "File type not supported. Allowed: PNG, JPG, GIF, WebP, PDF, TXT, Markdown",
+        },
+        400,
+      );
+    }
+
+    // Generate S3 key
+    const fileId = nanoid();
+    const extension = file.name.split(".").pop() || "bin";
+    const s3Key = `feedback/${reportId}/${fileId}.${extension}`;
+
+    // Upload to S3
+    const buffer = Buffer.from(await file.arrayBuffer());
+    await uploadFile(buffer, s3Key, file.type);
+
+    // Get public URL
+    const url = getFileUrl(s3Key);
+
+    // Add to database
+    const result = await addAttachment(
+      userId,
+      reportId,
+      file.name,
+      file.size,
+      file.type,
+      s3Key,
+    );
+
+    if (!result.ok) {
+      // Clean up S3 if database insert fails
+      await deleteFile(s3Key);
+      const status =
+        result.error.code === "REPORT_NOT_FOUND"
+          ? 404
+          : result.error.code === "MAX_ATTACHMENTS_REACHED"
+            ? 400
+            : 403;
+      return c.json(
+        { code: result.error.code, message: result.error.message },
+        status,
+      );
+    }
+
+    return c.json({ ...result.value, url }, 201);
+  } catch (error) {
+    console.error("[feedback-routes] Upload error:", error);
+    return c.json(
+      { code: "UPLOAD_FAILED", message: "Failed to upload file" },
+      500,
+    );
+  }
+});
+
+// DELETE /api/v1/feedback/attachments/:attachmentId - Delete attachment
+feedbackRoutes.delete("/attachments/:attachmentId", async (c) => {
+  const userId = c.get("userId") as string;
+  const attachmentId = c.req.param("attachmentId");
+
+  const result = await deleteAttachment(userId, attachmentId);
+
+  if (!result.ok) {
+    const status = result.error.code === "ATTACHMENT_NOT_FOUND" ? 404 : 403;
+    return c.json(
+      { code: result.error.code, message: result.error.message },
+      status,
+    );
+  }
+
+  // Delete from S3
+  await deleteFile(result.value.s3Key);
+
+  return c.json({ success: true });
+});
+
 // ============================================================================
 // Admin Routes - Manage All Reports
 // ============================================================================
@@ -289,6 +434,52 @@ adminFeedbackRoutes.get("/assignees", async (c) => {
     );
   }
 });
+
+// GET /api/v1/admin/feedback/export - Export reports
+adminFeedbackRoutes.get(
+  "/export",
+  zValidator("query", exportQuerySchema),
+  async (c) => {
+    const userId = c.get("userId") as string;
+    const filters = c.req.valid("query");
+
+    const limited = await rateLimit(`admin:feedback:export:${userId}`, 5, 60);
+    if (limited) {
+      return c.json(
+        { code: "RATE_LIMITED", message: "Too many export requests" },
+        429,
+      );
+    }
+
+    const result = await exportReports(userId, {
+      format: filters.format,
+      type: filters.type as FeedbackType,
+      status: filters.status as FeedbackStatus,
+      severity: filters.severity as BugSeverity,
+      dateFrom: filters.dateFrom,
+      dateTo: filters.dateTo,
+    });
+
+    if (!result.ok) {
+      return c.json(
+        { code: result.error.code, message: result.error.message },
+        403,
+      );
+    }
+
+    // Set content type and disposition based on format
+    const isMarkdown = filters.format === "markdown";
+    const filename = `feedback-export-${new Date().toISOString().slice(0, 10)}.${isMarkdown ? "md" : "json"}`;
+    const contentType = isMarkdown ? "text/markdown" : "application/json";
+
+    return new Response(result.value, {
+      headers: {
+        "Content-Type": contentType,
+        "Content-Disposition": `attachment; filename="${filename}"`,
+      },
+    });
+  },
+);
 
 // GET /api/v1/admin/feedback/:id - Get report details
 adminFeedbackRoutes.get("/:id", async (c) => {

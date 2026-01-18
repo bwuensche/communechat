@@ -7,8 +7,20 @@ import {
   feedbackAttachments,
   users,
   globalAdmins,
-} from '@commune/db';
-import { eq, and, isNull, desc, asc, count, sql, or, ilike, gte, inArray } from 'drizzle-orm';
+} from "@commune/db";
+import {
+  eq,
+  and,
+  isNull,
+  desc,
+  asc,
+  count,
+  sql,
+  or,
+  ilike,
+  gte,
+  inArray,
+} from "drizzle-orm";
 import type {
   FeedbackResult,
   FeedbackError,
@@ -27,7 +39,7 @@ import type {
   CreateFeatureRequestRequest,
   UpdateFeedbackReportRequest,
   FeedbackReportFilter,
-} from '@commune/types/feedback';
+} from "@commune/types/feedback";
 
 // ============================================================================
 // Helper Functions
@@ -39,7 +51,7 @@ import type {
 function feedbackError(
   code: FeedbackErrorCode,
   message: string,
-  details?: Record<string, unknown>
+  details?: Record<string, unknown>,
 ): FeedbackError {
   return { code, message, details };
 }
@@ -63,15 +75,15 @@ async function isGlobalAdmin(userId: string): Promise<boolean> {
  */
 export async function createBugReport(
   reporterId: string,
-  data: CreateBugReportRequest
+  data: CreateBugReportRequest,
 ): Promise<FeedbackResult<FeedbackReport>> {
   try {
     const [report] = await db
       .insert(feedbackReports)
       .values({
         reporterId,
-        type: 'bug',
-        status: 'open',
+        type: "bug",
+        status: "open",
         title: data.title,
         description: data.description,
         severity: data.severity,
@@ -86,10 +98,13 @@ export async function createBugReport(
 
     return { ok: true, value: report as FeedbackReport };
   } catch (error) {
-    console.error('[feedback-service] Failed to create bug report:', error);
+    console.error("[feedback-service] Failed to create bug report:", error);
     return {
       ok: false,
-      error: feedbackError('DATABASE_ERROR', `Failed to create bug report: ${String(error)}`),
+      error: feedbackError(
+        "DATABASE_ERROR",
+        `Failed to create bug report: ${String(error)}`,
+      ),
     };
   }
 }
@@ -99,15 +114,15 @@ export async function createBugReport(
  */
 export async function createFeatureRequest(
   reporterId: string,
-  data: CreateFeatureRequestRequest
+  data: CreateFeatureRequestRequest,
 ): Promise<FeedbackResult<FeedbackReport>> {
   try {
     const [report] = await db
       .insert(feedbackReports)
       .values({
         reporterId,
-        type: 'feature',
-        status: 'open',
+        type: "feature",
+        status: "open",
         title: data.title,
         description: data.description,
         useCase: data.useCase ?? null,
@@ -120,10 +135,16 @@ export async function createFeatureRequest(
 
     return { ok: true, value: report as FeedbackReport };
   } catch (error) {
-    console.error('[feedback-service] Failed to create feature request:', error);
+    console.error(
+      "[feedback-service] Failed to create feature request:",
+      error,
+    );
     return {
       ok: false,
-      error: feedbackError('DATABASE_ERROR', `Failed to create feature request: ${String(error)}`),
+      error: feedbackError(
+        "DATABASE_ERROR",
+        `Failed to create feature request: ${String(error)}`,
+      ),
     };
   }
 }
@@ -134,7 +155,7 @@ export async function createFeatureRequest(
 export async function getUserReports(
   userId: string,
   limit: number = 20,
-  offset: number = 0
+  offset: number = 0,
 ): Promise<FeedbackResult<FeedbackReportListResponse>> {
   try {
     const reports = await db
@@ -183,9 +204,13 @@ export async function getUserReports(
   } catch (error) {
     return {
       ok: false,
-      error: feedbackError('PERMISSION_DENIED', 'Failed to fetch user reports', {
-        error: String(error),
-      }),
+      error: feedbackError(
+        "PERMISSION_DENIED",
+        "Failed to fetch user reports",
+        {
+          error: String(error),
+        },
+      ),
     };
   }
 }
@@ -195,7 +220,7 @@ export async function getUserReports(
  */
 export async function getReport(
   userId: string,
-  reportId: string
+  reportId: string,
 ): Promise<FeedbackResult<FeedbackReportWithDetails>> {
   try {
     const [result] = await db
@@ -215,7 +240,7 @@ export async function getReport(
     if (!result) {
       return {
         ok: false,
-        error: feedbackError('REPORT_NOT_FOUND', 'Report not found'),
+        error: feedbackError("REPORT_NOT_FOUND", "Report not found"),
       };
     }
 
@@ -224,7 +249,10 @@ export async function getReport(
     if (result.report.reporterId !== userId && !isAdmin) {
       return {
         ok: false,
-        error: feedbackError('NOT_AUTHORIZED', 'Not authorized to view this report'),
+        error: feedbackError(
+          "NOT_AUTHORIZED",
+          "Not authorized to view this report",
+        ),
       };
     }
 
@@ -261,7 +289,7 @@ export async function getReport(
   } catch (error) {
     return {
       ok: false,
-      error: feedbackError('REPORT_NOT_FOUND', 'Failed to fetch report', {
+      error: feedbackError("REPORT_NOT_FOUND", "Failed to fetch report", {
         error: String(error),
       }),
     };
@@ -277,13 +305,16 @@ export async function getReport(
  */
 export async function listReports(
   adminId: string,
-  filters: FeedbackReportFilter = {}
+  filters: FeedbackReportFilter = {},
 ): Promise<FeedbackResult<FeedbackReportListResponse>> {
   const isAdmin = await isGlobalAdmin(adminId);
   if (!isAdmin) {
     return {
       ok: false,
-      error: feedbackError('NOT_AUTHORIZED', 'Not authorized to list all reports'),
+      error: feedbackError(
+        "NOT_AUTHORIZED",
+        "Not authorized to list all reports",
+      ),
     };
   }
 
@@ -297,8 +328,8 @@ export async function listReports(
       search,
       limit = 20,
       offset = 0,
-      sortBy = 'created_at',
-      sortOrder = 'desc',
+      sortBy = "created_at",
+      sortOrder = "desc",
     } = filters;
 
     // Build conditions
@@ -312,8 +343,8 @@ export async function listReports(
       conditions.push(
         or(
           ilike(feedbackReports.title, `%${search}%`),
-          ilike(feedbackReports.description, `%${search}%`)
-        )
+          ilike(feedbackReports.description, `%${search}%`),
+        ),
       );
     }
 
@@ -321,12 +352,12 @@ export async function listReports(
 
     // Build order by
     const orderByColumn =
-      sortBy === 'updated_at'
+      sortBy === "updated_at"
         ? feedbackReports.updatedAt
-        : sortBy === 'status'
+        : sortBy === "status"
           ? feedbackReports.status
           : feedbackReports.createdAt;
-    const orderByFn = sortOrder === 'asc' ? asc : desc;
+    const orderByFn = sortOrder === "asc" ? asc : desc;
 
     // Get reports with reporter info
     const reports = await db
@@ -359,8 +390,18 @@ export async function listReports(
     const attachmentCounts = await getAttachmentCounts(reportIds);
 
     // Get assignees for reports that have them
-    const assigneeIds = [...new Set(reports.map((r) => r.report.assigneeId).filter(Boolean))];
-    const assigneeMap = new Map<string, { id: string; username: string; displayName: string | null; avatarUrl: string | null }>();
+    const assigneeIds = [
+      ...new Set(reports.map((r) => r.report.assigneeId).filter(Boolean)),
+    ];
+    const assigneeMap = new Map<
+      string,
+      {
+        id: string;
+        username: string;
+        displayName: string | null;
+        avatarUrl: string | null;
+      }
+    >();
 
     if (assigneeIds.length > 0) {
       const assignees = await db
@@ -381,7 +422,9 @@ export async function listReports(
     const reportItems: FeedbackReportListItem[] = reports.map((r) => ({
       ...(r.report as FeedbackReport),
       reporter: r.reporter!,
-      assignee: r.report.assigneeId ? assigneeMap.get(r.report.assigneeId) ?? null : null,
+      assignee: r.report.assigneeId
+        ? (assigneeMap.get(r.report.assigneeId) ?? null)
+        : null,
       attachmentCount: attachmentCounts.get(r.report.id) ?? 0,
     }));
 
@@ -396,7 +439,7 @@ export async function listReports(
   } catch (error) {
     return {
       ok: false,
-      error: feedbackError('PERMISSION_DENIED', 'Failed to list reports', {
+      error: feedbackError("PERMISSION_DENIED", "Failed to list reports", {
         error: String(error),
       }),
     };
@@ -409,13 +452,16 @@ export async function listReports(
 export async function updateReport(
   adminId: string,
   reportId: string,
-  data: UpdateFeedbackReportRequest
+  data: UpdateFeedbackReportRequest,
 ): Promise<FeedbackResult<FeedbackReport>> {
   const isAdmin = await isGlobalAdmin(adminId);
   if (!isAdmin) {
     return {
       ok: false,
-      error: feedbackError('NOT_AUTHORIZED', 'Not authorized to update reports'),
+      error: feedbackError(
+        "NOT_AUTHORIZED",
+        "Not authorized to update reports",
+      ),
     };
   }
 
@@ -428,7 +474,7 @@ export async function updateReport(
     if (!existing) {
       return {
         ok: false,
-        error: feedbackError('REPORT_NOT_FOUND', 'Report not found'),
+        error: feedbackError("REPORT_NOT_FOUND", "Report not found"),
       };
     }
 
@@ -440,16 +486,19 @@ export async function updateReport(
     if (data.status !== undefined) {
       updateValues.status = data.status;
       // Set resolvedAt if status is resolved or wont_fix
-      if (data.status === 'resolved' || data.status === 'wont_fix') {
+      if (data.status === "resolved" || data.status === "wont_fix") {
         updateValues.resolvedAt = new Date();
       } else if (existing.resolvedAt) {
         // Clear resolvedAt if moving back to non-resolved status
         updateValues.resolvedAt = null;
       }
     }
-    if (data.assigneeId !== undefined) updateValues.assigneeId = data.assigneeId;
-    if (data.adminNotes !== undefined) updateValues.adminNotes = data.adminNotes;
-    if (data.resolution !== undefined) updateValues.resolution = data.resolution;
+    if (data.assigneeId !== undefined)
+      updateValues.assigneeId = data.assigneeId;
+    if (data.adminNotes !== undefined)
+      updateValues.adminNotes = data.adminNotes;
+    if (data.resolution !== undefined)
+      updateValues.resolution = data.resolution;
 
     const [updated] = await db
       .update(feedbackReports)
@@ -461,7 +510,7 @@ export async function updateReport(
   } catch (error) {
     return {
       ok: false,
-      error: feedbackError('PERMISSION_DENIED', 'Failed to update report', {
+      error: feedbackError("PERMISSION_DENIED", "Failed to update report", {
         error: String(error),
       }),
     };
@@ -473,13 +522,16 @@ export async function updateReport(
  */
 export async function deleteReport(
   adminId: string,
-  reportId: string
+  reportId: string,
 ): Promise<FeedbackResult<void>> {
   const isAdmin = await isGlobalAdmin(adminId);
   if (!isAdmin) {
     return {
       ok: false,
-      error: feedbackError('NOT_AUTHORIZED', 'Not authorized to delete reports'),
+      error: feedbackError(
+        "NOT_AUTHORIZED",
+        "Not authorized to delete reports",
+      ),
     };
   }
 
@@ -492,7 +544,7 @@ export async function deleteReport(
     if (!existing) {
       return {
         ok: false,
-        error: feedbackError('REPORT_NOT_FOUND', 'Report not found'),
+        error: feedbackError("REPORT_NOT_FOUND", "Report not found"),
       };
     }
 
@@ -503,7 +555,7 @@ export async function deleteReport(
   } catch (error) {
     return {
       ok: false,
-      error: feedbackError('PERMISSION_DENIED', 'Failed to delete report', {
+      error: feedbackError("PERMISSION_DENIED", "Failed to delete report", {
         error: String(error),
       }),
     };
@@ -513,12 +565,14 @@ export async function deleteReport(
 /**
  * Get feedback statistics (admin only)
  */
-export async function getStats(adminId: string): Promise<FeedbackResult<FeedbackStats>> {
+export async function getStats(
+  adminId: string,
+): Promise<FeedbackResult<FeedbackStats>> {
   const isAdmin = await isGlobalAdmin(adminId);
   if (!isAdmin) {
     return {
       ok: false,
-      error: feedbackError('NOT_AUTHORIZED', 'Not authorized to view stats'),
+      error: feedbackError("NOT_AUTHORIZED", "Not authorized to view stats"),
     };
   }
 
@@ -530,29 +584,87 @@ export async function getStats(adminId: string): Promise<FeedbackResult<Feedback
     const [bugCount] = await db
       .select({ count: count() })
       .from(feedbackReports)
-      .where(eq(feedbackReports.type, 'bug'));
+      .where(eq(feedbackReports.type, "bug"));
     const [featureCount] = await db
       .select({ count: count() })
       .from(feedbackReports)
-      .where(eq(feedbackReports.type, 'feature'));
+      .where(eq(feedbackReports.type, "feature"));
 
     // Get counts by status
     const statusCounts = await Promise.all([
-      db.select({ count: count() }).from(feedbackReports).where(eq(feedbackReports.status, 'open')),
-      db.select({ count: count() }).from(feedbackReports).where(eq(feedbackReports.status, 'in_review')),
-      db.select({ count: count() }).from(feedbackReports).where(eq(feedbackReports.status, 'planned')),
-      db.select({ count: count() }).from(feedbackReports).where(eq(feedbackReports.status, 'in_progress')),
-      db.select({ count: count() }).from(feedbackReports).where(eq(feedbackReports.status, 'resolved')),
-      db.select({ count: count() }).from(feedbackReports).where(eq(feedbackReports.status, 'wont_fix')),
+      db
+        .select({ count: count() })
+        .from(feedbackReports)
+        .where(eq(feedbackReports.status, "open")),
+      db
+        .select({ count: count() })
+        .from(feedbackReports)
+        .where(eq(feedbackReports.status, "in_review")),
+      db
+        .select({ count: count() })
+        .from(feedbackReports)
+        .where(eq(feedbackReports.status, "planned")),
+      db
+        .select({ count: count() })
+        .from(feedbackReports)
+        .where(eq(feedbackReports.status, "in_progress")),
+      db
+        .select({ count: count() })
+        .from(feedbackReports)
+        .where(eq(feedbackReports.status, "resolved")),
+      db
+        .select({ count: count() })
+        .from(feedbackReports)
+        .where(eq(feedbackReports.status, "wont_fix")),
     ]);
 
     // Get counts by severity (bugs only)
     const severityCounts = await Promise.all([
-      db.select({ count: count() }).from(feedbackReports).where(and(eq(feedbackReports.type, 'bug'), eq(feedbackReports.severity, 'critical'))),
-      db.select({ count: count() }).from(feedbackReports).where(and(eq(feedbackReports.type, 'bug'), eq(feedbackReports.severity, 'high'))),
-      db.select({ count: count() }).from(feedbackReports).where(and(eq(feedbackReports.type, 'bug'), eq(feedbackReports.severity, 'medium'))),
-      db.select({ count: count() }).from(feedbackReports).where(and(eq(feedbackReports.type, 'bug'), eq(feedbackReports.severity, 'low'))),
-      db.select({ count: count() }).from(feedbackReports).where(and(eq(feedbackReports.type, 'bug'), isNull(feedbackReports.severity))),
+      db
+        .select({ count: count() })
+        .from(feedbackReports)
+        .where(
+          and(
+            eq(feedbackReports.type, "bug"),
+            eq(feedbackReports.severity, "critical"),
+          ),
+        ),
+      db
+        .select({ count: count() })
+        .from(feedbackReports)
+        .where(
+          and(
+            eq(feedbackReports.type, "bug"),
+            eq(feedbackReports.severity, "high"),
+          ),
+        ),
+      db
+        .select({ count: count() })
+        .from(feedbackReports)
+        .where(
+          and(
+            eq(feedbackReports.type, "bug"),
+            eq(feedbackReports.severity, "medium"),
+          ),
+        ),
+      db
+        .select({ count: count() })
+        .from(feedbackReports)
+        .where(
+          and(
+            eq(feedbackReports.type, "bug"),
+            eq(feedbackReports.severity, "low"),
+          ),
+        ),
+      db
+        .select({ count: count() })
+        .from(feedbackReports)
+        .where(
+          and(
+            eq(feedbackReports.type, "bug"),
+            isNull(feedbackReports.severity),
+          ),
+        ),
     ]);
 
     // Get recent activity
@@ -599,7 +711,7 @@ export async function getStats(adminId: string): Promise<FeedbackResult<Feedback
   } catch (error) {
     return {
       ok: false,
-      error: feedbackError('PERMISSION_DENIED', 'Failed to get stats', {
+      error: feedbackError("PERMISSION_DENIED", "Failed to get stats", {
         error: String(error),
       }),
     };
@@ -619,7 +731,7 @@ export async function addAttachment(
   filename: string,
   size: number,
   contentType: string,
-  s3Key: string
+  s3Key: string,
 ): Promise<FeedbackResult<FeedbackAttachment>> {
   try {
     // Check report exists and user is the reporter or admin
@@ -630,7 +742,7 @@ export async function addAttachment(
     if (!report) {
       return {
         ok: false,
-        error: feedbackError('REPORT_NOT_FOUND', 'Report not found'),
+        error: feedbackError("REPORT_NOT_FOUND", "Report not found"),
       };
     }
 
@@ -638,7 +750,10 @@ export async function addAttachment(
     if (report.reporterId !== userId && !isAdmin) {
       return {
         ok: false,
-        error: feedbackError('NOT_AUTHORIZED', 'Not authorized to add attachments to this report'),
+        error: feedbackError(
+          "NOT_AUTHORIZED",
+          "Not authorized to add attachments to this report",
+        ),
       };
     }
 
@@ -651,7 +766,10 @@ export async function addAttachment(
     if ((existingCount?.count ?? 0) >= 5) {
       return {
         ok: false,
-        error: feedbackError('MAX_ATTACHMENTS_REACHED', 'Maximum of 5 attachments per report'),
+        error: feedbackError(
+          "MAX_ATTACHMENTS_REACHED",
+          "Maximum of 5 attachments per report",
+        ),
       };
     }
 
@@ -672,7 +790,7 @@ export async function addAttachment(
   } catch (error) {
     return {
       ok: false,
-      error: feedbackError('PERMISSION_DENIED', 'Failed to add attachment', {
+      error: feedbackError("PERMISSION_DENIED", "Failed to add attachment", {
         error: String(error),
       }),
     };
@@ -684,7 +802,7 @@ export async function addAttachment(
  */
 export async function deleteAttachment(
   userId: string,
-  attachmentId: string
+  attachmentId: string,
 ): Promise<FeedbackResult<{ s3Key: string }>> {
   try {
     const attachment = await db.query.feedbackAttachments.findFirst({
@@ -694,7 +812,7 @@ export async function deleteAttachment(
     if (!attachment) {
       return {
         ok: false,
-        error: feedbackError('ATTACHMENT_NOT_FOUND', 'Attachment not found'),
+        error: feedbackError("ATTACHMENT_NOT_FOUND", "Attachment not found"),
       };
     }
 
@@ -703,19 +821,24 @@ export async function deleteAttachment(
     if (attachment.uploaderId !== userId && !isAdmin) {
       return {
         ok: false,
-        error: feedbackError('NOT_AUTHORIZED', 'Not authorized to delete this attachment'),
+        error: feedbackError(
+          "NOT_AUTHORIZED",
+          "Not authorized to delete this attachment",
+        ),
       };
     }
 
     // Delete from database
-    await db.delete(feedbackAttachments).where(eq(feedbackAttachments.id, attachmentId));
+    await db
+      .delete(feedbackAttachments)
+      .where(eq(feedbackAttachments.id, attachmentId));
 
     // Return s3Key for caller to delete from S3
     return { ok: true, value: { s3Key: attachment.s3Key } };
   } catch (error) {
     return {
       ok: false,
-      error: feedbackError('PERMISSION_DENIED', 'Failed to delete attachment', {
+      error: feedbackError("PERMISSION_DENIED", "Failed to delete attachment", {
         error: String(error),
       }),
     };
@@ -729,7 +852,9 @@ export async function deleteAttachment(
 /**
  * Get attachment counts for multiple reports
  */
-async function getAttachmentCounts(reportIds: string[]): Promise<Map<string, number>> {
+async function getAttachmentCounts(
+  reportIds: string[],
+): Promise<Map<string, number>> {
   if (reportIds.length === 0) return new Map();
 
   const counts = await db
@@ -748,7 +873,12 @@ async function getAttachmentCounts(reportIds: string[]): Promise<Map<string, num
  * Get list of global admins for assignee dropdown
  */
 export async function getGlobalAdmins(): Promise<
-  Array<{ id: string; username: string; displayName: string | null; avatarUrl: string | null }>
+  Array<{
+    id: string;
+    username: string;
+    displayName: string | null;
+    avatarUrl: string | null;
+  }>
 > {
   const admins = await db
     .select({
@@ -762,4 +892,240 @@ export async function getGlobalAdmins(): Promise<
     .where(isNull(globalAdmins.revokedAt));
 
   return admins;
+}
+
+// ============================================================================
+// Export Functions
+// ============================================================================
+
+interface ExportFilters {
+  format: "markdown" | "json";
+  type?: FeedbackType;
+  status?: FeedbackStatus;
+  severity?: BugSeverity;
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+/**
+ * Export feedback reports (admin only)
+ * Returns markdown or JSON formatted string
+ */
+export async function exportReports(
+  adminId: string,
+  filters: ExportFilters,
+): Promise<FeedbackResult<string>> {
+  const isAdmin = await isGlobalAdmin(adminId);
+  if (!isAdmin) {
+    return {
+      ok: false,
+      error: feedbackError(
+        "NOT_AUTHORIZED",
+        "Not authorized to export reports",
+      ),
+    };
+  }
+
+  try {
+    // Build conditions
+    const conditions = [];
+    if (filters.type) conditions.push(eq(feedbackReports.type, filters.type));
+    if (filters.status)
+      conditions.push(eq(feedbackReports.status, filters.status));
+    if (filters.severity)
+      conditions.push(eq(feedbackReports.severity, filters.severity));
+    if (filters.dateFrom) {
+      conditions.push(
+        gte(feedbackReports.createdAt, new Date(filters.dateFrom)),
+      );
+    }
+    if (filters.dateTo) {
+      const dateTo = new Date(filters.dateTo);
+      dateTo.setHours(23, 59, 59, 999);
+      conditions.push(sql`${feedbackReports.createdAt} <= ${dateTo}`);
+    }
+
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+    // Get reports with reporter info
+    const reports = await db
+      .select({
+        report: feedbackReports,
+        reporter: {
+          id: users.id,
+          username: users.username,
+          displayName: users.displayName,
+        },
+      })
+      .from(feedbackReports)
+      .leftJoin(users, eq(feedbackReports.reporterId, users.id))
+      .where(whereClause)
+      .orderBy(desc(feedbackReports.createdAt));
+
+    // Get all attachments for these reports
+    const reportIds = reports.map((r) => r.report.id);
+    const attachments =
+      reportIds.length > 0
+        ? await db
+            .select()
+            .from(feedbackAttachments)
+            .where(inArray(feedbackAttachments.reportId, reportIds))
+        : [];
+
+    // Group attachments by report ID
+    const attachmentsByReport = new Map<string, typeof attachments>();
+    for (const attachment of attachments) {
+      const existing = attachmentsByReport.get(attachment.reportId) || [];
+      existing.push(attachment);
+      attachmentsByReport.set(attachment.reportId, existing);
+    }
+
+    // Generate output
+    if (filters.format === "json") {
+      return {
+        ok: true,
+        value: JSON.stringify(
+          {
+            exportedAt: new Date().toISOString(),
+            totalReports: reports.length,
+            filters: {
+              type: filters.type || "all",
+              status: filters.status || "all",
+              severity: filters.severity || "all",
+              dateFrom: filters.dateFrom || null,
+              dateTo: filters.dateTo || null,
+            },
+            reports: reports.map((r) => ({
+              ...r.report,
+              reporter: r.reporter,
+              attachments: attachmentsByReport.get(r.report.id) || [],
+            })),
+          },
+          null,
+          2,
+        ),
+      };
+    }
+
+    // Markdown format (Claude Code optimized)
+    const lines: string[] = [];
+    lines.push("# Feedback Reports Export");
+    lines.push("");
+    lines.push(`**Generated:** ${new Date().toISOString()}`);
+    lines.push(`**Total Reports:** ${reports.length}`);
+    lines.push("");
+    lines.push("## Filters Applied");
+    lines.push(`- Type: ${filters.type || "All"}`);
+    lines.push(`- Status: ${filters.status || "All"}`);
+    lines.push(`- Severity: ${filters.severity || "All"}`);
+    if (filters.dateFrom) lines.push(`- From: ${filters.dateFrom}`);
+    if (filters.dateTo) lines.push(`- To: ${filters.dateTo}`);
+    lines.push("");
+    lines.push("---");
+    lines.push("");
+
+    for (const { report, reporter } of reports) {
+      const typeLabel = report.type === "bug" ? "BUG" : "FEATURE";
+      lines.push(`## [${typeLabel}] ${report.title}`);
+      lines.push("");
+      lines.push(`**ID:** \`${report.id}\``);
+      lines.push(`**Status:** ${report.status}`);
+      if (report.severity) lines.push(`**Severity:** ${report.severity}`);
+      lines.push(
+        `**Reporter:** ${reporter?.displayName || reporter?.username || "Unknown"}`,
+      );
+      lines.push(`**Created:** ${new Date(report.createdAt).toISOString()}`);
+      if (report.resolvedAt) {
+        lines.push(
+          `**Resolved:** ${new Date(report.resolvedAt).toISOString()}`,
+        );
+      }
+      lines.push("");
+
+      lines.push("### Description");
+      lines.push("");
+      lines.push(report.description);
+      lines.push("");
+
+      if (report.type === "bug" && report.stepsToReproduce) {
+        lines.push("### Steps to Reproduce");
+        lines.push("");
+        lines.push("```");
+        lines.push(report.stepsToReproduce);
+        lines.push("```");
+        lines.push("");
+      }
+
+      if (report.expectedBehavior || report.actualBehavior) {
+        if (report.expectedBehavior) {
+          lines.push("### Expected Behavior");
+          lines.push("");
+          lines.push(report.expectedBehavior);
+          lines.push("");
+        }
+        if (report.actualBehavior) {
+          lines.push("### Actual Behavior");
+          lines.push("");
+          lines.push(report.actualBehavior);
+          lines.push("");
+        }
+      }
+
+      if (report.type === "feature" && report.useCase) {
+        lines.push("### Use Case");
+        lines.push("");
+        lines.push(report.useCase);
+        lines.push("");
+      }
+
+      if (report.systemInfo) {
+        const info = report.systemInfo as FeedbackSystemInfo;
+        lines.push("### System Info");
+        lines.push("");
+        if (info.platform) lines.push(`- Platform: ${info.platform}`);
+        if (info.screenWidth && info.screenHeight) {
+          lines.push(`- Screen: ${info.screenWidth}x${info.screenHeight}`);
+        }
+        if (info.currentUrl) lines.push(`- URL: ${info.currentUrl}`);
+        lines.push("");
+      }
+
+      const reportAttachments = attachmentsByReport.get(report.id) || [];
+      if (reportAttachments.length > 0) {
+        lines.push("### Attachments");
+        lines.push("");
+        for (const attachment of reportAttachments) {
+          const sizeKb = Math.round(attachment.size / 1024);
+          lines.push(`- ${attachment.filename} (${sizeKb}KB)`);
+        }
+        lines.push("");
+      }
+
+      if (report.adminNotes) {
+        lines.push("### Admin Notes");
+        lines.push("");
+        lines.push(report.adminNotes);
+        lines.push("");
+      }
+
+      if (report.resolution) {
+        lines.push("### Resolution");
+        lines.push("");
+        lines.push(report.resolution);
+        lines.push("");
+      }
+
+      lines.push("---");
+      lines.push("");
+    }
+
+    return { ok: true, value: lines.join("\n") };
+  } catch (error) {
+    return {
+      ok: false,
+      error: feedbackError("DATABASE_ERROR", "Failed to export reports", {
+        error: String(error),
+      }),
+    };
+  }
 }

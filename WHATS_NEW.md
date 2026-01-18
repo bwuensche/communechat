@@ -12,6 +12,31 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-18: Feedback System - Attachments & Export
+
+**What changed**: Enhanced F031 Feedback System with file attachment UI and export functionality.
+
+**New features**:
+
+1. **File attachments in feedback modal** - Drag-drop uploader for screenshots/files (max 5 files, 5MB each). Files are staged locally and uploaded after report submission.
+
+2. **Attachment display in admin view** - Images show thumbnails with clickable lightbox, non-images have download links.
+
+3. **Export reports** - Admin > Reports now has "Export" button. Supports Markdown (Claude Code optimized) or JSON format with filters for type, status, severity, and date range.
+
+**Files changed**:
+
+- `apps/gateway/src/routes/feedback-routes.ts` - Added attachment upload/delete and export endpoints
+- `apps/gateway/src/services/feedback-service.ts` - Added `exportReports()` function
+- `apps/web/src/stores/feedback.ts` - Added staged files state and upload logic
+- `apps/web/src/components/FeedbackModal/FeedbackAttachmentUploader.tsx` - New drag-drop uploader
+- `apps/web/src/components/Admin/ReportDetailSlideOver/FeedbackAttachmentItem.tsx` - New attachment display
+- `apps/web/src/components/Admin/ExportReportsModal/` - New export modal
+- `apps/web/src/pages/Admin/Reports.tsx` - Added export button
+- `docs/features/f031-bug-report-feature-request.md` - Updated with new endpoints
+
+---
+
 ### 2026-01-18: Go Live Stream Video Fix
 
 **What changed**: Fixed Go Live (F014) stream video not rendering for viewers.

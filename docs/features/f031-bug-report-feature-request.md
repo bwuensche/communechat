@@ -21,7 +21,9 @@ A user feedback system that allows users to submit bug reports or feature reques
 - [x] Bug reports include: title, description, severity, steps to reproduce, expected/actual behavior
 - [x] Feature requests include: title, description, use case, priority suggestion
 - [x] System info auto-captured on submission (browser, OS, screen size, current URL)
-- [x] File attachments supported (screenshots, logs)
+- [x] File attachments supported (screenshots, logs) with drag-drop upload UI
+- [x] Attachment display in admin detail view with image lightbox
+- [x] Export functionality for Claude Code (Markdown) or JSON format
 - [x] Global admins can view all reports in Admin > Reports page
 - [x] Admins can filter by type, status, severity, and search by title
 - [x] Status workflow: open → in_review → planned → in_progress → resolved | wont_fix
@@ -33,21 +35,24 @@ A user feedback system that allows users to submit bug reports or feature reques
 
 ### Components Affected
 
-| Component | Change | Details |
-|-----------|--------|---------|
-| `packages/db/migrations/0011_add_feedback_reports.sql` | New | Database tables for reports and attachments |
-| `packages/db/src/schema.ts` | Modify | Drizzle schema definitions |
-| `packages/types/src/feedback/index.ts` | New | TypeScript types and interfaces |
-| `apps/gateway/src/services/feedback-service.ts` | New | CRUD operations with Result pattern |
-| `apps/gateway/src/routes/feedback-routes.ts` | New | User and admin API endpoints |
-| `apps/web/src/stores/feedback.ts` | New | User feedback submission store |
-| `apps/web/src/stores/adminFeedback.ts` | New | Admin feedback management store |
-| `apps/web/src/components/FeedbackModal/` | New | Submission modal component |
-| `apps/web/src/components/FeedbackTrigger/` | New | Floating trigger button |
-| `apps/web/src/pages/Admin/Reports.tsx` | New | Admin reports dashboard |
-| `apps/web/src/components/Admin/ReportDetailSlideOver/` | New | Detail view slide-over |
-| `apps/web/src/components/Admin/AdminLayout.tsx` | Modify | Add Reports nav item |
-| `apps/web/src/App.tsx` | Modify | Add route and feedback components |
+| Component                                                                        | Change | Details                                          |
+| -------------------------------------------------------------------------------- | ------ | ------------------------------------------------ |
+| `packages/db/migrations/0011_add_feedback_reports.sql`                           | New    | Database tables for reports and attachments      |
+| `packages/db/src/schema.ts`                                                      | Modify | Drizzle schema definitions                       |
+| `packages/types/src/feedback/index.ts`                                           | New    | TypeScript types and interfaces                  |
+| `apps/gateway/src/services/feedback-service.ts`                                  | New    | CRUD operations with Result pattern              |
+| `apps/gateway/src/routes/feedback-routes.ts`                                     | New    | User and admin API endpoints                     |
+| `apps/web/src/stores/feedback.ts`                                                | New    | User feedback submission store with file staging |
+| `apps/web/src/stores/adminFeedback.ts`                                           | New    | Admin feedback management store                  |
+| `apps/web/src/components/FeedbackModal/`                                         | New    | Submission modal component                       |
+| `apps/web/src/components/FeedbackModal/FeedbackAttachmentUploader.tsx`           | New    | Drag-drop file uploader                          |
+| `apps/web/src/components/FeedbackTrigger/`                                       | New    | Floating trigger button                          |
+| `apps/web/src/pages/Admin/Reports.tsx`                                           | New    | Admin reports dashboard                          |
+| `apps/web/src/components/Admin/ReportDetailSlideOver/`                           | New    | Detail view slide-over                           |
+| `apps/web/src/components/Admin/ReportDetailSlideOver/FeedbackAttachmentItem.tsx` | New    | Attachment display with lightbox                 |
+| `apps/web/src/components/Admin/ExportReportsModal/`                              | New    | Export options modal                             |
+| `apps/web/src/components/Admin/AdminLayout.tsx`                                  | Modify | Add Reports nav item                             |
+| `apps/web/src/App.tsx`                                                           | Modify | Add route and feedback components                |
 
 ### Interface Contract
 
@@ -61,12 +66,14 @@ type BugSeverity = 'critical' | 'high' | 'medium' | 'low';
 POST   /api/v1/feedback           // Submit report
 GET    /api/v1/feedback/mine      // List own submissions
 GET    /api/v1/feedback/:id       // Get report details
-POST   /api/v1/feedback/:id/attachments  // Upload attachment
+POST   /api/v1/feedback/:reportId/attachments  // Upload attachment
+DELETE /api/v1/feedback/attachments/:attachmentId  // Delete attachment
 
 // API Endpoints - Admin
 GET    /api/v1/admin/feedback           // List all reports (filtered)
 GET    /api/v1/admin/feedback/stats     // Summary statistics
 GET    /api/v1/admin/feedback/assignees // Available assignees
+GET    /api/v1/admin/feedback/export    // Export reports (markdown/json)
 GET    /api/v1/admin/feedback/:id       // Report details
 PATCH  /api/v1/admin/feedback/:id       // Update status/assignee/notes
 DELETE /api/v1/admin/feedback/:id       // Delete report
@@ -77,6 +84,9 @@ createFeatureRequest(reporterId, data): Result<FeedbackReport>
 listReports(filters): Result<{ reports, total }>
 updateReport(adminId, reportId, data): Result<FeedbackReport>
 getStats(): Result<FeedbackStats>
+addAttachment(userId, reportId, filename, size, contentType, s3Key): Result<FeedbackAttachment>
+deleteAttachment(userId, attachmentId): Result<{ s3Key: string }>
+exportReports(adminId, filters): Result<string>  // Returns markdown or JSON
 ```
 
 ### Data Changes
@@ -128,16 +138,16 @@ CREATE INDEX idx_feedback_attachments_report ON feedback_attachments(report_id);
 
 ## Test Cases
 
-| Scenario | Given | When | Then |
-|----------|-------|------|------|
-| Submit bug report | Authenticated user | Fill form and submit | Report created with status 'open' |
-| Submit feature request | Authenticated user | Fill form with use case | Report created as 'feature' type |
-| System info capture | User opens modal | Submits any report | Browser, OS, screen size, URL captured |
-| Admin filters reports | Reports exist | Filter by type='bug' | Only bug reports shown |
-| Admin updates status | Report is 'open' | Change to 'in_review' | Status updated, timestamp recorded |
-| Admin assigns report | Report unassigned | Select assignee | assignee_id updated |
-| Admin deletes report | Report exists | Confirm delete | Report and attachments removed |
-| User views own reports | User has submissions | Navigate to /feedback/mine | Only own reports listed |
+| Scenario               | Given                | When                       | Then                                   |
+| ---------------------- | -------------------- | -------------------------- | -------------------------------------- |
+| Submit bug report      | Authenticated user   | Fill form and submit       | Report created with status 'open'      |
+| Submit feature request | Authenticated user   | Fill form with use case    | Report created as 'feature' type       |
+| System info capture    | User opens modal     | Submits any report         | Browser, OS, screen size, URL captured |
+| Admin filters reports  | Reports exist        | Filter by type='bug'       | Only bug reports shown                 |
+| Admin updates status   | Report is 'open'     | Change to 'in_review'      | Status updated, timestamp recorded     |
+| Admin assigns report   | Report unassigned    | Select assignee            | assignee_id updated                    |
+| Admin deletes report   | Report exists        | Confirm delete             | Report and attachments removed         |
+| User views own reports | User has submissions | Navigate to /feedback/mine | Only own reports listed                |
 
 ## Dependencies
 
@@ -147,23 +157,28 @@ CREATE INDEX idx_feedback_attachments_report ON feedback_attachments(report_id);
 ## Implementation Notes
 
 ### Rate Limiting
+
 - User submissions: 5 reports per hour per user
 - Prevents spam while allowing legitimate reports
 
 ### System Info Capture
+
 Automatically captured on submission:
+
 - Browser: navigator.userAgent
 - Platform: navigator.platform
 - Screen: window.innerWidth x window.innerHeight
 - URL: window.location.href
 
 ### Status Workflow
+
 ```
 open → in_review → planned → in_progress → resolved
                                         ↘ wont_fix
 ```
 
 ### Design
+
 - Floating trigger button: bottom-right corner, always visible
 - Modal: centered overlay with type toggle, form validation
 - Admin table: sortable columns, status badges with colors

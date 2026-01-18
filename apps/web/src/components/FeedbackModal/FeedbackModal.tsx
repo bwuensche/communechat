@@ -1,11 +1,12 @@
 // F031: Feedback Modal Component
 // Modal for submitting bug reports and feature requests
 
-import { useState, useEffect } from 'react';
-import { useFeedbackStore } from '../../stores/feedback';
-import { useFocusTrap } from '../../hooks/useFocusTrap';
-import type { BugSeverity } from '@commune/types/feedback';
-import styles from './FeedbackModal.module.css';
+import { useState, useEffect } from "react";
+import { useFeedbackStore } from "../../stores/feedback";
+import { useFocusTrap } from "../../hooks/useFocusTrap";
+import { FeedbackAttachmentUploader } from "./FeedbackAttachmentUploader";
+import type { BugSeverity } from "@commune/types/feedback";
+import styles from "./FeedbackModal.module.css";
 
 export function FeedbackModal() {
   const {
@@ -22,16 +23,18 @@ export function FeedbackModal() {
   } = useFeedbackStore();
 
   // Bug report fields
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [severity, setSeverity] = useState<BugSeverity>('medium');
-  const [stepsToReproduce, setStepsToReproduce] = useState('');
-  const [expectedBehavior, setExpectedBehavior] = useState('');
-  const [actualBehavior, setActualBehavior] = useState('');
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [severity, setSeverity] = useState<BugSeverity>("medium");
+  const [stepsToReproduce, setStepsToReproduce] = useState("");
+  const [expectedBehavior, setExpectedBehavior] = useState("");
+  const [actualBehavior, setActualBehavior] = useState("");
 
   // Feature request fields
-  const [useCase, setUseCase] = useState('');
-  const [prioritySuggestion, setPrioritySuggestion] = useState<BugSeverity | ''>('');
+  const [useCase, setUseCase] = useState("");
+  const [prioritySuggestion, setPrioritySuggestion] = useState<
+    BugSeverity | ""
+  >("");
 
   // Focus trap for accessibility
   const focusTrapRef = useFocusTrap<HTMLDivElement>({
@@ -42,26 +45,26 @@ export function FeedbackModal() {
   // Reset form when modal closes
   useEffect(() => {
     if (!isModalOpen) {
-      setTitle('');
-      setDescription('');
-      setSeverity('medium');
-      setStepsToReproduce('');
-      setExpectedBehavior('');
-      setActualBehavior('');
-      setUseCase('');
-      setPrioritySuggestion('');
+      setTitle("");
+      setDescription("");
+      setSeverity("medium");
+      setStepsToReproduce("");
+      setExpectedBehavior("");
+      setActualBehavior("");
+      setUseCase("");
+      setPrioritySuggestion("");
     }
   }, [isModalOpen]);
 
   // Handle keyboard escape
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isModalOpen) {
+      if (e.key === "Escape" && isModalOpen) {
         handleClose();
       }
     };
-    document.addEventListener('keydown', handleEscape);
-    return () => document.removeEventListener('keydown', handleEscape);
+    document.addEventListener("keydown", handleEscape);
+    return () => document.removeEventListener("keydown", handleEscape);
   }, [isModalOpen]);
 
   if (!isModalOpen) return null;
@@ -75,7 +78,7 @@ export function FeedbackModal() {
     e.preventDefault();
 
     try {
-      if (modalType === 'bug') {
+      if (modalType === "bug") {
         await submitBugReport({
           title,
           description,
@@ -97,7 +100,8 @@ export function FeedbackModal() {
     }
   };
 
-  const isFormValid = title.trim().length >= 5 && description.trim().length >= 10;
+  const isFormValid =
+    title.trim().length >= 5 && description.trim().length >= 10;
 
   // Success state
   if (submitSuccess) {
@@ -113,15 +117,22 @@ export function FeedbackModal() {
         >
           <div className={styles.successState}>
             <div className={styles.successIcon}>
-              <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg
+                width="48"
+                height="48"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
                 <circle cx="12" cy="12" r="10" />
                 <path d="M9 12l2 2 4-4" />
               </svg>
             </div>
             <h2 className={styles.successTitle}>Thank You!</h2>
             <p className={styles.successMessage}>
-              Your {modalType === 'bug' ? 'bug report' : 'feature request'} has been submitted successfully.
-              We appreciate your feedback!
+              Your {modalType === "bug" ? "bug report" : "feature request"} has
+              been submitted successfully. We appreciate your feedback!
             </p>
             <button onClick={handleClose} className={styles.submitButton}>
               Close
@@ -142,13 +153,26 @@ export function FeedbackModal() {
         aria-modal="true"
         aria-labelledby="feedback-title"
       >
-        <button className={styles.closeButton} onClick={handleClose} aria-label="Close">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <button
+          className={styles.closeButton}
+          onClick={handleClose}
+          aria-label="Close"
+        >
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+          >
             <path d="M18 6L6 18M6 6l12 12" />
           </svg>
         </button>
 
-        <h2 id="feedback-title" className={styles.title}>Send Feedback</h2>
+        <h2 id="feedback-title" className={styles.title}>
+          Send Feedback
+        </h2>
         <p className={styles.subtitle}>
           Help us improve by reporting bugs or suggesting new features.
         </p>
@@ -157,20 +181,34 @@ export function FeedbackModal() {
         <div className={styles.typeToggle}>
           <button
             type="button"
-            className={`${styles.toggleButton} ${modalType === 'bug' ? styles.activeToggle : ''} ${styles.bugToggle}`}
-            onClick={() => setModalType('bug')}
+            className={`${styles.toggleButton} ${modalType === "bug" ? styles.activeToggle : ""} ${styles.bugToggle}`}
+            onClick={() => setModalType("bug")}
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
               <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
             </svg>
             Bug Report
           </button>
           <button
             type="button"
-            className={`${styles.toggleButton} ${modalType === 'feature' ? styles.activeToggle : ''} ${styles.featureToggle}`}
-            onClick={() => setModalType('feature')}
+            className={`${styles.toggleButton} ${modalType === "feature" ? styles.activeToggle : ""} ${styles.featureToggle}`}
+            onClick={() => setModalType("feature")}
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
               <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
             </svg>
             Feature Request
@@ -185,7 +223,11 @@ export function FeedbackModal() {
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder={modalType === 'bug' ? 'Brief description of the bug' : 'Your feature idea'}
+              placeholder={
+                modalType === "bug"
+                  ? "Brief description of the bug"
+                  : "Your feature idea"
+              }
               maxLength={255}
               required
               className={styles.input}
@@ -200,9 +242,9 @@ export function FeedbackModal() {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder={
-                modalType === 'bug'
-                  ? 'Describe what happened and when it occurred...'
-                  : 'Describe your idea in detail...'
+                modalType === "bug"
+                  ? "Describe what happened and when it occurred..."
+                  : "Describe your idea in detail..."
               }
               maxLength={5000}
               required
@@ -213,7 +255,7 @@ export function FeedbackModal() {
           </label>
 
           {/* Bug-specific fields */}
-          {modalType === 'bug' && (
+          {modalType === "bug" && (
             <>
               <label className={styles.label}>
                 <span className={styles.labelText}>Severity *</span>
@@ -222,10 +264,16 @@ export function FeedbackModal() {
                   onChange={(e) => setSeverity(e.target.value as BugSeverity)}
                   className={styles.select}
                 >
-                  <option value="low">Low - Minor issue, workaround exists</option>
+                  <option value="low">
+                    Low - Minor issue, workaround exists
+                  </option>
                   <option value="medium">Medium - Affects functionality</option>
-                  <option value="high">High - Significantly impacts usage</option>
-                  <option value="critical">Critical - Blocks essential functionality</option>
+                  <option value="high">
+                    High - Significantly impacts usage
+                  </option>
+                  <option value="critical">
+                    Critical - Blocks essential functionality
+                  </option>
                 </select>
               </label>
 
@@ -269,7 +317,7 @@ export function FeedbackModal() {
           )}
 
           {/* Feature-specific fields */}
-          {modalType === 'feature' && (
+          {modalType === "feature" && (
             <>
               <label className={styles.label}>
                 <span className={styles.labelText}>Use Case</span>
@@ -287,7 +335,9 @@ export function FeedbackModal() {
                 <span className={styles.labelText}>Priority Suggestion</span>
                 <select
                   value={prioritySuggestion}
-                  onChange={(e) => setPrioritySuggestion(e.target.value as BugSeverity | '')}
+                  onChange={(e) =>
+                    setPrioritySuggestion(e.target.value as BugSeverity | "")
+                  }
                   className={styles.select}
                 >
                   <option value="">No preference</option>
@@ -300,10 +350,20 @@ export function FeedbackModal() {
             </>
           )}
 
+          {/* Attachments */}
+          <div className={styles.attachmentSection}>
+            <span className={styles.labelText}>Attachments (optional)</span>
+            <FeedbackAttachmentUploader />
+          </div>
+
           {submitError && <p className={styles.error}>{submitError}</p>}
 
           <div className={styles.actions}>
-            <button type="button" onClick={handleClose} className={styles.cancelButton}>
+            <button
+              type="button"
+              onClick={handleClose}
+              className={styles.cancelButton}
+            >
               Cancel
             </button>
             <button
@@ -311,7 +371,7 @@ export function FeedbackModal() {
               disabled={submitting || !isFormValid}
               className={styles.submitButton}
             >
-              {submitting ? 'Submitting...' : 'Submit Feedback'}
+              {submitting ? "Submitting..." : "Submit Feedback"}
             </button>
           </div>
         </form>

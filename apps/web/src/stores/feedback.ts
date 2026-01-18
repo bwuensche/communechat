@@ -8,6 +8,12 @@ import type {
   FeedbackSystemInfo,
   FeedbackReport,
   FeedbackReportListItem,
+  FeedbackAttachment,
+} from "@commune/types/feedback";
+import {
+  MAX_ATTACHMENTS_PER_REPORT,
+  MAX_ATTACHMENT_SIZE,
+  ALLOWED_ATTACHMENT_TYPES,
 } from "@commune/types/feedback";
 import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
 
@@ -19,6 +25,14 @@ interface FeedbackState {
   submitError: string | null;
   submitSuccess: boolean;
 
+  // Staged files for upload
+  stagedFiles: File[];
+  uploadingFiles: boolean;
+  uploadErrors: string[];
+
+  // Last submitted report (for uploading attachments)
+  lastSubmittedReportId: string | null;
+
   // User's own reports
   myReports: FeedbackReportListItem[];
   myReportsLoading: boolean;
@@ -29,10 +43,16 @@ interface FeedbackState {
   openModal: (type?: FeedbackType) => void;
   closeModal: () => void;
   setModalType: (type: FeedbackType) => void;
-  submitBugReport: (data: BugReportData) => Promise<void>;
-  submitFeatureRequest: (data: FeatureRequestData) => Promise<void>;
+  submitBugReport: (data: BugReportData) => Promise<string | null>;
+  submitFeatureRequest: (data: FeatureRequestData) => Promise<string | null>;
   fetchMyReports: (limit?: number, offset?: number) => Promise<void>;
   clearSubmitState: () => void;
+
+  // File attachment actions
+  addStagedFiles: (files: File[]) => { added: File[]; errors: string[] };
+  removeStagedFile: (index: number) => void;
+  clearStagedFiles: () => void;
+  uploadAttachmentsToReport: (reportId: string) => Promise<void>;
 }
 
 interface BugReportData {
@@ -73,6 +93,11 @@ export const useFeedbackStore = create<FeedbackState>((set, get) => ({
   submitError: null,
   submitSuccess: false,
 
+  stagedFiles: [],
+  uploadingFiles: false,
+  uploadErrors: [],
+  lastSubmittedReportId: null,
+
   myReports: [],
   myReportsLoading: false,
   myReportsError: null,
@@ -85,6 +110,9 @@ export const useFeedbackStore = create<FeedbackState>((set, get) => ({
       modalType: type ?? "bug",
       submitError: null,
       submitSuccess: false,
+      stagedFiles: [],
+      uploadErrors: [],
+      lastSubmittedReportId: null,
     });
   },
 
@@ -94,6 +122,9 @@ export const useFeedbackStore = create<FeedbackState>((set, get) => ({
       modalType: null,
       submitError: null,
       submitSuccess: false,
+      stagedFiles: [],
+      uploadErrors: [],
+      lastSubmittedReportId: null,
     });
   },
 
@@ -103,6 +134,92 @@ export const useFeedbackStore = create<FeedbackState>((set, get) => ({
 
   clearSubmitState: () => {
     set({ submitError: null, submitSuccess: false });
+  },
+
+  // File attachment actions
+  addStagedFiles: (files) => {
+    const { stagedFiles } = get();
+    const added: File[] = [];
+    const errors: string[] = [];
+
+    const remainingSlots = MAX_ATTACHMENTS_PER_REPORT - stagedFiles.length;
+    if (remainingSlots <= 0) {
+      errors.push(`Maximum ${MAX_ATTACHMENTS_PER_REPORT} files allowed`);
+      return { added, errors };
+    }
+
+    for (const file of files.slice(0, remainingSlots)) {
+      if (file.size > MAX_ATTACHMENT_SIZE) {
+        errors.push(`${file.name}: File too large (max 5MB)`);
+        continue;
+      }
+      if (!ALLOWED_ATTACHMENT_TYPES.includes(file.type)) {
+        errors.push(`${file.name}: Unsupported file type`);
+        continue;
+      }
+      added.push(file);
+    }
+
+    if (files.length > remainingSlots) {
+      errors.push(`Only ${remainingSlots} more files can be added`);
+    }
+
+    if (added.length > 0) {
+      set({ stagedFiles: [...stagedFiles, ...added] });
+    }
+    if (errors.length > 0) {
+      set({ uploadErrors: errors });
+    }
+
+    return { added, errors };
+  },
+
+  removeStagedFile: (index) => {
+    const { stagedFiles } = get();
+    set({
+      stagedFiles: stagedFiles.filter((_, i) => i !== index),
+      uploadErrors: [],
+    });
+  },
+
+  clearStagedFiles: () => {
+    set({ stagedFiles: [], uploadErrors: [] });
+  },
+
+  uploadAttachmentsToReport: async (reportId) => {
+    const { stagedFiles } = get();
+    if (stagedFiles.length === 0) return;
+
+    set({ uploadingFiles: true, uploadErrors: [] });
+    const errors: string[] = [];
+    const csrfToken = getCsrfToken();
+
+    for (const file of stagedFiles) {
+      try {
+        const formData = new FormData();
+        formData.append("file", file);
+
+        const res = await fetch(`${API_BASE}/${reportId}/attachments`, {
+          method: "POST",
+          headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {},
+          credentials: "include",
+          body: formData,
+        });
+
+        if (!res.ok) {
+          const error = await res.json();
+          errors.push(`${file.name}: ${error.message || "Upload failed"}`);
+        }
+      } catch {
+        errors.push(`${file.name}: Upload failed`);
+      }
+    }
+
+    set({
+      uploadingFiles: false,
+      uploadErrors: errors,
+      stagedFiles: [],
+    });
   },
 
   submitBugReport: async (data) => {
@@ -134,7 +251,21 @@ export const useFeedbackStore = create<FeedbackState>((set, get) => ({
         throw new Error(error.message || "Failed to submit bug report");
       }
 
-      set({ submitting: false, submitSuccess: true });
+      const report = await res.json();
+      const reportId = report.id;
+
+      // Upload any staged files
+      const { stagedFiles, uploadAttachmentsToReport } = get();
+      if (stagedFiles.length > 0) {
+        await uploadAttachmentsToReport(reportId);
+      }
+
+      set({
+        submitting: false,
+        submitSuccess: true,
+        lastSubmittedReportId: reportId,
+      });
+      return reportId;
     } catch (error) {
       set({
         submitting: false,
@@ -172,7 +303,21 @@ export const useFeedbackStore = create<FeedbackState>((set, get) => ({
         throw new Error(error.message || "Failed to submit feature request");
       }
 
-      set({ submitting: false, submitSuccess: true });
+      const report = await res.json();
+      const reportId = report.id;
+
+      // Upload any staged files
+      const { stagedFiles, uploadAttachmentsToReport } = get();
+      if (stagedFiles.length > 0) {
+        await uploadAttachmentsToReport(reportId);
+      }
+
+      set({
+        submitting: false,
+        submitSuccess: true,
+        lastSubmittedReportId: reportId,
+      });
+      return reportId;
     } catch (error) {
       set({
         submitting: false,
