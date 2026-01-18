@@ -257,7 +257,7 @@ CREATE TABLE message_reactions (
   user_id    UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   emoji      VARCHAR(32) NOT NULL,
   created_at TIMESTAMP DEFAULT NOW() NOT NULL,
-  UNIQUE (message_id, user_id, emoji)
+  UNIQUE (message_id, user_id)  -- One reaction per user per message
 );
 
 CREATE INDEX idx_reactions_message ON message_reactions(message_id);
@@ -326,7 +326,7 @@ CREATE TABLE dm_message_reactions (
   user_id    UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   emoji      VARCHAR(32) NOT NULL,
   created_at TIMESTAMP DEFAULT NOW(),
-  UNIQUE(message_id, user_id, emoji)
+  UNIQUE(message_id, user_id)  -- One reaction per user per message
 );
 
 CREATE INDEX idx_dm_reactions_message ON dm_message_reactions(message_id);
@@ -569,10 +569,12 @@ CREATE INDEX idx_game_maps_default ON game_maps(is_default, game_type);
 ```
 
 **Relationships**:
+
 - `created_by` → `users.id` (optional)
 - `server_id` → `servers.id` (optional, null for default maps)
 
 **Notes**:
+
 - Default maps (is_default=true) are pre-seeded during migration
 - Server-specific custom maps have server_id set
 - cells JSONB stores 2D grid: `[[0,1,2,...], [0,1,2,...], ...]`
@@ -606,6 +608,7 @@ CREATE INDEX idx_game_sessions_host ON game_sessions(host_id);
 ```
 
 **Relationships**:
+
 - `channel_id` → `channels.id` (game started in this channel)
 - `server_id` → `servers.id`
 - `map_id` → `game_maps.id` (optional, if map deleted)
@@ -613,6 +616,7 @@ CREATE INDEX idx_game_sessions_host ON game_sessions(host_id);
 - `winner_id` → `users.id` (optional, null for draws)
 
 **Notes**:
+
 - Created after game ends for historical tracking
 - settings JSONB stores: `{initialBombs, initialRange, timeLimit, suddenDeath, maxPlayers}`
 - duration_ms calculated from started_at to ended_at
@@ -639,10 +643,12 @@ CREATE INDEX idx_game_session_players_user ON game_session_players(user_id);
 ```
 
 **Relationships**:
+
 - `session_id` → `game_sessions.id`
 - `user_id` → `users.id`
 
 **Notes**:
+
 - One record per player per game
 - placement: 1 = winner, 2 = second place, etc.
 - Used to aggregate stats into game_player_stats
@@ -673,10 +679,12 @@ CREATE INDEX idx_game_player_stats_server_games ON game_player_stats(server_id, 
 ```
 
 **Relationships**:
+
 - `user_id` → `users.id`
 - `server_id` → `servers.id`
 
 **Notes**:
+
 - One record per player per server per game type
 - Updated after each game ends
 - win_streak resets on loss, best_win_streak tracks all-time record
@@ -742,35 +750,35 @@ TTL: 7 days
 
 const Permissions = {
   // General
-  VIEW_CHANNELS:        1n << 0n,
-  MANAGE_CHANNELS:      1n << 1n,
-  MANAGE_ROLES:         1n << 2n,
-  MANAGE_SERVER:        1n << 3n,
+  VIEW_CHANNELS: 1n << 0n,
+  MANAGE_CHANNELS: 1n << 1n,
+  MANAGE_ROLES: 1n << 2n,
+  MANAGE_SERVER: 1n << 3n,
 
   // Text
-  SEND_MESSAGES:        1n << 4n,
-  MANAGE_MESSAGES:      1n << 5n,  // Delete others' messages
-  EMBED_LINKS:          1n << 6n,
-  ATTACH_FILES:         1n << 7n,
-  MENTION_EVERYONE:     1n << 8n,
+  SEND_MESSAGES: 1n << 4n,
+  MANAGE_MESSAGES: 1n << 5n, // Delete others' messages
+  EMBED_LINKS: 1n << 6n,
+  ATTACH_FILES: 1n << 7n,
+  MENTION_EVERYONE: 1n << 8n,
 
   // Voice
-  CONNECT:              1n << 9n,
-  SPEAK:                1n << 10n,
-  MUTE_MEMBERS:         1n << 11n,
-  DEAFEN_MEMBERS:       1n << 12n,
-  MOVE_MEMBERS:         1n << 13n,
+  CONNECT: 1n << 9n,
+  SPEAK: 1n << 10n,
+  MUTE_MEMBERS: 1n << 11n,
+  DEAFEN_MEMBERS: 1n << 12n,
+  MOVE_MEMBERS: 1n << 13n,
 
   // Admin
-  ADMINISTRATOR:        1n << 14n,  // Bypasses all checks
-  BAN_MEMBERS:          1n << 15n,
-  KICK_MEMBERS:         1n << 16n,
+  ADMINISTRATOR: 1n << 14n, // Bypasses all checks
+  BAN_MEMBERS: 1n << 15n,
+  KICK_MEMBERS: 1n << 16n,
 
   // Reactions (F012)
-  ADD_REACTIONS:        1n << 17n,
+  ADD_REACTIONS: 1n << 17n,
 
   // Audit (F017)
-  VIEW_AUDIT_LOG:       1n << 18n,
+  VIEW_AUDIT_LOG: 1n << 18n,
 } as const;
 
 // Default @everyone role
@@ -786,13 +794,13 @@ const DEFAULT_PERMISSIONS =
 
 ## Indexes Summary
 
-| Table | Index | Purpose | Status |
-|-------|-------|---------|--------|
-| users | email, username, verification_token | Auth & verification lookup | ✅ |
-| servers | owner_id, deleted_at | User's servers, cleanup jobs | ✅ |
-| members | server_id | Server member list | ✅ |
-| invites | code, server_id | Invite lookup | ✅ |
-| categories | server_id | Category listing | 🚧 Not implemented |
-| channels | server_id, category_id | Channel listing | 🚧 Not implemented |
-| messages | channel_id+created_at | Message history | 🚧 Table not implemented |
-| messages | content (GIN) | Full-text search | 🚧 Table not implemented |
+| Table      | Index                               | Purpose                      | Status                   |
+| ---------- | ----------------------------------- | ---------------------------- | ------------------------ |
+| users      | email, username, verification_token | Auth & verification lookup   | ✅                       |
+| servers    | owner_id, deleted_at                | User's servers, cleanup jobs | ✅                       |
+| members    | server_id                           | Server member list           | ✅                       |
+| invites    | code, server_id                     | Invite lookup                | ✅                       |
+| categories | server_id                           | Category listing             | 🚧 Not implemented       |
+| channels   | server_id, category_id              | Channel listing              | 🚧 Not implemented       |
+| messages   | channel_id+created_at               | Message history              | 🚧 Table not implemented |
+| messages   | content (GIN)                       | Full-text search             | 🚧 Table not implemented |

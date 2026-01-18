@@ -1,21 +1,21 @@
 // DM Reaction business logic (F013)
 // Emoji reactions on DM messages
 
-import { db, users, dmMessages, dmMessageReactions } from '@commune/db';
-import { eq, and, sql, inArray } from 'drizzle-orm';
-import type { ReactionSummary } from '@commune/types';
-import { checkParticipant, getParticipantIds } from './dm-service';
+import { db, users, dmMessages, dmMessageReactions } from "@commune/db";
+import { eq, and, sql, inArray } from "drizzle-orm";
+import type { ReactionSummary } from "@commune/types";
+import { checkParticipant, getParticipantIds } from "./dm-service";
 import {
   publishDMReactionAdded,
   publishDMReactionRemoved,
-} from '../lib/dm-pubsub';
+} from "../lib/dm-pubsub";
 
 // Error types
 export type DMReactionErrorCode =
-  | 'NOT_PARTICIPANT'
-  | 'MESSAGE_NOT_FOUND'
-  | 'INVALID_EMOJI'
-  | 'INVALID_INPUT';
+  | "NOT_PARTICIPANT"
+  | "MESSAGE_NOT_FOUND"
+  | "INVALID_EMOJI"
+  | "INVALID_INPUT";
 
 export interface DMReactionError {
   code: DMReactionErrorCode;
@@ -40,19 +40,21 @@ function isValidEmoji(emoji: string): boolean {
 
 /**
  * Add a reaction to a DM message
- * Idempotent: if reaction already exists, returns success without error
+ * One reaction per user per message - if user already has a reaction, it's replaced
  */
 export async function addDMReaction(
   messageId: string,
   userId: string,
-  emoji: string
-): Promise<DMReactionResult<{ conversationId: string; participantIds: string[] }>> {
+  emoji: string,
+): Promise<
+  DMReactionResult<{ conversationId: string; participantIds: string[] }>
+> {
   try {
     // Validate emoji
     if (!isValidEmoji(emoji)) {
       return {
         ok: false,
-        error: { code: 'INVALID_EMOJI', message: 'Invalid emoji' },
+        error: { code: "INVALID_EMOJI", message: "Invalid emoji" },
       };
     }
 
@@ -64,16 +66,22 @@ export async function addDMReaction(
     if (!message) {
       return {
         ok: false,
-        error: { code: 'MESSAGE_NOT_FOUND', message: 'Message not found' },
+        error: { code: "MESSAGE_NOT_FOUND", message: "Message not found" },
       };
     }
 
     // Check if user is participant in the conversation
-    const participantCheck = await checkParticipant(userId, message.conversationId);
+    const participantCheck = await checkParticipant(
+      userId,
+      message.conversationId,
+    );
     if (!participantCheck.ok) {
       return {
         ok: false,
-        error: { code: 'NOT_PARTICIPANT', message: participantCheck.error.message },
+        error: {
+          code: "NOT_PARTICIPANT",
+          message: participantCheck.error.message,
+        },
       };
     }
 
@@ -85,11 +93,41 @@ export async function addDMReaction(
     if (!user) {
       return {
         ok: false,
-        error: { code: 'INVALID_INPUT', message: 'User not found' },
+        error: { code: "INVALID_INPUT", message: "User not found" },
       };
     }
 
-    // Try to insert reaction (ON CONFLICT DO NOTHING for idempotency)
+    // Check if user already has a reaction on this message
+    const existingReaction = await db.query.dmMessageReactions.findFirst({
+      where: and(
+        eq(dmMessageReactions.messageId, messageId),
+        eq(dmMessageReactions.userId, userId),
+      ),
+    });
+
+    // Get participant IDs for broadcasting
+    const participantIds = await getParticipantIds(message.conversationId);
+
+    if (existingReaction) {
+      // User already has a reaction
+      if (existingReaction.emoji === emoji) {
+        // Same emoji - return success (idempotent)
+        return {
+          ok: true,
+          value: { conversationId: message.conversationId, participantIds },
+        };
+      }
+
+      // Different emoji - publish removal event for old emoji
+      await publishDMReactionRemoved(
+        message.conversationId,
+        messageId,
+        existingReaction.emoji,
+        userId,
+      );
+    }
+
+    // Upsert reaction (replace if exists, insert if not)
     await db
       .insert(dmMessageReactions)
       .values({
@@ -97,10 +135,10 @@ export async function addDMReaction(
         userId,
         emoji,
       })
-      .onConflictDoNothing();
-
-    // Get participant IDs for broadcasting
-    const participantIds = await getParticipantIds(message.conversationId);
+      .onConflictDoUpdate({
+        target: [dmMessageReactions.messageId, dmMessageReactions.userId],
+        set: { emoji, createdAt: new Date() },
+      });
 
     // Publish reaction:added event
     await publishDMReactionAdded(
@@ -108,7 +146,7 @@ export async function addDMReaction(
       messageId,
       emoji,
       userId,
-      user.username
+      user.username,
     );
 
     return {
@@ -116,10 +154,10 @@ export async function addDMReaction(
       value: { conversationId: message.conversationId, participantIds },
     };
   } catch (error) {
-    console.error('Failed to add DM reaction:', error);
+    console.error("Failed to add DM reaction:", error);
     return {
       ok: false,
-      error: { code: 'INVALID_INPUT', message: 'Failed to add reaction' },
+      error: { code: "INVALID_INPUT", message: "Failed to add reaction" },
     };
   }
 }
@@ -130,14 +168,16 @@ export async function addDMReaction(
 export async function removeDMReaction(
   messageId: string,
   userId: string,
-  emoji: string
-): Promise<DMReactionResult<{ conversationId: string; participantIds: string[] }>> {
+  emoji: string,
+): Promise<
+  DMReactionResult<{ conversationId: string; participantIds: string[] }>
+> {
   try {
     // Validate emoji
     if (!isValidEmoji(emoji)) {
       return {
         ok: false,
-        error: { code: 'INVALID_EMOJI', message: 'Invalid emoji' },
+        error: { code: "INVALID_EMOJI", message: "Invalid emoji" },
       };
     }
 
@@ -149,16 +189,22 @@ export async function removeDMReaction(
     if (!message) {
       return {
         ok: false,
-        error: { code: 'MESSAGE_NOT_FOUND', message: 'Message not found' },
+        error: { code: "MESSAGE_NOT_FOUND", message: "Message not found" },
       };
     }
 
     // Check if user is participant in the conversation
-    const participantCheck = await checkParticipant(userId, message.conversationId);
+    const participantCheck = await checkParticipant(
+      userId,
+      message.conversationId,
+    );
     if (!participantCheck.ok) {
       return {
         ok: false,
-        error: { code: 'NOT_PARTICIPANT', message: participantCheck.error.message },
+        error: {
+          code: "NOT_PARTICIPANT",
+          message: participantCheck.error.message,
+        },
       };
     }
 
@@ -169,25 +215,30 @@ export async function removeDMReaction(
         and(
           eq(dmMessageReactions.messageId, messageId),
           eq(dmMessageReactions.userId, userId),
-          eq(dmMessageReactions.emoji, emoji)
-        )
+          eq(dmMessageReactions.emoji, emoji),
+        ),
       );
 
     // Get participant IDs for broadcasting
     const participantIds = await getParticipantIds(message.conversationId);
 
     // Publish reaction:removed event
-    await publishDMReactionRemoved(message.conversationId, messageId, emoji, userId);
+    await publishDMReactionRemoved(
+      message.conversationId,
+      messageId,
+      emoji,
+      userId,
+    );
 
     return {
       ok: true,
       value: { conversationId: message.conversationId, participantIds },
     };
   } catch (error) {
-    console.error('Failed to remove DM reaction:', error);
+    console.error("Failed to remove DM reaction:", error);
     return {
       ok: false,
-      error: { code: 'INVALID_INPUT', message: 'Failed to remove reaction' },
+      error: { code: "INVALID_INPUT", message: "Failed to remove reaction" },
     };
   }
 }
@@ -197,7 +248,7 @@ export async function removeDMReaction(
  */
 export async function getDMReactions(
   messageId: string,
-  userId: string
+  userId: string,
 ): Promise<DMReactionResult<ReactionSummary[]>> {
   try {
     // Get message to check permissions
@@ -208,16 +259,22 @@ export async function getDMReactions(
     if (!message) {
       return {
         ok: false,
-        error: { code: 'MESSAGE_NOT_FOUND', message: 'Message not found' },
+        error: { code: "MESSAGE_NOT_FOUND", message: "Message not found" },
       };
     }
 
     // Check if user is participant
-    const participantCheck = await checkParticipant(userId, message.conversationId);
+    const participantCheck = await checkParticipant(
+      userId,
+      message.conversationId,
+    );
     if (!participantCheck.ok) {
       return {
         ok: false,
-        error: { code: 'NOT_PARTICIPANT', message: participantCheck.error.message },
+        error: {
+          code: "NOT_PARTICIPANT",
+          message: participantCheck.error.message,
+        },
       };
     }
 
@@ -263,10 +320,10 @@ export async function getDMReactions(
 
     return { ok: true, value: summaries };
   } catch (error) {
-    console.error('Failed to get DM reactions:', error);
+    console.error("Failed to get DM reactions:", error);
     return {
       ok: false,
-      error: { code: 'INVALID_INPUT', message: 'Failed to get reactions' },
+      error: { code: "INVALID_INPUT", message: "Failed to get reactions" },
     };
   }
 }
@@ -277,7 +334,7 @@ export async function getDMReactions(
  */
 export async function getDMReactionsForMessages(
   messageIds: string[],
-  currentUserId: string
+  currentUserId: string,
 ): Promise<Map<string, ReactionSummary[]>> {
   const result = new Map<string, ReactionSummary[]>();
 
@@ -337,7 +394,7 @@ export async function getDMReactionsForMessages(
 
     return result;
   } catch (error) {
-    console.error('Failed to batch load DM reactions:', error);
+    console.error("Failed to batch load DM reactions:", error);
     return result;
   }
 }

@@ -1,22 +1,22 @@
 // Reaction business logic (F012)
 
-import { db, messages, messageReactions, users, channels } from '@commune/db';
-import type { MessageReactionRecord } from '@commune/db';
-import { eq, and, sql } from 'drizzle-orm';
-import type { ReactionSummary } from '@commune/types';
+import { db, messages, messageReactions, users, channels } from "@commune/db";
+import type { MessageReactionRecord } from "@commune/db";
+import { eq, and, sql } from "drizzle-orm";
+import type { ReactionSummary } from "@commune/types";
 import {
   checkMembership,
   checkAddReactionsPermission,
   checkManageMessagesPermission,
-} from '../lib/permissions';
+} from "../lib/permissions";
 
 // Error types
 export type ReactionErrorCode =
-  | 'NOT_MEMBER'
-  | 'PERMISSION_DENIED'
-  | 'MESSAGE_NOT_FOUND'
-  | 'REACTION_NOT_FOUND'
-  | 'INVALID_EMOJI';
+  | "NOT_MEMBER"
+  | "PERMISSION_DENIED"
+  | "MESSAGE_NOT_FOUND"
+  | "REACTION_NOT_FOUND"
+  | "INVALID_EMOJI";
 
 export interface ReactionError {
   code: ReactionErrorCode;
@@ -37,6 +37,13 @@ export interface ReactionWithUser {
   createdAt: Date;
 }
 
+// Result type for addReaction including replaced reaction info
+export interface AddReactionResult extends ReactionWithUser {
+  serverId: string;
+  channelId: string;
+  replacedEmoji?: string; // If user had a different reaction, this is the old emoji
+}
+
 /**
  * Validate emoji - basic validation for now
  * In the future, could use a proper emoji regex or whitelist
@@ -51,8 +58,10 @@ function isValidEmoji(emoji: string): boolean {
  * Get message with channel/server info
  */
 async function getMessageWithServer(
-  messageId: string
-): Promise<ReactionResult<{ messageId: string; channelId: string; serverId: string }>> {
+  messageId: string,
+): Promise<
+  ReactionResult<{ messageId: string; channelId: string; serverId: string }>
+> {
   const messageRecord = await db
     .select({
       message: messages,
@@ -67,7 +76,7 @@ async function getMessageWithServer(
   if (!record) {
     return {
       ok: false,
-      error: { code: 'MESSAGE_NOT_FOUND', message: 'Message not found' },
+      error: { code: "MESSAGE_NOT_FOUND", message: "Message not found" },
     };
   }
 
@@ -75,7 +84,10 @@ async function getMessageWithServer(
   if (record.message.deletedAt) {
     return {
       ok: false,
-      error: { code: 'MESSAGE_NOT_FOUND', message: 'Cannot react to a deleted message' },
+      error: {
+        code: "MESSAGE_NOT_FOUND",
+        message: "Cannot react to a deleted message",
+      },
     };
   }
 
@@ -94,7 +106,7 @@ async function getMessageWithServer(
  */
 async function checkAddReaction(
   userId: string,
-  serverId: string
+  serverId: string,
 ): Promise<ReactionResult<true>> {
   const result = await checkAddReactionsPermission(userId, serverId);
   if (!result.ok) {
@@ -111,7 +123,7 @@ async function checkAddReaction(
  */
 async function checkManageReactions(
   userId: string,
-  serverId: string
+  serverId: string,
 ): Promise<ReactionResult<true>> {
   const result = await checkManageMessagesPermission(userId, serverId);
   if (!result.ok) {
@@ -127,19 +139,20 @@ async function checkManageReactions(
 
 /**
  * Add a reaction to a message
- * Uses upsert to handle duplicate reactions gracefully (idempotent)
+ * One reaction per user per message - if user already has a reaction, it's replaced
+ * Returns info about the replaced reaction (if any) so caller can emit removal event
  */
 export async function addReaction(
   messageId: string,
   userId: string,
-  emoji: string
-): Promise<ReactionResult<ReactionWithUser & { serverId: string; channelId: string }>> {
+  emoji: string,
+): Promise<ReactionResult<AddReactionResult>> {
   try {
     // Validate emoji
     if (!isValidEmoji(emoji)) {
       return {
         ok: false,
-        error: { code: 'INVALID_EMOJI', message: 'Invalid emoji' },
+        error: { code: "INVALID_EMOJI", message: "Invalid emoji" },
       };
     }
 
@@ -161,11 +174,43 @@ export async function addReaction(
     if (!user) {
       return {
         ok: false,
-        error: { code: 'NOT_MEMBER', message: 'User not found' },
+        error: { code: "NOT_MEMBER", message: "User not found" },
       };
     }
 
-    // Upsert reaction (ON CONFLICT DO NOTHING makes this idempotent)
+    // Check if user already has a reaction on this message
+    const existingReaction = await db.query.messageReactions.findFirst({
+      where: and(
+        eq(messageReactions.messageId, messageId),
+        eq(messageReactions.userId, userId),
+      ),
+    });
+
+    let replacedEmoji: string | undefined;
+
+    if (existingReaction) {
+      // User already has a reaction
+      if (existingReaction.emoji === emoji) {
+        // Same emoji - return existing (idempotent)
+        return {
+          ok: true,
+          value: {
+            id: existingReaction.id,
+            messageId: existingReaction.messageId,
+            emoji: existingReaction.emoji,
+            userId: existingReaction.userId,
+            username: user.username,
+            createdAt: existingReaction.createdAt,
+            serverId,
+            channelId,
+          },
+        };
+      }
+      // Different emoji - we'll replace it
+      replacedEmoji = existingReaction.emoji;
+    }
+
+    // Upsert reaction (replace if exists, insert if not)
     const [reaction] = await db
       .insert(messageReactions)
       .values({
@@ -173,50 +218,38 @@ export async function addReaction(
         userId,
         emoji,
       })
-      .onConflictDoNothing({
-        target: [messageReactions.messageId, messageReactions.userId, messageReactions.emoji],
+      .onConflictDoUpdate({
+        target: [messageReactions.messageId, messageReactions.userId],
+        set: { emoji, createdAt: new Date() },
       })
       .returning();
 
-    // If no reaction returned (already exists), fetch it
-    let finalReaction: MessageReactionRecord;
     if (!reaction) {
-      const existing = await db.query.messageReactions.findFirst({
-        where: and(
-          eq(messageReactions.messageId, messageId),
-          eq(messageReactions.userId, userId),
-          eq(messageReactions.emoji, emoji)
-        ),
-      });
-      if (!existing) {
-        return {
-          ok: false,
-          error: { code: 'MESSAGE_NOT_FOUND', message: 'Failed to add reaction' },
-        };
-      }
-      finalReaction = existing;
-    } else {
-      finalReaction = reaction;
+      return {
+        ok: false,
+        error: { code: "MESSAGE_NOT_FOUND", message: "Failed to add reaction" },
+      };
     }
 
     return {
       ok: true,
       value: {
-        id: finalReaction.id,
-        messageId: finalReaction.messageId,
-        emoji: finalReaction.emoji,
-        userId: finalReaction.userId,
+        id: reaction.id,
+        messageId: reaction.messageId,
+        emoji: reaction.emoji,
+        userId: reaction.userId,
         username: user.username,
-        createdAt: finalReaction.createdAt,
+        createdAt: reaction.createdAt,
         serverId,
         channelId,
+        replacedEmoji,
       },
     };
   } catch (error) {
-    console.error('Failed to add reaction:', error);
+    console.error("Failed to add reaction:", error);
     return {
       ok: false,
-      error: { code: 'INVALID_EMOJI', message: 'Failed to add reaction' },
+      error: { code: "INVALID_EMOJI", message: "Failed to add reaction" },
     };
   }
 }
@@ -230,8 +263,16 @@ export async function removeReaction(
   messageId: string,
   userId: string,
   emoji: string,
-  targetUserId?: string
-): Promise<ReactionResult<{ messageId: string; channelId: string; serverId: string; emoji: string; userId: string }>> {
+  targetUserId?: string,
+): Promise<
+  ReactionResult<{
+    messageId: string;
+    channelId: string;
+    serverId: string;
+    emoji: string;
+    userId: string;
+  }>
+> {
   try {
     // Get message info
     const messageResult = await getMessageWithServer(messageId);
@@ -250,8 +291,9 @@ export async function removeReaction(
         return {
           ok: false,
           error: {
-            code: 'PERMISSION_DENIED',
-            message: 'You can only remove your own reactions or need MANAGE_MESSAGES permission',
+            code: "PERMISSION_DENIED",
+            message:
+              "You can only remove your own reactions or need MANAGE_MESSAGES permission",
           },
         };
       }
@@ -261,7 +303,10 @@ export async function removeReaction(
       if (!memberCheck.ok) {
         return {
           ok: false,
-          error: { code: memberCheck.error.code, message: memberCheck.error.message },
+          error: {
+            code: memberCheck.error.code,
+            message: memberCheck.error.message,
+          },
         };
       }
     }
@@ -273,15 +318,15 @@ export async function removeReaction(
         and(
           eq(messageReactions.messageId, messageId),
           eq(messageReactions.userId, reactionOwnerId),
-          eq(messageReactions.emoji, emoji)
-        )
+          eq(messageReactions.emoji, emoji),
+        ),
       )
       .returning();
 
     if (!deleted) {
       return {
         ok: false,
-        error: { code: 'REACTION_NOT_FOUND', message: 'Reaction not found' },
+        error: { code: "REACTION_NOT_FOUND", message: "Reaction not found" },
       };
     }
 
@@ -296,10 +341,13 @@ export async function removeReaction(
       },
     };
   } catch (error) {
-    console.error('Failed to remove reaction:', error);
+    console.error("Failed to remove reaction:", error);
     return {
       ok: false,
-      error: { code: 'REACTION_NOT_FOUND', message: 'Failed to remove reaction' },
+      error: {
+        code: "REACTION_NOT_FOUND",
+        message: "Failed to remove reaction",
+      },
     };
   }
 }
@@ -309,7 +357,7 @@ export async function removeReaction(
  */
 export async function getMessageReactions(
   messageId: string,
-  currentUserId: string
+  currentUserId: string,
 ): Promise<ReactionResult<ReactionSummary[]>> {
   try {
     // Get message info to verify access
@@ -323,7 +371,10 @@ export async function getMessageReactions(
     if (!memberCheck.ok) {
       return {
         ok: false,
-        error: { code: memberCheck.error.code, message: memberCheck.error.message },
+        error: {
+          code: memberCheck.error.code,
+          message: memberCheck.error.message,
+        },
       };
     }
 
@@ -339,7 +390,10 @@ export async function getMessageReactions(
     // Aggregate by emoji
     const emojiMap = new Map<string, { count: number; userIds: string[] }>();
     for (const reaction of reactions) {
-      const existing = emojiMap.get(reaction.emoji) || { count: 0, userIds: [] };
+      const existing = emojiMap.get(reaction.emoji) || {
+        count: 0,
+        userIds: [],
+      };
       existing.count++;
       existing.userIds.push(reaction.userId);
       emojiMap.set(reaction.emoji, existing);
@@ -358,10 +412,10 @@ export async function getMessageReactions(
 
     return { ok: true, value: summaries };
   } catch (error) {
-    console.error('Failed to get message reactions:', error);
+    console.error("Failed to get message reactions:", error);
     return {
       ok: false,
-      error: { code: 'MESSAGE_NOT_FOUND', message: 'Failed to get reactions' },
+      error: { code: "MESSAGE_NOT_FOUND", message: "Failed to get reactions" },
     };
   }
 }
@@ -371,7 +425,7 @@ export async function getMessageReactions(
  */
 export async function getReactionsForMessages(
   messageIds: string[],
-  currentUserId: string
+  currentUserId: string,
 ): Promise<Map<string, ReactionSummary[]>> {
   const result = new Map<string, ReactionSummary[]>();
 
@@ -388,13 +442,18 @@ export async function getReactionsForMessages(
         userId: messageReactions.userId,
       })
       .from(messageReactions)
-      .where(sql`${messageReactions.messageId} IN (${sql.join(
-        messageIds.map((id) => sql`${id}`),
-        sql`, `
-      )})`);
+      .where(
+        sql`${messageReactions.messageId} IN (${sql.join(
+          messageIds.map((id) => sql`${id}`),
+          sql`, `,
+        )})`,
+      );
 
     // Group by messageId, then aggregate by emoji
-    const messageMap = new Map<string, Map<string, { count: number; userIds: string[] }>>();
+    const messageMap = new Map<
+      string,
+      Map<string, { count: number; userIds: string[] }>
+    >();
 
     for (const reaction of reactions) {
       if (!messageMap.has(reaction.messageId)) {
@@ -402,7 +461,10 @@ export async function getReactionsForMessages(
       }
 
       const emojiMap = messageMap.get(reaction.messageId)!;
-      const existing = emojiMap.get(reaction.emoji) || { count: 0, userIds: [] };
+      const existing = emojiMap.get(reaction.emoji) || {
+        count: 0,
+        userIds: [],
+      };
       existing.count++;
       existing.userIds.push(reaction.userId);
       emojiMap.set(reaction.emoji, existing);
@@ -424,7 +486,7 @@ export async function getReactionsForMessages(
 
     return result;
   } catch (error) {
-    console.error('Failed to batch load reactions:', error);
+    console.error("Failed to batch load reactions:", error);
     return result;
   }
 }

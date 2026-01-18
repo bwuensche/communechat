@@ -12,6 +12,37 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-18: One Reaction Per User Per Message
+
+**What changed**: Reactions now follow a "one reaction per user per message" model instead of "one per emoji per user per message". When a user clicks a different emoji, their existing reaction is replaced.
+
+**Behavior change**:
+
+- Before: User could react with both 👍 AND ❤️ on the same message
+- After: User can only have ONE reaction per message. Clicking ❤️ when you have 👍 replaces it.
+
+**Database migration**: `0014_one_reaction_per_user.sql`
+
+- Changes unique constraint from `(message_id, user_id, emoji)` to `(message_id, user_id)`
+- Cleans up existing duplicate reactions (keeps most recent)
+
+**Files changed**:
+
+- `packages/db/src/schema.ts` - Updated unique constraint
+- `services/chat/src/services/reaction-service.ts` - Upsert logic with `replacedEmoji` return value
+- `services/chat/src/services/dm-reaction-service.ts` - Same for DMs
+- `services/chat/src/routes/reaction-routes.ts` - Emits removal event when replacing
+- `apps/web/src/stores/messages.ts` - Optimistic update handles replacement
+- `apps/web/src/stores/dms.ts` - Same for DM messages
+
+**New tests**:
+
+- Unit tests for replacement behavior in `reaction-service.test.ts`
+- Integration test `apps/gateway/src/__integration__/reactions.test.ts`
+- New factory `packages/test-utils/src/factories/reaction-factory.ts`
+
+---
+
 ### 2026-01-18: Integration Test Infrastructure
 
 **What changed**: Added integration test infrastructure for end-to-end testing of API workflows like login/logout/relogin with CSRF validation.

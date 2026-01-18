@@ -599,10 +599,11 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
   },
 
   // Reaction actions (F012)
+  // One reaction per user per message - adding a new reaction replaces any existing one
   addReaction: (messageId: string, channelId: string, emoji: string) => {
     const user = getCurrentUser() || ({} as User);
 
-    // Optimistic update - add reaction immediately
+    // Optimistic update - add reaction immediately (replacing any existing)
     set((state) => {
       const messages = new Map(state.messages);
       const channelMessages = [...(messages.get(channelId) || [])];
@@ -613,21 +614,47 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
 
       const reactions = [...(message.reactions || [])];
 
-      // Find existing reaction for this emoji
-      const reactionIdx = reactions.findIndex((r) => r.emoji === emoji);
-      const existingReaction = reactions[reactionIdx];
-      if (existingReaction) {
-        // Add user to existing reaction if not already there
-        if (!existingReaction.hasReacted) {
-          reactions[reactionIdx] = {
-            ...existingReaction,
-            count: existingReaction.count + 1,
-            userIds: [...existingReaction.userIds, user.id],
-            hasReacted: true,
+      // First, check if user already has a reaction on this message (any emoji)
+      const userExistingReactionIdx = reactions.findIndex((r) =>
+        r.userIds.includes(user.id),
+      );
+
+      if (userExistingReactionIdx !== -1) {
+        const userExistingReaction = reactions[userExistingReactionIdx];
+        if (userExistingReaction.emoji === emoji) {
+          // User clicking same emoji they already reacted with - no change (idempotent)
+          return state;
+        }
+
+        // User has a different emoji - remove them from it
+        if (userExistingReaction.count === 1) {
+          // Remove the reaction entirely
+          reactions.splice(userExistingReactionIdx, 1);
+        } else {
+          // Decrement count and remove user
+          reactions[userExistingReactionIdx] = {
+            ...userExistingReaction,
+            count: userExistingReaction.count - 1,
+            userIds: userExistingReaction.userIds.filter(
+              (id) => id !== user.id,
+            ),
+            hasReacted: false,
           };
         }
+      }
+
+      // Now add user to the new emoji
+      const newEmojiIdx = reactions.findIndex((r) => r.emoji === emoji);
+      if (newEmojiIdx !== -1) {
+        // Add user to existing reaction for this emoji
+        reactions[newEmojiIdx] = {
+          ...reactions[newEmojiIdx],
+          count: reactions[newEmojiIdx].count + 1,
+          userIds: [...reactions[newEmojiIdx].userIds, user.id],
+          hasReacted: true,
+        };
       } else {
-        // Create new reaction
+        // Create new reaction for this emoji
         reactions.push({
           emoji,
           count: 1,
