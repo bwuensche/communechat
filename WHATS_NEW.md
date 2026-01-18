@@ -12,6 +12,50 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-18: Spectacular Fireworks Visual Effect Enhancement
+
+**What changed**: The fireworks effect has been completely redesigned for maximum visual impact using psychology-driven design principles. The effect transforms from simple orange circles and stripes to a mind-blowing celebration.
+
+**Key Improvements**:
+
+1. **Rocket Redesign**: From simple orange circle to glowing flame shape with white-hot core and golden spark shower
+2. **Particle Density**: Explosions now have 100-250 particles (vs 30-60 previously) for perceived scale
+3. **Six Explosion Types** (randomly selected):
+   - Chrysanthemum: Classic spherical burst
+   - Willow: Gold particles that droop gracefully
+   - Ring: Perfect expanding circle
+   - Palm: Upward burst that arcs and falls
+   - Crossette: Particles that split into secondary bursts
+   - Kamuro: Gold shower falling slowly
+4. **Visual Effects**: Particle trails, multi-layer bloom, additive blending for authentic glow
+5. **Grand Finale**: Timing curve that builds to rapid-fire bursts in final 1.5 seconds
+6. **Duration**: Extended to 5 seconds (from 4s)
+
+**Technical Approach**:
+
+- Additive blending (`globalCompositeOperation: 'lighter'`) for real light accumulation
+- 3-layer glow per particle (outer soft, medium, bright core)
+- 18-position trail history with fading alpha
+- Type-specific physics (heavy gravity for willow/palm, minimal for rings)
+- Wobble effect on rockets builds anticipation before explosion
+- Dynamic spawn rate creates build-up and finale feeling
+
+**Psychology Applied**:
+
+- Anticipation/Payoff: Rocket ascent builds tension, explosion delivers massive release
+- Perceived Scale: More particles + additive blending + trails = feels massive
+- Variety: 6 explosion types prevent habituation
+- Grand Finale: Rapid-fire ending creates "fireworks show" feeling
+
+**Files Modified**:
+
+- [apps/web/src/components/VisualEffectsOverlay/effects/fireworks.ts](apps/web/src/components/VisualEffectsOverlay/effects/fireworks.ts)
+- [docs/features/f028-visual-effects.md](docs/features/f028-visual-effects.md) - Added implementation notes
+
+**Impact**: Fireworks effect is now a professional-quality celebration animation that fills the screen with motion and light, perfect for conveying joy and excitement.
+
+---
+
 ### 2026-01-18: CSRF Token Session Restoration Fix
 
 **What changed**: Fixed 403 CSRF validation errors when users create servers or perform state-changing actions after session restoration.
