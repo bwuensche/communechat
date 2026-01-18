@@ -37,10 +37,18 @@ export function VoiceChannel({
 
   return (
     <div className={styles.container}>
-      <button
+      <div
+        role="button"
+        tabIndex={0}
         className={`${styles.channel} ${isActive ? styles.active : ''} ${isConnected ? styles.connected : ''}`}
         onClick={onSelect}
         onDoubleClick={handleJoin}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onSelect();
+          }
+        }}
         onContextMenu={(e) => {
           if (canManage && onEdit) {
             e.preventDefault();
@@ -83,7 +91,7 @@ export function VoiceChannel({
 ⚙
           </button>
         )}
-      </button>
+      </div>
 
       {/* Participant list */}
       {participants.length > 0 && (
