@@ -183,6 +183,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
       const res = await fetch(`${API_BASE}/users/${userId}/force-reset`, {
         method: 'POST',
         headers: getAuthHeaders(),
+        body: JSON.stringify({}),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       // Refresh user list

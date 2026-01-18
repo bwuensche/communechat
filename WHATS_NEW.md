@@ -12,6 +12,33 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-18: User Password Change Feature & Admin Force Reset Bug Fix
+
+**What changed**: Added ability for users to change their own password in User Settings, and fixed a bug in the admin "Force Reset Password" feature.
+
+**Bug Fix**: Admin force password reset was returning 500 error with "Malformed JSON in request body". The frontend was sending a POST request with no body, but the backend expected valid JSON. Fixed by adding `body: JSON.stringify({})` to the fetch call.
+
+**New Feature - User Password Change**:
+- New "Account" tab in User Settings modal (appears first)
+- Password change form with current/new/confirm password fields
+- Client-side validation (min 8 chars, passwords match)
+- Uses existing SHA-256 client-side hashing before transmission
+- New API endpoint: `POST /api/v1/users/me/password`
+- Rate limited to 5 attempts per hour
+
+**Files Modified**:
+- `apps/gateway/src/services/auth-service.ts` - Added `changePassword()` function
+- `apps/gateway/src/routes/user-routes.ts` - Added password change endpoint
+- `apps/gateway/src/lib/redis.ts` - Added passwordChange rate limit config
+- `apps/web/src/stores/auth.ts` - Added `changePassword` action and state
+- `apps/web/src/stores/admin.ts` - Bug fix: added JSON body to force reset
+- `apps/web/src/components/UserSettings/AccountTab.tsx` - New component
+- `apps/web/src/components/UserSettings/UserSettings.tsx` - Added Account tab
+
+**Security**: Maintains double-hash architecture (client SHA-256 + server Argon2id). Clears `passwordResetRequired` flag after successful change.
+
+---
+
 ### 2026-01-18: Fix Basic Auth Popup Issue with X-Auth-Token Header
 
 **What changed**: JWT authentication now uses `X-Auth-Token` custom header instead of `Authorization: Bearer` to work with Traefik's basic-auth middleware.

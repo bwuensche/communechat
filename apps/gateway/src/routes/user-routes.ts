@@ -1,11 +1,14 @@
 // User API routes (F013 - for DM discovery)
 
 import { Hono } from 'hono';
+import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
 import { userSearchQuerySchema } from '@commune/utils';
 import { db, users } from '@commune/db';
 import { like, and, ne } from 'drizzle-orm';
 import { authMiddleware } from '../middleware/auth-middleware';
+import { changePassword } from '../services/auth-service';
+import { checkRateLimitGeneric, RATE_LIMITS } from '../lib/redis';
 
 const userRoutes = new Hono();
 
@@ -56,6 +59,49 @@ userRoutes.get(
         500
       );
     }
+  }
+);
+
+// Password change schema - expects SHA-256 hex hashes (64 characters)
+const changePasswordSchema = z.object({
+  currentPassword: z.string().length(64, 'Invalid password hash format'),
+  newPassword: z.string().length(64, 'Invalid password hash format'),
+});
+
+// POST /api/v1/users/me/password - Change own password
+userRoutes.post(
+  '/me/password',
+  zValidator('json', changePasswordSchema),
+  async (c) => {
+    const userId = c.get('userId');
+    const { currentPassword, newPassword } = c.req.valid('json');
+
+    // Rate limit password changes
+    const rateLimit = await checkRateLimitGeneric(
+      userId,
+      'passwordChange',
+      RATE_LIMITS.passwordChange
+    );
+    if (!rateLimit.allowed) {
+      return c.json(
+        {
+          code: 'RATE_LIMITED',
+          message: `Too many password change attempts. Please try again in ${Math.ceil(rateLimit.resetIn / 60)} minutes.`,
+        },
+        429
+      );
+    }
+
+    const result = await changePassword(userId, currentPassword, newPassword);
+
+    if (!result.ok) {
+      return c.json(
+        { code: result.error.code, message: result.error.message },
+        400
+      );
+    }
+
+    return c.json({ success: true });
   }
 );
 

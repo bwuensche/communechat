@@ -1,6 +1,7 @@
 // User settings modal (F018, F019)
 
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { AccountTab } from './AccountTab';
 import { DevicesTab } from './DevicesTab';
 import { VoiceVideoTab } from './VoiceVideoTab';
 import { AudioTab } from './AudioTab';
@@ -9,9 +10,10 @@ import { NotificationsTab } from './NotificationsTab';
 import { PrivacyTab } from './PrivacyTab';
 import styles from './UserSettings.module.css';
 
-type TabId = 'devices' | 'voice' | 'audio' | 'appearance' | 'notifications' | 'privacy';
+type TabId = 'account' | 'devices' | 'voice' | 'audio' | 'appearance' | 'notifications' | 'privacy';
 
 const TABS: { id: TabId; label: string }[] = [
+  { id: 'account', label: 'Account' },
   { id: 'devices', label: 'Devices' },
   { id: 'voice', label: 'Voice & Video' },
   { id: 'audio', label: 'Audio' },
@@ -26,7 +28,7 @@ interface UserSettingsProps {
 }
 
 export function UserSettings({ isOpen, onClose }: UserSettingsProps) {
-  const [activeTab, setActiveTab] = useState<TabId>('devices');
+  const [activeTab, setActiveTab] = useState<TabId>('account');
   const modalRef = useRef<HTMLDivElement>(null);
   const previousActiveElement = useRef<HTMLElement | null>(null);
 
@@ -192,6 +194,7 @@ export function UserSettings({ isOpen, onClose }: UserSettingsProps) {
           id={`tabpanel-${activeTab}`}
           aria-labelledby={`tab-${activeTab}`}
         >
+          {activeTab === 'account' && <AccountTab />}
           {activeTab === 'devices' && <DevicesTab />}
           {activeTab === 'voice' && <VoiceVideoTab />}
           {activeTab === 'audio' && <AudioTab />}

@@ -65,6 +65,8 @@ export const RATE_LIMITS = {
   streamChat: { maxAttempts: 30, windowSeconds: 60 }, // 30 chat messages per minute
   // Audit log operations (F017)
   auditLogs: { maxAttempts: 30, windowSeconds: 60 }, // 30 requests per minute
+  // Password change operations
+  passwordChange: { maxAttempts: 5, windowSeconds: 60 * 60 }, // 5 attempts per hour
 } as const;
 
 // Generic rate limiting function

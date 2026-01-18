@@ -113,6 +113,11 @@ DELETE /dm/conversations/:id/participants/:uid  → { ok: true }
 GET    /users/search                            → { users: UserSearchResult[] }
        // Query: q (min 3 chars), limit? (default 10)
 
+// User Account
+POST   /users/me/password                       → { success: boolean }
+       // Body: { currentPassword: string (SHA-256 hash), newPassword: string (SHA-256 hash) }
+       // Rate limiting: 5 attempts per hour
+
 // Global Admin System (F020) - Protected by globalAdminMiddleware
 // Rate limiting: User list (20/min), User actions (10/min), Grant/Revoke (5/5min), Stats (30/min)
 GET    /admin/users                             → { users: UserWithActivity[], total: number, hasMore: boolean }

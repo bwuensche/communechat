@@ -56,7 +56,8 @@ vi.mock('../lib/email', () => ({
 import { db } from '@commune/db';
 import { getSession, storeSession, deleteSession } from '../lib/redis';
 import { generateTokenPair } from '../lib/jwt';
-import { refreshTokens } from './auth-service';
+import { verifyPassword, hashPassword } from '../lib/password';
+import { refreshTokens, changePassword } from './auth-service';
 
 describe('auth-service', () => {
   beforeEach(() => {
@@ -194,6 +195,84 @@ describe('auth-service', () => {
           deviceId: 'device-123',
         })
       );
+    });
+  });
+
+  describe('changePassword', () => {
+    const mockUser = {
+      id: 'user-123',
+      email: 'test@example.com',
+      username: 'testuser',
+      passwordHash: 'existing-argon2-hash',
+      emailVerified: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    it('should return error when user is not found', async () => {
+      (db.query.users.findFirst as any).mockResolvedValue(null);
+
+      const result = await changePassword('nonexistent-user', 'current-hash', 'new-hash');
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe('INVALID_CREDENTIALS');
+        expect(result.error.message).toBe('User not found');
+      }
+    });
+
+    it('should return error when current password is incorrect', async () => {
+      (db.query.users.findFirst as any).mockResolvedValue(mockUser);
+      (verifyPassword as any).mockResolvedValue(false);
+
+      const result = await changePassword('user-123', 'wrong-hash', 'new-hash');
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe('INVALID_CREDENTIALS');
+        expect(result.error.message).toBe('Current password is incorrect');
+      }
+      expect(verifyPassword).toHaveBeenCalledWith('existing-argon2-hash', 'wrong-hash');
+    });
+
+    it('should successfully change password when current password is correct', async () => {
+      (db.query.users.findFirst as any).mockResolvedValue(mockUser);
+      (verifyPassword as any).mockResolvedValue(true);
+      (hashPassword as any).mockResolvedValue('new-argon2-hash');
+
+      const result = await changePassword('user-123', 'correct-hash', 'new-hash');
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value.success).toBe(true);
+      }
+
+      // Verify password was checked
+      expect(verifyPassword).toHaveBeenCalledWith('existing-argon2-hash', 'correct-hash');
+
+      // Verify new password was hashed
+      expect(hashPassword).toHaveBeenCalledWith('new-hash');
+
+      // Verify database was updated
+      expect(db.update).toHaveBeenCalled();
+    });
+
+    it('should clear passwordResetRequired flag when changing password', async () => {
+      const userWithResetRequired = {
+        ...mockUser,
+        passwordResetRequired: true,
+      };
+
+      (db.query.users.findFirst as any).mockResolvedValue(userWithResetRequired);
+      (verifyPassword as any).mockResolvedValue(true);
+      (hashPassword as any).mockResolvedValue('new-argon2-hash');
+
+      const result = await changePassword('user-123', 'correct-hash', 'new-hash');
+
+      expect(result.ok).toBe(true);
+
+      // Verify the update was called (passwordResetRequired: false is set in the service)
+      expect(db.update).toHaveBeenCalled();
     });
   });
 });

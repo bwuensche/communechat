@@ -378,3 +378,46 @@ export async function getUserById(userId: string): Promise<User | null> {
 
   return user ? userToPublic(user) : null;
 }
+
+// Change user password
+export async function changePassword(
+  userId: string,
+  currentPasswordHash: string,
+  newPasswordHash: string
+): Promise<AuthResult<{ success: boolean }>> {
+  // Find user
+  const user = await db.query.users.findFirst({
+    where: eq(users.id, userId),
+  });
+
+  if (!user) {
+    return {
+      ok: false,
+      error: { code: 'INVALID_CREDENTIALS', message: 'User not found' },
+    };
+  }
+
+  // Verify current password (client sends SHA-256 hash, we verify against Argon2id)
+  const validPassword = await verifyPassword(user.passwordHash, currentPasswordHash);
+  if (!validPassword) {
+    return {
+      ok: false,
+      error: { code: 'INVALID_CREDENTIALS', message: 'Current password is incorrect' },
+    };
+  }
+
+  // Hash new password (server-side Argon2id)
+  const newPasswordHashArgon = await hashPassword(newPasswordHash);
+
+  // Update password in database
+  await db
+    .update(users)
+    .set({
+      passwordHash: newPasswordHashArgon,
+      passwordResetRequired: false, // Clear any forced reset flag
+      updatedAt: new Date(),
+    })
+    .where(eq(users.id, userId));
+
+  return { ok: true, value: { success: true } };
+}

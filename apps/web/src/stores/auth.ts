@@ -18,6 +18,10 @@ interface AuthState {
   loading: boolean;
   error: string | null;
 
+  // Password change state
+  passwordChangeLoading: boolean;
+  passwordChangeError: string | null;
+
   // Redirect state
   intendedRoute: string | null;
 
@@ -27,9 +31,11 @@ interface AuthState {
   logout: () => Promise<void>;
   refresh: (retryCount?: number) => Promise<void>;
   init: () => Promise<void>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
   saveIntendedRoute: (route: string) => void;
   clearIntendedRoute: () => void;
   clearError: () => void;
+  clearPasswordChangeError: () => void;
   reset: () => void;
 }
 
@@ -71,6 +77,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   tokenExpiresAt: null,
   loading: false,
   error: null,
+  passwordChangeLoading: false,
+  passwordChangeError: null,
   intendedRoute: null,
 
   // Login action
@@ -366,6 +374,52 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ error: null });
   },
 
+  // Change password
+  changePassword: async (currentPassword: string, newPassword: string) => {
+    set({ passwordChangeLoading: true, passwordChangeError: null });
+
+    try {
+      // Hash both passwords client-side (SHA-256)
+      const currentPasswordHash = await hashPassword(currentPassword);
+      const newPasswordHash = await hashPassword(newPassword);
+
+      const { accessToken } = get();
+      const response = await fetch(`${API_BASE}/users/me/password`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(accessToken && { 'X-Auth-Token': accessToken }),
+        },
+        body: JSON.stringify({
+          currentPassword: currentPasswordHash,
+          newPassword: newPasswordHash,
+        }),
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        if (error.code === 'INVALID_CREDENTIALS') {
+          throw new Error('Current password is incorrect');
+        }
+        if (error.code === 'RATE_LIMITED') {
+          throw new Error(error.message || 'Too many attempts. Please try again later.');
+        }
+        throw new Error(error.message || 'Failed to change password');
+      }
+
+      set({ passwordChangeLoading: false });
+    } catch (error) {
+      const errorMessage = (error as Error).message;
+      set({ passwordChangeError: errorMessage, passwordChangeLoading: false });
+      throw error;
+    }
+  },
+
+  // Clear password change error
+  clearPasswordChangeError: () => {
+    set({ passwordChangeError: null });
+  },
+
   // Reset state
   reset: () => {
     stopTokenRefresh();
@@ -377,6 +431,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       isAuthenticated: false,
       loading: false,
       error: null,
+      passwordChangeLoading: false,
+      passwordChangeError: null,
       intendedRoute: null,
     });
   },
