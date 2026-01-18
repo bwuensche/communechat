@@ -12,6 +12,41 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-18: CSRF Token Session Restoration Fix
+
+**What changed**: Fixed 403 CSRF validation errors when users create servers or perform state-changing actions after session restoration.
+
+**The Problem**: Users who returned to the app after 24+ hours (but within 7 days) would have their session successfully restored but would get "CSRF_VALIDATION_FAILED" errors when trying to create servers, channels, or perform any state-changing actions.
+
+**Root Cause**: Token lifetime mismatch during session restoration:
+
+- Access token: 15 minutes
+- Refresh token: 7 days
+- CSRF token: 24 hours
+
+When users returned after the CSRF token expired (24h+), the `/users/@me` endpoint would restore the session but would NOT issue a fresh CSRF token. The frontend's `getCsrfToken()` would return `null`, causing all state-changing requests to silently omit the required `X-CSRF-Token` header.
+
+**The Fix**:
+
+1. **Backend**: `GET /users/@me` now issues fresh CSRF token when cookie is missing
+2. **Backend**: CSRF middleware returns specific error codes (`CSRF_COOKIE_MISSING`, `CSRF_HEADER_MISSING`, `CSRF_TOKEN_MISMATCH`)
+3. **Frontend**: Added warning when CSRF token unavailable
+4. **Frontend**: Added CSRF recovery utilities (`refreshCsrfToken()`, `ensureCsrfToken()`)
+5. **Frontend**: Auth store verifies CSRF availability after session restore
+
+**Files Modified**:
+
+- [apps/gateway/src/routes/user-routes.ts](apps/gateway/src/routes/user-routes.ts) - Issue CSRF on session validation
+- [apps/gateway/src/middleware/csrf-middleware.ts](apps/gateway/src/middleware/csrf-middleware.ts) - Better error messages
+- [apps/web/src/lib/api.ts](apps/web/src/lib/api.ts) - CSRF utilities and warnings
+- [apps/web/src/stores/auth.ts](apps/web/src/stores/auth.ts) - Verify CSRF after init
+
+**Impact**: Users can now perform state-changing actions immediately after session restoration without needing to log out and log back in.
+
+**Related**: See LEARNINGS.md L014 for details on CSRF token lifetime management.
+
+---
+
 ### 2026-01-18: Security Prevention Infrastructure
 
 **What changed**: Implemented automated security tooling to prevent vulnerabilities before they're committed.

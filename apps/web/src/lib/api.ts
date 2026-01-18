@@ -32,6 +32,45 @@ export function getCsrfToken(): string | null {
 }
 
 /**
+ * Check if CSRF token is available
+ */
+export function hasCsrfToken(): boolean {
+  return getCsrfToken() !== null;
+}
+
+/**
+ * Attempt to refresh CSRF token by calling the @me endpoint
+ * The server will issue a fresh CSRF cookie if one is missing
+ */
+export async function refreshCsrfToken(): Promise<boolean> {
+  try {
+    const response = await fetch(`${API_BASE}/users/@me`, {
+      credentials: "include",
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Ensure CSRF token is available, attempting to refresh if not
+ * Returns the token or null if refresh failed
+ */
+export async function ensureCsrfToken(): Promise<string | null> {
+  let token = getCsrfToken();
+  if (token) return token;
+
+  // Try to refresh by calling @me endpoint (server will issue fresh CSRF)
+  const refreshed = await refreshCsrfToken();
+  if (refreshed) {
+    token = getCsrfToken();
+  }
+
+  return token;
+}
+
+/**
  * Get headers with CSRF token for state-changing requests
  */
 function getHeadersWithCsrf(existingHeaders?: HeadersInit): HeadersInit {
@@ -56,6 +95,11 @@ function getHeadersWithCsrf(existingHeaders?: HeadersInit): HeadersInit {
   // Add CSRF token if available
   if (csrfToken) {
     headers[CSRF_HEADER_NAME] = csrfToken;
+  } else {
+    console.warn(
+      "[API] CSRF token unavailable - state-changing request may fail. " +
+        "Try refreshing the page or logging in again.",
+    );
   }
 
   return headers;

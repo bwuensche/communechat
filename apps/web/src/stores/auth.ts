@@ -339,6 +339,15 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         initializing: false,
       });
 
+      // Verify CSRF token is available after session restore
+      // The /users/@me endpoint should have issued one if missing
+      const csrfAvailable = getCsrfToken();
+      if (!csrfAvailable) {
+        console.warn(
+          "CSRF token missing after session restore - state-changing requests may fail",
+        );
+      }
+
       // Start token refresh interval
       startTokenRefresh(get().refresh);
     } catch (error) {

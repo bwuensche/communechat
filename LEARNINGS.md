@@ -27,10 +27,62 @@ Solutions to problems encountered during development. **Read this before debuggi
 | "Maximum update depth exceeded" with useKeyboardShortcuts | Wrap shortcuts array in `useMemo()`                           | L010 |
 | API returns flat structure, frontend expects nested       | Backend response must match TypeScript interface exactly      | L011 |
 | Basic auth popup keeps appearing in staging               | Use `X-Auth-Token` header instead of `Authorization: Bearer`  | L012 |
+| CSRF validation fails after session restore               | `/users/@me` must issue fresh CSRF token if cookie missing    | L014 |
 
 ---
 
 ## Active Learnings
+
+### L014: CSRF validation fails after session restoration due to token lifetime mismatch
+
+**Date**: 2026-01-18
+**Category**: Security/Authentication
+**Severity**: High (breaks core functionality)
+**Symptoms**: Users get 403 "CSRF_VALIDATION_FAILED" errors when trying to create servers, channels, or perform any state-changing action (POST, PUT, PATCH, DELETE) after returning to the app. The `csrf_token` cookie exists in the browser, but the frontend's `getCsrfToken()` returns `null`.
+**Root Cause**: Token lifetime mismatch during session restoration:
+
+| Token         | Lifetime | Issued On                    |
+| ------------- | -------- | ---------------------------- |
+| Access Token  | 15 min   | login, verify-email, refresh |
+| Refresh Token | 7 days   | login, verify-email, refresh |
+| CSRF Token    | 24 hours | login, verify-email, refresh |
+
+**How it happens**:
+
+1. User logs in - all three tokens issued
+2. User closes browser but cookies persist
+3. User returns after 24+ hours (CSRF expired) but within 7 days (refresh valid)
+4. Auth init calls `/users/@me` - session successfully restored
+5. **Problem**: `/users/@me` does NOT issue a fresh CSRF token (unlike login/refresh)
+6. CSRF cookie has expired, browser deleted it
+7. All state-changing requests fail with `CSRF_VALIDATION_FAILED`
+
+**Silent failure pattern**: All stores use `headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined`. When `csrfToken` is null, the header is silently omitted rather than throwing an error.
+
+**Solution**:
+
+```typescript
+// Backend: Issue CSRF token on session validation
+// apps/gateway/src/routes/user-routes.ts
+const existingCsrf = getCookie(c, CSRF_TOKEN_COOKIE);
+if (!existingCsrf) {
+  const csrfToken = generateCsrfToken();
+  setCsrfCookie(c, csrfToken);
+}
+```
+
+**Additional improvements**:
+
+1. CSRF middleware now returns specific error codes (`CSRF_COOKIE_MISSING`, `CSRF_HEADER_MISSING`, `CSRF_TOKEN_MISMATCH`)
+2. Frontend logs warning when CSRF token unavailable
+3. Added `refreshCsrfToken()` and `ensureCsrfToken()` utilities for recovery
+4. Auth store verifies CSRF availability after session restore
+
+**Prevention**: Any endpoint that validates sessions (not just login/refresh) should issue fresh CSRF tokens if missing. Cookie expiry should be aligned with session duration.
+
+**Files**: [apps/gateway/src/routes/user-routes.ts](apps/gateway/src/routes/user-routes.ts), [apps/gateway/src/middleware/csrf-middleware.ts](apps/gateway/src/middleware/csrf-middleware.ts), [apps/web/src/lib/api.ts](apps/web/src/lib/api.ts), [apps/web/src/stores/auth.ts](apps/web/src/stores/auth.ts)
+
+---
 
 ### L013: PostgreSQL and MinIO password authentication fails after secrets regeneration
 

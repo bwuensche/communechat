@@ -2,7 +2,7 @@
 // Validates CSRF token for state-changing requests (POST, PUT, PATCH, DELETE)
 
 import type { Context, Next } from "hono";
-import { validateCsrfToken, CSRF_HEADER } from "../lib/cookies";
+import { getCookie, CSRF_TOKEN_COOKIE, CSRF_HEADER } from "../lib/cookies";
 
 // HTTP methods that require CSRF protection
 const PROTECTED_METHODS = ["POST", "PUT", "PATCH", "DELETE"];
@@ -37,12 +37,53 @@ export async function csrfMiddleware(c: Context, next: Next) {
     return next();
   }
 
-  // Validate CSRF token
-  if (!validateCsrfToken(c)) {
+  // Validate CSRF token with specific error messages
+  const cookieToken = getCookie(c, CSRF_TOKEN_COOKIE);
+  const headerToken = c.req.header(CSRF_HEADER);
+
+  if (!cookieToken) {
     return c.json(
       {
-        code: "CSRF_VALIDATION_FAILED",
-        message: `Missing or invalid CSRF token. Include the ${CSRF_HEADER} header with your request.`,
+        code: "CSRF_COOKIE_MISSING",
+        message:
+          "CSRF cookie is missing. Please refresh the page or log in again.",
+      },
+      403,
+    );
+  }
+
+  if (!headerToken) {
+    return c.json(
+      {
+        code: "CSRF_HEADER_MISSING",
+        message: `CSRF header is missing. Include the ${CSRF_HEADER} header with your request.`,
+      },
+      403,
+    );
+  }
+
+  // Use timing-safe comparison to prevent timing attacks
+  if (cookieToken.length !== headerToken.length) {
+    return c.json(
+      {
+        code: "CSRF_TOKEN_MISMATCH",
+        message: "CSRF token mismatch. Please refresh the page and try again.",
+      },
+      403,
+    );
+  }
+
+  // Constant-time comparison
+  let result = 0;
+  for (let i = 0; i < cookieToken.length; i++) {
+    result |= cookieToken.charCodeAt(i) ^ headerToken.charCodeAt(i);
+  }
+
+  if (result !== 0) {
+    return c.json(
+      {
+        code: "CSRF_TOKEN_MISMATCH",
+        message: "CSRF token mismatch. Please refresh the page and try again.",
       },
       403,
     );
