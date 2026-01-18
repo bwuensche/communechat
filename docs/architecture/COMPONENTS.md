@@ -114,6 +114,9 @@ GET    /users/search                            → { users: UserSearchResult[] 
        // Query: q (min 3 chars), limit? (default 10)
 
 // User Account
+GET    /users/@me                               → { data: User }
+       // Returns current authenticated user with latest isGlobalAdmin status
+       // Used during token refresh to detect real-time admin role changes
 POST   /users/me/password                       → { success: boolean }
        // Body: { currentPassword: string (SHA-256 hash), newPassword: string (SHA-256 hash) }
        // Rate limiting: 5 attempts per hour

@@ -12,6 +12,25 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-18: Fix Admin Page 404 Error - Add GET /api/v1/users/@me Endpoint
+
+**What changed**: Fixed 404 errors on the admin page by implementing the missing `GET /api/v1/users/@me` endpoint.
+
+**Problem**: During token refresh, the frontend calls `/api/v1/users/@me` to fetch updated user data including the `isGlobalAdmin` flag. This endpoint didn't exist, causing 404 errors and preventing admin status updates until re-login.
+
+**Solution**:
+- Added `GET /api/v1/users/@me` endpoint to user-routes.ts
+- Returns current authenticated user's full data including `isGlobalAdmin` flag
+- Fetches fresh admin status from database (not from JWT claims) to catch real-time admin role changes
+- Returns complete User object for frontend flexibility (includes suspension status, email verification, etc.)
+
+**Files Modified**:
+- `apps/gateway/src/routes/user-routes.ts` - Added new endpoint handler
+
+**Impact**: Token refresh now completes successfully and admin status changes are reflected immediately when users are promoted/demoted without requiring re-login.
+
+---
+
 ### 2026-01-18: User Password Change Feature & Admin Force Reset Bug Fix
 
 **What changed**: Added ability for users to change their own password in User Settings, and fixed a bug in the admin "Force Reset Password" feature.

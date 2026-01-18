@@ -4,8 +4,9 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
 import { userSearchQuerySchema } from '@commune/utils';
-import { db, users } from '@commune/db';
-import { like, and, ne } from 'drizzle-orm';
+import { db, users, globalAdmins } from '@commune/db';
+import { like, and, ne, eq, isNull } from 'drizzle-orm';
+import type { User, PresenceStatus } from '@commune/types';
 import { authMiddleware } from '../middleware/auth-middleware';
 import { changePassword } from '../services/auth-service';
 import { checkRateLimitGeneric, RATE_LIMITS } from '../lib/redis';
@@ -104,5 +105,60 @@ userRoutes.post(
     return c.json({ success: true });
   }
 );
+
+// GET /api/v1/users/@me - Get current user with latest admin status
+// F020: Fetch updated user data to get latest admin status on token refresh
+userRoutes.get('/@me', async (c) => {
+  const userId = c.get('userId');
+
+  try {
+    // Fetch user from database
+    const user = await db.query.users.findFirst({
+      where: eq(users.id, userId),
+    });
+
+    if (!user) {
+      return c.json(
+        { code: 'USER_NOT_FOUND', message: 'User not found' },
+        404
+      );
+    }
+
+    // Check if user is global admin (fresh from DB, not from JWT)
+    const adminRecord = await db.query.globalAdmins.findFirst({
+      where: and(
+        eq(globalAdmins.userId, userId),
+        isNull(globalAdmins.revokedAt)
+      ),
+    });
+    const isGlobalAdmin = !!adminRecord;
+
+    // Build response with all User fields
+    const userData: User = {
+      id: user.id,
+      email: user.email,
+      username: user.username,
+      displayName: user.displayName || user.username,
+      avatarUrl: user.avatarUrl,
+      status: (user.status || 'offline') as PresenceStatus,
+      customStatus: user.customStatus || null,
+      isGlobalAdmin,
+      emailVerified: user.emailVerified,
+      passwordResetRequired: user.passwordResetRequired || false,
+      suspendedAt: user.suspendedAt || null,
+      suspendedUntil: user.suspendedUntil || null,
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt,
+    };
+
+    return c.json({ data: userData });
+  } catch (error) {
+    console.error('Failed to fetch user data:', error);
+    return c.json(
+      { code: 'INTERNAL_ERROR', message: 'Failed to fetch user data' },
+      500
+    );
+  }
+});
 
 export { userRoutes };

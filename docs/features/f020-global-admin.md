@@ -315,6 +315,7 @@ CSS using design system tokens exclusively:
 **Backend**:
 - `apps/gateway/src/lib/permissions.ts` - Added global admin check
 - `apps/gateway/src/services/auth-service.ts` - Added login tracking, suspension checks, token refresh admin flag (2026-01-17)
+- `apps/gateway/src/routes/user-routes.ts` - Added GET /@me endpoint to support token refresh fetching latest admin status (2026-01-18)
 - `apps/gateway/src/lib/jwt.ts` - Added isGlobalAdmin flag to tokens
 - `apps/gateway/src/index.ts` - Registered admin routes
 - `packages/db/src/schema.ts` - Added admin system tables
