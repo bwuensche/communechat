@@ -6,14 +6,34 @@ import {
   Track,
   RemoteParticipant,
   RemoteTrackPublication,
+  LocalParticipant,
   Participant,
   ParticipantEvent,
   RoomOptions,
   AudioCaptureOptions,
   ScreenShareCaptureOptions,
-} from 'livekit-client';
-import { ScreenShareQuality } from '../stores/voice';
-import { useSettingsStore } from '../stores/settings';
+} from "livekit-client";
+import { ScreenShareQuality } from "../stores/voice";
+import { useSettingsStore } from "../stores/settings";
+
+// Speaking debounce configuration
+const SPEAKING_STOP_DEBOUNCE_MS = 150;
+
+// Noise gate hysteresis to prevent rapid toggling
+const NOISE_GATE_ON_THRESHOLD_OFFSET = 0.02; // Slightly higher threshold to unmute
+const NOISE_GATE_OFF_THRESHOLD_OFFSET = 0; // No offset to mute
+
+/**
+ * Map voice sensitivity (0-100) to audio level threshold (0.3-0.05)
+ * Higher sensitivity = lower threshold = quieter sounds trigger speaking
+ */
+function sensitivityToThreshold(sensitivity: number): number {
+  // sensitivity 0 -> threshold 0.3 (least sensitive)
+  // sensitivity 100 -> threshold 0.05 (most sensitive)
+  const minThreshold = 0.05;
+  const maxThreshold = 0.3;
+  return maxThreshold - (sensitivity / 100) * (maxThreshold - minThreshold);
+}
 
 export interface LiveKitEventHandlers {
   onSpeakingChanged?: (participantId: string, speaking: boolean) => void;
@@ -31,12 +51,25 @@ class LiveKitService {
   private eventHandlers: LiveKitEventHandlers = {};
   private screenShareVideoElement: HTMLVideoElement | null = null;
 
+  // Speaking indicator state tracking
+  private speakingState: Map<string, boolean> = new Map();
+  private speakingDebounceTimers: Map<string, ReturnType<typeof setTimeout>> =
+    new Map();
+
+  // Noise gate state
+  private noiseGateActive = false;
+  private audioLevelCheckInterval: ReturnType<typeof setInterval> | null = null;
+
   /**
    * Connect to a LiveKit room
    */
-  async connect(url: string, token: string, handlers?: LiveKitEventHandlers): Promise<void> {
+  async connect(
+    url: string,
+    token: string,
+    handlers?: LiveKitEventHandlers,
+  ): Promise<void> {
     if (this.room) {
-      console.warn('Already connected to a room. Disconnect first.');
+      console.warn("Already connected to a room. Disconnect first.");
       return;
     }
 
@@ -86,9 +119,12 @@ class LiveKitService {
         this.setupSpeakingListener(participant);
       }
 
-      console.log('Connected to LiveKit room:', this.room.name);
+      // Start noise gate monitoring for local participant
+      this.startNoiseGateMonitoring();
+
+      console.log("Connected to LiveKit room:", this.room.name);
     } catch (error) {
-      console.error('Failed to connect to LiveKit room:', error);
+      console.error("Failed to connect to LiveKit room:", error);
       this.room = null;
       if (this.eventHandlers.onError) {
         this.eventHandlers.onError(error as Error);
@@ -106,14 +142,20 @@ class LiveKitService {
     }
 
     try {
+      // Stop noise gate monitoring
+      this.stopNoiseGateMonitoring();
+
+      // Clear speaking state and timers
+      this.clearSpeakingState();
+
       // Cleanup event listeners
       this.removeRoomEventListeners();
 
       // Disconnect from room
       await this.room.disconnect();
-      console.log('Disconnected from LiveKit room');
+      console.log("Disconnected from LiveKit room");
     } catch (error) {
-      console.error('Error disconnecting from room:', error);
+      console.error("Error disconnecting from room:", error);
     } finally {
       this.room = null;
       this.eventHandlers = {};
@@ -126,14 +168,14 @@ class LiveKitService {
    */
   async setMicrophoneEnabled(enabled: boolean): Promise<void> {
     if (!this.room) {
-      console.warn('Not connected to a room');
+      console.warn("Not connected to a room");
       return;
     }
 
     try {
       await this.room.localParticipant.setMicrophoneEnabled(enabled);
     } catch (error) {
-      console.error('Failed to set microphone state:', error);
+      console.error("Failed to set microphone state:", error);
       throw error;
     }
   }
@@ -143,10 +185,10 @@ class LiveKitService {
    */
   async setScreenShareEnabled(
     enabled: boolean,
-    options?: { quality?: ScreenShareQuality }
+    options?: { quality?: ScreenShareQuality },
   ): Promise<void> {
     if (!this.room) {
-      console.warn('Not connected to a room');
+      console.warn("Not connected to a room");
       return;
     }
 
@@ -154,7 +196,8 @@ class LiveKitService {
       if (enabled) {
         // Get default quality from user settings if not specified
         const { settings } = useSettingsStore.getState();
-        const quality = options?.quality || settings.voice.defaultScreenShareQuality;
+        const quality =
+          options?.quality || settings.voice.defaultScreenShareQuality;
 
         // Map quality to video constraints
         const videoConstraints = this.getScreenShareConstraints(quality);
@@ -164,17 +207,22 @@ class LiveKitService {
           video: true,
           resolution: {
             width: (videoConstraints.width as { ideal: number })?.ideal ?? 1920,
-            height: (videoConstraints.height as { ideal: number })?.ideal ?? 1080,
-            frameRate: (videoConstraints.frameRate as { ideal: number })?.ideal ?? 30,
+            height:
+              (videoConstraints.height as { ideal: number })?.ideal ?? 1080,
+            frameRate:
+              (videoConstraints.frameRate as { ideal: number })?.ideal ?? 30,
           },
         };
 
-        await this.room.localParticipant.setScreenShareEnabled(true, screenShareOptions);
+        await this.room.localParticipant.setScreenShareEnabled(
+          true,
+          screenShareOptions,
+        );
       } else {
         await this.room.localParticipant.setScreenShareEnabled(false);
       }
     } catch (error) {
-      console.error('Failed to set screen share state:', error);
+      console.error("Failed to set screen share state:", error);
       throw error;
     }
   }
@@ -182,9 +230,12 @@ class LiveKitService {
   /**
    * Attach a screen share track to a video element
    */
-  attachScreenShareTrack(element: HTMLVideoElement, _participantId: string): void {
+  attachScreenShareTrack(
+    element: HTMLVideoElement,
+    _participantId: string,
+  ): void {
     if (!this.room) {
-      console.warn('Not connected to a room');
+      console.warn("Not connected to a room");
       return;
     }
 
@@ -199,15 +250,19 @@ class LiveKitService {
     ];
 
     for (const participant of allParticipants) {
-      const screenTrackPublication = participant.getTrackPublication(Track.Source.ScreenShare);
+      const screenTrackPublication = participant.getTrackPublication(
+        Track.Source.ScreenShare,
+      );
       if (screenTrackPublication?.track) {
         screenTrackPublication.track.attach(element);
-        console.log('Attached screen share track from:', participant.identity);
+        console.log("Attached screen share track from:", participant.identity);
         return;
       }
     }
 
-    console.log('Screen share track not available yet, will auto-attach when subscribed');
+    console.log(
+      "Screen share track not available yet, will auto-attach when subscribed",
+    );
   }
 
   /**
@@ -225,10 +280,12 @@ class LiveKitService {
     ];
 
     for (const participant of allParticipants) {
-      const screenTrackPublication = participant.getTrackPublication(Track.Source.ScreenShare);
+      const screenTrackPublication = participant.getTrackPublication(
+        Track.Source.ScreenShare,
+      );
       if (screenTrackPublication?.track) {
         screenTrackPublication.track.detach(element);
-        console.log('Detached screen share track from:', participant.identity);
+        console.log("Detached screen share track from:", participant.identity);
       }
     }
 
@@ -246,7 +303,7 @@ class LiveKitService {
    * Check if currently connected
    */
   isConnected(): boolean {
-    return this.room !== null && this.room.state === 'connected';
+    return this.room !== null && this.room.state === "connected";
   }
 
   // Private methods
@@ -255,10 +312,16 @@ class LiveKitService {
     if (!this.room) return;
 
     // Participant connected
-    this.room.on(RoomEvent.ParticipantConnected, this.handleParticipantConnected);
+    this.room.on(
+      RoomEvent.ParticipantConnected,
+      this.handleParticipantConnected,
+    );
 
     // Participant disconnected
-    this.room.on(RoomEvent.ParticipantDisconnected, this.handleParticipantDisconnected);
+    this.room.on(
+      RoomEvent.ParticipantDisconnected,
+      this.handleParticipantDisconnected,
+    );
 
     // Track subscribed
     this.room.on(RoomEvent.TrackSubscribed, this.handleTrackSubscribed);
@@ -270,14 +333,22 @@ class LiveKitService {
   private removeRoomEventListeners(): void {
     if (!this.room) return;
 
-    this.room.off(RoomEvent.ParticipantConnected, this.handleParticipantConnected);
-    this.room.off(RoomEvent.ParticipantDisconnected, this.handleParticipantDisconnected);
+    this.room.off(
+      RoomEvent.ParticipantConnected,
+      this.handleParticipantConnected,
+    );
+    this.room.off(
+      RoomEvent.ParticipantDisconnected,
+      this.handleParticipantDisconnected,
+    );
     this.room.off(RoomEvent.TrackSubscribed, this.handleTrackSubscribed);
     this.room.off(RoomEvent.Disconnected, this.handleDisconnected);
   }
 
-  private handleParticipantConnected = (participant: RemoteParticipant): void => {
-    console.log('Participant connected:', participant.identity);
+  private handleParticipantConnected = (
+    participant: RemoteParticipant,
+  ): void => {
+    console.log("Participant connected:", participant.identity);
 
     // Setup speaking detection for this participant
     this.setupSpeakingListener(participant);
@@ -288,15 +359,74 @@ class LiveKitService {
   };
 
   private setupSpeakingListener(participant: Participant): void {
+    // Get voice sensitivity setting and calculate threshold
+    const { settings } = useSettingsStore.getState();
+    const threshold = sensitivityToThreshold(settings.voice.voiceSensitivity);
+
     participant.on(ParticipantEvent.IsSpeakingChanged, (speaking: boolean) => {
-      if (this.eventHandlers.onSpeakingChanged) {
-        this.eventHandlers.onSpeakingChanged(participant.identity, speaking);
+      const participantId = participant.identity;
+
+      // Check audio level against threshold to filter out echo/noise
+      const audioLevel = participant.audioLevel ?? 0;
+
+      // Only trigger speaking if audio level exceeds threshold
+      if (speaking && audioLevel < threshold) {
+        return; // Ignore - audio level too low, likely echo
+      }
+
+      // Get current speaking state
+      const currentlySpeaking = this.speakingState.get(participantId) ?? false;
+
+      if (speaking) {
+        // Clear any pending stop debounce timer
+        const existingTimer = this.speakingDebounceTimers.get(participantId);
+        if (existingTimer) {
+          clearTimeout(existingTimer);
+          this.speakingDebounceTimers.delete(participantId);
+        }
+
+        // Only emit if state is changing
+        if (!currentlySpeaking) {
+          this.speakingState.set(participantId, true);
+          if (this.eventHandlers.onSpeakingChanged) {
+            this.eventHandlers.onSpeakingChanged(participantId, true);
+          }
+        }
+      } else {
+        // Debounce stop speaking to prevent rapid toggling
+        if (
+          currentlySpeaking &&
+          !this.speakingDebounceTimers.has(participantId)
+        ) {
+          const timer = setTimeout(() => {
+            this.speakingState.set(participantId, false);
+            this.speakingDebounceTimers.delete(participantId);
+            if (this.eventHandlers.onSpeakingChanged) {
+              this.eventHandlers.onSpeakingChanged(participantId, false);
+            }
+          }, SPEAKING_STOP_DEBOUNCE_MS);
+          this.speakingDebounceTimers.set(participantId, timer);
+        }
       }
     });
   }
 
-  private handleParticipantDisconnected = (participant: RemoteParticipant): void => {
-    console.log('Participant disconnected:', participant.identity);
+  /**
+   * Clear speaking state and debounce timers
+   */
+  private clearSpeakingState(): void {
+    // Clear all debounce timers
+    for (const timer of this.speakingDebounceTimers.values()) {
+      clearTimeout(timer);
+    }
+    this.speakingDebounceTimers.clear();
+    this.speakingState.clear();
+  }
+
+  private handleParticipantDisconnected = (
+    participant: RemoteParticipant,
+  ): void => {
+    console.log("Participant disconnected:", participant.identity);
 
     if (this.eventHandlers.onParticipantDisconnected) {
       this.eventHandlers.onParticipantDisconnected(participant.identity);
@@ -306,21 +436,41 @@ class LiveKitService {
   private handleTrackSubscribed = (
     track: Track,
     publication: RemoteTrackPublication,
-    participant: RemoteParticipant
+    participant: RemoteParticipant,
   ): void => {
-    console.log('Track subscribed:', track.kind, 'from', participant.identity);
+    console.log("Track subscribed:", track.kind, "from", participant.identity);
 
     // Auto-attach audio tracks to the DOM for playback
     if (track.kind === Track.Kind.Audio) {
       const audioElement = track.attach();
       document.body.appendChild(audioElement);
-      console.log('Auto-attached audio track from:', participant.identity);
+      console.log("Auto-attached audio track from:", participant.identity);
+
+      // Apply stored volume preference for this participant
+      // Import dynamically to avoid circular dependency
+      import("../stores/voice").then(({ useVoiceStore }) => {
+        const { getMemberVolume, isLocallyMuted } = useVoiceStore.getState();
+        const volume = getMemberVolume(participant.identity);
+        const isMuted = isLocallyMuted(participant.identity);
+
+        if (isMuted) {
+          participant.setVolume(0);
+        } else if (volume !== 100) {
+          participant.setVolume(volume / 100);
+        }
+      });
     }
 
     // If it's a screen share track, attach to the screen share video element if available
-    if (track.source === Track.Source.ScreenShare && this.screenShareVideoElement) {
+    if (
+      track.source === Track.Source.ScreenShare &&
+      this.screenShareVideoElement
+    ) {
       track.attach(this.screenShareVideoElement);
-      console.log('Auto-attached screen share track from:', participant.identity);
+      console.log(
+        "Auto-attached screen share track from:",
+        participant.identity,
+      );
     }
 
     if (this.eventHandlers.onTrackSubscribed) {
@@ -329,40 +479,130 @@ class LiveKitService {
   };
 
   private handleDisconnected = (): void => {
-    console.log('Disconnected from LiveKit room');
+    console.log("Disconnected from LiveKit room");
 
     if (this.eventHandlers.onError) {
-      this.eventHandlers.onError(new Error('Disconnected from room'));
+      this.eventHandlers.onError(new Error("Disconnected from room"));
     }
   };
 
-  private getScreenShareConstraints(quality: ScreenShareQuality): MediaTrackConstraints {
+  /**
+   * Set the volume for a remote participant (0-100)
+   */
+  setParticipantVolume(participantId: string, volume: number): void {
+    if (!this.room) {
+      return;
+    }
+
+    const normalizedVolume = Math.max(0, Math.min(100, volume)) / 100;
+
+    // Find the participant by identity
+    const participant = this.room.remoteParticipants.get(participantId);
+    if (participant) {
+      participant.setVolume(normalizedVolume);
+      console.log(`Set volume for ${participantId} to ${volume}%`);
+    }
+  }
+
+  /**
+   * Start monitoring audio levels for noise gate
+   */
+  private startNoiseGateMonitoring(): void {
+    if (!this.room || this.audioLevelCheckInterval) {
+      return;
+    }
+
+    // Check audio level every 50ms for responsive noise gate
+    this.audioLevelCheckInterval = setInterval(() => {
+      if (!this.room) {
+        this.stopNoiseGateMonitoring();
+        return;
+      }
+
+      const { settings } = useSettingsStore.getState();
+
+      // Skip if noise gate is disabled
+      if (!settings.voice.noiseGateEnabled) {
+        // Ensure mic is not gated when disabled
+        if (this.noiseGateActive) {
+          this.noiseGateActive = false;
+        }
+        return;
+      }
+
+      const localParticipant = this.room.localParticipant;
+      const audioLevel = localParticipant.audioLevel ?? 0;
+      const baseThreshold = sensitivityToThreshold(
+        settings.voice.voiceSensitivity,
+      );
+
+      // Apply hysteresis to prevent rapid toggling
+      const onThreshold = baseThreshold + NOISE_GATE_ON_THRESHOLD_OFFSET;
+      const offThreshold = baseThreshold + NOISE_GATE_OFF_THRESHOLD_OFFSET;
+
+      const micPublication = localParticipant.getTrackPublication(
+        Track.Source.Microphone,
+      );
+      if (!micPublication?.track) {
+        return;
+      }
+
+      if (this.noiseGateActive) {
+        // Currently gated (muted), check if we should unmute
+        if (audioLevel > onThreshold) {
+          this.noiseGateActive = false;
+          micPublication.track.unmute();
+        }
+      } else {
+        // Currently not gated, check if we should mute
+        if (audioLevel < offThreshold) {
+          this.noiseGateActive = true;
+          micPublication.track.mute();
+        }
+      }
+    }, 50);
+  }
+
+  /**
+   * Stop noise gate monitoring
+   */
+  private stopNoiseGateMonitoring(): void {
+    if (this.audioLevelCheckInterval) {
+      clearInterval(this.audioLevelCheckInterval);
+      this.audioLevelCheckInterval = null;
+    }
+    this.noiseGateActive = false;
+  }
+
+  private getScreenShareConstraints(
+    quality: ScreenShareQuality,
+  ): MediaTrackConstraints {
     switch (quality) {
-      case '720p30':
+      case "720p30":
         return {
           width: { ideal: 1280 },
           height: { ideal: 720 },
           frameRate: { ideal: 30 },
         };
-      case '1080p30':
+      case "1080p30":
         return {
           width: { ideal: 1920 },
           height: { ideal: 1080 },
           frameRate: { ideal: 30 },
         };
-      case '1080p60':
+      case "1080p60":
         return {
           width: { ideal: 1920 },
           height: { ideal: 1080 },
           frameRate: { ideal: 60 },
         };
-      case '1440p30':
+      case "1440p30":
         return {
           width: { ideal: 2560 },
           height: { ideal: 1440 },
           frameRate: { ideal: 30 },
         };
-      case '1440p60':
+      case "1440p60":
         return {
           width: { ideal: 2560 },
           height: { ideal: 1440 },

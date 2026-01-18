@@ -28,15 +28,15 @@ Users can join voice channels for real-time audio communication. Voice state (mu
 
 ### Components Affected
 
-| Component | Change | Details |
-|-----------|--------|---------|
-| services/media | New | Rust service for LiveKit integration |
-| packages/types/events | Existing | VoiceStateEvent, RedisVoiceEvent |
-| apps/gateway/routes | New | voice-routes.ts |
-| apps/gateway/services | New | voice-service.ts |
-| apps/web/components | New | VoiceChannel, VoiceControls, ParticipantList |
-| apps/web/stores | New | voice.ts for voice state |
-| apps/web/services | New | voice.ts for LiveKit client |
+| Component             | Change   | Details                                      |
+| --------------------- | -------- | -------------------------------------------- |
+| services/media        | New      | Rust service for LiveKit integration         |
+| packages/types/events | Existing | VoiceStateEvent, RedisVoiceEvent             |
+| apps/gateway/routes   | New      | voice-routes.ts                              |
+| apps/gateway/services | New      | voice-service.ts                             |
+| apps/web/components   | New      | VoiceChannel, VoiceControls, ParticipantList |
+| apps/web/stores       | New      | voice.ts for voice state                     |
+| apps/web/services     | New      | voice.ts for LiveKit client                  |
 
 ### Interface Contract
 
@@ -90,14 +90,14 @@ TTL: None (cleaned up on leave/disconnect)
 
 ## Test Cases
 
-| Scenario | Given | When | Then |
-|----------|-------|------|------|
-| Join voice | User has CONNECT permission | Joins channel | Receives LiveKit token, appears in participants |
-| Join denied | User lacks CONNECT permission | Tries to join | 403 Forbidden |
-| Self-mute | User in voice channel | Toggles mute | VoiceStateEvent broadcast to all |
-| Leave voice | User in voice channel | Leaves or disconnects | Removed from participants, event broadcast |
-| Speaking indicator | User speaks | Audio detected | speaking: true in state |
-| User limit | Channel has limit 5, 5 users present | 6th user tries to join | Channel full error |
+| Scenario           | Given                                | When                   | Then                                            |
+| ------------------ | ------------------------------------ | ---------------------- | ----------------------------------------------- |
+| Join voice         | User has CONNECT permission          | Joins channel          | Receives LiveKit token, appears in participants |
+| Join denied        | User lacks CONNECT permission        | Tries to join          | 403 Forbidden                                   |
+| Self-mute          | User in voice channel                | Toggles mute           | VoiceStateEvent broadcast to all                |
+| Leave voice        | User in voice channel                | Leaves or disconnects  | Removed from participants, event broadcast      |
+| Speaking indicator | User speaks                          | Audio detected         | speaking: true in state                         |
+| User limit         | Channel has limit 5, 5 users present | 6th user tries to join | Channel full error                              |
 
 ## Dependencies
 
@@ -116,17 +116,20 @@ TTL: None (cleaned up on leave/disconnect)
 ### Files Created/Modified
 
 **Media Service (Rust)**:
+
 - `services/media/src/livekit/mod.rs` - LiveKit token generation
 - `services/media/src/voice/mod.rs` - Voice room HTTP handlers
 - `services/media/src/main.rs` - Routes and state
 
 **Gateway**:
+
 - `apps/gateway/src/services/voice-service.ts` - Voice business logic
 - `apps/gateway/src/routes/voice-routes.ts` - REST endpoints
 - `apps/gateway/src/ws/voice-handlers.ts` - WebSocket handlers
 - `apps/gateway/src/lib/pubsub.ts` - Voice event types added
 
 **Frontend**:
+
 - `apps/web/src/stores/voice.ts` - Zustand voice store with LiveKit integration
 - `apps/web/src/services/livekit.ts` - LiveKit service layer for room/track management
 - `apps/web/src/components/VoiceChannel/` - Voice channel in sidebar
@@ -137,6 +140,7 @@ TTL: None (cleaned up on leave/disconnect)
 - `apps/web/src/components/CreateChannelModal/` - Voice channel creation enabled
 
 **Tests**:
+
 - `apps/gateway/src/services/voice-service.test.ts` - 18 tests
 
 ### LiveKit Integration (Completed 2026-01-13)
@@ -144,6 +148,7 @@ TTL: None (cleaned up on leave/disconnect)
 The feature is now fully functional with LiveKit client SDK integration:
 
 **What was completed**:
+
 - Created LiveKit service layer (`apps/web/src/services/livekit.ts`) for:
   - Room connection/disconnection with cleanup
   - Audio track publication/subscription
@@ -161,6 +166,7 @@ The feature is now fully functional with LiveKit client SDK integration:
 - Voice activity detection syncs via WebSocket events
 
 **Architecture**:
+
 ```
 User Action → Voice Store → LiveKit Service → LiveKit Room → Audio/Video Tracks
                 ↓
@@ -168,10 +174,41 @@ User Action → Voice Store → LiveKit Service → LiveKit Room → Audio/Video
 ```
 
 **Known Limitations**:
+
 - AFK timeout feature deferred (see backlog)
+
+### Voice Channel Improvements (2026-01-18)
+
+**Speaking Indicator Fix**:
+
+- Voice sensitivity setting (0-100) now controls audio level threshold
+- Only triggers speaking indicator when `audioLevel > threshold`
+- Added 150ms debounce on "stop speaking" to prevent rapid toggling from echo artifacts
+- Threshold mapping: sensitivity 0 → 0.3 (least sensitive), 100 → 0.05 (most sensitive)
+
+**Noise Gate**:
+
+- Client-side noise gate mutes mic track when audio level is below sensitivity threshold
+- Uses hysteresis to prevent rapid toggling (slightly higher threshold to unmute)
+- Controlled via new `noiseGateEnabled` setting (default: true)
+- Located in Voice Settings → Voice Activation section
+
+**Per-Member Volume Control**:
+
+- Volume slider (0-100%) appears on hover over remote participants
+- Uses LiveKit's `RemoteParticipant.setVolume()` API
+- Persisted to localStorage (`commune:memberVolumes`)
+
+**Local Mute ("Mute for Me")**:
+
+- Mute button on remote participants sets their volume to 0
+- Distinct from server-side moderation - only affects local playback
+- Persisted to localStorage (`commune:locallyMutedUsers`)
+- Visual feedback: opacity + strikethrough on username
 
 **Testing**:
 All acceptance criteria met and tested:
+
 - ✅ Voice channel creation works
 - ✅ Join/leave with permission checks
 - ✅ Audio transmission and speaking indicators

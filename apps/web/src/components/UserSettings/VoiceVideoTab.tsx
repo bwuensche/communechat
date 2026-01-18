@@ -1,15 +1,21 @@
 // Voice and video settings tab (F019)
 
-import { useState, useEffect, useCallback } from 'react';
-import { useSettingsStore } from '../../stores/settings';
-import type { ScreenShareQuality } from '@commune/types';
-import { SCREEN_SHARE_QUALITY_LABELS } from '@commune/types';
-import styles from './VoiceVideoTab.module.css';
+import { useState, useEffect, useCallback } from "react";
+import { useSettingsStore } from "../../stores/settings";
+import type { ScreenShareQuality } from "@commune/types";
+import { SCREEN_SHARE_QUALITY_LABELS } from "@commune/types";
+import styles from "./VoiceVideoTab.module.css";
 
 /**
  * Type-safe array of screen share quality options
  */
-const SCREEN_SHARE_QUALITIES: ScreenShareQuality[] = ['720p30', '1080p30', '1080p60', '1440p30', '1440p60'];
+const SCREEN_SHARE_QUALITIES: ScreenShareQuality[] = [
+  "720p30",
+  "1080p30",
+  "1080p60",
+  "1440p30",
+  "1440p60",
+];
 
 export function VoiceVideoTab() {
   const {
@@ -20,6 +26,7 @@ export function VoiceVideoTab() {
     setVoiceSensitivity,
     setPushToTalkKey,
     setDefaultScreenShareQuality,
+    setNoiseGateEnabled,
     resetVoice,
   } = useSettingsStore();
 
@@ -30,12 +37,12 @@ export function VoiceVideoTab() {
    */
   const formatKey = (key: string): string => {
     const keyMap: Record<string, string> = {
-      ' ': 'Space',
-      'Control': 'Ctrl',
-      'ArrowUp': '↑',
-      'ArrowDown': '↓',
-      'ArrowLeft': '←',
-      'ArrowRight': '→',
+      " ": "Space",
+      Control: "Ctrl",
+      ArrowUp: "↑",
+      ArrowDown: "↓",
+      ArrowLeft: "←",
+      ArrowRight: "→",
     };
     return keyMap[key] || key;
   };
@@ -43,27 +50,30 @@ export function VoiceVideoTab() {
   /**
    * Handle key capture for push-to-talk
    */
-  const handleKeyCapture = useCallback((e: KeyboardEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
+  const handleKeyCapture = useCallback(
+    (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
 
-    // Escape cancels capture
-    if (e.key === 'Escape') {
+      // Escape cancels capture
+      if (e.key === "Escape") {
+        setIsCapturingKey(false);
+        return;
+      }
+
+      // Set the captured key
+      setPushToTalkKey(e.key);
       setIsCapturingKey(false);
-      return;
-    }
-
-    // Set the captured key
-    setPushToTalkKey(e.key);
-    setIsCapturingKey(false);
-  }, [setPushToTalkKey]);
+    },
+    [setPushToTalkKey],
+  );
 
   // Listen for key capture
   useEffect(() => {
     if (isCapturingKey) {
-      window.addEventListener('keydown', handleKeyCapture);
+      window.addEventListener("keydown", handleKeyCapture);
       return () => {
-        window.removeEventListener('keydown', handleKeyCapture);
+        window.removeEventListener("keydown", handleKeyCapture);
       };
     }
   }, [isCapturingKey, handleKeyCapture]);
@@ -88,7 +98,8 @@ export function VoiceVideoTab() {
       <div className={styles.section}>
         <h3 className={styles.sectionTitle}>Audio Processing</h3>
         <p className={styles.sectionDescription}>
-          These settings affect how your microphone input is processed during voice calls.
+          These settings affect how your microphone input is processed during
+          voice calls.
         </p>
 
         <div className={styles.toggleList}>
@@ -96,7 +107,8 @@ export function VoiceVideoTab() {
             <div className={styles.toggleInfo}>
               <span className={styles.toggleLabel}>Echo Cancellation</span>
               <span className={styles.toggleDescription}>
-                Reduces echo from your speakers being picked up by your microphone
+                Reduces echo from your speakers being picked up by your
+                microphone
               </span>
             </div>
             <input
@@ -126,7 +138,8 @@ export function VoiceVideoTab() {
             <div className={styles.toggleInfo}>
               <span className={styles.toggleLabel}>Automatic Gain Control</span>
               <span className={styles.toggleDescription}>
-                Automatically adjusts your microphone volume to maintain consistent levels
+                Automatically adjusts your microphone volume to maintain
+                consistent levels
               </span>
             </div>
             <input
@@ -145,6 +158,24 @@ export function VoiceVideoTab() {
       <div className={styles.section}>
         <h3 className={styles.sectionTitle}>Voice Activation</h3>
 
+        <div className={styles.toggleList}>
+          <label className={styles.toggleRow}>
+            <div className={styles.toggleInfo}>
+              <span className={styles.toggleLabel}>Noise Gate</span>
+              <span className={styles.toggleDescription}>
+                Automatically mutes your microphone when you're not speaking to
+                filter out background noise like keyboard typing
+              </span>
+            </div>
+            <input
+              type="checkbox"
+              className={styles.checkbox}
+              checked={settings.voice.noiseGateEnabled}
+              onChange={(e) => setNoiseGateEnabled(e.target.checked)}
+            />
+          </label>
+        </div>
+
         <div className={styles.sliderRow}>
           <span className={styles.sliderLabel}>Sensitivity</span>
           <div className={styles.sliderControl}>
@@ -154,13 +185,19 @@ export function VoiceVideoTab() {
               min="0"
               max="100"
               value={settings.voice.voiceSensitivity}
-              onChange={(e) => setVoiceSensitivity(parseInt(e.target.value, 10))}
+              onChange={(e) =>
+                setVoiceSensitivity(parseInt(e.target.value, 10))
+              }
             />
-            <span className={styles.sliderValue}>{settings.voice.voiceSensitivity}%</span>
+            <span className={styles.sliderValue}>
+              {settings.voice.voiceSensitivity}%
+            </span>
           </div>
         </div>
         <p className={styles.sliderHint}>
-          Higher sensitivity means quieter sounds will activate your microphone
+          Controls when your voice is detected. Higher sensitivity picks up
+          quieter sounds. This affects both the speaking indicator and noise
+          gate threshold.
         </p>
       </div>
 
@@ -170,16 +207,15 @@ export function VoiceVideoTab() {
       <div className={styles.section}>
         <h3 className={styles.sectionTitle}>Push-to-Talk</h3>
         <p className={styles.sectionDescription}>
-          Set a key to hold while speaking. Your microphone will be muted unless the key is held.
+          Set a key to hold while speaking. Your microphone will be muted unless
+          the key is held.
         </p>
 
         <div className={styles.keybindRow}>
           <span className={styles.keybindLabel}>Keybind</span>
           <div className={styles.keybindControl}>
             {isCapturingKey ? (
-              <div className={styles.keybindCapturing}>
-                Press any key...
-              </div>
+              <div className={styles.keybindCapturing}>Press any key...</div>
             ) : settings.voice.pushToTalkKey ? (
               <>
                 <span className={styles.keybindKey}>
@@ -190,7 +226,14 @@ export function VoiceVideoTab() {
                   onClick={clearPushToTalkKey}
                   title="Clear keybind"
                 >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                  >
                     <line x1="18" y1="6" x2="6" y2="18" />
                     <line x1="6" y1="6" x2="18" y2="18" />
                   </svg>
@@ -211,10 +254,15 @@ export function VoiceVideoTab() {
       <div className={styles.section}>
         <h3 className={styles.sectionTitle}>Screen Share Quality</h3>
         <p className={styles.sectionDescription}>
-          Default quality when sharing your screen. Higher quality uses more bandwidth.
+          Default quality when sharing your screen. Higher quality uses more
+          bandwidth.
         </p>
 
-        <div className={styles.qualityOptions} role="radiogroup" aria-label="Screen share quality">
+        <div
+          className={styles.qualityOptions}
+          role="radiogroup"
+          aria-label="Screen share quality"
+        >
           {SCREEN_SHARE_QUALITIES.map((quality) => (
             <label key={quality} className={styles.qualityOption}>
               <input

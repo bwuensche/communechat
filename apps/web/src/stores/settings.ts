@@ -1,7 +1,7 @@
 // User settings state management (F019)
 
-import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { create } from "zustand";
+import { persist } from "zustand/middleware";
 import type {
   UserSettings,
   NotificationSettings,
@@ -10,7 +10,7 @@ import type {
   MessageDisplayMode,
   ScreenShareQuality,
   VisibilityOption,
-} from '@commune/types';
+} from "@commune/types";
 import {
   getDefaultUserSettings,
   DEFAULT_DEVICE_SETTINGS,
@@ -19,7 +19,7 @@ import {
   DEFAULT_NOTIFICATION_SETTINGS,
   DEFAULT_PRIVACY_SETTINGS,
   FONT_SIZE_VALUES,
-} from '@commune/types';
+} from "@commune/types";
 
 interface SettingsState {
   settings: UserSettings;
@@ -36,6 +36,7 @@ interface SettingsState {
   setVoiceSensitivity: (value: number) => void;
   setPushToTalkKey: (key: string | null) => void;
   setDefaultScreenShareQuality: (quality: ScreenShareQuality) => void;
+  setNoiseGateEnabled: (enabled: boolean) => void;
 
   // Appearance actions
   setTheme: (theme: ThemeOption) => void;
@@ -46,7 +47,10 @@ interface SettingsState {
 
   // Notification actions
   setDesktopNotificationsEnabled: (enabled: boolean) => void;
-  setNotificationType: (type: keyof NotificationSettings['types'], enabled: boolean) => void;
+  setNotificationType: (
+    type: keyof NotificationSettings["types"],
+    enabled: boolean,
+  ) => void;
   setQuietHoursEnabled: (enabled: boolean) => void;
   setQuietHoursStart: (time: string) => void;
   setQuietHoursEnd: (time: string) => void;
@@ -74,11 +78,13 @@ interface SettingsState {
 function applyTheme(theme: ThemeOption) {
   const root = document.documentElement;
 
-  if (theme === 'system') {
-    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    root.setAttribute('data-theme', prefersDark ? 'dark' : 'light');
+  if (theme === "system") {
+    const prefersDark = window.matchMedia(
+      "(prefers-color-scheme: dark)",
+    ).matches;
+    root.setAttribute("data-theme", prefersDark ? "dark" : "light");
   } else {
-    root.setAttribute('data-theme', theme);
+    root.setAttribute("data-theme", theme);
   }
 }
 
@@ -86,7 +92,10 @@ function applyTheme(theme: ThemeOption) {
  * Apply font size to document
  */
 function applyFontSize(size: FontSizeOption) {
-  document.documentElement.style.setProperty('--base-font-size', FONT_SIZE_VALUES[size]);
+  document.documentElement.style.setProperty(
+    "--base-font-size",
+    FONT_SIZE_VALUES[size],
+  );
 }
 
 /**
@@ -94,9 +103,9 @@ function applyFontSize(size: FontSizeOption) {
  */
 function applyReducedMotion(reduced: boolean) {
   if (reduced) {
-    document.documentElement.classList.add('reduce-motion');
+    document.documentElement.classList.add("reduce-motion");
   } else {
-    document.documentElement.classList.remove('reduce-motion');
+    document.documentElement.classList.remove("reduce-motion");
   }
 }
 
@@ -105,9 +114,9 @@ function applyReducedMotion(reduced: boolean) {
  */
 function applyCompactMode(compact: boolean) {
   if (compact) {
-    document.documentElement.classList.add('compact-mode');
+    document.documentElement.classList.add("compact-mode");
   } else {
-    document.documentElement.classList.remove('compact-mode');
+    document.documentElement.classList.remove("compact-mode");
   }
 }
 
@@ -115,7 +124,7 @@ function applyCompactMode(compact: boolean) {
  * Apply message display mode
  */
 function applyMessageDisplay(mode: MessageDisplayMode) {
-  document.documentElement.setAttribute('data-message-display', mode);
+  document.documentElement.setAttribute("data-message-display", mode);
 }
 
 export const useSettingsStore = create<SettingsState>()(
@@ -202,7 +211,19 @@ export const useSettingsStore = create<SettingsState>()(
         set((state) => ({
           settings: {
             ...state.settings,
-            voice: { ...state.settings.voice, defaultScreenShareQuality: quality },
+            voice: {
+              ...state.settings.voice,
+              defaultScreenShareQuality: quality,
+            },
+          },
+        }));
+      },
+
+      setNoiseGateEnabled: (enabled) => {
+        set((state) => ({
+          settings: {
+            ...state.settings,
+            voice: { ...state.settings.voice, noiseGateEnabled: enabled },
           },
         }));
       },
@@ -232,7 +253,10 @@ export const useSettingsStore = create<SettingsState>()(
         set((state) => ({
           settings: {
             ...state.settings,
-            appearance: { ...state.settings.appearance, reducedMotion: enabled },
+            appearance: {
+              ...state.settings.appearance,
+              reducedMotion: enabled,
+            },
           },
         }));
         applyReducedMotion(enabled);
@@ -263,7 +287,10 @@ export const useSettingsStore = create<SettingsState>()(
         set((state) => ({
           settings: {
             ...state.settings,
-            notifications: { ...state.settings.notifications, desktopEnabled: enabled },
+            notifications: {
+              ...state.settings.notifications,
+              desktopEnabled: enabled,
+            },
           },
         }));
       },
@@ -286,7 +313,10 @@ export const useSettingsStore = create<SettingsState>()(
             ...state.settings,
             notifications: {
               ...state.settings.notifications,
-              quietHours: { ...state.settings.notifications.quietHours, enabled },
+              quietHours: {
+                ...state.settings.notifications.quietHours,
+                enabled,
+              },
             },
           },
         }));
@@ -298,7 +328,10 @@ export const useSettingsStore = create<SettingsState>()(
             ...state.settings,
             notifications: {
               ...state.settings.notifications,
-              quietHours: { ...state.settings.notifications.quietHours, start: time },
+              quietHours: {
+                ...state.settings.notifications.quietHours,
+                start: time,
+              },
             },
           },
         }));
@@ -310,7 +343,10 @@ export const useSettingsStore = create<SettingsState>()(
             ...state.settings,
             notifications: {
               ...state.settings.notifications,
-              quietHours: { ...state.settings.notifications.quietHours, end: time },
+              quietHours: {
+                ...state.settings.notifications.quietHours,
+                end: time,
+              },
             },
           },
         }));
@@ -321,7 +357,10 @@ export const useSettingsStore = create<SettingsState>()(
         set((state) => ({
           settings: {
             ...state.settings,
-            privacy: { ...state.settings.privacy, showActivityStatus: visibility },
+            privacy: {
+              ...state.settings.privacy,
+              showActivityStatus: visibility,
+            },
           },
         }));
       },
@@ -330,7 +369,10 @@ export const useSettingsStore = create<SettingsState>()(
         set((state) => ({
           settings: {
             ...state.settings,
-            privacy: { ...state.settings.privacy, showTypingIndicator: enabled },
+            privacy: {
+              ...state.settings.privacy,
+              showTypingIndicator: enabled,
+            },
           },
         }));
       },
@@ -339,7 +381,10 @@ export const useSettingsStore = create<SettingsState>()(
         set((state) => ({
           settings: {
             ...state.settings,
-            privacy: { ...state.settings.privacy, allowDirectMessages: visibility },
+            privacy: {
+              ...state.settings.privacy,
+              allowDirectMessages: visibility,
+            },
           },
         }));
       },
@@ -418,7 +463,7 @@ export const useSettingsStore = create<SettingsState>()(
       },
     }),
     {
-      name: 'commune:userSettings',
+      name: "commune:userSettings",
       partialize: (state) => ({
         settings: state.settings,
       }),
@@ -432,7 +477,10 @@ export const useSettingsStore = create<SettingsState>()(
           settings: {
             devices: { ...defaults.devices, ...persisted.settings?.devices },
             voice: { ...defaults.voice, ...persisted.settings?.voice },
-            appearance: { ...defaults.appearance, ...persisted.settings?.appearance },
+            appearance: {
+              ...defaults.appearance,
+              ...persisted.settings?.appearance,
+            },
             notifications: {
               ...defaults.notifications,
               ...persisted.settings?.notifications,
@@ -455,8 +503,8 @@ export const useSettingsStore = create<SettingsState>()(
           state.applyAppearanceSettings();
         }
       },
-    }
-  )
+    },
+  ),
 );
 
 /**
@@ -469,7 +517,7 @@ export function isInQuietHours(): boolean {
   if (!quietHours.enabled) return false;
 
   const now = new Date();
-  const currentTime = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
+  const currentTime = `${now.getHours().toString().padStart(2, "0")}:${now.getMinutes().toString().padStart(2, "0")}`;
 
   // Handle overnight quiet hours (e.g., 22:00 to 08:00)
   if (quietHours.start > quietHours.end) {
@@ -484,18 +532,18 @@ export function isInQuietHours(): boolean {
  * Initialize system theme listener for "system" theme option
  */
 export function initSystemThemeListener() {
-  const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+  const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
 
   const handleChange = () => {
     const { settings } = useSettingsStore.getState();
-    if (settings.appearance.theme === 'system') {
-      applyTheme('system');
+    if (settings.appearance.theme === "system") {
+      applyTheme("system");
     }
   };
 
-  mediaQuery.addEventListener('change', handleChange);
+  mediaQuery.addEventListener("change", handleChange);
 
   return () => {
-    mediaQuery.removeEventListener('change', handleChange);
+    mediaQuery.removeEventListener("change", handleChange);
   };
 }

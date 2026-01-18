@@ -3,27 +3,32 @@
 /**
  * Screen share quality presets
  */
-export type ScreenShareQuality = '720p30' | '1080p30' | '1080p60' | '1440p30' | '1440p60';
+export type ScreenShareQuality =
+  | "720p30"
+  | "1080p30"
+  | "1080p60"
+  | "1440p30"
+  | "1440p60";
 
 /**
  * Theme options
  */
-export type ThemeOption = 'dark' | 'light' | 'system';
+export type ThemeOption = "dark" | "light" | "system";
 
 /**
  * Message display density
  */
-export type MessageDisplayMode = 'cozy' | 'compact';
+export type MessageDisplayMode = "cozy" | "compact";
 
 /**
  * Font size options
  */
-export type FontSizeOption = 'small' | 'medium' | 'large';
+export type FontSizeOption = "small" | "medium" | "large";
 
 /**
  * Visibility options for privacy settings
  */
-export type VisibilityOption = 'everyone' | 'friends' | 'nobody';
+export type VisibilityOption = "everyone" | "friends" | "nobody";
 
 /**
  * Media device info (simplified from MediaDeviceInfo)
@@ -31,7 +36,7 @@ export type VisibilityOption = 'everyone' | 'friends' | 'nobody';
 export interface MediaDeviceOption {
   deviceId: string;
   label: string;
-  kind: 'audioinput' | 'audiooutput' | 'videoinput';
+  kind: "audioinput" | "audiooutput" | "videoinput";
 }
 
 /**
@@ -62,6 +67,8 @@ export interface VoiceSettings {
   pushToTalkKey: string | null;
   /** Default screen share quality */
   defaultScreenShareQuality: ScreenShareQuality;
+  /** Enable noise gate (mutes mic when audio level is below sensitivity threshold) */
+  noiseGateEnabled: boolean;
 }
 
 /**
@@ -159,18 +166,19 @@ export const DEFAULT_VOICE_SETTINGS: VoiceSettings = {
   autoGainControl: true,
   voiceSensitivity: 50,
   pushToTalkKey: null,
-  defaultScreenShareQuality: '1080p30',
+  defaultScreenShareQuality: "1080p30",
+  noiseGateEnabled: true,
 };
 
 /**
  * Default appearance settings
  */
 export const DEFAULT_APPEARANCE_SETTINGS: AppearanceSettings = {
-  theme: 'dark',
+  theme: "dark",
   compactMode: false,
   reducedMotion: false,
-  messageDisplay: 'cozy',
-  fontSize: 'medium',
+  messageDisplay: "cozy",
+  fontSize: "medium",
 };
 
 /**
@@ -186,8 +194,8 @@ export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
   },
   quietHours: {
     enabled: false,
-    start: '22:00',
-    end: '08:00',
+    start: "22:00",
+    end: "08:00",
   },
 };
 
@@ -195,9 +203,9 @@ export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
  * Default privacy settings
  */
 export const DEFAULT_PRIVACY_SETTINGS: PrivacySettings = {
-  showActivityStatus: 'everyone',
+  showActivityStatus: "everyone",
   showTypingIndicator: true,
-  allowDirectMessages: 'everyone',
+  allowDirectMessages: "everyone",
 };
 
 /**
@@ -217,18 +225,18 @@ export function getDefaultUserSettings(): UserSettings {
  * Font size CSS values
  */
 export const FONT_SIZE_VALUES: Record<FontSizeOption, string> = {
-  small: '14px',
-  medium: '16px',
-  large: '18px',
+  small: "14px",
+  medium: "16px",
+  large: "18px",
 };
 
 /**
  * Screen share quality display names
  */
 export const SCREEN_SHARE_QUALITY_LABELS: Record<ScreenShareQuality, string> = {
-  '720p30': '720p 30fps',
-  '1080p30': '1080p 30fps',
-  '1080p60': '1080p 60fps',
-  '1440p30': '1440p 30fps',
-  '1440p60': '1440p 60fps',
+  "720p30": "720p 30fps",
+  "1080p30": "1080p 30fps",
+  "1080p60": "1080p 60fps",
+  "1440p30": "1440p 30fps",
+  "1440p60": "1440p 60fps",
 };

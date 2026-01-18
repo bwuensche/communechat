@@ -7,6 +7,57 @@ import { livekitService } from "../services/livekit";
 import { playVoiceConnectedSound } from "../hooks/useAudioNotifications";
 import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
 
+// Local volume preferences storage key
+const VOLUME_STORAGE_KEY = "commune:memberVolumes";
+const MUTED_STORAGE_KEY = "commune:locallyMutedUsers";
+
+// Helper to load persisted volume preferences
+function loadVolumePreferences(): Map<string, number> {
+  try {
+    const stored = localStorage.getItem(VOLUME_STORAGE_KEY);
+    if (stored) {
+      return new Map(JSON.parse(stored));
+    }
+  } catch (e) {
+    console.warn("Failed to load volume preferences:", e);
+  }
+  return new Map();
+}
+
+// Helper to save volume preferences
+function saveVolumePreferences(volumes: Map<string, number>): void {
+  try {
+    localStorage.setItem(
+      VOLUME_STORAGE_KEY,
+      JSON.stringify(Array.from(volumes.entries())),
+    );
+  } catch (e) {
+    console.warn("Failed to save volume preferences:", e);
+  }
+}
+
+// Helper to load locally muted users
+function loadLocallyMutedUsers(): Set<string> {
+  try {
+    const stored = localStorage.getItem(MUTED_STORAGE_KEY);
+    if (stored) {
+      return new Set(JSON.parse(stored));
+    }
+  } catch (e) {
+    console.warn("Failed to load locally muted users:", e);
+  }
+  return new Set();
+}
+
+// Helper to save locally muted users
+function saveLocallyMutedUsers(muted: Set<string>): void {
+  try {
+    localStorage.setItem(MUTED_STORAGE_KEY, JSON.stringify(Array.from(muted)));
+  } catch (e) {
+    console.warn("Failed to save locally muted users:", e);
+  }
+}
+
 // Voice participant from server
 export interface VoiceParticipant {
   userId: string;
@@ -83,6 +134,10 @@ interface VoiceState {
   screenShareError: string | null;
   currentScreenSharer: string | null; // userId of person sharing in current channel
 
+  // Per-member volume control state (local only)
+  memberVolumes: Map<string, number>; // userId -> volume (0-100)
+  locallyMutedUsers: Set<string>; // userIds that are locally muted
+
   // Actions
   joinChannel: (channelId: string) => Promise<void>;
   leaveChannel: () => Promise<void>;
@@ -95,6 +150,12 @@ interface VoiceState {
   startScreenShare: (quality?: ScreenShareQuality) => Promise<void>;
   stopScreenShare: () => Promise<void>;
   clearScreenShareError: () => void;
+
+  // Per-member volume control actions
+  setMemberVolume: (userId: string, volume: number) => void;
+  getMemberVolume: (userId: string) => number;
+  toggleLocalMute: (userId: string) => void;
+  isLocallyMuted: (userId: string) => boolean;
 
   // WebSocket event handlers
   handleVoiceJoin: (data: VoiceJoinEvent) => void;
@@ -123,6 +184,10 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
   isScreenSharing: false,
   screenShareError: null,
   currentScreenSharer: null,
+
+  // Per-member volume control state (initialized from localStorage)
+  memberVolumes: loadVolumePreferences(),
+  locallyMutedUsers: loadLocallyMutedUsers(),
 
   joinChannel: async (channelId: string) => {
     const { connected, currentChannelId } = get();
@@ -391,6 +456,51 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
   },
 
   clearScreenShareError: () => set({ screenShareError: null }),
+
+  // Per-member volume control actions
+  setMemberVolume: (userId: string, volume: number) => {
+    const clamped = Math.max(0, Math.min(100, volume));
+    set((state) => {
+      const newVolumes = new Map(state.memberVolumes);
+      newVolumes.set(userId, clamped);
+      saveVolumePreferences(newVolumes);
+
+      // Apply volume to LiveKit participant
+      livekitService.setParticipantVolume(userId, clamped);
+
+      return { memberVolumes: newVolumes };
+    });
+  },
+
+  getMemberVolume: (userId: string) => {
+    const volume = get().memberVolumes.get(userId);
+    return volume !== undefined ? volume : 100; // Default to 100%
+  },
+
+  toggleLocalMute: (userId: string) => {
+    set((state) => {
+      const newMuted = new Set(state.locallyMutedUsers);
+      const newVolumes = new Map(state.memberVolumes);
+
+      if (newMuted.has(userId)) {
+        // Unmute: remove from set and restore previous volume
+        newMuted.delete(userId);
+        const previousVolume = newVolumes.get(userId) ?? 100;
+        livekitService.setParticipantVolume(userId, previousVolume);
+      } else {
+        // Mute: add to set and set volume to 0
+        newMuted.add(userId);
+        livekitService.setParticipantVolume(userId, 0);
+      }
+
+      saveLocallyMutedUsers(newMuted);
+      return { locallyMutedUsers: newMuted };
+    });
+  },
+
+  isLocallyMuted: (userId: string) => {
+    return get().locallyMutedUsers.has(userId);
+  },
 
   handleVoiceJoin: (data: VoiceJoinEvent) => {
     set((state) => {

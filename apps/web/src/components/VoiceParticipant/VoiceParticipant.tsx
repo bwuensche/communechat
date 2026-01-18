@@ -1,18 +1,46 @@
 // Voice participant component (F006 + F007)
 
-import type { VoiceParticipant as VoiceParticipantType } from '../../stores/voice';
-import styles from './VoiceParticipant.module.css';
+import { useState, useCallback } from "react";
+import type { VoiceParticipant as VoiceParticipantType } from "../../stores/voice";
+import { useVoiceStore } from "../../stores/voice";
+import styles from "./VoiceParticipant.module.css";
 
 interface VoiceParticipantProps {
   participant: VoiceParticipantType;
   isCurrentUser?: boolean;
 }
 
-export function VoiceParticipant({ participant, isCurrentUser }: VoiceParticipantProps) {
-  const { username, muted, deafened, speaking, streaming } = participant;
+export function VoiceParticipant({
+  participant,
+  isCurrentUser,
+}: VoiceParticipantProps) {
+  const { username, userId, muted, deafened, speaking, streaming } =
+    participant;
+  const [showControls, setShowControls] = useState(false);
+
+  const { getMemberVolume, setMemberVolume, isLocallyMuted, toggleLocalMute } =
+    useVoiceStore();
+
+  const volume = getMemberVolume(userId);
+  const locallyMuted = isLocallyMuted(userId);
+
+  const handleVolumeChange = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      setMemberVolume(userId, parseInt(e.target.value, 10));
+    },
+    [userId, setMemberVolume],
+  );
+
+  const handleLocalMuteToggle = useCallback(() => {
+    toggleLocalMute(userId);
+  }, [userId, toggleLocalMute]);
 
   return (
-    <div className={`${styles.participant} ${speaking ? styles.speaking : ''}`}>
+    <div
+      className={`${styles.participant} ${speaking ? styles.speaking : ""} ${locallyMuted ? styles.locallyMuted : ""}`}
+      onMouseEnter={() => setShowControls(true)}
+      onMouseLeave={() => setShowControls(false)}
+    >
       <div className={styles.avatar}>
         <span className={styles.avatarText}>
           {username.charAt(0).toUpperCase()}
@@ -46,7 +74,56 @@ export function VoiceParticipant({ participant, isCurrentUser }: VoiceParticipan
             </svg>
           </span>
         )}
+        {/* Local mute indicator */}
+        {locallyMuted && (
+          <span className={styles.localMuteIcon} title="Muted for you">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M3.63 3.63a.996.996 0 000 1.41L7.29 8.7 7 9H3v6h4l5 5v-6.59l4.18 4.18c-.65.49-1.38.88-2.18 1.11v2.06c1.38-.31 2.63-.95 3.69-1.81l2.04 2.05c.39.39 1.02.39 1.41 0 .39-.39.39-1.02 0-1.41L5.05 3.63a.996.996 0 00-1.42 0zM12 4L9.91 6.09 12 8.18V4zm7 8c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.796 8.796 0 0021 12c0-4.28-3-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zm-3.5 0c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63z" />
+            </svg>
+          </span>
+        )}
       </div>
+
+      {/* Volume controls (show on hover for remote participants) */}
+      {!isCurrentUser && showControls && (
+        <div className={styles.controls}>
+          <button
+            className={`${styles.muteButton} ${locallyMuted ? styles.muteButtonActive : ""}`}
+            onClick={handleLocalMuteToggle}
+            title={locallyMuted ? "Unmute for me" : "Mute for me"}
+          >
+            {locallyMuted ? (
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+              >
+                <path d="M3.63 3.63a.996.996 0 000 1.41L7.29 8.7 7 9H3v6h4l5 5v-6.59l4.18 4.18c-.65.49-1.38.88-2.18 1.11v2.06c1.38-.31 2.63-.95 3.69-1.81l2.04 2.05c.39.39 1.02.39 1.41 0 .39-.39.39-1.02 0-1.41L5.05 3.63a.996.996 0 00-1.42 0zM12 4L9.91 6.09 12 8.18V4zm7 8c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.796 8.796 0 0021 12c0-4.28-3-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zm-3.5 0c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63z" />
+              </svg>
+            ) : (
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+              >
+                <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z" />
+              </svg>
+            )}
+          </button>
+          <input
+            type="range"
+            className={styles.volumeSlider}
+            min="0"
+            max="100"
+            value={locallyMuted ? 0 : volume}
+            onChange={handleVolumeChange}
+            disabled={locallyMuted}
+            title={`Volume: ${locallyMuted ? 0 : volume}%`}
+          />
+        </div>
+      )}
     </div>
   );
 }

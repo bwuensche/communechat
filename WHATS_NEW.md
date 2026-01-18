@@ -12,6 +12,40 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-18: Voice Channel Improvements
+
+**What changed**: Fixed speaking indicator bug, added noise gate, per-member volume control, and local mute functionality.
+
+**Problems solved**:
+
+1. **Speaking indicator bug** - Other participants' indicators would light up when someone spoke (echo from speakers picked up by microphone triggered VAD)
+2. **No noise cancellation for keyboard typing** - Browser's native `noiseSuppression` doesn't filter keyboard effectively
+3. **No per-member volume control** - Couldn't adjust individual participant volumes
+4. **No local mute** - Could only mute self, not mute specific remote participants
+
+**Solutions**:
+
+1. **Speaking indicator fix** - Voice sensitivity threshold now filters low audio levels (echo). Added 150ms debounce on "stop speaking" to prevent rapid toggling.
+2. **Noise gate** - Client-side noise gate mutes mic when audio level is below sensitivity threshold. Enabled by default in Voice Settings.
+3. **Per-member volume control** - Volume slider (0-100%) appears on hover over remote participants. Persisted to localStorage.
+4. **Local mute** - Mute button on remote participants sets their volume to 0 locally. Distinct from server-side moderation.
+
+**Files changed**:
+
+- `packages/types/src/settings/index.ts` - Added `noiseGateEnabled` setting
+- `apps/web/src/stores/settings.ts` - Added `setNoiseGateEnabled` action
+- `apps/web/src/stores/voice.ts` - Added volume/mute state with localStorage persistence
+- `apps/web/src/services/livekit.ts` - Speaking threshold, debounce, volume control, noise gate
+- `apps/web/src/components/VoiceParticipant/` - Volume slider, mute button UI
+- `apps/web/src/components/UserSettings/VoiceVideoTab.tsx` - Noise gate toggle
+
+**New tests**:
+
+- `apps/web/src/stores/voice.test.ts` - Volume control and local mute tests
+- `apps/web/src/stores/settings.test.ts` - Added noise gate setting test
+
+---
+
 ### 2026-01-18: Search Result Navigation Fix
 
 **What changed**: Fixed bug where clicking a search result would close the modal but not navigate to the message.

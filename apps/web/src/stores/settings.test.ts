@@ -224,6 +224,25 @@ describe("Settings Store", () => {
       ).toBe("1080p60");
     });
 
+    it("should set noise gate enabled", () => {
+      const { setNoiseGateEnabled } = useSettingsStore.getState();
+
+      // Default should be true
+      expect(useSettingsStore.getState().settings.voice.noiseGateEnabled).toBe(
+        true,
+      );
+
+      setNoiseGateEnabled(false);
+      expect(useSettingsStore.getState().settings.voice.noiseGateEnabled).toBe(
+        false,
+      );
+
+      setNoiseGateEnabled(true);
+      expect(useSettingsStore.getState().settings.voice.noiseGateEnabled).toBe(
+        true,
+      );
+    });
+
     it("should reset voice settings to defaults", () => {
       const { setEchoCancellation, setNoiseSuppression, resetVoice } =
         useSettingsStore.getState();
