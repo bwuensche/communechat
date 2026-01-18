@@ -9,7 +9,63 @@ const MAX_EMOJI_LENGTH = 64;
 const MAX_STREAM_TITLE_LENGTH = 100;
 const MAX_STREAM_CHAT_LENGTH = 500;
 
+// =============================================================================
+// Settlers Base Schemas (F030)
+// =============================================================================
+
+// Coordinate schemas
+const hexCoordSchema = z.object({
+  q: z.number().int(),
+  r: z.number().int(),
+});
+
+const vertexDirectionSchema = z.enum(['N', 'NE', 'SE', 'S', 'SW', 'NW']);
+
+const vertexCoordSchema = z.object({
+  hex: hexCoordSchema,
+  direction: vertexDirectionSchema,
+});
+
+const edgeDirectionSchema = z.enum(['NE', 'E', 'SE', 'SW', 'W', 'NW']);
+
+const edgeCoordSchema = z.object({
+  hex: hexCoordSchema,
+  direction: edgeDirectionSchema,
+});
+
+// Resource schemas
+const settlersResourceTypeSchema = z.enum(['water', 'energy', 'minerals', 'oxygen', 'carbon']);
+
+const settlersResourceHandSchema = z.object({
+  water: z.number().int().nonnegative(),
+  energy: z.number().int().nonnegative(),
+  minerals: z.number().int().nonnegative(),
+  oxygen: z.number().int().nonnegative(),
+  carbon: z.number().int().nonnegative(),
+});
+
+const partialResourceHandSchema = z.object({
+  water: z.number().int().nonnegative().optional(),
+  energy: z.number().int().nonnegative().optional(),
+  minerals: z.number().int().nonnegative().optional(),
+  oxygen: z.number().int().nonnegative().optional(),
+  carbon: z.number().int().nonnegative().optional(),
+});
+
+// Structure type schema
+const settlersStructureTypeSchema = z.enum(['outpost', 'dome', 'tube']);
+
+// Game settings schema
+const settlersGameSettingsSchema = z.object({
+  victoryPoints: z.number().int().min(8).max(15).optional(),
+  enableSpecialBuild: z.boolean().optional(),
+  maxPlayers: z.number().int().min(3).max(6).optional(),
+  turnTimeLimit: z.number().int().min(0).max(600).optional(),
+}).optional();
+
+// =============================================================================
 // Base message schema - all messages have a type
+// =============================================================================
 const baseMessageSchema = z.object({
   type: z.string().min(1).max(64),
 });
@@ -265,8 +321,8 @@ export const gameBombSchema = z.object({
 export const settlersCreateSchema = z.object({
   type: z.literal('settlers:create'),
   channelId: z.string().uuid(),
-  mapId: z.string().optional(),
-  settings: z.any().optional(),
+  mapId: z.string().uuid().optional(),
+  settings: settlersGameSettingsSchema,
 });
 
 export const settlersJoinSchema = z.object({
@@ -298,28 +354,28 @@ export const settlersRollDiceSchema = z.object({
 export const settlersBuildSchema = z.object({
   type: z.literal('settlers:build'),
   gameId: z.string().uuid(),
-  structureType: z.string(),
-  location: z.any(),
+  structureType: settlersStructureTypeSchema,
+  location: z.union([vertexCoordSchema, edgeCoordSchema]),
 });
 
 export const settlersMoveDustStormSchema = z.object({
   type: z.literal('settlers:move_dust_storm'),
   gameId: z.string().uuid(),
-  targetHex: z.any(),
-  stealFromPlayerId: z.string().optional(),
+  targetHex: hexCoordSchema,
+  stealFromPlayerId: z.string().uuid().optional(),
 });
 
 export const settlersDiscardSchema = z.object({
   type: z.literal('settlers:discard'),
   gameId: z.string().uuid(),
-  resources: z.any(),
+  resources: partialResourceHandSchema,
 });
 
 export const settlersTradeProposeSchema = z.object({
   type: z.literal('settlers:trade_propose'),
   gameId: z.string().uuid(),
-  offering: z.any(),
-  requesting: z.any(),
+  offering: partialResourceHandSchema,
+  requesting: partialResourceHandSchema,
 });
 
 export const settlersTradeRespondSchema = z.object({
@@ -345,8 +401,8 @@ export const settlersTradeCancelSchema = z.object({
 export const settlersBankTradeSchema = z.object({
   type: z.literal('settlers:bank_trade'),
   gameId: z.string().uuid(),
-  giving: z.any(),
-  receiving: z.any(),
+  giving: partialResourceHandSchema,
+  receiving: partialResourceHandSchema,
 });
 
 export const settlersBuyTechCardSchema = z.object({
@@ -357,9 +413,12 @@ export const settlersBuyTechCardSchema = z.object({
 export const settlersPlayTechCardSchema = z.object({
   type: z.literal('settlers:play_tech_card'),
   gameId: z.string().uuid(),
-  cardId: z.string(),
+  cardId: z.string().uuid(),
   cardType: z.string(),
-  data: z.any().optional(),
+  data: z.object({
+    targetResource: settlersResourceTypeSchema.optional(),
+    resources: z.tuple([settlersResourceTypeSchema, settlersResourceTypeSchema]).optional(),
+  }).optional(),
 });
 
 export const settlersEndTurnSchema = z.object({
