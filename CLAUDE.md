@@ -20,13 +20,13 @@ docker-compose up -d              # Start PostgreSQL + Redis + LiveKit
 
 Use these slash commands to navigate and maintain documentation:
 
-| Command | Purpose | When to Use |
-|---------|---------|-------------|
-| `/docs-index` | Generate doc map with stats | Starting a session, finding docs |
-| `/docs-context FXXX` | Get reading list for feature | Before implementing a feature |
-| `/docs-touched` | Show docs needing updates | After completing implementation |
-| `/docs-validate` | Find broken links, orphans | Weekly maintenance, before releases |
-| `/docs-quality` | Score doc effectiveness | Monthly review |
+| Command              | Purpose                      | When to Use                         |
+| -------------------- | ---------------------------- | ----------------------------------- |
+| `/docs-index`        | Generate doc map with stats  | Starting a session, finding docs    |
+| `/docs-context FXXX` | Get reading list for feature | Before implementing a feature       |
+| `/docs-touched`      | Show docs needing updates    | After completing implementation     |
+| `/docs-validate`     | Find broken links, orphans   | Weekly maintenance, before releases |
+| `/docs-quality`      | Score doc effectiveness      | Monthly review                      |
 
 ### Quick Examples
 
@@ -93,6 +93,7 @@ For bug fixes, doc-only changes, and single-file refactors:
 ### When to Skip the Plan
 
 You can skip creating a plan for:
+
 - Bug fixes (unless architectural changes needed)
 - Documentation-only changes
 - Dependency updates
@@ -102,14 +103,18 @@ You can skip creating a plan for:
 ## Documentation Rules
 
 ### When to Create an ADR
+
 Create `docs/adr/XXX-title.md` (use TEMPLATE.md) when you:
+
 - Add a new external dependency or service
 - Change the module structure or add new packages
 - Choose between multiple valid technical approaches with trade-offs
 - Deviate from an existing pattern for good reasons
 
 ### When to Create a Concept Doc
+
 Create `docs/concepts/concept-name.md` (use TEMPLATE.md) when you:
+
 - Implement a complex pattern that will be reused
 - Build something that requires understanding beyond reading the code
 - Create abstractions that other features will depend on
@@ -118,58 +123,59 @@ Create `docs/concepts/concept-name.md` (use TEMPLATE.md) when you:
 
 **Automatic (always update)**:
 
-| If you changed... | Update these docs |
-|-------------------|-------------------|
-| Database schema (migrations) | `docs/architecture/DATA_MODEL.md` |
-| REST API endpoints | `docs/architecture/COMPONENTS.md` |
-| WebSocket events | `docs/architecture/COMPONENTS.md` |
-| External service integration | `docs/architecture/INTEGRATIONS.md` |
-| Feature implementation | `docs/features/fXXX-*.md`, `BACKLOG.md` |
-| Significant change (any) | `WHATS_NEW.md` |
+| If you changed...            | Update these docs                       |
+| ---------------------------- | --------------------------------------- |
+| Database schema (migrations) | `docs/architecture/DATA_MODEL.md`       |
+| REST API endpoints           | `docs/architecture/COMPONENTS.md`       |
+| WebSocket events             | `docs/architecture/COMPONENTS.md`       |
+| External service integration | `docs/architecture/INTEGRATIONS.md`     |
+| Feature implementation       | `docs/features/fXXX-*.md`, `BACKLOG.md` |
+| Significant change (any)     | `WHATS_NEW.md`                          |
 
 **Conditional (update if significant)**:
 
-| If you changed... | Consider updating... |
-|-------------------|----------------------|
-| Service internals | `docs/concepts/*.md` (if pattern is reusable) |
-| Error handling | `docs/concepts/result-types.md` (if new error types) |
-| Frontend stores | `docs/concepts/zustand-stores.md` (if new pattern) |
-| Dependencies | `docs/architecture/DEPENDENCIES.md` |
-| Module structure | Create new ADR |
+| If you changed... | Consider updating...                                 |
+| ----------------- | ---------------------------------------------------- |
+| Service internals | `docs/concepts/*.md` (if pattern is reusable)        |
+| Error handling    | `docs/concepts/result-types.md` (if new error types) |
+| Frontend stores   | `docs/concepts/zustand-stores.md` (if new pattern)   |
+| Dependencies      | `docs/architecture/DEPENDENCIES.md`                  |
+| Module structure  | Create new ADR                                       |
 
 **Cross-reference requirements**:
 
-| When updating... | Also check... |
-|------------------|---------------|
-| `DATA_MODEL.md` | Feature spec with data changes |
-| `COMPONENTS.md` | Feature spec with interface contract |
-| Feature spec (complete) | `BACKLOG.md`, `WHATS_NEW.md` |
+| When updating...        | Also check...                        |
+| ----------------------- | ------------------------------------ |
+| `DATA_MODEL.md`         | Feature spec with data changes       |
+| `COMPONENTS.md`         | Feature spec with interface contract |
+| Feature spec (complete) | `BACKLOG.md`, `WHATS_NEW.md`         |
 
 ## Quick Navigation
 
-| Need | Location |
-|------|----------|
-| **Recent changes** | [WHATS_NEW.md](WHATS_NEW.md) |
-| **Pick work** | [BACKLOG.md](BACKLOG.md) |
-| **Plan templates** | [docs/plans/TEMPLATE.md](docs/plans/TEMPLATE.md) |
-| **Hook automation** | [HOOK_RECOMMENDATIONS.md](HOOK_RECOMMENDATIONS.md) |
-| **Avoid past mistakes** | [LEARNINGS.md](LEARNINGS.md) |
-| **System design** | [docs/architecture/OVERVIEW.md](docs/architecture/OVERVIEW.md) |
-| **Component APIs** | [docs/architecture/COMPONENTS.md](docs/architecture/COMPONENTS.md) |
-| **Data models** | [docs/architecture/DATA_MODEL.md](docs/architecture/DATA_MODEL.md) |
-| **Why decisions** | [DECISIONS_QUICK.md](DECISIONS_QUICK.md) |
-| **Code style** | [CONVENTIONS.md](CONVENTIONS.md) |
-| **Features** | |
-| Threads & Replies | [docs/features/f011-threads-replies.md](docs/features/f011-threads-replies.md) |
-| Reactions & Emoji | [docs/features/f012-reactions-emoji.md](docs/features/f012-reactions-emoji.md) |
-| Direct Messages | [docs/features/f013-direct-messages.md](docs/features/f013-direct-messages.md) |
-| Link Previews | [docs/features/f015-link-previews.md](docs/features/f015-link-previews.md) |
-| **Guides** | |
-| Add new service | [docs/guides/adding-a-service.md](docs/guides/adding-a-service.md) |
-| **Patterns** | |
-| Rate limiting | [docs/concepts/rate-limiting.md](docs/concepts/rate-limiting.md) |
-| Security headers | [docs/concepts/security-middleware.md](docs/concepts/security-middleware.md) |
-| File uploads | [docs/concepts/file-upload-flow.md](docs/concepts/file-upload-flow.md) |
+| Need                    | Location                                                                       |
+| ----------------------- | ------------------------------------------------------------------------------ |
+| **Recent changes**      | [WHATS_NEW.md](WHATS_NEW.md)                                                   |
+| **Pick work**           | [BACKLOG.md](BACKLOG.md)                                                       |
+| **Plan templates**      | [docs/plans/TEMPLATE.md](docs/plans/TEMPLATE.md)                               |
+| **Hook automation**     | [HOOK_RECOMMENDATIONS.md](HOOK_RECOMMENDATIONS.md)                             |
+| **Avoid past mistakes** | [LEARNINGS.md](LEARNINGS.md)                                                   |
+| **Future ideas**        | [docs/future_enhancements.md](docs/future_enhancements.md)                     |
+| **System design**       | [docs/architecture/OVERVIEW.md](docs/architecture/OVERVIEW.md)                 |
+| **Component APIs**      | [docs/architecture/COMPONENTS.md](docs/architecture/COMPONENTS.md)             |
+| **Data models**         | [docs/architecture/DATA_MODEL.md](docs/architecture/DATA_MODEL.md)             |
+| **Why decisions**       | [DECISIONS_QUICK.md](DECISIONS_QUICK.md)                                       |
+| **Code style**          | [CONVENTIONS.md](CONVENTIONS.md)                                               |
+| **Features**            |                                                                                |
+| Threads & Replies       | [docs/features/f011-threads-replies.md](docs/features/f011-threads-replies.md) |
+| Reactions & Emoji       | [docs/features/f012-reactions-emoji.md](docs/features/f012-reactions-emoji.md) |
+| Direct Messages         | [docs/features/f013-direct-messages.md](docs/features/f013-direct-messages.md) |
+| Link Previews           | [docs/features/f015-link-previews.md](docs/features/f015-link-previews.md)     |
+| **Guides**              |                                                                                |
+| Add new service         | [docs/guides/adding-a-service.md](docs/guides/adding-a-service.md)             |
+| **Patterns**            |                                                                                |
+| Rate limiting           | [docs/concepts/rate-limiting.md](docs/concepts/rate-limiting.md)               |
+| Security headers        | [docs/concepts/security-middleware.md](docs/concepts/security-middleware.md)   |
+| File uploads            | [docs/concepts/file-upload-flow.md](docs/concepts/file-upload-flow.md)         |
 
 ## Architecture Snapshot
 
@@ -197,15 +203,15 @@ Create `docs/concepts/concept-name.md` (use TEMPLATE.md) when you:
 
 ## Module Overview
 
-| Module | Language | Purpose |
-|--------|----------|---------|
-| apps/web | TypeScript | React web client |
-| apps/gateway | TypeScript | API gateway, WebSocket |
-| services/chat | TypeScript | Message handling, channels |
-| services/media | Rust | LiveKit integration, voice/screen |
-| services/plugins | TypeScript | Plugin sandbox runtime |
-| services/bots | TypeScript | Bot framework, LLM connectors |
-| packages/design-system | TypeScript/CSS | Design tokens, themes, styles |
+| Module                 | Language       | Purpose                           |
+| ---------------------- | -------------- | --------------------------------- |
+| apps/web               | TypeScript     | React web client                  |
+| apps/gateway           | TypeScript     | API gateway, WebSocket            |
+| services/chat          | TypeScript     | Message handling, channels        |
+| services/media         | Rust           | LiveKit integration, voice/screen |
+| services/plugins       | TypeScript     | Plugin sandbox runtime            |
+| services/bots          | TypeScript     | Bot framework, LLM connectors     |
+| packages/design-system | TypeScript/CSS | Design tokens, themes, styles     |
 
 ## Frontend Development Rules (MANDATORY)
 
@@ -234,21 +240,21 @@ style={{ fontFamily: 'var(--font-body)' }}
 
 ### Forbidden Patterns
 
-| Pattern | Status | Use Instead |
-|---------|--------|-------------|
-| Hardcoded colors (`#1cadb3`) | BANNED | `var(--color-primary-500)` |
+| Pattern                              | Status | Use Instead                                 |
+| ------------------------------------ | ------ | ------------------------------------------- |
+| Hardcoded colors (`#1cadb3`)         | BANNED | `var(--color-primary-500)`                  |
 | Generic fonts (Inter, Arial, Roboto) | BANNED | `var(--font-display)` or `var(--font-body)` |
-| Hardcoded spacing (`16px`, `1rem`) | BANNED | `var(--space-4)` |
-| Purple gradients on white | BANNED | Follow design system palette |
-| System fonts (`-apple-system`) | BANNED | Use designated font families |
+| Hardcoded spacing (`16px`, `1rem`)   | BANNED | `var(--space-4)`                            |
+| Purple gradients on white            | BANNED | Follow design system palette                |
+| System fonts (`-apple-system`)       | BANNED | Use designated font families                |
 
 ### Design System Tokens
 
-| Category | CSS Variable Pattern | Example |
-|----------|---------------------|---------|
-| Colors | `var(--color-*)` | `var(--color-bg-base)`, `var(--color-text-primary)` |
-| Typography | `var(--font-*)`, `var(--text-*)` | `var(--font-display)`, `var(--text-lg)` |
-| Spacing | `var(--space-*)` | `var(--space-4)`, `var(--space-8)` |
-| Borders | `var(--radius-*)` | `var(--radius-default)`, `var(--radius-lg)` |
-| Shadows | `var(--shadow-*)` | `var(--shadow-md)`, `var(--shadow-lg)` |
-| Motion | `var(--duration-*)`, `var(--ease-*)` | `var(--duration-fast)`, `var(--ease-smooth)` |
+| Category   | CSS Variable Pattern                 | Example                                             |
+| ---------- | ------------------------------------ | --------------------------------------------------- |
+| Colors     | `var(--color-*)`                     | `var(--color-bg-base)`, `var(--color-text-primary)` |
+| Typography | `var(--font-*)`, `var(--text-*)`     | `var(--font-display)`, `var(--text-lg)`             |
+| Spacing    | `var(--space-*)`                     | `var(--space-4)`, `var(--space-8)`                  |
+| Borders    | `var(--radius-*)`                    | `var(--radius-default)`, `var(--radius-lg)`         |
+| Shadows    | `var(--shadow-*)`                    | `var(--shadow-md)`, `var(--shadow-lg)`              |
+| Motion     | `var(--duration-*)`, `var(--ease-*)` | `var(--duration-fast)`, `var(--ease-smooth)`        |
