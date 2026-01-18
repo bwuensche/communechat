@@ -8,6 +8,7 @@ import type {
   DMConversationWithParticipants,
   DMMessageWithAuthor,
   ReactionSummary,
+  User,
 } from "@commune/types";
 import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
 
@@ -346,7 +347,7 @@ export const useDMStore = create<DMState>((set, get) => ({
   // Send a DM message
   sendMessage: (conversationId: string, content: string) => {
     const nonce = generateNonce();
-    const user = getCurrentUser() || {};
+    const user = getCurrentUser() || ({} as User);
 
     // Create optimistic message
     const optimisticMessage: DMMessageOptimistic = {
@@ -424,7 +425,7 @@ export const useDMStore = create<DMState>((set, get) => ({
 
   // Add reaction to a DM message
   addReaction: (messageId: string, conversationId: string, emoji: string) => {
-    const user = getCurrentUser() || {};
+    const user = getCurrentUser() || ({} as User);
 
     // Optimistic update
     set((state) => {
@@ -481,7 +482,7 @@ export const useDMStore = create<DMState>((set, get) => ({
     conversationId: string,
     emoji: string,
   ) => {
-    const user = getCurrentUser() || {};
+    const user = getCurrentUser() || ({} as User);
 
     // Optimistic update
     set((state) => {
@@ -673,7 +674,7 @@ export const useDMStore = create<DMState>((set, get) => ({
 
   handleDMReactionAdded: (data) => {
     const { messageId, conversationId, emoji, userId } = data;
-    const currentUserId = getCurrentUser() || {}.id;
+    const currentUserId = getCurrentUser()?.id || "";
 
     set((state) => {
       const messages = new Map(state.messages);
@@ -717,7 +718,7 @@ export const useDMStore = create<DMState>((set, get) => ({
 
   handleDMReactionRemoved: (data) => {
     const { messageId, conversationId, emoji, userId } = data;
-    const currentUserId = getCurrentUser() || {}.id;
+    const currentUserId = getCurrentUser()?.id || "";
 
     set((state) => {
       const messages = new Map(state.messages);

@@ -5,9 +5,13 @@ import type {
   SettlersResourceHand,
   SettlersResourceType,
   HexCoord,
-} from '@commune/types';
-import { TERRAIN_CONFIG, EMPTY_RESOURCE_HAND, SETTLERS_CONSTANTS } from '@commune/types';
-import { hexEquals, vertexEquals, getHexesAtVertex } from './hex-math';
+} from "@commune/types";
+import {
+  TERRAIN_CONFIG,
+  EMPTY_RESOURCE_HAND,
+  SETTLERS_CONSTANTS,
+} from "@commune/types";
+import { hexEquals, vertexEquals, getHexesAtVertex } from "./hex-math";
 
 // =============================================================================
 // Dice Rolling
@@ -39,13 +43,13 @@ export function getDiceTotal(dice: [number, number]): number {
  */
 export function calculateResourceDistribution(
   state: SettlersGameState,
-  diceTotal: number
+  diceTotal: number,
 ): Record<string, Partial<SettlersResourceHand>> {
   const distribution: Record<string, Partial<SettlersResourceHand>> = {};
 
   // Find all hexes with this dice number that aren't blocked by dust storm
   const producingHexes = state.board.hexes.filter(
-    (hex) => hex.diceNumber === diceTotal && !hex.hasDustStorm
+    (hex) => hex.diceNumber === diceTotal && !hex.hasDustStorm,
   );
 
   // For each producing hex, find structures on its vertices
@@ -80,12 +84,13 @@ function addResource(
   distribution: Record<string, Partial<SettlersResourceHand>>,
   playerId: string,
   resource: SettlersResourceType,
-  amount: number
+  amount: number,
 ): void {
   if (!distribution[playerId]) {
     distribution[playerId] = {};
   }
-  distribution[playerId][resource] = (distribution[playerId][resource] || 0) + amount;
+  distribution[playerId][resource] =
+    (distribution[playerId][resource] || 0) + amount;
 }
 
 /**
@@ -93,7 +98,7 @@ function addResource(
  */
 export function applyResourceDistribution(
   state: SettlersGameState,
-  distribution: Record<string, Partial<SettlersResourceHand>>
+  distribution: Record<string, Partial<SettlersResourceHand>>,
 ): void {
   for (const [playerId, resources] of Object.entries(distribution)) {
     const player = state.players.find((p) => p.id === playerId);
@@ -116,17 +121,19 @@ export function applyResourceDistribution(
  */
 export function getSecondOutpostResources(
   state: SettlersGameState,
-  playerId: string
+  playerId: string,
 ): Partial<SettlersResourceHand> {
   const resources: Partial<SettlersResourceHand> = {};
 
   // Find the player's most recently placed outpost (should be the second one)
-  const playerOutposts = state.board.outposts.filter((o) => o.ownerId === playerId);
+  const playerOutposts = state.board.outposts.filter(
+    (o) => o.ownerId === playerId,
+  );
   if (playerOutposts.length !== 2) {
     return resources;
   }
 
-  const secondOutpost = playerOutposts[1];
+  const secondOutpost = playerOutposts[1]!;
   const touchingHexes = getHexesAtVertex(secondOutpost.vertex);
 
   for (const hexCoord of touchingHexes) {
@@ -150,13 +157,7 @@ export function getSecondOutpostResources(
  * Get total resources in a hand
  */
 export function getTotalResources(hand: SettlersResourceHand): number {
-  return (
-    hand.water +
-    hand.energy +
-    hand.minerals +
-    hand.oxygen +
-    hand.carbon
-  );
+  return hand.water + hand.energy + hand.minerals + hand.oxygen + hand.carbon;
 }
 
 /**
@@ -164,7 +165,7 @@ export function getTotalResources(hand: SettlersResourceHand): number {
  */
 export function hasResources(
   hand: SettlersResourceHand,
-  cost: Partial<SettlersResourceHand>
+  cost: Partial<SettlersResourceHand>,
 ): boolean {
   for (const [resource, amount] of Object.entries(cost)) {
     const resourceKey = resource as SettlersResourceType;
@@ -180,7 +181,7 @@ export function hasResources(
  */
 export function deductResources(
   hand: SettlersResourceHand,
-  cost: Partial<SettlersResourceHand>
+  cost: Partial<SettlersResourceHand>,
 ): void {
   for (const [resource, amount] of Object.entries(cost)) {
     const resourceKey = resource as SettlersResourceType;
@@ -193,7 +194,7 @@ export function deductResources(
  */
 export function addResources(
   hand: SettlersResourceHand,
-  resources: Partial<SettlersResourceHand>
+  resources: Partial<SettlersResourceHand>,
 ): void {
   for (const [resource, amount] of Object.entries(resources)) {
     const resourceKey = resource as SettlersResourceType;
@@ -231,7 +232,7 @@ export function getDiscardCount(hand: SettlersResourceHand): number {
  */
 export function validateDiscard(
   hand: SettlersResourceHand,
-  discard: Partial<SettlersResourceHand>
+  discard: Partial<SettlersResourceHand>,
 ): { valid: boolean; error?: string } {
   // Check that discard doesn't exceed what player has
   for (const [resource, amount] of Object.entries(discard)) {
@@ -245,7 +246,10 @@ export function validateDiscard(
   }
 
   // Check that discard is the correct amount
-  const discardTotal = Object.values(discard).reduce((sum, n) => sum + (n || 0), 0);
+  const discardTotal = Object.values(discard).reduce(
+    (sum, n) => sum + (n || 0),
+    0,
+  );
   const required = getDiscardCount(hand);
 
   if (discardTotal !== required) {
@@ -266,7 +270,7 @@ export function validateDiscard(
  * Steal a random resource from a player
  */
 export function stealRandomResource(
-  from: SettlersResourceHand
+  from: SettlersResourceHand,
 ): SettlersResourceType | null {
   const resources: SettlersResourceType[] = [];
 
@@ -284,7 +288,7 @@ export function stealRandomResource(
 
   // Pick random resource
   const index = Math.floor(Math.random() * resources.length);
-  const stolen = resources[index];
+  const stolen = resources[index]!;
 
   // Remove from source
   from[stolen]--;

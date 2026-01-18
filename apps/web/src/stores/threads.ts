@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import { useWebSocketStore } from "./websocket";
 import { useAuthStore } from "./auth";
+import type { User } from "@commune/types";
 import type { MessageAuthor, Attachment, ReactionSummary } from "./messages";
 
 const API_BASE = "/api/v1";
@@ -188,7 +189,7 @@ export const useThreadsStore = create<ThreadsState>((set, get) => ({
 
   replyToThread: (threadId: string, content: string) => {
     const nonce = generateNonce();
-    const user = getCurrentUser() || {};
+    const user = getCurrentUser() || ({} as User);
     const thread = get().activeThread;
 
     // Create optimistic message

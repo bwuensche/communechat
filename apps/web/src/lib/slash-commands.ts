@@ -32,7 +32,8 @@ export interface DiceRollResult {
  */
 export function rollDice(notation: string): DiceRollResult {
   // Parse notation: XdY, XdY+Z, XdY-Z, or dY (shorthand for 1dY)
-  // eslint-disable-next-line security/detect-unsafe-regex -- Dice notation is short and bounded
+  // Dice notation is short and bounded
+  // eslint-disable-next-line security/detect-unsafe-regex
   const match = notation
     .toLowerCase()
     .trim()

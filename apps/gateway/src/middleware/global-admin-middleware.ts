@@ -104,10 +104,11 @@ export async function globalAdminMiddleware(c: Context, next: Next) {
 }
 
 // Validate IP address format (IPv4 or IPv6)
-// eslint-disable-next-line security/detect-unsafe-regex -- IP addresses have fixed max length (15 chars IPv4, 39 chars IPv6)
+// IP addresses have fixed max length (15 chars IPv4, 39 chars IPv6)
+// eslint-disable-next-line security/detect-unsafe-regex
 const IPV4_REGEX =
   /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
-// eslint-disable-next-line security/detect-unsafe-regex -- IP addresses have fixed max length (15 chars IPv4, 39 chars IPv6)
+// eslint-disable-next-line security/detect-unsafe-regex
 const IPV6_REGEX =
   /^(?:[a-fA-F0-9]{1,4}:){7}[a-fA-F0-9]{1,4}$|^::(?:[a-fA-F0-9]{1,4}:){0,6}[a-fA-F0-9]{1,4}$|^(?:[a-fA-F0-9]{1,4}:){1,6}::$/;
 

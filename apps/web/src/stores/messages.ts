@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import { useWebSocketStore } from "./websocket";
 import { useAuthStore } from "./auth";
+import type { User } from "@commune/types";
 import {
   playMessageSentSound,
   playUploadCompleteSound,
@@ -282,7 +283,7 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
 
   sendMessage: (channelId: string, content: string, fileIds?: string[]) => {
     const nonce = generateNonce();
-    const user = getCurrentUser() || {};
+    const user = getCurrentUser() || ({} as User);
 
     // Create optimistic message
     const optimisticMessage: Message = {
@@ -599,7 +600,7 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
 
   // Reaction actions (F012)
   addReaction: (messageId: string, channelId: string, emoji: string) => {
-    const user = getCurrentUser() || {};
+    const user = getCurrentUser() || ({} as User);
 
     // Optimistic update - add reaction immediately
     set((state) => {
@@ -651,7 +652,7 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
   },
 
   removeReaction: (messageId: string, channelId: string, emoji: string) => {
-    const user = getCurrentUser() || {};
+    const user = getCurrentUser() || ({} as User);
 
     // Optimistic update - remove reaction immediately
     set((state) => {
@@ -841,7 +842,7 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
   },
 
   pinMessage: (messageId: string, channelId: string) => {
-    const user = getCurrentUser() || {};
+    const user = getCurrentUser() || ({} as User);
     const pinnedAt = new Date().toISOString();
 
     // Optimistic update - mark message as pinned immediately
