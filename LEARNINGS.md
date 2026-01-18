@@ -10,32 +10,97 @@ Solutions to problems encountered during development. **Read this before debuggi
 
 ## Quick Reference (Most Common)
 
-| Symptom | Solution | See |
-|---------|----------|-----|
-| `db.execute()` result undefined on `.rows` | Drizzle returns array directly, not `{ rows: [] }` | L007 |
-| Multiple queries per user in list | Use batch queries with `inArray()` + `groupBy()` | L006 |
-| Browser prompts not accessible | Build modal with `role="dialog"` and ARIA | L006 |
-| Hardcoded colors in CSS | Use design system variables `var(--color-*)` | L006 |
-| JSON.stringify cannot serialize BigInt | Use `serializeRole()` from `lib/serializers.ts` | L001 |
-| File upload fails with 500 error | Run `bash tools/scripts/setup-minio.sh` to create S3 buckets | L002 |
-| Internal endpoints return 401 | Use separate router for internal routes (no auth) | L003 |
-| Ghost users stuck in voice rooms | Stale Redis data without TTL - now fixed with auto-expiration | L004 |
-| Component import fails at runtime | Missing index.ts export file | L005 |
-| Feature ID conflict/duplicate | Check "Next Available Feature ID" in BACKLOG.md | L008 |
-| Constants undefined at runtime | Used `import type` for runtime values - use regular import | L009 |
-| "Maximum update depth exceeded" with useKeyboardShortcuts | Wrap shortcuts array in `useMemo()` | L010 |
-| API returns flat structure, frontend expects nested | Backend response must match TypeScript interface exactly | L011 |
-| Basic auth popup keeps appearing in staging | Use `X-Auth-Token` header instead of `Authorization: Bearer` | L012 |
+| Symptom                                                   | Solution                                                      | See  |
+| --------------------------------------------------------- | ------------------------------------------------------------- | ---- |
+| `db.execute()` result undefined on `.rows`                | Drizzle returns array directly, not `{ rows: [] }`            | L007 |
+| Multiple queries per user in list                         | Use batch queries with `inArray()` + `groupBy()`              | L006 |
+| Browser prompts not accessible                            | Build modal with `role="dialog"` and ARIA                     | L006 |
+| Hardcoded colors in CSS                                   | Use design system variables `var(--color-*)`                  | L006 |
+| JSON.stringify cannot serialize BigInt                    | Use `serializeRole()` from `lib/serializers.ts`               | L001 |
+| File upload fails with 500 error                          | Run `bash tools/scripts/setup-minio.sh` to create S3 buckets  | L002 |
+| Password auth fails after secret rotation                 | PostgreSQL/MinIO store credentials in volumes, not env vars   | L013 |
+| Internal endpoints return 401                             | Use separate router for internal routes (no auth)             | L003 |
+| Ghost users stuck in voice rooms                          | Stale Redis data without TTL - now fixed with auto-expiration | L004 |
+| Component import fails at runtime                         | Missing index.ts export file                                  | L005 |
+| Feature ID conflict/duplicate                             | Check "Next Available Feature ID" in BACKLOG.md               | L008 |
+| Constants undefined at runtime                            | Used `import type` for runtime values - use regular import    | L009 |
+| "Maximum update depth exceeded" with useKeyboardShortcuts | Wrap shortcuts array in `useMemo()`                           | L010 |
+| API returns flat structure, frontend expects nested       | Backend response must match TypeScript interface exactly      | L011 |
+| Basic auth popup keeps appearing in staging               | Use `X-Auth-Token` header instead of `Authorization: Bearer`  | L012 |
 
 ---
 
 ## Active Learnings
 
+### L013: PostgreSQL and MinIO password authentication fails after secrets regeneration
+
+**Date**: 2026-01-18
+**Category**: Infrastructure/Deployment
+**Severity**: High (blocks deployments)
+**Symptoms**: Database migrations fail with `password authentication failed for user "commune"` even though `.env.prod` has correct credentials. S3 uploads may fail with authentication errors after changing MinIO credentials.
+**Root Cause**: Both PostgreSQL and MinIO only use their credential environment variables during **initial initialization**. Once initialized, credentials are stored in their respective data volumes (`postgres_data`, `minio_data`). Changing `POSTGRES_PASSWORD` or `S3_ACCESS_KEY`/`S3_SECRET_KEY` in `.env.prod` does not update the actual stored credentials.
+
+**How it happens**:
+
+1. Service initially deployed with password X (stored in volume)
+2. Secrets regenerated in `.env.prod` with new password Y
+3. Container keeps running with existing data volume (password still X)
+4. Migration/upload attempts to connect with password Y → authentication failure
+
+**Solutions** (choose based on data requirements):
+
+**For PostgreSQL**:
+
+- **Option A** (preserve data): Manually update password in database
+  ```bash
+  docker exec -it commune-postgres psql -U postgres -d commune \
+    -c "ALTER USER commune WITH PASSWORD 'new_password_from_env';"
+  ```
+- **Option B** (no data needed): Remove volume and reinitialize
+  ```bash
+  docker compose down
+  docker volume rm commune_postgres_data
+  docker compose up -d postgres
+  ./deploy.sh --migrate
+  ```
+
+**For MinIO**:
+
+- **Option A** (preserve files): Update via MinIO console
+  1. Log into https://minio.${DOMAIN}
+  2. Navigate to Identity → Users
+  3. Change root user password
+  4. Update `.env.prod` to match
+- **Option B** (no files needed): Remove volume
+  ```bash
+  docker compose down
+  docker volume rm commune_minio_data
+  docker compose up -d minio
+  ```
+
+**Services that CAN be changed safely** (just update `.env.prod` and restart):
+
+- ✅ `REDIS_PASSWORD` - Read at startup via `--requirepass` flag
+- ✅ `LIVEKIT_API_KEY`/`LIVEKIT_API_SECRET` - Read at startup
+- ✅ `JWT_SECRET` - Read at startup (invalidates existing tokens, users re-login)
+- ✅ `INTERNAL_API_KEY` - Read at startup
+
+**Prevention**:
+
+1. `.env.prod` template now includes warnings for PostgreSQL and MinIO credentials
+2. Document this behavior in deployment guides
+3. Consider adding `--reset-db-password` / `--reset-s3-password` flags to `deploy.sh`
+4. When rotating secrets, check if the service stores credentials in volumes
+
+**Files**: [infrastructure/scripts/deploy.sh](infrastructure/scripts/deploy.sh), [infrastructure/docker/docker-compose.prod.yml](infrastructure/docker/docker-compose.prod.yml), [infrastructure/docker/.env.prod](infrastructure/docker/.env.prod)
+
 ### L012: Traefik basic-auth strips Authorization header, breaking JWT auth
+
 **Date**: 2026-01-18
 **Symptoms**: Basic auth popup keeps appearing on admin page in staging. 401 errors on API calls. JWT token never reaches gateway.
 **Root Cause**: Traefik's basic-auth middleware has `removeHeader: true`, which strips the `Authorization` header after validation. Frontend was sending JWT as `Authorization: Bearer <token>`, but gateway never received it.
 **Solution**: Use custom `X-Auth-Token` header for JWT authentication:
+
 ```typescript
 // Frontend: Use X-Auth-Token instead of Authorization
 headers: { 'X-Auth-Token': token }  // NOT: Authorization: Bearer ${token}
@@ -44,16 +109,19 @@ headers: { 'X-Auth-Token': token }  // NOT: Authorization: Bearer ${token}
 const authToken = c.req.header('X-Auth-Token');
 let token = authToken || c.req.header('Authorization')?.replace('Bearer ', '');
 ```
+
 **Why it works**: Traefik only strips `Authorization` header. Custom headers pass through untouched. Browser still sends `Authorization: Basic` for basic-auth (cached), while `X-Auth-Token` carries the JWT.
 **Files**: `apps/gateway/src/middleware/auth-middleware.ts`, all frontend stores
 
 ---
 
 ### L011: API response structure must match TypeScript interface exactly
+
 **Date**: 2026-01-17
 **Symptoms**: `Cannot read properties of undefined (reading 'id')` at Users.tsx:455. Frontend code tries to access `userWithActivity.user.id` but `user` is undefined.
 **Root Cause**: Backend API returned flat structure `{ id, email, username, ... }` but TypeScript interface `UserWithActivity` defined nested structure with `user` object. Frontend code relied on the interface, causing runtime errors when shape didn't match.
 **Solution**: Update backend response to match the interface:
+
 ```typescript
 // Wrong - flat structure (doesn't match UserWithActivity interface)
 const usersWithStats = userList.map((u) => ({
@@ -66,7 +134,8 @@ const usersWithStats = userList.map((u) => ({
 
 // Correct - nested structure matching UserWithActivity interface
 const usersWithStats = userList.map((u) => ({
-  user: {  // Nested user object
+  user: {
+    // Nested user object
     id: u.id,
     email: u.email,
     username: u.username,
@@ -77,18 +146,22 @@ const usersWithStats = userList.map((u) => ({
   serverCount: serverCountMap.get(u.id) || 0,
 }));
 ```
+
 **Prevention**:
+
 - When creating API endpoints, import and use the corresponding TypeScript interface from `@commune/types`
 - Test API responses with actual API calls (curl) and verify structure matches interface
 - Use TypeScript's return type annotation on API handlers to catch shape mismatches at compile time
 - When frontend expects nested data, check backend response structure before debugging frontend code
-**Files**: `apps/gateway/src/routes/admin-routes.ts`, `packages/types/src/admin/index.ts`
+  **Files**: `apps/gateway/src/routes/admin-routes.ts`, `packages/types/src/admin/index.ts`
 
 ### L010: useKeyboardShortcuts requires memoized shortcuts array to prevent infinite loops
+
 **Date**: 2026-01-17
 **Symptoms**: `Maximum update depth exceeded. This can happen when a component repeatedly calls setState inside componentWillUpdate or componentDidUpdate.` Error occurs when navigating to pages using `useKeyboardShortcuts` hook.
 **Root Cause**: The `useKeyboardShortcuts` hook has `shortcuts` in its dependency array. When the shortcuts array is defined inline (not memoized), every render creates a new array reference. The hook detects the "change", calls `unregisterShortcut`/`registerShortcut` on the Zustand store, which triggers a state update and re-render, creating an infinite loop.
 **Solution**: Always wrap the shortcuts array in `useMemo()`:
+
 ```typescript
 // Wrong - creates new array on every render → infinite loop
 useKeyboardShortcuts({
@@ -109,40 +182,48 @@ useKeyboardShortcuts({
   shortcuts: keyboardShortcuts,
 });
 ```
+
 **Prevention**:
+
 - When using `useKeyboardShortcuts`, always define shortcuts with `useMemo()`
 - Include any state/props used in handlers as dependencies
 - Look for this pattern when debugging "Maximum update depth exceeded" errors
-**Files**: `apps/web/src/pages/Admin/Activity.tsx`, `apps/web/src/pages/Admin/Users.tsx`, `apps/web/src/pages/Admin/Dashboard.tsx`
+  **Files**: `apps/web/src/pages/Admin/Activity.tsx`, `apps/web/src/pages/Admin/Users.tsx`, `apps/web/src/pages/Admin/Dashboard.tsx`
 
 ### L009: `import type` strips runtime constants, causing undefined at runtime
+
 **Date**: 2026-01-17
 **Symptoms**: Game service returns 400 error with "Map not found". Constants like `DEFAULT_GAME_SETTINGS`, `PLAYER_COLORS` are undefined at runtime despite being imported.
 **Root Cause**: TypeScript's `import type` syntax is for type-only imports - it's completely erased during compilation. Using it for runtime constants makes them `undefined`.
 **Solution**: Separate type imports from value imports:
+
 ```typescript
 // Wrong - constants become undefined
 import type {
   GameLobby,
-  DEFAULT_GAME_SETTINGS,  // ← This is a const, not a type!
+  DEFAULT_GAME_SETTINGS, // ← This is a const, not a type!
   PLAYER_COLORS,
-} from '@commune/types';
+} from "@commune/types";
 
 // Correct - separate imports
-import type { GameLobby } from '@commune/types';
-import { DEFAULT_GAME_SETTINGS, PLAYER_COLORS } from '@commune/types';
+import type { GameLobby } from "@commune/types";
+import { DEFAULT_GAME_SETTINGS, PLAYER_COLORS } from "@commune/types";
 ```
+
 **Prevention**:
+
 - Only use `import type` for actual types (interfaces, type aliases)
 - Runtime constants, enums, and classes need regular imports
 - If unsure, use regular import - TypeScript will tree-shake unused code
-**Files**: `services/bomberman/src/sessions/session-manager.ts`
+  **Files**: `services/bomberman/src/sessions/session-manager.ts`
 
 ### L007: Drizzle db.execute() returns rows directly, not wrapped in { rows: [] }
+
 **Date**: 2026-01-16
 **Symptoms**: `TypeError: Cannot read properties of undefined (reading 'map')` when processing raw SQL query results from `db.execute()`. Catch block returns generic error hiding the real issue.
 **Root Cause**: Code assumed `db.execute()` returns `{ rows: RawData[] }` (like some PostgreSQL clients), but Drizzle returns the rows directly as an array. Accessing `.rows` on an array returns `undefined`.
 **Solution**: Access the result directly without `.rows`:
+
 ```typescript
 // Wrong - assumes { rows: [] } wrapper
 const result = ((queryResult as unknown as { rows: T[] }).rows).map(...)
@@ -150,30 +231,37 @@ const result = ((queryResult as unknown as { rows: T[] }).rows).map(...)
 // Correct - Drizzle returns array directly
 const result = (queryResult as unknown as T[]).map(...)
 ```
+
 **Prevention**:
+
 - When using `db.execute()` for raw SQL, remember it returns rows directly
 - Add type safety to raw SQL queries or use query builder where possible
 - Test raw SQL queries with console.log to verify return structure
-**Files**: `services/chat/src/services/pin-service.ts`
+  **Files**: `services/chat/src/services/pin-service.ts`
 
 ### L008: Feature ID F020 was duplicated causing confusion
+
 **Date**: 2026-01-16
 **Symptoms**: F020a-F020g was assigned to Plugin System, then F020 was separately assigned to Global Admin System. Git history has conflicting references. Required renumbering Plugin System to F021a-F021g.
 **Root Cause**: No explicit tracking of "next available feature number" in BACKLOG.md. When scanning a long file, easy to miss that F020 was already allocated to sub-features.
 **Solution**:
+
 1. Added "Next Available Feature ID: F027" tracker to top of BACKLOG.md
 2. Added "Adding New Features" guidelines section with rules for sub-features
 3. Updated CLAUDE.md workflow to include feature ID reservation step
-**Prevention**:
+   **Prevention**:
+
 - Always check BACKLOG.md's "Next Available Feature ID" before creating new features
 - Increment the counter immediately after reserving, even if just drafting
 - Sub-features (Fxxxa, Fxxxb) consume their base number - don't reuse it for standalone features
-**Files**: `BACKLOG.md`, `CLAUDE.md`, `LEARNINGS.md`
+  **Files**: `BACKLOG.md`, `CLAUDE.md`, `LEARNINGS.md`
 
 ### L006: Code quality anti-patterns discovered during F020 review
+
 **Date**: 2026-01-16
 **Symptoms**: Multiple quality issues found during post-implementation review of F020 Global Admin System: N+1 query problem, incorrect table references, browser prompts instead of modals, hardcoded colors, missing validation.
 **Root Causes**:
+
 1. **N+1 Query Problem**: Using individual queries in `Promise.all()` instead of batch queries
    - Example: Fetching 20 users, then 40 individual queries for login/server counts
    - Result: 41+ queries instead of 3
@@ -186,14 +274,23 @@ const result = (queryResult as unknown as T[]).map(...)
 5. **Missing Validation**: Endpoints accepting arbitrary body without Zod schema validation
 
 **Solutions**:
+
 - **For N+1 queries**: Use batch queries with `inArray()` + `groupBy()`
+
   ```typescript
   // Bad: 40+ queries
-  await Promise.all(users.map(u => db.select().from(table).where(eq(table.userId, u.id))))
+  await Promise.all(
+    users.map((u) => db.select().from(table).where(eq(table.userId, u.id))),
+  );
 
   // Good: 1 query
-  await db.select().from(table).where(inArray(table.userId, userIds)).groupBy(table.userId)
+  await db
+    .select()
+    .from(table)
+    .where(inArray(table.userId, userIds))
+    .groupBy(table.userId);
   ```
+
 - **For table references**: Double-check the table name matches your intent
   - When querying for "login count", you need `userLoginHistory` not `users`
 - **For accessibility**: Build proper modal components with `role="dialog"`, ARIA attributes
@@ -203,6 +300,7 @@ const result = (queryResult as unknown as T[]).map(...)
 - **For validation**: Add Zod schema to all endpoints that accept request bodies
 
 **Prevention Checklist**:
+
 - [ ] Before writing queries, check if you're fetching data in a loop → use batch queries
 - [ ] When referencing tables, verify the table name matches what you're trying to fetch
 - [ ] For user interactions requiring input, build proper form modals with ARIA support
@@ -212,40 +310,47 @@ const result = (queryResult as unknown as T[]).map(...)
 **Files**: `admin-routes.ts`, `admin-service.ts`, `global-admin-middleware.ts`, `Users.tsx`, `Admin.css`
 
 ### L005: Component folders must include index.ts export file
+
 **Date**: 2026-01-14
 **Symptoms**: Vite dev server error: `Failed to resolve import "../ComponentName" from "path/to/file.tsx". Does the file exist?` Component folder exists with ComponentName.tsx file inside, but import fails.
 **Root Cause**: Components in `apps/web/src/components/` follow a folder-per-component structure. Imports use `import { Component } from '../Component'` pattern, which requires an `index.ts` file to re-export the component. Without it, the bare folder import fails.
 **Solution**: Create `index.ts` in the component folder with `export { ComponentName } from './ComponentName';`
 **Prevention**:
+
 - When creating new components, always create the folder structure: `ComponentName/ComponentName.tsx`, `ComponentName.module.css`, and `index.ts`
 - Check existing components for the pattern (most have it)
 - Run dev server after creating components to catch missing exports early
-**Files**: All components in `apps/web/src/components/**/index.ts`
+  **Files**: All components in `apps/web/src/components/**/index.ts`
 
 ### L004: Voice room participants persist in Redis without TTL (ghost users)
+
 **Date**: 2026-01-13
 **Symptoms**: "TestUser" or other test participants always appear in voice rooms. Ghost users from crashed sessions or server restarts remain in participant lists indefinitely.
 **Root Cause**: Participant entries in Redis (`voice:{channelId}:participants`) had no TTL. When WebSocket disconnect handlers don't run (server restart, crash, abnormal disconnect), participants never get removed from Redis.
 **Solution**: Added 60-minute TTL to participant Redis hashes in `services/media/src/voice/mod.rs`. TTL refreshes on any activity (join, state update), so active participants stay, but stale ones expire automatically after 1 hour of inactivity.
 **Prevention**:
+
 - Always add TTL to presence/session data in Redis (typical: 5-60 minutes depending on use case)
 - Presence systems should assume cleanup handlers may not run
 - For immediate cleanup: `redis-cli hdel voice:{channelId}:participants {userId}`
-**Files**: `services/media/src/voice/mod.rs` (add_participant, update_participant_state functions)
+  **Files**: `services/media/src/voice/mod.rs` (add_participant, update_participant_state functions)
 
 ### L003: Internal service endpoints must use separate router to avoid auth middleware
+
 **Date**: 2026-01-13
 **Symptoms**: Service-to-service calls return 401 Unauthorized even though no auth should be required. Chat service logs show "File service returned 401" when trying to link files to messages.
 **Root Cause**: In Hono, `.use()` middleware with a pattern applies to ALL routes matching that pattern, regardless of definition order. Pattern `/files/:fileId` matched `/files/internal/files/link`, causing auth middleware to protect internal endpoints.
 **Solution**: Create a separate router for internal endpoints (no auth middleware) and mount it independently in the main app. Move internal endpoints to `/api/v1/internal/*` path.
 **Prevention**:
+
 - Always use separate routers for service-to-service endpoints
 - Mount internal router before other routes in index.ts
 - Use distinct path prefixes (`/internal/*`) that can't be matched by other patterns
 - Test internal endpoints with direct HTTP calls (not just through services)
-**Files**: `apps/gateway/src/routes/internal-routes.ts`, `apps/gateway/src/index.ts`
+  **Files**: `apps/gateway/src/routes/internal-routes.ts`, `apps/gateway/src/index.ts`
 
 ### L001: BigInt fields cannot be JSON serialized
+
 **Date**: 2026-01-12
 **Symptoms**: `TypeError: JSON.stringify cannot serialize BigInt` when returning JSON response from API
 **Root Cause**: Database fields with `bigint('field', { mode: 'bigint' })` return JavaScript BigInt, which JSON.stringify() cannot handle
@@ -254,6 +359,7 @@ const result = (queryResult as unknown as T[]).map(...)
 **Files**: `apps/gateway/src/lib/serializers.ts`, `packages/db/src/schema.ts` (roles.permissions, channelPermissionOverrides.allow/deny)
 
 ### L002: S3 buckets must be created before file uploads work
+
 **Date**: 2026-01-12
 **Symptoms**: File/image uploads fail with 500 error, server logs show `ConnectionRefused: Unable to connect` or `S3 upload error` when trying to upload
 **Root Cause**: MinIO container starts empty - S3 buckets (`commune-files`, `commune-avatars`) must be manually created before first use. Code references these buckets but they don't exist by default.
@@ -265,6 +371,7 @@ const result = (queryResult as unknown as T[]).map(...)
 
 ```markdown
 ### L00X: [Brief Descriptive Title]
+
 **Date**: YYYY-MM-DD
 **Symptoms**: [What you observed - include error messages]
 **Root Cause**: [Why this happened]
@@ -278,18 +385,22 @@ const result = (queryResult as unknown as T[]).map(...)
 ## Patterns to Avoid
 
 ### DON'T: Store presence/session data in Redis without TTL
+
 **Why**: Stale entries persist indefinitely when cleanup handlers fail (crashes, restarts)
 **Instead**: Always set TTL (5-60 min depending on use case) on presence data, refresh on activity (see L004)
 
 ### DON'T: Store WebSocket connections in memory without cleanup
+
 **Why**: Memory leaks under load, connections persist after disconnect
 **Instead**: Use Redis for connection state, implement heartbeat/cleanup
 
 ### DON'T: Query database directly in route handlers
+
 **Why**: Bypasses connection pooling, causes leaks under load
 **Instead**: Use `packages/db/` functions which handle pooling
 
 ### DON'T: Broadcast to all connections without filtering
+
 **Why**: Leaks data across servers/channels, security issue
 **Instead**: Use Redis pub/sub with proper channel namespacing
 
@@ -298,16 +409,19 @@ const result = (queryResult as unknown as T[]).map(...)
 ## Environment-Specific Gotchas
 
 ### Local Development
+
 - Docker must be running for database/Redis/MinIO/LiveKit
 - Ports: 5433 (Postgres), 6379 (Redis), 7880 (LiveKit), 9000/9001 (MinIO)
 - `.env.local` must exist even if empty
 - Run `bash tools/scripts/setup-minio.sh` after first `docker-compose up` to create S3 buckets
 
 ### CI/CD
-- *To be documented when CI is set up*
+
+- _To be documented when CI is set up_
 
 ### Production
-- *To be documented when deployment is set up*
+
+- _To be documented when deployment is set up_
 
 ---
 
@@ -316,6 +430,6 @@ const result = (queryResult as unknown as T[]).map(...)
 <details>
 <summary>Older entries (click to expand)</summary>
 
-*No archived entries yet.*
+_No archived entries yet._
 
 </details>

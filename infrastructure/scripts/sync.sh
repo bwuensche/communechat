@@ -86,10 +86,14 @@ EXCLUDES=(
     "*.swp"
     "*.swo"
 
-    # Environment files (exclude local dev, include prod)
+    # Environment files (exclude ALL env files - secrets stay on server only)
     ".env"
     ".env.local"
     ".env.development"
+    ".env.prod"
+    ".env.production"
+    "infrastructure/docker/.env.prod"
+    "infrastructure/docker/.env.production"
 
     # OS files
     ".DS_Store"

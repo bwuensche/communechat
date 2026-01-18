@@ -179,6 +179,7 @@ rsync -avz --progress $DRY_RUN \
     -e "ssh -p $SSH_PORT" \
     --exclude='images/' \
     --exclude='.env.prod' \
+    --exclude='.env.production' \
     "$PROJECT_ROOT/infrastructure/" "$TARGET:$REMOTE_PATH/infrastructure/"
 
 # Summary
