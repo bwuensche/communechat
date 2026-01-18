@@ -28,7 +28,7 @@ http:
         referrerPolicy: "strict-origin-when-cross-origin"
 
         # Permissions policy - allow camera/mic/screen for communication app
-        permissionsPolicy: "camera=(self), microphone=(self), display-capture=(self), fullscreen=(self), autoplay=(self), picture-in-picture=(self), accelerometer=(), ambient-light-sensor=(), battery=(), geolocation=(), gyroscope=(), magnetometer=(), midi=(), payment=(), usb=(), xr-spatial-tracking=()"
+        permissionsPolicy: "camera=(self), microphone=(self), display-capture=(self), fullscreen=(self), autoplay=(self), picture-in-picture=(self), accelerometer=(), geolocation=(), gyroscope=(), magnetometer=(), midi=(), payment=(), usb=(), xr-spatial-tracking=()"
 
         # Custom headers
         customResponseHeaders:
