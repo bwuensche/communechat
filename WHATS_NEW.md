@@ -12,6 +12,61 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-18: Media Service Build and LiveKit Authentication Fixes
+
+**What changed**: Fixed Docker build failures for the media service and resolved LiveKit authentication issues preventing voice channel connections in production.
+
+**Issue 1: Media Service Docker Build Failures**
+
+The media service Dockerfile failed to build with multiple errors:
+
+- `/services/media/src: not found` - .dockerignore excluded media service source
+- `Cargo build exit code 101` - Dummy main.rs didn't declare required modules
+- `Lock file version 4 not understood` - Rust 1.75 doesn't support Cargo.lock v4
+
+**Fix**: Updated build configuration:
+
+- Removed `services/media` from [.dockerignore](.dockerignore) to include source in build context
+- Simplified [services/media/Dockerfile](services/media/Dockerfile) to remove problematic dependency caching layer
+- Updated Rust version from 1.75 to 1.83 for Cargo.lock v4 support
+
+**Issue 2: Deploy Script Missing Media Service**
+
+The deployment script was starting infrastructure and application services but not the media service, causing 502 errors when the gateway tried to reach it.
+
+**Fix**: Updated [infrastructure/scripts/deploy.sh](infrastructure/scripts/deploy.sh):
+
+- Added `media bomberman settlers` to service deployment list
+- Added health check for media service using curl
+
+**Issue 3: LiveKit Authentication - Invalid API Key**
+
+Voice channels returned `401 Unauthorized` with error `invalid API key: 3ncUru4CZL4jisoh`. LiveKit server does NOT support environment variable interpolation in its YAML config file - the `${LIVEKIT_API_KEY}` syntax was treated as a literal string.
+
+**Fix**: Used LiveKit's native `LIVEKIT_KEYS` environment variable:
+
+- Updated [docker-compose.prod.yml](infrastructure/docker/docker-compose.prod.yml) to set `LIVEKIT_KEYS=${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}` (with space after colon)
+- Removed `keys:` section from [livekit.prod.yaml](infrastructure/docker/livekit/livekit.prod.yaml)
+- Documented that LiveKit requires format `"key: secret"` not `"key:secret"`
+
+**Files Modified**:
+
+- [.dockerignore](.dockerignore) - Removed media service exclusion
+- [services/media/Dockerfile](services/media/Dockerfile) - Updated Rust version, simplified build
+- [infrastructure/scripts/deploy.sh](infrastructure/scripts/deploy.sh) - Added media service to deployment
+- [infrastructure/docker/docker-compose.prod.yml](infrastructure/docker/docker-compose.prod.yml) - LiveKit keys configuration
+- [infrastructure/docker/livekit/livekit.prod.yaml](infrastructure/docker/livekit/livekit.prod.yaml) - Removed env var interpolation
+
+**Impact**: Voice channels now work correctly in production. Users can join voice rooms, and LiveKit successfully validates JWT tokens.
+
+**Learnings**: Added entries to [LEARNINGS.md](LEARNINGS.md) for:
+
+- LiveKit env var format requirements (L015)
+- .dockerignore blocking source files (L016)
+- Cargo.lock version compatibility (L017)
+
+---
+
 ### 2026-01-18: Production Fixes - CSP and Voice Chat
 
 **What changed**: Fixed Content Security Policy errors blocking fonts and audio, and resolved voice chat 502 errors by deploying the media service.

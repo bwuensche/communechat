@@ -28,6 +28,9 @@ Solutions to problems encountered during development. **Read this before debuggi
 | API returns flat structure, frontend expects nested       | Backend response must match TypeScript interface exactly      | L011 |
 | Basic auth popup keeps appearing in staging               | Use `X-Auth-Token` header instead of `Authorization: Bearer`  | L012 |
 | CSRF validation fails after session restore               | `/users/@me` must issue fresh CSRF token if cookie missing    | L014 |
+| LiveKit "invalid API key" 401 errors                      | Use `LIVEKIT_KEYS="key: secret"` (space after colon)          | L015 |
+| Docker build fails with "path not found"                  | Check .dockerignore isn't excluding source directories        | L016 |
+| Cargo fails with "lock file version not understood"       | Update Rust version (v4 requires 1.77+)                       | L017 |
 
 ---
 
@@ -81,6 +84,135 @@ if (!existingCsrf) {
 **Prevention**: Any endpoint that validates sessions (not just login/refresh) should issue fresh CSRF tokens if missing. Cookie expiry should be aligned with session duration.
 
 **Files**: [apps/gateway/src/routes/user-routes.ts](apps/gateway/src/routes/user-routes.ts), [apps/gateway/src/middleware/csrf-middleware.ts](apps/gateway/src/middleware/csrf-middleware.ts), [apps/web/src/lib/api.ts](apps/web/src/lib/api.ts), [apps/web/src/stores/auth.ts](apps/web/src/stores/auth.ts)
+
+---
+
+### L015: LiveKit authentication fails with "invalid API key" despite correct credentials
+
+**Date**: 2026-01-18
+**Category**: Infrastructure/LiveKit
+**Severity**: Critical (blocks voice chat)
+**Symptoms**: Voice channels return 401 Unauthorized with error `invalid API key: 3ncUru4CZL4jisoh`. The JWT token is signed correctly, but LiveKit rejects it. Media service logs show correct API key being used.
+**Root Cause**: LiveKit server does NOT support environment variable interpolation in its YAML configuration file. The `keys:` section with `${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}` syntax is treated as a literal string, not substituted with actual values.
+
+**How it happens**:
+
+1. `livekit.prod.yaml` contains `keys: { ${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET} }`
+2. LiveKit reads this as the literal key `${LIVEKIT_API_KEY}` (not the value)
+3. Media service reads env vars correctly and signs tokens with real key `3ncUru4CZL4jisoh`
+4. LiveKit expects literal `${LIVEKIT_API_KEY}` but receives token signed with `3ncUru4CZL4jisoh` → rejects
+
+**Solution**: Use LiveKit's native `LIVEKIT_KEYS` environment variable instead of YAML config:
+
+```yaml
+# docker-compose.prod.yml
+environment:
+  # Format MUST have space after colon: "key: secret"
+  - "LIVEKIT_KEYS=${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}"
+```
+
+Remove or comment out `keys:` section from `livekit.prod.yaml`.
+
+**Critical Format Requirement**: LiveKit requires `"key: secret"` format with a space after the colon. Using `"key:secret"` (no space) will fail with error: `Could not parse keys, it needs to be exactly, "key: secret", including the space`
+
+**Prevention**: Never use `${VAR}` syntax in LiveKit YAML configs. Use environment variables that LiveKit natively reads: `LIVEKIT_KEYS`, `LIVEKIT_URL`, etc.
+
+**Files**: [infrastructure/docker/docker-compose.prod.yml](infrastructure/docker/docker-compose.prod.yml), [infrastructure/docker/livekit/livekit.prod.yaml](infrastructure/docker/livekit/livekit.prod.yaml)
+
+---
+
+### L016: Docker build fails with "path not found" despite files existing locally
+
+**Date**: 2026-01-18
+**Category**: Infrastructure/Docker
+**Severity**: High (blocks deployment)
+**Symptoms**: Docker build fails with error like `failed to compute cache key: "/services/media/src": not found`. Running `ls services/media/src` locally shows files exist. Other services build successfully.
+**Root Cause**: The `.dockerignore` file at repository root excludes the directory from Docker's build context. Docker cannot see files that are excluded by `.dockerignore`, even though they exist on disk.
+
+**How it happens**:
+
+1. `.dockerignore` contains pattern matching the source directory (e.g., `services/media`)
+2. `docker build` creates build context by copying files, excluding `.dockerignore` patterns
+3. Dockerfile tries to `COPY services/media/src ./src` but these files aren't in context
+4. Build fails with "path not found"
+
+**Common patterns that cause this**:
+
+- Overly broad exclusions: `services/*`, `**/src`
+- Leftover exclusions from previous refactoring
+- IDE auto-generated `.dockerignore` entries
+
+**Solution**: Remove the exclusion from `.dockerignore`:
+
+```diff
+- services/media
+```
+
+**Verification**: After fixing, check build context includes expected files:
+
+```bash
+docker build --no-cache -t test . 2>&1 | grep "transferring context"
+# Should show reasonable size (not 0 bytes)
+```
+
+**Prevention**:
+
+- Be specific with `.dockerignore` patterns - avoid wildcards for source code
+- Document why each exclusion exists
+- Test builds after adding to `.dockerignore`
+
+**Files**: [.dockerignore](.dockerignore), Dockerfiles in affected services
+
+---
+
+### L017: Cargo build fails with "lock file version not understood" error
+
+**Date**: 2026-01-18
+**Category**: Infrastructure/Rust
+**Severity**: High (blocks Rust service builds)
+**Symptoms**: Rust Docker builds fail with error: `error: failed to parse lock file at: /app/Cargo.lock... lock file version '4' was found, but this version of Cargo does not understand this lock file`
+**Root Cause**: Cargo.lock v4 format was introduced in Rust 1.77. If the Dockerfile uses an older Rust version (e.g., `rust:1.75`), it cannot parse lock files created by newer local Rust installations.
+
+**How it happens**:
+
+1. Developer has Rust 1.77+ installed locally (supports Cargo.lock v4)
+2. Running `cargo build` locally creates/updates `Cargo.lock` with version 4 format
+3. Dockerfile uses `FROM rust:1.75-slim-bookworm` (Cargo 1.75 doesn't support v4)
+4. Build fails when trying to parse the v4 lock file
+
+**Version compatibility**:
+
+- Cargo.lock v1: Rust 1.0+
+- Cargo.lock v2: Rust 1.38+
+- Cargo.lock v3: Rust 1.41+
+- Cargo.lock v4: Rust 1.77+ (January 2024)
+
+**Solution**: Update Rust version in Dockerfile:
+
+```dockerfile
+# Before
+FROM rust:1.75-slim-bookworm
+
+# After
+FROM rust:1.83-slim-bookworm  # Or latest stable
+```
+
+**Verification**: Check lock file version:
+
+```bash
+head -3 Cargo.lock
+# Should show: version = 4
+```
+
+**Prevention**:
+
+- Keep Dockerfile Rust version in sync with local development version
+- Use `rust:1-slim-bookworm` (tracks latest stable) for production if acceptable
+- Pin specific versions for reproducible builds, but update regularly
+
+**Alternative**: Downgrade lock file by using older Rust locally (not recommended - lose dependency resolution improvements).
+
+**Files**: [services/media/Dockerfile](services/media/Dockerfile), [services/media/Cargo.lock](services/media/Cargo.lock)
 
 ---
 
