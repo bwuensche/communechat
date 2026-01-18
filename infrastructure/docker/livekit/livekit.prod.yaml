@@ -49,12 +49,12 @@ turn:
 # =============================================================================
 # API Keys
 # =============================================================================
-# Format: api_key: api_secret
-# These should be set via environment variables in production
-keys:
-  # Will be replaced with actual values from .env.prod
-  # Example: APIxxxxxxxxxxxxx: secretxxxxxxxxxxxxxxxxxxxxxxxxxx
-  ${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}
+# Keys are configured via LIVEKIT_KEYS environment variable in docker-compose.
+# Format: api_key:api_secret (set in docker-compose.prod.yml)
+#
+# NOTE: LiveKit does NOT support env var interpolation in this config file.
+# The ${VAR} syntax would be treated as a literal string, not substituted.
+# Using LIVEKIT_KEYS env var is the officially supported approach.
 
 # =============================================================================
 # Logging

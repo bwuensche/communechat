@@ -153,8 +153,9 @@ services:
     restart: unless-stopped
     network_mode: host
     environment:
-      - LIVEKIT_API_KEY=${LIVEKIT_API_KEY}
-      - LIVEKIT_API_SECRET=${LIVEKIT_API_SECRET}
+      # LIVEKIT_KEYS is the native env var that LiveKit server reads directly
+      # Format: api_key:api_secret (supports multiple keys with comma separation)
+      - LIVEKIT_KEYS=${LIVEKIT_API_KEY}:${LIVEKIT_API_SECRET}
     volumes:
       - ./livekit/livekit.prod.yaml:/etc/livekit.yaml:ro
       - livekit_certs:/certs:ro
