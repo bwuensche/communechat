@@ -5,11 +5,17 @@ import type { Context, Next } from "hono";
 import { verifyToken } from "../lib/jwt";
 import { isGlobalAdmin } from "../lib/permissions";
 import { redis } from "../lib/redis";
+import { getCookie, ACCESS_TOKEN_COOKIE } from "../lib/cookies";
 
 /**
  * Middleware to protect global admin routes
+ * Token lookup order (same as authMiddleware for consistency):
+ * 1. X-Auth-Token header (used when Traefik basic-auth strips Authorization header)
+ * 2. Authorization: Bearer header
+ * 3. access_token cookie (browser requests)
+ *
  * Checks:
- * 1. User is authenticated
+ * 1. User is authenticated (valid JWT)
  * 2. User has isGlobalAdmin flag in JWT
  * 3. User is not in Redis revocation list
  * 4. Fallback: Query database to verify admin status (in case JWT is stale)
@@ -24,7 +30,12 @@ export async function globalAdminMiddleware(c: Context, next: Next) {
   } else {
     // Fallback to Authorization header for backwards compatibility
     const authHeader = c.req.header("Authorization");
-    token = authHeader?.replace("Bearer ", "");
+    if (authHeader && authHeader.startsWith("Bearer ")) {
+      token = authHeader.slice(7);
+    } else {
+      // Fallback to cookie (browser requests via Traefik, which strips Authorization header)
+      token = getCookie(c, ACCESS_TOKEN_COOKIE);
+    }
   }
 
   if (!token) {

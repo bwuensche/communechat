@@ -3,11 +3,13 @@ import type { Context, Next } from 'hono';
 import { globalAdminMiddleware } from '../global-admin-middleware';
 import * as permissionsLib from '../../lib/permissions';
 import * as jwtLib from '../../lib/jwt';
+import * as cookiesLib from '../../lib/cookies';
 
 // Mock dependencies
 vi.mock('../../lib/jwt');
 vi.mock('../../lib/permissions');
 vi.mock('../../lib/redis');
+vi.mock('../../lib/cookies');
 
 describe('globalAdminMiddleware', () => {
   let mockContext: Partial<Context>;
@@ -21,6 +23,7 @@ describe('globalAdminMiddleware', () => {
     // Reset mock implementations to default state
     vi.mocked(jwtLib.verifyToken).mockReset();
     vi.mocked(permissionsLib.isGlobalAdmin).mockReset();
+    vi.mocked(cookiesLib.getCookie).mockReset();
 
     jsonMock = vi.fn();
     mockContext = {
@@ -291,20 +294,59 @@ describe('globalAdminMiddleware', () => {
       expect(jwtLib.verifyToken).toHaveBeenCalledWith('my-token-123');
     });
 
-    it('should handle malformed Authorization header', async () => {
+    it('should handle malformed Authorization header by falling through to cookie', async () => {
+      // When Authorization header doesn't start with "Bearer ",
+      // it should fall through to cookie check
       (mockContext.req as any).header = vi.fn((name) => {
         if (name === 'Authorization') return 'NotBearer token';
         return undefined;
       });
-      vi.mocked(jwtLib.verifyToken).mockResolvedValueOnce({ ok: false } as any);
+      // No cookie available either
+      vi.mocked(cookiesLib.getCookie).mockReturnValue(undefined);
 
       await globalAdminMiddleware(mockContext as Context, mockNext);
 
+      // Should return UNAUTHORIZED since no valid auth method found
       expect(jsonMock).toHaveBeenCalledWith(
-        expect.objectContaining({ code: 'INVALID_TOKEN' }),
+        expect.objectContaining({ code: 'UNAUTHORIZED' }),
         401
       );
       expect(mockNext).not.toHaveBeenCalled();
+    });
+
+    it('should fallback to cookie when Authorization header is malformed', async () => {
+      // Malformed Authorization header but valid cookie should work
+      (mockContext.req as any).header = vi.fn((name) => {
+        if (name === 'Authorization') return 'NotBearer garbage';
+        return undefined;
+      });
+      vi.mocked(cookiesLib.getCookie).mockReturnValue('valid-cookie-token');
+      vi.mocked(jwtLib.verifyToken).mockResolvedValueOnce({
+        ok: true,
+        value: { userId: 'admin-id', isGlobalAdmin: true },
+      } as any);
+      vi.mocked(permissionsLib.isGlobalAdmin).mockResolvedValueOnce(true);
+
+      await globalAdminMiddleware(mockContext as Context, mockNext);
+
+      expect(jwtLib.verifyToken).toHaveBeenCalledWith('valid-cookie-token');
+      expect(mockNext).toHaveBeenCalled();
+    });
+
+    it('should use cookie token when no header tokens present', async () => {
+      (mockContext.req as any).header.mockReturnValue(undefined);
+      vi.mocked(cookiesLib.getCookie).mockReturnValue('cookie-token');
+      vi.mocked(jwtLib.verifyToken).mockResolvedValueOnce({
+        ok: true,
+        value: { userId: 'admin-from-cookie', isGlobalAdmin: true },
+      } as any);
+      vi.mocked(permissionsLib.isGlobalAdmin).mockResolvedValueOnce(true);
+
+      await globalAdminMiddleware(mockContext as Context, mockNext);
+
+      expect(jwtLib.verifyToken).toHaveBeenCalledWith('cookie-token');
+      expect((mockContext.set as any)).toHaveBeenCalledWith('userId', 'admin-from-cookie');
+      expect(mockNext).toHaveBeenCalled();
     });
   });
 });
