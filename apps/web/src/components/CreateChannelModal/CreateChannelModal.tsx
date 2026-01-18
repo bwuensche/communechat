@@ -140,7 +140,7 @@ export function CreateChannelModal({
                 onChange={handleNameChange}
                 placeholder="new-channel"
                 maxLength={64}
-                pattern="[a-z0-9-]+"
+                pattern="[a-z0-9\-]+"
                 required
                 className={styles.input}
                 autoFocus

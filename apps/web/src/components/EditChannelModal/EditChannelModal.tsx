@@ -155,7 +155,7 @@ export function EditChannelModal({
                       onChange={handleNameChange}
                       placeholder="channel-name"
                       maxLength={64}
-                      pattern="[a-z0-9-]+"
+                      pattern="[a-z0-9\-]+"
                       required
                       className={styles.input}
                     />
