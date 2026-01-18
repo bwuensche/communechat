@@ -31,6 +31,16 @@ async function parseMediaError(response: Response): Promise<MediaServiceError> {
   }
 }
 
+// Sanitize HTML entities to prevent XSS attacks
+function sanitizeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 // Error types
 export type StreamErrorCode =
   | 'NOT_MEMBER'
@@ -224,20 +234,23 @@ export async function endStream(
         error: { code: 'MEDIA_SERVICE_ERROR', message: errorData.message || 'Failed to end stream' },
       };
     }
+
+    // Only publish event on successful media service call
+    await publishStreamEvent(channel.serverId, {
+      type: 'stream:ended',
+      serverId: channel.serverId,
+      channelId,
+      streamerId: userId,
+    });
+
+    return { ok: true, value: undefined };
   } catch (error) {
     console.error('Failed to call media service for stream end:', error);
-    // Continue anyway - we still want to broadcast the event
+    return {
+      ok: false,
+      error: { code: 'MEDIA_SERVICE_ERROR', message: 'Failed to communicate with media service' },
+    };
   }
-
-  // Publish stream:ended event
-  await publishStreamEvent(channel.serverId, {
-    type: 'stream:ended',
-    serverId: channel.serverId,
-    channelId,
-    streamerId: userId,
-  });
-
-  return { ok: true, value: undefined };
 }
 
 /**
@@ -517,12 +530,15 @@ export async function sendStreamChat(
     };
   }
 
+  // Sanitize content to prevent XSS
+  const sanitizedContent = sanitizeHtml(content);
+
   // Call media service
   try {
     const response = await fetch(`${MEDIA_SERVICE_URL}/rooms/${channelId}/stream/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId, username, avatarUrl, content }),
+      body: JSON.stringify({ userId, username, avatarUrl, content: sanitizedContent }),
     });
 
     if (!response.ok) {

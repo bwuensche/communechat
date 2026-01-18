@@ -1,31 +1,51 @@
 // Stream viewer component - theater mode (F014)
 
+import { useState, useEffect } from 'react';
 import { useStreamStore } from '../../stores/stream';
 import { useAuthStore } from '../../stores/auth';
 import { StreamChat } from '../StreamChat';
 import { ViewerList } from '../ViewerList';
 import styles from './StreamViewer.module.css';
 
+// Format duration in seconds to HH:MM:SS or MM:SS
+function formatDuration(seconds: number): string {
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const secs = seconds % 60;
+  return hours > 0
+    ? `${hours}:${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
+    : `${minutes}:${secs.toString().padStart(2, '0')}`;
+}
+
 export function StreamViewer() {
   const { currentStream, isStreaming, isViewing, leaveStream, endStream } = useStreamStore();
   const { user } = useAuthStore();
+  const [duration, setDuration] = useState(0);
+
+  // Update duration every second
+  useEffect(() => {
+    if (!currentStream) return;
+
+    const startTime = new Date(currentStream.startedAt).getTime();
+
+    // Calculate initial duration
+    const updateDuration = () => {
+      const elapsed = Math.floor((Date.now() - startTime) / 1000);
+      setDuration(elapsed);
+    };
+
+    updateDuration();
+    const interval = setInterval(updateDuration, 1000);
+
+    return () => clearInterval(interval);
+  }, [currentStream?.startedAt]);
 
   if (!currentStream || (!isStreaming && !isViewing)) {
     return null;
   }
 
   const isOwnStream = currentStream.streamerId === user?.id;
-
-  // Calculate duration
-  const startTime = new Date(currentStream.startedAt).getTime();
-  const duration = Math.floor((Date.now() - startTime) / 1000);
-  const hours = Math.floor(duration / 3600);
-  const minutes = Math.floor((duration % 3600) / 60);
-  const seconds = duration % 60;
-  const durationStr =
-    hours > 0
-      ? `${hours}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`
-      : `${minutes}:${seconds.toString().padStart(2, '0')}`;
+  const durationStr = formatDuration(duration);
 
   const handleClose = () => {
     if (isOwnStream) {

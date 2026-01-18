@@ -201,3 +201,13 @@ stream:{channelId}:chat → LIST
 - `NOT_VIEWING` - User is not viewing the stream
 - `VIEWER_LIMIT` - Stream is full (max 25 viewers)
 - `PERMISSION_DENIED` - User lacks SPEAK permission
+- `TITLE_TOO_LONG` - Stream title exceeds 200 characters
+- `INVALID_CONTENT` - Chat message is empty or exceeds 2000 characters
+- `RATE_LIMITED` - Too many requests (stream start: 5/min, join: 10/min, chat: 30/min)
+
+### Security Features
+
+- **XSS Protection**: Chat message content is HTML-sanitized before storage
+- **Rate Limiting**: WebSocket stream operations are rate-limited per user
+- **Input Validation**: Title (max 200 chars) and chat content (max 2000 chars) validated
+- **Atomic Operations**: Viewer count uses Lua script to prevent race conditions

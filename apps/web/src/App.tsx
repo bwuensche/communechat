@@ -30,6 +30,7 @@ import { setupMessageHandlers, useMessagesStore } from './stores/messages';
 import { setupVoiceHandlers, useVoiceStore } from './stores/voice';
 import { setupThreadHandlers, useThreadsStore } from './stores/threads';
 import { setupDMHandlers, useDMStore } from './stores/dms';
+import { setupStreamHandlers } from './stores/stream';
 import { useAudioStore } from './stores/audio';
 import { setupAudioNotifications, initAudioOnInteraction } from './hooks/useAudioNotifications';
 import { VoiceStatusBar } from './components/VoiceStatusBar';
@@ -467,6 +468,7 @@ export default function App() {
         const voiceCleanup = setupVoiceHandlers();
         const threadCleanup = setupThreadHandlers();
         const dmCleanup = setupDMHandlers();
+        const streamCleanup = setupStreamHandlers(); // F014
         const audioCleanup = setupAudioNotifications(); // F018
         const effectsCleanup = setupVisualEffectsHandlers(); // F028
         const bombermanCleanup = setupBombermanHandlers(); // F029
@@ -475,6 +477,7 @@ export default function App() {
           voiceCleanup();
           threadCleanup();
           dmCleanup();
+          streamCleanup();
           audioCleanup();
           effectsCleanup();
           bombermanCleanup();

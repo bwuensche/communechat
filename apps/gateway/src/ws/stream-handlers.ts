@@ -10,6 +10,7 @@ import {
 } from '../services/stream-service';
 import { db, users } from '@commune/db';
 import { eq } from 'drizzle-orm';
+import { checkRateLimitGeneric, RATE_LIMITS } from '../lib/redis';
 
 // Payload types for stream events
 export interface StreamStartPayload {
@@ -48,6 +49,16 @@ export async function handleStreamStart(
   userId: string,
   payload: StreamStartPayload
 ): Promise<WSResponse> {
+  // Rate limit check
+  const rateLimit = await checkRateLimitGeneric(userId, 'streamStart', RATE_LIMITS.streamStart);
+  if (!rateLimit.allowed) {
+    return {
+      type: 'stream:error',
+      code: 'RATE_LIMITED',
+      message: `Too many stream start attempts. Try again in ${rateLimit.resetIn} seconds.`,
+    };
+  }
+
   const { channelId, title, quality } = payload;
 
   // Get user info for username
@@ -117,6 +128,16 @@ export async function handleStreamJoin(
   userId: string,
   payload: StreamJoinPayload
 ): Promise<WSResponse> {
+  // Rate limit check
+  const rateLimit = await checkRateLimitGeneric(userId, 'streamJoin', RATE_LIMITS.streamJoin);
+  if (!rateLimit.allowed) {
+    return {
+      type: 'stream:error',
+      code: 'RATE_LIMITED',
+      message: `Too many join attempts. Try again in ${rateLimit.resetIn} seconds.`,
+    };
+  }
+
   const { channelId } = payload;
 
   // Get user info
@@ -185,6 +206,16 @@ export async function handleStreamChat(
   userId: string,
   payload: StreamChatPayload
 ): Promise<WSResponse> {
+  // Rate limit check
+  const rateLimit = await checkRateLimitGeneric(userId, 'streamChat', RATE_LIMITS.streamChat);
+  if (!rateLimit.allowed) {
+    return {
+      type: 'stream:error',
+      code: 'RATE_LIMITED',
+      message: `Too many messages. Try again in ${rateLimit.resetIn} seconds.`,
+    };
+  }
+
   const { channelId, content } = payload;
 
   // Get user info

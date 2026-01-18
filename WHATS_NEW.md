@@ -12,6 +12,37 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-18: F014 Live Streaming Security & Bug Fixes
+
+**What changed**: Fixed critical bug and added security hardening to live streaming feature.
+
+**Critical Fix**:
+- WebSocket stream handlers were never registered in App.tsx, making the feature non-functional for real-time updates
+
+**Security Fixes**:
+- Added XSS sanitization for stream chat messages (HTML entity encoding)
+- Added rate limiting for WebSocket stream operations (start: 5/min, join: 10/min, chat: 30/min)
+- Added input validation for title (max 200 chars) and chat content (max 2000 chars)
+- Fixed viewer count race condition using atomic Lua script
+
+**Bug Fixes**:
+- Stream duration timer now updates every second (was frozen at render time)
+- Fixed race condition where `stream:ended` event was published even when media service call failed
+
+**Files Modified**:
+- `apps/web/src/App.tsx` - Register stream WebSocket handlers
+- `apps/web/src/components/StreamViewer/StreamViewer.tsx` - Fix duration timer
+- `apps/gateway/src/services/stream-service.ts` - XSS sanitization, event publish fix
+- `apps/gateway/src/ws/stream-handlers.ts` - Rate limiting
+- `services/media/src/stream/mod.rs` - Input validation, atomic viewer count
+- `docs/features/f014-live-streaming.md` - Updated error codes and security section
+
+**New Error Codes**: `TITLE_TOO_LONG`, `INVALID_CONTENT`, `RATE_LIMITED`
+
+**Impact**: Live streaming feature now works correctly with WebSocket events, and is protected against XSS attacks, rate abuse, and race conditions.
+
+---
+
 ### 2026-01-18: Add 1440p Resolution Support for Screen Sharing and Live Streaming
 
 **What changed**: Added 1440p (2560×1440) resolution options for screen sharing and live streaming features.

@@ -282,6 +282,56 @@ describe('Stream Service', () => {
         })
       );
     });
+
+    it('should NOT publish event when media service call fails (race condition fix)', async () => {
+      const { publishStreamEvent } = await import('../lib/pubsub');
+
+      vi.mocked(voiceService.getUserCurrentChannel).mockResolvedValue('channel1');
+      (db.query.channels.findFirst as any).mockResolvedValue({
+        id: 'channel1',
+        serverId: 'server1',
+        type: 'voice',
+      });
+
+      // Simulate media service network failure
+      (global.fetch as any).mockRejectedValue(new Error('Network error'));
+
+      const result = await streamService.endStream('channel1', 'user1');
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe('MEDIA_SERVICE_ERROR');
+      }
+      // Verify event was NOT published (this is the key regression test)
+      expect(publishStreamEvent).not.toHaveBeenCalled();
+    });
+
+    it('should return error and NOT publish event when media service returns error', async () => {
+      const { publishStreamEvent } = await import('../lib/pubsub');
+
+      vi.mocked(voiceService.getUserCurrentChannel).mockResolvedValue('channel1');
+      (db.query.channels.findFirst as any).mockResolvedValue({
+        id: 'channel1',
+        serverId: 'server1',
+        type: 'voice',
+      });
+
+      // Simulate media service 500 error
+      (global.fetch as any).mockResolvedValue({
+        ok: false,
+        status: 500,
+        json: () => Promise.resolve({ code: 'INTERNAL_ERROR', message: 'Internal server error' }),
+      });
+
+      const result = await streamService.endStream('channel1', 'user1');
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe('MEDIA_SERVICE_ERROR');
+      }
+      // Verify event was NOT published
+      expect(publishStreamEvent).not.toHaveBeenCalled();
+    });
   });
 
   describe('getStream', () => {
@@ -613,6 +663,46 @@ describe('Stream Service', () => {
       if (result.ok) {
         expect(result.value.content).toBe('Hello');
       }
+    });
+
+    it('should sanitize HTML entities in chat content to prevent XSS', async () => {
+      vi.mocked(voiceService.getUserCurrentChannel).mockResolvedValue('channel1');
+      (db.query.channels.findFirst as any).mockResolvedValue({
+        id: 'channel1',
+        serverId: 'server1',
+        type: 'voice',
+      });
+
+      const mockMessage = {
+        id: 'msg1',
+        channelId: 'channel1',
+        authorId: 'user1',
+        authorUsername: 'TestUser',
+        content: '&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;',
+        createdAt: Date.now(),
+      };
+
+      (global.fetch as any).mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ message: mockMessage }),
+      });
+
+      const result = await streamService.sendStreamChat(
+        'channel1',
+        'user1',
+        'TestUser',
+        null,
+        '<script>alert("xss")</script>'
+      );
+
+      // Verify the fetch was called with sanitized content
+      expect(global.fetch).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({
+          body: expect.stringContaining('&lt;script&gt;'),
+        })
+      );
+      expect(result.ok).toBe(true);
     });
   });
 

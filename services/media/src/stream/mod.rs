@@ -25,6 +25,12 @@ const MAX_VIEWERS: usize = 25;
 /// Maximum chat messages to keep in history
 const MAX_CHAT_MESSAGES: i64 = 200;
 
+/// Maximum stream title length
+const MAX_TITLE_LENGTH: usize = 200;
+
+/// Maximum chat message content length
+const MAX_CHAT_CONTENT_LENGTH: usize = 2000;
+
 /// TTL for stream keys (8 hours) - safety net for orphaned streams
 /// Normal cleanup happens via force_end_stream on disconnect, but this
 /// ensures streams are cleaned up even if cleanup fails
@@ -48,6 +54,10 @@ pub enum StreamError {
     StreamFull,
     #[error("User is not a viewer")]
     NotViewer,
+    #[error("Stream title is too long (max {0} characters)", MAX_TITLE_LENGTH)]
+    TitleTooLong,
+    #[error("Chat message is empty or too long (max {0} characters)", MAX_CHAT_CONTENT_LENGTH)]
+    InvalidContent,
 }
 
 /// Stream quality options (same as screen share)
@@ -235,6 +245,13 @@ pub async fn start_stream(
     title: Option<String>,
     quality: Option<StreamQuality>,
 ) -> Result<LiveStream, StreamError> {
+    // Validate title length if provided
+    if let Some(ref t) = title {
+        if t.len() > MAX_TITLE_LENGTH {
+            return Err(StreamError::TitleTooLong);
+        }
+    }
+
     let mut conn = state.redis.get_multiplexed_async_connection().await?;
 
     // Check if user is in channel
@@ -410,13 +427,7 @@ pub async fn join_stream(
 
     let viewers_key = stream_viewers_key(channel_id);
 
-    // Check viewer count
-    let current_count: u32 = conn.hlen(&viewers_key).await?;
-    if current_count >= MAX_VIEWERS as u32 {
-        return Err(StreamError::StreamFull);
-    }
-
-    // Add viewer
+    // Create viewer object
     let viewer = StreamViewer {
         user_id: user_id.to_string(),
         username: username.to_string(),
@@ -424,14 +435,50 @@ pub async fn join_stream(
         joined_at: chrono::Utc::now().timestamp(),
     };
     let viewer_json = serde_json::to_string(&viewer)?;
-    conn.hset::<_, _, _, ()>(&viewers_key, user_id, viewer_json)
+
+    // Atomic check-and-add using Lua script to prevent race condition
+    // Returns: -1 if full, otherwise the new viewer count
+    let lua_script = redis::Script::new(
+        r#"
+        local viewers_key = KEYS[1]
+        local max_viewers = tonumber(ARGV[1])
+        local user_id = ARGV[2]
+        local viewer_json = ARGV[3]
+        local ttl = tonumber(ARGV[4])
+
+        -- Check if already a viewer (idempotent)
+        if redis.call('HEXISTS', viewers_key, user_id) == 1 then
+            return redis.call('HLEN', viewers_key)
+        end
+
+        -- Check count before adding
+        local count = redis.call('HLEN', viewers_key)
+        if count >= max_viewers then
+            return -1
+        end
+
+        -- Add viewer and set TTL
+        redis.call('HSET', viewers_key, user_id, viewer_json)
+        redis.call('EXPIRE', viewers_key, ttl)
+
+        return count + 1
+        "#,
+    );
+
+    let result: i32 = lua_script
+        .key(&viewers_key)
+        .arg(MAX_VIEWERS)
+        .arg(user_id)
+        .arg(&viewer_json)
+        .arg(STREAM_TTL_SECONDS)
+        .invoke_async(&mut conn)
         .await?;
 
-    // Set TTL on viewers key (same as stream)
-    conn.expire::<_, ()>(&viewers_key, STREAM_TTL_SECONDS).await?;
+    if result < 0 {
+        return Err(StreamError::StreamFull);
+    }
 
-    // Update viewer count
-    let new_count: u32 = conn.hlen(&viewers_key).await?;
+    let new_count = result as u32;
     stream.viewer_count = new_count;
     conn.set::<_, _, ()>(&stream_key, serde_json::to_string(&stream)?)
         .await?;
@@ -558,6 +605,12 @@ pub async fn send_chat_message(
     avatar_url: Option<String>,
     content: &str,
 ) -> Result<StreamChatMessage, StreamError> {
+    // Validate content length
+    let content = content.trim();
+    if content.is_empty() || content.len() > MAX_CHAT_CONTENT_LENGTH {
+        return Err(StreamError::InvalidContent);
+    }
+
     let mut conn = state.redis.get_multiplexed_async_connection().await?;
 
     // Check if stream exists
@@ -764,6 +817,12 @@ impl IntoResponse for StreamAppError {
             }
             StreamError::NotViewer => {
                 (StatusCode::NOT_FOUND, "NOT_VIEWER", "User is not a viewer")
+            }
+            StreamError::TitleTooLong => {
+                (StatusCode::BAD_REQUEST, "TITLE_TOO_LONG", "Stream title is too long")
+            }
+            StreamError::InvalidContent => {
+                (StatusCode::BAD_REQUEST, "INVALID_CONTENT", "Chat message is empty or too long")
             }
             StreamError::Redis(e) => {
                 tracing::error!("Redis error: {:?}", e);
