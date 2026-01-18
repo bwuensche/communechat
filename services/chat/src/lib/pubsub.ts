@@ -1,12 +1,12 @@
 // Redis pub/sub publishing utilities for Chat Service
 // Chat Service publishes events; Gateway subscribes and broadcasts
 
-import { getRedis } from '@commune/utils/redis';
-import type { LinkPreview } from '@commune/types';
+import { getRedis } from "@commune/utils/redis";
+import type { LinkPreview } from "@commune/types";
 
 // Types for message events (from Gateway)
 export interface MessageNewEvent {
-  type: 'message:new';
+  type: "message:new";
   channelId: string;
   message: {
     id: string;
@@ -36,7 +36,7 @@ export interface MessageNewEvent {
 }
 
 export interface MessageUpdatedEvent {
-  type: 'message:updated';
+  type: "message:updated";
   channelId: string;
   message: {
     id: string;
@@ -65,14 +65,14 @@ export interface MessageUpdatedEvent {
 }
 
 export interface MessageDeletedEvent {
-  type: 'message:deleted';
+  type: "message:deleted";
   channelId: string;
   messageId: string;
 }
 
 // Reaction events (F012)
 export interface ReactionAddedEvent {
-  type: 'reaction:added';
+  type: "reaction:added";
   channelId: string;
   messageId: string;
   reaction: {
@@ -83,7 +83,7 @@ export interface ReactionAddedEvent {
 }
 
 export interface ReactionRemovedEvent {
-  type: 'reaction:removed';
+  type: "reaction:removed";
   channelId: string;
   messageId: string;
   emoji: string;
@@ -92,7 +92,7 @@ export interface ReactionRemovedEvent {
 
 // Thread events (F011)
 export interface ThreadCreatedEvent {
-  type: 'thread:created';
+  type: "thread:created";
   channelId: string;
   thread: {
     id: string;
@@ -138,7 +138,7 @@ export interface ThreadCreatedEvent {
 }
 
 export interface ThreadReplyEvent {
-  type: 'thread:reply';
+  type: "thread:reply";
   channelId: string;
   threadId: string;
   parentMessageId: string;
@@ -156,10 +156,11 @@ export interface ThreadReplyEvent {
     };
   };
   replyCount: number;
+  nonce?: string;
 }
 
 export interface ThreadUpdatedEvent {
-  type: 'thread:updated';
+  type: "thread:updated";
   channelId: string;
   threadId: string;
   parentMessageId: string;
@@ -169,7 +170,7 @@ export interface ThreadUpdatedEvent {
 }
 
 export interface ThreadArchivedEvent {
-  type: 'thread:archived';
+  type: "thread:archived";
   channelId: string;
   threadId: string;
   parentMessageId: string;
@@ -192,12 +193,12 @@ export type MessageEvent =
 export async function publishMessageNew(
   serverId: string,
   channelId: string,
-  message: MessageNewEvent['message'],
-  nonce?: string
+  message: MessageNewEvent["message"],
+  nonce?: string,
 ): Promise<void> {
   const redis = getRedis();
   const event: MessageNewEvent = {
-    type: 'message:new',
+    type: "message:new",
     channelId,
     message,
     nonce,
@@ -212,11 +213,11 @@ export async function publishMessageNew(
 export async function publishMessageUpdated(
   serverId: string,
   channelId: string,
-  message: MessageUpdatedEvent['message']
+  message: MessageUpdatedEvent["message"],
 ): Promise<void> {
   const redis = getRedis();
   const event: MessageUpdatedEvent = {
-    type: 'message:updated',
+    type: "message:updated",
     channelId,
     message,
   };
@@ -230,11 +231,11 @@ export async function publishMessageUpdated(
 export async function publishMessageDeleted(
   serverId: string,
   channelId: string,
-  messageId: string
+  messageId: string,
 ): Promise<void> {
   const redis = getRedis();
   const event: MessageDeletedEvent = {
-    type: 'message:deleted',
+    type: "message:deleted",
     channelId,
     messageId,
   };
@@ -249,11 +250,11 @@ export async function publishReactionAdded(
   serverId: string,
   channelId: string,
   messageId: string,
-  reaction: { emoji: string; userId: string; username: string }
+  reaction: { emoji: string; userId: string; username: string },
 ): Promise<void> {
   const redis = getRedis();
   const event: ReactionAddedEvent = {
-    type: 'reaction:added',
+    type: "reaction:added",
     channelId,
     messageId,
     reaction,
@@ -270,11 +271,11 @@ export async function publishReactionRemoved(
   channelId: string,
   messageId: string,
   emoji: string,
-  userId: string
+  userId: string,
 ): Promise<void> {
   const redis = getRedis();
   const event: ReactionRemovedEvent = {
-    type: 'reaction:removed',
+    type: "reaction:removed",
     channelId,
     messageId,
     emoji,
@@ -289,12 +290,12 @@ export async function publishReactionRemoved(
  */
 export async function publishThreadCreated(
   serverId: string,
-  thread: ThreadCreatedEvent['thread'],
-  firstReply: ThreadCreatedEvent['firstReply']
+  thread: ThreadCreatedEvent["thread"],
+  firstReply: ThreadCreatedEvent["firstReply"],
 ): Promise<void> {
   const redis = getRedis();
   const event: ThreadCreatedEvent = {
-    type: 'thread:created',
+    type: "thread:created",
     channelId: thread.channelId,
     thread,
     firstReply,
@@ -311,17 +312,19 @@ export async function publishThreadReply(
   threadId: string,
   channelId: string,
   parentMessageId: string,
-  message: ThreadReplyEvent['message'],
-  replyCount: number
+  message: ThreadReplyEvent["message"],
+  replyCount: number,
+  nonce?: string,
 ): Promise<void> {
   const redis = getRedis();
   const event: ThreadReplyEvent = {
-    type: 'thread:reply',
+    type: "thread:reply",
     channelId,
     threadId,
     parentMessageId,
     message,
     replyCount,
+    nonce,
   };
   const channel = `server:${serverId}:messages`;
   await redis.publish(channel, JSON.stringify(event));
@@ -337,11 +340,11 @@ export async function publishThreadUpdated(
   parentMessageId: string,
   replyCount: number,
   lastReplyAt: Date,
-  lastReplyAuthorId: string
+  lastReplyAuthorId: string,
 ): Promise<void> {
   const redis = getRedis();
   const event: ThreadUpdatedEvent = {
-    type: 'thread:updated',
+    type: "thread:updated",
     channelId,
     threadId,
     parentMessageId,
@@ -360,11 +363,11 @@ export async function publishThreadArchived(
   serverId: string,
   threadId: string,
   channelId: string,
-  parentMessageId: string
+  parentMessageId: string,
 ): Promise<void> {
   const redis = getRedis();
   const event: ThreadArchivedEvent = {
-    type: 'thread:archived',
+    type: "thread:archived",
     channelId,
     threadId,
     parentMessageId,
@@ -375,7 +378,7 @@ export async function publishThreadArchived(
 
 // Pin events (F016)
 export interface MessagePinnedEvent {
-  type: 'message:pinned';
+  type: "message:pinned";
   channelId: string;
   messageId: string;
   pinnedBy: {
@@ -386,7 +389,7 @@ export interface MessagePinnedEvent {
 }
 
 export interface MessageUnpinnedEvent {
-  type: 'message:unpinned';
+  type: "message:unpinned";
   channelId: string;
   messageId: string;
 }
@@ -399,11 +402,11 @@ export async function publishMessagePinned(
   channelId: string,
   messageId: string,
   pinnedBy: { id: string; username: string },
-  pinnedAt: Date
+  pinnedAt: Date,
 ): Promise<void> {
   const redis = getRedis();
   const event: MessagePinnedEvent = {
-    type: 'message:pinned',
+    type: "message:pinned",
     channelId,
     messageId,
     pinnedBy,
@@ -419,11 +422,11 @@ export async function publishMessagePinned(
 export async function publishMessageUnpinned(
   serverId: string,
   channelId: string,
-  messageId: string
+  messageId: string,
 ): Promise<void> {
   const redis = getRedis();
   const event: MessageUnpinnedEvent = {
-    type: 'message:unpinned',
+    type: "message:unpinned",
     channelId,
     messageId,
   };

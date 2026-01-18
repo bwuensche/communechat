@@ -1,38 +1,42 @@
 // Thread business logic (F011)
 // Threaded conversations from messages
 
-import { db, messages, threads, channels, users } from '@commune/db';
-import type { ThreadRecord, MessageRecord } from '@commune/db';
-import { eq, and, lt, gt, desc, isNull, sql } from 'drizzle-orm';
-import type { ThreadSummary, ThreadWithPreview, ReactionSummary } from '@commune/types';
+import { db, messages, threads, channels, users } from "@commune/db";
+import type { ThreadRecord, MessageRecord } from "@commune/db";
+import { eq, and, lt, gt, desc, isNull, sql } from "drizzle-orm";
+import type {
+  ThreadSummary,
+  ThreadWithPreview,
+  ReactionSummary,
+} from "@commune/types";
 import {
   checkMembership as checkMembershipPerm,
   checkSendMessagesPermission as checkSendPerm,
   checkManageMessagesPermission as checkManagePerm,
-} from '../lib/permissions';
-import type { Attachment } from '../lib/file-client';
+} from "../lib/permissions";
+import type { Attachment } from "../lib/file-client";
 import {
   linkFilesToMessage as linkFilesViaGateway,
   getAttachmentsForMessages as getAttachmentsViaGateway,
-} from '../lib/file-client';
-import { getReactionsForMessages } from './reaction-service';
+} from "../lib/file-client";
+import { getReactionsForMessages } from "./reaction-service";
 import {
   publishThreadCreated,
   publishThreadReply,
   publishThreadArchived,
-} from '../lib/pubsub';
+} from "../lib/pubsub";
 
 // Error types
 export type ThreadErrorCode =
-  | 'NOT_MEMBER'
-  | 'PERMISSION_DENIED'
-  | 'CHANNEL_NOT_FOUND'
-  | 'MESSAGE_NOT_FOUND'
-  | 'THREAD_NOT_FOUND'
-  | 'THREAD_EXISTS'
-  | 'THREAD_ARCHIVED'
-  | 'MESSAGE_DELETED'
-  | 'INVALID_INPUT';
+  | "NOT_MEMBER"
+  | "PERMISSION_DENIED"
+  | "CHANNEL_NOT_FOUND"
+  | "MESSAGE_NOT_FOUND"
+  | "THREAD_NOT_FOUND"
+  | "THREAD_EXISTS"
+  | "THREAD_ARCHIVED"
+  | "MESSAGE_DELETED"
+  | "INVALID_INPUT";
 
 export interface ThreadError {
   code: ThreadErrorCode;
@@ -65,7 +69,7 @@ export interface ThreadMessageWithAuthor {
 
 async function checkMembership(
   userId: string,
-  serverId: string
+  serverId: string,
 ): Promise<ThreadResult<true>> {
   const result = await checkMembershipPerm(userId, serverId);
   if (!result.ok) {
@@ -79,7 +83,7 @@ async function checkMembership(
 
 async function checkSendPermission(
   userId: string,
-  serverId: string
+  serverId: string,
 ): Promise<ThreadResult<true>> {
   const result = await checkSendPerm(userId, serverId);
   if (!result.ok) {
@@ -93,7 +97,7 @@ async function checkSendPermission(
 
 async function checkManageMessagesPermission(
   userId: string,
-  serverId: string
+  serverId: string,
 ): Promise<ThreadResult<true>> {
   const result = await checkManagePerm(userId, serverId);
   if (!result.ok) {
@@ -108,8 +112,10 @@ async function checkManageMessagesPermission(
 // ============ Data Access Helpers ============
 
 async function getMessageWithChannel(
-  messageId: string
-): Promise<ThreadResult<{ message: MessageRecord; channelId: string; serverId: string }>> {
+  messageId: string,
+): Promise<
+  ThreadResult<{ message: MessageRecord; channelId: string; serverId: string }>
+> {
   const messageRecord = await db
     .select({
       message: messages,
@@ -124,7 +130,7 @@ async function getMessageWithChannel(
   if (!record) {
     return {
       ok: false,
-      error: { code: 'MESSAGE_NOT_FOUND', message: 'Message not found' },
+      error: { code: "MESSAGE_NOT_FOUND", message: "Message not found" },
     };
   }
 
@@ -139,8 +145,10 @@ async function getMessageWithChannel(
 }
 
 async function getThreadWithChannel(
-  threadId: string
-): Promise<ThreadResult<{ thread: ThreadRecord; channelId: string; serverId: string }>> {
+  threadId: string,
+): Promise<
+  ThreadResult<{ thread: ThreadRecord; channelId: string; serverId: string }>
+> {
   const threadRecord = await db
     .select({
       thread: threads,
@@ -155,7 +163,7 @@ async function getThreadWithChannel(
   if (!record) {
     return {
       ok: false,
-      error: { code: 'THREAD_NOT_FOUND', message: 'Thread not found' },
+      error: { code: "THREAD_NOT_FOUND", message: "Thread not found" },
     };
   }
 
@@ -171,15 +179,20 @@ async function getThreadWithChannel(
 
 function threadMessageToPublic(
   record: MessageRecord,
-  author: { id: string; username: string; displayName: string | null; avatarUrl: string | null },
+  author: {
+    id: string;
+    username: string;
+    displayName: string | null;
+    avatarUrl: string | null;
+  },
   attachments: Attachment[] = [],
-  reactions: ReactionSummary[] = []
+  reactions: ReactionSummary[] = [],
 ): ThreadMessageWithAuthor {
   return {
     id: record.id,
-    threadId: record.threadId || '',
+    threadId: record.threadId || "",
     channelId: record.channelId,
-    content: record.deletedAt ? '[deleted]' : record.content,
+    content: record.deletedAt ? "[deleted]" : record.content,
     editedAt: record.editedAt,
     createdAt: record.createdAt,
     author: {
@@ -203,8 +216,14 @@ export async function createThread(
   userId: string,
   initialContent: string,
   name?: string,
-  fileIds?: string[]
-): Promise<ThreadResult<{ thread: ThreadWithPreview; firstReply: ThreadMessageWithAuthor; serverId: string }>> {
+  fileIds?: string[],
+): Promise<
+  ThreadResult<{
+    thread: ThreadWithPreview;
+    firstReply: ThreadMessageWithAuthor;
+    serverId: string;
+  }>
+> {
   try {
     // Get parent message info
     const messageResult = await getMessageWithChannel(parentMessageId);
@@ -216,7 +235,10 @@ export async function createThread(
     if (parentMessage.deletedAt) {
       return {
         ok: false,
-        error: { code: 'MESSAGE_DELETED', message: 'Cannot create thread on a deleted message' },
+        error: {
+          code: "MESSAGE_DELETED",
+          message: "Cannot create thread on a deleted message",
+        },
       };
     }
 
@@ -228,7 +250,10 @@ export async function createThread(
     if (existingThread) {
       return {
         ok: false,
-        error: { code: 'THREAD_EXISTS', message: 'This message already has a thread' },
+        error: {
+          code: "THREAD_EXISTS",
+          message: "This message already has a thread",
+        },
       };
     }
 
@@ -244,7 +269,7 @@ export async function createThread(
     if (!user) {
       return {
         ok: false,
-        error: { code: 'INVALID_INPUT', message: 'User not found' },
+        error: { code: "INVALID_INPUT", message: "User not found" },
       };
     }
 
@@ -270,7 +295,7 @@ export async function createThread(
     if (!newThread) {
       return {
         ok: false,
-        error: { code: 'INVALID_INPUT', message: 'Failed to create thread' },
+        error: { code: "INVALID_INPUT", message: "Failed to create thread" },
       };
     }
 
@@ -288,14 +313,20 @@ export async function createThread(
     if (!firstReplyMessage) {
       return {
         ok: false,
-        error: { code: 'INVALID_INPUT', message: 'Failed to create first reply' },
+        error: {
+          code: "INVALID_INPUT",
+          message: "Failed to create first reply",
+        },
       };
     }
 
     // Link files to message if provided
     let attachments: Attachment[] = [];
     if (fileIds && fileIds.length > 0) {
-      const linkResult = await linkFilesViaGateway(fileIds, firstReplyMessage.id);
+      const linkResult = await linkFilesViaGateway(
+        fileIds,
+        firstReplyMessage.id,
+      );
       if (linkResult.ok && linkResult.value) {
         attachments = linkResult.value;
       }
@@ -315,11 +346,12 @@ export async function createThread(
       createdAt: newThread.createdAt,
       parentMessage: {
         id: parentMessage.id,
-        content: parentMessage.deletedAt ? '[deleted]' : parentMessage.content,
+        content: parentMessage.deletedAt ? "[deleted]" : parentMessage.content,
         author: {
           id: parentAuthor?.id || parentMessage.authorId,
-          username: parentAuthor?.username || 'Unknown',
-          displayName: parentAuthor?.displayName || parentAuthor?.username || 'Unknown',
+          username: parentAuthor?.username || "Unknown",
+          displayName:
+            parentAuthor?.displayName || parentAuthor?.username || "Unknown",
           avatarUrl: parentAuthor?.avatarUrl || null,
         },
       },
@@ -331,7 +363,12 @@ export async function createThread(
       },
     };
 
-    const firstReply = threadMessageToPublic(firstReplyMessage, user, attachments, []);
+    const firstReply = threadMessageToPublic(
+      firstReplyMessage,
+      user,
+      attachments,
+      [],
+    );
 
     // Publish thread:created event
     await publishThreadCreated(serverId, threadWithPreview, firstReply);
@@ -341,10 +378,10 @@ export async function createThread(
       value: { thread: threadWithPreview, firstReply, serverId },
     };
   } catch (error) {
-    console.error('Failed to create thread:', error);
+    console.error("Failed to create thread:", error);
     return {
       ok: false,
-      error: { code: 'INVALID_INPUT', message: 'Failed to create thread' },
+      error: { code: "INVALID_INPUT", message: "Failed to create thread" },
     };
   }
 }
@@ -356,8 +393,17 @@ export async function replyToThread(
   threadId: string,
   userId: string,
   content: string,
-  fileIds?: string[]
-): Promise<ThreadResult<{ message: ThreadMessageWithAuthor; replyCount: number; serverId: string; channelId: string; parentMessageId: string }>> {
+  fileIds?: string[],
+  nonce?: string,
+): Promise<
+  ThreadResult<{
+    message: ThreadMessageWithAuthor;
+    replyCount: number;
+    serverId: string;
+    channelId: string;
+    parentMessageId: string;
+  }>
+> {
   try {
     // Get thread info
     const threadResult = await getThreadWithChannel(threadId);
@@ -369,7 +415,10 @@ export async function replyToThread(
     if (thread.archivedAt) {
       return {
         ok: false,
-        error: { code: 'THREAD_ARCHIVED', message: 'Cannot reply to an archived thread' },
+        error: {
+          code: "THREAD_ARCHIVED",
+          message: "Cannot reply to an archived thread",
+        },
       };
     }
 
@@ -385,7 +434,7 @@ export async function replyToThread(
     if (!user) {
       return {
         ok: false,
-        error: { code: 'INVALID_INPUT', message: 'User not found' },
+        error: { code: "INVALID_INPUT", message: "User not found" },
       };
     }
 
@@ -403,7 +452,7 @@ export async function replyToThread(
     if (!newMessage) {
       return {
         ok: false,
-        error: { code: 'INVALID_INPUT', message: 'Failed to create reply' },
+        error: { code: "INVALID_INPUT", message: "Failed to create reply" },
       };
     }
 
@@ -432,17 +481,31 @@ export async function replyToThread(
     const reply = threadMessageToPublic(newMessage, user, attachments, []);
 
     // Publish thread:reply event
-    await publishThreadReply(serverId, threadId, channelId, thread.parentMessageId, reply, replyCount);
+    await publishThreadReply(
+      serverId,
+      threadId,
+      channelId,
+      thread.parentMessageId,
+      reply,
+      replyCount,
+      nonce,
+    );
 
     return {
       ok: true,
-      value: { message: reply, replyCount, serverId, channelId, parentMessageId: thread.parentMessageId },
+      value: {
+        message: reply,
+        replyCount,
+        serverId,
+        channelId,
+        parentMessageId: thread.parentMessageId,
+      },
     };
   } catch (error) {
-    console.error('Failed to reply to thread:', error);
+    console.error("Failed to reply to thread:", error);
     return {
       ok: false,
-      error: { code: 'INVALID_INPUT', message: 'Failed to reply to thread' },
+      error: { code: "INVALID_INPUT", message: "Failed to reply to thread" },
     };
   }
 }
@@ -453,8 +516,10 @@ export async function replyToThread(
 export async function getThreadReplies(
   threadId: string,
   userId: string,
-  options: { limit?: number; before?: string; after?: string } = {}
-): Promise<ThreadResult<{ messages: ThreadMessageWithAuthor[]; hasMore: boolean }>> {
+  options: { limit?: number; before?: string; after?: string } = {},
+): Promise<
+  ThreadResult<{ messages: ThreadMessageWithAuthor[]; hasMore: boolean }>
+> {
   const { limit = 50, before, after } = options;
 
   try {
@@ -510,7 +575,9 @@ export async function getThreadReplies(
 
     // Check if there are more messages
     const hasMore = messageRecords.length > limit;
-    const resultMessages = hasMore ? messageRecords.slice(0, limit) : messageRecords;
+    const resultMessages = hasMore
+      ? messageRecords.slice(0, limit)
+      : messageRecords;
 
     // Batch load attachments and reactions
     const messageIds = resultMessages.map((r) => r.message.id);
@@ -526,8 +593,8 @@ export async function getThreadReplies(
           record.message,
           record.author,
           attachmentsMap.get(record.message.id) || [],
-          reactionsMap.get(record.message.id) || []
-        )
+          reactionsMap.get(record.message.id) || [],
+        ),
       )
       .reverse();
 
@@ -536,10 +603,13 @@ export async function getThreadReplies(
       value: { messages: publicMessages, hasMore },
     };
   } catch (error) {
-    console.error('Failed to get thread replies:', error);
+    console.error("Failed to get thread replies:", error);
     return {
       ok: false,
-      error: { code: 'INVALID_INPUT', message: 'Failed to fetch thread replies' },
+      error: {
+        code: "INVALID_INPUT",
+        message: "Failed to fetch thread replies",
+      },
     };
   }
 }
@@ -549,7 +619,7 @@ export async function getThreadReplies(
  */
 export async function getThread(
   threadId: string,
-  userId: string
+  userId: string,
 ): Promise<ThreadResult<ThreadWithPreview>> {
   try {
     // Get thread with channel info
@@ -582,12 +652,15 @@ export async function getThread(
     if (!parentRecord) {
       return {
         ok: false,
-        error: { code: 'MESSAGE_NOT_FOUND', message: 'Parent message not found' },
+        error: {
+          code: "MESSAGE_NOT_FOUND",
+          message: "Parent message not found",
+        },
       };
     }
 
     // Get last reply author if exists
-    let lastReplyAuthor: ThreadWithPreview['lastReplyAuthor'] | undefined;
+    let lastReplyAuthor: ThreadWithPreview["lastReplyAuthor"] | undefined;
     if (thread.lastReplyAuthorId) {
       const lastAuthor = await db.query.users.findFirst({
         where: eq(users.id, thread.lastReplyAuthorId),
@@ -615,11 +688,14 @@ export async function getThread(
       createdAt: thread.createdAt,
       parentMessage: {
         id: parentRecord.message.id,
-        content: parentRecord.message.deletedAt ? '[deleted]' : parentRecord.message.content,
+        content: parentRecord.message.deletedAt
+          ? "[deleted]"
+          : parentRecord.message.content,
         author: {
           id: parentRecord.author.id,
           username: parentRecord.author.username,
-          displayName: parentRecord.author.displayName || parentRecord.author.username,
+          displayName:
+            parentRecord.author.displayName || parentRecord.author.username,
           avatarUrl: parentRecord.author.avatarUrl,
         },
       },
@@ -628,10 +704,10 @@ export async function getThread(
 
     return { ok: true, value: threadWithPreview };
   } catch (error) {
-    console.error('Failed to get thread:', error);
+    console.error("Failed to get thread:", error);
     return {
       ok: false,
-      error: { code: 'INVALID_INPUT', message: 'Failed to fetch thread' },
+      error: { code: "INVALID_INPUT", message: "Failed to fetch thread" },
     };
   }
 }
@@ -642,7 +718,7 @@ export async function getThread(
 export async function getChannelThreads(
   channelId: string,
   userId: string,
-  options: { limit?: number; includeArchived?: boolean } = {}
+  options: { limit?: number; includeArchived?: boolean } = {},
 ): Promise<ThreadResult<ThreadWithPreview[]>> {
   const { limit = 20, includeArchived = false } = options;
 
@@ -655,7 +731,7 @@ export async function getChannelThreads(
     if (!channel) {
       return {
         ok: false,
-        error: { code: 'CHANNEL_NOT_FOUND', message: 'Channel not found' },
+        error: { code: "CHANNEL_NOT_FOUND", message: "Channel not found" },
       };
     }
 
@@ -684,89 +760,117 @@ export async function getChannelThreads(
       .filter((id): id is string => id !== null);
 
     // Batch load parent messages
-    const parentMessagesQuery = parentMessageIds.length > 0
-      ? await db
-          .select({
-            message: messages,
-            author: {
-              id: users.id,
-              username: users.username,
-              displayName: users.displayName,
-              avatarUrl: users.avatarUrl,
-            },
-          })
-          .from(messages)
-          .innerJoin(users, eq(messages.authorId, users.id))
-          .where(sql`${messages.id} IN (${sql.join(parentMessageIds.map((id) => sql`${id}`), sql`, `)})`)
-      : [];
+    const parentMessagesQuery =
+      parentMessageIds.length > 0
+        ? await db
+            .select({
+              message: messages,
+              author: {
+                id: users.id,
+                username: users.username,
+                displayName: users.displayName,
+                avatarUrl: users.avatarUrl,
+              },
+            })
+            .from(messages)
+            .innerJoin(users, eq(messages.authorId, users.id))
+            .where(
+              sql`${messages.id} IN (${sql.join(
+                parentMessageIds.map((id) => sql`${id}`),
+                sql`, `,
+              )})`,
+            )
+        : [];
 
     const parentMessagesMap = new Map(
-      parentMessagesQuery.map((r) => [r.message.id, { message: r.message, author: r.author }])
+      parentMessagesQuery.map((r) => [
+        r.message.id,
+        { message: r.message, author: r.author },
+      ]),
     );
 
     // Batch load last reply authors
-    const lastReplyAuthorsQuery = lastReplyAuthorIds.length > 0
-      ? await db
-          .select()
-          .from(users)
-          .where(sql`${users.id} IN (${sql.join(lastReplyAuthorIds.map((id) => sql`${id}`), sql`, `)})`)
-      : [];
+    const lastReplyAuthorsQuery =
+      lastReplyAuthorIds.length > 0
+        ? await db
+            .select()
+            .from(users)
+            .where(
+              sql`${users.id} IN (${sql.join(
+                lastReplyAuthorIds.map((id) => sql`${id}`),
+                sql`, `,
+              )})`,
+            )
+        : [];
 
     const lastReplyAuthorsMap = new Map(
-      lastReplyAuthorsQuery.map((u) => [u.id, u])
+      lastReplyAuthorsQuery.map((u) => [u.id, u]),
     );
 
     // Build thread previews
-    const threadsWithPreview: ThreadWithPreview[] = threadRecords.map((thread) => {
-      const parentData = parentMessagesMap.get(thread.parentMessageId);
-      const lastAuthor = thread.lastReplyAuthorId
-        ? lastReplyAuthorsMap.get(thread.lastReplyAuthorId)
-        : undefined;
+    const threadsWithPreview: ThreadWithPreview[] = threadRecords.map(
+      (thread) => {
+        const parentData = parentMessagesMap.get(thread.parentMessageId);
+        const lastAuthor = thread.lastReplyAuthorId
+          ? lastReplyAuthorsMap.get(thread.lastReplyAuthorId)
+          : undefined;
 
-      return {
-        id: thread.id,
-        channelId: thread.channelId,
-        parentMessageId: thread.parentMessageId,
-        name: thread.name,
-        creatorId: thread.creatorId,
-        replyCount: thread.replyCount,
-        lastReplyAt: thread.lastReplyAt,
-        lastReplyAuthorId: thread.lastReplyAuthorId,
-        archivedAt: thread.archivedAt,
-        createdAt: thread.createdAt,
-        parentMessage: parentData
-          ? {
-              id: parentData.message.id,
-              content: parentData.message.deletedAt ? '[deleted]' : parentData.message.content,
-              author: {
-                id: parentData.author.id,
-                username: parentData.author.username,
-                displayName: parentData.author.displayName || parentData.author.username,
-                avatarUrl: parentData.author.avatarUrl,
+        return {
+          id: thread.id,
+          channelId: thread.channelId,
+          parentMessageId: thread.parentMessageId,
+          name: thread.name,
+          creatorId: thread.creatorId,
+          replyCount: thread.replyCount,
+          lastReplyAt: thread.lastReplyAt,
+          lastReplyAuthorId: thread.lastReplyAuthorId,
+          archivedAt: thread.archivedAt,
+          createdAt: thread.createdAt,
+          parentMessage: parentData
+            ? {
+                id: parentData.message.id,
+                content: parentData.message.deletedAt
+                  ? "[deleted]"
+                  : parentData.message.content,
+                author: {
+                  id: parentData.author.id,
+                  username: parentData.author.username,
+                  displayName:
+                    parentData.author.displayName || parentData.author.username,
+                  avatarUrl: parentData.author.avatarUrl,
+                },
+              }
+            : {
+                id: thread.parentMessageId,
+                content: "[deleted]",
+                author: {
+                  id: "",
+                  username: "Unknown",
+                  displayName: "Unknown",
+                  avatarUrl: null,
+                },
               },
-            }
-          : {
-              id: thread.parentMessageId,
-              content: '[deleted]',
-              author: { id: '', username: 'Unknown', displayName: 'Unknown', avatarUrl: null },
-            },
-        lastReplyAuthor: lastAuthor
-          ? {
-              id: lastAuthor.id,
-              username: lastAuthor.username,
-              displayName: lastAuthor.displayName || lastAuthor.username,
-              avatarUrl: lastAuthor.avatarUrl,
-            }
-          : undefined,
-      };
-    });
+          lastReplyAuthor: lastAuthor
+            ? {
+                id: lastAuthor.id,
+                username: lastAuthor.username,
+                displayName: lastAuthor.displayName || lastAuthor.username,
+                avatarUrl: lastAuthor.avatarUrl,
+              }
+            : undefined,
+        };
+      },
+    );
 
     return { ok: true, value: threadsWithPreview };
   } catch (error) {
-    console.error('Failed to get channel threads:', error);
+    console.error("Failed to get channel threads:", error);
     return {
       ok: false,
-      error: { code: 'INVALID_INPUT', message: 'Failed to fetch channel threads' },
+      error: {
+        code: "INVALID_INPUT",
+        message: "Failed to fetch channel threads",
+      },
     };
   }
 }
@@ -776,8 +880,15 @@ export async function getChannelThreads(
  */
 export async function archiveThread(
   threadId: string,
-  userId: string
-): Promise<ThreadResult<{ threadId: string; channelId: string; parentMessageId: string; serverId: string }>> {
+  userId: string,
+): Promise<
+  ThreadResult<{
+    threadId: string;
+    channelId: string;
+    parentMessageId: string;
+    serverId: string;
+  }>
+> {
   try {
     // Get thread info
     const threadResult = await getThreadWithChannel(threadId);
@@ -789,7 +900,10 @@ export async function archiveThread(
     if (thread.archivedAt) {
       return {
         ok: false,
-        error: { code: 'THREAD_ARCHIVED', message: 'Thread is already archived' },
+        error: {
+          code: "THREAD_ARCHIVED",
+          message: "Thread is already archived",
+        },
       };
     }
 
@@ -804,17 +918,27 @@ export async function archiveThread(
       .where(eq(threads.id, threadId));
 
     // Publish thread:archived event
-    await publishThreadArchived(serverId, threadId, channelId, thread.parentMessageId);
+    await publishThreadArchived(
+      serverId,
+      threadId,
+      channelId,
+      thread.parentMessageId,
+    );
 
     return {
       ok: true,
-      value: { threadId, channelId, parentMessageId: thread.parentMessageId, serverId },
+      value: {
+        threadId,
+        channelId,
+        parentMessageId: thread.parentMessageId,
+        serverId,
+      },
     };
   } catch (error) {
-    console.error('Failed to archive thread:', error);
+    console.error("Failed to archive thread:", error);
     return {
       ok: false,
-      error: { code: 'INVALID_INPUT', message: 'Failed to archive thread' },
+      error: { code: "INVALID_INPUT", message: "Failed to archive thread" },
     };
   }
 }
@@ -823,7 +947,7 @@ export async function archiveThread(
  * Get thread summary for a message (lightweight for display in channel)
  */
 export async function getThreadSummary(
-  messageId: string
+  messageId: string,
 ): Promise<ThreadSummary | null> {
   try {
     const thread = await db
@@ -841,7 +965,7 @@ export async function getThreadSummary(
     if (!record) return null;
 
     // Get last reply author if exists
-    let lastReplyAuthor: ThreadSummary['lastReplyAuthor'] | undefined;
+    let lastReplyAuthor: ThreadSummary["lastReplyAuthor"] | undefined;
     if (record.lastReplyAuthorId) {
       const author = await db.query.users.findFirst({
         where: eq(users.id, record.lastReplyAuthorId),
@@ -862,7 +986,7 @@ export async function getThreadSummary(
       lastReplyAuthor,
     };
   } catch (error) {
-    console.error('Failed to get thread summary:', error);
+    console.error("Failed to get thread summary:", error);
     return null;
   }
 }
@@ -871,7 +995,7 @@ export async function getThreadSummary(
  * Batch load thread summaries for multiple messages (to avoid N+1 queries)
  */
 export async function getThreadSummariesForMessages(
-  messageIds: string[]
+  messageIds: string[],
 ): Promise<Map<string, ThreadSummary>> {
   const result = new Map<string, ThreadSummary>();
 
@@ -890,10 +1014,12 @@ export async function getThreadSummariesForMessages(
         lastReplyAuthorId: threads.lastReplyAuthorId,
       })
       .from(threads)
-      .where(sql`${threads.parentMessageId} IN (${sql.join(
-        messageIds.map((id) => sql`${id}`),
-        sql`, `
-      )})`);
+      .where(
+        sql`${threads.parentMessageId} IN (${sql.join(
+          messageIds.map((id) => sql`${id}`),
+          sql`, `,
+        )})`,
+      );
 
     // Get all unique last reply author IDs
     const authorIds = threadRecords
@@ -901,7 +1027,10 @@ export async function getThreadSummariesForMessages(
       .filter((id): id is string => id !== null);
 
     // Batch load authors
-    const authorsMap = new Map<string, { id: string; username: string; avatarUrl: string | null }>();
+    const authorsMap = new Map<
+      string,
+      { id: string; username: string; avatarUrl: string | null }
+    >();
     if (authorIds.length > 0) {
       const authors = await db
         .select({
@@ -910,7 +1039,12 @@ export async function getThreadSummariesForMessages(
           avatarUrl: users.avatarUrl,
         })
         .from(users)
-        .where(sql`${users.id} IN (${sql.join(authorIds.map((id) => sql`${id}`), sql`, `)})`);
+        .where(
+          sql`${users.id} IN (${sql.join(
+            authorIds.map((id) => sql`${id}`),
+            sql`, `,
+          )})`,
+        );
 
       for (const author of authors) {
         authorsMap.set(author.id, author);
@@ -933,7 +1067,7 @@ export async function getThreadSummariesForMessages(
 
     return result;
   } catch (error) {
-    console.error('Failed to batch load thread summaries:', error);
+    console.error("Failed to batch load thread summaries:", error);
     return result;
   }
 }

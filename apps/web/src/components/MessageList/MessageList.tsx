@@ -1,10 +1,11 @@
 // MessageList component with infinite scroll (F004c)
 
-import { useEffect, useRef, useCallback } from 'react';
-import { useMessagesStore } from '../../stores/messages';
-import { MessageItem } from '../MessageItem/MessageItem';
-import { PinnedMessageBanner } from '../PinnedMessageBanner/PinnedMessageBanner';
-import styles from './MessageList.module.css';
+import { useEffect, useRef, useCallback } from "react";
+import { useMessagesStore } from "../../stores/messages";
+import { useThreadsStore } from "../../stores/threads";
+import { MessageItem } from "../MessageItem/MessageItem";
+import { PinnedMessageBanner } from "../PinnedMessageBanner/PinnedMessageBanner";
+import styles from "./MessageList.module.css";
 
 interface MessageListProps {
   channelId: string;
@@ -12,7 +13,11 @@ interface MessageListProps {
   canManageMessages?: boolean; // F016: Permission to pin/unpin messages
 }
 
-export function MessageList({ channelId, currentUserId, canManageMessages }: MessageListProps) {
+export function MessageList({
+  channelId,
+  currentUserId,
+  canManageMessages,
+}: MessageListProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const topSentinelRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -42,6 +47,15 @@ export function MessageList({ channelId, currentUserId, canManageMessages }: Mes
     fetchPinnedMessages(channelId);
   }, [channelId, fetchPinnedMessages]);
 
+  // Fetch thread summaries for loaded messages (F011)
+  const { fetchThreadSummaries } = useThreadsStore();
+  useEffect(() => {
+    if (messages.length > 0) {
+      const messageIds = messages.map((m) => m.id);
+      fetchThreadSummaries(messageIds);
+    }
+  }, [channelId, messages.length, fetchThreadSummaries]);
+
   // Track scroll position
   const handleScroll = useCallback(() => {
     const container = containerRef.current;
@@ -54,8 +68,11 @@ export function MessageList({ channelId, currentUserId, canManageMessages }: Mes
 
   // Scroll to bottom when new messages arrive (if user was at bottom)
   useEffect(() => {
-    if (messages.length > prevMessagesLengthRef.current && isAtBottomRef.current) {
-      bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (
+      messages.length > prevMessagesLengthRef.current &&
+      isAtBottomRef.current
+    ) {
+      bottomRef.current?.scrollIntoView({ behavior: "smooth" });
     }
     prevMessagesLengthRef.current = messages.length;
   }, [messages.length]);
@@ -84,9 +101,9 @@ export function MessageList({ channelId, currentUserId, canManageMessages }: Mes
       },
       {
         root: containerRef.current,
-        rootMargin: '100px 0px 0px 0px',
+        rootMargin: "100px 0px 0px 0px",
         threshold: 0,
-      }
+      },
     );
 
     observer.observe(sentinel);
