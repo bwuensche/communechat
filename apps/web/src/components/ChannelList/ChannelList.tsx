@@ -1,10 +1,11 @@
 // Channel list sidebar component
 
-import { useState } from 'react';
-import type { Channel, Category } from '@commune/types';
-import { useChannelStore } from '../../stores/channels';
-import { VoiceChannel } from '../VoiceChannel';
-import styles from './ChannelList.module.css';
+import { useState } from "react";
+import type { Channel, Category } from "@commune/types";
+import { useChannelStore } from "../../stores/channels";
+import { useDMStore } from "../../stores/dms";
+import { VoiceChannel } from "../VoiceChannel";
+import styles from "./ChannelList.module.css";
 
 interface CategoryWithChannels extends Category {
   channels: Channel[];
@@ -27,9 +28,10 @@ export function ChannelList({
 }: ChannelListProps) {
   const { categories, uncategorized, currentChannel, selectChannel } =
     useChannelStore();
+  const closeConversation = useDMStore((state) => state.closeConversation);
 
   const [collapsedCategories, setCollapsedCategories] = useState<Set<string>>(
-    new Set()
+    new Set(),
   );
 
   const toggleCategory = (categoryId: string) => {
@@ -46,13 +48,16 @@ export function ChannelList({
 
   const renderChannel = (channel: Channel) => {
     // Use VoiceChannel component for voice channels
-    if (channel.type === 'voice') {
+    if (channel.type === "voice") {
       return (
         <VoiceChannel
           key={channel.id}
           channel={channel}
           isActive={currentChannel?.id === channel.id}
-          onSelect={() => selectChannel(channel.id)}
+          onSelect={() => {
+            closeConversation();
+            selectChannel(channel.id);
+          }}
           onEdit={() => onEditChannel(channel)}
           canManage={canManageChannels}
         />
@@ -64,9 +69,12 @@ export function ChannelList({
       <div
         key={channel.id}
         className={`${styles.channel} ${
-          currentChannel?.id === channel.id ? styles.active : ''
+          currentChannel?.id === channel.id ? styles.active : ""
         }`}
-        onClick={() => selectChannel(channel.id)}
+        onClick={() => {
+          closeConversation();
+          selectChannel(channel.id);
+        }}
         onContextMenu={(e) => {
           if (canManageChannels) {
             e.preventDefault();
@@ -76,7 +84,8 @@ export function ChannelList({
         role="button"
         tabIndex={0}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
+          if (e.key === "Enter" || e.key === " ") {
+            closeConversation();
             selectChannel(channel.id);
           }
         }}
@@ -94,7 +103,7 @@ export function ChannelList({
             }}
             title="Edit channel"
           >
-⚙
+            ⚙
           </button>
         )}
       </div>
@@ -112,13 +121,13 @@ export function ChannelList({
           role="button"
           tabIndex={0}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
+            if (e.key === "Enter" || e.key === " ") {
               toggleCategory(category.id);
             }
           }}
         >
           <span
-            className={`${styles.collapseIcon} ${isCollapsed ? styles.collapsed : ''}`}
+            className={`${styles.collapseIcon} ${isCollapsed ? styles.collapsed : ""}`}
           >
             <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
               <path d="M7 10l5 5 5-5z" />
@@ -149,7 +158,9 @@ export function ChannelList({
     );
   };
 
-  const hasChannels = uncategorized.length > 0 || categories.some(cat => cat.channels.length > 0);
+  const hasChannels =
+    uncategorized.length > 0 ||
+    categories.some((cat) => cat.channels.length > 0);
 
   return (
     <div className={styles.container}>
@@ -171,8 +182,8 @@ export function ChannelList({
           <p className={styles.emptyTitle}>No channels yet</p>
           <p className={styles.emptyDescription}>
             {canManageChannels
-              ? 'Create a channel to start the conversation.'
-              : 'Channels will appear here once created.'}
+              ? "Create a channel to start the conversation."
+              : "Channels will appear here once created."}
           </p>
           {canManageChannels && (
             <button
