@@ -1,13 +1,13 @@
-import { useState, FormEvent } from 'react';
-import { registerSchema, z } from '@commune/utils';
-import { useAuthStore } from '../../stores/auth';
-import { PasswordInput } from '../PasswordInput/PasswordInput';
-import styles from './RegisterForm.module.css';
+import { useState, FormEvent } from "react";
+import { registerSchema, z } from "@commune/utils";
+import { useAuthStore } from "../../stores/auth";
+import { PasswordInput } from "../PasswordInput/PasswordInput";
+import styles from "./RegisterForm.module.css";
 
 export function RegisterForm() {
-  const [email, setEmail] = useState('');
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [registered, setRegistered] = useState(false);
 
@@ -15,18 +15,18 @@ export function RegisterForm() {
 
   // Real-time validation on blur
   const validateField = (
-    field: 'email' | 'username' | 'password',
-    value: string
+    field: "email" | "username" | "password",
+    value: string,
   ) => {
     try {
       // Email and username: use server schema validation
-      if (field === 'email' || field === 'username') {
+      if (field === "email" || field === "username") {
         registerSchema.pick({ [field]: true } as any).parse({ [field]: value });
       } else {
         // Password: client-side validation (minimum 8 characters)
         // Server schema expects hash format, so we validate plaintext here
         if (value.length < 8) {
-          throw new Error('Password must be at least 8 characters');
+          throw new Error("Password must be at least 8 characters");
         }
       }
 
@@ -40,7 +40,7 @@ export function RegisterForm() {
       if (err instanceof z.ZodError) {
         setFieldErrors((prev) => ({
           ...prev,
-          [field]: err.errors[0]?.message || 'Invalid value',
+          [field]: err.errors[0]?.message || "Invalid value",
         }));
       } else if (err instanceof Error) {
         setFieldErrors((prev) => ({
@@ -63,7 +63,7 @@ export function RegisterForm() {
       registerSchema.pick({ email: true } as any).parse({ email });
     } catch (err: unknown) {
       if (err instanceof z.ZodError) {
-        errors.email = err.errors[0]?.message || 'Invalid email';
+        errors.email = err.errors[0]?.message || "Invalid email";
       }
     }
 
@@ -72,13 +72,13 @@ export function RegisterForm() {
       registerSchema.pick({ username: true } as any).parse({ username });
     } catch (err: unknown) {
       if (err instanceof z.ZodError) {
-        errors.username = err.errors[0]?.message || 'Invalid username';
+        errors.username = err.errors[0]?.message || "Invalid username";
       }
     }
 
     // Validate password (client-side - minimum 8 characters)
     if (!password || password.length < 8) {
-      errors.password = 'Password must be at least 8 characters';
+      errors.password = "Password must be at least 8 characters";
     }
 
     if (Object.keys(errors).length > 0) {
@@ -121,14 +121,19 @@ export function RegisterForm() {
           id="email"
           type="email"
           value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          onBlur={(e) => validateField('email', e.target.value)}
+          onChange={(e) => {
+            setEmail(e.target.value);
+            if (fieldErrors.email) validateField("email", e.target.value);
+          }}
+          onBlur={(e) => validateField("email", e.target.value)}
           className={styles.input}
           placeholder="you@example.com"
           autoComplete="email"
           disabled={loading}
         />
-        {fieldErrors.email && <p className={styles.fieldError}>{fieldErrors.email}</p>}
+        {fieldErrors.email && (
+          <p className={styles.fieldError}>{fieldErrors.email}</p>
+        )}
       </div>
 
       <div className={styles.field}>
@@ -139,8 +144,11 @@ export function RegisterForm() {
           id="username"
           type="text"
           value={username}
-          onChange={(e) => setUsername(e.target.value)}
-          onBlur={(e) => validateField('username', e.target.value)}
+          onChange={(e) => {
+            setUsername(e.target.value);
+            if (fieldErrors.username) validateField("username", e.target.value);
+          }}
+          onBlur={(e) => validateField("username", e.target.value)}
           className={styles.input}
           placeholder="cooluser123"
           autoComplete="username"
@@ -161,8 +169,11 @@ export function RegisterForm() {
         <PasswordInput
           id="password"
           value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          onBlur={(e) => validateField('password', e.target.value)}
+          onChange={(e) => {
+            setPassword(e.target.value);
+            if (fieldErrors.password) validateField("password", e.target.value);
+          }}
+          onBlur={(e) => validateField("password", e.target.value)}
           autoComplete="new-password"
           disabled={loading}
           error={fieldErrors.password}
@@ -181,11 +192,11 @@ export function RegisterForm() {
         disabled={loading || Object.keys(fieldErrors).length > 0}
         className={styles.submitButton}
       >
-        {loading ? 'Creating account...' : 'Sign up'}
+        {loading ? "Creating account..." : "Sign up"}
       </button>
 
       <p className={styles.footer}>
-        Already have an account?{' '}
+        Already have an account?{" "}
         <a href="/login" className={styles.link}>
           Log in
         </a>
