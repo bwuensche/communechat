@@ -1,7 +1,8 @@
 // HTTP client for calling Chat Service
 // Gateway uses this to proxy requests to the separate Chat Service
 
-const CHAT_SERVICE_URL = process.env.CHAT_SERVICE_URL || 'http://localhost:3001';
+const CHAT_SERVICE_URL =
+  process.env.CHAT_SERVICE_URL || "http://localhost:3001";
 
 // Discriminated union for service results
 export type ChatServiceResult<T> =
@@ -42,7 +43,7 @@ export interface Channel {
   serverId: string;
   categoryId: string | null;
   name: string;
-  type: 'text' | 'voice';
+  type: "text" | "voice";
   topic: string | null;
   position: number;
   createdAt: Date;
@@ -75,7 +76,7 @@ export interface DeleteMessageResult {
 async function fetchWithTimeout(
   url: string,
   options: RequestInit,
-  timeout = 5000
+  timeout = 5000,
 ): Promise<Response> {
   const controller = new AbortController();
   const id = setTimeout(() => controller.abort(), timeout);
@@ -93,13 +94,15 @@ async function fetchWithTimeout(
   }
 }
 
-async function handleFetchError<T>(error: unknown): Promise<ChatServiceResult<T>> {
-  console.error('Chat service error:', error);
+async function handleFetchError<T>(
+  error: unknown,
+): Promise<ChatServiceResult<T>> {
+  console.error("Chat service error:", error);
   return {
     ok: false,
     error: {
-      code: 'SERVICE_UNAVAILABLE',
-      message: 'Chat service is temporarily unavailable',
+      code: "SERVICE_UNAVAILABLE",
+      message: "Chat service is temporarily unavailable",
     },
   };
 }
@@ -111,18 +114,15 @@ export async function createMessage(
   authorId: string,
   content: string,
   fileIds?: string[],
-  nonce?: string
+  nonce?: string,
 ): Promise<ChatServiceResult<MessageWithAuthor>> {
   try {
-    const response = await fetchWithTimeout(
-      `${CHAT_SERVICE_URL}/messages`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ channelId, authorId, content, fileIds, nonce }),
-      }
-    );
-    return await response.json() as ChatServiceResult<MessageWithAuthor>;
+    const response = await fetchWithTimeout(`${CHAT_SERVICE_URL}/messages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ channelId, authorId, content, fileIds, nonce }),
+    });
+    return (await response.json()) as ChatServiceResult<MessageWithAuthor>;
   } catch (error) {
     return handleFetchError(error);
   }
@@ -130,14 +130,14 @@ export async function createMessage(
 
 export async function getMessage(
   messageId: string,
-  userId: string
+  userId: string,
 ): Promise<ChatServiceResult<MessageWithAuthor>> {
   try {
     const response = await fetchWithTimeout(
       `${CHAT_SERVICE_URL}/messages/${messageId}?userId=${encodeURIComponent(userId)}`,
-      { method: 'GET' }
+      { method: "GET" },
     );
-    return await response.json() as ChatServiceResult<MessageWithAuthor>;
+    return (await response.json()) as ChatServiceResult<MessageWithAuthor>;
   } catch (error) {
     return handleFetchError(error);
   }
@@ -146,19 +146,19 @@ export async function getMessage(
 export async function getMessages(
   channelId: string,
   userId: string,
-  options: { limit?: number; before?: string; after?: string } = {}
+  options: { limit?: number; before?: string; after?: string } = {},
 ): Promise<ChatServiceResult<MessageWithAuthor[]>> {
   const params = new URLSearchParams({ userId });
-  if (options.limit) params.set('limit', String(options.limit));
-  if (options.before) params.set('before', options.before);
-  if (options.after) params.set('after', options.after);
+  if (options.limit) params.set("limit", String(options.limit));
+  if (options.before) params.set("before", options.before);
+  if (options.after) params.set("after", options.after);
 
   try {
     const response = await fetchWithTimeout(
       `${CHAT_SERVICE_URL}/messages/channel/${channelId}?${params}`,
-      { method: 'GET' }
+      { method: "GET" },
     );
-    return await response.json() as ChatServiceResult<MessageWithAuthor[]>;
+    return (await response.json()) as ChatServiceResult<MessageWithAuthor[]>;
   } catch (error) {
     return handleFetchError(error);
   }
@@ -167,18 +167,18 @@ export async function getMessages(
 export async function updateMessage(
   messageId: string,
   userId: string,
-  content: string
+  content: string,
 ): Promise<ChatServiceResult<MessageWithAuthor>> {
   try {
     const response = await fetchWithTimeout(
       `${CHAT_SERVICE_URL}/messages/${messageId}`,
       {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId, content }),
-      }
+      },
     );
-    return await response.json() as ChatServiceResult<MessageWithAuthor>;
+    return (await response.json()) as ChatServiceResult<MessageWithAuthor>;
   } catch (error) {
     return handleFetchError(error);
   }
@@ -186,18 +186,18 @@ export async function updateMessage(
 
 export async function deleteMessage(
   messageId: string,
-  userId: string
+  userId: string,
 ): Promise<ChatServiceResult<DeleteMessageResult>> {
   try {
     const response = await fetchWithTimeout(
       `${CHAT_SERVICE_URL}/messages/${messageId}`,
       {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId }),
-      }
+      },
     );
-    return await response.json() as ChatServiceResult<DeleteMessageResult>;
+    return (await response.json()) as ChatServiceResult<DeleteMessageResult>;
   } catch (error) {
     return handleFetchError(error);
   }
@@ -207,14 +207,14 @@ export async function deleteMessage(
 
 export async function getChannelsForServer(
   serverId: string,
-  userId: string
+  userId: string,
 ): Promise<ChatServiceResult<ServerChannels>> {
   try {
     const response = await fetchWithTimeout(
       `${CHAT_SERVICE_URL}/channels/server/${serverId}?userId=${encodeURIComponent(userId)}`,
-      { method: 'GET' }
+      { method: "GET" },
     );
-    return await response.json() as ChatServiceResult<ServerChannels>;
+    return (await response.json()) as ChatServiceResult<ServerChannels>;
   } catch (error) {
     return handleFetchError(error);
   }
@@ -222,14 +222,14 @@ export async function getChannelsForServer(
 
 export async function getChannel(
   channelId: string,
-  userId: string
+  userId: string,
 ): Promise<ChatServiceResult<Channel>> {
   try {
     const response = await fetchWithTimeout(
       `${CHAT_SERVICE_URL}/channels/${channelId}?userId=${encodeURIComponent(userId)}`,
-      { method: 'GET' }
+      { method: "GET" },
     );
-    return await response.json() as ChatServiceResult<Channel>;
+    return (await response.json()) as ChatServiceResult<Channel>;
   } catch (error) {
     return handleFetchError(error);
   }
@@ -240,22 +240,19 @@ export async function createChannel(
   userId: string,
   data: {
     name: string;
-    type?: 'text' | 'voice';
+    type?: "text" | "voice";
     categoryId?: string | null;
     topic?: string;
     position?: number;
-  }
+  },
 ): Promise<ChatServiceResult<Channel>> {
   try {
-    const response = await fetchWithTimeout(
-      `${CHAT_SERVICE_URL}/channels`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ serverId, userId, ...data }),
-      }
-    );
-    return await response.json() as ChatServiceResult<Channel>;
+    const response = await fetchWithTimeout(`${CHAT_SERVICE_URL}/channels`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ serverId, userId, ...data }),
+    });
+    return (await response.json()) as ChatServiceResult<Channel>;
   } catch (error) {
     return handleFetchError(error);
   }
@@ -264,18 +261,23 @@ export async function createChannel(
 export async function updateChannel(
   channelId: string,
   userId: string,
-  data: { name?: string; topic?: string | null; categoryId?: string | null; position?: number }
+  data: {
+    name?: string;
+    topic?: string | null;
+    categoryId?: string | null;
+    position?: number;
+  },
 ): Promise<ChatServiceResult<Channel>> {
   try {
     const response = await fetchWithTimeout(
       `${CHAT_SERVICE_URL}/channels/${channelId}`,
       {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId, ...data }),
-      }
+      },
     );
-    return await response.json() as ChatServiceResult<Channel>;
+    return (await response.json()) as ChatServiceResult<Channel>;
   } catch (error) {
     return handleFetchError(error);
   }
@@ -283,18 +285,18 @@ export async function updateChannel(
 
 export async function deleteChannel(
   channelId: string,
-  userId: string
+  userId: string,
 ): Promise<ChatServiceResult<void>> {
   try {
     const response = await fetchWithTimeout(
       `${CHAT_SERVICE_URL}/channels/${channelId}`,
       {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId }),
-      }
+      },
     );
-    return await response.json() as ChatServiceResult<void>;
+    return (await response.json()) as ChatServiceResult<void>;
   } catch (error) {
     return handleFetchError(error);
   }
@@ -305,18 +307,18 @@ export async function deleteChannel(
 export async function createCategory(
   serverId: string,
   userId: string,
-  data: { name: string; position?: number }
+  data: { name: string; position?: number },
 ): Promise<ChatServiceResult<Category>> {
   try {
     const response = await fetchWithTimeout(
       `${CHAT_SERVICE_URL}/channels/categories`,
       {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ serverId, userId, ...data }),
-      }
+      },
     );
-    return await response.json() as ChatServiceResult<Category>;
+    return (await response.json()) as ChatServiceResult<Category>;
   } catch (error) {
     return handleFetchError(error);
   }
@@ -325,18 +327,18 @@ export async function createCategory(
 export async function updateCategory(
   categoryId: string,
   userId: string,
-  data: { name?: string; position?: number }
+  data: { name?: string; position?: number },
 ): Promise<ChatServiceResult<Category>> {
   try {
     const response = await fetchWithTimeout(
       `${CHAT_SERVICE_URL}/channels/categories/${categoryId}`,
       {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId, ...data }),
-      }
+      },
     );
-    return await response.json() as ChatServiceResult<Category>;
+    return (await response.json()) as ChatServiceResult<Category>;
   } catch (error) {
     return handleFetchError(error);
   }
@@ -344,18 +346,18 @@ export async function updateCategory(
 
 export async function deleteCategory(
   categoryId: string,
-  userId: string
+  userId: string,
 ): Promise<ChatServiceResult<void>> {
   try {
     const response = await fetchWithTimeout(
       `${CHAT_SERVICE_URL}/channels/categories/${categoryId}`,
       {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId }),
-      }
+      },
     );
-    return await response.json() as ChatServiceResult<void>;
+    return (await response.json()) as ChatServiceResult<void>;
   } catch (error) {
     return handleFetchError(error);
   }
@@ -364,18 +366,22 @@ export async function deleteCategory(
 export async function reorderChannels(
   serverId: string,
   userId: string,
-  positions: Array<{ id: string; position: number; categoryId?: string | null }>
+  positions: Array<{
+    id: string;
+    position: number;
+    categoryId?: string | null;
+  }>,
 ): Promise<ChatServiceResult<void>> {
   try {
     const response = await fetchWithTimeout(
       `${CHAT_SERVICE_URL}/channels/reorder`,
       {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ serverId, userId, positions }),
-      }
+      },
     );
-    return await response.json() as ChatServiceResult<void>;
+    return (await response.json()) as ChatServiceResult<void>;
   } catch (error) {
     return handleFetchError(error);
   }
@@ -402,7 +408,7 @@ export async function searchMessages(
     hasLink?: boolean;
     limit?: number;
     offset?: number;
-  }
+  },
 ): Promise<ChatServiceResult<SearchResult>> {
   const params = new URLSearchParams({
     userId,
@@ -410,21 +416,21 @@ export async function searchMessages(
     q: options.q,
   });
 
-  if (options.channelId) params.set('channelId', options.channelId);
-  if (options.authorId) params.set('authorId', options.authorId);
-  if (options.before) params.set('before', options.before);
-  if (options.after) params.set('after', options.after);
-  if (options.hasFile) params.set('hasFile', 'true');
-  if (options.hasLink) params.set('hasLink', 'true');
-  if (options.limit) params.set('limit', String(options.limit));
-  if (options.offset) params.set('offset', String(options.offset));
+  if (options.channelId) params.set("channelId", options.channelId);
+  if (options.authorId) params.set("authorId", options.authorId);
+  if (options.before) params.set("before", options.before);
+  if (options.after) params.set("after", options.after);
+  if (options.hasFile) params.set("hasFile", "true");
+  if (options.hasLink) params.set("hasLink", "true");
+  if (options.limit) params.set("limit", String(options.limit));
+  if (options.offset) params.set("offset", String(options.offset));
 
   try {
     const response = await fetchWithTimeout(
       `${CHAT_SERVICE_URL}/search?${params}`,
-      { method: 'GET' }
+      { method: "GET" },
     );
-    return await response.json() as ChatServiceResult<SearchResult>;
+    return (await response.json()) as ChatServiceResult<SearchResult>;
   } catch (error) {
     return handleFetchError(error);
   }
@@ -461,18 +467,15 @@ export interface ReactionRemoveResult {
 export async function addReaction(
   messageId: string,
   userId: string,
-  emoji: string
+  emoji: string,
 ): Promise<ChatServiceResult<ReactionResult>> {
   try {
-    const response = await fetchWithTimeout(
-      `${CHAT_SERVICE_URL}/reactions`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messageId, userId, emoji }),
-      }
-    );
-    return await response.json() as ChatServiceResult<ReactionResult>;
+    const response = await fetchWithTimeout(`${CHAT_SERVICE_URL}/reactions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messageId, userId, emoji }),
+    });
+    return (await response.json()) as ChatServiceResult<ReactionResult>;
   } catch (error) {
     return handleFetchError(error);
   }
@@ -482,18 +485,15 @@ export async function removeReaction(
   messageId: string,
   userId: string,
   emoji: string,
-  targetUserId?: string
+  targetUserId?: string,
 ): Promise<ChatServiceResult<ReactionRemoveResult>> {
   try {
-    const response = await fetchWithTimeout(
-      `${CHAT_SERVICE_URL}/reactions`,
-      {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messageId, userId, emoji, targetUserId }),
-      }
-    );
-    return await response.json() as ChatServiceResult<ReactionRemoveResult>;
+    const response = await fetchWithTimeout(`${CHAT_SERVICE_URL}/reactions`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messageId, userId, emoji, targetUserId }),
+    });
+    return (await response.json()) as ChatServiceResult<ReactionRemoveResult>;
   } catch (error) {
     return handleFetchError(error);
   }
@@ -501,14 +501,14 @@ export async function removeReaction(
 
 export async function getMessageReactions(
   messageId: string,
-  userId: string
+  userId: string,
 ): Promise<ChatServiceResult<ReactionSummary[]>> {
   try {
     const response = await fetchWithTimeout(
       `${CHAT_SERVICE_URL}/reactions/message/${messageId}?userId=${encodeURIComponent(userId)}`,
-      { method: 'GET' }
+      { method: "GET" },
     );
-    return await response.json() as ChatServiceResult<ReactionSummary[]>;
+    return (await response.json()) as ChatServiceResult<ReactionSummary[]>;
   } catch (error) {
     return handleFetchError(error);
   }
@@ -594,18 +594,22 @@ export async function createThread(
   content: string,
   name?: string,
   fileIds?: string[],
-  nonce?: string
+  nonce?: string,
 ): Promise<ChatServiceResult<CreateThreadResult>> {
   try {
-    const response = await fetchWithTimeout(
-      `${CHAT_SERVICE_URL}/threads`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messageId, userId, content, name, fileIds, nonce }),
-      }
-    );
-    return await response.json() as ChatServiceResult<CreateThreadResult>;
+    const response = await fetchWithTimeout(`${CHAT_SERVICE_URL}/threads`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messageId,
+        userId,
+        content,
+        name,
+        fileIds,
+        nonce,
+      }),
+    });
+    return (await response.json()) as ChatServiceResult<CreateThreadResult>;
   } catch (error) {
     return handleFetchError(error);
   }
@@ -613,14 +617,14 @@ export async function createThread(
 
 export async function getThread(
   threadId: string,
-  userId: string
+  userId: string,
 ): Promise<ChatServiceResult<ThreadWithPreview>> {
   try {
     const response = await fetchWithTimeout(
       `${CHAT_SERVICE_URL}/threads/${threadId}?userId=${encodeURIComponent(userId)}`,
-      { method: 'GET' }
+      { method: "GET" },
     );
-    return await response.json() as ChatServiceResult<ThreadWithPreview>;
+    return (await response.json()) as ChatServiceResult<ThreadWithPreview>;
   } catch (error) {
     return handleFetchError(error);
   }
@@ -629,19 +633,24 @@ export async function getThread(
 export async function getThreadReplies(
   threadId: string,
   userId: string,
-  options: { limit?: number; before?: string; after?: string } = {}
-): Promise<ChatServiceResult<{ messages: ThreadMessageWithAuthor[]; hasMore: boolean }>> {
+  options: { limit?: number; before?: string; after?: string } = {},
+): Promise<
+  ChatServiceResult<{ messages: ThreadMessageWithAuthor[]; hasMore: boolean }>
+> {
   const params = new URLSearchParams({ userId });
-  if (options.limit) params.set('limit', String(options.limit));
-  if (options.before) params.set('before', options.before);
-  if (options.after) params.set('after', options.after);
+  if (options.limit) params.set("limit", String(options.limit));
+  if (options.before) params.set("before", options.before);
+  if (options.after) params.set("after", options.after);
 
   try {
     const response = await fetchWithTimeout(
       `${CHAT_SERVICE_URL}/threads/${threadId}/messages?${params}`,
-      { method: 'GET' }
+      { method: "GET" },
     );
-    return await response.json() as ChatServiceResult<{ messages: ThreadMessageWithAuthor[]; hasMore: boolean }>;
+    return (await response.json()) as ChatServiceResult<{
+      messages: ThreadMessageWithAuthor[];
+      hasMore: boolean;
+    }>;
   } catch (error) {
     return handleFetchError(error);
   }
@@ -652,18 +661,18 @@ export async function replyToThread(
   userId: string,
   content: string,
   fileIds?: string[],
-  nonce?: string
+  nonce?: string,
 ): Promise<ChatServiceResult<ReplyToThreadResult>> {
   try {
     const response = await fetchWithTimeout(
       `${CHAT_SERVICE_URL}/threads/${threadId}/messages`,
       {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId, content, fileIds, nonce }),
-      }
+      },
     );
-    return await response.json() as ChatServiceResult<ReplyToThreadResult>;
+    return (await response.json()) as ChatServiceResult<ReplyToThreadResult>;
   } catch (error) {
     return handleFetchError(error);
   }
@@ -672,18 +681,18 @@ export async function replyToThread(
 export async function getChannelThreads(
   channelId: string,
   userId: string,
-  options: { limit?: number; includeArchived?: boolean } = {}
+  options: { limit?: number; includeArchived?: boolean } = {},
 ): Promise<ChatServiceResult<ThreadWithPreview[]>> {
   const params = new URLSearchParams({ userId });
-  if (options.limit) params.set('limit', String(options.limit));
-  if (options.includeArchived) params.set('includeArchived', 'true');
+  if (options.limit) params.set("limit", String(options.limit));
+  if (options.includeArchived) params.set("includeArchived", "true");
 
   try {
     const response = await fetchWithTimeout(
       `${CHAT_SERVICE_URL}/threads/channel/${channelId}?${params}`,
-      { method: 'GET' }
+      { method: "GET" },
     );
-    return await response.json() as ChatServiceResult<ThreadWithPreview[]>;
+    return (await response.json()) as ChatServiceResult<ThreadWithPreview[]>;
   } catch (error) {
     return handleFetchError(error);
   }
@@ -691,36 +700,38 @@ export async function getChannelThreads(
 
 export async function archiveThread(
   threadId: string,
-  userId: string
+  userId: string,
 ): Promise<ChatServiceResult<ArchiveThreadResult>> {
   try {
     const response = await fetchWithTimeout(
       `${CHAT_SERVICE_URL}/threads/${threadId}/archive`,
       {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId }),
-      }
+      },
     );
-    return await response.json() as ChatServiceResult<ArchiveThreadResult>;
+    return (await response.json()) as ChatServiceResult<ArchiveThreadResult>;
   } catch (error) {
     return handleFetchError(error);
   }
 }
 
 export async function getThreadSummaries(
-  messageIds: string[]
+  messageIds: string[],
 ): Promise<ChatServiceResult<Record<string, ThreadSummary>>> {
   try {
     const response = await fetchWithTimeout(
       `${CHAT_SERVICE_URL}/threads/summaries`,
       {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ messageIds }),
-      }
+      },
     );
-    return await response.json() as ChatServiceResult<Record<string, ThreadSummary>>;
+    return (await response.json()) as ChatServiceResult<
+      Record<string, ThreadSummary>
+    >;
   } catch (error) {
     return handleFetchError(error);
   }
@@ -756,18 +767,15 @@ export interface UnpinMessageResult {
 
 export async function pinMessage(
   messageId: string,
-  userId: string
+  userId: string,
 ): Promise<ChatServiceResult<PinMessageResult>> {
   try {
-    const response = await fetchWithTimeout(
-      `${CHAT_SERVICE_URL}/pins`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messageId, userId }),
-      }
-    );
-    return await response.json() as ChatServiceResult<PinMessageResult>;
+    const response = await fetchWithTimeout(`${CHAT_SERVICE_URL}/pins`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messageId, userId }),
+    });
+    return (await response.json()) as ChatServiceResult<PinMessageResult>;
   } catch (error) {
     return handleFetchError(error);
   }
@@ -775,18 +783,15 @@ export async function pinMessage(
 
 export async function unpinMessage(
   messageId: string,
-  userId: string
+  userId: string,
 ): Promise<ChatServiceResult<UnpinMessageResult>> {
   try {
-    const response = await fetchWithTimeout(
-      `${CHAT_SERVICE_URL}/pins`,
-      {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messageId, userId }),
-      }
-    );
-    return await response.json() as ChatServiceResult<UnpinMessageResult>;
+    const response = await fetchWithTimeout(`${CHAT_SERVICE_URL}/pins`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messageId, userId }),
+    });
+    return (await response.json()) as ChatServiceResult<UnpinMessageResult>;
   } catch (error) {
     return handleFetchError(error);
   }
@@ -794,14 +799,16 @@ export async function unpinMessage(
 
 export async function getPinnedMessages(
   channelId: string,
-  userId: string
+  userId: string,
 ): Promise<ChatServiceResult<PinnedMessageWithAuthor[]>> {
   try {
     const response = await fetchWithTimeout(
       `${CHAT_SERVICE_URL}/pins/channel/${channelId}?userId=${encodeURIComponent(userId)}`,
-      { method: 'GET' }
+      { method: "GET" },
     );
-    return await response.json() as ChatServiceResult<PinnedMessageWithAuthor[]>;
+    return (await response.json()) as ChatServiceResult<
+      PinnedMessageWithAuthor[]
+    >;
   } catch (error) {
     return handleFetchError(error);
   }
@@ -810,14 +817,94 @@ export async function getPinnedMessages(
 // ============ Utility ============
 
 export async function getChannelInfo(
-  channelId: string
+  channelId: string,
 ): Promise<ChatServiceResult<ChannelInfo>> {
   try {
     const response = await fetchWithTimeout(
       `${CHAT_SERVICE_URL}/channels/${channelId}/info`,
-      { method: 'GET' }
+      { method: "GET" },
     );
-    return await response.json() as ChatServiceResult<ChannelInfo>;
+    return (await response.json()) as ChatServiceResult<ChannelInfo>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+// ============ Read State Operations (F035) ============
+
+export interface ChannelReadStateInfo {
+  channelId: string;
+  userId: string;
+  lastReadAt: Date;
+  lastReadMessageId: string | null;
+}
+
+export interface UnreadCount {
+  channelId: string;
+  unreadCount: number;
+  hasUnread: boolean;
+}
+
+export async function getChannelReadState(
+  channelId: string,
+  userId: string,
+): Promise<ChatServiceResult<ChannelReadStateInfo | null>> {
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/read-state/channel/${channelId}?userId=${encodeURIComponent(userId)}`,
+      { method: "GET" },
+    );
+    return (await response.json()) as ChatServiceResult<ChannelReadStateInfo | null>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+export async function markChannelAsRead(
+  channelId: string,
+  userId: string,
+  upToMessageId?: string,
+): Promise<ChatServiceResult<ChannelReadStateInfo>> {
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/read-state/channel/${channelId}`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId, upToMessageId }),
+      },
+    );
+    return (await response.json()) as ChatServiceResult<ChannelReadStateInfo>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+export async function getFirstUnreadMessageId(
+  channelId: string,
+  userId: string,
+): Promise<ChatServiceResult<string | null>> {
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/read-state/channel/${channelId}/first-unread?userId=${encodeURIComponent(userId)}`,
+      { method: "GET" },
+    );
+    return (await response.json()) as ChatServiceResult<string | null>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+export async function getUnreadCountsForServer(
+  serverId: string,
+  userId: string,
+): Promise<ChatServiceResult<UnreadCount[]>> {
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/read-state/server/${serverId}/unread-counts?userId=${encodeURIComponent(userId)}`,
+      { method: "GET" },
+    );
+    return (await response.json()) as ChatServiceResult<UnreadCount[]>;
   } catch (error) {
     return handleFetchError(error);
   }

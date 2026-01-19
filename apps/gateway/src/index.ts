@@ -27,6 +27,7 @@ import { pluginStorageRoutes } from "./routes/plugin-storage-routes";
 import { pluginUIRoutes } from "./routes/plugin-ui-routes";
 import { soundboardRoutes } from "./routes/soundboard-routes";
 import { feedbackRoutes, adminFeedbackRoutes } from "./routes/feedback-routes"; // F031: Bug Reports & Feature Requests
+import { readStateRoutes } from "./routes/read-state-routes"; // F035: Unread Messages Separator
 import { internalRoutes } from "./routes/internal-routes";
 import { cleanupDeletedServers } from "./jobs/cleanup-deleted-servers";
 import { cleanupOldAuditLogs } from "./services/audit-service";
@@ -160,6 +161,9 @@ app.route("/api/v1", pluginUIRoutes);
 
 // Soundboard routes (F027)
 app.route("/api/v1", soundboardRoutes);
+
+// Read state routes (F035) - Unread messages separator
+app.route("/api/v1", readStateRoutes);
 
 // Feedback routes (F031) - User routes for submitting reports
 app.route("/api/v1/feedback", feedbackRoutes);

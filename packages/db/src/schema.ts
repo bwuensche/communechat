@@ -1159,3 +1159,33 @@ export const feedbackAttachments = pgTable(
 
 export type FeedbackAttachmentRecord = typeof feedbackAttachments.$inferSelect;
 export type NewFeedbackAttachment = typeof feedbackAttachments.$inferInsert;
+
+// =============================================================================
+// F035: Channel Read State (Unread Messages Separator)
+// =============================================================================
+
+// Channel read state table - tracks per-user read position in channels
+export const channelReadState = pgTable(
+  "channel_read_state",
+  {
+    channelId: uuid("channel_id")
+      .notNull()
+      .references(() => channels.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    lastReadAt: timestamp("last_read_at").notNull().defaultNow(),
+    lastReadMessageId: uuid("last_read_message_id").references(
+      () => messages.id,
+      { onDelete: "set null" },
+    ),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.channelId, table.userId] }),
+    userIdx: index("idx_channel_read_state_user").on(table.userId),
+    channelIdx: index("idx_channel_read_state_channel").on(table.channelId),
+  }),
+);
+
+export type ChannelReadStateRecord = typeof channelReadState.$inferSelect;
+export type NewChannelReadState = typeof channelReadState.$inferInsert;

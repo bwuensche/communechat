@@ -264,6 +264,23 @@ CREATE INDEX idx_reactions_message ON message_reactions(message_id);
 CREATE INDEX idx_reactions_message_emoji ON message_reactions(message_id, emoji);
 ```
 
+### channel_read_state (F035)
+
+Tracks per-user read position in channels for the unread messages separator.
+
+```sql
+CREATE TABLE channel_read_state (
+  channel_id           UUID NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+  user_id              UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  last_read_at         TIMESTAMP NOT NULL DEFAULT NOW(),
+  last_read_message_id UUID REFERENCES messages(id) ON DELETE SET NULL,
+  PRIMARY KEY (channel_id, user_id)
+);
+
+CREATE INDEX idx_channel_read_state_user ON channel_read_state(user_id);
+CREATE INDEX idx_channel_read_state_channel ON channel_read_state(channel_id);
+```
+
 ## Direct Message Tables (F013)
 
 ### dm_conversations

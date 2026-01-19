@@ -16,7 +16,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ## Feature ID Registry
 
-**Next Available Feature ID: F035**
+**Next Available Feature ID: F036**
 
 > **IMPORTANT**: Before creating a new feature:
 >
@@ -425,6 +425,34 @@ Prioritized work queue for Commune. Features are specified before implementation
 - [x] Victory modal shows final standings
 
 **Technical Notes**: See [docs/features/f033-settlers-of-mars.md](docs/features/f033-settlers-of-mars.md). Dedicated Hono service on port 3006. Uses axial hex coordinate system for board. Turn-based state machine for game phases. Redis pub/sub for real-time state sync. SVG-based hex grid renderer.
+
+---
+
+## F034: Custom Profile Pictures
+
+**Status**: ✅ Done | **Size**: S | **Dependencies**: F009
+
+**What**: Users can upload custom profile pictures.
+
+**Technical Notes**: Implemented in commit b1dd063.
+
+---
+
+## F035: Unread Messages Separator
+
+**Status**: ✅ Done | **Size**: M | **Dependencies**: F004
+
+**What**: Visual separation between read and unread messages when opening a channel. A Discord-style red "NEW" line appears above the first unread message, and the view automatically scrolls to that position.
+
+**Acceptance Criteria**:
+
+- [x] Red "NEW" separator line appears above first unread message
+- [x] Initial scroll position is at the separator (not bottom)
+- [x] Switching channels marks previous channel as read
+- [x] No separator shown if all messages are read or on first visit
+- [x] Read state persists across sessions (database-backed)
+
+**Technical Notes**: See [docs/features/f035-unread-separator.md](docs/features/f035-unread-separator.md). New `channel_read_state` table tracks per-user read position. Message fetch returns `firstUnreadMessageId` on initial load. UnreadSeparator component uses design system error color tokens.
 
 ---
 

@@ -55,6 +55,12 @@ POST   /channels/:id/pins                → { messages: PinnedMessage[] }
 POST   /messages/:id/pin                 → { success: boolean }
 DELETE /messages/:id/pin                 → { success: boolean }
 
+// Read State (F035)
+GET    /channels/:id/read-state          → { ok: boolean; value: ChannelReadStateInfo | null }
+PUT    /channels/:id/read-state          → { ok: boolean; value: ChannelReadStateInfo }
+       // Body: { upToMessageId?: string }
+GET    /servers/:id/unread-counts        → { ok: boolean; value: UnreadCount[] }
+
 // Threads (F011)
 POST   /messages/:id/thread              → { thread: ThreadWithPreview, firstReply: Message }
        // Body: { content: string, name?: string, nonce?: string }

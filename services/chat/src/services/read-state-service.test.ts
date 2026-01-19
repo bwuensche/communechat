@@ -1,0 +1,526 @@
+// Read state service tests for Chat Service (F035)
+
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import * as readStateService from "./read-state-service";
+import { db } from "@commune/db";
+
+// Mock the database
+vi.mock("@commune/db", () => ({
+  db: {
+    select: vi.fn(),
+    insert: vi.fn(),
+    query: {
+      channels: {
+        findFirst: vi.fn(),
+        findMany: vi.fn(),
+      },
+      channelReadState: {
+        findFirst: vi.fn(),
+        findMany: vi.fn(),
+      },
+      messages: {
+        findFirst: vi.fn(),
+      },
+    },
+  },
+  channelReadState: {
+    channelId: "channelId",
+    userId: "userId",
+    lastReadAt: "lastReadAt",
+    lastReadMessageId: "lastReadMessageId",
+  },
+  channels: {
+    id: "id",
+    serverId: "serverId",
+    type: "type",
+  },
+  messages: {
+    id: "id",
+    channelId: "channelId",
+    threadId: "threadId",
+    createdAt: "createdAt",
+    deletedAt: "deletedAt",
+  },
+  members: {
+    id: "id",
+    serverId: "serverId",
+    userId: "userId",
+  },
+}));
+
+// Mock the permissions module
+vi.mock("../lib/permissions", () => ({
+  checkMembership: vi.fn(),
+}));
+
+import { checkMembership } from "../lib/permissions";
+
+describe("Chat Service - Read State Service", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  describe("getChannelReadState", () => {
+    it("should return CHANNEL_NOT_FOUND for invalid channel", async () => {
+      (db.query.channels.findFirst as any).mockResolvedValue(null);
+
+      const result = await readStateService.getChannelReadState(
+        "invalid-channel",
+        "user1",
+      );
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("CHANNEL_NOT_FOUND");
+      }
+    });
+
+    it("should return NOT_MEMBER for non-members", async () => {
+      (db.query.channels.findFirst as any).mockResolvedValue({
+        id: "channel1",
+        serverId: "server1",
+      });
+      (checkMembership as any).mockResolvedValue({
+        ok: false,
+        error: { code: "NOT_MEMBER", message: "Not a member" },
+      });
+
+      const result = await readStateService.getChannelReadState(
+        "channel1",
+        "user1",
+      );
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("NOT_MEMBER");
+      }
+    });
+
+    it("should return null for first-time visitor (no read state)", async () => {
+      (db.query.channels.findFirst as any).mockResolvedValue({
+        id: "channel1",
+        serverId: "server1",
+      });
+      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
+      (db.query.channelReadState.findFirst as any).mockResolvedValue(null);
+
+      const result = await readStateService.getChannelReadState(
+        "channel1",
+        "user1",
+      );
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value).toBeNull();
+      }
+    });
+
+    it("should return existing read state", async () => {
+      const mockReadState = {
+        channelId: "channel1",
+        userId: "user1",
+        lastReadAt: new Date("2026-01-19T10:00:00Z"),
+        lastReadMessageId: "msg1",
+      };
+
+      (db.query.channels.findFirst as any).mockResolvedValue({
+        id: "channel1",
+        serverId: "server1",
+      });
+      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
+      (db.query.channelReadState.findFirst as any).mockResolvedValue(
+        mockReadState,
+      );
+
+      const result = await readStateService.getChannelReadState(
+        "channel1",
+        "user1",
+      );
+
+      expect(result.ok).toBe(true);
+      if (result.ok && result.value) {
+        expect(result.value.channelId).toBe("channel1");
+        expect(result.value.userId).toBe("user1");
+        expect(result.value.lastReadMessageId).toBe("msg1");
+      }
+    });
+  });
+
+  describe("markChannelAsRead", () => {
+    it("should return CHANNEL_NOT_FOUND for invalid channel", async () => {
+      (db.query.channels.findFirst as any).mockResolvedValue(null);
+
+      const result = await readStateService.markChannelAsRead(
+        "invalid-channel",
+        "user1",
+      );
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("CHANNEL_NOT_FOUND");
+      }
+    });
+
+    it("should return NOT_MEMBER for non-members", async () => {
+      (db.query.channels.findFirst as any).mockResolvedValue({
+        id: "channel1",
+        serverId: "server1",
+      });
+      (checkMembership as any).mockResolvedValue({
+        ok: false,
+        error: { code: "NOT_MEMBER", message: "Not a member" },
+      });
+
+      const result = await readStateService.markChannelAsRead(
+        "channel1",
+        "user1",
+      );
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("NOT_MEMBER");
+      }
+    });
+
+    it("should mark channel as read with latest message when no messageId provided", async () => {
+      const latestMessage = {
+        id: "msg5",
+        channelId: "channel1",
+        createdAt: new Date("2026-01-19T12:00:00Z"),
+      };
+      const mockReadState = {
+        channelId: "channel1",
+        userId: "user1",
+        lastReadAt: latestMessage.createdAt,
+        lastReadMessageId: "msg5",
+      };
+
+      (db.query.channels.findFirst as any).mockResolvedValue({
+        id: "channel1",
+        serverId: "server1",
+      });
+      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
+      (db.query.messages.findFirst as any).mockResolvedValue(latestMessage);
+      (db.insert as any).mockReturnValue({
+        values: vi.fn().mockReturnValue({
+          onConflictDoUpdate: vi.fn().mockReturnValue({
+            returning: vi.fn().mockResolvedValue([mockReadState]),
+          }),
+        }),
+      });
+
+      const result = await readStateService.markChannelAsRead(
+        "channel1",
+        "user1",
+      );
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value.lastReadMessageId).toBe("msg5");
+      }
+    });
+
+    it("should mark channel as read up to specific message when messageId provided", async () => {
+      const specificMessage = {
+        id: "msg3",
+        channelId: "channel1",
+        createdAt: new Date("2026-01-19T10:00:00Z"),
+      };
+      const mockReadState = {
+        channelId: "channel1",
+        userId: "user1",
+        lastReadAt: specificMessage.createdAt,
+        lastReadMessageId: "msg3",
+      };
+
+      (db.query.channels.findFirst as any).mockResolvedValue({
+        id: "channel1",
+        serverId: "server1",
+      });
+      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
+      (db.query.messages.findFirst as any).mockResolvedValue(specificMessage);
+      (db.insert as any).mockReturnValue({
+        values: vi.fn().mockReturnValue({
+          onConflictDoUpdate: vi.fn().mockReturnValue({
+            returning: vi.fn().mockResolvedValue([mockReadState]),
+          }),
+        }),
+      });
+
+      const result = await readStateService.markChannelAsRead(
+        "channel1",
+        "user1",
+        "msg3",
+      );
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value.lastReadMessageId).toBe("msg3");
+      }
+    });
+  });
+
+  describe("getFirstUnreadMessageId", () => {
+    it("should return CHANNEL_NOT_FOUND for invalid channel", async () => {
+      (db.query.channels.findFirst as any).mockResolvedValue(null);
+
+      const result = await readStateService.getFirstUnreadMessageId(
+        "invalid-channel",
+        "user1",
+      );
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("CHANNEL_NOT_FOUND");
+      }
+    });
+
+    it("should return null for first-time visitor (no read state)", async () => {
+      (db.query.channels.findFirst as any).mockResolvedValue({
+        id: "channel1",
+        serverId: "server1",
+      });
+      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
+      (db.query.channelReadState.findFirst as any).mockResolvedValue(null);
+
+      const result = await readStateService.getFirstUnreadMessageId(
+        "channel1",
+        "user1",
+      );
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value).toBeNull();
+      }
+    });
+
+    it("should return null when all messages are read", async () => {
+      const readState = {
+        channelId: "channel1",
+        userId: "user1",
+        lastReadAt: new Date("2026-01-19T12:00:00Z"),
+        lastReadMessageId: "msg5",
+      };
+
+      (db.query.channels.findFirst as any).mockResolvedValue({
+        id: "channel1",
+        serverId: "server1",
+      });
+      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
+      (db.query.channelReadState.findFirst as any).mockResolvedValue(readState);
+      (db.select as any).mockReturnValue({
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            orderBy: vi.fn().mockReturnValue({
+              limit: vi.fn().mockResolvedValue([]),
+            }),
+          }),
+        }),
+      });
+
+      const result = await readStateService.getFirstUnreadMessageId(
+        "channel1",
+        "user1",
+      );
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value).toBeNull();
+      }
+    });
+
+    it("should return first unread message ID when unread messages exist", async () => {
+      const readState = {
+        channelId: "channel1",
+        userId: "user1",
+        lastReadAt: new Date("2026-01-19T10:00:00Z"),
+        lastReadMessageId: "msg3",
+      };
+
+      (db.query.channels.findFirst as any).mockResolvedValue({
+        id: "channel1",
+        serverId: "server1",
+      });
+      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
+      (db.query.channelReadState.findFirst as any).mockResolvedValue(readState);
+      (db.select as any).mockReturnValue({
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            orderBy: vi.fn().mockReturnValue({
+              limit: vi.fn().mockResolvedValue([{ id: "msg4" }]),
+            }),
+          }),
+        }),
+      });
+
+      const result = await readStateService.getFirstUnreadMessageId(
+        "channel1",
+        "user1",
+      );
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value).toBe("msg4");
+      }
+    });
+  });
+
+  describe("getUnreadCountsForServer", () => {
+    it("should return NOT_MEMBER for non-members", async () => {
+      (checkMembership as any).mockResolvedValue({
+        ok: false,
+        error: { code: "NOT_MEMBER", message: "Not a member" },
+      });
+
+      const result = await readStateService.getUnreadCountsForServer(
+        "server1",
+        "user1",
+      );
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("NOT_MEMBER");
+      }
+    });
+
+    it("should return empty array when server has no text channels", async () => {
+      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
+      (db.query.channels.findMany as any).mockResolvedValue([]);
+
+      const result = await readStateService.getUnreadCountsForServer(
+        "server1",
+        "user1",
+      );
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value).toEqual([]);
+      }
+    });
+  });
+
+  describe("initializeReadState", () => {
+    it("should create read state for new channel visit", async () => {
+      const mockReadState = {
+        channelId: "channel1",
+        userId: "user1",
+        lastReadAt: new Date(),
+        lastReadMessageId: null,
+      };
+
+      (db.insert as any).mockReturnValue({
+        values: vi.fn().mockReturnValue({
+          onConflictDoNothing: vi.fn().mockReturnValue({
+            returning: vi.fn().mockResolvedValue([mockReadState]),
+          }),
+        }),
+      });
+
+      const result = await readStateService.initializeReadState(
+        "channel1",
+        "user1",
+      );
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value.channelId).toBe("channel1");
+        expect(result.value.userId).toBe("user1");
+      }
+    });
+
+    it("should return existing read state if already exists", async () => {
+      const existingReadState = {
+        channelId: "channel1",
+        userId: "user1",
+        lastReadAt: new Date("2026-01-19T10:00:00Z"),
+        lastReadMessageId: "msg3",
+      };
+
+      // Insert returns null (conflict, no insert)
+      (db.insert as any).mockReturnValue({
+        values: vi.fn().mockReturnValue({
+          onConflictDoNothing: vi.fn().mockReturnValue({
+            returning: vi.fn().mockResolvedValue([]),
+          }),
+        }),
+      });
+      (db.query.channelReadState.findFirst as any).mockResolvedValue(
+        existingReadState,
+      );
+
+      const result = await readStateService.initializeReadState(
+        "channel1",
+        "user1",
+      );
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value.lastReadMessageId).toBe("msg3");
+      }
+    });
+  });
+
+  describe("edge cases", () => {
+    it("should handle database errors gracefully in getChannelReadState", async () => {
+      (db.query.channels.findFirst as any).mockRejectedValue(
+        new Error("Database error"),
+      );
+
+      const result = await readStateService.getChannelReadState(
+        "channel1",
+        "user1",
+      );
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("INVALID_INPUT");
+      }
+    });
+
+    it("should handle database errors gracefully in markChannelAsRead", async () => {
+      (db.query.channels.findFirst as any).mockRejectedValue(
+        new Error("Database error"),
+      );
+
+      const result = await readStateService.markChannelAsRead(
+        "channel1",
+        "user1",
+      );
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("INVALID_INPUT");
+      }
+    });
+
+    it("should handle database errors gracefully in getFirstUnreadMessageId", async () => {
+      (db.query.channels.findFirst as any).mockRejectedValue(
+        new Error("Database error"),
+      );
+
+      const result = await readStateService.getFirstUnreadMessageId(
+        "channel1",
+        "user1",
+      );
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("INVALID_INPUT");
+      }
+    });
+
+    it("should handle database errors gracefully in getUnreadCountsForServer", async () => {
+      (checkMembership as any).mockRejectedValue(new Error("Database error"));
+
+      const result = await readStateService.getUnreadCountsForServer(
+        "server1",
+        "user1",
+      );
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("INVALID_INPUT");
+      }
+    });
+  });
+});

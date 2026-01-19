@@ -12,6 +12,44 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-19: Unread Messages Separator (F035)
+
+**What changed**: Channels now show a Discord-style "NEW" separator between read and unread messages.
+
+**New features**:
+
+1. **Unread separator** - Red line with "NEW" label appears above the first unread message when opening a channel.
+
+2. **Smart scroll position** - Initial scroll position is at the unread separator (not bottom), so users can immediately see what's new.
+
+3. **Automatic read tracking** - Channels are automatically marked as read when switching away or closing the view.
+
+4. **Persistent read state** - Read position stored in database, persists across sessions and devices.
+
+**API endpoints added**:
+
+- `GET /api/v1/channels/:channelId/read-state` - Get read state for a channel
+- `PUT /api/v1/channels/:channelId/read-state` - Mark channel as read
+- `GET /api/v1/servers/:serverId/unread-counts` - Get unread counts for all channels in a server
+
+**Files created**:
+
+- `packages/db/migrations/0015_add_channel_read_state.sql` - Database migration
+- `services/chat/src/services/read-state-service.ts` - Read state business logic
+- `services/chat/src/routes/read-state-routes.ts` - Internal service routes
+- `apps/gateway/src/routes/read-state-routes.ts` - Gateway API routes
+- `apps/web/src/components/UnreadSeparator/` - Separator component
+
+**Files modified**:
+
+- `packages/db/src/schema.ts` - Added channelReadState table
+- `services/chat/src/services/message-service.ts` - Returns firstUnreadMessageId
+- `apps/gateway/src/lib/chat-client.ts` - Read state functions
+- `apps/web/src/stores/messages.ts` - Read state tracking
+- `apps/web/src/components/MessageList/MessageList.tsx` - Renders separator
+
+---
+
 ### 2026-01-19: Custom Profile Pictures (F034)
 
 **What changed**: Users can now upload custom profile pictures (avatars) via the Account settings.

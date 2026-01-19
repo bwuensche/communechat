@@ -126,6 +126,8 @@ interface MessagesState {
   pinnedMessages: Map<string, PinnedMessageWithAuthor[]>; // channelId -> pinned messages
   pinnedMessagesLoading: Map<string, boolean>; // channelId -> loading
   showPinnedPanel: Map<string, boolean>; // channelId -> panel visibility
+  // F035: Unread state
+  firstUnreadMessageId: Map<string, string | null>; // channelId -> first unread message ID
 
   // Actions
   fetchMessages: (channelId: string, before?: string) => Promise<void>;
@@ -151,6 +153,10 @@ interface MessagesState {
   unpinMessage: (messageId: string, channelId: string) => void;
   togglePinnedPanel: (channelId: string) => void;
   jumpToMessage: (messageId: string, channelId: string) => void;
+  // F035: Read state actions
+  markChannelAsRead: (channelId: string) => Promise<void>;
+  clearFirstUnreadMessage: (channelId: string) => void;
+  getFirstUnreadMessageId: (channelId: string) => string | null;
 
   // WebSocket event handlers
   handleMessageNew: (data: { message: Message; nonce?: string }) => void;
@@ -219,6 +225,8 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
   pinnedMessages: new Map(),
   pinnedMessagesLoading: new Map(),
   showPinnedPanel: new Map(),
+  // F035: Unread state
+  firstUnreadMessageId: new Map(),
 
   fetchMessages: async (channelId: string, before?: string) => {
     // Set loading state
@@ -269,7 +277,13 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
         const loading = new Map(state.loading);
         loading.set(channelId, false);
 
-        return { messages, hasMore, loading };
+        // F035: Store first unread message ID (only on initial fetch)
+        const firstUnreadMessageId = new Map(state.firstUnreadMessageId);
+        if (!before && data.firstUnreadMessageId !== undefined) {
+          firstUnreadMessageId.set(channelId, data.firstUnreadMessageId);
+        }
+
+        return { messages, hasMore, loading, firstUnreadMessageId };
       });
     } catch (error) {
       console.error("Failed to fetch messages:", error);
@@ -999,6 +1013,56 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
       console.warn("Message not found in viewport:", messageId);
       // TODO: Could show a toast "Message not visible - load more history"
     }
+  },
+
+  // F035: Read state actions
+  markChannelAsRead: async (channelId: string) => {
+    try {
+      const csrfToken = getCsrfToken();
+      const response = await fetch(
+        `${API_BASE}/channels/${channelId}/read-state`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
+          },
+          credentials: "include",
+          body: JSON.stringify({}),
+        },
+      );
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        console.error(
+          "Mark channel as read error:",
+          response.status,
+          errorData,
+        );
+        return;
+      }
+
+      // Clear the first unread message ID since channel is now read
+      set((state) => {
+        const firstUnreadMessageId = new Map(state.firstUnreadMessageId);
+        firstUnreadMessageId.set(channelId, null);
+        return { firstUnreadMessageId };
+      });
+    } catch (error) {
+      console.error("Failed to mark channel as read:", error);
+    }
+  },
+
+  clearFirstUnreadMessage: (channelId: string) => {
+    set((state) => {
+      const firstUnreadMessageId = new Map(state.firstUnreadMessageId);
+      firstUnreadMessageId.set(channelId, null);
+      return { firstUnreadMessageId };
+    });
+  },
+
+  getFirstUnreadMessageId: (channelId: string) => {
+    return get().firstUnreadMessageId.get(channelId) ?? null;
   },
 
   // Pin event handlers (F016)

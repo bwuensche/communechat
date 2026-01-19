@@ -1,10 +1,12 @@
 // MessageList component with infinite scroll (F004c)
+// F035: Added unread separator support
 
 import { useEffect, useRef, useCallback } from "react";
 import { useMessagesStore } from "../../stores/messages";
 import { useThreadsStore } from "../../stores/threads";
 import { MessageItem } from "../MessageItem/MessageItem";
 import { PinnedMessageBanner } from "../PinnedMessageBanner/PinnedMessageBanner";
+import { UnreadSeparator } from "../UnreadSeparator/UnreadSeparator";
 import styles from "./MessageList.module.css";
 
 interface MessageListProps {
@@ -21,8 +23,11 @@ export function MessageList({
   const containerRef = useRef<HTMLDivElement>(null);
   const topSentinelRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const unreadSeparatorRef = useRef<HTMLDivElement>(null);
   const isAtBottomRef = useRef(true);
   const prevMessagesLengthRef = useRef(0);
+  const hasScrolledToUnreadRef = useRef(false);
+  const prevChannelIdRef = useRef<string | null>(null);
 
   const {
     getChannelMessages,
@@ -31,15 +36,43 @@ export function MessageList({
     hasMore,
     loading,
     editingMessageId,
+    firstUnreadMessageId,
+    markChannelAsRead,
+    clearFirstUnreadMessage,
   } = useMessagesStore();
 
   const messages = getChannelMessages(channelId);
   const isLoading = loading.get(channelId) || false;
   const hasMoreMessages = hasMore.get(channelId) ?? true;
+  const firstUnreadId = firstUnreadMessageId.get(channelId);
+
+  // F035: Mark previous channel as read when switching channels
+  useEffect(() => {
+    const prevChannelId = prevChannelIdRef.current;
+    if (prevChannelId && prevChannelId !== channelId) {
+      // Mark the previous channel as read
+      markChannelAsRead(prevChannelId);
+      // Reset scroll state for new channel
+      hasScrolledToUnreadRef.current = false;
+    }
+    prevChannelIdRef.current = channelId;
+  }, [channelId, markChannelAsRead]);
+
+  // F035: Mark channel as read on unmount
+  useEffect(() => {
+    return () => {
+      const currentChannelId = prevChannelIdRef.current;
+      if (currentChannelId) {
+        markChannelAsRead(currentChannelId);
+      }
+    };
+  }, [markChannelAsRead]);
 
   // Fetch initial messages
   useEffect(() => {
     fetchMessages(channelId);
+    // Reset scroll state when fetching new channel
+    hasScrolledToUnreadRef.current = false;
   }, [channelId, fetchMessages]);
 
   // Fetch pinned messages for banner (F016)
@@ -77,12 +110,27 @@ export function MessageList({
     prevMessagesLengthRef.current = messages.length;
   }, [messages.length]);
 
-  // Initial scroll to bottom
+  // F035: Initial scroll - to unread separator if exists, otherwise to bottom
   useEffect(() => {
-    if (messages.length > 0 && prevMessagesLengthRef.current === 0) {
-      bottomRef.current?.scrollIntoView();
+    if (
+      messages.length > 0 &&
+      prevMessagesLengthRef.current === 0 &&
+      !hasScrolledToUnreadRef.current
+    ) {
+      hasScrolledToUnreadRef.current = true;
+
+      // Give the DOM time to render the separator
+      requestAnimationFrame(() => {
+        if (firstUnreadId && unreadSeparatorRef.current) {
+          // Scroll to the unread separator
+          unreadSeparatorRef.current.scrollIntoView({ block: "center" });
+        } else {
+          // No unread messages, scroll to bottom
+          bottomRef.current?.scrollIntoView();
+        }
+      });
     }
-  }, [messages.length]);
+  }, [messages.length, firstUnreadId]);
 
   // Infinite scroll - load more when scrolling to top
   useEffect(() => {
@@ -148,15 +196,20 @@ export function MessageList({
         </div>
       )}
 
-      {/* Messages */}
+      {/* Messages with F035 Unread Separator */}
       {messages.map((message) => (
-        <MessageItem
-          key={message.id}
-          message={message}
-          isOwn={message.author.id === currentUserId}
-          isEditing={editingMessageId === message.id}
-          canManageMessages={canManageMessages}
-        />
+        <div key={message.id}>
+          {/* F035: Show unread separator before the first unread message */}
+          {firstUnreadId === message.id && (
+            <UnreadSeparator separatorRef={unreadSeparatorRef} />
+          )}
+          <MessageItem
+            message={message}
+            isOwn={message.author.id === currentUserId}
+            isEditing={editingMessageId === message.id}
+            canManageMessages={canManageMessages}
+          />
+        </div>
       ))}
 
       {/* Bottom anchor for scrolling */}

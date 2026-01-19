@@ -16,6 +16,7 @@ import {
 } from "../lib/file-client";
 import { getReactionsForMessages } from "./reaction-service";
 import { fetchPreviewsForMessage } from "./link-preview-service";
+import { getFirstUnreadMessageId as getFirstUnread } from "./read-state-service";
 import type { ReactionSummary, LinkPreview } from "@commune/types";
 
 // Error types
@@ -259,13 +260,21 @@ export async function createMessage(
 
 /**
  * Get messages for a channel with cursor-based pagination
+ * F035: Also returns firstUnreadMessageId for initial fetch (no before/after)
  */
 export async function getMessages(
   channelId: string,
   userId: string,
   options: { limit?: number; before?: string; after?: string } = {},
-): Promise<MessageResult<{ messages: MessageWithAuthor[]; hasMore: boolean }>> {
+): Promise<
+  MessageResult<{
+    messages: MessageWithAuthor[];
+    hasMore: boolean;
+    firstUnreadMessageId?: string | null;
+  }>
+> {
   const { limit = 50, before, after } = options;
+  const isInitialFetch = !before && !after;
 
   try {
     // Get channel info
@@ -347,9 +356,18 @@ export async function getMessages(
       )
       .reverse();
 
+    // F035: Get first unread message ID for initial fetch only
+    let firstUnreadMessageId: string | null | undefined;
+    if (isInitialFetch) {
+      const unreadResult = await getFirstUnread(channelId, userId);
+      if (unreadResult.ok) {
+        firstUnreadMessageId = unreadResult.value;
+      }
+    }
+
     return {
       ok: true,
-      value: { messages: publicMessages, hasMore },
+      value: { messages: publicMessages, hasMore, firstUnreadMessageId },
     };
   } catch (error) {
     console.error("Failed to get messages:", error);
