@@ -5,12 +5,14 @@ Step-by-step instructions for creating a new backend service in the Commune mono
 ## When to Create a Service
 
 Create a new service when:
+
 - The functionality is a distinct bounded context (e.g., notifications, analytics)
 - It will have its own data models and business logic
 - It needs independent scaling characteristics
 - It will interact with external APIs or services
 
 Don't create a service for:
+
 - A single feature that fits within an existing service
 - Simple CRUD operations (add to Gateway instead)
 - Frontend-only features
@@ -91,16 +93,16 @@ mkdir -p src/{handlers,lib}
 Create `src/index.ts`:
 
 ```typescript
-import { Hono } from 'hono';
-import { logger } from 'hono/logger';
+import { Hono } from "hono";
+import { logger } from "hono/logger";
 
 const app = new Hono();
 
 // Middleware
-app.use('*', logger());
+app.use("*", logger());
 
 // Health check
-app.get('/health', (c) => c.json({ status: 'ok' }));
+app.get("/health", (c) => c.json({ status: "ok" }));
 
 // API routes
 // app.route('/api', apiRoutes);
@@ -129,7 +131,7 @@ Create `MODULE.md` (use `services/chat/MODULE.md` as template):
 \`\`\`bash
 cd services/my-service
 pnpm install
-pnpm dev    # Starts on :3002
+pnpm dev # Starts on :3002
 \`\`\`
 
 ## Architecture
@@ -138,9 +140,9 @@ pnpm dev    # Starts on :3002
 
 ## API Endpoints
 
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | /health | Health check |
+| Method | Path    | Description  |
+| ------ | ------- | ------------ |
+| GET    | /health | Health check |
 
 ## Environment Variables
 
@@ -192,12 +194,12 @@ If Gateway needs to call your service, create a client in `apps/gateway/src/lib/
 
 ```typescript
 // apps/gateway/src/lib/my-service-client.ts
-const MY_SERVICE_URL = process.env.MY_SERVICE_URL || 'http://localhost:3002';
+const MY_SERVICE_URL = process.env.MY_SERVICE_URL || "http://localhost:3002";
 
 export async function callMyService(endpoint: string, data: unknown) {
   const response = await fetch(`${MY_SERVICE_URL}${endpoint}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
   });
 
@@ -214,9 +216,9 @@ export async function callMyService(endpoint: string, data: unknown) {
 In `apps/gateway/src/index.ts`:
 
 ```typescript
-import { myServiceRoutes } from './routes/my-service-routes';
+import { myServiceRoutes } from "./routes/my-service-routes";
 
-app.route('/api/v1/my-service', myServiceRoutes);
+app.route("/api/v1/my-service", myServiceRoutes);
 ```
 
 ### 10. Add Database Tables (if needed)
@@ -233,11 +235,11 @@ If your service needs new tables:
 Create `src/handlers/my-handler.test.ts`:
 
 ```typescript
-import { describe, it, expect } from 'vitest';
-import { myHandler } from './my-handler';
+import { describe, it, expect } from "vitest";
+import { myHandler } from "./my-handler";
 
-describe('myHandler', () => {
-  it('handles requests correctly', async () => {
+describe("myHandler", () => {
+  it("handles requests correctly", async () => {
     // Test implementation
   });
 });
@@ -320,14 +322,173 @@ app.post('/internal/action', async (c) => {
 ### Publishing Events to Redis
 
 ```typescript
-import { getRedis } from '@commune/utils/redis';
+import { getRedis } from "@commune/utils/redis";
 
 const redis = getRedis();
 await redis.publish(
   `server:${serverId}:my-events`,
-  JSON.stringify({ type: 'event:happened', data })
+  JSON.stringify({ type: "event:happened", data }),
 );
 ```
+
+## Game Plugin Lobby Integration
+
+If your service is a game plugin (like Bomberman or Settlers), you can integrate with the generic **Plugin Lobby System** for lobby discovery and game joining.
+
+### 1. Use Generic Lobby Types
+
+Import the shared lobby types from `@commune/types`:
+
+```typescript
+import type { PluginLobbyInfo, PluginLobbyType } from "@commune/types";
+```
+
+The `PluginLobbyType` includes your game type (add your game to the type union in `packages/types/src/plugin/lobby.ts`):
+
+```typescript
+export type PluginLobbyType = "bomberman" | "settlers" | "your_game";
+```
+
+### 2. Implement Lobby Listing Endpoint
+
+Add a method to your session manager to return open lobbies:
+
+```typescript
+// services/your-game/src/sessions/session-manager.ts
+
+getOpenLobbiesForChannel(channelId: string): PluginLobbyInfo[] {
+  return Array.from(this.games.values())
+    .filter(
+      (g) =>
+        g.lobby.channelId === channelId &&
+        g.lobby.status === 'waiting' &&
+        g.lobby.players.length < g.lobby.settings.maxPlayers
+    )
+    .map((g) => {
+      const host = g.lobby.players.find((p) => p.id === g.lobby.hostId);
+      return {
+        id: g.lobby.id,
+        pluginType: 'your_game' as const,
+        channelId: g.lobby.channelId,
+        serverId: g.lobby.serverId,
+        hostId: g.lobby.hostId,
+        hostName: host?.username || 'Unknown',
+        hostAvatarUrl: host?.avatarUrl || null,
+        status: g.lobby.status,
+        playerCount: g.lobby.players.length,
+        maxPlayers: g.lobby.settings.maxPlayers,
+        mapName: g.lobby.mapName,
+        createdAt: g.lobby.createdAt,
+      };
+    });
+}
+```
+
+Add the `/lobbies` endpoint to your internal routes:
+
+```typescript
+// services/your-game/src/routes/internal-routes.ts
+
+internalRoutes.get("/channel/:channelId/lobbies", async (c) => {
+  const channelId = c.req.param("channelId");
+  const lobbies = sessionManager.getOpenLobbiesForChannel(channelId);
+  return c.json({ ok: true, lobbies });
+});
+```
+
+### 3. Register with Gateway
+
+Add your game type to the `handlePluginListLobbies` handler in `apps/gateway/src/ws/game-handlers.ts`:
+
+```typescript
+switch (pluginType) {
+  case "bomberman":
+    serviceUrl = GAME_SERVICE_URL;
+    break;
+  case "settlers":
+    serviceUrl = SETTLERS_SERVICE_URL;
+    break;
+  case "your_game":
+    serviceUrl = YOUR_GAME_SERVICE_URL; // Add this case
+    break;
+}
+```
+
+### 4. Add Frontend Integration
+
+Add the join dialog state to your frontend store:
+
+```typescript
+// apps/web/src/stores/your-game.ts
+
+interface YourGameState {
+  // ... existing state ...
+  joinDialogOpen: boolean;
+  joinDialogChannelId: string | null;
+
+  // ... existing actions ...
+  openJoinDialog: (channelId: string) => void;
+  closeJoinDialog: () => void;
+}
+```
+
+Use the reusable `GameJoinDialog` component:
+
+```typescript
+// In your game component
+import { GameJoinDialog } from '../GameJoinDialog';
+
+// Render when dialog is open
+if (joinDialogOpen && joinDialogChannelId) {
+  return (
+    <GameJoinDialog
+      open={joinDialogOpen}
+      onClose={closeJoinDialog}
+      pluginType="your_game"
+      channelId={joinDialogChannelId}
+      onJoinGame={handleJoinGame}
+      onCreateGame={handleCreateGame}
+      title="Your Game"
+      icon={<span>🎮</span>}
+      maxPlayersLabel="2-4 players"
+    />
+  );
+}
+```
+
+### 5. Add Slash Command
+
+Register the command in `apps/web/src/components/MessageComposer/MessageComposer.tsx`:
+
+```typescript
+const BUILTIN_COMMANDS: PluginCommand[] = [
+  // ... existing commands ...
+  {
+    name: "yourgame",
+    description: "Start a game in this channel",
+    options: [],
+    pluginId: "builtin",
+    installedPluginId: "builtin",
+  },
+];
+
+// Handle the command
+if (command.name === "yourgame") {
+  openYourGameJoinDialog(channelId);
+  setSelectedCommand(null);
+  textareaRef.current?.focus();
+  return;
+}
+```
+
+### Game Lobby Files Reference
+
+| File                                      | Purpose                                     |
+| ----------------------------------------- | ------------------------------------------- |
+| `packages/types/src/plugin/lobby.ts`      | Generic lobby types                         |
+| `apps/web/src/components/GameJoinDialog/` | Reusable join dialog component              |
+| `apps/gateway/src/ws/game-handlers.ts`    | WebSocket handler for `plugin:list_lobbies` |
+| `apps/gateway/src/ws/ws-validation.ts`    | Zod validation schema                       |
 
 ## Related Documentation
 

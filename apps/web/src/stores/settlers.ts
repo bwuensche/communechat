@@ -60,6 +60,10 @@ interface SettlersState extends SettlersSettings {
   creating: boolean;
   joining: boolean;
 
+  // Join dialog state (for GameJoinDialog)
+  joinDialogOpen: boolean;
+  joinDialogChannelId: string | null;
+
   // Placement mode
   placementMode: "outpost" | "dome" | "tube" | "dust_storm" | null;
   validPlacements: VertexCoord[] | EdgeCoord[] | HexCoord[];
@@ -156,6 +160,8 @@ interface SettlersState extends SettlersSettings {
   // Actions - UI
   openModal: () => void;
   closeModal: () => void;
+  openJoinDialog: (channelId: string) => void;
+  closeJoinDialog: () => void;
   setPlacementMode: (
     mode: SettlersState["placementMode"],
     validPlacements?: SettlersState["validPlacements"],
@@ -205,6 +211,8 @@ export const useSettlersStore = create<SettlersState>()(
       error: null,
       creating: false,
       joining: false,
+      joinDialogOpen: false,
+      joinDialogChannelId: null,
       placementMode: null,
       validPlacements: [],
       pendingTrade: null,
@@ -644,6 +652,11 @@ export const useSettlersStore = create<SettlersState>()(
       openModal: () => set({ modalOpen: true }),
       closeModal: () => set({ modalOpen: false }),
 
+      openJoinDialog: (channelId: string) =>
+        set({ joinDialogOpen: true, joinDialogChannelId: channelId }),
+      closeJoinDialog: () =>
+        set({ joinDialogOpen: false, joinDialogChannelId: null }),
+
       setPlacementMode: (mode, validPlacements = []) => {
         set({ placementMode: mode, validPlacements });
       },
@@ -683,6 +696,8 @@ export const useSettlersStore = create<SettlersState>()(
           error: null,
           creating: false,
           joining: false,
+          joinDialogOpen: false,
+          joinDialogChannelId: null,
           placementMode: null,
           validPlacements: [],
           pendingTrade: null,

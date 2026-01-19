@@ -4,6 +4,7 @@ import { useState, useRef, useCallback, useEffect } from "react";
 import { useMessagesStore } from "../../stores/messages";
 import { usePluginsStore, type PluginCommand } from "../../stores/plugins";
 import { useBombermanStore } from "../../stores/bomberman";
+import { useSettlersStore } from "../../stores/settlers";
 import { useVisualEffectsStore } from "../../stores/visualEffects";
 import {
   FileUploader,
@@ -63,6 +64,13 @@ const BUILTIN_COMMANDS: PluginCommand[] = [
   {
     name: "bomberman",
     description: "Start a Bomberman game in this channel",
+    options: [],
+    pluginId: "builtin",
+    installedPluginId: "builtin",
+  },
+  {
+    name: "settlers",
+    description: "Start a Settlers of Mars game in this channel",
     options: [],
     pluginId: "builtin",
     installedPluginId: "builtin",
@@ -514,6 +522,9 @@ export function MessageComposer({
   // Bomberman store (F029) - must be before handleCommandSelect
   const { createGame, openJoinDialog } = useBombermanStore();
 
+  // Settlers store - must be before handleCommandSelect
+  const { openJoinDialog: openSettlersJoinDialog } = useSettlersStore();
+
   // Visual effects store (F032)
   const { triggerEffect } = useVisualEffectsStore();
 
@@ -540,6 +551,14 @@ export function MessageComposer({
         // Special handling for Bomberman command (F029) - open join dialog
         if (command.name === "bomberman") {
           openJoinDialog(channelId);
+          setSelectedCommand(null);
+          textareaRef.current?.focus();
+          return;
+        }
+
+        // Special handling for Settlers command - open join dialog
+        if (command.name === "settlers") {
+          openSettlersJoinDialog(channelId);
           setSelectedCommand(null);
           textareaRef.current?.focus();
           return;
@@ -584,6 +603,7 @@ export function MessageComposer({
       serverId,
       createGame,
       openJoinDialog,
+      openSettlersJoinDialog,
       executeCommand,
       getCurrentUser,
       sendMessage,

@@ -12,6 +12,30 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-19: Settlers of Mars - Game Join Dialog
+
+**What changed**: Applied the generic plugin lobby system to Settlers of Mars.
+
+**New features**:
+
+1. **Game Join Dialog** - `/settlers` now opens a dialog showing open lobbies instead of directly creating a game. Users can see who's hosting, player count, and map name before joining.
+
+2. **Slash command** - Added `/settlers` builtin command in MessageComposer.
+
+**Files changed**:
+
+- `services/settlers/src/sessions/session-manager.ts` - Added `getOpenLobbiesForChannel()`
+- `services/settlers/src/routes/internal-routes.ts` - Added `/channel/:channelId/lobbies` endpoint
+- `apps/web/src/stores/settlers.ts` - Join dialog state and actions
+- `apps/web/src/components/Settlers/SettlersGame.tsx` - Integrates GameJoinDialog
+- `apps/web/src/components/MessageComposer/MessageComposer.tsx` - Added settlers command
+
+**Documentation updated**:
+
+- `docs/guides/adding-a-service.md` - Added "Game Plugin Lobby Integration" section
+
+---
+
 ### 2026-01-19: Bomberman - Game Join Dialog & Map Selection
 
 **What changed**: Enhanced F029 Bomberman with lobby discovery and map selection.

@@ -7,19 +7,20 @@ import type {
   SettlersGameSettings,
   SettlersPlayerColor,
   TradeOffer,
-} from '@commune/types';
+  PluginLobbyInfo,
+} from "@commune/types";
 import {
   DEFAULT_SETTLERS_SETTINGS,
   SETTLERS_PLAYER_COLORS,
   SETTLERS_CONSTANTS,
-} from '@commune/types';
+} from "@commune/types";
 import {
   publishGameCreated,
   publishPlayerJoined,
   publishPlayerLeft,
   publishPlayerReady,
-} from '../lib/pubsub';
-import { cleanupTechDeck } from '../engine/tech-deck-storage';
+} from "../lib/pubsub";
+import { cleanupTechDeck } from "../engine/tech-deck-storage";
 
 /**
  * Disconnected player tracking
@@ -37,8 +38,8 @@ export interface SettlersGameInstance {
   lobby: SettlersGameLobby;
   state: SettlersGameState | null; // null while in lobby
   pendingTrade: TradeOffer | null; // Current active trade offer
-  turnActions: TurnAction[];       // Actions taken this turn
-  lastActivityAt: number;          // Timestamp of last activity (for expiry)
+  turnActions: TurnAction[]; // Actions taken this turn
+  lastActivityAt: number; // Timestamp of last activity (for expiry)
   disconnectedPlayers: Map<string, number>; // playerId -> disconnectedAt timestamp
 }
 
@@ -46,7 +47,7 @@ export interface SettlersGameInstance {
  * Turn action types for validation
  */
 export interface TurnAction {
-  type: 'roll_dice' | 'build' | 'trade' | 'buy_tech' | 'play_tech' | 'end_turn';
+  type: "roll_dice" | "build" | "trade" | "buy_tech" | "play_tech" | "end_turn";
   playerId: string;
   timestamp: number;
   data?: unknown;
@@ -82,12 +83,12 @@ class SessionManager {
     hostUsername: string,
     hostAvatarUrl: string | null,
     mapId?: string,
-    settings?: Partial<SettlersGameSettings>
+    settings?: Partial<SettlersGameSettings>,
   ): Promise<SettlersGameLobby> {
     // Check if player is already in a game
     const existingGameId = this.playerToGame.get(hostId);
     if (existingGameId) {
-      throw new Error('Player is already in a game');
+      throw new Error("Player is already in a game");
     }
 
     const gameId = crypto.randomUUID();
@@ -118,11 +119,11 @@ class SessionManager {
       channelId,
       serverId,
       hostId,
-      status: 'waiting',
+      status: "waiting",
       players: [hostPlayer],
       settings: mergedSettings,
-      mapId: mapId || 'standard_mars',
-      mapName: mapId ? 'Custom Map' : 'Standard Mars',
+      mapId: mapId || "standard_mars",
+      mapName: mapId ? "Custom Map" : "Standard Mars",
       createdAt: now,
     };
 
@@ -151,25 +152,25 @@ class SessionManager {
     gameId: string,
     playerId: string,
     username: string,
-    avatarUrl: string | null
+    avatarUrl: string | null,
   ): Promise<SettlersLobbyPlayer> {
     const instance = this.games.get(gameId);
     if (!instance) {
-      throw new Error('Game not found');
+      throw new Error("Game not found");
     }
 
-    if (instance.lobby.status !== 'waiting') {
-      throw new Error('Game has already started');
+    if (instance.lobby.status !== "waiting") {
+      throw new Error("Game has already started");
     }
 
     if (instance.lobby.players.length >= instance.lobby.settings.maxPlayers) {
-      throw new Error('Game is full');
+      throw new Error("Game is full");
     }
 
     // Check if player is already in a game
     const existingGameId = this.playerToGame.get(playerId);
     if (existingGameId) {
-      throw new Error('Player is already in a game');
+      throw new Error("Player is already in a game");
     }
 
     // Find available color index
@@ -209,7 +210,9 @@ class SessionManager {
       return; // Game doesn't exist, nothing to do
     }
 
-    const playerIndex = instance.lobby.players.findIndex((p) => p.id === playerId);
+    const playerIndex = instance.lobby.players.findIndex(
+      (p) => p.id === playerId,
+    );
     if (playerIndex === -1) {
       return; // Player not in game
     }
@@ -227,7 +230,10 @@ class SessionManager {
     }
 
     // If host left, assign new host
-    if (playerId === instance.lobby.hostId && instance.lobby.players.length > 0) {
+    if (
+      playerId === instance.lobby.hostId &&
+      instance.lobby.players.length > 0
+    ) {
       const newHost = instance.lobby.players[0];
       newHost.isHost = true;
       instance.lobby.hostId = newHost.id;
@@ -242,15 +248,19 @@ class SessionManager {
   /**
    * Set player ready status
    */
-  async setPlayerReady(gameId: string, playerId: string, ready: boolean): Promise<void> {
+  async setPlayerReady(
+    gameId: string,
+    playerId: string,
+    ready: boolean,
+  ): Promise<void> {
     const instance = this.games.get(gameId);
     if (!instance) {
-      throw new Error('Game not found');
+      throw new Error("Game not found");
     }
 
     const player = instance.lobby.players.find((p) => p.id === playerId);
     if (!player) {
-      throw new Error('Player not in game');
+      throw new Error("Player not in game");
     }
 
     player.ready = ready;
@@ -312,8 +322,39 @@ class SessionManager {
    */
   getGamesInChannel(channelId: string): SettlersGameInstance[] {
     return Array.from(this.games.values()).filter(
-      (g) => g.lobby.channelId === channelId
+      (g) => g.lobby.channelId === channelId,
     );
+  }
+
+  /**
+   * Get open lobbies for a channel (for join dialog)
+   * Returns lobbies that are waiting and have space for more players
+   */
+  getOpenLobbiesForChannel(channelId: string): PluginLobbyInfo[] {
+    return Array.from(this.games.values())
+      .filter(
+        (g) =>
+          g.lobby.channelId === channelId &&
+          g.lobby.status === "waiting" &&
+          g.lobby.players.length < g.lobby.settings.maxPlayers,
+      )
+      .map((g) => {
+        const host = g.lobby.players.find((p) => p.id === g.lobby.hostId);
+        return {
+          id: g.lobby.id,
+          pluginType: "settlers" as const,
+          channelId: g.lobby.channelId,
+          serverId: g.lobby.serverId,
+          hostId: g.lobby.hostId,
+          hostName: host?.username || "Unknown",
+          hostAvatarUrl: host?.avatarUrl || null,
+          status: g.lobby.status,
+          playerCount: g.lobby.players.length,
+          maxPlayers: g.lobby.settings.maxPlayers,
+          mapName: g.lobby.mapName,
+          createdAt: g.lobby.createdAt,
+        };
+      });
   }
 
   /**
@@ -339,13 +380,17 @@ class SessionManager {
   /**
    * Check if player has performed an action this turn
    */
-  hasPerformedAction(gameId: string, playerId: string, actionType: TurnAction['type']): boolean {
+  hasPerformedAction(
+    gameId: string,
+    playerId: string,
+    actionType: TurnAction["type"],
+  ): boolean {
     const instance = this.games.get(gameId);
     if (!instance) {
       return false;
     }
     return instance.turnActions.some(
-      (a) => a.playerId === playerId && a.type === actionType
+      (a) => a.playerId === playerId && a.type === actionType,
     );
   }
 
@@ -376,12 +421,16 @@ class SessionManager {
       return null;
     }
 
-    const currentIndex = instance.state.turnOrder.indexOf(instance.state.activePlayerId);
+    const currentIndex = instance.state.turnOrder.indexOf(
+      instance.state.activePlayerId,
+    );
     const nextIndex = (currentIndex + 1) % instance.state.turnOrder.length;
     const nextPlayerId = instance.state.turnOrder[nextIndex];
 
     // Check if the next player is still connected
-    const nextPlayer = instance.state.players.find((p) => p.id === nextPlayerId);
+    const nextPlayer = instance.state.players.find(
+      (p) => p.id === nextPlayerId,
+    );
     if (!nextPlayer?.connected) {
       // Skip disconnected players (recursively find next connected player)
       instance.state.activePlayerId = nextPlayerId;
@@ -438,7 +487,7 @@ class SessionManager {
   async reconnectPlayer(
     playerId: string,
     username: string,
-    avatarUrl: string | null
+    avatarUrl: string | null,
   ): Promise<{ instance: SettlersGameInstance; reconnected: boolean } | null> {
     // Check if player was in a game
     const gameId = this.playerToGame.get(playerId);
@@ -499,7 +548,11 @@ class SessionManager {
   /**
    * Check if a player can reconnect to a game
    */
-  canReconnect(playerId: string): { canReconnect: boolean; gameId?: string; timeRemaining?: number } {
+  canReconnect(playerId: string): {
+    canReconnect: boolean;
+    gameId?: string;
+    timeRemaining?: number;
+  } {
     const gameId = this.playerToGame.get(playerId);
     if (!gameId) {
       return { canReconnect: false };
@@ -570,7 +623,9 @@ class SessionManager {
 
       if (elapsed > SESSION_CONFIG.GAME_EXPIRY_MS) {
         // Game has expired - remove it
-        console.log(`Removing expired game ${gameId} (inactive for ${elapsed}ms)`);
+        console.log(
+          `Removing expired game ${gameId} (inactive for ${elapsed}ms)`,
+        );
         this.removeGame(gameId);
       }
     }
@@ -588,7 +643,9 @@ class SessionManager {
 
         if (elapsed > SESSION_CONFIG.RECONNECT_TIMEOUT_MS) {
           // Player's reconnect window has expired
-          console.log(`Removing disconnected player ${playerId} from game ${gameId}`);
+          console.log(
+            `Removing disconnected player ${playerId} from game ${gameId}`,
+          );
           instance.disconnectedPlayers.delete(playerId);
 
           // Remove from turn order if game is in progress
@@ -599,14 +656,18 @@ class SessionManager {
             }
 
             // Remove player from players array
-            const playerStateIndex = instance.state.players.findIndex((p) => p.id === playerId);
+            const playerStateIndex = instance.state.players.findIndex(
+              (p) => p.id === playerId,
+            );
             if (playerStateIndex !== -1) {
               instance.state.players.splice(playerStateIndex, 1);
             }
           }
 
           // Remove from lobby
-          const lobbyIndex = instance.lobby.players.findIndex((p) => p.id === playerId);
+          const lobbyIndex = instance.lobby.players.findIndex(
+            (p) => p.id === playerId,
+          );
           if (lobbyIndex !== -1) {
             instance.lobby.players.splice(lobbyIndex, 1);
           }
