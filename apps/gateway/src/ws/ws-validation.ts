@@ -300,6 +300,12 @@ export const gameReadySchema = z.object({
   ready: z.boolean(),
 });
 
+export const gameChangeMapSchema = z.object({
+  type: z.literal("game:change_map"),
+  gameId: z.string().uuid(),
+  mapId: z.string().uuid(),
+});
+
 export const gameStartSchema = z.object({
   type: z.literal("game:start"),
   gameId: z.string().uuid(),
@@ -323,6 +329,13 @@ export const gameBombSchema = z.object({
   type: z.literal("game:bomb"),
   gameId: z.string().uuid(),
   sequence: z.number().int().nonnegative(),
+});
+
+// Plugin lobby events (generic lobby system)
+export const pluginListLobbiesSchema = z.object({
+  type: z.literal("plugin:list_lobbies"),
+  pluginType: z.enum(["bomberman", "settlers"]),
+  channelId: z.string().uuid(),
 });
 
 // Settlers events (F030 - Settlers of Mars)
@@ -477,10 +490,13 @@ export const wsMessageSchema = z.discriminatedUnion("type", [
   gameJoinSchema,
   gameLeaveSchema,
   gameReadySchema,
+  gameChangeMapSchema,
   gameStartSchema,
   gameMoveSchema,
   gameStopMoveSchema,
   gameBombSchema,
+  // Plugin lobby events (generic lobby system)
+  pluginListLobbiesSchema,
   // Settlers events (F030 - Settlers of Mars)
   settlersCreateSchema,
   settlersJoinSchema,

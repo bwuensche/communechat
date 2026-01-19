@@ -12,6 +12,34 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-19: Bomberman - Game Join Dialog & Map Selection
+
+**What changed**: Enhanced F029 Bomberman with lobby discovery and map selection.
+
+**New features**:
+
+1. **Game Join Dialog** - `/bomberman` now opens a dialog showing open lobbies instead of directly creating a game. Users can see who's hosting, player count, and map name before joining.
+
+2. **Map selection in lobby** - Host can now change the map from a dropdown in the lobby screen (was previously disabled with "available in future update" text).
+
+3. **Generic plugin lobby system** - Reusable types and components (`PluginLobbyInfo`, `GameJoinDialog`) that can be used by other game plugins (e.g., Settlers).
+
+**Files changed**:
+
+- `packages/types/src/plugin/lobby.ts` - New generic lobby types
+- `services/bomberman/src/sessions/session-manager.ts` - Added `getOpenLobbiesForChannel()`, `changeMap()`
+- `services/bomberman/src/routes/internal-routes.ts` - Added `/lobbies`, `/change-map` endpoints
+- `apps/gateway/src/ws/game-handlers.ts` - Added `handlePluginListLobbies()`, `handleGameChangeMap()`
+- `apps/gateway/src/ws/ws-validation.ts` - New validation schemas
+- `apps/gateway/src/ws/websocket-handler.ts` - New event cases
+- `apps/web/src/components/GameJoinDialog/` - New reusable component
+- `apps/web/src/stores/bomberman.ts` - Join dialog state, `changeMap()` action
+- `apps/web/src/components/Bomberman/BombermanGame.tsx` - Integrates GameJoinDialog
+- `apps/web/src/components/Bomberman/BombermanLobby.tsx` - Map selector dropdown
+- `apps/web/src/components/MessageComposer/MessageComposer.tsx` - Opens dialog instead of direct create
+
+---
+
 ### 2026-01-18: Feedback System - Attachments & Export
 
 **What changed**: Enhanced F031 Feedback System with file attachment UI and export functionality.

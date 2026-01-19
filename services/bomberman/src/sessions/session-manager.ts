@@ -6,19 +6,20 @@ import type {
   LobbyPlayer,
   BombermanGameSettings,
   PlayerColor,
-} from '@commune/types';
+  PluginLobbyInfo,
+} from "@commune/types";
 import {
   DEFAULT_GAME_SETTINGS,
   PLAYER_COLORS,
   GAME_CONSTANTS,
-} from '@commune/types';
-import { mapLoader } from '../maps/map-loader';
+} from "@commune/types";
+import { mapLoader } from "../maps/map-loader";
 import {
   publishGameCreated,
   publishPlayerJoined,
   publishPlayerLeft,
   publishPlayerReady,
-} from '../lib/pubsub';
+} from "../lib/pubsub";
 
 /**
  * Active game instance (either in lobby or playing)
@@ -34,8 +35,8 @@ export interface GameInstance {
  */
 export interface PlayerInput {
   playerId: string;
-  type: 'move' | 'stop_move' | 'bomb';
-  direction?: 'up' | 'down' | 'left' | 'right';
+  type: "move" | "stop_move" | "bomb";
+  direction?: "up" | "down" | "left" | "right";
   sequence: number;
   timestamp: number;
 }
@@ -57,18 +58,18 @@ class SessionManager {
     hostUsername: string,
     hostAvatarUrl: string | null,
     mapId?: string,
-    settings?: Partial<BombermanGameSettings>
+    settings?: Partial<BombermanGameSettings>,
   ): Promise<GameLobby> {
     // Check if player is already in a game
     const existingGameId = this.playerToGame.get(hostId);
     if (existingGameId) {
-      throw new Error('Player is already in a game');
+      throw new Error("Player is already in a game");
     }
 
     // Load map (default to Classic if not specified)
     const map = await mapLoader.getMap(mapId);
     if (!map) {
-      throw new Error('Map not found');
+      throw new Error("Map not found");
     }
 
     const gameId = crypto.randomUUID();
@@ -94,7 +95,7 @@ class SessionManager {
       channelId,
       serverId,
       hostId,
-      status: 'waiting',
+      status: "waiting",
       players: [hostPlayer],
       settings: mergedSettings,
       mapId: map.id,
@@ -124,29 +125,31 @@ class SessionManager {
     gameId: string,
     playerId: string,
     username: string,
-    avatarUrl: string | null
+    avatarUrl: string | null,
   ): Promise<LobbyPlayer> {
     const instance = this.games.get(gameId);
     if (!instance) {
-      throw new Error('Game not found');
+      throw new Error("Game not found");
     }
 
-    if (instance.lobby.status !== 'waiting') {
-      throw new Error('Game has already started');
+    if (instance.lobby.status !== "waiting") {
+      throw new Error("Game has already started");
     }
 
     if (instance.lobby.players.length >= instance.lobby.settings.maxPlayers) {
-      throw new Error('Game is full');
+      throw new Error("Game is full");
     }
 
     // Check if player is already in a game
     const existingGameId = this.playerToGame.get(playerId);
     if (existingGameId) {
-      throw new Error('Player is already in a game');
+      throw new Error("Player is already in a game");
     }
 
     // Find available spawn index and color
-    const usedIndices = new Set(instance.lobby.players.map((p) => p.spawnIndex));
+    const usedIndices = new Set(
+      instance.lobby.players.map((p) => p.spawnIndex),
+    );
     let spawnIndex = 0;
     for (let i = 0; i < GAME_CONSTANTS.MAX_PLAYERS; i++) {
       if (!usedIndices.has(i)) {
@@ -183,7 +186,9 @@ class SessionManager {
       return; // Game doesn't exist, nothing to do
     }
 
-    const playerIndex = instance.lobby.players.findIndex((p) => p.id === playerId);
+    const playerIndex = instance.lobby.players.findIndex(
+      (p) => p.id === playerId,
+    );
     if (playerIndex === -1) {
       return; // Player not in game
     }
@@ -201,7 +206,10 @@ class SessionManager {
     }
 
     // If host left, assign new host
-    if (playerId === instance.lobby.hostId && instance.lobby.players.length > 0) {
+    if (
+      playerId === instance.lobby.hostId &&
+      instance.lobby.players.length > 0
+    ) {
       const newHost = instance.lobby.players[0];
       newHost.isHost = true;
       instance.lobby.hostId = newHost.id;
@@ -211,21 +219,59 @@ class SessionManager {
   /**
    * Set player ready status
    */
-  async setPlayerReady(gameId: string, playerId: string, ready: boolean): Promise<void> {
+  async setPlayerReady(
+    gameId: string,
+    playerId: string,
+    ready: boolean,
+  ): Promise<void> {
     const instance = this.games.get(gameId);
     if (!instance) {
-      throw new Error('Game not found');
+      throw new Error("Game not found");
     }
 
     const player = instance.lobby.players.find((p) => p.id === playerId);
     if (!player) {
-      throw new Error('Player not in game');
+      throw new Error("Player not in game");
     }
 
     player.ready = ready;
 
     // Publish event
     await publishPlayerReady(instance.lobby.serverId, gameId, playerId, ready);
+  }
+
+  /**
+   * Change the map for a lobby (host only)
+   */
+  async changeMap(
+    gameId: string,
+    playerId: string,
+    mapId: string,
+  ): Promise<{ mapId: string; mapName: string }> {
+    const instance = this.games.get(gameId);
+    if (!instance) {
+      throw new Error("Game not found");
+    }
+
+    if (instance.lobby.status !== "waiting") {
+      throw new Error("Cannot change map after game has started");
+    }
+
+    if (instance.lobby.hostId !== playerId) {
+      throw new Error("Only host can change the map");
+    }
+
+    // Load new map
+    const map = await mapLoader.getMap(mapId);
+    if (!map) {
+      throw new Error("Map not found");
+    }
+
+    // Update lobby
+    instance.lobby.mapId = map.id;
+    instance.lobby.mapName = map.name;
+
+    return { mapId: map.id, mapName: map.name };
   }
 
   /**
@@ -281,8 +327,39 @@ class SessionManager {
    */
   getGamesInChannel(channelId: string): GameInstance[] {
     return Array.from(this.games.values()).filter(
-      (g) => g.lobby.channelId === channelId
+      (g) => g.lobby.channelId === channelId,
     );
+  }
+
+  /**
+   * Get open lobbies in a channel (waiting status, not full)
+   * Returns generic PluginLobbyInfo format for the gateway
+   */
+  getOpenLobbiesForChannel(channelId: string): PluginLobbyInfo[] {
+    return Array.from(this.games.values())
+      .filter(
+        (g) =>
+          g.lobby.channelId === channelId &&
+          g.lobby.status === "waiting" &&
+          g.lobby.players.length < g.lobby.settings.maxPlayers,
+      )
+      .map((g) => {
+        const host = g.lobby.players.find((p) => p.id === g.lobby.hostId);
+        return {
+          id: g.lobby.id,
+          pluginType: "bomberman" as const,
+          channelId: g.lobby.channelId,
+          serverId: g.lobby.serverId,
+          hostId: g.lobby.hostId,
+          hostName: host?.username || "Unknown",
+          hostAvatarUrl: host?.avatarUrl || null,
+          status: g.lobby.status,
+          playerCount: g.lobby.players.length,
+          maxPlayers: g.lobby.settings.maxPlayers,
+          mapName: g.lobby.mapName,
+          createdAt: g.lobby.createdAt,
+        };
+      });
   }
 
   /**

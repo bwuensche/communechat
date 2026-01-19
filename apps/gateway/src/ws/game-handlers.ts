@@ -8,11 +8,15 @@ import type {
   Direction,
   GameLobby,
   LobbyPlayer,
+  PluginLobbyInfo,
+  PluginLobbyType,
 } from "@commune/types";
 
-// Game Service URL
+// Game Service URLs
 const GAME_SERVICE_URL =
   process.env.GAME_SERVICE_URL || "http://localhost:3005";
+const SETTLERS_SERVICE_URL =
+  process.env.SETTLERS_SERVICE_URL || "http://localhost:3006";
 
 // =============================================================================
 // Client -> Server Event Types (Payloads)
@@ -41,6 +45,12 @@ export interface GameReadyPayload {
   ready: boolean;
 }
 
+export interface GameChangeMapPayload {
+  type: "game:change_map";
+  gameId: string;
+  mapId: string;
+}
+
 export interface GameStartPayload {
   type: "game:start";
   gameId: string;
@@ -66,6 +76,12 @@ export interface GameBombPayload {
   sequence: number;
 }
 
+export interface PluginListLobbiesPayload {
+  type: "plugin:list_lobbies";
+  pluginType: PluginLobbyType;
+  channelId: string;
+}
+
 // =============================================================================
 // Server -> Client Event Types (Responses)
 // =============================================================================
@@ -88,12 +104,20 @@ export interface GameErrorResponse {
   originalType?: string;
 }
 
+export interface PluginLobbiesResponse {
+  type: "plugin:lobbies";
+  pluginType: PluginLobbyType;
+  lobbies: PluginLobbyInfo[];
+}
+
 export type GameWSResponse =
   | GameCreatedResponse
   | GameJoinedResponse
   | GameErrorResponse
+  | PluginLobbiesResponse
   | { type: "game:left" }
   | { type: "game:ready_set"; ready: boolean }
+  | { type: "game:map_changed"; mapId: string; mapName: string }
   | { type: "game:starting" }
   | { type: "game:input_ack"; sequence: number };
 
@@ -373,6 +397,41 @@ export async function handleGameReady(
 }
 
 /**
+ * Handle game:change_map - Change the map (host only)
+ */
+export async function handleGameChangeMap(
+  userId: string,
+  payload: GameChangeMapPayload,
+): Promise<GameWSResponse> {
+  const { gameId, mapId } = payload;
+
+  const result = await callGameService<{ mapId: string; mapName: string }>(
+    "/internal/change-map",
+    "POST",
+    {
+      gameId,
+      playerId: userId,
+      mapId,
+    },
+  );
+
+  if (!result.ok) {
+    return {
+      type: "game:error",
+      code: "CHANGE_MAP_FAILED",
+      message: result.error,
+      originalType: "game:change_map",
+    };
+  }
+
+  return {
+    type: "game:map_changed",
+    mapId: result.data.mapId,
+    mapName: result.data.mapName,
+  };
+}
+
+/**
  * Handle game:start - Start the game (host only)
  */
 export async function handleGameStart(
@@ -503,5 +562,109 @@ export async function handleGameDisconnect(userId: string): Promise<void> {
     }
   } catch (error) {
     console.error("Error handling game disconnect:", error);
+  }
+}
+
+/**
+ * Handle plugin:list_lobbies - Get open lobbies for a channel
+ * Routes to appropriate game service based on pluginType
+ */
+export async function handlePluginListLobbies(
+  userId: string,
+  payload: PluginListLobbiesPayload,
+): Promise<GameWSResponse> {
+  const { pluginType, channelId } = payload;
+
+  // Get channel's server
+  const channelInfo = await getChannelServer(channelId);
+  if (!channelInfo) {
+    return {
+      type: "game:error",
+      code: "CHANNEL_NOT_FOUND",
+      message: "Channel not found",
+      originalType: "plugin:list_lobbies",
+    };
+  }
+
+  // Check user is in server
+  if (!(await isUserInServer(userId, channelInfo.serverId))) {
+    return {
+      type: "game:error",
+      code: "NOT_IN_SERVER",
+      message: "You are not a member of this server",
+      originalType: "plugin:list_lobbies",
+    };
+  }
+
+  // Route to appropriate service based on plugin type
+  let serviceUrl: string;
+  switch (pluginType) {
+    case "bomberman":
+      serviceUrl = GAME_SERVICE_URL;
+      break;
+    case "settlers":
+      serviceUrl = SETTLERS_SERVICE_URL;
+      break;
+    default:
+      return {
+        type: "game:error",
+        code: "INVALID_PLUGIN_TYPE",
+        message: `Unknown plugin type: ${pluginType}`,
+        originalType: "plugin:list_lobbies",
+      };
+  }
+
+  try {
+    const response = await fetch(
+      `${serviceUrl}/internal/channel/${channelId}/lobbies`,
+      {
+        method: "GET",
+        headers: { "Content-Type": "application/json" },
+      },
+    );
+
+    const contentType = response.headers.get("content-type");
+    if (!contentType || !contentType.includes("application/json")) {
+      return {
+        type: "plugin:lobbies",
+        pluginType,
+        lobbies: [],
+      };
+    }
+
+    const data = (await response.json()) as {
+      ok: boolean;
+      lobbies?: PluginLobbyInfo[];
+      error?: string;
+    };
+
+    if (!data.ok) {
+      return {
+        type: "game:error",
+        code: "LIST_LOBBIES_FAILED",
+        message: data.error || "Failed to list lobbies",
+        originalType: "plugin:list_lobbies",
+      };
+    }
+
+    return {
+      type: "plugin:lobbies",
+      pluginType,
+      lobbies: data.lobbies || [],
+    };
+  } catch (error) {
+    // Service might not be running - return empty list
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    if (
+      !errorMessage.includes("ECONNREFUSED") &&
+      !errorMessage.includes("fetch failed")
+    ) {
+      console.error(`Error listing ${pluginType} lobbies:`, error);
+    }
+    return {
+      type: "plugin:lobbies",
+      pluginType,
+      lobbies: [],
+    };
   }
 }

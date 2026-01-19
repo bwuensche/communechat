@@ -1,10 +1,10 @@
 // Bomberman lobby component (F029)
 // Pre-game UI showing players, map selection, and ready state
 
-import { useEffect } from 'react';
-import { useBombermanStore } from '../../stores/bomberman';
-import type { LobbyPlayer, MapInfo } from '@commune/types';
-import styles from './BombermanLobby.module.css';
+import { useEffect, useCallback } from "react";
+import { useBombermanStore } from "../../stores/bomberman";
+import type { LobbyPlayer, MapInfo } from "@commune/types";
+import styles from "./BombermanLobby.module.css";
 
 export function BombermanLobby() {
   const {
@@ -13,6 +13,7 @@ export function BombermanLobby() {
     availableMaps,
     fetchMaps,
     setReady,
+    changeMap,
     startGame,
     canStart,
     error,
@@ -40,6 +41,17 @@ export function BombermanLobby() {
   const allReady = lobby.players.every((p) => p.ready);
   const canStartGame = canStart();
 
+  // Handle map change
+  const handleMapChange = useCallback(
+    (e: React.ChangeEvent<HTMLSelectElement>) => {
+      const newMapId = e.target.value;
+      if (newMapId && newMapId !== lobby.mapId) {
+        changeMap(newMapId);
+      }
+    },
+    [lobby.mapId, changeMap],
+  );
+
   return (
     <div className={styles.container}>
       {/* Map Preview */}
@@ -48,10 +60,25 @@ export function BombermanLobby() {
         <div className={styles.mapPreview}>
           <MapPreviewGrid mapId={lobby.mapId} maps={availableMaps} />
         </div>
-        {isHost && (
-          <p className={styles.mapHint}>
-            Map selection available in future update
-          </p>
+        {isHost && availableMaps.length > 0 && (
+          <div className={styles.mapSelector}>
+            <label htmlFor="map-select" className={styles.mapSelectorLabel}>
+              Select Map:
+            </label>
+            <select
+              id="map-select"
+              value={lobby.mapId}
+              onChange={handleMapChange}
+              className={styles.mapSelect}
+            >
+              {availableMaps.map((map) => (
+                <option key={map.id} value={map.id}>
+                  {map.name} ({map.width}x{map.height}, up to {map.maxPlayers}{" "}
+                  players)
+                </option>
+              ))}
+            </select>
+          </div>
         )}
       </div>
 
@@ -89,15 +116,15 @@ export function BombermanLobby() {
             <span className={styles.settingValue}>
               {lobby.settings.timeLimit > 0
                 ? `${Math.floor(lobby.settings.timeLimit / 60)}:${String(
-                    lobby.settings.timeLimit % 60
-                  ).padStart(2, '0')}`
-                : 'None'}
+                    lobby.settings.timeLimit % 60,
+                  ).padStart(2, "0")}`
+                : "None"}
             </span>
           </div>
           <div className={styles.settingItem}>
             <span className={styles.settingLabel}>Sudden Death</span>
             <span className={styles.settingValue}>
-              {lobby.settings.suddenDeath ? 'On' : 'Off'}
+              {lobby.settings.suddenDeath ? "On" : "Off"}
             </span>
           </div>
           <div className={styles.settingItem}>
@@ -128,10 +155,7 @@ export function BombermanLobby() {
       {/* Action buttons */}
       <div className={styles.actions}>
         {!isReady ? (
-          <button
-            className={styles.readyButton}
-            onClick={() => setReady(true)}
-          >
+          <button className={styles.readyButton} onClick={() => setReady(true)}>
             Ready
           </button>
         ) : (
@@ -151,11 +175,11 @@ export function BombermanLobby() {
             title={
               !canStartGame
                 ? lobby.players.length < 2
-                  ? 'Need at least 2 players'
+                  ? "Need at least 2 players"
                   : !allReady
-                  ? 'All players must be ready'
-                  : ''
-                : ''
+                    ? "All players must be ready"
+                    : ""
+                : ""
             }
           >
             Start Game
@@ -187,8 +211,8 @@ interface PlayerCardProps {
 function PlayerCard({ player, isLocal, isHost }: PlayerCardProps) {
   return (
     <div
-      className={`${styles.playerCard} ${isLocal ? styles.localPlayer : ''}`}
-      style={{ '--_player-color': player.color } as React.CSSProperties}
+      className={`${styles.playerCard} ${isLocal ? styles.localPlayer : ""}`}
+      style={{ "--_player-color": player.color } as React.CSSProperties}
     >
       <div className={styles.playerAvatar}>
         {player.avatarUrl ? (
@@ -214,7 +238,7 @@ function PlayerCard({ player, isLocal, isHost }: PlayerCardProps) {
             player.ready ? styles.ready : styles.notReady
           }`}
         >
-          {player.ready ? 'Ready' : 'Not Ready'}
+          {player.ready ? "Ready" : "Not Ready"}
         </span>
       </div>
     </div>
@@ -244,11 +268,11 @@ function MapPreviewGrid({ mapId, maps }: MapPreviewGridProps) {
                 <div
                   key={x}
                   className={`${styles.miniCell} ${
-                    (x === 0 || x === 8 || y === 0 || y === 6)
+                    x === 0 || x === 8 || y === 0 || y === 6
                       ? styles.wall
-                      : (x % 2 === 0 && y % 2 === 0)
-                      ? styles.pillar
-                      : ''
+                      : x % 2 === 0 && y % 2 === 0
+                        ? styles.pillar
+                        : ""
                   }`}
                 />
               ))}

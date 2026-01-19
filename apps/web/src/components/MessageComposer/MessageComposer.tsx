@@ -1,15 +1,19 @@
 // MessageComposer component (F004c, F009, F012-messages, F021f, F029, F032)
 
-import { useState, useRef, useCallback, useEffect } from 'react';
-import { useMessagesStore } from '../../stores/messages';
-import { usePluginsStore, type PluginCommand } from '../../stores/plugins';
-import { useBombermanStore } from '../../stores/bomberman';
-import { useVisualEffectsStore } from '../../stores/visualEffects';
-import { FileUploader, validateFiles, MAX_FILES } from '../FileUploader/FileUploader';
-import { EmojiPicker } from '../EmojiPicker';
-import { EmojiAutocomplete } from '../EmojiAutocomplete';
-import { CommandAutocomplete, CommandInputForm } from '../CommandAutocomplete';
-import { convertShortcodes } from '../../lib/emoji-data';
+import { useState, useRef, useCallback, useEffect } from "react";
+import { useMessagesStore } from "../../stores/messages";
+import { usePluginsStore, type PluginCommand } from "../../stores/plugins";
+import { useBombermanStore } from "../../stores/bomberman";
+import { useVisualEffectsStore } from "../../stores/visualEffects";
+import {
+  FileUploader,
+  validateFiles,
+  MAX_FILES,
+} from "../FileUploader/FileUploader";
+import { EmojiPicker } from "../EmojiPicker";
+import { EmojiAutocomplete } from "../EmojiAutocomplete";
+import { CommandAutocomplete, CommandInputForm } from "../CommandAutocomplete";
+import { convertShortcodes } from "../../lib/emoji-data";
 import {
   rollDice,
   formatDiceRoll,
@@ -24,8 +28,8 @@ import {
   createCountdown,
   formatCountdown,
   formatCountdownComplete,
-} from '../../lib/slash-commands';
-import styles from './MessageComposer.module.css';
+} from "../../lib/slash-commands";
+import styles from "./MessageComposer.module.css";
 
 // State for emoji autocomplete
 interface AutocompleteState {
@@ -57,115 +61,115 @@ const TYPING_DEBOUNCE_MS = 3000;
 // Built-in commands (always available, handled client-side) - F029, F032
 const BUILTIN_COMMANDS: PluginCommand[] = [
   {
-    name: 'bomberman',
-    description: 'Start a Bomberman game in this channel',
+    name: "bomberman",
+    description: "Start a Bomberman game in this channel",
     options: [],
-    pluginId: 'builtin',
-    installedPluginId: 'builtin',
+    pluginId: "builtin",
+    installedPluginId: "builtin",
   },
   // F032: Slash Commands Pack
   {
-    name: 'coinflip',
-    description: 'Flip a coin - heads or tails',
+    name: "coinflip",
+    description: "Flip a coin - heads or tails",
     options: [],
-    pluginId: 'builtin',
-    installedPluginId: 'builtin',
+    pluginId: "builtin",
+    installedPluginId: "builtin",
   },
   {
-    name: 'roll',
-    description: 'Roll dice (e.g., 2d20+5)',
+    name: "roll",
+    description: "Roll dice (e.g., 2d20+5)",
     options: [
       {
-        name: 'dice',
-        description: 'Dice notation like 1d6, 2d20, or 3d6+5',
-        type: 'string',
+        name: "dice",
+        description: "Dice notation like 1d6, 2d20, or 3d6+5",
+        type: "string",
         required: false,
       },
     ],
-    pluginId: 'builtin',
-    installedPluginId: 'builtin',
+    pluginId: "builtin",
+    installedPluginId: "builtin",
   },
   {
-    name: 'pick',
-    description: 'Randomly pick from a list of options',
+    name: "pick",
+    description: "Randomly pick from a list of options",
     options: [
       {
-        name: 'options',
-        description: 'Options separated by commas or spaces',
-        type: 'string',
+        name: "options",
+        description: "Options separated by commas or spaces",
+        type: "string",
         required: true,
       },
     ],
-    pluginId: 'builtin',
-    installedPluginId: 'builtin',
+    pluginId: "builtin",
+    installedPluginId: "builtin",
   },
   {
-    name: '8ball',
-    description: 'Ask the Magic 8-Ball a question',
+    name: "8ball",
+    description: "Ask the Magic 8-Ball a question",
     options: [
       {
-        name: 'question',
-        description: 'Your question for the Magic 8-Ball',
-        type: 'string',
+        name: "question",
+        description: "Your question for the Magic 8-Ball",
+        type: "string",
         required: true,
       },
     ],
-    pluginId: 'builtin',
-    installedPluginId: 'builtin',
+    pluginId: "builtin",
+    installedPluginId: "builtin",
   },
   {
-    name: 'hug',
-    description: 'Send a virtual hug to someone with hearts',
+    name: "hug",
+    description: "Send a virtual hug to someone with hearts",
     options: [
       {
-        name: 'user',
-        description: 'The person to hug',
-        type: 'user',
+        name: "user",
+        description: "The person to hug",
+        type: "user",
         required: true,
       },
     ],
-    pluginId: 'builtin',
-    installedPluginId: 'builtin',
+    pluginId: "builtin",
+    installedPluginId: "builtin",
   },
   {
-    name: 'shoutout',
-    description: 'Give someone public recognition',
+    name: "shoutout",
+    description: "Give someone public recognition",
     options: [
       {
-        name: 'user',
-        description: 'The person to shoutout',
-        type: 'user',
+        name: "user",
+        description: "The person to shoutout",
+        type: "user",
         required: true,
       },
       {
-        name: 'reason',
-        description: 'Why they deserve recognition',
-        type: 'string',
+        name: "reason",
+        description: "Why they deserve recognition",
+        type: "string",
         required: false,
       },
     ],
-    pluginId: 'builtin',
-    installedPluginId: 'builtin',
+    pluginId: "builtin",
+    installedPluginId: "builtin",
   },
   {
-    name: 'countdown',
-    description: 'Start a countdown timer',
+    name: "countdown",
+    description: "Start a countdown timer",
     options: [
       {
-        name: 'name',
-        description: 'Name for the countdown',
-        type: 'string',
+        name: "name",
+        description: "Name for the countdown",
+        type: "string",
         required: true,
       },
       {
-        name: 'duration',
-        description: 'Duration in seconds (max 3600)',
-        type: 'number',
+        name: "duration",
+        description: "Duration in seconds (max 3600)",
+        type: "number",
         required: true,
       },
     ],
-    pluginId: 'builtin',
-    installedPluginId: 'builtin',
+    pluginId: "builtin",
+    installedPluginId: "builtin",
   },
 ];
 
@@ -175,15 +179,20 @@ export function MessageComposer({
   serverId,
   disabled = false,
 }: MessageComposerProps) {
-  const [content, setContent] = useState('');
+  const [content, setContent] = useState("");
   const [stagedFiles, setStagedFiles] = useState<File[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
-  const [autocomplete, setAutocomplete] = useState<AutocompleteState | null>(null);
+  const [autocomplete, setAutocomplete] = useState<AutocompleteState | null>(
+    null,
+  );
   // Command autocomplete state (F021f)
-  const [commandAutocomplete, setCommandAutocomplete] = useState<CommandAutocompleteState | null>(null);
-  const [selectedCommand, setSelectedCommand] = useState<PluginCommand | null>(null);
+  const [commandAutocomplete, setCommandAutocomplete] =
+    useState<CommandAutocompleteState | null>(null);
+  const [selectedCommand, setSelectedCommand] = useState<PluginCommand | null>(
+    null,
+  );
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const emojiButtonRef = useRef<HTMLButtonElement>(null);
   const inputContainerRef = useRef<HTMLDivElement>(null);
@@ -191,9 +200,12 @@ export function MessageComposer({
   const isTypingRef = useRef(false);
   const dragCountRef = useRef(0);
   // Track countdown timeout IDs for cleanup on unmount (F032 memory leak fix)
-  const countdownTimeoutsRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+  const countdownTimeoutsRef = useRef<Set<ReturnType<typeof setTimeout>>>(
+    new Set(),
+  );
 
-  const { sendMessage, sendMessageWithFiles, startTyping, stopTyping } = useMessagesStore();
+  const { sendMessage, sendMessageWithFiles, startTyping, stopTyping } =
+    useMessagesStore();
 
   // Plugin commands (F021f) + built-in commands (F029)
   const { getCommands, executeCommand, executingCommand } = usePluginsStore();
@@ -204,7 +216,7 @@ export function MessageComposer({
   const adjustTextareaHeight = useCallback(() => {
     const textarea = textareaRef.current;
     if (textarea) {
-      textarea.style.height = 'auto';
+      textarea.style.height = "auto";
       textarea.style.height = `${Math.min(textarea.scrollHeight, 200)}px`;
     }
   }, []);
@@ -277,7 +289,7 @@ export function MessageComposer({
 
       if (match && match[2] !== undefined) {
         const query = match[2];
-        const colonPosition = beforeCursor.lastIndexOf(':');
+        const colonPosition = beforeCursor.lastIndexOf(":");
 
         // Only show autocomplete if query has at least 2 characters
         if (query.length >= 2) {
@@ -295,7 +307,7 @@ export function MessageComposer({
       // Close autocomplete if pattern doesn't match
       setAutocomplete(null);
     },
-    [calculateAutocompletePosition]
+    [calculateAutocompletePosition],
   );
 
   // Detect /command pattern for autocomplete (F021f)
@@ -308,7 +320,7 @@ export function MessageComposer({
       const match = text.match(/^\/([a-z0-9_-]*)$/i);
 
       if (match) {
-        const query = match[1] || '';
+        const query = match[1] || "";
         setCommandAutocomplete({
           isOpen: true,
           query,
@@ -321,7 +333,7 @@ export function MessageComposer({
       // Close command autocomplete if pattern doesn't match
       setCommandAutocomplete(null);
     },
-    [commands.length, calculateAutocompletePosition]
+    [commands.length, calculateAutocompletePosition],
   );
 
   // Handle input change
@@ -336,7 +348,7 @@ export function MessageComposer({
 
       // Check for command autocomplete pattern (F021f)
       // Only if text starts with / and no emoji autocomplete is open
-      if (newContent.startsWith('/') && !autocomplete?.isOpen) {
+      if (newContent.startsWith("/") && !autocomplete?.isOpen) {
         detectCommandPattern(newContent);
       } else {
         setCommandAutocomplete(null);
@@ -351,14 +363,14 @@ export function MessageComposer({
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     // If autocomplete is open, let it handle navigation keys
     if (autocomplete?.isOpen || commandAutocomplete?.isOpen) {
-      if (['ArrowUp', 'ArrowDown', 'Enter', 'Tab', 'Escape'].includes(e.key)) {
+      if (["ArrowUp", "ArrowDown", "Enter", "Tab", "Escape"].includes(e.key)) {
         // These keys are handled by EmojiAutocomplete or CommandAutocomplete component
         return;
       }
     }
 
     // Enter to send (without shift)
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       handleSubmit();
     }
@@ -368,7 +380,8 @@ export function MessageComposer({
   const handleSubmit = async () => {
     // Convert :shortcodes: to emoji before sending
     const trimmedContent = convertShortcodes(content.trim());
-    if ((!trimmedContent && stagedFiles.length === 0) || disabled || isSending) return;
+    if ((!trimmedContent && stagedFiles.length === 0) || disabled || isSending)
+      return;
 
     // Stop typing indicator
     if (typingTimeoutRef.current) {
@@ -383,7 +396,11 @@ export function MessageComposer({
     if (stagedFiles.length > 0) {
       setIsSending(true);
       try {
-        await sendMessageWithFiles(channelId, trimmedContent || '', stagedFiles);
+        await sendMessageWithFiles(
+          channelId,
+          trimmedContent || "",
+          stagedFiles,
+        );
       } finally {
         setIsSending(false);
       }
@@ -392,10 +409,10 @@ export function MessageComposer({
     }
 
     // Clear input and files
-    setContent('');
+    setContent("");
     setStagedFiles([]);
     if (textareaRef.current) {
-      textareaRef.current.style.height = 'auto';
+      textareaRef.current.style.height = "auto";
     }
   };
 
@@ -411,31 +428,35 @@ export function MessageComposer({
   };
 
   // Handle emoji selection from picker
-  const handleEmojiSelect = useCallback((emoji: string) => {
-    const textarea = textareaRef.current;
-    if (!textarea) {
-      // Fallback: append to end
-      setContent((prev) => prev + emoji);
+  const handleEmojiSelect = useCallback(
+    (emoji: string) => {
+      const textarea = textareaRef.current;
+      if (!textarea) {
+        // Fallback: append to end
+        setContent((prev) => prev + emoji);
+        setShowEmojiPicker(false);
+        return;
+      }
+
+      const start = textarea.selectionStart;
+      const end = textarea.selectionEnd;
+
+      // Insert emoji at cursor position
+      const newContent =
+        content.substring(0, start) + emoji + content.substring(end);
+      setContent(newContent);
       setShowEmojiPicker(false);
-      return;
-    }
 
-    const start = textarea.selectionStart;
-    const end = textarea.selectionEnd;
-
-    // Insert emoji at cursor position
-    const newContent = content.substring(0, start) + emoji + content.substring(end);
-    setContent(newContent);
-    setShowEmojiPicker(false);
-
-    // Restore focus and set cursor position after emoji
-    requestAnimationFrame(() => {
-      textarea.focus();
-      const newCursorPos = start + emoji.length;
-      textarea.setSelectionRange(newCursorPos, newCursorPos);
-      adjustTextareaHeight();
-    });
-  }, [content, adjustTextareaHeight]);
+      // Restore focus and set cursor position after emoji
+      requestAnimationFrame(() => {
+        textarea.focus();
+        const newCursorPos = start + emoji.length;
+        textarea.setSelectionRange(newCursorPos, newCursorPos);
+        adjustTextareaHeight();
+      });
+    },
+    [content, adjustTextareaHeight],
+  );
 
   // Toggle emoji picker
   const toggleEmojiPicker = useCallback(() => {
@@ -457,7 +478,9 @@ export function MessageComposer({
 
       // Replace :query with emoji
       const beforeColon = content.substring(0, colonPos);
-      const afterCursor = content.substring(colonPos + autocomplete.query.length + 1); // +1 for the colon
+      const afterCursor = content.substring(
+        colonPos + autocomplete.query.length + 1,
+      ); // +1 for the colon
       const newContent = beforeColon + emoji + afterCursor;
 
       setContent(newContent);
@@ -473,7 +496,7 @@ export function MessageComposer({
         });
       }
     },
-    [autocomplete, content, adjustTextareaHeight]
+    [autocomplete, content, adjustTextareaHeight],
   );
 
   // Close autocomplete
@@ -483,80 +506,98 @@ export function MessageComposer({
 
   // Update autocomplete selected index
   const updateAutocompleteIndex = useCallback((index: number) => {
-    setAutocomplete((prev) => (prev ? { ...prev, selectedIndex: index } : null));
+    setAutocomplete((prev) =>
+      prev ? { ...prev, selectedIndex: index } : null,
+    );
   }, []);
 
   // Bomberman store (F029) - must be before handleCommandSelect
-  const { createGame } = useBombermanStore();
+  const { createGame, openJoinDialog } = useBombermanStore();
 
   // Visual effects store (F032)
   const { triggerEffect } = useVisualEffectsStore();
 
   // Helper to check if command is built-in (F032)
   const isBuiltinCommand = useCallback((commandName: string) => {
-    return BUILTIN_COMMANDS.some(cmd => cmd.name === commandName);
+    return BUILTIN_COMMANDS.some((cmd) => cmd.name === commandName);
   }, []);
 
   // Helper to get current user
   const getCurrentUser = useCallback(() => {
-    return JSON.parse(localStorage.getItem('user') || '{}');
+    return JSON.parse(localStorage.getItem("user") || "{}");
   }, []);
 
   // Command autocomplete handlers (F021f)
-  const handleCommandSelect = useCallback(async (command: PluginCommand) => {
-    setCommandAutocomplete(null);
-    setContent('');
+  const handleCommandSelect = useCallback(
+    async (command: PluginCommand) => {
+      setCommandAutocomplete(null);
+      setContent("");
 
-    // If command has no options, execute immediately
-    if (!command.options || command.options.length === 0) {
-      setSelectedCommand(command);
+      // If command has no options, execute immediately
+      if (!command.options || command.options.length === 0) {
+        setSelectedCommand(command);
 
-      // Special handling for Bomberman command (F029) - execute immediately
-      if (command.name === 'bomberman') {
-        await createGame(channelId);
-        setSelectedCommand(null);
-        textareaRef.current?.focus();
-        return;
-      }
+        // Special handling for Bomberman command (F029) - open join dialog
+        if (command.name === "bomberman") {
+          openJoinDialog(channelId);
+          setSelectedCommand(null);
+          textareaRef.current?.focus();
+          return;
+        }
 
-      // F032: Handle coinflip (no options)
-      if (command.name === 'coinflip') {
-        const user = getCurrentUser();
-        const result = flipCoin();
-        const message = formatCoinFlip(result, user.username || 'Someone');
-        sendMessage(channelId, message);
-        setSelectedCommand(null);
-        textareaRef.current?.focus();
-        return;
-      }
+        // F032: Handle coinflip (no options)
+        if (command.name === "coinflip") {
+          const user = getCurrentUser();
+          const result = flipCoin();
+          const message = formatCoinFlip(result, user.username || "Someone");
+          sendMessage(channelId, message);
+          setSelectedCommand(null);
+          textareaRef.current?.focus();
+          return;
+        }
 
-      // For other no-option commands, execute through normal flow
-      if (serverId) {
-        const result = await executeCommand(serverId, command.name, {});
-        setSelectedCommand(null);
-        textareaRef.current?.focus();
+        // For other no-option commands, execute through normal flow
+        if (serverId) {
+          const result = await executeCommand(serverId, command.name, {});
+          setSelectedCommand(null);
+          textareaRef.current?.focus();
 
-        // Check for special actions in result
-        if (result?.result && typeof result.result === 'object') {
-          const resultData = result.result as { action?: string; channelId?: string };
-          if (resultData.action === 'openBombermanGame') {
-            const targetChannelId = resultData.channelId || channelId;
-            await createGame(targetChannelId);
+          // Check for special actions in result
+          if (result?.result && typeof result.result === "object") {
+            const resultData = result.result as {
+              action?: string;
+              channelId?: string;
+            };
+            if (resultData.action === "openBombermanGame") {
+              const targetChannelId = resultData.channelId || channelId;
+              await createGame(targetChannelId);
+            }
           }
         }
+      } else {
+        // Show command input form for options
+        setSelectedCommand(command);
       }
-    } else {
-      // Show command input form for options
-      setSelectedCommand(command);
-    }
-  }, [channelId, serverId, createGame, executeCommand, getCurrentUser, sendMessage]);
+    },
+    [
+      channelId,
+      serverId,
+      createGame,
+      openJoinDialog,
+      executeCommand,
+      getCurrentUser,
+      sendMessage,
+    ],
+  );
 
   const closeCommandAutocomplete = useCallback(() => {
     setCommandAutocomplete(null);
   }, []);
 
   const updateCommandAutocompleteIndex = useCallback((index: number) => {
-    setCommandAutocomplete((prev) => (prev ? { ...prev, selectedIndex: index } : null));
+    setCommandAutocomplete((prev) =>
+      prev ? { ...prev, selectedIndex: index } : null,
+    );
   }, []);
 
   // Execute command (F021f, F029, F032)
@@ -565,10 +606,10 @@ export function MessageComposer({
       if (!selectedCommand) return;
 
       const user = getCurrentUser();
-      const username = user.username || 'Someone';
+      const username = user.username || "Someone";
 
       // Special handling for Bomberman command (F029)
-      if (selectedCommand.name === 'bomberman') {
+      if (selectedCommand.name === "bomberman") {
         await createGame(channelId);
         setSelectedCommand(null);
         textareaRef.current?.focus();
@@ -581,17 +622,20 @@ export function MessageComposer({
           let message: string;
 
           switch (selectedCommand.name) {
-            case 'roll': {
-              const diceNotation = (args.dice as string) || '1d6';
+            case "roll": {
+              const diceNotation = (args.dice as string) || "1d6";
               const result = rollDice(diceNotation);
               message = formatDiceRoll(result, username);
               break;
             }
 
-            case 'pick': {
+            case "pick": {
               const options = args.options as string;
               if (!options) {
-                sendMessage(channelId, `❌ **/pick** requires options. Usage: \`/pick option1, option2, option3\``);
+                sendMessage(
+                  channelId,
+                  `❌ **/pick** requires options. Usage: \`/pick option1, option2, option3\``,
+                );
                 setSelectedCommand(null);
                 textareaRef.current?.focus();
                 return;
@@ -601,10 +645,13 @@ export function MessageComposer({
               break;
             }
 
-            case '8ball': {
+            case "8ball": {
               const question = args.question as string;
               if (!question) {
-                sendMessage(channelId, `❌ **/8ball** requires a question. Usage: \`/8ball Will it rain tomorrow?\``);
+                sendMessage(
+                  channelId,
+                  `❌ **/8ball** requires a question. Usage: \`/8ball Will it rain tomorrow?\``,
+                );
                 setSelectedCommand(null);
                 textareaRef.current?.focus();
                 return;
@@ -614,10 +661,13 @@ export function MessageComposer({
               break;
             }
 
-            case 'hug': {
+            case "hug": {
               const recipientUsername = args.user as string;
               if (!recipientUsername) {
-                sendMessage(channelId, `❌ **/hug** requires a user. Usage: \`/hug @username\``);
+                sendMessage(
+                  channelId,
+                  `❌ **/hug** requires a user. Usage: \`/hug @username\``,
+                );
                 setSelectedCommand(null);
                 textareaRef.current?.focus();
                 return;
@@ -625,16 +675,19 @@ export function MessageComposer({
               message = formatHug(username, recipientUsername);
               // Trigger hearts visual effect (F028)
               if (serverId) {
-                triggerEffect('hearts', channelId, serverId);
+                triggerEffect("hearts", channelId, serverId);
               }
               break;
             }
 
-            case 'shoutout': {
+            case "shoutout": {
               const recipientUsername = args.user as string;
               const reason = args.reason as string | undefined;
               if (!recipientUsername) {
-                sendMessage(channelId, `❌ **/shoutout** requires a user. Usage: \`/shoutout @username [reason]\``);
+                sendMessage(
+                  channelId,
+                  `❌ **/shoutout** requires a user. Usage: \`/shoutout @username [reason]\``,
+                );
                 setSelectedCommand(null);
                 textareaRef.current?.focus();
                 return;
@@ -643,11 +696,14 @@ export function MessageComposer({
               break;
             }
 
-            case 'countdown': {
+            case "countdown": {
               const name = args.name as string;
               const duration = args.duration as number;
               if (!name || !duration) {
-                sendMessage(channelId, `❌ **/countdown** requires a name and duration. Usage: \`/countdown name 60\``);
+                sendMessage(
+                  channelId,
+                  `❌ **/countdown** requires a name and duration. Usage: \`/countdown name 60\``,
+                );
                 setSelectedCommand(null);
                 textareaRef.current?.focus();
                 return;
@@ -666,7 +722,10 @@ export function MessageComposer({
             }
 
             default:
-              sendMessage(channelId, `❌ Unknown command: **/${selectedCommand.name}**`);
+              sendMessage(
+                channelId,
+                `❌ Unknown command: **/${selectedCommand.name}**`,
+              );
               setSelectedCommand(null);
               textareaRef.current?.focus();
               return;
@@ -677,8 +736,9 @@ export function MessageComposer({
           textareaRef.current?.focus();
           return;
         } catch (error) {
-          const errorMessage = error instanceof Error ? error.message : 'Command failed';
-          console.error('Built-in command error:', errorMessage);
+          const errorMessage =
+            error instanceof Error ? error.message : "Command failed";
+          console.error("Built-in command error:", errorMessage);
           // Post error message to channel
           sendMessage(channelId, `❌ Command error: ${errorMessage}`);
           setSelectedCommand(null);
@@ -699,9 +759,9 @@ export function MessageComposer({
       textareaRef.current?.focus();
 
       // Check for special actions in result (F029)
-      if (result?.result && typeof result.result === 'object') {
+      if (result?.result && typeof result.result === "object") {
         const resultData = result.result as { action?: string };
-        if (resultData.action === 'openBombermanGame') {
+        if (resultData.action === "openBombermanGame") {
           createGame(channelId);
           return;
         }
@@ -712,7 +772,17 @@ export function MessageComposer({
         console.log(`Command /${selectedCommand.name} executed:`, result);
       }
     },
-    [selectedCommand, serverId, channelId, executeCommand, createGame, getCurrentUser, isBuiltinCommand, sendMessage, triggerEffect]
+    [
+      selectedCommand,
+      serverId,
+      channelId,
+      executeCommand,
+      createGame,
+      getCurrentUser,
+      isBuiltinCommand,
+      sendMessage,
+      triggerEffect,
+    ],
   );
 
   const cancelCommandInput = useCallback(() => {
@@ -730,33 +800,36 @@ export function MessageComposer({
   }, []);
 
   // Handle paste for images
-  const handlePaste = useCallback((e: React.ClipboardEvent) => {
-    const items = e.clipboardData.items;
-    const imageFiles: File[] = [];
+  const handlePaste = useCallback(
+    (e: React.ClipboardEvent) => {
+      const items = e.clipboardData.items;
+      const imageFiles: File[] = [];
 
-    for (const item of items) {
-      if (item.type.startsWith('image/')) {
-        const file = item.getAsFile();
-        if (file) {
-          imageFiles.push(file);
+      for (const item of items) {
+        if (item.type.startsWith("image/")) {
+          const file = item.getAsFile();
+          if (file) {
+            imageFiles.push(file);
+          }
         }
       }
-    }
 
-    if (imageFiles.length > 0) {
-      const { valid } = validateFiles(imageFiles);
-      if (valid.length > 0) {
-        handleFilesSelected(valid);
+      if (imageFiles.length > 0) {
+        const { valid } = validateFiles(imageFiles);
+        if (valid.length > 0) {
+          handleFilesSelected(valid);
+        }
       }
-    }
-  }, [handleFilesSelected]);
+    },
+    [handleFilesSelected],
+  );
 
   // Drag and drop handlers
   const handleDragEnter = useCallback((e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
     dragCountRef.current++;
-    if (e.dataTransfer.types.includes('Files')) {
+    if (e.dataTransfer.types.includes("Files")) {
       setIsDragging(true);
     }
   }, []);
@@ -775,26 +848,30 @@ export function MessageComposer({
     e.stopPropagation();
   }, []);
 
-  const handleDrop = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    dragCountRef.current = 0;
-    setIsDragging(false);
+  const handleDrop = useCallback(
+    (e: React.DragEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      dragCountRef.current = 0;
+      setIsDragging(false);
 
-    const files = Array.from(e.dataTransfer.files);
-    const { valid } = validateFiles(files);
-    if (valid.length > 0) {
-      handleFilesSelected(valid);
-    }
-  }, [handleFilesSelected]);
+      const files = Array.from(e.dataTransfer.files);
+      const { valid } = validateFiles(files);
+      if (valid.length > 0) {
+        handleFilesSelected(valid);
+      }
+    },
+    [handleFilesSelected],
+  );
 
   const remainingChars = MAX_CONTENT_LENGTH - content.length;
   const showCharCount = remainingChars < 200;
-  const canSend = (content.trim() || stagedFiles.length > 0) && !disabled && !isSending;
+  const canSend =
+    (content.trim() || stagedFiles.length > 0) && !disabled && !isSending;
 
   return (
     <div
-      className={`${styles.composer} ${isDragging ? styles.dragging : ''}`}
+      className={`${styles.composer} ${isDragging ? styles.dragging : ""}`}
       onDragEnter={handleDragEnter}
       onDragLeave={handleDragLeave}
       onDragOver={handleDragOver}
@@ -870,7 +947,10 @@ export function MessageComposer({
             </button>
             {showEmojiPicker && (
               <div className={styles.emojiPickerPopover}>
-                <EmojiPicker onSelect={handleEmojiSelect} onClose={closeEmojiPicker} />
+                <EmojiPicker
+                  onSelect={handleEmojiSelect}
+                  onClose={closeEmojiPicker}
+                />
               </div>
             )}
           </div>
@@ -887,7 +967,7 @@ export function MessageComposer({
       </div>
       {showCharCount && (
         <div
-          className={`${styles.charCount} ${remainingChars < 50 ? styles.charCountWarning : ''}`}
+          className={`${styles.charCount} ${remainingChars < 50 ? styles.charCountWarning : ""}`}
         >
           {remainingChars}
         </div>
@@ -930,7 +1010,7 @@ function LoadingIcon() {
       fill="none"
       stroke="currentColor"
       strokeWidth="2"
-      style={{ animation: 'spin 1s linear infinite' }}
+      style={{ animation: "spin 1s linear infinite" }}
     >
       <circle cx="12" cy="12" r="10" strokeOpacity="0.25" />
       <path d="M12 2a10 10 0 0 1 10 10" strokeLinecap="round" />

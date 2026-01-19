@@ -1,7 +1,7 @@
 // Bomberman game state management (F029)
 
-import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { create } from "zustand";
+import { persist } from "zustand/middleware";
 import type {
   GameLobby,
   GameState,
@@ -14,9 +14,10 @@ import type {
   Explosion,
   PowerUp,
   GameCellType,
-} from '@commune/types';
-import { useWebSocketStore } from './websocket';
-import { useAuthStore } from './auth';
+  PluginLobbyInfo,
+} from "@commune/types";
+import { useWebSocketStore } from "./websocket";
+import { useAuthStore } from "./auth";
 
 // =============================================================================
 // Types
@@ -28,7 +29,7 @@ interface BombermanSettings {
   showMinimap: boolean;
 }
 
-type GamePhase = 'none' | 'lobby' | 'countdown' | 'playing' | 'ended';
+type GamePhase = "none" | "lobby" | "countdown" | "playing" | "ended";
 
 interface BombermanState extends BombermanSettings {
   // Current game phase
@@ -53,6 +54,12 @@ interface BombermanState extends BombermanSettings {
   // Modal state
   modalOpen: boolean;
 
+  // Join dialog state (for listing/joining lobbies)
+  joinDialogOpen: boolean;
+  joinDialogChannelId: string | null;
+  availableLobbies: PluginLobbyInfo[];
+  loadingLobbies: boolean;
+
   // Error state
   error: string | null;
 
@@ -64,11 +71,12 @@ interface BombermanState extends BombermanSettings {
   createGame: (
     channelId: string,
     mapId?: string,
-    settings?: Partial<BombermanGameSettings>
+    settings?: Partial<BombermanGameSettings>,
   ) => Promise<void>;
   joinGame: (gameId: string) => Promise<void>;
   leaveGame: () => Promise<void>;
   setReady: (ready: boolean) => Promise<void>;
+  changeMap: (mapId: string) => Promise<void>;
   startGame: () => Promise<void>;
 
   // Actions - Gameplay
@@ -81,24 +89,39 @@ interface BombermanState extends BombermanSettings {
   handlePlayerJoined: (gameId: string, player: LobbyPlayer) => void;
   handlePlayerLeft: (gameId: string, playerId: string) => void;
   handlePlayerReady: (gameId: string, playerId: string, ready: boolean) => void;
+  handleMapChanged: (gameId: string, mapId: string, mapName: string) => void;
   handleGameStarted: (gameId: string, state: GameState) => void;
-  handleStateUpdate: (gameId: string, tick: number, delta: GameStateDelta) => void;
+  handleStateUpdate: (
+    gameId: string,
+    tick: number,
+    delta: GameStateDelta,
+  ) => void;
   handleBombPlaced: (gameId: string, bomb: Bomb) => void;
   handleExplosion: (
     gameId: string,
     explosion: Explosion,
     destroyedBlocks: { x: number; y: number }[],
     killedPlayers: string[],
-    spawnedPowerUps: PowerUp[]
+    spawnedPowerUps: PowerUp[],
   ) => void;
-  handlePlayerDied: (gameId: string, playerId: string, killedBy: string) => void;
-  handlePowerUpCollected: (gameId: string, playerId: string, powerUp: PowerUp) => void;
+  handlePlayerDied: (
+    gameId: string,
+    playerId: string,
+    killedBy: string,
+  ) => void;
+  handlePowerUpCollected: (
+    gameId: string,
+    playerId: string,
+    powerUp: PowerUp,
+  ) => void;
   handleGameEnded: (gameId: string, winnerId: string | null) => void;
   handleGameError: (code: string, message: string) => void;
 
   // Actions - UI
   openModal: () => void;
   closeModal: () => void;
+  openJoinDialog: (channelId: string) => void;
+  closeJoinDialog: () => void;
   fetchMaps: (serverId?: string) => Promise<void>;
   clearError: () => void;
   reset: () => void;
@@ -129,7 +152,7 @@ export const useBombermanStore = create<BombermanState>()(
     (set, get) => ({
       // Initial state
       ...DEFAULT_SETTINGS,
-      phase: 'none',
+      phase: "none",
       lobby: null,
       gameState: null,
       localPlayerId: null,
@@ -137,6 +160,10 @@ export const useBombermanStore = create<BombermanState>()(
       pendingInputs: new Map(),
       availableMaps: [],
       modalOpen: false,
+      joinDialogOpen: false,
+      joinDialogChannelId: null,
+      availableLobbies: [],
+      loadingLobbies: false,
       error: null,
       creating: false,
       joining: false,
@@ -152,7 +179,7 @@ export const useBombermanStore = create<BombermanState>()(
 
         try {
           send({
-            type: 'game:create',
+            type: "game:create",
             channelId,
             mapId,
             settings,
@@ -160,7 +187,8 @@ export const useBombermanStore = create<BombermanState>()(
         } catch (error) {
           set({
             creating: false,
-            error: error instanceof Error ? error.message : 'Failed to create game',
+            error:
+              error instanceof Error ? error.message : "Failed to create game",
           });
         }
       },
@@ -172,13 +200,14 @@ export const useBombermanStore = create<BombermanState>()(
 
         try {
           send({
-            type: 'game:join',
+            type: "game:join",
             gameId,
           });
         } catch (error) {
           set({
             joining: false,
-            error: error instanceof Error ? error.message : 'Failed to join game',
+            error:
+              error instanceof Error ? error.message : "Failed to join game",
           });
         }
       },
@@ -190,12 +219,12 @@ export const useBombermanStore = create<BombermanState>()(
         if (!lobby) return;
 
         send({
-          type: 'game:leave',
+          type: "game:leave",
           gameId: lobby.id,
         });
 
         set({
-          phase: 'none',
+          phase: "none",
           lobby: null,
           gameState: null,
           localPlayerId: null,
@@ -209,9 +238,22 @@ export const useBombermanStore = create<BombermanState>()(
         if (!lobby) return;
 
         send({
-          type: 'game:ready',
+          type: "game:ready",
           gameId: lobby.id,
           ready,
+        });
+      },
+
+      changeMap: async (mapId) => {
+        const { send } = useWebSocketStore.getState();
+        const { lobby } = get();
+
+        if (!lobby) return;
+
+        send({
+          type: "game:change_map",
+          gameId: lobby.id,
+          mapId,
         });
       },
 
@@ -222,7 +264,7 @@ export const useBombermanStore = create<BombermanState>()(
         if (!lobby) return;
 
         send({
-          type: 'game:start',
+          type: "game:start",
           gameId: lobby.id,
         });
       },
@@ -235,12 +277,12 @@ export const useBombermanStore = create<BombermanState>()(
         const { send } = useWebSocketStore.getState();
         const { gameState, inputSequence } = get();
 
-        if (!gameState || gameState.status !== 'playing') return;
+        if (!gameState || gameState.status !== "playing") return;
 
         const newSequence = inputSequence + 1;
 
         send({
-          type: 'game:move',
+          type: "game:move",
           gameId: gameState.id,
           direction,
           sequence: newSequence,
@@ -259,12 +301,12 @@ export const useBombermanStore = create<BombermanState>()(
         const { send } = useWebSocketStore.getState();
         const { gameState, inputSequence } = get();
 
-        if (!gameState || gameState.status !== 'playing') return;
+        if (!gameState || gameState.status !== "playing") return;
 
         const newSequence = inputSequence + 1;
 
         send({
-          type: 'game:stop_move',
+          type: "game:stop_move",
           gameId: gameState.id,
           direction,
           sequence: newSequence,
@@ -277,12 +319,12 @@ export const useBombermanStore = create<BombermanState>()(
         const { send } = useWebSocketStore.getState();
         const { gameState, inputSequence } = get();
 
-        if (!gameState || gameState.status !== 'playing') return;
+        if (!gameState || gameState.status !== "playing") return;
 
         const newSequence = inputSequence + 1;
 
         send({
-          type: 'game:bomb',
+          type: "game:bomb",
           gameId: gameState.id,
           sequence: newSequence,
         });
@@ -297,7 +339,7 @@ export const useBombermanStore = create<BombermanState>()(
       handleGameCreated: (game) => {
         const { user } = useAuthStore.getState();
         set({
-          phase: 'lobby',
+          phase: "lobby",
           lobby: game,
           localPlayerId: user?.id || null,
           creating: false,
@@ -349,8 +391,22 @@ export const useBombermanStore = create<BombermanState>()(
             lobby: {
               ...state.lobby,
               players: state.lobby.players.map((p) =>
-                p.id === playerId ? { ...p, ready } : p
+                p.id === playerId ? { ...p, ready } : p,
               ),
+            },
+          };
+        });
+      },
+
+      handleMapChanged: (gameId, mapId, mapName) => {
+        set((state) => {
+          if (!state.lobby || state.lobby.id !== gameId) return state;
+
+          return {
+            lobby: {
+              ...state.lobby,
+              mapId,
+              mapName,
             },
           };
         });
@@ -358,7 +414,7 @@ export const useBombermanStore = create<BombermanState>()(
 
       handleGameStarted: (gameId, state) => {
         set({
-          phase: 'playing',
+          phase: "playing",
           gameState: state,
           inputSequence: 0,
           pendingInputs: new Map(),
@@ -413,7 +469,13 @@ export const useBombermanStore = create<BombermanState>()(
         });
       },
 
-      handleExplosion: (gameId, explosion, destroyedBlocks, killedPlayers, spawnedPowerUps) => {
+      handleExplosion: (
+        gameId,
+        explosion,
+        destroyedBlocks,
+        killedPlayers,
+        spawnedPowerUps,
+      ) => {
         set((state) => {
           if (!state.gameState || state.gameState.id !== gameId) return state;
 
@@ -428,7 +490,9 @@ export const useBombermanStore = create<BombermanState>()(
 
           // Mark killed players as dead
           const newPlayers = state.gameState.players.map((player) =>
-            killedPlayers.includes(player.id) ? { ...player, alive: false } : player
+            killedPlayers.includes(player.id)
+              ? { ...player, alive: false }
+              : player,
           );
 
           return {
@@ -453,7 +517,7 @@ export const useBombermanStore = create<BombermanState>()(
             gameState: {
               ...state.gameState,
               players: state.gameState.players.map((player) =>
-                player.id === playerId ? { ...player, alive: false } : player
+                player.id === playerId ? { ...player, alive: false } : player,
               ),
             },
           };
@@ -469,7 +533,9 @@ export const useBombermanStore = create<BombermanState>()(
           return {
             gameState: {
               ...state.gameState,
-              powerUps: state.gameState.powerUps.filter((p) => p.id !== powerUp.id),
+              powerUps: state.gameState.powerUps.filter(
+                (p) => p.id !== powerUp.id,
+              ),
             },
           };
         });
@@ -482,10 +548,10 @@ export const useBombermanStore = create<BombermanState>()(
           if (!state.gameState || state.gameState.id !== gameId) return state;
 
           return {
-            phase: 'ended',
+            phase: "ended",
             gameState: {
               ...state.gameState,
-              status: 'ended',
+              status: "ended",
             },
           };
         });
@@ -506,11 +572,26 @@ export const useBombermanStore = create<BombermanState>()(
       openModal: () => set({ modalOpen: true }),
       closeModal: () => set({ modalOpen: false }),
 
+      openJoinDialog: (channelId: string) =>
+        set({
+          joinDialogOpen: true,
+          joinDialogChannelId: channelId,
+          loadingLobbies: true,
+          availableLobbies: [],
+        }),
+
+      closeJoinDialog: () =>
+        set({
+          joinDialogOpen: false,
+          joinDialogChannelId: null,
+          loadingLobbies: false,
+        }),
+
       fetchMaps: async (serverId) => {
         try {
           const url = serverId
             ? `/api/game/maps?serverId=${serverId}`
-            : '/api/game/maps';
+            : "/api/game/maps";
           const response = await fetch(url);
           const data = await response.json();
 
@@ -518,7 +599,7 @@ export const useBombermanStore = create<BombermanState>()(
             set({ availableMaps: data.maps });
           }
         } catch (error) {
-          console.error('Failed to fetch maps:', error);
+          console.error("Failed to fetch maps:", error);
         }
       },
 
@@ -526,7 +607,7 @@ export const useBombermanStore = create<BombermanState>()(
 
       reset: () =>
         set({
-          phase: 'none',
+          phase: "none",
           lobby: null,
           gameState: null,
           localPlayerId: null,
@@ -535,6 +616,10 @@ export const useBombermanStore = create<BombermanState>()(
           error: null,
           creating: false,
           joining: false,
+          joinDialogOpen: false,
+          joinDialogChannelId: null,
+          availableLobbies: [],
+          loadingLobbies: false,
         }),
 
       // =======================================================================
@@ -542,7 +627,8 @@ export const useBombermanStore = create<BombermanState>()(
       // =======================================================================
 
       setSoundEnabled: (enabled) => set({ soundEnabled: enabled }),
-      setSoundVolume: (volume) => set({ soundVolume: Math.max(0, Math.min(100, volume)) }),
+      setSoundVolume: (volume) =>
+        set({ soundVolume: Math.max(0, Math.min(100, volume)) }),
       setShowMinimap: (show) => set({ showMinimap: show }),
 
       // =======================================================================
@@ -572,14 +658,14 @@ export const useBombermanStore = create<BombermanState>()(
       },
     }),
     {
-      name: 'bomberman-settings',
+      name: "bomberman-settings",
       partialize: (state) => ({
         soundEnabled: state.soundEnabled,
         soundVolume: state.soundVolume,
         showMinimap: state.showMinimap,
       }),
-    }
-  )
+    },
+  ),
 );
 
 // =============================================================================
@@ -595,91 +681,99 @@ export function setupBombermanHandlers(): () => void {
     const type = eventData.type as string;
 
     switch (type) {
-      case 'game:created':
+      case "game:created":
         store.handleGameCreated(eventData.game as GameLobby);
         break;
 
-      case 'game:player_joined':
+      case "game:player_joined":
         store.handlePlayerJoined(
           eventData.gameId as string,
-          eventData.player as LobbyPlayer
+          eventData.player as LobbyPlayer,
         );
         break;
 
-      case 'game:player_left':
+      case "game:player_left":
         store.handlePlayerLeft(
           eventData.gameId as string,
-          eventData.playerId as string
+          eventData.playerId as string,
         );
         break;
 
-      case 'game:player_ready':
+      case "game:player_ready":
         store.handlePlayerReady(
           eventData.gameId as string,
           eventData.playerId as string,
-          eventData.ready as boolean
+          eventData.ready as boolean,
         );
         break;
 
-      case 'game:started':
+      case "game:map_changed":
+        store.handleMapChanged(
+          eventData.gameId as string,
+          eventData.mapId as string,
+          eventData.mapName as string,
+        );
+        break;
+
+      case "game:started":
         store.handleGameStarted(
           eventData.gameId as string,
-          eventData.state as GameState
+          eventData.state as GameState,
         );
         break;
 
-      case 'game:state':
+      case "game:state":
         store.handleStateUpdate(
           eventData.gameId as string,
           eventData.tick as number,
-          eventData.delta as GameStateDelta
+          eventData.delta as GameStateDelta,
         );
         break;
 
-      case 'game:bomb_placed':
+      case "game:bomb_placed":
         store.handleBombPlaced(
           eventData.gameId as string,
-          eventData.bomb as Bomb
+          eventData.bomb as Bomb,
         );
         break;
 
-      case 'game:explosion':
+      case "game:explosion":
         store.handleExplosion(
           eventData.gameId as string,
           eventData.explosion as Explosion,
           eventData.destroyedBlocks as { x: number; y: number }[],
           eventData.killedPlayers as string[],
-          eventData.spawnedPowerUps as PowerUp[]
+          eventData.spawnedPowerUps as PowerUp[],
         );
         break;
 
-      case 'game:player_died':
+      case "game:player_died":
         store.handlePlayerDied(
           eventData.gameId as string,
           eventData.playerId as string,
-          eventData.killedBy as string
+          eventData.killedBy as string,
         );
         break;
 
-      case 'game:powerup_collected':
+      case "game:powerup_collected":
         store.handlePowerUpCollected(
           eventData.gameId as string,
           eventData.playerId as string,
-          eventData.powerUp as PowerUp
+          eventData.powerUp as PowerUp,
         );
         break;
 
-      case 'game:ended':
+      case "game:ended":
         store.handleGameEnded(
           eventData.gameId as string,
-          eventData.winnerId as string | null
+          eventData.winnerId as string | null,
         );
         break;
 
-      case 'game:error':
+      case "game:error":
         store.handleGameError(
           eventData.code as string,
-          eventData.message as string
+          eventData.message as string,
         );
         break;
     }
@@ -687,19 +781,20 @@ export function setupBombermanHandlers(): () => void {
 
   // Register handlers for all game events
   const gameEventTypes = [
-    'game:created',
-    'game:joined',
-    'game:player_joined',
-    'game:player_left',
-    'game:player_ready',
-    'game:started',
-    'game:state',
-    'game:bomb_placed',
-    'game:explosion',
-    'game:player_died',
-    'game:powerup_collected',
-    'game:ended',
-    'game:error',
+    "game:created",
+    "game:joined",
+    "game:player_joined",
+    "game:player_left",
+    "game:player_ready",
+    "game:map_changed",
+    "game:started",
+    "game:state",
+    "game:bomb_placed",
+    "game:explosion",
+    "game:player_died",
+    "game:powerup_collected",
+    "game:ended",
+    "game:error",
   ];
 
   for (const eventType of gameEventTypes) {

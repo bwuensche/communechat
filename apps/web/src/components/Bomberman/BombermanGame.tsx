@@ -1,14 +1,18 @@
 // Bomberman game main container (F029)
 // Modal overlay containing lobby, game canvas, and HUD
 
-import { useEffect, useCallback } from 'react';
-import { useBombermanStore, setupBombermanHandlers } from '../../stores/bomberman';
-import { useAuthStore } from '../../stores/auth';
-import { BombermanLobby } from './BombermanLobby';
-import { BombermanCanvas } from './BombermanCanvas';
-import { BombermanHUD } from './BombermanHUD';
-import { BombermanEndScreen } from './BombermanEndScreen';
-import styles from './BombermanGame.module.css';
+import { useEffect, useCallback } from "react";
+import {
+  useBombermanStore,
+  setupBombermanHandlers,
+} from "../../stores/bomberman";
+import { useAuthStore } from "../../stores/auth";
+import { BombermanLobby } from "./BombermanLobby";
+import { BombermanCanvas } from "./BombermanCanvas";
+import { BombermanHUD } from "./BombermanHUD";
+import { BombermanEndScreen } from "./BombermanEndScreen";
+import { GameJoinDialog } from "../GameJoinDialog";
+import styles from "./BombermanGame.module.css";
 
 export function BombermanGame() {
   const { user } = useAuthStore();
@@ -21,6 +25,11 @@ export function BombermanGame() {
     stopMove,
     placeBomb,
     gameState,
+    joinDialogOpen,
+    joinDialogChannelId,
+    closeJoinDialog,
+    joinGame,
+    createGame,
   } = useBombermanStore();
 
   // Set up WebSocket handlers on mount
@@ -38,13 +47,25 @@ export function BombermanGame() {
 
   // Handle keyboard input during gameplay
   useEffect(() => {
-    if (phase !== 'playing') return;
+    if (phase !== "playing") return;
 
     const keyState = new Map<string, boolean>();
 
     const handleKeyDown = (e: KeyboardEvent) => {
       // Prevent default for game keys
-      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd', ' '].includes(e.key)) {
+      if (
+        [
+          "ArrowUp",
+          "ArrowDown",
+          "ArrowLeft",
+          "ArrowRight",
+          "w",
+          "a",
+          "s",
+          "d",
+          " ",
+        ].includes(e.key)
+      ) {
         e.preventDefault();
       }
 
@@ -53,27 +74,27 @@ export function BombermanGame() {
       keyState.set(e.key, true);
 
       switch (e.key) {
-        case 'ArrowUp':
-        case 'w':
-        case 'W':
-          move('up');
+        case "ArrowUp":
+        case "w":
+        case "W":
+          move("up");
           break;
-        case 'ArrowDown':
-        case 's':
-        case 'S':
-          move('down');
+        case "ArrowDown":
+        case "s":
+        case "S":
+          move("down");
           break;
-        case 'ArrowLeft':
-        case 'a':
-        case 'A':
-          move('left');
+        case "ArrowLeft":
+        case "a":
+        case "A":
+          move("left");
           break;
-        case 'ArrowRight':
-        case 'd':
-        case 'D':
-          move('right');
+        case "ArrowRight":
+        case "d":
+        case "D":
+          move("right");
           break;
-        case ' ':
+        case " ":
           placeBomb();
           break;
       }
@@ -83,43 +104,43 @@ export function BombermanGame() {
       keyState.set(e.key, false);
 
       switch (e.key) {
-        case 'ArrowUp':
-        case 'w':
-        case 'W':
-          stopMove('up');
+        case "ArrowUp":
+        case "w":
+        case "W":
+          stopMove("up");
           break;
-        case 'ArrowDown':
-        case 's':
-        case 'S':
-          stopMove('down');
+        case "ArrowDown":
+        case "s":
+        case "S":
+          stopMove("down");
           break;
-        case 'ArrowLeft':
-        case 'a':
-        case 'A':
-          stopMove('left');
+        case "ArrowLeft":
+        case "a":
+        case "A":
+          stopMove("left");
           break;
-        case 'ArrowRight':
-        case 'd':
-        case 'D':
-          stopMove('right');
+        case "ArrowRight":
+        case "d":
+        case "D":
+          stopMove("right");
           break;
       }
     };
 
-    window.addEventListener('keydown', handleKeyDown);
-    window.addEventListener('keyup', handleKeyUp);
+    window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("keyup", handleKeyUp);
 
     return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      window.removeEventListener('keyup', handleKeyUp);
+      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("keyup", handleKeyUp);
     };
   }, [phase, move, stopMove, placeBomb]);
 
   // Handle modal close
   const handleClose = useCallback(() => {
-    if (phase === 'playing') {
+    if (phase === "playing") {
       // Confirm before leaving mid-game
-      if (!window.confirm('Leave the game? You will forfeit the match.')) {
+      if (!window.confirm("Leave the game? You will forfeit the match.")) {
         return;
       }
     }
@@ -134,20 +155,52 @@ export function BombermanGame() {
         handleClose();
       }
     },
-    [handleClose]
+    [handleClose],
   );
 
   // Handle escape key
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && modalOpen) {
+      if (e.key === "Escape" && modalOpen) {
         handleClose();
       }
     };
 
-    window.addEventListener('keydown', handleEscape);
-    return () => window.removeEventListener('keydown', handleEscape);
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
   }, [modalOpen, handleClose]);
+
+  // Handle joining a game from the dialog
+  const handleJoinGame = useCallback(
+    (gameId: string) => {
+      joinGame(gameId);
+    },
+    [joinGame],
+  );
+
+  // Handle creating a game from the dialog
+  const handleCreateGame = useCallback(() => {
+    if (joinDialogChannelId) {
+      createGame(joinDialogChannelId);
+    }
+  }, [createGame, joinDialogChannelId]);
+
+  // Render join dialog if open
+  if (joinDialogOpen && joinDialogChannelId) {
+    return (
+      <GameJoinDialog
+        open={joinDialogOpen}
+        onClose={closeJoinDialog}
+        pluginType="bomberman"
+        channelId={joinDialogChannelId}
+        onJoinGame={handleJoinGame}
+        onCreateGame={handleCreateGame}
+        title="Bomberman"
+        icon="💣"
+        maxPlayersLabel="Up to 8 players"
+      />
+    );
+  }
 
   if (!modalOpen) {
     return null;
@@ -175,18 +228,18 @@ export function BombermanGame() {
 
         {/* Content based on phase */}
         <div className={styles.content}>
-          {phase === 'lobby' && <BombermanLobby />}
+          {phase === "lobby" && <BombermanLobby />}
 
-          {(phase === 'countdown' || phase === 'playing') && gameState && (
+          {(phase === "countdown" || phase === "playing") && gameState && (
             <div className={styles.gameArea}>
               <BombermanCanvas />
               <BombermanHUD />
             </div>
           )}
 
-          {phase === 'ended' && <BombermanEndScreen />}
+          {phase === "ended" && <BombermanEndScreen />}
 
-          {phase === 'none' && (
+          {phase === "none" && (
             <div className={styles.placeholder}>
               <p>No active game</p>
             </div>

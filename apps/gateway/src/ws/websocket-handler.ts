@@ -102,19 +102,23 @@ import {
   handleGameJoin,
   handleGameLeave,
   handleGameReady,
+  handleGameChangeMap,
   handleGameStart,
   handleGameMove,
   handleGameStopMove,
   handleGameBomb,
   handleGameDisconnect,
+  handlePluginListLobbies,
   type GameCreatePayload,
   type GameJoinPayload,
   type GameLeavePayload,
   type GameReadyPayload,
+  type GameChangeMapPayload,
   type GameStartPayload,
   type GameMovePayload,
   type GameStopMovePayload,
   type GameBombPayload,
+  type PluginListLobbiesPayload,
 } from "./game-handlers";
 import {
   handleSettlersCreate,
@@ -532,6 +536,14 @@ export const websocketHandler = {
           ws.send(JSON.stringify(response));
           break;
 
+        case "game:change_map":
+          response = await handleGameChangeMap(
+            userId,
+            data as GameChangeMapPayload,
+          );
+          ws.send(JSON.stringify(response));
+          break;
+
         case "game:start":
           response = await handleGameStart(userId, data as GameStartPayload);
           ws.send(JSON.stringify(response));
@@ -552,6 +564,15 @@ export const websocketHandler = {
 
         case "game:bomb":
           response = await handleGameBomb(userId, data as GameBombPayload);
+          ws.send(JSON.stringify(response));
+          break;
+
+        // Plugin lobby events (generic lobby system)
+        case "plugin:list_lobbies":
+          response = await handlePluginListLobbies(
+            userId,
+            data as PluginListLobbiesPayload,
+          );
           ws.send(JSON.stringify(response));
           break;
 
