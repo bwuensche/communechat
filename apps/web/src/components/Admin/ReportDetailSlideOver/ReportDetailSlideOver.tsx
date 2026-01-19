@@ -72,6 +72,7 @@ export function ReportDetailSlideOver({
         adminNotes: adminNotes || undefined,
         resolution: resolution || undefined,
       });
+      onClose();
     } catch {
       // Error handled by store
     }
