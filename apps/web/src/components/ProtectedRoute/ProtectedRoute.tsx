@@ -1,7 +1,7 @@
-import { ReactNode, useEffect } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
-import { useAuthStore } from '../../stores/auth';
-import styles from './ProtectedRoute.module.css';
+import { ReactNode, useEffect } from "react";
+import { Navigate, useLocation } from "react-router-dom";
+import { useAuthStore } from "../../stores/auth";
+import styles from "./ProtectedRoute.module.css";
 
 interface ProtectedRouteProps {
   children: ReactNode;
@@ -9,18 +9,22 @@ interface ProtectedRouteProps {
   requireGlobalAdmin?: boolean;
 }
 
-export function ProtectedRoute({ children, requireGlobalAdmin = false }: ProtectedRouteProps) {
-  const { isAuthenticated, loading, user, saveIntendedRoute } = useAuthStore();
+export function ProtectedRoute({
+  children,
+  requireGlobalAdmin = false,
+}: ProtectedRouteProps) {
+  const { isAuthenticated, initializing, user, saveIntendedRoute } =
+    useAuthStore();
   const location = useLocation();
 
   useEffect(() => {
-    if (!loading && !isAuthenticated) {
+    if (!initializing && !isAuthenticated) {
       // Save current route to redirect back after login
       saveIntendedRoute(location.pathname + location.search);
     }
-  }, [isAuthenticated, loading, location, saveIntendedRoute]);
+  }, [isAuthenticated, initializing, location, saveIntendedRoute]);
 
-  if (loading) {
+  if (initializing) {
     return (
       <div className={styles.loadingContainer}>
         <div className={styles.spinner} />

@@ -1,7 +1,7 @@
 // Main application component
 
 import { useState, useEffect } from "react";
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, useNavigate } from "react-router-dom";
 import type { Channel } from "@commune/types";
 import { ServerList } from "./components/ServerList";
 import { CreateServerModal } from "./components/CreateServerModal";
@@ -429,27 +429,57 @@ function ServerView() {
 }
 
 function JoinServerPage() {
-  const { joinViaInvite, loading, error } = useServerStore();
-  const [joined, setJoined] = useState(false);
+  const {
+    joinViaInvite,
+    loading,
+    error,
+    inviteDetails,
+    inviteLoading,
+    inviteError,
+    getInviteDetails,
+    clearInviteDetails,
+    selectServer,
+  } = useServerStore();
+  const navigate = useNavigate();
+
+  // Extract code from URL
+  const code = window.location.pathname.split("/invite/")[1];
+
+  // Fetch invite details on mount
+  useEffect(() => {
+    if (code) {
+      getInviteDetails(code);
+    }
+    return () => clearInviteDetails();
+  }, [code, getInviteDetails, clearInviteDetails]);
 
   const handleJoin = async () => {
-    // Extract code from URL
-    const code = window.location.pathname.split("/invite/")[1];
     if (code) {
       try {
-        await joinViaInvite(code);
-        setJoined(true);
-      } catch (err) {
+        const server = await joinViaInvite(code);
+        await selectServer(server.id); // This auto-selects first channel
+        navigate("/");
+      } catch (_err) {
         // Error handled by store
       }
     }
   };
 
-  if (joined) {
+  // Loading state
+  if (inviteLoading) {
     return (
       <div className={styles.joinPage}>
-        <h1>Welcome!</h1>
-        <p>You've successfully joined the server.</p>
+        <div className={styles.inviteLoading}>Loading invite details...</div>
+      </div>
+    );
+  }
+
+  // Error state
+  if (inviteError) {
+    return (
+      <div className={styles.joinPage}>
+        <h1>Invalid Invite</h1>
+        <p className={styles.error}>{inviteError}</p>
         <a href="/" className={styles.homeLink}>
           Go to your servers
         </a>
@@ -457,10 +487,29 @@ function JoinServerPage() {
     );
   }
 
+  // Show server preview with join button
   return (
     <div className={styles.joinPage}>
-      <h1>Join Server</h1>
-      <p>You've been invited to join a server.</p>
+      {inviteDetails?.server.iconUrl ? (
+        <img
+          src={inviteDetails.server.iconUrl}
+          alt={inviteDetails.server.name}
+          className={styles.serverIcon}
+        />
+      ) : (
+        <div className={styles.serverIconPlaceholder}>
+          {inviteDetails?.server.name.charAt(0).toUpperCase() || "?"}
+        </div>
+      )}
+      <h1>{inviteDetails?.server.name || "Join Server"}</h1>
+      {inviteDetails?.server.description && (
+        <p className={styles.serverPreviewDescription}>
+          {inviteDetails.server.description}
+        </p>
+      )}
+      <p className={styles.memberCount}>
+        {inviteDetails?.server.memberCount ?? 0} members
+      </p>
       {error && <p className={styles.error}>{error}</p>}
       <button
         onClick={handleJoin}

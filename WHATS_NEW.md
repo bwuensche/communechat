@@ -12,6 +12,37 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-19: Invitation System Improvements
+
+**What changed**: Fixed multiple issues with the server invitation system.
+
+**Bug fixes**:
+
+1. **Invite URL generation** - Now uses `BASE_URL` env var instead of hardcoded `APP_URL` or localhost. Consistent with email service.
+
+2. **Server preview on invite page** - `/invite/:code` now shows server name, icon, description, and member count before joining.
+
+3. **Auth flow fix** - Logged-in users no longer incorrectly redirected to login page when accessing invite links. Fixed `ProtectedRoute` to use `initializing` state instead of `loading`.
+
+4. **Auto-select first channel** - When switching servers (including after joining via invite), the first text channel is now automatically selected.
+
+**Files changed**:
+
+- `.env.example` - Added `BASE_URL` documentation
+- `apps/gateway/src/services/server-service.ts` - Added `getInviteDetails()`, updated URL generation
+- `apps/gateway/src/routes/invite-routes.ts` - Added `GET /invites/:code` endpoint (no auth required)
+- `apps/web/src/stores/servers.ts` - Added invite preview state, auto-channel selection
+- `apps/web/src/App.tsx` - Rewrote JoinServerPage with server preview
+- `apps/web/src/components/ProtectedRoute/ProtectedRoute.tsx` - Fixed auth state check
+
+**Tests added**:
+
+- `apps/gateway/src/services/server-service.test.ts` - 8 tests for `getInviteDetails`
+- `apps/gateway/src/routes/invite-routes.test.ts` - 9 tests for invite routes
+- `apps/web/src/stores/servers.test.ts` - 12 tests for invite store functionality
+
+---
+
 ### 2026-01-19: Settlers of Mars - Game Join Dialog
 
 **What changed**: Applied the generic plugin lobby system to Settlers of Mars.

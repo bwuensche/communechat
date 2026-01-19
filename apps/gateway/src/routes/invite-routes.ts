@@ -1,26 +1,49 @@
 // Invite API routes
 
-import { Hono } from 'hono';
-import { joinServerViaInvite } from '../services/server-service';
-import { authMiddleware } from '../middleware/auth-middleware';
+import { Hono } from "hono";
+import {
+  joinServerViaInvite,
+  getInviteDetails,
+} from "../services/server-service";
+import { authMiddleware } from "../middleware/auth-middleware";
 
 const inviteRoutes = new Hono();
 
+// GET /api/v1/invites/:code - Get invite details (no auth required)
+inviteRoutes.get("/:code", async (c) => {
+  const code = c.req.param("code");
+
+  const result = await getInviteDetails(code);
+
+  if (!result.ok) {
+    const { code: errorCode, message } = result.error;
+    const status =
+      errorCode === "INVITE_NOT_FOUND"
+        ? 404
+        : errorCode === "INVITE_EXPIRED" || errorCode === "INVITE_EXHAUSTED"
+          ? 400
+          : 500;
+    return c.json({ code: errorCode, message }, status);
+  }
+
+  return c.json(result.value);
+});
+
 // POST /api/v1/invites/:code/join - Join server via invite
-inviteRoutes.post('/:code/join', authMiddleware, async (c) => {
-  const userId = c.get('userId');
-  const code = c.req.param('code');
+inviteRoutes.post("/:code/join", authMiddleware, async (c) => {
+  const userId = c.get("userId");
+  const code = c.req.param("code");
 
   const result = await joinServerViaInvite(code, userId);
 
   if (!result.ok) {
     const { code: errorCode, message } = result.error;
     const status =
-      errorCode === 'INVITE_NOT_FOUND'
+      errorCode === "INVITE_NOT_FOUND"
         ? 404
-        : errorCode === 'ALREADY_MEMBER'
-        ? 409
-        : 400;
+        : errorCode === "ALREADY_MEMBER"
+          ? 409
+          : 400;
     return c.json({ code: errorCode, message }, status);
   }
 

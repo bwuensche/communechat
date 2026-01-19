@@ -4,6 +4,7 @@ import { create } from "zustand";
 import type { Server, Member, Channel } from "@commune/types";
 import type { SerializedRole } from "./roles";
 import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
+import { useChannelStore } from "./channels";
 
 const API_BASE = "/api/v1";
 
@@ -15,6 +16,21 @@ interface ServerDetails {
   roles: SerializedRole[];
 }
 
+// Invite details for server preview
+interface InviteDetails {
+  server: {
+    id: string;
+    name: string;
+    iconUrl: string | null;
+    description: string | null;
+    memberCount: number;
+  };
+  invite: {
+    code: string;
+    expiresAt: string | null;
+  };
+}
+
 interface ServerState {
   // State
   servers: Server[];
@@ -22,6 +38,11 @@ interface ServerState {
   currentServerDetails: ServerDetails | null;
   loading: boolean;
   error: string | null;
+
+  // Invite preview state
+  inviteDetails: InviteDetails | null;
+  inviteLoading: boolean;
+  inviteError: string | null;
 
   // Actions
   fetchServers: () => Promise<void>;
@@ -43,6 +64,8 @@ interface ServerState {
     expiresIn?: number,
   ) => Promise<{ code: string; url: string; expiresAt: string | null }>;
   joinViaInvite: (code: string) => Promise<Server>;
+  getInviteDetails: (code: string) => Promise<void>;
+  clearInviteDetails: () => void;
   clearError: () => void;
   reset: () => void;
 }
@@ -53,6 +76,11 @@ export const useServerStore = create<ServerState>((set) => ({
   currentServerDetails: null,
   loading: false,
   error: null,
+
+  // Invite preview state
+  inviteDetails: null,
+  inviteLoading: false,
+  inviteError: null,
 
   fetchServers: async () => {
     set({ loading: true, error: null });
@@ -120,6 +148,12 @@ export const useServerStore = create<ServerState>((set) => ({
       }
 
       const data = await response.json();
+
+      // Find first text channel to auto-select
+      const firstTextChannel = (data.channels as Channel[]).find(
+        (ch) => ch.type === "text",
+      );
+
       set({
         currentServer: data.server,
         currentServerDetails: {
@@ -129,6 +163,12 @@ export const useServerStore = create<ServerState>((set) => ({
         },
         loading: false,
       });
+
+      // Auto-select first text channel via channels store
+      if (firstTextChannel) {
+        const { selectChannel } = useChannelStore.getState();
+        selectChannel(firstTextChannel.id);
+      }
     } catch (error) {
       set({ error: (error as Error).message, loading: false });
     }
@@ -294,6 +334,28 @@ export const useServerStore = create<ServerState>((set) => ({
     }
   },
 
+  getInviteDetails: async (code) => {
+    set({ inviteLoading: true, inviteError: null });
+    try {
+      const response = await fetch(`${API_BASE}/invites/${code}`, {
+        credentials: "include",
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || "Invalid invite");
+      }
+
+      const data = await response.json();
+      set({ inviteDetails: data, inviteLoading: false });
+    } catch (error) {
+      set({ inviteError: (error as Error).message, inviteLoading: false });
+    }
+  },
+
+  clearInviteDetails: () =>
+    set({ inviteDetails: null, inviteError: null, inviteLoading: false }),
+
   clearError: () => set({ error: null }),
 
   reset: () =>
@@ -303,5 +365,8 @@ export const useServerStore = create<ServerState>((set) => ({
       currentServerDetails: null,
       loading: false,
       error: null,
+      inviteDetails: null,
+      inviteLoading: false,
+      inviteError: null,
     }),
 }));

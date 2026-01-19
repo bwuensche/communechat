@@ -9,31 +9,31 @@ import {
   invites,
   categories,
   channels,
-} from '@commune/db';
+} from "@commune/db";
 import type {
   ServerRecord,
   MemberRecord,
   RoleRecord,
   InviteRecord,
   ChannelRecord,
-} from '@commune/db';
-import { eq, and, isNull, sql } from 'drizzle-orm';
-import type { Server, Member, Role, Invite, Channel } from '@commune/types';
-import { Permissions, DEFAULT_PERMISSIONS } from '@commune/types';
-import { generateUniqueInviteCode } from '../lib/invite-codes';
+} from "@commune/db";
+import { eq, and, isNull, sql } from "drizzle-orm";
+import type { Server, Member, Role, Invite, Channel } from "@commune/types";
+import { Permissions, DEFAULT_PERMISSIONS } from "@commune/types";
+import { generateUniqueInviteCode } from "../lib/invite-codes";
 
 // Error types
 export type ServerErrorCode =
-  | 'SERVER_NOT_FOUND'
-  | 'NOT_MEMBER'
-  | 'NOT_OWNER'
-  | 'PERMISSION_DENIED'
-  | 'INVALID_NAME'
-  | 'INVITE_NOT_FOUND'
-  | 'INVITE_EXPIRED'
-  | 'INVITE_EXHAUSTED'
-  | 'ALREADY_MEMBER'
-  | 'CANNOT_LEAVE_AS_OWNER';
+  | "SERVER_NOT_FOUND"
+  | "NOT_MEMBER"
+  | "NOT_OWNER"
+  | "PERMISSION_DENIED"
+  | "INVALID_NAME"
+  | "INVITE_NOT_FOUND"
+  | "INVITE_EXPIRED"
+  | "INVITE_EXHAUSTED"
+  | "ALREADY_MEMBER"
+  | "CANNOT_LEAVE_AS_OWNER";
 
 export interface ServerError {
   code: ServerErrorCode;
@@ -77,7 +77,7 @@ function channelToPublic(record: ChannelRecord): Channel {
     serverId: record.serverId,
     categoryId: record.categoryId,
     name: record.name,
-    type: record.type as 'text' | 'voice',
+    type: record.type as "text" | "voice",
     topic: record.topic,
     position: record.position,
     createdAt: record.createdAt,
@@ -95,7 +95,7 @@ export async function createServer(
   userId: string,
   name: string,
   description: string | null,
-  iconUrl: string | null
+  iconUrl: string | null,
 ): Promise<
   ServerResult<{ server: Server; defaultChannel: Channel; defaultRole: Role }>
 > {
@@ -103,7 +103,7 @@ export async function createServer(
   if (!name || name.trim().length === 0) {
     return {
       ok: false,
-      error: { code: 'INVALID_NAME', message: 'Server name is required' },
+      error: { code: "INVALID_NAME", message: "Server name is required" },
     };
   }
 
@@ -121,7 +121,7 @@ export async function createServer(
         })
         .returning();
 
-      if (!newServer) throw new Error('Failed to create server');
+      if (!newServer) throw new Error("Failed to create server");
 
       // 2. Add creator as member
       await tx.insert(members).values({
@@ -134,7 +134,7 @@ export async function createServer(
         .insert(roles)
         .values({
           serverId: newServer.id,
-          name: '@everyone',
+          name: "@everyone",
           color: null,
           permissions: DEFAULT_PERMISSIONS,
           position: 0,
@@ -147,15 +147,15 @@ export async function createServer(
         .insert(roles)
         .values({
           serverId: newServer.id,
-          name: 'Owner',
-          color: '#1cadb3',
+          name: "Owner",
+          color: "#1cadb3",
           permissions: Permissions.ADMINISTRATOR,
           position: 1,
           isDefault: false,
         })
         .returning();
 
-      if (!ownerRole) throw new Error('Failed to create owner role');
+      if (!ownerRole) throw new Error("Failed to create owner role");
 
       // 5. Assign owner role to creator
       await tx.insert(memberRoles).values({
@@ -169,12 +169,13 @@ export async function createServer(
         .insert(categories)
         .values({
           serverId: newServer.id,
-          name: 'General',
+          name: "General",
           position: 0,
         })
         .returning();
 
-      if (!generalCategory) throw new Error('Failed to create general category');
+      if (!generalCategory)
+        throw new Error("Failed to create general category");
 
       // 7. Create "general" text channel
       const [generalChannel] = await tx
@@ -182,14 +183,14 @@ export async function createServer(
         .values({
           serverId: newServer.id,
           categoryId: generalCategory.id,
-          name: 'general',
-          type: 'text',
-          topic: 'Welcome to the server!',
+          name: "general",
+          type: "text",
+          topic: "Welcome to the server!",
           position: 0,
         })
         .returning();
 
-      if (!generalChannel) throw new Error('Failed to create general channel');
+      if (!generalChannel) throw new Error("Failed to create general channel");
 
       return {
         server: serverToPublic(newServer),
@@ -200,12 +201,12 @@ export async function createServer(
 
     return { ok: true, value: result };
   } catch (error) {
-    console.error('Failed to create server:', error);
+    console.error("Failed to create server:", error);
     return {
       ok: false,
       error: {
-        code: 'SERVER_NOT_FOUND',
-        message: 'Failed to create server',
+        code: "SERVER_NOT_FOUND",
+        message: "Failed to create server",
       },
     };
   }
@@ -215,7 +216,7 @@ export async function createServer(
  * Get all servers for a user
  */
 export async function getUserServers(
-  userId: string
+  userId: string,
 ): Promise<ServerResult<Server[]>> {
   try {
     const userServers = await db
@@ -231,12 +232,12 @@ export async function getUserServers(
       value: userServers.map((row) => serverToPublic(row.server)),
     };
   } catch (error) {
-    console.error('Failed to get user servers:', error);
+    console.error("Failed to get user servers:", error);
     return {
       ok: false,
       error: {
-        code: 'SERVER_NOT_FOUND',
-        message: 'Failed to fetch servers',
+        code: "SERVER_NOT_FOUND",
+        message: "Failed to fetch servers",
       },
     };
   }
@@ -247,7 +248,7 @@ export async function getUserServers(
  */
 export async function checkServerMembership(
   userId: string,
-  serverId: string
+  serverId: string,
 ): Promise<ServerResult<void>> {
   try {
     const membership = await db.query.members.findFirst({
@@ -258,20 +259,20 @@ export async function checkServerMembership(
       return {
         ok: false,
         error: {
-          code: 'NOT_MEMBER',
-          message: 'You are not a member of this server',
+          code: "NOT_MEMBER",
+          message: "You are not a member of this server",
         },
       };
     }
 
     return { ok: true, value: undefined };
   } catch (error) {
-    console.error('Failed to check server membership:', error);
+    console.error("Failed to check server membership:", error);
     return {
       ok: false,
       error: {
-        code: 'SERVER_NOT_FOUND',
-        message: 'Failed to verify membership',
+        code: "SERVER_NOT_FOUND",
+        message: "Failed to verify membership",
       },
     };
   }
@@ -282,7 +283,7 @@ export async function checkServerMembership(
  */
 export async function getServerDetails(
   serverId: string,
-  userId: string
+  userId: string,
 ): Promise<
   ServerResult<{
     server: Server;
@@ -301,8 +302,8 @@ export async function getServerDetails(
       return {
         ok: false,
         error: {
-          code: 'NOT_MEMBER',
-          message: 'You are not a member of this server',
+          code: "NOT_MEMBER",
+          message: "You are not a member of this server",
         },
       };
     }
@@ -315,7 +316,7 @@ export async function getServerDetails(
     if (!server) {
       return {
         ok: false,
-        error: { code: 'SERVER_NOT_FOUND', message: 'Server not found' },
+        error: { code: "SERVER_NOT_FOUND", message: "Server not found" },
       };
     }
 
@@ -336,10 +337,7 @@ export async function getServerDetails(
       .select({ roleId: memberRoles.roleId })
       .from(memberRoles)
       .where(
-        and(
-          eq(memberRoles.userId, userId),
-          eq(memberRoles.serverId, serverId)
-        )
+        and(eq(memberRoles.userId, userId), eq(memberRoles.serverId, serverId)),
       );
 
     const member: Member = {
@@ -360,12 +358,12 @@ export async function getServerDetails(
       },
     };
   } catch (error) {
-    console.error('Failed to get server details:', error);
+    console.error("Failed to get server details:", error);
     return {
       ok: false,
       error: {
-        code: 'SERVER_NOT_FOUND',
-        message: 'Failed to fetch server details',
+        code: "SERVER_NOT_FOUND",
+        message: "Failed to fetch server details",
       },
     };
   }
@@ -381,7 +379,7 @@ export async function updateServer(
     name?: string;
     description?: string | null;
     iconUrl?: string | null;
-  }
+  },
 ): Promise<ServerResult<Server>> {
   try {
     // Check ownership
@@ -392,7 +390,7 @@ export async function updateServer(
     if (!server) {
       return {
         ok: false,
-        error: { code: 'SERVER_NOT_FOUND', message: 'Server not found' },
+        error: { code: "SERVER_NOT_FOUND", message: "Server not found" },
       };
     }
 
@@ -400,8 +398,8 @@ export async function updateServer(
       return {
         ok: false,
         error: {
-          code: 'NOT_OWNER',
-          message: 'Only the owner can update the server',
+          code: "NOT_OWNER",
+          message: "Only the owner can update the server",
         },
       };
     }
@@ -419,18 +417,18 @@ export async function updateServer(
     if (!updated) {
       return {
         ok: false,
-        error: { code: 'SERVER_NOT_FOUND', message: 'Server not found' },
+        error: { code: "SERVER_NOT_FOUND", message: "Server not found" },
       };
     }
 
     return { ok: true, value: serverToPublic(updated) };
   } catch (error) {
-    console.error('Failed to update server:', error);
+    console.error("Failed to update server:", error);
     return {
       ok: false,
       error: {
-        code: 'SERVER_NOT_FOUND',
-        message: 'Failed to update server',
+        code: "SERVER_NOT_FOUND",
+        message: "Failed to update server",
       },
     };
   }
@@ -441,7 +439,7 @@ export async function updateServer(
  */
 export async function deleteServer(
   serverId: string,
-  userId: string
+  userId: string,
 ): Promise<ServerResult<void>> {
   try {
     const server = await db.query.servers.findFirst({
@@ -451,7 +449,7 @@ export async function deleteServer(
     if (!server) {
       return {
         ok: false,
-        error: { code: 'SERVER_NOT_FOUND', message: 'Server not found' },
+        error: { code: "SERVER_NOT_FOUND", message: "Server not found" },
       };
     }
 
@@ -459,8 +457,8 @@ export async function deleteServer(
       return {
         ok: false,
         error: {
-          code: 'NOT_OWNER',
-          message: 'Only the owner can delete the server',
+          code: "NOT_OWNER",
+          message: "Only the owner can delete the server",
         },
       };
     }
@@ -473,12 +471,12 @@ export async function deleteServer(
 
     return { ok: true, value: undefined };
   } catch (error) {
-    console.error('Failed to delete server:', error);
+    console.error("Failed to delete server:", error);
     return {
       ok: false,
       error: {
-        code: 'SERVER_NOT_FOUND',
-        message: 'Failed to delete server',
+        code: "SERVER_NOT_FOUND",
+        message: "Failed to delete server",
       },
     };
   }
@@ -491,7 +489,7 @@ export async function createInvite(
   serverId: string,
   userId: string,
   maxUses: number | null,
-  expiresIn: number | null // seconds
+  expiresIn: number | null, // seconds
 ): Promise<
   ServerResult<{
     code: string;
@@ -510,8 +508,8 @@ export async function createInvite(
       return {
         ok: false,
         error: {
-          code: 'NOT_MEMBER',
-          message: 'You are not a member of this server',
+          code: "NOT_MEMBER",
+          message: "You are not a member of this server",
         },
       };
     }
@@ -534,19 +532,20 @@ export async function createInvite(
       expiresAt,
     });
 
-    const url = `${process.env.APP_URL || 'http://localhost:5173'}/invite/${code}`;
+    const BASE_URL = process.env.BASE_URL || "http://localhost:5173";
+    const url = `${BASE_URL}/invite/${code}`;
 
     return {
       ok: true,
       value: { code, url, expiresAt, maxUses },
     };
   } catch (error) {
-    console.error('Failed to create invite:', error);
+    console.error("Failed to create invite:", error);
     return {
       ok: false,
       error: {
-        code: 'SERVER_NOT_FOUND',
-        message: 'Failed to create invite',
+        code: "SERVER_NOT_FOUND",
+        message: "Failed to create invite",
       },
     };
   }
@@ -557,7 +556,7 @@ export async function createInvite(
  */
 export async function joinServerViaInvite(
   code: string,
-  userId: string
+  userId: string,
 ): Promise<ServerResult<{ server: Server; member: Member }>> {
   try {
     // Find invite
@@ -568,7 +567,7 @@ export async function joinServerViaInvite(
     if (!invite) {
       return {
         ok: false,
-        error: { code: 'INVITE_NOT_FOUND', message: 'Invalid invite code' },
+        error: { code: "INVITE_NOT_FOUND", message: "Invalid invite code" },
       };
     }
 
@@ -576,7 +575,7 @@ export async function joinServerViaInvite(
     if (invite.expiresAt && invite.expiresAt < new Date()) {
       return {
         ok: false,
-        error: { code: 'INVITE_EXPIRED', message: 'This invite has expired' },
+        error: { code: "INVITE_EXPIRED", message: "This invite has expired" },
       };
     }
 
@@ -585,8 +584,8 @@ export async function joinServerViaInvite(
       return {
         ok: false,
         error: {
-          code: 'INVITE_EXHAUSTED',
-          message: 'This invite has been used up',
+          code: "INVITE_EXHAUSTED",
+          message: "This invite has been used up",
         },
       };
     }
@@ -595,14 +594,14 @@ export async function joinServerViaInvite(
     const existingMember = await db.query.members.findFirst({
       where: and(
         eq(members.serverId, invite.serverId),
-        eq(members.userId, userId)
+        eq(members.userId, userId),
       ),
     });
 
     if (existingMember) {
       return {
         ok: false,
-        error: { code: 'ALREADY_MEMBER', message: 'You are already a member' },
+        error: { code: "ALREADY_MEMBER", message: "You are already a member" },
       };
     }
 
@@ -629,7 +628,7 @@ export async function joinServerViaInvite(
     if (!server) {
       return {
         ok: false,
-        error: { code: 'SERVER_NOT_FOUND', message: 'Server not found' },
+        error: { code: "SERVER_NOT_FOUND", message: "Server not found" },
       };
     }
 
@@ -649,12 +648,106 @@ export async function joinServerViaInvite(
       },
     };
   } catch (error) {
-    console.error('Failed to join server:', error);
+    console.error("Failed to join server:", error);
     return {
       ok: false,
       error: {
-        code: 'SERVER_NOT_FOUND',
-        message: 'Failed to join server',
+        code: "SERVER_NOT_FOUND",
+        message: "Failed to join server",
+      },
+    };
+  }
+}
+
+/**
+ * Get invite details for preview (no auth required)
+ */
+export async function getInviteDetails(code: string): Promise<
+  ServerResult<{
+    server: {
+      id: string;
+      name: string;
+      iconUrl: string | null;
+      description: string | null;
+      memberCount: number;
+    };
+    invite: { code: string; expiresAt: Date | null };
+  }>
+> {
+  try {
+    // Find invite with server
+    const invite = await db.query.invites.findFirst({
+      where: eq(invites.code, code),
+    });
+
+    if (!invite) {
+      return {
+        ok: false,
+        error: { code: "INVITE_NOT_FOUND", message: "Invalid invite code" },
+      };
+    }
+
+    // Check expiration
+    if (invite.expiresAt && invite.expiresAt < new Date()) {
+      return {
+        ok: false,
+        error: { code: "INVITE_EXPIRED", message: "This invite has expired" },
+      };
+    }
+
+    // Check max uses
+    if (invite.maxUses && invite.uses >= invite.maxUses) {
+      return {
+        ok: false,
+        error: {
+          code: "INVITE_EXHAUSTED",
+          message: "This invite has been used up",
+        },
+      };
+    }
+
+    // Get server (check not deleted)
+    const server = await db.query.servers.findFirst({
+      where: and(eq(servers.id, invite.serverId), isNull(servers.deletedAt)),
+    });
+
+    if (!server) {
+      return {
+        ok: false,
+        error: { code: "SERVER_NOT_FOUND", message: "Server not found" },
+      };
+    }
+
+    // Get member count
+    const memberCountResult = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(members)
+      .where(eq(members.serverId, server.id));
+    const memberCount = memberCountResult[0]?.count ?? 0;
+
+    return {
+      ok: true,
+      value: {
+        server: {
+          id: server.id,
+          name: server.name,
+          iconUrl: server.iconUrl,
+          description: server.description,
+          memberCount,
+        },
+        invite: {
+          code: invite.code,
+          expiresAt: invite.expiresAt,
+        },
+      },
+    };
+  } catch (error) {
+    console.error("Failed to get invite details:", error);
+    return {
+      ok: false,
+      error: {
+        code: "SERVER_NOT_FOUND",
+        message: "Failed to get invite details",
       },
     };
   }
@@ -665,7 +758,7 @@ export async function joinServerViaInvite(
  */
 export async function leaveServer(
   serverId: string,
-  userId: string
+  userId: string,
 ): Promise<ServerResult<void>> {
   try {
     // Check if owner
@@ -676,7 +769,7 @@ export async function leaveServer(
     if (!server) {
       return {
         ok: false,
-        error: { code: 'SERVER_NOT_FOUND', message: 'Server not found' },
+        error: { code: "SERVER_NOT_FOUND", message: "Server not found" },
       };
     }
 
@@ -684,9 +777,9 @@ export async function leaveServer(
       return {
         ok: false,
         error: {
-          code: 'CANNOT_LEAVE_AS_OWNER',
+          code: "CANNOT_LEAVE_AS_OWNER",
           message:
-            'Owners cannot leave. Transfer ownership or delete the server.',
+            "Owners cannot leave. Transfer ownership or delete the server.",
         },
       };
     }
@@ -698,12 +791,12 @@ export async function leaveServer(
 
     return { ok: true, value: undefined };
   } catch (error) {
-    console.error('Failed to leave server:', error);
+    console.error("Failed to leave server:", error);
     return {
       ok: false,
       error: {
-        code: 'SERVER_NOT_FOUND',
-        message: 'Failed to leave server',
+        code: "SERVER_NOT_FOUND",
+        message: "Failed to leave server",
       },
     };
   }
