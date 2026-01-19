@@ -8,6 +8,17 @@ import { MessageItem } from "../MessageItem/MessageItem";
 import { PinnedMessageBanner } from "../PinnedMessageBanner/PinnedMessageBanner";
 import { UnreadSeparator } from "../UnreadSeparator/UnreadSeparator";
 import styles from "./MessageList.module.css";
+import type { Message } from "../../stores/messages";
+
+/**
+ * Get the oldest server-confirmed message for pagination.
+ * Filters out pending (optimistic) messages that have nonce IDs instead of UUIDs.
+ */
+export function getOldestServerMessage(
+  messages: Message[],
+): Message | undefined {
+  return messages.find((m) => !m.pending);
+}
 
 interface MessageListProps {
   channelId: string;
@@ -141,9 +152,9 @@ export function MessageList({
       (entries) => {
         const entry = entries[0];
         if (entry?.isIntersecting && hasMoreMessages && !isLoading) {
-          const oldestMessage = messages[0];
-          if (oldestMessage) {
-            fetchMessages(channelId, oldestMessage.id);
+          const oldestServerMessage = getOldestServerMessage(messages);
+          if (oldestServerMessage) {
+            fetchMessages(channelId, oldestServerMessage.id);
           }
         }
       },

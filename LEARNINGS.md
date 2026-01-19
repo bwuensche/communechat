@@ -32,6 +32,7 @@ Solutions to problems encountered during development. **Read this before debuggi
 | Docker build fails with "path not found"                  | Check .dockerignore isn't excluding source directories        | L016 |
 | Cargo fails with "lock file version not understood"       | Update Rust version (v4 requires 1.77+)                       | L017 |
 | POST request returns 403 `CSRF_HEADER_MISSING`            | Add CSRF token to fetch headers (see L018)                    | L018 |
+| Pagination fails with nonce ID (e.g., `1768854-abc123`)   | Filter out `pending` messages before using cursor             | L019 |
 
 ---
 
@@ -277,6 +278,46 @@ const response = await apiPost("/threads/summaries", { messageIds });
 3. Follow the spread pattern: `...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {})`
 
 **Files**: [apps/web/src/stores/threads.ts](apps/web/src/stores/threads.ts), [apps/web/src/lib/api.ts](apps/web/src/lib/api.ts)
+
+---
+
+### L019: Message pagination fails with nonce ID instead of UUID
+
+**Date**: 2026-01-19
+**Category**: Frontend/Pagination
+**Severity**: Medium (causes infinite failed requests)
+**Symptoms**: GET `/api/v1/channels/:channelId/messages?before=<id>` fails with UUID validation error. Console shows repeated failed requests with `before=1768854007052-0bi6stl` (a nonce, not UUID). This creates an infinite loop of failed pagination requests.
+**Root Cause**: When sending a message, an optimistic message is created with `id: nonce` (a timestamp-based string). If the user scrolls up before the server confirms the message, the pagination logic uses `messages[0].id` as the cursor, which may be this nonce instead of a valid UUID.
+
+**How it happens**:
+
+1. User enters a new channel (no messages) or initial fetch returns empty
+2. User sends a message → optimistic message with nonce ID becomes `messages[0]`
+3. Infinite scroll triggers (IntersectionObserver on top sentinel)
+4. Code uses `messages[0].id` as `before` parameter
+5. API rejects the nonce since it's not a UUID
+6. Error handler sets `loading: false`
+7. Observer fires again → infinite loop of failed requests
+
+**Solution**: Filter out pending (optimistic) messages when determining the pagination cursor:
+
+```typescript
+// WRONG - may use optimistic message with nonce ID
+const oldestMessage = messages[0];
+if (oldestMessage) {
+  fetchMessages(channelId, oldestMessage.id);
+}
+
+// CORRECT - skip pending messages
+const oldestServerMessage = messages.find((m) => !m.pending);
+if (oldestServerMessage) {
+  fetchMessages(channelId, oldestServerMessage.id);
+}
+```
+
+**Prevention**: When implementing pagination with optimistic updates, always filter out pending items before using IDs as cursors.
+
+**Files**: [apps/web/src/components/MessageList/MessageList.tsx](apps/web/src/components/MessageList/MessageList.tsx)
 
 ---
 
