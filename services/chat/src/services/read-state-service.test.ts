@@ -460,6 +460,103 @@ describe("Chat Service - Read State Service", () => {
     });
   });
 
+  // F036: Mention count tests
+  describe("getUnreadCountsForServer with mentions", () => {
+    it("should return mention counts in unread response", async () => {
+      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
+      (db.query.channels.findMany as any).mockResolvedValue([
+        { id: "channel1", serverId: "server1", type: "text" },
+      ]);
+      (db.query.channelReadState.findMany as any).mockResolvedValue([
+        {
+          channelId: "channel1",
+          userId: "user1",
+          lastReadAt: new Date("2026-01-19T10:00:00Z"),
+          lastReadMessageId: "msg1",
+        },
+      ]);
+      // Mock message count query
+      (db.select as any).mockReturnValue({
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockResolvedValue([{ count: 5 }]),
+        }),
+      });
+
+      const result = await readStateService.getUnreadCountsForServer(
+        "server1",
+        "user1",
+      );
+
+      expect(result.ok).toBe(true);
+      if (result.ok && result.value.length > 0) {
+        // Verify the response includes mention fields
+        expect(result.value[0]).toHaveProperty("mentionCount");
+        expect(result.value[0]).toHaveProperty("hasMention");
+      }
+    });
+
+    it("should return hasMention true when mentionCount > 0", async () => {
+      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
+      (db.query.channels.findMany as any).mockResolvedValue([
+        { id: "channel1", serverId: "server1", type: "text" },
+      ]);
+      (db.query.channelReadState.findMany as any).mockResolvedValue([]);
+      // Mock for unread count and mention count queries
+      let callCount = 0;
+      (db.select as any).mockImplementation(() => ({
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockImplementation(() => {
+            callCount++;
+            // First call: message count, second call: mention count
+            return Promise.resolve([{ count: callCount === 1 ? 10 : 3 }]);
+          }),
+        }),
+      }));
+
+      const result = await readStateService.getUnreadCountsForServer(
+        "server1",
+        "user1",
+      );
+
+      expect(result.ok).toBe(true);
+      if (result.ok && result.value.length > 0) {
+        expect(result.value[0].hasMention).toBe(true);
+        expect(result.value[0].mentionCount).toBe(3);
+      }
+    });
+
+    it("should return hasMention false when no mentions", async () => {
+      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
+      (db.query.channels.findMany as any).mockResolvedValue([
+        { id: "channel1", serverId: "server1", type: "text" },
+      ]);
+      (db.query.channelReadState.findMany as any).mockResolvedValue([]);
+      // Mock for unread count (5) and mention count (0)
+      let callCount = 0;
+      (db.select as any).mockImplementation(() => ({
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockImplementation(() => {
+            callCount++;
+            return Promise.resolve([{ count: callCount === 1 ? 5 : 0 }]);
+          }),
+        }),
+      }));
+
+      const result = await readStateService.getUnreadCountsForServer(
+        "server1",
+        "user1",
+      );
+
+      expect(result.ok).toBe(true);
+      if (result.ok && result.value.length > 0) {
+        expect(result.value[0].hasMention).toBe(false);
+        expect(result.value[0].mentionCount).toBe(0);
+        expect(result.value[0].hasUnread).toBe(true);
+        expect(result.value[0].unreadCount).toBe(5);
+      }
+    });
+  });
+
   describe("edge cases", () => {
     it("should handle database errors gracefully in getChannelReadState", async () => {
       (db.query.channels.findFirst as any).mockRejectedValue(

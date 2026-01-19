@@ -253,6 +253,7 @@ export type NewChannelPermissionOverride =
 // Messages table (F004)
 // NOTE: threadId is added for F011 (Threads) - null for channel messages, set for thread replies
 // NOTE: pinnedAt/pinnedBy are added for F016 (Pinned Messages) - tracks pinned message metadata
+// NOTE: mentionsUserIds/mentionsEveryone are added for F036 (Unread Indicators & Mentions)
 export const messages = pgTable(
   "messages",
   {
@@ -266,6 +267,12 @@ export const messages = pgTable(
     content: text("content").notNull(),
     threadId: uuid("thread_id"), // F011: null for channel messages, set for thread replies
     linkPreviews: jsonb("link_previews").$type<LinkPreview[]>(), // F015: link preview metadata
+    // F036: Mention tracking for unread indicators
+    mentionsUserIds: jsonb("mentions_user_ids")
+      .$type<string[]>()
+      .default([])
+      .notNull(),
+    mentionsEveryone: boolean("mentions_everyone").default(false).notNull(),
     pinnedAt: timestamp("pinned_at"), // F016: null = not pinned, timestamp = when pinned
     pinnedBy: uuid("pinned_by").references(() => users.id, {
       onDelete: "set null",
@@ -294,6 +301,8 @@ export const messages = pgTable(
     ),
     // NOTE: GIN full-text search index (F010) must be created via raw SQL migration:
     // CREATE INDEX idx_messages_content_search ON messages USING gin(to_tsvector('english', content));
+    // NOTE: GIN index for mentions (F036) must be created via raw SQL migration:
+    // CREATE INDEX idx_messages_mentions ON messages USING gin(mentions_user_ids);
   }),
 );
 

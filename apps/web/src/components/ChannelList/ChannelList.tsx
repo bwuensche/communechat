@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { Channel, Category } from "@commune/types";
 import { useChannelStore } from "../../stores/channels";
 import { useDMStore } from "../../stores/dms";
+import { useUnreadStore } from "../../stores/unread";
 import { VoiceChannel } from "../VoiceChannel";
 import styles from "./ChannelList.module.css";
 
@@ -29,6 +30,7 @@ export function ChannelList({
   const { categories, uncategorized, currentChannel, selectChannel } =
     useChannelStore();
   const closeConversation = useDMStore((state) => state.closeConversation);
+  const { unreadCounts } = useUnreadStore();
 
   const [collapsedCategories, setCollapsedCategories] = useState<Set<string>>(
     new Set(),
@@ -64,13 +66,28 @@ export function ChannelList({
       );
     }
 
+    // F036: Get unread info for this channel
+    const unreadInfo = unreadCounts.get(channel.id);
+    const hasUnread = unreadInfo?.hasUnread ?? false;
+    const hasMention = unreadInfo?.hasMention ?? false;
+    const mentionCount = unreadInfo?.mentionCount ?? 0;
+    const isActive = currentChannel?.id === channel.id;
+
+    // Build CSS classes
+    const channelClasses = [
+      styles.channel,
+      isActive ? styles.active : "",
+      hasUnread && !isActive ? styles.hasUnread : "",
+      hasMention && !isActive ? styles.hasMention : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+
     // Text channel rendering
     return (
       <div
         key={channel.id}
-        className={`${styles.channel} ${
-          currentChannel?.id === channel.id ? styles.active : ""
-        }`}
+        className={channelClasses}
         onClick={() => {
           closeConversation();
           selectChannel(channel.id);
@@ -90,10 +107,30 @@ export function ChannelList({
           }
         }}
       >
+        {/* F036: Unread indicator bar */}
+        {hasUnread && !isActive && (
+          <span
+            className={`${styles.unreadIndicator} ${hasMention ? styles.mentionIndicator : ""}`}
+            aria-hidden="true"
+          />
+        )}
         <span className={styles.channelIcon}>
           <span>#</span>
         </span>
         <span className={styles.channelName}>{channel.name}</span>
+        {/* F036: Mention badge */}
+        {hasMention && !isActive && (
+          <span
+            className={styles.mentionBadge}
+            title={`${mentionCount} mention${mentionCount !== 1 ? "s" : ""}`}
+          >
+            {mentionCount > 99 ? "99+" : mentionCount}
+          </span>
+        )}
+        {/* F036: Unread dot (only if unread but no mentions) */}
+        {hasUnread && !hasMention && !isActive && (
+          <span className={styles.unreadDot} aria-label="Unread messages" />
+        )}
         {canManageChannels && (
           <button
             className={styles.editButton}

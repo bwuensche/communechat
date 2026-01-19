@@ -36,6 +36,7 @@ import {
   setupAudioNotifications,
   initAudioOnInteraction,
 } from "./hooks/useAudioNotifications";
+import { useUnreadStore, setupUnreadHandlers } from "./stores/unread";
 import { VoiceStatusBar } from "./components/VoiceStatusBar";
 import { ScreenShareViewer } from "./components/ScreenShareViewer";
 import { ThreadPanel } from "./components/ThreadPanel";
@@ -77,6 +78,7 @@ function ServerView() {
   const { showPinnedPanel, togglePinnedPanel, jumpToMessage } =
     useMessagesStore();
   const { open: openSearch } = useSearchStore();
+  const { fetchUnreadCounts, clearChannelUnread } = useUnreadStore();
   const {
     togglePanel: toggleSoundboardPanel,
     isPanelOpen: isSoundboardPanelOpen,
@@ -121,12 +123,20 @@ function ServerView() {
   >();
   const [editingChannel, setEditingChannel] = useState<Channel | null>(null);
 
-  // Fetch channels when server changes
+  // Fetch channels and unread counts when server changes
   useEffect(() => {
     if (currentServer) {
       fetchChannels(currentServer.id);
+      fetchUnreadCounts(currentServer.id); // F036
     }
-  }, [currentServer, fetchChannels]);
+  }, [currentServer, fetchChannels, fetchUnreadCounts]);
+
+  // F036: Clear unread counts when channel changes (user is viewing it now)
+  useEffect(() => {
+    if (currentChannel) {
+      clearChannelUnread(currentChannel.id);
+    }
+  }, [currentChannel, clearChannelUnread]);
 
   // Check if user can manage channels
   const canManageChannels = (() => {
@@ -578,6 +588,7 @@ export default function App() {
       const audioCleanup = setupAudioNotifications(); // F018
       const effectsCleanup = setupVisualEffectsHandlers(); // F028
       const bombermanCleanup = setupBombermanHandlers(); // F029
+      const unreadCleanup = setupUnreadHandlers(); // F036
       return () => {
         messageCleanup();
         voiceCleanup();
@@ -587,6 +598,7 @@ export default function App() {
         audioCleanup();
         effectsCleanup();
         bombermanCleanup();
+        unreadCleanup();
         disconnect();
       };
     }

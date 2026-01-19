@@ -843,6 +843,9 @@ export interface UnreadCount {
   channelId: string;
   unreadCount: number;
   hasUnread: boolean;
+  // F036: Mention counts
+  mentionCount: number;
+  hasMention: boolean;
 }
 
 export async function getChannelReadState(

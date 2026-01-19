@@ -215,6 +215,8 @@ CREATE TABLE messages (
   content       TEXT NOT NULL,
   thread_id     UUID,                              -- F011: Thread reply parent
   link_previews JSONB,                             -- F015: OpenGraph preview metadata
+  mentions_user_ids JSONB NOT NULL DEFAULT '[]',   -- F036: Array of mentioned user IDs
+  mentions_everyone BOOLEAN NOT NULL DEFAULT FALSE, -- F036: Whether @everyone was used
   pinned_at     TIMESTAMP,                         -- F016: null = not pinned
   pinned_by     UUID REFERENCES users(id) ON DELETE SET NULL,  -- F016: who pinned
   edited_at     TIMESTAMP,
@@ -227,6 +229,8 @@ CREATE INDEX idx_messages_channel_created ON messages(channel_id, created_at DES
 CREATE INDEX idx_messages_author ON messages(author_id);
 CREATE INDEX idx_messages_thread ON messages(thread_id);                              -- F011
 CREATE INDEX idx_messages_channel_pinned ON messages(channel_id, pinned_at) WHERE pinned_at IS NOT NULL;  -- F016
+CREATE INDEX idx_messages_mentions ON messages USING gin(mentions_user_ids);          -- F036
+CREATE INDEX idx_messages_mentions_everyone ON messages(channel_id, mentions_everyone) WHERE mentions_everyone = true;  -- F036
 
 -- Full-text search
 CREATE INDEX idx_messages_content_search ON messages USING gin(to_tsvector('english', content));

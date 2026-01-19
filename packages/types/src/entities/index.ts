@@ -67,7 +67,7 @@ export interface Channel {
   createdAt: Date;
 }
 
-export type ChannelType = 'text' | 'voice';
+export type ChannelType = "text" | "voice";
 
 export interface Message {
   id: string;
@@ -78,6 +78,8 @@ export interface Message {
   editedAt: Date | null;
   createdAt: Date;
   linkPreviews?: LinkPreview[]; // F015: link preview metadata
+  mentionsUserIds?: string[]; // F036: user IDs mentioned in this message
+  mentionsEveryone?: boolean; // F036: whether @everyone was mentioned
 }
 
 // File attachment for messages (F009)
@@ -174,10 +176,10 @@ export interface VoiceState {
   joinedAt: Date;
 }
 
-export type PresenceStatus = 'online' | 'idle' | 'dnd' | 'offline';
+export type PresenceStatus = "online" | "idle" | "dnd" | "offline";
 
 export interface PresenceActivity {
-  type: 'voice' | 'typing' | 'custom';
+  type: "voice" | "typing" | "custom";
   details: string; // "In #general", "Typing in #chat"
 }
 
@@ -353,7 +355,7 @@ export interface LinkPreview {
   image: string | null; // og:image URL
   siteName: string | null; // og:site_name
   favicon: string | null; // Favicon URL
-  type: 'article' | 'video' | 'image' | 'rich' | 'link'; // Simplified og:type
+  type: "article" | "video" | "image" | "rich" | "link"; // Simplified og:type
   fetchedAt: number; // Timestamp when preview was fetched
 }
 
@@ -362,7 +364,12 @@ export interface LinkPreview {
 // =============================================================================
 
 // Stream quality options (same as screen share)
-export type StreamQuality = '720p30' | '1080p30' | '1080p60' | '1440p30' | '1440p60';
+export type StreamQuality =
+  | "720p30"
+  | "1080p30"
+  | "1080p60"
+  | "1440p30"
+  | "1440p60";
 
 // Live stream metadata
 export interface LiveStream {
@@ -401,52 +408,52 @@ export interface StreamChatMessage {
 // Audit action types - all administrative actions that are logged
 export type AuditActionType =
   // Server actions
-  | 'SERVER_UPDATE'
-  | 'SERVER_DELETE'
+  | "SERVER_UPDATE"
+  | "SERVER_DELETE"
   // Role actions
-  | 'ROLE_CREATE'
-  | 'ROLE_UPDATE'
-  | 'ROLE_DELETE'
-  | 'ROLES_REORDER'
+  | "ROLE_CREATE"
+  | "ROLE_UPDATE"
+  | "ROLE_DELETE"
+  | "ROLES_REORDER"
   // Member actions
-  | 'MEMBER_JOIN'
-  | 'MEMBER_LEAVE'
-  | 'MEMBER_KICK'
-  | 'MEMBER_BAN'
-  | 'MEMBER_UNBAN'
-  | 'MEMBER_ROLES_UPDATE'
-  | 'MEMBER_NICKNAME_UPDATE'
+  | "MEMBER_JOIN"
+  | "MEMBER_LEAVE"
+  | "MEMBER_KICK"
+  | "MEMBER_BAN"
+  | "MEMBER_UNBAN"
+  | "MEMBER_ROLES_UPDATE"
+  | "MEMBER_NICKNAME_UPDATE"
   // Channel actions
-  | 'CHANNEL_CREATE'
-  | 'CHANNEL_UPDATE'
-  | 'CHANNEL_DELETE'
+  | "CHANNEL_CREATE"
+  | "CHANNEL_UPDATE"
+  | "CHANNEL_DELETE"
   // Category actions
-  | 'CATEGORY_CREATE'
-  | 'CATEGORY_UPDATE'
-  | 'CATEGORY_DELETE'
+  | "CATEGORY_CREATE"
+  | "CATEGORY_UPDATE"
+  | "CATEGORY_DELETE"
   // Message moderation actions
-  | 'MESSAGE_DELETE_MOD'
-  | 'MESSAGES_BULK_DELETE'
-  | 'MESSAGE_PIN'
-  | 'MESSAGE_UNPIN'
+  | "MESSAGE_DELETE_MOD"
+  | "MESSAGES_BULK_DELETE"
+  | "MESSAGE_PIN"
+  | "MESSAGE_UNPIN"
   // Invite actions
-  | 'INVITE_CREATE'
-  | 'INVITE_DELETE'
+  | "INVITE_CREATE"
+  | "INVITE_DELETE"
   // Permission override actions
-  | 'PERMISSION_OVERRIDE_CREATE'
-  | 'PERMISSION_OVERRIDE_UPDATE'
-  | 'PERMISSION_OVERRIDE_DELETE';
+  | "PERMISSION_OVERRIDE_CREATE"
+  | "PERMISSION_OVERRIDE_UPDATE"
+  | "PERMISSION_OVERRIDE_DELETE";
 
 // Target types for audit log entries
 export type AuditTargetType =
-  | 'server'
-  | 'role'
-  | 'member'
-  | 'channel'
-  | 'category'
-  | 'message'
-  | 'invite'
-  | 'permission_override';
+  | "server"
+  | "role"
+  | "member"
+  | "channel"
+  | "category"
+  | "message"
+  | "invite"
+  | "permission_override";
 
 // Before/after state for changes
 export interface AuditLogChanges {

@@ -29,11 +29,14 @@ export interface ChannelReadStateInfo {
   lastReadMessageId: string | null;
 }
 
-// Unread count for a channel
+// Unread count for a channel (F035 + F036)
 export interface UnreadCount {
   channelId: string;
   unreadCount: number;
   hasUnread: boolean;
+  // F036: Mention counts
+  mentionCount: number;
+  hasMention: boolean;
 }
 
 /**
@@ -296,6 +299,7 @@ export async function getFirstUnreadMessageId(
 /**
  * Get unread counts for all channels in a server
  * Returns counts for channels the user is a member of
+ * F036: Now includes mention counts
  */
 export async function getUnreadCountsForServer(
   serverId: string,
@@ -348,11 +352,27 @@ export async function getUnreadCountsForServer(
             ),
           );
 
+        // F036: Count mentions in unread messages
+        const mentionCount = await db
+          .select({ count: sql<number>`count(*)` })
+          .from(messages)
+          .where(
+            and(
+              eq(messages.channelId, channel.id),
+              isNull(messages.threadId),
+              isNull(messages.deletedAt),
+              sql`(${messages.mentionsUserIds}::jsonb @> ${JSON.stringify([userId])}::jsonb OR ${messages.mentionsEveryone} = true)`,
+            ),
+          );
+
         const count = messageCount[0]?.count || 0;
+        const mentions = mentionCount[0]?.count || 0;
         unreadCounts.push({
           channelId: channel.id,
           unreadCount: count,
           hasUnread: count > 0,
+          mentionCount: mentions,
+          hasMention: mentions > 0,
         });
       } else {
         // Count messages after lastReadAt
@@ -368,11 +388,28 @@ export async function getUnreadCountsForServer(
             ),
           );
 
+        // F036: Count mentions in unread messages
+        const mentionCount = await db
+          .select({ count: sql<number>`count(*)` })
+          .from(messages)
+          .where(
+            and(
+              eq(messages.channelId, channel.id),
+              isNull(messages.threadId),
+              isNull(messages.deletedAt),
+              gt(messages.createdAt, readState.lastReadAt),
+              sql`(${messages.mentionsUserIds}::jsonb @> ${JSON.stringify([userId])}::jsonb OR ${messages.mentionsEveryone} = true)`,
+            ),
+          );
+
         const count = messageCount[0]?.count || 0;
+        const mentions = mentionCount[0]?.count || 0;
         unreadCounts.push({
           channelId: channel.id,
           unreadCount: count,
           hasUnread: count > 0,
+          mentionCount: mentions,
+          hasMention: mentions > 0,
         });
       }
     }

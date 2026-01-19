@@ -16,7 +16,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ## Feature ID Registry
 
-**Next Available Feature ID: F036**
+**Next Available Feature ID: F037**
 
 > **IMPORTANT**: Before creating a new feature:
 >
@@ -453,6 +453,24 @@ Prioritized work queue for Commune. Features are specified before implementation
 - [x] Read state persists across sessions (database-backed)
 
 **Technical Notes**: See [docs/features/f035-unread-separator.md](docs/features/f035-unread-separator.md). New `channel_read_state` table tracks per-user read position. Message fetch returns `firstUnreadMessageId` on initial load. UnreadSeparator component uses design system error color tokens.
+
+---
+
+## F036: Channel Unread Indicators & Mentions
+
+**Status**: ✅ Done | **Size**: M | **Dependencies**: F035
+
+**What**: Visual indicators in the channel list sidebar showing unread message counts and @mention badges. Builds on F035's read state tracking.
+
+**Acceptance Criteria**:
+
+- [x] White unread dot appears on channels with unread messages
+- [x] Red mention badge with count for @username and @everyone mentions
+- [x] Indicators clear when channel is selected
+- [x] Real-time updates via WebSocket when new messages arrive
+- [x] Mention count shows "99+" for counts over 99
+
+**Technical Notes**: See [docs/features/f036-channel-unread-indicators.md](docs/features/f036-channel-unread-indicators.md). Messages store `mentionsUserIds` (JSONB array) and `mentionsEveryone` (boolean). Read-state service extended to count mentions. Frontend `unread.ts` store manages state.
 
 ---
 

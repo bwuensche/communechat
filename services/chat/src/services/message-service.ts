@@ -1,9 +1,9 @@
 // Message business logic (F004a)
 // Extracted to Chat Service
 
-import { db, messages, channels, users } from "@commune/db";
+import { db, messages, channels, users, members } from "@commune/db";
 import type { MessageRecord } from "@commune/db";
-import { eq, and, lt, gt, desc, isNull } from "drizzle-orm";
+import { eq, and, lt, gt, desc, isNull, inArray } from "drizzle-orm";
 import {
   checkMembership as checkMembershipPerm,
   checkSendMessagesPermission as checkSendPerm,
@@ -57,6 +57,9 @@ export interface MessageWithAuthor {
   // F016: Pin status
   pinnedAt: Date | null;
   pinnedBy: string | null;
+  // F036: Mention tracking
+  mentionsUserIds?: string[];
+  mentionsEveryone?: boolean;
 }
 
 /**
@@ -169,7 +172,82 @@ function messageToPublic(
     // F016: Include pin status
     pinnedAt: record.pinnedAt,
     pinnedBy: record.pinnedBy,
+    // F036: Include mention data
+    mentionsUserIds: record.deletedAt ? undefined : record.mentionsUserIds,
+    mentionsEveryone: record.deletedAt ? undefined : record.mentionsEveryone,
   };
+}
+
+// ============ Mention Extraction (F036) ============
+
+/**
+ * Extract @mentions from message content
+ * Returns usernames (without @) and whether @everyone was mentioned
+ * Exported for testing
+ */
+export function extractMentions(content: string): {
+  usernames: string[];
+  mentionsEveryone: boolean;
+} {
+  // Match @username patterns (alphanumeric + underscores, 1-32 chars)
+  const mentionRegex = /@([a-zA-Z0-9_]{1,32})/g;
+  const matches = content.matchAll(mentionRegex);
+
+  const usernames: string[] = [];
+  let mentionsEveryone = false;
+
+  for (const match of matches) {
+    const username = match[1];
+    if (username) {
+      if (username.toLowerCase() === "everyone") {
+        mentionsEveryone = true;
+      } else {
+        // Avoid duplicates
+        if (!usernames.includes(username)) {
+          usernames.push(username);
+        }
+      }
+    }
+  }
+
+  return { usernames, mentionsEveryone };
+}
+
+/**
+ * Resolve usernames to user IDs within a server context
+ * Only resolves users who are members of the server
+ */
+async function resolveUsernamesToIds(
+  usernames: string[],
+  serverId: string,
+): Promise<string[]> {
+  if (usernames.length === 0) {
+    return [];
+  }
+
+  // Find users by username who are also members of the server
+  const resolvedUsers = await db
+    .select({ id: users.id })
+    .from(users)
+    .innerJoin(members, eq(users.id, members.userId))
+    .where(
+      and(eq(members.serverId, serverId), inArray(users.username, usernames)),
+    );
+
+  return resolvedUsers.map((u) => u.id);
+}
+
+/**
+ * Extract and resolve mentions from message content
+ * Returns user IDs and whether @everyone was mentioned
+ */
+async function extractAndResolveMentions(
+  content: string,
+  serverId: string,
+): Promise<{ mentionsUserIds: string[]; mentionsEveryone: boolean }> {
+  const { usernames, mentionsEveryone } = extractMentions(content);
+  const mentionsUserIds = await resolveUsernamesToIds(usernames, serverId);
+  return { mentionsUserIds, mentionsEveryone };
 }
 
 // ============ Message Operations ============
@@ -215,7 +293,11 @@ export async function createMessage(
       // Continue without previews
     }
 
-    // Create message with link previews
+    // F036: Extract and resolve mentions
+    const { mentionsUserIds, mentionsEveryone } =
+      await extractAndResolveMentions(content, serverId);
+
+    // Create message with link previews and mentions
     const [newMessage] = await db
       .insert(messages)
       .values({
@@ -223,6 +305,8 @@ export async function createMessage(
         authorId,
         content,
         linkPreviews: linkPreviews, // F015: Store previews in DB
+        mentionsUserIds, // F036: Store mentioned user IDs
+        mentionsEveryone, // F036: Store @everyone flag
       })
       .returning();
 

@@ -60,6 +60,7 @@ GET    /channels/:id/read-state          → { ok: boolean; value: ChannelReadSt
 PUT    /channels/:id/read-state          → { ok: boolean; value: ChannelReadStateInfo }
        // Body: { upToMessageId?: string }
 GET    /servers/:id/unread-counts        → { ok: boolean; value: UnreadCount[] }
+       // UnreadCount: { channelId, unreadCount, hasUnread, mentionCount (F036), hasMention (F036) }
 
 // Threads (F011)
 POST   /messages/:id/thread              → { thread: ThreadWithPreview, firstReply: Message }

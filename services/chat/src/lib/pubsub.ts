@@ -31,6 +31,8 @@ export interface MessageNewEvent {
       thumbnailUrl?: string;
     }>;
     linkPreviews?: LinkPreview[]; // F015
+    mentionsUserIds?: string[]; // F036
+    mentionsEveryone?: boolean; // F036
   };
   nonce?: string;
 }

@@ -12,6 +12,47 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-19: Channel Unread Indicators & Mentions (F036)
+
+**What changed**: Channel list now shows visual indicators for unread messages and @mentions.
+
+**New features**:
+
+1. **Unread indicators** - White dot and left bar appear on channels with unread messages. Channel name becomes bold.
+
+2. **Mention badges** - Red badge with count appears when you're @mentioned or @everyone is used. Shows "99+" for large counts.
+
+3. **Real-time updates** - Indicators update instantly via WebSocket when new messages arrive, without needing to refresh.
+
+4. **Auto-clear** - Clicking a channel clears its unread indicators (you're now viewing it).
+
+**Schema changes**:
+
+- `messages` table: Added `mentions_user_ids` (JSONB) and `mentions_everyone` (boolean) columns
+- New migration: `0016_add_message_mentions.sql`
+
+**API changes**:
+
+- `GET /api/v1/servers/:serverId/unread-counts` now returns `mentionCount` and `hasMention` fields
+
+**Files created**:
+
+- `packages/db/migrations/0016_add_message_mentions.sql` - Migration for mention columns
+- `apps/web/src/stores/unread.ts` - Frontend unread state management
+
+**Files modified**:
+
+- `packages/db/src/schema.ts` - Added mention columns to messages table
+- `packages/types/src/entities/index.ts` - Added mention fields to Message type
+- `services/chat/src/services/message-service.ts` - Parse and store mentions
+- `services/chat/src/services/read-state-service.ts` - Count mentions in unread
+- `services/chat/src/lib/pubsub.ts` - Add mentions to message:new event
+- `apps/gateway/src/lib/chat-client.ts` - Update UnreadCount interface
+- `apps/web/src/components/ChannelList/` - Render unread indicators
+- `apps/web/src/App.tsx` - Integrate unread handlers
+
+---
+
 ### 2026-01-19: Unread Messages Separator (F035)
 
 **What changed**: Channels now show a Discord-style "NEW" separator between read and unread messages.
