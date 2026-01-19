@@ -4,21 +4,22 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ## Status Legend
 
-| Status | Meaning |
-|--------|---------|
-| 📋 Ready | Spec complete, dependencies met, can start |
-| 🚧 In Progress | Currently being worked on |
-| ✅ Done | Implemented, tested, documented |
-| ⏸️ Blocked | Waiting on dependencies |
-| 💡 Draft | Needs spec or clarification |
+| Status         | Meaning                                    |
+| -------------- | ------------------------------------------ |
+| 📋 Ready       | Spec complete, dependencies met, can start |
+| 🚧 In Progress | Currently being worked on                  |
+| ✅ Done        | Implemented, tested, documented            |
+| ⏸️ Blocked     | Waiting on dependencies                    |
+| 💡 Draft       | Needs spec or clarification                |
 
 ---
 
 ## Feature ID Registry
 
-**Next Available Feature ID: F034**
+**Next Available Feature ID: F035**
 
 > **IMPORTANT**: Before creating a new feature:
+>
 > 1. Use this number for your new feature
 > 2. Increment it immediately after reserving
 > 3. Sub-features (F028a, F028b) still consume the base number F028
@@ -28,6 +29,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 ## Adding New Features
 
 ### Feature ID Rules
+
 1. **Check "Next Available Feature ID"** above before creating any feature
 2. **Increment the counter** after reserving a number (even if just drafting)
 3. **Sub-features** use letter suffixes (F028a, F028b, F028c):
@@ -36,23 +38,26 @@ Prioritized work queue for Commune. Features are specified before implementation
 4. **Never reuse** a feature ID, even if cancelled
 
 ### Quick Reference
-| Scenario | Action |
-|----------|--------|
-| New simple feature | Use F028, update counter to F029 |
+
+| Scenario                         | Action                                          |
+| -------------------------------- | ----------------------------------------------- |
+| New simple feature               | Use F028, update counter to F029                |
 | New complex feature with 3 parts | Use F028a, F028b, F028c, update counter to F029 |
-| Bug fix | No feature ID needed |
-| Existing feature work | No counter change needed |
+| Bug fix                          | No feature ID needed                            |
+| Existing feature work            | No counter change needed                        |
 
 ---
 
 ## P0 - MVP (Text + Voice + Screen Share)
 
 ### F001a: User Authentication (Backend)
+
 **Status**: ✅ Done | **Size**: M | **Dependencies**: None
 
 **What**: Backend auth API - registration, login, JWT tokens, password hashing.
 
 **Acceptance Criteria**:
+
 - [x] Users can register with email/password via API
 - [x] Users can login and receive JWT tokens
 - [x] Tokens refresh automatically before expiry
@@ -66,11 +71,13 @@ Prioritized work queue for Commune. Features are specified before implementation
 ---
 
 ### F001b: User Authentication (Frontend)
+
 **Status**: ✅ Done | **Size**: M | **Dependencies**: F001a
 
 **What**: Frontend auth UI - login/register forms, auth state, protected routes.
 
 **Acceptance Criteria**:
+
 - [x] Login form with email/password
 - [x] Registration form with validation feedback
 - [x] Auth store (Zustand) for token management
@@ -83,11 +90,13 @@ Prioritized work queue for Commune. Features are specified before implementation
 ---
 
 ### F002: Server Creation & Management
+
 **Status**: ✅ Done | **Size**: M | **Dependencies**: F001a
 
 **What**: Users can create servers (communities), customize them, and invite others.
 
 **Acceptance Criteria**:
+
 - [x] Users can create a server with name and optional icon
 - [x] Server creator becomes owner with full permissions
 - [x] Owners can update server settings (name, icon, description)
@@ -99,11 +108,13 @@ Prioritized work queue for Commune. Features are specified before implementation
 ---
 
 ### F003: Channel System (Text)
+
 **Status**: ✅ Done | **Size**: M | **Dependencies**: F002
 
 **What**: Servers have categories and text channels for organized communication.
 
 **Acceptance Criteria**:
+
 - [x] Servers have a default "General" category and "general" channel
 - [x] Admins can create/edit/delete categories
 - [x] Admins can create/edit/delete text channels within categories
@@ -115,16 +126,19 @@ Prioritized work queue for Commune. Features are specified before implementation
 ---
 
 ### F004: Real-time Messaging
+
 **Status**: ✅ Done | **Size**: L | **Dependencies**: F003
 
 **What**: Users can send and receive messages in text channels in real-time.
 
 **Split into subfeatures**:
+
 - **F004a**: Backend (DB schema, REST API, service layer) - ✅ Done
 - **F004b**: WebSocket + Real-time (WS handlers, Redis pub/sub, typing indicators) - ✅ Done
 - **F004c**: Frontend UI (Messages store, components, markdown rendering) - ✅ Done
 
 **Acceptance Criteria**:
+
 - [x] Users can send text messages to channels they have access to
 - [x] Messages appear instantly for all users in the channel
 - [x] Messages support markdown formatting
@@ -139,11 +153,13 @@ Prioritized work queue for Commune. Features are specified before implementation
 ---
 
 ### F005: Roles & Permissions
+
 **Status**: ✅ Done | **Size**: M | **Dependencies**: F002
 
 **What**: Servers have customizable roles with granular permissions.
 
 **Acceptance Criteria**:
+
 - [x] Servers have a default "@everyone" role
 - [x] Admins can create custom roles with names and colors
 - [x] Roles have configurable permissions (send messages, manage channels, etc.)
@@ -156,11 +172,13 @@ Prioritized work queue for Commune. Features are specified before implementation
 ---
 
 ### F006: Voice Rooms
+
 **Status**: ✅ Done | **Size**: L | **Dependencies**: F002, F005
 
 **What**: Users can join voice channels for real-time audio communication.
 
 **Acceptance Criteria**:
+
 - [x] Admins can create voice channels
 - [x] Users can join/leave voice channels
 - [x] Voice state (muted, deafened) syncs in real-time
@@ -173,11 +191,13 @@ Prioritized work queue for Commune. Features are specified before implementation
 ---
 
 ### F007: Screen Share
+
 **Status**: ✅ Done | **Size**: M | **Dependencies**: F006
 
 **What**: Users can share their screen in voice channels.
 
 **Acceptance Criteria**:
+
 - [x] Users in voice can start screen share
 - [x] Screen share supports window or entire screen
 - [x] Audio can be included in screen share
@@ -189,11 +209,13 @@ Prioritized work queue for Commune. Features are specified before implementation
 ---
 
 ### F008: Presence & Status
+
 **Status**: ✅ Done | **Size**: S | **Dependencies**: F001
 
 **What**: Users have real-time presence and can set custom status.
 
 **Acceptance Criteria**:
+
 - [x] Users show as online/idle/dnd/offline
 - [x] Status updates propagate to all relevant servers
 - [x] Users can set custom status text
@@ -204,11 +226,13 @@ Prioritized work queue for Commune. Features are specified before implementation
 ---
 
 ### F009: File Uploads
+
 **Status**: ✅ Done | **Size**: M | **Dependencies**: F004
 
 **What**: Users can upload and share files in messages.
 
 **Acceptance Criteria**:
+
 - [x] Users can attach files to messages
 - [x] Images display inline with thumbnails
 - [x] File size limits enforced (configurable)
@@ -219,11 +243,13 @@ Prioritized work queue for Commune. Features are specified before implementation
 ---
 
 ### F010: Message Search
+
 **Status**: ✅ Done | **Size**: M | **Dependencies**: F004
 
 **What**: Users can search message history within servers.
 
 **Acceptance Criteria**:
+
 - [x] Full-text search across messages in a server
 - [x] Filter by channel, author, date range
 - [x] Results show context and link to original message
@@ -235,32 +261,34 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ## P1 - Enhanced Features
 
-| ID | Feature | Status | Size | Dependencies |
-|----|---------|--------|------|--------------|
-| F011 | Threads & Replies | ✅ Done | M | F004 |
-| F012 | Reactions & Emoji | ✅ Done | S | F004 |
-| F013 | Direct Messages | ✅ Done | M | F004 |
-| F014 | Live Streaming | ✅ Done | L | F007 |
-| F015 | Link Previews | ✅ Done | S | F004 |
-| F016 | Pinned Messages | ✅ Done | S | F004 |
-| F017 | Audit Logs | ✅ Done | M | F005 |
-| F018 | Audio Notifications | ✅ Done | M | F008 |
-| F019 | User Settings | ✅ Done | L | F006, F008, F018 |
-| F020 | Global Admin System | ✅ Done | L | F005 |
-| F027 | Soundboard | ✅ Done | M | F005, F018 |
-| F028 | Visual Effects | ✅ Done | M | F005, F018 |
-| F031 | Bug Report & Feature Request | ✅ Done | M | F001, F009, F020 |
-| F032 | Slash Commands Pack | ✅ Done | S | F004, F021f |
-| F033 | Settlers of Mars | ✅ Done | XL | F021 |
+| ID   | Feature                      | Status  | Size | Dependencies     |
+| ---- | ---------------------------- | ------- | ---- | ---------------- |
+| F011 | Threads & Replies            | ✅ Done | M    | F004             |
+| F012 | Reactions & Emoji            | ✅ Done | S    | F004             |
+| F013 | Direct Messages              | ✅ Done | M    | F004             |
+| F014 | Live Streaming               | ✅ Done | L    | F007             |
+| F015 | Link Previews                | ✅ Done | S    | F004             |
+| F016 | Pinned Messages              | ✅ Done | S    | F004             |
+| F017 | Audit Logs                   | ✅ Done | M    | F005             |
+| F018 | Audio Notifications          | ✅ Done | M    | F008             |
+| F019 | User Settings                | ✅ Done | L    | F006, F008, F018 |
+| F020 | Global Admin System          | ✅ Done | L    | F005             |
+| F027 | Soundboard                   | ✅ Done | M    | F005, F018       |
+| F028 | Visual Effects               | ✅ Done | M    | F005, F018       |
+| F031 | Bug Report & Feature Request | ✅ Done | M    | F001, F009, F020 |
+| F032 | Slash Commands Pack          | ✅ Done | S    | F004, F021f      |
+| F033 | Settlers of Mars             | ✅ Done | XL   | F021             |
 
 ---
 
 ## F020: Global Admin System
+
 **Status**: ✅ Done | **Size**: L | **Priority**: High | **Complexity**: High
 
 **What**: Comprehensive platform-wide administration system with hidden admin dashboard, user management, server monitoring, and global audit logging.
 
 **Acceptance Criteria**:
+
 - [x] Migration creates 4 new tables and modifies users table
 - [x] Global admins can be granted/revoked with audit trail
 - [x] Global admins automatically have ADMINISTRATOR in all servers
@@ -290,11 +318,13 @@ Prioritized work queue for Commune. Features are specified before implementation
 ---
 
 ## F027: Soundboard
+
 **Status**: ✅ Done | **Size**: M | **Dependencies**: F005, F018
 
 **What**: Discord-style server soundboard where admins upload short audio clips that members can play. Includes procedurally generated notification sounds.
 
 **Acceptance Criteria**:
+
 - [x] Admins can upload audio files to server soundboard (max 5MB, 30s duration)
 - [x] Supported formats: MP3, WAV, OGG, AAC, M4A
 - [x] Members with USE_SOUNDBOARD permission can play sounds
@@ -308,11 +338,13 @@ Prioritized work queue for Commune. Features are specified before implementation
 ---
 
 ## F028: Visual Effects
+
 **Status**: ✅ Done | **Size**: M | **Dependencies**: F005, F018
 
 **What**: Screen-wide visual particle effects (fireworks, hearts, confetti, etc.) that users can send for everyone in a channel to see, with synchronized sound effects.
 
 **Acceptance Criteria**:
+
 - [x] Users with USE_VISUAL_EFFECTS permission can send 6 effect types
 - [x] Effects broadcast to all channel members in real-time via WebSocket
 - [x] Canvas-based particle system with unique animations per effect type
@@ -327,11 +359,13 @@ Prioritized work queue for Commune. Features are specified before implementation
 ---
 
 ## F031: Bug Report & Feature Request System
+
 **Status**: ✅ Done | **Size**: M | **Dependencies**: F001, F009, F020
 
 **What**: User feedback system allowing submission of bug reports or feature requests from anywhere in the app. Includes type-specific fields, system info capture, and file attachments. Global admins manage submissions through Admin > Reports dashboard with status workflow.
 
 **Acceptance Criteria**:
+
 - [x] Floating trigger button in bottom-right corner opens feedback modal
 - [x] Toggle between Bug Report and Feature Request types
 - [x] Bug reports: title, description, severity, steps to reproduce, expected/actual behavior
@@ -347,11 +381,13 @@ Prioritized work queue for Commune. Features are specified before implementation
 ---
 
 ## F032: Slash Commands Pack
+
 **Status**: ✅ Done | **Size**: S | **Dependencies**: F004, F021f
 
 **What**: Collection of fun and useful client-side slash commands: dice rolling, coin flipping, Magic 8-Ball, random picking, virtual hugs with hearts effect, public shoutouts, and countdown timers.
 
 **Acceptance Criteria**:
+
 - [x] `/coinflip` - Flip a coin with heads or tails result
 - [x] `/roll` - Roll dice with notation support (XdY+Z)
 - [x] `/pick` - Randomly pick from comma or space-separated options
@@ -368,11 +404,13 @@ Prioritized work queue for Commune. Features are specified before implementation
 ---
 
 ## F033: Settlers of Mars
+
 **Status**: ✅ Done | **Size**: XL | **Dependencies**: F021 (Plugin System)
 
 **What**: Turn-based multiplayer strategy game inspired by Settlers of Catan, themed for Mars colonization. Supports 3-6 players competing to colonize Mars by collecting resources, building structures, and terraforming the planet.
 
 **Acceptance Criteria**:
+
 - [x] `/settlers` command starts a new game lobby
 - [x] 3-6 players can join a game session
 - [x] Host can start game when all players ready
@@ -393,52 +431,58 @@ Prioritized work queue for Commune. Features are specified before implementation
 ## P2 - Plugin System & Bots
 
 ### Plugin Runtime
-| ID | Feature | Status | Size | Deps |
-|----|---------|--------|------|------|
-| F021a | Plugin Database Schema | ✅ Done | S | F004 |
-| F021b | Plugin Registry Backend | ✅ Done | M | F021a |
-| F021c | Plugin Storage System | ✅ Done | S | F021b |
-| F021d | V8 Isolate Sandbox | ✅ Done | L | F021c |
-| F021e | Plugin Event Routing | ✅ Done | M | F021d |
-| F021f | Plugin UI Registration | ✅ Done | M | F021e |
-| F021g | Plugin Management UI | 📋 Ready | M | F021b |
+
+| ID    | Feature                 | Status   | Size | Deps  |
+| ----- | ----------------------- | -------- | ---- | ----- |
+| F021a | Plugin Database Schema  | ✅ Done  | S    | F004  |
+| F021b | Plugin Registry Backend | ✅ Done  | M    | F021a |
+| F021c | Plugin Storage System   | ✅ Done  | S    | F021b |
+| F021d | V8 Isolate Sandbox      | ✅ Done  | L    | F021c |
+| F021e | Plugin Event Routing    | ✅ Done  | M    | F021d |
+| F021f | Plugin UI Registration  | ✅ Done  | M    | F021e |
+| F021g | Plugin Management UI    | 📋 Ready | M    | F021b |
 
 ### Plugin Permissions
-| ID | Feature | Status | Size | Deps |
-|----|---------|--------|------|------|
-| F022a | Permission Enforcement | 📋 Ready | M | F021f |
-| F022b | Permission Grant UI | ⏸️ Blocked | S | F022a |
+
+| ID    | Feature                | Status     | Size | Deps  |
+| ----- | ---------------------- | ---------- | ---- | ----- |
+| F022a | Permission Enforcement | 📋 Ready   | M    | F021f |
+| F022b | Permission Grant UI    | ⏸️ Blocked | S    | F022a |
 
 ### Plugin Marketplace
-| ID | Feature | Status | Size | Deps |
-|----|---------|--------|------|------|
-| F023a | Marketplace Backend | ⏸️ Blocked | M | F022a |
-| F023b | Marketplace UI | ⏸️ Blocked | M | F023a |
-| F023c | Plugin Publishing | 💡 Draft | L | F023a |
+
+| ID    | Feature             | Status     | Size | Deps  |
+| ----- | ------------------- | ---------- | ---- | ----- |
+| F023a | Marketplace Backend | ⏸️ Blocked | M    | F022a |
+| F023b | Marketplace UI      | ⏸️ Blocked | M    | F023a |
+| F023c | Plugin Publishing   | 💡 Draft   | L    | F023a |
 
 ### Bot Framework
-| ID | Feature | Status | Size | Deps |
-|----|---------|--------|------|------|
-| F024a | Bot Database Schema | 📋 Ready | S | F021a |
-| F024b | Bot CRUD Backend | ⏸️ Blocked | M | F024a |
-| F024c | Bot Trigger Detection | ⏸️ Blocked | M | F024b |
-| F024d | Context Window Management | ⏸️ Blocked | M | F024c |
-| F024e | Bot Management UI | ⏸️ Blocked | M | F024b |
+
+| ID    | Feature                   | Status     | Size | Deps  |
+| ----- | ------------------------- | ---------- | ---- | ----- |
+| F024a | Bot Database Schema       | 📋 Ready   | S    | F021a |
+| F024b | Bot CRUD Backend          | ⏸️ Blocked | M    | F024a |
+| F024c | Bot Trigger Detection     | ⏸️ Blocked | M    | F024b |
+| F024d | Context Window Management | ⏸️ Blocked | M    | F024c |
+| F024e | Bot Management UI         | ⏸️ Blocked | M    | F024b |
 
 ### LLM Connectors
-| ID | Feature | Status | Size | Deps |
-|----|---------|--------|------|------|
-| F025a | LLM Connector Interface | ⏸️ Blocked | S | F024c |
-| F025b | OpenAI Connector | ⏸️ Blocked | S | F025a |
-| F025c | Anthropic Connector | ⏸️ Blocked | S | F025a |
+
+| ID    | Feature                 | Status     | Size | Deps  |
+| ----- | ----------------------- | ---------- | ---- | ----- |
+| F025a | LLM Connector Interface | ⏸️ Blocked | S    | F024c |
+| F025b | OpenAI Connector        | ⏸️ Blocked | S    | F025a |
+| F025c | Anthropic Connector     | ⏸️ Blocked | S    | F025a |
 
 ### Bot Tools
-| ID | Feature | Status | Size | Deps |
-|----|---------|--------|------|------|
-| F026a | Tool Definition System | ⏸️ Blocked | S | F025b/c |
-| F026b | Tool Execution Engine | ⏸️ Blocked | M | F026a |
-| F026c | Messaging & Info Tools | ⏸️ Blocked | M | F026b |
-| F026d | Moderation Tools | ⏸️ Blocked | M | F026b |
+
+| ID    | Feature                | Status     | Size | Deps    |
+| ----- | ---------------------- | ---------- | ---- | ------- |
+| F026a | Tool Definition System | ⏸️ Blocked | S    | F025b/c |
+| F026b | Tool Execution Engine  | ⏸️ Blocked | M    | F026a   |
+| F026c | Messaging & Info Tools | ⏸️ Blocked | M    | F026b   |
+| F026d | Moderation Tools       | ⏸️ Blocked | M    | F026b   |
 
 **Detailed specifications**: See [Plan: Plugin System & Bots](docs/plans/plugin-system-bots.md)
 
@@ -450,6 +494,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 <summary>Click to expand completed features</summary>
 
 ### F001a: User Authentication (Backend)
+
 - Auth routes: register, login, refresh, logout, verify-email, resend-verification
 - JWT tokens: 15min access + 7d refresh with rotation
 - Password hashing: argon2id with secure parameters
@@ -458,6 +503,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 - Redis session storage with TTL
 
 ### F001b: User Authentication (Frontend)
+
 - Login/Register forms with real-time Zod validation
 - Auth store (Zustand) with localStorage persistence
 - Proactive token refresh (12-minute interval before 15-minute expiry)
@@ -467,6 +513,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 - Full integration with F001a backend API
 
 ### F002: Server Creation & Management
+
 - Full backend API (CRUD for servers, invites, members)
 - Database schema (servers, members, roles, member_roles, invites, categories, channels)
 - Frontend components (ServerList, CreateServerModal, InviteModal, ServerSettings)
@@ -475,6 +522,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 - Soft delete with 30-day cleanup job
 
 ### F003: Channel System (Text)
+
 - Full backend API (CRUD for channels and categories)
 - Category/channel service with permission checks (MANAGE_CHANNELS)
 - Unique channel names within category enforcement
@@ -485,11 +533,13 @@ Prioritized work queue for Commune. Features are specified before implementation
 - Channel-level permission overrides deferred to F005
 
 ### F004: Real-time Messaging
+
 - **F004a Backend**: Messages table with indexes, REST API (GET/POST/PATCH/DELETE), cursor-based pagination (50 default, 100 max), permission checks (SEND_MESSAGES, MANAGE_MESSAGES)
 - **F004b WebSocket**: Bun native WebSocket with JWT auth, Redis pub/sub for multi-instance support, connection manager, typing indicators (10s timeout), optimistic updates with nonce
 - **F004c Frontend**: WebSocket store with auto-reconnect, messages store with optimistic updates, MessageList with infinite scroll, MessageItem with edit/delete, MessageComposer with typing indicators, TypingIndicator component, markdown parser (bold, italic, code, links, mentions)
 
 ### F005: Roles & Permissions
+
 - Shared permission utilities (`@commune/permissions` package)
 - Role service with CRUD operations (create, update, delete, reorder)
 - Member service for role assignment
@@ -508,6 +558,7 @@ Prioritized work queue for Commune. Features are specified before implementation
   - Member service tests and permission utility tests (17 tests)
 
 ### F006: Voice Rooms
+
 - **Media Service (Rust)**: LiveKit token generation, voice participant state in Redis, HTTP handlers for join/leave/participants
 - **Gateway Service**: Voice service with permission checks (CONNECT, SPEAK), REST routes for voice channel state, WebSocket handlers for voice events
 - **Real-time Events**: Redis pub/sub for voice:join, voice:leave, voice:state_update events across instances
@@ -516,6 +567,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 - **Tests**: Voice service tests covering participants, channel state, state updates
 
 ### F007: Screen Share
+
 - **Media Service (Rust)**: Screen share state management in Redis, single-screener enforcement via SETNX, auto-cleanup on disconnect
 - **Gateway Service**: startScreenShare/stopScreenShare functions with SPEAK permission check, REST endpoints for screen start/stop, WebSocket handlers
 - **Real-time Events**: voice:screen_started, voice:screen_stopped events via Redis pub/sub
@@ -524,6 +576,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 - **Tests**: 10 new test cases for screen share start/stop, permission checks, conflict handling
 
 ### F008: Presence & Status
+
 - **Presence Service**: Redis HASH for ephemeral state (status, lastSeen, connectedAt), activity tracking with 5-minute TTL
 - **Gateway Service**: REST endpoints (GET/PATCH @me/presence, GET user presence, POST batch), WebSocket lifecycle integration
 - **Real-time Events**: presence:update via Redis pub/sub to all user's servers
@@ -533,6 +586,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 - **Tests**: 34 new test cases for presence service operations
 
 ### F009: File Uploads
+
 - **Database**: Files table (id, uploaderId, channelId, messageId, filename, size, contentType, s3Key, width, height, thumbnailKey)
 - **Backend**: File service with ATTACH_FILES permission check, S3 upload/delete, image dimension extraction
 - **Image Processing**: Thumbnail generation (400px max) using sharp library
@@ -543,6 +597,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 - **Tests**: File service tests covering upload, permissions, deletion, batch loading
 
 ### F010: Message Search
+
 - **Database**: GIN index on messages.content for PostgreSQL full-text search
 - **Backend**: Search service with permission-aware channel filtering, getViewableChannelIds() helper
 - **REST API**: GET /servers/:id/search with query params: q, channelId, authorId, before, after, hasFile, hasLink, limit, offset
@@ -553,6 +608,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 - **Tests**: Search service tests covering permissions, filters, pagination, highlights
 
 ### F011: Threads & Replies
+
 - **Database**: threads table (id, channelId, parentMessageId, name, creatorId, replyCount, lastReplyAt, lastReplyAuthorId, archivedAt, createdAt), messages.threadId column
 - **Backend**: Thread service with Result<T> pattern, SEND_MESSAGES permission for create/reply, MANAGE_MESSAGES for archive
 - **REST API**: POST /messages/:id/thread, GET /threads/:id, GET /threads/:id/messages, POST /threads/:id/messages, GET /channels/:id/threads, POST /threads/:id/archive
@@ -563,6 +619,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 - **Tests**: Thread service tests covering create, reply, archive, permissions, batch loading
 
 ### F012: Reactions & Emoji
+
 - **Database**: message_reactions table with unique constraint (messageId, userId, emoji)
 - **Backend**: Reaction service with Result<T> pattern, ADD_REACTIONS permission, MANAGE_MESSAGES for removing others' reactions
 - **REST API**: PUT/DELETE /messages/:id/reactions/:emoji, GET /messages/:id/reactions
@@ -573,6 +630,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 - **Tests**: 17 reaction service tests covering permissions, idempotency, batch loading
 
 ### F013: Direct Messages
+
 - **Database**: dm_conversations, dm_participants, dm_messages, dm_message_reactions tables, files table extended with dm_conversation_id/dm_message_id
 - **Backend**: DM service with Result<T> pattern, participant-based permissions (simpler than role-based)
 - **REST API**: Full CRUD for conversations, messages, reactions, participants; user search endpoint
@@ -582,6 +640,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 - **Tests**: 38 DM service tests covering conversations, messages, reactions, participants, permissions
 
 ### F015: Link Previews
+
 - **Database**: link_previews JSONB column on messages and dm_messages tables
 - **Backend**: Link preview service with URL extraction, OpenGraph parsing, Redis caching (1hr TTL)
 - **Security**: Blocks localhost, private IPs (10.x, 192.168.x, 172.16-31.x), non-HTTP protocols
@@ -590,11 +649,13 @@ Prioritized work queue for Commune. Features are specified before implementation
 - **Tests**: Link preview service tests covering URL extraction, OpenGraph parsing, caching, timeout
 
 ### F029: Bomberman Multiplayer Game
+
 **Status**: ✅ Done | **Size**: XL | **Dependencies**: F021 (Plugin System)
 
 **What**: Classic Bomberman multiplayer game for up to 8 players with multiple preset maps, real-time gameplay, and leaderboards. Accessible via `/bomberman` command in any text channel.
 
 **Acceptance Criteria**:
+
 - [x] Game Service microservice running 60 tick/sec game loop
 - [x] WebSocket integration through Gateway for real-time gameplay
 - [x] Canvas-based frontend rendering at 60fps
@@ -607,15 +668,17 @@ Prioritized work queue for Commune. Features are specified before implementation
 - [x] Modal overlay UI matching voice call interface
 
 **Technical Implementation**:
+
 - **Database**: game_maps, game_sessions, game_session_players, game_player_stats tables
 - **Game Service** (port 3005): Hono server with 60 tick/sec loop, physics, bomb/powerup systems
-- **Gateway**: WebSocket handlers for game:* events routing to Game Service
+- **Gateway**: WebSocket handlers for game:\* events routing to Game Service
 - **Frontend**: Zustand store, Canvas rendering, keyboard controls (WASD/Arrows + Space)
 - **Plugin**: Bomberman default plugin (UUID: 00000000-0000-0000-0000-000000000001)
 - **Architecture**: Hybrid - Game loop in service (overcomes plugin sandbox 5s CPU limit)
 - **Real-time**: Redis pub/sub for broadcasting state updates (20 updates/sec to clients)
 
 **Game Mechanics**:
+
 - Grid-based movement with smooth interpolation
 - Bombs explode in cross pattern after 3 seconds
 - Destructible blocks drop power-ups (25% chance)
@@ -628,11 +691,13 @@ Prioritized work queue for Commune. Features are specified before implementation
 ---
 
 ### F030: Enhanced Slash Command Autocomplete
+
 **Status**: ✅ Done | **Size**: S | **Dependencies**: F021f (Plugin UI Registration)
 
 **What**: Improve slash command autocomplete with fuzzy search, recent commands history, and command preview panel.
 
 **Acceptance Criteria**:
+
 - [x] Fuzzy matching for command names (e.g., "bmbr" matches "bomberman")
 - [x] Recent commands section showing up to 3 most recently used commands per server
 - [x] Command preview panel showing full description and options before selection
@@ -641,6 +706,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 - [x] Responsive design - preview panel hidden on mobile screens
 
 **Technical Implementation**:
+
 - `apps/web/src/lib/command-search.ts`: Custom fuzzy search algorithm (no external dependencies)
 - `apps/web/src/stores/recentCommands.ts`: Zustand store with localStorage persistence
 - `apps/web/src/components/CommandAutocomplete/CommandPreviewPanel.tsx`: Preview panel component

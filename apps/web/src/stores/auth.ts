@@ -23,6 +23,14 @@ interface AuthState {
   passwordChangeLoading: boolean;
   passwordChangeError: string | null;
 
+  // F034: Profile update state
+  profileUpdateLoading: boolean;
+  profileUpdateError: string | null;
+
+  // F034: Avatar upload state
+  avatarUploadLoading: boolean;
+  avatarUploadError: string | null;
+
   // Redirect state
   intendedRoute: string | null;
 
@@ -40,6 +48,15 @@ interface AuthState {
     currentPassword: string,
     newPassword: string,
   ) => Promise<void>;
+  // F034: Profile actions
+  updateProfile: (updates: {
+    displayName?: string;
+    customStatus?: string | null;
+  }) => Promise<void>;
+  uploadAvatar: (file: File) => Promise<void>;
+  removeAvatar: () => Promise<void>;
+  clearProfileUpdateError: () => void;
+  clearAvatarUploadError: () => void;
   saveIntendedRoute: (route: string) => void;
   clearIntendedRoute: () => void;
   clearError: () => void;
@@ -89,6 +106,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   initializing: true,
   passwordChangeLoading: false,
   passwordChangeError: null,
+  // F034: Profile state
+  profileUpdateLoading: false,
+  profileUpdateError: null,
+  avatarUploadLoading: false,
+  avatarUploadError: null,
   intendedRoute: null,
 
   // Login action
@@ -420,6 +442,126 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ passwordChangeError: null });
   },
 
+  // F034: Update profile (displayName, customStatus)
+  updateProfile: async (updates: {
+    displayName?: string;
+    customStatus?: string | null;
+  }) => {
+    set({ profileUpdateLoading: true, profileUpdateError: null });
+
+    try {
+      const csrfToken = getCsrfToken();
+      const response = await fetch(`${API_BASE}/users/@me`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
+        },
+        credentials: "include",
+        body: JSON.stringify(updates),
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || "Failed to update profile");
+      }
+
+      const data = await response.json();
+      const updatedUser = data.data;
+
+      // Update user in state
+      set((state) => ({
+        user: state.user ? { ...state.user, ...updatedUser } : updatedUser,
+        profileUpdateLoading: false,
+      }));
+    } catch (error) {
+      const errorMessage = (error as Error).message;
+      set({ profileUpdateError: errorMessage, profileUpdateLoading: false });
+      throw error;
+    }
+  },
+
+  // F034: Upload avatar
+  uploadAvatar: async (file: File) => {
+    set({ avatarUploadLoading: true, avatarUploadError: null });
+
+    try {
+      const formData = new FormData();
+      formData.append("avatar", file);
+
+      const csrfToken = getCsrfToken();
+      const response = await fetch(`${API_BASE}/users/@me/avatar`, {
+        method: "POST",
+        headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
+        credentials: "include",
+        body: formData,
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        if (error.code === "FILE_TOO_LARGE") {
+          throw new Error("Avatar must be under 8MB");
+        }
+        if (error.code === "INVALID_TYPE") {
+          throw new Error("Avatar must be PNG, JPG, or GIF");
+        }
+        throw new Error(error.message || "Failed to upload avatar");
+      }
+
+      const data = await response.json();
+      const { avatarUrl } = data.data;
+
+      // Update user in state
+      set((state) => ({
+        user: state.user ? { ...state.user, avatarUrl } : null,
+        avatarUploadLoading: false,
+      }));
+    } catch (error) {
+      const errorMessage = (error as Error).message;
+      set({ avatarUploadError: errorMessage, avatarUploadLoading: false });
+      throw error;
+    }
+  },
+
+  // F034: Remove avatar
+  removeAvatar: async () => {
+    set({ avatarUploadLoading: true, avatarUploadError: null });
+
+    try {
+      const csrfToken = getCsrfToken();
+      const response = await fetch(`${API_BASE}/users/@me/avatar`, {
+        method: "DELETE",
+        headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
+        credentials: "include",
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || "Failed to remove avatar");
+      }
+
+      // Update user in state
+      set((state) => ({
+        user: state.user ? { ...state.user, avatarUrl: null } : null,
+        avatarUploadLoading: false,
+      }));
+    } catch (error) {
+      const errorMessage = (error as Error).message;
+      set({ avatarUploadError: errorMessage, avatarUploadLoading: false });
+      throw error;
+    }
+  },
+
+  // F034: Clear profile update error
+  clearProfileUpdateError: () => {
+    set({ profileUpdateError: null });
+  },
+
+  // F034: Clear avatar upload error
+  clearAvatarUploadError: () => {
+    set({ avatarUploadError: null });
+  },
+
   // Reset state
   reset: () => {
     stopTokenRefresh();
@@ -432,6 +574,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       initializing: false,
       passwordChangeLoading: false,
       passwordChangeError: null,
+      profileUpdateLoading: false,
+      profileUpdateError: null,
+      avatarUploadLoading: false,
+      avatarUploadError: null,
       intendedRoute: null,
     });
   },

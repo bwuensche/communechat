@@ -1,7 +1,11 @@
 // S3 upload utilities for server icons and file attachments
 
-import { S3Client, PutObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
-import { nanoid } from 'nanoid';
+import {
+  S3Client,
+  PutObjectCommand,
+  DeleteObjectCommand,
+} from "@aws-sdk/client-s3";
+import { nanoid } from "nanoid";
 
 // Security: Validate S3 credentials
 function getS3Credentials(): { accessKeyId: string; secretAccessKey: string } {
@@ -9,14 +13,18 @@ function getS3Credentials(): { accessKeyId: string; secretAccessKey: string } {
   const secretAccessKey = process.env.S3_SECRET_KEY;
 
   if (!accessKeyId || !secretAccessKey) {
-    if (process.env.NODE_ENV === 'production') {
-      throw new Error('FATAL: S3_ACCESS_KEY and S3_SECRET_KEY must be set in production');
+    if (process.env.NODE_ENV === "production") {
+      throw new Error(
+        "FATAL: S3_ACCESS_KEY and S3_SECRET_KEY must be set in production",
+      );
     }
     // Allow development defaults only in non-production
-    console.warn('WARNING: Using development S3 credentials. Set S3_ACCESS_KEY and S3_SECRET_KEY in production.');
+    console.warn(
+      "WARNING: Using development S3 credentials. Set S3_ACCESS_KEY and S3_SECRET_KEY in production.",
+    );
     return {
-      accessKeyId: 'commune',
-      secretAccessKey: 'commune123',
+      accessKeyId: "commune",
+      secretAccessKey: "commune123",
     };
   }
 
@@ -27,34 +35,34 @@ const s3Credentials = getS3Credentials();
 
 // Configuration for MinIO (S3-compatible storage)
 const s3Client = new S3Client({
-  endpoint: process.env.S3_ENDPOINT || 'http://127.0.0.1:9000',
-  region: process.env.S3_REGION || 'us-east-1',
+  endpoint: process.env.S3_ENDPOINT || "http://127.0.0.1:9000",
+  region: process.env.S3_REGION || "us-east-1",
   credentials: s3Credentials,
   forcePathStyle: true, // Required for MinIO
 });
 
-const FILES_BUCKET = process.env.S3_BUCKET_FILES || 'commune-files';
-const AVATARS_BUCKET = process.env.S3_BUCKET_AVATARS || 'commune-avatars';
-const PUBLIC_URL = process.env.S3_PUBLIC_URL || 'http://127.0.0.1:9000';
+const FILES_BUCKET = process.env.S3_BUCKET_FILES || "commune-files";
+const AVATARS_BUCKET = process.env.S3_BUCKET_AVATARS || "commune-avatars";
+const PUBLIC_URL = process.env.S3_PUBLIC_URL || "http://127.0.0.1:9000";
 
 // Server icon limits
 const MAX_ICON_SIZE = 8 * 1024 * 1024; // 8MB
-const ALLOWED_ICON_TYPES = ['image/png', 'image/jpeg', 'image/gif'];
+const ALLOWED_ICON_TYPES = ["image/png", "image/jpeg", "image/gif"];
 
 // File upload limits (F009)
 export const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25MB
 export const ALLOWED_FILE_TYPES = [
   // Images
-  'image/png',
-  'image/jpeg',
-  'image/gif',
-  'image/webp',
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
   // Documents
-  'application/pdf',
-  'text/plain',
+  "application/pdf",
+  "text/plain",
   // Archives
-  'application/zip',
-  'application/x-zip-compressed',
+  "application/zip",
+  "application/x-zip-compressed",
 ];
 
 export interface UploadResult {
@@ -64,8 +72,8 @@ export interface UploadResult {
 
 export class UploadError extends Error {
   constructor(
-    public code: 'FILE_TOO_LARGE' | 'INVALID_TYPE' | 'UPLOAD_FAILED',
-    message: string
+    public code: "FILE_TOO_LARGE" | "INVALID_TYPE" | "UPLOAD_FAILED",
+    message: string,
   ) {
     super(message);
   }
@@ -78,19 +86,16 @@ export class UploadError extends Error {
 export async function uploadServerIcon(file: File): Promise<UploadResult> {
   // Validate file size
   if (file.size > MAX_ICON_SIZE) {
-    throw new UploadError('FILE_TOO_LARGE', 'Icon must be under 8MB');
+    throw new UploadError("FILE_TOO_LARGE", "Icon must be under 8MB");
   }
 
   // Validate file type
   if (!ALLOWED_ICON_TYPES.includes(file.type)) {
-    throw new UploadError(
-      'INVALID_TYPE',
-      'Icon must be PNG, JPG, or GIF'
-    );
+    throw new UploadError("INVALID_TYPE", "Icon must be PNG, JPG, or GIF");
   }
 
   // Generate unique key
-  const extension = file.name.split('.').pop() || 'png';
+  const extension = file.name.split(".").pop() || "png";
   const key = `server-icons/${nanoid()}.${extension}`;
 
   try {
@@ -112,8 +117,8 @@ export async function uploadServerIcon(file: File): Promise<UploadResult> {
 
     return { url, key };
   } catch (error) {
-    console.error('S3 upload error:', error);
-    throw new UploadError('UPLOAD_FAILED', 'Failed to upload icon');
+    console.error("S3 upload error:", error);
+    throw new UploadError("UPLOAD_FAILED", "Failed to upload icon");
   }
 }
 
@@ -124,7 +129,7 @@ export async function uploadServerIcon(file: File): Promise<UploadResult> {
 export async function uploadFile(
   buffer: Buffer,
   key: string,
-  contentType: string
+  contentType: string,
 ): Promise<UploadResult> {
   try {
     const command = new PutObjectCommand({
@@ -140,8 +145,8 @@ export async function uploadFile(
     const url = `${PUBLIC_URL}/${FILES_BUCKET}/${key}`;
     return { url, key };
   } catch (error) {
-    console.error('S3 upload error:', error);
-    throw new UploadError('UPLOAD_FAILED', 'Failed to upload file');
+    console.error("S3 upload error:", error);
+    throw new UploadError("UPLOAD_FAILED", "Failed to upload file");
   }
 }
 
@@ -157,7 +162,7 @@ export async function deleteFile(key: string): Promise<void> {
 
     await s3Client.send(command);
   } catch (error) {
-    console.error('S3 delete error:', error);
+    console.error("S3 delete error:", error);
     // Don't throw - deletion is not critical
   }
 }
@@ -181,7 +186,73 @@ export async function deleteServerIcon(key: string): Promise<void> {
 
     await s3Client.send(command);
   } catch (error) {
-    console.error('S3 delete error:', error);
+    console.error("S3 delete error:", error);
     // Don't throw - deletion is not critical
+  }
+}
+
+// User avatar limits (F034)
+const MAX_USER_AVATAR_SIZE = 8 * 1024 * 1024; // 8MB
+const ALLOWED_USER_AVATAR_TYPES = ["image/png", "image/jpeg", "image/gif"];
+
+/**
+ * Upload user avatar to S3 (F034)
+ * Returns public URL for the uploaded avatar
+ */
+export async function uploadUserAvatar(
+  buffer: Buffer,
+  userId: string,
+  contentType: string = "image/jpeg",
+): Promise<UploadResult> {
+  // Key pattern: user-avatars/{userId}.jpg
+  const key = `user-avatars/${userId}.jpg`;
+
+  try {
+    const command = new PutObjectCommand({
+      Bucket: AVATARS_BUCKET,
+      Key: key,
+      Body: buffer,
+      ContentType: contentType,
+    });
+
+    await s3Client.send(command);
+
+    const url = `${PUBLIC_URL}/${AVATARS_BUCKET}/${key}`;
+    return { url, key };
+  } catch (error) {
+    console.error("S3 upload error:", error);
+    throw new UploadError("UPLOAD_FAILED", "Failed to upload avatar");
+  }
+}
+
+/**
+ * Delete user avatar from S3 (F034)
+ */
+export async function deleteUserAvatar(userId: string): Promise<void> {
+  const key = `user-avatars/${userId}.jpg`;
+
+  try {
+    const command = new DeleteObjectCommand({
+      Bucket: AVATARS_BUCKET,
+      Key: key,
+    });
+
+    await s3Client.send(command);
+  } catch (error) {
+    console.error("S3 delete error:", error);
+    // Don't throw - deletion is not critical
+  }
+}
+
+/**
+ * Validate user avatar file (F034)
+ */
+export function validateUserAvatar(file: File): void {
+  if (file.size > MAX_USER_AVATAR_SIZE) {
+    throw new UploadError("FILE_TOO_LARGE", "Avatar must be under 8MB");
+  }
+
+  if (!ALLOWED_USER_AVATAR_TYPES.includes(file.type)) {
+    throw new UploadError("INVALID_TYPE", "Avatar must be PNG, JPG, or GIF");
   }
 }

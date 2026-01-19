@@ -129,6 +129,14 @@ GET    /users/search                            → { users: UserSearchResult[] 
 GET    /users/@me                               → { data: User }
        // Returns current authenticated user with latest isGlobalAdmin status
        // Used during token refresh to detect real-time admin role changes
+PATCH  /users/@me                               → { data: User }
+       // Body: { displayName?: string (1-64 chars), customStatus?: string|null (0-128 chars) }
+       // Updates user profile fields (F034)
+POST   /users/@me/avatar                        → { data: { avatarUrl: string } }
+       // Body: multipart/form-data with 'avatar' field (PNG/JPEG/GIF, max 8MB)
+       // Resizes to 256x256 square JPEG (F034)
+DELETE /users/@me/avatar                        → { data: { avatarUrl: null } }
+       // Removes user avatar (F034)
 POST   /users/me/password                       → { success: boolean }
        // Body: { currentPassword: string (SHA-256 hash), newPassword: string (SHA-256 hash) }
        // Rate limiting: 5 attempts per hour

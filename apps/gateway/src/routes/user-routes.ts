@@ -8,8 +8,15 @@ import { db, users, globalAdmins } from "@commune/db";
 import { like, and, ne, eq, isNull } from "drizzle-orm";
 import type { User, PresenceStatus } from "@commune/types";
 import { authMiddleware } from "../middleware/auth-middleware";
-import { changePassword } from "../services/auth-service";
+import { changePassword, updateProfile } from "../services/auth-service";
 import { checkRateLimitGeneric, RATE_LIMITS } from "../lib/redis";
+import {
+  uploadUserAvatar,
+  deleteUserAvatar,
+  validateUserAvatar,
+  UploadError,
+} from "../lib/s3";
+import { resizeAvatar } from "../lib/image";
 import {
   getCookie,
   CSRF_TOKEN_COOKIE,
@@ -166,6 +173,137 @@ userRoutes.get("/@me", async (c) => {
     console.error("Failed to fetch user data:", error);
     return c.json(
       { code: "INTERNAL_ERROR", message: "Failed to fetch user data" },
+      500,
+    );
+  }
+});
+
+// F034: Profile update schema
+const updateProfileSchema = z.object({
+  displayName: z
+    .string()
+    .min(1, "Display name must be at least 1 character")
+    .max(64, "Display name must be at most 64 characters")
+    .optional(),
+  customStatus: z
+    .string()
+    .max(128, "Custom status must be at most 128 characters")
+    .nullable()
+    .optional(),
+});
+
+// PATCH /api/v1/users/@me - Update current user profile (F034)
+userRoutes.patch("/@me", zValidator("json", updateProfileSchema), async (c) => {
+  const userId = c.get("userId");
+  const updates = c.req.valid("json");
+
+  // Nothing to update
+  if (Object.keys(updates).length === 0) {
+    return c.json(
+      { code: "INVALID_REQUEST", message: "No fields to update" },
+      400,
+    );
+  }
+
+  const result = await updateProfile(userId, updates);
+
+  if (!result.ok) {
+    return c.json(
+      { code: result.error.code, message: result.error.message },
+      400,
+    );
+  }
+
+  return c.json({ data: result.value });
+});
+
+// POST /api/v1/users/@me/avatar - Upload avatar (F034)
+userRoutes.post("/@me/avatar", async (c) => {
+  const userId = c.get("userId");
+
+  try {
+    // Parse multipart form data
+    const formData = await c.req.formData();
+    const avatarFile = formData.get("avatar");
+
+    if (!avatarFile || !(avatarFile instanceof File)) {
+      return c.json(
+        { code: "INVALID_REQUEST", message: "No avatar file provided" },
+        400,
+      );
+    }
+
+    // Validate file
+    try {
+      validateUserAvatar(avatarFile);
+    } catch (error) {
+      if (error instanceof UploadError) {
+        return c.json({ code: error.code, message: error.message }, 400);
+      }
+      throw error;
+    }
+
+    // Convert to buffer
+    const buffer = Buffer.from(await avatarFile.arrayBuffer());
+
+    // Resize to 256x256 square JPEG
+    const resizedBuffer = await resizeAvatar(buffer, 256);
+    if (!resizedBuffer) {
+      return c.json(
+        { code: "INVALID_IMAGE", message: "Failed to process image" },
+        400,
+      );
+    }
+
+    // Upload to S3
+    const { url } = await uploadUserAvatar(resizedBuffer, userId, "image/jpeg");
+
+    // Update user profile with new avatar URL
+    const result = await updateProfile(userId, { avatarUrl: url });
+
+    if (!result.ok) {
+      return c.json(
+        { code: result.error.code, message: result.error.message },
+        500,
+      );
+    }
+
+    return c.json({ data: { avatarUrl: url } });
+  } catch (error) {
+    console.error("Avatar upload failed:", error);
+    if (error instanceof UploadError) {
+      return c.json({ code: error.code, message: error.message }, 400);
+    }
+    return c.json(
+      { code: "UPLOAD_FAILED", message: "Failed to upload avatar" },
+      500,
+    );
+  }
+});
+
+// DELETE /api/v1/users/@me/avatar - Remove avatar (F034)
+userRoutes.delete("/@me/avatar", async (c) => {
+  const userId = c.get("userId");
+
+  try {
+    // Delete from S3 (best effort)
+    await deleteUserAvatar(userId);
+
+    // Update user profile to remove avatar URL
+    const result = await updateProfile(userId, { avatarUrl: null });
+
+    if (!result.ok) {
+      return c.json(
+        { code: result.error.code, message: result.error.message },
+        500,
+      );
+    }
+
+    return c.json({ data: { avatarUrl: null } });
+  } catch (error) {
+    console.error("Avatar delete failed:", error);
+    return c.json(
+      { code: "DELETE_FAILED", message: "Failed to remove avatar" },
       500,
     );
   }

@@ -3,10 +3,10 @@
  * Tests for authentication service including token refresh with admin flag
  */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from "vitest";
 
 // Mock dependencies before importing the service
-vi.mock('@commune/db', () => {
+vi.mock("@commune/db", () => {
   return {
     db: {
       query: {
@@ -19,7 +19,7 @@ vi.mock('@commune/db', () => {
       },
       insert: vi.fn().mockReturnValue({
         values: vi.fn().mockReturnValue({
-          returning: vi.fn().mockResolvedValue([{ id: 'new-user-id' }]),
+          returning: vi.fn().mockResolvedValue([{ id: "new-user-id" }]),
         }),
       }),
       update: vi.fn().mockReturnValue({
@@ -34,58 +34,58 @@ vi.mock('@commune/db', () => {
   };
 });
 
-vi.mock('../lib/redis', () => ({
+vi.mock("../lib/redis", () => ({
   getSession: vi.fn(),
   storeSession: vi.fn().mockResolvedValue(undefined),
   deleteSession: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock('../lib/jwt', () => ({
+vi.mock("../lib/jwt", () => ({
   generateTokenPair: vi.fn(),
 }));
 
-vi.mock('../lib/password', () => ({
-  hashPassword: vi.fn().mockResolvedValue('hashedpassword'),
+vi.mock("../lib/password", () => ({
+  hashPassword: vi.fn().mockResolvedValue("hashedpassword"),
   verifyPassword: vi.fn().mockResolvedValue(true),
 }));
 
-vi.mock('../lib/email', () => ({
+vi.mock("../lib/email", () => ({
   sendVerificationEmail: vi.fn().mockResolvedValue(undefined),
 }));
 
-import { db } from '@commune/db';
-import { getSession, storeSession, deleteSession } from '../lib/redis';
-import { generateTokenPair } from '../lib/jwt';
-import { verifyPassword, hashPassword } from '../lib/password';
-import { refreshTokens, changePassword } from './auth-service';
+import { db } from "@commune/db";
+import { getSession, storeSession, deleteSession } from "../lib/redis";
+import { generateTokenPair } from "../lib/jwt";
+import { verifyPassword, hashPassword } from "../lib/password";
+import { refreshTokens, changePassword, updateProfile } from "./auth-service";
 
-describe('auth-service', () => {
+describe("auth-service", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  describe('refreshTokens', () => {
-    it('should return error for invalid refresh token', async () => {
+  describe("refreshTokens", () => {
+    it("should return error for invalid refresh token", async () => {
       (getSession as any).mockResolvedValue(null);
 
-      const result = await refreshTokens('invalid-token');
+      const result = await refreshTokens("invalid-token");
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe('TOKEN_INVALID');
+        expect(result.error.code).toBe("TOKEN_INVALID");
       }
     });
 
-    it('should include isGlobalAdmin flag for admin users', async () => {
+    it("should include isGlobalAdmin flag for admin users", async () => {
       const mockSession = {
-        userId: 'admin-user-id',
-        deviceId: 'device-123',
+        userId: "admin-user-id",
+        deviceId: "device-123",
         createdAt: new Date().toISOString(),
       };
 
       const mockTokens = {
-        accessToken: 'new-access-token',
-        refreshToken: 'new-refresh-token',
+        accessToken: "new-access-token",
+        refreshToken: "new-refresh-token",
         expiresIn: 900,
       };
 
@@ -94,30 +94,30 @@ describe('auth-service', () => {
 
       // Mock user is a global admin
       (db.query.globalAdmins.findFirst as any).mockResolvedValue({
-        userId: 'admin-user-id',
-        grantedBy: 'another-admin',
+        userId: "admin-user-id",
+        grantedBy: "another-admin",
         grantedAt: new Date(),
         revokedAt: null,
       });
 
-      const result = await refreshTokens('valid-refresh-token');
+      const result = await refreshTokens("valid-refresh-token");
 
       expect(result.ok).toBe(true);
-      expect(deleteSession).toHaveBeenCalledWith('valid-refresh-token');
-      expect(generateTokenPair).toHaveBeenCalledWith('admin-user-id', true);
+      expect(deleteSession).toHaveBeenCalledWith("valid-refresh-token");
+      expect(generateTokenPair).toHaveBeenCalledWith("admin-user-id", true);
       expect(storeSession).toHaveBeenCalled();
     });
 
-    it('should not include isGlobalAdmin flag for non-admin users', async () => {
+    it("should not include isGlobalAdmin flag for non-admin users", async () => {
       const mockSession = {
-        userId: 'regular-user-id',
-        deviceId: 'device-123',
+        userId: "regular-user-id",
+        deviceId: "device-123",
         createdAt: new Date().toISOString(),
       };
 
       const mockTokens = {
-        accessToken: 'new-access-token',
-        refreshToken: 'new-refresh-token',
+        accessToken: "new-access-token",
+        refreshToken: "new-refresh-token",
         expiresIn: 900,
       };
 
@@ -127,22 +127,22 @@ describe('auth-service', () => {
       // Mock user is NOT a global admin
       (db.query.globalAdmins.findFirst as any).mockResolvedValue(null);
 
-      const result = await refreshTokens('valid-refresh-token');
+      const result = await refreshTokens("valid-refresh-token");
 
       expect(result.ok).toBe(true);
-      expect(generateTokenPair).toHaveBeenCalledWith('regular-user-id', false);
+      expect(generateTokenPair).toHaveBeenCalledWith("regular-user-id", false);
     });
 
-    it('should not include isGlobalAdmin flag for revoked admins', async () => {
+    it("should not include isGlobalAdmin flag for revoked admins", async () => {
       const mockSession = {
-        userId: 'revoked-admin-id',
-        deviceId: 'device-123',
+        userId: "revoked-admin-id",
+        deviceId: "device-123",
         createdAt: new Date().toISOString(),
       };
 
       const mockTokens = {
-        accessToken: 'new-access-token',
-        refreshToken: 'new-refresh-token',
+        accessToken: "new-access-token",
+        refreshToken: "new-refresh-token",
         expiresIn: 900,
       };
 
@@ -153,22 +153,22 @@ describe('auth-service', () => {
       // The query should return null because we filter by isNull(revokedAt)
       (db.query.globalAdmins.findFirst as any).mockResolvedValue(null);
 
-      const result = await refreshTokens('valid-refresh-token');
+      const result = await refreshTokens("valid-refresh-token");
 
       expect(result.ok).toBe(true);
-      expect(generateTokenPair).toHaveBeenCalledWith('revoked-admin-id', false);
+      expect(generateTokenPair).toHaveBeenCalledWith("revoked-admin-id", false);
     });
 
-    it('should rotate tokens and store new session', async () => {
+    it("should rotate tokens and store new session", async () => {
       const mockSession = {
-        userId: 'user-id',
-        deviceId: 'device-123',
+        userId: "user-id",
+        deviceId: "device-123",
         createdAt: new Date().toISOString(),
       };
 
       const mockTokens = {
-        accessToken: 'new-access-token',
-        refreshToken: 'new-refresh-token',
+        accessToken: "new-access-token",
+        refreshToken: "new-refresh-token",
         expiresIn: 900,
       };
 
@@ -176,71 +176,82 @@ describe('auth-service', () => {
       (generateTokenPair as any).mockResolvedValue(mockTokens);
       (db.query.globalAdmins.findFirst as any).mockResolvedValue(null);
 
-      const result = await refreshTokens('old-refresh-token');
+      const result = await refreshTokens("old-refresh-token");
 
       expect(result.ok).toBe(true);
       if (result.ok) {
-        expect(result.value.accessToken).toBe('new-access-token');
-        expect(result.value.refreshToken).toBe('new-refresh-token');
+        expect(result.value.accessToken).toBe("new-access-token");
+        expect(result.value.refreshToken).toBe("new-refresh-token");
       }
 
       // Should delete old session
-      expect(deleteSession).toHaveBeenCalledWith('old-refresh-token');
+      expect(deleteSession).toHaveBeenCalledWith("old-refresh-token");
 
       // Should store new session with new refresh token
       expect(storeSession).toHaveBeenCalledWith(
-        'new-refresh-token',
+        "new-refresh-token",
         expect.objectContaining({
-          userId: 'user-id',
-          deviceId: 'device-123',
-        })
+          userId: "user-id",
+          deviceId: "device-123",
+        }),
       );
     });
   });
 
-  describe('changePassword', () => {
+  describe("changePassword", () => {
     const mockUser = {
-      id: 'user-123',
-      email: 'test@example.com',
-      username: 'testuser',
-      passwordHash: 'existing-argon2-hash',
+      id: "user-123",
+      email: "test@example.com",
+      username: "testuser",
+      passwordHash: "existing-argon2-hash",
       emailVerified: true,
       createdAt: new Date(),
       updatedAt: new Date(),
     };
 
-    it('should return error when user is not found', async () => {
+    it("should return error when user is not found", async () => {
       (db.query.users.findFirst as any).mockResolvedValue(null);
 
-      const result = await changePassword('nonexistent-user', 'current-hash', 'new-hash');
+      const result = await changePassword(
+        "nonexistent-user",
+        "current-hash",
+        "new-hash",
+      );
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe('INVALID_CREDENTIALS');
-        expect(result.error.message).toBe('User not found');
+        expect(result.error.code).toBe("INVALID_CREDENTIALS");
+        expect(result.error.message).toBe("User not found");
       }
     });
 
-    it('should return error when current password is incorrect', async () => {
+    it("should return error when current password is incorrect", async () => {
       (db.query.users.findFirst as any).mockResolvedValue(mockUser);
       (verifyPassword as any).mockResolvedValue(false);
 
-      const result = await changePassword('user-123', 'wrong-hash', 'new-hash');
+      const result = await changePassword("user-123", "wrong-hash", "new-hash");
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe('INVALID_CREDENTIALS');
-        expect(result.error.message).toBe('Current password is incorrect');
+        expect(result.error.code).toBe("INVALID_CREDENTIALS");
+        expect(result.error.message).toBe("Current password is incorrect");
       }
-      expect(verifyPassword).toHaveBeenCalledWith('existing-argon2-hash', 'wrong-hash');
+      expect(verifyPassword).toHaveBeenCalledWith(
+        "existing-argon2-hash",
+        "wrong-hash",
+      );
     });
 
-    it('should successfully change password when current password is correct', async () => {
+    it("should successfully change password when current password is correct", async () => {
       (db.query.users.findFirst as any).mockResolvedValue(mockUser);
       (verifyPassword as any).mockResolvedValue(true);
-      (hashPassword as any).mockResolvedValue('new-argon2-hash');
+      (hashPassword as any).mockResolvedValue("new-argon2-hash");
 
-      const result = await changePassword('user-123', 'correct-hash', 'new-hash');
+      const result = await changePassword(
+        "user-123",
+        "correct-hash",
+        "new-hash",
+      );
 
       expect(result.ok).toBe(true);
       if (result.ok) {
@@ -248,31 +259,183 @@ describe('auth-service', () => {
       }
 
       // Verify password was checked
-      expect(verifyPassword).toHaveBeenCalledWith('existing-argon2-hash', 'correct-hash');
+      expect(verifyPassword).toHaveBeenCalledWith(
+        "existing-argon2-hash",
+        "correct-hash",
+      );
 
       // Verify new password was hashed
-      expect(hashPassword).toHaveBeenCalledWith('new-hash');
+      expect(hashPassword).toHaveBeenCalledWith("new-hash");
 
       // Verify database was updated
       expect(db.update).toHaveBeenCalled();
     });
 
-    it('should clear passwordResetRequired flag when changing password', async () => {
+    it("should clear passwordResetRequired flag when changing password", async () => {
       const userWithResetRequired = {
         ...mockUser,
         passwordResetRequired: true,
       };
 
-      (db.query.users.findFirst as any).mockResolvedValue(userWithResetRequired);
+      (db.query.users.findFirst as any).mockResolvedValue(
+        userWithResetRequired,
+      );
       (verifyPassword as any).mockResolvedValue(true);
-      (hashPassword as any).mockResolvedValue('new-argon2-hash');
+      (hashPassword as any).mockResolvedValue("new-argon2-hash");
 
-      const result = await changePassword('user-123', 'correct-hash', 'new-hash');
+      const result = await changePassword(
+        "user-123",
+        "correct-hash",
+        "new-hash",
+      );
 
       expect(result.ok).toBe(true);
 
       // Verify the update was called (passwordResetRequired: false is set in the service)
       expect(db.update).toHaveBeenCalled();
+    });
+  });
+
+  describe("updateProfile", () => {
+    const mockUser = {
+      id: "user-123",
+      email: "test@example.com",
+      username: "testuser",
+      displayName: "Test User",
+      avatarUrl: null,
+      status: "online",
+      customStatus: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    beforeEach(() => {
+      // Setup mock for update chain
+      (db.update as any).mockReturnValue({
+        set: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            returning: vi.fn().mockResolvedValue([mockUser]),
+          }),
+        }),
+      });
+    });
+
+    it("should update displayName successfully", async () => {
+      const updatedUser = { ...mockUser, displayName: "New Display Name" };
+      (db.update as any).mockReturnValue({
+        set: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            returning: vi.fn().mockResolvedValue([updatedUser]),
+          }),
+        }),
+      });
+
+      const result = await updateProfile("user-123", {
+        displayName: "New Display Name",
+      });
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value.displayName).toBe("New Display Name");
+      }
+      expect(db.update).toHaveBeenCalled();
+    });
+
+    it("should update avatarUrl successfully", async () => {
+      const updatedUser = {
+        ...mockUser,
+        avatarUrl: "https://example.com/avatar.jpg",
+      };
+      (db.update as any).mockReturnValue({
+        set: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            returning: vi.fn().mockResolvedValue([updatedUser]),
+          }),
+        }),
+      });
+
+      const result = await updateProfile("user-123", {
+        avatarUrl: "https://example.com/avatar.jpg",
+      });
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value.avatarUrl).toBe("https://example.com/avatar.jpg");
+      }
+    });
+
+    it("should update customStatus successfully", async () => {
+      const updatedUser = { ...mockUser, customStatus: "Away for lunch" };
+      (db.update as any).mockReturnValue({
+        set: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            returning: vi.fn().mockResolvedValue([updatedUser]),
+          }),
+        }),
+      });
+
+      const result = await updateProfile("user-123", {
+        customStatus: "Away for lunch",
+      });
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value.customStatus).toBe("Away for lunch");
+      }
+    });
+
+    it("should allow clearing avatarUrl with null", async () => {
+      const updatedUser = { ...mockUser, avatarUrl: null };
+      (db.update as any).mockReturnValue({
+        set: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            returning: vi.fn().mockResolvedValue([updatedUser]),
+          }),
+        }),
+      });
+
+      const result = await updateProfile("user-123", { avatarUrl: null });
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value.avatarUrl).toBeNull();
+      }
+    });
+
+    it("should return error when user is not found", async () => {
+      (db.update as any).mockReturnValue({
+        set: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            returning: vi.fn().mockResolvedValue([]),
+          }),
+        }),
+      });
+
+      const result = await updateProfile("nonexistent-user", {
+        displayName: "Test",
+      });
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("INVALID_CREDENTIALS");
+      }
+    });
+
+    it("should handle database errors gracefully", async () => {
+      (db.update as any).mockReturnValue({
+        set: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            returning: vi.fn().mockRejectedValue(new Error("Database error")),
+          }),
+        }),
+      });
+
+      const result = await updateProfile("user-123", { displayName: "Test" });
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.message).toBe("Failed to update profile");
+      }
     });
   });
 });

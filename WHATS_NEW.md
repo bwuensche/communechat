@@ -12,6 +12,43 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-19: Custom Profile Pictures (F034)
+
+**What changed**: Users can now upload custom profile pictures (avatars) via the Account settings.
+
+**New features**:
+
+1. **Avatar upload** - Upload PNG, JPEG, or GIF images (max 8MB). Images are automatically resized to 256x256 square JPEG.
+
+2. **Avatar preview** - Preview selected image before upload with upload/cancel buttons.
+
+3. **Avatar removal** - Remove avatar to return to initial-based fallback.
+
+4. **Display name editing** - Edit display name (1-64 characters) in the new Profile section.
+
+**API endpoints added**:
+
+- `PATCH /api/v1/users/@me` - Update displayName and customStatus
+- `POST /api/v1/users/@me/avatar` - Upload avatar (multipart/form-data)
+- `DELETE /api/v1/users/@me/avatar` - Remove avatar
+
+**Files changed**:
+
+- `apps/gateway/src/lib/image.ts` - Added `resizeAvatar()` function
+- `apps/gateway/src/lib/s3.ts` - Added `uploadUserAvatar()`, `deleteUserAvatar()`, `validateUserAvatar()`
+- `apps/gateway/src/services/auth-service.ts` - Added `updateProfile()` function
+- `apps/gateway/src/routes/user-routes.ts` - Added PATCH /@me, POST/DELETE /@me/avatar endpoints
+- `apps/web/src/stores/auth.ts` - Added profile update and avatar upload actions
+- `apps/web/src/components/AvatarUpload/` - New component for avatar management
+- `apps/web/src/components/UserSettings/AccountTab.tsx` - Added Profile section
+
+**Tests added**:
+
+- `apps/gateway/src/services/auth-service.test.ts` - Tests for `updateProfile()`
+- `apps/gateway/src/routes/user-routes.test.ts` - Tests for profile and avatar endpoints
+
+---
+
 ### 2026-01-19: Invitation System Improvements
 
 **What changed**: Fixed multiple issues with the server invitation system.
