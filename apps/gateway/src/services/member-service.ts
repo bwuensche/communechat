@@ -1,7 +1,7 @@
 // Member business logic (F005)
 
 import { db, members, memberRoles, roles, users } from "@commune/db";
-import { eq, and, desc, gt, sql } from "drizzle-orm";
+import { eq, and, desc, gt, sql, ilike, or } from "drizzle-orm";
 import type { Member } from "@commune/types";
 import {
   checkManageRolesPermission,
@@ -419,6 +419,85 @@ export async function updateMemberRoles(
         code: "INVALID_INPUT",
         message: "Failed to update member roles",
       },
+    };
+  }
+}
+
+// Member search result (F036)
+export interface MemberSearchResult {
+  userId: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+  nickname: string | null;
+}
+
+/**
+ * Search server members by username, displayName, or nickname (F036)
+ * Uses prefix matching (ILIKE 'query%') for autocomplete performance
+ */
+export async function searchServerMembers(
+  serverId: string,
+  actorId: string,
+  query: string,
+  limit: number = 8,
+): Promise<MemberResult<MemberSearchResult[]>> {
+  // Check membership
+  const memberCheck = await checkMembership(actorId, serverId);
+  if (!memberCheck.ok) {
+    return {
+      ok: false,
+      error: {
+        code: memberCheck.error.code,
+        message: memberCheck.error.message,
+      },
+    };
+  }
+
+  try {
+    // If no query, return first N members (recent joiners)
+    // For search, use prefix matching for autocomplete-style search
+    const searchPattern = query ? `${query}%` : "%";
+
+    const results = await db
+      .select({
+        userId: members.userId,
+        username: users.username,
+        displayName: users.displayName,
+        avatarUrl: users.avatarUrl,
+        nickname: members.nickname,
+      })
+      .from(members)
+      .innerJoin(users, eq(members.userId, users.id))
+      .where(
+        query
+          ? and(
+              eq(members.serverId, serverId),
+              or(
+                ilike(users.username, searchPattern),
+                ilike(users.displayName, searchPattern),
+                ilike(members.nickname, searchPattern),
+              ),
+            )
+          : eq(members.serverId, serverId),
+      )
+      .orderBy(desc(members.joinedAt))
+      .limit(limit);
+
+    const searchResults: MemberSearchResult[] = results.map((r) => ({
+      userId: r.userId,
+      username: r.username,
+      displayName: r.displayName || r.username,
+      avatarUrl: r.avatarUrl,
+      nickname: r.nickname,
+    }));
+
+    return { ok: true, value: searchResults };
+  } catch (error) {
+    console.error("Failed to search server members:", error);
+    return {
+      ok: false,
+      error: { code: "INVALID_INPUT", message: "Failed to search members" },
     };
   }
 }

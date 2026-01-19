@@ -12,6 +12,39 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-19: @Mentions Autocomplete & Command Tab-Completion (F036 Enhancement)
+
+**What changed**: Added inline autocomplete UI for @mentions and Tab-completion for /commands.
+
+**New features**:
+
+1. **@Mention autocomplete** - Type `@` in message composer to see matching server members. Filter by typing username. Arrow keys to navigate, Tab/Enter to select.
+
+2. **DM mention autocomplete** - Same autocomplete works in DMs, using conversation participants (local filtering, no API call).
+
+3. **Command Tab-completion** - Press Tab on commands without options (like `/coinflip`) for quick insert. Press Tab on commands with options (like `/roll`) to open the input form.
+
+**API endpoints added**:
+
+- `GET /api/v1/servers/:serverId/members/search?q=<query>&limit=8` - Search server members for autocomplete
+
+**Files created**:
+
+- `apps/web/src/hooks/useMentionSearch.ts` - Hook for fetching member search results with debounce
+- `apps/web/src/components/MentionAutocomplete/` - Server member mention autocomplete component
+- `apps/web/src/components/DMMentionAutocomplete/` - DM participant mention autocomplete component
+
+**Files modified**:
+
+- `apps/gateway/src/services/member-service.ts` - Added `searchServerMembers()` function
+- `apps/gateway/src/routes/role-routes.ts` - Added member search endpoint
+- `packages/utils/src/validation.ts` - Added `searchMembersQuerySchema`
+- `apps/web/src/components/MessageComposer/MessageComposer.tsx` - Integrated mention autocomplete
+- `apps/web/src/components/DMComposer/DMComposer.tsx` - Integrated DM mention autocomplete
+- `apps/web/src/components/CommandAutocomplete/CommandAutocomplete.tsx` - Added Tab quick-insert behavior
+
+---
+
 ### 2026-01-19: Channel Unread Indicators & Mentions (F036)
 
 **What changed**: Channel list now shows visual indicators for unread messages and @mentions.

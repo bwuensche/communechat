@@ -13,6 +13,7 @@ import {
 } from "../FileUploader/FileUploader";
 import { EmojiPicker } from "../EmojiPicker";
 import { EmojiAutocomplete } from "../EmojiAutocomplete";
+import { MentionAutocomplete } from "../MentionAutocomplete";
 import { CommandAutocomplete, CommandInputForm } from "../CommandAutocomplete";
 import { convertShortcodes } from "../../lib/emoji-data";
 import {
@@ -47,6 +48,15 @@ interface CommandAutocompleteState {
   query: string;
   position: { top: number; left: number };
   selectedIndex: number;
+}
+
+// State for mention autocomplete (F036)
+interface MentionAutocompleteState {
+  isOpen: boolean;
+  query: string;
+  position: { top: number; left: number };
+  selectedIndex: number;
+  atPosition: number; // Position of the @ that started the query
 }
 
 interface MessageComposerProps {
@@ -201,6 +211,9 @@ export function MessageComposer({
   const [selectedCommand, setSelectedCommand] = useState<PluginCommand | null>(
     null,
   );
+  // Mention autocomplete state (F036)
+  const [mentionAutocomplete, setMentionAutocomplete] =
+    useState<MentionAutocompleteState | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const emojiButtonRef = useRef<HTMLButtonElement>(null);
   const inputContainerRef = useRef<HTMLDivElement>(null);
@@ -344,6 +357,38 @@ export function MessageComposer({
     [commands.length, calculateAutocompletePosition],
   );
 
+  // Detect @mention pattern for autocomplete (F036)
+  const detectMentionPattern = useCallback(
+    (text: string, cursorPos: number) => {
+      // Only detect if we have a serverId
+      if (!serverId) return;
+
+      // Look backwards from cursor for @username pattern
+      const beforeCursor = text.substring(0, cursorPos);
+
+      // Match @ after whitespace/start, followed by partial username (0-32 chars)
+      const match = beforeCursor.match(/(?:^|[\s\n])@([a-zA-Z0-9_]{0,32})$/);
+
+      if (match && match[1] !== undefined) {
+        const query = match[1];
+        const atPosition = beforeCursor.lastIndexOf("@");
+
+        setMentionAutocomplete({
+          isOpen: true,
+          query,
+          position: calculateAutocompletePosition(),
+          selectedIndex: 0,
+          atPosition,
+        });
+        return;
+      }
+
+      // Close mention autocomplete if pattern doesn't match
+      setMentionAutocomplete(null);
+    },
+    [serverId, calculateAutocompletePosition],
+  );
+
   // Handle input change
   const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const newContent = e.target.value;
@@ -354,15 +399,33 @@ export function MessageComposer({
         handleTypingStart();
       }
 
+      const cursorPos = e.target.selectionStart;
+
       // Check for command autocomplete pattern (F021f)
-      // Only if text starts with / and no emoji autocomplete is open
-      if (newContent.startsWith("/") && !autocomplete?.isOpen) {
+      // Only if text starts with / and no other autocomplete is open
+      if (
+        newContent.startsWith("/") &&
+        !autocomplete?.isOpen &&
+        !mentionAutocomplete?.isOpen
+      ) {
         detectCommandPattern(newContent);
+        setMentionAutocomplete(null);
       } else {
         setCommandAutocomplete(null);
+
+        // Check for @mention autocomplete pattern (F036)
+        // Only if no emoji autocomplete is open
+        if (!autocomplete?.isOpen) {
+          detectMentionPattern(newContent, cursorPos);
+        } else {
+          setMentionAutocomplete(null);
+        }
+
         // Check for emoji autocomplete pattern
-        const cursorPos = e.target.selectionStart;
-        detectEmojiPattern(newContent, cursorPos);
+        // Only if no mention autocomplete is open
+        if (!mentionAutocomplete?.isOpen) {
+          detectEmojiPattern(newContent, cursorPos);
+        }
       }
     }
   };
@@ -370,9 +433,13 @@ export function MessageComposer({
   // Handle key press
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     // If autocomplete is open, let it handle navigation keys
-    if (autocomplete?.isOpen || commandAutocomplete?.isOpen) {
+    if (
+      autocomplete?.isOpen ||
+      commandAutocomplete?.isOpen ||
+      mentionAutocomplete?.isOpen
+    ) {
       if (["ArrowUp", "ArrowDown", "Enter", "Tab", "Escape"].includes(e.key)) {
-        // These keys are handled by EmojiAutocomplete or CommandAutocomplete component
+        // These keys are handled by the autocomplete components
         return;
       }
     }
@@ -519,6 +586,49 @@ export function MessageComposer({
     );
   }, []);
 
+  // Handle mention selection from autocomplete (F036)
+  const handleMentionSelect = useCallback(
+    (username: string) => {
+      if (!mentionAutocomplete) return;
+
+      const textarea = textareaRef.current;
+      const atPos = mentionAutocomplete.atPosition;
+
+      // Replace @query with @username (add trailing space)
+      const beforeAt = content.substring(0, atPos);
+      const afterCursor = content.substring(
+        atPos + mentionAutocomplete.query.length + 1, // +1 for the @
+      );
+      const newContent = `${beforeAt}@${username} ${afterCursor}`;
+
+      setContent(newContent);
+      setMentionAutocomplete(null);
+
+      // Restore focus and set cursor position after mention
+      if (textarea) {
+        requestAnimationFrame(() => {
+          textarea.focus();
+          const newCursorPos = atPos + username.length + 2; // @username + space
+          textarea.setSelectionRange(newCursorPos, newCursorPos);
+          adjustTextareaHeight();
+        });
+      }
+    },
+    [mentionAutocomplete, content, adjustTextareaHeight],
+  );
+
+  // Close mention autocomplete
+  const closeMentionAutocomplete = useCallback(() => {
+    setMentionAutocomplete(null);
+  }, []);
+
+  // Update mention autocomplete selected index
+  const updateMentionAutocompleteIndex = useCallback((index: number) => {
+    setMentionAutocomplete((prev) =>
+      prev ? { ...prev, selectedIndex: index } : null,
+    );
+  }, []);
+
   // Bomberman store (F029) - must be before handleCommandSelect
   const { createGame, openJoinDialog } = useBombermanStore();
 
@@ -619,6 +729,28 @@ export function MessageComposer({
       prev ? { ...prev, selectedIndex: index } : null,
     );
   }, []);
+
+  // Quick insert command name (Tab on commands without options) (F036)
+  const handleCommandQuickInsert = useCallback(
+    (commandName: string) => {
+      setCommandAutocomplete(null);
+      // Insert command name with trailing space (ready for user to type more)
+      const newContent = `/${commandName} `;
+      setContent(newContent);
+
+      // Focus textarea and place cursor at end
+      const textarea = textareaRef.current;
+      if (textarea) {
+        requestAnimationFrame(() => {
+          textarea.focus();
+          const cursorPos = newContent.length;
+          textarea.setSelectionRange(cursorPos, cursorPos);
+          adjustTextareaHeight();
+        });
+      }
+    },
+    [adjustTextareaHeight],
+  );
 
   // Execute command (F021f, F029, F032)
   const handleCommandExecute = useCallback(
@@ -906,7 +1038,7 @@ export function MessageComposer({
       />
 
       <div className={styles.inputContainer} ref={inputContainerRef}>
-        {/* Command autocomplete popup (F021f, F030) */}
+        {/* Command autocomplete popup (F021f, F030, F036) */}
         {commandAutocomplete?.isOpen && commands.length > 0 && (
           <CommandAutocomplete
             commands={commands}
@@ -915,6 +1047,7 @@ export function MessageComposer({
             selectedIndex={commandAutocomplete.selectedIndex}
             serverId={serverId}
             onSelect={handleCommandSelect}
+            onQuickInsert={handleCommandQuickInsert}
             onClose={closeCommandAutocomplete}
             onSelectedIndexChange={updateCommandAutocompleteIndex}
           />
@@ -926,6 +1059,18 @@ export function MessageComposer({
             onExecute={handleCommandExecute}
             onCancel={cancelCommandInput}
             executing={executingCommand}
+          />
+        )}
+        {/* Mention autocomplete popup (F036) */}
+        {mentionAutocomplete?.isOpen && serverId && (
+          <MentionAutocomplete
+            query={mentionAutocomplete.query}
+            position={mentionAutocomplete.position}
+            selectedIndex={mentionAutocomplete.selectedIndex}
+            serverId={serverId}
+            onSelect={handleMentionSelect}
+            onClose={closeMentionAutocomplete}
+            onSelectedIndexChange={updateMentionAutocompleteIndex}
           />
         )}
         {/* Emoji autocomplete popup */}

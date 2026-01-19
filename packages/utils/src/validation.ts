@@ -1,78 +1,78 @@
 // Zod validation schemas for API requests
 
-import { z } from 'zod';
+import { z } from "zod";
 
 // Auth schemas
 // NOTE: Password fields expect SHA-256 hash (64 hex chars) due to client-side hashing.
 // See ADR-006 for security architecture details.
 export const registerSchema = z.object({
-  email: z.string().email('Invalid email format'),
+  email: z.string().email("Invalid email format"),
   username: z
     .string()
-    .min(3, 'Username must be at least 3 characters')
-    .max(32, 'Username must be at most 32 characters')
+    .min(3, "Username must be at least 3 characters")
+    .max(32, "Username must be at most 32 characters")
     .regex(
       /^[a-zA-Z0-9_]+$/,
-      'Username can only contain letters, numbers, and underscores'
+      "Username can only contain letters, numbers, and underscores",
     ),
   password: z
     .string()
-    .length(64, 'Invalid password format')
-    .regex(/^[a-f0-9]{64}$/, 'Invalid password format'),
+    .length(64, "Invalid password format")
+    .regex(/^[a-f0-9]{64}$/, "Invalid password format"),
 });
 
 export const loginSchema = z.object({
-  email: z.string().email('Invalid email format'),
+  email: z.string().email("Invalid email format"),
   password: z
     .string()
-    .length(64, 'Invalid password format')
-    .regex(/^[a-f0-9]{64}$/, 'Invalid password format'),
+    .length(64, "Invalid password format")
+    .regex(/^[a-f0-9]{64}$/, "Invalid password format"),
 });
 
 export const refreshSchema = z.object({
-  refreshToken: z.string().min(1, 'Refresh token is required'),
+  refreshToken: z.string().min(1, "Refresh token is required"),
 });
 
 export const verifyEmailSchema = z.object({
-  token: z.string().min(1, 'Verification token is required'),
+  token: z.string().min(1, "Verification token is required"),
 });
 
 export const resendVerificationSchema = z.object({
-  email: z.string().email('Invalid email format'),
+  email: z.string().email("Invalid email format"),
 });
 
 // Server schemas
 export const createServerSchema = z.object({
   name: z
     .string()
-    .min(1, 'Server name is required')
-    .max(100, 'Server name must be at most 100 characters')
+    .min(1, "Server name is required")
+    .max(100, "Server name must be at most 100 characters")
     .trim(),
-  description: z.string().max(500, 'Description too long').optional(),
+  description: z.string().max(500, "Description too long").optional(),
 });
 
 export const updateServerSchema = z.object({
   name: z
     .string()
-    .min(1, 'Server name is required')
-    .max(100, 'Server name must be at most 100 characters')
+    .min(1, "Server name is required")
+    .max(100, "Server name must be at most 100 characters")
     .trim()
     .optional(),
-  description: z.string().max(500, 'Description too long').nullable().optional(),
+  description: z
+    .string()
+    .max(500, "Description too long")
+    .nullable()
+    .optional(),
 });
 
 // Invite schemas
 export const createInviteSchema = z.object({
-  maxUses: z
-    .number()
-    .int()
-    .positive('Max uses must be positive')
-    .optional(),
+  maxUses: z.number().int().positive("Max uses must be positive").optional(),
   expiresIn: z
     .number()
     .int()
-    .positive('Expiration must be positive')
-    .max(604800, 'Max expiration is 7 days (604800 seconds)')
+    .positive("Expiration must be positive")
+    .max(604800, "Max expiration is 7 days (604800 seconds)")
     .optional(),
 });
 
@@ -80,8 +80,8 @@ export const createInviteSchema = z.object({
 export const createCategorySchema = z.object({
   name: z
     .string()
-    .min(1, 'Category name is required')
-    .max(64, 'Category name must be at most 64 characters')
+    .min(1, "Category name is required")
+    .max(64, "Category name must be at most 64 characters")
     .trim(),
   position: z.number().int().min(0).optional(),
 });
@@ -89,8 +89,8 @@ export const createCategorySchema = z.object({
 export const updateCategorySchema = z.object({
   name: z
     .string()
-    .min(1, 'Category name is required')
-    .max(64, 'Category name must be at most 64 characters')
+    .min(1, "Category name is required")
+    .max(64, "Category name must be at most 64 characters")
     .trim()
     .optional(),
   position: z.number().int().min(0).optional(),
@@ -102,31 +102,38 @@ const channelNameRegex = /^[a-z0-9-]+$/;
 export const createChannelSchema = z.object({
   name: z
     .string()
-    .min(1, 'Channel name is required')
-    .max(64, 'Channel name must be at most 64 characters')
+    .min(1, "Channel name is required")
+    .max(64, "Channel name must be at most 64 characters")
     .regex(
       channelNameRegex,
-      'Channel name can only contain lowercase letters, numbers, and hyphens'
+      "Channel name can only contain lowercase letters, numbers, and hyphens",
     )
-    .transform((val) => val.toLowerCase().replace(/\s+/g, '-')),
-  type: z.enum(['text', 'voice']),
+    .transform((val) => val.toLowerCase().replace(/\s+/g, "-")),
+  type: z.enum(["text", "voice"]),
   categoryId: z.string().uuid().optional().nullable(),
-  topic: z.string().max(1024, 'Topic must be at most 1024 characters').optional(),
+  topic: z
+    .string()
+    .max(1024, "Topic must be at most 1024 characters")
+    .optional(),
   position: z.number().int().min(0).optional(),
 });
 
 export const updateChannelSchema = z.object({
   name: z
     .string()
-    .min(1, 'Channel name is required')
-    .max(64, 'Channel name must be at most 64 characters')
+    .min(1, "Channel name is required")
+    .max(64, "Channel name must be at most 64 characters")
     .regex(
       channelNameRegex,
-      'Channel name can only contain lowercase letters, numbers, and hyphens'
+      "Channel name can only contain lowercase letters, numbers, and hyphens",
     )
-    .transform((val) => val.toLowerCase().replace(/\s+/g, '-'))
+    .transform((val) => val.toLowerCase().replace(/\s+/g, "-"))
     .optional(),
-  topic: z.string().max(1024, 'Topic must be at most 1024 characters').nullable().optional(),
+  topic: z
+    .string()
+    .max(1024, "Topic must be at most 1024 characters")
+    .nullable()
+    .optional(),
   categoryId: z.string().uuid().nullable().optional(),
   position: z.number().int().min(0).optional(),
 });
@@ -137,31 +144,34 @@ export const reorderChannelsSchema = z.object({
       id: z.string().uuid(),
       position: z.number().int().min(0),
       categoryId: z.string().uuid().nullable().optional(),
-    })
+    }),
   ),
 });
 
 // Message schemas (F004)
 export const createMessageSchema = z
   .object({
-    content: z
-      .string()
-      .max(2000, 'Message must be at most 2000 characters'),
-    fileIds: z.array(z.string().uuid()).max(10, 'Maximum 10 files per message').optional(),
+    content: z.string().max(2000, "Message must be at most 2000 characters"),
+    fileIds: z
+      .array(z.string().uuid())
+      .max(10, "Maximum 10 files per message")
+      .optional(),
   })
   .refine(
-    (data) => data.content.trim().length > 0 || (data.fileIds && data.fileIds.length > 0),
+    (data) =>
+      data.content.trim().length > 0 ||
+      (data.fileIds && data.fileIds.length > 0),
     {
-      message: 'Message must have either content or file attachments',
-      path: ['content'],
-    }
+      message: "Message must have either content or file attachments",
+      path: ["content"],
+    },
   );
 
 export const updateMessageSchema = z.object({
   content: z
     .string()
-    .min(1, 'Message cannot be empty')
-    .max(2000, 'Message must be at most 2000 characters'),
+    .min(1, "Message cannot be empty")
+    .max(2000, "Message must be at most 2000 characters"),
 });
 
 export const getMessagesQuerySchema = z.object({
@@ -176,27 +186,24 @@ const hexColorRegex = /^#[0-9A-Fa-f]{6}$/;
 export const createRoleSchema = z.object({
   name: z
     .string()
-    .min(1, 'Role name is required')
-    .max(64, 'Role name must be at most 64 characters')
+    .min(1, "Role name is required")
+    .max(64, "Role name must be at most 64 characters")
     .trim(),
   color: z
     .string()
-    .regex(hexColorRegex, 'Color must be a valid hex color (e.g., #FF5733)')
+    .regex(hexColorRegex, "Color must be a valid hex color (e.g., #FF5733)")
     .optional()
     .nullable(),
   permissions: z
     .string()
-    .refine(
-      (val) => {
-        try {
-          BigInt(val);
-          return true;
-        } catch {
-          return false;
-        }
-      },
-      'Invalid permissions value'
-    )
+    .refine((val) => {
+      try {
+        BigInt(val);
+        return true;
+      } catch {
+        return false;
+      }
+    }, "Invalid permissions value")
     .transform((val) => BigInt(val))
     .optional(),
 });
@@ -204,28 +211,25 @@ export const createRoleSchema = z.object({
 export const updateRoleSchema = z.object({
   name: z
     .string()
-    .min(1, 'Role name is required')
-    .max(64, 'Role name must be at most 64 characters')
+    .min(1, "Role name is required")
+    .max(64, "Role name must be at most 64 characters")
     .trim()
     .optional(),
   color: z
     .string()
-    .regex(hexColorRegex, 'Color must be a valid hex color (e.g., #FF5733)')
+    .regex(hexColorRegex, "Color must be a valid hex color (e.g., #FF5733)")
     .nullable()
     .optional(),
   permissions: z
     .string()
-    .refine(
-      (val) => {
-        try {
-          BigInt(val);
-          return true;
-        } catch {
-          return false;
-        }
-      },
-      'Invalid permissions value'
-    )
+    .refine((val) => {
+      try {
+        BigInt(val);
+        return true;
+      } catch {
+        return false;
+      }
+    }, "Invalid permissions value")
     .transform((val) => BigInt(val))
     .optional(),
 });
@@ -235,7 +239,7 @@ export const reorderRolesSchema = z.object({
     z.object({
       id: z.string().uuid(),
       position: z.number().int().min(0),
-    })
+    }),
   ),
 });
 
@@ -244,12 +248,24 @@ export const updateMemberRolesSchema = z.object({
 });
 
 export const updateMemberNicknameSchema = z.object({
-  nickname: z.string().max(32, 'Nickname must be at most 32 characters').nullable(),
+  nickname: z
+    .string()
+    .max(32, "Nickname must be at most 32 characters")
+    .nullable(),
 });
 
 export const getMembersQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
   after: z.string().uuid().optional(),
+});
+
+// Member search schema (F036)
+export const searchMembersQuerySchema = z.object({
+  q: z
+    .string()
+    .max(32, "Search query must be at most 32 characters")
+    .default(""),
+  limit: z.coerce.number().int().min(1).max(20).default(8),
 });
 
 // Voice schemas (F006)
@@ -261,10 +277,10 @@ export const updateVoiceStateSchema = z.object({
 
 // Presence schemas (F008)
 export const updatePresenceSchema = z.object({
-  status: z.enum(['online', 'idle', 'dnd', 'offline']).optional(),
+  status: z.enum(["online", "idle", "dnd", "offline"]).optional(),
   customStatus: z
     .string()
-    .max(128, 'Custom status must be at most 128 characters')
+    .max(128, "Custom status must be at most 128 characters")
     .nullable()
     .optional(),
 });
@@ -273,8 +289,8 @@ export const updatePresenceSchema = z.object({
 export const searchMessagesQuerySchema = z.object({
   q: z
     .string()
-    .min(2, 'Search query must be at least 2 characters')
-    .max(1000, 'Search query must be at most 1000 characters'),
+    .min(2, "Search query must be at least 2 characters")
+    .max(1000, "Search query must be at most 1000 characters"),
   channelId: z.string().uuid().optional(),
   authorId: z.string().uuid().optional(),
   before: z.string().datetime().optional(),
@@ -310,54 +326,65 @@ export type CreateRoleInput = z.infer<typeof createRoleSchema>;
 export type UpdateRoleInput = z.infer<typeof updateRoleSchema>;
 export type ReorderRolesInput = z.infer<typeof reorderRolesSchema>;
 export type UpdateMemberRolesInput = z.infer<typeof updateMemberRolesSchema>;
-export type UpdateMemberNicknameInput = z.infer<typeof updateMemberNicknameSchema>;
+export type UpdateMemberNicknameInput = z.infer<
+  typeof updateMemberNicknameSchema
+>;
 export type GetMembersQueryInput = z.infer<typeof getMembersQuerySchema>;
+export type SearchMembersQueryInput = z.infer<typeof searchMembersQuerySchema>;
 
 export type UpdateVoiceStateInput = z.infer<typeof updateVoiceStateSchema>;
 
 export type UpdatePresenceInput = z.infer<typeof updatePresenceSchema>;
 
-export type SearchMessagesQueryInput = z.infer<typeof searchMessagesQuerySchema>;
+export type SearchMessagesQueryInput = z.infer<
+  typeof searchMessagesQuerySchema
+>;
 
 // DM schemas (F013)
 export const createDMConversationSchema = z.object({
   participantIds: z
     .array(z.string().uuid())
-    .min(1, 'At least one participant is required')
-    .max(9, 'Maximum 9 other participants allowed (10 total including creator)'),
+    .min(1, "At least one participant is required")
+    .max(
+      9,
+      "Maximum 9 other participants allowed (10 total including creator)",
+    ),
   name: z
     .string()
-    .min(1, 'Group name is required')
-    .max(100, 'Group name must be at most 100 characters')
+    .min(1, "Group name is required")
+    .max(100, "Group name must be at most 100 characters")
     .trim()
     .optional(),
 });
 
 export const findOrCreateDMSchema = z.object({
-  targetUserId: z.string().uuid('Invalid user ID'),
+  targetUserId: z.string().uuid("Invalid user ID"),
 });
 
 export const createDMMessageSchema = z
   .object({
-    content: z
-      .string()
-      .max(2000, 'Message must be at most 2000 characters'),
+    content: z.string().max(2000, "Message must be at most 2000 characters"),
     nonce: z.string().optional(),
-    fileIds: z.array(z.string().uuid()).max(10, 'Maximum 10 files per message').optional(),
+    fileIds: z
+      .array(z.string().uuid())
+      .max(10, "Maximum 10 files per message")
+      .optional(),
   })
   .refine(
-    (data) => data.content.trim().length > 0 || (data.fileIds && data.fileIds.length > 0),
+    (data) =>
+      data.content.trim().length > 0 ||
+      (data.fileIds && data.fileIds.length > 0),
     {
-      message: 'Message must have either content or file attachments',
-      path: ['content'],
-    }
+      message: "Message must have either content or file attachments",
+      path: ["content"],
+    },
   );
 
 export const updateDMMessageSchema = z.object({
   content: z
     .string()
-    .min(1, 'Message cannot be empty')
-    .max(2000, 'Message must be at most 2000 characters'),
+    .min(1, "Message cannot be empty")
+    .max(2000, "Message must be at most 2000 characters"),
 });
 
 export const getDMMessagesQuerySchema = z.object({
@@ -374,51 +401,55 @@ export const getDMConversationsQuerySchema = z.object({
 export const updateDMGroupNameSchema = z.object({
   name: z
     .string()
-    .min(1, 'Group name is required')
-    .max(100, 'Group name must be at most 100 characters')
+    .min(1, "Group name is required")
+    .max(100, "Group name must be at most 100 characters")
     .trim(),
 });
 
 export const addDMParticipantSchema = z.object({
-  userId: z.string().uuid('Invalid user ID'),
+  userId: z.string().uuid("Invalid user ID"),
 });
 
 export const userSearchQuerySchema = z.object({
   q: z
     .string()
-    .min(3, 'Search query must be at least 3 characters')
-    .max(32, 'Search query must be at most 32 characters'),
+    .min(3, "Search query must be at least 3 characters")
+    .max(32, "Search query must be at most 32 characters"),
   limit: z.coerce.number().int().min(1).max(20).default(10),
 });
 
 // DM type exports
-export type CreateDMConversationInput = z.infer<typeof createDMConversationSchema>;
+export type CreateDMConversationInput = z.infer<
+  typeof createDMConversationSchema
+>;
 export type FindOrCreateDMInput = z.infer<typeof findOrCreateDMSchema>;
 export type CreateDMMessageInput = z.infer<typeof createDMMessageSchema>;
 export type UpdateDMMessageInput = z.infer<typeof updateDMMessageSchema>;
 export type GetDMMessagesQueryInput = z.infer<typeof getDMMessagesQuerySchema>;
-export type GetDMConversationsQueryInput = z.infer<typeof getDMConversationsQuerySchema>;
+export type GetDMConversationsQueryInput = z.infer<
+  typeof getDMConversationsQuerySchema
+>;
 export type UpdateDMGroupNameInput = z.infer<typeof updateDMGroupNameSchema>;
 export type AddDMParticipantInput = z.infer<typeof addDMParticipantSchema>;
 export type UserSearchQueryInput = z.infer<typeof userSearchQuerySchema>;
 
 // Stream schemas (F014)
-export const streamQualitySchema = z.enum(['720p30', '1080p30', '1080p60']);
+export const streamQualitySchema = z.enum(["720p30", "1080p30", "1080p60"]);
 
 export const startStreamSchema = z.object({
   title: z
     .string()
-    .max(100, 'Stream title must be at most 100 characters')
+    .max(100, "Stream title must be at most 100 characters")
     .trim()
     .optional(),
-  quality: streamQualitySchema.optional().default('1080p30'),
+  quality: streamQualitySchema.optional().default("1080p30"),
 });
 
 export const streamChatSchema = z.object({
   content: z
     .string()
-    .min(1, 'Message cannot be empty')
-    .max(500, 'Message must be at most 500 characters'),
+    .min(1, "Message cannot be empty")
+    .max(500, "Message must be at most 500 characters"),
 });
 
 export const getStreamChatQuerySchema = z.object({
@@ -433,16 +464,19 @@ export type GetStreamChatQueryInput = z.infer<typeof getStreamChatQuerySchema>;
 
 // Plugin schemas (F021b)
 export const pluginCategorySchema = z.enum([
-  'moderation',
-  'fun',
-  'utilities',
-  'integrations',
-  'productivity',
+  "moderation",
+  "fun",
+  "utilities",
+  "integrations",
+  "productivity",
 ]);
 
 export const listPluginsQuerySchema = z.object({
   category: pluginCategorySchema.optional(),
-  search: z.string().max(100, 'Search query must be at most 100 characters').optional(),
+  search: z
+    .string()
+    .max(100, "Search query must be at most 100 characters")
+    .optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).default(0),
 });
@@ -460,20 +494,25 @@ export const updateInstalledPluginSchema = z.object({
 export type PluginCategoryInput = z.infer<typeof pluginCategorySchema>;
 export type ListPluginsQueryInput = z.infer<typeof listPluginsQuerySchema>;
 export type InstallPluginInput = z.infer<typeof installPluginSchema>;
-export type UpdateInstalledPluginInput = z.infer<typeof updateInstalledPluginSchema>;
+export type UpdateInstalledPluginInput = z.infer<
+  typeof updateInstalledPluginSchema
+>;
 
 // Plugin storage schemas (F021c)
 export const storageKeySchema = z
   .string()
-  .min(1, 'Storage key is required')
-  .max(255, 'Storage key must be at most 255 characters');
+  .min(1, "Storage key is required")
+  .max(255, "Storage key must be at most 255 characters");
 
 export const storageValueSchema = z.object({
   value: z.unknown(),
 });
 
 export const storageListQuerySchema = z.object({
-  prefix: z.string().max(255, 'Prefix must be at most 255 characters').optional(),
+  prefix: z
+    .string()
+    .max(255, "Prefix must be at most 255 characters")
+    .optional(),
 });
 
 // Plugin storage type exports

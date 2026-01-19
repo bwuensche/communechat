@@ -174,3 +174,40 @@ function extractMentions(content: string): {
 - Push notifications
 - Desktop notifications
 - Muted channel handling
+
+---
+
+## Enhancement: @Mentions Autocomplete (2026-01-19)
+
+**What**: Added frontend autocomplete UI for @mentions in the message composer. Type `@` to see matching server members.
+
+**New Files Created**:
+
+- `apps/web/src/hooks/useMentionSearch.ts` - Hook for member search with debounce
+- `apps/web/src/components/MentionAutocomplete/` - Autocomplete popup component
+- `apps/web/src/components/DMMentionAutocomplete/` - DM participant autocomplete
+
+**API Endpoint Added**:
+
+```
+GET /api/v1/servers/:serverId/members/search?q=<query>&limit=8
+→ { members: MemberSearchResult[] }
+```
+
+**MemberSearchResult Type**:
+
+```typescript
+interface MemberSearchResult {
+  userId: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+  nickname: string | null;
+}
+```
+
+**Integration Points**:
+
+- `MessageComposer.tsx` - Detects `@` pattern, shows autocomplete, inserts `@username `
+- `DMComposer.tsx` - Uses local participant filtering (no API call)
+- `CommandAutocomplete.tsx` - Tab on no-option commands does quick-insert

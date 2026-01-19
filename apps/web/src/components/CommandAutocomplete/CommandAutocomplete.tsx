@@ -2,15 +2,18 @@
 // Auto-suggest popup for /command in message composer
 // Enhanced with fuzzy search, recent commands, and preview panel
 
-import { useEffect, useRef, useCallback, useState, useMemo } from 'react';
-import { type PluginCommand } from '../../stores/plugins';
+import { useEffect, useRef, useCallback, useState, useMemo } from "react";
+import { type PluginCommand } from "../../stores/plugins";
 import {
   useRecentCommandsStore,
   resolveRecentCommands,
-} from '../../stores/recentCommands';
-import { fuzzySearchCommands, highlightMatches } from '../../lib/command-search';
-import { CommandPreviewPanel } from './CommandPreviewPanel';
-import styles from './CommandAutocomplete.module.css';
+} from "../../stores/recentCommands";
+import {
+  fuzzySearchCommands,
+  highlightMatches,
+} from "../../lib/command-search";
+import { CommandPreviewPanel } from "./CommandPreviewPanel";
+import styles from "./CommandAutocomplete.module.css";
 
 const MAX_RESULTS = 8;
 const MAX_RECENT = 3;
@@ -26,8 +29,10 @@ interface CommandAutocompleteProps {
   selectedIndex: number;
   /** Server ID for recent commands tracking */
   serverId?: string;
-  /** Called when a command is selected */
+  /** Called when a command is selected (Enter key or Tab on commands with options) */
   onSelect: (command: PluginCommand) => void;
+  /** Called when Tab is pressed on a command without options (quick insert) */
+  onQuickInsert?: (commandName: string) => void;
   /** Called when the popup should close */
   onClose: () => void;
   /** Called to update the selected index */
@@ -47,6 +52,7 @@ export function CommandAutocomplete({
   selectedIndex,
   serverId,
   onSelect,
+  onQuickInsert,
   onClose,
   onSelectedIndexChange,
 }: CommandAutocompleteProps) {
@@ -62,7 +68,7 @@ export function CommandAutocomplete({
   // Perform fuzzy search
   const fuzzyResults = useMemo(
     () => fuzzySearchCommands(commands, query, { limit: MAX_RESULTS }),
-    [commands, query]
+    [commands, query],
   );
 
   // Build combined results: recent commands first (that match query), then fuzzy results
@@ -90,9 +96,12 @@ export function CommandAutocomplete({
     }));
 
     // Get fuzzy results excluding recent commands
-    const recentNames = new Set(matchingRecent.map((c) => `${c.pluginId}:${c.name}`));
+    const recentNames = new Set(
+      matchingRecent.map((c) => `${c.pluginId}:${c.name}`),
+    );
     const remainingFuzzy = fuzzyResults.filter(
-      (match) => !recentNames.has(`${match.command.pluginId}:${match.command.name}`)
+      (match) =>
+        !recentNames.has(`${match.command.pluginId}:${match.command.name}`),
     );
 
     // Convert fuzzy results to CommandItem format
@@ -113,65 +122,6 @@ export function CommandAutocomplete({
   // Track which command is selected for preview
   const selectedCommand = allItems[selectedIndex]?.command || null;
 
-  // Handle click outside to close
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        onClose();
-      }
-    };
-
-    // Delay adding listener to avoid immediate close
-    const timeoutId = setTimeout(() => {
-      document.addEventListener('mousedown', handleClickOutside);
-    }, 50);
-
-    return () => {
-      clearTimeout(timeoutId);
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [onClose]);
-
-  // Handle keyboard navigation
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      switch (event.key) {
-        case 'ArrowDown':
-          event.preventDefault();
-          onSelectedIndexChange(Math.min(selectedIndex + 1, allItems.length - 1));
-          break;
-        case 'ArrowUp':
-          event.preventDefault();
-          onSelectedIndexChange(Math.max(selectedIndex - 1, 0));
-          break;
-        case 'Enter':
-        case 'Tab': {
-          const selected = allItems[selectedIndex];
-          if (allItems.length > 0 && selectedIndex >= 0 && selected) {
-            event.preventDefault();
-            handleSelect(selected.command);
-          }
-          break;
-        }
-        case 'Escape':
-          event.preventDefault();
-          onClose();
-          break;
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [allItems, selectedIndex, onClose, onSelectedIndexChange]);
-
-  // Scroll selected item into view
-  useEffect(() => {
-    if (selectedIndex >= 0 && containerRef.current) {
-      const items = containerRef.current.querySelectorAll('[data-command-item]');
-      items[selectedIndex]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    }
-  }, [selectedIndex]);
-
   // Handle command selection with tracking
   const handleSelect = useCallback(
     (command: PluginCommand) => {
@@ -180,21 +130,120 @@ export function CommandAutocomplete({
       }
       onSelect(command);
     },
-    [serverId, trackCommandUsage, onSelect]
+    [serverId, trackCommandUsage, onSelect],
   );
+
+  // Handle click outside to close
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(event.target as Node)
+      ) {
+        onClose();
+      }
+    };
+
+    // Delay adding listener to avoid immediate close
+    const timeoutId = setTimeout(() => {
+      document.addEventListener("mousedown", handleClickOutside);
+    }, 50);
+
+    return () => {
+      clearTimeout(timeoutId);
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [onClose]);
+
+  // Handle keyboard navigation
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      switch (event.key) {
+        case "ArrowDown":
+          event.preventDefault();
+          onSelectedIndexChange(
+            Math.min(selectedIndex + 1, allItems.length - 1),
+          );
+          break;
+        case "ArrowUp":
+          event.preventDefault();
+          onSelectedIndexChange(Math.max(selectedIndex - 1, 0));
+          break;
+        case "Tab": {
+          // Tab behavior differs based on command options (F036)
+          const selected = allItems[selectedIndex];
+          if (allItems.length > 0 && selectedIndex >= 0 && selected) {
+            event.preventDefault();
+            const hasOptions =
+              selected.command.options && selected.command.options.length > 0;
+
+            if (!hasOptions && onQuickInsert) {
+              // Tab on command without options: quick insert command name
+              if (serverId) {
+                trackCommandUsage(serverId, selected.command);
+              }
+              onQuickInsert(selected.command.name);
+            } else {
+              // Tab on command with options: open input form
+              handleSelect(selected.command);
+            }
+          }
+          break;
+        }
+        case "Enter": {
+          // Enter always opens full workflow
+          const selected = allItems[selectedIndex];
+          if (allItems.length > 0 && selectedIndex >= 0 && selected) {
+            event.preventDefault();
+            handleSelect(selected.command);
+          }
+          break;
+        }
+        case "Escape":
+          event.preventDefault();
+          onClose();
+          break;
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [
+    allItems,
+    selectedIndex,
+    onClose,
+    onSelectedIndexChange,
+    onQuickInsert,
+    serverId,
+    trackCommandUsage,
+    handleSelect,
+  ]);
+
+  // Scroll selected item into view
+  useEffect(() => {
+    if (selectedIndex >= 0 && containerRef.current) {
+      const items = containerRef.current.querySelectorAll(
+        "[data-command-item]",
+      );
+      items[selectedIndex]?.scrollIntoView({
+        block: "nearest",
+        behavior: "smooth",
+      });
+    }
+  }, [selectedIndex]);
 
   const handleItemClick = useCallback(
     (command: PluginCommand) => {
       handleSelect(command);
     },
-    [handleSelect]
+    [handleSelect],
   );
 
   const handleItemHover = useCallback(
     (index: number) => {
       onSelectedIndexChange(index);
     },
-    [onSelectedIndexChange]
+    [onSelectedIndexChange],
   );
 
   // Don't render if no commands available
@@ -208,10 +257,12 @@ export function CommandAutocomplete({
       <div
         ref={containerRef}
         className={styles.autocompleteContainer}
-        style={{ position: 'fixed', top: position.top, left: position.left }}
+        style={{ position: "fixed", top: position.top, left: position.left }}
       >
         <div className={styles.autocomplete}>
-          <div className={styles.noResults}>No commands matching "/{query}"</div>
+          <div className={styles.noResults}>
+            No commands matching "/{query}"
+          </div>
         </div>
       </div>
     );
@@ -230,7 +281,7 @@ export function CommandAutocomplete({
             </span>
           ) : (
             segment.text
-          )
+          ),
         )}
       </span>
     );
@@ -243,15 +294,16 @@ export function CommandAutocomplete({
   const getOptionId = (index: number) => `command-option-${index}`;
 
   // Get the ID of the currently selected option
-  const activeDescendantId = allItems.length > 0 && selectedIndex >= 0
-    ? getOptionId(selectedIndex)
-    : undefined;
+  const activeDescendantId =
+    allItems.length > 0 && selectedIndex >= 0
+      ? getOptionId(selectedIndex)
+      : undefined;
 
   return (
     <div
       ref={containerRef}
       className={styles.autocompleteContainer}
-      style={{ position: 'fixed', top: position.top, left: position.left }}
+      style={{ position: "fixed", top: position.top, left: position.left }}
     >
       <div
         className={styles.autocomplete}
@@ -277,7 +329,7 @@ export function CommandAutocomplete({
                 id={getOptionId(index)}
                 type="button"
                 data-command-item
-                className={`${styles.option} ${index === selectedIndex ? styles.selected : ''}`}
+                className={`${styles.option} ${index === selectedIndex ? styles.selected : ""}`}
                 onClick={() => handleItemClick(item.command)}
                 onMouseEnter={() => handleItemHover(index)}
                 role="option"
@@ -292,7 +344,7 @@ export function CommandAutocomplete({
                 {item.command.options && item.command.options.length > 0 && (
                   <span className={styles.optionsBadge}>
                     {item.command.options.length} option
-                    {item.command.options.length !== 1 ? 's' : ''}
+                    {item.command.options.length !== 1 ? "s" : ""}
                   </span>
                 )}
               </button>
@@ -306,35 +358,38 @@ export function CommandAutocomplete({
             {recentItems.length > 0 && (
               <div className={styles.sectionHeader}>All Commands</div>
             )}
-            {allItems.slice(allCommandsStartIndex).map((item, indexInSection) => {
-              const globalIndex = allCommandsStartIndex + indexInSection;
-              return (
-                <button
-                  key={`all-${item.command.pluginId}-${item.command.name}`}
-                  id={getOptionId(globalIndex)}
-                  type="button"
-                  data-command-item
-                  className={`${styles.option} ${globalIndex === selectedIndex ? styles.selected : ''}`}
-                  onClick={() => handleItemClick(item.command)}
-                  onMouseEnter={() => handleItemHover(globalIndex)}
-                  role="option"
-                  aria-selected={globalIndex === selectedIndex}
-                >
-                  <div className={styles.commandInfo}>
-                    {renderCommandName(item)}
-                    <span className={styles.commandDescription}>
-                      {item.command.description}
-                    </span>
-                  </div>
-                  {item.command.options && item.command.options.length > 0 && (
-                    <span className={styles.optionsBadge}>
-                      {item.command.options.length} option
-                      {item.command.options.length !== 1 ? 's' : ''}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+            {allItems
+              .slice(allCommandsStartIndex)
+              .map((item, indexInSection) => {
+                const globalIndex = allCommandsStartIndex + indexInSection;
+                return (
+                  <button
+                    key={`all-${item.command.pluginId}-${item.command.name}`}
+                    id={getOptionId(globalIndex)}
+                    type="button"
+                    data-command-item
+                    className={`${styles.option} ${globalIndex === selectedIndex ? styles.selected : ""}`}
+                    onClick={() => handleItemClick(item.command)}
+                    onMouseEnter={() => handleItemHover(globalIndex)}
+                    role="option"
+                    aria-selected={globalIndex === selectedIndex}
+                  >
+                    <div className={styles.commandInfo}>
+                      {renderCommandName(item)}
+                      <span className={styles.commandDescription}>
+                        {item.command.description}
+                      </span>
+                    </div>
+                    {item.command.options &&
+                      item.command.options.length > 0 && (
+                        <span className={styles.optionsBadge}>
+                          {item.command.options.length} option
+                          {item.command.options.length !== 1 ? "s" : ""}
+                        </span>
+                      )}
+                  </button>
+                );
+              })}
           </>
         )}
       </div>
@@ -376,14 +431,14 @@ export function CommandInputForm({
   // Handle escape to cancel
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (event.key === "Escape") {
         event.preventDefault();
         onCancel();
       }
     };
 
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
   }, [onCancel]);
 
   // Update arg value
@@ -414,7 +469,7 @@ export function CommandInputForm({
             onClick={() => onExecute({})}
             disabled={executing}
           >
-            {executing ? 'Running...' : 'Run Command'}
+            {executing ? "Running..." : "Run Command"}
           </button>
         </div>
       </div>
@@ -435,8 +490,10 @@ export function CommandInputForm({
               {option.name}
               {option.required && <span className={styles.required}>*</span>}
             </label>
-            <span className={styles.fieldDescription}>{option.description}</span>
-            {option.type === 'boolean' ? (
+            <span className={styles.fieldDescription}>
+              {option.description}
+            </span>
+            {option.type === "boolean" ? (
               <label className={styles.checkboxLabel}>
                 <input
                   type="checkbox"
@@ -446,13 +503,15 @@ export function CommandInputForm({
                 />
                 <span>Enabled</span>
               </label>
-            ) : option.type === 'number' ? (
+            ) : option.type === "number" ? (
               <input
                 ref={index === 0 ? firstInputRef : undefined}
                 type="number"
                 className={styles.input}
-                value={(args[option.name] as number) || ''}
-                onChange={(e) => updateArg(option.name, e.target.valueAsNumber || undefined)}
+                value={(args[option.name] as number) || ""}
+                onChange={(e) =>
+                  updateArg(option.name, e.target.valueAsNumber || undefined)
+                }
                 placeholder={`Enter ${option.name}...`}
                 required={option.required}
               />
@@ -461,8 +520,10 @@ export function CommandInputForm({
                 ref={index === 0 ? firstInputRef : undefined}
                 type="text"
                 className={styles.input}
-                value={(args[option.name] as string) || ''}
-                onChange={(e) => updateArg(option.name, e.target.value || undefined)}
+                value={(args[option.name] as string) || ""}
+                onChange={(e) =>
+                  updateArg(option.name, e.target.value || undefined)
+                }
                 placeholder={`Enter ${option.name}...`}
                 required={option.required}
               />
@@ -480,8 +541,12 @@ export function CommandInputForm({
         >
           Cancel
         </button>
-        <button type="submit" className={styles.executeButton} disabled={executing}>
-          {executing ? 'Running...' : 'Run Command'}
+        <button
+          type="submit"
+          className={styles.executeButton}
+          disabled={executing}
+        >
+          {executing ? "Running..." : "Run Command"}
         </button>
       </div>
     </form>

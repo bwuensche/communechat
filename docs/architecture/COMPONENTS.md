@@ -92,6 +92,8 @@ PATCH  /servers/:id/roles/positions → { success: boolean }
 
 // Members (F005)
 GET    /servers/:id/members        → { members: MemberWithUser[], hasMore: boolean }
+GET    /servers/:id/members/search → { members: MemberSearchResult[] }  // F036: @mention autocomplete
+       // Query: q (search term), limit? (default 8, max 20)
 GET    /servers/:id/members/:uid   → { member: MemberWithUser }
 PATCH  /servers/:id/members/:uid/roles → { member: MemberWithUser }
 PATCH  /servers/:id/members/:uid/nickname → { member: MemberWithUser }
