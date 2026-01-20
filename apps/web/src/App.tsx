@@ -75,8 +75,12 @@ function ServerView() {
   const { user } = useAuthStore();
   const { currentScreenSharer, connected: voiceConnected } = useVoiceStore();
   const { activeThreadId, closeThread } = useThreadsStore();
-  const { showPinnedPanel, togglePinnedPanel, jumpToMessage } =
-    useMessagesStore();
+  const {
+    showPinnedPanel,
+    togglePinnedPanel,
+    jumpToMessage,
+    markChannelAsRead,
+  } = useMessagesStore();
   const { open: openSearch } = useSearchStore();
   const { fetchUnreadCounts, clearChannelUnread } = useUnreadStore();
   const {
@@ -131,12 +135,15 @@ function ServerView() {
     }
   }, [currentServer, fetchChannels, fetchUnreadCounts]);
 
-  // F036: Clear unread counts when channel changes (user is viewing it now)
+  // F036: Mark channel as read when user views it (persists to DB and clears local state)
   useEffect(() => {
     if (currentChannel) {
+      // Clear local state immediately for instant UI feedback
       clearChannelUnread(currentChannel.id);
+      // Persist to database to prevent stale state on fetchUnreadCounts
+      markChannelAsRead(currentChannel.id);
     }
-  }, [currentChannel, clearChannelUnread]);
+  }, [currentChannel, clearChannelUnread, markChannelAsRead]);
 
   // Check if user can manage channels
   const canManageChannels = (() => {

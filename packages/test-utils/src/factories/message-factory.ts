@@ -17,6 +17,9 @@ export interface CreateTestMessageOptions {
   authorId: string;
   content?: string;
   threadId?: string | null;
+  // F036: Mention support
+  mentionsUserIds?: string[];
+  mentionsEveryone?: boolean;
 }
 
 /**
@@ -36,6 +39,9 @@ export async function createTestMessage(
       authorId: options.authorId,
       content,
       threadId: options.threadId ?? null,
+      // F036: Include mention data if provided
+      mentionsUserIds: options.mentionsUserIds ?? [],
+      mentionsEveryone: options.mentionsEveryone ?? false,
     })
     .returning();
 

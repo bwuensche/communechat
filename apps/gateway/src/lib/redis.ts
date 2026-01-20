@@ -65,6 +65,8 @@ export const RATE_LIMITS = {
   auditLogs: { maxAttempts: 30, windowSeconds: 60 }, // 30 requests per minute
   // Password change operations
   passwordChange: { maxAttempts: 5, windowSeconds: 60 * 60 }, // 5 attempts per hour
+  // Member search autocomplete (F036)
+  memberSearch: { maxAttempts: 30, windowSeconds: 60 }, // 30 searches per minute per server
 } as const;
 
 // Generic rate limiting function

@@ -28,6 +28,7 @@ import {
   searchServerMembers,
 } from "../services/member-service";
 import { authMiddleware } from "../middleware/auth-middleware";
+import { checkRateLimitGeneric, RATE_LIMITS } from "../lib/redis";
 import { serializeRole } from "../lib/serializers";
 
 const roleRoutes = new Hono();
@@ -220,6 +221,22 @@ roleRoutes.get(
     const userId = c.get("userId");
     const serverId = c.req.param("serverId");
     const { q, limit } = c.req.valid("query");
+
+    // Rate limit: 30 searches per minute per user per server (F036)
+    const rateLimitResult = await checkRateLimitGeneric(
+      `${userId}:${serverId}`,
+      "memberSearch",
+      RATE_LIMITS.memberSearch,
+    );
+    if (!rateLimitResult.allowed) {
+      return c.json(
+        {
+          code: "RATE_LIMITED",
+          message: `Too many search requests. Try again in ${rateLimitResult.resetIn} seconds.`,
+        },
+        429,
+      );
+    }
 
     const result = await searchServerMembers(serverId, userId, q, limit);
 
