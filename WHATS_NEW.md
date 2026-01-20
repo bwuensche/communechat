@@ -12,6 +12,21 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-20: Fix Auto-Select Channel on Server Switch
+
+**What changed**: Fixed race condition where switching servers wouldn't auto-select the first text channel.
+
+**Root cause**: `selectServer` called `selectChannel(channelId)` which searched for the channel in the store, but the store still had the old server's channels at that point.
+
+**Fix**: Added `setCurrentChannel(channel)` action to channel store that directly sets the channel object without lookup. Server store now uses this during auto-selection.
+
+**Files modified**:
+
+- `apps/web/src/stores/channels.ts` - Added `setCurrentChannel` action
+- `apps/web/src/stores/servers.ts` - Use `setCurrentChannel` instead of `selectChannel`
+
+---
+
 ### 2026-01-19: @Mentions Autocomplete & Command Tab-Completion (F036 Enhancement)
 
 **What changed**: Added inline autocomplete UI for @mentions and Tab-completion for /commands.
