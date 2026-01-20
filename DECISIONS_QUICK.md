@@ -4,26 +4,31 @@ One-line summaries of architectural decisions. Full details in [docs/adr/](docs/
 
 ## Active Decisions
 
-| ID | Decision | Why (Brief) | Trade-off |
-|----|----------|-------------|-----------|
-| ADR-001 | Monorepo with Turborepo | Shared types, atomic deploys, unified tooling | Build complexity |
-| ADR-002 | TypeScript + Rust split | TS for web/API (velocity), Rust for media (performance) | Two toolchains |
-| ADR-003 | LiveKit for WebRTC | Battle-tested, Rust-based, handles SFU complexity | External dependency |
-| ADR-004 | PostgreSQL + Redis | ACID for data, Redis for real-time pub/sub + cache | Two datastores to manage |
+| ID      | Decision                     | Why (Brief)                                             | Trade-off                              |
+| ------- | ---------------------------- | ------------------------------------------------------- | -------------------------------------- |
+| ADR-001 | Monorepo with Turborepo      | Shared types, atomic deploys, unified tooling           | Build complexity                       |
+| ADR-002 | TypeScript + Rust split      | TS for web/API (velocity), Rust for media (performance) | Two toolchains                         |
+| ADR-003 | LiveKit for WebRTC           | Battle-tested, Rust-based, handles SFU complexity       | External dependency                    |
+| ADR-004 | PostgreSQL + Redis           | ACID for data, Redis for real-time pub/sub + cache      | Two datastores to manage               |
+| ADR-005 | Chat Service Extraction      | Separates chat logic from gateway for scalability       | Additional service to maintain         |
+| ADR-006 | Client-Side Password Hashing | Argon2id in browser before transmission                 | Requires client JS, HTTPS still needed |
+| ADR-007 | Audit Logging System         | Tracks security-relevant actions for accountability     | Storage overhead, query complexity     |
+| ADR-008 | QuickJS Plugin Sandbox       | Bun-compatible WASM sandbox for plugins                 | Smaller ecosystem than V8 isolated-vm  |
+| ADR-009 | Separate Game Microservices  | Native performance for real-time games                  | More services to deploy/monitor        |
 
 ## Pending Decisions
 
-| Topic | Options | Deadline |
-|-------|---------|----------|
-| Auth provider | JWT self-hosted vs Auth0 vs Clerk | Before F001 |
-| Frontend state | Zustand vs Jotai | Before F001 |
-| API validation | Zod vs TypeBox | Before F001 |
+| Topic          | Options                           | Deadline    |
+| -------------- | --------------------------------- | ----------- |
+| Auth provider  | JWT self-hosted vs Auth0 vs Clerk | Before F001 |
+| Frontend state | Zustand vs Jotai                  | Before F001 |
+| API validation | Zod vs TypeBox                    | Before F001 |
 
 ## Superseded (Don't Follow)
 
-| ID | Was | Now | Why Changed |
-|----|-----|-----|-------------|
-| *None yet* | - | - | - |
+| ID         | Was | Now | Why Changed |
+| ---------- | --- | --- | ----------- |
+| _None yet_ | -   | -   | -           |
 
 ## Quick Links
 
@@ -31,3 +36,8 @@ One-line summaries of architectural decisions. Full details in [docs/adr/](docs/
 - [ADR-002: TypeScript + Rust Split](docs/adr/002-typescript-rust-split.md)
 - [ADR-003: LiveKit for Media](docs/adr/003-livekit-for-media.md)
 - [ADR-004: PostgreSQL + Redis](docs/adr/004-postgres-redis-stack.md)
+- [ADR-005: Chat Service Extraction](docs/adr/005-chat-service-extraction.md)
+- [ADR-006: Client-Side Password Hashing](docs/adr/006-client-side-password-hashing.md)
+- [ADR-007: Audit Logging System](docs/adr/007-audit-logging.md)
+- [ADR-008: QuickJS Plugin Sandbox](docs/adr/008-quickjs-plugin-sandbox.md)
+- [ADR-009: Separate Game Microservices](docs/adr/009-game-microservices.md)
