@@ -16,7 +16,7 @@ import type {
   GameLobby,
   LobbyPlayer,
   PlayerColor,
-} from '@commune/types';
+} from "@commune/types";
 import {
   CELL_EMPTY,
   CELL_INDESTRUCTIBLE,
@@ -25,7 +25,7 @@ import {
   DEFAULT_GAME_SETTINGS,
   PLAYER_COLORS,
   GAME_CONSTANTS,
-} from '@commune/types';
+} from "@commune/types";
 
 // =============================================================================
 // Map Factories
@@ -62,14 +62,14 @@ export function createTestMap(options?: {
   }
 
   // Mark spawn points (corners, clear of walls)
-  cells[1][1] = CELL_SPAWN;
-  cells[1][width - 2] = CELL_SPAWN;
-  cells[height - 2][1] = CELL_SPAWN;
-  cells[height - 2][width - 2] = CELL_SPAWN;
+  cells[1]![1] = CELL_SPAWN;
+  cells[1]![width - 2] = CELL_SPAWN;
+  cells[height - 2]![1] = CELL_SPAWN;
+  cells[height - 2]![width - 2] = CELL_SPAWN;
 
   return {
-    id: options?.id ?? 'test-map',
-    name: options?.name ?? 'Test Map',
+    id: options?.id ?? "test-map",
+    name: options?.name ?? "Test Map",
     width,
     height,
     cells,
@@ -92,8 +92,8 @@ export function createEmptyMap(width = 10, height = 10): GameMap {
   }
 
   return {
-    id: 'empty-map',
-    name: 'Empty Map',
+    id: "empty-map",
+    name: "Empty Map",
     width,
     height,
     cells,
@@ -129,13 +129,13 @@ export function createTestPlayer(options?: {
   color?: PlayerColor;
 }): PlayerState {
   return {
-    id: options?.id ?? 'player-1',
-    username: options?.username ?? 'TestPlayer',
+    id: options?.id ?? "player-1",
+    username: options?.username ?? "TestPlayer",
     avatarUrl: null,
     color: options?.color ?? PLAYER_COLORS[0],
     x: options?.x ?? 1,
     y: options?.y ?? 1,
-    direction: options?.direction ?? 'none',
+    direction: options?.direction ?? "none",
     moving: options?.moving ?? false,
     alive: options?.alive ?? true,
     bombs: options?.bombs ?? 1,
@@ -159,10 +159,10 @@ export function createTestLobbyPlayer(options?: {
 }): LobbyPlayer {
   const spawnIndex = options?.spawnIndex ?? 0;
   return {
-    id: options?.id ?? 'player-1',
-    username: options?.username ?? 'TestPlayer',
+    id: options?.id ?? "player-1",
+    username: options?.username ?? "TestPlayer",
     avatarUrl: null,
-    color: options?.color ?? PLAYER_COLORS[spawnIndex],
+    color: options?.color ?? PLAYER_COLORS[spawnIndex] ?? PLAYER_COLORS[0],
     spawnIndex,
     ready: options?.ready ?? false,
     isHost: options?.isHost ?? false,
@@ -186,10 +186,10 @@ export function createTestBomb(options?: {
   placedAt?: number;
 }): Bomb {
   return {
-    id: options?.id ?? 'bomb-1',
+    id: options?.id ?? "bomb-1",
     x: options?.x ?? 5,
     y: options?.y ?? 5,
-    ownerId: options?.ownerId ?? 'player-1',
+    ownerId: options?.ownerId ?? "player-1",
     range: options?.range ?? 2,
     ticksRemaining: options?.ticksRemaining ?? GAME_CONSTANTS.BOMB_FUSE_TICKS,
     placedAt: options?.placedAt ?? Date.now(),
@@ -209,15 +209,41 @@ export function createTestExplosion(options?: {
   ticksRemaining?: number;
 }): Explosion {
   return {
-    id: options?.id ?? 'explosion-1',
+    id: options?.id ?? "explosion-1",
     cells: options?.cells ?? [
-      { x: 5, y: 5, type: 'center', ticksRemaining: GAME_CONSTANTS.EXPLOSION_DURATION_TICKS },
-      { x: 4, y: 5, type: 'horizontal', ticksRemaining: GAME_CONSTANTS.EXPLOSION_DURATION_TICKS },
-      { x: 6, y: 5, type: 'horizontal', ticksRemaining: GAME_CONSTANTS.EXPLOSION_DURATION_TICKS },
-      { x: 5, y: 4, type: 'vertical', ticksRemaining: GAME_CONSTANTS.EXPLOSION_DURATION_TICKS },
-      { x: 5, y: 6, type: 'vertical', ticksRemaining: GAME_CONSTANTS.EXPLOSION_DURATION_TICKS },
+      {
+        x: 5,
+        y: 5,
+        type: "center",
+        ticksRemaining: GAME_CONSTANTS.EXPLOSION_DURATION_TICKS,
+      },
+      {
+        x: 4,
+        y: 5,
+        type: "horizontal",
+        ticksRemaining: GAME_CONSTANTS.EXPLOSION_DURATION_TICKS,
+      },
+      {
+        x: 6,
+        y: 5,
+        type: "horizontal",
+        ticksRemaining: GAME_CONSTANTS.EXPLOSION_DURATION_TICKS,
+      },
+      {
+        x: 5,
+        y: 4,
+        type: "vertical",
+        ticksRemaining: GAME_CONSTANTS.EXPLOSION_DURATION_TICKS,
+      },
+      {
+        x: 5,
+        y: 6,
+        type: "vertical",
+        ticksRemaining: GAME_CONSTANTS.EXPLOSION_DURATION_TICKS,
+      },
     ],
-    ticksRemaining: options?.ticksRemaining ?? GAME_CONSTANTS.EXPLOSION_DURATION_TICKS,
+    ticksRemaining:
+      options?.ticksRemaining ?? GAME_CONSTANTS.EXPLOSION_DURATION_TICKS,
   };
 }
 
@@ -235,10 +261,10 @@ export function createTestPowerUp(options?: {
   type?: PowerUpType;
 }): PowerUp {
   return {
-    id: options?.id ?? 'powerup-1',
+    id: options?.id ?? "powerup-1",
     x: options?.x ?? 5,
     y: options?.y ?? 5,
-    type: options?.type ?? 'bomb',
+    type: options?.type ?? "bomb",
   };
 }
 
@@ -253,7 +279,7 @@ export function createTestGameState(options?: {
   id?: string;
   channelId?: string;
   serverId?: string;
-  status?: 'waiting' | 'starting' | 'playing' | 'ended';
+  status?: "waiting" | "starting" | "playing" | "ended";
   tick?: number;
   map?: GameMap;
   players?: PlayerState[];
@@ -265,10 +291,10 @@ export function createTestGameState(options?: {
   timeRemaining?: number | null;
 }): GameState {
   return {
-    id: options?.id ?? 'game-1',
-    channelId: options?.channelId ?? 'channel-1',
-    serverId: options?.serverId ?? 'server-1',
-    status: options?.status ?? 'playing',
+    id: options?.id ?? "game-1",
+    channelId: options?.channelId ?? "channel-1",
+    serverId: options?.serverId ?? "server-1",
+    status: options?.status ?? "playing",
     tick: options?.tick ?? 0,
     map: options?.map ?? createTestMap(),
     players: options?.players ?? [createTestPlayer()],
@@ -289,23 +315,25 @@ export function createTestLobby(options?: {
   channelId?: string;
   serverId?: string;
   hostId?: string;
-  status?: 'waiting' | 'starting' | 'playing' | 'ended';
+  status?: "waiting" | "starting" | "playing" | "ended";
   players?: LobbyPlayer[];
   settings?: BombermanGameSettings;
   mapId?: string;
   mapName?: string;
 }): GameLobby {
-  const hostId = options?.hostId ?? 'player-1';
+  const hostId = options?.hostId ?? "player-1";
   return {
-    id: options?.id ?? 'game-1',
-    channelId: options?.channelId ?? 'channel-1',
-    serverId: options?.serverId ?? 'server-1',
+    id: options?.id ?? "game-1",
+    channelId: options?.channelId ?? "channel-1",
+    serverId: options?.serverId ?? "server-1",
     hostId,
-    status: options?.status ?? 'waiting',
-    players: options?.players ?? [createTestLobbyPlayer({ id: hostId, isHost: true })],
+    status: options?.status ?? "waiting",
+    players: options?.players ?? [
+      createTestLobbyPlayer({ id: hostId, isHost: true }),
+    ],
     settings: options?.settings ?? DEFAULT_GAME_SETTINGS,
-    mapId: options?.mapId ?? 'test-map',
-    mapName: options?.mapName ?? 'Test Map',
+    mapId: options?.mapId ?? "test-map",
+    mapName: options?.mapName ?? "Test Map",
     createdAt: Date.now(),
   };
 }

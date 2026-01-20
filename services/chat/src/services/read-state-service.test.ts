@@ -581,8 +581,8 @@ describe("Chat Service - Read State Service", () => {
 
       expect(result.ok).toBe(true);
       if (result.ok && result.value.length > 0) {
-        expect(result.value[0].hasMention).toBe(true);
-        expect(result.value[0].mentionCount).toBe(3);
+        expect(result.value[0]!.hasMention).toBe(true);
+        expect(result.value[0]!.mentionCount).toBe(3);
       }
     });
 
@@ -617,10 +617,10 @@ describe("Chat Service - Read State Service", () => {
 
       expect(result.ok).toBe(true);
       if (result.ok && result.value.length > 0) {
-        expect(result.value[0].hasMention).toBe(false);
-        expect(result.value[0].mentionCount).toBe(0);
-        expect(result.value[0].hasUnread).toBe(true);
-        expect(result.value[0].unreadCount).toBe(5);
+        expect(result.value[0]!.hasMention).toBe(false);
+        expect(result.value[0]!.mentionCount).toBe(0);
+        expect(result.value[0]!.hasUnread).toBe(true);
+        expect(result.value[0]!.unreadCount).toBe(5);
       }
     });
   });

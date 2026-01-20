@@ -1,12 +1,32 @@
 // Database client using Drizzle ORM with postgres.js
 
-import { drizzle } from 'drizzle-orm/postgres-js';
-import postgres from 'postgres';
-import * as schema from './schema';
+import { drizzle } from "drizzle-orm/postgres-js";
+import postgres from "postgres";
+import * as schema from "./schema";
+
+// Re-export commonly used drizzle-orm operators
+export {
+  eq,
+  and,
+  or,
+  not,
+  gt,
+  gte,
+  lt,
+  lte,
+  ne,
+  desc,
+  asc,
+  inArray,
+  notInArray,
+  isNull,
+  isNotNull,
+  sql,
+} from "drizzle-orm";
 
 const connectionString =
   process.env.DATABASE_URL ||
-  'postgresql://commune:commune@127.0.0.1:5433/commune';
+  "postgresql://commune:commune@127.0.0.1:5433/commune";
 
 // Create postgres.js client
 const queryClient = postgres(connectionString);

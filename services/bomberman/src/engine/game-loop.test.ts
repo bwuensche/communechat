@@ -1,9 +1,9 @@
 // Game loop tests for Game Service
 // Tests game tick processing and state management
 
-import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { GAME_CONSTANTS, DEFAULT_GAME_SETTINGS } from '@commune/types';
-import type { GameInstance, PlayerInput } from '../sessions/session-manager';
+import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
+import { GAME_CONSTANTS, DEFAULT_GAME_SETTINGS } from "@commune/types";
+import type { GameInstance, PlayerInput } from "../sessions/session-manager";
 import {
   createTestGameState,
   createTestPlayer,
@@ -11,10 +11,10 @@ import {
   createTestBomb,
   createTestLobby,
   createTestLobbyPlayer,
-} from '../test-utils';
+} from "../test-utils";
 
 // Mock all dependencies
-vi.mock('../sessions/session-manager', () => ({
+vi.mock("../sessions/session-manager", () => ({
   sessionManager: {
     getGame: vi.fn(),
     getActiveGames: vi.fn(() => []),
@@ -23,26 +23,28 @@ vi.mock('../sessions/session-manager', () => ({
   },
 }));
 
-vi.mock('../maps/map-loader', () => ({
+vi.mock("../maps/map-loader", () => ({
   mapLoader: {
     getMap: vi.fn(),
     cloneMap: vi.fn((map) => ({
       ...map,
       cells: map.cells.map((row: number[]) => [...row]),
-      spawnPoints: map.spawnPoints.map((sp: { x: number; y: number }) => ({ ...sp })),
+      spawnPoints: map.spawnPoints.map((sp: { x: number; y: number }) => ({
+        ...sp,
+      })),
     })),
   },
 }));
 
-vi.mock('./physics', () => ({
+vi.mock("./physics", () => ({
   processMovement: vi.fn(),
   checkPlayerCollisions: vi.fn(() => []),
 }));
 
-vi.mock('./bomb-system', () => ({
+vi.mock("./bomb-system", () => ({
   processBombs: vi.fn(() => []),
   createExplosion: vi.fn(() => ({
-    explosion: { id: 'exp-1', cells: [], ticksRemaining: 30 },
+    explosion: { id: "exp-1", cells: [], ticksRemaining: 30 },
     destroyedBlocks: [],
     killedPlayers: [],
     spawnedPowerUps: [],
@@ -50,12 +52,12 @@ vi.mock('./bomb-system', () => ({
   processExplosions: vi.fn(() => []),
 }));
 
-vi.mock('./powerup-system', () => ({
+vi.mock("./powerup-system", () => ({
   spawnPowerUp: vi.fn(() => null),
   collectPowerUps: vi.fn(() => []),
 }));
 
-vi.mock('../lib/pubsub', () => ({
+vi.mock("../lib/pubsub", () => ({
   publishGameStarted: vi.fn(),
   publishGameState: vi.fn(),
   publishBombPlaced: vi.fn(),
@@ -65,11 +67,15 @@ vi.mock('../lib/pubsub', () => ({
   publishGameEnded: vi.fn(),
 }));
 
-import { sessionManager } from '../sessions/session-manager';
-import { mapLoader } from '../maps/map-loader';
-import { processMovement, checkPlayerCollisions } from './physics';
-import { processBombs, createExplosion, processExplosions } from './bomb-system';
-import { collectPowerUps } from './powerup-system';
+import { sessionManager } from "../sessions/session-manager";
+import { mapLoader } from "../maps/map-loader";
+import { processMovement, checkPlayerCollisions } from "./physics";
+import {
+  processBombs,
+  createExplosion,
+  processExplosions,
+} from "./bomb-system";
+import { collectPowerUps } from "./powerup-system";
 import {
   publishGameStarted,
   publishGameState,
@@ -78,10 +84,10 @@ import {
   publishPlayerDied,
   publishPowerUpCollected,
   publishGameEnded,
-} from '../lib/pubsub';
-import { GameLoop } from './game-loop';
+} from "../lib/pubsub";
+import { GameLoop } from "./game-loop";
 
-describe('Game Loop', () => {
+describe("Game Loop", () => {
   let gameLoop: GameLoop;
 
   beforeEach(() => {
@@ -95,44 +101,44 @@ describe('Game Loop', () => {
     vi.useRealTimers();
   });
 
-  describe('start / stop', () => {
-    it('should start the game loop', () => {
+  describe("start / stop", () => {
+    it("should start the game loop", () => {
       gameLoop.start();
       // Loop is running if no errors
       expect(true).toBe(true);
     });
 
-    it('should not start twice', () => {
+    it("should not start twice", () => {
       gameLoop.start();
       gameLoop.start(); // Second call should be no-op
       expect(true).toBe(true);
     });
 
-    it('should stop the game loop', () => {
+    it("should stop the game loop", () => {
       gameLoop.start();
       gameLoop.stop();
       // Loop is stopped if no errors
       expect(true).toBe(true);
     });
 
-    it('should not stop if not running', () => {
+    it("should not stop if not running", () => {
       gameLoop.stop(); // Should be no-op
       expect(true).toBe(true);
     });
   });
 
-  describe('startGame', () => {
+  describe("startGame", () => {
     const testMap = createTestMap();
 
     beforeEach(() => {
       (mapLoader.getMap as any).mockResolvedValue(testMap);
     });
 
-    it('should create GameState from lobby', async () => {
+    it("should create GameState from lobby", async () => {
       const lobby = createTestLobby({
         players: [
-          createTestLobbyPlayer({ id: 'p1', isHost: true, spawnIndex: 0 }),
-          createTestLobbyPlayer({ id: 'p2', spawnIndex: 1 }),
+          createTestLobbyPlayer({ id: "p1", isHost: true, spawnIndex: 0 }),
+          createTestLobbyPlayer({ id: "p2", spawnIndex: 1 }),
         ],
       });
 
@@ -149,15 +155,15 @@ describe('Game Loop', () => {
 
       expect(instance.state).not.toBeNull();
       expect(instance.state?.players).toHaveLength(2);
-      expect(instance.state?.status).toBe('playing');
+      expect(instance.state?.status).toBe("playing");
     });
 
-    it('should set status to playing', async () => {
+    it("should set status to playing", async () => {
       const lobby = createTestLobby({
-        status: 'waiting',
+        status: "waiting",
         players: [
-          createTestLobbyPlayer({ id: 'p1', isHost: true }),
-          createTestLobbyPlayer({ id: 'p2' }),
+          createTestLobbyPlayer({ id: "p1", isHost: true }),
+          createTestLobbyPlayer({ id: "p2" }),
         ],
       });
 
@@ -172,15 +178,15 @@ describe('Game Loop', () => {
 
       await gameLoop.startGame(lobby.id);
 
-      expect(instance.lobby.status).toBe('playing');
-      expect(instance.state?.status).toBe('playing');
+      expect(instance.lobby.status).toBe("playing");
+      expect(instance.state?.status).toBe("playing");
     });
 
-    it('should publish game:started event', async () => {
+    it("should publish game:started event", async () => {
       const lobby = createTestLobby({
         players: [
-          createTestLobbyPlayer({ id: 'p1', isHost: true }),
-          createTestLobbyPlayer({ id: 'p2' }),
+          createTestLobbyPlayer({ id: "p1", isHost: true }),
+          createTestLobbyPlayer({ id: "p2" }),
         ],
       });
 
@@ -198,18 +204,20 @@ describe('Game Loop', () => {
       expect(publishGameStarted).toHaveBeenCalledWith(
         lobby.serverId,
         lobby.id,
-        instance.state
+        instance.state,
       );
     });
 
-    it('should throw error if game not found', async () => {
+    it("should throw error if game not found", async () => {
       (sessionManager.getGame as any).mockReturnValue(undefined);
 
-      await expect(gameLoop.startGame('non-existent')).rejects.toThrow('Game not found');
+      await expect(gameLoop.startGame("non-existent")).rejects.toThrow(
+        "Game not found",
+      );
     });
 
-    it('should throw error if game not in waiting state', async () => {
-      const lobby = createTestLobby({ status: 'playing' });
+    it("should throw error if game not in waiting state", async () => {
+      const lobby = createTestLobby({ status: "playing" });
       const instance: GameInstance = {
         lobby,
         state: createTestGameState(),
@@ -219,11 +227,11 @@ describe('Game Loop', () => {
       (sessionManager.getGame as any).mockReturnValue(instance);
 
       await expect(gameLoop.startGame(lobby.id)).rejects.toThrow(
-        'Game is not in waiting state'
+        "Game is not in waiting state",
       );
     });
 
-    it('should throw error if not all players ready', async () => {
+    it("should throw error if not all players ready", async () => {
       const lobby = createTestLobby();
       const instance: GameInstance = {
         lobby,
@@ -235,17 +243,17 @@ describe('Game Loop', () => {
       (sessionManager.canStartGame as any).mockReturnValue(false);
 
       await expect(gameLoop.startGame(lobby.id)).rejects.toThrow(
-        'Not all players are ready or not enough players'
+        "Not all players are ready or not enough players",
       );
     });
 
-    it('should throw error if map not found', async () => {
+    it("should throw error if map not found", async () => {
       (mapLoader.getMap as any).mockResolvedValue(null);
 
       const lobby = createTestLobby({
         players: [
-          createTestLobbyPlayer({ id: 'p1', isHost: true }),
-          createTestLobbyPlayer({ id: 'p2' }),
+          createTestLobbyPlayer({ id: "p1", isHost: true }),
+          createTestLobbyPlayer({ id: "p2" }),
         ],
       });
       const instance: GameInstance = {
@@ -257,17 +265,19 @@ describe('Game Loop', () => {
       (sessionManager.getGame as any).mockReturnValue(instance);
       (sessionManager.canStartGame as any).mockReturnValue(true);
 
-      await expect(gameLoop.startGame(lobby.id)).rejects.toThrow('Map not found');
+      await expect(gameLoop.startGame(lobby.id)).rejects.toThrow(
+        "Map not found",
+      );
     });
 
-    it('should initialize players at spawn points', async () => {
+    it("should initialize players at spawn points", async () => {
       const map = createTestMap();
       (mapLoader.getMap as any).mockResolvedValue(map);
 
       const lobby = createTestLobby({
         players: [
-          createTestLobbyPlayer({ id: 'p1', isHost: true, spawnIndex: 0 }),
-          createTestLobbyPlayer({ id: 'p2', spawnIndex: 1 }),
+          createTestLobbyPlayer({ id: "p1", isHost: true, spawnIndex: 0 }),
+          createTestLobbyPlayer({ id: "p2", spawnIndex: 1 }),
         ],
       });
 
@@ -282,21 +292,21 @@ describe('Game Loop', () => {
 
       await gameLoop.startGame(lobby.id);
 
-      const p1 = instance.state?.players.find((p) => p.id === 'p1');
-      const p2 = instance.state?.players.find((p) => p.id === 'p2');
+      const p1 = instance.state?.players.find((p) => p.id === "p1");
+      const p2 = instance.state?.players.find((p) => p.id === "p2");
 
-      expect(p1?.x).toBe(map.spawnPoints[0].x);
-      expect(p1?.y).toBe(map.spawnPoints[0].y);
-      expect(p2?.x).toBe(map.spawnPoints[1].x);
-      expect(p2?.y).toBe(map.spawnPoints[1].y);
+      expect(p1?.x).toBe(map.spawnPoints[0]!.x);
+      expect(p1?.y).toBe(map.spawnPoints[0]!.y);
+      expect(p2?.x).toBe(map.spawnPoints[1]!.x);
+      expect(p2?.y).toBe(map.spawnPoints[1]!.y);
     });
   });
 
-  describe('processInputs (via placeBomb test)', () => {
-    it('should handle move input - sets direction and moving=true', () => {
+  describe("processInputs (via placeBomb test)", () => {
+    it("should handle move input - sets direction and moving=true", () => {
       const player = createTestPlayer({
-        id: 'p1',
-        direction: 'none',
+        id: "p1",
+        direction: "none",
         moving: false,
       });
       const state = createTestGameState({ players: [player] });
@@ -306,9 +316,9 @@ describe('Game Loop', () => {
         state,
         inputQueue: [
           {
-            playerId: 'p1',
-            type: 'move',
-            direction: 'right',
+            playerId: "p1",
+            type: "move",
+            direction: "right",
             sequence: 1,
             timestamp: Date.now(),
           },
@@ -319,28 +329,28 @@ describe('Game Loop', () => {
       const inputs = instance.inputQueue.splice(0);
       for (const input of inputs) {
         const p = state.players.find((pl) => pl.id === input.playerId);
-        if (p && p.alive && input.type === 'move' && input.direction) {
+        if (p && p.alive && input.type === "move" && input.direction) {
           p.direction = input.direction;
           p.moving = true;
         }
       }
 
-      expect(player.direction).toBe('right');
+      expect(player.direction).toBe("right");
       expect(player.moving).toBe(true);
     });
 
-    it('should handle stop_move input - sets moving=false', () => {
+    it("should handle stop_move input - sets moving=false", () => {
       const player = createTestPlayer({
-        id: 'p1',
-        direction: 'up',
+        id: "p1",
+        direction: "up",
         moving: true,
       });
       const state = createTestGameState({ players: [player] });
       const inputs: PlayerInput[] = [
         {
-          playerId: 'p1',
-          type: 'stop_move',
-          direction: 'up',
+          playerId: "p1",
+          type: "stop_move",
+          direction: "up",
           sequence: 1,
           timestamp: Date.now(),
         },
@@ -352,31 +362,31 @@ describe('Game Loop', () => {
         if (
           p &&
           p.alive &&
-          input.type === 'stop_move' &&
+          input.type === "stop_move" &&
           input.direction === p.direction
         ) {
           p.moving = false;
-          p.direction = 'none';
+          p.direction = "none";
         }
       }
 
       expect(player.moving).toBe(false);
-      expect(player.direction).toBe('none');
+      expect(player.direction).toBe("none");
     });
 
-    it('should ignore input for dead players', () => {
+    it("should ignore input for dead players", () => {
       const player = createTestPlayer({
-        id: 'p1',
-        direction: 'none',
+        id: "p1",
+        direction: "none",
         moving: false,
         alive: false,
       });
       const state = createTestGameState({ players: [player] });
       const inputs: PlayerInput[] = [
         {
-          playerId: 'p1',
-          type: 'move',
-          direction: 'right',
+          playerId: "p1",
+          type: "move",
+          direction: "right",
           sequence: 1,
           timestamp: Date.now(),
         },
@@ -385,21 +395,21 @@ describe('Game Loop', () => {
       // Process input
       for (const input of inputs) {
         const p = state.players.find((pl) => pl.id === input.playerId);
-        if (p && p.alive && input.type === 'move' && input.direction) {
+        if (p && p.alive && input.type === "move" && input.direction) {
           p.direction = input.direction;
           p.moving = true;
         }
       }
 
-      expect(player.direction).toBe('none');
+      expect(player.direction).toBe("none");
       expect(player.moving).toBe(false);
     });
   });
 
-  describe('placeBomb', () => {
-    it('should place bomb at player grid position', () => {
+  describe("placeBomb", () => {
+    it("should place bomb at player grid position", () => {
       const player = createTestPlayer({
-        id: 'p1',
+        id: "p1",
         x: 5.3,
         y: 5.7,
         bombs: 1,
@@ -413,11 +423,11 @@ describe('Game Loop', () => {
         const gridX = Math.round(player.x);
         const gridY = Math.round(player.y);
         const existingBomb = state.bombs.find(
-          (b) => b.x === gridX && b.y === gridY
+          (b) => b.x === gridX && b.y === gridY,
         );
         if (!existingBomb) {
           state.bombs.push({
-            id: 'test-bomb',
+            id: "test-bomb",
             x: gridX,
             y: gridY,
             ownerId: player.id,
@@ -430,13 +440,13 @@ describe('Game Loop', () => {
       }
 
       expect(state.bombs).toHaveLength(1);
-      expect(state.bombs[0].x).toBe(5);
-      expect(state.bombs[0].y).toBe(6);
+      expect(state.bombs[0]!.x).toBe(5);
+      expect(state.bombs[0]!.y).toBe(6);
     });
 
-    it('should decrement player available bombs', () => {
+    it("should decrement player available bombs", () => {
       const player = createTestPlayer({
-        id: 'p1',
+        id: "p1",
         x: 5,
         y: 5,
         bombs: 3,
@@ -450,7 +460,7 @@ describe('Game Loop', () => {
         const gridX = Math.round(player.x);
         const gridY = Math.round(player.y);
         state.bombs.push({
-          id: 'test-bomb',
+          id: "test-bomb",
           x: gridX,
           y: gridY,
           ownerId: player.id,
@@ -464,9 +474,9 @@ describe('Game Loop', () => {
       expect(player.bombs).toBe(2);
     });
 
-    it('should not place bomb if no bombs available', () => {
+    it("should not place bomb if no bombs available", () => {
       const player = createTestPlayer({
-        id: 'p1',
+        id: "p1",
         x: 5,
         y: 5,
         bombs: 0,
@@ -484,9 +494,9 @@ describe('Game Loop', () => {
       expect(player.bombs).toBe(0);
     });
 
-    it('should not place bomb if already one at position', () => {
+    it("should not place bomb if already one at position", () => {
       const player = createTestPlayer({
-        id: 'p1',
+        id: "p1",
         x: 5,
         y: 5,
         bombs: 2,
@@ -503,7 +513,7 @@ describe('Game Loop', () => {
         const gridX = Math.round(player.x);
         const gridY = Math.round(player.y);
         const existing = state.bombs.find(
-          (b) => b.x === gridX && b.y === gridY
+          (b) => b.x === gridX && b.y === gridY,
         );
         if (!existing) {
           state.bombs.push(createTestBomb({ ownerId: player.id }));
@@ -516,11 +526,11 @@ describe('Game Loop', () => {
     });
   });
 
-  describe('win conditions', () => {
-    it('should end game when 1 player alive', () => {
-      const player1 = createTestPlayer({ id: 'p1', alive: true });
-      const player2 = createTestPlayer({ id: 'p2', alive: false });
-      const player3 = createTestPlayer({ id: 'p3', alive: false });
+  describe("win conditions", () => {
+    it("should end game when 1 player alive", () => {
+      const player1 = createTestPlayer({ id: "p1", alive: true });
+      const player2 = createTestPlayer({ id: "p2", alive: false });
+      const player3 = createTestPlayer({ id: "p3", alive: false });
       const state = createTestGameState({
         players: [player1, player2, player3],
       });
@@ -528,64 +538,63 @@ describe('Game Loop', () => {
       const alivePlayers = state.players.filter((p) => p.alive);
 
       expect(alivePlayers).toHaveLength(1);
-      expect(alivePlayers[0].id).toBe('p1');
+      expect(alivePlayers[0]!.id).toBe("p1");
     });
 
-    it('should end game on time limit', () => {
+    it("should end game on time limit", () => {
       const state = createTestGameState({
         timeRemaining: 0,
         settings: { ...DEFAULT_GAME_SETTINGS, timeLimit: 180 },
       });
 
-      const isTimeUp =
-        state.timeRemaining !== null && state.timeRemaining <= 0;
+      const isTimeUp = state.timeRemaining !== null && state.timeRemaining <= 0;
       expect(isTimeUp).toBe(true);
     });
 
-    it('should calculate winner correctly (last alive)', () => {
-      const player1 = createTestPlayer({ id: 'winner', alive: true });
-      const player2 = createTestPlayer({ id: 'loser', alive: false });
+    it("should calculate winner correctly (last alive)", () => {
+      const player1 = createTestPlayer({ id: "winner", alive: true });
+      const player2 = createTestPlayer({ id: "loser", alive: false });
       const state = createTestGameState({ players: [player1, player2] });
 
       const alivePlayers = state.players.filter((p) => p.alive);
-      const winnerId = alivePlayers.length === 1 ? alivePlayers[0].id : null;
+      const winnerId = alivePlayers.length === 1 ? alivePlayers[0]!.id : null;
 
-      expect(winnerId).toBe('winner');
+      expect(winnerId).toBe("winner");
     });
 
-    it('should handle draw (0 players alive)', () => {
-      const player1 = createTestPlayer({ id: 'p1', alive: false });
-      const player2 = createTestPlayer({ id: 'p2', alive: false });
+    it("should handle draw (0 players alive)", () => {
+      const player1 = createTestPlayer({ id: "p1", alive: false });
+      const player2 = createTestPlayer({ id: "p2", alive: false });
       const state = createTestGameState({ players: [player1, player2] });
 
       const alivePlayers = state.players.filter((p) => p.alive);
-      const winnerId = alivePlayers.length === 1 ? alivePlayers[0].id : null;
+      const winnerId = alivePlayers.length === 1 ? alivePlayers[0]!.id : null;
 
       expect(winnerId).toBeNull();
     });
   });
 
-  describe('createStateDelta', () => {
-    it('should generate optimized state for broadcast', () => {
+  describe("createStateDelta", () => {
+    it("should generate optimized state for broadcast", () => {
       const player1 = createTestPlayer({
-        id: 'p1',
+        id: "p1",
         x: 5,
         y: 5,
-        direction: 'up',
+        direction: "up",
         moving: true,
         alive: true,
         bombs: 2,
       });
       const player2 = createTestPlayer({
-        id: 'p2',
+        id: "p2",
         x: 8,
         y: 8,
-        direction: 'down',
+        direction: "down",
         moving: false,
         alive: true,
         bombs: 1,
       });
-      const bomb = createTestBomb({ id: 'b1', x: 3, y: 3 });
+      const bomb = createTestBomb({ id: "b1", x: 3, y: 3 });
       const state = createTestGameState({
         tick: 100,
         players: [player1, player2],
@@ -613,13 +622,13 @@ describe('Game Loop', () => {
 
       expect(delta.tick).toBe(100);
       expect(delta.players).toHaveLength(2);
-      expect(delta.players[0].id).toBe('p1');
-      expect(delta.players[0].x).toBe(5);
+      expect(delta.players[0]!.id).toBe("p1");
+      expect(delta.players[0]!.x).toBe(5);
       expect(delta.bombs).toHaveLength(1);
       expect(delta.timeRemaining).toBe(120);
     });
 
-    it('should include all necessary fields', () => {
+    it("should include all necessary fields", () => {
       const state = createTestGameState({ tick: 50 });
 
       const delta = {
@@ -639,20 +648,23 @@ describe('Game Loop', () => {
         timeRemaining: state.timeRemaining,
       };
 
-      expect(delta).toHaveProperty('tick');
-      expect(delta).toHaveProperty('players');
-      expect(delta).toHaveProperty('bombs');
-      expect(delta).toHaveProperty('explosions');
-      expect(delta).toHaveProperty('powerUps');
-      expect(delta).toHaveProperty('timeRemaining');
+      expect(delta).toHaveProperty("tick");
+      expect(delta).toHaveProperty("players");
+      expect(delta).toHaveProperty("bombs");
+      expect(delta).toHaveProperty("explosions");
+      expect(delta).toHaveProperty("powerUps");
+      expect(delta).toHaveProperty("timeRemaining");
     });
   });
 
-  describe('tick processing', () => {
-    it('should process active games', async () => {
-      const player = createTestPlayer({ id: 'p1' });
-      const state = createTestGameState({ players: [player], status: 'playing' });
-      const lobby = createTestLobby({ status: 'playing' });
+  describe("tick processing", () => {
+    it("should process active games", async () => {
+      const player = createTestPlayer({ id: "p1" });
+      const state = createTestGameState({
+        players: [player],
+        status: "playing",
+      });
+      const lobby = createTestLobby({ status: "playing" });
       const instance: GameInstance = {
         lobby,
         state,
@@ -668,8 +680,8 @@ describe('Game Loop', () => {
       expect(processMovement).toHaveBeenCalled();
     });
 
-    it('should skip games not in playing state', async () => {
-      const lobby = createTestLobby({ status: 'waiting' });
+    it("should skip games not in playing state", async () => {
+      const lobby = createTestLobby({ status: "waiting" });
       const instance: GameInstance = {
         lobby,
         state: null,

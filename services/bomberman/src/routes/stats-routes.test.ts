@@ -1,11 +1,11 @@
 // Stats routes tests for Game Service
 // Tests player statistics and leaderboard endpoints
 
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { Hono } from 'hono';
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import { Hono } from "hono";
 
 // Mock the database
-vi.mock('@commune/db', () => ({
+vi.mock("@commune/db", () => ({
   db: {
     select: vi.fn(),
     query: {
@@ -15,36 +15,36 @@ vi.mock('@commune/db', () => ({
     },
   },
   gamePlayerStats: {
-    userId: 'userId',
-    serverId: 'serverId',
-    gameType: 'gameType',
-    gamesPlayed: 'gamesPlayed',
-    wins: 'wins',
-    totalKills: 'totalKills',
-    totalDeaths: 'totalDeaths',
-    winStreak: 'winStreak',
-    bestWinStreak: 'bestWinStreak',
+    userId: "userId",
+    serverId: "serverId",
+    gameType: "gameType",
+    gamesPlayed: "gamesPlayed",
+    wins: "wins",
+    totalKills: "totalKills",
+    totalDeaths: "totalDeaths",
+    winStreak: "winStreak",
+    bestWinStreak: "bestWinStreak",
   },
   users: {
-    id: 'id',
-    username: 'username',
-    avatarUrl: 'avatarUrl',
+    id: "id",
+    username: "username",
+    avatarUrl: "avatarUrl",
   },
   eq: vi.fn(),
   and: vi.fn(),
   desc: vi.fn(),
 }));
 
-import { db, gamePlayerStats, users, eq, and, desc } from '@commune/db';
+import { db, gamePlayerStats, users, eq, and, desc } from "@commune/db";
 
 // Recreate the routes for testing
 const createTestApp = () => {
   const app = new Hono();
 
-  app.get('/stats/:serverId', async (c) => {
-    const serverId = c.req.param('serverId');
-    const gameType = c.req.query('gameType') || 'bomberman';
-    const limit = Math.min(parseInt(c.req.query('limit') || '10'), 50);
+  app.get("/stats/:serverId", async (c) => {
+    const serverId = c.req.param("serverId");
+    const gameType = c.req.query("gameType") || "bomberman";
+    const limit = Math.min(parseInt(c.req.query("limit") || "10"), 50);
 
     try {
       const stats = await db
@@ -64,8 +64,8 @@ const createTestApp = () => {
         .where(
           and(
             eq(gamePlayerStats.serverId, serverId),
-            eq(gamePlayerStats.gameType, gameType)
-          )
+            eq(gamePlayerStats.gameType, gameType),
+          ),
         )
         .orderBy(desc(gamePlayerStats.wins))
         .limit(limit);
@@ -86,22 +86,22 @@ const createTestApp = () => {
 
       return c.json({ ok: true, leaderboard });
     } catch (error) {
-      console.error('Error getting leaderboard:', error);
-      return c.json({ ok: false, error: 'Failed to get leaderboard' }, 500);
+      console.error("Error getting leaderboard:", error);
+      return c.json({ ok: false, error: "Failed to get leaderboard" }, 500);
     }
   });
 
-  app.get('/stats/:serverId/:userId', async (c) => {
-    const serverId = c.req.param('serverId');
-    const userId = c.req.param('userId');
-    const gameType = c.req.query('gameType') || 'bomberman';
+  app.get("/stats/:serverId/:userId", async (c) => {
+    const serverId = c.req.param("serverId");
+    const userId = c.req.param("userId");
+    const gameType = c.req.query("gameType") || "bomberman";
 
     try {
       const stats = await db.query.gamePlayerStats.findFirst({
         where: and(
           eq(gamePlayerStats.userId, userId),
           eq(gamePlayerStats.serverId, serverId),
-          eq(gamePlayerStats.gameType, gameType)
+          eq(gamePlayerStats.gameType, gameType),
         ),
       });
 
@@ -126,21 +126,21 @@ const createTestApp = () => {
 
       return c.json({ ok: true, stats });
     } catch (error) {
-      console.error('Error getting player stats:', error);
-      return c.json({ ok: false, error: 'Failed to get player stats' }, 500);
+      console.error("Error getting player stats:", error);
+      return c.json({ ok: false, error: "Failed to get player stats" }, 500);
     }
   });
 
   return app;
 };
 
-describe('Stats Routes', () => {
+describe("Stats Routes", () => {
   let app: Hono;
 
   const mockLeaderboardData = [
     {
-      userId: 'user-1',
-      username: 'TopPlayer',
+      userId: "user-1",
+      username: "TopPlayer",
       avatarUrl: null,
       gamesPlayed: 100,
       wins: 75,
@@ -150,9 +150,9 @@ describe('Stats Routes', () => {
       bestWinStreak: 15,
     },
     {
-      userId: 'user-2',
-      username: 'SecondPlace',
-      avatarUrl: 'https://example.com/avatar.jpg',
+      userId: "user-2",
+      username: "SecondPlace",
+      avatarUrl: "https://example.com/avatar.jpg",
       gamesPlayed: 80,
       wins: 50,
       totalKills: 200,
@@ -163,9 +163,9 @@ describe('Stats Routes', () => {
   ];
 
   const mockPlayerStats = {
-    userId: 'user-1',
-    serverId: 'server-1',
-    gameType: 'bomberman',
+    userId: "user-1",
+    serverId: "server-1",
+    gameType: "bomberman",
     gamesPlayed: 100,
     wins: 75,
     totalKills: 300,
@@ -181,8 +181,8 @@ describe('Stats Routes', () => {
     app = createTestApp();
   });
 
-  describe('GET /stats/:serverId', () => {
-    it('should return leaderboard', async () => {
+  describe("GET /stats/:serverId", () => {
+    it("should return leaderboard", async () => {
       // Mock the chain of select().from().innerJoin().where().orderBy().limit()
       const mockChain = {
         from: vi.fn().mockReturnThis(),
@@ -193,16 +193,16 @@ describe('Stats Routes', () => {
       };
       (db.select as any).mockReturnValue(mockChain);
 
-      const res = await app.request('/stats/server-1');
+      const res = await app.request("/stats/server-1");
 
       expect(res.status).toBe(200);
-      const json = await res.json();
+      const json = (await res.json()) as any;
       expect(json.ok).toBe(true);
       expect(json.leaderboard).toHaveLength(2);
-      expect(json.leaderboard[0].username).toBe('TopPlayer');
+      expect(json.leaderboard[0].username).toBe("TopPlayer");
     });
 
-    it('should respect limit parameter', async () => {
+    it("should respect limit parameter", async () => {
       const mockChain = {
         from: vi.fn().mockReturnThis(),
         innerJoin: vi.fn().mockReturnThis(),
@@ -212,13 +212,13 @@ describe('Stats Routes', () => {
       };
       (db.select as any).mockReturnValue(mockChain);
 
-      const res = await app.request('/stats/server-1?limit=1');
+      const res = await app.request("/stats/server-1?limit=1");
 
       expect(res.status).toBe(200);
       expect(mockChain.limit).toHaveBeenCalledWith(1);
     });
 
-    it('should cap limit at 50', async () => {
+    it("should cap limit at 50", async () => {
       const mockChain = {
         from: vi.fn().mockReturnThis(),
         innerJoin: vi.fn().mockReturnThis(),
@@ -228,12 +228,12 @@ describe('Stats Routes', () => {
       };
       (db.select as any).mockReturnValue(mockChain);
 
-      await app.request('/stats/server-1?limit=100');
+      await app.request("/stats/server-1?limit=100");
 
       expect(mockChain.limit).toHaveBeenCalledWith(50);
     });
 
-    it('should filter by gameType', async () => {
+    it("should filter by gameType", async () => {
       const mockChain = {
         from: vi.fn().mockReturnThis(),
         innerJoin: vi.fn().mockReturnThis(),
@@ -243,12 +243,12 @@ describe('Stats Routes', () => {
       };
       (db.select as any).mockReturnValue(mockChain);
 
-      await app.request('/stats/server-1?gameType=custom');
+      await app.request("/stats/server-1?gameType=custom");
 
       expect(mockChain.where).toHaveBeenCalled();
     });
 
-    it('should calculate winRate correctly', async () => {
+    it("should calculate winRate correctly", async () => {
       const mockChain = {
         from: vi.fn().mockReturnThis(),
         innerJoin: vi.fn().mockReturnThis(),
@@ -258,14 +258,14 @@ describe('Stats Routes', () => {
       };
       (db.select as any).mockReturnValue(mockChain);
 
-      const res = await app.request('/stats/server-1');
+      const res = await app.request("/stats/server-1");
 
-      const json = await res.json();
+      const json = (await res.json()) as any;
       // TopPlayer: 75 wins / 100 games = 0.75
       expect(json.leaderboard[0].winRate).toBeCloseTo(0.75);
     });
 
-    it('should calculate K/D correctly', async () => {
+    it("should calculate K/D correctly", async () => {
       const mockChain = {
         from: vi.fn().mockReturnThis(),
         innerJoin: vi.fn().mockReturnThis(),
@@ -275,14 +275,14 @@ describe('Stats Routes', () => {
       };
       (db.select as any).mockReturnValue(mockChain);
 
-      const res = await app.request('/stats/server-1');
+      const res = await app.request("/stats/server-1");
 
-      const json = await res.json();
+      const json = (await res.json()) as any;
       // TopPlayer: 300 kills / 50 deaths = 6.0
       expect(json.leaderboard[0].kd).toBeCloseTo(6.0);
     });
 
-    it('should handle zero deaths (K/D = kills)', async () => {
+    it("should handle zero deaths (K/D = kills)", async () => {
       const playerWithZeroDeaths = {
         ...mockLeaderboardData[0],
         totalDeaths: 0,
@@ -297,85 +297,89 @@ describe('Stats Routes', () => {
       };
       (db.select as any).mockReturnValue(mockChain);
 
-      const res = await app.request('/stats/server-1');
+      const res = await app.request("/stats/server-1");
 
-      const json = await res.json();
+      const json = (await res.json()) as any;
       expect(json.leaderboard[0].kd).toBe(50);
     });
 
-    it('should return 500 on error', async () => {
+    it("should return 500 on error", async () => {
       (db.select as any).mockImplementation(() => {
-        throw new Error('DB error');
+        throw new Error("DB error");
       });
 
-      const res = await app.request('/stats/server-1');
+      const res = await app.request("/stats/server-1");
 
       expect(res.status).toBe(500);
     });
   });
 
-  describe('GET /stats/:serverId/:userId', () => {
-    it('should return player stats', async () => {
-      (db.query.gamePlayerStats.findFirst as any).mockResolvedValue(mockPlayerStats);
+  describe("GET /stats/:serverId/:userId", () => {
+    it("should return player stats", async () => {
+      (db.query.gamePlayerStats.findFirst as any).mockResolvedValue(
+        mockPlayerStats,
+      );
 
-      const res = await app.request('/stats/server-1/user-1');
+      const res = await app.request("/stats/server-1/user-1");
 
       expect(res.status).toBe(200);
-      const json = await res.json();
+      const json = (await res.json()) as any;
       expect(json.ok).toBe(true);
-      expect(json.stats.userId).toBe('user-1');
+      expect(json.stats.userId).toBe("user-1");
       expect(json.stats.wins).toBe(75);
     });
 
-    it('should return empty stats for new player', async () => {
+    it("should return empty stats for new player", async () => {
       (db.query.gamePlayerStats.findFirst as any).mockResolvedValue(null);
 
-      const res = await app.request('/stats/server-1/new-user');
+      const res = await app.request("/stats/server-1/new-user");
 
       expect(res.status).toBe(200);
-      const json = await res.json();
+      const json = (await res.json()) as any;
       expect(json.ok).toBe(true);
-      expect(json.stats.userId).toBe('new-user');
+      expect(json.stats.userId).toBe("new-user");
       expect(json.stats.gamesPlayed).toBe(0);
       expect(json.stats.wins).toBe(0);
       expect(json.stats.totalKills).toBe(0);
     });
 
-    it('should filter by gameType', async () => {
-      (db.query.gamePlayerStats.findFirst as any).mockResolvedValue(mockPlayerStats);
+    it("should filter by gameType", async () => {
+      (db.query.gamePlayerStats.findFirst as any).mockResolvedValue(
+        mockPlayerStats,
+      );
 
-      await app.request('/stats/server-1/user-1?gameType=custom');
+      await app.request("/stats/server-1/user-1?gameType=custom");
 
       expect(db.query.gamePlayerStats.findFirst).toHaveBeenCalled();
     });
 
-    it('should return 500 on error', async () => {
+    it("should return 500 on error", async () => {
       (db.query.gamePlayerStats.findFirst as any).mockRejectedValue(
-        new Error('DB error')
+        new Error("DB error"),
       );
 
-      const res = await app.request('/stats/server-1/user-1');
+      const res = await app.request("/stats/server-1/user-1");
 
       expect(res.status).toBe(500);
     });
 
-    it('should include all default stat fields for new player', async () => {
+    it("should include all default stat fields for new player", async () => {
       (db.query.gamePlayerStats.findFirst as any).mockResolvedValue(null);
 
-      const res = await app.request('/stats/server-1/new-user');
+      const res = await app.request("/stats/server-1/new-user");
 
-      const json = await res.json();
-      expect(json.stats).toHaveProperty('userId');
-      expect(json.stats).toHaveProperty('serverId');
-      expect(json.stats).toHaveProperty('gameType');
-      expect(json.stats).toHaveProperty('gamesPlayed');
-      expect(json.stats).toHaveProperty('wins');
-      expect(json.stats).toHaveProperty('totalKills');
-      expect(json.stats).toHaveProperty('totalDeaths');
-      expect(json.stats).toHaveProperty('totalBombs');
-      expect(json.stats).toHaveProperty('totalPowerups');
-      expect(json.stats).toHaveProperty('winStreak');
-      expect(json.stats).toHaveProperty('bestWinStreak');
+      const json = (await res.json()) as any;
+      expect(json.stats).toHaveProperty("userId");
+      expect(json.stats).toHaveProperty("serverId");
+      expect(json.stats).toHaveProperty("gameType");
+      expect(json.stats).toHaveProperty("gamesPlayed");
+      expect(json.stats).toHaveProperty("wins");
+      expect(json.stats).toHaveProperty("totalKills");
+      expect(json.stats).toHaveProperty("totalDeaths");
+      expect(json.stats).toHaveProperty("totalBombs");
+      expect(json.stats).toHaveProperty("totalPowerups");
+      expect(json.stats).toHaveProperty("winStreak");
+      expect(json.stats).toHaveProperty("bestWinStreak");
     });
   });
 });

@@ -473,7 +473,7 @@ describe("Mention Counting (F036)", () => {
       // The rate limited response should have the correct error format
       const limitedResponse = responses.find((r) => r.status === 429);
       if (limitedResponse) {
-        const body = await limitedResponse.json();
+        const body = (await limitedResponse.json()) as any;
         expect(body.code).toBe("RATE_LIMITED");
         expect(body.message).toContain("Try again in");
       }
