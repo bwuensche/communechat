@@ -168,20 +168,43 @@ Required:
 
 #### 2.7 Documentation (5% weight)
 
-| Check                 | What to Look For            | Pass Criteria                        |
-| --------------------- | --------------------------- | ------------------------------------ |
-| Feature spec complete | Status, acceptance criteria | All sections filled, status accurate |
-| COMPONENTS.md updated | API endpoints documented    | REST/WebSocket events documented     |
-| DATA_MODEL.md updated | Schema changes              | New tables/columns documented        |
-| WHATS_NEW.md entry    | Significant changes logged  | Entry for feature completion         |
-| Implementation notes  | Complex behavior            | Non-obvious decisions documented     |
+| Check                 | What to Look For              | Pass Criteria                          |
+| --------------------- | ----------------------------- | -------------------------------------- |
+| Feature spec complete | Status, acceptance criteria   | All sections filled, status accurate   |
+| COMPONENTS.md updated | API endpoints documented      | REST/WebSocket events documented       |
+| DATA_MODEL.md updated | Schema changes (migrations)   | New tables/columns/indexes documented  |
+| WHATS_NEW.md entry    | Significant changes logged    | Entry for feature completion           |
+| Implementation notes  | Complex behavior              | Non-obvious decisions documented       |
+| ADR created           | Architectural decisions made  | ADR exists if triggers met (see below) |
+| Concept doc created   | Reusable patterns implemented | Concept doc exists if triggers met     |
+
+**ADR Required When** (check `docs/adr/`):
+
+- Added new external dependency or service
+- Changed module structure or added new packages
+- Chose between multiple valid technical approaches with trade-offs
+- Deviated from an existing pattern for good reasons
+
+**Concept Doc Required When** (check `docs/concepts/`):
+
+- Implemented a complex pattern that will be reused
+- Built something requiring understanding beyond reading the code
+- Created abstractions other features will depend on
+
+**DATA_MODEL.md Update Required When**:
+
+- Added new database tables
+- Added/modified columns in existing tables
+- Added/modified indexes
+- Changed relationships between tables
+- Added new enum types or constraints
 
 **Score rubric**:
 
-- **10**: Comprehensive, accurate documentation
-- **7-9**: Minor gaps (missing implementation note)
-- **4-6**: Moderate gaps (API not fully documented)
-- **1-3**: Major gaps (spec incomplete, no updates)
+- **10**: Comprehensive documentation, ADRs/concepts created where needed
+- **7-9**: Minor gaps (missing implementation note, optional concept doc)
+- **4-6**: Moderate gaps (API not documented, missing required ADR)
+- **1-3**: Major gaps (spec incomplete, DATA_MODEL outdated, no ADR for major decision)
 
 ### 3. Calculate Overall Grade
 
@@ -283,6 +306,12 @@ Before finalizing, verify against existing standards:
 
 - [ ] `pnpm lint` passes: [Pass/Fail]
 - [ ] No security warnings: [Pass/Fail]
+
+### Documentation Completeness
+
+- [ ] DATA_MODEL.md updated (if schema changed): [Pass/Fail/N/A]
+- [ ] ADR created (if architectural decision): [Pass/Fail/N/A]
+- [ ] Concept doc created (if reusable pattern): [Pass/Fail/N/A]
 
 ## Actionable Next Steps
 
