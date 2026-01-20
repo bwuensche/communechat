@@ -7,10 +7,10 @@ import type {
   SettlersResourceType,
   TradingPostType,
   VertexCoord,
-} from '@commune/types';
-import { SETTLERS_CONSTANTS, TRADING_POST_CONFIG } from '@commune/types';
-import { hasResources, deductResources, addResources } from './dice';
-import { vertexEquals, getHexesAtVertex } from './hex-math';
+} from "@commune/types";
+import { SETTLERS_CONSTANTS, TRADING_POST_CONFIG } from "@commune/types";
+import { hasResources, deductResources, addResources } from "./dice";
+import { vertexEquals, getHexesAtVertex } from "./hex-math";
 
 // =============================================================================
 // Types
@@ -31,9 +31,9 @@ export interface BankTradeResult {
 export function getPlayerTradeRatio(
   state: SettlersGameState,
   playerId: string,
-  resource: SettlersResourceType
+  resource: SettlersResourceType,
 ): number {
-  let bestRatio = SETTLERS_CONSTANTS.DEFAULT_TRADE_RATIO; // Default 4:1
+  let bestRatio: number = SETTLERS_CONSTANTS.DEFAULT_TRADE_RATIO; // Default 4:1
 
   // Check all trading posts the player has access to
   const playerTradingPosts = getPlayerTradingPosts(state, playerId);
@@ -42,7 +42,7 @@ export function getPlayerTradeRatio(
     const config = TRADING_POST_CONFIG[postType];
 
     // 3:1 general port
-    if (postType === '3:1' && config.ratio < bestRatio) {
+    if (postType === "3:1" && config.ratio < bestRatio) {
       bestRatio = config.ratio;
     }
 
@@ -60,7 +60,7 @@ export function getPlayerTradeRatio(
  */
 export function getPlayerTradingPosts(
   state: SettlersGameState,
-  playerId: string
+  playerId: string,
 ): TradingPostType[] {
   const accessiblePorts: Set<TradingPostType> = new Set();
 
@@ -96,11 +96,20 @@ export function getPlayerTradingPosts(
  */
 export function getAllTradeRatios(
   state: SettlersGameState,
-  playerId: string
+  playerId: string,
 ): Record<SettlersResourceType, number> {
-  const resources: SettlersResourceType[] = ['water', 'energy', 'minerals', 'oxygen', 'carbon'];
+  const resources: SettlersResourceType[] = [
+    "water",
+    "energy",
+    "minerals",
+    "oxygen",
+    "carbon",
+  ];
 
-  const ratios: Record<SettlersResourceType, number> = {} as Record<SettlersResourceType, number>;
+  const ratios: Record<SettlersResourceType, number> = {} as Record<
+    SettlersResourceType,
+    number
+  >;
 
   for (const resource of resources) {
     ratios[resource] = getPlayerTradeRatio(state, playerId, resource);
@@ -120,24 +129,30 @@ export function validateBankTrade(
   state: SettlersGameState,
   playerId: string,
   giving: Partial<SettlersResourceHand>,
-  receiving: Partial<SettlersResourceHand>
+  receiving: Partial<SettlersResourceHand>,
 ): BankTradeResult {
   const player = state.players.find((p) => p.id === playerId);
   if (!player) {
-    return { success: false, error: 'Player not found' };
+    return { success: false, error: "Player not found" };
   }
 
   // Check player has the resources to give
   if (!hasResources(player.resources, giving)) {
-    return { success: false, error: 'You do not have the resources to trade' };
+    return { success: false, error: "You do not have the resources to trade" };
   }
 
   // Calculate total resources being given and received
-  const totalGiving = Object.values(giving).reduce((sum, n) => sum + (n || 0), 0);
-  const totalReceiving = Object.values(receiving).reduce((sum, n) => sum + (n || 0), 0);
+  const totalGiving = Object.values(giving).reduce(
+    (sum, n) => sum + (n || 0),
+    0,
+  );
+  const totalReceiving = Object.values(receiving).reduce(
+    (sum, n) => sum + (n || 0),
+    0,
+  );
 
   if (totalGiving === 0 || totalReceiving === 0) {
-    return { success: false, error: 'Trade cannot be empty' };
+    return { success: false, error: "Trade cannot be empty" };
   }
 
   // Validate trade ratios
@@ -175,9 +190,14 @@ export function validateBankTrade(
   }
 
   // Can only receive 1 type of resource per trade (standard rule)
-  const receivingTypes = Object.entries(receiving).filter(([_, n]) => n && n > 0);
+  const receivingTypes = Object.entries(receiving).filter(
+    ([_, n]) => n && n > 0,
+  );
   if (receivingTypes.length > 1) {
-    return { success: false, error: 'Can only receive one type of resource per bank trade' };
+    return {
+      success: false,
+      error: "Can only receive one type of resource per bank trade",
+    };
   }
 
   return { success: true };
@@ -190,7 +210,7 @@ export function executeBankTrade(
   state: SettlersGameState,
   playerId: string,
   giving: Partial<SettlersResourceHand>,
-  receiving: Partial<SettlersResourceHand>
+  receiving: Partial<SettlersResourceHand>,
 ): BankTradeResult {
   // Validate first
   const validation = validateBankTrade(state, playerId, giving, receiving);
@@ -218,7 +238,7 @@ export function calculateMaxTrade(
   state: SettlersGameState,
   playerId: string,
   givingResource: SettlersResourceType,
-  receivingResource: SettlersResourceType
+  receivingResource: SettlersResourceType,
 ): { canTrade: boolean; maxGive: number; maxReceive: number } {
   const player = state.players.find((p) => p.id === playerId);
   if (!player) {
@@ -243,7 +263,7 @@ export function calculateMaxTrade(
  */
 export function getPossibleBankTrades(
   state: SettlersGameState,
-  playerId: string
+  playerId: string,
 ): Array<{
   give: { resource: SettlersResourceType; amount: number };
   receive: { resource: SettlersResourceType; amount: number };
@@ -251,7 +271,13 @@ export function getPossibleBankTrades(
   const player = state.players.find((p) => p.id === playerId);
   if (!player) return [];
 
-  const resources: SettlersResourceType[] = ['water', 'energy', 'minerals', 'oxygen', 'carbon'];
+  const resources: SettlersResourceType[] = [
+    "water",
+    "energy",
+    "minerals",
+    "oxygen",
+    "carbon",
+  ];
   const trades: Array<{
     give: { resource: SettlersResourceType; amount: number };
     receive: { resource: SettlersResourceType; amount: number };

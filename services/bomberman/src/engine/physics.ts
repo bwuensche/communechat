@@ -1,7 +1,18 @@
 // Physics - Movement and collision detection
 
-import type { GameState, PlayerState, GameCellType, Direction } from '@commune/types';
-import { GAME_CONSTANTS, CELL_EMPTY, CELL_SPAWN, CELL_INDESTRUCTIBLE, CELL_DESTRUCTIBLE } from '@commune/types';
+import type {
+  GameState,
+  PlayerState,
+  GameCellType,
+  Direction,
+} from "@commune/types";
+import {
+  GAME_CONSTANTS,
+  CELL_EMPTY,
+  CELL_SPAWN,
+  CELL_INDESTRUCTIBLE,
+  CELL_DESTRUCTIBLE,
+} from "@commune/types";
 
 const { BASE_SPEED, TILE_SIZE } = GAME_CONSTANTS;
 
@@ -17,13 +28,13 @@ function isWalkable(cellType: GameCellType): boolean {
  */
 function getVelocity(direction: Direction): { vx: number; vy: number } {
   switch (direction) {
-    case 'up':
+    case "up":
       return { vx: 0, vy: -1 };
-    case 'down':
+    case "down":
       return { vx: 0, vy: 1 };
-    case 'left':
+    case "left":
       return { vx: -1, vy: 0 };
-    case 'right':
+    case "right":
       return { vx: 1, vy: 0 };
     default:
       return { vx: 0, vy: 0 };
@@ -70,7 +81,7 @@ function checkWallCollision(
   state: GameState,
   player: PlayerState,
   newX: number,
-  newY: number
+  newY: number,
 ): { x: number; y: number } {
   const { map } = state;
   const playerRadius = 0.4; // Player collision radius (slightly smaller than tile)
@@ -93,15 +104,28 @@ function checkWallCollision(
     // Bounds check
     if (gridX < 0 || gridX >= map.width || gridY < 0 || gridY >= map.height) {
       // Out of bounds - clamp to map edges
-      adjustedX = Math.max(playerRadius, Math.min(map.width - 1 - playerRadius, adjustedX));
-      adjustedY = Math.max(playerRadius, Math.min(map.height - 1 - playerRadius, adjustedY));
+      adjustedX = Math.max(
+        playerRadius,
+        Math.min(map.width - 1 - playerRadius, adjustedX),
+      );
+      adjustedY = Math.max(
+        playerRadius,
+        Math.min(map.height - 1 - playerRadius, adjustedY),
+      );
       continue;
     }
 
-    const cell = map.cells[gridY][gridX];
+    const cell = map.cells[gridY]![gridX]!;
     if (!isWalkable(cell)) {
       // Hit a wall - resolve collision
-      const resolved = resolveCollision(player, adjustedX, adjustedY, gridX, gridY, playerRadius);
+      const resolved = resolveCollision(
+        player,
+        adjustedX,
+        adjustedY,
+        gridX,
+        gridY,
+        playerRadius,
+      );
       adjustedX = resolved.x;
       adjustedY = resolved.y;
     }
@@ -119,7 +143,7 @@ function resolveCollision(
   newY: number,
   cellX: number,
   cellY: number,
-  radius: number
+  radius: number,
 ): { x: number; y: number } {
   // Calculate overlap on each axis
   const cellCenterX = cellX + 0.5;
@@ -155,7 +179,7 @@ function checkBombCollision(
   state: GameState,
   player: PlayerState,
   newX: number,
-  newY: number
+  newY: number,
 ): { x: number; y: number } {
   const playerRadius = 0.4;
   const playerGridX = Math.round(player.x);
@@ -173,7 +197,14 @@ function checkBombCollision(
 
     if (distX < 0.5 + playerRadius && distY < 0.5 + playerRadius) {
       // Would collide - resolve
-      const resolved = resolveCollision(player, newX, newY, bomb.x, bomb.y, playerRadius);
+      const resolved = resolveCollision(
+        player,
+        newX,
+        newY,
+        bomb.x,
+        bomb.y,
+        playerRadius,
+      );
       newX = resolved.x;
       newY = resolved.y;
     }
@@ -185,14 +216,16 @@ function checkBombCollision(
 /**
  * Check if any players are colliding (for possible future power-ups like kick)
  */
-export function checkPlayerCollisions(state: GameState): Array<{ player1: string; player2: string }> {
+export function checkPlayerCollisions(
+  state: GameState,
+): Array<{ player1: string; player2: string }> {
   const collisions: Array<{ player1: string; player2: string }> = [];
   const players = state.players.filter((p) => p.alive);
 
   for (let i = 0; i < players.length; i++) {
     for (let j = i + 1; j < players.length; j++) {
-      const p1 = players[i];
-      const p2 = players[j];
+      const p1 = players[i]!;
+      const p2 = players[j]!;
 
       const dist = Math.sqrt((p1.x - p2.x) ** 2 + (p1.y - p2.y) ** 2);
       if (dist < 0.8) {
@@ -208,7 +241,11 @@ export function checkPlayerCollisions(state: GameState): Array<{ player1: string
 /**
  * Check if a player is at a specific grid position
  */
-export function isPlayerAt(state: GameState, gridX: number, gridY: number): PlayerState | null {
+export function isPlayerAt(
+  state: GameState,
+  gridX: number,
+  gridY: number,
+): PlayerState | null {
   const tolerance = 0.5;
   for (const player of state.players) {
     if (

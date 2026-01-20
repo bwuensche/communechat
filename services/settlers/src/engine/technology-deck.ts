@@ -7,10 +7,14 @@ import type {
   TechCardType,
   SettlersResourceType,
   TerraformTrackType,
-} from '@commune/types';
-import { TECH_CARD_CONFIG, TECH_CARD_COST, SETTLERS_CONSTANTS } from '@commune/types';
-import { hasResources, deductResources, addResources } from './dice';
-import { advanceTrack } from './terraforming';
+} from "@commune/types";
+import {
+  TECH_CARD_CONFIG,
+  TECH_CARD_COST,
+  SETTLERS_CONSTANTS,
+} from "@commune/types";
+import { hasResources, deductResources, addResources } from "./dice";
+import { advanceTrack } from "./terraforming";
 
 // =============================================================================
 // Deck Management
@@ -38,7 +42,7 @@ export function createTechDeck(): TechCard[] {
   // Shuffle using Fisher-Yates
   for (let i = deck.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
-    [deck[i], deck[j]] = [deck[j], deck[i]];
+    [deck[i], deck[j]] = [deck[j]!, deck[i]!];
   }
 
   return deck;
@@ -70,21 +74,21 @@ export interface BuyTechCardResult {
 export function buyTechCard(
   state: SettlersGameState,
   playerId: string,
-  deck: TechCard[]
+  deck: TechCard[],
 ): BuyTechCardResult {
   const player = state.players.find((p) => p.id === playerId);
   if (!player) {
-    return { success: false, error: 'Player not found' };
+    return { success: false, error: "Player not found" };
   }
 
   // Check resources
   if (!hasResources(player.resources, TECH_CARD_COST)) {
-    return { success: false, error: 'Insufficient resources' };
+    return { success: false, error: "Insufficient resources" };
   }
 
   // Check deck
   if (deck.length === 0) {
-    return { success: false, error: 'No cards left in deck' };
+    return { success: false, error: "No cards left in deck" };
   }
 
   // Deduct resources
@@ -93,7 +97,7 @@ export function buyTechCard(
   // Draw card
   const card = drawTechCard(deck);
   if (!card) {
-    return { success: false, error: 'Failed to draw card' };
+    return { success: false, error: "Failed to draw card" };
   }
 
   // Mark as bought this turn (can't play immediately except VP cards)
@@ -103,7 +107,7 @@ export function buyTechCard(
   player.techCards.push(card);
 
   // VP cards are revealed immediately and add to hidden VP
-  if (card.type === 'victory_point') {
+  if (card.type === "victory_point") {
     player.hiddenVictoryPoints += 1;
   }
 
@@ -123,7 +127,10 @@ export interface PlayTechCardResult {
 export interface TechCardEffect {
   type: TechCardType;
   resourcesGained?: Partial<Record<SettlersResourceType, number>>;
-  resourcesTaken?: Record<string, Partial<Record<SettlersResourceType, number>>>;
+  resourcesTaken?: Record<
+    string,
+    Partial<Record<SettlersResourceType, number>>
+  >;
   terraformAdvanced?: TerraformTrackType;
   dustStormMoved?: boolean;
   freeTubes?: number;
@@ -135,27 +142,27 @@ export interface TechCardEffect {
 function canPlayTechCard(
   state: SettlersGameState,
   playerId: string,
-  cardId: string
+  cardId: string,
 ): { valid: boolean; card?: TechCard; error?: string } {
   const player = state.players.find((p) => p.id === playerId);
   if (!player) {
-    return { valid: false, error: 'Player not found' };
+    return { valid: false, error: "Player not found" };
   }
 
   // Find the card
   const card = player.techCards.find((c) => c.id === cardId);
   if (!card) {
-    return { valid: false, error: 'Card not found' };
+    return { valid: false, error: "Card not found" };
   }
 
   // Can't play cards bought this turn
   if (card.playedThisTurn) {
-    return { valid: false, error: 'Cannot play a card bought this turn' };
+    return { valid: false, error: "Cannot play a card bought this turn" };
   }
 
   // VP cards are never "played" - they just count at end
-  if (card.type === 'victory_point') {
-    return { valid: false, error: 'Victory point cards cannot be played' };
+  if (card.type === "victory_point") {
+    return { valid: false, error: "Victory point cards cannot be played" };
   }
 
   return { valid: true, card };
@@ -167,7 +174,7 @@ function canPlayTechCard(
 export function playPioneerCard(
   state: SettlersGameState,
   playerId: string,
-  cardId: string
+  cardId: string,
 ): PlayTechCardResult {
   const validation = canPlayTechCard(state, playerId, cardId);
   if (!validation.valid) {
@@ -191,7 +198,7 @@ export function playPioneerCard(
   return {
     success: true,
     effect: {
-      type: 'pioneer',
+      type: "pioneer",
       dustStormMoved: true,
     },
   };
@@ -203,7 +210,7 @@ export function playPioneerCard(
 export function playTerraformCard(
   state: SettlersGameState,
   playerId: string,
-  cardId: string
+  cardId: string,
 ): PlayTechCardResult {
   const validation = canPlayTechCard(state, playerId, cardId);
   if (!validation.valid) {
@@ -216,17 +223,17 @@ export function playTerraformCard(
   // Determine which track to advance
   let trackType: TerraformTrackType;
   switch (card.type) {
-    case 'terraform_temp':
-      trackType = 'temperature';
+    case "terraform_temp":
+      trackType = "temperature";
       break;
-    case 'terraform_oxygen':
-      trackType = 'oxygen';
+    case "terraform_oxygen":
+      trackType = "oxygen";
       break;
-    case 'terraform_water':
-      trackType = 'water';
+    case "terraform_water":
+      trackType = "water";
       break;
     default:
-      return { success: false, error: 'Invalid terraforming card' };
+      return { success: false, error: "Invalid terraforming card" };
   }
 
   // Advance the track
@@ -251,7 +258,7 @@ export function playMonopolyCard(
   state: SettlersGameState,
   playerId: string,
   cardId: string,
-  targetResource: SettlersResourceType
+  targetResource: SettlersResourceType,
 ): PlayTechCardResult {
   const validation = canPlayTechCard(state, playerId, cardId);
   if (!validation.valid) {
@@ -261,12 +268,15 @@ export function playMonopolyCard(
   const player = state.players.find((p) => p.id === playerId)!;
   const card = validation.card!;
 
-  if (card.type !== 'monopoly') {
-    return { success: false, error: 'Not a monopoly card' };
+  if (card.type !== "monopoly") {
+    return { success: false, error: "Not a monopoly card" };
   }
 
   // Take the resource from all other players
-  const resourcesTaken: Record<string, Partial<Record<SettlersResourceType, number>>> = {};
+  const resourcesTaken: Record<
+    string,
+    Partial<Record<SettlersResourceType, number>>
+  > = {};
   let totalTaken = 0;
 
   for (const otherPlayer of state.players) {
@@ -289,7 +299,7 @@ export function playMonopolyCard(
   return {
     success: true,
     effect: {
-      type: 'monopoly',
+      type: "monopoly",
       resourcesGained: { [targetResource]: totalTaken },
       resourcesTaken,
     },
@@ -303,7 +313,7 @@ export function playYearOfPlentyCard(
   state: SettlersGameState,
   playerId: string,
   cardId: string,
-  resources: [SettlersResourceType, SettlersResourceType]
+  resources: [SettlersResourceType, SettlersResourceType],
 ): PlayTechCardResult {
   const validation = canPlayTechCard(state, playerId, cardId);
   if (!validation.valid) {
@@ -313,8 +323,8 @@ export function playYearOfPlentyCard(
   const player = state.players.find((p) => p.id === playerId)!;
   const card = validation.card!;
 
-  if (card.type !== 'year_of_plenty') {
-    return { success: false, error: 'Not a year of plenty card' };
+  if (card.type !== "year_of_plenty") {
+    return { success: false, error: "Not a year of plenty card" };
   }
 
   // Give resources to player
@@ -330,7 +340,7 @@ export function playYearOfPlentyCard(
   return {
     success: true,
     effect: {
-      type: 'year_of_plenty',
+      type: "year_of_plenty",
       resourcesGained,
     },
   };
@@ -342,7 +352,7 @@ export function playYearOfPlentyCard(
 export function playRoadBuildingCard(
   state: SettlersGameState,
   playerId: string,
-  cardId: string
+  cardId: string,
 ): PlayTechCardResult {
   const validation = canPlayTechCard(state, playerId, cardId);
   if (!validation.valid) {
@@ -352,8 +362,8 @@ export function playRoadBuildingCard(
   const player = state.players.find((p) => p.id === playerId)!;
   const card = validation.card!;
 
-  if (card.type !== 'road_building') {
-    return { success: false, error: 'Not a road building card' };
+  if (card.type !== "road_building") {
+    return { success: false, error: "Not a road building card" };
   }
 
   // Remove card from hand
@@ -364,7 +374,7 @@ export function playRoadBuildingCard(
   return {
     success: true,
     effect: {
-      type: 'road_building',
+      type: "road_building",
       freeTubes: 2,
     },
   };
@@ -392,7 +402,9 @@ function updateLargestArmy(state: SettlersGameState): void {
   if (largestPlayerId !== state.largestArmyHolder) {
     // Remove VP from old holder
     if (state.largestArmyHolder) {
-      const oldHolder = state.players.find((p) => p.id === state.largestArmyHolder);
+      const oldHolder = state.players.find(
+        (p) => p.id === state.largestArmyHolder,
+      );
       if (oldHolder) {
         oldHolder.victoryPoints -= SETTLERS_CONSTANTS.LARGEST_ARMY_VP;
       }
@@ -430,7 +442,7 @@ export function resetTechCardsForNewTurn(state: SettlersGameState): void {
  */
 export function getPlayerTechCardCounts(
   state: SettlersGameState,
-  playerId: string
+  playerId: string,
 ): Record<TechCardType, number> {
   const player = state.players.find((p) => p.id === playerId);
   if (!player) {

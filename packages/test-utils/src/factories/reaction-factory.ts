@@ -27,7 +27,7 @@ export async function createTestReaction(
   reactionCounter++;
 
   const emoji =
-    options.emoji ?? DEFAULT_EMOJIS[reactionCounter % DEFAULT_EMOJIS.length];
+    options.emoji ?? DEFAULT_EMOJIS[reactionCounter % DEFAULT_EMOJIS.length]!;
 
   const [reaction] = await testDb
     .insert(messageReactions)
@@ -54,7 +54,7 @@ export async function createTestDMReaction(
   reactionCounter++;
 
   const emoji =
-    options.emoji ?? DEFAULT_EMOJIS[reactionCounter % DEFAULT_EMOJIS.length];
+    options.emoji ?? DEFAULT_EMOJIS[reactionCounter % DEFAULT_EMOJIS.length]!;
 
   const [reaction] = await testDb
     .insert(dmMessageReactions)

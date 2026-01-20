@@ -20,7 +20,7 @@ const livekitWebhookRoutes = new Hono();
 livekitWebhookRoutes.post("/livekit", async (c) => {
   // Get raw body for signature verification
   const body = await c.req.text();
-  const authHeader = c.req.header("Authorization");
+  const authHeader = c.req.header("Authorization") ?? null;
 
   // Verify webhook signature
   const result = await verifyLiveKitWebhook(authHeader, body);

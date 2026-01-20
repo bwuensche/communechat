@@ -203,7 +203,7 @@ describe("User Routes", () => {
         username: "testuser",
         displayName: "New Name",
         avatarUrl: null,
-        status: "online",
+        status: "online" as const,
         customStatus: null,
         createdAt: new Date(),
         updatedAt: new Date(),

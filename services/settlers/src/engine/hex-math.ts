@@ -7,7 +7,7 @@ import type {
   EdgeCoord,
   VertexDirection,
   EdgeDirection,
-} from '@commune/types';
+} from "@commune/types";
 
 // =============================================================================
 // Hex Coordinate Utilities
@@ -16,7 +16,11 @@ import type {
 /**
  * Convert axial coordinates to cube coordinates
  */
-export function axialToCube(hex: HexCoord): { x: number; y: number; z: number } {
+export function axialToCube(hex: HexCoord): {
+  x: number;
+  y: number;
+  z: number;
+} {
   return {
     x: hex.q,
     z: hex.r,
@@ -27,7 +31,11 @@ export function axialToCube(hex: HexCoord): { x: number; y: number; z: number } 
 /**
  * Convert cube coordinates to axial coordinates
  */
-export function cubeToAxial(cube: { x: number; y: number; z: number }): HexCoord {
+export function cubeToAxial(cube: {
+  x: number;
+  y: number;
+  z: number;
+}): HexCoord {
   return { q: cube.x, r: cube.z };
 }
 
@@ -40,7 +48,7 @@ export function hexDistance(a: HexCoord, b: HexCoord): number {
   return Math.max(
     Math.abs(ac.x - bc.x),
     Math.abs(ac.y - bc.y),
-    Math.abs(ac.z - bc.z)
+    Math.abs(ac.z - bc.z),
   );
 }
 
@@ -62,8 +70,8 @@ export function hexKey(hex: HexCoord): string {
  * Parse hex key back to coordinates
  */
 export function parseHexKey(key: string): HexCoord {
-  const [q, r] = key.split(',').map(Number);
-  return { q, r };
+  const parts = key.split(",").map(Number);
+  return { q: parts[0]!, r: parts[1]! };
 }
 
 // =============================================================================
@@ -134,22 +142,22 @@ export function normalizeVertex(vertex: VertexCoord): VertexCoord {
   const { hex, direction } = vertex;
 
   switch (direction) {
-    case 'N':
-    case 'S':
+    case "N":
+    case "S":
       // Already canonical
       return vertex;
-    case 'NE':
+    case "NE":
       // Same as N of the E neighbor
-      return { hex: getNeighbor(hex, 'E'), direction: 'NW' };
-    case 'SE':
+      return { hex: getNeighbor(hex, "E"), direction: "NW" };
+    case "SE":
       // Same as S of the E neighbor
-      return { hex: getNeighbor(hex, 'E'), direction: 'SW' };
-    case 'SW':
+      return { hex: getNeighbor(hex, "E"), direction: "SW" };
+    case "SW":
       // Same as S of the W neighbor's SE direction -> normalize to S
-      return { hex: getNeighbor(hex, 'SW'), direction: 'N' };
-    case 'NW':
+      return { hex: getNeighbor(hex, "SW"), direction: "N" };
+    case "NW":
       // Same as N of the W neighbor's NE direction -> normalize to N
-      return { hex: getNeighbor(hex, 'NW'), direction: 'S' };
+      return { hex: getNeighbor(hex, "NW"), direction: "S" };
     default:
       return vertex;
   }
@@ -162,18 +170,18 @@ export function getHexesAtVertex(vertex: VertexCoord): HexCoord[] {
   const { hex, direction } = vertex;
 
   switch (direction) {
-    case 'N':
-      return [hex, getNeighbor(hex, 'NW'), getNeighbor(hex, 'NE')];
-    case 'NE':
-      return [hex, getNeighbor(hex, 'NE'), getNeighbor(hex, 'E')];
-    case 'SE':
-      return [hex, getNeighbor(hex, 'E'), getNeighbor(hex, 'SE')];
-    case 'S':
-      return [hex, getNeighbor(hex, 'SE'), getNeighbor(hex, 'SW')];
-    case 'SW':
-      return [hex, getNeighbor(hex, 'SW'), getNeighbor(hex, 'W')];
-    case 'NW':
-      return [hex, getNeighbor(hex, 'W'), getNeighbor(hex, 'NW')];
+    case "N":
+      return [hex, getNeighbor(hex, "NW"), getNeighbor(hex, "NE")];
+    case "NE":
+      return [hex, getNeighbor(hex, "NE"), getNeighbor(hex, "E")];
+    case "SE":
+      return [hex, getNeighbor(hex, "E"), getNeighbor(hex, "SE")];
+    case "S":
+      return [hex, getNeighbor(hex, "SE"), getNeighbor(hex, "SW")];
+    case "SW":
+      return [hex, getNeighbor(hex, "SW"), getNeighbor(hex, "W")];
+    case "NW":
+      return [hex, getNeighbor(hex, "W"), getNeighbor(hex, "NW")];
     default:
       return [hex];
   }
@@ -187,41 +195,41 @@ export function getAdjacentVertices(vertex: VertexCoord): VertexCoord[] {
 
   // Each vertex connects to 3 other vertices via edges
   switch (direction) {
-    case 'N':
+    case "N":
       return [
-        { hex, direction: 'NW' },
-        { hex, direction: 'NE' },
-        { hex: getNeighbor(hex, 'NW'), direction: 'NE' },
+        { hex, direction: "NW" },
+        { hex, direction: "NE" },
+        { hex: getNeighbor(hex, "NW"), direction: "NE" },
       ];
-    case 'NE':
+    case "NE":
       return [
-        { hex, direction: 'N' },
-        { hex, direction: 'SE' },
-        { hex: getNeighbor(hex, 'E'), direction: 'N' },
+        { hex, direction: "N" },
+        { hex, direction: "SE" },
+        { hex: getNeighbor(hex, "E"), direction: "N" },
       ];
-    case 'SE':
+    case "SE":
       return [
-        { hex, direction: 'NE' },
-        { hex, direction: 'S' },
-        { hex: getNeighbor(hex, 'E'), direction: 'S' },
+        { hex, direction: "NE" },
+        { hex, direction: "S" },
+        { hex: getNeighbor(hex, "E"), direction: "S" },
       ];
-    case 'S':
+    case "S":
       return [
-        { hex, direction: 'SE' },
-        { hex, direction: 'SW' },
-        { hex: getNeighbor(hex, 'SE'), direction: 'SW' },
+        { hex, direction: "SE" },
+        { hex, direction: "SW" },
+        { hex: getNeighbor(hex, "SE"), direction: "SW" },
       ];
-    case 'SW':
+    case "SW":
       return [
-        { hex, direction: 'S' },
-        { hex, direction: 'NW' },
-        { hex: getNeighbor(hex, 'W'), direction: 'S' },
+        { hex, direction: "S" },
+        { hex, direction: "NW" },
+        { hex: getNeighbor(hex, "W"), direction: "S" },
       ];
-    case 'NW':
+    case "NW":
       return [
-        { hex, direction: 'SW' },
-        { hex, direction: 'N' },
-        { hex: getNeighbor(hex, 'W'), direction: 'N' },
+        { hex, direction: "SW" },
+        { hex, direction: "N" },
+        { hex: getNeighbor(hex, "W"), direction: "N" },
       ];
     default:
       return [];
@@ -261,19 +269,19 @@ export function normalizeEdge(edge: EdgeCoord): EdgeCoord {
 
   // Use convention: edges are stored with NE, E, SE directions only
   switch (direction) {
-    case 'NE':
-    case 'E':
-    case 'SE':
+    case "NE":
+    case "E":
+    case "SE":
       return edge;
-    case 'SW':
+    case "SW":
       // Same as NE of SW neighbor
-      return { hex: getNeighbor(hex, 'SW'), direction: 'NE' };
-    case 'W':
+      return { hex: getNeighbor(hex, "SW"), direction: "NE" };
+    case "W":
       // Same as E of W neighbor
-      return { hex: getNeighbor(hex, 'W'), direction: 'E' };
-    case 'NW':
+      return { hex: getNeighbor(hex, "W"), direction: "E" };
+    case "NW":
       // Same as SE of NW neighbor
-      return { hex: getNeighbor(hex, 'NW'), direction: 'SE' };
+      return { hex: getNeighbor(hex, "NW"), direction: "SE" };
     default:
       return edge;
   }
@@ -286,35 +294,35 @@ export function getVerticesOfEdge(edge: EdgeCoord): [VertexCoord, VertexCoord] {
   const { hex, direction } = edge;
 
   switch (direction) {
-    case 'NE':
+    case "NE":
       return [
-        { hex, direction: 'N' },
-        { hex, direction: 'NE' },
+        { hex, direction: "N" },
+        { hex, direction: "NE" },
       ];
-    case 'E':
+    case "E":
       return [
-        { hex, direction: 'NE' },
-        { hex, direction: 'SE' },
+        { hex, direction: "NE" },
+        { hex, direction: "SE" },
       ];
-    case 'SE':
+    case "SE":
       return [
-        { hex, direction: 'SE' },
-        { hex, direction: 'S' },
+        { hex, direction: "SE" },
+        { hex, direction: "S" },
       ];
-    case 'SW':
+    case "SW":
       return [
-        { hex, direction: 'S' },
-        { hex, direction: 'SW' },
+        { hex, direction: "S" },
+        { hex, direction: "SW" },
       ];
-    case 'W':
+    case "W":
       return [
-        { hex, direction: 'SW' },
-        { hex, direction: 'NW' },
+        { hex, direction: "SW" },
+        { hex, direction: "NW" },
       ];
-    case 'NW':
+    case "NW":
       return [
-        { hex, direction: 'NW' },
-        { hex, direction: 'N' },
+        { hex, direction: "NW" },
+        { hex, direction: "N" },
       ];
     default:
       throw new Error(`Invalid edge direction: ${direction}`);
@@ -328,41 +336,41 @@ export function getEdgesAtVertex(vertex: VertexCoord): EdgeCoord[] {
   const { hex, direction } = vertex;
 
   switch (direction) {
-    case 'N':
+    case "N":
       return [
-        { hex, direction: 'NE' },
-        { hex, direction: 'NW' },
-        { hex: getNeighbor(hex, 'NW'), direction: 'E' },
+        { hex, direction: "NE" },
+        { hex, direction: "NW" },
+        { hex: getNeighbor(hex, "NW"), direction: "E" },
       ];
-    case 'NE':
+    case "NE":
       return [
-        { hex, direction: 'NE' },
-        { hex, direction: 'E' },
-        { hex: getNeighbor(hex, 'NE'), direction: 'SE' },
+        { hex, direction: "NE" },
+        { hex, direction: "E" },
+        { hex: getNeighbor(hex, "NE"), direction: "SE" },
       ];
-    case 'SE':
+    case "SE":
       return [
-        { hex, direction: 'E' },
-        { hex, direction: 'SE' },
-        { hex: getNeighbor(hex, 'E'), direction: 'SW' },
+        { hex, direction: "E" },
+        { hex, direction: "SE" },
+        { hex: getNeighbor(hex, "E"), direction: "SW" },
       ];
-    case 'S':
+    case "S":
       return [
-        { hex, direction: 'SE' },
-        { hex, direction: 'SW' },
-        { hex: getNeighbor(hex, 'SE'), direction: 'W' },
+        { hex, direction: "SE" },
+        { hex, direction: "SW" },
+        { hex: getNeighbor(hex, "SE"), direction: "W" },
       ];
-    case 'SW':
+    case "SW":
       return [
-        { hex, direction: 'SW' },
-        { hex, direction: 'W' },
-        { hex: getNeighbor(hex, 'SW'), direction: 'NW' },
+        { hex, direction: "SW" },
+        { hex, direction: "W" },
+        { hex: getNeighbor(hex, "SW"), direction: "NW" },
       ];
-    case 'NW':
+    case "NW":
       return [
-        { hex, direction: 'W' },
-        { hex, direction: 'NW' },
-        { hex: getNeighbor(hex, 'W'), direction: 'NE' },
+        { hex, direction: "W" },
+        { hex, direction: "NW" },
+        { hex: getNeighbor(hex, "W"), direction: "NE" },
       ];
     default:
       return [];
@@ -399,7 +407,7 @@ export function getAllVertices(hexes: HexCoord[]): VertexCoord[] {
   const vertexSet = new Set<string>();
   const vertices: VertexCoord[] = [];
 
-  const directions: VertexDirection[] = ['N', 'NE', 'SE', 'S', 'SW', 'NW'];
+  const directions: VertexDirection[] = ["N", "NE", "SE", "S", "SW", "NW"];
 
   for (const hex of hexes) {
     for (const dir of directions) {
@@ -429,7 +437,7 @@ export function getAllEdges(hexes: HexCoord[]): EdgeCoord[] {
   const edgeSet = new Set<string>();
   const edges: EdgeCoord[] = [];
 
-  const directions: EdgeDirection[] = ['NE', 'E', 'SE', 'SW', 'W', 'NW'];
+  const directions: EdgeDirection[] = ["NE", "E", "SE", "SW", "W", "NW"];
 
   for (const hex of hexes) {
     for (const dir of directions) {
@@ -463,7 +471,10 @@ export const HEX_SIZE = 60; // Radius of hex (center to vertex)
 /**
  * Convert hex coordinates to pixel position (pointy-top orientation)
  */
-export function hexToPixel(hex: HexCoord, size: number = HEX_SIZE): { x: number; y: number } {
+export function hexToPixel(
+  hex: HexCoord,
+  size: number = HEX_SIZE,
+): { x: number; y: number } {
   const x = size * (Math.sqrt(3) * hex.q + (Math.sqrt(3) / 2) * hex.r);
   const y = size * ((3 / 2) * hex.r);
   return { x, y };
@@ -472,7 +483,11 @@ export function hexToPixel(hex: HexCoord, size: number = HEX_SIZE): { x: number;
 /**
  * Convert pixel position to hex coordinates (rounded)
  */
-export function pixelToHex(x: number, y: number, size: number = HEX_SIZE): HexCoord {
+export function pixelToHex(
+  x: number,
+  y: number,
+  size: number = HEX_SIZE,
+): HexCoord {
   const q = ((Math.sqrt(3) / 3) * x - (1 / 3) * y) / size;
   const r = ((2 / 3) * y) / size;
   return roundHex({ q, r });

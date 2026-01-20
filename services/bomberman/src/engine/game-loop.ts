@@ -1,6 +1,6 @@
 // Game Loop - Main tick loop processing all active games
 
-import { GAME_CONSTANTS } from '@commune/types';
+import { GAME_CONSTANTS } from "@commune/types";
 import type {
   GameState,
   GameStateDelta,
@@ -9,12 +9,20 @@ import type {
   Explosion,
   PowerUp,
   Direction,
-} from '@commune/types';
-import { sessionManager, type GameInstance, type PlayerInput } from '../sessions/session-manager';
-import { mapLoader } from '../maps/map-loader';
-import { processMovement, checkPlayerCollisions } from './physics';
-import { processBombs, createExplosion, processExplosions } from './bomb-system';
-import { spawnPowerUp, collectPowerUps } from './powerup-system';
+} from "@commune/types";
+import {
+  sessionManager,
+  type GameInstance,
+  type PlayerInput,
+} from "../sessions/session-manager";
+import { mapLoader } from "../maps/map-loader";
+import { processMovement, checkPlayerCollisions } from "./physics";
+import {
+  processBombs,
+  createExplosion,
+  processExplosions,
+} from "./bomb-system";
+import { spawnPowerUp, collectPowerUps } from "./powerup-system";
 import {
   publishGameStarted,
   publishGameState,
@@ -23,7 +31,7 @@ import {
   publishPlayerDied,
   publishPowerUpCollected,
   publishGameEnded,
-} from '../lib/pubsub';
+} from "../lib/pubsub";
 
 const { TICK_RATE, BROADCAST_RATE } = GAME_CONSTANTS;
 const TICK_INTERVAL = 1000 / TICK_RATE;
@@ -66,7 +74,7 @@ export class GameLoop {
       clearInterval(this.intervalId);
       this.intervalId = null;
     }
-    console.log('Game loop stopped');
+    console.log("Game loop stopped");
   }
 
   /**
@@ -79,7 +87,7 @@ export class GameLoop {
 
     // Process all active games
     for (const instance of sessionManager.getActiveGames()) {
-      if (instance.lobby.status !== 'playing' || !instance.state) {
+      if (instance.lobby.status !== "playing" || !instance.state) {
         continue;
       }
 
@@ -93,7 +101,7 @@ export class GameLoop {
   private async processGame(
     instance: GameInstance,
     deltaTime: number,
-    now: number
+    now: number,
   ): Promise<void> {
     const state = instance.state!;
     const { serverId } = instance.lobby;
@@ -115,10 +123,8 @@ export class GameLoop {
 
     // 5. Create explosions from exploded bombs
     for (const bomb of explodedBombs) {
-      const { explosion, destroyedBlocks, killedPlayers, spawnedPowerUps } = createExplosion(
-        state,
-        bomb
-      );
+      const { explosion, destroyedBlocks, killedPlayers, spawnedPowerUps } =
+        createExplosion(state, bomb);
 
       state.explosions.push(explosion);
 
@@ -142,7 +148,7 @@ export class GameLoop {
         explosion,
         destroyedBlocks,
         killedPlayers,
-        spawnedPowerUps
+        spawnedPowerUps,
       );
     }
 
@@ -200,21 +206,21 @@ export class GameLoop {
       }
 
       switch (input.type) {
-        case 'move':
+        case "move":
           if (input.direction) {
             player.direction = input.direction;
             player.moving = true;
           }
           break;
 
-        case 'stop_move':
+        case "stop_move":
           if (input.direction === player.direction) {
             player.moving = false;
-            player.direction = 'none';
+            player.direction = "none";
           }
           break;
 
-        case 'bomb':
+        case "bomb":
           this.placeBomb(instance, player);
           break;
       }
@@ -224,7 +230,10 @@ export class GameLoop {
   /**
    * Place a bomb for a player
    */
-  private async placeBomb(instance: GameInstance, player: PlayerState): Promise<void> {
+  private async placeBomb(
+    instance: GameInstance,
+    player: PlayerState,
+  ): Promise<void> {
     const state = instance.state!;
 
     // Check if player has bombs available
@@ -237,7 +246,9 @@ export class GameLoop {
     const gridY = Math.round(player.y);
 
     // Check if there's already a bomb at this position
-    const existingBomb = state.bombs.find((b) => b.x === gridX && b.y === gridY);
+    const existingBomb = state.bombs.find(
+      (b) => b.x === gridX && b.y === gridY,
+    );
     if (existingBomb) {
       return;
     }
@@ -265,27 +276,27 @@ export class GameLoop {
   async startGame(gameId: string): Promise<void> {
     const instance = sessionManager.getGame(gameId);
     if (!instance) {
-      throw new Error('Game not found');
+      throw new Error("Game not found");
     }
 
-    if (instance.lobby.status !== 'waiting') {
-      throw new Error('Game is not in waiting state');
+    if (instance.lobby.status !== "waiting") {
+      throw new Error("Game is not in waiting state");
     }
 
     if (!sessionManager.canStartGame(gameId)) {
-      throw new Error('Not all players are ready or not enough players');
+      throw new Error("Not all players are ready or not enough players");
     }
 
     // Load the map
     const map = await mapLoader.getMap(instance.lobby.mapId);
     if (!map) {
-      throw new Error('Map not found');
+      throw new Error("Map not found");
     }
 
     // Create initial game state
     const now = Date.now();
     const players: PlayerState[] = instance.lobby.players.map((lobbyPlayer) => {
-      const spawnPoint = map.spawnPoints[lobbyPlayer.spawnIndex];
+      const spawnPoint = map.spawnPoints[lobbyPlayer.spawnIndex]!;
       return {
         id: lobbyPlayer.id,
         username: lobbyPlayer.username,
@@ -293,7 +304,7 @@ export class GameLoop {
         color: lobbyPlayer.color,
         x: spawnPoint.x,
         y: spawnPoint.y,
-        direction: 'none' as Direction,
+        direction: "none" as Direction,
         moving: false,
         alive: true,
         bombs: instance.lobby.settings.initialBombs,
@@ -308,7 +319,7 @@ export class GameLoop {
       id: gameId,
       channelId: instance.lobby.channelId,
       serverId: instance.lobby.serverId,
-      status: 'playing',
+      status: "playing",
       tick: 0,
       map: mapLoader.cloneMap(map),
       players,
@@ -317,13 +328,14 @@ export class GameLoop {
       powerUps: [],
       settings: instance.lobby.settings,
       startedAt: now,
-      timeRemaining: instance.lobby.settings.timeLimit > 0
-        ? instance.lobby.settings.timeLimit
-        : null,
+      timeRemaining:
+        instance.lobby.settings.timeLimit > 0
+          ? instance.lobby.settings.timeLimit
+          : null,
     };
 
     instance.state = state;
-    instance.lobby.status = 'playing';
+    instance.lobby.status = "playing";
 
     await publishGameStarted(instance.lobby.serverId, gameId, state);
   }
@@ -331,10 +343,13 @@ export class GameLoop {
   /**
    * End a game
    */
-  private async endGame(instance: GameInstance, winnerId: string | null): Promise<void> {
+  private async endGame(
+    instance: GameInstance,
+    winnerId: string | null,
+  ): Promise<void> {
     const state = instance.state!;
-    instance.lobby.status = 'ended';
-    state.status = 'ended';
+    instance.lobby.status = "ended";
+    state.status = "ended";
 
     const duration = Date.now() - state.startedAt;
 

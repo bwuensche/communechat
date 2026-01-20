@@ -113,9 +113,9 @@ describe("Reaction System - One Reaction Per User", () => {
     const data = (await getResponse.json()) as ReactionsResponse;
     expect(data.ok).toBe(true);
     expect(data.value).toHaveLength(1);
-    expect(data.value[0].emoji).toBe("👍");
-    expect(data.value[0].count).toBe(1);
-    expect(data.value[0].hasReacted).toBe(true);
+    expect(data.value[0]!.emoji).toBe("👍");
+    expect(data.value[0]!.count).toBe(1);
+    expect(data.value[0]!.hasReacted).toBe(true);
   });
 
   it("should be idempotent - adding same reaction twice has no effect", async () => {
@@ -135,7 +135,7 @@ describe("Reaction System - One Reaction Per User", () => {
     );
     const data = (await getResponse.json()) as ReactionsResponse;
     expect(data.value).toHaveLength(1);
-    expect(data.value[0].count).toBe(1);
+    expect(data.value[0]!.count).toBe(1);
   });
 
   it("should replace existing reaction when user reacts with different emoji", async () => {
@@ -151,7 +151,7 @@ describe("Reaction System - One Reaction Per User", () => {
     );
     let data = (await getResponse.json()) as ReactionsResponse;
     expect(data.value).toHaveLength(1);
-    expect(data.value[0].emoji).toBe("👍");
+    expect(data.value[0]!.emoji).toBe("👍");
 
     // Add different reaction - should replace
     await client.put(`/api/v1/messages/${testMessage.id}/reactions/❤️`);
@@ -162,9 +162,9 @@ describe("Reaction System - One Reaction Per User", () => {
     );
     data = (await getResponse.json()) as ReactionsResponse;
     expect(data.value).toHaveLength(1);
-    expect(data.value[0].emoji).toBe("❤️");
-    expect(data.value[0].count).toBe(1);
-    expect(data.value[0].hasReacted).toBe(true);
+    expect(data.value[0]!.emoji).toBe("❤️");
+    expect(data.value[0]!.count).toBe(1);
+    expect(data.value[0]!.hasReacted).toBe(true);
   });
 
   it("should allow multiple users to react with different emojis", async () => {
@@ -215,9 +215,9 @@ describe("Reaction System - One Reaction Per User", () => {
 
     // Should have 1 reaction type with count 2
     expect(data.value).toHaveLength(1);
-    expect(data.value[0].emoji).toBe("👍");
-    expect(data.value[0].count).toBe(2);
-    expect(data.value[0].userIds).toHaveLength(2);
+    expect(data.value[0]!.emoji).toBe("👍");
+    expect(data.value[0]!.count).toBe(2);
+    expect(data.value[0]!.userIds).toHaveLength(2);
   });
 
   it("should remove reaction when user clicks same emoji they have", async () => {
@@ -253,7 +253,7 @@ describe("Reaction System - One Reaction Per User", () => {
       `/api/v1/messages/${testMessage.id}/reactions`,
     );
     let data = (await getResponse.json()) as ReactionsResponse;
-    expect(data.value[0].count).toBe(2);
+    expect(data.value[0]!.count).toBe(2);
 
     // User 2 changes to heart
     await client.put(`/api/v1/messages/${testMessage.id}/reactions/❤️`);

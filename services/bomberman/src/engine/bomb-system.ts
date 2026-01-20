@@ -8,16 +8,16 @@ import type {
   PowerUp,
   SpawnPoint,
   GameCellType,
-} from '@commune/types';
+} from "@commune/types";
 import {
   GAME_CONSTANTS,
   CELL_EMPTY,
   CELL_INDESTRUCTIBLE,
   CELL_DESTRUCTIBLE,
   CELL_SPAWN,
-} from '@commune/types';
-import { isPlayerAt } from './physics';
-import { spawnPowerUp } from './powerup-system';
+} from "@commune/types";
+import { isPlayerAt } from "./physics";
+import { spawnPowerUp } from "./powerup-system";
 
 /**
  * Process all bombs (countdown)
@@ -51,7 +51,7 @@ export function processBombs(state: GameState): Bomb[] {
  */
 export function createExplosion(
   state: GameState,
-  bomb: Bomb
+  bomb: Bomb,
 ): {
   explosion: Explosion;
   destroyedBlocks: SpawnPoint[];
@@ -68,7 +68,7 @@ export function createExplosion(
   cells.push({
     x: bomb.x,
     y: bomb.y,
-    type: 'center',
+    type: "center",
     ticksRemaining: GAME_CONSTANTS.EXPLOSION_DURATION_TICKS,
   });
 
@@ -81,9 +81,9 @@ export function createExplosion(
   // Expand in each direction
   const directions: Array<{ dx: number; dy: number; isHorizontal: boolean }> = [
     { dx: 0, dy: -1, isHorizontal: false }, // Up
-    { dx: 0, dy: 1, isHorizontal: false },  // Down
-    { dx: -1, dy: 0, isHorizontal: true },  // Left
-    { dx: 1, dy: 0, isHorizontal: true },   // Right
+    { dx: 0, dy: 1, isHorizontal: false }, // Down
+    { dx: -1, dy: 0, isHorizontal: true }, // Left
+    { dx: 1, dy: 0, isHorizontal: true }, // Right
   ];
 
   for (const dir of directions) {
@@ -96,7 +96,7 @@ export function createExplosion(
         break;
       }
 
-      const cell = map.cells[y][x];
+      const cell = map.cells[y]![x]!;
 
       // Stop at indestructible walls
       if (cell === CELL_INDESTRUCTIBLE) {
@@ -105,7 +105,11 @@ export function createExplosion(
 
       // Determine cell type
       const isEnd = i === bomb.range;
-      const cellType = isEnd ? 'end' : (dir.isHorizontal ? 'horizontal' : 'vertical');
+      const cellType = isEnd
+        ? "end"
+        : dir.isHorizontal
+          ? "horizontal"
+          : "vertical";
 
       cells.push({
         x,
@@ -122,7 +126,7 @@ export function createExplosion(
 
       // Destroy destructible blocks
       if (cell === CELL_DESTRUCTIBLE) {
-        map.cells[y][x] = CELL_EMPTY;
+        map.cells[y]![x] = CELL_EMPTY;
         destroyedBlocks.push({ x, y });
 
         // Maybe spawn power-up
@@ -155,7 +159,9 @@ export function createExplosion(
 /**
  * Process active explosions (countdown, damage players)
  */
-export function processExplosions(state: GameState): Array<{ playerId: string; killedBy: string }> {
+export function processExplosions(
+  state: GameState,
+): Array<{ playerId: string; killedBy: string }> {
   const kills: Array<{ playerId: string; killedBy: string }> = [];
   const remainingExplosions: Explosion[] = [];
 
@@ -174,7 +180,7 @@ export function processExplosions(state: GameState): Array<{ playerId: string; k
         player.alive = false;
         // Find bomb owner (for kill credit)
         // Note: In a more complex system, we'd track the explosion owner
-        kills.push({ playerId: player.id, killedBy: 'explosion' });
+        kills.push({ playerId: player.id, killedBy: "explosion" });
       }
     }
 
@@ -190,7 +196,11 @@ export function processExplosions(state: GameState): Array<{ playerId: string; k
 /**
  * Check if a position is dangerous (has active explosion)
  */
-export function isPositionDangerous(state: GameState, x: number, y: number): boolean {
+export function isPositionDangerous(
+  state: GameState,
+  x: number,
+  y: number,
+): boolean {
   const gridX = Math.round(x);
   const gridY = Math.round(y);
 
@@ -208,7 +218,11 @@ export function isPositionDangerous(state: GameState, x: number, y: number): boo
 /**
  * Check if a position will be dangerous soon (bomb nearby)
  */
-export function willPositionBeDangerous(state: GameState, x: number, y: number): boolean {
+export function willPositionBeDangerous(
+  state: GameState,
+  x: number,
+  y: number,
+): boolean {
   const gridX = Math.round(x);
   const gridY = Math.round(y);
 

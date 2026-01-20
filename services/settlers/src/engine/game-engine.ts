@@ -19,16 +19,19 @@ import type {
   TradeOffer,
   SetupState,
   EdgeDirection,
-} from '@commune/types';
+} from "@commune/types";
 import {
   EMPTY_RESOURCE_HAND,
   SETTLERS_PLAYER_COLORS,
   BUILDING_COSTS,
   SETTLERS_CONSTANTS,
   TERRAFORM_CONFIG,
-} from '@commune/types';
-import { sessionManager, type SettlersGameInstance } from '../sessions/session-manager';
-import { generateBoard, getBoardByMapId } from './board-generator';
+} from "@commune/types";
+import {
+  sessionManager,
+  type SettlersGameInstance,
+} from "../sessions/session-manager";
+import { generateBoard, getBoardByMapId } from "./board-generator";
 import {
   rollDice,
   getDiceTotal,
@@ -43,13 +46,13 @@ import {
   validateDiscard,
   stealRandomResource,
   getTotalResources,
-} from './dice';
+} from "./dice";
 import {
   validateOutpostPlacement,
   validateDomePlacement,
   validateTubePlacement,
   validateInitialTubePlacement,
-} from './placement-validator';
+} from "./placement-validator";
 import {
   canTransitionTo,
   getPhaseAfterDiceRoll,
@@ -61,10 +64,17 @@ import {
   initializeTurnOrder,
   canTrade,
   canBuild,
-} from './state-machine';
-import { hexEquals, vertexEquals, edgeKey, getVerticesOfEdge, getEdgesAtVertex, normalizeEdge } from './hex-math';
-import { findPlayer } from './helpers';
-import { gameEventEmitter } from '../lib/event-emitter';
+} from "./state-machine";
+import {
+  hexEquals,
+  vertexEquals,
+  edgeKey,
+  getVerticesOfEdge,
+  getEdgesAtVertex,
+  normalizeEdge,
+} from "./hex-math";
+import { findPlayer } from "./helpers";
+import { gameEventEmitter } from "../lib/event-emitter";
 
 // =============================================================================
 // Result Types
@@ -86,11 +96,14 @@ export interface ActionResult {
 export async function startGame(gameId: string): Promise<ActionResult> {
   const instance = sessionManager.getGame(gameId);
   if (!instance) {
-    return { success: false, error: 'Game not found' };
+    return { success: false, error: "Game not found" };
   }
 
   if (!sessionManager.canStartGame(gameId)) {
-    return { success: false, error: 'Cannot start game - not all players ready or not enough players' };
+    return {
+      success: false,
+      error: "Cannot start game - not all players ready or not enough players",
+    };
   }
 
   const { lobby } = instance;
@@ -119,19 +132,19 @@ export async function startGame(gameId: string): Promise<ActionResult> {
   // Initialize terraforming tracks
   const terraformTracks = {
     temperature: {
-      type: 'temperature' as const,
+      type: "temperature" as const,
       current: 0,
       max: TERRAFORM_CONFIG.temperature.max,
       contributions: {},
     },
     oxygen: {
-      type: 'oxygen' as const,
+      type: "oxygen" as const,
       current: 0,
       max: TERRAFORM_CONFIG.oxygen.max,
       contributions: {},
     },
     water: {
-      type: 'water' as const,
+      type: "water" as const,
       current: 0,
       max: TERRAFORM_CONFIG.water.max,
       contributions: {},
@@ -143,10 +156,10 @@ export async function startGame(gameId: string): Promise<ActionResult> {
     id: gameId,
     channelId: lobby.channelId,
     serverId: lobby.serverId,
-    status: 'playing',
-    phase: 'setup_initial_placement',
+    status: "playing",
+    phase: "setup_initial_placement",
     turn: 0,
-    activePlayerId: turnOrder[0],
+    activePlayerId: turnOrder[0]!,
     turnOrder,
     board,
     players,
@@ -163,7 +176,7 @@ export async function startGame(gameId: string): Promise<ActionResult> {
   };
 
   // Update lobby and instance
-  lobby.status = 'playing';
+  lobby.status = "playing";
   instance.state = state;
 
   // Publish events
@@ -179,21 +192,24 @@ export async function startGame(gameId: string): Promise<ActionResult> {
 /**
  * Handle dice roll action
  */
-export async function handleRollDice(gameId: string, playerId: string): Promise<ActionResult> {
+export async function handleRollDice(
+  gameId: string,
+  playerId: string,
+): Promise<ActionResult> {
   const instance = sessionManager.getGame(gameId);
   if (!instance?.state) {
-    return { success: false, error: 'Game not found' };
+    return { success: false, error: "Game not found" };
   }
 
   const { state } = instance;
 
   // Validate it's the player's turn and correct phase
   if (state.activePlayerId !== playerId) {
-    return { success: false, error: 'Not your turn' };
+    return { success: false, error: "Not your turn" };
   }
 
-  if (state.phase !== 'roll_dice') {
-    return { success: false, error: 'Cannot roll dice in current phase' };
+  if (state.phase !== "roll_dice") {
+    return { success: false, error: "Cannot roll dice in current phase" };
   }
 
   // Roll dice
@@ -203,7 +219,7 @@ export async function handleRollDice(gameId: string, playerId: string): Promise<
 
   // Record action
   sessionManager.recordTurnAction(gameId, {
-    type: 'roll_dice',
+    type: "roll_dice",
     playerId,
     timestamp: Date.now(),
     data: { dice, total },
@@ -220,7 +236,7 @@ export async function handleRollDice(gameId: string, playerId: string): Promise<
     applyResourceDistribution(state, resourcesDistributed);
 
     // Move to trading/building phase
-    state.phase = 'trading';
+    state.phase = "trading";
   }
 
   // Publish events
@@ -229,7 +245,7 @@ export async function handleRollDice(gameId: string, playerId: string): Promise<
     gameId,
     dice,
     total,
-    resourcesDistributed
+    resourcesDistributed,
   );
   await gameEventEmitter.emitGameState(state.serverId, gameId, state);
 
@@ -247,36 +263,50 @@ export async function handleBuild(
   gameId: string,
   playerId: string,
   structureType: SettlersStructureType,
-  location: VertexCoord | EdgeCoord
+  location: VertexCoord | EdgeCoord,
 ): Promise<ActionResult> {
   const instance = sessionManager.getGame(gameId);
   if (!instance?.state) {
-    return { success: false, error: 'Game not found' };
+    return { success: false, error: "Game not found" };
   }
 
   const { state } = instance;
-  const isSetup = state.phase === 'setup_initial_placement';
+  const isSetup = state.phase === "setup_initial_placement";
 
   // Validate it's the player's turn (unless special build)
-  if (!isSetup && state.phase !== 'special_build' && state.activePlayerId !== playerId) {
-    return { success: false, error: 'Not your turn' };
+  if (
+    !isSetup &&
+    state.phase !== "special_build" &&
+    state.activePlayerId !== playerId
+  ) {
+    return { success: false, error: "Not your turn" };
   }
 
   // Validate phase allows building
   if (!isSetup && !canBuild(state.phase)) {
-    return { success: false, error: 'Cannot build in current phase' };
+    return { success: false, error: "Cannot build in current phase" };
   }
 
   // Handle different structure types
   switch (structureType) {
-    case 'outpost':
-      return handleBuildOutpost(instance, playerId, location as VertexCoord, isSetup);
-    case 'dome':
+    case "outpost":
+      return handleBuildOutpost(
+        instance,
+        playerId,
+        location as VertexCoord,
+        isSetup,
+      );
+    case "dome":
       return handleBuildDome(instance, playerId, location as VertexCoord);
-    case 'tube':
-      return handleBuildTube(instance, playerId, location as EdgeCoord, isSetup);
+    case "tube":
+      return handleBuildTube(
+        instance,
+        playerId,
+        location as EdgeCoord,
+        isSetup,
+      );
     default:
-      return { success: false, error: 'Invalid structure type' };
+      return { success: false, error: "Invalid structure type" };
   }
 }
 
@@ -287,11 +317,11 @@ async function handleBuildOutpost(
   instance: SettlersGameInstance,
   playerId: string,
   vertex: VertexCoord,
-  isSetup: boolean
+  isSetup: boolean,
 ): Promise<ActionResult> {
   const { state } = instance;
   if (!state) {
-    return { success: false, error: 'Game not started' };
+    return { success: false, error: "Game not started" };
   }
 
   // Validate placement
@@ -302,7 +332,7 @@ async function handleBuildOutpost(
 
   const player = findPlayer(state, playerId);
   if (!player) {
-    return { success: false, error: 'Player not found' };
+    return { success: false, error: "Player not found" };
   }
 
   // Deduct resources (unless setup)
@@ -327,7 +357,9 @@ async function handleBuildOutpost(
     state.setupState.placedOutpost = true;
 
     // If this is the second outpost (round 2), give starting resources
-    const playerOutposts = state.board.outposts.filter((o) => o.ownerId === playerId);
+    const playerOutposts = state.board.outposts.filter(
+      (o) => o.ownerId === playerId,
+    );
     if (playerOutposts.length === 2) {
       const startingResources = getSecondOutpostResources(state, playerId);
       addResources(player.resources, startingResources);
@@ -336,10 +368,10 @@ async function handleBuildOutpost(
 
   // Record action
   sessionManager.recordTurnAction(instance.lobby.id, {
-    type: 'build',
+    type: "build",
     playerId,
     timestamp: Date.now(),
-    data: { structureType: 'outpost', vertex },
+    data: { structureType: "outpost", vertex },
   });
 
   // Check for victory
@@ -350,10 +382,14 @@ async function handleBuildOutpost(
     state.serverId,
     instance.lobby.id,
     playerId,
-    'outpost',
-    outpost
+    "outpost",
+    outpost,
   );
-  await gameEventEmitter.emitGameState(state.serverId, instance.lobby.id, state);
+  await gameEventEmitter.emitGameState(
+    state.serverId,
+    instance.lobby.id,
+    state,
+  );
 
   return { success: true, state };
 }
@@ -364,11 +400,11 @@ async function handleBuildOutpost(
 async function handleBuildDome(
   instance: SettlersGameInstance,
   playerId: string,
-  vertex: VertexCoord
+  vertex: VertexCoord,
 ): Promise<ActionResult> {
   const { state } = instance;
   if (!state) {
-    return { success: false, error: 'Game not started' };
+    return { success: false, error: "Game not started" };
   }
 
   // Validate placement
@@ -379,16 +415,16 @@ async function handleBuildDome(
 
   const player = state.players.find((p) => p.id === playerId);
   if (!player) {
-    return { success: false, error: 'Player not found' };
+    return { success: false, error: "Player not found" };
   }
 
   // Find and remove the outpost
   const outpostIndex = state.board.outposts.findIndex(
-    (o) => o.ownerId === playerId && vertexEquals(o.vertex, vertex)
+    (o) => o.ownerId === playerId && vertexEquals(o.vertex, vertex),
   );
 
   if (outpostIndex === -1) {
-    return { success: false, error: 'Outpost not found' };
+    return { success: false, error: "Outpost not found" };
   }
 
   state.board.outposts.splice(outpostIndex, 1);
@@ -410,10 +446,10 @@ async function handleBuildDome(
 
   // Record action
   sessionManager.recordTurnAction(instance.lobby.id, {
-    type: 'build',
+    type: "build",
     playerId,
     timestamp: Date.now(),
-    data: { structureType: 'dome', vertex },
+    data: { structureType: "dome", vertex },
   });
 
   // Check for victory
@@ -424,10 +460,14 @@ async function handleBuildDome(
     state.serverId,
     instance.lobby.id,
     playerId,
-    'dome',
-    dome
+    "dome",
+    dome,
   );
-  await gameEventEmitter.emitGameState(state.serverId, instance.lobby.id, state);
+  await gameEventEmitter.emitGameState(
+    state.serverId,
+    instance.lobby.id,
+    state,
+  );
 
   return { success: true, state };
 }
@@ -439,11 +479,11 @@ async function handleBuildTube(
   instance: SettlersGameInstance,
   playerId: string,
   edge: EdgeCoord,
-  isSetup: boolean
+  isSetup: boolean,
 ): Promise<ActionResult> {
   const { state } = instance;
   if (!state) {
-    return { success: false, error: 'Game not started' };
+    return { success: false, error: "Game not started" };
   }
 
   // Validate placement
@@ -454,7 +494,7 @@ async function handleBuildTube(
 
   const player = state.players.find((p) => p.id === playerId);
   if (!player) {
-    return { success: false, error: 'Player not found' };
+    return { success: false, error: "Player not found" };
   }
 
   // Deduct resources (unless setup)
@@ -484,10 +524,10 @@ async function handleBuildTube(
 
   // Record action
   sessionManager.recordTurnAction(instance.lobby.id, {
-    type: 'build',
+    type: "build",
     playerId,
     timestamp: Date.now(),
-    data: { structureType: 'tube', edge },
+    data: { structureType: "tube", edge },
   });
 
   // Check for victory
@@ -498,10 +538,14 @@ async function handleBuildTube(
     state.serverId,
     instance.lobby.id,
     playerId,
-    'tube',
-    tube
+    "tube",
+    tube,
   );
-  await gameEventEmitter.emitGameState(state.serverId, instance.lobby.id, state);
+  await gameEventEmitter.emitGameState(
+    state.serverId,
+    instance.lobby.id,
+    state,
+  );
 
   return { success: true, state };
 }
@@ -517,36 +561,40 @@ export async function handleMoveDustStorm(
   gameId: string,
   playerId: string,
   targetHex: HexCoord,
-  stealFromPlayerId?: string
+  stealFromPlayerId?: string,
 ): Promise<ActionResult> {
   const instance = sessionManager.getGame(gameId);
   if (!instance?.state) {
-    return { success: false, error: 'Game not found' };
+    return { success: false, error: "Game not found" };
   }
 
   const { state } = instance;
 
   // Validate it's the player's turn and correct phase
   if (state.activePlayerId !== playerId) {
-    return { success: false, error: 'Not your turn' };
+    return { success: false, error: "Not your turn" };
   }
 
-  if (state.phase !== 'dust_storm_move') {
-    return { success: false, error: 'Cannot move dust storm in current phase' };
+  if (state.phase !== "dust_storm_move") {
+    return { success: false, error: "Cannot move dust storm in current phase" };
   }
 
   // Validate target hex exists and isn't the current location
-  const targetTile = state.board.hexes.find((h) => hexEquals(h.coord, targetHex));
+  const targetTile = state.board.hexes.find((h) =>
+    hexEquals(h.coord, targetHex),
+  );
   if (!targetTile) {
-    return { success: false, error: 'Invalid target hex' };
+    return { success: false, error: "Invalid target hex" };
   }
 
   if (hexEquals(state.board.dustStorm.hex, targetHex)) {
-    return { success: false, error: 'Must move dust storm to a different hex' };
+    return { success: false, error: "Must move dust storm to a different hex" };
   }
 
   // Move dust storm
-  const oldHex = state.board.hexes.find((h) => hexEquals(h.coord, state.board.dustStorm.hex));
+  const oldHex = state.board.hexes.find((h) =>
+    hexEquals(h.coord, state.board.dustStorm.hex),
+  );
   if (oldHex) {
     oldHex.hasDustStorm = false;
   }
@@ -569,7 +617,7 @@ export async function handleMoveDustStorm(
   }
 
   // Move to trading phase
-  state.phase = 'trading';
+  state.phase = "trading";
 
   // Publish events
   await gameEventEmitter.emitDustStormMoved(
@@ -577,7 +625,7 @@ export async function handleMoveDustStorm(
     gameId,
     targetHex,
     stealFromPlayerId || null,
-    stolenResource
+    stolenResource,
   );
   await gameEventEmitter.emitPhaseChanged(state.serverId, gameId, state.phase);
   await gameEventEmitter.emitGameState(state.serverId, gameId, state);
@@ -591,22 +639,22 @@ export async function handleMoveDustStorm(
 export async function handleDiscard(
   gameId: string,
   playerId: string,
-  resources: Partial<SettlersResourceHand>
+  resources: Partial<SettlersResourceHand>,
 ): Promise<ActionResult> {
   const instance = sessionManager.getGame(gameId);
   if (!instance?.state) {
-    return { success: false, error: 'Game not found' };
+    return { success: false, error: "Game not found" };
   }
 
   const { state } = instance;
 
-  if (state.phase !== 'dust_storm_discard') {
-    return { success: false, error: 'Not in discard phase' };
+  if (state.phase !== "dust_storm_discard") {
+    return { success: false, error: "Not in discard phase" };
   }
 
   const player = state.players.find((p) => p.id === playerId);
   if (!player) {
-    return { success: false, error: 'Player not found' };
+    return { success: false, error: "Player not found" };
   }
 
   // Validate discard
@@ -620,8 +668,12 @@ export async function handleDiscard(
 
   // Check if discard phase is complete
   if (isDiscardPhaseComplete(state)) {
-    state.phase = 'dust_storm_move';
-    await gameEventEmitter.emitPhaseChanged(state.serverId, gameId, state.phase);
+    state.phase = "dust_storm_move";
+    await gameEventEmitter.emitPhaseChanged(
+      state.serverId,
+      gameId,
+      state.phase,
+    );
   }
 
   await gameEventEmitter.emitGameState(state.serverId, gameId, state);
@@ -636,22 +688,25 @@ export async function handleDiscard(
 /**
  * Handle end turn action
  */
-export async function handleEndTurn(gameId: string, playerId: string): Promise<ActionResult> {
+export async function handleEndTurn(
+  gameId: string,
+  playerId: string,
+): Promise<ActionResult> {
   const instance = sessionManager.getGame(gameId);
   if (!instance?.state) {
-    return { success: false, error: 'Game not found' };
+    return { success: false, error: "Game not found" };
   }
 
   const { state } = instance;
 
   // Validate it's the player's turn
   if (state.activePlayerId !== playerId) {
-    return { success: false, error: 'Not your turn' };
+    return { success: false, error: "Not your turn" };
   }
 
   // Validate phase allows ending turn
-  if (!canTransitionTo(state.phase, 'turn_end')) {
-    return { success: false, error: 'Cannot end turn in current phase' };
+  if (!canTransitionTo(state.phase, "turn_end")) {
+    return { success: false, error: "Cannot end turn in current phase" };
   }
 
   // Clear any pending trade
@@ -663,7 +718,7 @@ export async function handleEndTurn(gameId: string, playerId: string): Promise<A
   const nextPlayerId = getNextPlayer(state);
   state.activePlayerId = nextPlayerId;
   state.turn += 1;
-  state.phase = 'roll_dice';
+  state.phase = "roll_dice";
   state.lastDiceRoll = null;
 
   // Clear turn actions
@@ -675,7 +730,7 @@ export async function handleEndTurn(gameId: string, playerId: string): Promise<A
     gameId,
     previousPlayerId,
     nextPlayerId,
-    state.turn
+    state.turn,
   );
   await gameEventEmitter.emitPhaseChanged(state.serverId, gameId, state.phase);
   await gameEventEmitter.emitGameState(state.serverId, gameId, state);
@@ -690,7 +745,9 @@ export async function handleEndTurn(gameId: string, playerId: string): Promise<A
 /**
  * Advance the setup phase to the next player
  */
-async function advanceSetupPhase(instance: SettlersGameInstance): Promise<void> {
+async function advanceSetupPhase(
+  instance: SettlersGameInstance,
+): Promise<void> {
   const { state } = instance;
   if (!state || !state.setupState) return;
 
@@ -705,11 +762,15 @@ async function advanceSetupPhase(instance: SettlersGameInstance): Promise<void> 
   if (!next) {
     // Setup complete - start normal play
     state.setupState = null;
-    state.phase = 'roll_dice';
+    state.phase = "roll_dice";
     state.turn = 1;
-    state.activePlayerId = state.turnOrder[0];
+    state.activePlayerId = state.turnOrder[0]!;
 
-    await gameEventEmitter.emitPhaseChanged(state.serverId, instance.lobby.id, state.phase);
+    await gameEventEmitter.emitPhaseChanged(
+      state.serverId,
+      instance.lobby.id,
+      state.phase,
+    );
     return;
   }
 
@@ -742,12 +803,15 @@ function checkVictory(instance: SettlersGameInstance): void {
 
     if (totalVP >= targetVP) {
       // Player wins!
-      state.status = 'ended';
-      state.phase = 'game_over';
+      state.status = "ended";
+      state.phase = "game_over";
       state.winnerId = player.id;
 
       // Calculate final scores
-      const finalScores: Record<string, { visible: number; hidden: number; total: number }> = {};
+      const finalScores: Record<
+        string,
+        { visible: number; hidden: number; total: number }
+      > = {};
       for (const p of state.players) {
         finalScores[p.id] = {
           visible: p.victoryPoints,
@@ -757,7 +821,12 @@ function checkVictory(instance: SettlersGameInstance): void {
       }
 
       // Publish victory (async, fire and forget)
-      gameEventEmitter.emitVictory(state.serverId, instance.lobby.id, player.id, finalScores);
+      gameEventEmitter.emitVictory(
+        state.serverId,
+        instance.lobby.id,
+        player.id,
+        finalScores,
+      );
       return;
     }
   }
@@ -767,7 +836,10 @@ function checkVictory(instance: SettlersGameInstance): void {
  * Calculate the longest connected road length for a player.
  * Uses DFS to trace all connected paths starting from each tube.
  */
-function calculateLongestRoad(state: SettlersGameState, playerId: string): number {
+function calculateLongestRoad(
+  state: SettlersGameState,
+  playerId: string,
+): number {
   const playerTubes = state.board.tubes.filter((t) => t.ownerId === playerId);
   if (playerTubes.length === 0) return 0;
 
@@ -793,7 +865,11 @@ function calculateLongestRoad(state: SettlersGameState, playerId: string): numbe
     // For each vertex, find edges connected to it
     for (const vertex of vertices) {
       // Check if this vertex is blocked by another player's settlement/city
-      const blockedBySettlement = isVertexBlockedByOpponent(state, vertex, playerId);
+      const blockedBySettlement = isVertexBlockedByOpponent(
+        state,
+        vertex,
+        playerId,
+      );
       if (blockedBySettlement) continue;
 
       // Get all edges at this vertex
@@ -849,7 +925,7 @@ function calculateLongestRoad(state: SettlersGameState, playerId: string): numbe
 function isVertexBlockedByOpponent(
   state: SettlersGameState,
   vertex: VertexCoord,
-  playerId: string
+  playerId: string,
 ): boolean {
   // Check outposts
   for (const outpost of state.board.outposts) {
@@ -892,7 +968,9 @@ function updateLongestRoad(state: SettlersGameState): void {
   if (longestPlayerId !== state.longestRoadHolder) {
     // Remove VP from old holder
     if (state.longestRoadHolder) {
-      const oldHolder = state.players.find((p) => p.id === state.longestRoadHolder);
+      const oldHolder = state.players.find(
+        (p) => p.id === state.longestRoadHolder,
+      );
       if (oldHolder) {
         oldHolder.victoryPoints -= SETTLERS_CONSTANTS.LONGEST_ROAD_VP;
       }

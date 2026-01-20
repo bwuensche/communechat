@@ -210,7 +210,7 @@ class SessionManager {
       playerId === instance.lobby.hostId &&
       instance.lobby.players.length > 0
     ) {
-      const newHost = instance.lobby.players[0];
+      const newHost = instance.lobby.players[0]!;
       newHost.isHost = true;
       instance.lobby.hostId = newHost.id;
     }

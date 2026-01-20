@@ -177,7 +177,7 @@ class SessionManager {
     const usedColors = new Set(instance.lobby.players.map((p) => p.color));
     let colorIndex = 0;
     for (let i = 0; i < SETTLERS_CONSTANTS.MAX_PLAYERS; i++) {
-      if (!usedColors.has(SETTLERS_PLAYER_COLORS[i])) {
+      if (!usedColors.has(SETTLERS_PLAYER_COLORS[i]!)) {
         colorIndex = i;
         break;
       }
@@ -234,7 +234,7 @@ class SessionManager {
       playerId === instance.lobby.hostId &&
       instance.lobby.players.length > 0
     ) {
-      const newHost = instance.lobby.players[0];
+      const newHost = instance.lobby.players[0]!;
       newHost.isHost = true;
       instance.lobby.hostId = newHost.id;
     }
@@ -425,7 +425,7 @@ class SessionManager {
       instance.state.activePlayerId,
     );
     const nextIndex = (currentIndex + 1) % instance.state.turnOrder.length;
-    const nextPlayerId = instance.state.turnOrder[nextIndex];
+    const nextPlayerId = instance.state.turnOrder[nextIndex]!;
 
     // Check if the next player is still connected
     const nextPlayer = instance.state.players.find(

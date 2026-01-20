@@ -193,7 +193,7 @@ internalRoutes.post("/input", async (c) => {
     sessionManager.queueInput(body.gameId, {
       playerId: body.playerId,
       type: body.type,
-      direction: body.direction,
+      direction: body.direction !== "none" ? body.direction : undefined,
       sequence: body.sequence,
       timestamp: Date.now(),
     });

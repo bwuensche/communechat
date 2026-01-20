@@ -102,10 +102,13 @@ export class TestAuthClient {
   /**
    * Make a PUT request with cookies and CSRF token
    */
-  async put(endpoint: string, body: object): Promise<Response> {
+  async put(endpoint: string, body?: object): Promise<Response> {
     const url = this.buildUrl(endpoint);
     const headers = this.buildHeaders();
-    headers["Content-Type"] = "application/json";
+
+    if (body !== undefined) {
+      headers["Content-Type"] = "application/json";
+    }
 
     const csrfToken = this.getCsrfToken();
     if (csrfToken) {
@@ -115,7 +118,7 @@ export class TestAuthClient {
     const response = await fetch(url, {
       method: "PUT",
       headers,
-      body: JSON.stringify(body),
+      body: body !== undefined ? JSON.stringify(body) : undefined,
     });
 
     this.handleSetCookies(response);

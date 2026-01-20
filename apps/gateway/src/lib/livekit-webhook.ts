@@ -50,8 +50,8 @@ async function sha256Base64(data: string): Promise<string> {
 
   // Convert to base64
   let binary = "";
-  for (let i = 0; i < hashArray.byteLength; i++) {
-    binary += String.fromCharCode(hashArray[i]);
+  for (let i = 0; i < hashArray.length; i++) {
+    binary += String.fromCharCode(hashArray[i]!);
   }
   return btoa(binary);
 }
@@ -104,11 +104,14 @@ export async function verifyLiveKitWebhook(
   }
 
   const parts = authHeader.split(" ");
-  if (parts.length !== 2 || parts[0].toLowerCase() !== "bearer") {
+  if (parts.length !== 2 || parts[0]?.toLowerCase() !== "bearer") {
     return { ok: false, error: "Invalid Authorization header format" };
   }
 
   const token = parts[1];
+  if (!token) {
+    return { ok: false, error: "Missing token in Authorization header" };
+  }
 
   try {
     // Verify JWT signature
