@@ -156,6 +156,7 @@ interface MessagesState {
   // F035: Read state actions
   markChannelAsRead: (channelId: string) => Promise<void>;
   clearFirstUnreadMessage: (channelId: string) => void;
+  resetFirstUnreadMessage: (channelId: string) => void;
   getFirstUnreadMessageId: (channelId: string) => string | null;
 
   // WebSocket event handlers
@@ -278,8 +279,16 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
         loading.set(channelId, false);
 
         // F035: Store first unread message ID (only on initial fetch)
+        // Only set firstUnreadMessageId if:
+        // - This is an initial fetch (not pagination)
+        // - API returned a value
+        // - We haven't already cleared it (null = explicitly cleared, undefined = not yet set)
         const firstUnreadMessageId = new Map(state.firstUnreadMessageId);
-        if (!before && data.firstUnreadMessageId !== undefined) {
+        if (
+          !before &&
+          data.firstUnreadMessageId !== undefined &&
+          !state.firstUnreadMessageId.has(channelId)
+        ) {
           firstUnreadMessageId.set(channelId, data.firstUnreadMessageId);
         }
 
@@ -1057,6 +1066,14 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
     set((state) => {
       const firstUnreadMessageId = new Map(state.firstUnreadMessageId);
       firstUnreadMessageId.set(channelId, null);
+      return { firstUnreadMessageId };
+    });
+  },
+
+  resetFirstUnreadMessage: (channelId: string) => {
+    set((state) => {
+      const firstUnreadMessageId = new Map(state.firstUnreadMessageId);
+      firstUnreadMessageId.delete(channelId);
       return { firstUnreadMessageId };
     });
   },

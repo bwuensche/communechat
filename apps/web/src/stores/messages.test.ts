@@ -145,6 +145,244 @@ describe("messages store", () => {
     });
   });
 
+  describe("resetFirstUnreadMessage", () => {
+    it("should delete the entry for a channel", () => {
+      // Set initial state with an unread message ID
+      useMessagesStore.setState({
+        firstUnreadMessageId: new Map([["channel1", "msg-123"]]),
+      });
+
+      // Verify initial state - has() should return true
+      expect(
+        useMessagesStore.getState().firstUnreadMessageId.has("channel1"),
+      ).toBe(true);
+
+      // Reset (delete) the entry
+      useMessagesStore.getState().resetFirstUnreadMessage("channel1");
+
+      // Verify it's deleted (has() should return false)
+      expect(
+        useMessagesStore.getState().firstUnreadMessageId.has("channel1"),
+      ).toBe(false);
+    });
+
+    it("should delete a cleared (null) entry", () => {
+      // Set state where channel was explicitly cleared
+      useMessagesStore.setState({
+        firstUnreadMessageId: new Map([["channel1", null]]),
+      });
+
+      // Verify it exists with null value
+      expect(
+        useMessagesStore.getState().firstUnreadMessageId.has("channel1"),
+      ).toBe(true);
+      expect(
+        useMessagesStore.getState().getFirstUnreadMessageId("channel1"),
+      ).toBeNull();
+
+      // Reset should delete the entry entirely
+      useMessagesStore.getState().resetFirstUnreadMessage("channel1");
+
+      // Entry should no longer exist
+      expect(
+        useMessagesStore.getState().firstUnreadMessageId.has("channel1"),
+      ).toBe(false);
+    });
+
+    it("should only delete the specified channel", () => {
+      useMessagesStore.setState({
+        firstUnreadMessageId: new Map([
+          ["channel1", "msg-123"],
+          ["channel2", null],
+          ["channel3", "msg-789"],
+        ]),
+      });
+
+      // Reset only channel2
+      useMessagesStore.getState().resetFirstUnreadMessage("channel2");
+
+      // Verify only channel2 is deleted
+      expect(
+        useMessagesStore.getState().firstUnreadMessageId.has("channel1"),
+      ).toBe(true);
+      expect(
+        useMessagesStore.getState().firstUnreadMessageId.has("channel2"),
+      ).toBe(false);
+      expect(
+        useMessagesStore.getState().firstUnreadMessageId.has("channel3"),
+      ).toBe(true);
+    });
+  });
+
+  describe("fetchMessages - firstUnreadMessageId handling", () => {
+    /**
+     * Regression test for: NEW message indicator not disappearing
+     *
+     * The bug was:
+     * 1. User enters channel → clearFirstUnreadMessage sets value to null
+     * 2. fetchMessages completes → OVERWRITES null with API response
+     * 3. Indicator reappears!
+     *
+     * The fix: fetchMessages should NOT set firstUnreadMessageId if
+     * the channel already has an entry (null = explicitly cleared).
+     */
+    it("should NOT overwrite a cleared (null) value with API response", async () => {
+      // Setup: channel was already cleared (user viewed it)
+      useMessagesStore.setState({
+        firstUnreadMessageId: new Map([["channel1", null]]),
+      });
+
+      // Mock API response that includes firstUnreadMessageId
+      (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          messages: [],
+          hasMore: false,
+          firstUnreadMessageId: "stale-unread-msg", // API returns stale data
+        }),
+      });
+
+      // Fetch messages
+      await useMessagesStore.getState().fetchMessages("channel1");
+
+      // The cleared value should NOT be overwritten
+      expect(
+        useMessagesStore.getState().getFirstUnreadMessageId("channel1"),
+      ).toBeNull();
+      // Entry should still exist (as null, not deleted)
+      expect(
+        useMessagesStore.getState().firstUnreadMessageId.has("channel1"),
+      ).toBe(true);
+    });
+
+    it("should set firstUnreadMessageId on initial fetch (undefined → value)", async () => {
+      // Setup: channel has never been fetched (no entry exists)
+      useMessagesStore.setState({
+        firstUnreadMessageId: new Map(), // empty - channel1 is undefined
+      });
+
+      // Verify channel doesn't have an entry
+      expect(
+        useMessagesStore.getState().firstUnreadMessageId.has("channel1"),
+      ).toBe(false);
+
+      // Mock API response with firstUnreadMessageId
+      (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          messages: [],
+          hasMore: false,
+          firstUnreadMessageId: "new-unread-msg",
+        }),
+      });
+
+      // Fetch messages
+      await useMessagesStore.getState().fetchMessages("channel1");
+
+      // Should set the value from API
+      expect(
+        useMessagesStore.getState().getFirstUnreadMessageId("channel1"),
+      ).toBe("new-unread-msg");
+    });
+
+    it("should NOT update on pagination (before parameter set)", async () => {
+      // Setup: channel already has unread state
+      useMessagesStore.setState({
+        firstUnreadMessageId: new Map([["channel1", "existing-unread"]]),
+        messages: new Map([["channel1", [{ id: "msg-1" }]]]),
+      });
+
+      // Mock pagination API response
+      (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          messages: [{ id: "older-msg" }],
+          hasMore: true,
+          firstUnreadMessageId: "different-unread", // Should be ignored
+        }),
+      });
+
+      // Fetch older messages (pagination)
+      await useMessagesStore.getState().fetchMessages("channel1", "msg-1");
+
+      // Original value should be preserved (pagination doesn't update unread state)
+      expect(
+        useMessagesStore.getState().getFirstUnreadMessageId("channel1"),
+      ).toBe("existing-unread");
+    });
+
+    /**
+     * Test the complete flow:
+     * 1. Enter channel (first time) → fetchMessages sets unread ID
+     * 2. clearFirstUnreadMessage → sets to null (indicator cleared)
+     * 3. fetchMessages again → should NOT overwrite null
+     * 4. resetFirstUnreadMessage (leave channel) → deletes entry
+     * 5. fetchMessages again → should set fresh value
+     */
+    it("should handle the complete enter/clear/leave/return flow", async () => {
+      // Step 1: First visit - no entry exists
+      expect(
+        useMessagesStore.getState().firstUnreadMessageId.has("channel1"),
+      ).toBe(false);
+
+      (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          messages: [],
+          hasMore: false,
+          firstUnreadMessageId: "first-unread",
+        }),
+      });
+
+      await useMessagesStore.getState().fetchMessages("channel1");
+      expect(
+        useMessagesStore.getState().getFirstUnreadMessageId("channel1"),
+      ).toBe("first-unread");
+
+      // Step 2: Clear (user viewed the channel)
+      useMessagesStore.getState().clearFirstUnreadMessage("channel1");
+      expect(
+        useMessagesStore.getState().getFirstUnreadMessageId("channel1"),
+      ).toBeNull();
+
+      // Step 3: Another fetch should NOT overwrite the cleared state
+      (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          messages: [],
+          hasMore: false,
+          firstUnreadMessageId: "stale-value",
+        }),
+      });
+
+      await useMessagesStore.getState().fetchMessages("channel1");
+      expect(
+        useMessagesStore.getState().getFirstUnreadMessageId("channel1"),
+      ).toBeNull(); // Still null!
+
+      // Step 4: Leave channel - reset for next visit
+      useMessagesStore.getState().resetFirstUnreadMessage("channel1");
+      expect(
+        useMessagesStore.getState().firstUnreadMessageId.has("channel1"),
+      ).toBe(false);
+
+      // Step 5: Return to channel - should get fresh state
+      (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          messages: [],
+          hasMore: false,
+          firstUnreadMessageId: "new-unread-after-return",
+        }),
+      });
+
+      await useMessagesStore.getState().fetchMessages("channel1");
+      expect(
+        useMessagesStore.getState().getFirstUnreadMessageId("channel1"),
+      ).toBe("new-unread-after-return");
+    });
+  });
+
   describe("getFirstUnreadMessageId", () => {
     it("should return null for channel with no unread state", () => {
       const result = useMessagesStore

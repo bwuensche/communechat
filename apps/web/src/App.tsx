@@ -81,6 +81,7 @@ function ServerView() {
     jumpToMessage,
     markChannelAsRead,
     clearFirstUnreadMessage,
+    resetFirstUnreadMessage,
   } = useMessagesStore();
   const { open: openSearch } = useSearchStore();
   const { fetchUnreadCounts, clearChannelUnread } = useUnreadStore();
@@ -145,11 +146,19 @@ function ServerView() {
       // Persist to database to prevent stale state on fetchUnreadCounts
       markChannelAsRead(currentChannel.id);
     }
+
+    // Cleanup: reset firstUnreadMessageId when leaving channel so next visit gets fresh state
+    return () => {
+      if (currentChannel) {
+        resetFirstUnreadMessage(currentChannel.id);
+      }
+    };
   }, [
     currentChannel,
     clearChannelUnread,
     clearFirstUnreadMessage,
     markChannelAsRead,
+    resetFirstUnreadMessage,
   ]);
 
   // Check if user can manage channels
