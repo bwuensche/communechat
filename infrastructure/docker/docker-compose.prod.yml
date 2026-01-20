@@ -257,6 +257,7 @@ services:
       - S3_BUCKET_FILES=${S3_BUCKET_FILES:-commune-files}
       - S3_BUCKET_AVATARS=${S3_BUCKET_AVATARS:-commune-avatars}
       - ALLOWED_ORIGINS=https://${DOMAIN},https://www.${DOMAIN}
+      - BASE_URL=https://${DOMAIN}
       - INTERNAL_API_KEY=${INTERNAL_API_KEY}
       - MEDIA_SERVICE_URL=http://media:3002
     networks:
