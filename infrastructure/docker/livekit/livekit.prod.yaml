@@ -94,9 +94,12 @@ limit:
 #   db: 1
 
 # =============================================================================
-# Webhooks (Optional)
+# Webhooks
 # =============================================================================
-# webhook:
-#   urls:
-#     - https://api.communechat.space/webhooks/livekit
-#   api_key: ${INTERNAL_API_KEY}
+# LiveKit sends webhook events when participants join/leave rooms.
+# This enables fast cleanup when users disconnect (especially on network loss).
+# The api_key must match LIVEKIT_API_KEY - LiveKit signs webhooks with the secret.
+webhook:
+  urls:
+    - https://api.communechat.space/api/v1/webhooks/livekit
+  # api_key is set via LIVEKIT_API_KEY env var (LiveKit uses it to sign webhooks)

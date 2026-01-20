@@ -234,3 +234,25 @@
   background-color: var(--color-interactive-hover);
   color: var(--color-text-primary);
 }
+
+/* Logout Button */
+.logoutButton {
+  width: var(--space-12);
+  height: var(--space-12);
+  border-radius: var(--radius-lg);
+  border: none;
+  background-color: var(--color-bg-elevated);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-smooth);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: var(--space-2);
+}
+
+.logoutButton:hover {
+  border-radius: var(--radius-default);
+  background-color: var(--color-error-500);
+  color: var(--color-text-inverse);
+}

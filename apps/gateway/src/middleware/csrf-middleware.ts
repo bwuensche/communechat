@@ -10,6 +10,7 @@ const PROTECTED_METHODS = ["POST", "PUT", "PATCH", "DELETE"];
 // Paths that are exempt from CSRF protection
 // - Auth endpoints: login/register need to work before CSRF token is issued
 // - Internal endpoints: protected by X-Internal-Api-Key header validation
+// - Webhooks: authenticated via signature verification, not user cookies
 // - WebSocket: uses separate authentication
 const EXEMPT_PATHS = [
   "/api/v1/auth/login",
@@ -18,6 +19,7 @@ const EXEMPT_PATHS = [
   "/api/v1/auth/verify-email",
   "/api/v1/auth/resend-verification",
   "/api/v1/internal",
+  "/api/v1/webhooks",
   "/ws",
 ];
 

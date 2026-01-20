@@ -29,6 +29,7 @@ import { soundboardRoutes } from "./routes/soundboard-routes";
 import { feedbackRoutes, adminFeedbackRoutes } from "./routes/feedback-routes"; // F031: Bug Reports & Feature Requests
 import { readStateRoutes } from "./routes/read-state-routes"; // F035: Unread Messages Separator
 import { internalRoutes } from "./routes/internal-routes";
+import { livekitWebhookRoutes } from "./routes/livekit-webhook-routes";
 import { cleanupDeletedServers } from "./jobs/cleanup-deleted-servers";
 import { cleanupOldAuditLogs } from "./services/audit-service";
 import { startIdleDetection } from "./jobs/idle-detection";
@@ -94,6 +95,9 @@ app.get("/api/v1", (c) => c.json({ message: "Commune API v1" }));
 
 // Internal routes (no auth - for service-to-service communication)
 app.route("/api/v1/internal", internalRoutes);
+
+// Webhook routes (authenticated via signature, not user auth)
+app.route("/api/v1/webhooks", livekitWebhookRoutes);
 
 // Auth routes
 app.route("/api/v1/auth", authRoutes);
