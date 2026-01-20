@@ -6,7 +6,7 @@ rtc:
   use_external_ip: false
 
 keys:
-  devkey: secret
+  commune-api: secret
 
 logging:
   level: info

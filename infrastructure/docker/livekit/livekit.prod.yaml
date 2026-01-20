@@ -98,8 +98,10 @@ limit:
 # =============================================================================
 # LiveKit sends webhook events when participants join/leave rooms.
 # This enables fast cleanup when users disconnect (especially on network loss).
-# The api_key must match LIVEKIT_API_KEY - LiveKit signs webhooks with the secret.
+# The api_key must match one of the configured keys (via LIVEKIT_KEYS env var).
+# LiveKit uses the corresponding secret to sign webhooks, and our gateway
+# verifies the signature using LIVEKIT_API_SECRET.
 webhook:
+  api_key: commune-api
   urls:
     - https://api.communechat.space/api/v1/webhooks/livekit
-  # api_key is set via LIVEKIT_API_KEY env var (LiveKit uses it to sign webhooks)

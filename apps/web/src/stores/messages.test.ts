@@ -5,6 +5,7 @@
 
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { useMessagesStore } from "./messages";
+import type { Message } from "./messages";
 
 // Mock the auth store
 vi.mock("./auth", () => ({
@@ -289,7 +290,7 @@ describe("messages store", () => {
       // Setup: channel already has unread state
       useMessagesStore.setState({
         firstUnreadMessageId: new Map([["channel1", "existing-unread"]]),
-        messages: new Map([["channel1", [{ id: "msg-1" }]]]),
+        messages: new Map([["channel1", [{ id: "msg-1" }] as Message[]]]),
       });
 
       // Mock pagination API response

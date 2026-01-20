@@ -155,7 +155,8 @@ services:
     environment:
       # LIVEKIT_KEYS is the native env var that LiveKit server reads directly
       # Format: "api_key: api_secret" (note the space after colon)
-      - "LIVEKIT_KEYS=${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}"
+      # The key name "commune-api" is hardcoded to match livekit.prod.yaml
+      - "LIVEKIT_KEYS=commune-api: ${LIVEKIT_API_SECRET}"
     volumes:
       - ./livekit/livekit.prod.yaml:/etc/livekit.yaml:ro
       - livekit_certs:/certs:ro
@@ -349,7 +350,7 @@ services:
       - RUST_LOG=info
       - REDIS_URL=redis://:${REDIS_PASSWORD}@redis:6379
       - LIVEKIT_URL=wss://livekit.${DOMAIN}
-      - LIVEKIT_API_KEY=${LIVEKIT_API_KEY}
+      - LIVEKIT_API_KEY=commune-api
       - LIVEKIT_API_SECRET=${LIVEKIT_API_SECRET}
     networks:
       - internal

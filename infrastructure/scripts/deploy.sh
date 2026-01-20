@@ -74,6 +74,66 @@ check_prerequisites() {
     log_info "Prerequisites OK"
 }
 
+validate_env_vars() {
+    log_info "Validating environment variables..."
+
+    # Source the env file to check values (in a subshell to avoid polluting current env)
+    (
+        set -a
+        # shellcheck source=/dev/null
+        source "$ENV_FILE"
+        set +a
+
+        # Check for placeholder values
+        local has_placeholders=false
+
+        # Critical secrets that must not contain placeholder values
+        if [[ "$LIVEKIT_API_SECRET" == *"<"* ]] || [[ "$LIVEKIT_API_SECRET" == *"GENERATE"* ]]; then
+            log_error "LIVEKIT_API_SECRET contains placeholder value: $LIVEKIT_API_SECRET"
+            has_placeholders=true
+        fi
+
+        if [[ "$JWT_SECRET" == *"<"* ]] || [[ "$JWT_SECRET" == *"GENERATE"* ]]; then
+            log_error "JWT_SECRET contains placeholder value"
+            has_placeholders=true
+        fi
+
+        if [[ "$POSTGRES_PASSWORD" == *"<"* ]] || [[ "$POSTGRES_PASSWORD" == *"GENERATE"* ]]; then
+            log_error "POSTGRES_PASSWORD contains placeholder value"
+            has_placeholders=true
+        fi
+
+        if [[ "$REDIS_PASSWORD" == *"<"* ]] || [[ "$REDIS_PASSWORD" == *"GENERATE"* ]]; then
+            log_error "REDIS_PASSWORD contains placeholder value"
+            has_placeholders=true
+        fi
+
+        if [[ "$S3_ACCESS_KEY" == *"<"* ]] || [[ "$S3_ACCESS_KEY" == *"GENERATE"* ]]; then
+            log_error "S3_ACCESS_KEY contains placeholder value"
+            has_placeholders=true
+        fi
+
+        if [[ "$S3_SECRET_KEY" == *"<"* ]] || [[ "$S3_SECRET_KEY" == *"GENERATE"* ]]; then
+            log_error "S3_SECRET_KEY contains placeholder value"
+            has_placeholders=true
+        fi
+
+        if [[ "$INTERNAL_API_KEY" == *"<"* ]] || [[ "$INTERNAL_API_KEY" == *"GENERATE"* ]]; then
+            log_error "INTERNAL_API_KEY contains placeholder value"
+            has_placeholders=true
+        fi
+
+        if [[ "$has_placeholders" == "true" ]]; then
+            log_error "Environment file contains placeholder values!"
+            log_error "Please update $ENV_FILE with actual secrets."
+            log_info "Generate secrets using: $SCRIPT_DIR/secrets-init.sh"
+            exit 1
+        fi
+    )
+
+    log_info "Environment validation passed"
+}
+
 load_images() {
     log_info "Loading Docker images from tarballs..."
 
@@ -233,6 +293,7 @@ show_endpoints() {
 
 full_deploy() {
     check_prerequisites
+    validate_env_vars
     load_images
     run_migrations
     setup_minio
@@ -245,6 +306,7 @@ full_deploy() {
 full_deploy_build() {
     log_info "Using legacy build mode (building images on server)..."
     check_prerequisites
+    validate_env_vars
     build_images
     run_migrations
     setup_minio
@@ -268,10 +330,12 @@ case "${1:-}" in
         ;;
     --migrate)
         check_prerequisites
+        validate_env_vars
         run_migrations
         ;;
     --restart)
         check_prerequisites
+        validate_env_vars
         docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" restart
         health_check
         ;;

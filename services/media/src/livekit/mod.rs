@@ -6,6 +6,9 @@ use livekit_api::access_token::{AccessToken, VideoGrants};
 use std::env;
 use thiserror::Error;
 
+/// LiveKit API key name (hardcoded to match livekit.prod.yaml webhook configuration)
+const LIVEKIT_API_KEY: &str = "commune-api";
+
 #[derive(Debug, Error)]
 pub enum LiveKitError {
     #[error("Missing environment variable: {0}")]
@@ -24,12 +27,15 @@ pub struct LiveKitConfig {
 
 impl LiveKitConfig {
     /// Load configuration from environment variables
+    ///
+    /// Note: The API key name is hardcoded as "commune-api" to match the
+    /// configuration in livekit.prod.yaml. Only the API secret needs to be
+    /// provided via environment variable.
     pub fn from_env() -> Result<Self, LiveKitError> {
         Ok(Self {
             url: env::var("LIVEKIT_URL")
                 .map_err(|_| LiveKitError::MissingEnv("LIVEKIT_URL".to_string()))?,
-            api_key: env::var("LIVEKIT_API_KEY")
-                .map_err(|_| LiveKitError::MissingEnv("LIVEKIT_API_KEY".to_string()))?,
+            api_key: LIVEKIT_API_KEY.to_string(),
             api_secret: env::var("LIVEKIT_API_SECRET")
                 .map_err(|_| LiveKitError::MissingEnv("LIVEKIT_API_SECRET".to_string()))?,
         })
@@ -95,11 +101,15 @@ mod tests {
     #[test]
     fn test_token_generator() {
         // Set up test environment
+        // Note: LIVEKIT_API_KEY is no longer read from env (hardcoded as "commune-api")
         std::env::set_var("LIVEKIT_URL", "ws://localhost:7880");
-        std::env::set_var("LIVEKIT_API_KEY", "devkey");
         std::env::set_var("LIVEKIT_API_SECRET", "secret");
 
         let config = LiveKitConfig::from_env().unwrap();
+
+        // Verify the hardcoded key name is used
+        assert_eq!(config.api_key, "commune-api");
+
         let generator = TokenGenerator::new(config);
 
         let token = generator
