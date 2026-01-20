@@ -32,7 +32,7 @@ Solutions to problems encountered during development. **Read this before debuggi
 | Docker build fails with "path not found"                  | Check .dockerignore isn't excluding source directories        | L016 |
 | Cargo fails with "lock file version not understood"       | Update Rust version (v4 requires 1.77+)                       | L017 |
 | POST request returns 403 `CSRF_HEADER_MISSING`            | Add CSRF token to fetch headers (see L018)                    | L018 |
-| Pagination fails with nonce ID (e.g., `1768854-abc123`)   | Filter out `pending` messages before using cursor             | L019 |
+| API fails with nonce ID (e.g., `1768854-abc123`)          | Filter out `pending` messages before using IDs in API calls   | L019 |
 
 ---
 
@@ -281,41 +281,40 @@ const response = await apiPost("/threads/summaries", { messageIds });
 
 ---
 
-### L019: Message pagination fails with nonce ID instead of UUID
+### L019: API calls fail when message IDs include nonces instead of UUIDs
 
 **Date**: 2026-01-19
-**Category**: Frontend/Pagination
-**Severity**: Medium (causes infinite failed requests)
-**Symptoms**: GET `/api/v1/channels/:channelId/messages?before=<id>` fails with UUID validation error. Console shows repeated failed requests with `before=1768854007052-0bi6stl` (a nonce, not UUID). This creates an infinite loop of failed pagination requests.
-**Root Cause**: When sending a message, an optimistic message is created with `id: nonce` (a timestamp-based string). If the user scrolls up before the server confirms the message, the pagination logic uses `messages[0].id` as the cursor, which may be this nonce instead of a valid UUID.
+**Category**: Frontend/API
+**Severity**: Medium (causes 400 Bad Request errors)
+**Symptoms**: API calls fail with UUID validation errors when message IDs include nonce values (e.g., `1768854007052-0bi6stl`). This affects:
+
+- Pagination: `GET /messages?before=<nonce>` fails
+- Thread summaries: `POST /threads/summaries` with `{ messageIds: [...nonces...] }` fails
+
+**Root Cause**: When sending a message, an optimistic message is created with `id: nonce` (a timestamp-based string). If code extracts message IDs without filtering, these nonces get sent to APIs that expect UUIDs.
 
 **How it happens**:
 
-1. User enters a new channel (no messages) or initial fetch returns empty
-2. User sends a message → optimistic message with nonce ID becomes `messages[0]`
-3. Infinite scroll triggers (IntersectionObserver on top sentinel)
-4. Code uses `messages[0].id` as `before` parameter
-5. API rejects the nonce since it's not a UUID
-6. Error handler sets `loading: false`
-7. Observer fires again → infinite loop of failed requests
+1. User sends a message → optimistic message created with `id: nonce`, `pending: true`
+2. Code maps all messages to their IDs: `messages.map(m => m.id)`
+3. API receives nonce IDs mixed with real UUIDs
+4. Server validates IDs as UUIDs → 400 Bad Request
 
-**Solution**: Filter out pending (optimistic) messages when determining the pagination cursor:
+**Solution**: Always filter out pending messages before extracting IDs for API calls:
 
 ```typescript
-// WRONG - may use optimistic message with nonce ID
-const oldestMessage = messages[0];
-if (oldestMessage) {
-  fetchMessages(channelId, oldestMessage.id);
-}
+// WRONG - includes optimistic messages with nonce IDs
+const messageIds = messages.map((m) => m.id);
 
-// CORRECT - skip pending messages
-const oldestServerMessage = messages.find((m) => !m.pending);
-if (oldestServerMessage) {
-  fetchMessages(channelId, oldestServerMessage.id);
-}
+// CORRECT - filter pending messages first
+const messageIds = messages.filter((m) => !m.pending).map((m) => m.id);
+
+// Or use helper functions in MessageList.tsx:
+getOldestServerMessage(messages); // For pagination cursors
+getServerConfirmedMessageIds(messages); // For batch ID operations
 ```
 
-**Prevention**: When implementing pagination with optimistic updates, always filter out pending items before using IDs as cursors.
+**Prevention**: When implementing any feature that sends message IDs to an API, always filter out `pending` messages first.
 
 **Files**: [apps/web/src/components/MessageList/MessageList.tsx](apps/web/src/components/MessageList/MessageList.tsx)
 

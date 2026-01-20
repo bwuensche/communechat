@@ -20,6 +20,15 @@ export function getOldestServerMessage(
   return messages.find((m) => !m.pending);
 }
 
+/**
+ * Get IDs of all server-confirmed messages.
+ * Filters out pending (optimistic) messages that have nonce IDs instead of UUIDs.
+ * Used for API calls that require valid UUID message IDs.
+ */
+export function getServerConfirmedMessageIds(messages: Message[]): string[] {
+  return messages.filter((m) => !m.pending).map((m) => m.id);
+}
+
 interface MessageListProps {
   channelId: string;
   currentUserId: string;
@@ -92,10 +101,11 @@ export function MessageList({
   }, [channelId, fetchPinnedMessages]);
 
   // Fetch thread summaries for loaded messages (F011)
+  // Only include server-confirmed messages (filter out pending/optimistic messages with nonce IDs)
   const { fetchThreadSummaries } = useThreadsStore();
   useEffect(() => {
-    if (messages.length > 0) {
-      const messageIds = messages.map((m) => m.id);
+    const messageIds = getServerConfirmedMessageIds(messages);
+    if (messageIds.length > 0) {
       fetchThreadSummaries(messageIds);
     }
   }, [channelId, messages.length, fetchThreadSummaries]);
