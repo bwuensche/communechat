@@ -80,6 +80,7 @@ function ServerView() {
     togglePinnedPanel,
     jumpToMessage,
     markChannelAsRead,
+    clearFirstUnreadMessage,
   } = useMessagesStore();
   const { open: openSearch } = useSearchStore();
   const { fetchUnreadCounts, clearChannelUnread } = useUnreadStore();
@@ -140,10 +141,16 @@ function ServerView() {
     if (currentChannel) {
       // Clear local state immediately for instant UI feedback
       clearChannelUnread(currentChannel.id);
+      clearFirstUnreadMessage(currentChannel.id); // Clear NEW indicator immediately
       // Persist to database to prevent stale state on fetchUnreadCounts
       markChannelAsRead(currentChannel.id);
     }
-  }, [currentChannel, clearChannelUnread, markChannelAsRead]);
+  }, [
+    currentChannel,
+    clearChannelUnread,
+    clearFirstUnreadMessage,
+    markChannelAsRead,
+  ]);
 
   // Check if user can manage channels
   const canManageChannels = (() => {
