@@ -55,10 +55,10 @@ function startTokenRefresh(refresh: () => Promise<void>) {
   refreshIntervalId = setInterval(
     () => {
       refresh().catch((err) => {
-        console.error('Proactive token refresh failed:', err);
+        console.error("Proactive token refresh failed:", err);
       });
     },
-    12 * 60 * 1000  // 12 minutes
+    12 * 60 * 1000, // 12 minutes
   );
 }
 
@@ -71,6 +71,7 @@ function stopTokenRefresh() {
 ```
 
 **Key timing:**
+
 - Access token expires: 15 minutes
 - Refresh interval: 12 minutes (3-minute buffer)
 - Refresh token expires: 7 days
@@ -81,15 +82,15 @@ Tokens are stored in localStorage for persistence across page refreshes:
 
 ```typescript
 // Save tokens after login/register
-localStorage.setItem('accessToken', accessToken);
-localStorage.setItem('refreshToken', refreshToken);
-localStorage.setItem('tokenExpiresAt', String(tokenExpiresAt));
+localStorage.setItem("accessToken", accessToken);
+localStorage.setItem("refreshToken", refreshToken);
+localStorage.setItem("tokenExpiresAt", String(tokenExpiresAt));
 
 // Restore on init
 init: async () => {
-  const accessToken = localStorage.getItem('accessToken');
-  const refreshToken = localStorage.getItem('refreshToken');
-  const tokenExpiresAtStr = localStorage.getItem('tokenExpiresAt');
+  const accessToken = localStorage.getItem("accessToken");
+  const refreshToken = localStorage.getItem("refreshToken");
+  const tokenExpiresAtStr = localStorage.getItem("tokenExpiresAt");
 
   if (accessToken && refreshToken && tokenExpiresAtStr) {
     const tokenExpiresAt = parseInt(tokenExpiresAtStr, 10);
@@ -103,38 +104,61 @@ init: async () => {
       await get().refresh();
     }
   }
-}
+};
 ```
 
-### Multi-Tab Logout Synchronization
+### Multi-Tab Synchronization
 
-Listen for storage events to sync logout across tabs:
+The auth store uses `BroadcastChannel` API for inter-tab communication, providing reliable logout synchronization:
 
 ```typescript
-// In init or app entry
-window.addEventListener('storage', (event) => {
-  if (event.key === 'accessToken' && event.newValue === null) {
-    // Another tab logged out, sync this tab
-    stopTokenRefresh();
-    set({
-      user: null,
-      isAuthenticated: false,
-      accessToken: null,
-      refreshToken: null,
-      tokenExpiresAt: null,
-    });
-  }
-});
+// apps/web/src/stores/auth.ts:70-71, 586-595
 
-// On logout, clear localStorage (triggers event in other tabs)
-logout: async () => {
-  stopTokenRefresh();
-  localStorage.removeItem('accessToken');
-  localStorage.removeItem('refreshToken');
-  localStorage.removeItem('tokenExpiresAt');
-  set({ user: null, isAuthenticated: false, /* ... */ });
+// Channel setup (outside store, at module level)
+let logoutChannel: BroadcastChannel | null = null;
+
+if (typeof window !== "undefined" && "BroadcastChannel" in window) {
+  logoutChannel = new BroadcastChannel("auth_logout");
+  logoutChannel.onmessage = (event) => {
+    if (event.data?.type === "logout") {
+      // Another tab logged out, reset our state
+      useAuthStore.getState().reset();
+    }
+  };
 }
 ```
+
+**Broadcasting logout:**
+
+```typescript
+// apps/web/src/stores/auth.ts:228-230 (inside logout action)
+logout: async () => {
+  stopTokenRefresh();
+
+  // Call backend logout (clears httpOnly cookies)
+  await fetch(`${API_BASE}/auth/logout`, {
+    method: "POST",
+    credentials: "include",
+  });
+
+  // Broadcast to other tabs
+  if (logoutChannel) {
+    logoutChannel.postMessage({ type: "logout" });
+  }
+
+  // Reset state
+  set({ user: null, isAuthenticated: false /* ... */ });
+};
+```
+
+**Why BroadcastChannel over storage events?**
+
+- More explicit API designed for cross-tab messaging
+- Works even when localStorage isn't modified (httpOnly cookies)
+- Can send structured data, not just string key changes
+- Better browser support for modern apps
+
+**Security benefit:** When one tab logs out, all tabs are immediately synchronized, preventing stale authenticated sessions from persisting
 
 ### Exponential Backoff for Refresh
 
@@ -149,13 +173,13 @@ refresh: async (retryCount = 0) => {
 
   try {
     const response = await fetch(`${API_BASE}/auth/refresh`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ refreshToken }),
     });
 
     if (!response.ok) {
-      throw new Error('Refresh failed');
+      throw new Error("Refresh failed");
     }
 
     const data = await response.json();
@@ -171,7 +195,7 @@ refresh: async (retryCount = 0) => {
     // Max retries exceeded, logout
     await get().logout();
   }
-}
+};
 ```
 
 ### Intended Route Pattern
@@ -198,6 +222,7 @@ if (intendedRoute) {
 ## Example Usage
 
 See these files:
+
 - `apps/web/src/stores/auth.ts` - Full auth store implementation
 - `apps/web/src/stores/servers.ts` - Server state with optimistic updates
 - `apps/web/src/hooks/useAuth.ts` - Selector hook wrapping store
