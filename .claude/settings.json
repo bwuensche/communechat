@@ -1,7 +1,27 @@
 {
   "permissions": {
-    "allow": [
-      "Bash(tree:*)"
+    "allow": ["Bash(tree:*)"]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write(packages/db/migrations/*.sql)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "pnpm --filter @commune/db validate-migrations 2>&1 || echo '{\"message\": \"Migration validation failed! Check _journal.json\"}'"
+          }
+        ]
+      },
+      {
+        "matcher": "Edit(packages/db/src/schema.ts)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo '{\"message\": \"Schema modified. Remember to:\\n1. Run: pnpm db:generate\\n2. Review generated SQL\\n3. Update DATA_MODEL.md\"}'"
+          }
+        ]
+      }
     ]
   }
 }

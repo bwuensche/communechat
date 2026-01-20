@@ -60,6 +60,12 @@
     ],
     "*.css": [
       "stylelint --fix"
+    ],
+    "packages/db/migrations/**/*.sql": [
+      "pnpm --filter @commune/db validate-migrations"
+    ],
+    "packages/db/migrations/meta/_journal.json": [
+      "pnpm --filter @commune/db validate-migrations"
     ]
   }
 }
