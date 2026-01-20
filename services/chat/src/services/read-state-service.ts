@@ -300,6 +300,8 @@ export async function getFirstUnreadMessageId(
  * Get unread counts for all channels in a server
  * Returns counts for channels the user is a member of
  * F036: Now includes mention counts
+ *
+ * Optimized: Uses batch queries with GROUP BY instead of N+1 pattern (L006)
  */
 export async function getUnreadCountsForServer(
   serverId: string,
@@ -319,12 +321,14 @@ export async function getUnreadCountsForServer(
       return { ok: true, value: [] };
     }
 
-    // Get read states for all channels
+    const channelIds = serverChannels.map((c) => c.id);
+
+    // Get read states for all channels in a single query
     const readStates = await db.query.channelReadState.findMany({
       where: and(
         eq(channelReadState.userId, userId),
         sql`${channelReadState.channelId} IN (${sql.join(
-          serverChannels.map((c) => sql`${c.id}`),
+          channelIds.map((id) => sql`${id}`),
           sql`, `,
         )})`,
       ),
@@ -333,86 +337,140 @@ export async function getUnreadCountsForServer(
     // Create a map for quick lookup
     const readStateMap = new Map(readStates.map((rs) => [rs.channelId, rs]));
 
-    // Calculate unread counts for each channel
-    const unreadCounts: UnreadCount[] = [];
+    // Batch query: Get unread message counts for ALL channels in one query
+    // Uses conditional counting based on read state
+    const unreadCountsResult = await db
+      .select({
+        channelId: messages.channelId,
+        count: sql<number>`count(*)`,
+      })
+      .from(messages)
+      .where(
+        and(
+          sql`${messages.channelId} IN (${sql.join(
+            channelIds.map((id) => sql`${id}`),
+            sql`, `,
+          )})`,
+          isNull(messages.threadId),
+          isNull(messages.deletedAt),
+        ),
+      )
+      .groupBy(messages.channelId);
 
-    for (const channel of serverChannels) {
-      const readState = readStateMap.get(channel.id);
+    // Batch query: Get mention counts for ALL channels in one query
+    const mentionCountsResult = await db
+      .select({
+        channelId: messages.channelId,
+        count: sql<number>`count(*)`,
+      })
+      .from(messages)
+      .where(
+        and(
+          sql`${messages.channelId} IN (${sql.join(
+            channelIds.map((id) => sql`${id}`),
+            sql`, `,
+          )})`,
+          isNull(messages.threadId),
+          isNull(messages.deletedAt),
+          sql`(${messages.mentionsUserIds} @> ${JSON.stringify([userId])}::jsonb OR ${messages.mentionsEveryone} = true)`,
+        ),
+      )
+      .groupBy(messages.channelId);
 
-      if (!readState) {
-        // No read state = first visit, count all messages as unread
-        const messageCount = await db
-          .select({ count: sql<number>`count(*)` })
-          .from(messages)
-          .where(
-            and(
-              eq(messages.channelId, channel.id),
-              isNull(messages.threadId),
-              isNull(messages.deletedAt),
-            ),
-          );
+    // Create maps for counts (all messages in channel)
+    const totalCountMap = new Map(
+      unreadCountsResult.map((r) => [r.channelId, r.count]),
+    );
+    const totalMentionMap = new Map(
+      mentionCountsResult.map((r) => [r.channelId, r.count]),
+    );
 
-        // F036: Count mentions in unread messages
-        const mentionCount = await db
-          .select({ count: sql<number>`count(*)` })
-          .from(messages)
-          .where(
-            and(
-              eq(messages.channelId, channel.id),
-              isNull(messages.threadId),
-              isNull(messages.deletedAt),
-              sql`(${messages.mentionsUserIds} @> ${JSON.stringify([userId])}::jsonb OR ${messages.mentionsEveryone} = true)`,
-            ),
-          );
+    // For channels with read states, we need counts AFTER lastReadAt
+    // Run batch queries for channels that have read states
+    const channelsWithReadState = channelIds.filter((id) =>
+      readStateMap.has(id),
+    );
 
-        const count = messageCount[0]?.count || 0;
-        const mentions = mentionCount[0]?.count || 0;
-        unreadCounts.push({
-          channelId: channel.id,
-          unreadCount: count,
-          hasUnread: count > 0,
-          mentionCount: mentions,
-          hasMention: mentions > 0,
-        });
-      } else {
-        // Count messages after lastReadAt
-        const messageCount = await db
-          .select({ count: sql<number>`count(*)` })
-          .from(messages)
-          .where(
-            and(
-              eq(messages.channelId, channel.id),
-              isNull(messages.threadId),
-              isNull(messages.deletedAt),
-              gt(messages.createdAt, readState.lastReadAt),
-            ),
-          );
+    const unreadAfterMap = new Map<string, number>();
+    const mentionAfterMap = new Map<string, number>();
 
-        // F036: Count mentions in unread messages
-        const mentionCount = await db
-          .select({ count: sql<number>`count(*)` })
-          .from(messages)
-          .where(
-            and(
-              eq(messages.channelId, channel.id),
-              isNull(messages.threadId),
-              isNull(messages.deletedAt),
-              gt(messages.createdAt, readState.lastReadAt),
-              sql`(${messages.mentionsUserIds} @> ${JSON.stringify([userId])}::jsonb OR ${messages.mentionsEveryone} = true)`,
-            ),
-          );
+    if (channelsWithReadState.length > 0) {
+      // Build conditions for each channel's read timestamp
+      // Using a CASE-based approach for efficiency
+      const unreadAfterResult = await db.execute(sql`
+        SELECT
+          m.channel_id as "channelId",
+          count(*) as count
+        FROM messages m
+        LEFT JOIN channel_read_state crs
+          ON m.channel_id = crs.channel_id
+          AND crs.user_id = ${userId}
+        WHERE
+          m.channel_id IN (${sql.join(
+            channelsWithReadState.map((id) => sql`${id}`),
+            sql`, `,
+          )})
+          AND m.thread_id IS NULL
+          AND m.deleted_at IS NULL
+          AND m.created_at > crs.last_read_at
+        GROUP BY m.channel_id
+      `);
 
-        const count = messageCount[0]?.count || 0;
-        const mentions = mentionCount[0]?.count || 0;
-        unreadCounts.push({
-          channelId: channel.id,
-          unreadCount: count,
-          hasUnread: count > 0,
-          mentionCount: mentions,
-          hasMention: mentions > 0,
-        });
+      const mentionAfterResult = await db.execute(sql`
+        SELECT
+          m.channel_id as "channelId",
+          count(*) as count
+        FROM messages m
+        LEFT JOIN channel_read_state crs
+          ON m.channel_id = crs.channel_id
+          AND crs.user_id = ${userId}
+        WHERE
+          m.channel_id IN (${sql.join(
+            channelsWithReadState.map((id) => sql`${id}`),
+            sql`, `,
+          )})
+          AND m.thread_id IS NULL
+          AND m.deleted_at IS NULL
+          AND m.created_at > crs.last_read_at
+          AND (m.mentions_user_ids @> ${JSON.stringify([userId])}::jsonb OR m.mentions_everyone = true)
+        GROUP BY m.channel_id
+      `);
+
+      // Parse results (db.execute returns rows directly per L007)
+      type CountRow = { channelId: string; count: string | number };
+      for (const row of unreadAfterResult as unknown as CountRow[]) {
+        unreadAfterMap.set(row.channelId, Number(row.count));
+      }
+      for (const row of mentionAfterResult as unknown as CountRow[]) {
+        mentionAfterMap.set(row.channelId, Number(row.count));
       }
     }
+
+    // Build final results
+    const unreadCounts: UnreadCount[] = serverChannels.map((channel) => {
+      const readState = readStateMap.get(channel.id);
+
+      let unreadCount: number;
+      let mentionCount: number;
+
+      if (!readState) {
+        // No read state = first visit, all messages are unread
+        unreadCount = totalCountMap.get(channel.id) || 0;
+        mentionCount = totalMentionMap.get(channel.id) || 0;
+      } else {
+        // Has read state = only count messages after lastReadAt
+        unreadCount = unreadAfterMap.get(channel.id) || 0;
+        mentionCount = mentionAfterMap.get(channel.id) || 0;
+      }
+
+      return {
+        channelId: channel.id,
+        unreadCount,
+        hasUnread: unreadCount > 0,
+        mentionCount,
+        hasMention: mentionCount > 0,
+      };
+    });
 
     return { ok: true, value: unreadCounts };
   } catch (error) {

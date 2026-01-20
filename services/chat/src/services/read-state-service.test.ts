@@ -9,6 +9,7 @@ vi.mock("@commune/db", () => ({
   db: {
     select: vi.fn(),
     insert: vi.fn(),
+    execute: vi.fn(),
     query: {
       channels: {
         findFirst: vi.fn(),
@@ -410,10 +411,14 @@ describe("Chat Service - Read State Service", () => {
       // Setup: mock no read state (triggers first code path with mention query)
       (db.query.channelReadState.findMany as any).mockResolvedValue([]);
 
-      // Setup: mock db.select to return counts (tests the JSONB query path)
+      // Setup: mock batch queries for the optimized implementation
       (db.select as any).mockReturnValue({
         from: vi.fn().mockReturnValue({
-          where: vi.fn().mockResolvedValue([{ count: 0 }]),
+          where: vi.fn().mockReturnValue({
+            groupBy: vi
+              .fn()
+              .mockResolvedValue([{ channelId: "channel-1", count: 0 }]),
+          }),
         }),
       });
 
@@ -489,7 +494,7 @@ describe("Chat Service - Read State Service", () => {
     });
   });
 
-  // F036: Mention count tests
+  // F036: Mention count tests (optimized batch query implementation)
   describe("getUnreadCountsForServer with mentions", () => {
     it("should return mention counts in unread response", async () => {
       (checkMembership as any).mockResolvedValue({ ok: true, value: true });
@@ -504,12 +509,30 @@ describe("Chat Service - Read State Service", () => {
           lastReadMessageId: "msg1",
         },
       ]);
-      // Mock message count query
-      (db.select as any).mockReturnValue({
+
+      // Mock batch queries (total counts + after-read counts via db.execute)
+      let selectCallCount = 0;
+      (db.select as any).mockImplementation(() => ({
         from: vi.fn().mockReturnValue({
-          where: vi.fn().mockResolvedValue([{ count: 5 }]),
+          where: vi.fn().mockReturnValue({
+            groupBy: vi.fn().mockImplementation(() => {
+              selectCallCount++;
+              // First call: total unread counts, second call: total mention counts
+              return Promise.resolve([
+                {
+                  channelId: "channel1",
+                  count: selectCallCount === 1 ? 10 : 2,
+                },
+              ]);
+            }),
+          }),
         }),
-      });
+      }));
+
+      // Mock db.execute for after-read queries
+      (db.execute as any).mockResolvedValue([
+        { channelId: "channel1", count: 5 },
+      ]);
 
       const result = await readStateService.getUnreadCountsForServer(
         "server1",
@@ -529,15 +552,24 @@ describe("Chat Service - Read State Service", () => {
       (db.query.channels.findMany as any).mockResolvedValue([
         { id: "channel1", serverId: "server1", type: "text" },
       ]);
+      // No read state = first visit, uses total counts
       (db.query.channelReadState.findMany as any).mockResolvedValue([]);
-      // Mock for unread count and mention count queries
-      let callCount = 0;
+
+      // Mock batch queries for total counts
+      let selectCallCount = 0;
       (db.select as any).mockImplementation(() => ({
         from: vi.fn().mockReturnValue({
-          where: vi.fn().mockImplementation(() => {
-            callCount++;
-            // First call: message count, second call: mention count
-            return Promise.resolve([{ count: callCount === 1 ? 10 : 3 }]);
+          where: vi.fn().mockReturnValue({
+            groupBy: vi.fn().mockImplementation(() => {
+              selectCallCount++;
+              // First call: total message counts (10), second call: total mention counts (3)
+              return Promise.resolve([
+                {
+                  channelId: "channel1",
+                  count: selectCallCount === 1 ? 10 : 3,
+                },
+              ]);
+            }),
           }),
         }),
       }));
@@ -559,14 +591,21 @@ describe("Chat Service - Read State Service", () => {
       (db.query.channels.findMany as any).mockResolvedValue([
         { id: "channel1", serverId: "server1", type: "text" },
       ]);
+      // No read state = first visit, uses total counts
       (db.query.channelReadState.findMany as any).mockResolvedValue([]);
-      // Mock for unread count (5) and mention count (0)
-      let callCount = 0;
+
+      // Mock batch queries for total counts
+      let selectCallCount = 0;
       (db.select as any).mockImplementation(() => ({
         from: vi.fn().mockReturnValue({
-          where: vi.fn().mockImplementation(() => {
-            callCount++;
-            return Promise.resolve([{ count: callCount === 1 ? 5 : 0 }]);
+          where: vi.fn().mockReturnValue({
+            groupBy: vi.fn().mockImplementation(() => {
+              selectCallCount++;
+              // First call: total message counts (5), second call: total mention counts (0)
+              return Promise.resolve([
+                { channelId: "channel1", count: selectCallCount === 1 ? 5 : 0 },
+              ]);
+            }),
           }),
         }),
       }));

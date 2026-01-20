@@ -1,6 +1,10 @@
 {
   "permissions": {
-    "allow": ["Bash(tree:*)"]
+    "allow": [
+      "Bash(tree:*)",
+      "Skill(feature-review)",
+      "Skill(feature-review:*)"
+    ]
   },
   "hooks": {
     "PostToolUse": [
