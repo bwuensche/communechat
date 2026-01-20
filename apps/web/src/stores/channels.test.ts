@@ -47,8 +47,7 @@ describe("channel store", () => {
         categoryId: null,
         position: 0,
         topic: null,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
+        createdAt: new Date(),
       };
 
       useChannelStore.getState().setCurrentChannel(channel);
@@ -67,8 +66,7 @@ describe("channel store", () => {
         categoryId: null,
         position: 0,
         topic: null,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
+        createdAt: new Date(),
       };
 
       // Store is empty (simulating state before channels are fetched for new server)
@@ -90,8 +88,7 @@ describe("channel store", () => {
             name: "Old Category",
             serverId: "server-old",
             position: 0,
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
+            createdAt: new Date(),
             channels: [
               {
                 id: "ch-old",
@@ -101,8 +98,7 @@ describe("channel store", () => {
                 categoryId: "cat-old",
                 position: 0,
                 topic: null,
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
+                createdAt: new Date(),
               },
             ],
           },
@@ -119,8 +115,7 @@ describe("channel store", () => {
         categoryId: null,
         position: 0,
         topic: null,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
+        createdAt: new Date(),
       };
 
       // setCurrentChannel should work even though ch-new isn't in the store
@@ -138,8 +133,7 @@ describe("channel store", () => {
         categoryId: null,
         position: 0,
         topic: null,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
+        createdAt: new Date(),
       };
 
       // Set a channel first
@@ -162,8 +156,7 @@ describe("channel store", () => {
         categoryId: "cat-1",
         position: 0,
         topic: null,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
+        createdAt: new Date(),
       };
 
       useChannelStore.setState({
@@ -173,8 +166,7 @@ describe("channel store", () => {
             name: "Category",
             serverId: "server-1",
             position: 0,
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
+            createdAt: new Date(),
             channels: [channel],
           },
         ],
@@ -194,8 +186,7 @@ describe("channel store", () => {
         categoryId: null,
         position: 0,
         topic: null,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
+        createdAt: new Date(),
       };
 
       useChannelStore.setState({
@@ -230,8 +221,7 @@ describe("channel store", () => {
         categoryId: null,
         position: 0,
         topic: null,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
+        createdAt: new Date(),
       };
 
       useChannelStore.setState({
