@@ -361,7 +361,7 @@ export async function getUnreadCountsForServer(
               eq(messages.channelId, channel.id),
               isNull(messages.threadId),
               isNull(messages.deletedAt),
-              sql`(${messages.mentionsUserIds}::jsonb @> ${JSON.stringify([userId])}::jsonb OR ${messages.mentionsEveryone} = true)`,
+              sql`(${messages.mentionsUserIds} @> ${JSON.stringify([userId])}::jsonb OR ${messages.mentionsEveryone} = true)`,
             ),
           );
 
@@ -398,7 +398,7 @@ export async function getUnreadCountsForServer(
               isNull(messages.threadId),
               isNull(messages.deletedAt),
               gt(messages.createdAt, readState.lastReadAt),
-              sql`(${messages.mentionsUserIds}::jsonb @> ${JSON.stringify([userId])}::jsonb OR ${messages.mentionsEveryone} = true)`,
+              sql`(${messages.mentionsUserIds} @> ${JSON.stringify([userId])}::jsonb OR ${messages.mentionsEveryone} = true)`,
             ),
           );
 

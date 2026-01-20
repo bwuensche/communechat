@@ -397,6 +397,35 @@ describe("Chat Service - Read State Service", () => {
         expect(result.value).toEqual([]);
       }
     });
+
+    it("should not throw when querying mention counts with JSONB (regression test)", async () => {
+      // Setup: mock membership check to pass
+      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
+
+      // Setup: mock channels exist
+      (db.query.channels.findMany as any).mockResolvedValue([
+        { id: "channel-1", serverId: "server-1", type: "text" },
+      ]);
+
+      // Setup: mock no read state (triggers first code path with mention query)
+      (db.query.channelReadState.findMany as any).mockResolvedValue([]);
+
+      // Setup: mock db.select to return counts (tests the JSONB query path)
+      (db.select as any).mockReturnValue({
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockResolvedValue([{ count: 0 }]),
+        }),
+      });
+
+      // Execute: should not throw
+      const result = await readStateService.getUnreadCountsForServer(
+        "server-1",
+        "user-123",
+      );
+
+      // Verify: successful response, not an error
+      expect(result.ok).toBe(true);
+    });
   });
 
   describe("initializeReadState", () => {

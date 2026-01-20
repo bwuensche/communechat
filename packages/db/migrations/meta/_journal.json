@@ -99,6 +99,27 @@
       "when": 1769337600000,
       "tag": "0013_add_threads",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1769424000000,
+      "tag": "0014_one_reaction_per_user",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1769510400000,
+      "tag": "0015_add_channel_read_state",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1769596800000,
+      "tag": "0016_add_message_mentions",
+      "breakpoints": true
     }
   ]
 }
