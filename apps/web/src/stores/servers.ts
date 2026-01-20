@@ -165,9 +165,12 @@ export const useServerStore = create<ServerState>((set) => ({
       });
 
       // Auto-select first text channel via channels store
+      // Use setCurrentChannel to directly set the channel object, avoiding
+      // race condition where selectChannel would look up the ID in the old
+      // server's channels (which haven't been replaced yet)
       if (firstTextChannel) {
-        const { selectChannel } = useChannelStore.getState();
-        selectChannel(firstTextChannel.id);
+        const { setCurrentChannel } = useChannelStore.getState();
+        setCurrentChannel(firstTextChannel);
       }
     } catch (error) {
       set({ error: (error as Error).message, loading: false });

@@ -24,6 +24,7 @@ vi.mock("./channels", () => ({
   useChannelStore: {
     getState: vi.fn(() => ({
       selectChannel: vi.fn(),
+      setCurrentChannel: vi.fn(),
     })),
   },
 }));
@@ -175,9 +176,9 @@ describe("server store", () => {
 
   describe("selectServer", () => {
     it("should auto-select first text channel when selecting server", async () => {
-      const selectChannelMock = vi.fn();
+      const setCurrentChannelMock = vi.fn();
       vi.mocked(useChannelStore.getState).mockReturnValue({
-        selectChannel: selectChannelMock,
+        setCurrentChannel: setCurrentChannelMock,
       } as any);
 
       const serverData = {
@@ -198,14 +199,19 @@ describe("server store", () => {
 
       await useServerStore.getState().selectServer("server-1");
 
-      // Should select first text channel (text-1), not voice channel
-      expect(selectChannelMock).toHaveBeenCalledWith("text-1");
+      // Should set first text channel directly (with full object, not just ID)
+      // This avoids race condition where selectChannel would look up ID in old server's channels
+      expect(setCurrentChannelMock).toHaveBeenCalledWith({
+        id: "text-1",
+        name: "general",
+        type: "text",
+      });
     });
 
     it("should not select channel if no text channels exist", async () => {
-      const selectChannelMock = vi.fn();
+      const setCurrentChannelMock = vi.fn();
       vi.mocked(useChannelStore.getState).mockReturnValue({
-        selectChannel: selectChannelMock,
+        setCurrentChannel: setCurrentChannelMock,
       } as any);
 
       const serverData = {
@@ -222,14 +228,14 @@ describe("server store", () => {
 
       await useServerStore.getState().selectServer("server-1");
 
-      // Should not call selectChannel if no text channels
-      expect(selectChannelMock).not.toHaveBeenCalled();
+      // Should not call setCurrentChannel if no text channels
+      expect(setCurrentChannelMock).not.toHaveBeenCalled();
     });
 
     it("should store server details correctly", async () => {
-      const selectChannelMock = vi.fn();
+      const setCurrentChannelMock = vi.fn();
       vi.mocked(useChannelStore.getState).mockReturnValue({
-        selectChannel: selectChannelMock,
+        setCurrentChannel: setCurrentChannelMock,
       } as any);
 
       const serverData = {

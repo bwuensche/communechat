@@ -66,6 +66,7 @@ interface ChannelState {
   ) => Promise<void>;
   deleteChannel: (channelId: string) => Promise<void>;
   selectChannel: (channelId: string | null) => void;
+  setCurrentChannel: (channel: Channel | null) => void;
   reorderChannels: (
     serverId: string,
     positions: Array<{
@@ -415,6 +416,10 @@ export const useChannelStore = create<ChannelState>((set, get) => ({
       set({ currentChannel: channel });
     }
   },
+
+  // Direct channel setter - bypasses lookup, used during server switch
+  // to avoid race condition where channels haven't been populated yet
+  setCurrentChannel: (channel) => set({ currentChannel: channel }),
 
   reorderChannels: async (serverId, positions) => {
     set({ loading: true, error: null });
