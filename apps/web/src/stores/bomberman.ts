@@ -590,8 +590,8 @@ export const useBombermanStore = create<BombermanState>()(
       fetchMaps: async (serverId) => {
         try {
           const url = serverId
-            ? `/api/game/maps?serverId=${serverId}`
-            : "/api/game/maps";
+            ? `/api/v1/game/maps?serverId=${serverId}`
+            : "/api/v1/game/maps";
           const response = await fetch(url);
           const data = await response.json();
 

@@ -28,6 +28,7 @@ import { pluginUIRoutes } from "./routes/plugin-ui-routes";
 import { soundboardRoutes } from "./routes/soundboard-routes";
 import { feedbackRoutes, adminFeedbackRoutes } from "./routes/feedback-routes"; // F031: Bug Reports & Feature Requests
 import { readStateRoutes } from "./routes/read-state-routes"; // F035: Unread Messages Separator
+import { gameRoutes } from "./routes/game-routes"; // F029: Bomberman
 import { internalRoutes } from "./routes/internal-routes";
 import { livekitWebhookRoutes } from "./routes/livekit-webhook-routes";
 import { cleanupDeletedServers } from "./jobs/cleanup-deleted-servers";
@@ -168,6 +169,9 @@ app.route("/api/v1", soundboardRoutes);
 
 // Read state routes (F035) - Unread messages separator
 app.route("/api/v1", readStateRoutes);
+
+// Game routes (F029) - Bomberman and other games
+app.route("/api/v1/game", gameRoutes);
 
 // Feedback routes (F031) - User routes for submitting reports
 app.route("/api/v1/feedback", feedbackRoutes);
