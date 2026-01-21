@@ -46,11 +46,11 @@ export interface GameMap {
  * Game configuration settings
  */
 export interface BombermanGameSettings {
-  initialBombs: number;      // Starting bomb count (1-3)
-  initialRange: number;      // Starting explosion range (1-4)
-  timeLimit: number;         // Time limit in seconds (0 = unlimited)
-  suddenDeath: boolean;      // Enable shrinking arena
-  maxPlayers: number;        // Maximum players (2-8)
+  initialBombs: number; // Starting bomb count (1-3)
+  initialRange: number; // Starting explosion range (1-4)
+  timeLimit: number; // Time limit in seconds (0 = unlimited)
+  suddenDeath: boolean; // Enable shrinking arena
+  maxPlayers: number; // Maximum players (2-8)
 }
 
 /**
@@ -72,14 +72,14 @@ export const DEFAULT_GAME_SETTINGS: BombermanGameSettings = {
  * Player color palette for up to 8 players
  */
 export const PLAYER_COLORS = [
-  '#E53E3E', // Red
-  '#3182CE', // Blue
-  '#38A169', // Green
-  '#D69E2E', // Yellow
-  '#9F7AEA', // Purple
-  '#ED8936', // Orange
-  '#E91E8A', // Pink
-  '#319795', // Teal
+  "#E53E3E", // Red
+  "#3182CE", // Blue
+  "#38A169", // Green
+  "#D69E2E", // Yellow
+  "#9F7AEA", // Purple
+  "#ED8936", // Orange
+  "#E91E8A", // Pink
+  "#319795", // Teal
 ] as const;
 
 export type PlayerColor = (typeof PLAYER_COLORS)[number];
@@ -91,7 +91,7 @@ export type PlayerColor = (typeof PLAYER_COLORS)[number];
 /**
  * Available power-up types
  */
-export type PowerUpType = 'bomb' | 'range' | 'speed';
+export type PowerUpType = "bomb" | "range" | "speed";
 
 /**
  * Power-up instance in the game
@@ -107,9 +107,9 @@ export interface PowerUp {
  * Power-up configuration
  */
 export const POWERUP_CONFIG = {
-  bomb: { emoji: '💣', label: 'Extra Bomb' },
-  range: { emoji: '🔥', label: 'Bigger Range' },
-  speed: { emoji: '👟', label: 'Speed Boost' },
+  bomb: { emoji: "💣", label: "Extra Bomb" },
+  range: { emoji: "🔥", label: "Bigger Range" },
+  speed: { emoji: "👟", label: "Speed Boost" },
 } as const;
 
 /**
@@ -129,34 +129,34 @@ export interface PlayerState {
   username: string;
   avatarUrl: string | null;
   color: PlayerColor;
-  x: number;           // Grid X position (fractional for smooth movement)
-  y: number;           // Grid Y position (fractional for smooth movement)
+  x: number; // Grid X position (fractional for smooth movement)
+  y: number; // Grid Y position (fractional for smooth movement)
   direction: Direction;
   moving: boolean;
   alive: boolean;
-  bombs: number;       // Currently available bombs
-  maxBombs: number;    // Maximum bombs (increased by power-ups)
-  range: number;       // Explosion range (tiles)
-  speed: number;       // Movement speed multiplier (1.0 = normal)
-  spawnIndex: number;  // Which spawn point (0-7)
+  bombs: number; // Currently available bombs
+  maxBombs: number; // Maximum bombs (increased by power-ups)
+  range: number; // Explosion range (tiles)
+  speed: number; // Movement speed multiplier (1.0 = normal)
+  spawnIndex: number; // Which spawn point (0-7)
 }
 
 /**
  * Movement direction
  */
-export type Direction = 'up' | 'down' | 'left' | 'right' | 'none';
+export type Direction = "up" | "down" | "left" | "right" | "none";
 
 /**
  * Bomb instance in the game
  */
 export interface Bomb {
   id: string;
-  x: number;           // Grid position
+  x: number; // Grid position
   y: number;
-  ownerId: string;     // Player who placed it
-  range: number;       // Explosion range
+  ownerId: string; // Player who placed it
+  range: number; // Explosion range
   ticksRemaining: number;
-  placedAt: number;    // Timestamp
+  placedAt: number; // Timestamp
 }
 
 /**
@@ -165,7 +165,7 @@ export interface Bomb {
 export interface ExplosionCell {
   x: number;
   y: number;
-  type: 'center' | 'horizontal' | 'vertical' | 'end';
+  type: "center" | "horizontal" | "vertical" | "end";
   ticksRemaining: number;
 }
 
@@ -185,7 +185,7 @@ export interface Explosion {
 /**
  * Game lobby status
  */
-export type GameLobbyStatus = 'waiting' | 'starting' | 'playing' | 'ended';
+export type GameLobbyStatus = "waiting" | "starting" | "playing" | "ended";
 
 /**
  * Lobby player (before game starts)
@@ -255,49 +255,49 @@ export interface GameStateDelta {
 // Client -> Server events
 
 export interface GameCreateEvent {
-  type: 'game:create';
+  type: "game:create";
   channelId: string;
   mapId?: string;
   settings?: Partial<BombermanGameSettings>;
 }
 
 export interface GameJoinEvent {
-  type: 'game:join';
+  type: "game:join";
   gameId: string;
 }
 
 export interface GameLeaveEvent {
-  type: 'game:leave';
+  type: "game:leave";
   gameId: string;
 }
 
 export interface GameReadyEvent {
-  type: 'game:ready';
+  type: "game:ready";
   gameId: string;
   ready: boolean;
 }
 
 export interface GameStartEvent {
-  type: 'game:start';
+  type: "game:start";
   gameId: string;
 }
 
 export interface GameMoveEvent {
-  type: 'game:move';
+  type: "game:move";
   gameId: string;
   direction: Direction;
   sequence: number; // For client-side prediction reconciliation
 }
 
 export interface GameStopMoveEvent {
-  type: 'game:stop_move';
+  type: "game:stop_move";
   gameId: string;
   direction: Direction;
   sequence: number;
 }
 
 export interface GameBombEvent {
-  type: 'game:bomb';
+  type: "game:bomb";
   gameId: string;
   sequence: number;
 }
@@ -305,50 +305,50 @@ export interface GameBombEvent {
 // Server -> Client events
 
 export interface GameCreatedEvent {
-  type: 'game:created';
+  type: "game:created";
   game: GameLobby;
 }
 
 export interface GamePlayerJoinedEvent {
-  type: 'game:player_joined';
+  type: "game:player_joined";
   gameId: string;
   player: LobbyPlayer;
 }
 
 export interface GamePlayerLeftEvent {
-  type: 'game:player_left';
+  type: "game:player_left";
   gameId: string;
   playerId: string;
 }
 
 export interface GamePlayerReadyEvent {
-  type: 'game:player_ready';
+  type: "game:player_ready";
   gameId: string;
   playerId: string;
   ready: boolean;
 }
 
 export interface GameStartedEvent {
-  type: 'game:started';
+  type: "game:started";
   gameId: string;
   state: GameState;
 }
 
 export interface GameStateUpdateEvent {
-  type: 'game:state';
+  type: "game:state";
   gameId: string;
   tick: number;
   delta: GameStateDelta;
 }
 
 export interface GameBombPlacedEvent {
-  type: 'game:bomb_placed';
+  type: "game:bomb_placed";
   gameId: string;
   bomb: Bomb;
 }
 
 export interface GameExplosionEvent {
-  type: 'game:explosion';
+  type: "game:explosion";
   gameId: string;
   explosion: Explosion;
   destroyedBlocks: SpawnPoint[];
@@ -357,28 +357,28 @@ export interface GameExplosionEvent {
 }
 
 export interface GamePlayerDiedEvent {
-  type: 'game:player_died';
+  type: "game:player_died";
   gameId: string;
   playerId: string;
   killedBy: string; // Bomb owner ID
 }
 
 export interface GamePowerUpCollectedEvent {
-  type: 'game:powerup_collected';
+  type: "game:powerup_collected";
   gameId: string;
   playerId: string;
   powerUp: PowerUp;
 }
 
 export interface GameEndedEvent {
-  type: 'game:ended';
+  type: "game:ended";
   gameId: string;
   winnerId: string | null; // null = draw
   stats: GameEndStats;
 }
 
 export interface GameErrorEvent {
-  type: 'game:error';
+  type: "game:error";
   gameId?: string;
   code: string;
   message: string;
@@ -477,7 +477,7 @@ export interface LeaderboardEntry {
   winStreak: number;
   bestWinStreak: number;
   winRate: number; // Calculated: wins / gamesPlayed
-  kd: number;      // Calculated: kills / deaths
+  kd: number; // Calculated: kills / deaths
 }
 
 // =============================================================================
@@ -495,3 +495,25 @@ export interface MapInfo {
   maxPlayers: number;
   isDefault: boolean;
 }
+
+// =============================================================================
+// Game Event Union Type (for pub/sub)
+// =============================================================================
+
+/**
+ * Union of all server -> client game events
+ * Used by gateway to subscribe to game service events
+ */
+export type GameEvent =
+  | GameCreatedEvent
+  | GamePlayerJoinedEvent
+  | GamePlayerLeftEvent
+  | GamePlayerReadyEvent
+  | GameStartedEvent
+  | GameStateUpdateEvent
+  | GameBombPlacedEvent
+  | GameExplosionEvent
+  | GamePlayerDiedEvent
+  | GamePowerUpCollectedEvent
+  | GameEndedEvent
+  | GameErrorEvent;

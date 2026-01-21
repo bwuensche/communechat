@@ -1,8 +1,15 @@
 // WebSocket connection manager (F004b)
 // Tracks connected users and their server subscriptions
 
-import type { ServerWebSocket } from 'bun';
-import { subscribeToServer, subscribeToUserDM, type RedisMessageEvent, type DMEvent } from '../lib/pubsub';
+import type { ServerWebSocket } from "bun";
+import type { GameEvent } from "@commune/types";
+import {
+  subscribeToServer,
+  subscribeToUserDM,
+  subscribeToGameEvents,
+  type RedisMessageEvent,
+  type DMEvent,
+} from "../lib/pubsub";
 
 // WebSocket data attached to each connection
 export interface WSData {
@@ -17,6 +24,7 @@ interface UserConnection {
   username: string;
   serverIds: Set<string>;
   unsubscribes: Map<string, () => void>; // serverId -> unsubscribe function
+  gameUnsubscribes: Map<string, () => void>; // serverId -> game events unsubscribe function (F029)
   dmUnsubscribe?: () => void; // DM channel unsubscribe function (F013)
 }
 
@@ -36,7 +44,7 @@ export async function addConnection(
   userId: string,
   username: string,
   ws: ServerWebSocket<WSData>,
-  serverIds: string[]
+  serverIds: string[],
 ): Promise<void> {
   // Remove existing connection for this user (force single connection)
   if (connections.has(userId)) {
@@ -49,6 +57,7 @@ export async function addConnection(
     username,
     serverIds: new Set(serverIds),
     unsubscribes: new Map(),
+    gameUnsubscribes: new Map(),
   };
 
   connections.set(userId, conn);
@@ -60,11 +69,17 @@ export async function addConnection(
     }
     serverUsers.get(serverId)!.add(userId);
 
-    // Subscribe to Redis for this server
+    // Subscribe to Redis for this server (chat/general messages)
     const unsubscribe = await subscribeToServer(serverId, (event) => {
       handleRedisEvent(serverId, event);
     });
     conn.unsubscribes.set(serverId, unsubscribe);
+
+    // Subscribe to game events for this server (F029 Bomberman)
+    const gameUnsubscribe = await subscribeToGameEvents(serverId, (event) => {
+      handleGameEvent(serverId, event);
+    });
+    conn.gameUnsubscribes.set(serverId, gameUnsubscribe);
   }
 
   // Subscribe to user's DM channel (F013)
@@ -73,7 +88,9 @@ export async function addConnection(
   });
   conn.dmUnsubscribe = dmUnsubscribe;
 
-  console.log(`User ${username} connected. Subscribed to ${serverIds.length} servers and DM channel.`);
+  console.log(
+    `User ${username} connected. Subscribed to ${serverIds.length} servers and DM channel.`,
+  );
 }
 
 /**
@@ -86,6 +103,11 @@ export async function removeConnection(userId: string): Promise<void> {
   // Unsubscribe from all Redis channels
   for (const unsubscribe of conn.unsubscribes.values()) {
     unsubscribe();
+  }
+
+  // Unsubscribe from game event channels (F029)
+  for (const gameUnsubscribe of conn.gameUnsubscribes.values()) {
+    gameUnsubscribe();
   }
 
   // Unsubscribe from DM channel (F013)
@@ -139,7 +161,7 @@ export function leaveChannel(userId: string, channelId: string): void {
 export function broadcastToServer(
   serverId: string,
   event: unknown,
-  excludeUserId?: string
+  excludeUserId?: string,
 ): void {
   const userIds = serverUsers.get(serverId);
   if (!userIds) return;
@@ -165,7 +187,7 @@ export function broadcastToChannel(
   channelId: string,
   serverId: string,
   event: unknown,
-  excludeUserId?: string
+  excludeUserId?: string,
 ): void {
   // For now, broadcast to all server users
   // Channel-specific filtering will be added in F005 with permission overrides
@@ -221,6 +243,14 @@ function handleRedisEvent(serverId: string, event: RedisMessageEvent): void {
  */
 function handleDMEvent(userId: string, event: DMEvent): void {
   sendToUser(userId, event);
+}
+
+/**
+ * Handle game Redis pub/sub event (F029 Bomberman)
+ * Broadcast game events to all connected users in this server
+ */
+function handleGameEvent(serverId: string, event: GameEvent): void {
+  broadcastToServer(serverId, event);
 }
 
 /**

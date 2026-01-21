@@ -1,11 +1,15 @@
 // Redis pub/sub wrapper for message broadcasting (F004b)
 
-import { getRedis, Redis } from '@commune/utils/redis';
-import type { AuditLogChanges, AuditLogMetadata } from '@commune/types';
+import { getRedis, Redis } from "@commune/utils/redis";
+import type {
+  AuditLogChanges,
+  AuditLogMetadata,
+  GameEvent,
+} from "@commune/types";
 
 // Types for message events
 export interface MessageNewEvent {
-  type: 'message:new';
+  type: "message:new";
   channelId: string;
   message: {
     id: string;
@@ -24,7 +28,7 @@ export interface MessageNewEvent {
 }
 
 export interface MessageUpdatedEvent {
-  type: 'message:updated';
+  type: "message:updated";
   channelId: string;
   message: {
     id: string;
@@ -42,20 +46,20 @@ export interface MessageUpdatedEvent {
 }
 
 export interface MessageDeletedEvent {
-  type: 'message:deleted';
+  type: "message:deleted";
   channelId: string;
   messageId: string;
 }
 
 export interface TypingUpdateEvent {
-  type: 'typing:update';
+  type: "typing:update";
   channelId: string;
   users: Array<{ id: string; username: string }>;
 }
 
 // Role events (F005)
 export interface RoleCreatedEvent {
-  type: 'role:created';
+  type: "role:created";
   serverId: string;
   role: {
     id: string;
@@ -70,7 +74,7 @@ export interface RoleCreatedEvent {
 }
 
 export interface RoleUpdatedEvent {
-  type: 'role:updated';
+  type: "role:updated";
   serverId: string;
   role: {
     id: string;
@@ -85,19 +89,19 @@ export interface RoleUpdatedEvent {
 }
 
 export interface RoleDeletedEvent {
-  type: 'role:deleted';
+  type: "role:deleted";
   serverId: string;
   roleId: string;
 }
 
 export interface RolesReorderedEvent {
-  type: 'roles:reordered';
+  type: "roles:reordered";
   serverId: string;
   positions: Array<{ id: string; position: number }>;
 }
 
 export interface MemberRolesUpdatedEvent {
-  type: 'member:roles_updated';
+  type: "member:roles_updated";
   serverId: string;
   member: {
     userId: string;
@@ -110,7 +114,7 @@ export interface MemberRolesUpdatedEvent {
 
 // Voice events (F006)
 export interface VoiceJoinEvent {
-  type: 'voice:join';
+  type: "voice:join";
   serverId: string;
   channelId: string;
   userId: string;
@@ -124,14 +128,14 @@ export interface VoiceJoinEvent {
 }
 
 export interface VoiceLeaveEvent {
-  type: 'voice:leave';
+  type: "voice:leave";
   serverId: string;
   channelId: string;
   userId: string;
 }
 
 export interface VoiceStateUpdateEvent {
-  type: 'voice:state_update';
+  type: "voice:state_update";
   serverId: string;
   channelId: string;
   userId: string;
@@ -143,23 +147,26 @@ export interface VoiceStateUpdateEvent {
   };
 }
 
-export type VoiceEvent = VoiceJoinEvent | VoiceLeaveEvent | VoiceStateUpdateEvent;
+export type VoiceEvent =
+  | VoiceJoinEvent
+  | VoiceLeaveEvent
+  | VoiceStateUpdateEvent;
 
 // Presence events (F008)
 export interface PresenceUpdateEvent {
-  type: 'presence:update';
+  type: "presence:update";
   userId: string;
-  status: 'online' | 'idle' | 'dnd' | 'offline';
+  status: "online" | "idle" | "dnd" | "offline";
   customStatus?: string;
   activity?: {
-    type: 'voice' | 'typing' | 'custom';
+    type: "voice" | "typing" | "custom";
     details: string;
   };
 }
 
 // Channel permission override events (F005)
 export interface ChannelOverrideUpdatedEvent {
-  type: 'channel:override_updated';
+  type: "channel:override_updated";
   channelId: string;
   roleId: string;
   override: {
@@ -177,16 +184,18 @@ export interface ChannelOverrideUpdatedEvent {
 }
 
 export interface ChannelOverrideDeletedEvent {
-  type: 'channel:override_deleted';
+  type: "channel:override_deleted";
   channelId: string;
   roleId: string;
 }
 
-export type ChannelEvent = ChannelOverrideUpdatedEvent | ChannelOverrideDeletedEvent;
+export type ChannelEvent =
+  | ChannelOverrideUpdatedEvent
+  | ChannelOverrideDeletedEvent;
 
 // Reaction events (F012)
 export interface ReactionAddedEvent {
-  type: 'reaction:added';
+  type: "reaction:added";
   channelId: string;
   messageId: string;
   reaction: {
@@ -197,7 +206,7 @@ export interface ReactionAddedEvent {
 }
 
 export interface ReactionRemovedEvent {
-  type: 'reaction:removed';
+  type: "reaction:removed";
   channelId: string;
   messageId: string;
   emoji: string;
@@ -208,7 +217,7 @@ export type ReactionEvent = ReactionAddedEvent | ReactionRemovedEvent;
 
 // Pin events (F016)
 export interface MessagePinnedEvent {
-  type: 'message:pinned';
+  type: "message:pinned";
   channelId: string;
   messageId: string;
   pinnedBy: {
@@ -219,7 +228,7 @@ export interface MessagePinnedEvent {
 }
 
 export interface MessageUnpinnedEvent {
-  type: 'message:unpinned';
+  type: "message:unpinned";
   channelId: string;
   messageId: string;
 }
@@ -228,7 +237,7 @@ export type PinEvent = MessagePinnedEvent | MessageUnpinnedEvent;
 
 // DM events (F013)
 export interface DMMessageNewEvent {
-  type: 'dm:message:new';
+  type: "dm:message:new";
   conversationId: string;
   message: {
     id: string;
@@ -249,7 +258,7 @@ export interface DMMessageNewEvent {
 }
 
 export interface DMMessageUpdatedEvent {
-  type: 'dm:message:updated';
+  type: "dm:message:updated";
   conversationId: string;
   message: {
     id: string;
@@ -269,19 +278,19 @@ export interface DMMessageUpdatedEvent {
 }
 
 export interface DMMessageDeletedEvent {
-  type: 'dm:message:deleted';
+  type: "dm:message:deleted";
   conversationId: string;
   messageId: string;
 }
 
 export interface DMTypingUpdateEvent {
-  type: 'dm:typing:update';
+  type: "dm:typing:update";
   conversationId: string;
   users: Array<{ id: string; username: string }>;
 }
 
 export interface DMReactionAddedEvent {
-  type: 'dm:reaction:added';
+  type: "dm:reaction:added";
   conversationId: string;
   messageId: string;
   emoji: string;
@@ -290,7 +299,7 @@ export interface DMReactionAddedEvent {
 }
 
 export interface DMReactionRemovedEvent {
-  type: 'dm:reaction:removed';
+  type: "dm:reaction:removed";
   conversationId: string;
   messageId: string;
   emoji: string;
@@ -298,7 +307,7 @@ export interface DMReactionRemovedEvent {
 }
 
 export interface DMConversationNewEvent {
-  type: 'dm:conversation:new';
+  type: "dm:conversation:new";
   conversation: {
     id: string;
     isGroup: boolean;
@@ -331,7 +340,7 @@ export type DMEvent =
 
 // Stream events (F014)
 export interface StreamStartedEvent {
-  type: 'stream:started';
+  type: "stream:started";
   serverId: string;
   channelId: string;
   stream: {
@@ -339,21 +348,21 @@ export interface StreamStartedEvent {
     streamerId: string;
     streamerUsername: string;
     title: string;
-    quality: '720p30' | '1080p30' | '1080p60' | '1440p30' | '1440p60';
+    quality: "720p30" | "1080p30" | "1080p60" | "1440p30" | "1440p60";
     startedAt: Date;
     viewerCount: number;
   };
 }
 
 export interface StreamEndedEvent {
-  type: 'stream:ended';
+  type: "stream:ended";
   serverId: string;
   channelId: string;
   streamerId: string;
 }
 
 export interface StreamViewerJoinedEvent {
-  type: 'stream:viewer_joined';
+  type: "stream:viewer_joined";
   serverId: string;
   channelId: string;
   viewer: {
@@ -366,7 +375,7 @@ export interface StreamViewerJoinedEvent {
 }
 
 export interface StreamViewerLeftEvent {
-  type: 'stream:viewer_left';
+  type: "stream:viewer_left";
   serverId: string;
   channelId: string;
   userId: string;
@@ -374,7 +383,7 @@ export interface StreamViewerLeftEvent {
 }
 
 export interface StreamChatEvent {
-  type: 'stream:chat';
+  type: "stream:chat";
   serverId: string;
   channelId: string;
   message: {
@@ -397,7 +406,7 @@ export type StreamEvent =
 
 // Audit log events (F017)
 export interface AuditLogEntryEvent {
-  type: 'audit:log_entry';
+  type: "audit:log_entry";
   serverId: string;
   entry: {
     id: string;
@@ -462,7 +471,10 @@ export type RedisMessageEvent =
 let subscriberClient: Redis | null = null;
 
 // Map of channel -> handlers
-const channelHandlers = new Map<string, Set<(event: RedisMessageEvent) => void>>();
+const channelHandlers = new Map<
+  string,
+  Set<(event: RedisMessageEvent) => void>
+>();
 
 /**
  * Get or create the subscriber Redis client
@@ -472,7 +484,7 @@ function getSubscriber(): Redis {
     // Create a duplicate connection for subscribing
     subscriberClient = getRedis().duplicate();
 
-    subscriberClient.on('message', (channel: string, message: string) => {
+    subscriberClient.on("message", (channel: string, message: string) => {
       const handlers = channelHandlers.get(channel);
       if (handlers && handlers.size > 0) {
         try {
@@ -481,17 +493,17 @@ function getSubscriber(): Redis {
             try {
               handler(event);
             } catch (err) {
-              console.error('Error in pub/sub handler:', err);
+              console.error("Error in pub/sub handler:", err);
             }
           });
         } catch (err) {
-          console.error('Error parsing pub/sub message:', err);
+          console.error("Error parsing pub/sub message:", err);
         }
       }
     });
 
-    subscriberClient.on('error', (err) => {
-      console.error('Redis subscriber error:', err);
+    subscriberClient.on("error", (err) => {
+      console.error("Redis subscriber error:", err);
     });
   }
 
@@ -504,7 +516,7 @@ function getSubscriber(): Redis {
  */
 export async function subscribeToServer(
   serverId: string,
-  handler: (event: RedisMessageEvent) => void
+  handler: (event: RedisMessageEvent) => void,
 ): Promise<() => void> {
   const channel = `server:${serverId}:messages`;
   const sub = getSubscriber();
@@ -533,11 +545,50 @@ export async function subscribeToServer(
 }
 
 /**
+ * Subscribe to a server's game events channel (F029 Bomberman)
+ * Returns an unsubscribe function
+ */
+export async function subscribeToGameEvents(
+  serverId: string,
+  handler: (event: GameEvent) => void,
+): Promise<() => void> {
+  const channel = `game:${serverId}:events`;
+  const sub = getSubscriber();
+
+  if (!channelHandlers.has(channel)) {
+    channelHandlers.set(channel, new Set());
+    await sub.subscribe(channel);
+    console.log(`Subscribed to game events channel: ${channel}`);
+  }
+
+  // Wrapper to cast the event to GameEvent
+  const wrappedHandler = (event: RedisMessageEvent) => {
+    handler(event as unknown as GameEvent);
+  };
+
+  channelHandlers.get(channel)!.add(wrappedHandler);
+
+  // Return unsubscribe function
+  return () => {
+    const handlers = channelHandlers.get(channel);
+    if (handlers) {
+      handlers.delete(wrappedHandler);
+      // Unsubscribe from Redis if no more handlers
+      if (handlers.size === 0) {
+        sub.unsubscribe(channel);
+        channelHandlers.delete(channel);
+        console.log(`Unsubscribed from game events channel: ${channel}`);
+      }
+    }
+  };
+}
+
+/**
  * Publish a message event to a server's channel
  */
 export async function publishMessageEvent(
   serverId: string,
-  event: RedisMessageEvent
+  event: RedisMessageEvent,
 ): Promise<void> {
   const redis = getRedis();
   const channel = `server:${serverId}:messages`;
@@ -549,7 +600,12 @@ export async function publishMessageEvent(
  */
 export async function publishRoleEvent(
   serverId: string,
-  event: RoleCreatedEvent | RoleUpdatedEvent | RoleDeletedEvent | RolesReorderedEvent | MemberRolesUpdatedEvent
+  event:
+    | RoleCreatedEvent
+    | RoleUpdatedEvent
+    | RoleDeletedEvent
+    | RolesReorderedEvent
+    | MemberRolesUpdatedEvent,
 ): Promise<void> {
   const redis = getRedis();
   const channel = `server:${serverId}:messages`;
@@ -561,7 +617,7 @@ export async function publishRoleEvent(
  */
 export async function publishVoiceEvent(
   serverId: string,
-  event: VoiceEvent
+  event: VoiceEvent,
 ): Promise<void> {
   const redis = getRedis();
   const channel = `server:${serverId}:messages`;
@@ -574,7 +630,7 @@ export async function publishVoiceEvent(
  */
 export async function publishPresenceEvent(
   serverIds: string[],
-  event: PresenceUpdateEvent
+  event: PresenceUpdateEvent,
 ): Promise<void> {
   const redis = getRedis();
   const eventJson = JSON.stringify(event);
@@ -582,8 +638,8 @@ export async function publishPresenceEvent(
   // Publish to each server's channel
   await Promise.all(
     serverIds.map((serverId) =>
-      redis.publish(`server:${serverId}:messages`, eventJson)
-    )
+      redis.publish(`server:${serverId}:messages`, eventJson),
+    ),
   );
 }
 
@@ -592,7 +648,7 @@ export async function publishPresenceEvent(
  */
 export async function publishChannelEvent(
   serverId: string,
-  event: ChannelEvent
+  event: ChannelEvent,
 ): Promise<void> {
   const redis = getRedis();
   const channel = `server:${serverId}:messages`;
@@ -604,7 +660,7 @@ export async function publishChannelEvent(
  */
 export async function publishStreamEvent(
   serverId: string,
-  event: StreamEvent
+  event: StreamEvent,
 ): Promise<void> {
   const redis = getRedis();
   const channel = `server:${serverId}:messages`;
@@ -616,7 +672,7 @@ export async function publishStreamEvent(
  */
 export async function publishAuditEvent(
   serverId: string,
-  event: AuditLogEntryEvent
+  event: AuditLogEntryEvent,
 ): Promise<void> {
   const redis = getRedis();
   const channel = `server:${serverId}:messages`;
@@ -640,7 +696,7 @@ export async function closeSubscriber(): Promise<void> {
  */
 export async function subscribeToUserDM(
   userId: string,
-  handler: (event: DMEvent) => void
+  handler: (event: DMEvent) => void,
 ): Promise<() => void> {
   const channel = `dm:user:${userId}`;
   const sub = getSubscriber();
