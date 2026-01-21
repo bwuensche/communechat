@@ -167,7 +167,7 @@ export const DEFAULT_VOICE_SETTINGS: VoiceSettings = {
   voiceSensitivity: 50,
   pushToTalkKey: null,
   defaultScreenShareQuality: "1080p30",
-  noiseGateEnabled: true,
+  noiseGateEnabled: false,
 };
 
 /**

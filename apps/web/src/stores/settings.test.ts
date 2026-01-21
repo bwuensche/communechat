@@ -227,12 +227,7 @@ describe("Settings Store", () => {
     it("should set noise gate enabled", () => {
       const { setNoiseGateEnabled } = useSettingsStore.getState();
 
-      // Default should be true
-      expect(useSettingsStore.getState().settings.voice.noiseGateEnabled).toBe(
-        true,
-      );
-
-      setNoiseGateEnabled(false);
+      // Default should be false (disabled to prevent broken voice chat)
       expect(useSettingsStore.getState().settings.voice.noiseGateEnabled).toBe(
         false,
       );
@@ -240,6 +235,11 @@ describe("Settings Store", () => {
       setNoiseGateEnabled(true);
       expect(useSettingsStore.getState().settings.voice.noiseGateEnabled).toBe(
         true,
+      );
+
+      setNoiseGateEnabled(false);
+      expect(useSettingsStore.getState().settings.voice.noiseGateEnabled).toBe(
+        false,
       );
     });
 

@@ -12,6 +12,27 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-21: Fix Voice Chat Broken After Noise Gate Introduction
+
+**What changed**: Fixed critical bug where noise gate implementation broke voice chat - users couldn't hear each other and speaking indicators didn't work.
+
+**Root cause**: The noise gate was using `track.mute()`/`track.unmute()` to silence audio below threshold. This is the wrong API - `mute()` stops audio transmission to ALL participants (it's for user-initiated muting). The correct API is `pauseUpstream()`/`resumeUpstream()` which pauses transmission without affecting visible mute state.
+
+**Bugs fixed**:
+
+1. **Audio transmission** - Replaced `mute()`/`unmute()` with `pauseUpstream()`/`resumeUpstream()`
+2. **Speaking indicator** - No longer filters local participant when noise gate handles silence detection
+3. **Default disabled** - Changed `noiseGateEnabled` default to `false` to prevent affecting existing users
+
+**Files modified**:
+
+- `packages/types/src/settings/index.ts` - Changed default to `noiseGateEnabled: false`
+- `apps/web/src/services/livekit.ts` - Fixed noise gate to use correct LiveKit API
+
+**See also**: LEARNINGS.md L020 for detailed explanation of `track.mute()` vs `pauseUpstream()`
+
+---
+
 ### 2026-01-20: Fix Auto-Select Channel on Server Switch
 
 **What changed**: Fixed race condition where switching servers wouldn't auto-select the first text channel.

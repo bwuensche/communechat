@@ -7,6 +7,7 @@ import {
   RemoteParticipant,
   RemoteTrackPublication,
   LocalParticipant,
+  LocalAudioTrack,
   Participant,
   ParticipantEvent,
   RoomOptions,
@@ -362,6 +363,7 @@ class LiveKitService {
     // Get voice sensitivity setting and calculate threshold
     const { settings } = useSettingsStore.getState();
     const threshold = sensitivityToThreshold(settings.voice.voiceSensitivity);
+    const isLocalParticipant = this.room?.localParticipant === participant;
 
     participant.on(ParticipantEvent.IsSpeakingChanged, (speaking: boolean) => {
       const participantId = participant.identity;
@@ -369,8 +371,15 @@ class LiveKitService {
       // Check audio level against threshold to filter out echo/noise
       const audioLevel = participant.audioLevel ?? 0;
 
-      // Only trigger speaking if audio level exceeds threshold
-      if (speaking && audioLevel < threshold) {
+      // Skip filtering for local participant when noise gate handles silence detection
+      // The noise gate already controls when audio is transmitted
+      const currentSettings = useSettingsStore.getState().settings;
+      const shouldFilterByLevel =
+        !isLocalParticipant || !currentSettings.voice.noiseGateEnabled;
+
+      // Only trigger speaking if audio level exceeds threshold (for remote participants
+      // or when noise gate is disabled)
+      if (speaking && shouldFilterByLevel && audioLevel < threshold) {
         return; // Ignore - audio level too low, likely echo
       }
 
@@ -521,16 +530,23 @@ class LiveKitService {
 
       const { settings } = useSettingsStore.getState();
 
+      const localParticipant = this.room.localParticipant;
+
       // Skip if noise gate is disabled
       if (!settings.voice.noiseGateEnabled) {
-        // Ensure mic is not gated when disabled
+        // Ensure mic is not gated when disabled - resume upstream if it was paused
         if (this.noiseGateActive) {
           this.noiseGateActive = false;
+          const micPublication = localParticipant.getTrackPublication(
+            Track.Source.Microphone,
+          );
+          if (micPublication?.track) {
+            const audioTrack = micPublication.track as LocalAudioTrack;
+            audioTrack.resumeUpstream().catch(() => {});
+          }
         }
         return;
       }
-
-      const localParticipant = this.room.localParticipant;
       const audioLevel = localParticipant.audioLevel ?? 0;
       const baseThreshold = sensitivityToThreshold(
         settings.voice.voiceSensitivity,
@@ -548,16 +564,22 @@ class LiveKitService {
       }
 
       if (this.noiseGateActive) {
-        // Currently gated (muted), check if we should unmute
+        // Currently gated, check if we should resume upstream
         if (audioLevel > onThreshold) {
           this.noiseGateActive = false;
-          micPublication.track.unmute();
+          const audioTrack = micPublication.track as LocalAudioTrack;
+          audioTrack.resumeUpstream().catch((err) => {
+            console.error("Failed to resume upstream:", err);
+          });
         }
       } else {
-        // Currently not gated, check if we should mute
+        // Currently not gated, check if we should pause upstream
         if (audioLevel < offThreshold) {
           this.noiseGateActive = true;
-          micPublication.track.mute();
+          const audioTrack = micPublication.track as LocalAudioTrack;
+          audioTrack.pauseUpstream().catch((err) => {
+            console.error("Failed to pause upstream:", err);
+          });
         }
       }
     }, 50);

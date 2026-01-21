@@ -33,10 +33,61 @@ Solutions to problems encountered during development. **Read this before debuggi
 | Cargo fails with "lock file version not understood"       | Update Rust version (v4 requires 1.77+)                       | L017 |
 | POST request returns 403 `CSRF_HEADER_MISSING`            | Add CSRF token to fetch headers (see L018)                    | L018 |
 | API fails with nonce ID (e.g., `1768854-abc123`)          | Filter out `pending` messages before using IDs in API calls   | L019 |
+| Voice chat users can't hear each other                    | Use `pauseUpstream()`/`resumeUpstream()` not `mute()`         | L020 |
 
 ---
 
 ## Active Learnings
+
+### L020: LiveKit track.mute() silences audio to ALL participants, not just locally
+
+**Date**: 2026-01-21
+**Category**: Voice/LiveKit
+**Severity**: Critical (breaks voice chat)
+**Symptoms**: Users in voice rooms cannot hear each other. Speaking indicators don't show when people talk. This started after implementing a "noise gate" feature.
+**Root Cause**: The noise gate implementation used `micPublication.track.mute()` to silence the microphone when audio level was below threshold. This is the **wrong API** - `mute()` is designed for user-initiated muting and stops audio transmission to **all** participants.
+
+**How it happens**:
+
+1. Noise gate monitors local audio level every 50ms
+2. When level drops below threshold, calls `track.mute()`
+3. LiveKit stops sending audio packets to the room server
+4. All other participants receive silence
+5. When user starts speaking, audio is still muted for a brief period
+6. Combined with speaking indicator also filtering by audio level, indicators don't show
+
+**The APIs explained**:
+| Method | Purpose | Effect |
+|--------|---------|--------|
+| `track.mute()` | User-initiated mute (e.g., mute button) | Stops transmission, shows muted state to others |
+| `track.unmute()` | User-initiated unmute | Resumes transmission |
+| `track.pauseUpstream()` | Temporary pause (e.g., noise gate) | Stops transmission, **no visible state change** |
+| `track.resumeUpstream()` | Resume after pause | Resumes transmission |
+
+**Solution**: Replace mute/unmute with pauseUpstream/resumeUpstream:
+
+```typescript
+// WRONG - silences audio to all participants
+if (audioLevel < threshold) {
+  micPublication.track.mute();
+}
+
+// CORRECT - pauses upstream without visible mute
+if (audioLevel < threshold) {
+  const audioTrack = micPublication.track as LocalAudioTrack;
+  audioTrack.pauseUpstream();
+}
+```
+
+**Prevention**:
+
+- Use `mute()`/`unmute()` ONLY for user-initiated actions (mute button)
+- Use `pauseUpstream()`/`resumeUpstream()` for programmatic audio control (noise gates, voice activity detection)
+- Read LiveKit documentation on track control methods before implementing audio features
+
+**Files**: [apps/web/src/services/livekit.ts](apps/web/src/services/livekit.ts)
+
+---
 
 ### L014: CSRF validation fails after session restoration due to token lifetime mismatch
 
