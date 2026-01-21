@@ -11,6 +11,7 @@ interface ServerListProps {
   onCreateClick: () => void;
   onDMClick: () => void;
   onUserSettingsClick?: () => void;
+  onServerSelect: (serverId: string) => void;
   dmActive?: boolean;
 }
 
@@ -18,10 +19,10 @@ export function ServerList({
   onCreateClick,
   onDMClick,
   onUserSettingsClick,
+  onServerSelect,
   dmActive,
 }: ServerListProps) {
-  const { servers, currentServer, fetchServers, selectServer, loading } =
-    useServerStore();
+  const { servers, currentServer, fetchServers, loading } = useServerStore();
   const { getTotalUnreadCount } = useDMStore();
   const { user, logout } = useAuthStore();
   const navigate = useNavigate();
@@ -46,7 +47,7 @@ export function ServerList({
             className={`${styles.serverItem} ${
               currentServer?.id === server.id && !dmActive ? styles.active : ""
             }`}
-            onClick={() => selectServer(server.id)}
+            onClick={() => onServerSelect(server.id)}
             title={server.name}
             disabled={loading}
           >

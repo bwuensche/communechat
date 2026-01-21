@@ -564,12 +564,14 @@ export default function App() {
   const user = useAuthStore((state) => state.user);
   const { connect, disconnect } = useWebSocketStore();
   const initAudio = useAudioStore((state) => state.init);
+  const selectServer = useServerStore((state) => state.selectServer);
   const {
     sidebarOpen,
     createModalOpen,
     currentConversationId,
     toggleSidebar,
     closeCreateModal,
+    closeConversation,
     openConversation,
     fetchConversations,
   } = useDMStore();
@@ -579,6 +581,13 @@ export default function App() {
     setDmModeActive(true);
     toggleSidebar();
     fetchConversations();
+  };
+
+  // Handle server selection (exits DM mode)
+  const handleServerSelect = (serverId: string) => {
+    setDmModeActive(false);
+    closeConversation();
+    selectServer(serverId);
   };
 
   // Handle conversation created
@@ -651,6 +660,7 @@ export default function App() {
                   onCreateClick={() => setShowCreateModal(true)}
                   onDMClick={handleDMClick}
                   onUserSettingsClick={() => setShowUserSettings(true)}
+                  onServerSelect={handleServerSelect}
                   dmActive={
                     dmModeActive &&
                     (sidebarOpen || currentConversationId !== null)
