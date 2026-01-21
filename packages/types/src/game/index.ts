@@ -174,6 +174,7 @@ export interface ExplosionCell {
  */
 export interface Explosion {
   id: string;
+  ownerId: string; // Player who placed the bomb that caused this explosion
   cells: ExplosionCell[];
   ticksRemaining: number;
 }

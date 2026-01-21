@@ -1,11 +1,12 @@
 // Bomberman end game screen (F029)
 // Shows winner, final standings, and rematch option
 
-import { useBombermanStore } from '../../stores/bomberman';
-import styles from './BombermanEndScreen.module.css';
+import { useBombermanStore } from "../../stores/bomberman";
+import styles from "./BombermanEndScreen.module.css";
 
 export function BombermanEndScreen() {
-  const { gameState, localPlayerId, leaveGame, closeModal } = useBombermanStore();
+  const { gameState, localPlayerId, gameEndedAt, leaveGame, closeModal } =
+    useBombermanStore();
 
   if (!gameState) return null;
 
@@ -81,11 +82,11 @@ export function BombermanEndScreen() {
             <div
               key={player.id}
               className={`${styles.standingItem} ${
-                player.id === localPlayerId ? styles.localPlayer : ''
+                player.id === localPlayerId ? styles.localPlayer : ""
               }`}
             >
               <span className={styles.standingRank}>
-                {index === 0 && player.alive ? '🥇' : `#${index + 1}`}
+                {index === 0 && player.alive ? "🥇" : `#${index + 1}`}
               </span>
               <div
                 className={styles.playerColor}
@@ -93,10 +94,10 @@ export function BombermanEndScreen() {
               />
               <span className={styles.playerName}>
                 {player.username}
-                {player.id === localPlayerId && ' (You)'}
+                {player.id === localPlayerId && " (You)"}
               </span>
               <span className={styles.playerStatus}>
-                {player.alive ? 'Survived' : 'Eliminated'}
+                {player.alive ? "Survived" : "Eliminated"}
               </span>
             </div>
           ))}
@@ -111,11 +112,15 @@ export function BombermanEndScreen() {
         </div>
         <div className={styles.statCard}>
           <span className={styles.statValue}>
-            {Math.floor(
-              (Date.now() - gameState.startedAt) / 1000 / 60
-            )}:{String(
-              Math.floor((Date.now() - gameState.startedAt) / 1000) % 60
-            ).padStart(2, '0')}
+            {(() => {
+              const endTime = gameEndedAt ?? Date.now();
+              const durationSecs = Math.floor(
+                (endTime - gameState.startedAt) / 1000,
+              );
+              const mins = Math.floor(durationSecs / 60);
+              const secs = durationSecs % 60;
+              return `${mins}:${String(secs).padStart(2, "0")}`;
+            })()}
           </span>
           <span className={styles.statLabel}>Duration</span>
         </div>

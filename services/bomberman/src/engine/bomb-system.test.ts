@@ -308,6 +308,7 @@ describe("Bomb System", () => {
         alive: true,
       });
       const explosion = createTestExplosion({
+        ownerId: "bomber",
         cells: [{ x: 5, y: 5, type: "center", ticksRemaining: 30 }],
         ticksRemaining: 30,
       });
@@ -321,7 +322,7 @@ describe("Bomb System", () => {
       expect(player.alive).toBe(false);
       expect(kills).toContainEqual({
         playerId: "victim",
-        killedBy: "explosion",
+        killedBy: "bomber",
       });
     });
 

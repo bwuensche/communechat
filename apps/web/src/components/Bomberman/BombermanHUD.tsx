@@ -1,12 +1,13 @@
 // Bomberman HUD overlay (F029)
 // Shows player stats, time remaining, and game info
 
-import { useBombermanStore } from '../../stores/bomberman';
-import type { PlayerState } from '@commune/types';
-import styles from './BombermanHUD.module.css';
+import { useBombermanStore } from "../../stores/bomberman";
+import type { PlayerState } from "@commune/types";
+import styles from "./BombermanHUD.module.css";
 
 export function BombermanHUD() {
-  const { gameState, localPlayerId, phase } = useBombermanStore();
+  const { gameState, localPlayerId, phase, countdownValue } =
+    useBombermanStore();
 
   if (!gameState) return null;
 
@@ -15,10 +16,10 @@ export function BombermanHUD() {
 
   // Format time remaining
   const formatTime = (seconds: number | null): string => {
-    if (seconds === null) return '--:--';
+    if (seconds === null) return "--:--";
     const mins = Math.floor(seconds / 60);
     const secs = seconds % 60;
-    return `${mins}:${String(secs).padStart(2, '0')}`;
+    return `${mins}:${String(secs).padStart(2, "0")}`;
   };
 
   return (
@@ -39,7 +40,7 @@ export function BombermanHUD() {
               className={`${styles.timerValue} ${
                 gameState.timeRemaining !== null && gameState.timeRemaining < 30
                   ? styles.timerWarning
-                  : ''
+                  : ""
               }`}
             >
               {formatTime(gameState.timeRemaining)}
@@ -49,8 +50,9 @@ export function BombermanHUD() {
       </div>
 
       {/* Countdown overlay */}
-      {phase === 'countdown' && (
+      {phase === "countdown" && (
         <div className={styles.countdown}>
+          <span className={styles.countdownNumber}>{countdownValue}</span>
           <span className={styles.countdownText}>GET READY!</span>
         </div>
       )}
@@ -112,8 +114,8 @@ interface PlayerListItemProps {
 function PlayerListItem({ player, isLocal }: PlayerListItemProps) {
   return (
     <div
-      className={`${styles.playerItem} ${!player.alive ? styles.playerDead : ''} ${
-        isLocal ? styles.playerLocal : ''
+      className={`${styles.playerItem} ${!player.alive ? styles.playerDead : ""} ${
+        isLocal ? styles.playerLocal : ""
       }`}
     >
       <div
@@ -122,7 +124,7 @@ function PlayerListItem({ player, isLocal }: PlayerListItemProps) {
       />
       <span className={styles.playerName}>
         {player.username}
-        {isLocal && ' (You)'}
+        {isLocal && " (You)"}
       </span>
       {!player.alive && <span className={styles.playerDeadIcon}>💀</span>}
     </div>

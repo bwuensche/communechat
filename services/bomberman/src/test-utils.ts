@@ -205,11 +205,13 @@ export function createTestBomb(options?: {
  */
 export function createTestExplosion(options?: {
   id?: string;
+  ownerId?: string;
   cells?: ExplosionCell[];
   ticksRemaining?: number;
 }): Explosion {
   return {
     id: options?.id ?? "explosion-1",
+    ownerId: options?.ownerId ?? "player-1",
     cells: options?.cells ?? [
       {
         x: 5,

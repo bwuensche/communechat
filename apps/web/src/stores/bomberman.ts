@@ -35,11 +35,17 @@ interface BombermanState extends BombermanSettings {
   // Current game phase
   phase: GamePhase;
 
+  // Countdown value (3, 2, 1, 0)
+  countdownValue: number;
+
   // Lobby state (before game starts)
   lobby: GameLobby | null;
 
   // Game state (during gameplay)
   gameState: GameState | null;
+
+  // Game end time (for duration display)
+  gameEndedAt: number | null;
 
   // Local player info
   localPlayerId: string | null;
@@ -115,7 +121,11 @@ interface BombermanState extends BombermanSettings {
     playerId: string,
     powerUp: PowerUp,
   ) => void;
-  handleGameEnded: (gameId: string, winnerId: string | null) => void;
+  handleGameEnded: (
+    gameId: string,
+    winnerId: string | null,
+    duration: number,
+  ) => void;
   handleGameError: (code: string, message: string) => void;
 
   // Actions - UI
@@ -154,8 +164,10 @@ export const useBombermanStore = create<BombermanState>()(
       // Initial state
       ...DEFAULT_SETTINGS,
       phase: "none",
+      countdownValue: 0,
       lobby: null,
       gameState: null,
+      gameEndedAt: null,
       localPlayerId: null,
       inputSequence: 0,
       pendingInputs: new Map(),
@@ -429,12 +441,26 @@ export const useBombermanStore = create<BombermanState>()(
       },
 
       handleGameStarted: (gameId, state) => {
+        // Start countdown phase
         set({
-          phase: "playing",
+          phase: "countdown",
+          countdownValue: 3,
           gameState: state,
+          gameEndedAt: null,
           inputSequence: 0,
           pendingInputs: new Map(),
         });
+
+        // Countdown timer: 3 -> 2 -> 1 -> playing
+        const countdownInterval = setInterval(() => {
+          const currentValue = get().countdownValue;
+          if (currentValue > 1) {
+            set({ countdownValue: currentValue - 1 });
+          } else {
+            clearInterval(countdownInterval);
+            set({ phase: "playing", countdownValue: 0 });
+          }
+        }, 1000);
       },
 
       handleStateUpdate: (gameId, tick, delta) => {
@@ -559,12 +585,13 @@ export const useBombermanStore = create<BombermanState>()(
         // TODO: Play power-up sound
       },
 
-      handleGameEnded: (gameId, winnerId) => {
+      handleGameEnded: (gameId, winnerId, duration) => {
         set((state) => {
           if (!state.gameState || state.gameState.id !== gameId) return state;
 
           return {
             phase: "ended",
+            gameEndedAt: state.gameState.startedAt + duration,
             gameState: {
               ...state.gameState,
               status: "ended",
@@ -624,8 +651,10 @@ export const useBombermanStore = create<BombermanState>()(
       reset: () =>
         set({
           phase: "none",
+          countdownValue: 0,
           lobby: null,
           gameState: null,
+          gameEndedAt: null,
           localPlayerId: null,
           inputSequence: 0,
           pendingInputs: new Map(),
@@ -790,6 +819,7 @@ export function setupBombermanHandlers(): () => void {
         store.handleGameEnded(
           eventData.gameId as string,
           eventData.winnerId as string | null,
+          (eventData.stats as { duration: number })?.duration ?? 0,
         );
         break;
 

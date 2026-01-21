@@ -149,6 +149,7 @@ export function createExplosion(
 
   const explosion: Explosion = {
     id: crypto.randomUUID(),
+    ownerId: bomb.ownerId,
     cells,
     ticksRemaining: GAME_CONSTANTS.EXPLOSION_DURATION_TICKS,
   };
@@ -178,9 +179,7 @@ export function processExplosions(
       const player = isPlayerAt(state, cell.x, cell.y);
       if (player && player.alive) {
         player.alive = false;
-        // Find bomb owner (for kill credit)
-        // Note: In a more complex system, we'd track the explosion owner
-        kills.push({ playerId: player.id, killedBy: "explosion" });
+        kills.push({ playerId: player.id, killedBy: explosion.ownerId });
       }
     }
 
