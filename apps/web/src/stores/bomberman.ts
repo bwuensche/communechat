@@ -86,6 +86,7 @@ interface BombermanState extends BombermanSettings {
 
   // Actions - State updates (from WebSocket)
   handleGameCreated: (game: GameLobby) => void;
+  handleGameJoined: (player: LobbyPlayer, game: GameLobby) => void;
   handlePlayerJoined: (gameId: string, player: LobbyPlayer) => void;
   handlePlayerLeft: (gameId: string, playerId: string) => void;
   handlePlayerReady: (gameId: string, playerId: string, ready: boolean) => void;
@@ -343,6 +344,16 @@ export const useBombermanStore = create<BombermanState>()(
           lobby: game,
           localPlayerId: user?.id || null,
           creating: false,
+          modalOpen: true,
+        });
+      },
+
+      handleGameJoined: (player, game) => {
+        set({
+          phase: "lobby",
+          lobby: game,
+          localPlayerId: player.id,
+          joining: false,
           modalOpen: true,
         });
       },
@@ -683,6 +694,13 @@ export function setupBombermanHandlers(): () => void {
     switch (type) {
       case "game:created":
         store.handleGameCreated(eventData.game as GameLobby);
+        break;
+
+      case "game:joined":
+        store.handleGameJoined(
+          eventData.player as LobbyPlayer,
+          eventData.game as GameLobby,
+        );
         break;
 
       case "game:player_joined":
