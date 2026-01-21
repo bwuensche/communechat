@@ -98,6 +98,28 @@ export async function createTestServer(
         roleId: defaultRole.id,
       });
     }
+
+    // Create admin role for owner with all permissions
+    const [adminRole] = await testDb
+      .insert(roles)
+      .values({
+        serverId: server.id,
+        name: "Admin",
+        isDefault: false,
+        position: 1,
+        // Admin has all permissions
+        permissions: Permissions.ADMINISTRATOR,
+      })
+      .returning();
+
+    // Assign admin role to owner
+    if (adminRole) {
+      await testDb.insert(memberRoles).values({
+        userId: options.ownerId,
+        serverId: server.id,
+        roleId: adminRole.id,
+      });
+    }
   }
 
   // Create default #general channel if requested

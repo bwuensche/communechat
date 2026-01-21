@@ -6,6 +6,7 @@ import {
   createTestAuthClient,
   createTestUser,
   createTestServer,
+  createTestMember,
   createTestMessage,
   createTestMessages,
   truncateAllTables,
@@ -391,6 +392,235 @@ describe("Read State - Unread Separator (F035)", () => {
       );
 
       expect(response.status).toBe(404);
+    });
+  });
+
+  describe("lastReadMessageId Tracking", () => {
+    it("should track lastReadMessageId when marking as read", async () => {
+      await client.login(testUser.user.email, testUser.password);
+      const channelId = testServer.defaultChannel!.id;
+
+      // Create messages
+      const messages = await createTestMessages(3, {
+        channelId,
+        authorId: testUser.user.id,
+      });
+
+      // Mark as read
+      const markReadRes = await client.put(
+        `/api/v1/channels/${channelId}/read-state`,
+        {},
+      );
+
+      expect(markReadRes.status).toBe(200);
+
+      const markReadData = (await markReadRes.json()) as ReadStateResponse;
+      expect(markReadData.ok).toBe(true);
+      expect(markReadData.value).not.toBeNull();
+      // lastReadMessageId should be set to the latest message
+      expect(markReadData.value!.lastReadMessageId).toBe(messages[2]!.id);
+    });
+
+    it("should support marking up to specific message", async () => {
+      await client.login(testUser.user.email, testUser.password);
+      const channelId = testServer.defaultChannel!.id;
+
+      // Create messages with delays to ensure ordering
+      const msg1 = await createTestMessage({
+        channelId,
+        authorId: testUser.user.id,
+        content: "First message",
+      });
+      await sleep(50);
+      const msg2 = await createTestMessage({
+        channelId,
+        authorId: testUser.user.id,
+        content: "Second message",
+      });
+      await sleep(50);
+      await createTestMessage({
+        channelId,
+        authorId: testUser.user.id,
+        content: "Third message",
+      });
+
+      // Mark as read up to second message only
+      const markReadRes = await client.put(
+        `/api/v1/channels/${channelId}/read-state`,
+        { upToMessageId: msg2.id },
+      );
+
+      expect(markReadRes.status).toBe(200);
+
+      // Get unread counts - should still have 1 unread
+      const unreadRes = await client.get(
+        `/api/v1/servers/${testServer.server.id}/unread-counts`,
+      );
+      const unreadData = (await unreadRes.json()) as UnreadCountsResponse;
+      const channelCount = unreadData.value.find(
+        (c) => c.channelId === channelId,
+      );
+
+      // The third message should still be unread
+      expect(channelCount!.unreadCount).toBe(1);
+    });
+
+    it("should update lastReadAt timestamp", async () => {
+      await client.login(testUser.user.email, testUser.password);
+      const channelId = testServer.defaultChannel!.id;
+
+      // Create a message
+      await createTestMessage({
+        channelId,
+        authorId: testUser.user.id,
+        content: "Test message",
+      });
+
+      // Mark as read
+      const markReadRes = await client.put(
+        `/api/v1/channels/${channelId}/read-state`,
+        {},
+      );
+
+      const markReadData = (await markReadRes.json()) as ReadStateResponse;
+      expect(markReadData.value!.lastReadAt).toBeDefined();
+
+      const firstReadTime = new Date(markReadData.value!.lastReadAt);
+
+      // Small delay
+      await sleep(100);
+
+      // Add another message and mark as read again
+      await createTestMessage({
+        channelId,
+        authorId: testUser.user.id,
+        content: "Another message",
+      });
+
+      const markReadRes2 = await client.put(
+        `/api/v1/channels/${channelId}/read-state`,
+        {},
+      );
+
+      const markReadData2 = (await markReadRes2.json()) as ReadStateResponse;
+      const secondReadTime = new Date(markReadData2.value!.lastReadAt);
+
+      // Second read time should be after first
+      expect(secondReadTime.getTime()).toBeGreaterThan(firstReadTime.getTime());
+    });
+  });
+
+  describe("Multiple Channel Read States", () => {
+    it("should track read state independently per channel", async () => {
+      await client.login(testUser.user.email, testUser.password);
+
+      // Create a second channel
+      const createChannelRes = await client.post(
+        `/api/v1/servers/${testServer.server.id}/channels`,
+        { name: "second-channel", type: "text" },
+      );
+      const createChannelData = await createChannelRes.json();
+      const secondChannelId = (createChannelData as any).channel.id;
+
+      const firstChannelId = testServer.defaultChannel!.id;
+
+      // Create messages in both channels
+      await createTestMessages(3, {
+        channelId: firstChannelId,
+        authorId: testUser.user.id,
+      });
+
+      await createTestMessages(5, {
+        channelId: secondChannelId,
+        authorId: testUser.user.id,
+      });
+
+      // Mark only first channel as read
+      await client.put(`/api/v1/channels/${firstChannelId}/read-state`, {});
+
+      // Get unread counts
+      const unreadRes = await client.get(
+        `/api/v1/servers/${testServer.server.id}/unread-counts`,
+      );
+      const unreadData = (await unreadRes.json()) as UnreadCountsResponse;
+
+      const firstChannelCount = unreadData.value.find(
+        (c) => c.channelId === firstChannelId,
+      );
+      const secondChannelCount = unreadData.value.find(
+        (c) => c.channelId === secondChannelId,
+      );
+
+      // First channel should have 0 unread
+      expect(firstChannelCount!.unreadCount).toBe(0);
+      expect(firstChannelCount!.hasUnread).toBe(false);
+
+      // Second channel should still have 5 unread
+      expect(secondChannelCount!.unreadCount).toBe(5);
+      expect(secondChannelCount!.hasUnread).toBe(true);
+    });
+  });
+
+  describe("Read State with Multiple Users", () => {
+    it("should track read state independently per user", async () => {
+      const channelId = testServer.defaultChannel!.id;
+
+      // Create a second user who is a member
+      const secondUser = await createTestUser({
+        email: "second@test.commune.local",
+        username: "seconduser",
+        emailVerified: true,
+      });
+
+      // Add second user as member
+      await createTestMember({
+        userId: secondUser.user.id,
+        serverId: testServer.server.id,
+      });
+
+      // Create messages (from first user)
+      await createTestMessages(3, {
+        channelId,
+        authorId: testUser.user.id,
+      });
+
+      // First user marks channel as read
+      await client.login(testUser.user.email, testUser.password);
+      await client.put(`/api/v1/channels/${channelId}/read-state`, {});
+
+      // Second user checks unread counts - should still have unread
+      await client.login(secondUser.user.email, secondUser.password);
+      const unreadRes = await client.get(
+        `/api/v1/servers/${testServer.server.id}/unread-counts`,
+      );
+      const unreadData = (await unreadRes.json()) as UnreadCountsResponse;
+      const channelCount = unreadData.value.find(
+        (c) => c.channelId === channelId,
+      );
+
+      // Second user should have 3 unread (they didn't read yet)
+      expect(channelCount!.unreadCount).toBe(3);
+      expect(channelCount!.hasUnread).toBe(true);
+    });
+  });
+
+  describe("Empty Channel Handling", () => {
+    it("should handle marking empty channel as read", async () => {
+      await client.login(testUser.user.email, testUser.password);
+      const channelId = testServer.defaultChannel!.id;
+
+      // Mark empty channel as read (no messages)
+      const response = await client.put(
+        `/api/v1/channels/${channelId}/read-state`,
+        {},
+      );
+
+      expect(response.status).toBe(200);
+
+      const data = (await response.json()) as ReadStateResponse;
+      expect(data.ok).toBe(true);
+      // lastReadMessageId should be null when no messages
+      expect(data.value!.lastReadMessageId).toBeNull();
     });
   });
 });

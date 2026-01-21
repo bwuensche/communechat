@@ -126,6 +126,29 @@ export class TestAuthClient {
   }
 
   /**
+   * Make a PATCH request with cookies and CSRF token
+   */
+  async patch(endpoint: string, body: object): Promise<Response> {
+    const url = this.buildUrl(endpoint);
+    const headers = this.buildHeaders();
+    headers["Content-Type"] = "application/json";
+
+    const csrfToken = this.getCsrfToken();
+    if (csrfToken) {
+      headers[CSRF_HEADER] = csrfToken;
+    }
+
+    const response = await fetch(url, {
+      method: "PATCH",
+      headers,
+      body: JSON.stringify(body),
+    });
+
+    this.handleSetCookies(response);
+    return response;
+  }
+
+  /**
    * Make a DELETE request with cookies and CSRF token
    */
   async delete(endpoint: string): Promise<Response> {
@@ -192,6 +215,22 @@ export class TestAuthClient {
   }
 
   /**
+   * Get the Cookie header string for manual requests (e.g., fetch with FormData)
+   */
+  getCookieHeader(): string {
+    const cookieParts: string[] = [];
+    for (const [name, entry] of this.cookieJar) {
+      // Skip expired cookies
+      if (entry.expires && entry.expires < new Date()) {
+        this.cookieJar.delete(name);
+        continue;
+      }
+      cookieParts.push(`${name}=${encodeURIComponent(entry.value)}`);
+    }
+    return cookieParts.join("; ");
+  }
+
+  /**
    * Build full URL from endpoint
    */
   private buildUrl(endpoint: string): string {
@@ -229,15 +268,22 @@ export class TestAuthClient {
    * Handle Set-Cookie headers from response
    */
   private handleSetCookies(response: Response): void {
-    // Get all Set-Cookie headers
-    const setCookieHeaders = response.headers.getSetCookie?.() ?? [];
+    // Get all Set-Cookie headers - make a mutable copy
+    let setCookieHeaders: string[] = [];
 
-    // Fallback for environments without getSetCookie
+    // Try getSetCookie() first (Node.js 20+)
+    const getSetCookieResult = response.headers.getSetCookie?.();
+    if (getSetCookieResult && getSetCookieResult.length > 0) {
+      setCookieHeaders = [...getSetCookieResult];
+    }
+
+    // Fallback for environments without getSetCookie or if it returned empty
     if (setCookieHeaders.length === 0) {
       const setCookie = response.headers.get("set-cookie");
       if (setCookie) {
-        // Simple split - may not handle all edge cases
-        setCookieHeaders.push(...setCookie.split(/,(?=[^;]*=)/));
+        // Split by comma+space followed by word char (handles multiple cookies)
+        // This regex looks for ", " followed by a cookie name pattern
+        setCookieHeaders = setCookie.split(/,\s*(?=[a-zA-Z_][a-zA-Z0-9_]*=)/);
       }
     }
 

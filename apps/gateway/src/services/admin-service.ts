@@ -11,9 +11,19 @@ import {
   servers,
   channels,
   messages,
-} from '@commune/db';
-import { eq, and, isNull, isNotNull, desc, gt, lt, count, sql } from 'drizzle-orm';
-import { nanoid } from 'nanoid';
+} from "@commune/db";
+import {
+  eq,
+  and,
+  isNull,
+  isNotNull,
+  desc,
+  gt,
+  lt,
+  count,
+  sql,
+} from "drizzle-orm";
+import { nanoid } from "nanoid";
 import type {
   AdminResult,
   AdminError,
@@ -23,9 +33,9 @@ import type {
   UserSuspension,
   GlobalActivityLog,
   UserLoginHistory as UserLoginHistoryType,
-} from '@commune/types/admin';
-import { hashPassword } from '../lib/password';
-import { redis } from '../lib/redis';
+} from "@commune/types/admin";
+import { hashPassword } from "../lib/password";
+import { redis } from "../lib/redis";
 
 // ============================================================================
 // Helper Functions
@@ -34,7 +44,11 @@ import { redis } from '../lib/redis';
 /**
  * Create an admin error
  */
-function adminError(code: AdminErrorCode, message: string, details?: Record<string, unknown>): AdminError {
+function adminError(
+  code: AdminErrorCode,
+  message: string,
+  details?: Record<string, unknown>,
+): AdminError {
   return { code, message, details };
 }
 
@@ -50,7 +64,7 @@ async function invalidateUserSessions(userId: string): Promise<void> {
   }
 
   // Add to revocation list (token cache invalidation)
-  await redis.set(`revoked:${userId}`, Date.now(), 'EX', 900); // 15 min (max access token lifetime)
+  await redis.set(`revoked:${userId}`, Date.now(), "EX", 900); // 15 min (max access token lifetime)
 }
 
 /**
@@ -64,7 +78,7 @@ async function logActivity(
   metadata: Record<string, unknown> = {},
   changes: Record<string, unknown> = {},
   ipAddress: string | null = null,
-  userAgent: string | null = null
+  userAgent: string | null = null,
 ): Promise<void> {
   await db.insert(globalActivityLogs).values({
     actorId,
@@ -92,7 +106,7 @@ export async function createUserWithVerification(
   username: string,
   password: string,
   grantGlobalAdmin: boolean = false,
-  ipAddress: string | null = null
+  ipAddress: string | null = null,
 ): Promise<AdminResult<{ userId: string; email: string; username: string }>> {
   const normalizedEmail = email.toLowerCase();
   const normalizedUsername = username.toLowerCase();
@@ -102,7 +116,10 @@ export async function createUserWithVerification(
     where: eq(users.email, normalizedEmail),
   });
   if (existingEmail) {
-    return { ok: false, error: adminError('EMAIL_EXISTS', 'Email already registered') };
+    return {
+      ok: false,
+      error: adminError("EMAIL_EXISTS", "Email already registered"),
+    };
   }
 
   // Check username uniqueness
@@ -110,7 +127,10 @@ export async function createUserWithVerification(
     where: eq(users.username, normalizedUsername),
   });
   if (existingUsername) {
-    return { ok: false, error: adminError('USERNAME_EXISTS', 'Username already taken') };
+    return {
+      ok: false,
+      error: adminError("USERNAME_EXISTS", "Username already taken"),
+    };
   }
 
   try {
@@ -131,7 +151,11 @@ export async function createUserWithVerification(
         createdAt: new Date(),
         updatedAt: new Date(),
       })
-      .returning({ id: users.id, email: users.email, username: users.username });
+      .returning({
+        id: users.id,
+        email: users.email,
+        username: users.username,
+      });
 
     const userId = newUser[0]!.id;
 
@@ -141,7 +165,7 @@ export async function createUserWithVerification(
         userId,
         grantedBy: adminId,
         grantedAt: new Date(),
-        reason: 'Created with admin privileges',
+        reason: "Created with admin privileges",
         createdAt: new Date(),
       });
     }
@@ -149,12 +173,12 @@ export async function createUserWithVerification(
     // Log activity
     await logActivity(
       adminId,
-      'USER_CREATED' as AdminActionType,
-      'user',
+      "USER_CREATED" as AdminActionType,
+      "user",
       userId,
       { email, username, grantedAdmin: grantGlobalAdmin },
       {},
-      ipAddress
+      ipAddress,
     );
 
     return {
@@ -162,7 +186,12 @@ export async function createUserWithVerification(
       value: { userId, email: normalizedEmail, username: normalizedUsername },
     };
   } catch (error) {
-    return { ok: false, error: adminError('INVALID_REQUEST', 'Failed to create user', { error: String(error) }) };
+    return {
+      ok: false,
+      error: adminError("INVALID_REQUEST", "Failed to create user", {
+        error: String(error),
+      }),
+    };
   }
 }
 
@@ -174,22 +203,39 @@ export async function suspendUser(
   targetUserId: string,
   reason: string,
   expiresAt: Date | null = null,
-  ipAddress: string | null = null
+  ipAddress: string | null = null,
 ): Promise<AdminResult<UserSuspension>> {
+  // Cannot suspend self
+  if (adminId === targetUserId) {
+    return {
+      ok: false,
+      error: adminError("INVALID_REQUEST", "Cannot suspend yourself"),
+    };
+  }
+
   // Verify user exists
   const user = await db.query.users.findFirst({
     where: eq(users.id, targetUserId),
   });
   if (!user) {
-    return { ok: false, error: adminError('USER_NOT_FOUND', `User ${targetUserId} not found`) };
+    return {
+      ok: false,
+      error: adminError("USER_NOT_FOUND", `User ${targetUserId} not found`),
+    };
   }
 
   // Check if already suspended
   const existing = await db.query.userSuspensions.findFirst({
-    where: and(eq(userSuspensions.userId, targetUserId), isNull(userSuspensions.liftedAt)),
+    where: and(
+      eq(userSuspensions.userId, targetUserId),
+      isNull(userSuspensions.liftedAt),
+    ),
   });
   if (existing) {
-    return { ok: false, error: adminError('USER_ALREADY_SUSPENDED', 'User is already suspended') };
+    return {
+      ok: false,
+      error: adminError("USER_ALREADY_SUSPENDED", "User is already suspended"),
+    };
   }
 
   try {
@@ -220,17 +266,22 @@ export async function suspendUser(
     // Log activity
     await logActivity(
       adminId,
-      'USER_SUSPENDED' as AdminActionType,
-      'user',
+      "USER_SUSPENDED" as AdminActionType,
+      "user",
       targetUserId,
       { reason, expiresAt: expiresAt?.toISOString() },
       {},
-      ipAddress
+      ipAddress,
     );
 
     return { ok: true, value: suspension[0]! };
   } catch (error) {
-    return { ok: false, error: adminError('INVALID_REQUEST', 'Failed to suspend user', { error: String(error) }) };
+    return {
+      ok: false,
+      error: adminError("INVALID_REQUEST", "Failed to suspend user", {
+        error: String(error),
+      }),
+    };
   }
 }
 
@@ -240,15 +291,24 @@ export async function suspendUser(
 export async function unsuspendUser(
   adminId: string,
   targetUserId: string,
-  reason: string = 'Lifted by admin',
-  ipAddress: string | null = null
+  reason: string = "Lifted by admin",
+  ipAddress: string | null = null,
 ): Promise<AdminResult<true>> {
   // Check if user is suspended
   const suspension = await db.query.userSuspensions.findFirst({
-    where: and(eq(userSuspensions.userId, targetUserId), isNull(userSuspensions.liftedAt)),
+    where: and(
+      eq(userSuspensions.userId, targetUserId),
+      isNull(userSuspensions.liftedAt),
+    ),
   });
   if (!suspension) {
-    return { ok: false, error: adminError('USER_NOT_SUSPENDED', 'User is not currently suspended') };
+    return {
+      ok: false,
+      error: adminError(
+        "USER_NOT_SUSPENDED",
+        "User is not currently suspended",
+      ),
+    };
   }
 
   try {
@@ -273,17 +333,22 @@ export async function unsuspendUser(
     // Log activity
     await logActivity(
       adminId,
-      'USER_UNSUSPENDED' as AdminActionType,
-      'user',
+      "USER_UNSUSPENDED" as AdminActionType,
+      "user",
       targetUserId,
       { reason },
       {},
-      ipAddress
+      ipAddress,
     );
 
     return { ok: true, value: true };
   } catch (error) {
-    return { ok: false, error: adminError('INVALID_REQUEST', 'Failed to unsuspend user', { error: String(error) }) };
+    return {
+      ok: false,
+      error: adminError("INVALID_REQUEST", "Failed to unsuspend user", {
+        error: String(error),
+      }),
+    };
   }
 }
 
@@ -293,20 +358,26 @@ export async function unsuspendUser(
 export async function forcePasswordReset(
   adminId: string,
   targetUserId: string,
-  reason: string = 'Forced by admin',
-  ipAddress: string | null = null
+  reason: string = "Forced by admin",
+  ipAddress: string | null = null,
 ): Promise<AdminResult<true>> {
   // Verify user exists
   const user = await db.query.users.findFirst({
     where: eq(users.id, targetUserId),
   });
   if (!user) {
-    return { ok: false, error: adminError('USER_NOT_FOUND', `User ${targetUserId} not found`) };
+    return {
+      ok: false,
+      error: adminError("USER_NOT_FOUND", `User ${targetUserId} not found`),
+    };
   }
 
   try {
     // Set password_reset_required flag
-    await db.update(users).set({ passwordResetRequired: true }).where(eq(users.id, targetUserId));
+    await db
+      .update(users)
+      .set({ passwordResetRequired: true })
+      .where(eq(users.id, targetUserId));
 
     // Invalidate all sessions so user must login again and then reset
     await invalidateUserSessions(targetUserId);
@@ -314,17 +385,22 @@ export async function forcePasswordReset(
     // Log activity
     await logActivity(
       adminId,
-      'USER_PASSWORD_RESET_FORCED' as AdminActionType,
-      'user',
+      "USER_PASSWORD_RESET_FORCED" as AdminActionType,
+      "user",
       targetUserId,
       { reason },
       {},
-      ipAddress
+      ipAddress,
     );
 
     return { ok: true, value: true };
   } catch (error) {
-    return { ok: false, error: adminError('INVALID_REQUEST', 'Failed to force password reset', { error: String(error) }) };
+    return {
+      ok: false,
+      error: adminError("INVALID_REQUEST", "Failed to force password reset", {
+        error: String(error),
+      }),
+    };
   }
 }
 
@@ -338,12 +414,18 @@ export async function forcePasswordReset(
 export async function grantGlobalAdmin(
   adminId: string,
   targetUserId: string,
-  reason: string = 'Granted by admin',
-  ipAddress: string | null = null
+  reason: string = "Granted by admin",
+  ipAddress: string | null = null,
 ): Promise<AdminResult<GlobalAdmin>> {
   // Prevent self-promotion
   if (adminId === targetUserId) {
-    return { ok: false, error: adminError('PERMISSION_DENIED', 'Cannot grant admin privileges to yourself') };
+    return {
+      ok: false,
+      error: adminError(
+        "PERMISSION_DENIED",
+        "Cannot grant admin privileges to yourself",
+      ),
+    };
   }
 
   // Verify user exists
@@ -351,15 +433,24 @@ export async function grantGlobalAdmin(
     where: eq(users.id, targetUserId),
   });
   if (!user) {
-    return { ok: false, error: adminError('USER_NOT_FOUND', `User ${targetUserId} not found`) };
+    return {
+      ok: false,
+      error: adminError("USER_NOT_FOUND", `User ${targetUserId} not found`),
+    };
   }
 
   // Check if already admin
   const existing = await db.query.globalAdmins.findFirst({
-    where: and(eq(globalAdmins.userId, targetUserId), isNull(globalAdmins.revokedAt)),
+    where: and(
+      eq(globalAdmins.userId, targetUserId),
+      isNull(globalAdmins.revokedAt),
+    ),
   });
   if (existing) {
-    return { ok: false, error: adminError('USER_ALREADY_ADMIN', 'User is already a global admin') };
+    return {
+      ok: false,
+      error: adminError("USER_ALREADY_ADMIN", "User is already a global admin"),
+    };
   }
 
   try {
@@ -378,17 +469,22 @@ export async function grantGlobalAdmin(
     // Log activity
     await logActivity(
       adminId,
-      'ADMIN_GRANTED' as AdminActionType,
-      'user',
+      "ADMIN_GRANTED" as AdminActionType,
+      "user",
       targetUserId,
       { reason },
       {},
-      ipAddress
+      ipAddress,
     );
 
     return { ok: true, value: admin[0]! };
   } catch (error) {
-    return { ok: false, error: adminError('INVALID_REQUEST', 'Failed to grant admin', { error: String(error) }) };
+    return {
+      ok: false,
+      error: adminError("INVALID_REQUEST", "Failed to grant admin", {
+        error: String(error),
+      }),
+    };
   }
 }
 
@@ -398,15 +494,21 @@ export async function grantGlobalAdmin(
 export async function revokeGlobalAdmin(
   adminId: string,
   targetUserId: string,
-  reason: string = 'Revoked by admin',
-  ipAddress: string | null = null
+  reason: string = "Revoked by admin",
+  ipAddress: string | null = null,
 ): Promise<AdminResult<true>> {
   // Check if user is admin
   const admin = await db.query.globalAdmins.findFirst({
-    where: and(eq(globalAdmins.userId, targetUserId), isNull(globalAdmins.revokedAt)),
+    where: and(
+      eq(globalAdmins.userId, targetUserId),
+      isNull(globalAdmins.revokedAt),
+    ),
   });
   if (!admin) {
-    return { ok: false, error: adminError('USER_NOT_FOUND', 'User is not a global admin') };
+    return {
+      ok: false,
+      error: adminError("USER_NOT_FOUND", "User is not a global admin"),
+    };
   }
 
   // Last admin protection: prevent revoking if this is the only admin
@@ -418,13 +520,19 @@ export async function revokeGlobalAdmin(
   if (adminCount[0] && adminCount[0].count <= 1) {
     return {
       ok: false,
-      error: adminError('LAST_ADMIN_CANNOT_BE_REVOKED', 'Cannot revoke the last global admin'),
+      error: adminError(
+        "LAST_ADMIN_CANNOT_BE_REVOKED",
+        "Cannot revoke the last global admin",
+      ),
     };
   }
 
   try {
     // Soft-delete: set revokedAt timestamp
-    await db.update(globalAdmins).set({ revokedAt: new Date() }).where(eq(globalAdmins.userId, targetUserId));
+    await db
+      .update(globalAdmins)
+      .set({ revokedAt: new Date() })
+      .where(eq(globalAdmins.userId, targetUserId));
 
     // Invalidate all sessions
     await invalidateUserSessions(targetUserId);
@@ -432,17 +540,22 @@ export async function revokeGlobalAdmin(
     // Log activity
     await logActivity(
       adminId,
-      'ADMIN_REVOKED' as AdminActionType,
-      'user',
+      "ADMIN_REVOKED" as AdminActionType,
+      "user",
       targetUserId,
       { reason },
       {},
-      ipAddress
+      ipAddress,
     );
 
     return { ok: true, value: true };
   } catch (error) {
-    return { ok: false, error: adminError('INVALID_REQUEST', 'Failed to revoke admin', { error: String(error) }) };
+    return {
+      ok: false,
+      error: adminError("INVALID_REQUEST", "Failed to revoke admin", {
+        error: String(error),
+      }),
+    };
   }
 }
 
@@ -456,7 +569,7 @@ export async function revokeGlobalAdmin(
 export async function getUserActivity(
   userId: string,
   limit: number = 50,
-  offset: number = 0
+  offset: number = 0,
 ): Promise<{
   loginHistory: UserLoginHistoryType[];
   suspensionHistory: UserSuspension[];
@@ -527,25 +640,58 @@ export async function getPlatformStats(): Promise<{
   ] = await Promise.all([
     db.select({ count: count() }).from(users),
     db
-      .select({ count: sql<number>`COUNT(DISTINCT ${userLoginHistory.userId})` })
+      .select({
+        count: sql<number>`COUNT(DISTINCT ${userLoginHistory.userId})`,
+      })
       .from(userLoginHistory)
-      .where(and(gt(userLoginHistory.createdAt, today), eq(userLoginHistory.success, true))),
+      .where(
+        and(
+          gt(userLoginHistory.createdAt, today),
+          eq(userLoginHistory.success, true),
+        ),
+      ),
     db
-      .select({ count: sql<number>`COUNT(DISTINCT ${userLoginHistory.userId})` })
+      .select({
+        count: sql<number>`COUNT(DISTINCT ${userLoginHistory.userId})`,
+      })
       .from(userLoginHistory)
-      .where(and(gt(userLoginHistory.createdAt, week), eq(userLoginHistory.success, true))),
+      .where(
+        and(
+          gt(userLoginHistory.createdAt, week),
+          eq(userLoginHistory.success, true),
+        ),
+      ),
     db
-      .select({ count: sql<number>`COUNT(DISTINCT ${userLoginHistory.userId})` })
+      .select({
+        count: sql<number>`COUNT(DISTINCT ${userLoginHistory.userId})`,
+      })
       .from(userLoginHistory)
-      .where(and(gt(userLoginHistory.createdAt, month), eq(userLoginHistory.success, true))),
+      .where(
+        and(
+          gt(userLoginHistory.createdAt, month),
+          eq(userLoginHistory.success, true),
+        ),
+      ),
     db.select({ count: count() }).from(servers),
     db.select({ count: count() }).from(channels),
     db.select({ count: count() }).from(messages),
-    db.select({ count: count() }).from(globalAdmins).where(isNull(globalAdmins.revokedAt)),
-    db.select({ count: count() }).from(users).where(isNotNull(users.suspendedAt)),
-    db.select({ count: count() }).from(users).where(eq(users.emailVerified, true)),
+    db
+      .select({ count: count() })
+      .from(globalAdmins)
+      .where(isNull(globalAdmins.revokedAt)),
+    db
+      .select({ count: count() })
+      .from(users)
+      .where(isNotNull(users.suspendedAt)),
+    db
+      .select({ count: count() })
+      .from(users)
+      .where(eq(users.emailVerified, true)),
     db.select({ count: count() }).from(users).where(gt(users.createdAt, today)),
-    db.select({ count: count() }).from(servers).where(gt(servers.createdAt, today)),
+    db
+      .select({ count: count() })
+      .from(servers)
+      .where(gt(servers.createdAt, today)),
   ]);
 
   return {
@@ -572,12 +718,14 @@ export async function getPlatformStats(): Promise<{
 export async function getGlobalActivityLogs(
   limit: number = 50,
   offset: number = 0,
-  actionType?: string
+  actionType?: string,
 ): Promise<{
   logs: GlobalActivityLog[];
   total: number;
 }> {
-  const whereCondition = actionType ? eq(globalActivityLogs.actionType, actionType) : undefined;
+  const whereCondition = actionType
+    ? eq(globalActivityLogs.actionType, actionType)
+    : undefined;
 
   const [logs, countResult] = await Promise.all([
     db.query.globalActivityLogs.findMany({

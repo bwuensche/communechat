@@ -3,6 +3,9 @@
 // Database client
 export * from "./db";
 
+// Redis utilities for rate limit management
+export * from "./redis";
+
 // Setup utilities
 export * from "./setup";
 

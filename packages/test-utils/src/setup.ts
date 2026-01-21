@@ -3,6 +3,7 @@
 
 import postgres from "postgres";
 import { testDb, closeTestDatabase } from "./db";
+import { clearRateLimits } from "./redis";
 import { sql } from "drizzle-orm";
 
 // Connection string for admin operations (connects to postgres db, not commune_test)
@@ -104,8 +105,16 @@ export async function runMigrations(): Promise<void> {
 /**
  * Truncate all tables (fast cleanup between tests)
  * Preserves schema, just removes all data
+ * Also clears Redis rate limits to ensure clean test state
  */
 export async function truncateAllTables(): Promise<void> {
+  // Clear rate limits from Redis first
+  try {
+    await clearRateLimits();
+  } catch {
+    // Redis might not be available, continue with database truncation
+  }
+
   // Disable foreign key checks, truncate all tables, re-enable
   await testDb.execute(sql`SET session_replication_role = 'replica'`);
 
