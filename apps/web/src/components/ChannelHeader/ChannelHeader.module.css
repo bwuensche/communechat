@@ -90,6 +90,8 @@
 }
 
 .pinButton svg {
+  width: 20px;
+  height: 20px;
   position: relative;
   z-index: 1;
   transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -155,6 +157,8 @@
 }
 
 .soundboardButton svg {
+  width: 20px;
+  height: 20px;
   position: relative;
   z-index: 1;
   transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -249,6 +253,8 @@
 }
 
 .effectsButton svg {
+  width: 20px;
+  height: 20px;
   position: relative;
   z-index: 1;
   transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);

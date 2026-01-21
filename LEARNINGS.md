@@ -34,10 +34,54 @@ Solutions to problems encountered during development. **Read this before debuggi
 | POST request returns 403 `CSRF_HEADER_MISSING`            | Add CSRF token to fetch headers (see L018)                    | L018 |
 | API fails with nonce ID (e.g., `1768854-abc123`)          | Filter out `pending` messages before using IDs in API calls   | L019 |
 | Voice chat users can't hear each other                    | Use `pauseUpstream()`/`resumeUpstream()` not `mute()`         | L020 |
+| SVG icons render at 2px or collapse                       | Add explicit CSS `width` and `height` to SVG elements         | L021 |
 
 ---
 
 ## Active Learnings
+
+### L021: SVG icons collapse to 2px when relying only on HTML attributes
+
+**Date**: 2026-01-21
+**Category**: CSS/Frontend
+**Severity**: Medium (visual bug)
+**Symptoms**: Icons in buttons render extremely small (2px) or collapse completely, despite having `width="20"` and `height="20"` attributes on the SVG elements.
+**Root Cause**: CSS resets, browser defaults, or inheritance can override HTML attributes on SVG elements. Relying solely on inline HTML attributes (`width="20" height="20"`) is unreliable.
+
+**How it happens**:
+
+1. SVG element has inline attributes: `<svg width="20" height="20">`
+2. CSS reset or browser default applies: `svg { width: auto; height: auto; }`
+3. Without explicit CSS sizing, SVG collapses to minimal size
+4. Result: icon renders at 2px or disappears
+
+**Solution**: Always add explicit CSS sizing to SVG elements:
+
+```css
+/* WRONG - relying only on HTML attributes */
+<svg width="20" height="20" viewBox="0 0 24 24" > .button svg {
+  /* No width/height specified */
+  position: relative;
+}
+
+/* CORRECT - explicit CSS sizing */
+.button svg {
+  width: 20px;
+  height: 20px;
+  position: relative;
+}
+```
+
+**Prevention**:
+
+- ALWAYS add explicit `width` and `height` in CSS for SVG icons
+- Don't rely on HTML attributes alone - they can be overridden
+- Use consistent sizing pattern across all icon buttons
+- Check icon rendering in different browsers
+
+**Files**: [apps/web/src/components/ChannelHeader/ChannelHeader.module.css](apps/web/src/components/ChannelHeader/ChannelHeader.module.css)
+
+---
 
 ### L020: LiveKit track.mute() silences audio to ALL participants, not just locally
 
