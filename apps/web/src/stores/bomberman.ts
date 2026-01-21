@@ -363,6 +363,11 @@ export const useBombermanStore = create<BombermanState>()(
         set((state) => {
           if (!state.lobby || state.lobby.id !== gameId) return state;
 
+          // De-duplicate: check if player already exists
+          if (state.lobby.players.some((p) => p.id === player.id)) {
+            return state; // Already in lobby, ignore duplicate event
+          }
+
           const updates: Partial<BombermanState> = {
             lobby: {
               ...state.lobby,
