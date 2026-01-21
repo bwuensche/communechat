@@ -30,7 +30,7 @@ import { setupMessageHandlers, useMessagesStore } from "./stores/messages";
 import { setupVoiceHandlers, useVoiceStore } from "./stores/voice";
 import { setupThreadHandlers, useThreadsStore } from "./stores/threads";
 import { setupDMHandlers, useDMStore } from "./stores/dms";
-import { setupStreamHandlers } from "./stores/stream";
+import { setupStreamHandlers, useStreamStore } from "./stores/stream";
 import { useAudioStore } from "./stores/audio";
 import {
   setupAudioNotifications,
@@ -39,6 +39,7 @@ import {
 import { useUnreadStore, setupUnreadHandlers } from "./stores/unread";
 import { VoiceStatusBar } from "./components/VoiceStatusBar";
 import { ScreenShareViewer } from "./components/ScreenShareViewer";
+import { StreamViewer } from "./components/StreamViewer";
 import { ThreadPanel } from "./components/ThreadPanel";
 import { ChannelHeader } from "./components/ChannelHeader/ChannelHeader";
 import { PinnedMessagesPanel } from "./components/PinnedMessagesPanel/PinnedMessagesPanel";
@@ -95,6 +96,7 @@ function ServerView() {
     isPanelOpen: isEffectsPanelOpen,
     closePanel: closeEffectsPanel,
   } = useVisualEffectsStore();
+  const { isStreaming, isViewing } = useStreamStore();
   const [screenShareDismissed, setScreenShareDismissed] = useState(false);
 
   // Cmd+K to open search
@@ -334,6 +336,11 @@ function ServerView() {
               <ScreenShareViewer
                 onClose={() => setScreenShareDismissed(true)}
               />
+            </div>
+          )}
+          {(isStreaming || isViewing) && (
+            <div className={styles.screenShareOverlay}>
+              <StreamViewer />
             </div>
           )}
           {currentChannel && user ? (

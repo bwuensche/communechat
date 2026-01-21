@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import { useWebSocketStore } from "./websocket";
 import { useAuthStore } from "./auth";
+import { livekitService } from "../services/livekit";
 import type {
   LiveStream,
   StreamViewer,
@@ -149,6 +150,9 @@ export const useStreamStore = create<StreamState>((set, get) => ({
         chatMessages: [],
         loading: false,
       });
+
+      // Enable LiveKit screen capture
+      await livekitService.setScreenShareEnabled(true, { quality });
     } catch (error) {
       set({
         loading: false,
@@ -174,6 +178,9 @@ export const useStreamStore = create<StreamState>((set, get) => ({
         credentials: "include",
         headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
       });
+
+      // Disable LiveKit screen capture
+      await livekitService.setScreenShareEnabled(false);
     } catch (error) {
       console.error("Error ending stream:", error);
     }
