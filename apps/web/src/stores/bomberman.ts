@@ -141,7 +141,7 @@ interface BombermanState extends BombermanSettings {
 const DEFAULT_SETTINGS: BombermanSettings = {
   soundEnabled: true,
   soundVolume: 70,
-  showMinimap: true,
+  showMinimap: false,
 };
 
 // =============================================================================

@@ -79,71 +79,84 @@ export function processMovement(state: GameState, deltaTime: number): void {
  */
 function checkWallCollision(
   state: GameState,
-  player: PlayerState,
+  _player: PlayerState,
   newX: number,
   newY: number,
 ): { x: number; y: number } {
   const { map } = state;
   const playerRadius = 0.4; // Player collision radius (slightly smaller than tile)
 
-  // Check corners of player hitbox
-  const corners = [
-    { x: newX - playerRadius, y: newY - playerRadius }, // Top-left
-    { x: newX + playerRadius, y: newY - playerRadius }, // Top-right
-    { x: newX - playerRadius, y: newY + playerRadius }, // Bottom-left
-    { x: newX + playerRadius, y: newY + playerRadius }, // Bottom-right
-  ];
-
   let adjustedX = newX;
   let adjustedY = newY;
 
-  for (const corner of corners) {
-    const gridX = Math.floor(corner.x);
-    const gridY = Math.floor(corner.y);
+  // Iterate until no more collisions (max iterations to prevent infinite loop)
+  for (let iteration = 0; iteration < 4; iteration++) {
+    let hadCollision = false;
 
-    // Bounds check
-    if (gridX < 0 || gridX >= map.width || gridY < 0 || gridY >= map.height) {
-      // Out of bounds - clamp to map edges
-      adjustedX = Math.max(
-        playerRadius,
-        Math.min(map.width - 1 - playerRadius, adjustedX),
-      );
-      adjustedY = Math.max(
-        playerRadius,
-        Math.min(map.height - 1 - playerRadius, adjustedY),
-      );
-      continue;
+    // Calculate corners based on CURRENT adjusted position
+    const corners = [
+      { x: adjustedX - playerRadius, y: adjustedY - playerRadius }, // Top-left
+      { x: adjustedX + playerRadius, y: adjustedY - playerRadius }, // Top-right
+      { x: adjustedX - playerRadius, y: adjustedY + playerRadius }, // Bottom-left
+      { x: adjustedX + playerRadius, y: adjustedY + playerRadius }, // Bottom-right
+    ];
+
+    for (const corner of corners) {
+      const gridX = Math.floor(corner.x);
+      const gridY = Math.floor(corner.y);
+
+      // Bounds check
+      if (gridX < 0 || gridX >= map.width || gridY < 0 || gridY >= map.height) {
+        // Out of bounds - clamp to map edges
+        adjustedX = Math.max(
+          playerRadius,
+          Math.min(map.width - playerRadius, adjustedX),
+        );
+        adjustedY = Math.max(
+          playerRadius,
+          Math.min(map.height - playerRadius, adjustedY),
+        );
+        hadCollision = true;
+        break; // Recalculate corners with new position
+      }
+
+      const cell = map.cells[gridY]![gridX]!;
+      if (!isWalkable(cell)) {
+        // Hit a wall - resolve collision with map bounds awareness
+        const resolved = resolveCollision(
+          adjustedX,
+          adjustedY,
+          gridX,
+          gridY,
+          playerRadius,
+          map.width,
+          map.height,
+        );
+        adjustedX = resolved.x;
+        adjustedY = resolved.y;
+        hadCollision = true;
+        break; // Recalculate corners with new position
+      }
     }
 
-    const cell = map.cells[gridY]![gridX]!;
-    if (!isWalkable(cell)) {
-      // Hit a wall - resolve collision
-      const resolved = resolveCollision(
-        player,
-        adjustedX,
-        adjustedY,
-        gridX,
-        gridY,
-        playerRadius,
-      );
-      adjustedX = resolved.x;
-      adjustedY = resolved.y;
-    }
+    // If no collision this iteration, we're done
+    if (!hadCollision) break;
   }
 
   return { x: adjustedX, y: adjustedY };
 }
 
 /**
- * Resolve collision with a solid cell
+ * Resolve collision with a solid cell, respecting map boundaries
  */
 function resolveCollision(
-  player: PlayerState,
   newX: number,
   newY: number,
   cellX: number,
   cellY: number,
   radius: number,
+  mapWidth: number,
+  mapHeight: number,
 ): { x: number; y: number } {
   // Calculate overlap on each axis
   const cellCenterX = cellX + 0.5;
@@ -156,16 +169,44 @@ function resolveCollision(
   if (overlapX < overlapY) {
     // Push back on X axis
     if (newX < cellCenterX) {
-      newX = cellX - radius;
+      // Would normally push left
+      const pushedLeft = cellX - radius;
+      if (pushedLeft < radius) {
+        // Would go outside left boundary, push right instead
+        newX = cellX + 1 + radius;
+      } else {
+        newX = pushedLeft;
+      }
     } else {
-      newX = cellX + 1 + radius;
+      // Would normally push right
+      const pushedRight = cellX + 1 + radius;
+      if (pushedRight > mapWidth - radius) {
+        // Would go outside right boundary, push left instead
+        newX = cellX - radius;
+      } else {
+        newX = pushedRight;
+      }
     }
   } else {
     // Push back on Y axis
     if (newY < cellCenterY) {
-      newY = cellY - radius;
+      // Would normally push up
+      const pushedUp = cellY - radius;
+      if (pushedUp < radius) {
+        // Would go outside top boundary, push down instead
+        newY = cellY + 1 + radius;
+      } else {
+        newY = pushedUp;
+      }
     } else {
-      newY = cellY + 1 + radius;
+      // Would normally push down
+      const pushedDown = cellY + 1 + radius;
+      if (pushedDown > mapHeight - radius) {
+        // Would go outside bottom boundary, push up instead
+        newY = cellY - radius;
+      } else {
+        newY = pushedDown;
+      }
     }
   }
 
@@ -181,6 +222,7 @@ function checkBombCollision(
   newX: number,
   newY: number,
 ): { x: number; y: number } {
+  const { map } = state;
   const playerRadius = 0.4;
   const playerGridX = Math.round(player.x);
   const playerGridY = Math.round(player.y);
@@ -198,12 +240,13 @@ function checkBombCollision(
     if (distX < 0.5 + playerRadius && distY < 0.5 + playerRadius) {
       // Would collide - resolve
       const resolved = resolveCollision(
-        player,
         newX,
         newY,
         bomb.x,
         bomb.y,
         playerRadius,
+        map.width,
+        map.height,
       );
       newX = resolved.x;
       newY = resolved.y;
