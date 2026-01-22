@@ -36,10 +36,84 @@ Solutions to problems encountered during development. **Read this before debuggi
 | Voice chat users can't hear each other                    | Use `pauseUpstream()`/`resumeUpstream()` not `mute()`                          | L020 |
 | SVG icons render at 2px or collapse                       | Add explicit CSS `width` and `height` to SVG elements                          | L021 |
 | Teal hover background with gray text (poor contrast)      | Use `--color-bg-subtle` for hover backgrounds, not `--color-interactive-hover` | L022 |
+| Feature has backend but no UI to trigger it               | Always implement complete user flow, not just backend logic                    | L023 |
 
 ---
 
 ## Active Learnings
+
+### L023: Missing UI affordance makes feature unusable despite working backend
+
+**Date**: 2026-01-22
+**Category**: UX/Frontend
+**Severity**: High (feature appears broken)
+**Symptoms**: "Go Live" streaming works for streamer but viewers cannot join. Streaming icon appears next to participant names but is not clickable. Users report "I can see they're streaming but can't watch."
+
+**Root Cause**: Feature implementation focused on backend logic (API endpoints, WebSocket events, state management) and streamer UX, but missed the viewer's entry point. The `joinStream()` function existed and worked correctly, but no UI element called it. The streaming icon was rendered as a `<span>` (purely visual indicator) instead of a `<button>` with an onClick handler.
+
+**How it happens**:
+
+1. Backend API implemented: `POST /voice/:channelId/stream/join` ✓
+2. Frontend store function created: `useStreamStore().joinStream()` ✓
+3. StreamViewer component built for theater mode ✓
+4. Streaming icon displayed next to participant ✓
+5. **Missing**: No clickable UI element to call `joinStream()` ✗
+6. Result: Complete backend + partial frontend = unusable feature
+
+**Solution**: Convert visual indicator to interactive button:
+
+```tsx
+// WRONG - visual indicator only
+{
+  streaming && (
+    <span className={styles.streamingIcon} title="Sharing screen">
+      <svg>...</svg>
+    </span>
+  );
+}
+
+// CORRECT - clickable button with handler
+{
+  streaming && (
+    <button
+      className={`${styles.streamingIcon} ${!isCurrentUser ? styles.clickable : ""}`}
+      onClick={!isCurrentUser ? handleWatchStream : undefined}
+      disabled={isCurrentUser}
+      title={isCurrentUser ? "You are streaming" : "Click to watch stream"}
+      type="button"
+    >
+      <svg>...</svg>
+    </button>
+  );
+}
+```
+
+**Complete user flow checklist**:
+
+- [ ] Backend API endpoint works
+- [ ] Frontend store function exists
+- [ ] UI displays relevant information (indicator, badge, etc.)
+- [ ] **UI provides interaction point (button, link, click handler)**
+- [ ] Hover states communicate interactivity (cursor, scale, color)
+- [ ] Tooltips explain what will happen on click
+- [ ] Accessibility attributes present (ARIA labels, roles)
+- [ ] Current user can't trigger invalid actions (disable for self)
+
+**Prevention**:
+
+- When implementing features, trace the complete user flow from both perspectives
+- Don't assume "if the API works, users will figure it out"
+- Visual indicators without interaction are only useful for awareness, not action
+- Test as a different user than the one who triggered the action
+- Ask: "How would User B respond to what User A just did?"
+
+**Files**:
+
+- `apps/web/src/components/VoiceParticipant/VoiceParticipant.tsx` - Button implementation
+- `apps/web/src/components/VoiceChannel/VoiceChannel.tsx` - Pass channelId prop
+- `docs/features/f014-live-streaming.md` - Added viewer UX documentation
+
+---
 
 ### L021: SVG icons collapse to 2px when relying only on HTML attributes
 

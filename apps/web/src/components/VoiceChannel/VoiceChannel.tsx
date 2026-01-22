@@ -1,10 +1,10 @@
 // Voice channel component with participant list (F006)
 
-import type { Channel } from '@commune/types';
-import { useVoiceStore } from '../../stores/voice';
-import { useAuthStore } from '../../stores/auth';
-import { VoiceParticipant } from '../VoiceParticipant';
-import styles from './VoiceChannel.module.css';
+import type { Channel } from "@commune/types";
+import { useVoiceStore } from "../../stores/voice";
+import { useAuthStore } from "../../stores/auth";
+import { VoiceParticipant } from "../VoiceParticipant";
+import styles from "./VoiceChannel.module.css";
 
 interface VoiceChannelProps {
   channel: Channel;
@@ -21,7 +21,8 @@ export function VoiceChannel({
   onEdit,
   canManage,
 }: VoiceChannelProps) {
-  const { currentChannelId, connecting, joinChannel, getChannelParticipants } = useVoiceStore();
+  const { currentChannelId, connecting, joinChannel, getChannelParticipants } =
+    useVoiceStore();
   const { user } = useAuthStore();
 
   const participants = getChannelParticipants(channel.id);
@@ -40,11 +41,11 @@ export function VoiceChannel({
       <div
         role="button"
         tabIndex={0}
-        className={`${styles.channel} ${isActive ? styles.active : ''} ${isConnected ? styles.connected : ''}`}
+        className={`${styles.channel} ${isActive ? styles.active : ""} ${isConnected ? styles.connected : ""}`}
         onClick={onSelect}
         onDoubleClick={handleJoin}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
+          if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
             onSelect();
           }
@@ -73,7 +74,12 @@ export function VoiceChannel({
             {isConnecting ? (
               <span className={styles.spinner} />
             ) : (
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+              >
                 <path d="M8 5v14l11-7z" />
               </svg>
             )}
@@ -88,7 +94,7 @@ export function VoiceChannel({
             }}
             title="Edit channel"
           >
-⚙
+            ⚙
           </button>
         )}
       </div>
@@ -101,6 +107,7 @@ export function VoiceChannel({
               key={participant.userId}
               participant={participant}
               isCurrentUser={participant.userId === user?.id}
+              channelId={channel.id}
             />
           ))}
         </div>

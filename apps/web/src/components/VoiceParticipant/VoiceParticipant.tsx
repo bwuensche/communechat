@@ -3,16 +3,19 @@
 import { useState, useCallback } from "react";
 import type { VoiceParticipant as VoiceParticipantType } from "../../stores/voice";
 import { useVoiceStore } from "../../stores/voice";
+import { useStreamStore } from "../../stores/stream";
 import styles from "./VoiceParticipant.module.css";
 
 interface VoiceParticipantProps {
   participant: VoiceParticipantType;
   isCurrentUser?: boolean;
+  channelId?: string;
 }
 
 export function VoiceParticipant({
   participant,
   isCurrentUser,
+  channelId,
 }: VoiceParticipantProps) {
   const { username, userId, muted, deafened, speaking, streaming } =
     participant;
@@ -20,6 +23,8 @@ export function VoiceParticipant({
 
   const { getMemberVolume, setMemberVolume, isLocallyMuted, toggleLocalMute } =
     useVoiceStore();
+
+  const { joinStream } = useStreamStore();
 
   const volume = getMemberVolume(userId);
   const locallyMuted = isLocallyMuted(userId);
@@ -34,6 +39,12 @@ export function VoiceParticipant({
   const handleLocalMuteToggle = useCallback(() => {
     toggleLocalMute(userId);
   }, [userId, toggleLocalMute]);
+
+  const handleWatchStream = useCallback(() => {
+    if (channelId && streaming && !isCurrentUser) {
+      joinStream(channelId);
+    }
+  }, [channelId, streaming, isCurrentUser, joinStream]);
 
   return (
     <div
@@ -54,11 +65,19 @@ export function VoiceParticipant({
       <div className={styles.icons}>
         {/* Screen share indicator (F007) */}
         {streaming && (
-          <span className={styles.streamingIcon} title="Sharing screen">
+          <button
+            className={`${styles.streamingIcon} ${!isCurrentUser ? styles.clickable : ""}`}
+            onClick={!isCurrentUser ? handleWatchStream : undefined}
+            disabled={isCurrentUser}
+            title={
+              isCurrentUser ? "You are streaming" : "Click to watch stream"
+            }
+            type="button"
+          >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
               <path d="M20 18c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2H0v2h24v-2h-4zM4 6h16v10H4V6z" />
             </svg>
-          </span>
+          </button>
         )}
         {muted && (
           <span className={styles.icon} title="Muted">

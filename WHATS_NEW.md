@@ -12,6 +12,44 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-22: F014 Go Live Viewer UX Fix
+
+**What changed**: Fixed missing UI for viewers to join "Go Live" streams. Users could start streams but others had no way to watch them.
+
+**Problem**:
+
+- The streaming icon appeared next to participants who were broadcasting
+- But the icon was not clickable - just a visual indicator
+- The `joinStream()` function existed and worked correctly
+- Result: Only the streamer saw theater mode, viewers were stuck
+
+**Solution**:
+
+- Made streaming icon clickable for remote participants (button element with onClick handler)
+- Added hover effects (scale, pointer cursor) to indicate interactivity
+- Added proper accessibility attributes (title, disabled state for streamer)
+- Streamer's own icon remains disabled with "You are streaming" tooltip
+
+**User flow now**:
+
+1. User A starts "Go Live" in voice channel → sees theater mode
+2. User B sees streaming icon next to User A's name in participant list
+3. User B clicks icon → StreamViewer opens in theater mode for User B
+4. User B sees stream video, viewer list, and chat
+
+**Files modified**:
+
+- `apps/web/src/components/VoiceChannel/VoiceChannel.tsx` - Pass channelId to VoiceParticipant
+- `apps/web/src/components/VoiceParticipant/VoiceParticipant.tsx` - Clickable button with handler
+- `apps/web/src/components/VoiceParticipant/VoiceParticipant.module.css` - Hover/click styles
+
+**Documentation updated**:
+
+- `docs/features/f014-live-streaming.md` - Added "Viewer UX" section
+- `LEARNINGS.md` - Added L023 about missing UI affordances
+
+---
+
 ### 2026-01-22: F008 Members Panel & Voice Activity
 
 **What changed**: Two improvements to the F008 Presence & Status feature:
