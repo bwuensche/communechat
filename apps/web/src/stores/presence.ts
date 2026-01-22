@@ -242,6 +242,73 @@ export const usePresenceStore = create<PresenceState>((set, get) => ({
 }));
 
 /**
+ * Format a presence status for display
+ */
+export function formatPresenceStatus(status: PresenceStatus): string {
+  switch (status) {
+    case "online":
+      return "Online";
+    case "idle":
+      return "Idle";
+    case "dnd":
+      return "Do Not Disturb";
+    case "offline":
+    default:
+      return "Offline";
+  }
+}
+
+/**
+ * Format user presence with activity for tooltip display
+ * Example: "Online · In #general voice"
+ */
+export function formatPresenceTooltip(
+  status: PresenceStatus,
+  customStatus?: string | null,
+  activity?: PresenceActivity | null,
+): string {
+  const parts: string[] = [formatPresenceStatus(status)];
+
+  if (activity?.details) {
+    parts.push(activity.details);
+  }
+
+  if (customStatus) {
+    parts.push(customStatus);
+  }
+
+  return parts.join(" · ");
+}
+
+/**
+ * Format "last seen" timestamp
+ */
+export function formatLastSeen(timestamp: number): string {
+  const now = Date.now();
+  const diff = now - timestamp;
+
+  const seconds = Math.floor(diff / 1000);
+  const minutes = Math.floor(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  const days = Math.floor(hours / 24);
+
+  if (seconds < 60) {
+    return "Just now";
+  } else if (minutes < 60) {
+    return `${minutes}m ago`;
+  } else if (hours < 24) {
+    return `${hours}h ago`;
+  } else if (days === 1) {
+    return "Yesterday";
+  } else if (days < 7) {
+    return `${days}d ago`;
+  } else {
+    const date = new Date(timestamp);
+    return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  }
+}
+
+/**
  * Setup WebSocket event handlers for presence
  * Call this when WebSocket connects
  */

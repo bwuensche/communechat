@@ -12,6 +12,46 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-22: F008 Presence UX Polish (B+ → A Grade)
+
+**What changed**: Comprehensive UX improvements to the presence system to improve the feature grade from B+ to A.
+
+**StatusPicker improvements**:
+
+- Loading spinner in header during status updates
+- Error banner with dismiss button for failed updates
+- Success toast notification (auto-dismisses after 3s)
+- Character counter for custom status (45/128) with warning at 80%
+
+**Presence visibility**:
+
+- `showPresence` now defaults to `true` in UserAvatar - presence dots appear everywhere
+- Enhanced tooltips show activity: "Online · In #general voice" or "Online · 🏖️ On vacation"
+
+**Activity display**:
+
+- DMHeader shows activity text and "Last seen 5m ago" for offline users
+- UserHoverCard displays presence info, activity, and custom status
+
+**Animations**:
+
+- Coming online: scale-up animation
+- Going offline: fade animation
+- Status change: brief highlight
+- Improved idle visual distinction with gradient
+- Respects `prefers-reduced-motion`
+
+**Files modified**:
+
+- `apps/web/src/components/StatusPicker/` - Loading, errors, character counter
+- `apps/web/src/components/UserAvatar/` - showPresence default
+- `apps/web/src/components/PresenceIndicator/` - Enhanced tooltips, animations
+- `apps/web/src/components/DMHeader/` - Activity display
+- `apps/web/src/components/UserHoverCard/` - Presence info, custom status
+- `apps/web/src/stores/presence.ts` - Helper functions (formatPresenceTooltip, formatLastSeen)
+
+---
+
 ### 2026-01-22: F008 Presence System Fixes & Improvements
 
 **What changed**: Fixed critical issue where real-time presence updates weren't being received by the frontend, plus several improvements.

@@ -109,6 +109,10 @@
   color: var(--color-text-secondary);
 }
 
+.activityText {
+  color: var(--color-text-muted);
+}
+
 .actions {
   display: flex;
   align-items: center;

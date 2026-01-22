@@ -13,15 +13,15 @@
  * <UserAvatar name="John Doe" userId="user-123" interactive onClick={handleClick} />
  */
 
-import { useState, useMemo, forwardRef, memo } from 'react';
-import styles from './UserAvatar.module.css';
+import { useState, useMemo, forwardRef, memo } from "react";
+import styles from "./UserAvatar.module.css";
 
 // ============================================================================
 // Types
 // ============================================================================
 
-type AvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
-type PresenceStatus = 'online' | 'idle' | 'dnd' | 'offline';
+type AvatarSize = "xs" | "sm" | "md" | "lg" | "xl";
+type PresenceStatus = "online" | "idle" | "dnd" | "offline";
 
 interface UserAvatarProps {
   /** User's avatar URL (optional - falls back to initials) */
@@ -74,11 +74,11 @@ function generateAvatarColor(userId: string): string {
  */
 function getInitials(name: string): string {
   const trimmed = name.trim();
-  if (!trimmed) return '?';
+  if (!trimmed) return "?";
 
   const parts = trimmed.split(/\s+/);
-  const firstPart = parts[0] ?? '';
-  const lastPart = parts[parts.length - 1] ?? '';
+  const firstPart = parts[0] ?? "";
+  const lastPart = parts[parts.length - 1] ?? "";
   if (parts.length === 1) {
     return firstPart.charAt(0).toUpperCase();
   }
@@ -90,16 +90,16 @@ function getInitials(name: string): string {
  */
 function getPresenceDotSize(size: AvatarSize): string {
   switch (size) {
-    case 'xs':
-    case 'sm':
-      return styles.presenceDotSm ?? '';
-    case 'md':
-      return styles.presenceDotMd ?? '';
-    case 'lg':
-    case 'xl':
-      return styles.presenceDotLg ?? '';
+    case "xs":
+    case "sm":
+      return styles.presenceDotSm ?? "";
+    case "md":
+      return styles.presenceDotMd ?? "";
+    case "lg":
+    case "xl":
+      return styles.presenceDotLg ?? "";
     default:
-      return styles.presenceDotMd ?? '';
+      return styles.presenceDotMd ?? "";
   }
 }
 
@@ -114,33 +114,37 @@ export const UserAvatar = memo(
         src,
         name,
         userId,
-        size = 'md',
+        size = "md",
         status,
-        showPresence = false,
+        showPresence = true,
         pulseOnline = false,
         interactive = false,
         onClick,
-        className = '',
+        className = "",
         alt,
       },
-      ref
+      ref,
     ) => {
       const [imgError, setImgError] = useState(false);
 
       // Memoize computed values
-      const backgroundColor = useMemo(() => generateAvatarColor(userId), [userId]);
+      const backgroundColor = useMemo(
+        () => generateAvatarColor(userId),
+        [userId],
+      );
       const initials = useMemo(() => getInitials(name), [name]);
 
       // Build class names
       const sizeClass = styles[size];
-      const presencePositionClass = styles[`presence${size.charAt(0).toUpperCase()}${size.slice(1)}`];
+      const presencePositionClass =
+        styles[`presence${size.charAt(0).toUpperCase()}${size.slice(1)}`];
       const presenceDotSizeClass = getPresenceDotSize(size);
 
       const showImage = src && !imgError;
 
       // Handle keyboard activation
       const handleKeyDown = (e: React.KeyboardEvent) => {
-        if (interactive && (e.key === 'Enter' || e.key === ' ')) {
+        if (interactive && (e.key === "Enter" || e.key === " ")) {
           e.preventDefault();
           onClick?.();
         }
@@ -149,11 +153,11 @@ export const UserAvatar = memo(
       return (
         <div ref={ref} className={`${styles.wrapper} ${className}`}>
           <div
-            className={`${styles.avatar} ${sizeClass} ${interactive ? styles.interactive : ''}`}
+            className={`${styles.avatar} ${sizeClass} ${interactive ? styles.interactive : ""}`}
             style={!showImage ? { backgroundColor } : undefined}
             onClick={interactive ? onClick : undefined}
             onKeyDown={handleKeyDown}
-            role={interactive ? 'button' : 'img'}
+            role={interactive ? "button" : "img"}
             tabIndex={interactive ? 0 : undefined}
             aria-label={alt || name}
           >
@@ -171,13 +175,15 @@ export const UserAvatar = memo(
           </div>
 
           {showPresence && status && (
-            <div className={`${styles.presenceWrapper} ${presencePositionClass}`}>
+            <div
+              className={`${styles.presenceWrapper} ${presencePositionClass}`}
+            >
               <span
                 className={`
                   ${styles.presenceDot}
                   ${presenceDotSizeClass}
                   ${styles[status]}
-                  ${status === 'online' && pulseOnline ? styles.pulse : ''}
+                  ${status === "online" && pulseOnline ? styles.pulse : ""}
                 `}
                 role="status"
                 aria-label={`Status: ${status}`}
@@ -186,11 +192,11 @@ export const UserAvatar = memo(
           )}
         </div>
       );
-    }
-  )
+    },
+  ),
 );
 
-UserAvatar.displayName = 'UserAvatar';
+UserAvatar.displayName = "UserAvatar";
 
 // ============================================================================
 // Avatar Group Component
@@ -211,18 +217,26 @@ interface AvatarGroupProps {
   className?: string;
 }
 
-export function UserAvatarGroup({ users, max = 4, size = 'sm', className = '' }: AvatarGroupProps) {
+export function UserAvatarGroup({
+  users,
+  max = 4,
+  size = "sm",
+  className = "",
+}: AvatarGroupProps) {
   const visibleUsers = users.slice(0, max);
   const overflowCount = users.length - max;
 
   return (
-    <div className={`${styles.avatarGroup} ${className}`} role="group" aria-label={`${users.length} users`}>
+    <div
+      className={`${styles.avatarGroup} ${className}`}
+      role="group"
+      aria-label={`${users.length} users`}
+    >
       {overflowCount > 0 && (
-        <div
-          className={`${styles.wrapper}`}
-          title={`+${overflowCount} more`}
-        >
-          <div className={`${styles.avatar} ${styles[size]} ${styles.avatarGroupOverflow}`}>
+        <div className={`${styles.wrapper}`} title={`+${overflowCount} more`}>
+          <div
+            className={`${styles.avatar} ${styles[size]} ${styles.avatarGroupOverflow}`}
+          >
             +{overflowCount}
           </div>
         </div>
