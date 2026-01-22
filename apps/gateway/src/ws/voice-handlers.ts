@@ -8,9 +8,10 @@ import {
   startScreenShare,
   stopScreenShare,
   type ScreenShareQuality,
-} from '../services/voice-service';
-import { db, users } from '@commune/db';
-import { eq } from 'drizzle-orm';
+} from "../services/voice-service";
+import { updateActivity } from "../services/presence-service";
+import { db, users, channels } from "@commune/db";
+import { eq } from "drizzle-orm";
 
 // Payload types for voice events
 export interface VoiceJoinPayload {
@@ -57,7 +58,7 @@ export interface WSResponse {
  */
 export async function handleVoiceJoin(
   userId: string,
-  payload: VoiceJoinPayload
+  payload: VoiceJoinPayload,
 ): Promise<WSResponse> {
   const { channelId } = payload;
 
@@ -68,28 +69,40 @@ export async function handleVoiceJoin(
 
   if (!user) {
     return {
-      type: 'voice:error',
-      code: 'USER_NOT_FOUND',
-      message: 'User not found',
+      type: "voice:error",
+      code: "USER_NOT_FOUND",
+      message: "User not found",
     };
   }
 
   const result = await joinVoiceChannel(
     channelId,
     userId,
-    user.displayName || user.username
+    user.displayName || user.username,
   );
 
   if (!result.ok) {
     return {
-      type: 'voice:error',
+      type: "voice:error",
       code: result.error.code,
       message: result.error.message,
     };
   }
 
+  // F008: Update presence activity to show user is in voice channel
+  const channel = await db.query.channels.findFirst({
+    where: eq(channels.id, channelId),
+    columns: { name: true },
+  });
+  if (channel) {
+    await updateActivity(userId, {
+      type: "voice",
+      details: `In #${channel.name}`,
+    });
+  }
+
   return {
-    type: 'voice:joined',
+    type: "voice:joined",
     channelId,
     token: result.value.token,
     url: result.value.url,
@@ -102,7 +115,7 @@ export async function handleVoiceJoin(
  */
 export async function handleVoiceLeave(
   userId: string,
-  payload: VoiceLeavePayload
+  payload: VoiceLeavePayload,
 ): Promise<WSResponse> {
   const { channelId } = payload;
 
@@ -110,14 +123,17 @@ export async function handleVoiceLeave(
 
   if (!result.ok) {
     return {
-      type: 'voice:error',
+      type: "voice:error",
       code: result.error.code,
       message: result.error.message,
     };
   }
 
+  // F008: Clear presence activity when leaving voice channel
+  await updateActivity(userId, null);
+
   return {
-    type: 'voice:left',
+    type: "voice:left",
     channelId,
   };
 }
@@ -127,7 +143,7 @@ export async function handleVoiceLeave(
  */
 export async function handleVoiceMute(
   userId: string,
-  payload: VoiceMutePayload
+  payload: VoiceMutePayload,
 ): Promise<WSResponse> {
   const { channelId, muted } = payload;
 
@@ -135,14 +151,14 @@ export async function handleVoiceMute(
 
   if (!result.ok) {
     return {
-      type: 'voice:error',
+      type: "voice:error",
       code: result.error.code,
       message: result.error.message,
     };
   }
 
   return {
-    type: 'voice:mute_updated',
+    type: "voice:mute_updated",
     channelId,
     muted,
   };
@@ -153,7 +169,7 @@ export async function handleVoiceMute(
  */
 export async function handleVoiceDeafen(
   userId: string,
-  payload: VoiceDeafenPayload
+  payload: VoiceDeafenPayload,
 ): Promise<WSResponse> {
   const { channelId, deafened } = payload;
 
@@ -161,14 +177,14 @@ export async function handleVoiceDeafen(
 
   if (!result.ok) {
     return {
-      type: 'voice:error',
+      type: "voice:error",
       code: result.error.code,
       message: result.error.message,
     };
   }
 
   return {
-    type: 'voice:deafen_updated',
+    type: "voice:deafen_updated",
     channelId,
     deafened,
   };
@@ -179,7 +195,7 @@ export async function handleVoiceDeafen(
  */
 export async function handleVoiceStateUpdate(
   userId: string,
-  payload: VoiceStateUpdatePayload
+  payload: VoiceStateUpdatePayload,
 ): Promise<WSResponse> {
   const { channelId, state } = payload;
 
@@ -187,14 +203,14 @@ export async function handleVoiceStateUpdate(
 
   if (!result.ok) {
     return {
-      type: 'voice:error',
+      type: "voice:error",
       code: result.error.code,
       message: result.error.message,
     };
   }
 
   return {
-    type: 'voice:state_updated',
+    type: "voice:state_updated",
     channelId,
   };
 }
@@ -208,22 +224,38 @@ export async function handleVoiceStateUpdate(
  */
 export async function handleScreenShareStart(
   userId: string,
-  payload: ScreenShareStartPayload
+  payload: ScreenShareStartPayload,
 ): Promise<WSResponse> {
   const { channelId, quality } = payload;
 
-  const result = await startScreenShare(channelId, userId, quality || '1080p30');
+  const result = await startScreenShare(
+    channelId,
+    userId,
+    quality || "1080p30",
+  );
 
   if (!result.ok) {
     return {
-      type: 'voice:error',
+      type: "voice:error",
       code: result.error.code,
       message: result.error.message,
     };
   }
 
+  // F008: Update presence activity to show screen sharing
+  const channel = await db.query.channels.findFirst({
+    where: eq(channels.id, channelId),
+    columns: { name: true },
+  });
+  if (channel) {
+    await updateActivity(userId, {
+      type: "voice",
+      details: `Sharing screen in #${channel.name}`,
+    });
+  }
+
   return {
-    type: 'voice:screen_started',
+    type: "voice:screen_started",
     channelId,
   };
 }
@@ -233,7 +265,7 @@ export async function handleScreenShareStart(
  */
 export async function handleScreenShareStop(
   userId: string,
-  payload: ScreenShareStopPayload
+  payload: ScreenShareStopPayload,
 ): Promise<WSResponse> {
   const { channelId } = payload;
 
@@ -241,14 +273,26 @@ export async function handleScreenShareStop(
 
   if (!result.ok) {
     return {
-      type: 'voice:error',
+      type: "voice:error",
       code: result.error.code,
       message: result.error.message,
     };
   }
 
+  // F008: Revert to regular voice activity when stopping screen share
+  const channel = await db.query.channels.findFirst({
+    where: eq(channels.id, channelId),
+    columns: { name: true },
+  });
+  if (channel) {
+    await updateActivity(userId, {
+      type: "voice",
+      details: `In #${channel.name}`,
+    });
+  }
+
   return {
-    type: 'voice:screen_stopped',
+    type: "voice:screen_stopped",
     channelId,
   };
 }
@@ -258,4 +302,6 @@ export async function handleScreenShareStop(
  */
 export async function handleVoiceDisconnect(userId: string): Promise<void> {
   await removeUserFromAllVoiceChannels(userId);
+  // F008: Clear presence activity when disconnecting
+  await updateActivity(userId, null);
 }

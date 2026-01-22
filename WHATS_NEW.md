@@ -12,6 +12,35 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-22: F008 Members Panel & Voice Activity
+
+**What changed**: Two improvements to the F008 Presence & Status feature:
+
+**Members Panel** (new):
+
+- Toggleable right panel showing server members grouped by presence status
+- Click the members button (person icon with green badge) in channel header
+- Shows online count badge and groups members: Online → Idle → DnD → Offline
+- Members sorted alphabetically within each group
+- Shows presence indicator, activity ("In #general"), and custom status per member
+
+**Voice Activity** (enhancement):
+
+- Voice handlers now update presence activity automatically
+- Joining voice channel shows: "In #channel-name"
+- Starting screen share shows: "Sharing screen in #channel-name"
+- Leaving voice or disconnecting clears the activity
+
+**Files created/modified**:
+
+- `apps/web/src/components/MembersPanel/` - New panel component
+- `apps/web/src/components/ChannelHeader/` - Members button with online count
+- `apps/web/src/stores/roles.ts` - Members panel toggle state
+- `apps/gateway/src/ws/voice-handlers.ts` - updateActivity calls
+- `docs/features/f008-presence-status.md` - Updated component list
+
+---
+
 ### 2026-01-22: F008 Presence UX Polish (B+ → A Grade)
 
 **What changed**: Comprehensive UX improvements to the presence system to improve the feature grade from B+ to A.

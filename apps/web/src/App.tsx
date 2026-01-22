@@ -24,7 +24,8 @@ import { useServerStore } from "./stores/servers";
 import { useChannelStore } from "./stores/channels";
 import { useSearchStore } from "./stores/search";
 import { useAuthStore } from "./stores/auth";
-import { parsePermissions, PERMISSIONS } from "./stores/roles";
+import { parsePermissions, PERMISSIONS, useRolesStore } from "./stores/roles";
+import { usePresenceStore } from "./stores/presence";
 import { useWebSocketStore } from "./stores/websocket";
 import { setupMessageHandlers, useMessagesStore } from "./stores/messages";
 import { setupVoiceHandlers, useVoiceStore } from "./stores/voice";
@@ -44,6 +45,7 @@ import { StreamViewer } from "./components/StreamViewer";
 import { ThreadPanel } from "./components/ThreadPanel";
 import { ChannelHeader } from "./components/ChannelHeader/ChannelHeader";
 import { PinnedMessagesPanel } from "./components/PinnedMessagesPanel/PinnedMessagesPanel";
+import { MembersPanel } from "./components/MembersPanel";
 import { SoundboardPanel } from "./components/SoundboardPanel";
 import {
   useSoundboardStore,
@@ -101,6 +103,10 @@ function ServerView() {
     closePanel: closeEffectsPanel,
   } = useVisualEffectsStore();
   const { isStreaming, isViewing } = useStreamStore();
+  // F008: Members panel state
+  const { toggleMembersPanel, isMembersPanelOpen, closeMembersPanel, members } =
+    useRolesStore();
+  const { userPresence } = usePresenceStore();
   const [screenShareDismissed, setScreenShareDismissed] = useState(false);
 
   // Cmd+K to open search
@@ -262,6 +268,24 @@ function ServerView() {
     ? isEffectsPanelOpen(currentServer.id)
     : false;
 
+  // Get members panel state (F008)
+  const membersPanelOpen = currentServer
+    ? isMembersPanelOpen(currentServer.id)
+    : false;
+
+  // Calculate online member count for header badge (F008)
+  const onlineMemberCount = members.reduce((count, member) => {
+    const presence = userPresence.get(member.userId);
+    if (
+      presence?.status === "online" ||
+      presence?.status === "idle" ||
+      presence?.status === "dnd"
+    ) {
+      return count + 1;
+    }
+    return count;
+  }, 0);
+
   if (!currentServer) {
     return (
       <div className={styles.emptyState}>
@@ -363,6 +387,9 @@ function ServerView() {
                     : undefined
                 }
                 effectsOpen={effectsPanelOpen}
+                onMembersToggle={() => toggleMembersPanel(currentServer.id)}
+                membersOpen={membersPanelOpen}
+                onlineMemberCount={onlineMemberCount}
               />
               <MessageList
                 channelId={currentChannel.id}
@@ -416,6 +443,14 @@ function ServerView() {
             channelId={currentChannel.id}
             hasPermission={canUseVisualEffects}
             onClose={() => closeEffectsPanel(currentServer.id)}
+          />
+        )}
+
+        {/* Members Panel (F008) */}
+        {membersPanelOpen && (
+          <MembersPanel
+            serverId={currentServer.id}
+            onClose={() => closeMembersPanel(currentServer.id)}
           />
         )}
       </div>

@@ -26,15 +26,19 @@ Users have real-time presence status (online/idle/dnd/offline) that updates auto
 
 ### Components Affected
 
-| Component                                       | Change   | Details                             |
-| ----------------------------------------------- | -------- | ----------------------------------- |
-| `apps/gateway/src/services/presence-service.ts` | New      | Presence service with Redis storage |
-| `apps/gateway/src/routes/presence-routes.ts`    | New      | REST API endpoints for presence     |
-| `apps/web/src/stores/presence.ts`               | New      | Zustand store for presence state    |
-| `apps/web/src/components/StatusPicker/`         | New      | UI for setting user status          |
-| `apps/web/src/components/PresenceIndicator/`    | New      | Presence dot indicator component    |
-| `packages/types/src/entities.ts`                | Modified | PresenceStatus, PresenceData types  |
-| `packages/types/src/events.ts`                  | Modified | presence:update WebSocket events    |
+| Component                                       | Change   | Details                                           |
+| ----------------------------------------------- | -------- | ------------------------------------------------- |
+| `apps/gateway/src/services/presence-service.ts` | New      | Presence service with Redis storage               |
+| `apps/gateway/src/routes/presence-routes.ts`    | New      | REST API endpoints for presence                   |
+| `apps/gateway/src/ws/voice-handlers.ts`         | Modified | Voice activity updates presence (In #channel)     |
+| `apps/web/src/stores/presence.ts`               | New      | Zustand store for presence state                  |
+| `apps/web/src/stores/roles.ts`                  | Modified | Members panel toggle state                        |
+| `apps/web/src/components/StatusPicker/`         | New      | UI for setting user status                        |
+| `apps/web/src/components/PresenceIndicator/`    | New      | Presence dot indicator component                  |
+| `apps/web/src/components/MembersPanel/`         | New      | Toggleable panel showing server members by status |
+| `apps/web/src/components/ChannelHeader/`        | Modified | Members button with online count badge            |
+| `packages/types/src/entities.ts`                | Modified | PresenceStatus, PresenceData types                |
+| `packages/types/src/events.ts`                  | Modified | presence:update WebSocket events                  |
 
 ### Interface Contract
 

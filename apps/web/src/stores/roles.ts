@@ -33,6 +33,7 @@ interface RolesState {
   members: MemberWithUser[];
   loading: boolean;
   error: string | null;
+  showMembersPanel: Map<string, boolean>; // serverId -> panel visibility (F008)
 
   // Role actions
   fetchRoles: (serverId: string) => Promise<void>;
@@ -82,6 +83,11 @@ interface RolesState {
   getMembersByRole: (roleId: string) => MemberWithUser[];
   clearError: () => void;
   reset: () => void;
+
+  // Members panel UI state (F008)
+  toggleMembersPanel: (serverId: string) => void;
+  closeMembersPanel: (serverId: string) => void;
+  isMembersPanelOpen: (serverId: string) => boolean;
 }
 
 export const useRolesStore = create<RolesState>((set, get) => ({
@@ -89,6 +95,7 @@ export const useRolesStore = create<RolesState>((set, get) => ({
   members: [],
   loading: false,
   error: null,
+  showMembersPanel: new Map(),
 
   fetchRoles: async (serverId) => {
     set({ loading: true, error: null });
@@ -368,7 +375,30 @@ export const useRolesStore = create<RolesState>((set, get) => ({
       members: [],
       loading: false,
       error: null,
+      showMembersPanel: new Map(),
     }),
+
+  // Members panel UI state (F008)
+  toggleMembersPanel: (serverId: string) => {
+    set((state) => {
+      const newMap = new Map(state.showMembersPanel);
+      const isOpen = newMap.get(serverId) || false;
+      newMap.set(serverId, !isOpen);
+      return { showMembersPanel: newMap };
+    });
+  },
+
+  closeMembersPanel: (serverId: string) => {
+    set((state) => {
+      const newMap = new Map(state.showMembersPanel);
+      newMap.set(serverId, false);
+      return { showMembersPanel: newMap };
+    });
+  },
+
+  isMembersPanelOpen: (serverId: string) => {
+    return get().showMembersPanel.get(serverId) || false;
+  },
 
   // WebSocket event handlers
   handleRoleCreated: ({ role }) => {
