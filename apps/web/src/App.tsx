@@ -44,7 +44,10 @@ import { ThreadPanel } from "./components/ThreadPanel";
 import { ChannelHeader } from "./components/ChannelHeader/ChannelHeader";
 import { PinnedMessagesPanel } from "./components/PinnedMessagesPanel/PinnedMessagesPanel";
 import { SoundboardPanel } from "./components/SoundboardPanel";
-import { useSoundboardStore } from "./stores/soundboard";
+import {
+  useSoundboardStore,
+  setupSoundboardHandlers,
+} from "./stores/soundboard";
 import { VisualEffectsPanel } from "./components/VisualEffectsPanel";
 import { VisualEffectsOverlay } from "./components/VisualEffectsOverlay";
 import {
@@ -396,9 +399,10 @@ function ServerView() {
         )}
 
         {/* Soundboard Panel (F027) */}
-        {soundboardPanelOpen && (
+        {soundboardPanelOpen && currentChannel && (
           <SoundboardPanel
             serverId={currentServer.id}
+            channelId={currentChannel.id}
             canManage={soundboardPermissions.canManage}
             onClose={() => closeSoundboardPanel(currentServer.id)}
           />
@@ -626,6 +630,7 @@ export default function App() {
       const streamCleanup = setupStreamHandlers(); // F014
       const audioCleanup = setupAudioNotifications(); // F018
       const effectsCleanup = setupVisualEffectsHandlers(); // F028
+      const soundboardCleanup = setupSoundboardHandlers(); // F027
       const bombermanCleanup = setupBombermanHandlers(); // F029
       const unreadCleanup = setupUnreadHandlers(); // F036
       return () => {
@@ -636,6 +641,7 @@ export default function App() {
         streamCleanup();
         audioCleanup();
         effectsCleanup();
+        soundboardCleanup();
         bombermanCleanup();
         unreadCleanup();
         disconnect();

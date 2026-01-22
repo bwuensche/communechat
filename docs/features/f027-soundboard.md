@@ -29,18 +29,18 @@ Discord-style server soundboard where admins upload short audio clips that membe
 
 ### Components Affected
 
-| Component | Change | Details |
-|-----------|--------|---------|
-| packages/types | New | ServerSound, UserSoundFavorite types |
-| packages/types | Modify | Add USE_SOUNDBOARD, MANAGE_SOUNDBOARD permissions |
-| packages/db | Modify | Add server_sounds, user_sound_favorites tables |
-| apps/gateway/lib | New | audio.ts - audio validation utilities |
-| apps/gateway/services | New | soundboard-service.ts |
-| apps/gateway/routes | New | soundboard-routes.ts |
-| apps/web/stores | New | soundboard.ts - Zustand store |
-| apps/web/services | Modify | audio.ts - add playSoundboardSound method |
-| apps/web/components | New | SoundboardPanel - main UI component |
-| scripts | New | generate-notification-sounds.ts |
+| Component             | Change | Details                                           |
+| --------------------- | ------ | ------------------------------------------------- |
+| packages/types        | New    | ServerSound, UserSoundFavorite types              |
+| packages/types        | Modify | Add USE_SOUNDBOARD, MANAGE_SOUNDBOARD permissions |
+| packages/db           | Modify | Add server_sounds, user_sound_favorites tables    |
+| apps/gateway/lib      | New    | audio.ts - audio validation utilities             |
+| apps/gateway/services | New    | soundboard-service.ts                             |
+| apps/gateway/routes   | New    | soundboard-routes.ts                              |
+| apps/web/stores       | New    | soundboard.ts - Zustand store                     |
+| apps/web/services     | Modify | audio.ts - add playSoundboardSound method         |
+| apps/web/components   | New    | SoundboardPanel - main UI component               |
+| scripts               | New    | generate-notification-sounds.ts                   |
 
 ### Interface Contract
 
@@ -52,18 +52,18 @@ interface ServerSound {
   name: string;
   filename: string;
   s3Key: string;
-  duration: number;      // milliseconds
-  size: number;          // bytes
+  duration: number; // milliseconds
+  size: number; // bytes
   contentType: string;
   uploaderId: string;
-  volume: number;        // 0-100
+  volume: number; // 0-100
   playCount: number;
   createdAt: Date;
   updatedAt: Date;
 }
 
 interface ServerSoundWithUrl extends ServerSound {
-  url: string;           // Presigned S3 URL
+  url: string; // Presigned S3 URL
   uploaderName?: string;
 }
 
@@ -76,10 +76,14 @@ interface UserSoundFavorite {
 }
 
 // Validation limits
-const SOUNDBOARD_MAX_SIZE = 5 * 1024 * 1024;      // 5MB
-const SOUNDBOARD_MAX_DURATION = 30 * 1000;        // 30 seconds
+const SOUNDBOARD_MAX_SIZE = 5 * 1024 * 1024; // 5MB
+const SOUNDBOARD_MAX_DURATION = 30 * 1000; // 30 seconds
 const SOUNDBOARD_ALLOWED_TYPES = [
-  'audio/mpeg', 'audio/wav', 'audio/ogg', 'audio/aac', 'audio/mp4'
+  "audio/mpeg",
+  "audio/wav",
+  "audio/ogg",
+  "audio/aac",
+  "audio/mp4",
 ];
 ```
 
@@ -88,8 +92,8 @@ const SOUNDBOARD_ALLOWED_TYPES = [
 ```typescript
 const Permissions = {
   // ... existing permissions ...
-  USE_SOUNDBOARD: 1n << 19n,      // Can play sounds
-  MANAGE_SOUNDBOARD: 1n << 20n,   // Can upload/delete sounds
+  USE_SOUNDBOARD: 1n << 19n, // Can play sounds
+  MANAGE_SOUNDBOARD: 1n << 20n, // Can upload/delete sounds
 };
 
 // USE_SOUNDBOARD added to DEFAULT_PERMISSIONS
@@ -97,17 +101,17 @@ const Permissions = {
 
 ### API Endpoints
 
-| Method | Endpoint | Permission | Description |
-|--------|----------|------------|-------------|
-| POST | `/servers/:id/sounds` | MANAGE_SOUNDBOARD | Upload sound |
-| GET | `/servers/:id/sounds` | USE_SOUNDBOARD | List server sounds |
-| GET | `/sounds/:id` | USE_SOUNDBOARD | Get single sound |
-| PATCH | `/sounds/:id` | MANAGE_SOUNDBOARD or owner | Update sound |
-| DELETE | `/sounds/:id` | MANAGE_SOUNDBOARD or owner | Delete sound |
-| POST | `/sounds/:id/play` | USE_SOUNDBOARD | Record playback |
-| POST | `/sounds/:id/favorite` | USE_SOUNDBOARD | Add favorite |
-| DELETE | `/sounds/:id/favorite` | USE_SOUNDBOARD | Remove favorite |
-| GET | `/servers/:id/sounds/favorites` | USE_SOUNDBOARD | Get user's favorites |
+| Method | Endpoint                        | Permission                 | Description          |
+| ------ | ------------------------------- | -------------------------- | -------------------- |
+| POST   | `/servers/:id/sounds`           | MANAGE_SOUNDBOARD          | Upload sound         |
+| GET    | `/servers/:id/sounds`           | USE_SOUNDBOARD             | List server sounds   |
+| GET    | `/sounds/:id`                   | USE_SOUNDBOARD             | Get single sound     |
+| PATCH  | `/sounds/:id`                   | MANAGE_SOUNDBOARD or owner | Update sound         |
+| DELETE | `/sounds/:id`                   | MANAGE_SOUNDBOARD or owner | Delete sound         |
+| POST   | `/sounds/:id/play`              | USE_SOUNDBOARD             | Record playback      |
+| POST   | `/sounds/:id/favorite`          | USE_SOUNDBOARD             | Add favorite         |
+| DELETE | `/sounds/:id/favorite`          | USE_SOUNDBOARD             | Remove favorite      |
+| GET    | `/servers/:id/sounds/favorites` | USE_SOUNDBOARD             | Get user's favorites |
 
 ### Data Changes
 
@@ -120,18 +124,18 @@ See [DATA_MODEL.md](../architecture/DATA_MODEL.md#soundboard-tables-f027) for sc
 
 ## Test Cases
 
-| Scenario | Given | When | Then |
-|----------|-------|------|------|
-| Upload sound | Admin with MANAGE_SOUNDBOARD | Upload 10s MP3 | Sound created, URL returned |
-| Upload too long | Admin | Upload 60s audio | Error: duration exceeds limit |
-| Upload too large | Admin | Upload 10MB file | Error: file size exceeds limit |
-| Upload wrong type | Admin | Upload video file | Error: unsupported format |
-| Play sound | Member with USE_SOUNDBOARD | Click play | Sound plays at configured volume |
-| Play without permission | Member without USE_SOUNDBOARD | Try to play | Error: missing permission |
-| Add favorite | Member | Click favorite | Sound added to favorites list |
-| Search sounds | Member | Type in search | List filtered by name |
-| Delete own sound | Uploader | Delete their sound | Sound removed |
-| Delete others sound | Non-admin | Delete another's sound | Error: forbidden |
+| Scenario                | Given                         | When                   | Then                             |
+| ----------------------- | ----------------------------- | ---------------------- | -------------------------------- |
+| Upload sound            | Admin with MANAGE_SOUNDBOARD  | Upload 10s MP3         | Sound created, URL returned      |
+| Upload too long         | Admin                         | Upload 60s audio       | Error: duration exceeds limit    |
+| Upload too large        | Admin                         | Upload 10MB file       | Error: file size exceeds limit   |
+| Upload wrong type       | Admin                         | Upload video file      | Error: unsupported format        |
+| Play sound              | Member with USE_SOUNDBOARD    | Click play             | Sound plays at configured volume |
+| Play without permission | Member without USE_SOUNDBOARD | Try to play            | Error: missing permission        |
+| Add favorite            | Member                        | Click favorite         | Sound added to favorites list    |
+| Search sounds           | Member                        | Type in search         | List filtered by name            |
+| Delete own sound        | Uploader                      | Delete their sound     | Sound removed                    |
+| Delete others sound     | Non-admin                     | Delete another's sound | Error: forbidden                 |
 
 ## Dependencies
 
@@ -157,27 +161,28 @@ Playback rate-limited to 500ms between sounds of the same category to prevent sp
 
 The `scripts/generate-notification-sounds.ts` generates 11 WAV files using sine wave synthesis:
 
-| Sound | Style | Duration |
-|-------|-------|----------|
-| message-send | Ascending chime | 180ms |
-| message-receive | Soft ping | 150ms |
-| mention | Two-tone alert | 280ms |
-| dm-receive | Friendly double-tap | 250ms |
-| voice-join | Welcoming ascent | 310ms |
-| voice-leave | Subtle descent | 200ms |
-| voice-connected | Connection chord | 250ms |
-| reaction-add | Quick pop | 60ms |
-| thread-reply | Muted ping | 120ms |
-| upload-complete | Success chime | 310ms |
-| error | Warning tone | 300ms |
+| Sound           | Style               | Duration |
+| --------------- | ------------------- | -------- |
+| message-send    | Ascending chime     | 180ms    |
+| message-receive | Soft ping           | 150ms    |
+| mention         | Two-tone alert      | 280ms    |
+| dm-receive      | Friendly double-tap | 250ms    |
+| voice-join      | Welcoming ascent    | 310ms    |
+| voice-leave     | Subtle descent      | 200ms    |
+| voice-connected | Connection chord    | 250ms    |
+| reaction-add    | Quick pop           | 60ms     |
+| thread-reply    | Muted ping          | 120ms    |
+| upload-complete | Success chime       | 310ms    |
+| error           | Warning tone        | 300ms    |
 
 ## Files Created
 
-- `packages/types/src/soundboard/index.ts` - Sound and favorite types
+- `packages/types/src/soundboard/index.ts` - Sound, favorite, and WebSocket event types
 - `packages/db/migrations/0009_add_soundboard.sql` - Database migration
 - `apps/gateway/src/lib/audio.ts` - Audio validation utilities
 - `apps/gateway/src/services/soundboard-service.ts` - CRUD and S3 operations
 - `apps/gateway/src/routes/soundboard-routes.ts` - REST API endpoints
+- `apps/gateway/src/ws/soundboard-handlers.ts` - WebSocket event handlers for broadcasting
 - `apps/web/src/stores/soundboard.ts` - Zustand state management
 - `apps/web/src/components/SoundboardPanel/SoundboardPanel.tsx` - Main UI
 - `apps/web/src/components/SoundboardPanel/SoundboardPanel.module.css` - Styles
@@ -196,8 +201,10 @@ The `scripts/generate-notification-sounds.ts` generates 11 WAV files using sine 
 - `packages/db/src/schema.ts` - Added soundboard tables
 - `apps/gateway/src/lib/permissions.ts` - Added permission check functions
 - `apps/gateway/src/index.ts` - Registered soundboard routes
+- `apps/gateway/src/ws/ws-validation.ts` - Added `sound:play` validation schema
+- `apps/gateway/src/ws/websocket-handler.ts` - Registered soundboard handler
 - `apps/web/src/services/audio.ts` - Added playSoundboardSound method
-- `apps/web/src/App.tsx` - Integrated SoundboardPanel with permission checks
+- `apps/web/src/App.tsx` - Integrated SoundboardPanel with permission checks and WebSocket handlers
 - `apps/web/src/components/ChannelHeader/ChannelHeader.tsx` - Added soundboard toggle button
 - `apps/web/src/components/ChannelHeader/ChannelHeader.module.css` - Soundboard button styles
 - `apps/web/src/stores/roles.ts` - Added USE_SOUNDBOARD and MANAGE_SOUNDBOARD to frontend PERMISSIONS
@@ -213,14 +220,60 @@ The SoundboardPanel is integrated into the server UI via the channel header:
 - **Panel Position**: Right-side panel (same pattern as ThreadPanel, PinnedMessagesPanel)
 
 ### Button Design
+
 - Radial gradient background on hover
 - Scale animation on icon hover
 - Teal accent color from design system
 - Subtle pulse animation when active
 
+## WebSocket Broadcasting
+
+When a user plays a sound from the soundboard, the sound is broadcast to all participants in the current channel (similar to visual effects). This uses WebSocket events:
+
+### Events
+
+| Event          | Direction       | Description                          |
+| -------------- | --------------- | ------------------------------------ |
+| `sound:play`   | Client → Server | Request to play a sound in a channel |
+| `sound:played` | Server → Client | Broadcast when a sound is played     |
+
+### sound:play Payload
+
+```typescript
+{
+  type: "sound:play";
+  channelId: string;
+  soundId: string;
+}
+```
+
+### sound:played Event
+
+```typescript
+{
+  type: "sound:played";
+  channelId: string;
+  serverId: string;
+  sound: {
+    id: string;
+    name: string;
+    url: string;
+    volume: number;
+    duration: number;
+  }
+  playedBy: {
+    userId: string;
+    username: string;
+  }
+}
+```
+
+### Rate Limiting
+
+Soundboard playback is rate-limited to 1 sound per second per user (via Redis).
+
 ## Future Enhancements
 
-- Voice channel broadcast (all users hear the sound) - requires LiveKit integration
 - Sound categories for organization
 - Cross-server sound sharing
 - Sound statistics and analytics

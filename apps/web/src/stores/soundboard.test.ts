@@ -6,13 +6,28 @@ import {
   filterSounds,
   sortSoundsWithFavorites,
 } from "./soundboard";
-import type { ServerSoundWithUrl } from "@commune/types";
+import type { ServerSoundWithUrl, SoundPlayedEvent } from "@commune/types";
+
+// Mock WebSocket send function
+const mockSend = vi.fn();
 
 // Mock auth store
 vi.mock("./auth", () => ({
   useAuthStore: {
     getState: vi.fn(() => ({
       accessToken: "mock-token",
+    })),
+  },
+}));
+
+// Mock WebSocket store
+vi.mock("./websocket", () => ({
+  useWebSocketStore: {
+    getState: vi.fn(() => ({
+      send: mockSend,
+      connected: true,
+      addHandler: vi.fn(),
+      removeHandler: vi.fn(),
     })),
   },
 }));
@@ -99,6 +114,7 @@ describe("Soundboard Store", () => {
     // Reset all mocks
     vi.clearAllMocks();
     mockFetch.mockReset();
+    mockSend.mockReset();
   });
 
   afterEach(() => {
@@ -289,57 +305,134 @@ describe("Soundboard Store", () => {
   });
 
   describe("playSound", () => {
-    it("should play a sound", async () => {
-      const { audioService } = await import("../services/audio");
+    it("should send WebSocket event to broadcast sound", async () => {
       const { playSound } = useSoundboardStore.getState();
-
-      mockFetch.mockResolvedValueOnce({ ok: true });
 
       const sound = mockSounds[0];
       if (!sound)
         throw new Error("Test setup error: mockSounds[0] is undefined");
 
-      await playSound(sound);
+      await playSound(sound, "channel-1");
+
+      expect(mockSend).toHaveBeenCalledWith({
+        type: "sound:play",
+        channelId: "channel-1",
+        soundId: "sound-1",
+      });
+    });
+
+    it("should set error if not connected", async () => {
+      // Mock disconnected state
+      const { useWebSocketStore } = await import("./websocket");
+      vi.mocked(useWebSocketStore.getState).mockReturnValueOnce({
+        send: mockSend,
+        connected: false,
+        addHandler: vi.fn(),
+        removeHandler: vi.fn(),
+      } as ReturnType<typeof useWebSocketStore.getState>);
+
+      const { playSound } = useSoundboardStore.getState();
+
+      const sound = mockSounds[0];
+      if (!sound)
+        throw new Error("Test setup error: mockSounds[0] is undefined");
+
+      await playSound(sound, "channel-1");
+
+      expect(useSoundboardStore.getState().error).toBe(
+        "Not connected to server",
+      );
+      expect(mockSend).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("handleSoundPlayed", () => {
+    it("should play sound locally when receiving sound:played event", async () => {
+      const { audioService } = await import("../services/audio");
+      const { handleSoundPlayed } = useSoundboardStore.getState();
+
+      const event: SoundPlayedEvent = {
+        type: "sound:played",
+        channelId: "channel-1",
+        serverId: "server-1",
+        sound: {
+          id: "sound-1",
+          name: "Airhorn",
+          url: "https://cdn.example.com/sound.mp3",
+          volume: 100,
+          duration: 2000,
+        },
+        playedBy: {
+          userId: "user-1",
+          username: "TestUser",
+        },
+      };
+
+      handleSoundPlayed(event);
 
       expect(audioService.playSoundboardSound).toHaveBeenCalledWith(
-        sound.url,
+        event.sound.url,
         expect.any(Number),
       );
     });
 
-    it("should set playingId during playback", async () => {
-      const { playSound } = useSoundboardStore.getState();
+    it("should set playingId when handling sound:played event", () => {
+      const { handleSoundPlayed } = useSoundboardStore.getState();
 
-      mockFetch.mockResolvedValueOnce({ ok: true });
+      const event: SoundPlayedEvent = {
+        type: "sound:played",
+        channelId: "channel-1",
+        serverId: "server-1",
+        sound: {
+          id: "sound-1",
+          name: "Airhorn",
+          url: "https://cdn.example.com/sound.mp3",
+          volume: 100,
+          duration: 2000,
+        },
+        playedBy: {
+          userId: "user-1",
+          username: "TestUser",
+        },
+      };
 
-      // Start playing
-      const sound = mockSounds[0];
-      if (!sound)
-        throw new Error("Test setup error: mockSounds[0] is undefined");
-      const playPromise = playSound(sound);
+      handleSoundPlayed(event);
 
-      // Check playingId is set
       expect(useSoundboardStore.getState().playingId).toBe("sound-1");
-
-      await playPromise;
     });
 
-    it("should record playback via API", async () => {
-      const { playSound } = useSoundboardStore.getState();
+    it("should apply preview volume to playback", async () => {
+      const { audioService } = await import("../services/audio");
 
-      mockFetch.mockResolvedValueOnce({ ok: true });
+      // Set preview volume to 50%
+      useSoundboardStore.setState({ previewVolume: 50 });
 
-      const sound = mockSounds[0];
-      if (!sound)
-        throw new Error("Test setup error: mockSounds[0] is undefined");
-      await playSound(sound);
+      const { handleSoundPlayed } = useSoundboardStore.getState();
 
-      // Wait for the fire-and-forget fetch
-      await new Promise((r) => setTimeout(r, 10));
+      const event: SoundPlayedEvent = {
+        type: "sound:played",
+        channelId: "channel-1",
+        serverId: "server-1",
+        sound: {
+          id: "sound-1",
+          name: "Airhorn",
+          url: "https://cdn.example.com/sound.mp3",
+          volume: 100, // Sound volume 100%
+          duration: 2000,
+        },
+        playedBy: {
+          userId: "user-1",
+          username: "TestUser",
+        },
+      };
 
-      expect(mockFetch).toHaveBeenCalledWith(
-        "/api/v1/sounds/sound-1/play",
-        expect.objectContaining({ method: "POST" }),
+      handleSoundPlayed(event);
+
+      // Should be called with (sound volume / 100) * (preview volume / 100)
+      // = (100/100) * (50/100) = 0.5
+      expect(audioService.playSoundboardSound).toHaveBeenCalledWith(
+        event.sound.url,
+        0.5,
       );
     });
   });

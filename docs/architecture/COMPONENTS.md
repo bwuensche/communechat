@@ -241,6 +241,8 @@ interface ClientToServerEvents {
     channelId: string;
     effectType: VisualEffectType;
   }) => void;
+  // Soundboard (F027)
+  "sound:play": (payload: { channelId: string; soundId: string }) => void;
 }
 
 // Server → Client
@@ -376,6 +378,19 @@ interface ServerToClientEvents {
 
   // Visual Effects (F028)
   "effect:triggered": (payload: { effect: VisualEffect }) => void;
+  // Soundboard (F027)
+  "sound:played": (payload: {
+    channelId: string;
+    serverId: string;
+    sound: {
+      id: string;
+      name: string;
+      url: string;
+      volume: number;
+      duration: number;
+    };
+    playedBy: { userId: string; username: string };
+  }) => void;
 }
 ```
 

@@ -97,6 +97,7 @@ import {
   handleEffectTrigger,
   type EffectTriggerPayload,
 } from "./effect-handlers";
+import { handleSoundPlay, type SoundPlayPayload } from "./soundboard-handlers";
 import {
   handleGameCreate,
   handleGameJoin,
@@ -511,6 +512,16 @@ export const websocketHandler = {
             userId,
             username,
             data as EffectTriggerPayload,
+          );
+          ws.send(JSON.stringify(response));
+          break;
+
+        // Soundboard events (F027 - broadcasting)
+        case "sound:play":
+          response = await handleSoundPlay(
+            userId,
+            username,
+            data as SoundPlayPayload,
           );
           ws.send(JSON.stringify(response));
           break;

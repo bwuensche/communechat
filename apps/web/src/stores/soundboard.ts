@@ -1,9 +1,10 @@
 // Soundboard state management (F027)
 
 import { create } from "zustand";
-import type { ServerSoundWithUrl } from "@commune/types";
+import type { ServerSoundWithUrl, SoundPlayedEvent } from "@commune/types";
 import { audioService } from "../services/audio";
 import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
+import { useWebSocketStore } from "./websocket";
 
 interface SoundboardState {
   // Data
@@ -34,7 +35,8 @@ interface SoundboardState {
   ) => Promise<void>;
 
   // Actions - Playback
-  playSound: (sound: ServerSoundWithUrl, volume?: number) => Promise<void>;
+  playSound: (sound: ServerSoundWithUrl, channelId: string) => Promise<void>;
+  handleSoundPlayed: (event: SoundPlayedEvent) => void;
   stopSound: () => void;
 
   // Actions - Favorites
@@ -249,7 +251,25 @@ export const useSoundboardStore = create<SoundboardState>((set, get) => ({
     }
   },
 
-  playSound: async (sound: ServerSoundWithUrl, volume?: number) => {
+  playSound: async (sound: ServerSoundWithUrl, channelId: string) => {
+    // Send WebSocket event to broadcast sound to channel
+    const { send, connected } = useWebSocketStore.getState();
+
+    if (!connected) {
+      set({ error: "Not connected to server" });
+      return;
+    }
+
+    // Send sound:play event - server will broadcast to all channel members
+    // We'll receive sound:played back and play the sound then
+    send({
+      type: "sound:play",
+      channelId,
+      soundId: sound.id,
+    });
+  },
+
+  handleSoundPlayed: (event: SoundPlayedEvent) => {
     const { previewVolume, playingId } = get();
 
     // Stop current sound if playing
@@ -257,31 +277,21 @@ export const useSoundboardStore = create<SoundboardState>((set, get) => ({
       audioService.stopAll();
     }
 
-    set({ playingId: sound.id });
+    set({ playingId: event.sound.id });
 
-    try {
-      // Calculate effective volume
-      const effectiveVolume =
-        ((volume ?? sound.volume) / 100) * (previewVolume / 100);
+    // Calculate effective volume
+    const effectiveVolume = (event.sound.volume / 100) * (previewVolume / 100);
 
-      // Play the sound
-      await audioService.playSoundboardSound(sound.url, effectiveVolume);
-
-      // Record playback (fire and forget)
-      const playbackCsrfToken = getCsrfToken();
-      fetch(`/api/v1/sounds/${sound.id}/play`, {
-        method: "POST",
-        credentials: "include",
-        headers: playbackCsrfToken
-          ? { [CSRF_HEADER_NAME]: playbackCsrfToken }
-          : undefined,
-      }).catch(() => {});
-
-      set({ playingId: null });
-    } catch (err) {
-      set({ playingId: null });
-      console.error("Failed to play sound:", err);
-    }
+    // Play the sound locally
+    audioService
+      .playSoundboardSound(event.sound.url, effectiveVolume)
+      .then(() => {
+        set({ playingId: null });
+      })
+      .catch((err) => {
+        set({ playingId: null });
+        console.error("Failed to play sound:", err);
+      });
   },
 
   stopSound: () => {
@@ -414,4 +424,25 @@ export function sortSoundsWithFavorites(
     if (aFav !== bFav) return aFav - bFav;
     return b.playCount - a.playCount; // Then by play count
   });
+}
+
+/**
+ * Setup WebSocket event handlers for soundboard broadcasting
+ */
+export function setupSoundboardHandlers(): () => void {
+  const { addHandler, removeHandler } = useWebSocketStore.getState();
+
+  const handleSoundPlayed = (data: unknown) => {
+    const event = data as SoundPlayedEvent;
+    if (event.type === "sound:played") {
+      useSoundboardStore.getState().handleSoundPlayed(event);
+    }
+  };
+
+  addHandler("sound:played", handleSoundPlayed);
+
+  // Return cleanup function
+  return () => {
+    removeHandler("sound:played", handleSoundPlayed);
+  };
 }

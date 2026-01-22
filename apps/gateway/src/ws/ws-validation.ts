@@ -268,6 +268,13 @@ export const effectTriggerSchema = z.object({
   ]),
 });
 
+// Soundboard event schemas (F027 - broadcasting)
+export const soundPlaySchema = z.object({
+  type: z.literal("sound:play"),
+  channelId: z.string().uuid(),
+  soundId: z.string().uuid(),
+});
+
 // Game event schemas (F029 - Bomberman)
 export const gameCreateSchema = z.object({
   type: z.literal("game:create"),
@@ -485,6 +492,8 @@ export const wsMessageSchema = z.discriminatedUnion("type", [
   streamChatWsSchema,
   pingSchema,
   effectTriggerSchema,
+  // Soundboard events (F027 - broadcasting)
+  soundPlaySchema,
   // Game events (F029 - Bomberman)
   gameCreateSchema,
   gameJoinSchema,

@@ -1,21 +1,27 @@
 // Soundboard Panel component (F027)
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback } from "react";
 import {
   useSoundboardStore,
   filterSounds,
   sortSoundsWithFavorites,
-} from '../../stores/soundboard';
-import type { ServerSoundWithUrl } from '@commune/types';
-import styles from './SoundboardPanel.module.css';
+} from "../../stores/soundboard";
+import type { ServerSoundWithUrl } from "@commune/types";
+import styles from "./SoundboardPanel.module.css";
 
 interface SoundboardPanelProps {
   serverId: string;
+  channelId: string;
   canManage: boolean;
   onClose: () => void;
 }
 
-export function SoundboardPanel({ serverId, canManage, onClose }: SoundboardPanelProps) {
+export function SoundboardPanel({
+  serverId,
+  channelId,
+  canManage,
+  onClose,
+}: SoundboardPanelProps) {
   const {
     fetchSounds,
     fetchFavorites,
@@ -56,32 +62,32 @@ export function SoundboardPanel({ serverId, canManage, onClose }: SoundboardPane
 
   const handlePlay = useCallback(
     (sound: ServerSoundWithUrl) => {
-      playSound(sound, previewVolume);
+      playSound(sound, channelId);
     },
-    [playSound, previewVolume]
+    [playSound, channelId],
   );
 
   const handleToggleFavorite = useCallback(
     (soundId: string) => {
       toggleFavorite(soundId, serverId);
     },
-    [toggleFavorite, serverId]
+    [toggleFavorite, serverId],
   );
 
   const handleDelete = useCallback(
     async (soundId: string) => {
-      if (window.confirm('Are you sure you want to delete this sound?')) {
+      if (window.confirm("Are you sure you want to delete this sound?")) {
         await deleteSound(soundId);
       }
     },
-    [deleteSound]
+    [deleteSound],
   );
 
   const formatDuration = (ms: number) => {
     const seconds = Math.floor(ms / 1000);
     const minutes = Math.floor(seconds / 60);
     const remainingSeconds = seconds % 60;
-    return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`;
+    return `${minutes}:${remainingSeconds.toString().padStart(2, "0")}`;
   };
 
   return (
@@ -137,14 +143,14 @@ export function SoundboardPanel({ serverId, canManage, onClose }: SoundboardPane
         {/* Tabs */}
         <div className={styles.tabs}>
           <button
-            className={`${styles.tab} ${!showFavoritesOnly ? styles.tabActive : ''}`}
+            className={`${styles.tab} ${!showFavoritesOnly ? styles.tabActive : ""}`}
             onClick={() => setShowFavoritesOnly(false)}
             type="button"
           >
             All ({sounds.length})
           </button>
           <button
-            className={`${styles.tab} ${showFavoritesOnly ? styles.tabActive : ''}`}
+            className={`${styles.tab} ${showFavoritesOnly ? styles.tabActive : ""}`}
             onClick={() => setShowFavoritesOnly(true)}
             type="button"
           >
@@ -220,10 +226,10 @@ export function SoundboardPanel({ serverId, canManage, onClose }: SoundboardPane
             </svg>
             <p>
               {showFavoritesOnly
-                ? 'No favorite sounds yet'
+                ? "No favorite sounds yet"
                 : searchQuery
-                ? 'No sounds match your search'
-                : 'No sounds uploaded yet'}
+                  ? "No sounds match your search"
+                  : "No sounds uploaded yet"}
             </p>
             {canManage && !searchQuery && !showFavoritesOnly && (
               <button
@@ -288,7 +294,9 @@ function SoundButton({
   formatDuration,
 }: SoundButtonProps) {
   return (
-    <div className={`${styles.soundButton} ${isPlaying ? styles.soundPlaying : ''}`}>
+    <div
+      className={`${styles.soundButton} ${isPlaying ? styles.soundPlaying : ""}`}
+    >
       <button
         className={styles.playButton}
         onClick={onPlay}
@@ -297,7 +305,9 @@ function SoundButton({
       >
         <div className={styles.soundInfo}>
           <span className={styles.soundName}>{sound.name}</span>
-          <span className={styles.soundDuration}>{formatDuration(sound.duration)}</span>
+          <span className={styles.soundDuration}>
+            {formatDuration(sound.duration)}
+          </span>
         </div>
         {isPlaying && (
           <div className={styles.playingIndicator}>
@@ -309,10 +319,10 @@ function SoundButton({
       </button>
       <div className={styles.soundActions}>
         <button
-          className={`${styles.actionButton} ${isFavorite ? styles.favorited : ''}`}
+          className={`${styles.actionButton} ${isFavorite ? styles.favorited : ""}`}
           onClick={onFavorite}
           type="button"
-          title={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+          title={isFavorite ? "Remove from favorites" : "Add to favorites"}
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
             {isFavorite ? (
@@ -354,21 +364,27 @@ function UploadSoundModal({
   uploading,
 }: UploadSoundModalProps) {
   const [file, setFile] = useState<File | null>(null);
-  const [name, setName] = useState('');
+  const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
 
   const handleFileSelect = (selectedFile: File) => {
     // Validate file type
-    const allowedTypes = ['audio/mpeg', 'audio/wav', 'audio/ogg', 'audio/aac', 'audio/mp4'];
+    const allowedTypes = [
+      "audio/mpeg",
+      "audio/wav",
+      "audio/ogg",
+      "audio/aac",
+      "audio/mp4",
+    ];
     if (!allowedTypes.includes(selectedFile.type)) {
-      setError('Invalid file type. Please upload MP3, WAV, OGG, or AAC files.');
+      setError("Invalid file type. Please upload MP3, WAV, OGG, or AAC files.");
       return;
     }
 
     // Validate file size (5MB)
     if (selectedFile.size > 5 * 1024 * 1024) {
-      setError('File too large. Maximum size is 5MB.');
+      setError("File too large. Maximum size is 5MB.");
       return;
     }
 
@@ -377,7 +393,9 @@ function UploadSoundModal({
 
     // Auto-fill name from filename
     if (!name) {
-      const nameFromFile = selectedFile.name.replace(/\.[^/.]+$/, '').slice(0, 64);
+      const nameFromFile = selectedFile.name
+        .replace(/\.[^/.]+$/, "")
+        .slice(0, 64);
       setName(nameFromFile);
     }
   };
@@ -396,7 +414,7 @@ function UploadSoundModal({
     e.preventDefault();
 
     if (!file || !name.trim()) {
-      setError('Please select a file and enter a name.');
+      setError("Please select a file and enter a name.");
       return;
     }
 
@@ -428,7 +446,7 @@ function UploadSoundModal({
         <form onSubmit={handleSubmit} className={styles.modalContent}>
           {/* Drop zone */}
           <div
-            className={`${styles.dropZone} ${dragOver ? styles.dropZoneActive : ''} ${file ? styles.dropZoneHasFile : ''}`}
+            className={`${styles.dropZone} ${dragOver ? styles.dropZoneActive : ""} ${file ? styles.dropZoneHasFile : ""}`}
             onDragOver={(e) => {
               e.preventDefault();
               setDragOver(true);
@@ -438,7 +456,12 @@ function UploadSoundModal({
           >
             {file ? (
               <div className={styles.filePreview}>
-                <svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor">
+                <svg
+                  width="32"
+                  height="32"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                >
                   <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z" />
                 </svg>
                 <span>{file.name}</span>
@@ -448,7 +471,12 @@ function UploadSoundModal({
               </div>
             ) : (
               <>
-                <svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor">
+                <svg
+                  width="48"
+                  height="48"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                >
                   <path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z" />
                 </svg>
                 <p>Drag & drop an audio file here</p>
@@ -498,7 +526,7 @@ function UploadSoundModal({
               className={styles.submitButton}
               disabled={uploading || !file || !name.trim()}
             >
-              {uploading ? 'Uploading...' : 'Upload'}
+              {uploading ? "Uploading..." : "Upload"}
             </button>
           </div>
         </form>
