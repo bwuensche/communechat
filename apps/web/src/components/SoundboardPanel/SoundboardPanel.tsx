@@ -1,11 +1,13 @@
 // Soundboard Panel component (F027)
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useId, useRef } from "react";
 import {
   useSoundboardStore,
   filterSounds,
   sortSoundsWithFavorites,
 } from "../../stores/soundboard";
+import { ConfirmationModal } from "../ConfirmationModal/ConfirmationModal";
+import { useFocusTrap } from "../../hooks/useFocusTrap";
 import type { ServerSoundWithUrl } from "@commune/types";
 import styles from "./SoundboardPanel.module.css";
 
@@ -44,6 +46,11 @@ export function SoundboardPanel({
 
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
+  const [soundToDelete, setSoundToDelete] = useState<ServerSoundWithUrl | null>(
+    null,
+  );
+  const [focusedIndex, setFocusedIndex] = useState(-1);
+  const gridRef = useRef<HTMLDivElement>(null);
 
   const sounds = getSoundsForServer(serverId);
   const favorites = getFavoritesForServer(serverId);
@@ -74,13 +81,117 @@ export function SoundboardPanel({
     [toggleFavorite, serverId],
   );
 
-  const handleDelete = useCallback(
-    async (soundId: string) => {
-      if (window.confirm("Are you sure you want to delete this sound?")) {
-        await deleteSound(soundId);
+  const handleDeleteRequest = useCallback((sound: ServerSoundWithUrl) => {
+    setSoundToDelete(sound);
+  }, []);
+
+  const handleDeleteConfirm = useCallback(async () => {
+    if (soundToDelete) {
+      await deleteSound(soundToDelete.id);
+      setSoundToDelete(null);
+    }
+  }, [deleteSound, soundToDelete]);
+
+  const handleDeleteCancel = useCallback(() => {
+    setSoundToDelete(null);
+  }, []);
+
+  // Calculate number of columns in the grid dynamically
+  const getGridColumns = useCallback(() => {
+    if (!gridRef.current) return 1;
+    const gridStyles = window.getComputedStyle(gridRef.current);
+    const columns = gridStyles
+      .getPropertyValue("grid-template-columns")
+      .split(" ").length;
+    return columns || 1;
+  }, []);
+
+  // Keyboard navigation for the sound grid
+  const handleGridKeyDown = useCallback(
+    (e: React.KeyboardEvent, index: number, sound: ServerSoundWithUrl) => {
+      const columns = getGridColumns();
+      const totalSounds = displaySounds.length;
+
+      switch (e.key) {
+        case "ArrowRight": {
+          e.preventDefault();
+          const nextIndex = index + 1;
+          if (nextIndex < totalSounds) {
+            setFocusedIndex(nextIndex);
+          }
+          break;
+        }
+        case "ArrowLeft": {
+          e.preventDefault();
+          const prevIndex = index - 1;
+          if (prevIndex >= 0) {
+            setFocusedIndex(prevIndex);
+          }
+          break;
+        }
+        case "ArrowDown": {
+          e.preventDefault();
+          const nextRowIndex = index + columns;
+          if (nextRowIndex < totalSounds) {
+            setFocusedIndex(nextRowIndex);
+          }
+          break;
+        }
+        case "ArrowUp": {
+          e.preventDefault();
+          const prevRowIndex = index - columns;
+          if (prevRowIndex >= 0) {
+            setFocusedIndex(prevRowIndex);
+          }
+          break;
+        }
+        case "f":
+        case "F":
+          e.preventDefault();
+          handleToggleFavorite(sound.id);
+          break;
+        case "d":
+        case "Delete":
+          if (canManage) {
+            e.preventDefault();
+            handleDeleteRequest(sound);
+          }
+          break;
+        case "Escape":
+          e.preventDefault();
+          onClose();
+          break;
       }
     },
-    [deleteSound],
+    [
+      getGridColumns,
+      displaySounds.length,
+      handleToggleFavorite,
+      handleDeleteRequest,
+      canManage,
+      onClose,
+    ],
+  );
+
+  // Focus the button when focusedIndex changes
+  useEffect(() => {
+    if (focusedIndex >= 0 && gridRef.current) {
+      const buttons = gridRef.current.querySelectorAll<HTMLButtonElement>(
+        `.${styles.playButton}`,
+      );
+      buttons[focusedIndex]?.focus();
+    }
+  }, [focusedIndex]);
+
+  // Handle Escape key at panel level
+  const handlePanelKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      if (e.key === "Escape" && !showUploadModal && !soundToDelete) {
+        e.preventDefault();
+        onClose();
+      }
+    },
+    [onClose, showUploadModal, soundToDelete],
   );
 
   const formatDuration = (ms: number) => {
@@ -91,7 +202,7 @@ export function SoundboardPanel({
   };
 
   return (
-    <div className={styles.panel}>
+    <div className={styles.panel} onKeyDown={handlePanelKeyDown}>
       {/* Header */}
       <header className={styles.header}>
         <div className={styles.headerContent}>
@@ -207,7 +318,12 @@ export function SoundboardPanel({
       )}
 
       {/* Sound Grid */}
-      <div className={styles.soundGrid}>
+      <div
+        ref={gridRef}
+        className={styles.soundGrid}
+        role="grid"
+        aria-label="Sound buttons"
+      >
         {loading && sounds.length === 0 ? (
           <div className={styles.loadingState}>
             <div className={styles.spinner} />
@@ -242,7 +358,7 @@ export function SoundboardPanel({
             )}
           </div>
         ) : (
-          displaySounds.map((sound) => (
+          displaySounds.map((sound, index) => (
             <SoundButton
               key={sound.id}
               sound={sound}
@@ -251,7 +367,8 @@ export function SoundboardPanel({
               canManage={canManage}
               onPlay={() => handlePlay(sound)}
               onFavorite={() => handleToggleFavorite(sound.id)}
-              onDelete={() => handleDelete(sound.id)}
+              onDelete={() => handleDeleteRequest(sound)}
+              onKeyDown={(e) => handleGridKeyDown(e, index, sound)}
               formatDuration={formatDuration}
             />
           ))
@@ -267,6 +384,18 @@ export function SoundboardPanel({
           uploading={uploading}
         />
       )}
+
+      {/* Delete Confirmation Modal */}
+      <ConfirmationModal
+        isOpen={soundToDelete !== null}
+        title="Delete Sound"
+        message={`Are you sure you want to delete "${soundToDelete?.name ?? ""}"? This action cannot be undone.`}
+        confirmLabel="Delete"
+        cancelLabel="Cancel"
+        variant="danger"
+        onConfirm={handleDeleteConfirm}
+        onCancel={handleDeleteCancel}
+      />
     </div>
   );
 }
@@ -280,6 +409,7 @@ interface SoundButtonProps {
   onPlay: () => void;
   onFavorite: () => void;
   onDelete: () => void;
+  onKeyDown: (e: React.KeyboardEvent) => void;
   formatDuration: (ms: number) => string;
 }
 
@@ -291,17 +421,21 @@ function SoundButton({
   onPlay,
   onFavorite,
   onDelete,
+  onKeyDown,
   formatDuration,
 }: SoundButtonProps) {
   return (
     <div
       className={`${styles.soundButton} ${isPlaying ? styles.soundPlaying : ""}`}
+      role="gridcell"
     >
       <button
         className={styles.playButton}
         onClick={onPlay}
+        onKeyDown={onKeyDown}
         type="button"
-        title={`Play ${sound.name}`}
+        title={`Play ${sound.name}. Press F to favorite, ${canManage ? "D to delete, " : ""}arrow keys to navigate.`}
+        aria-label={`${sound.name}, ${formatDuration(sound.duration)}${isFavorite ? ", favorited" : ""}${isPlaying ? ", playing" : ""}`}
       >
         <div className={styles.soundInfo}>
           <span className={styles.soundName}>{sound.name}</span>
@@ -367,6 +501,14 @@ function UploadSoundModal({
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
+  const modalId = useId();
+
+  // Focus trap for accessibility
+  const focusTrapRef = useFocusTrap<HTMLDivElement>({
+    isActive: true,
+    autoFocus: true,
+    restoreFocus: true,
+  });
 
   const handleFileSelect = (selectedFile: File) => {
     // Validate file type
@@ -426,11 +568,28 @@ function UploadSoundModal({
     }
   };
 
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape" && !uploading) {
+      onClose();
+    }
+  };
+
   return (
-    <div className={styles.modalOverlay} onClick={onClose}>
-      <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
+    <div
+      className={styles.modalOverlay}
+      onClick={onClose}
+      onKeyDown={handleKeyDown}
+    >
+      <div
+        ref={focusTrapRef}
+        className={styles.modal}
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={`${modalId}-title`}
+      >
         <header className={styles.modalHeader}>
-          <h3>Upload Sound</h3>
+          <h3 id={`${modalId}-title`}>Upload Sound</h3>
           <button
             className={styles.closeButton}
             onClick={onClose}
