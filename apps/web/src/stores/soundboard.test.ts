@@ -325,8 +325,13 @@ describe("Soundboard Store", () => {
       // Mock disconnected state
       const { useWebSocketStore } = await import("./websocket");
       vi.mocked(useWebSocketStore.getState).mockReturnValueOnce({
-        send: mockSend,
+        socket: null,
         connected: false,
+        connecting: false,
+        error: null,
+        send: mockSend,
+        connect: vi.fn(),
+        disconnect: vi.fn(),
         addHandler: vi.fn(),
         removeHandler: vi.fn(),
       } as ReturnType<typeof useWebSocketStore.getState>);
