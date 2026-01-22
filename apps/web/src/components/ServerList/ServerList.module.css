@@ -231,7 +231,7 @@
 
 .settingsButton:hover {
   border-radius: var(--radius-default);
-  background-color: var(--color-interactive-hover);
+  background-color: var(--color-bg-subtle);
   color: var(--color-text-primary);
 }
 

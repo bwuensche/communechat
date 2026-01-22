@@ -75,7 +75,7 @@
 
 .tab:hover {
   color: var(--color-text-primary);
-  background-color: var(--color-interactive-hover);
+  background-color: var(--color-bg-subtle);
 }
 
 .tabActive {

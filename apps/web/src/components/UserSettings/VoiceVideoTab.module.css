@@ -55,7 +55,7 @@
 }
 
 .toggleRow:hover {
-  background-color: var(--color-interactive-hover);
+  background-color: var(--color-bg-subtle);
 }
 
 .toggleInfo {
@@ -229,7 +229,7 @@
 
 .keybindClear:hover {
   color: var(--color-error-500);
-  background-color: var(--color-interactive-hover);
+  background-color: var(--color-bg-subtle);
 }
 
 .keybindSet {

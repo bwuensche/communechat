@@ -47,7 +47,7 @@
 
 .option:hover,
 .option.selected {
-  background: var(--color-interactive-hover);
+  background: var(--color-bg-subtle);
 }
 
 .option:active {

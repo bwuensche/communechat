@@ -92,12 +92,12 @@
 }
 
 .memberItem:hover {
-  background: var(--color-interactive-hover);
+  background: var(--color-bg-subtle);
 }
 
 .memberItem.selected {
   border-color: var(--color-primary-500);
-  background: var(--color-interactive-hover);
+  background: var(--color-bg-subtle);
 }
 
 /* Avatar wrapper for presence indicator positioning (F008) */
@@ -215,7 +215,7 @@
 }
 
 .roleCheckbox:hover {
-  background: var(--color-interactive-hover);
+  background: var(--color-bg-subtle);
 }
 
 .roleCheckbox input {
@@ -258,7 +258,7 @@
 }
 
 .cancelButton:hover {
-  background: var(--color-interactive-hover);
+  background: var(--color-bg-subtle);
 }
 
 .saveButton {

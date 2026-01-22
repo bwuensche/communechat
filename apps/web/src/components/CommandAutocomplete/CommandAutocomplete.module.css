@@ -44,7 +44,7 @@
   height: 20px;
   font-size: var(--text-xs);
   color: var(--color-text-muted);
-  background: var(--color-interactive-hover);
+  background: var(--color-bg-subtle);
   border-radius: var(--radius-sm);
 }
 
@@ -281,7 +281,7 @@
 }
 
 .cancelButton:hover:not(:disabled) {
-  background: var(--color-interactive-hover);
+  background: var(--color-bg-subtle);
   color: var(--color-text-primary);
 }
 

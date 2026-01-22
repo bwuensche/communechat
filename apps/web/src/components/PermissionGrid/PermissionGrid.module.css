@@ -40,7 +40,7 @@
 }
 
 .permission:hover:not(.disabled) {
-  background: var(--color-interactive-hover);
+  background: var(--color-bg-subtle);
 }
 
 .permission.disabled {

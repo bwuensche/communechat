@@ -106,7 +106,7 @@ export function FeedbackModal() {
   // Success state
   if (submitSuccess) {
     return (
-      <div className={styles.overlay} onClick={handleClose}>
+      <div className={styles.overlay}>
         <div
           ref={focusTrapRef}
           className={styles.modal}
@@ -144,7 +144,7 @@ export function FeedbackModal() {
   }
 
   return (
-    <div className={styles.overlay} onClick={handleClose}>
+    <div className={styles.overlay}>
       <div
         ref={focusTrapRef}
         className={styles.modal}

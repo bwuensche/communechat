@@ -74,7 +74,7 @@
 }
 
 .roleItem:hover {
-  background: var(--color-interactive-hover);
+  background: var(--color-bg-subtle);
   border-color: var(--color-border-default);
 }
 

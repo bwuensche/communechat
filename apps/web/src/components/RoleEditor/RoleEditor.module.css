@@ -203,7 +203,7 @@
 }
 
 .cancelButton:hover {
-  background: var(--color-interactive-hover);
+  background: var(--color-bg-subtle);
 }
 
 .saveButton {

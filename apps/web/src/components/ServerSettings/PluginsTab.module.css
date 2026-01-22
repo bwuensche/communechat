@@ -82,7 +82,7 @@
 }
 
 .pluginItem:hover {
-  background: var(--color-interactive-hover);
+  background: var(--color-bg-subtle);
   border-color: var(--color-border-default);
 }
 
@@ -200,7 +200,7 @@
 
 .actionButton:hover {
   color: var(--color-text-primary);
-  background: var(--color-interactive-hover);
+  background: var(--color-bg-subtle);
 }
 
 .actionButton.danger:hover {

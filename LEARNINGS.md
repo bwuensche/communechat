@@ -10,31 +10,32 @@ Solutions to problems encountered during development. **Read this before debuggi
 
 ## Quick Reference (Most Common)
 
-| Symptom                                                   | Solution                                                      | See  |
-| --------------------------------------------------------- | ------------------------------------------------------------- | ---- |
-| `db.execute()` result undefined on `.rows`                | Drizzle returns array directly, not `{ rows: [] }`            | L007 |
-| Multiple queries per user in list                         | Use batch queries with `inArray()` + `groupBy()`              | L006 |
-| Browser prompts not accessible                            | Build modal with `role="dialog"` and ARIA                     | L006 |
-| Hardcoded colors in CSS                                   | Use design system variables `var(--color-*)`                  | L006 |
-| JSON.stringify cannot serialize BigInt                    | Use `serializeRole()` from `lib/serializers.ts`               | L001 |
-| File upload fails with 500 error                          | Run `bash tools/scripts/setup-minio.sh` to create S3 buckets  | L002 |
-| Password auth fails after secret rotation                 | PostgreSQL/MinIO store credentials in volumes, not env vars   | L013 |
-| Internal endpoints return 401                             | Use separate router for internal routes (no auth)             | L003 |
-| Ghost users stuck in voice rooms                          | Stale Redis data without TTL - now fixed with auto-expiration | L004 |
-| Component import fails at runtime                         | Missing index.ts export file                                  | L005 |
-| Feature ID conflict/duplicate                             | Check "Next Available Feature ID" in BACKLOG.md               | L008 |
-| Constants undefined at runtime                            | Used `import type` for runtime values - use regular import    | L009 |
-| "Maximum update depth exceeded" with useKeyboardShortcuts | Wrap shortcuts array in `useMemo()`                           | L010 |
-| API returns flat structure, frontend expects nested       | Backend response must match TypeScript interface exactly      | L011 |
-| Basic auth popup keeps appearing in staging               | Use `X-Auth-Token` header instead of `Authorization: Bearer`  | L012 |
-| CSRF validation fails after session restore               | `/users/@me` must issue fresh CSRF token if cookie missing    | L014 |
-| LiveKit "invalid API key" 401 errors                      | Use `LIVEKIT_KEYS="key: secret"` (space after colon)          | L015 |
-| Docker build fails with "path not found"                  | Check .dockerignore isn't excluding source directories        | L016 |
-| Cargo fails with "lock file version not understood"       | Update Rust version (v4 requires 1.77+)                       | L017 |
-| POST request returns 403 `CSRF_HEADER_MISSING`            | Add CSRF token to fetch headers (see L018)                    | L018 |
-| API fails with nonce ID (e.g., `1768854-abc123`)          | Filter out `pending` messages before using IDs in API calls   | L019 |
-| Voice chat users can't hear each other                    | Use `pauseUpstream()`/`resumeUpstream()` not `mute()`         | L020 |
-| SVG icons render at 2px or collapse                       | Add explicit CSS `width` and `height` to SVG elements         | L021 |
+| Symptom                                                   | Solution                                                                       | See  |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------ | ---- |
+| `db.execute()` result undefined on `.rows`                | Drizzle returns array directly, not `{ rows: [] }`                             | L007 |
+| Multiple queries per user in list                         | Use batch queries with `inArray()` + `groupBy()`                               | L006 |
+| Browser prompts not accessible                            | Build modal with `role="dialog"` and ARIA                                      | L006 |
+| Hardcoded colors in CSS                                   | Use design system variables `var(--color-*)`                                   | L006 |
+| JSON.stringify cannot serialize BigInt                    | Use `serializeRole()` from `lib/serializers.ts`                                | L001 |
+| File upload fails with 500 error                          | Run `bash tools/scripts/setup-minio.sh` to create S3 buckets                   | L002 |
+| Password auth fails after secret rotation                 | PostgreSQL/MinIO store credentials in volumes, not env vars                    | L013 |
+| Internal endpoints return 401                             | Use separate router for internal routes (no auth)                              | L003 |
+| Ghost users stuck in voice rooms                          | Stale Redis data without TTL - now fixed with auto-expiration                  | L004 |
+| Component import fails at runtime                         | Missing index.ts export file                                                   | L005 |
+| Feature ID conflict/duplicate                             | Check "Next Available Feature ID" in BACKLOG.md                                | L008 |
+| Constants undefined at runtime                            | Used `import type` for runtime values - use regular import                     | L009 |
+| "Maximum update depth exceeded" with useKeyboardShortcuts | Wrap shortcuts array in `useMemo()`                                            | L010 |
+| API returns flat structure, frontend expects nested       | Backend response must match TypeScript interface exactly                       | L011 |
+| Basic auth popup keeps appearing in staging               | Use `X-Auth-Token` header instead of `Authorization: Bearer`                   | L012 |
+| CSRF validation fails after session restore               | `/users/@me` must issue fresh CSRF token if cookie missing                     | L014 |
+| LiveKit "invalid API key" 401 errors                      | Use `LIVEKIT_KEYS="key: secret"` (space after colon)                           | L015 |
+| Docker build fails with "path not found"                  | Check .dockerignore isn't excluding source directories                         | L016 |
+| Cargo fails with "lock file version not understood"       | Update Rust version (v4 requires 1.77+)                                        | L017 |
+| POST request returns 403 `CSRF_HEADER_MISSING`            | Add CSRF token to fetch headers (see L018)                                     | L018 |
+| API fails with nonce ID (e.g., `1768854-abc123`)          | Filter out `pending` messages before using IDs in API calls                    | L019 |
+| Voice chat users can't hear each other                    | Use `pauseUpstream()`/`resumeUpstream()` not `mute()`                          | L020 |
+| SVG icons render at 2px or collapse                       | Add explicit CSS `width` and `height` to SVG elements                          | L021 |
+| Teal hover background with gray text (poor contrast)      | Use `--color-bg-subtle` for hover backgrounds, not `--color-interactive-hover` | L022 |
 
 ---
 
@@ -80,6 +81,52 @@ Solutions to problems encountered during development. **Read this before debuggi
 - Check icon rendering in different browsers
 
 **Files**: [apps/web/src/components/ChannelHeader/ChannelHeader.module.css](apps/web/src/components/ChannelHeader/ChannelHeader.module.css)
+
+---
+
+### L022: --color-interactive-hover is for text, not backgrounds with regular text
+
+**Date**: 2026-01-22
+**Category**: CSS/Design System
+**Severity**: Medium (accessibility - WCAG AA failure)
+**Symptoms**: Hover states show teal/cyan backgrounds with gray text, making text hard to read. Contrast ratio ~2.8:1 (WCAG AA requires 4.5:1).
+
+**Root Cause**: `--color-interactive-hover` (#38c7cd - bright teal) was misused as a background color. This token is intended for:
+
+- Text color changes on links/buttons (e.g., link text on hover)
+- Backgrounds where text also changes to `--color-text-inverse`
+
+It should NOT be used as a background for elements with regular text colors.
+
+**Correct usage**:
+
+```css
+/* WRONG - teal background with gray text */
+.item:hover {
+  background: var(--color-interactive-hover);
+  /* text remains --color-text-secondary (gray) = poor contrast */
+}
+
+/* CORRECT - subtle background maintains contrast */
+.item:hover {
+  background: var(--color-bg-subtle);
+  /* text remains readable on dark gray background */
+}
+
+/* ALSO CORRECT - teal background with inverse text */
+.button:hover {
+  background: var(--color-interactive-hover);
+  color: var(--color-text-inverse); /* white text on teal */
+}
+```
+
+**Prevention**:
+
+- Use `--color-bg-subtle` for hover backgrounds on list items, menus, etc.
+- Only use `--color-interactive-hover` as background when text changes to `--color-text-inverse`
+- Test hover states visually - gray text on teal is a red flag
+
+**Files**: 21+ CSS module files across apps/web/src/components/
 
 ---
 

@@ -24,7 +24,7 @@
 }
 
 .channel:hover {
-  background-color: var(--color-interactive-hover);
+  background-color: var(--color-bg-subtle);
   color: var(--color-text-primary);
 }
 
@@ -112,7 +112,7 @@
 
 .editButton:hover {
   color: var(--color-primary-400);
-  background-color: var(--color-interactive-hover);
+  background-color: var(--color-bg-subtle);
 }
 
 .spinner {

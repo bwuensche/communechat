@@ -12,6 +12,20 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-22: Fix Hover State Contrast (Accessibility)
+
+**What changed**: Fixed poor contrast on hover states across 21+ components. Teal backgrounds with gray text now use dark gray backgrounds instead.
+
+**Root cause**: `--color-interactive-hover` (#38c7cd - bright teal) was being used as a background color with regular text colors, resulting in WCAG ~2.8:1 contrast ratio (fails AA standard).
+
+**Fix**: Replaced all instances of `background: var(--color-interactive-hover)` with `background: var(--color-bg-subtle)` which provides proper contrast.
+
+**Files modified**: 21 CSS module files across autocomplete, settings, permissions, voice, plugins, and modal components.
+
+**See also**: LEARNINGS.md L022 for proper usage of `--color-interactive-hover`
+
+---
+
 ### 2026-01-21: Fix Voice Chat Broken After Noise Gate Introduction
 
 **What changed**: Fixed critical bug where noise gate implementation broke voice chat - users couldn't hear each other and speaking indicators didn't work.

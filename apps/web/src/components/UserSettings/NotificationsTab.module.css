@@ -87,7 +87,7 @@
 }
 
 .toggleRow:hover {
-  background-color: var(--color-interactive-hover);
+  background-color: var(--color-bg-subtle);
 }
 
 .toggleInfo {
@@ -140,7 +140,7 @@
 .testButton:hover {
   color: var(--color-text-primary);
   border-color: var(--color-border-strong);
-  background-color: var(--color-interactive-hover);
+  background-color: var(--color-bg-subtle);
 }
 
 /* Quiet hours badge */

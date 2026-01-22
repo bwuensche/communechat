@@ -52,7 +52,7 @@
 }
 
 .closeButton:hover {
-  background: var(--color-interactive-hover);
+  background: var(--color-bg-subtle);
   color: var(--color-text-primary);
 }
 
@@ -120,7 +120,7 @@
 }
 
 .tab:hover {
-  background: var(--color-interactive-hover);
+  background: var(--color-bg-subtle);
   color: var(--color-text-primary);
 }
 
@@ -409,7 +409,7 @@
 }
 
 .actionButton:hover {
-  background: var(--color-interactive-hover);
+  background: var(--color-bg-subtle);
   color: var(--color-text-primary);
 }
 
@@ -602,7 +602,7 @@
 }
 
 .cancelButton:hover:not(:disabled) {
-  background: var(--color-interactive-hover);
+  background: var(--color-bg-subtle);
 }
 
 .submitButton {

@@ -263,7 +263,7 @@
 }
 
 .closeButton:hover {
-  background-color: var(--color-interactive-hover);
+  background-color: var(--color-bg-subtle);
 }
 
 /* Reduced motion */

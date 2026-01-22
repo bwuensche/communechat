@@ -81,7 +81,7 @@
 
 .iconButton:hover:not(:disabled) {
   color: var(--color-text-primary);
-  background: var(--color-interactive-hover);
+  background: var(--color-bg-subtle);
 }
 
 .iconButton:disabled {
