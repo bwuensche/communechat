@@ -1,12 +1,12 @@
 // Edit channel modal component with tabs for Overview and Permissions
 
-import { useState, useEffect } from 'react';
-import type { Channel } from '@commune/types';
-import { useChannelStore } from '../../stores/channels';
-import { ChannelPermissions } from '../ChannelPermissions';
-import styles from './EditChannelModal.module.css';
+import { useState, useEffect } from "react";
+import type { Channel } from "@commune/types";
+import { useChannelStore } from "../../stores/channels";
+import { ChannelPermissions } from "../ChannelPermissions";
+import styles from "./EditChannelModal.module.css";
 
-type TabId = 'overview' | 'permissions';
+type TabId = "overview" | "permissions";
 
 interface EditChannelModalProps {
   isOpen: boolean;
@@ -21,19 +21,25 @@ export function EditChannelModal({
   serverId,
   onClose,
 }: EditChannelModalProps) {
-  const [activeTab, setActiveTab] = useState<TabId>('overview');
-  const [name, setName] = useState('');
-  const [topic, setTopic] = useState('');
+  const [activeTab, setActiveTab] = useState<TabId>("overview");
+  const [name, setName] = useState("");
+  const [topic, setTopic] = useState("");
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
-  const { categories, updateChannel, deleteChannel, loading, error, clearError } =
-    useChannelStore();
+  const {
+    categories,
+    updateChannel,
+    deleteChannel,
+    loading,
+    error,
+    clearError,
+  } = useChannelStore();
 
   useEffect(() => {
     if (channel) {
       setName(channel.name);
-      setTopic(channel.topic || '');
+      setTopic(channel.topic || "");
       setCategoryId(channel.categoryId);
     }
   }, [channel]);
@@ -41,15 +47,26 @@ export function EditChannelModal({
   // Reset tab when modal opens
   useEffect(() => {
     if (isOpen) {
-      setActiveTab('overview');
+      setActiveTab("overview");
       setShowDeleteConfirm(false);
     }
+  }, [isOpen]);
+
+  // Handle Escape key
+  useEffect(() => {
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && isOpen) {
+        handleClose();
+      }
+    };
+    document.addEventListener("keydown", handleEscape);
+    return () => document.removeEventListener("keydown", handleEscape);
   }, [isOpen]);
 
   if (!isOpen || !channel) return null;
 
   const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value.toLowerCase().replace(/\s+/g, '-');
+    const value = e.target.value.toLowerCase().replace(/\s+/g, "-");
     setName(value);
   };
 
@@ -78,19 +95,35 @@ export function EditChannelModal({
 
   const handleClose = () => {
     setShowDeleteConfirm(false);
-    setActiveTab('overview');
+    setActiveTab("overview");
     clearError();
     onClose();
   };
 
-  const isWideModal = activeTab === 'permissions';
+  const isWideModal = activeTab === "permissions";
 
   return (
-    <div className={styles.overlay} onClick={handleClose}>
+    <div className={styles.overlay}>
       <div
-        className={`${styles.modal} ${isWideModal ? styles.wideModal : ''}`}
+        className={`${styles.modal} ${isWideModal ? styles.wideModal : ""}`}
         onClick={(e) => e.stopPropagation()}
       >
+        <button
+          className={styles.closeButton}
+          onClick={handleClose}
+          aria-label="Close"
+        >
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+          >
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
+        </button>
         {showDeleteConfirm ? (
           <>
             <h2 className={styles.title}>Delete Channel</h2>
@@ -115,7 +148,7 @@ export function EditChannelModal({
                 disabled={loading}
                 className={styles.deleteButton}
               >
-                {loading ? 'Deleting...' : 'Delete Channel'}
+                {loading ? "Deleting..." : "Delete Channel"}
               </button>
             </div>
           </>
@@ -127,22 +160,22 @@ export function EditChannelModal({
             <div className={styles.tabs}>
               <button
                 type="button"
-                className={`${styles.tab} ${activeTab === 'overview' ? styles.activeTab : ''}`}
-                onClick={() => setActiveTab('overview')}
+                className={`${styles.tab} ${activeTab === "overview" ? styles.activeTab : ""}`}
+                onClick={() => setActiveTab("overview")}
               >
                 Overview
               </button>
               <button
                 type="button"
-                className={`${styles.tab} ${activeTab === 'permissions' ? styles.activeTab : ''}`}
-                onClick={() => setActiveTab('permissions')}
+                className={`${styles.tab} ${activeTab === "permissions" ? styles.activeTab : ""}`}
+                onClick={() => setActiveTab("permissions")}
               >
                 Permissions
               </button>
             </div>
 
             {/* Tab Content */}
-            {activeTab === 'overview' && (
+            {activeTab === "overview" && (
               <form onSubmit={handleSubmit}>
                 {/* Channel Name */}
                 <label className={styles.label}>
@@ -166,7 +199,7 @@ export function EditChannelModal({
                 <label className={styles.label}>
                   <span className={styles.labelText}>Category</span>
                   <select
-                    value={categoryId || ''}
+                    value={categoryId || ""}
                     onChange={(e) => setCategoryId(e.target.value || null)}
                     className={styles.select}
                   >
@@ -215,16 +248,19 @@ export function EditChannelModal({
                       disabled={loading || !name.trim()}
                       className={styles.submitButton}
                     >
-                      {loading ? 'Saving...' : 'Save Changes'}
+                      {loading ? "Saving..." : "Save Changes"}
                     </button>
                   </div>
                 </div>
               </form>
             )}
 
-            {activeTab === 'permissions' && (
+            {activeTab === "permissions" && (
               <div className={styles.permissionsContent}>
-                <ChannelPermissions channelId={channel.id} serverId={serverId} />
+                <ChannelPermissions
+                  channelId={channel.id}
+                  serverId={serverId}
+                />
               </div>
             )}
           </>

@@ -1,9 +1,9 @@
 // Invite modal component for generating and sharing invite links
 
-import { useState } from 'react';
-import { useServerStore } from '../../stores/servers';
-import { useFocusTrap } from '../../hooks/useFocusTrap';
-import styles from './InviteModal.module.css';
+import { useState, useEffect } from "react";
+import { useServerStore } from "../../stores/servers";
+import { useFocusTrap } from "../../hooks/useFocusTrap";
+import styles from "./InviteModal.module.css";
 
 interface InviteModalProps {
   serverId: string;
@@ -30,6 +30,17 @@ export function InviteModal({
     isActive: isOpen,
     restoreFocus: true,
   });
+
+  // Handle Escape key
+  useEffect(() => {
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && isOpen) {
+        handleClose();
+      }
+    };
+    document.addEventListener("keydown", handleEscape);
+    return () => document.removeEventListener("keydown", handleEscape);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -60,27 +71,27 @@ export function InviteModal({
   };
 
   const expirationOptions = [
-    { label: 'Never', value: undefined },
-    { label: '30 minutes', value: 1800 },
-    { label: '1 hour', value: 3600 },
-    { label: '6 hours', value: 21600 },
-    { label: '12 hours', value: 43200 },
-    { label: '1 day', value: 86400 },
-    { label: '7 days', value: 604800 },
+    { label: "Never", value: undefined },
+    { label: "30 minutes", value: 1800 },
+    { label: "1 hour", value: 3600 },
+    { label: "6 hours", value: 21600 },
+    { label: "12 hours", value: 43200 },
+    { label: "1 day", value: 86400 },
+    { label: "7 days", value: 604800 },
   ];
 
   const usesOptions = [
-    { label: 'No limit', value: undefined },
-    { label: '1 use', value: 1 },
-    { label: '5 uses', value: 5 },
-    { label: '10 uses', value: 10 },
-    { label: '25 uses', value: 25 },
-    { label: '50 uses', value: 50 },
-    { label: '100 uses', value: 100 },
+    { label: "No limit", value: undefined },
+    { label: "1 use", value: 1 },
+    { label: "5 uses", value: 5 },
+    { label: "10 uses", value: 10 },
+    { label: "25 uses", value: 25 },
+    { label: "50 uses", value: 50 },
+    { label: "100 uses", value: 100 },
   ];
 
   return (
-    <div className={styles.overlay} onClick={handleClose}>
+    <div className={styles.overlay}>
       <div
         ref={focusTrapRef}
         className={styles.modal}
@@ -89,7 +100,25 @@ export function InviteModal({
         aria-modal="true"
         aria-labelledby="invite-modal-title"
       >
-        <h2 id="invite-modal-title" className={styles.title}>Invite people to {serverName}</h2>
+        <button
+          className={styles.closeButton}
+          onClick={handleClose}
+          aria-label="Close"
+        >
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+          >
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
+        </button>
+        <h2 id="invite-modal-title" className={styles.title}>
+          Invite people to {serverName}
+        </h2>
 
         {!inviteUrl ? (
           <>
@@ -97,16 +126,16 @@ export function InviteModal({
               <label className={styles.label}>
                 <span className={styles.labelText}>Expire After</span>
                 <select
-                  value={expiresIn ?? ''}
+                  value={expiresIn ?? ""}
                   onChange={(e) =>
                     setExpiresIn(
-                      e.target.value ? Number(e.target.value) : undefined
+                      e.target.value ? Number(e.target.value) : undefined,
                     )
                   }
                   className={styles.select}
                 >
                   {expirationOptions.map((opt) => (
-                    <option key={opt.label} value={opt.value ?? ''}>
+                    <option key={opt.label} value={opt.value ?? ""}>
                       {opt.label}
                     </option>
                   ))}
@@ -116,16 +145,16 @@ export function InviteModal({
               <label className={styles.label}>
                 <span className={styles.labelText}>Max Uses</span>
                 <select
-                  value={maxUses ?? ''}
+                  value={maxUses ?? ""}
                   onChange={(e) =>
                     setMaxUses(
-                      e.target.value ? Number(e.target.value) : undefined
+                      e.target.value ? Number(e.target.value) : undefined,
                     )
                   }
                   className={styles.select}
                 >
                   {usesOptions.map((opt) => (
-                    <option key={opt.label} value={opt.value ?? ''}>
+                    <option key={opt.label} value={opt.value ?? ""}>
                       {opt.label}
                     </option>
                   ))}
@@ -148,7 +177,7 @@ export function InviteModal({
                 disabled={loading}
                 className={styles.generateButton}
               >
-                {loading ? 'Generating...' : 'Generate Link'}
+                {loading ? "Generating..." : "Generate Link"}
               </button>
             </div>
           </>
@@ -166,7 +195,7 @@ export function InviteModal({
                 className={styles.inviteLink}
               />
               <button onClick={handleCopy} className={styles.copyButton}>
-                {copied ? 'Copied!' : 'Copy'}
+                {copied ? "Copied!" : "Copy"}
               </button>
             </div>
 

@@ -103,7 +103,7 @@ export function ReportDetailSlideOver({
       <div className={styles.overlay} onClick={onClose} />
 
       {/* Slide-over panel */}
-      <div className={styles.panel}>
+      <div className={styles.panel} onClick={(e) => e.stopPropagation()}>
         {/* Header */}
         <div className={styles.header}>
           <button
@@ -386,7 +386,7 @@ export function ReportDetailSlideOver({
       {/* Delete Confirmation Modal */}
       {showDeleteConfirm && (
         <div className={styles.modalOverlay}>
-          <div className={styles.modal}>
+          <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
             <h3 className={styles.modalTitle}>Delete Report?</h3>
             <p className={styles.modalDescription}>
               This will permanently delete this report and all its attachments.

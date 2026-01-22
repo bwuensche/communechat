@@ -21,6 +21,7 @@
 }
 
 .modal {
+  position: relative;
   background-color: var(--color-bg-surface);
   border-radius: var(--radius-lg);
   padding: var(--space-6);
@@ -28,6 +29,23 @@
   max-width: 400px;
   box-shadow: var(--shadow-xl);
   animation: slideUp var(--duration-normal) var(--ease-smooth);
+}
+
+.closeButton {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--space-4);
+  background: none;
+  border: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  padding: var(--space-1);
+  border-radius: var(--radius-default);
+  transition: color var(--duration-fast) var(--ease-smooth);
+}
+
+.closeButton:hover {
+  color: var(--color-text-primary);
 }
 
 @keyframes slideUp {

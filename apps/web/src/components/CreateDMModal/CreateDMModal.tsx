@@ -1,7 +1,7 @@
-import { useState, useCallback, useEffect, useRef } from 'react';
-import { useDMStore, type UserSearchResult } from '../../stores/dms';
-import { useFocusTrap } from '../../hooks/useFocusTrap';
-import styles from './CreateDMModal.module.css';
+import { useState, useCallback, useEffect, useRef } from "react";
+import { useDMStore, type UserSearchResult } from "../../stores/dms";
+import { useFocusTrap } from "../../hooks/useFocusTrap";
+import styles from "./CreateDMModal.module.css";
 
 interface CreateDMModalProps {
   isOpen: boolean;
@@ -9,7 +9,11 @@ interface CreateDMModalProps {
   onConversationCreated: (conversationId: string) => void;
 }
 
-export function CreateDMModal({ isOpen, onClose, onConversationCreated }: CreateDMModalProps) {
+export function CreateDMModal({
+  isOpen,
+  onClose,
+  onConversationCreated,
+}: CreateDMModalProps) {
   const {
     searchQuery,
     searchResults,
@@ -21,7 +25,7 @@ export function CreateDMModal({ isOpen, onClose, onConversationCreated }: Create
   } = useDMStore();
 
   const [selectedUsers, setSelectedUsers] = useState<UserSearchResult[]>([]);
-  const [groupName, setGroupName] = useState('');
+  const [groupName, setGroupName] = useState("");
   const [isCreating, setIsCreating] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const debounceRef = useRef<NodeJS.Timeout | null>(null);
@@ -38,7 +42,7 @@ export function CreateDMModal({ isOpen, onClose, onConversationCreated }: Create
       inputRef.current?.focus();
     } else {
       setSelectedUsers([]);
-      setGroupName('');
+      setGroupName("");
       clearSearch();
     }
   }, [isOpen, clearSearch]);
@@ -52,7 +56,7 @@ export function CreateDMModal({ isOpen, onClose, onConversationCreated }: Create
         searchUsers(query);
       }, 300);
     },
-    [searchUsers]
+    [searchUsers],
   );
 
   const handleSelectUser = (user: UserSearchResult) => {
@@ -80,7 +84,7 @@ export function CreateDMModal({ isOpen, onClose, onConversationCreated }: Create
         // Group DM
         conversation = await createGroupDM(
           selectedUsers.map((u) => u.id),
-          groupName || undefined
+          groupName || undefined,
         );
       }
 
@@ -94,7 +98,7 @@ export function CreateDMModal({ isOpen, onClose, onConversationCreated }: Create
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Escape') {
+    if (e.key === "Escape") {
       onClose();
     }
   };
@@ -102,7 +106,7 @@ export function CreateDMModal({ isOpen, onClose, onConversationCreated }: Create
   if (!isOpen) return null;
 
   return (
-    <div className={styles.overlay} onClick={onClose} onKeyDown={handleKeyDown}>
+    <div className={styles.overlay} onKeyDown={handleKeyDown}>
       <div
         ref={focusTrapRef}
         className={styles.modal}
@@ -112,8 +116,14 @@ export function CreateDMModal({ isOpen, onClose, onConversationCreated }: Create
         aria-labelledby="create-dm-title"
       >
         <header className={styles.header}>
-          <h2 id="create-dm-title" className={styles.title}>New Message</h2>
-          <button className={styles.closeButton} onClick={onClose} type="button">
+          <h2 id="create-dm-title" className={styles.title}>
+            New Message
+          </h2>
+          <button
+            className={styles.closeButton}
+            onClick={onClose}
+            type="button"
+          >
             <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
               <path
                 d="M5 5L15 15M15 5L5 15"
@@ -152,7 +162,11 @@ export function CreateDMModal({ isOpen, onClose, onConversationCreated }: Create
                 ref={inputRef}
                 type="text"
                 className={styles.searchInput}
-                placeholder={selectedUsers.length === 0 ? 'Type a username (3+ characters)' : ''}
+                placeholder={
+                  selectedUsers.length === 0
+                    ? "Type a username (3+ characters)"
+                    : ""
+                }
                 defaultValue=""
                 onChange={(e) => handleSearchChange(e.target.value)}
               />
@@ -185,7 +199,11 @@ export function CreateDMModal({ isOpen, onClose, onConversationCreated }: Create
                       {user.avatarUrl ? (
                         <img src={user.avatarUrl} alt="" />
                       ) : (
-                        <span>{(user.displayName || user.username).charAt(0).toUpperCase()}</span>
+                        <span>
+                          {(user.displayName || user.username)
+                            .charAt(0)
+                            .toUpperCase()}
+                        </span>
                       )}
                     </div>
                     <div className={styles.userInfo}>
@@ -193,7 +211,9 @@ export function CreateDMModal({ isOpen, onClose, onConversationCreated }: Create
                         {user.displayName || user.username}
                       </span>
                       {user.displayName && (
-                        <span className={styles.userUsername}>@{user.username}</span>
+                        <span className={styles.userUsername}>
+                          @{user.username}
+                        </span>
                       )}
                     </div>
                   </button>
@@ -201,11 +221,13 @@ export function CreateDMModal({ isOpen, onClose, onConversationCreated }: Create
             </div>
           )}
 
-          {!searchLoading && searchQuery.length >= 3 && searchResults.length === 0 && (
-            <div className={styles.noResults}>
-              <span>No users found</span>
-            </div>
-          )}
+          {!searchLoading &&
+            searchQuery.length >= 3 &&
+            searchResults.length === 0 && (
+              <div className={styles.noResults}>
+                <span>No users found</span>
+              </div>
+            )}
 
           {selectedUsers.length > 1 && (
             <div className={styles.groupNameSection}>
@@ -235,7 +257,7 @@ export function CreateDMModal({ isOpen, onClose, onConversationCreated }: Create
                 Creating...
               </>
             ) : selectedUsers.length <= 1 ? (
-              'Start Conversation'
+              "Start Conversation"
             ) : (
               `Create Group (${selectedUsers.length})`
             )}

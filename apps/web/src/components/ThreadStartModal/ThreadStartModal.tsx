@@ -61,11 +61,7 @@ export function ThreadStartModal({
   };
 
   return (
-    <div
-      className={styles.overlay}
-      onClick={onCancel}
-      onKeyDown={handleKeyDown}
-    >
+    <div className={styles.overlay} onKeyDown={handleKeyDown}>
       <div
         ref={focusTrapRef}
         className={styles.modal}

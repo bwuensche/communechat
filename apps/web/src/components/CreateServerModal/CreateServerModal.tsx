@@ -1,9 +1,9 @@
 // Create server modal component
 
-import { useState, useRef } from 'react';
-import { useServerStore } from '../../stores/servers';
-import { useFocusTrap } from '../../hooks/useFocusTrap';
-import styles from './CreateServerModal.module.css';
+import { useState, useRef } from "react";
+import { useServerStore } from "../../stores/servers";
+import { useFocusTrap } from "../../hooks/useFocusTrap";
+import styles from "./CreateServerModal.module.css";
 
 interface CreateServerModalProps {
   isOpen: boolean;
@@ -11,8 +11,8 @@ interface CreateServerModalProps {
 }
 
 export function CreateServerModal({ isOpen, onClose }: CreateServerModalProps) {
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
   const [iconFile, setIconFile] = useState<File | null>(null);
   const [iconPreview, setIconPreview] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -24,6 +24,17 @@ export function CreateServerModal({ isOpen, onClose }: CreateServerModalProps) {
     isActive: isOpen,
     restoreFocus: true,
   });
+
+  // Handle Escape key
+  useEffect(() => {
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && isOpen) {
+        handleClose();
+      }
+    };
+    document.addEventListener("keydown", handleEscape);
+    return () => document.removeEventListener("keydown", handleEscape);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -48,8 +59,8 @@ export function CreateServerModal({ isOpen, onClose }: CreateServerModalProps) {
   };
 
   const handleClose = () => {
-    setName('');
-    setDescription('');
+    setName("");
+    setDescription("");
     setIconFile(null);
     setIconPreview(null);
     clearError();
@@ -57,7 +68,7 @@ export function CreateServerModal({ isOpen, onClose }: CreateServerModalProps) {
   };
 
   return (
-    <div className={styles.overlay} onClick={handleClose}>
+    <div className={styles.overlay}>
       <div
         ref={focusTrapRef}
         className={styles.modal}
@@ -66,7 +77,25 @@ export function CreateServerModal({ isOpen, onClose }: CreateServerModalProps) {
         aria-modal="true"
         aria-labelledby="create-server-title"
       >
-        <h2 id="create-server-title" className={styles.title}>Create a Server</h2>
+        <button
+          className={styles.closeButton}
+          onClick={handleClose}
+          aria-label="Close"
+        >
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+          >
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
+        </button>
+        <h2 id="create-server-title" className={styles.title}>
+          Create a Server
+        </h2>
         <p className={styles.subtitle}>
           Your server is where you and your friends hang out.
         </p>
@@ -140,7 +169,7 @@ export function CreateServerModal({ isOpen, onClose }: CreateServerModalProps) {
               disabled={loading || !name.trim()}
               className={styles.submitButton}
             >
-              {loading ? 'Creating...' : 'Create Server'}
+              {loading ? "Creating..." : "Create Server"}
             </button>
           </div>
         </form>

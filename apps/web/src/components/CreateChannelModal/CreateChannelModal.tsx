@@ -1,9 +1,9 @@
 // Create channel modal component
 
-import { useState, useEffect } from 'react';
-import { useChannelStore } from '../../stores/channels';
-import { useFocusTrap } from '../../hooks/useFocusTrap';
-import styles from './CreateChannelModal.module.css';
+import { useState, useEffect } from "react";
+import { useChannelStore } from "../../stores/channels";
+import { useFocusTrap } from "../../hooks/useFocusTrap";
+import styles from "./CreateChannelModal.module.css";
 
 interface CreateChannelModalProps {
   isOpen: boolean;
@@ -18,10 +18,10 @@ export function CreateChannelModal({
   defaultCategoryId,
   onClose,
 }: CreateChannelModalProps) {
-  const [name, setName] = useState('');
-  const [type, setType] = useState<'text' | 'voice'>('text');
+  const [name, setName] = useState("");
+  const [type, setType] = useState<"text" | "voice">("text");
   const [categoryId, setCategoryId] = useState<string | null>(null);
-  const [topic, setTopic] = useState('');
+  const [topic, setTopic] = useState("");
 
   const { categories, createChannel, loading, error, clearError } =
     useChannelStore();
@@ -33,6 +33,17 @@ export function CreateChannelModal({
     restoreFocus: true,
   });
 
+  // Handle Escape key
+  useEffect(() => {
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && isOpen) {
+        handleClose();
+      }
+    };
+    document.addEventListener("keydown", handleEscape);
+    return () => document.removeEventListener("keydown", handleEscape);
+  }, [isOpen]);
+
   useEffect(() => {
     if (defaultCategoryId) {
       setCategoryId(defaultCategoryId);
@@ -43,7 +54,7 @@ export function CreateChannelModal({
 
   const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     // Convert to lowercase and replace spaces with hyphens
-    const value = e.target.value.toLowerCase().replace(/\s+/g, '-');
+    const value = e.target.value.toLowerCase().replace(/\s+/g, "-");
     setName(value);
   };
 
@@ -63,16 +74,16 @@ export function CreateChannelModal({
   };
 
   const handleClose = () => {
-    setName('');
-    setType('text');
+    setName("");
+    setType("text");
     setCategoryId(defaultCategoryId || null);
-    setTopic('');
+    setTopic("");
     clearError();
     onClose();
   };
 
   return (
-    <div className={styles.overlay} onClick={handleClose}>
+    <div className={styles.overlay}>
       <div
         ref={focusTrapRef}
         className={styles.modal}
@@ -81,7 +92,25 @@ export function CreateChannelModal({
         aria-modal="true"
         aria-labelledby="create-channel-title"
       >
-        <h2 id="create-channel-title" className={styles.title}>Create Channel</h2>
+        <button
+          className={styles.closeButton}
+          onClick={handleClose}
+          aria-label="Close"
+        >
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+          >
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
+        </button>
+        <h2 id="create-channel-title" className={styles.title}>
+          Create Channel
+        </h2>
         <p className={styles.subtitle}>
           Channels are where conversations happen.
         </p>
@@ -91,39 +120,52 @@ export function CreateChannelModal({
           <div className={styles.typeSection}>
             <span className={styles.labelText}>Channel Type</span>
             <div className={styles.typeOptions}>
-              <label className={`${styles.typeOption} ${type === 'text' ? styles.selected : ''}`}>
+              <label
+                className={`${styles.typeOption} ${type === "text" ? styles.selected : ""}`}
+              >
                 <input
                   type="radio"
                   name="type"
                   value="text"
-                  checked={type === 'text'}
-                  onChange={() => setType('text')}
+                  checked={type === "text"}
+                  onChange={() => setType("text")}
                   className={styles.radioInput}
                 />
                 <span className={styles.typeIcon}>#</span>
                 <div className={styles.typeInfo}>
                   <span className={styles.typeName}>Text</span>
-                  <span className={styles.typeDesc}>Send messages, images, and files</span>
+                  <span className={styles.typeDesc}>
+                    Send messages, images, and files
+                  </span>
                 </div>
               </label>
-              <label className={`${styles.typeOption} ${type === 'voice' ? styles.selected : ''}`}>
+              <label
+                className={`${styles.typeOption} ${type === "voice" ? styles.selected : ""}`}
+              >
                 <input
                   type="radio"
                   name="type"
                   value="voice"
-                  checked={type === 'voice'}
-                  onChange={() => setType('voice')}
+                  checked={type === "voice"}
+                  onChange={() => setType("voice")}
                   className={styles.radioInput}
                 />
                 <span className={styles.typeIcon}>
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                  <svg
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                  >
                     <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z" />
                     <path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z" />
                   </svg>
                 </span>
                 <div className={styles.typeInfo}>
                   <span className={styles.typeName}>Voice</span>
-                  <span className={styles.typeDesc}>Talk with voice and video</span>
+                  <span className={styles.typeDesc}>
+                    Talk with voice and video
+                  </span>
                 </div>
               </label>
             </div>
@@ -155,7 +197,7 @@ export function CreateChannelModal({
           <label className={styles.label}>
             <span className={styles.labelText}>Category</span>
             <select
-              value={categoryId || ''}
+              value={categoryId || ""}
               onChange={(e) => setCategoryId(e.target.value || null)}
               className={styles.select}
             >
@@ -196,7 +238,7 @@ export function CreateChannelModal({
               disabled={loading || !name.trim()}
               className={styles.submitButton}
             >
-              {loading ? 'Creating...' : 'Create Channel'}
+              {loading ? "Creating..." : "Create Channel"}
             </button>
           </div>
         </form>
