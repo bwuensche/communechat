@@ -1,9 +1,13 @@
 // Presence service for user online/idle/dnd/offline status (F008)
 
-import { db, users, members } from '@commune/db';
-import { getRedis } from '@commune/utils/redis';
-import { eq, inArray } from 'drizzle-orm';
-import type { PresenceStatus, PresenceData, PresenceActivity } from '@commune/types';
+import { db, users, members } from "@commune/db";
+import { getRedis } from "@commune/utils/redis";
+import { eq, inArray } from "drizzle-orm";
+import type {
+  PresenceStatus,
+  PresenceData,
+  PresenceActivity,
+} from "@commune/types";
 
 // Constants
 const PRESENCE_TTL_SECONDS = 300; // 5 minutes
@@ -12,9 +16,9 @@ const IDLE_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
 
 // Error types
 export type PresenceErrorCode =
-  | 'USER_NOT_FOUND'
-  | 'INVALID_STATUS'
-  | 'CUSTOM_STATUS_TOO_LONG';
+  | "USER_NOT_FOUND"
+  | "INVALID_STATUS"
+  | "CUSTOM_STATUS_TOO_LONG";
 
 export interface PresenceError {
   code: PresenceErrorCode;
@@ -49,7 +53,7 @@ export async function setOnline(userId: string): Promise<void> {
   });
 
   const presenceData: Record<string, string> = {
-    status: 'online',
+    status: "online",
     lastSeen: now.toString(),
     connectedAt: now.toString(),
   };
@@ -62,7 +66,12 @@ export async function setOnline(userId: string): Promise<void> {
   await redis.expire(key, PRESENCE_TTL_SECONDS);
 
   // Set activity timestamp for idle detection
-  await redis.set(activityKey(userId), now.toString(), 'EX', ACTIVITY_TTL_SECONDS);
+  await redis.set(
+    activityKey(userId),
+    now.toString(),
+    "EX",
+    ACTIVITY_TTL_SECONDS,
+  );
 }
 
 /**
@@ -75,7 +84,7 @@ export async function setOffline(userId: string): Promise<void> {
 
   // Update to offline status but keep lastSeen for display
   await redis.hset(key, {
-    status: 'offline',
+    status: "offline",
     lastSeen: now.toString(),
   });
 
@@ -92,15 +101,15 @@ export async function setOffline(userId: string): Promise<void> {
 export async function updateStatus(
   userId: string,
   status: PresenceStatus,
-  customStatus?: string | null
+  customStatus?: string | null,
 ): Promise<PresenceResult<PresenceData>> {
   // Validate custom status length
   if (customStatus && customStatus.length > 128) {
     return {
       ok: false,
       error: {
-        code: 'CUSTOM_STATUS_TOO_LONG',
-        message: 'Custom status must be at most 128 characters',
+        code: "CUSTOM_STATUS_TOO_LONG",
+        message: "Custom status must be at most 128 characters",
       },
     };
   }
@@ -116,9 +125,9 @@ export async function updateStatus(
   };
 
   if (customStatus !== undefined) {
-    if (customStatus === null || customStatus === '') {
+    if (customStatus === null || customStatus === "") {
       // Clear custom status
-      await redis.hdel(key, 'customStatus');
+      await redis.hdel(key, "customStatus");
     } else {
       updates.customStatus = customStatus;
     }
@@ -139,13 +148,18 @@ export async function updateStatus(
   }
 
   // Refresh activity if going online
-  if (status === 'online') {
-    await redis.set(activityKey(userId), now.toString(), 'EX', ACTIVITY_TTL_SECONDS);
+  if (status === "online") {
+    await redis.set(
+      activityKey(userId),
+      now.toString(),
+      "EX",
+      ACTIVITY_TTL_SECONDS,
+    );
   }
 
   return {
     ok: true,
-    value: await getPresenceInternal(userId, key) ?? {
+    value: (await getPresenceInternal(userId, key)) ?? {
       status,
       customStatus: customStatus ?? undefined,
       lastSeen: now,
@@ -156,7 +170,9 @@ export async function updateStatus(
 /**
  * Get presence data for a single user
  */
-export async function getPresence(userId: string): Promise<PresenceData | null> {
+export async function getPresence(
+  userId: string,
+): Promise<PresenceData | null> {
   const redis = getRedis();
   const key = presenceKey(userId);
   return getPresenceInternal(userId, key);
@@ -167,7 +183,7 @@ export async function getPresence(userId: string): Promise<PresenceData | null> 
  */
 async function getPresenceInternal(
   userId: string,
-  key: string
+  key: string,
 ): Promise<PresenceData | null> {
   const redis = getRedis();
   const data = await redis.hgetall(key);
@@ -177,8 +193,9 @@ async function getPresenceInternal(
   }
 
   const presence: PresenceData = {
-    status: (data.status as PresenceStatus) || 'offline',
-    lastSeen: (data.lastSeen ? parseInt(data.lastSeen, 10) : null) || Date.now(),
+    status: (data.status as PresenceStatus) || "offline",
+    lastSeen:
+      (data.lastSeen ? parseInt(data.lastSeen, 10) : null) || Date.now(),
   };
 
   if (data.customStatus) {
@@ -204,7 +221,7 @@ async function getPresenceInternal(
  * Get presence data for multiple users
  */
 export async function getUsersPresence(
-  userIds: string[]
+  userIds: string[],
 ): Promise<Map<string, PresenceData>> {
   const result = new Map<string, PresenceData>();
 
@@ -227,15 +244,19 @@ export async function getUsersPresence(
   }
 
   for (let i = 0; i < userIds.length; i++) {
-    const [err, data] = responses[i] as [Error | null, Record<string, string> | null];
+    const [err, data] = responses[i] as [
+      Error | null,
+      Record<string, string> | null,
+    ];
 
     if (err || !data || Object.keys(data).length === 0) {
       continue;
     }
 
     const presence: PresenceData = {
-      status: (data.status as PresenceStatus) || 'offline',
-      lastSeen: (data.lastSeen ? parseInt(data.lastSeen, 10) : null) || Date.now(),
+      status: (data.status as PresenceStatus) || "offline",
+      lastSeen:
+        (data.lastSeen ? parseInt(data.lastSeen, 10) : null) || Date.now(),
     };
 
     if (data.customStatus) {
@@ -272,24 +293,29 @@ export async function recordActivity(userId: string): Promise<void> {
   const now = Date.now();
 
   // Check current status
-  const currentStatus = await redis.hget(key, 'status');
+  const currentStatus = await redis.hget(key, "status");
 
   // If user was idle, transition back to online
-  if (currentStatus === 'idle') {
+  if (currentStatus === "idle") {
     await redis.hset(key, {
-      status: 'online',
+      status: "online",
       lastSeen: now.toString(),
     });
   } else {
     // Just update lastSeen
-    await redis.hset(key, 'lastSeen', now.toString());
+    await redis.hset(key, "lastSeen", now.toString());
   }
 
   // Refresh presence TTL
   await redis.expire(key, PRESENCE_TTL_SECONDS);
 
   // Refresh activity timestamp for idle detection
-  await redis.set(activityKey(userId), now.toString(), 'EX', ACTIVITY_TTL_SECONDS);
+  await redis.set(
+    activityKey(userId),
+    now.toString(),
+    "EX",
+    ACTIVITY_TTL_SECONDS,
+  );
 }
 
 /**
@@ -297,15 +323,15 @@ export async function recordActivity(userId: string): Promise<void> {
  */
 export async function updateActivity(
   userId: string,
-  activity: PresenceActivity | null
+  activity: PresenceActivity | null,
 ): Promise<void> {
   const redis = getRedis();
   const key = presenceKey(userId);
 
   if (activity === null) {
-    await redis.hdel(key, 'activity');
+    await redis.hdel(key, "activity");
   } else {
-    await redis.hset(key, 'activity', JSON.stringify(activity));
+    await redis.hset(key, "activity", JSON.stringify(activity));
   }
 
   await redis.expire(key, PRESENCE_TTL_SECONDS);
@@ -314,32 +340,66 @@ export async function updateActivity(
 /**
  * Check for users who should transition to idle
  * Returns list of userIds that became idle
+ * Uses SCAN instead of KEYS for O(1) operations per iteration (better for large deployments)
  */
 export async function checkIdleUsers(): Promise<string[]> {
   const redis = getRedis();
   const idleUsers: string[] = [];
 
-  // Get all presence keys
-  const keys = await redis.keys('presence:*');
+  // Use SCAN to iterate over presence keys without blocking Redis
+  let cursor = "0";
+  do {
+    const [nextCursor, keys] = await redis.scan(
+      cursor,
+      "MATCH",
+      "presence:*",
+      "COUNT",
+      100,
+    );
+    cursor = nextCursor;
 
-  for (const key of keys) {
-    const status = await redis.hget(key, 'status');
+    // Process keys in this batch
+    if (keys.length > 0) {
+      // Use pipeline to batch the hget operations
+      const pipeline = redis.pipeline();
+      for (const key of keys) {
+        pipeline.hget(key, "status");
+      }
+      const statuses = await pipeline.exec();
 
-    // Only check users who are currently online (not idle, dnd, or offline)
-    if (status !== 'online') {
-      continue;
+      // Collect online users that need activity check
+      const onlineKeys: string[] = [];
+      if (statuses) {
+        for (let i = 0; i < keys.length; i++) {
+          const [err, status] = statuses[i] as [Error | null, string | null];
+          if (!err && status === "online") {
+            onlineKeys.push(keys[i] as string);
+          }
+        }
+      }
+
+      // Check activity for online users
+      if (onlineKeys.length > 0) {
+        const activityPipeline = redis.pipeline();
+        for (const key of onlineKeys) {
+          const userId = key.replace("presence:", "");
+          activityPipeline.exists(activityKey(userId));
+        }
+        const activityResults = await activityPipeline.exec();
+
+        if (activityResults) {
+          for (let i = 0; i < onlineKeys.length; i++) {
+            const [err, exists] = activityResults[i] as [Error | null, number];
+            if (!err && exists === 0) {
+              // User has been inactive for 5+ minutes, transition to idle
+              const userId = (onlineKeys[i] as string).replace("presence:", "");
+              idleUsers.push(userId);
+            }
+          }
+        }
+      }
     }
-
-    const userId = key.replace('presence:', '');
-
-    // Check if activity key exists (it auto-expires after 5 min)
-    const activityExists = await redis.exists(activityKey(userId));
-
-    if (!activityExists) {
-      // User has been inactive for 5+ minutes, transition to idle
-      idleUsers.push(userId);
-    }
-  }
+  } while (cursor !== "0");
 
   return idleUsers;
 }
@@ -353,7 +413,7 @@ export async function transitionToIdle(userId: string): Promise<void> {
   const now = Date.now();
 
   await redis.hset(key, {
-    status: 'idle',
+    status: "idle",
     lastSeen: now.toString(),
   });
 

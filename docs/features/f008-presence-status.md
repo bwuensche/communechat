@@ -14,26 +14,27 @@ Users have real-time presence status (online/idle/dnd/offline) that updates auto
 
 ## Acceptance Criteria
 
-- [ ] Users appear as online when connected to WebSocket
-- [ ] Users transition to idle after 5 minutes of inactivity
-- [ ] Users can manually set status: online, idle, dnd, offline (invisible)
-- [ ] Users can set custom status text (max 128 chars)
-- [ ] Status updates propagate to all servers user belongs to
-- [ ] Activity display shows what user is doing (e.g., "In #general voice")
-- [ ] Presence indicator shown on user avatars and member lists
+- [x] Users appear as online when connected to WebSocket
+- [x] Users transition to idle after 5 minutes of inactivity
+- [x] Users can manually set status: online, idle, dnd, offline (invisible)
+- [x] Users can set custom status text (max 128 chars)
+- [x] Status updates propagate to all servers user belongs to
+- [x] Activity display shows what user is doing (e.g., "In #general voice")
+- [x] Presence indicator shown on user avatars and member lists
 
 ## Technical Approach
 
 ### Components Affected
 
-| Component | Change | Details |
-|-----------|--------|---------|
-| apps/gateway/services | New | presence-service.ts |
-| apps/gateway/routes | Modify | Add presence endpoints |
-| apps/web/stores | New | presence.ts |
-| apps/web/components | New | StatusPicker, PresenceIndicator |
-| packages/types/entities | Existing | PresenceStatus type |
-| packages/types/events | Existing | presence:update events |
+| Component                                       | Change   | Details                             |
+| ----------------------------------------------- | -------- | ----------------------------------- |
+| `apps/gateway/src/services/presence-service.ts` | New      | Presence service with Redis storage |
+| `apps/gateway/src/routes/presence-routes.ts`    | New      | REST API endpoints for presence     |
+| `apps/web/src/stores/presence.ts`               | New      | Zustand store for presence state    |
+| `apps/web/src/components/StatusPicker/`         | New      | UI for setting user status          |
+| `apps/web/src/components/PresenceIndicator/`    | New      | Presence dot indicator component    |
+| `packages/types/src/entities.ts`                | Modified | PresenceStatus, PresenceData types  |
+| `packages/types/src/events.ts`                  | Modified | presence:update WebSocket events    |
 
 ### Interface Contract
 
@@ -86,6 +87,7 @@ TTL: 5 minutes (refreshed on activity)
 ```
 
 Idle detection via activity tracking:
+
 ```
 Key: activity:{userId}
 Type: STRING
@@ -95,14 +97,14 @@ TTL: 5 minutes
 
 ## Test Cases
 
-| Scenario | Given | When | Then |
-|----------|-------|------|------|
-| Go online | User connects WebSocket | Connection established | status: online |
-| Go idle | User inactive 5 minutes | Idle timer triggers | status: idle |
-| Set DND | User sets DND manually | API call | status: dnd, no notifications |
-| Custom status | User sets "In a meeting" | API call | customStatus shows on profile |
-| Go offline | User disconnects | WebSocket closes | status: offline after TTL |
-| Activity reset | Idle user sends message | Activity detected | status: online |
+| Scenario       | Given                    | When                   | Then                          |
+| -------------- | ------------------------ | ---------------------- | ----------------------------- |
+| Go online      | User connects WebSocket  | Connection established | status: online                |
+| Go idle        | User inactive 5 minutes  | Idle timer triggers    | status: idle                  |
+| Set DND        | User sets DND manually   | API call               | status: dnd, no notifications |
+| Custom status  | User sets "In a meeting" | API call               | customStatus shows on profile |
+| Go offline     | User disconnects         | WebSocket closes       | status: offline after TTL     |
+| Activity reset | Idle user sends message  | Activity detected      | status: online                |
 
 ## Dependencies
 
@@ -114,8 +116,8 @@ TTL: 5 minutes
 - [Event Types Concept](../concepts/event-types.md) - WebSocket presence events
 - [Zustand Stores Concept](../concepts/zustand-stores.md) - Frontend presence state management
 
-## Open Questions
+## Resolved Questions
 
-- [ ] Idle timeout duration? (Suggestion: 5 minutes)
-- [ ] Should "invisible" be a status option? (Suggestion: Yes, appears offline to others)
-- [ ] Persist custom status across sessions? (Suggestion: Yes, in users table)
+- [x] Idle timeout duration? → **5 minutes** (implemented in presence-service.ts)
+- [x] Should "invisible" be a status option? → **Yes**, users can set status to "offline" to appear invisible
+- [x] Persist custom status across sessions? → **Yes**, stored in users table and loaded on reconnect

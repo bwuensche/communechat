@@ -12,6 +12,36 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-22: F008 Presence System Fixes & Improvements
+
+**What changed**: Fixed critical issue where real-time presence updates weren't being received by the frontend, plus several improvements.
+
+**Fixes**:
+
+1. **WebSocket handlers not wired** - `setupPresenceHandlers()` was exported but never called in App.tsx. Users couldn't see other users' status changes in real-time.
+
+2. **Batch endpoint lacked validation** - Added Zod schema (`batchPresenceSchema`) to POST `/users/presence/batch` endpoint for proper input validation.
+
+3. **Redis KEYS performance issue** - Replaced `redis.keys('presence:*')` with SCAN + pipeline in `checkIdleUsers()` to avoid O(N) blocking operations on large deployments.
+
+**Enhancements**:
+
+- Added 21 tests for `presence.test.ts` (frontend store)
+- Added subtle pulse animation to online presence indicator
+- Fixed hover state contrast on custom status button
+- Updated feature spec with completed acceptance criteria
+
+**Files modified**:
+
+- `apps/web/src/App.tsx` - Wire up presence handlers
+- `apps/gateway/src/routes/presence-routes.ts` - Add Zod validation
+- `apps/gateway/src/services/presence-service.ts` - SCAN instead of KEYS
+- `packages/utils/src/validation.ts` - Add batchPresenceSchema
+- `apps/web/src/stores/presence.test.ts` - New test file
+- `docs/features/f008-presence-status.md` - Mark acceptance criteria complete
+
+---
+
 ### 2026-01-22: Fix Hover State Contrast (Accessibility)
 
 **What changed**: Fixed poor contrast on hover states across 21+ components. Teal backgrounds with gray text now use dark gray backgrounds instead.

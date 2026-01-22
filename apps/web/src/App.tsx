@@ -30,6 +30,7 @@ import { setupMessageHandlers, useMessagesStore } from "./stores/messages";
 import { setupVoiceHandlers, useVoiceStore } from "./stores/voice";
 import { setupThreadHandlers, useThreadsStore } from "./stores/threads";
 import { setupDMHandlers, useDMStore } from "./stores/dms";
+import { setupPresenceHandlers } from "./stores/presence"; // F008
 import { setupStreamHandlers, useStreamStore } from "./stores/stream";
 import { useAudioStore } from "./stores/audio";
 import {
@@ -633,6 +634,7 @@ export default function App() {
       const soundboardCleanup = setupSoundboardHandlers(); // F027
       const bombermanCleanup = setupBombermanHandlers(); // F029
       const unreadCleanup = setupUnreadHandlers(); // F036
+      const presenceCleanup = setupPresenceHandlers(); // F008
       return () => {
         messageCleanup();
         voiceCleanup();
@@ -644,6 +646,7 @@ export default function App() {
         soundboardCleanup();
         bombermanCleanup();
         unreadCleanup();
+        presenceCleanup();
         disconnect();
       };
     }

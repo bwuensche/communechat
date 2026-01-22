@@ -4,6 +4,7 @@
   display: inline-block;
   border-radius: 50%;
   flex-shrink: 0;
+  transition: background-color var(--duration-normal) var(--ease-smooth);
 }
 
 /* Sizes */
@@ -30,6 +31,17 @@
 /* Status colors */
 .online {
   background-color: var(--color-success-500);
+  box-shadow: 0 0 0 0 rgba(var(--color-success-500-rgb), 0.4);
+  animation: pulse-online 2s ease-in-out infinite;
+}
+
+@keyframes pulse-online {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(var(--color-success-500-rgb), 0.4);
+  }
+  50% {
+    box-shadow: 0 0 0 3px rgba(var(--color-success-500-rgb), 0);
+  }
 }
 
 .idle {

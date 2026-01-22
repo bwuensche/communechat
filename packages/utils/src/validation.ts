@@ -285,6 +285,13 @@ export const updatePresenceSchema = z.object({
     .optional(),
 });
 
+export const batchPresenceSchema = z.object({
+  userIds: z
+    .array(z.string().uuid("Invalid user ID format"))
+    .min(1, "At least one user ID is required")
+    .max(100, "Maximum 100 users per batch"),
+});
+
 // Search schemas (F010)
 export const searchMessagesQuerySchema = z.object({
   q: z
@@ -335,6 +342,7 @@ export type SearchMembersQueryInput = z.infer<typeof searchMembersQuerySchema>;
 export type UpdateVoiceStateInput = z.infer<typeof updateVoiceStateSchema>;
 
 export type UpdatePresenceInput = z.infer<typeof updatePresenceSchema>;
+export type BatchPresenceInput = z.infer<typeof batchPresenceSchema>;
 
 export type SearchMessagesQueryInput = z.infer<
   typeof searchMessagesQuerySchema

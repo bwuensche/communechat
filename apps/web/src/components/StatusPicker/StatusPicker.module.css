@@ -43,7 +43,8 @@
 }
 
 .customButton:hover {
-  background: var(--color-bg-subtle);
+  background: var(--color-bg-elevated);
+  border-color: var(--color-border-default);
 }
 
 .customText {
