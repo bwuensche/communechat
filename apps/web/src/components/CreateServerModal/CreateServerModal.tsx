@@ -1,6 +1,6 @@
 // Create server modal component
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useServerStore } from "../../stores/servers";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import styles from "./CreateServerModal.module.css";

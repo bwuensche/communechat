@@ -1,10 +1,10 @@
 // Visual Effects state management (F028)
 
-import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
-import type { VisualEffect, VisualEffectType } from '@commune/types';
-import { useWebSocketStore } from './websocket';
-import { audioService } from '../services/audio';
+import { create } from "zustand";
+import { persist } from "zustand/middleware";
+import type { VisualEffect, VisualEffectType } from "@commune/types";
+import { useWebSocketStore } from "./websocket";
+import { audioService } from "../services/audio";
 
 // Effect durations (milliseconds)
 const EFFECT_DURATIONS: Record<VisualEffectType, number> = {
@@ -14,16 +14,20 @@ const EFFECT_DURATIONS: Record<VisualEffectType, number> = {
   confetti: 4000,
   spaghettiMonster: 5000,
   sparkles: 3000,
+  whaleAndPetunias: 5000,
+  timeToPause: 3000,
 };
 
 // Sound files for effects
 const EFFECT_SOUNDS: Record<VisualEffectType, string> = {
-  fireworks: '/sounds/effect-fireworks.wav',
-  hearts: '/sounds/effect-hearts.wav',
-  thumbsUp: '/sounds/effect-thumbsup.wav',
-  confetti: '/sounds/effect-confetti.wav',
-  spaghettiMonster: '/sounds/effect-spaghetti.wav',
-  sparkles: '/sounds/effect-sparkles.wav',
+  fireworks: "/sounds/effect-fireworks.wav",
+  hearts: "/sounds/effect-hearts.wav",
+  thumbsUp: "/sounds/effect-thumbsup.wav",
+  confetti: "/sounds/effect-confetti.wav",
+  spaghettiMonster: "/sounds/effect-spaghetti.wav",
+  sparkles: "/sounds/effect-sparkles.wav",
+  whaleAndPetunias: "/sounds/effect-whale.wav",
+  timeToPause: "/sounds/effect-pause.wav",
 };
 
 interface VisualEffectsSettings {
@@ -55,7 +59,7 @@ interface VisualEffectsState extends VisualEffectsSettings {
   triggerEffect: (
     effectType: VisualEffectType,
     channelId: string,
-    serverId: string
+    serverId: string,
   ) => Promise<void>;
   playEffect: (effect: VisualEffect) => void;
   removeEffect: (effectId: string) => void;
@@ -117,33 +121,33 @@ export const useVisualEffectsStore = create<VisualEffectsState>()(
       triggerEffect: async (
         effectType: VisualEffectType,
         channelId: string,
-        _serverId: string
+        _serverId: string,
       ) => {
         const { isOnCooldown, effectsEnabled } = get();
 
         // Check if effects are enabled
         if (!effectsEnabled) {
-          set({ error: 'Visual effects are disabled' });
+          set({ error: "Visual effects are disabled" });
           return;
         }
 
         // Check cooldown
         if (isOnCooldown()) {
-          set({ error: 'Please wait before sending another effect' });
+          set({ error: "Please wait before sending another effect" });
           return;
         }
 
         // Send WebSocket event
         const { send, connected } = useWebSocketStore.getState();
         if (!connected) {
-          set({ error: 'Not connected to server' });
+          set({ error: "Not connected to server" });
           return;
         }
 
         set({ lastTriggered: Date.now(), error: null });
 
         send({
-          type: 'effect:trigger',
+          type: "effect:trigger",
           channelId,
           effectType,
         });
@@ -166,9 +170,11 @@ export const useVisualEffectsStore = create<VisualEffectsState>()(
         if (soundEnabled) {
           const soundUrl = EFFECT_SOUNDS[effect.type];
           if (soundUrl) {
-            audioService.playSoundboardSound(soundUrl, effectVolume / 100).catch((err) => {
-              console.error('Failed to play effect sound:', err);
-            });
+            audioService
+              .playSoundboardSound(soundUrl, effectVolume / 100)
+              .catch((err) => {
+                console.error("Failed to play effect sound:", err);
+              });
           }
         }
 
@@ -222,15 +228,15 @@ export const useVisualEffectsStore = create<VisualEffectsState>()(
       },
     }),
     {
-      name: 'commune:visualEffects',
+      name: "commune:visualEffects",
       partialize: (state) => ({
         // Only persist settings, not runtime state
         effectsEnabled: state.effectsEnabled,
         soundEnabled: state.soundEnabled,
         effectVolume: state.effectVolume,
       }),
-    }
-  )
+    },
+  ),
 );
 
 /**
@@ -241,16 +247,16 @@ export function setupVisualEffectsHandlers(): () => void {
 
   const handleEffectTriggered = (data: unknown) => {
     const event = data as { type: string; effect: VisualEffect };
-    if (event.type === 'effect:triggered') {
+    if (event.type === "effect:triggered") {
       useVisualEffectsStore.getState().playEffect(event.effect);
     }
   };
 
-  addHandler('effect:triggered', handleEffectTriggered);
+  addHandler("effect:triggered", handleEffectTriggered);
 
   // Return cleanup function
   return () => {
-    removeHandler('effect:triggered', handleEffectTriggered);
+    removeHandler("effect:triggered", handleEffectTriggered);
   };
 }
 
@@ -266,16 +272,42 @@ export function getEffectMetadata(type: VisualEffectType): {
     VisualEffectType,
     { label: string; emoji: string; duration: number }
   > = {
-    fireworks: { label: 'Fireworks', emoji: '🎆', duration: EFFECT_DURATIONS.fireworks },
-    hearts: { label: 'Hearts', emoji: '❤️', duration: EFFECT_DURATIONS.hearts },
-    thumbsUp: { label: 'Thumbs Up', emoji: '👍', duration: EFFECT_DURATIONS.thumbsUp },
-    confetti: { label: 'Confetti', emoji: '🎊', duration: EFFECT_DURATIONS.confetti },
+    fireworks: {
+      label: "Fireworks",
+      emoji: "🎆",
+      duration: EFFECT_DURATIONS.fireworks,
+    },
+    hearts: { label: "Hearts", emoji: "❤️", duration: EFFECT_DURATIONS.hearts },
+    thumbsUp: {
+      label: "Thumbs Up",
+      emoji: "👍",
+      duration: EFFECT_DURATIONS.thumbsUp,
+    },
+    confetti: {
+      label: "Confetti",
+      emoji: "🎊",
+      duration: EFFECT_DURATIONS.confetti,
+    },
     spaghettiMonster: {
-      label: 'Spaghetti Monster',
-      emoji: '🍝',
+      label: "Spaghetti Monster",
+      emoji: "🍝",
       duration: EFFECT_DURATIONS.spaghettiMonster,
     },
-    sparkles: { label: 'Sparkles', emoji: '✨', duration: EFFECT_DURATIONS.sparkles },
+    sparkles: {
+      label: "Sparkles",
+      emoji: "✨",
+      duration: EFFECT_DURATIONS.sparkles,
+    },
+    whaleAndPetunias: {
+      label: "Whale & Petunias",
+      emoji: "🐋",
+      duration: EFFECT_DURATIONS.whaleAndPetunias,
+    },
+    timeToPause: {
+      label: "Time to Pause",
+      emoji: "⏸️",
+      duration: EFFECT_DURATIONS.timeToPause,
+    },
   };
 
   return metadata[type];
@@ -285,10 +317,12 @@ export function getEffectMetadata(type: VisualEffectType): {
  * All effect types in display order
  */
 export const EFFECT_TYPES: VisualEffectType[] = [
-  'fireworks',
-  'hearts',
-  'thumbsUp',
-  'confetti',
-  'spaghettiMonster',
-  'sparkles',
+  "fireworks",
+  "hearts",
+  "thumbsUp",
+  "confetti",
+  "spaghettiMonster",
+  "sparkles",
+  "whaleAndPetunias",
+  "timeToPause",
 ];

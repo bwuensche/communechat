@@ -1,7 +1,7 @@
 // Base particle system engine for visual effects (F028)
 // Provides physics simulation and rendering for canvas-based particle effects
 
-import type { VisualEffectType } from '@commune/types';
+import type { VisualEffectType } from "@commune/types";
 
 /**
  * Base particle interface
@@ -31,11 +31,19 @@ export interface EffectDefinition {
   /** Initialize particles for this effect */
   init: (canvas: HTMLCanvasElement) => Particle[];
   /** Update particles each frame (return particles to keep) */
-  update: (particles: Particle[], deltaTime: number, elapsed: number) => Particle[];
+  update: (
+    particles: Particle[],
+    deltaTime: number,
+    elapsed: number,
+  ) => Particle[];
   /** Render a single particle */
   render: (ctx: CanvasRenderingContext2D, particle: Particle) => void;
   /** Optional: render background/overlay */
-  renderBackground?: (ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, elapsed: number) => void;
+  renderBackground?: (
+    ctx: CanvasRenderingContext2D,
+    canvas: HTMLCanvasElement,
+    elapsed: number,
+  ) => void;
 }
 
 /**
@@ -55,19 +63,23 @@ export class ParticleSystem {
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext("2d");
     if (!ctx) {
-      throw new Error('Failed to get 2D context');
+      throw new Error("Failed to get 2D context");
     }
     this.ctx = ctx;
 
     // Check for reduced motion preference
-    this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.reducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
 
     // Listen for changes
-    window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', (e) => {
-      this.reducedMotion = e.matches;
-    });
+    window
+      .matchMedia("(prefers-reduced-motion: reduce)")
+      .addEventListener("change", (e) => {
+        this.reducedMotion = e.matches;
+      });
   }
 
   /**
@@ -172,21 +184,23 @@ export class ParticleSystem {
 
     this.ctx.save();
     this.ctx.globalAlpha = alpha * 0.5;
-    this.ctx.font = '48px sans-serif';
-    this.ctx.textAlign = 'center';
-    this.ctx.textBaseline = 'middle';
+    this.ctx.font = "48px sans-serif";
+    this.ctx.textAlign = "center";
+    this.ctx.textBaseline = "middle";
 
     // Draw effect emoji based on type
     const emojis: Record<VisualEffectType, string> = {
-      fireworks: '🎆',
-      hearts: '❤️',
-      thumbsUp: '👍',
-      confetti: '🎊',
-      spaghettiMonster: '🍝',
-      sparkles: '✨',
+      fireworks: "🎆",
+      hearts: "❤️",
+      thumbsUp: "👍",
+      confetti: "🎊",
+      spaghettiMonster: "🍝",
+      sparkles: "✨",
+      whaleAndPetunias: "🐋",
+      timeToPause: "⏸️",
     };
 
-    this.ctx.fillText(emojis[this.effect.name] || '✨', centerX, centerY);
+    this.ctx.fillText(emojis[this.effect.name] || "✨", centerX, centerY);
     this.ctx.restore();
   }
 
@@ -238,7 +252,7 @@ export function randomPick<T>(arr: T[]): T {
   const index = randomInt(0, arr.length - 1);
   const item = arr[index];
   if (item === undefined) {
-    throw new Error('randomPick: array access returned undefined');
+    throw new Error("randomPick: array access returned undefined");
   }
   return item;
 }
@@ -276,7 +290,7 @@ export function hslToHex(h: number, s: number, l: number): string {
     const color = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
     return Math.round(255 * color)
       .toString(16)
-      .padStart(2, '0');
+      .padStart(2, "0");
   };
   return `#${f(0)}${f(8)}${f(4)}`;
 }
@@ -294,7 +308,7 @@ export function createColorGradient(colors: string[], steps: number): string[] {
     const _t = (i * segmentSize) % 1 || 0;
     const color = colors[segment];
     if (color === undefined) {
-      throw new Error('createColorGradient: segment index out of bounds');
+      throw new Error("createColorGradient: segment index out of bounds");
     }
     gradient.push(color); // Simplified - just pick nearest color
   }
@@ -308,7 +322,7 @@ export function createColorGradient(colors: string[], steps: number): string[] {
 export function applyGravity(
   particle: Particle,
   gravity: number,
-  deltaTime: number
+  deltaTime: number,
 ): void {
   particle.vy += gravity * deltaTime;
 }
@@ -319,7 +333,7 @@ export function applyGravity(
 export function applyFriction(
   particle: Particle,
   friction: number,
-  deltaTime: number
+  deltaTime: number,
 ): void {
   const factor = Math.pow(friction, deltaTime);
   particle.vx *= factor;
@@ -354,7 +368,7 @@ export function createParticle(overrides: Partial<Particle> = {}): Particle {
     life: 1,
     maxLife: 1,
     size: 10,
-    color: '#ffffff',
+    color: "#ffffff",
     rotation: 0,
     rotationSpeed: 0,
     alpha: 1,

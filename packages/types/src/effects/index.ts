@@ -4,12 +4,14 @@
  * Available visual effect types
  */
 export type VisualEffectType =
-  | 'fireworks'
-  | 'hearts'
-  | 'thumbsUp'
-  | 'confetti'
-  | 'spaghettiMonster'
-  | 'sparkles';
+  | "fireworks"
+  | "hearts"
+  | "thumbsUp"
+  | "confetti"
+  | "spaghettiMonster"
+  | "sparkles"
+  | "whaleAndPetunias"
+  | "timeToPause";
 
 /**
  * Effect configuration
@@ -28,52 +30,68 @@ export interface EffectConfig {
  */
 export const EFFECT_CONFIGS: Record<VisualEffectType, EffectConfig> = {
   fireworks: {
-    type: 'fireworks',
-    label: 'Fireworks',
-    emoji: '🎆',
+    type: "fireworks",
+    label: "Fireworks",
+    emoji: "🎆",
     duration: 4000,
-    soundFile: 'effect-fireworks.wav',
+    soundFile: "effect-fireworks.wav",
     particleCount: 300,
   },
   hearts: {
-    type: 'hearts',
-    label: 'Hearts',
-    emoji: '❤️',
+    type: "hearts",
+    label: "Hearts",
+    emoji: "❤️",
     duration: 3000,
-    soundFile: 'effect-hearts.wav',
+    soundFile: "effect-hearts.wav",
     particleCount: 40,
   },
   thumbsUp: {
-    type: 'thumbsUp',
-    label: 'Thumbs Up',
-    emoji: '👍',
+    type: "thumbsUp",
+    label: "Thumbs Up",
+    emoji: "👍",
     duration: 3000,
-    soundFile: 'effect-thumbsup.wav',
+    soundFile: "effect-thumbsup.wav",
     particleCount: 25,
   },
   confetti: {
-    type: 'confetti',
-    label: 'Confetti',
-    emoji: '🎊',
+    type: "confetti",
+    label: "Confetti",
+    emoji: "🎊",
     duration: 4000,
-    soundFile: 'effect-confetti.wav',
+    soundFile: "effect-confetti.wav",
     particleCount: 200,
   },
   spaghettiMonster: {
-    type: 'spaghettiMonster',
-    label: 'Spaghetti Monster',
-    emoji: '🍝',
+    type: "spaghettiMonster",
+    label: "Spaghetti Monster",
+    emoji: "🍝",
     duration: 5000,
-    soundFile: 'effect-spaghetti.wav',
+    soundFile: "effect-spaghetti.wav",
     particleCount: 50,
   },
   sparkles: {
-    type: 'sparkles',
-    label: 'Sparkles',
-    emoji: '✨',
+    type: "sparkles",
+    label: "Sparkles",
+    emoji: "✨",
     duration: 3000,
-    soundFile: 'effect-sparkles.wav',
+    soundFile: "effect-sparkles.wav",
     particleCount: 120,
+  },
+  whaleAndPetunias: {
+    type: "whaleAndPetunias",
+    label: "Whale & Petunias",
+    emoji: "🐋",
+    duration: 5000,
+    soundFile: "effect-whale.wav",
+    particleCount: 60,
+  },
+  timeToPause: {
+    type: "timeToPause",
+    label: "Time to Pause",
+    emoji: "⏸️",
+    duration: 3000,
+    soundFile: "effect-pause.wav",
+    particleCount: 30,
   },
 };
 
@@ -81,12 +99,14 @@ export const EFFECT_CONFIGS: Record<VisualEffectType, EffectConfig> = {
  * All available effect types
  */
 export const VISUAL_EFFECT_TYPES: VisualEffectType[] = [
-  'fireworks',
-  'hearts',
-  'thumbsUp',
-  'confetti',
-  'spaghettiMonster',
-  'sparkles',
+  "fireworks",
+  "hearts",
+  "thumbsUp",
+  "confetti",
+  "spaghettiMonster",
+  "sparkles",
+  "whaleAndPetunias",
+  "timeToPause",
 ];
 
 /**

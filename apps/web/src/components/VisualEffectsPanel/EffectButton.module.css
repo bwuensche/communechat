@@ -309,6 +309,171 @@
   }
 }
 
+/* Whale & Petunias preview - falling whale and pot */
+.previewWhaleAndPetunias .particle {
+  border-radius: 50%;
+  animation: whaleFall 1.2s ease-in infinite;
+}
+
+.previewWhaleAndPetunias .particle:nth-child(1) {
+  width: 20px;
+  height: 12px;
+  background: #5B8FA8;
+  left: 35%;
+  border-radius: 50%;
+}
+
+.previewWhaleAndPetunias .particle:nth-child(2) {
+  width: 10px;
+  height: 14px;
+  background: #B5651D;
+  left: 60%;
+  border-radius: 2px 2px 4px 4px;
+  animation-delay: 0.1s;
+}
+
+.previewWhaleAndPetunias .particle:nth-child(3) {
+  width: 8px;
+  height: 8px;
+  background: #FF69B4;
+  left: 60%;
+  top: -5px;
+  border-radius: 50%;
+  animation-delay: 0.1s;
+}
+
+.previewWhaleAndPetunias .particle:nth-child(4),
+.previewWhaleAndPetunias .particle:nth-child(5) {
+  width: 15px;
+  height: 8px;
+  background: rgba(255, 255, 255, 0.5);
+  border-radius: 50%;
+  animation: cloudDrift 2s ease-in-out infinite;
+}
+
+.previewWhaleAndPetunias .particle:nth-child(4) {
+  left: 20%;
+  top: 30%;
+}
+
+.previewWhaleAndPetunias .particle:nth-child(5) {
+  left: 70%;
+  top: 50%;
+  animation-delay: 0.5s;
+}
+
+@keyframes whaleFall {
+  0% {
+    opacity: 1;
+    top: 15%;
+    transform: rotate(-5deg);
+  }
+  100% {
+    opacity: 0;
+    top: 85%;
+    transform: rotate(10deg);
+  }
+}
+
+@keyframes cloudDrift {
+  0%, 100% {
+    opacity: 0.5;
+    transform: translateX(0);
+  }
+  50% {
+    opacity: 0.7;
+    transform: translateX(5px);
+  }
+}
+
+/* Time to Pause preview - pulsing pause icon with orbiting dots */
+.previewTimeToPause .particle {
+  background: #4ECDC4;
+  border-radius: 50%;
+}
+
+.previewTimeToPause .particle:nth-child(1) {
+  width: 24px;
+  height: 24px;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  animation: pausePulse 1s ease-in-out infinite;
+}
+
+.previewTimeToPause .particle:nth-child(1)::before,
+.previewTimeToPause .particle:nth-child(1)::after {
+  content: '';
+  position: absolute;
+  width: 4px;
+  height: 10px;
+  background: white;
+  border-radius: 1px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.previewTimeToPause .particle:nth-child(1)::before {
+  left: 6px;
+}
+
+.previewTimeToPause .particle:nth-child(1)::after {
+  right: 6px;
+}
+
+.previewTimeToPause .particle:nth-child(2),
+.previewTimeToPause .particle:nth-child(3),
+.previewTimeToPause .particle:nth-child(4),
+.previewTimeToPause .particle:nth-child(5) {
+  width: 10px;
+  height: 10px;
+  left: 50%;
+  top: 50%;
+  animation: orbitPause 2s linear infinite;
+}
+
+.previewTimeToPause .particle:nth-child(2) {
+  background: #FFE66D;
+  animation-delay: 0s;
+}
+
+.previewTimeToPause .particle:nth-child(3) {
+  background: #95E1D3;
+  animation-delay: 0.5s;
+}
+
+.previewTimeToPause .particle:nth-child(4) {
+  background: #F38181;
+  animation-delay: 1s;
+}
+
+.previewTimeToPause .particle:nth-child(5) {
+  background: #AA96DA;
+  animation-delay: 1.5s;
+}
+
+@keyframes pausePulse {
+  0%, 100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.1);
+  }
+}
+
+@keyframes orbitPause {
+  0% {
+    opacity: 0.8;
+    transform: translate(-50%, -50%) rotate(0deg) translateX(25px) rotate(0deg);
+  }
+  100% {
+    opacity: 0.8;
+    transform: translate(-50%, -50%) rotate(360deg) translateX(25px) rotate(-360deg);
+  }
+}
+
 /* Reduced motion */
 @media (prefers-reduced-motion: reduce) {
   .emojiAnimated,
