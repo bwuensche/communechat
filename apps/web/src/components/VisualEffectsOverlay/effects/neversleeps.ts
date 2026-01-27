@@ -12,7 +12,7 @@ const HORROR_BLACK = "#0A0A0A"; // Hair
 const GHOST_PALE = "#E8E8E8"; // Face
 const STATIC_WHITE = "#E8E8E8"; // Static pixels
 const CRACK_WHITE = "#FFFFFF"; // Crack lines
-const CRACK_GLOW = "#C8C8DC"; // Crack glow (blue tint)
+const CRACK_GLOW = "#D8D8E8"; // Crack glow (blue tint)
 const VIGNETTE_BLACK = "#000000"; // Edge darkness
 const EYE_DARK = "#282828"; // Eye sockets
 
@@ -108,13 +108,13 @@ export const neversleepsEffect: EffectDefinition = {
       particles.push(...crackParticles);
     }
 
-    // Create hair strands (120 strands for dense coverage)
-    const numStrands = 120;
+    // Create hair strands (180 strands for dense coverage)
+    const numStrands = 180;
     for (let strandId = 0; strandId < numStrands; strandId++) {
-      const startX = centerX + random(-120, 120);
-      const startY = random(-50, centerY * 0.3);
-      const length = random(canvas.height * 0.4, canvas.height * 0.7);
-      const curvature = random(-40, 40);
+      const startX = centerX + random(-180, 180);
+      const startY = random(-80, centerY * 0.5);
+      const length = random(canvas.height * 0.35, canvas.height * 0.75);
+      const curvature = random(-60, 60);
       const wavePhase = random(0, Math.PI * 2);
 
       particles.push(
@@ -125,7 +125,7 @@ export const neversleepsEffect: EffectDefinition = {
           vy: 0,
           life: 1,
           maxLife: 6,
-          size: random(2.5, 4),
+          size: random(2.8, 4.5),
           color: HORROR_BLACK,
           rotation: 0,
           rotationSpeed: 0,
@@ -492,11 +492,11 @@ function updateCrackLine(particle: NeverSleepsParticle, elapsed: number): void {
     const adjustedProgress = Math.max(0, crackingProgress - segmentDelay);
 
     particle.custom.crackProgress = Math.min(1, adjustedProgress * 1.5);
-    particle.alpha = Math.min(0.9, adjustedProgress * 2);
+    particle.alpha = Math.min(1.0, adjustedProgress * 2);
   } else if (phase === 3 || phase === 4) {
     // Stay visible but fade slightly
     particle.custom.crackProgress = 1;
-    particle.alpha = 0.6;
+    particle.alpha = 0.75;
   } else {
     // Fade out in phase 5
     particle.alpha = 0;
@@ -522,11 +522,11 @@ function updateHairStrand(
     const adjustedProgress = Math.max(0, emergenceProgress - strandDelay);
 
     particle.custom.fallProgress = Math.min(1, adjustedProgress * 1.3);
-    particle.alpha = Math.min(0.95, adjustedProgress * 2);
+    particle.alpha = Math.min(1.0, adjustedProgress * 2);
   } else if (phase >= 4) {
     // Fully visible during climax
     particle.custom.fallProgress = 1;
-    particle.alpha = 0.95;
+    particle.alpha = 1.0;
   }
 }
 
@@ -583,7 +583,7 @@ function renderCrackLine(
 
   // Glow effect (outer layer)
   ctx.shadowColor = CRACK_GLOW;
-  ctx.shadowBlur = 15;
+  ctx.shadowBlur = 22;
 
   // Main crack line
   ctx.strokeStyle = CRACK_WHITE;
@@ -596,7 +596,7 @@ function renderCrackLine(
   ctx.stroke();
 
   // Inner glow
-  ctx.shadowBlur = 6;
+  ctx.shadowBlur = 10;
   ctx.lineWidth = particle.size;
   ctx.strokeStyle = CRACK_GLOW;
   ctx.stroke();
@@ -655,17 +655,46 @@ function renderFace(
   ctx.translate(x, y);
   ctx.scale(scale, scale);
 
-  // Face (barely visible pale circle)
+  // Face (barely visible pale oval - more face-like shape)
+  const faceWidth = size * 0.5;
+  const faceHeight = size * 0.6; // Taller oval for face proportions
+
   ctx.fillStyle = GHOST_PALE;
   ctx.beginPath();
-  ctx.arc(0, 0, size * 0.5, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, faceWidth, faceHeight, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Eyes (dark with subtle glow)
+  // Add subtle cheekbone shadows for dimensionality
+  ctx.fillStyle = "rgba(0, 0, 0, 0.08)";
+  ctx.beginPath();
+  ctx.ellipse(
+    -faceWidth * 0.35,
+    faceHeight * 0.05,
+    faceWidth * 0.2,
+    faceHeight * 0.15,
+    -0.3,
+    0,
+    Math.PI * 2,
+  );
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(
+    faceWidth * 0.35,
+    faceHeight * 0.05,
+    faceWidth * 0.2,
+    faceHeight * 0.15,
+    0.3,
+    0,
+    Math.PI * 2,
+  );
+  ctx.fill();
+
+  // Eyes (almond-shaped dark hollows with subtle glow)
   const eyeGlow = custom.eyeGlow ?? 0;
   const eyeOffsetX = size * 0.18;
   const eyeOffsetY = -size * 0.1;
-  const eyeSize = size * 0.12;
+  const eyeWidth = size * 0.16; // Wider than circular version
+  const eyeHeight = size * 0.09; // Creates almond shape
 
   if (eyeGlow > 0) {
     ctx.shadowColor = GHOST_PALE;
@@ -674,15 +703,23 @@ function renderFace(
 
   ctx.fillStyle = EYE_DARK;
 
-  // Left eye
+  // Left eye (almond shape with slight inward tilt)
+  ctx.save();
+  ctx.translate(-eyeOffsetX, eyeOffsetY);
+  ctx.rotate(-0.15); // ~8.6 degrees inward tilt
   ctx.beginPath();
-  ctx.arc(-eyeOffsetX, eyeOffsetY, eyeSize, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, eyeWidth, eyeHeight, 0, 0, Math.PI * 2);
   ctx.fill();
+  ctx.restore();
 
-  // Right eye
+  // Right eye (almond shape with slight inward tilt)
+  ctx.save();
+  ctx.translate(eyeOffsetX, eyeOffsetY);
+  ctx.rotate(0.15); // ~8.6 degrees inward tilt
   ctx.beginPath();
-  ctx.arc(eyeOffsetX, eyeOffsetY, eyeSize, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, eyeWidth, eyeHeight, 0, 0, Math.PI * 2);
   ctx.fill();
+  ctx.restore();
 
   ctx.restore();
 }

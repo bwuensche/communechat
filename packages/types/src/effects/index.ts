@@ -12,7 +12,8 @@ export type VisualEffectType =
   | "sparkles"
   | "whaleAndPetunias"
   | "timeToPause"
-  | "sparta";
+  | "sparta"
+  | "neversleeps";
 
 /**
  * Effect configuration
@@ -102,6 +103,14 @@ export const EFFECT_CONFIGS: Record<VisualEffectType, EffectConfig> = {
     soundFile: "effect-sparta.mp3",
     particleCount: 200,
   },
+  neversleeps: {
+    type: "neversleeps",
+    label: "Never Sleeps",
+    emoji: "💀",
+    duration: 6000,
+    soundFile: "effect-neversleeps.mp3",
+    particleCount: 120,
+  },
 };
 
 /**
@@ -117,6 +126,7 @@ export const VISUAL_EFFECT_TYPES: VisualEffectType[] = [
   "whaleAndPetunias",
   "timeToPause",
   "sparta",
+  "neversleeps",
 ];
 
 /**

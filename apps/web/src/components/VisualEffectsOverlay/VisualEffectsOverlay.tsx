@@ -123,6 +123,7 @@ function getEffectEmoji(type: string): string {
     whaleAndPetunias: "🐋",
     timeToPause: "⏸️",
     sparta: "⚔️",
+    neversleeps: "💀",
   };
   return emojis[type] || "✨";
 }
@@ -141,6 +142,7 @@ function getEffectLabel(type: string): string {
     whaleAndPetunias: "Whale & Petunias",
     timeToPause: "Time to Pause",
     sparta: "This is Sparta!",
+    neversleeps: "Never Sleeps",
   };
   return labels[type] || type;
 }

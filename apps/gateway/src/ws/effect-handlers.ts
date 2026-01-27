@@ -46,6 +46,7 @@ const EFFECT_DURATIONS: Record<VisualEffectType, number> = {
   whaleAndPetunias: 5000,
   timeToPause: 3000,
   sparta: 5000,
+  neversleeps: 6000,
 };
 
 /**

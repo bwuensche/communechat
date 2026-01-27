@@ -77,6 +77,12 @@ const EFFECTS: Array<{
     emoji: "⚔️",
     description: "THIS IS SPARTA!",
   },
+  {
+    type: "neversleeps",
+    label: "Never Sleeps",
+    emoji: "💀",
+    description: "Horror effect inspired by The Ring",
+  },
 ];
 
 const COOLDOWN_MS = 5000;

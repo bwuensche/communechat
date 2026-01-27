@@ -10,6 +10,7 @@ export { spaghettiMonsterEffect } from "./spaghettiMonster";
 export { whaleAndPetuniasEffect } from "./whaleAndPetunias";
 export { timeToPauseEffect } from "./timeToPause";
 export { spartaEffect } from "./sparta";
+export { neversleepsEffect } from "./neversleeps";
 
 import type { EffectDefinition } from "./particleSystem";
 import type { VisualEffectType } from "@commune/types";
@@ -22,6 +23,7 @@ import { spaghettiMonsterEffect } from "./spaghettiMonster";
 import { whaleAndPetuniasEffect } from "./whaleAndPetunias";
 import { timeToPauseEffect } from "./timeToPause";
 import { spartaEffect } from "./sparta";
+import { neversleepsEffect } from "./neversleeps";
 
 /**
  * Map of effect type to effect definition
@@ -36,6 +38,7 @@ export const effectDefinitions: Record<VisualEffectType, EffectDefinition> = {
   whaleAndPetunias: whaleAndPetuniasEffect,
   timeToPause: timeToPauseEffect,
   sparta: spartaEffect,
+  neversleeps: neversleepsEffect,
 };
 
 /**

@@ -17,6 +17,7 @@ const EFFECT_DURATIONS: Record<VisualEffectType, number> = {
   whaleAndPetunias: 5000,
   timeToPause: 3000,
   sparta: 5000,
+  neversleeps: 6000,
 };
 
 // Sound files for effects
@@ -30,6 +31,7 @@ const EFFECT_SOUNDS: Record<VisualEffectType, string> = {
   whaleAndPetunias: "/sounds/effect-whale.wav",
   timeToPause: "/sounds/effect-pause.wav",
   sparta: "/sounds/effect-sparta.mp3",
+  neversleeps: "/sounds/effect-neversleeps.mp3",
 };
 
 interface VisualEffectsSettings {
@@ -314,6 +316,11 @@ export function getEffectMetadata(type: VisualEffectType): {
       label: "This is Sparta!",
       emoji: "⚔️",
       duration: EFFECT_DURATIONS.sparta,
+    },
+    neversleeps: {
+      label: "Never Sleeps",
+      emoji: "💀",
+      duration: EFFECT_DURATIONS.neversleeps,
     },
   };
 

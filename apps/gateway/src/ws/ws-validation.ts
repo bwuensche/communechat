@@ -268,6 +268,7 @@ export const effectTriggerSchema = z.object({
     "whaleAndPetunias",
     "timeToPause",
     "sparta",
+    "neversleeps",
   ]),
 });
 

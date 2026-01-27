@@ -199,6 +199,7 @@ export class ParticleSystem {
       whaleAndPetunias: "🐋",
       timeToPause: "⏸️",
       sparta: "⚔️",
+      neversleeps: "💀",
     };
 
     this.ctx.fillText(emojis[this.effect.name] || "✨", centerX, centerY);
