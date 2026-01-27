@@ -2,7 +2,7 @@
 
 ## Overview
 
-Visual Effects allows users to send screen-wide particle animations that all members of a channel can see simultaneously. Effects include fireworks, hearts, thumbs up, confetti, sparkles, Flying Spaghetti Monster, Whale & Petunias, Time to Pause, and This is Sparta - adding a fun, interactive element to channel conversations.
+Visual Effects allows users to send screen-wide particle animations that all members of a channel can see simultaneously. Effects include fireworks, hearts, thumbs up, confetti, sparkles, Flying Spaghetti Monster, Whale & Petunias, Time to Pause, This is Sparta, and Never Sleeps - adding a fun, interactive element to channel conversations.
 
 ## Status
 
@@ -42,6 +42,7 @@ Visual Effects allows users to send screen-wide particle animations that all mem
 | Whale & Petunias  | Falling whale and bowl of petunias (Hitchhiker's Guide tribute)           | 5s       | Whale call           |
 | Time to Pause     | Gentle reminder to take a breath                                          | 3s       | Soft chime           |
 | This is Sparta    | Epic kick with silhouettes, shockwave, falling victim, text explosion     | 5s       | Iconic quote         |
+| Never Sleeps      | Horror effect with static, cracks, and emergence                          | 6s       | Movie quote          |
 
 ## Implementation
 
@@ -73,6 +74,7 @@ Visual Effects allows users to send screen-wide particle animations that all mem
 - `apps/web/src/components/VisualEffectsOverlay/effects/whaleAndPetunias.ts`
 - `apps/web/src/components/VisualEffectsOverlay/effects/timeToPause.ts`
 - `apps/web/src/components/VisualEffectsOverlay/effects/sparta.ts`
+- `apps/web/src/components/VisualEffectsOverlay/effects/neversleeps.ts`
 
 **UI Components**:
 
@@ -187,6 +189,29 @@ The fireworks effect was significantly enhanced using psychology-driven design p
 **Color Palettes**: 9 palettes including warm (celebratory), cool (magical), and special (gold/silver)
 
 **Technical Pattern**: All effects use the same particle system architecture with physics simulation, trails, and multi-layer bloom effects can be replicated across other effects as needed.
+
+### Never Sleeps Enhancement (2026-01-27)
+
+The "Never Sleeps" horror effect (inspired by The Ring) was enhanced to be more visible and recognizable:
+
+**Visual Improvements**:
+
+- Static noise: Increased opacity (0.15→0.35 Phase 1, 0.12→0.25 Phase 2), density (15%→30%), finer grain (4px→3px), faster updates (every 3→2 frames)
+- Crack lines: Larger size (1-2px→3-4px main, 0.8-1.5px→2-3px branches), enhanced multi-layer glow (8px→15px outer, 4px→6px inner)
+- Hair strands: Dense coverage (50→120 strands), thicker (1.5-3px→2.5-4px), wider spread (±60px→±120px), added 3px shadow for depth
+- Face: Larger size (80px→180px), brighter color (#C8C8C8→#E8E8E8), much more visible (Phase 3: 0.35→0.6 alpha, Phase 4: 0.4→0.75 alpha)
+- Eyes: Larger size (8%→12% of face), brighter glow (15px→25px shadow blur), enhanced pulsing (0.3±0.15→0.4±0.2 amplitude)
+- Screen shake: More intense (8px→15px) during climax phase
+
+**Five Phases** (6s total):
+
+1. Static (0-1s): Dense VHS-style white noise
+2. Cracking (1-2.5s): Bold white crack lines spreading from center with glow
+3. Emergence (2.5-4.5s): Dense curtain of black hair falling, pale face emerging behind
+4. Climax (4.5-5.5s): Face clearly visible with glowing eyes, violent screen shake
+5. Fade (5.5-6s): Smooth fade to black
+
+**Performance**: Maintains 60fps with 120 hair particles, enhanced static rendering, and multi-layer glow effects.
 
 ## Testing
 

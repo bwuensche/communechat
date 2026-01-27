@@ -12,6 +12,28 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-27: F028 "Never Sleeps" Effect Enhancement
+
+**What changed**: Enhanced the "Never Sleeps" horror effect to be significantly scarier and more recognizable.
+
+**Improvements**:
+
+- Static noise: 2.3x more visible (increased opacity, density, finer grain, faster updates)
+- Crack lines: 3-4x thicker with enhanced multi-layer glow effects
+- Hair strands: 2.4x more strands (50→120) with thicker width and wider spread
+- Face: 2.25x larger (80px→180px), much brighter (#C8C8C8→#E8E8E8), 1.9x more visible (0.4→0.75 alpha at peak)
+- Eyes: 1.5x larger with 1.67x brighter glow and enhanced pulsing animation
+- Screen shake: 1.9x more intense (8px→15px) during climax phase
+
+**Impact**: The effect is now clearly recognizable as "The Ring" aesthetic with visible VHS static, dramatic screen cracks, dense hair curtain, and a haunting pale face with glowing eyes. Performance maintained at 60fps.
+
+**Files modified**:
+
+- `apps/web/src/components/VisualEffectsOverlay/effects/neversleeps.ts` - Enhanced all visual parameters
+- `docs/features/f028-visual-effects.md` - Added implementation notes section
+
+---
+
 ### 2026-01-27: F028 "This is Sparta" Visual Effect
 
 **What changed**: Added a new epic visual effect inspired by the iconic kick scene.
