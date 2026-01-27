@@ -332,7 +332,8 @@
 
 .readyButton,
 .notReadyButton,
-.startButton {
+.startButton,
+.joinButton {
   padding: var(--space-2) var(--space-6);
   border: none;
   border-radius: var(--radius-default);
@@ -373,6 +374,23 @@
 .startButton:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.joinButton {
+  background-color: var(--color-primary-500);
+  color: var(--color-text-inverse);
+  min-width: 200px;
+}
+
+.joinButton:hover:not(:disabled) {
+  background-color: var(--color-primary-600);
+}
+
+.joinButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background-color: var(--color-bg-tertiary);
+  color: var(--color-text-muted);
 }
 
 /* Instructions */

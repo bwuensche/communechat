@@ -15,6 +15,7 @@ export function BombermanLobby() {
     setReady,
     changeMap,
     startGame,
+    joinGame,
     canStart,
     error,
     clearError,
@@ -40,6 +41,7 @@ export function BombermanLobby() {
   const isReady = localPlayer?.ready ?? false;
   const allReady = lobby.players.every((p) => p.ready);
   const canStartGame = canStart();
+  const isInLobby = !!localPlayer;
 
   // Handle map change
   const handleMapChange = useCallback(
@@ -154,36 +156,60 @@ export function BombermanLobby() {
 
       {/* Action buttons */}
       <div className={styles.actions}>
-        {!isReady ? (
-          <button className={styles.readyButton} onClick={() => setReady(true)}>
-            Ready
-          </button>
-        ) : (
+        {!isInLobby ? (
+          /* User is NOT in lobby - show Join button */
           <button
-            className={styles.notReadyButton}
-            onClick={() => setReady(false)}
-          >
-            Not Ready
-          </button>
-        )}
-
-        {isHost && (
-          <button
-            className={styles.startButton}
-            onClick={startGame}
-            disabled={!canStartGame}
+            className={styles.joinButton}
+            onClick={() => joinGame(lobby.id)}
+            disabled={lobby.players.length >= lobby.settings.maxPlayers}
             title={
-              !canStartGame
-                ? lobby.players.length < 2
-                  ? "Need at least 2 players"
-                  : !allReady
-                    ? "All players must be ready"
-                    : ""
-                : ""
+              lobby.players.length >= lobby.settings.maxPlayers
+                ? "Lobby is full"
+                : `Join game on ${lobby.mapName}`
             }
           >
-            Start Game
+            {lobby.players.length >= lobby.settings.maxPlayers
+              ? "Lobby Full"
+              : "Join Game"}
           </button>
+        ) : (
+          /* User IS in lobby - show existing Ready/Start buttons */
+          <>
+            {!isReady ? (
+              <button
+                className={styles.readyButton}
+                onClick={() => setReady(true)}
+              >
+                Ready
+              </button>
+            ) : (
+              <button
+                className={styles.notReadyButton}
+                onClick={() => setReady(false)}
+              >
+                Not Ready
+              </button>
+            )}
+
+            {isHost && (
+              <button
+                className={styles.startButton}
+                onClick={startGame}
+                disabled={!canStartGame}
+                title={
+                  !canStartGame
+                    ? lobby.players.length < 2
+                      ? "Need at least 2 players"
+                      : !allReady
+                        ? "All players must be ready"
+                        : ""
+                    : ""
+                }
+              >
+                Start Game
+              </button>
+            )}
+          </>
         )}
       </div>
 

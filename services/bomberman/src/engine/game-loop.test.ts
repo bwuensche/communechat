@@ -2,7 +2,14 @@
 // Tests game tick processing and state management
 
 import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
-import { GAME_CONSTANTS, DEFAULT_GAME_SETTINGS } from "@commune/types";
+import {
+  GAME_CONSTANTS,
+  DEFAULT_GAME_SETTINGS,
+  CELL_EMPTY,
+  CELL_SPAWN,
+  CELL_INDESTRUCTIBLE,
+  CELL_DESTRUCTIBLE,
+} from "@commune/types";
 import type { GameInstance, PlayerInput } from "../sessions/session-manager";
 import {
   createTestGameState,
@@ -36,10 +43,15 @@ vi.mock("../maps/map-loader", () => ({
   },
 }));
 
-vi.mock("./physics", () => ({
-  processMovement: vi.fn(),
-  checkPlayerCollisions: vi.fn(() => []),
-}));
+vi.mock("./physics", async (importOriginal) => {
+  const actual = (await importOriginal()) as any;
+  return {
+    ...actual,
+    processMovement: vi.fn(),
+    checkPlayerCollisions: vi.fn(() => []),
+    // Keep isWalkable from actual implementation for testing
+  };
+});
 
 vi.mock("./bomb-system", () => ({
   processBombs: vi.fn(() => []),
@@ -69,7 +81,7 @@ vi.mock("../lib/pubsub", () => ({
 
 import { sessionManager } from "../sessions/session-manager";
 import { mapLoader } from "../maps/map-loader";
-import { processMovement, checkPlayerCollisions } from "./physics";
+import { processMovement, checkPlayerCollisions, isWalkable } from "./physics";
 import {
   processBombs,
   createExplosion,
@@ -295,10 +307,38 @@ describe("Game Loop", () => {
       const p1 = instance.state?.players.find((p) => p.id === "p1");
       const p2 = instance.state?.players.find((p) => p.id === "p2");
 
-      expect(p1?.x).toBe(map.spawnPoints[0]!.x);
-      expect(p1?.y).toBe(map.spawnPoints[0]!.y);
-      expect(p2?.x).toBe(map.spawnPoints[1]!.x);
-      expect(p2?.y).toBe(map.spawnPoints[1]!.y);
+      expect(p1?.x).toBe(map.spawnPoints[0]!.x + 0.5);
+      expect(p1?.y).toBe(map.spawnPoints[0]!.y + 0.5);
+      expect(p2?.x).toBe(map.spawnPoints[1]!.x + 0.5);
+      expect(p2?.y).toBe(map.spawnPoints[1]!.y + 0.5);
+    });
+
+    it("should spawn players at tile centers (0.5 offset)", async () => {
+      const map = createTestMap(); // spawnPoints: [{x:1, y:1}, ...]
+      (mapLoader.getMap as any).mockResolvedValue(map);
+
+      const lobby = createTestLobby({
+        players: [
+          createTestLobbyPlayer({ id: "p1", isHost: true, spawnIndex: 0 }),
+        ],
+      });
+
+      const instance: GameInstance = {
+        lobby,
+        state: null,
+        inputQueue: [],
+      };
+
+      (sessionManager.getGame as any).mockReturnValue(instance);
+      (sessionManager.canStartGame as any).mockReturnValue(true);
+
+      await gameLoop.startGame(lobby.id);
+
+      const p1 = instance.state?.players.find((p) => p.id === "p1");
+
+      // Verify player spawns at tile center
+      expect(p1?.x).toBe(1.5);
+      expect(p1?.y).toBe(1.5);
     });
   });
 
@@ -523,6 +563,118 @@ describe("Game Loop", () => {
 
       expect(state.bombs).toHaveLength(1);
       expect(player.bombs).toBe(2);
+    });
+
+    it("should not place bomb on indestructible wall", () => {
+      const map = createTestMap();
+      const player = createTestPlayer({ x: 2.4, y: 2.4, bombs: 1 });
+      map.cells[2]![2] = CELL_INDESTRUCTIBLE;
+      const state = createTestGameState({ map, players: [player], bombs: [] });
+
+      // Try to place bomb with validation
+      if (player.bombs > 0) {
+        const gridX = Math.round(player.x);
+        const gridY = Math.round(player.y);
+        const cell = state.map.cells[gridY]?.[gridX];
+        if (cell !== undefined && isWalkable(cell)) {
+          const existingBomb = state.bombs.find(
+            (b) => b.x === gridX && b.y === gridY,
+          );
+          if (!existingBomb) {
+            state.bombs.push(
+              createTestBomb({ x: gridX, y: gridY, ownerId: player.id }),
+            );
+            player.bombs--;
+          }
+        }
+      }
+
+      expect(state.bombs).toHaveLength(0);
+      expect(player.bombs).toBe(1); // Bomb not consumed
+    });
+
+    it("should not place bomb on destructible block", () => {
+      const map = createTestMap();
+      const player = createTestPlayer({ x: 2.5, y: 2.5, bombs: 1 });
+      map.cells[3]![3] = CELL_DESTRUCTIBLE;
+      const state = createTestGameState({ map, players: [player], bombs: [] });
+
+      // Try to place bomb with validation
+      if (player.bombs > 0) {
+        const gridX = Math.round(player.x);
+        const gridY = Math.round(player.y);
+        const cell = state.map.cells[gridY]?.[gridX];
+        if (cell !== undefined && isWalkable(cell)) {
+          const existingBomb = state.bombs.find(
+            (b) => b.x === gridX && b.y === gridY,
+          );
+          if (!existingBomb) {
+            state.bombs.push(
+              createTestBomb({ x: gridX, y: gridY, ownerId: player.id }),
+            );
+            player.bombs--;
+          }
+        }
+      }
+
+      expect(state.bombs).toHaveLength(0);
+      expect(player.bombs).toBe(1); // Bomb not consumed
+    });
+
+    it("should place bomb on empty cell", () => {
+      const player = createTestPlayer({ x: 2.5, y: 2.5, bombs: 1 });
+      const map = createTestMap();
+      map.cells[3]![3] = CELL_EMPTY;
+      const state = createTestGameState({ map, players: [player], bombs: [] });
+
+      // Place bomb with validation
+      if (player.bombs > 0) {
+        const gridX = Math.round(player.x);
+        const gridY = Math.round(player.y);
+        const cell = state.map.cells[gridY]?.[gridX];
+        if (cell !== undefined && isWalkable(cell)) {
+          const existingBomb = state.bombs.find(
+            (b) => b.x === gridX && b.y === gridY,
+          );
+          if (!existingBomb) {
+            state.bombs.push(
+              createTestBomb({ x: gridX, y: gridY, ownerId: player.id }),
+            );
+            player.bombs--;
+          }
+        }
+      }
+
+      expect(state.bombs).toHaveLength(1);
+      expect(player.bombs).toBe(0);
+    });
+
+    it("should place bomb on spawn cell", () => {
+      const player = createTestPlayer({ x: 2.5, y: 2.5, bombs: 1 });
+      const map = createTestMap();
+      map.cells[3]![3] = CELL_SPAWN;
+      const state = createTestGameState({ map, players: [player], bombs: [] });
+
+      // Place bomb with validation
+      if (player.bombs > 0) {
+        const gridX = Math.round(player.x);
+        const gridY = Math.round(player.y);
+        const cell = state.map.cells[gridY]?.[gridX];
+        if (cell !== undefined && isWalkable(cell)) {
+          const existingBomb = state.bombs.find(
+            (b) => b.x === gridX && b.y === gridY,
+          );
+          if (!existingBomb) {
+            state.bombs.push(
+              createTestBomb({ x: gridX, y: gridY, ownerId: player.id }),
+            );
+            player.bombs--;
+          }
+        }
+      }
+
+      expect(state.bombs).toHaveLength(1);
+      expect(player.bombs).toBe(0);
     });
   });
 

@@ -19,7 +19,7 @@ const { BASE_SPEED, TILE_SIZE } = GAME_CONSTANTS;
 /**
  * Check if a cell is walkable
  */
-function isWalkable(cellType: GameCellType): boolean {
+export function isWalkable(cellType: GameCellType): boolean {
   return cellType === CELL_EMPTY || cellType === CELL_SPAWN;
 }
 
@@ -79,15 +79,23 @@ export function processMovement(state: GameState, deltaTime: number): void {
  */
 function checkWallCollision(
   state: GameState,
-  _player: PlayerState,
+  player: PlayerState,
   newX: number,
   newY: number,
 ): { x: number; y: number } {
   const { map } = state;
   const playerRadius = 0.4; // Player collision radius (slightly smaller than tile)
+  const epsilon = 0.001; // Prevent floating-point edge cases
 
-  let adjustedX = newX;
-  let adjustedY = newY;
+  // Pre-clamp to map boundaries before corner calculation
+  let adjustedX = Math.max(
+    playerRadius,
+    Math.min(map.width - playerRadius, newX),
+  );
+  let adjustedY = Math.max(
+    playerRadius,
+    Math.min(map.height - playerRadius, newY),
+  );
 
   // Iterate until no more collisions (max iterations to prevent infinite loop)
   for (let iteration = 0; iteration < 4; iteration++) {
@@ -102,12 +110,13 @@ function checkWallCollision(
     ];
 
     for (const corner of corners) {
-      const gridX = Math.floor(corner.x);
-      const gridY = Math.floor(corner.y);
+      // Add epsilon to prevent negative floor issues
+      const gridX = Math.floor(corner.x + epsilon);
+      const gridY = Math.floor(corner.y + epsilon);
 
       // Bounds check
       if (gridX < 0 || gridX >= map.width || gridY < 0 || gridY >= map.height) {
-        // Out of bounds - clamp to map edges
+        // Already clamped, but double-check
         adjustedX = Math.max(
           playerRadius,
           Math.min(map.width - playerRadius, adjustedX),
@@ -143,7 +152,50 @@ function checkWallCollision(
     if (!hadCollision) break;
   }
 
+  // Before returning, validate final position
+  if (!isPositionValid(state, adjustedX, adjustedY, playerRadius)) {
+    // If still invalid, revert to original position
+    return { x: player.x, y: player.y };
+  }
+
   return { x: adjustedX, y: adjustedY };
+}
+
+/**
+ * Validate that a position is truly walkable
+ */
+function isPositionValid(
+  state: GameState,
+  x: number,
+  y: number,
+  radius: number,
+): boolean {
+  const { map } = state;
+  const epsilon = 0.001;
+
+  // Check all four corners
+  const corners = [
+    { x: x - radius, y: y - radius },
+    { x: x + radius, y: y - radius },
+    { x: x - radius, y: y + radius },
+    { x: x + radius, y: y + radius },
+  ];
+
+  for (const corner of corners) {
+    const gridX = Math.floor(corner.x + epsilon);
+    const gridY = Math.floor(corner.y + epsilon);
+
+    if (gridX < 0 || gridX >= map.width || gridY < 0 || gridY >= map.height) {
+      return false;
+    }
+
+    const cell = map.cells[gridY]?.[gridX];
+    if (cell !== undefined && !isWalkable(cell)) {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 /**
@@ -158,12 +210,14 @@ function resolveCollision(
   mapWidth: number,
   mapHeight: number,
 ): { x: number; y: number } {
+  const epsilon = 0.001; // Prevent floating-point edge cases
+
   // Calculate overlap on each axis
   const cellCenterX = cellX + 0.5;
   const cellCenterY = cellY + 0.5;
 
-  const overlapX = 0.5 + radius - Math.abs(newX - cellCenterX);
-  const overlapY = 0.5 + radius - Math.abs(newY - cellCenterY);
+  const overlapX = 0.5 + radius - Math.abs(newX - cellCenterX) + epsilon;
+  const overlapY = 0.5 + radius - Math.abs(newY - cellCenterY) + epsilon;
 
   // Push back on the axis with the smallest overlap
   if (overlapX < overlapY) {
@@ -224,12 +278,19 @@ function checkBombCollision(
 ): { x: number; y: number } {
   const { map } = state;
   const playerRadius = 0.4;
-  const playerGridX = Math.round(player.x);
-  const playerGridY = Math.round(player.y);
+  const STANDING_ON_THRESHOLD = 0.45; // Player is "standing on" bomb if within this distance
 
   for (const bomb of state.bombs) {
-    // Skip if player is standing on this bomb (they can walk off but not back on)
-    if (bomb.x === playerGridX && bomb.y === playerGridY) {
+    // Calculate distance from player center to bomb center
+    const distToBombX = Math.abs(player.x - bomb.x);
+    const distToBombY = Math.abs(player.y - bomb.y);
+
+    // Skip collision if player is standing on this bomb (grace period for walking off)
+    // Use distance-based check instead of grid rounding to support fractional coordinates
+    if (
+      distToBombX < STANDING_ON_THRESHOLD &&
+      distToBombY < STANDING_ON_THRESHOLD
+    ) {
       continue;
     }
 

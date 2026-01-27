@@ -16,7 +16,7 @@ import {
   type PlayerInput,
 } from "../sessions/session-manager";
 import { mapLoader } from "../maps/map-loader";
-import { processMovement, checkPlayerCollisions } from "./physics";
+import { processMovement, checkPlayerCollisions, isWalkable } from "./physics";
 import {
   processBombs,
   createExplosion,
@@ -245,6 +245,12 @@ export class GameLoop {
     const gridX = Math.round(player.x);
     const gridY = Math.round(player.y);
 
+    // Check if cell is walkable
+    const cell = state.map.cells[gridY]?.[gridX];
+    if (cell === undefined || !isWalkable(cell)) {
+      return; // Can't place bomb on non-walkable tiles
+    }
+
     // Check if there's already a bomb at this position
     const existingBomb = state.bombs.find(
       (b) => b.x === gridX && b.y === gridY,
@@ -302,8 +308,8 @@ export class GameLoop {
         username: lobbyPlayer.username,
         avatarUrl: lobbyPlayer.avatarUrl,
         color: lobbyPlayer.color,
-        x: spawnPoint.x,
-        y: spawnPoint.y,
+        x: spawnPoint.x + 0.5, // Center of tile
+        y: spawnPoint.y + 0.5, // Center of tile
         direction: "none" as Direction,
         moving: false,
         alive: true,

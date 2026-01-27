@@ -18,7 +18,7 @@ export function BombermanHUD() {
   const formatTime = (seconds: number | null): string => {
     if (seconds === null) return "--:--";
     const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
+    const secs = Math.floor(seconds % 60);
     return `${mins}:${String(secs).padStart(2, "0")}`;
   };
 

@@ -391,6 +391,156 @@ describe("Physics Engine", () => {
       // Should not pass y=9.1 (bomb at 10, minus collision radius)
       expect(player.y).toBeLessThanOrEqual(9.6);
     });
+
+    describe("fractional coordinate movement", () => {
+      it("should allow player very close to bomb center to walk off", () => {
+        const map = createEmptyMap(20, 20);
+        // Player at fractional position very close to bomb center
+        const player = createTestPlayer({
+          x: 3.05,
+          y: 3.02,
+          direction: "left",
+          moving: true,
+        });
+        const bomb = createTestBomb({ x: 3, y: 3 });
+        const state = createTestGameState({
+          players: [player],
+          bombs: [bomb],
+          map,
+        });
+
+        // Should allow movement in any direction (distance < 0.45)
+        processMovement(state, 0.1); // Would move ~0.35 left
+
+        // Player should have moved freely (distance was < 0.45 threshold)
+        expect(player.x).toBeLessThan(3.05);
+      });
+
+      it("should prevent player at tile edge from walking through bomb", () => {
+        const map = createEmptyMap(20, 20);
+        // Player at tile edge, approaching bomb from the side
+        const player = createTestPlayer({
+          x: 4.0,
+          y: 5.0,
+          direction: "right",
+          moving: true,
+        });
+        const bomb = createTestBomb({ x: 6, y: 5 });
+        const state = createTestGameState({
+          players: [player],
+          bombs: [bomb],
+          map,
+        });
+
+        const initialX = player.x;
+        // Try to move toward bomb
+        processMovement(state, 0.5); // Would move ~1.75 right without collision
+
+        // Player should be stopped by collision before reaching bomb center
+        // Bomb is at x=6, player should not reach it
+        expect(player.x).toBeLessThan(6.0);
+        expect(player.x).toBeGreaterThan(initialX); // But should have moved some
+      });
+
+      it("should allow smooth movement through tile centers", () => {
+        const map = createEmptyMap(20, 20);
+        // Player at tile center, moving to another tile center
+        const player = createTestPlayer({
+          x: 1.5,
+          y: 1.5,
+          direction: "right",
+          moving: true,
+        });
+        const state = createTestGameState({
+          players: [player],
+          bombs: [],
+          map,
+        });
+
+        // Should move smoothly without grid snapping
+        processMovement(state, 0.3); // Move ~1.05 tiles
+
+        // Player should be at ~2.55, not snapped to grid
+        expect(player.x).toBeCloseTo(1.5 + BASE_SPEED * 0.3, 2);
+        expect(player.y).toBe(1.5);
+      });
+
+      it("should handle bomb placement from fractional position", () => {
+        const map = createEmptyMap(20, 20);
+        // Player at fractional position (2.49, 2.51)
+        const player = createTestPlayer({
+          x: 2.49,
+          y: 2.51,
+          direction: "right",
+          moving: true,
+        });
+        // Bomb would be placed at rounded position (2, 3)
+        const bomb = createTestBomb({ x: 2, y: 3 });
+        const state = createTestGameState({
+          players: [player],
+          bombs: [bomb],
+          map,
+        });
+
+        // Distance from player to bomb: (0.49, 0.49) - both >= 0.45
+        // So collision check should apply
+        processMovement(state, 0.1);
+
+        // Player should have moved (distance was >= 0.45, not standing on bomb)
+        expect(player.x).toBeGreaterThan(2.49);
+      });
+
+      it("should allow escape from bomb placed at fractional position", () => {
+        const map = createEmptyMap(20, 20);
+        // Player at fractional position very close to bomb
+        const player = createTestPlayer({
+          x: 3.2,
+          y: 3.1,
+          direction: "right",
+          moving: true,
+        });
+        // Bomb placed at rounded position (3, 3)
+        const bomb = createTestBomb({ x: 3, y: 3 });
+        const state = createTestGameState({
+          players: [player],
+          bombs: [bomb],
+          map,
+        });
+
+        // Distance: (0.2, 0.1) - both < 0.45, so standing on bomb
+        processMovement(state, 0.1);
+
+        // Player should move freely away from bomb
+        expect(player.x).toBeGreaterThan(3.2);
+      });
+
+      it("should handle diagonal bomb configuration", () => {
+        const map = createEmptyMap(20, 20);
+        // Player between two bombs in diagonal positions
+        const player = createTestPlayer({
+          x: 2.5,
+          y: 2.5,
+          direction: "up",
+          moving: true,
+        });
+        const bomb1 = createTestBomb({ id: "bomb-1", x: 2, y: 2 });
+        const bomb2 = createTestBomb({ id: "bomb-2", x: 3, y: 3 });
+        const state = createTestGameState({
+          players: [player],
+          bombs: [bomb1, bomb2],
+          map,
+        });
+
+        // Both distances are (0.5, 0.5) - should encounter collision
+        // Player trying to move up should be blocked/adjusted
+        processMovement(state, 0.1);
+
+        // Player should be moved by collision resolution
+        // Exact position depends on collision resolution, but should be valid
+        expect(player.x).toBeGreaterThanOrEqual(0.4);
+        expect(player.y).toBeGreaterThanOrEqual(0.4);
+      });
+    });
   });
 
   describe("checkPlayerCollisions", () => {

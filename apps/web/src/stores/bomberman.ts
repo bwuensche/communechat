@@ -26,7 +26,6 @@ import { useAuthStore } from "./auth";
 interface BombermanSettings {
   soundEnabled: boolean;
   soundVolume: number; // 0-100
-  showMinimap: boolean;
 }
 
 type GamePhase = "none" | "lobby" | "countdown" | "playing" | "ended";
@@ -140,7 +139,6 @@ interface BombermanState extends BombermanSettings {
   // Actions - Settings
   setSoundEnabled: (enabled: boolean) => void;
   setSoundVolume: (volume: number) => void;
-  setShowMinimap: (show: boolean) => void;
 
   // Helpers
   isLocalPlayer: (playerId: string) => boolean;
@@ -151,7 +149,6 @@ interface BombermanState extends BombermanSettings {
 const DEFAULT_SETTINGS: BombermanSettings = {
   soundEnabled: true,
   soundVolume: 70,
-  showMinimap: false,
 };
 
 // =============================================================================
@@ -674,7 +671,6 @@ export const useBombermanStore = create<BombermanState>()(
       setSoundEnabled: (enabled) => set({ soundEnabled: enabled }),
       setSoundVolume: (volume) =>
         set({ soundVolume: Math.max(0, Math.min(100, volume)) }),
-      setShowMinimap: (show) => set({ showMinimap: show }),
 
       // =======================================================================
       // Helpers
@@ -707,7 +703,6 @@ export const useBombermanStore = create<BombermanState>()(
       partialize: (state) => ({
         soundEnabled: state.soundEnabled,
         soundVolume: state.soundVolume,
-        showMinimap: state.showMinimap,
       }),
     },
   ),
