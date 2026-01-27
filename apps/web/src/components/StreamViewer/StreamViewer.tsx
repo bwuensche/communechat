@@ -1,6 +1,6 @@
 // Stream viewer component - theater mode (F014)
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useStreamStore } from "../../stores/stream";
 import { useAuthStore } from "../../stores/auth";
 import { StreamChat } from "../StreamChat";
@@ -57,6 +57,11 @@ export function StreamViewer() {
       };
     }
   }, [currentStream?.streamerId]);
+
+  // Handle fullscreen toggle on click
+  const handleFullscreen = useCallback(() => {
+    videoRef.current?.requestFullscreen?.();
+  }, []);
 
   if (!currentStream || (!isStreaming && !isViewing)) {
     return null;
@@ -118,6 +123,8 @@ export function StreamViewer() {
             autoPlay
             playsInline
             muted
+            onClick={handleFullscreen}
+            title="Click for fullscreen"
           />
         </div>
       </div>

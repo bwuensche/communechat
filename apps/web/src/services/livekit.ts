@@ -41,6 +41,7 @@ export interface LiveKitEventHandlers {
   onParticipantConnected?: (participantId: string) => void;
   onParticipantDisconnected?: (participantId: string) => void;
   onTrackSubscribed?: (track: Track, participantId: string) => void;
+  onTrackUnsubscribed?: (track: Track, participantId: string) => void;
   onError?: (error: Error) => void;
 }
 
@@ -327,6 +328,9 @@ class LiveKitService {
     // Track subscribed
     this.room.on(RoomEvent.TrackSubscribed, this.handleTrackSubscribed);
 
+    // Track unsubscribed
+    this.room.on(RoomEvent.TrackUnsubscribed, this.handleTrackUnsubscribed);
+
     // Connection state changed
     this.room.on(RoomEvent.Disconnected, this.handleDisconnected);
   }
@@ -343,6 +347,7 @@ class LiveKitService {
       this.handleParticipantDisconnected,
     );
     this.room.off(RoomEvent.TrackSubscribed, this.handleTrackSubscribed);
+    this.room.off(RoomEvent.TrackUnsubscribed, this.handleTrackUnsubscribed);
     this.room.off(RoomEvent.Disconnected, this.handleDisconnected);
   }
 
@@ -447,7 +452,9 @@ class LiveKitService {
     publication: RemoteTrackPublication,
     participant: RemoteParticipant,
   ): void => {
-    console.log("Track subscribed:", track.kind, "from", participant.identity);
+    console.log(
+      `[Voice] Track subscribed: {kind: ${track.kind}, source: ${track.source}, participantId: ${participant.identity}, timestamp: ${Date.now()}}`,
+    );
 
     // Auto-attach audio tracks to the DOM for playback
     if (track.kind === Track.Kind.Audio) {
@@ -484,6 +491,20 @@ class LiveKitService {
 
     if (this.eventHandlers.onTrackSubscribed) {
       this.eventHandlers.onTrackSubscribed(track, participant.identity);
+    }
+  };
+
+  private handleTrackUnsubscribed = (
+    track: Track,
+    publication: RemoteTrackPublication,
+    participant: RemoteParticipant,
+  ): void => {
+    console.log(
+      `[Voice] Track unsubscribed: {kind: ${track.kind}, source: ${track.source}, participantId: ${participant.identity}, timestamp: ${Date.now()}}`,
+    );
+
+    if (this.eventHandlers.onTrackUnsubscribed) {
+      this.eventHandlers.onTrackUnsubscribed(track, participant.identity);
     }
   };
 

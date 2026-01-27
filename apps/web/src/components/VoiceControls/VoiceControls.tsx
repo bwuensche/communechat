@@ -1,11 +1,12 @@
 // Voice controls component (F006 + F007 + F014)
 
-import { useState } from 'react';
-import { useVoiceStore } from '../../stores/voice';
-import { useStreamStore } from '../../stores/stream';
-import { useAuthStore } from '../../stores/auth';
-import { GoLiveModal } from '../GoLiveModal';
-import styles from './VoiceControls.module.css';
+import { useState } from "react";
+import { useVoiceStore } from "../../stores/voice";
+import { useStreamStore } from "../../stores/stream";
+import { useAuthStore } from "../../stores/auth";
+import { GoLiveModal } from "../GoLiveModal";
+import { ScreenShareModal } from "../ScreenShareModal";
+import styles from "./VoiceControls.module.css";
 
 export function VoiceControls() {
   const {
@@ -18,33 +19,35 @@ export function VoiceControls() {
     toggleMute,
     toggleDeafen,
     leaveChannel,
-    startScreenShare,
     stopScreenShare,
   } = useVoiceStore();
 
   const { isStreaming, currentStream, endStream } = useStreamStore();
   const { user } = useAuthStore();
   const [showGoLiveModal, setShowGoLiveModal] = useState(false);
+  const [showScreenShareModal, setShowScreenShareModal] = useState(false);
 
   if (!connected || !currentChannelId) {
     return null;
   }
 
   // Someone else is sharing (not us)
-  const someoneElseSharing = currentScreenSharer && currentScreenSharer !== user?.id;
+  const someoneElseSharing =
+    currentScreenSharer && currentScreenSharer !== user?.id;
 
   // Someone else is streaming (not us)
   const someoneElseStreaming =
     currentStream && currentStream.streamerId !== user?.id;
 
   // Can't use screen share and Go Live at the same time
-  const canGoLive = !isScreenSharing && !someoneElseStreaming && !someoneElseSharing;
+  const canGoLive =
+    !isScreenSharing && !someoneElseStreaming && !someoneElseSharing;
 
   const handleScreenShareToggle = () => {
     if (isScreenSharing) {
       stopScreenShare();
     } else {
-      startScreenShare();
+      setShowScreenShareModal(true);
     }
   };
 
@@ -59,9 +62,9 @@ export function VoiceControls() {
   return (
     <div className={styles.controls}>
       <button
-        className={`${styles.button} ${localMuted ? styles.active : ''}`}
+        className={`${styles.button} ${localMuted ? styles.active : ""}`}
         onClick={toggleMute}
-        title={localMuted ? 'Unmute' : 'Mute'}
+        title={localMuted ? "Unmute" : "Mute"}
       >
         {localMuted ? (
           <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
@@ -76,9 +79,9 @@ export function VoiceControls() {
       </button>
 
       <button
-        className={`${styles.button} ${localDeafened ? styles.active : ''}`}
+        className={`${styles.button} ${localDeafened ? styles.active : ""}`}
         onClick={toggleDeafen}
-        title={localDeafened ? 'Undeafen' : 'Deafen'}
+        title={localDeafened ? "Undeafen" : "Deafen"}
       >
         {localDeafened ? (
           <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
@@ -93,17 +96,17 @@ export function VoiceControls() {
 
       {/* Screen share button (F007) */}
       <button
-        className={`${styles.button} ${isScreenSharing ? styles.screenActive : ''} ${someoneElseSharing ? styles.disabled : ''}`}
+        className={`${styles.button} ${isScreenSharing ? styles.screenActive : ""} ${someoneElseSharing ? styles.disabled : ""}`}
         onClick={handleScreenShareToggle}
         disabled={!!someoneElseSharing || isStreaming}
         title={
           isScreenSharing
-            ? 'Stop sharing'
+            ? "Stop sharing"
             : someoneElseSharing
-            ? 'Someone else is sharing'
-            : isStreaming
-            ? 'Cannot share while streaming'
-            : 'Share your screen'
+              ? "Someone else is sharing"
+              : isStreaming
+                ? "Cannot share while streaming"
+                : "Share your screen"
         }
       >
         <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
@@ -113,17 +116,17 @@ export function VoiceControls() {
 
       {/* Go Live button (F014) */}
       <button
-        className={`${styles.button} ${isStreaming ? styles.goLiveActive : styles.goLive} ${!canGoLive && !isStreaming ? styles.disabled : ''}`}
+        className={`${styles.button} ${isStreaming ? styles.goLiveActive : styles.goLive} ${!canGoLive && !isStreaming ? styles.disabled : ""}`}
         onClick={handleGoLiveClick}
         disabled={!canGoLive && !isStreaming}
         title={
           isStreaming
-            ? 'Stop streaming'
+            ? "Stop streaming"
             : someoneElseStreaming
-            ? 'Someone else is streaming'
-            : isScreenSharing
-            ? 'Cannot stream while screen sharing'
-            : 'Go Live'
+              ? "Someone else is streaming"
+              : isScreenSharing
+                ? "Cannot stream while screen sharing"
+                : "Go Live"
         }
       >
         <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
@@ -147,6 +150,11 @@ export function VoiceControls() {
           channelId={currentChannelId}
           onClose={() => setShowGoLiveModal(false)}
         />
+      )}
+
+      {/* Screen Share Modal (F007) */}
+      {showScreenShareModal && (
+        <ScreenShareModal onClose={() => setShowScreenShareModal(false)} />
       )}
     </div>
   );

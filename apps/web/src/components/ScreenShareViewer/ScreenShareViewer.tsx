@@ -1,6 +1,6 @@
 // Screen share viewer component (F007)
 
-import { useRef, useEffect, useState } from "react";
+import { useRef, useEffect, useState, useCallback } from "react";
 import { useVoiceStore } from "../../stores/voice";
 import { livekitService } from "../../services/livekit";
 import styles from "./ScreenShareViewer.module.css";
@@ -25,6 +25,11 @@ export function ScreenShareViewer({ onClose }: ScreenShareViewerProps) {
     return null;
   }
 
+  // Handle fullscreen toggle on click
+  const handleFullscreen = useCallback(() => {
+    videoRef.current?.requestFullscreen?.();
+  }, []);
+
   // Reset stream ready state when sharer changes
   useEffect(() => {
     setIsStreamReady(false);
@@ -33,13 +38,38 @@ export function ScreenShareViewer({ onClose }: ScreenShareViewerProps) {
   // Connect to LiveKit screen share track
   useEffect(() => {
     if (currentScreenSharer && videoRef.current) {
-      livekitService.attachScreenShareTrack(
-        videoRef.current,
-        currentScreenSharer,
+      console.log(
+        `[ScreenShareViewer] Mounting viewer for ${currentScreenSharer}, attempting to attach track`,
       );
+
+      try {
+        livekitService.attachScreenShareTrack(
+          videoRef.current,
+          currentScreenSharer,
+        );
+        console.log(
+          `[ScreenShareViewer] Successfully attached screen share track from ${currentScreenSharer}`,
+        );
+      } catch (error) {
+        console.error(
+          `[ScreenShareViewer] Failed to attach screen share track from ${currentScreenSharer}:`,
+          error,
+        );
+      }
+
       return () => {
+        console.log(
+          `[ScreenShareViewer] Unmounting viewer for ${currentScreenSharer}, detaching track`,
+        );
         if (videoRef.current) {
-          livekitService.detachScreenShareTrack(videoRef.current);
+          try {
+            livekitService.detachScreenShareTrack(videoRef.current);
+          } catch (error) {
+            console.error(
+              `[ScreenShareViewer] Failed to detach screen share track:`,
+              error,
+            );
+          }
         }
       };
     }
@@ -68,7 +98,9 @@ export function ScreenShareViewer({ onClose }: ScreenShareViewerProps) {
           autoPlay
           playsInline
           muted
+          onClick={handleFullscreen}
           onPlaying={() => setIsStreamReady(true)}
+          title="Click for fullscreen"
         />
         {/* Placeholder when no stream connected */}
         {!isStreamReady && (

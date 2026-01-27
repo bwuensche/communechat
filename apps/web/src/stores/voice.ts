@@ -252,6 +252,78 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
             });
           }
         },
+        onTrackSubscribed: (track, participantId) => {
+          // Optimistically update UI when screen share tracks arrive
+          if (track.source === "screen_share") {
+            console.log(
+              `[Voice] Screen share track received from ${participantId}, updating UI optimistically (timestamp: ${Date.now()})`,
+            );
+
+            set((state) => {
+              const channelParticipants = state.participants.get(channelId);
+              if (!channelParticipants) {
+                console.warn(
+                  `[Voice] Cannot update streaming state - channel ${channelId} not found in participants map`,
+                );
+                return state;
+              }
+
+              const participant = channelParticipants.get(participantId);
+              if (!participant) {
+                console.warn(
+                  `[Voice] Cannot update streaming state - participant ${participantId} not found in channel`,
+                );
+                return state;
+              }
+
+              const updatedParticipant = { ...participant, streaming: true };
+              const updatedParticipants = new Map(channelParticipants);
+              updatedParticipants.set(participantId, updatedParticipant);
+
+              const newParticipants = new Map(state.participants);
+              newParticipants.set(channelId, updatedParticipants);
+
+              return {
+                participants: newParticipants,
+                currentScreenSharer: participantId,
+              };
+            });
+          }
+        },
+        onTrackUnsubscribed: (track, participantId) => {
+          // Clean up when screen share tracks are removed
+          if (track.source === "screen_share") {
+            console.log(
+              `[Voice] Screen share track removed from ${participantId}, updating UI (timestamp: ${Date.now()})`,
+            );
+
+            set((state) => {
+              const channelParticipants = state.participants.get(channelId);
+              if (!channelParticipants) return state;
+
+              const participant = channelParticipants.get(participantId);
+              if (!participant) return state;
+
+              const updatedParticipant = { ...participant, streaming: false };
+              const updatedParticipants = new Map(channelParticipants);
+              updatedParticipants.set(participantId, updatedParticipant);
+
+              const newParticipants = new Map(state.participants);
+              newParticipants.set(channelId, updatedParticipants);
+
+              const updates: Partial<VoiceState> = {
+                participants: newParticipants,
+              };
+
+              // Clear currentScreenSharer if this user was sharing
+              if (state.currentScreenSharer === participantId) {
+                updates.currentScreenSharer = null;
+              }
+
+              return updates;
+            });
+          }
+        },
         onError: (error: Error) => {
           console.error("LiveKit error:", error);
           set({ error: error.message });
@@ -547,6 +619,10 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
   },
 
   handleVoiceStateUpdate: (data: VoiceStateUpdateEvent) => {
+    console.log(
+      `[Voice] State update received: {userId: ${data.userId}, state: ${JSON.stringify(data.state)}, timestamp: ${Date.now()}}`,
+    );
+
     set((state) => {
       const channelParticipants = state.participants.get(data.channelId);
       if (!channelParticipants) return state;

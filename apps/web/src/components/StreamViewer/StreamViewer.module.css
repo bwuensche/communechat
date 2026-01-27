@@ -132,6 +132,7 @@
   height: 100%;
   object-fit: contain;
   background-color: var(--color-bg-tertiary);
+  cursor: pointer;
 }
 
 .sidebar {
