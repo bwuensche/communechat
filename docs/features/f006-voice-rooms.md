@@ -195,7 +195,7 @@ User Action → Voice Store → LiveKit Service → LiveKit Room → Audio/Video
 
 **Per-Member Volume Control**:
 
-- Volume slider (0-100%) appears on hover over remote participants
+- Volume slider (0-100%) appears on click of remote participant name/avatar
 - Uses LiveKit's `RemoteParticipant.setVolume()` API
 - Persisted to localStorage (`commune:memberVolumes`)
 

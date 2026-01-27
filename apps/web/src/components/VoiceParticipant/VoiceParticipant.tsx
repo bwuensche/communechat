@@ -1,6 +1,6 @@
 // Voice participant component (F006 + F007)
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import type { VoiceParticipant as VoiceParticipantType } from "../../stores/voice";
 import { useVoiceStore } from "../../stores/voice";
 import { useStreamStore } from "../../stores/stream";
@@ -26,8 +26,43 @@ export function VoiceParticipant({
 
   const { joinStream } = useStreamStore();
 
+  const controlsRef = useRef<HTMLDivElement>(null);
+
   const volume = getMemberVolume(userId);
   const locallyMuted = isLocallyMuted(userId);
+
+  // Click-outside and escape key to close controls
+  useEffect(() => {
+    if (!showControls) return;
+
+    const handleClickOutside = (e: MouseEvent) => {
+      if (
+        controlsRef.current &&
+        !controlsRef.current.contains(e.target as Node)
+      ) {
+        setShowControls(false);
+      }
+    };
+
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setShowControls(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [showControls]);
+
+  const handleToggleControls = useCallback(() => {
+    if (!isCurrentUser) {
+      setShowControls((prev) => !prev);
+    }
+  }, [isCurrentUser]);
 
   const handleVolumeChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -46,22 +81,33 @@ export function VoiceParticipant({
     }
   }, [channelId, streaming, isCurrentUser, joinStream]);
 
+  // Debug logging for streaming icon visibility
+  useEffect(() => {
+    console.log(
+      `[VoiceParticipant] Streaming icon ${streaming ? "now visible" : "hidden"} for: ${userId} (${username})`,
+    );
+  }, [streaming, userId, username]);
+
   return (
     <div
       className={`${styles.participant} ${speaking ? styles.speaking : ""} ${locallyMuted ? styles.locallyMuted : ""}`}
-      onMouseEnter={() => setShowControls(true)}
-      onMouseLeave={() => setShowControls(false)}
     >
-      <div className={styles.avatar}>
-        <span className={styles.avatarText}>
-          {username.charAt(0).toUpperCase()}
+      <div
+        ref={controlsRef}
+        className={`${styles.participantInfo} ${!isCurrentUser ? styles.participantInfoClickable : ""}`}
+        onClick={handleToggleControls}
+      >
+        <div className={styles.avatar}>
+          <span className={styles.avatarText}>
+            {username.charAt(0).toUpperCase()}
+          </span>
+          {speaking && <div className={styles.speakingRing} />}
+        </div>
+        <span className={styles.username}>
+          {username}
+          {isCurrentUser && <span className={styles.youBadge}>(You)</span>}
         </span>
-        {speaking && <div className={styles.speakingRing} />}
       </div>
-      <span className={styles.username}>
-        {username}
-        {isCurrentUser && <span className={styles.youBadge}>(You)</span>}
-      </span>
       <div className={styles.icons}>
         {/* Screen share indicator (F007) */}
         {streaming && (

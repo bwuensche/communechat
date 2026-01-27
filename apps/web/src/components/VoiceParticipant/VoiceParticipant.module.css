@@ -13,6 +13,24 @@
   background-color: var(--color-bg-subtle);
 }
 
+/* Clickable area for avatar and username (click to show volume controls) */
+.participantInfo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1;
+  min-width: 0;
+}
+
+.participantInfoClickable {
+  cursor: pointer;
+  border-radius: var(--radius-default);
+}
+
+.participantInfoClickable:hover {
+  background-color: var(--color-bg-tertiary);
+}
+
 .avatar {
   position: relative;
   width: 24px;
