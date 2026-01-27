@@ -65,28 +65,42 @@ export async function addConnection(
 
   // Track user in each server and subscribe to Redis (one subscription per server)
   for (const serverId of serverIds) {
-    const isFirstUserInServer =
-      !serverUsers.has(serverId) || serverUsers.get(serverId)!.size === 0;
-
+    // Initialize server set if needed
     if (!serverUsers.has(serverId)) {
       serverUsers.set(serverId, new Set());
     }
+
+    // Atomic check-and-add: determine if we need to subscribe BEFORE adding user,
+    // but add user BEFORE async work to prevent race conditions
+    const wasEmpty = serverUsers.get(serverId)!.size === 0;
     serverUsers.get(serverId)!.add(userId);
 
     // Only subscribe if this is the first user in the server
     // This ensures ONE subscription per server, not one per user
-    if (isFirstUserInServer) {
-      // Subscribe to Redis for this server (chat/general messages)
-      const unsubscribe = await subscribeToServer(serverId, (event) => {
-        handleRedisEvent(serverId, event);
-      });
-      serverSubscriptions.set(serverId, unsubscribe);
-
-      // Subscribe to game events for this server (F029 Bomberman)
-      const gameUnsubscribe = await subscribeToGameEvents(serverId, (event) => {
-        handleGameEvent(serverId, event);
-      });
-      serverGameSubscriptions.set(serverId, gameUnsubscribe);
+    if (wasEmpty) {
+      try {
+        // Subscribe to both channels atomically using Promise.all
+        const [unsubscribe, gameUnsubscribe] = await Promise.all([
+          subscribeToServer(serverId, (event) => {
+            handleRedisEvent(serverId, event);
+          }),
+          subscribeToGameEvents(serverId, (event) => {
+            handleGameEvent(serverId, event);
+          }),
+        ]);
+        serverSubscriptions.set(serverId, unsubscribe);
+        serverGameSubscriptions.set(serverId, gameUnsubscribe);
+      } catch (error) {
+        // Rollback: remove user from server tracking on subscription failure
+        serverUsers.get(serverId)?.delete(userId);
+        if (serverUsers.get(serverId)?.size === 0) {
+          serverUsers.delete(serverId);
+        }
+        // Also remove the connection we added earlier
+        connections.delete(userId);
+        console.error(`Failed to subscribe to server ${serverId}:`, error);
+        throw error;
+      }
     }
   }
 
@@ -121,17 +135,28 @@ export async function removeConnection(userId: string): Promise<void> {
     if (serverUsers.get(serverId)?.size === 0) {
       serverUsers.delete(serverId);
 
-      // Unsubscribe from server chat/messages
+      // Unsubscribe from server chat/messages with error handling
       const unsubscribe = serverSubscriptions.get(serverId);
       if (unsubscribe) {
-        unsubscribe();
+        try {
+          unsubscribe();
+        } catch (err) {
+          console.error(`Error unsubscribing from server ${serverId}:`, err);
+        }
         serverSubscriptions.delete(serverId);
       }
 
-      // Unsubscribe from game events (F029)
+      // Unsubscribe from game events (F029) with error handling
       const gameUnsubscribe = serverGameSubscriptions.get(serverId);
       if (gameUnsubscribe) {
-        gameUnsubscribe();
+        try {
+          gameUnsubscribe();
+        } catch (err) {
+          console.error(
+            `Error unsubscribing from game events ${serverId}:`,
+            err,
+          );
+        }
         serverGameSubscriptions.delete(serverId);
       }
     }

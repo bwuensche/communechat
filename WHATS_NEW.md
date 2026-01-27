@@ -31,10 +31,12 @@ Recent changes for returning agents. **Read this before starting work.**
 - F029 Bomberman game event duplication
 - Potentially masked channel message issues
 
+**Follow-up hardening** (same day): Added race condition prevention (atomic check-and-add), error handling with rollback for subscription failures, and graceful unsubscription error handling. Test coverage expanded to 22 tests.
+
 **Files modified**:
 
-- `apps/gateway/src/ws/connection-manager.ts` - Core fix
-- `apps/gateway/src/ws/connection-manager.test.ts` - New tests (16 tests)
+- `apps/gateway/src/ws/connection-manager.ts` - Core fix + hardening
+- `apps/gateway/src/ws/connection-manager.test.ts` - Tests (22 total)
 
 **Documentation updated**:
 

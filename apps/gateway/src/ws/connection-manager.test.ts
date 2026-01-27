@@ -56,8 +56,12 @@ describe("connection-manager", () => {
   let gameUnsubscribeFns: Map<string, Mock>;
   let dmUnsubscribeFns: Map<string, Mock>;
 
+  // Track connected users dynamically for proper cleanup
+  const connectedUsers = new Set<string>();
+
   beforeEach(() => {
     vi.clearAllMocks();
+    connectedUsers.clear();
 
     // Reset tracking maps
     serverUnsubscribeFns = new Map();
@@ -96,19 +100,25 @@ describe("connection-manager", () => {
   });
 
   afterEach(async () => {
-    // Clean up all connections between tests
-    // We need to get all user IDs that are connected and remove them
-    // This is a bit hacky but necessary for test isolation
-    const stats = getStats();
-    if (stats.totalConnections > 0) {
-      // Remove known test users
-      for (const userId of ["user-1", "user-2", "user-3", "user-4"]) {
-        if (isConnected(userId)) {
-          await removeConnection(userId);
-        }
+    // Clean up all tracked connections between tests
+    for (const userId of connectedUsers) {
+      if (isConnected(userId)) {
+        await removeConnection(userId);
       }
     }
+    connectedUsers.clear();
   });
+
+  // Helper to track connections for cleanup
+  async function addTrackedConnection(
+    userId: string,
+    username: string,
+    ws: ServerWebSocket<WSData>,
+    serverIds: string[],
+  ): Promise<void> {
+    await addConnection(userId, username, ws, serverIds);
+    connectedUsers.add(userId);
+  }
 
   describe("subscription management", () => {
     it("should create only ONE server subscription when multiple users join the same server", async () => {
@@ -117,7 +127,7 @@ describe("connection-manager", () => {
       const ws3 = createMockWs("user-3");
 
       // User 1 connects to server-1
-      await addConnection("user-1", "User One", ws1, [serverId1]);
+      await addTrackedConnection("user-1", "User One", ws1, [serverId1]);
 
       // Should have created subscriptions for server-1
       expect(subscribeToServer).toHaveBeenCalledTimes(1);
@@ -128,14 +138,14 @@ describe("connection-manager", () => {
       expect(subscribeToGameEvents).toHaveBeenCalledTimes(1);
 
       // User 2 connects to the SAME server
-      await addConnection("user-2", "User Two", ws2, [serverId1]);
+      await addTrackedConnection("user-2", "User Two", ws2, [serverId1]);
 
       // Should NOT have created additional subscriptions - still just 1
       expect(subscribeToServer).toHaveBeenCalledTimes(1);
       expect(subscribeToGameEvents).toHaveBeenCalledTimes(1);
 
       // User 3 also connects to the same server
-      await addConnection("user-3", "User Three", ws3, [serverId1]);
+      await addTrackedConnection("user-3", "User Three", ws3, [serverId1]);
 
       // Still only 1 subscription per server
       expect(subscribeToServer).toHaveBeenCalledTimes(1);
@@ -147,11 +157,11 @@ describe("connection-manager", () => {
       const ws2 = createMockWs("user-2");
 
       // User 1 connects to server-1
-      await addConnection("user-1", "User One", ws1, [serverId1]);
+      await addTrackedConnection("user-1", "User One", ws1, [serverId1]);
       expect(subscribeToServer).toHaveBeenCalledTimes(1);
 
       // User 2 connects to server-2 (different server)
-      await addConnection("user-2", "User Two", ws2, [serverId2]);
+      await addTrackedConnection("user-2", "User Two", ws2, [serverId2]);
 
       // Should have 2 subscriptions total - one per server
       expect(subscribeToServer).toHaveBeenCalledTimes(2);
@@ -169,8 +179,8 @@ describe("connection-manager", () => {
       const ws1 = createMockWs("user-1");
       const ws2 = createMockWs("user-2");
 
-      await addConnection("user-1", "User One", ws1, [serverId1]);
-      await addConnection("user-2", "User Two", ws2, [serverId1]);
+      await addTrackedConnection("user-1", "User One", ws1, [serverId1]);
+      await addTrackedConnection("user-2", "User Two", ws2, [serverId1]);
 
       // Each user should have their own DM subscription
       expect(subscribeToUserDM).toHaveBeenCalledTimes(2);
@@ -190,8 +200,8 @@ describe("connection-manager", () => {
       const ws1 = createMockWs("user-1");
       const ws2 = createMockWs("user-2");
 
-      await addConnection("user-1", "User One", ws1, [serverId1]);
-      await addConnection("user-2", "User Two", ws2, [serverId1]);
+      await addTrackedConnection("user-1", "User One", ws1, [serverId1]);
+      await addTrackedConnection("user-2", "User Two", ws2, [serverId1]);
 
       const serverUnsub = serverUnsubscribeFns.get(serverId1);
       const gameUnsub = gameUnsubscribeFns.get(serverId1);
@@ -212,8 +222,8 @@ describe("connection-manager", () => {
       const ws1 = createMockWs("user-1");
       const ws2 = createMockWs("user-2");
 
-      await addConnection("user-1", "User One", ws1, [serverId1]);
-      await addConnection("user-2", "User Two", ws2, [serverId1]);
+      await addTrackedConnection("user-1", "User One", ws1, [serverId1]);
+      await addTrackedConnection("user-2", "User Two", ws2, [serverId1]);
 
       const serverUnsub = serverUnsubscribeFns.get(serverId1);
       const gameUnsub = gameUnsubscribeFns.get(serverId1);
@@ -234,7 +244,10 @@ describe("connection-manager", () => {
       const ws1 = createMockWs("user-1");
 
       // User connects to both servers
-      await addConnection("user-1", "User One", ws1, [serverId1, serverId2]);
+      await addTrackedConnection("user-1", "User One", ws1, [
+        serverId1,
+        serverId2,
+      ]);
 
       expect(subscribeToServer).toHaveBeenCalledTimes(2);
       expect(subscribeToGameEvents).toHaveBeenCalledTimes(2);
@@ -257,9 +270,9 @@ describe("connection-manager", () => {
       const ws2 = createMockWs("user-2");
       const ws3 = createMockWs("user-3");
 
-      await addConnection("user-1", "User One", ws1, [serverId1]);
-      await addConnection("user-2", "User Two", ws2, [serverId1]);
-      await addConnection("user-3", "User Three", ws3, [serverId2]); // Different server
+      await addTrackedConnection("user-1", "User One", ws1, [serverId1]);
+      await addTrackedConnection("user-2", "User Two", ws2, [serverId1]);
+      await addTrackedConnection("user-3", "User Three", ws3, [serverId2]); // Different server
 
       const testEvent = { type: "test", data: "hello" };
       broadcastToServer(serverId1, testEvent);
@@ -276,8 +289,8 @@ describe("connection-manager", () => {
       const ws1 = createMockWs("user-1");
       const ws2 = createMockWs("user-2");
 
-      await addConnection("user-1", "User One", ws1, [serverId1]);
-      await addConnection("user-2", "User Two", ws2, [serverId1]);
+      await addTrackedConnection("user-1", "User One", ws1, [serverId1]);
+      await addTrackedConnection("user-2", "User Two", ws2, [serverId1]);
 
       const testEvent = { type: "test", data: "hello" };
       broadcastToServer(serverId1, testEvent, "user-1");
@@ -292,8 +305,8 @@ describe("connection-manager", () => {
       const ws1 = createMockWs("user-1");
       const ws2 = createMockWs("user-2");
 
-      await addConnection("user-1", "User One", ws1, [serverId1]);
-      await addConnection("user-2", "User Two", ws2, [serverId1]);
+      await addTrackedConnection("user-1", "User One", ws1, [serverId1]);
+      await addTrackedConnection("user-2", "User Two", ws2, [serverId1]);
 
       const testEvent = { type: "test", data: "private" };
       sendToUser("user-1", testEvent);
@@ -308,10 +321,10 @@ describe("connection-manager", () => {
       const ws1 = createMockWs("user-1");
       const ws2 = createMockWs("user-1"); // Same user, new connection
 
-      await addConnection("user-1", "User One", ws1, [serverId1]);
+      await addTrackedConnection("user-1", "User One", ws1, [serverId1]);
 
       // Connect again with new WebSocket
-      await addConnection("user-1", "User One", ws2, [serverId1]);
+      await addTrackedConnection("user-1", "User One", ws2, [serverId1]);
 
       // Should still only have one connection
       expect(getStats().totalConnections).toBe(1);
@@ -326,7 +339,7 @@ describe("connection-manager", () => {
 
       expect(isConnected("user-1")).toBe(false);
 
-      await addConnection("user-1", "User One", ws1, [serverId1]);
+      await addTrackedConnection("user-1", "User One", ws1, [serverId1]);
       expect(isConnected("user-1")).toBe(true);
 
       await removeConnection("user-1");
@@ -344,8 +357,8 @@ describe("connection-manager", () => {
       const ws1 = createMockWs("user-1");
       const ws2 = createMockWs("user-2");
 
-      await addConnection("user-1", "User One", ws1, [serverId1]);
-      await addConnection("user-2", "User Two", ws2, [serverId1]);
+      await addTrackedConnection("user-1", "User One", ws1, [serverId1]);
+      await addTrackedConnection("user-2", "User Two", ws2, [serverId1]);
 
       const channelId = "channel-1";
       joinChannel("user-1", channelId);
@@ -360,7 +373,7 @@ describe("connection-manager", () => {
     it("should remove user from channels on disconnect", async () => {
       const ws1 = createMockWs("user-1");
 
-      await addConnection("user-1", "User One", ws1, [serverId1]);
+      await addTrackedConnection("user-1", "User One", ws1, [serverId1]);
 
       const channelId = "channel-1";
       joinChannel("user-1", channelId);
@@ -375,7 +388,7 @@ describe("connection-manager", () => {
     it("should handle leaveChannel", async () => {
       const ws1 = createMockWs("user-1");
 
-      await addConnection("user-1", "User One", ws1, [serverId1]);
+      await addTrackedConnection("user-1", "User One", ws1, [serverId1]);
 
       const channelId = "channel-1";
       joinChannel("user-1", channelId);
@@ -397,8 +410,11 @@ describe("connection-manager", () => {
         channelCount: 0,
       });
 
-      await addConnection("user-1", "User One", ws1, [serverId1, serverId2]);
-      await addConnection("user-2", "User Two", ws2, [serverId1]);
+      await addTrackedConnection("user-1", "User One", ws1, [
+        serverId1,
+        serverId2,
+      ]);
+      await addTrackedConnection("user-2", "User Two", ws2, [serverId1]);
 
       expect(getStats()).toEqual({
         totalConnections: 2,
@@ -408,6 +424,121 @@ describe("connection-manager", () => {
 
       joinChannel("user-1", "channel-1");
       expect(getStats().channelCount).toBe(1);
+    });
+  });
+
+  describe("error handling", () => {
+    it("should rollback connection if subscribeToServer fails", async () => {
+      vi.mocked(subscribeToServer).mockRejectedValueOnce(
+        new Error("Redis failed"),
+      );
+      const ws1 = createMockWs("user-1");
+
+      await expect(
+        addConnection("user-1", "User One", ws1, [serverId1]),
+      ).rejects.toThrow("Redis failed");
+
+      // Verify rollback: user not connected, no orphaned server tracking
+      expect(isConnected("user-1")).toBe(false);
+      expect(getStats().serverCount).toBe(0);
+      expect(getStats().totalConnections).toBe(0);
+    });
+
+    it("should rollback connection if subscribeToGameEvents fails", async () => {
+      vi.mocked(subscribeToGameEvents).mockRejectedValueOnce(
+        new Error("Game events failed"),
+      );
+      const ws1 = createMockWs("user-1");
+
+      await expect(
+        addConnection("user-1", "User One", ws1, [serverId1]),
+      ).rejects.toThrow("Game events failed");
+
+      // Verify rollback: user not connected, no orphaned subscriptions
+      expect(isConnected("user-1")).toBe(false);
+      expect(getStats().serverCount).toBe(0);
+    });
+
+    it("should handle ws.send() errors gracefully during broadcast", async () => {
+      const ws1 = createMockWs("user-1");
+      const ws2 = createMockWs("user-2");
+      ws1.send = vi.fn().mockImplementation(() => {
+        throw new Error("Connection closed");
+      });
+
+      await addTrackedConnection("user-1", "User One", ws1, [serverId1]);
+      await addTrackedConnection("user-2", "User Two", ws2, [serverId1]);
+
+      // Should not throw, just log error and continue to other users
+      expect(() =>
+        broadcastToServer(serverId1, { type: "test" }),
+      ).not.toThrow();
+
+      // user-2 should still receive the message
+      expect(ws2.send).toHaveBeenCalled();
+    });
+
+    it("should handle unsubscribe errors gracefully during disconnect", async () => {
+      const ws1 = createMockWs("user-1");
+      await addTrackedConnection("user-1", "User One", ws1, [serverId1]);
+
+      // Make the unsubscribe function throw
+      const serverUnsub = serverUnsubscribeFns.get(serverId1);
+      serverUnsub?.mockImplementation(() => {
+        throw new Error("Unsubscribe failed");
+      });
+
+      // Should not throw, just log error
+      await expect(removeConnection("user-1")).resolves.not.toThrow();
+      connectedUsers.delete("user-1"); // Already removed
+
+      // Connection should still be cleaned up
+      expect(isConnected("user-1")).toBe(false);
+    });
+  });
+
+  describe("concurrent connections", () => {
+    it("should handle concurrent connections to same server without duplicate subscriptions", async () => {
+      const ws1 = createMockWs("user-1");
+      const ws2 = createMockWs("user-2");
+      const ws3 = createMockWs("user-3");
+
+      // Connect multiple users simultaneously
+      await Promise.all([
+        addTrackedConnection("user-1", "User One", ws1, [serverId1]),
+        addTrackedConnection("user-2", "User Two", ws2, [serverId1]),
+        addTrackedConnection("user-3", "User Three", ws3, [serverId1]),
+      ]);
+
+      // Should still only have ONE subscription per server due to atomic check
+      // Note: In Node.js single-threaded model, this is guaranteed, but the
+      // atomic check protects against async gaps in the subscription setup
+      expect(subscribeToServer).toHaveBeenCalledTimes(1);
+      expect(subscribeToGameEvents).toHaveBeenCalledTimes(1);
+
+      // All users should be connected
+      expect(getStats().totalConnections).toBe(3);
+      expect(getStats().serverCount).toBe(1);
+    });
+
+    it("should handle rapid reconnection of same user", async () => {
+      const ws1 = createMockWs("user-1");
+      const ws2 = createMockWs("user-1");
+
+      // First connection
+      await addTrackedConnection("user-1", "User One", ws1, [serverId1]);
+
+      // Rapid reconnection with new websocket
+      await addTrackedConnection("user-1", "User One", ws2, [serverId1]);
+
+      // Should have one connection with the new websocket
+      expect(getStats().totalConnections).toBe(1);
+      const conn = getConnection("user-1");
+      expect(conn?.ws).toBe(ws2);
+
+      // Server subscription count may vary due to removal/re-add,
+      // but should end with exactly one active subscription
+      expect(getStats().serverCount).toBe(1);
     });
   });
 });
