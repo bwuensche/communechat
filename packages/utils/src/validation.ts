@@ -442,7 +442,13 @@ export type AddDMParticipantInput = z.infer<typeof addDMParticipantSchema>;
 export type UserSearchQueryInput = z.infer<typeof userSearchQuerySchema>;
 
 // Stream schemas (F014)
-export const streamQualitySchema = z.enum(["720p30", "1080p30", "1080p60"]);
+export const streamQualitySchema = z.enum([
+  "720p30",
+  "1080p30",
+  "1080p60",
+  "1440p30",
+  "1440p60",
+]);
 
 export const startStreamSchema = z.object({
   title: z
