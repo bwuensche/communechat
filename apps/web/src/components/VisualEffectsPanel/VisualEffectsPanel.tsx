@@ -71,6 +71,12 @@ const EFFECTS: Array<{
     emoji: "⏸️",
     description: "Take a moment to breathe",
   },
+  {
+    type: "sparta",
+    label: "Sparta",
+    emoji: "⚔️",
+    description: "THIS IS SPARTA!",
+  },
 ];
 
 const COOLDOWN_MS = 5000;

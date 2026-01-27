@@ -12,6 +12,41 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-27: F028 "This is Sparta" Visual Effect
+
+**What changed**: Added a new epic visual effect inspired by the iconic kick scene.
+
+**Features**:
+
+- 5-phase animation sequence over 5 seconds:
+  1. Tension build with vignette and atmospheric dust
+  2. Kick impact with shockwave, speed lines, screen shake, debris burst
+  3. Victim tumbles into expanding dark pit void
+  4. "THIS IS SPARTA!" text slams in with metallic gradient and radial light rays
+  5. Aftermath with glowing embers and fade out
+- Spartan warrior silhouette with helmet crest and flowing cape
+- Victim silhouette launched backward and falling
+- Reduced motion support shows ⚔️ emoji
+
+**Files created**:
+
+- `apps/web/src/components/VisualEffectsOverlay/effects/sparta.ts` - Effect implementation (~800 lines)
+
+**Files modified**:
+
+- `packages/types/src/effects/index.ts` - Added sparta to VisualEffectType
+- `apps/web/src/components/VisualEffectsOverlay/effects/index.ts` - Registered effect
+- `apps/gateway/src/ws/ws-validation.ts` - Added Zod validation
+- `apps/gateway/src/ws/effect-handlers.ts` - Added 5000ms duration
+- `apps/web/src/components/VisualEffectsOverlay/VisualEffectsOverlay.tsx` - Added emoji/label
+- `apps/web/src/components/VisualEffectsPanel/VisualEffectsPanel.tsx` - Added menu button
+- `apps/web/src/components/VisualEffectsOverlay/effects/particleSystem.ts` - Added reduced motion emoji
+- `apps/web/src/stores/visualEffects.ts` - Added duration, sound, and metadata
+
+**Sound file location**: `apps/web/public/sounds/effect-sparta.mp3`
+
+---
+
 ### 2026-01-22: F014 Go Live Viewer UX Fix
 
 **What changed**: Fixed missing UI for viewers to join "Go Live" streams. Users could start streams but others had no way to watch them.

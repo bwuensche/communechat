@@ -122,6 +122,7 @@ function getEffectEmoji(type: string): string {
     sparkles: "✨",
     whaleAndPetunias: "🐋",
     timeToPause: "⏸️",
+    sparta: "⚔️",
   };
   return emojis[type] || "✨";
 }
@@ -139,6 +140,7 @@ function getEffectLabel(type: string): string {
     sparkles: "Sparkles",
     whaleAndPetunias: "Whale & Petunias",
     timeToPause: "Time to Pause",
+    sparta: "This is Sparta!",
   };
   return labels[type] || type;
 }

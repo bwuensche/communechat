@@ -2,7 +2,7 @@
 
 ## Overview
 
-Visual Effects allows users to send screen-wide particle animations that all members of a channel can see simultaneously. Effects include fireworks, hearts, thumbs up, confetti, sparkles, Flying Spaghetti Monster, Whale & Petunias, and Time to Pause - adding a fun, interactive element to channel conversations.
+Visual Effects allows users to send screen-wide particle animations that all members of a channel can see simultaneously. Effects include fireworks, hearts, thumbs up, confetti, sparkles, Flying Spaghetti Monster, Whale & Petunias, Time to Pause, and This is Sparta - adding a fun, interactive element to channel conversations.
 
 ## Status
 
@@ -41,6 +41,7 @@ Visual Effects allows users to send screen-wide particle animations that all mem
 | Spaghetti Monster | FSM with wiggling noodle tentacles                                        | 5s       | Silly wobble         |
 | Whale & Petunias  | Falling whale and bowl of petunias (Hitchhiker's Guide tribute)           | 5s       | Whale call           |
 | Time to Pause     | Gentle reminder to take a breath                                          | 3s       | Soft chime           |
+| This is Sparta    | Epic kick with silhouettes, shockwave, falling victim, text explosion     | 5s       | Iconic quote         |
 
 ## Implementation
 
@@ -71,6 +72,7 @@ Visual Effects allows users to send screen-wide particle animations that all mem
 - `apps/web/src/components/VisualEffectsOverlay/effects/spaghettiMonster.ts`
 - `apps/web/src/components/VisualEffectsOverlay/effects/whaleAndPetunias.ts`
 - `apps/web/src/components/VisualEffectsOverlay/effects/timeToPause.ts`
+- `apps/web/src/components/VisualEffectsOverlay/effects/sparta.ts`
 
 **UI Components**:
 

@@ -11,7 +11,8 @@ export type VisualEffectType =
   | "spaghettiMonster"
   | "sparkles"
   | "whaleAndPetunias"
-  | "timeToPause";
+  | "timeToPause"
+  | "sparta";
 
 /**
  * Effect configuration
@@ -93,6 +94,14 @@ export const EFFECT_CONFIGS: Record<VisualEffectType, EffectConfig> = {
     soundFile: "effect-pause.wav",
     particleCount: 30,
   },
+  sparta: {
+    type: "sparta",
+    label: "This is Sparta!",
+    emoji: "⚔️",
+    duration: 5000,
+    soundFile: "effect-sparta.mp3",
+    particleCount: 200,
+  },
 };
 
 /**
@@ -107,6 +116,7 @@ export const VISUAL_EFFECT_TYPES: VisualEffectType[] = [
   "sparkles",
   "whaleAndPetunias",
   "timeToPause",
+  "sparta",
 ];
 
 /**
