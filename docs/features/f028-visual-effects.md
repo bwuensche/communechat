@@ -2,7 +2,7 @@
 
 ## Overview
 
-Visual Effects allows users to send screen-wide particle animations that all members of a channel can see simultaneously. Effects include fireworks, hearts, thumbs up, confetti, sparkles, and the Flying Spaghetti Monster - adding a fun, interactive element to channel conversations.
+Visual Effects allows users to send screen-wide particle animations that all members of a channel can see simultaneously. Effects include fireworks, hearts, thumbs up, confetti, sparkles, Flying Spaghetti Monster, Whale & Petunias, and Time to Pause - adding a fun, interactive element to channel conversations.
 
 ## Status
 
@@ -39,6 +39,8 @@ Visual Effects allows users to send screen-wide particle animations that all mem
 | Confetti          | Colorful paper pieces falling with spin                                   | 4s       | Party horn fanfare   |
 | Sparkles          | Twinkling stars across the screen                                         | 3s       | Twinkling chimes     |
 | Spaghetti Monster | FSM with wiggling noodle tentacles                                        | 5s       | Silly wobble         |
+| Whale & Petunias  | Falling whale and bowl of petunias (Hitchhiker's Guide tribute)           | 5s       | Whale call           |
+| Time to Pause     | Gentle reminder to take a breath                                          | 3s       | Soft chime           |
 
 ## Implementation
 
@@ -67,6 +69,8 @@ Visual Effects allows users to send screen-wide particle animations that all mem
 - `apps/web/src/components/VisualEffectsOverlay/effects/confetti.ts`
 - `apps/web/src/components/VisualEffectsOverlay/effects/sparkles.ts`
 - `apps/web/src/components/VisualEffectsOverlay/effects/spaghettiMonster.ts`
+- `apps/web/src/components/VisualEffectsOverlay/effects/whaleAndPetunias.ts`
+- `apps/web/src/components/VisualEffectsOverlay/effects/timeToPause.ts`
 
 **UI Components**:
 
@@ -76,7 +80,7 @@ Visual Effects allows users to send screen-wide particle animations that all mem
 
 **Sounds**:
 
-- `apps/web/public/sounds/effect-*.wav` (6 procedural sounds)
+- `apps/web/public/sounds/effect-*.wav` (8 procedural sounds)
 
 ### Files Modified
 
@@ -99,7 +103,7 @@ Visual Effects allows users to send screen-wide particle animations that all mem
 {
   type: 'effect:trigger',
   channelId: string,
-  effectType: 'fireworks' | 'hearts' | 'thumbsUp' | 'confetti' | 'spaghettiMonster' | 'sparkles'
+  effectType: 'fireworks' | 'hearts' | 'thumbsUp' | 'confetti' | 'spaghettiMonster' | 'sparkles' | 'whaleAndPetunias' | 'timeToPause'
 }
 ```
 

@@ -1,11 +1,11 @@
 // Visual Effects Panel component (F028)
 // Panel for selecting and triggering visual effects
 
-import { useCallback } from 'react';
-import { useVisualEffectsStore } from '../../stores/visualEffects';
-import { EffectButton } from './EffectButton';
-import type { VisualEffectType } from '@commune/types';
-import styles from './VisualEffectsPanel.module.css';
+import { useCallback } from "react";
+import { useVisualEffectsStore } from "../../stores/visualEffects";
+import { EffectButton } from "./EffectButton";
+import type { VisualEffectType } from "@commune/types";
+import styles from "./VisualEffectsPanel.module.css";
 
 interface VisualEffectsPanelProps {
   serverId: string;
@@ -24,40 +24,52 @@ const EFFECTS: Array<{
   description: string;
 }> = [
   {
-    type: 'fireworks',
-    label: 'Fireworks',
-    emoji: '🎆',
-    description: 'Colorful bursts light up the sky',
+    type: "fireworks",
+    label: "Fireworks",
+    emoji: "🎆",
+    description: "Colorful bursts light up the sky",
   },
   {
-    type: 'hearts',
-    label: 'Hearts',
-    emoji: '❤️',
-    description: 'Floating hearts rise with love',
+    type: "hearts",
+    label: "Hearts",
+    emoji: "❤️",
+    description: "Floating hearts rise with love",
   },
   {
-    type: 'thumbsUp',
-    label: 'Thumbs Up',
-    emoji: '👍',
-    description: 'Show your approval',
+    type: "thumbsUp",
+    label: "Thumbs Up",
+    emoji: "👍",
+    description: "Show your approval",
   },
   {
-    type: 'confetti',
-    label: 'Confetti',
-    emoji: '🎊',
-    description: 'Celebrate with colorful confetti',
+    type: "confetti",
+    label: "Confetti",
+    emoji: "🎊",
+    description: "Celebrate with colorful confetti",
   },
   {
-    type: 'sparkles',
-    label: 'Sparkles',
-    emoji: '✨',
-    description: 'Magical sparkles twinkle across the screen',
+    type: "sparkles",
+    label: "Sparkles",
+    emoji: "✨",
+    description: "Magical sparkles twinkle across the screen",
   },
   {
-    type: 'spaghettiMonster',
-    label: 'FSM',
-    emoji: '🍝',
-    description: 'His Noodly Appendage blesses you',
+    type: "spaghettiMonster",
+    label: "FSM",
+    emoji: "🍝",
+    description: "His Noodly Appendage blesses you",
+  },
+  {
+    type: "whaleAndPetunias",
+    label: "Whale & Petunias",
+    emoji: "🐋",
+    description: "Oh no, not again...",
+  },
+  {
+    type: "timeToPause",
+    label: "Time to Pause",
+    emoji: "⏸️",
+    description: "Take a moment to breathe",
   },
 ];
 
@@ -84,7 +96,7 @@ export function VisualEffectsPanel({
       if (!hasPermission) return;
       triggerEffect(type, channelId, serverId);
     },
-    [hasPermission, triggerEffect, channelId, serverId]
+    [hasPermission, triggerEffect, channelId, serverId],
   );
 
   return (
@@ -171,7 +183,9 @@ export function VisualEffectsPanel({
           <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
             <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
           </svg>
-          <span>You need the "Use Visual Effects" permission to send effects</span>
+          <span>
+            You need the "Use Visual Effects" permission to send effects
+          </span>
         </div>
       )}
 
@@ -197,9 +211,7 @@ export function VisualEffectsPanel({
 
       {/* Footer hint */}
       <div className={styles.footer}>
-        <p className={styles.footerHint}>
-          Effects have a 5 second cooldown
-        </p>
+        <p className={styles.footerHint}>Effects have a 5 second cooldown</p>
       </div>
     </div>
   );
