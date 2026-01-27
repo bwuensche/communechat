@@ -29,10 +29,8 @@ interface CommandAutocompleteProps {
   selectedIndex: number;
   /** Server ID for recent commands tracking */
   serverId?: string;
-  /** Called when a command is selected (Enter key or Tab on commands with options) */
+  /** Called when a command is selected (Enter key or Tab key) */
   onSelect: (command: PluginCommand) => void;
-  /** Called when Tab is pressed on a command without options (quick insert) */
-  onQuickInsert?: (commandName: string) => void;
   /** Called when the popup should close */
   onClose: () => void;
   /** Called to update the selected index */
@@ -52,7 +50,6 @@ export function CommandAutocomplete({
   selectedIndex,
   serverId,
   onSelect,
-  onQuickInsert,
   onClose,
   onSelectedIndexChange,
 }: CommandAutocompleteProps) {
@@ -170,23 +167,11 @@ export function CommandAutocomplete({
           onSelectedIndexChange(Math.max(selectedIndex - 1, 0));
           break;
         case "Tab": {
-          // Tab behavior differs based on command options (F036)
+          // Tab has same behavior as Enter (F036)
           const selected = allItems[selectedIndex];
           if (allItems.length > 0 && selectedIndex >= 0 && selected) {
             event.preventDefault();
-            const hasOptions =
-              selected.command.options && selected.command.options.length > 0;
-
-            if (!hasOptions && onQuickInsert) {
-              // Tab on command without options: quick insert command name
-              if (serverId) {
-                trackCommandUsage(serverId, selected.command);
-              }
-              onQuickInsert(selected.command.name);
-            } else {
-              // Tab on command with options: open input form
-              handleSelect(selected.command);
-            }
+            handleSelect(selected.command);
           }
           break;
         }
@@ -213,7 +198,6 @@ export function CommandAutocomplete({
     selectedIndex,
     onClose,
     onSelectedIndexChange,
-    onQuickInsert,
     serverId,
     trackCommandUsage,
     handleSelect,

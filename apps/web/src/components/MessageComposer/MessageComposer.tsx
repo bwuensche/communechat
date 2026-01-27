@@ -730,28 +730,6 @@ export function MessageComposer({
     );
   }, []);
 
-  // Quick insert command name (Tab on commands without options) (F036)
-  const handleCommandQuickInsert = useCallback(
-    (commandName: string) => {
-      setCommandAutocomplete(null);
-      // Insert command name (autocomplete will reopen for Enter to execute)
-      const newContent = `/${commandName}`;
-      setContent(newContent);
-
-      // Focus textarea and place cursor at end
-      const textarea = textareaRef.current;
-      if (textarea) {
-        requestAnimationFrame(() => {
-          textarea.focus();
-          const cursorPos = newContent.length;
-          textarea.setSelectionRange(cursorPos, cursorPos);
-          adjustTextareaHeight();
-        });
-      }
-    },
-    [adjustTextareaHeight],
-  );
-
   // Execute command (F021f, F029, F032)
   const handleCommandExecute = useCallback(
     async (args: Record<string, unknown>) => {
@@ -1047,7 +1025,6 @@ export function MessageComposer({
             selectedIndex={commandAutocomplete.selectedIndex}
             serverId={serverId}
             onSelect={handleCommandSelect}
-            onQuickInsert={handleCommandQuickInsert}
             onClose={closeCommandAutocomplete}
             onSelectedIndexChange={updateCommandAutocompleteIndex}
           />
