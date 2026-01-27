@@ -734,8 +734,8 @@ export function MessageComposer({
   const handleCommandQuickInsert = useCallback(
     (commandName: string) => {
       setCommandAutocomplete(null);
-      // Insert command name with trailing space (ready for user to type more)
-      const newContent = `/${commandName} `;
+      // Insert command name (autocomplete will reopen for Enter to execute)
+      const newContent = `/${commandName}`;
       setContent(newContent);
 
       // Focus textarea and place cursor at end
