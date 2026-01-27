@@ -687,7 +687,7 @@ export const fireworksEffect: EffectDefinition = {
         }
 
         // Check if rocket should explode (velocity reversed or life depleted)
-        if (particle.vy >= -50 && !custom.hasExploded) {
+        if (particle.vy >= -200 && !custom.hasExploded) {
           custom.hasExploded = true;
           createExplosion(particle.x, particle.y, newParticles);
           continue; // Remove rocket
