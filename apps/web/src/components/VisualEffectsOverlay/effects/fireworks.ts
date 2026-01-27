@@ -49,6 +49,7 @@ interface FireworkParticle extends Particle {
     role: ParticleRole;
     fireworkType?: FireworkType;
     hasExploded: boolean;
+    targetY?: number;
     trailPositions: TrailPosition[];
     wobble: number;
     hue: number;
@@ -385,6 +386,7 @@ function createRocket(
     custom: {
       role: "rocket" as ParticleRole,
       hasExploded: false,
+      targetY: targetY,
       trailPositions: [],
       wobble: 0,
       hue: 45,
@@ -686,8 +688,12 @@ export const fireworksEffect: EffectDefinition = {
           }
         }
 
-        // Check if rocket should explode (velocity reversed or life depleted)
-        if (particle.vy >= -200 && !custom.hasExploded) {
+        // Check if rocket should explode (reached target height)
+        if (
+          custom.targetY &&
+          particle.y <= custom.targetY &&
+          !custom.hasExploded
+        ) {
           custom.hasExploded = true;
           createExplosion(particle.x, particle.y, newParticles);
           continue; // Remove rocket

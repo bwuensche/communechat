@@ -176,6 +176,7 @@ Create `docs/concepts/concept-name.md` (use TEMPLATE.md) when you:
 | Link Previews           | [docs/features/f015-link-previews.md](docs/features/f015-link-previews.md)     |
 | **Guides**              |                                                                                |
 | Add new service         | [docs/guides/adding-a-service.md](docs/guides/adding-a-service.md)             |
+| Add visual effects      | [docs/guides/adding-visual-effects.md](docs/guides/adding-visual-effects.md)   |
 | Integration testing     | [docs/guides/integration-testing.md](docs/guides/integration-testing.md)       |
 | **Patterns**            |                                                                                |
 | Rate limiting           | [docs/concepts/rate-limiting.md](docs/concepts/rate-limiting.md)               |

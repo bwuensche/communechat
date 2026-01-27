@@ -1,18 +1,19 @@
 // Visual Effects Overlay component (F028)
 // Renders full-screen canvas for particle effects
 
-import { useEffect, useRef, useCallback } from 'react';
-import { useVisualEffectsStore } from '../../stores/visualEffects';
-import { ParticleSystem, getEffectDefinition } from './effects';
-import type { VisualEffect } from '@commune/types';
-import styles from './VisualEffectsOverlay.module.css';
+import { useEffect, useRef, useCallback } from "react";
+import { useVisualEffectsStore } from "../../stores/visualEffects";
+import { ParticleSystem, getEffectDefinition } from "./effects";
+import type { VisualEffect } from "@commune/types";
+import styles from "./VisualEffectsOverlay.module.css";
 
 export function VisualEffectsOverlay() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const particleSystemRef = useRef<ParticleSystem | null>(null);
   const currentEffectRef = useRef<string | null>(null);
 
-  const { activeEffects, removeEffect, effectsEnabled } = useVisualEffectsStore();
+  const { activeEffects, removeEffect, effectsEnabled } =
+    useVisualEffectsStore();
 
   // Initialize particle system
   useEffect(() => {
@@ -30,29 +31,36 @@ export function VisualEffectsOverlay() {
     resize();
 
     // Handle window resize
-    window.addEventListener('resize', resize);
+    window.addEventListener("resize", resize);
 
     return () => {
-      window.removeEventListener('resize', resize);
+      window.removeEventListener("resize", resize);
       particleSystemRef.current?.stop();
     };
   }, []);
 
   // Play effect
-  const playEffect = useCallback((effect: VisualEffect) => {
-    if (!particleSystemRef.current || !effectsEnabled) return;
+  const playEffect = useCallback(
+    (effect: VisualEffect) => {
+      if (!particleSystemRef.current || !effectsEnabled) {
+        return;
+      }
 
-    // Don't interrupt current effect if same type
-    if (currentEffectRef.current === effect.id) return;
+      // Don't interrupt current effect if same type
+      if (currentEffectRef.current === effect.id) {
+        return;
+      }
 
-    const definition = getEffectDefinition(effect.type);
-    currentEffectRef.current = effect.id;
+      const definition = getEffectDefinition(effect.type);
+      currentEffectRef.current = effect.id;
 
-    particleSystemRef.current.start(definition, () => {
-      currentEffectRef.current = null;
-      removeEffect(effect.id);
-    });
-  }, [effectsEnabled, removeEffect]);
+      particleSystemRef.current.start(definition, () => {
+        currentEffectRef.current = null;
+        removeEffect(effect.id);
+      });
+    },
+    [effectsEnabled, removeEffect],
+  );
 
   // Handle active effects changes
   useEffect(() => {
@@ -70,13 +78,19 @@ export function VisualEffectsOverlay() {
   }, [activeEffects, playEffect]);
 
   // Get attribution for current effect
-  const currentEffect = activeEffects.find((e) => e.id === currentEffectRef.current);
+  const currentEffect = activeEffects.find(
+    (e) => e.id === currentEffectRef.current,
+  );
 
   // Check if we should show the overlay (but always render canvas for initialization)
-  const isActive = activeEffects.length > 0 || particleSystemRef.current?.isAnimating();
+  const isActive =
+    activeEffects.length > 0 || particleSystemRef.current?.isAnimating();
 
   return (
-    <div className={styles.overlay} style={{ display: isActive ? undefined : 'none' }}>
+    <div
+      className={styles.overlay}
+      style={{ display: isActive ? undefined : "none" }}
+    >
       <canvas ref={canvasRef} className={styles.canvas} />
 
       {/* Attribution toast */}
@@ -86,7 +100,8 @@ export function VisualEffectsOverlay() {
             {getEffectEmoji(currentEffect.type)}
           </span>
           <span className={styles.attributionText}>
-            {currentEffect.triggeredBy.username} sent {getEffectLabel(currentEffect.type)}
+            {currentEffect.triggeredBy.username} sent{" "}
+            {getEffectLabel(currentEffect.type)}
           </span>
         </div>
       )}
@@ -99,14 +114,16 @@ export function VisualEffectsOverlay() {
  */
 function getEffectEmoji(type: string): string {
   const emojis: Record<string, string> = {
-    fireworks: '🎆',
-    hearts: '❤️',
-    thumbsUp: '👍',
-    confetti: '🎊',
-    spaghettiMonster: '🍝',
-    sparkles: '✨',
+    fireworks: "🎆",
+    hearts: "❤️",
+    thumbsUp: "👍",
+    confetti: "🎊",
+    spaghettiMonster: "🍝",
+    sparkles: "✨",
+    whaleAndPetunias: "🐋",
+    timeToPause: "⏸️",
   };
-  return emojis[type] || '✨';
+  return emojis[type] || "✨";
 }
 
 /**
@@ -114,12 +131,14 @@ function getEffectEmoji(type: string): string {
  */
 function getEffectLabel(type: string): string {
   const labels: Record<string, string> = {
-    fireworks: 'Fireworks',
-    hearts: 'Hearts',
-    thumbsUp: 'Thumbs Up',
-    confetti: 'Confetti',
-    spaghettiMonster: 'Spaghetti Monster',
-    sparkles: 'Sparkles',
+    fireworks: "Fireworks",
+    hearts: "Hearts",
+    thumbsUp: "Thumbs Up",
+    confetti: "Confetti",
+    spaghettiMonster: "Spaghetti Monster",
+    sparkles: "Sparkles",
+    whaleAndPetunias: "Whale & Petunias",
+    timeToPause: "Time to Pause",
   };
   return labels[type] || type;
 }

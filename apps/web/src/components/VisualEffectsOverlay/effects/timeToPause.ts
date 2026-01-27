@@ -201,7 +201,8 @@ export const timeToPauseEffect: EffectDefinition = {
           particle.alpha = Math.max(0, 1 - (elapsed - 2500) / 500);
         }
 
-        if (particle.alpha > 0) {
+        // Keep particle if visible or still in fade-in phase
+        if (particle.alpha > 0 || elapsed < 200) {
           livingParticles.push(particle);
         }
       } else if (particle.custom.type === "waiting") {
@@ -249,7 +250,8 @@ export const timeToPauseEffect: EffectDefinition = {
           );
         }
 
-        if (particle.alpha > 0) {
+        // Keep particle if visible or still in entry phase (waiting bubbles enter between 200-800ms)
+        if (particle.alpha > 0 || elapsed < 800) {
           livingParticles.push(particle);
         }
       }

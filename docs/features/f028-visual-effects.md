@@ -205,6 +205,10 @@ The fireworks effect was significantly enhanced using psychology-driven design p
 8. Test sound toggle and volume control
 9. Verify permission denial without USE_VISUAL_EFFECTS
 
+## Adding New Effects
+
+See the [Adding Visual Effects Guide](../guides/adding-visual-effects.md) for step-by-step instructions on creating new effects.
+
 ## Future Enhancements
 
 - [ ] Custom effect colors

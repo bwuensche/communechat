@@ -43,6 +43,8 @@ const EFFECT_DURATIONS: Record<VisualEffectType, number> = {
   confetti: 4000,
   spaghettiMonster: 5000,
   sparkles: 3000,
+  whaleAndPetunias: 5000,
+  timeToPause: 3000,
 };
 
 /**

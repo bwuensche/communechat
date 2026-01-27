@@ -284,7 +284,8 @@ export const whaleAndPetuniasEffect: EffectDefinition = {
           particle.alpha = Math.max(0, 1 - (elapsed - 4500) / 500);
         }
 
-        if (particle.alpha > 0) {
+        // Keep particle if visible or still in fade-in phase
+        if (particle.alpha > 0 || elapsed < 300) {
           livingParticles.push(particle);
         }
       } else if (particle.custom.type === "petunias") {
@@ -340,7 +341,8 @@ export const whaleAndPetuniasEffect: EffectDefinition = {
           particle.alpha = Math.max(0, 1 - (elapsed - 4500) / 500);
         }
 
-        if (particle.alpha > 0) {
+        // Keep particle if visible or still in fade-in phase
+        if (particle.alpha > 0 || elapsed < 300) {
           livingParticles.push(particle);
         }
       } else if (particle.custom.type === "sparkle") {
