@@ -23,8 +23,6 @@ interface UserConnection {
   userId: string;
   username: string;
   serverIds: Set<string>;
-  unsubscribes: Map<string, () => void>; // serverId -> unsubscribe function
-  gameUnsubscribes: Map<string, () => void>; // serverId -> game events unsubscribe function (F029)
   dmUnsubscribe?: () => void; // DM channel unsubscribe function (F013)
 }
 
@@ -36,6 +34,11 @@ const serverUsers = new Map<string, Set<string>>();
 
 // Map: channelId -> Set of userIds (for more targeted broadcasts)
 const channelUsers = new Map<string, Set<string>>();
+
+// Server-level subscriptions (ONE per server, not per user)
+// This prevents duplicate broadcasts when multiple users are in the same server
+const serverSubscriptions = new Map<string, () => void>();
+const serverGameSubscriptions = new Map<string, () => void>();
 
 /**
  * Add a new WebSocket connection
@@ -56,30 +59,35 @@ export async function addConnection(
     userId,
     username,
     serverIds: new Set(serverIds),
-    unsubscribes: new Map(),
-    gameUnsubscribes: new Map(),
   };
 
   connections.set(userId, conn);
 
-  // Track user in each server and subscribe to Redis
+  // Track user in each server and subscribe to Redis (one subscription per server)
   for (const serverId of serverIds) {
+    const isFirstUserInServer =
+      !serverUsers.has(serverId) || serverUsers.get(serverId)!.size === 0;
+
     if (!serverUsers.has(serverId)) {
       serverUsers.set(serverId, new Set());
     }
     serverUsers.get(serverId)!.add(userId);
 
-    // Subscribe to Redis for this server (chat/general messages)
-    const unsubscribe = await subscribeToServer(serverId, (event) => {
-      handleRedisEvent(serverId, event);
-    });
-    conn.unsubscribes.set(serverId, unsubscribe);
+    // Only subscribe if this is the first user in the server
+    // This ensures ONE subscription per server, not one per user
+    if (isFirstUserInServer) {
+      // Subscribe to Redis for this server (chat/general messages)
+      const unsubscribe = await subscribeToServer(serverId, (event) => {
+        handleRedisEvent(serverId, event);
+      });
+      serverSubscriptions.set(serverId, unsubscribe);
 
-    // Subscribe to game events for this server (F029 Bomberman)
-    const gameUnsubscribe = await subscribeToGameEvents(serverId, (event) => {
-      handleGameEvent(serverId, event);
-    });
-    conn.gameUnsubscribes.set(serverId, gameUnsubscribe);
+      // Subscribe to game events for this server (F029 Bomberman)
+      const gameUnsubscribe = await subscribeToGameEvents(serverId, (event) => {
+        handleGameEvent(serverId, event);
+      });
+      serverGameSubscriptions.set(serverId, gameUnsubscribe);
+    }
   }
 
   // Subscribe to user's DM channel (F013)
@@ -100,26 +108,32 @@ export async function removeConnection(userId: string): Promise<void> {
   const conn = connections.get(userId);
   if (!conn) return;
 
-  // Unsubscribe from all Redis channels
-  for (const unsubscribe of conn.unsubscribes.values()) {
-    unsubscribe();
-  }
-
-  // Unsubscribe from game event channels (F029)
-  for (const gameUnsubscribe of conn.gameUnsubscribes.values()) {
-    gameUnsubscribe();
-  }
-
   // Unsubscribe from DM channel (F013)
   if (conn.dmUnsubscribe) {
     conn.dmUnsubscribe();
   }
 
-  // Remove user from server tracking
+  // Remove user from server tracking and clean up server subscriptions
   for (const serverId of conn.serverIds) {
     serverUsers.get(serverId)?.delete(userId);
+
+    // If this was the last user in the server, unsubscribe from Redis
     if (serverUsers.get(serverId)?.size === 0) {
       serverUsers.delete(serverId);
+
+      // Unsubscribe from server chat/messages
+      const unsubscribe = serverSubscriptions.get(serverId);
+      if (unsubscribe) {
+        unsubscribe();
+        serverSubscriptions.delete(serverId);
+      }
+
+      // Unsubscribe from game events (F029)
+      const gameUnsubscribe = serverGameSubscriptions.get(serverId);
+      if (gameUnsubscribe) {
+        gameUnsubscribe();
+        serverGameSubscriptions.delete(serverId);
+      }
     }
   }
 

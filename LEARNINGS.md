@@ -37,10 +37,82 @@ Solutions to problems encountered during development. **Read this before debuggi
 | SVG icons render at 2px or collapse                       | Add explicit CSS `width` and `height` to SVG elements                          | L021 |
 | Teal hover background with gray text (poor contrast)      | Use `--color-bg-subtle` for hover backgrounds, not `--color-interactive-hover` | L022 |
 | Feature has backend but no UI to trigger it               | Always implement complete user flow, not just backend logic                    | L023 |
+| WebSocket messages appear N times (N = connected users)   | Use ONE Redis subscription per server, not per user                            | L024 |
 
 ---
 
 ## Active Learnings
+
+### L024: Per-user Redis subscriptions cause N² message broadcasts
+
+**Date**: 2026-01-27
+**Category**: WebSocket/Pub-Sub
+**Severity**: Critical (feature appears broken - duplicate messages)
+**Symptoms**: Stream chat messages (and other WebSocket events) appear N times where N is the number of users connected to the server. All viewers see duplicates. Affects F014 stream chat, F029 game events, and potentially all channel messages.
+
+**Root Cause**: The WebSocket connection manager was creating ONE Redis subscription handler PER USER for each server they joined. When a Redis message arrived, ALL handlers fired (N handlers), and each handler called `broadcastToServer()` which sent to ALL users (N users). Result: N² message deliveries instead of N.
+
+**How it happens**:
+
+1. User1 connects → creates handler1 for serverA (broadcasts to all users)
+2. User2 connects → creates handler2 for serverA (broadcasts to all users)
+3. User3 connects → creates handler3 for serverA (broadcasts to all users)
+4. Redis publishes event →
+   - handler1 fires → broadcasts to User1, User2, User3
+   - handler2 fires → broadcasts to User1, User2, User3
+   - handler3 fires → broadcasts to User1, User2, User3
+5. Each user receives the message 3x (N² total sends)
+
+**Code that caused it**:
+
+```typescript
+// WRONG - one subscription per user (in addConnection)
+for (const serverId of serverIds) {
+  const unsubscribe = await subscribeToServer(serverId, (event) => {
+    handleRedisEvent(serverId, event); // Broadcasts to ALL users
+  });
+  conn.unsubscribes.set(serverId, unsubscribe); // Each user has their own
+}
+```
+
+**Solution**: Manage ONE subscription per server, not per user:
+
+```typescript
+// Track server-level subscriptions (not per-user)
+const serverSubscriptions = new Map<string, () => void>();
+
+// In addConnection:
+const isFirstUserInServer =
+  !serverUsers.has(serverId) || serverUsers.get(serverId)!.size === 0;
+if (isFirstUserInServer) {
+  // Only create subscription for first user
+  const unsubscribe = await subscribeToServer(serverId, (event) => {
+    handleRedisEvent(serverId, event);
+  });
+  serverSubscriptions.set(serverId, unsubscribe);
+}
+
+// In removeConnection:
+if (serverUsers.get(serverId)?.size === 0) {
+  // Only unsubscribe when last user leaves
+  serverSubscriptions.get(serverId)?.();
+  serverSubscriptions.delete(serverId);
+}
+```
+
+**Prevention**:
+
+- When handling pub/sub subscriptions with broadcasts, verify subscription multiplicity
+- One subscription per broadcast scope (channel/server), not per recipient
+- Add tests verifying subscription count equals server count, not user count
+- Watch for symptoms: identical messages appearing N times = likely N handlers firing
+
+**Files**:
+
+- `apps/gateway/src/ws/connection-manager.ts` - Fixed subscription model
+- `apps/gateway/src/ws/connection-manager.test.ts` - Tests verifying correct behavior
+
+---
 
 ### L023: Missing UI affordance makes feature unusable despite working backend
 

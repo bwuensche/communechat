@@ -12,6 +12,36 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-27: F014 Stream Chat Duplicate Messages Fix
+
+**What changed**: Fixed critical bug where stream chat messages (and other WebSocket events) appeared N times, where N is the number of users connected to the server.
+
+**Root Cause**: The WebSocket connection manager was creating ONE Redis subscription handler PER USER for each server. When a message arrived via Redis, ALL N handlers fired, and each called `broadcastToServer()` which sent to ALL N users = N² total message deliveries instead of N.
+
+**Solution**: Refactored `connection-manager.ts` to manage ONE subscription per server (not per user):
+
+- Added `serverSubscriptions` and `serverGameSubscriptions` Maps at module level
+- Modified `addConnection()` to only create subscription when first user joins a server
+- Modified `removeConnection()` to only unsubscribe when last user leaves a server
+- Removed per-user `unsubscribes` from UserConnection interface
+
+**Impact**: All WebSocket events now delivered exactly once per user. This fixes:
+
+- F014 Stream chat message duplication
+- F029 Bomberman game event duplication
+- Potentially masked channel message issues
+
+**Files modified**:
+
+- `apps/gateway/src/ws/connection-manager.ts` - Core fix
+- `apps/gateway/src/ws/connection-manager.test.ts` - New tests (16 tests)
+
+**Documentation updated**:
+
+- `LEARNINGS.md` - Added L024 entry about pub/sub subscription patterns
+
+---
+
 ### 2026-01-27: F028 "Never Sleeps" Effect Enhancement
 
 **What changed**: Enhanced the "Never Sleeps" horror effect to be significantly scarier and more recognizable.
