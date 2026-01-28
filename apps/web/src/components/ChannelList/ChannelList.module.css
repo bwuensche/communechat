@@ -30,6 +30,8 @@
 
 .categoryHeader:hover {
   color: var(--color-text-primary);
+  background-color: var(--color-bg-subtle);
+  border-radius: var(--radius-default);
 }
 
 .collapseIcon {

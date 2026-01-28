@@ -12,29 +12,30 @@ Channels organize conversations within a server. Categories help group related c
 
 ## Acceptance Criteria
 
-- [ ] New servers have a default "General" category with "general" channel
-- [ ] Users with MANAGE_CHANNELS permission can create categories
-- [ ] Category names are 1-100 characters, unique within server
-- [ ] Users with MANAGE_CHANNELS can create text channels within categories
-- [ ] Channel names are 1-100 characters, lowercase, no spaces (use hyphens)
-- [ ] Channel names are unique within a category
-- [ ] Channels have optional topic/description (max 1024 chars)
-- [ ] Categories and channels have position (integer) for ordering
+- [x] New servers have a default "General" category with "general" channel
+- [x] Users with MANAGE_CHANNELS permission can create categories
+- [x] Category names are 1-100 characters, unique within server
+- [x] Users with MANAGE_CHANNELS can create text channels within categories
+- [x] Channel names are 1-100 characters, lowercase, no spaces (use hyphens)
+- [x] Channel names are unique within a category
+- [x] Channels have optional topic/description (max 1024 chars)
+- [x] Categories and channels have position (integer) for ordering
 - [ ] Admins can reorder categories and channels via drag-drop (position update)
-- [ ] Admins can edit channel name, topic, and move to different category
-- [ ] Admins can delete channels (requires confirmation, messages are preserved)
-- [ ] Admins can delete categories (channels move to uncategorized)
-- [ ] Channels without category appear at top as "uncategorized"
+- [x] Admins can edit channel name, topic, and move to different category
+- [x] Admins can delete channels (requires confirmation, messages are preserved)
+- [x] Admins can delete categories (channels move to uncategorized)
+- [x] Channels without category appear at top as "uncategorized"
+- [x] **UI**: Right-click category headers to edit or delete (2026-01-28)
 
 ## Technical Approach
 
 ### Components Affected
 
-| Component | Change | Details |
-|-----------|--------|---------|
-| packages/db | New | Category, channel schemas |
-| apps/gateway | New | Channel routes |
-| apps/web | New | Channel list, create/edit modals |
+| Component    | Change | Details                          |
+| ------------ | ------ | -------------------------------- |
+| packages/db  | New    | Category, channel schemas        |
+| apps/gateway | New    | Channel routes                   |
+| apps/web     | New    | Channel list, create/edit modals |
 
 ### Interface Contract
 
@@ -47,13 +48,13 @@ interface ChannelsResponse {
     position: number;
     channels: Channel[];
   }>;
-  uncategorized: Channel[];  // Channels without category
+  uncategorized: Channel[]; // Channels without category
 }
 
 // POST /api/v1/servers/:serverId/categories
 interface CreateCategoryRequest {
   name: string;
-  position?: number;  // defaults to end
+  position?: number; // defaults to end
 }
 
 // PATCH /api/v1/categories/:id
@@ -68,7 +69,7 @@ interface UpdateCategoryRequest {
 // POST /api/v1/servers/:serverId/channels
 interface CreateChannelRequest {
   name: string;
-  type: 'text' | 'voice';
+  type: "text" | "voice";
   categoryId?: string;
   topic?: string;
   position?: number;
@@ -78,7 +79,7 @@ interface CreateChannelRequest {
 interface UpdateChannelRequest {
   name?: string;
   topic?: string;
-  categoryId?: string;  // Move to different category
+  categoryId?: string; // Move to different category
   position?: number;
 }
 
@@ -137,25 +138,53 @@ CREATE UNIQUE INDEX idx_channels_unique_name_uncategorized
 
 ## Test Cases
 
-| Scenario | Given | When | Then |
-|----------|-------|------|------|
-| New server channels | Server just created | GET /servers/:id/channels | Default category + general channel |
-| Create category | MANAGE_CHANNELS perm | POST /categories | 201 |
-| Create category no perm | No MANAGE_CHANNELS | POST /categories | 403 |
-| Create channel | MANAGE_CHANNELS perm | POST /channels | 201 |
-| Create channel in category | Valid category | POST /channels | Channel in category |
-| Create channel dup name | Same name in category | POST /channels | 400, name exists |
-| Create channel diff category | Same name, diff category | POST /channels | 201, allowed |
-| Update channel | MANAGE_CHANNELS | PATCH /channels/:id | 200 |
-| Move channel | Valid new category | PATCH /channels/:id | Moved |
-| Delete channel | MANAGE_CHANNELS | DELETE /channels/:id | 200, soft delete |
-| Delete category | Has channels | DELETE /categories/:id | Channels become uncategorized |
-| Reorder channels | Valid positions | PATCH /channels/positions | All updated |
+| Scenario                     | Given                    | When                      | Then                               |
+| ---------------------------- | ------------------------ | ------------------------- | ---------------------------------- |
+| New server channels          | Server just created      | GET /servers/:id/channels | Default category + general channel |
+| Create category              | MANAGE_CHANNELS perm     | POST /categories          | 201                                |
+| Create category no perm      | No MANAGE_CHANNELS       | POST /categories          | 403                                |
+| Create channel               | MANAGE_CHANNELS perm     | POST /channels            | 201                                |
+| Create channel in category   | Valid category           | POST /channels            | Channel in category                |
+| Create channel dup name      | Same name in category    | POST /channels            | 400, name exists                   |
+| Create channel diff category | Same name, diff category | POST /channels            | 201, allowed                       |
+| Update channel               | MANAGE_CHANNELS          | PATCH /channels/:id       | 200                                |
+| Move channel                 | Valid new category       | PATCH /channels/:id       | Moved                              |
+| Delete channel               | MANAGE_CHANNELS          | DELETE /channels/:id      | 200, soft delete                   |
+| Delete category              | Has channels             | DELETE /categories/:id    | Channels become uncategorized      |
+| Reorder channels             | Valid positions          | PATCH /channels/positions | All updated                        |
 
 ## Dependencies
 
 - **Requires**: F002 (Servers)
 - **Blocks**: F004 (Messaging), F006 (Voice)
+
+## Implementation Notes
+
+### Category Edit/Delete UI (2026-01-28)
+
+**Components Created:**
+
+- `EditCategoryModal` - Modal for editing category name and deleting categories
+- Inline two-step delete confirmation (click "Delete Category" → click again to confirm)
+- Full design system compliance (all tokens, no hardcoded values)
+
+**Interaction Pattern:**
+
+- Right-click on category header opens EditCategoryModal
+- Mirrors channel editing UX (right-click → edit)
+- Permission-gated: requires `MANAGE_CHANNELS`
+- Category hover state shows visual affordance
+
+**Test Coverage:**
+
+- 21 tests covering updateCategory and deleteCategory store actions
+- Tests validate: success paths, error handling, loading states, channel migration
+
+**Files:**
+
+- `apps/web/src/components/EditCategoryModal/EditCategoryModal.tsx`
+- `apps/web/src/components/EditCategoryModal/EditCategoryModal.module.css`
+- `apps/web/src/components/EditCategoryModal/EditCategoryModal.test.tsx`
 
 ## Open Questions (Resolved)
 

@@ -12,6 +12,41 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-01-28: Category Edit and Delete UI
+
+**What changed**: Added UI to edit and delete categories in the channel sidebar. Users with `MANAGE_CHANNELS` permission can now right-click on category headers to open an edit modal.
+
+**Features**:
+
+- Right-click context menu on category headers (mirrors channel management pattern)
+- Edit category name with validation (max 64 characters, required)
+- Inline two-step delete confirmation (click "Delete Category" → click again to confirm)
+- Deleting a category moves all its channels to the uncategorized section
+- Hover state on category headers provides visual affordance
+- Escape key closes modal
+
+**Technical Details**:
+
+- Backend API and store actions were already implemented
+- Added `EditCategoryModal` component following `EditChannelModal` pattern
+- Uses design system tokens throughout (no hardcoded colors/spacing)
+- Permission-gated (requires `canManageChannels`)
+
+**Files created**:
+
+- `apps/web/src/components/EditCategoryModal/EditCategoryModal.tsx`
+- `apps/web/src/components/EditCategoryModal/EditCategoryModal.module.css`
+
+**Files modified**:
+
+- `apps/web/src/App.tsx` - Added modal state and handlers
+- `apps/web/src/components/ChannelList/ChannelList.tsx` - Added `onContextMenu` handler
+- `apps/web/src/components/ChannelList/ChannelList.module.css` - Enhanced hover state
+
+**Testing**: All web tests passing (593 passed), TypeScript compilation clean, linter passing.
+
+---
+
 ### 2026-01-27: F014 Stream Chat Duplicate Messages Fix
 
 **What changed**: Fixed critical bug where stream chat messages (and other WebSocket events) appeared N times, where N is the number of users connected to the server.

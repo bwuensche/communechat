@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { Routes, Route, useNavigate } from "react-router-dom";
-import type { Channel } from "@commune/types";
+import type { Channel, Category } from "@commune/types";
 import { ServerList } from "./components/ServerList";
 import { CreateServerModal } from "./components/CreateServerModal";
 import { InviteModal } from "./components/InviteModal";
@@ -12,6 +12,7 @@ import { ChannelList } from "./components/ChannelList";
 import { CreateCategoryModal } from "./components/CreateCategoryModal";
 import { CreateChannelModal } from "./components/CreateChannelModal";
 import { EditChannelModal } from "./components/EditChannelModal";
+import { EditCategoryModal } from "./components/EditCategoryModal";
 import { MessageList } from "./components/MessageList/MessageList";
 import { MessageComposer } from "./components/MessageComposer/MessageComposer";
 import { TypingIndicator } from "./components/TypingIndicator/TypingIndicator";
@@ -140,6 +141,8 @@ function ServerView() {
     string | undefined
   >();
   const [editingChannel, setEditingChannel] = useState<Channel | null>(null);
+  const [showEditCategoryModal, setShowEditCategoryModal] = useState(false);
+  const [editingCategory, setEditingCategory] = useState<Category | null>(null);
 
   // Fetch channels and unread counts when server changes
   useEffect(() => {
@@ -253,6 +256,11 @@ function ServerView() {
     setShowEditChannelModal(true);
   };
 
+  const handleEditCategory = (category: Category) => {
+    setEditingCategory(category);
+    setShowEditCategoryModal(true);
+  };
+
   // Get pinned panel state (F016)
   const pinnedPanelOpen = currentChannel
     ? showPinnedPanel.get(currentChannel.id) || false
@@ -353,6 +361,7 @@ function ServerView() {
               onCreateChannel={handleCreateChannel}
               onCreateCategory={() => setShowCreateCategoryModal(true)}
               onEditChannel={handleEditChannel}
+              onEditCategory={handleEditCategory}
             />
           </div>
           <VoiceStatusBar />
@@ -490,6 +499,15 @@ function ServerView() {
         onClose={() => {
           setShowEditChannelModal(false);
           setEditingChannel(null);
+        }}
+      />
+
+      <EditCategoryModal
+        isOpen={showEditCategoryModal}
+        category={editingCategory}
+        onClose={() => {
+          setShowEditCategoryModal(false);
+          setEditingCategory(null);
         }}
       />
 

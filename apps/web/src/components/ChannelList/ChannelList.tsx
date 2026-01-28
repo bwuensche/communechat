@@ -18,6 +18,7 @@ interface ChannelListProps {
   onCreateChannel: (categoryId?: string) => void;
   onCreateCategory: () => void;
   onEditChannel: (channel: Channel) => void;
+  onEditCategory: (category: Category) => void;
 }
 
 export function ChannelList({
@@ -26,6 +27,7 @@ export function ChannelList({
   onCreateChannel,
   onCreateCategory,
   onEditChannel,
+  onEditCategory,
 }: ChannelListProps) {
   const { categories, uncategorized, currentChannel, selectChannel } =
     useChannelStore();
@@ -155,6 +157,12 @@ export function ChannelList({
         <div
           className={styles.categoryHeader}
           onClick={() => toggleCategory(category.id)}
+          onContextMenu={(e) => {
+            if (canManageChannels) {
+              e.preventDefault();
+              onEditCategory(category);
+            }
+          }}
           role="button"
           tabIndex={0}
           onKeyDown={(e) => {
