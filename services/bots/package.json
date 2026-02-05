@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@commune/db": "workspace:*",
+    "@commune/permissions": "workspace:*",
     "@commune/types": "workspace:*",
     "@commune/utils": "workspace:*",
     "hono": "^4.11.4"

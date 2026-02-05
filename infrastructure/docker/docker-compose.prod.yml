@@ -261,6 +261,7 @@ services:
       - BASE_URL=https://${DOMAIN}
       - INTERNAL_API_KEY=${INTERNAL_API_KEY}
       - MEDIA_SERVICE_URL=http://media:3002
+      - BOTS_SERVICE_URL=http://bots:3004
     networks:
       - web
       - internal
@@ -303,6 +304,38 @@ services:
 
       # Service definition
       - "traefik.http.services.gateway.loadbalancer.server.port=3000"
+
+  # ===========================================================================
+  # APPLICATION - Bots Service
+  # ===========================================================================
+  bots:
+    image: commune-bots:${IMAGE_TAG:-latest}
+    build:
+      context: ../..
+      dockerfile: services/bots/Dockerfile
+    container_name: commune-bots
+    restart: unless-stopped
+    environment:
+      - PORT=3004
+      - NODE_ENV=production
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      - REDIS_URL=redis://:${REDIS_PASSWORD}@redis:6379
+      - CHAT_SERVICE_URL=http://chat:3001
+    networks:
+      - internal
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3004/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
 
   # ===========================================================================
   # APPLICATION - Chat Service

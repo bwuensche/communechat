@@ -1,13 +1,14 @@
 // Server settings component with tabs (F021g)
 
-import { useState, useRef, useEffect } from 'react';
-import { useServerStore } from '../../stores/servers';
-import { RolesTab } from './RolesTab';
-import { MembersTab } from './MembersTab';
-import { PluginsTab } from './PluginsTab';
-import styles from './ServerSettings.module.css';
+import { useState, useRef, useEffect } from "react";
+import { useServerStore } from "../../stores/servers";
+import { RolesTab } from "./RolesTab";
+import { MembersTab } from "./MembersTab";
+import { PluginsTab } from "./PluginsTab";
+import { BotsTab } from "./BotsTab";
+import styles from "./ServerSettings.module.css";
 
-type TabId = 'overview' | 'roles' | 'members' | 'plugins';
+type TabId = "overview" | "roles" | "members" | "plugins" | "bots";
 
 interface ServerSettingsProps {
   isOpen: boolean;
@@ -25,23 +26,23 @@ export function ServerSettings({ isOpen, onClose }: ServerSettingsProps) {
     clearError,
   } = useServerStore();
 
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
   const [iconFile, setIconFile] = useState<File | null>(null);
   const [iconPreview, setIconPreview] = useState<string | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
-  const [activeTab, setActiveTab] = useState<TabId>('overview');
+  const [activeTab, setActiveTab] = useState<TabId>("overview");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Check if current user is owner
-  const userId = localStorage.getItem('userId');
+  const userId = localStorage.getItem("userId");
   const isOwner = currentServer?.ownerId === userId;
 
   useEffect(() => {
     if (currentServer) {
       setName(currentServer.name);
-      setDescription(currentServer.description || '');
+      setDescription(currentServer.description || "");
       setIconPreview(currentServer.iconUrl);
     }
   }, [currentServer]);
@@ -91,20 +92,20 @@ export function ServerSettings({ isOpen, onClose }: ServerSettingsProps) {
   };
 
   const handleClose = () => {
-    setName(currentServer?.name || '');
-    setDescription(currentServer?.description || '');
+    setName(currentServer?.name || "");
+    setDescription(currentServer?.description || "");
     setIconFile(null);
     setIconPreview(currentServer?.iconUrl || null);
     setShowDeleteConfirm(false);
     setShowLeaveConfirm(false);
-    setActiveTab('overview');
+    setActiveTab("overview");
     clearError();
     onClose();
   };
 
   const hasChanges =
     name !== currentServer.name ||
-    description !== (currentServer.description || '') ||
+    description !== (currentServer.description || "") ||
     iconFile !== null;
 
   return (
@@ -116,43 +117,51 @@ export function ServerSettings({ isOpen, onClose }: ServerSettingsProps) {
         <div className={styles.tabs}>
           <button
             type="button"
-            className={`${styles.tab} ${activeTab === 'overview' ? styles.tabActive : ''}`}
-            onClick={() => setActiveTab('overview')}
+            className={`${styles.tab} ${activeTab === "overview" ? styles.tabActive : ""}`}
+            onClick={() => setActiveTab("overview")}
           >
             Overview
           </button>
           <button
             type="button"
-            className={`${styles.tab} ${activeTab === 'roles' ? styles.tabActive : ''}`}
-            onClick={() => setActiveTab('roles')}
+            className={`${styles.tab} ${activeTab === "roles" ? styles.tabActive : ""}`}
+            onClick={() => setActiveTab("roles")}
           >
             Roles
           </button>
           <button
             type="button"
-            className={`${styles.tab} ${activeTab === 'members' ? styles.tabActive : ''}`}
-            onClick={() => setActiveTab('members')}
+            className={`${styles.tab} ${activeTab === "members" ? styles.tabActive : ""}`}
+            onClick={() => setActiveTab("members")}
           >
             Members
           </button>
           <button
             type="button"
-            className={`${styles.tab} ${activeTab === 'plugins' ? styles.tabActive : ''}`}
-            onClick={() => setActiveTab('plugins')}
+            className={`${styles.tab} ${activeTab === "plugins" ? styles.tabActive : ""}`}
+            onClick={() => setActiveTab("plugins")}
           >
             Plugins
+          </button>
+          <button
+            type="button"
+            className={`${styles.tab} ${activeTab === "bots" ? styles.tabActive : ""}`}
+            onClick={() => setActiveTab("bots")}
+          >
+            Bots
           </button>
         </div>
 
         {/* Tab content */}
         <div className={styles.tabContent}>
-          {activeTab === 'overview' && (
+          {activeTab === "overview" && (
             <>
               {showDeleteConfirm ? (
                 <div className={styles.confirmSection}>
                   <p className={styles.confirmText}>
-                    Are you sure you want to delete <strong>{currentServer.name}</strong>?
-                    This action can be undone within 30 days.
+                    Are you sure you want to delete{" "}
+                    <strong>{currentServer.name}</strong>? This action can be
+                    undone within 30 days.
                   </p>
                   <div className={styles.confirmActions}>
                     <button
@@ -166,14 +175,15 @@ export function ServerSettings({ isOpen, onClose }: ServerSettingsProps) {
                       disabled={loading}
                       className={styles.deleteConfirmButton}
                     >
-                      {loading ? 'Deleting...' : 'Delete Server'}
+                      {loading ? "Deleting..." : "Delete Server"}
                     </button>
                   </div>
                 </div>
               ) : showLeaveConfirm ? (
                 <div className={styles.confirmSection}>
                   <p className={styles.confirmText}>
-                    Are you sure you want to leave <strong>{currentServer.name}</strong>?
+                    Are you sure you want to leave{" "}
+                    <strong>{currentServer.name}</strong>?
                   </p>
                   <div className={styles.confirmActions}>
                     <button
@@ -187,7 +197,7 @@ export function ServerSettings({ isOpen, onClose }: ServerSettingsProps) {
                       disabled={loading}
                       className={styles.leaveConfirmButton}
                     >
-                      {loading ? 'Leaving...' : 'Leave Server'}
+                      {loading ? "Leaving..." : "Leave Server"}
                     </button>
                   </div>
                 </div>
@@ -219,7 +229,9 @@ export function ServerSettings({ isOpen, onClose }: ServerSettingsProps) {
                         onChange={handleIconChange}
                         className={styles.fileInput}
                       />
-                      <span className={styles.iconHint}>Click to change icon</span>
+                      <span className={styles.iconHint}>
+                        Click to change icon
+                      </span>
                     </div>
                   )}
 
@@ -251,7 +263,9 @@ export function ServerSettings({ isOpen, onClose }: ServerSettingsProps) {
                     <div className={styles.serverInfo}>
                       <div className={styles.infoRow}>
                         <span className={styles.infoLabel}>Server Name</span>
-                        <span className={styles.infoValue}>{currentServer.name}</span>
+                        <span className={styles.infoValue}>
+                          {currentServer.name}
+                        </span>
                       </div>
                       {currentServer.description && (
                         <div className={styles.infoRow}>
@@ -286,7 +300,10 @@ export function ServerSettings({ isOpen, onClose }: ServerSettingsProps) {
                   </div>
 
                   <div className={styles.actions}>
-                    <button onClick={handleClose} className={styles.cancelButton}>
+                    <button
+                      onClick={handleClose}
+                      className={styles.cancelButton}
+                    >
                       Cancel
                     </button>
                     {isOwner && (
@@ -295,7 +312,7 @@ export function ServerSettings({ isOpen, onClose }: ServerSettingsProps) {
                         disabled={loading || !hasChanges || !name.trim()}
                         className={styles.saveButton}
                       >
-                        {loading ? 'Saving...' : 'Save Changes'}
+                        {loading ? "Saving..." : "Save Changes"}
                       </button>
                     )}
                   </div>
@@ -304,11 +321,17 @@ export function ServerSettings({ isOpen, onClose }: ServerSettingsProps) {
             </>
           )}
 
-          {activeTab === 'roles' && <RolesTab serverId={currentServer.id} />}
+          {activeTab === "roles" && <RolesTab serverId={currentServer.id} />}
 
-          {activeTab === 'members' && <MembersTab serverId={currentServer.id} />}
+          {activeTab === "members" && (
+            <MembersTab serverId={currentServer.id} />
+          )}
 
-          {activeTab === 'plugins' && <PluginsTab serverId={currentServer.id} />}
+          {activeTab === "plugins" && (
+            <PluginsTab serverId={currentServer.id} />
+          )}
+
+          {activeTab === "bots" && <BotsTab serverId={currentServer.id} />}
         </div>
       </div>
     </div>

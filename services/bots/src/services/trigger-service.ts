@@ -1,6 +1,6 @@
 // Trigger detection service - listens for messages via Redis and dispatches to webhooks
 
-import type { BotRecord } from "@commune/db/schema";
+import type { BotRecord } from "@commune/db";
 import {
   subscribeToServer,
   type MessageNewEvent,

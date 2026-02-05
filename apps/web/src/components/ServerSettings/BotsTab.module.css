@@ -1,0 +1,248 @@
+/* Bots tab styles (F024a) */
+
+.container {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: var(--font-semibold);
+  color: var(--color-text-primary);
+}
+
+.createButton {
+  padding: var(--space-2) var(--space-4);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
+  color: var(--color-text-inverse);
+  background: var(--color-primary-500);
+  border: none;
+  border-radius: var(--radius-default);
+  cursor: pointer;
+  transition: opacity var(--duration-fast) var(--ease-smooth);
+}
+
+.createButton:hover {
+  opacity: 0.9;
+}
+
+.error {
+  margin: 0;
+  padding: var(--space-3);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-error-400);
+  background-color: var(--color-error-900);
+  border-radius: var(--radius-default);
+  cursor: pointer;
+}
+
+.loading,
+.empty {
+  padding: var(--space-6);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.botList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-height: 350px;
+  overflow-y: auto;
+}
+
+.botItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-default);
+  transition: all var(--duration-fast) var(--ease-smooth);
+}
+
+.botItem:hover {
+  border-color: var(--color-border-default);
+}
+
+.botItem.disabled {
+  opacity: 0.6;
+}
+
+.botIcon {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-default);
+  background: var(--color-bg-elevated);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: var(--font-bold);
+  color: var(--color-text-secondary);
+  flex-shrink: 0;
+}
+
+.botInfo {
+  flex: 1;
+  min-width: 0;
+}
+
+.botName {
+  display: block;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
+  color: var(--color-text-primary);
+}
+
+.botDescription {
+  display: block;
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.botActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+/* Toggle switch */
+.toggle {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  background: var(--color-bg-tertiary);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-smooth);
+}
+
+.toggle:hover {
+  border-color: var(--color-border-strong);
+}
+
+.toggle.enabled {
+  background: var(--color-primary-500);
+  border-color: var(--color-primary-500);
+}
+
+.toggleKnob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  background: var(--color-text-inverse);
+  border-radius: var(--radius-full);
+  transition: transform var(--duration-fast) var(--ease-smooth);
+}
+
+.toggle.enabled .toggleKnob {
+  transform: translateX(16px);
+}
+
+.actionButton {
+  padding: var(--space-1) var(--space-2);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-default);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-smooth);
+}
+
+.actionButton:hover {
+  color: var(--color-text-primary);
+  background: var(--color-bg-subtle);
+}
+
+.actionButton.danger:hover {
+  color: var(--color-error-400);
+  background: var(--color-error-900);
+}
+
+/* Delete confirmation */
+.confirmSection {
+  padding: var(--space-4);
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-default);
+}
+
+.confirmText {
+  margin: 0 0 var(--space-4);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+  line-height: 1.5;
+}
+
+.confirmActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.cancelButton {
+  padding: var(--space-2) var(--space-4);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
+  color: var(--color-text-secondary);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-default);
+  cursor: pointer;
+}
+
+.cancelButton:hover {
+  color: var(--color-text-primary);
+}
+
+.deleteButton {
+  padding: var(--space-2) var(--space-4);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
+  color: var(--color-neutral-50);
+  background: var(--color-error-500);
+  border: none;
+  border-radius: var(--radius-default);
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-smooth);
+}
+
+.deleteButton:hover:not(:disabled) {
+  background: var(--color-error-600);
+}
+
+.deleteButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

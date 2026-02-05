@@ -21,6 +21,16 @@ export interface MessageNewEvent {
     };
     mentionsUserIds?: string[];
     mentionsEveryone?: boolean;
+    attachments?: Array<{
+      id: string;
+      filename: string;
+      size: number;
+      url: string;
+      contentType: string;
+      width?: number;
+      height?: number;
+      thumbnailUrl?: string;
+    }>;
   };
   nonce?: string;
 }

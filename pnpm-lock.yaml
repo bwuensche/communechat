@@ -331,6 +331,9 @@ importers:
       '@commune/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@commune/permissions':
+        specifier: workspace:*
+        version: link:../../packages/permissions
       '@commune/types':
         specifier: workspace:*
         version: link:../../packages/types

@@ -1,7 +1,10 @@
 // Bot CRUD service - manages bot lifecycle
 
-import { db, eq, and } from "@commune/db";
 import {
+  db,
+  eq,
+  and,
+  desc,
   bots,
   users,
   members,
@@ -10,9 +13,9 @@ import {
   botInvocations,
   type BotRecord,
   type NewBot,
-} from "@commune/db/schema";
-import type { BotConfig } from "@commune/types";
-import { desc } from "drizzle-orm";
+} from "@commune/db";
+import { Permissions, type BotConfig } from "@commune/types";
+import { computePermissions, hasPermission } from "@commune/permissions";
 
 // Generate a random hex string for webhook secrets
 function generateSecret(length = 64): string {
@@ -24,6 +27,48 @@ function generateSecret(length = 64): string {
 // Generate a random password hash (bot doesn't log in, just needs a placeholder)
 function generatePlaceholderHash(): string {
   return `$bot$${crypto.randomUUID()}`;
+}
+
+/**
+ * Check that the user is a server member with MANAGE_SERVER permission.
+ */
+async function checkManageServerPermission(
+  userId: string,
+  serverId: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const membership = await db.query.members.findFirst({
+    where: and(eq(members.serverId, serverId), eq(members.userId, userId)),
+  });
+  if (!membership) {
+    return { ok: false, error: "You are not a member of this server" };
+  }
+
+  const userRoles = await db
+    .select({ permissions: roles.permissions })
+    .from(memberRoles)
+    .innerJoin(roles, eq(memberRoles.roleId, roles.id))
+    .where(
+      and(eq(memberRoles.userId, userId), eq(memberRoles.serverId, serverId)),
+    );
+
+  const everyoneRole = await db.query.roles.findFirst({
+    where: and(eq(roles.serverId, serverId), eq(roles.isDefault, true)),
+  });
+
+  const allPermissions = [
+    everyoneRole?.permissions ?? 0n,
+    ...userRoles.map((r) => r.permissions),
+  ];
+  const combined = computePermissions(allPermissions);
+
+  if (!hasPermission(combined, Permissions.MANAGE_SERVER)) {
+    return {
+      ok: false,
+      error: "You need MANAGE_SERVER permission to manage bots",
+    };
+  }
+
+  return { ok: true };
 }
 
 export interface CreateBotInput {
@@ -52,6 +97,12 @@ export async function createBot(
   ownerId: string,
   input: CreateBotInput,
 ): Promise<{ ok: true; value: BotRecord } | { ok: false; error: string }> {
+  // Require MANAGE_SERVER permission
+  const permCheck = await checkManageServerPermission(ownerId, serverId);
+  if (!permCheck.ok) {
+    return permCheck;
+  }
+
   const config: BotConfig = input.config || {
     triggers: { onMention: true },
   };
@@ -128,13 +179,24 @@ export async function createBot(
 }
 
 /**
- * List all bots for a server.
+ * List all bots for a server. Requires server membership.
  */
-export async function listBots(serverId: string): Promise<BotRecord[]> {
-  return db.query.bots.findMany({
+export async function listBots(
+  serverId: string,
+  userId: string,
+): Promise<{ ok: true; value: BotRecord[] } | { ok: false; error: string }> {
+  const membership = await db.query.members.findFirst({
+    where: and(eq(members.serverId, serverId), eq(members.userId, userId)),
+  });
+  if (!membership) {
+    return { ok: false, error: "You are not a member of this server" };
+  }
+
+  const result = await db.query.bots.findMany({
     where: eq(bots.serverId, serverId),
     orderBy: [bots.createdAt],
   });
+  return { ok: true, value: result };
 }
 
 /**
@@ -235,6 +297,33 @@ export async function deleteBot(
   await db.delete(users).where(eq(users.id, existing.userId));
 
   return { ok: true };
+}
+
+/**
+ * Regenerate a bot's webhook secret. Only the owner can regenerate.
+ */
+export async function regenerateSecret(
+  botId: string,
+  ownerId: string,
+): Promise<
+  { ok: true; value: { webhookSecret: string } } | { ok: false; error: string }
+> {
+  const existing = await getBot(botId);
+  if (!existing) {
+    return { ok: false, error: "Bot not found" };
+  }
+  if (existing.ownerId !== ownerId) {
+    return { ok: false, error: "Only the bot owner can regenerate the secret" };
+  }
+
+  const newSecret = generateSecret();
+
+  await db
+    .update(bots)
+    .set({ webhookSecret: newSecret, updatedAt: new Date() })
+    .where(eq(bots.id, botId));
+
+  return { ok: true, value: { webhookSecret: newSecret } };
 }
 
 /**
