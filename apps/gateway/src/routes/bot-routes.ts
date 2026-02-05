@@ -45,8 +45,12 @@ botPublicRoutes.post("/bots/:botId/reply", async (c) => {
 
 export const botRoutes = new Hono();
 
-// All bot routes require authentication
-botRoutes.use("*", authMiddleware);
+// Auth middleware scoped to specific paths (not wildcard, which would
+// leak into other sub-apps mounted at the same prefix in Hono)
+botRoutes.use("/servers/*", authMiddleware);
+botRoutes.use("/bots/:botId", authMiddleware);
+botRoutes.use("/bots/:botId/regenerate-secret", authMiddleware);
+botRoutes.use("/bots/:botId/invocations", authMiddleware);
 
 // POST /api/v1/servers/:serverId/bots - Create a bot
 botRoutes.post("/servers/:serverId/bots", async (c) => {
