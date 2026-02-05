@@ -37,13 +37,18 @@ describe("EditCategoryModal - Category Store Integration", () => {
     createdAt: new Date(),
   };
 
+  const mockCategoryWithChannels = {
+    ...mockCategory,
+    channels: [],
+  };
+
   beforeEach(() => {
     vi.clearAllMocks();
     mockFetch.mockClear();
 
     // Reset store state
     useChannelStore.setState({
-      categories: [mockCategory],
+      categories: [mockCategoryWithChannels],
       uncategorized: [],
       currentChannel: null,
       channelOverrides: new Map(),
@@ -69,7 +74,7 @@ describe("EditCategoryModal - Category Store Integration", () => {
       });
 
       const state = useChannelStore.getState();
-      expect(state.categories[0].name).toBe("Updated Category");
+      expect(state.categories[0]!.name).toBe("Updated Category");
       expect(state.loading).toBe(false);
       expect(state.error).toBe(null);
     });
@@ -158,20 +163,21 @@ describe("EditCategoryModal - Category Store Integration", () => {
       }
 
       const state = useChannelStore.getState();
-      expect(state.categories[0].name).toBe(originalName);
+      expect(state.categories[0]!.name).toBe(originalName);
     });
 
     it("should update only the specified category", async () => {
-      const category2: Category = {
+      const category2 = {
         id: "cat-2",
         name: "Category 2",
         serverId: "server-1",
         position: 1,
         createdAt: new Date(),
+        channels: [],
       };
 
       useChannelStore.setState({
-        categories: [mockCategory, category2],
+        categories: [mockCategoryWithChannels, category2],
       });
 
       const updatedCategory = {
@@ -189,8 +195,8 @@ describe("EditCategoryModal - Category Store Integration", () => {
       });
 
       const state = useChannelStore.getState();
-      expect(state.categories[0].name).toBe("Updated Category");
-      expect(state.categories[1].name).toBe("Category 2");
+      expect(state.categories[0]!.name).toBe("Updated Category");
+      expect(state.categories[1]!.name).toBe("Category 2");
     });
 
     it("should clear error before update", async () => {
@@ -284,8 +290,8 @@ describe("EditCategoryModal - Category Store Integration", () => {
       const state = useChannelStore.getState();
       expect(state.categories).toHaveLength(0);
       expect(state.uncategorized).toHaveLength(2);
-      expect(state.uncategorized[0].categoryId).toBe(null);
-      expect(state.uncategorized[1].categoryId).toBe(null);
+      expect(state.uncategorized[0]!.categoryId).toBe(null);
+      expect(state.uncategorized[1]!.categoryId).toBe(null);
     });
 
     it("should handle delete errors gracefully", async () => {
@@ -317,20 +323,21 @@ describe("EditCategoryModal - Category Store Integration", () => {
 
       const state = useChannelStore.getState();
       expect(state.categories).toHaveLength(1);
-      expect(state.categories[0].id).toBe("cat-1");
+      expect(state.categories[0]!.id).toBe("cat-1");
     });
 
     it("should delete only the specified category", async () => {
-      const category2: Category = {
+      const category2 = {
         id: "cat-2",
         name: "Category 2",
         serverId: "server-1",
         position: 1,
         createdAt: new Date(),
+        channels: [],
       };
 
       useChannelStore.setState({
-        categories: [mockCategory, category2],
+        categories: [mockCategoryWithChannels, category2],
       });
 
       mockFetch.mockResolvedValueOnce({
@@ -342,7 +349,7 @@ describe("EditCategoryModal - Category Store Integration", () => {
 
       const state = useChannelStore.getState();
       expect(state.categories).toHaveLength(1);
-      expect(state.categories[0].id).toBe("cat-2");
+      expect(state.categories[0]!.id).toBe("cat-2");
     });
 
     it("should set loading state during delete", async () => {
@@ -395,7 +402,7 @@ describe("EditCategoryModal - Category Store Integration", () => {
 
     it("should not affect other state properties", () => {
       const initialState = {
-        categories: [mockCategory],
+        categories: [mockCategoryWithChannels],
         uncategorized: [],
         currentChannel: null,
         channelOverrides: new Map(),
@@ -417,7 +424,7 @@ describe("EditCategoryModal - Category Store Integration", () => {
   describe("modal interaction patterns", () => {
     it("should handle typical edit flow", async () => {
       // 1. Modal opens with category data
-      expect(useChannelStore.getState().categories[0].name).toBe(
+      expect(useChannelStore.getState().categories[0]!.name).toBe(
         "Test Category",
       );
 
@@ -434,7 +441,7 @@ describe("EditCategoryModal - Category Store Integration", () => {
       });
 
       // 3. Store updates and modal can close
-      expect(useChannelStore.getState().categories[0].name).toBe(
+      expect(useChannelStore.getState().categories[0]!.name).toBe(
         "Updated Name",
       );
       expect(useChannelStore.getState().error).toBe(null);

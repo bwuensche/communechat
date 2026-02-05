@@ -12,7 +12,7 @@ import { ChannelList } from "./components/ChannelList";
 import { CreateCategoryModal } from "./components/CreateCategoryModal";
 import { CreateChannelModal } from "./components/CreateChannelModal";
 import { EditChannelModal } from "./components/EditChannelModal";
-import { EditCategoryModal } from "./components/EditCategoryModal";
+import { EditCategoryModal } from "./components/EditCategoryModal/EditCategoryModal";
 import { MessageList } from "./components/MessageList/MessageList";
 import { MessageComposer } from "./components/MessageComposer/MessageComposer";
 import { TypingIndicator } from "./components/TypingIndicator/TypingIndicator";
