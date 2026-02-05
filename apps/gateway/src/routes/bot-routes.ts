@@ -48,7 +48,10 @@ export const botRoutes = new Hono();
 // Auth middleware scoped to specific paths (not wildcard, which would
 // leak into other sub-apps mounted at the same prefix in Hono)
 botRoutes.use("/servers/*", authMiddleware);
-botRoutes.use("/bots/:botId", authMiddleware);
+botRoutes.use("/bots/:botId", async (c, next) => {
+  if (c.req.path.endsWith("/reply")) return next();
+  return authMiddleware(c, next);
+});
 botRoutes.use("/bots/:botId/regenerate-secret", authMiddleware);
 botRoutes.use("/bots/:botId/invocations", authMiddleware);
 
