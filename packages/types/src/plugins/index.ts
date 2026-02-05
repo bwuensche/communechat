@@ -2,23 +2,23 @@
 
 // Plugin permission keys (stored as JSONB array in database)
 export type PluginPermissionKey =
-  | 'readMessages'
-  | 'sendMessages'
-  | 'manageMessages'
-  | 'manageRoles'
-  | 'manageChannels'
-  | 'readMemberList'
-  | 'readPresence'
-  | 'joinVoice'
-  | 'useStorage';
+  | "readMessages"
+  | "sendMessages"
+  | "manageMessages"
+  | "manageRoles"
+  | "manageChannels"
+  | "readMemberList"
+  | "readPresence"
+  | "joinVoice"
+  | "useStorage";
 
 // Plugin categories for marketplace browsing
 export type PluginCategory =
-  | 'moderation'
-  | 'fun'
-  | 'utilities'
-  | 'integrations'
-  | 'productivity';
+  | "moderation"
+  | "fun"
+  | "utilities"
+  | "integrations"
+  | "productivity";
 
 // Plugin entity (from database)
 export interface Plugin {
@@ -121,13 +121,13 @@ export interface PluginAPI {
 }
 
 export type PluginEventType =
-  | 'message:new'
-  | 'message:updated'
-  | 'message:deleted'
-  | 'member:join'
-  | 'member:leave'
-  | 'voice:join'
-  | 'voice:leave';
+  | "message:new"
+  | "message:updated"
+  | "message:deleted"
+  | "member:join"
+  | "member:leave"
+  | "voice:join"
+  | "voice:leave";
 
 export type PluginEventHandler = (data: unknown) => void | Promise<void>;
 
@@ -141,7 +141,7 @@ export interface PluginCommand {
 export interface PluginCommandOption {
   name: string;
   description: string;
-  type: 'string' | 'number' | 'boolean' | 'user' | 'channel';
+  type: "string" | "number" | "boolean" | "user" | "channel";
   required: boolean;
 }
 
@@ -149,7 +149,7 @@ export interface PluginPanel {
   id: string;
   title: string;
   icon?: string;
-  position: 'sidebar' | 'modal' | 'channel-header';
+  position: "sidebar" | "modal" | "channel-header";
   render: () => string; // HTML string
 }
 
@@ -163,7 +163,7 @@ export interface PluginServerInfo {
 export interface PluginChannelInfo {
   id: string;
   name: string;
-  type: 'text' | 'voice';
+  type: "text" | "voice";
   categoryId: string | null;
 }
 
@@ -175,46 +175,4 @@ export interface PluginMemberInfo {
   roles: string[];
 }
 
-// Bot types (subset of plugin system)
-export interface Bot {
-  id: string;
-  serverId: string;
-  name: string;
-  avatarUrl?: string;
-  provider: LLMProvider;
-  model: string;
-  systemPrompt: string;
-  config: BotConfig;
-  createdAt: Date;
-}
-
-export type LLMProvider = 'openai' | 'anthropic' | 'custom';
-
-export interface BotConfig {
-  maxContextMessages: number;
-  contextWindowTokens: number;
-  enabledTools: string[];
-  triggers: BotTriggers;
-}
-
-export interface BotTriggers {
-  onMention: boolean;
-  onDirectMessage: boolean;
-  keywords?: string[];
-}
-
-export interface BotTool {
-  name: string;
-  description: string;
-  parameters: {
-    type: 'object';
-    properties: Record<string, BotToolParameter>;
-    required: string[];
-  };
-}
-
-export interface BotToolParameter {
-  type: 'string' | 'number' | 'boolean' | 'array' | 'object';
-  description: string;
-  enum?: string[];
-}
+// Bot types moved to packages/types/src/bots.ts (F024a)

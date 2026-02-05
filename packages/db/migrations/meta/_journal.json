@@ -120,6 +120,13 @@
       "when": 1769596800000,
       "tag": "0016_add_message_mentions",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1769683200000,
+      "tag": "0017_add_bots",
+      "breakpoints": true
     }
   ]
 }

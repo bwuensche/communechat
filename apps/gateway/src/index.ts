@@ -26,6 +26,7 @@ import { pluginRoutes } from "./routes/plugin-routes";
 import { pluginStorageRoutes } from "./routes/plugin-storage-routes";
 import { pluginUIRoutes } from "./routes/plugin-ui-routes";
 import { soundboardRoutes } from "./routes/soundboard-routes";
+import { botRoutes } from "./routes/bot-routes"; // F024a: Bot Framework
 import { feedbackRoutes, adminFeedbackRoutes } from "./routes/feedback-routes"; // F031: Bug Reports & Feature Requests
 import { readStateRoutes } from "./routes/read-state-routes"; // F035: Unread Messages Separator
 import { gameRoutes } from "./routes/game-routes"; // F029: Bomberman
@@ -172,6 +173,9 @@ app.route("/api/v1", readStateRoutes);
 
 // Game routes (F029) - Bomberman and other games
 app.route("/api/v1/game", gameRoutes);
+
+// Bot routes (F024a) - Bot framework
+app.route("/api/v1", botRoutes);
 
 // Feedback routes (F031) - User routes for submitting reports
 app.route("/api/v1/feedback", feedbackRoutes);

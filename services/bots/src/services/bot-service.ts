@@ -1,0 +1,249 @@
+// Bot CRUD service - manages bot lifecycle
+
+import { db, eq, and } from "@commune/db";
+import {
+  bots,
+  users,
+  members,
+  memberRoles,
+  roles,
+  botInvocations,
+  type BotRecord,
+  type NewBot,
+} from "@commune/db/schema";
+import type { BotConfig } from "@commune/types";
+import { desc } from "drizzle-orm";
+
+// Generate a random hex string for webhook secrets
+function generateSecret(length = 64): string {
+  const bytes = new Uint8Array(length / 2);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// Generate a random password hash (bot doesn't log in, just needs a placeholder)
+function generatePlaceholderHash(): string {
+  return `$bot$${crypto.randomUUID()}`;
+}
+
+export interface CreateBotInput {
+  name: string;
+  webhookUrl: string;
+  description?: string;
+  avatarUrl?: string;
+  config?: BotConfig;
+}
+
+export interface UpdateBotInput {
+  name?: string;
+  webhookUrl?: string;
+  description?: string;
+  avatarUrl?: string;
+  enabled?: boolean;
+  config?: BotConfig;
+}
+
+/**
+ * Create a new bot for a server.
+ * Creates: user row (isBot), member row, member role assignment, bot row.
+ */
+export async function createBot(
+  serverId: string,
+  ownerId: string,
+  input: CreateBotInput,
+): Promise<{ ok: true; value: BotRecord } | { ok: false; error: string }> {
+  const config: BotConfig = input.config || {
+    triggers: { onMention: true },
+  };
+
+  try {
+    // Create bot user
+    const [botUser] = await db
+      .insert(users)
+      .values({
+        username: input.name,
+        email: `bot+${crypto.randomUUID()}@commune.internal`,
+        passwordHash: generatePlaceholderHash(),
+        displayName: input.name,
+        avatarUrl: input.avatarUrl || null,
+        isBot: true,
+        emailVerified: true,
+        status: "online",
+      })
+      .returning();
+
+    // Add bot user as a member of the server
+    await db.insert(members).values({
+      userId: botUser.id,
+      serverId,
+    });
+
+    // Assign default role so the bot gets SEND_MESSAGES permission
+    const defaultRole = await db.query.roles.findFirst({
+      where: and(eq(roles.serverId, serverId), eq(roles.isDefault, true)),
+    });
+
+    if (defaultRole) {
+      await db.insert(memberRoles).values({
+        userId: botUser.id,
+        serverId,
+        roleId: defaultRole.id,
+      });
+    }
+
+    // Create the bot record
+    const webhookSecret = generateSecret();
+    const [bot] = await db
+      .insert(bots)
+      .values({
+        serverId,
+        userId: botUser.id,
+        ownerId,
+        name: input.name,
+        avatarUrl: input.avatarUrl || null,
+        webhookUrl: input.webhookUrl,
+        webhookSecret,
+        description: input.description || null,
+        config,
+      })
+      .returning();
+
+    return { ok: true, value: bot };
+  } catch (error: unknown) {
+    const message =
+      error instanceof Error ? error.message : "Failed to create bot";
+    // Check for unique constraint violation on username
+    if (message.includes("idx_users_username") || message.includes("unique")) {
+      return { ok: false, error: `Username "${input.name}" is already taken` };
+    }
+    if (message.includes("idx_bots_server_name")) {
+      return {
+        ok: false,
+        error: `A bot named "${input.name}" already exists in this server`,
+      };
+    }
+    console.error("Failed to create bot:", error);
+    return { ok: false, error: message };
+  }
+}
+
+/**
+ * List all bots for a server.
+ */
+export async function listBots(serverId: string): Promise<BotRecord[]> {
+  return db.query.bots.findMany({
+    where: eq(bots.serverId, serverId),
+    orderBy: [bots.createdAt],
+  });
+}
+
+/**
+ * Get a single bot by ID.
+ */
+export async function getBot(botId: string): Promise<BotRecord | undefined> {
+  return db.query.bots.findFirst({
+    where: eq(bots.id, botId),
+  });
+}
+
+/**
+ * Get all enabled bots, grouped by serverId.
+ */
+export async function getAllEnabledBots(): Promise<BotRecord[]> {
+  return db.query.bots.findMany({
+    where: eq(bots.enabled, true),
+  });
+}
+
+/**
+ * Update a bot. Only the owner can update.
+ */
+export async function updateBot(
+  botId: string,
+  ownerId: string,
+  input: UpdateBotInput,
+): Promise<{ ok: true; value: BotRecord } | { ok: false; error: string }> {
+  const existing = await getBot(botId);
+  if (!existing) {
+    return { ok: false, error: "Bot not found" };
+  }
+  if (existing.ownerId !== ownerId) {
+    return { ok: false, error: "Only the bot owner can update it" };
+  }
+
+  const updates: Partial<NewBot> = { updatedAt: new Date() };
+  if (input.name !== undefined) updates.name = input.name;
+  if (input.webhookUrl !== undefined) updates.webhookUrl = input.webhookUrl;
+  if (input.description !== undefined) updates.description = input.description;
+  if (input.avatarUrl !== undefined) updates.avatarUrl = input.avatarUrl;
+  if (input.enabled !== undefined) updates.enabled = input.enabled;
+  if (input.config !== undefined) updates.config = input.config;
+
+  try {
+    const [updated] = await db
+      .update(bots)
+      .set(updates)
+      .where(eq(bots.id, botId))
+      .returning();
+
+    // If name changed, also update the user display name
+    if (input.name !== undefined) {
+      await db
+        .update(users)
+        .set({ displayName: input.name, updatedAt: new Date() })
+        .where(eq(users.id, existing.userId));
+    }
+
+    return { ok: true, value: updated };
+  } catch (error: unknown) {
+    const message =
+      error instanceof Error ? error.message : "Failed to update bot";
+    console.error("Failed to update bot:", error);
+    return { ok: false, error: message };
+  }
+}
+
+/**
+ * Delete a bot and its associated user + member records.
+ */
+export async function deleteBot(
+  botId: string,
+  ownerId: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const existing = await getBot(botId);
+  if (!existing) {
+    return { ok: false, error: "Bot not found" };
+  }
+  if (existing.ownerId !== ownerId) {
+    return { ok: false, error: "Only the bot owner can delete it" };
+  }
+
+  // Delete bot record (cascades to invocations)
+  await db.delete(bots).where(eq(bots.id, botId));
+
+  // Delete member record
+  await db
+    .delete(members)
+    .where(
+      and(
+        eq(members.userId, existing.userId),
+        eq(members.serverId, existing.serverId),
+      ),
+    );
+
+  // Delete user record
+  await db.delete(users).where(eq(users.id, existing.userId));
+
+  return { ok: true };
+}
+
+/**
+ * Get recent invocations for a bot.
+ */
+export async function getInvocations(botId: string, limit = 50) {
+  return db.query.botInvocations.findMany({
+    where: eq(botInvocations.botId, botId),
+    orderBy: [desc(botInvocations.createdAt)],
+    limit,
+  });
+}

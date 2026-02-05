@@ -1182,50 +1182,71 @@ Plugin service subscribes to Redis pub/sub channels for servers with active plug
 
 ---
 
-## Bot Framework (services/bots) {#bots} 🚧 Planned
+## Bot Framework (services/bots) {#bots} ✅ F024a
 
-### Internal API (🚧 Planned)
+Webhook-based bot framework. External bots register a webhook URL and receive message events via HTTP POST.
+
+### Gateway API (auth required)
 
 ```typescript
-// Bot lifecycle
-POST   /bots
-  body: { serverId: string; name: string; config: BotConfig }
+// Bot CRUD
+POST   /api/v1/servers/:serverId/bots
+  body: { name: string; webhookUrl: string; description?: string; config?: BotConfig }
   → Bot
 
-GET    /bots/servers/:serverId
-  → Bot[]
+GET    /api/v1/servers/:serverId/bots
+  → BotPublic[]
 
-PATCH  /bots/:botId
-  body: Partial<BotConfig>
+GET    /api/v1/bots/:botId
   → Bot
 
-DELETE /bots/:botId
-  → { success: boolean }
+PATCH  /api/v1/bots/:botId
+  body: { name?: string; webhookUrl?: string; enabled?: boolean; config?: BotConfig }
+  → Bot
 
-// Bot execution
-POST   /bots/:botId/message
-  body: { message: Message; context: BotContext }
-  → { response?: string; actions?: BotAction[] }
+DELETE /api/v1/bots/:botId
+  → { ok: true }
+
+GET    /api/v1/bots/:botId/invocations
+  → BotInvocation[]
 ```
 
-### LLM Connector Interface
+### Internal API (Bots Service on :3004)
+
+Same routes without `/api/v1` prefix. Gateway proxies with userId from auth.
+
+### Webhook Protocol
 
 ```typescript
-interface LLMConnector {
-  readonly provider: "openai" | "anthropic" | "custom";
+// POST to bot's webhookUrl
+// Headers: X-Commune-Bot-Id, X-Commune-Signature (HMAC-SHA256)
+interface BotWebhookPayload {
+  type: "message";
+  bot: { id: string; userId: string; username: string };
+  message: {
+    id: string;
+    channelId: string;
+    serverId: string;
+    content: string;
+    author: { id: string; username: string; displayName: string | null };
+    mentionsUserIds?: string[];
+    createdAt: string;
+  };
+  trigger: "mention" | "keyword";
+}
 
-  chat(params: {
-    messages: ChatMessage[];
-    tools?: Tool[];
-    maxTokens?: number;
-  }): Promise<ChatResponse>;
-
-  stream(params: {
-    messages: ChatMessage[];
-    onChunk: (chunk: string) => void;
-  }): Promise<void>;
+// Bot response
+interface BotWebhookResponse {
+  content: string | null; // null or HTTP 204 = no response
 }
 ```
+
+### Trigger Types
+
+| Trigger   | Detection                                                 |
+| --------- | --------------------------------------------------------- |
+| `mention` | Bot's userId in `message.mentionsUserIds`                 |
+| `keyword` | Word-boundary regex match on `config.triggers.keywords[]` |
 
 ---
 

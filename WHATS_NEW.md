@@ -12,6 +12,61 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-02-05: F024a - MVP Bot Framework (Webhook-Based)
+
+**What changed**: Implemented a webhook-based bot framework that allows external bots to receive messages from Commune and respond. Bots register a webhook URL; Commune pushes message events to it and posts the bot's response back into chat.
+
+**Features**:
+
+- Bot CRUD API (create, list, get, update, delete bots per server)
+- Bot identity system: bots get real user accounts with `isBot: true`
+- Mention-based triggers: @mention a bot to invoke it
+- Keyword-based triggers: configure word-boundary keyword matching
+- HMAC-SHA256 webhook signature verification
+- Bot invocation logging for debugging
+- Loop prevention: bot-authored messages are skipped
+- 10-second webhook timeout with async dispatch
+
+**Architecture**:
+
+- Bots Service (`services/bots`) subscribes to Redis `server:{id}:messages` channels
+- Trigger service detects mentions/keywords and dispatches to webhook URLs
+- Bot responses are posted back via Chat Service REST API
+- Gateway proxies all bot CRUD routes with auth middleware
+
+**Database changes**:
+
+- Added `is_bot` column to `users` table
+- Created `bots` table (bot config, webhook URL, server association)
+- Created `bot_invocations` table (webhook call logs)
+- Migration: `0017_add_bots.sql`
+
+**Files created**:
+
+- `packages/types/src/bots.ts` - Bot type definitions
+- `packages/db/migrations/0017_add_bots.sql` - Migration
+- `services/bots/src/lib/chat-client.ts` - Chat Service HTTP client
+- `services/bots/src/lib/pubsub.ts` - Redis subscriber
+- `services/bots/src/services/bot-service.ts` - Bot CRUD
+- `services/bots/src/services/trigger-service.ts` - Trigger detection
+- `services/bots/src/services/webhook-service.ts` - Webhook dispatch
+- `services/bots/src/routes/bot-routes.ts` - Bot HTTP routes
+- `apps/gateway/src/lib/bots-client.ts` - Gateway proxy client
+- `apps/gateway/src/routes/bot-routes.ts` - Gateway bot routes
+
+**Files modified**:
+
+- `packages/db/src/schema.ts` - Added isBot, bots, bot_invocations tables
+- `packages/types/src/plugins/index.ts` - Removed old LLM-centric bot types
+- `packages/types/src/index.ts` - Added bots export
+- `apps/gateway/src/index.ts` - Mounted bot routes
+- `services/bots/src/index.ts` - Replaced stub with full implementation
+- `services/bots/package.json` - Removed unused LLM SDK dependencies
+
+**Testing**: 19 unit tests passing (trigger matching, webhook signatures, loop prevention). All existing tests unaffected.
+
+---
+
 ### 2026-01-28: Category Edit and Delete UI
 
 **What changed**: Added UI to edit and delete categories in the channel sidebar. Users with `MANAGE_CHANNELS` permission can now right-click on category headers to open an edit modal.

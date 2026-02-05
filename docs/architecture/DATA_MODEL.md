@@ -560,6 +560,60 @@ CREATE TABLE user_sound_favorites (
 CREATE INDEX idx_sound_favorites_user_server ON user_sound_favorites(user_id, server_id);
 ```
 
+## Bot Framework Tables (F024a)
+
+### bots
+
+Registered webhook bots per server. Each bot has a real user identity (`userId`) for authoring messages.
+
+```sql
+CREATE TABLE bots (
+  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  server_id       UUID NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
+  user_id         UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,  -- bot's user identity
+  owner_id        UUID NOT NULL REFERENCES users(id),                    -- who created the bot
+  name            VARCHAR(64) NOT NULL,
+  avatar_url      TEXT,
+  webhook_url     TEXT NOT NULL,
+  webhook_secret  VARCHAR(128) NOT NULL,
+  description     TEXT,
+  enabled         BOOLEAN NOT NULL DEFAULT true,
+  config          JSONB NOT NULL,  -- { triggers: { onMention: bool, keywords?: string[] } }
+  created_at      TIMESTAMP NOT NULL DEFAULT now(),
+  updated_at      TIMESTAMP NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_bots_server ON bots(server_id);
+CREATE UNIQUE INDEX idx_bots_server_name ON bots(server_id, name);
+CREATE INDEX idx_bots_user ON bots(user_id);
+CREATE INDEX idx_bots_server_enabled ON bots(server_id, enabled);
+```
+
+### bot_invocations
+
+Webhook call log for debugging. Records each time a bot's webhook was invoked.
+
+```sql
+CREATE TABLE bot_invocations (
+  id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  bot_id              UUID NOT NULL REFERENCES bots(id) ON DELETE CASCADE,
+  channel_id          UUID NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+  trigger_message_id  UUID REFERENCES messages(id) ON DELETE SET NULL,
+  response_message_id UUID REFERENCES messages(id) ON DELETE SET NULL,
+  trigger_type        VARCHAR(32) NOT NULL,  -- 'mention' or 'keyword'
+  webhook_status      INTEGER,               -- HTTP status code
+  webhook_duration_ms INTEGER,
+  error               TEXT,
+  created_at          TIMESTAMP NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_bot_invocations_bot_created ON bot_invocations(bot_id, created_at);
+```
+
+**Note**: The `users` table also has an `is_bot` column (`BOOLEAN NOT NULL DEFAULT false`) added by migration `0017_add_bots.sql`.
+
+---
+
 ## Game System Tables (F029)
 
 ### game_maps

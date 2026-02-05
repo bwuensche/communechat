@@ -30,6 +30,7 @@ export const users = pgTable(
     avatarUrl: text("avatar_url"),
     status: varchar("status", { length: 20 }).default("offline"),
     customStatus: varchar("custom_status", { length: 128 }),
+    isBot: boolean("is_bot").notNull().default(false), // F024a: Bot framework
     emailVerified: boolean("email_verified").default(false).notNull(),
     emailVerifiedManually: boolean("email_verified_manually").default(false), // F020: admin verified email
     verificationToken: varchar("verification_token", { length: 64 }),
@@ -1198,3 +1199,89 @@ export const channelReadState = pgTable(
 
 export type ChannelReadStateRecord = typeof channelReadState.$inferSelect;
 export type NewChannelReadState = typeof channelReadState.$inferInsert;
+
+// =============================================================================
+// F024a: Bot Framework (Webhook-Based)
+// =============================================================================
+
+// Bot trigger configuration stored as JSONB
+export interface BotTriggersConfig {
+  onMention: boolean;
+  keywords?: string[];
+}
+
+// Bots table - registered bots per server
+export const bots = pgTable(
+  "bots",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    serverId: uuid("server_id")
+      .notNull()
+      .references(() => servers.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => users.id),
+    name: varchar("name", { length: 64 }).notNull(),
+    avatarUrl: text("avatar_url"),
+    webhookUrl: text("webhook_url").notNull(),
+    webhookSecret: varchar("webhook_secret", { length: 128 }).notNull(),
+    description: text("description"),
+    enabled: boolean("enabled").notNull().default(true),
+    config: jsonb("config").$type<{ triggers: BotTriggersConfig }>().notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => ({
+    serverIdx: index("idx_bots_server").on(table.serverId),
+    serverNameIdx: uniqueIndex("idx_bots_server_name").on(
+      table.serverId,
+      table.name,
+    ),
+    userIdx: index("idx_bots_user").on(table.userId),
+    serverEnabledIdx: index("idx_bots_server_enabled").on(
+      table.serverId,
+      table.enabled,
+    ),
+  }),
+);
+
+export type BotRecord = typeof bots.$inferSelect;
+export type NewBot = typeof bots.$inferInsert;
+
+// Bot invocations table - logs of webhook calls for debugging
+export const botInvocations = pgTable(
+  "bot_invocations",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    botId: uuid("bot_id")
+      .notNull()
+      .references(() => bots.id, { onDelete: "cascade" }),
+    channelId: uuid("channel_id")
+      .notNull()
+      .references(() => channels.id, { onDelete: "cascade" }),
+    triggerMessageId: uuid("trigger_message_id").references(() => messages.id, {
+      onDelete: "set null",
+    }),
+    responseMessageId: uuid("response_message_id").references(
+      () => messages.id,
+      { onDelete: "set null" },
+    ),
+    triggerType: varchar("trigger_type", { length: 32 }).notNull(),
+    webhookStatus: integer("webhook_status"),
+    webhookDurationMs: integer("webhook_duration_ms"),
+    error: text("error"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => ({
+    botCreatedIdx: index("idx_bot_invocations_bot_created").on(
+      table.botId,
+      table.createdAt,
+    ),
+  }),
+);
+
+export type BotInvocationRecord = typeof botInvocations.$inferSelect;
+export type NewBotInvocation = typeof botInvocations.$inferInsert;

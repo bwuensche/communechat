@@ -12,3 +12,4 @@ export * from "./game";
 export * from "./settlers";
 export * from "./feedback";
 export * from "./plugin";
+export * from "./bots";

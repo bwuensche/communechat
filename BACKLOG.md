@@ -505,13 +505,13 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ### Bot Framework
 
-| ID    | Feature                   | Status     | Size | Deps  |
-| ----- | ------------------------- | ---------- | ---- | ----- |
-| F024a | Bot Database Schema       | 📋 Ready   | S    | F021a |
-| F024b | Bot CRUD Backend          | ⏸️ Blocked | M    | F024a |
-| F024c | Bot Trigger Detection     | ⏸️ Blocked | M    | F024b |
-| F024d | Context Window Management | ⏸️ Blocked | M    | F024c |
-| F024e | Bot Management UI         | ⏸️ Blocked | M    | F024b |
+| ID    | Feature                     | Status     | Size | Deps  |
+| ----- | --------------------------- | ---------- | ---- | ----- |
+| F024a | MVP Bot Framework (Webhook) | ✅ Done    | M    | F021a |
+| F024b | Bot CRUD Backend            | ✅ Done    | M    | F024a |
+| F024c | Bot Trigger Detection       | ✅ Done    | M    | F024b |
+| F024d | Context Window Management   | ⏸️ Blocked | M    | F024c |
+| F024e | Bot Management UI           | 📋 Ready   | M    | F024a |
 
 ### LLM Connectors
 

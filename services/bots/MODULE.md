@@ -1,14 +1,12 @@
-# Bot Framework Service
+# Bot Framework Service (F024a)
 
-Chatbot runtime with LLM provider integration.
+Webhook-based bot framework for external bot integrations.
 
 ## Overview
 
-The Bot Framework provides:
-- Bot lifecycle management
-- LLM provider connectors (OpenAI, Anthropic)
-- Tool calling / function execution
-- Context management per channel
+The Bot Framework enables external bots (running on their own servers) to receive messages from Commune and respond. Bots register a webhook URL; Commune pushes message events to it and posts the bot's response back into chat.
+
+Key design: **No LLM connectors in Commune** -- the bot handles its own logic/AI externally.
 
 ## Quick Start
 
@@ -21,29 +19,44 @@ pnpm dev    # Starts on :3004
 ## Architecture
 
 ```
-┌─────────────┐     ┌─────────────┐     ┌─────────────┐
-│   Gateway   │────▶│     Bot     │────▶│  LLM APIs   │
-│  (messages) │     │  Framework  │     │(OpenAI/etc) │
-└─────────────┘     └──────┬──────┘     └─────────────┘
-                           │
-                           │
-              ┌────────────┴────────────┐
-              ▼                         ▼
-       ┌─────────────┐           ┌─────────────┐
-       │ PostgreSQL  │           │    Redis    │
-       │ (bot config)│           │  (context)  │
-       └─────────────┘           └─────────────┘
+User sends "@botname hello"
+    │
+    v
+Chat Service: creates message, resolves @botname to bot's userId,
+              stores in mentionsUserIds, publishes to Redis
+    │
+    ├──> Gateway: broadcasts to WebSocket clients
+    │
+    └──> Bots Service (trigger-service):
+         detects bot userId in mentionsUserIds
+              │
+              v
+         webhook-service POSTs to bot's webhookUrl
+              │
+              v
+         External bot processes, returns { "content": "..." }
+              │
+              v
+         Bots Service calls Chat Service
+         POST /messages (authorId = bot's userId)
+              │
+              v
+         Chat Service inserts + publishes to Redis
+              │
+              v
+         Gateway broadcasts bot's reply to all clients
 ```
 
 ## API Endpoints
 
-| Method | Path | Description |
-|--------|------|-------------|
-| POST | /bots | Create bot |
-| GET | /bots/servers/:serverId | List server bots |
-| PATCH | /bots/:id | Update bot config |
-| DELETE | /bots/:id | Delete bot |
-| POST | /bots/:id/message | Process message for bot |
+| Method | Path                     | Description        |
+| ------ | ------------------------ | ------------------ |
+| POST   | /servers/:serverId/bots  | Create bot         |
+| GET    | /servers/:serverId/bots  | List server bots   |
+| GET    | /bots/:botId             | Get bot details    |
+| PATCH  | /bots/:botId             | Update bot config  |
+| DELETE | /bots/:botId             | Delete bot         |
+| GET    | /bots/:botId/invocations | Get invocation log |
 
 ## Directory Structure
 
@@ -52,106 +65,75 @@ services/bots/
 ├── MODULE.md           # This file
 ├── package.json
 ├── src/
-│   ├── index.ts        # Entry point
-│   ├── runtime/        # Bot execution
-│   │   ├── executor.ts
-│   │   └── context.ts
-│   ├── connectors/     # LLM providers
-│   │   ├── interface.ts
-│   │   ├── openai.ts
-│   │   └── anthropic.ts
-│   └── tools/          # Tool definitions
-│       ├── registry.ts
-│       └── builtin.ts
+│   ├── index.ts        # Entry point, mounts routes, starts trigger service
+│   ├── lib/
+│   │   ├── chat-client.ts   # HTTP client to Chat Service
+│   │   └── pubsub.ts        # Redis subscriber for message events
+│   ├── routes/
+│   │   └── bot-routes.ts    # CRUD HTTP routes
+│   └── services/
+│       ├── bot-service.ts      # Bot CRUD operations
+│       ├── trigger-service.ts  # Redis listener + trigger detection
+│       └── webhook-service.ts  # Webhook dispatch + response posting
 └── tests/
-    └── connectors.test.ts
 ```
 
-## Key Patterns
+## Webhook Protocol
 
-### LLM Connector Interface
+**Request** (Bots Service -> External Bot):
 
-```typescript
-interface LLMConnector {
-  readonly provider: 'openai' | 'anthropic' | 'custom';
-
-  chat(params: {
-    messages: ChatMessage[];
-    tools?: Tool[];
-    maxTokens?: number;
-  }): Promise<ChatResponse>;
-
-  stream(params: {
-    messages: ChatMessage[];
-    onChunk: (chunk: string) => void;
-  }): Promise<void>;
-}
+```
+POST {webhookUrl}
+Content-Type: application/json
+X-Commune-Bot-Id: {botId}
+X-Commune-Signature: {HMAC-SHA256(body, webhookSecret)}
 ```
 
-### Tool Calling
+**Payload**:
 
-```typescript
-const tools: Tool[] = [
-  {
-    name: 'send_message',
-    description: 'Send a message to a channel',
-    parameters: {
-      type: 'object',
-      properties: {
-        channelId: { type: 'string' },
-        content: { type: 'string' },
-      },
-      required: ['channelId', 'content'],
-    },
+```json
+{
+  "type": "message",
+  "bot": { "id": "uuid", "userId": "uuid", "username": "botname" },
+  "message": {
+    "id": "uuid",
+    "channelId": "uuid",
+    "serverId": "uuid",
+    "content": "@botname hello",
+    "author": { "id": "uuid", "username": "john", "displayName": "John" },
+    "mentionsUserIds": ["bot-user-uuid"],
+    "createdAt": "2026-02-05T12:00:00Z"
   },
-  {
-    name: 'search_messages',
-    description: 'Search messages in the server',
-    parameters: {
-      type: 'object',
-      properties: {
-        query: { type: 'string' },
-      },
-      required: ['query'],
-    },
-  },
-];
-```
-
-### Context Management
-
-```typescript
-// Per-channel conversation history stored in Redis
-interface BotContext {
-  channelId: string;
-  messages: Array<{
-    role: 'user' | 'assistant';
-    content: string;
-    timestamp: number;
-  }>;
-  maxHistory: number;  // Configurable per bot
-}
-
-// Context is trimmed based on token limits
-async function getContext(botId: string, channelId: string): Promise<BotContext> {
-  const key = `bot:${botId}:context:${channelId}`;
-  const context = await redis.get(key);
-  return context ? JSON.parse(context) : { channelId, messages: [], maxHistory: 50 };
+  "trigger": "mention"
 }
 ```
 
-### Message Processing Flow
+**Response** (External Bot -> Bots Service):
 
-```typescript
-// 1. Receive message from Gateway
-// 2. Load bot configuration
-// 3. Get conversation context
-// 4. Build prompt with context
-// 5. Call LLM with tools
-// 6. Execute any tool calls
-// 7. Return response
-// 8. Update context
+```json
+{ "content": "Hello! How can I help?" }
 ```
+
+Return `{ "content": null }` or HTTP 204 to skip responding.
+
+## Bot Identity
+
+Bots get real entries in the `users` table with `isBot: true`. This means:
+
+- Bots can be @mentioned naturally (existing mention extraction handles it)
+- Bot messages have a real author (existing message rendering works)
+- Bot user is added as a server member with the default role
+
+## Trigger Types
+
+| Trigger   | How it works                                                   |
+| --------- | -------------------------------------------------------------- |
+| `mention` | Bot's userId appears in `message.mentionsUserIds`              |
+| `keyword` | Word-boundary regex match against `config.triggers.keywords[]` |
+
+## Loop Prevention
+
+The trigger service maintains an in-memory `botUserIds` set. Any `message:new` event where `author.id` is in this set is skipped.
 
 ## Environment Variables
 
@@ -159,42 +141,11 @@ async function getContext(botId: string, channelId: string): Promise<BotContext>
 PORT=3004
 DATABASE_URL=postgres://commune:commune@localhost:5433/commune
 REDIS_URL=redis://localhost:6379
-OPENAI_API_KEY=sk-...
-ANTHROPIC_API_KEY=sk-ant-...
-```
-
-## Bot Configuration
-
-```typescript
-interface BotConfig {
-  id: string;
-  serverId: string;
-  name: string;
-  avatarUrl?: string;
-
-  // LLM settings
-  provider: 'openai' | 'anthropic';
-  model: string;  // e.g., 'gpt-4o', 'claude-sonnet-4-20250514'
-  systemPrompt: string;
-
-  // Context settings
-  maxContextMessages: number;
-  contextWindowTokens: number;
-
-  // Tools
-  enabledTools: string[];
-
-  // Triggers
-  triggers: {
-    onMention: boolean;
-    onDirectMessage: boolean;
-    keywords?: string[];
-  };
-}
+CHAT_SERVICE_URL=http://localhost:3001
 ```
 
 ## Related Docs
 
-- [Bot API](../../docs/architecture/COMPONENTS.md#bots)
-- [F023: Bot Framework](../../docs/features/) (coming soon)
-- [F024: LLM Connectors](../../docs/features/) (coming soon)
+- [Bot API Endpoints](../../docs/architecture/COMPONENTS.md)
+- [Data Model](../../docs/architecture/DATA_MODEL.md)
+- [Backlog](../../BACKLOG.md) - F024a
