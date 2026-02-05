@@ -26,7 +26,7 @@ import { pluginRoutes } from "./routes/plugin-routes";
 import { pluginStorageRoutes } from "./routes/plugin-storage-routes";
 import { pluginUIRoutes } from "./routes/plugin-ui-routes";
 import { soundboardRoutes } from "./routes/soundboard-routes";
-import { botRoutes } from "./routes/bot-routes"; // F024a: Bot Framework
+import { botRoutes, botPublicRoutes } from "./routes/bot-routes"; // F024a: Bot Framework
 import { feedbackRoutes, adminFeedbackRoutes } from "./routes/feedback-routes"; // F031: Bug Reports & Feature Requests
 import { readStateRoutes } from "./routes/read-state-routes"; // F035: Unread Messages Separator
 import { gameRoutes } from "./routes/game-routes"; // F029: Bomberman
@@ -66,6 +66,7 @@ app.use(
       "X-Auth-Token",
       "X-Refresh-Token",
       "X-CSRF-Token",
+      "X-Commune-Signature",
     ],
     exposeHeaders: ["Content-Length", "X-Request-Id"],
     maxAge: 86400, // 24 hours
@@ -175,6 +176,7 @@ app.route("/api/v1", readStateRoutes);
 app.route("/api/v1/game", gameRoutes);
 
 // Bot routes (F024a) - Bot framework
+app.route("/api/v1", botPublicRoutes); // HMAC-authenticated (no JWT)
 app.route("/api/v1", botRoutes);
 
 // Feedback routes (F031) - User routes for submitting reports

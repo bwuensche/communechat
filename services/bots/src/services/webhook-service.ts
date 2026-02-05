@@ -1,18 +1,12 @@
 // Webhook dispatch service - sends events to bot webhook URLs and posts responses
 
-import { createHmac } from "crypto";
-import { db } from "@commune/db";
-import { botInvocations } from "@commune/db/schema";
-import type { BotRecord } from "@commune/db/schema";
+import { db, botInvocations, type BotRecord } from "@commune/db";
 import type { BotWebhookPayload, BotWebhookResponse } from "@commune/types";
 import * as chatClient from "../lib/chat-client";
+import { computeSignature } from "../lib/signature";
 import type { MessageNewEvent } from "../lib/pubsub";
 
 const WEBHOOK_TIMEOUT_MS = 10_000;
-
-function computeSignature(body: string, secret: string): string {
-  return createHmac("sha256", secret).update(body).digest("hex");
-}
 
 /**
  * Dispatch a message event to a bot's webhook and handle the response.
@@ -47,6 +41,7 @@ export async function dispatchToBot(
           displayName: event.message.author.displayName,
         },
         mentionsUserIds: event.message.mentionsUserIds,
+        attachments: event.message.attachments,
         createdAt:
           typeof event.message.createdAt === "string"
             ? event.message.createdAt

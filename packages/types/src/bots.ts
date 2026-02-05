@@ -62,6 +62,16 @@ export interface BotWebhookPayload {
       displayName: string | null;
     };
     mentionsUserIds?: string[];
+    attachments?: Array<{
+      id: string;
+      filename: string;
+      size: number;
+      url: string;
+      contentType: string;
+      width?: number;
+      height?: number;
+      thumbnailUrl?: string;
+    }>;
     createdAt: string;
   };
   trigger: "mention" | "keyword";
@@ -70,6 +80,12 @@ export interface BotWebhookPayload {
 // Response expected from the bot's webhook
 export interface BotWebhookResponse {
   content: string | null;
+}
+
+// Request body for bot reply endpoint (HMAC-authenticated)
+export interface BotReplyRequest {
+  channelId: string;
+  content: string;
 }
 
 // Bot invocation log entry

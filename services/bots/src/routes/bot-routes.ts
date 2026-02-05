@@ -3,6 +3,7 @@
 
 import { Hono } from "hono";
 import * as botService from "../services/bot-service";
+import * as replyService from "../services/reply-service";
 import { triggerService } from "../services/trigger-service";
 
 export const botRoutes = new Hono();
@@ -56,10 +57,28 @@ botRoutes.post("/servers/:serverId/bots", async (c) => {
 // List bots for a server
 botRoutes.get("/servers/:serverId/bots", async (c) => {
   const serverId = c.req.param("serverId");
-  const bots = await botService.listBots(serverId);
+  const userId = c.req.query("userId");
+
+  if (!userId) {
+    return c.json(
+      { ok: false, error: { code: "UNAUTHORIZED", message: "Missing userId" } },
+      401,
+    );
+  }
+
+  const result = await botService.listBots(serverId, userId);
+
+  if (!result.ok) {
+    return c.json(
+      { ok: false, error: { code: "FORBIDDEN", message: result.error } },
+      403,
+    );
+  }
 
   // Strip webhook secrets from list responses
-  const publicBots = bots.map(({ webhookSecret: _secret, ...rest }) => rest);
+  const publicBots = result.value.map(
+    ({ webhookSecret: _secret, ...rest }) => rest,
+  );
   return c.json({ ok: true, value: publicBots });
 });
 
@@ -139,9 +158,99 @@ botRoutes.delete("/bots/:botId", async (c) => {
   return c.json({ ok: true });
 });
 
+// Regenerate bot webhook secret
+botRoutes.post("/bots/:botId/regenerate-secret", async (c) => {
+  const botId = c.req.param("botId");
+  const body = await c.req.json();
+  const { userId } = body;
+
+  if (!userId) {
+    return c.json(
+      { ok: false, error: { code: "UNAUTHORIZED", message: "Missing userId" } },
+      401,
+    );
+  }
+
+  const result = await botService.regenerateSecret(botId, userId);
+
+  if (!result.ok) {
+    return c.json(
+      {
+        ok: false,
+        error: { code: "REGENERATE_FAILED", message: result.error },
+      },
+      400,
+    );
+  }
+
+  return c.json({ ok: true, value: result.value });
+});
+
 // Get bot invocations (debug log)
 botRoutes.get("/bots/:botId/invocations", async (c) => {
   const botId = c.req.param("botId");
   const invocations = await botService.getInvocations(botId);
   return c.json({ ok: true, value: invocations });
+});
+
+// POST /bots/:botId/reply - Bot replies via HMAC signature auth (no user auth)
+botRoutes.post("/bots/:botId/reply", async (c) => {
+  const botId = c.req.param("botId");
+  const signature = c.req.header("X-Commune-Signature");
+
+  if (!signature) {
+    return c.json(
+      {
+        ok: false,
+        error: {
+          code: "MISSING_SIGNATURE",
+          message: "X-Commune-Signature header is required",
+        },
+      },
+      401,
+    );
+  }
+
+  const rawBody = await c.req.text();
+  let payload: { channelId: string; content: string };
+  try {
+    payload = JSON.parse(rawBody);
+  } catch {
+    return c.json(
+      {
+        ok: false,
+        error: {
+          code: "INVALID_JSON",
+          message: "Request body must be valid JSON",
+        },
+      },
+      400,
+    );
+  }
+
+  if (!payload.channelId || !payload.content) {
+    return c.json(
+      {
+        ok: false,
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "channelId and content are required",
+        },
+      },
+      400,
+    );
+  }
+
+  const result = await replyService.handleBotReply(
+    botId,
+    rawBody,
+    signature,
+    payload,
+  );
+
+  if (!result.ok) {
+    return c.json({ ok: false, error: result.error }, result.status);
+  }
+
+  return c.json({ ok: true, value: result.value });
 });

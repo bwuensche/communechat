@@ -69,10 +69,11 @@ export async function createBot(
 
 export async function listBots(
   serverId: string,
+  userId: string,
 ): Promise<BotsServiceResult<unknown[]>> {
   try {
     const response = await fetchWithTimeout(
-      `${BOTS_SERVICE_URL}/servers/${serverId}/bots`,
+      `${BOTS_SERVICE_URL}/servers/${serverId}/bots?userId=${encodeURIComponent(userId)}`,
       { method: "GET" },
     );
     return (await response.json()) as BotsServiceResult<unknown[]>;
@@ -129,6 +130,50 @@ export async function deleteBot(
       },
     );
     return (await response.json()) as BotsServiceResult<void>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+export async function regenerateSecret(
+  botId: string,
+  userId: string,
+): Promise<BotsServiceResult<{ webhookSecret: string }>> {
+  try {
+    const response = await fetchWithTimeout(
+      `${BOTS_SERVICE_URL}/bots/${botId}/regenerate-secret`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId }),
+      },
+    );
+    return (await response.json()) as BotsServiceResult<{
+      webhookSecret: string;
+    }>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+export async function botReply(
+  botId: string,
+  rawBody: string,
+  signature: string,
+): Promise<BotsServiceResult<unknown>> {
+  try {
+    const response = await fetchWithTimeout(
+      `${BOTS_SERVICE_URL}/bots/${botId}/reply`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Commune-Signature": signature,
+        },
+        body: rawBody,
+      },
+    );
+    return (await response.json()) as BotsServiceResult<unknown>;
   } catch (error) {
     return handleFetchError(error);
   }
