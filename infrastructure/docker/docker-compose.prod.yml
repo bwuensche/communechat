@@ -325,6 +325,7 @@ services:
       - "127.0.0.1:3004:3004"
     networks:
       - internal
+      - host-bridge   # enables 127.0.0.1 port binding for host-based bots (OpenClaw)
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
@@ -497,6 +498,12 @@ networks:
   internal:
     driver: bridge
     internal: true
+
+  # Non-internal bridge for services that need host port bindings.
+  # Docker does not create port proxies on internal-only networks.
+  # No Traefik routing — purely for localhost access from the host machine.
+  host-bridge:
+    driver: bridge
 
 # =============================================================================
 # VOLUMES
