@@ -156,29 +156,6 @@ export async function regenerateSecret(
   }
 }
 
-export async function botReply(
-  botId: string,
-  rawBody: string,
-  signature: string,
-): Promise<BotsServiceResult<unknown>> {
-  try {
-    const response = await fetchWithTimeout(
-      `${BOTS_SERVICE_URL}/bots/${botId}/reply`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Commune-Signature": signature,
-        },
-        body: rawBody,
-      },
-    );
-    return (await response.json()) as BotsServiceResult<unknown>;
-  } catch (error) {
-    return handleFetchError(error);
-  }
-}
-
 export async function getBotInvocations(
   botId: string,
 ): Promise<BotsServiceResult<unknown[]>> {

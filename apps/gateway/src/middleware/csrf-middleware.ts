@@ -23,10 +23,6 @@ const EXEMPT_PATHS = [
   "/ws",
 ];
 
-// Pattern-based exemptions for dynamic paths
-// - Bot reply: authenticated via HMAC signature, not user cookies
-const EXEMPT_PATTERNS = [/^\/api\/v1\/bots\/[^/]+\/reply$/];
-
 /**
  * CSRF protection middleware
  * Validates that state-changing requests include a valid CSRF token
@@ -42,11 +38,6 @@ export async function csrfMiddleware(c: Context, next: Next) {
 
   // Skip for exempt paths
   if (EXEMPT_PATHS.some((exempt) => path.startsWith(exempt))) {
-    return next();
-  }
-
-  // Skip for pattern-based exemptions
-  if (EXEMPT_PATTERNS.some((pattern) => pattern.test(path))) {
     return next();
   }
 

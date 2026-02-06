@@ -12,6 +12,24 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-02-05: Bot reply endpoint moved to internal-only
+
+**What changed**: The `POST /api/v1/bots/:botId/reply` route has been removed from the gateway. The reply endpoint is now only accessible directly on the bots service (`http://localhost:3004/bots/:botId/reply`), not through the public API.
+
+**Why**: The reply endpoint uses HMAC signature auth (not user JWT), and was the only publicly-exposed route that bypassed normal auth. Since the bots service already runs on the `internal` Docker network, removing the gateway proxy closes this surface. The host-based agent can still reach it via the localhost port binding.
+
+**What was removed from the gateway**:
+
+- `botPublicRoutes` (the proxy route in `bot-routes.ts`)
+- `botReply()` proxy function in `bots-client.ts`
+- CSRF exemption pattern for `/bots/:botId/reply`
+- `X-Commune-Signature` from CORS allowed headers
+- Auth middleware skip for `/reply` paths
+
+**Docker change**: The bots service now exposes `127.0.0.1:3004:3004` in `docker-compose.prod.yml`, making it reachable from the host but not from the external network.
+
+**If you're calling the reply endpoint**: Use `http://localhost:3004/bots/:botId/reply` directly instead of going through the gateway. The request format and HMAC signature verification are unchanged.
+
 ### 2026-02-05: F024a - MVP Bot Framework (Webhook-Based)
 
 **What changed**: Implemented a webhook-based bot framework that allows external bots to receive messages from Commune and respond. Bots register a webhook URL; Commune pushes message events to it and posts the bot's response back into chat.
