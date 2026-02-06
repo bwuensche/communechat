@@ -5,6 +5,9 @@ import { Hono } from "hono";
 import * as botService from "../services/bot-service";
 import * as replyService from "../services/reply-service";
 import { triggerService } from "../services/trigger-service";
+import { validateWebhookUrl } from "../lib/url-validator";
+
+const MAX_REPLY_CONTENT_LENGTH = 4000;
 
 export const botRoutes = new Hono();
 
@@ -27,6 +30,20 @@ botRoutes.post("/servers/:serverId/bots", async (c) => {
         error: {
           code: "VALIDATION_ERROR",
           message: "name and webhookUrl are required",
+        },
+      },
+      400,
+    );
+  }
+
+  const urlCheck = validateWebhookUrl(webhookUrl);
+  if (!urlCheck.ok) {
+    return c.json(
+      {
+        ok: false,
+        error: {
+          code: "VALIDATION_ERROR",
+          message: `Invalid webhookUrl: ${urlCheck.error}`,
         },
       },
       400,
@@ -94,7 +111,9 @@ botRoutes.get("/bots/:botId", async (c) => {
     );
   }
 
-  return c.json({ ok: true, value: bot });
+  // Strip webhook secret from response (same as list endpoint)
+  const { webhookSecret: _secret, ...publicBot } = bot;
+  return c.json({ ok: true, value: publicBot });
 });
 
 // Update bot
@@ -108,6 +127,22 @@ botRoutes.patch("/bots/:botId", async (c) => {
       { ok: false, error: { code: "UNAUTHORIZED", message: "Missing userId" } },
       401,
     );
+  }
+
+  if (updates.webhookUrl) {
+    const urlCheck = validateWebhookUrl(updates.webhookUrl);
+    if (!urlCheck.ok) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: "VALIDATION_ERROR",
+            message: `Invalid webhookUrl: ${urlCheck.error}`,
+          },
+        },
+        400,
+      );
+    }
   }
 
   const result = await botService.updateBot(botId, userId, updates);
@@ -235,6 +270,19 @@ botRoutes.post("/bots/:botId/reply", async (c) => {
         error: {
           code: "VALIDATION_ERROR",
           message: "channelId and content are required",
+        },
+      },
+      400,
+    );
+  }
+
+  if (payload.content.length > MAX_REPLY_CONTENT_LENGTH) {
+    return c.json(
+      {
+        ok: false,
+        error: {
+          code: "VALIDATION_ERROR",
+          message: `content exceeds maximum length of ${MAX_REPLY_CONTENT_LENGTH} characters`,
         },
       },
       400,

@@ -4,6 +4,7 @@ import { db, botInvocations, type BotRecord } from "@commune/db";
 import type { BotWebhookPayload, BotWebhookResponse } from "@commune/types";
 import * as chatClient from "../lib/chat-client";
 import { computeSignature } from "../lib/signature";
+import { validateWebhookUrlBeforeFetch } from "../lib/url-validator";
 import type { MessageNewEvent } from "../lib/pubsub";
 
 const WEBHOOK_TIMEOUT_MS = 10_000;
@@ -49,6 +50,16 @@ export async function dispatchToBot(
       },
       trigger: triggerType,
     };
+
+    // Defense-in-depth: validate webhook URL with DNS resolution before fetch
+    const urlCheck = await validateWebhookUrlBeforeFetch(bot.webhookUrl);
+    if (!urlCheck.ok) {
+      error = `Webhook URL blocked (SSRF protection): ${urlCheck.error}`;
+      console.warn(
+        `[bots] Blocked webhook dispatch for bot ${bot.id}: ${urlCheck.error}`,
+      );
+      return;
+    }
 
     const bodyStr = JSON.stringify(payload);
     const signature = computeSignature(bodyStr, bot.webhookSecret);
