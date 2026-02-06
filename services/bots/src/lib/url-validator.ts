@@ -135,20 +135,20 @@ export async function validateWebhookUrlBeforeFetch(
   }
 
   // Resolve hostname to IPs
+  // Use lookup() not resolve4() — lookup checks /etc/hosts first (needed for
+  // Docker extra_hosts like host.docker.internal), then falls back to DNS.
   try {
-    const addresses = await dns.promises.resolve4(hostname);
-    for (const ip of addresses) {
-      const ipResult = checkResolvedIp(ip);
-      if (!ipResult.ok) {
-        return {
-          ok: false,
-          error: `${hostname} resolves to blocked IP ${ip}: ${ipResult.error}`,
-        };
-      }
+    const { address } = await dns.promises.lookup(hostname, { family: 4 });
+    const ipResult = checkResolvedIp(address);
+    if (!ipResult.ok) {
+      return {
+        ok: false,
+        error: `${hostname} resolves to blocked IP ${address}: ${ipResult.error}`,
+      };
     }
   } catch {
-    // DNS resolution failed — could be a hostname that only resolves inside Docker,
-    // or it could be a legitimate hostname with temporary DNS issues.
+    // Resolution failed — could be a hostname that only exists inside Docker's
+    // internal DNS, or a legitimate hostname with temporary issues.
     // Block it to be safe.
     return {
       ok: false,

@@ -321,6 +321,7 @@ services:
       - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       - REDIS_URL=redis://:${REDIS_PASSWORD}@redis:6379
       - CHAT_SERVICE_URL=http://chat:3001
+      - ALLOWED_WEBHOOK_HOSTS=localhost,127.0.0.1,host.docker.internal
     ports:
       - "127.0.0.1:3004:3004"
     networks:

@@ -207,12 +207,11 @@ describe("validateWebhookUrlBeforeFetch (async with DNS)", () => {
     expect(result).toEqual({ ok: true });
   });
 
-  it("blocks when DNS resolves to private IP", async () => {
-    // Mock dns.promises.resolve4 to return a private IP
+  it("blocks when lookup resolves to private IP", async () => {
     const dns = await import("node:dns");
     const spy = vi
-      .spyOn(dns.promises, "resolve4")
-      .mockResolvedValue(["10.0.0.5"]);
+      .spyOn(dns.promises, "lookup")
+      .mockResolvedValue({ address: "10.0.0.5", family: 4 } as any);
 
     const result = await validateWebhookUrlBeforeFetch(
       "http://sneaky-internal.example.com/webhook",
@@ -223,11 +222,11 @@ describe("validateWebhookUrlBeforeFetch (async with DNS)", () => {
     spy.mockRestore();
   });
 
-  it("blocks when DNS resolves to metadata IP", async () => {
+  it("blocks when lookup resolves to metadata IP", async () => {
     const dns = await import("node:dns");
     const spy = vi
-      .spyOn(dns.promises, "resolve4")
-      .mockResolvedValue(["169.254.169.254"]);
+      .spyOn(dns.promises, "lookup")
+      .mockResolvedValue({ address: "169.254.169.254", family: 4 } as any);
 
     const result = await validateWebhookUrlBeforeFetch(
       "http://sneaky-metadata.example.com/",
@@ -241,7 +240,7 @@ describe("validateWebhookUrlBeforeFetch (async with DNS)", () => {
   it("blocks when DNS resolution fails", async () => {
     const dns = await import("node:dns");
     const spy = vi
-      .spyOn(dns.promises, "resolve4")
+      .spyOn(dns.promises, "lookup")
       .mockRejectedValue(new Error("ENOTFOUND"));
 
     const result = await validateWebhookUrlBeforeFetch(
@@ -253,11 +252,11 @@ describe("validateWebhookUrlBeforeFetch (async with DNS)", () => {
     spy.mockRestore();
   });
 
-  it("passes when DNS resolves to public IP", async () => {
+  it("passes when lookup resolves to public IP", async () => {
     const dns = await import("node:dns");
     const spy = vi
-      .spyOn(dns.promises, "resolve4")
-      .mockResolvedValue(["93.184.216.34"]);
+      .spyOn(dns.promises, "lookup")
+      .mockResolvedValue({ address: "93.184.216.34", family: 4 } as any);
 
     const result = await validateWebhookUrlBeforeFetch(
       "https://example.com/webhook",
@@ -267,11 +266,11 @@ describe("validateWebhookUrlBeforeFetch (async with DNS)", () => {
     spy.mockRestore();
   });
 
-  it("allows loopback IPs from DNS (127.x.x.x)", async () => {
+  it("allows loopback IPs from lookup (127.x.x.x)", async () => {
     const dns = await import("node:dns");
     const spy = vi
-      .spyOn(dns.promises, "resolve4")
-      .mockResolvedValue(["127.0.0.1"]);
+      .spyOn(dns.promises, "lookup")
+      .mockResolvedValue({ address: "127.0.0.1", family: 4 } as any);
 
     // localhost is in the allowed hosts list, so it skips DNS.
     // Test with a different hostname that resolves to 127.0.0.1 —
