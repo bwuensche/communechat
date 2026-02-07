@@ -63,6 +63,9 @@ export const ALLOWED_FILE_TYPES = [
   "text/markdown",
   "application/json",
   "application/x-ndjson",
+  "text/yaml",
+  "application/xml",
+  "text/xml",
   // Archives
   "application/zip",
   "application/x-zip-compressed",

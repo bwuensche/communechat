@@ -101,7 +101,7 @@ function validateFile(file: File): FileResult<true> {
       error: {
         code: "INVALID_TYPE",
         message:
-          "Unsupported file type. Allowed: images (png, jpg, gif, webp), documents (pdf, txt, md, json, jsonl), archives (zip)",
+          "Unsupported file type. Allowed: images (png, jpg, gif, webp), documents (pdf, txt, md, json, jsonl, yaml, xml), archives (zip)",
       },
     };
   }
@@ -131,6 +131,9 @@ function getExtension(filename: string, contentType: string): string {
     "application/x-ndjson": "jsonl",
     "application/zip": "zip",
     "application/x-zip-compressed": "zip",
+    "text/yaml": "yaml",
+    "application/xml": "xml",
+    "text/xml": "xml",
   };
 
   return typeMap[contentType] || "bin";

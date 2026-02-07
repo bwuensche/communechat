@@ -17,7 +17,13 @@ const ALLOWED_TYPES = [
   "application/x-ndjson",
   "application/zip",
   "application/x-zip-compressed",
+  "text/yaml",
+  "application/xml",
+  "text/xml",
 ];
+
+const ACCEPTED_EXTENSIONS = [".md", ".json", ".jsonl", ".yaml", ".yml", ".xml"];
+const ACCEPT_INPUT_VALUE = [...ALLOWED_TYPES, ...ACCEPTED_EXTENSIONS].join(",");
 
 interface FileUploaderProps {
   onFilesSelected: (files: File[]) => void;
@@ -144,7 +150,7 @@ export function FileUploader({
         ref={fileInputRef}
         type="file"
         multiple
-        accept={ALLOWED_TYPES.join(",")}
+        accept={ACCEPT_INPUT_VALUE}
         onChange={handleFileInputChange}
         className={styles.hiddenInput}
         disabled={disabled}

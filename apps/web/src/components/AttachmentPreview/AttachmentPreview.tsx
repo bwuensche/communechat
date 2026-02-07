@@ -27,6 +27,9 @@ function getFileIcon(contentType: string): string {
   if (contentType === "text/markdown") return "md";
   if (contentType === "application/json") return "json";
   if (contentType === "application/x-ndjson") return "jsonl";
+  if (contentType === "text/yaml") return "yaml";
+  if (contentType === "application/xml" || contentType === "text/xml")
+    return "xml";
   if (contentType.startsWith("application/zip") || contentType.includes("zip"))
     return "zip";
   return "file";
@@ -105,6 +108,8 @@ function FileIcon({ type }: { type: string }) {
     md: "var(--color-text-muted)",
     json: "var(--color-primary-500)",
     jsonl: "var(--color-primary-500)",
+    yaml: "var(--color-primary-500)",
+    xml: "var(--color-primary-500)",
     zip: "var(--color-warning-500)",
     file: "var(--color-text-muted)",
   };
@@ -115,6 +120,8 @@ function FileIcon({ type }: { type: string }) {
     md: "MD",
     json: "JSON",
     jsonl: "JSONL",
+    yaml: "YAML",
+    xml: "XML",
     zip: "ZIP",
   };
 

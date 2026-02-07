@@ -80,6 +80,9 @@ vi.mock("../lib/s3", () => ({
     "application/x-ndjson",
     "application/zip",
     "application/x-zip-compressed",
+    "text/yaml",
+    "application/xml",
+    "text/xml",
   ],
   UploadError: class UploadError extends Error {
     code: string;
@@ -94,13 +97,11 @@ vi.mock("../lib/s3", () => ({
 vi.mock("../lib/image", () => ({
   isImage: vi.fn((type: string) => type.startsWith("image/")),
   getImageDimensions: vi.fn().mockResolvedValue({ width: 800, height: 600 }),
-  generateThumbnail: vi
-    .fn()
-    .mockResolvedValue({
-      buffer: Buffer.from("thumbnail"),
-      width: 400,
-      height: 300,
-    }),
+  generateThumbnail: vi.fn().mockResolvedValue({
+    buffer: Buffer.from("thumbnail"),
+    width: 400,
+    height: 300,
+  }),
 }));
 
 // Mock the permissions module
@@ -214,6 +215,9 @@ describe("File Service", () => {
       { name: "readme.md", type: "text/markdown", label: "markdown" },
       { name: "data.json", type: "application/json", label: "JSON" },
       { name: "logs.jsonl", type: "application/x-ndjson", label: "JSONL" },
+      { name: "config.yaml", type: "text/yaml", label: "YAML" },
+      { name: "data.xml", type: "application/xml", label: "XML" },
+      { name: "feed.xml", type: "text/xml", label: "XML (text/xml)" },
     ])("should accept $label files", async ({ name, type }) => {
       (db.query.channels.findFirst as any).mockResolvedValue({
         id: "channel1",

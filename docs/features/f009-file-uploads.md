@@ -17,7 +17,7 @@ Users can attach and upload files to their messages. Images display inline with 
 - [x] Users can attach files to messages (drag-drop, paste, or picker)
 - [x] Images display inline with auto-generated thumbnails
 - [x] Max file size: 25MB (flat limit for MVP)
-- [x] Supported formats: images (png, jpg, gif, webp), documents (pdf, txt, md, json, jsonl), archives (zip)
+- [x] Supported formats: images (png, jpg, gif, webp), documents (pdf, txt, md, json, jsonl, yaml, xml), archives (zip)
 - [x] Files stored in S3/MinIO with public URLs
 - [ ] Files have virus/malware scanning before storage (deferred to Phase 2)
 - [ ] NSFW image detection with spoiler blur (deferred to Phase 2)
