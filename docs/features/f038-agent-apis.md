@@ -1,6 +1,6 @@
 # F038: Agent-Tailored APIs
 
-**Status**: 🚧 In Progress | **Size**: L | **Dependencies**: F004, F010, F024a
+**Status**: ✅ Done | **Size**: L | **Dependencies**: F004, F010, F024a
 
 ## Summary
 

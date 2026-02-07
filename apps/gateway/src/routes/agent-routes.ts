@@ -116,7 +116,7 @@ agentRoutes.get(
     });
 
     if (!result.ok) {
-      return c.json(result, 400);
+      return c.json(result, result.error.code === "NOT_MEMBER" ? 403 : 400);
     }
 
     return c.json(result);

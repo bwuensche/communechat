@@ -64,8 +64,8 @@ export async function getMemoryValue(
       value: {
         key: entry.key,
         value: entry.value,
-        createdAt: entry.createdAt!.toISOString(),
-        updatedAt: entry.updatedAt!.toISOString(),
+        createdAt: entry.createdAt?.toISOString() ?? new Date().toISOString(),
+        updatedAt: entry.updatedAt?.toISOString() ?? new Date().toISOString(),
       },
     };
   } catch (error) {
@@ -114,8 +114,8 @@ export async function setMemoryValue(
       value: {
         key: entry.key,
         value: entry.value,
-        createdAt: entry.createdAt!.toISOString(),
-        updatedAt: entry.updatedAt!.toISOString(),
+        createdAt: entry.createdAt?.toISOString() ?? new Date().toISOString(),
+        updatedAt: entry.updatedAt?.toISOString() ?? new Date().toISOString(),
       },
     };
   } catch (error) {
@@ -214,8 +214,8 @@ export async function getAllMemoryEntries(
       value: entries.map((e) => ({
         key: e.key,
         value: e.value,
-        createdAt: e.createdAt!.toISOString(),
-        updatedAt: e.updatedAt!.toISOString(),
+        createdAt: e.createdAt?.toISOString() ?? new Date().toISOString(),
+        updatedAt: e.updatedAt?.toISOString() ?? new Date().toISOString(),
       })),
     };
   } catch (error) {

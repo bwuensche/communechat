@@ -79,7 +79,7 @@ vi.mock("./thread-service", () => ({
 }));
 
 import { db } from "@commune/db";
-import { checkMembership } from "../lib/permissions";
+import { getViewableChannelIds } from "../lib/permissions";
 import { getPinnedMessages } from "./pin-service";
 import { getThreadSummariesForMessages } from "./thread-service";
 import { getChannelContext, getChannelActivity } from "./agent-context-service";
@@ -176,7 +176,7 @@ describe("Agent Context Service", () => {
 
     it("returns NOT_MEMBER for non-members", async () => {
       (db.query.channels.findFirst as any).mockResolvedValue(mockChannel);
-      (checkMembership as any).mockResolvedValue({
+      (getViewableChannelIds as any).mockResolvedValue({
         ok: false,
         error: {
           code: "NOT_MEMBER",
@@ -190,7 +190,22 @@ describe("Agent Context Service", () => {
       if (!result.ok) {
         expect(result.error.code).toBe("NOT_MEMBER");
       }
-      expect(checkMembership).toHaveBeenCalledWith("stranger", "srv1");
+      expect(getViewableChannelIds).toHaveBeenCalledWith("stranger", "srv1");
+    });
+
+    it("returns PERMISSION_DENIED for restricted channels", async () => {
+      (db.query.channels.findFirst as any).mockResolvedValue(mockChannel);
+      (getViewableChannelIds as any).mockResolvedValue({
+        ok: true,
+        value: ["ch2", "ch3"], // ch1 is NOT in the viewable set
+      });
+
+      const result = await getChannelContext("ch1", "user1");
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("PERMISSION_DENIED");
+      }
     });
 
     it("returns compact messages in oldest-first order", async () => {
@@ -210,7 +225,10 @@ describe("Agent Context Service", () => {
       });
 
       (db.query.channels.findFirst as any).mockResolvedValue(mockChannel);
-      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
+      (getViewableChannelIds as any).mockResolvedValue({
+        ok: true,
+        value: ["ch1"],
+      });
 
       // Messages are returned desc from DB, so msg2 first
       db.select = chainableSelect([msg2, msg1]);
@@ -236,7 +254,10 @@ describe("Agent Context Service", () => {
 
     it("includes pins when requested via include option", async () => {
       (db.query.channels.findFirst as any).mockResolvedValue(mockChannel);
-      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
+      (getViewableChannelIds as any).mockResolvedValue({
+        ok: true,
+        value: ["ch1"],
+      });
       db.select = chainableSelect([]);
 
       (getPinnedMessages as any).mockResolvedValue({
@@ -269,7 +290,10 @@ describe("Agent Context Service", () => {
 
     it("includes participants when requested", async () => {
       (db.query.channels.findFirst as any).mockResolvedValue(mockChannel);
-      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
+      (getViewableChannelIds as any).mockResolvedValue({
+        ok: true,
+        value: ["ch1"],
+      });
 
       // First db.select call is for messages
       const messageSelectMock = chainableSelect([]);
@@ -315,7 +339,10 @@ describe("Agent Context Service", () => {
 
     it("includes files when requested", async () => {
       (db.query.channels.findFirst as any).mockResolvedValue(mockChannel);
-      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
+      (getViewableChannelIds as any).mockResolvedValue({
+        ok: true,
+        value: ["ch1"],
+      });
 
       // First db.select for messages, second for files
       const messageSelectMock = chainableSelect([]);
@@ -359,7 +386,10 @@ describe("Agent Context Service", () => {
 
     it("respects since time filter", async () => {
       (db.query.channels.findFirst as any).mockResolvedValue(mockChannel);
-      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
+      (getViewableChannelIds as any).mockResolvedValue({
+        ok: true,
+        value: ["ch1"],
+      });
 
       const recentMsg = makeMockMessage({
         id: "msg-recent",
@@ -384,7 +414,10 @@ describe("Agent Context Service", () => {
 
     it("limits messages to requested limit", async () => {
       (db.query.channels.findFirst as any).mockResolvedValue(mockChannel);
-      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
+      (getViewableChannelIds as any).mockResolvedValue({
+        ok: true,
+        value: ["ch1"],
+      });
 
       // Create 3 messages but request limit of 2
       const msgs = [
@@ -444,7 +477,7 @@ describe("Agent Context Service", () => {
 
     it("returns NOT_MEMBER for non-members", async () => {
       (db.query.channels.findFirst as any).mockResolvedValue(mockChannel);
-      (checkMembership as any).mockResolvedValue({
+      (getViewableChannelIds as any).mockResolvedValue({
         ok: false,
         error: {
           code: "NOT_MEMBER",
@@ -464,9 +497,31 @@ describe("Agent Context Service", () => {
       }
     });
 
+    it("returns PERMISSION_DENIED for restricted channels", async () => {
+      (db.query.channels.findFirst as any).mockResolvedValue(mockChannel);
+      (getViewableChannelIds as any).mockResolvedValue({
+        ok: true,
+        value: ["ch2", "ch3"], // ch1 is NOT in the viewable set
+      });
+
+      const result = await getChannelActivity(
+        "ch1",
+        "user1",
+        "2025-01-01T00:00:00Z",
+      );
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("PERMISSION_DENIED");
+      }
+    });
+
     it("returns message count, participants, and hasMentions", async () => {
       (db.query.channels.findFirst as any).mockResolvedValue(mockChannel);
-      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
+      (getViewableChannelIds as any).mockResolvedValue({
+        ok: true,
+        value: ["ch1"],
+      });
 
       // Three sequential db.select calls:
       // 1. count query (messageCount)
@@ -523,7 +578,10 @@ describe("Agent Context Service", () => {
 
     it("correctly identifies mentions via mentionsUserIds", async () => {
       (db.query.channels.findFirst as any).mockResolvedValue(mockChannel);
-      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
+      (getViewableChannelIds as any).mockResolvedValue({
+        ok: true,
+        value: ["ch1"],
+      });
 
       // Message count
       db.select = vi
@@ -563,7 +621,10 @@ describe("Agent Context Service", () => {
 
     it("correctly identifies mentions via mentionsEveryone", async () => {
       (db.query.channels.findFirst as any).mockResolvedValue(mockChannel);
-      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
+      (getViewableChannelIds as any).mockResolvedValue({
+        ok: true,
+        value: ["ch1"],
+      });
 
       // The SQL query checks both mentionsEveryone = true OR mentionsUserIds contains userId
       // When mentionsEveryone is true, the count will be > 0

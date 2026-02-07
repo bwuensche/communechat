@@ -4,7 +4,7 @@
 
 import { db, messages, channels, users, files } from "@commune/db";
 import { sql, and, eq, gt, desc, isNull, inArray } from "drizzle-orm";
-import { checkMembership, getViewableChannelIds } from "../lib/permissions";
+import { getViewableChannelIds } from "../lib/permissions";
 import { getPinnedMessages } from "./pin-service";
 import { getThreadSummariesForMessages } from "./thread-service";
 import type {
@@ -57,14 +57,27 @@ export async function getChannelContext(
       };
     }
 
-    // Check membership
-    const memberCheck = await checkMembership(userId, channel.serverId);
-    if (!memberCheck.ok) {
+    // Check membership and channel-level permissions
+    const viewableResult = await getViewableChannelIds(
+      userId,
+      channel.serverId,
+    );
+    if (!viewableResult.ok) {
       return {
         ok: false,
         error: {
-          code: memberCheck.error.code as AgentErrorCode,
-          message: memberCheck.error.message,
+          code: viewableResult.error.code as AgentErrorCode,
+          message: viewableResult.error.message,
+        },
+      };
+    }
+
+    if (!viewableResult.value.includes(channelId)) {
+      return {
+        ok: false,
+        error: {
+          code: "PERMISSION_DENIED",
+          message: "You do not have access to this channel",
         },
       };
     }
@@ -257,14 +270,27 @@ export async function getChannelActivity(
       };
     }
 
-    // Check membership
-    const memberCheck = await checkMembership(userId, channel.serverId);
-    if (!memberCheck.ok) {
+    // Check membership and channel-level permissions
+    const viewableResult = await getViewableChannelIds(
+      userId,
+      channel.serverId,
+    );
+    if (!viewableResult.ok) {
       return {
         ok: false,
         error: {
-          code: memberCheck.error.code as AgentErrorCode,
-          message: memberCheck.error.message,
+          code: viewableResult.error.code as AgentErrorCode,
+          message: viewableResult.error.message,
+        },
+      };
+    }
+
+    if (!viewableResult.value.includes(channelId)) {
+      return {
+        ok: false,
+        error: {
+          code: "PERMISSION_DENIED",
+          message: "You do not have access to this channel",
         },
       };
     }
