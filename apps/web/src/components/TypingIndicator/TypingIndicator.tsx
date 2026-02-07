@@ -1,7 +1,7 @@
 // TypingIndicator component (F004c)
 
-import { useMessagesStore } from '../../stores/messages';
-import styles from './TypingIndicator.module.css';
+import { useMessagesStore } from "../../stores/messages";
+import styles from "./TypingIndicator.module.css";
 
 // User type for direct users prop
 interface TypingUser {
@@ -25,19 +25,21 @@ interface UsersTypingIndicatorProps {
   currentUserId?: never;
 }
 
-export type TypingIndicatorProps = ChannelTypingIndicatorProps | UsersTypingIndicatorProps;
+export type TypingIndicatorProps =
+  | ChannelTypingIndicatorProps
+  | UsersTypingIndicatorProps;
 
 export function TypingIndicator(props: TypingIndicatorProps) {
   const { typingUsers } = useMessagesStore();
 
   let users: Array<{ username: string }>;
 
-  if ('users' in props && props.users) {
+  if ("users" in props && props.users) {
     // Direct users array provided
     users = props.users.map((u) => ({
-      username: u.username || u.displayName || 'User',
+      username: u.username || u.displayName || "User",
     }));
-  } else if ('channelId' in props && props.channelId) {
+  } else if ("channelId" in props && props.channelId) {
     // Fetch from store by channelId
     users = (typingUsers.get(props.channelId) || [])
       .filter((user) => user.id !== props.currentUserId)
@@ -46,12 +48,11 @@ export function TypingIndicator(props: TypingIndicatorProps) {
     users = [];
   }
 
-  if (users.length === 0) {
-    return null;
-  }
+  const isTyping = users.length > 0;
+  const text = isTyping ? formatTypingText(users.map((u) => u.username)) : "";
 
-  const text = formatTypingText(users.map((u) => u.username));
-
+  // Always render container to reserve layout space and prevent
+  // the message list from shifting when typing indicator appears/disappears
   return (
     <div
       className={styles.container}
@@ -59,19 +60,23 @@ export function TypingIndicator(props: TypingIndicatorProps) {
       aria-live="polite"
       aria-atomic="true"
     >
-      <div className={styles.dots} aria-hidden="true">
-        <span className={styles.dot} />
-        <span className={styles.dot} />
-        <span className={styles.dot} />
-      </div>
-      <span className={styles.text}>{text}</span>
+      {isTyping && (
+        <>
+          <div className={styles.dots} aria-hidden="true">
+            <span className={styles.dot} />
+            <span className={styles.dot} />
+            <span className={styles.dot} />
+          </div>
+          <span className={styles.text}>{text}</span>
+        </>
+      )}
     </div>
   );
 }
 
 function formatTypingText(usernames: string[]): string {
   if (usernames.length === 0) {
-    return '';
+    return "";
   }
   if (usernames.length === 1) {
     return `${usernames[0]} is typing...`;
@@ -82,5 +87,5 @@ function formatTypingText(usernames: string[]): string {
   if (usernames.length === 3) {
     return `${usernames[0]}, ${usernames[1]}, and ${usernames[2]} are typing...`;
   }
-  return 'Several people are typing...';
+  return "Several people are typing...";
 }
