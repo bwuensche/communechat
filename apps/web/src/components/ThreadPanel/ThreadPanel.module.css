@@ -308,6 +308,61 @@
   background: var(--color-primary-700);
 }
 
+/* Markdown rendering styles */
+.messageContent :global(strong) {
+  font-weight: var(--font-semibold);
+}
+
+.messageContent :global(em) {
+  font-style: italic;
+}
+
+.messageContent :global(del) {
+  text-decoration: line-through;
+  color: var(--color-text-muted);
+}
+
+.messageContent :global(.inline-code) {
+  font-family: var(--font-mono);
+  background: var(--color-bg-subtle);
+  padding: 0.125em 0.375em;
+  border-radius: var(--radius-sm);
+  font-size: 0.9em;
+}
+
+.messageContent :global(.code-block) {
+  font-family: var(--font-mono);
+  background: var(--color-bg-subtle);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-default);
+  font-size: 0.9em;
+  overflow-x: auto;
+  margin: var(--space-2) 0;
+  white-space: pre-wrap;
+}
+
+.messageContent :global(.message-link) {
+  color: var(--color-primary-400);
+  text-decoration: none;
+}
+
+.messageContent :global(.message-link:hover) {
+  text-decoration: underline;
+}
+
+.messageContent :global(.mention) {
+  color: var(--color-primary-400);
+  background: var(--color-primary-900);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  font-weight: var(--font-medium);
+}
+
+.messageContent :global(.mention-everyone) {
+  background: var(--color-primary-900);
+  color: var(--color-primary-400);
+}
+
 /* Archived notice */
 .archivedNotice {
   padding: var(--space-4);

@@ -1,8 +1,12 @@
 // Pinned Messages Panel component (F016)
 
-import { useEffect } from 'react';
-import { useMessagesStore, type PinnedMessageWithAuthor } from '../../stores/messages';
-import styles from './PinnedMessagesPanel.module.css';
+import { useEffect } from "react";
+import {
+  useMessagesStore,
+  type PinnedMessageWithAuthor,
+} from "../../stores/messages";
+import { parseMarkdown } from "../../lib/markdown";
+import styles from "./PinnedMessagesPanel.module.css";
 
 interface PinnedMessagesPanelProps {
   channelId: string;
@@ -13,14 +17,14 @@ interface PinnedMessagesPanelProps {
 export function PinnedMessagesPanel({
   channelId,
   canManageMessages,
-  onClose
+  onClose,
 }: PinnedMessagesPanelProps) {
   const {
     pinnedMessages,
     pinnedMessagesLoading,
     fetchPinnedMessages,
     unpinMessage,
-    jumpToMessage
+    jumpToMessage,
   } = useMessagesStore();
 
   const pins = pinnedMessages.get(channelId) || [];
@@ -45,7 +49,7 @@ export function PinnedMessagesPanel({
           type="button"
         >
           <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+            <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
           </svg>
         </button>
       </header>
@@ -59,8 +63,14 @@ export function PinnedMessagesPanel({
           </div>
         ) : pins.length === 0 ? (
           <div className={styles.emptyState}>
-            <svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor" opacity="0.3">
-              <path d="M16 12V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z"/>
+            <svg
+              width="48"
+              height="48"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              opacity="0.3"
+            >
+              <path d="M16 12V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z" />
             </svg>
             <p className={styles.emptyText}>No pinned messages yet</p>
             <p className={styles.emptyHint}>
@@ -97,13 +107,13 @@ function PinnedMessageItem({
   message,
   canManageMessages,
   onJump,
-  onUnpin
+  onUnpin,
 }: PinnedMessageItemProps) {
   return (
     <div className={styles.messageItem}>
       {/* Avatar */}
       <img
-        src={message.author.avatarUrl || '/default-avatar.png'}
+        src={message.author.avatarUrl || "/default-avatar.png"}
         alt={message.author.displayName}
         className={styles.avatar}
       />
@@ -119,12 +129,16 @@ function PinnedMessageItem({
         </div>
 
         {/* Message text */}
-        <div className={styles.messageText}>{message.content}</div>
+        <div
+          className={styles.messageText}
+          dangerouslySetInnerHTML={{ __html: parseMarkdown(message.content) }}
+        />
 
         {/* Footer */}
         <div className={styles.messageFooter}>
           <span className={styles.pinnedBy}>
-            Pinned by {message.pinnedBy.displayName || message.pinnedBy.username}
+            Pinned by{" "}
+            {message.pinnedBy.displayName || message.pinnedBy.username}
           </span>
 
           <div className={styles.actions}>
@@ -143,8 +157,13 @@ function PinnedMessageItem({
                 title="Unpin message"
                 type="button"
               >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M16 12V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z"/>
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                >
+                  <path d="M16 12V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z" />
                 </svg>
               </button>
             )}

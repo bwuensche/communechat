@@ -42,22 +42,23 @@ Dependency graph showing how modules relate to each other.
 
 ## Dependency Matrix
 
-| Module | Depends On | Status |
-|--------|------------|--------|
-| `packages/types` | (none) | ✅ |
-| `packages/utils` | `packages/types` | ✅ |
-| `packages/db` | `packages/types`, `packages/utils` | ✅ |
-| `packages/design-system` | (none) | ✅ |
-| `apps/web` | `packages/types`, `packages/design-system` | ✅ |
-| `apps/gateway` | `packages/types`, `packages/utils`, `packages/db` | ✅ |
-| `services/chat` | `packages/types`, `packages/utils`, `packages/db` | ✅ |
-| `services/plugins` | `packages/types`, `packages/utils`, `packages/db`, `@commune/permissions` | ✅ Partial (F021a-d done) |
-| `services/bots` | `packages/types`, `packages/utils`, `packages/db` | 🚧 Stub |
-| `services/media` | (Rust - standalone, communicates via HTTP/Redis) | ✅ |
+| Module                   | Depends On                                                                | Status                    |
+| ------------------------ | ------------------------------------------------------------------------- | ------------------------- |
+| `packages/types`         | (none)                                                                    | ✅                        |
+| `packages/utils`         | `packages/types`                                                          | ✅                        |
+| `packages/db`            | `packages/types`, `packages/utils`                                        | ✅                        |
+| `packages/design-system` | (none)                                                                    | ✅                        |
+| `apps/web`               | `packages/types`, `packages/design-system`                                | ✅                        |
+| `apps/gateway`           | `packages/types`, `packages/utils`, `packages/db`                         | ✅                        |
+| `services/chat`          | `packages/types`, `packages/utils`, `packages/db`                         | ✅                        |
+| `services/plugins`       | `packages/types`, `packages/utils`, `packages/db`, `@commune/permissions` | ✅ Partial (F021a-d done) |
+| `services/bots`          | `packages/types`, `packages/utils`, `packages/db`                         | 🚧 Stub                   |
+| `services/media`         | (Rust - standalone, communicates via HTTP/Redis)                          | ✅                        |
 
 ## Package Relationships
 
 ### packages/types
+
 **Purpose**: Shared TypeScript type definitions
 **Dependents**: All TypeScript modules
 **External Deps**: None (pure types)
@@ -70,6 +71,7 @@ Dependency graph showing how modules relate to each other.
 ```
 
 ### packages/utils
+
 **Purpose**: Shared utilities (Redis client, logging, validation)
 **Depends On**: `@commune/types`
 **External Deps**: ioredis, zod, pino
@@ -87,6 +89,7 @@ Dependency graph showing how modules relate to each other.
 ```
 
 ### packages/db
+
 **Purpose**: Database client, schema, migrations
 **Depends On**: `@commune/types`, `@commune/utils`
 **External Deps**: drizzle-orm, postgres
@@ -104,6 +107,7 @@ Dependency graph showing how modules relate to each other.
 ```
 
 ### packages/design-system
+
 **Purpose**: Design tokens, themes, CSS variables
 **Depends On**: (none)
 **External Deps**: None (pure CSS/tokens)
@@ -116,9 +120,10 @@ Dependency graph showing how modules relate to each other.
 ```
 
 ### apps/web
+
 **Purpose**: React web client
 **Depends On**: `@commune/types`, `@commune/design-system`
-**External Deps**: react, zustand, livekit-client, react-router-dom
+**External Deps**: react, zustand, livekit-client, react-router-dom, highlight.js, dompurify
 
 ```json
 {
@@ -129,12 +134,15 @@ Dependency graph showing how modules relate to each other.
     "react": "^18.0.0",
     "zustand": "^4.0.0",
     "livekit-client": "^2.0.0",
-    "react-router-dom": "^6.0.0"
+    "react-router-dom": "^6.0.0",
+    "highlight.js": "^11.0.0",
+    "dompurify": "^3.0.0"
   }
 }
 ```
 
 ### apps/gateway
+
 **Purpose**: API Gateway (REST + WebSocket)
 **Depends On**: `@commune/types`, `@commune/utils`, `@commune/db`
 **External Deps**: hono, @hono/zod-validator, @aws-sdk/client-s3, jose, argon2, nanoid
@@ -157,6 +165,7 @@ Dependency graph showing how modules relate to each other.
 ```
 
 ### services/chat
+
 **Purpose**: Message handling, channels, search
 **Depends On**: `@commune/types`, `@commune/utils`, `@commune/db`
 **External Deps**: hono
@@ -174,6 +183,7 @@ Dependency graph showing how modules relate to each other.
 ```
 
 ### services/plugins
+
 **Purpose**: Plugin runtime, sandbox execution, storage
 **Depends On**: `@commune/types`, `@commune/utils`, `@commune/db`, `@commune/permissions`
 **External Deps**: hono, drizzle-orm, @sebastianwessel/quickjs (WebAssembly sandbox)
@@ -199,6 +209,7 @@ Dependency graph showing how modules relate to each other.
 **Note on Sandbox**: Originally planned to use `isolated-vm` (V8 isolates), but Bun uses JavaScriptCore, not V8. Switched to QuickJS compiled to WebAssembly - works with any JS runtime (Bun, Node, Deno).
 
 ### services/media (Rust)
+
 **Purpose**: LiveKit integration, voice/video
 **Depends On**: None (communicates via HTTP/Redis)
 **External Deps**: livekit-api, tokio, redis

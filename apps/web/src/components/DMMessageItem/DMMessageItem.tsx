@@ -1,24 +1,40 @@
 // DM message display component (F013, F015)
 
-import { useState, useMemo } from 'react';
-import type { DMMessageWithAuthor } from '@commune/types';
-import { useDMStore } from '../../stores/dms';
-import { ReactionBar } from '../ReactionBar';
-import { LinkPreviews } from '../LinkPreviewCard';
-import styles from './DMMessageItem.module.css';
+import { useState, useMemo } from "react";
+import type { DMMessageWithAuthor } from "@commune/types";
+import { useDMStore } from "../../stores/dms";
+import { parseMarkdown } from "../../lib/markdown";
+import { ReactionBar } from "../ReactionBar";
+import { LinkPreviews } from "../LinkPreviewCard";
+import styles from "./DMMessageItem.module.css";
 
 interface DMMessageItemProps {
-  message: DMMessageWithAuthor & { nonce?: string; pending?: boolean; error?: string };
+  message: DMMessageWithAuthor & {
+    nonce?: string;
+    pending?: boolean;
+    error?: string;
+  };
   isOwn: boolean;
   conversationId: string;
 }
 
-export function DMMessageItem({ message, isOwn, conversationId }: DMMessageItemProps) {
-  const { editMessage, deleteMessage, setEditingMessage, editingMessageId, addReaction, removeReaction } =
-    useDMStore();
+export function DMMessageItem({
+  message,
+  isOwn,
+  conversationId,
+}: DMMessageItemProps) {
+  const {
+    editMessage,
+    deleteMessage,
+    setEditingMessage,
+    editingMessageId,
+    addReaction,
+    removeReaction,
+  } = useDMStore();
   const [editContent, setEditContent] = useState(message.content);
   const isEditing = editingMessageId === message.id;
-  const isDeleted = message.deletedAt !== null || message.content === '[deleted]';
+  const isDeleted =
+    message.deletedAt !== null || message.content === "[deleted]";
 
   const formattedTime = useMemo(() => {
     const date = new Date(message.createdAt);
@@ -26,13 +42,16 @@ export function DMMessageItem({ message, isOwn, conversationId }: DMMessageItemP
     const isToday = date.toDateString() === today.toDateString();
 
     if (isToday) {
-      return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      return date.toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
     }
     return date.toLocaleDateString([], {
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
     });
   }, [message.createdAt]);
 
@@ -45,11 +64,11 @@ export function DMMessageItem({ message, isOwn, conversationId }: DMMessageItemP
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       handleEdit();
     }
-    if (e.key === 'Escape') {
+    if (e.key === "Escape") {
       setEditingMessage(null);
       setEditContent(message.content);
     }
@@ -64,13 +83,21 @@ export function DMMessageItem({ message, isOwn, conversationId }: DMMessageItemP
   };
 
   return (
-    <div className={`${styles.message} ${message.pending ? styles.pending : ''}`}>
+    <div
+      className={`${styles.message} ${message.pending ? styles.pending : ""}`}
+    >
       <div className={styles.avatar}>
         {message.author.avatarUrl ? (
-          <img src={message.author.avatarUrl} alt="" className={styles.avatarImage} />
+          <img
+            src={message.author.avatarUrl}
+            alt=""
+            className={styles.avatarImage}
+          />
         ) : (
           <span className={styles.avatarInitial}>
-            {(message.author.displayName || message.author.username).charAt(0).toUpperCase()}
+            {(message.author.displayName || message.author.username)
+              .charAt(0)
+              .toUpperCase()}
           </span>
         )}
       </div>
@@ -82,8 +109,12 @@ export function DMMessageItem({ message, isOwn, conversationId }: DMMessageItemP
           </span>
           <span className={styles.timestamp}>{formattedTime}</span>
           {message.editedAt && <span className={styles.edited}>(edited)</span>}
-          {message.pending && <span className={styles.pendingBadge}>Sending...</span>}
-          {message.error && <span className={styles.errorBadge}>{message.error}</span>}
+          {message.pending && (
+            <span className={styles.pendingBadge}>Sending...</span>
+          )}
+          {message.error && (
+            <span className={styles.errorBadge}>{message.error}</span>
+          )}
         </div>
 
         {isEditing ? (
@@ -106,21 +137,28 @@ export function DMMessageItem({ message, isOwn, conversationId }: DMMessageItemP
               >
                 Cancel
               </button>
-              <button className={styles.editSave} onClick={handleEdit} type="button">
+              <button
+                className={styles.editSave}
+                onClick={handleEdit}
+                type="button"
+              >
                 Save
               </button>
             </div>
           </div>
         ) : (
-          <div className={`${styles.body} ${isDeleted ? styles.deleted : ''}`}>
-            {message.content}
-          </div>
+          <div
+            className={`${styles.body} ${isDeleted ? styles.deleted : ""}`}
+            dangerouslySetInnerHTML={{ __html: parseMarkdown(message.content) }}
+          />
         )}
 
         {/* Link Previews (F015) */}
-        {!isDeleted && message.linkPreviews && message.linkPreviews.length > 0 && (
-          <LinkPreviews previews={message.linkPreviews} />
-        )}
+        {!isDeleted &&
+          message.linkPreviews &&
+          message.linkPreviews.length > 0 && (
+            <LinkPreviews previews={message.linkPreviews} />
+          )}
 
         {!isDeleted && message.reactions && message.reactions.length > 0 && (
           <ReactionBar

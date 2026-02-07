@@ -1,9 +1,10 @@
 // Thread panel component (F011)
 // Slide-out panel showing thread conversation
 
-import { useRef, useEffect } from 'react';
-import { useThreadsStore, type ThreadMessage } from '../../stores/threads';
-import styles from './ThreadPanel.module.css';
+import { useRef, useEffect } from "react";
+import { useThreadsStore, type ThreadMessage } from "../../stores/threads";
+import { parseMarkdown } from "../../lib/markdown";
+import styles from "./ThreadPanel.module.css";
 
 interface ThreadPanelProps {
   onClose: () => void;
@@ -23,13 +24,19 @@ export function ThreadPanel({ onClose }: ThreadPanelProps) {
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   // Get messages for active thread
-  const messages = activeThreadId ? threadMessages.get(activeThreadId) || [] : [];
-  const isLoading = activeThreadId ? threadLoading.get(activeThreadId) || false : false;
-  const hasMore = activeThreadId ? threadHasMore.get(activeThreadId) || false : false;
+  const messages = activeThreadId
+    ? threadMessages.get(activeThreadId) || []
+    : [];
+  const isLoading = activeThreadId
+    ? threadLoading.get(activeThreadId) || false
+    : false;
+  const hasMore = activeThreadId
+    ? threadHasMore.get(activeThreadId) || false
+    : false;
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages.length]);
 
   // Focus input when thread opens
@@ -54,12 +61,12 @@ export function ThreadPanel({ onClose }: ThreadPanelProps) {
 
     replyToThread(activeThreadId, content);
     if (inputRef.current) {
-      inputRef.current.value = '';
+      inputRef.current.value = "";
     }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       handleSubmit(e);
     }
@@ -68,7 +75,7 @@ export function ThreadPanel({ onClose }: ThreadPanelProps) {
   // Format timestamp
   const formatTime = (dateStr: string) => {
     const date = new Date(dateStr);
-    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   };
 
   // Format full date
@@ -79,12 +86,12 @@ export function ThreadPanel({ onClose }: ThreadPanelProps) {
     yesterday.setDate(yesterday.getDate() - 1);
 
     if (date.toDateString() === today.toDateString()) {
-      return 'Today';
+      return "Today";
     }
     if (date.toDateString() === yesterday.toDateString()) {
-      return 'Yesterday';
+      return "Yesterday";
     }
-    return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
+    return date.toLocaleDateString([], { month: "short", day: "numeric" });
   };
 
   if (!activeThread) {
@@ -102,7 +109,8 @@ export function ThreadPanel({ onClose }: ThreadPanelProps) {
             <span className={styles.threadName}>{activeThread.name}</span>
           )}
           <span className={styles.replyCount}>
-            {activeThread.replyCount} {activeThread.replyCount === 1 ? 'reply' : 'replies'}
+            {activeThread.replyCount}{" "}
+            {activeThread.replyCount === 1 ? "reply" : "replies"}
           </span>
         </div>
         <button
@@ -127,7 +135,8 @@ export function ThreadPanel({ onClose }: ThreadPanelProps) {
             />
           ) : (
             <span className={styles.avatarPlaceholder}>
-              {activeThread.parentMessage.author.username[0]?.toUpperCase() || '?'}
+              {activeThread.parentMessage.author.username[0]?.toUpperCase() ||
+                "?"}
             </span>
           )}
         </div>
@@ -138,18 +147,23 @@ export function ThreadPanel({ onClose }: ThreadPanelProps) {
                 activeThread.parentMessage.author.username}
             </span>
             <span className={styles.timestamp}>
-              {formatDate(activeThread.createdAt)} at {formatTime(activeThread.createdAt)}
+              {formatDate(activeThread.createdAt)} at{" "}
+              {formatTime(activeThread.createdAt)}
             </span>
           </div>
-          <div className={styles.messageContent}>
-            {activeThread.parentMessage.content}
-          </div>
+          <div
+            className={styles.messageContent}
+            dangerouslySetInnerHTML={{
+              __html: parseMarkdown(activeThread.parentMessage.content),
+            }}
+          />
         </div>
       </div>
 
       <div className={styles.divider}>
         <span className={styles.dividerText}>
-          {activeThread.replyCount} {activeThread.replyCount === 1 ? 'reply' : 'replies'}
+          {activeThread.replyCount}{" "}
+          {activeThread.replyCount === 1 ? "reply" : "replies"}
         </span>
       </div>
 
@@ -161,12 +175,16 @@ export function ThreadPanel({ onClose }: ThreadPanelProps) {
             onClick={handleLoadMore}
             disabled={isLoading}
           >
-            {isLoading ? 'Loading...' : 'Load older replies'}
+            {isLoading ? "Loading..." : "Load older replies"}
           </button>
         )}
 
         {messages.map((message) => (
-          <ThreadMessageItem key={message.id} message={message} formatTime={formatTime} />
+          <ThreadMessageItem
+            key={message.id}
+            message={message}
+            formatTime={formatTime}
+          />
         ))}
         <div ref={messagesEndRef} />
       </div>
@@ -185,7 +203,11 @@ export function ThreadPanel({ onClose }: ThreadPanelProps) {
             onKeyDown={handleKeyDown}
             rows={1}
           />
-          <button type="submit" className={styles.sendButton} aria-label="Send reply">
+          <button
+            type="submit"
+            className={styles.sendButton}
+            aria-label="Send reply"
+          >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
               <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" />
             </svg>
@@ -206,7 +228,7 @@ function ThreadMessageItem({
 }) {
   return (
     <div
-      className={`${styles.message} ${message.pending ? styles.pending : ''}`}
+      className={`${styles.message} ${message.pending ? styles.pending : ""}`}
     >
       <div className={styles.avatar}>
         {message.author.avatarUrl ? (
@@ -217,7 +239,7 @@ function ThreadMessageItem({
           />
         ) : (
           <span className={styles.avatarPlaceholder}>
-            {message.author.username[0]?.toUpperCase() || '?'}
+            {message.author.username[0]?.toUpperCase() || "?"}
           </span>
         )}
       </div>
@@ -226,10 +248,17 @@ function ThreadMessageItem({
           <span className={styles.username}>
             {message.author.displayName || message.author.username}
           </span>
-          <span className={styles.timestamp}>{formatTime(message.createdAt)}</span>
-          {message.pending && <span className={styles.sending}>Sending...</span>}
+          <span className={styles.timestamp}>
+            {formatTime(message.createdAt)}
+          </span>
+          {message.pending && (
+            <span className={styles.sending}>Sending...</span>
+          )}
         </div>
-        <div className={styles.messageContent}>{message.content}</div>
+        <div
+          className={styles.messageContent}
+          dangerouslySetInnerHTML={{ __html: parseMarkdown(message.content) }}
+        />
         {message.error && <span className={styles.error}>{message.error}</span>}
       </div>
     </div>

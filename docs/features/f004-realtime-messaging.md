@@ -15,7 +15,8 @@ Messaging is the core communication feature. Real-time delivery is essential for
 - [ ] Users with SEND_MESSAGES permission can post to text channels
 - [ ] Messages appear instantly (<100ms) for all users in the channel
 - [ ] Messages are persisted to database
-- [ ] Messages support markdown: bold, italic, code, links, lists
+- [ ] Messages support markdown: bold, italic, code, code blocks (with syntax highlighting), links, lists
+- [ ] Markdown rendering works consistently in channels, DMs, threads, and pinned messages
 - [ ] Messages display author username, avatar, and timestamp
 - [ ] Messages show "edited" indicator if modified
 - [ ] Users can edit their own messages
@@ -32,12 +33,12 @@ Messaging is the core communication feature. Real-time delivery is essential for
 
 ### Components Affected
 
-| Component | Change | Details |
-|-----------|--------|---------|
-| packages/db | New | Message schema, indexes |
-| services/chat | New | Message handlers, pub/sub |
-| apps/gateway | Modify | WebSocket message events |
-| apps/web | New | Chat UI, message composer |
+| Component     | Change | Details                   |
+| ------------- | ------ | ------------------------- |
+| packages/db   | New    | Message schema, indexes   |
+| services/chat | New    | Message handlers, pub/sub |
+| apps/gateway  | Modify | WebSocket message events  |
+| apps/web      | New    | Chat UI, message composer |
 
 ### Interface Contract
 
@@ -46,9 +47,9 @@ Messaging is the core communication feature. Real-time delivery is essential for
 
 // GET /api/v1/channels/:channelId/messages
 interface GetMessagesRequest {
-  limit?: number;     // default 50, max 100
-  before?: string;    // cursor (message ID)
-  after?: string;     // cursor (message ID)
+  limit?: number; // default 50, max 100
+  before?: string; // cursor (message ID)
+  after?: string; // cursor (message ID)
 }
 interface GetMessagesResponse {
   messages: Message[];
@@ -57,7 +58,7 @@ interface GetMessagesResponse {
 
 // POST /api/v1/channels/:channelId/messages
 interface CreateMessageRequest {
-  content: string;    // max 2000 chars
+  content: string; // max 2000 chars
 }
 
 // PATCH /api/v1/messages/:id
@@ -71,35 +72,35 @@ interface UpdateMessageRequest {
 
 // Client → Server
 interface ClientToServerEvents {
-  'message:send': {
+  "message:send": {
     channelId: string;
     content: string;
-    nonce: string;  // Client-generated ID for optimistic updates
+    nonce: string; // Client-generated ID for optimistic updates
   };
-  'message:edit': {
+  "message:edit": {
     messageId: string;
     content: string;
   };
-  'message:delete': {
+  "message:delete": {
     messageId: string;
   };
-  'typing:start': {
+  "typing:start": {
     channelId: string;
   };
-  'typing:stop': {
+  "typing:stop": {
     channelId: string;
   };
 }
 
 // Server → Client
 interface ServerToClientEvents {
-  'message:new': Message & { nonce?: string };
-  'message:updated': Message;
-  'message:deleted': {
+  "message:new": Message & { nonce?: string };
+  "message:updated": Message;
+  "message:deleted": {
     messageId: string;
     channelId: string;
   };
-  'typing:update': {
+  "typing:update": {
     channelId: string;
     users: Array<{ id: string; username: string }>;
   };
@@ -164,7 +165,7 @@ CREATE INDEX idx_messages_author ON messages(author_id);
 ```typescript
 // Channel pattern: server:{serverId}:messages
 interface MessageEvent {
-  type: 'message:new' | 'message:updated' | 'message:deleted';
+  type: "message:new" | "message:updated" | "message:deleted";
   channelId: string;
   message?: Message;
   messageId?: string;
@@ -177,21 +178,21 @@ interface MessageEvent {
 
 ## Test Cases
 
-| Scenario | Given | When | Then |
-|----------|-------|------|------|
-| Send message | SEND_MESSAGES perm | WS message:send | Message created, broadcasted |
-| Send message no perm | No SEND_MESSAGES | WS message:send | Error, no broadcast |
-| Send too long | >2000 chars | WS message:send | Error, validation |
-| Load history | Channel with 100 msgs | GET /messages?limit=50 | 50 messages, hasMore=true |
-| Load more | Has cursor | GET /messages?before=cursor | Older messages |
-| Edit own message | Author | WS message:edit | Updated, broadcasted |
-| Edit other's message | Not author | WS message:edit | Error |
-| Delete own message | Author | WS message:delete | Soft deleted, broadcasted |
-| Delete with perm | MANAGE_MESSAGES | WS message:delete | Deleted |
-| Typing indicator | User typing | WS typing:start | Others see typing |
-| Typing timeout | Stop typing | After 10s silence | Typing indicator removed |
-| Mention parse | @username in content | Send message | Username highlighted |
-| Markdown render | **bold** text | Display message | Bold rendered |
+| Scenario             | Given                 | When                        | Then                         |
+| -------------------- | --------------------- | --------------------------- | ---------------------------- |
+| Send message         | SEND_MESSAGES perm    | WS message:send             | Message created, broadcasted |
+| Send message no perm | No SEND_MESSAGES      | WS message:send             | Error, no broadcast          |
+| Send too long        | >2000 chars           | WS message:send             | Error, validation            |
+| Load history         | Channel with 100 msgs | GET /messages?limit=50      | 50 messages, hasMore=true    |
+| Load more            | Has cursor            | GET /messages?before=cursor | Older messages               |
+| Edit own message     | Author                | WS message:edit             | Updated, broadcasted         |
+| Edit other's message | Not author            | WS message:edit             | Error                        |
+| Delete own message   | Author                | WS message:delete           | Soft deleted, broadcasted    |
+| Delete with perm     | MANAGE_MESSAGES       | WS message:delete           | Deleted                      |
+| Typing indicator     | User typing           | WS typing:start             | Others see typing            |
+| Typing timeout       | Stop typing           | After 10s silence           | Typing indicator removed     |
+| Mention parse        | @username in content  | Send message                | Username highlighted         |
+| Markdown render      | **bold** text         | Display message             | Bold rendered                |
 
 ## Dependencies
 

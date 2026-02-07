@@ -12,6 +12,25 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-02-07: Markdown rendering everywhere + syntax highlighting
+
+**What changed**: Markdown rendering (bold, italic, strikethrough, code, links, mentions) now works consistently in DMs, threads, and pinned messages — previously it only worked in channel messages. Code blocks now support language-aware syntax highlighting via highlight.js (10 languages: JS, TS, Python, CSS, JSON, Bash, SQL, HTML, Rust, Go). A language label badge appears on code blocks when a language is specified.
+
+Additionally fixed a bug where `@everyone` never received the `mention-everyone` CSS class because the `@username` regex matched it first.
+
+**Files changed**:
+
+- `apps/web/src/lib/markdown.ts` — Refactored to placeholder-based extraction; code blocks extracted before HTML escaping so content inside is protected from inline processing; @everyone processed before @username
+- `apps/web/src/lib/syntax-highlight.ts` — New: highlight.js wrapper with 10 registered languages
+- `apps/web/src/styles/syntax-highlight.css` — New: token-to-design-system color mapping
+- `apps/web/src/lib/markdown.test.ts` — New: 22 test cases
+- `apps/web/src/components/DMMessageItem/DMMessageItem.tsx` — Uses `parseMarkdown` + `dangerouslySetInnerHTML`
+- `apps/web/src/components/ThreadPanel/ThreadPanel.tsx` — Same (parent message + replies)
+- `apps/web/src/components/PinnedMessagesPanel/PinnedMessagesPanel.tsx` — Same
+- `apps/web/src/components/*/\*.module.css` — Added `:global()` markdown element styles to DM, Thread, Pinned CSS modules
+
+**Impact**: All message rendering locations now have consistent markdown support. Code blocks with a language tag (e.g. ` ```js `) get syntax highlighting and a label badge.
+
 ### 2026-02-07: Fix duplicate WebSocket event delivery
 
 **What changed**: Two separate duplicate paths have been eliminated:
