@@ -1,15 +1,15 @@
 // File upload business logic (F009)
 
-import { db, files, channels, messages } from '@commune/db';
-import type { FileRecord } from '@commune/db';
-import type { Attachment } from '@commune/types';
-import { eq, and, inArray } from 'drizzle-orm';
-import { nanoid } from 'nanoid';
+import { db, files, channels, messages } from "@commune/db";
+import type { FileRecord } from "@commune/db";
+import type { Attachment } from "@commune/types";
+import { eq, and, inArray } from "drizzle-orm";
+import { nanoid } from "nanoid";
 import {
   checkAttachFilesPermission,
   checkMembership,
   checkManageMessagesPermission,
-} from '../lib/permissions';
+} from "../lib/permissions";
 import {
   uploadFile as uploadToS3,
   deleteFile as deleteFromS3,
@@ -17,23 +17,19 @@ import {
   MAX_FILE_SIZE,
   ALLOWED_FILE_TYPES,
   UploadError,
-} from '../lib/s3';
-import {
-  isImage,
-  getImageDimensions,
-  generateThumbnail,
-} from '../lib/image';
+} from "../lib/s3";
+import { isImage, getImageDimensions, generateThumbnail } from "../lib/image";
 
 // Error types
 export type FileErrorCode =
-  | 'NOT_MEMBER'
-  | 'PERMISSION_DENIED'
-  | 'CHANNEL_NOT_FOUND'
-  | 'FILE_NOT_FOUND'
-  | 'FILE_TOO_LARGE'
-  | 'INVALID_TYPE'
-  | 'UPLOAD_FAILED'
-  | 'NOT_OWNER';
+  | "NOT_MEMBER"
+  | "PERMISSION_DENIED"
+  | "CHANNEL_NOT_FOUND"
+  | "FILE_NOT_FOUND"
+  | "FILE_TOO_LARGE"
+  | "INVALID_TYPE"
+  | "UPLOAD_FAILED"
+  | "NOT_OWNER";
 
 export interface FileError {
   code: FileErrorCode;
@@ -48,7 +44,7 @@ export type FileResult<T> =
  * Get channel with server info
  */
 async function getChannelWithServer(
-  channelId: string
+  channelId: string,
 ): Promise<FileResult<{ channelId: string; serverId: string }>> {
   const channel = await db.query.channels.findFirst({
     where: eq(channels.id, channelId),
@@ -57,11 +53,14 @@ async function getChannelWithServer(
   if (!channel) {
     return {
       ok: false,
-      error: { code: 'CHANNEL_NOT_FOUND', message: 'Channel not found' },
+      error: { code: "CHANNEL_NOT_FOUND", message: "Channel not found" },
     };
   }
 
-  return { ok: true, value: { channelId: channel.id, serverId: channel.serverId } };
+  return {
+    ok: true,
+    value: { channelId: channel.id, serverId: channel.serverId },
+  };
 }
 
 /**
@@ -83,15 +82,13 @@ function fileToAttachment(file: FileRecord): Attachment {
 /**
  * Validate file type and size
  */
-function validateFile(
-  file: File
-): FileResult<true> {
+function validateFile(file: File): FileResult<true> {
   // Check file size
   if (file.size > MAX_FILE_SIZE) {
     return {
       ok: false,
       error: {
-        code: 'FILE_TOO_LARGE',
+        code: "FILE_TOO_LARGE",
         message: `File must be under ${MAX_FILE_SIZE / (1024 * 1024)}MB`,
       },
     };
@@ -102,8 +99,9 @@ function validateFile(
     return {
       ok: false,
       error: {
-        code: 'INVALID_TYPE',
-        message: 'Unsupported file type. Allowed: images (png, jpg, gif, webp), documents (pdf, txt), archives (zip)',
+        code: "INVALID_TYPE",
+        message:
+          "Unsupported file type. Allowed: images (png, jpg, gif, webp), documents (pdf, txt, md, json, jsonl), archives (zip)",
       },
     };
   }
@@ -115,24 +113,27 @@ function validateFile(
  * Get file extension from filename or content type
  */
 function getExtension(filename: string, contentType: string): string {
-  const fromFilename = filename.split('.').pop()?.toLowerCase();
+  const fromFilename = filename.split(".").pop()?.toLowerCase();
   if (fromFilename && fromFilename.length <= 5) {
     return fromFilename;
   }
 
   // Fallback to content type
   const typeMap: Record<string, string> = {
-    'image/png': 'png',
-    'image/jpeg': 'jpg',
-    'image/gif': 'gif',
-    'image/webp': 'webp',
-    'application/pdf': 'pdf',
-    'text/plain': 'txt',
-    'application/zip': 'zip',
-    'application/x-zip-compressed': 'zip',
+    "image/png": "png",
+    "image/jpeg": "jpg",
+    "image/gif": "gif",
+    "image/webp": "webp",
+    "application/pdf": "pdf",
+    "text/plain": "txt",
+    "text/markdown": "md",
+    "application/json": "json",
+    "application/x-ndjson": "jsonl",
+    "application/zip": "zip",
+    "application/x-zip-compressed": "zip",
   };
 
-  return typeMap[contentType] || 'bin';
+  return typeMap[contentType] || "bin";
 }
 
 // ============ File Operations ============
@@ -143,7 +144,7 @@ function getExtension(filename: string, contentType: string): string {
 export async function uploadFileToChannel(
   channelId: string,
   uploaderId: string,
-  file: File
+  file: File,
 ): Promise<FileResult<Attachment>> {
   try {
     // Get channel info
@@ -193,7 +194,7 @@ export async function uploadFileToChannel(
       const thumbnail = await generateThumbnail(buffer);
       if (thumbnail) {
         thumbnailKey = `thumbnails/${channelId}/${fileId}.jpg`;
-        await uploadToS3(thumbnail.buffer, thumbnailKey, 'image/jpeg');
+        await uploadToS3(thumbnail.buffer, thumbnailKey, "image/jpeg");
       }
     }
 
@@ -216,13 +217,16 @@ export async function uploadFileToChannel(
     if (!fileRecord) {
       return {
         ok: false,
-        error: { code: 'UPLOAD_FAILED', message: 'Failed to create file record' },
+        error: {
+          code: "UPLOAD_FAILED",
+          message: "Failed to create file record",
+        },
       };
     }
 
     return { ok: true, value: fileToAttachment(fileRecord) };
   } catch (error) {
-    console.error('Failed to upload file:', error);
+    console.error("Failed to upload file:", error);
     if (error instanceof UploadError) {
       return {
         ok: false,
@@ -231,7 +235,7 @@ export async function uploadFileToChannel(
     }
     return {
       ok: false,
-      error: { code: 'UPLOAD_FAILED', message: 'Failed to upload file' },
+      error: { code: "UPLOAD_FAILED", message: "Failed to upload file" },
     };
   }
 }
@@ -241,7 +245,7 @@ export async function uploadFileToChannel(
  */
 export async function getFile(
   fileId: string,
-  userId: string
+  userId: string,
 ): Promise<FileResult<Attachment>> {
   try {
     // Find file
@@ -252,7 +256,7 @@ export async function getFile(
     if (!file) {
       return {
         ok: false,
-        error: { code: 'FILE_NOT_FOUND', message: 'File not found' },
+        error: { code: "FILE_NOT_FOUND", message: "File not found" },
       };
     }
 
@@ -261,21 +265,27 @@ export async function getFile(
       const channelResult = await getChannelWithServer(file.channelId);
       if (!channelResult.ok) return channelResult;
 
-      const memberCheck = await checkMembership(userId, channelResult.value.serverId);
+      const memberCheck = await checkMembership(
+        userId,
+        channelResult.value.serverId,
+      );
       if (!memberCheck.ok) {
         return {
           ok: false,
-          error: { code: memberCheck.error.code, message: memberCheck.error.message },
+          error: {
+            code: memberCheck.error.code,
+            message: memberCheck.error.message,
+          },
         };
       }
     }
 
     return { ok: true, value: fileToAttachment(file) };
   } catch (error) {
-    console.error('Failed to get file:', error);
+    console.error("Failed to get file:", error);
     return {
       ok: false,
-      error: { code: 'FILE_NOT_FOUND', message: 'Failed to fetch file' },
+      error: { code: "FILE_NOT_FOUND", message: "Failed to fetch file" },
     };
   }
 }
@@ -285,7 +295,7 @@ export async function getFile(
  */
 export async function deleteFileRecord(
   fileId: string,
-  userId: string
+  userId: string,
 ): Promise<FileResult<true>> {
   try {
     // Find file
@@ -296,7 +306,7 @@ export async function deleteFileRecord(
     if (!file) {
       return {
         ok: false,
-        error: { code: 'FILE_NOT_FOUND', message: 'File not found' },
+        error: { code: "FILE_NOT_FOUND", message: "File not found" },
       };
     }
 
@@ -311,21 +321,25 @@ export async function deleteFileRecord(
 
         const permCheck = await checkManageMessagesPermission(
           userId,
-          channelResult.value.serverId
+          channelResult.value.serverId,
         );
         if (!permCheck.ok) {
           return {
             ok: false,
             error: {
-              code: 'PERMISSION_DENIED',
-              message: 'You can only delete your own files or need MANAGE_MESSAGES permission',
+              code: "PERMISSION_DENIED",
+              message:
+                "You can only delete your own files or need MANAGE_MESSAGES permission",
             },
           };
         }
       } else {
         return {
           ok: false,
-          error: { code: 'NOT_OWNER', message: 'You can only delete your own files' },
+          error: {
+            code: "NOT_OWNER",
+            message: "You can only delete your own files",
+          },
         };
       }
     }
@@ -341,10 +355,10 @@ export async function deleteFileRecord(
 
     return { ok: true, value: true };
   } catch (error) {
-    console.error('Failed to delete file:', error);
+    console.error("Failed to delete file:", error);
     return {
       ok: false,
-      error: { code: 'FILE_NOT_FOUND', message: 'Failed to delete file' },
+      error: { code: "FILE_NOT_FOUND", message: "Failed to delete file" },
     };
   }
 }
@@ -354,7 +368,7 @@ export async function deleteFileRecord(
  */
 export async function linkFilesToMessage(
   fileIds: string[],
-  messageId: string
+  messageId: string,
 ): Promise<FileResult<Attachment[]>> {
   if (fileIds.length === 0) {
     return { ok: true, value: [] };
@@ -362,10 +376,7 @@ export async function linkFilesToMessage(
 
   try {
     // Update files with message ID
-    await db
-      .update(files)
-      .set({ messageId })
-      .where(inArray(files.id, fileIds));
+    await db.update(files).set({ messageId }).where(inArray(files.id, fileIds));
 
     // Fetch updated files
     const updatedFiles = await db.query.files.findMany({
@@ -377,10 +388,13 @@ export async function linkFilesToMessage(
       value: updatedFiles.map(fileToAttachment),
     };
   } catch (error) {
-    console.error('Failed to link files to message:', error);
+    console.error("Failed to link files to message:", error);
     return {
       ok: false,
-      error: { code: 'UPLOAD_FAILED', message: 'Failed to link files to message' },
+      error: {
+        code: "UPLOAD_FAILED",
+        message: "Failed to link files to message",
+      },
     };
   }
 }
@@ -389,7 +403,7 @@ export async function linkFilesToMessage(
  * Get attachments for a message
  */
 export async function getMessageAttachments(
-  messageId: string
+  messageId: string,
 ): Promise<Attachment[]> {
   try {
     const messageFiles = await db.query.files.findMany({
@@ -398,7 +412,7 @@ export async function getMessageAttachments(
 
     return messageFiles.map(fileToAttachment);
   } catch (error) {
-    console.error('Failed to get message attachments:', error);
+    console.error("Failed to get message attachments:", error);
     return [];
   }
 }
@@ -407,7 +421,7 @@ export async function getMessageAttachments(
  * Get attachments for multiple messages (batch operation to avoid N+1)
  */
 export async function getAttachmentsForMessages(
-  messageIds: string[]
+  messageIds: string[],
 ): Promise<Map<string, Attachment[]>> {
   const result = new Map<string, Attachment[]>();
 
@@ -430,7 +444,7 @@ export async function getAttachmentsForMessages(
 
     return result;
   } catch (error) {
-    console.error('Failed to get attachments for messages:', error);
+    console.error("Failed to get attachments for messages:", error);
     return result;
   }
 }

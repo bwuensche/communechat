@@ -1,8 +1,8 @@
 // Attachment preview component for messages (F009)
 
-import { useState } from 'react';
-import type { Attachment } from '../../stores/messages';
-import styles from './AttachmentPreview.module.css';
+import { useState } from "react";
+import type { Attachment } from "../../stores/messages";
+import styles from "./AttachmentPreview.module.css";
 
 interface AttachmentPreviewProps {
   attachments: Attachment[];
@@ -17,15 +17,19 @@ function formatFileSize(bytes: number): string {
 
 // Check if attachment is an image
 function isImage(contentType: string): boolean {
-  return contentType.startsWith('image/');
+  return contentType.startsWith("image/");
 }
 
 // Get icon for file type
 function getFileIcon(contentType: string): string {
-  if (contentType === 'application/pdf') return 'pdf';
-  if (contentType === 'text/plain') return 'txt';
-  if (contentType.startsWith('application/zip') || contentType.includes('zip')) return 'zip';
-  return 'file';
+  if (contentType === "application/pdf") return "pdf";
+  if (contentType === "text/plain") return "txt";
+  if (contentType === "text/markdown") return "md";
+  if (contentType === "application/json") return "json";
+  if (contentType === "application/x-ndjson") return "jsonl";
+  if (contentType.startsWith("application/zip") || contentType.includes("zip"))
+    return "zip";
+  return "file";
 }
 
 export function AttachmentPreview({ attachments }: AttachmentPreviewProps) {
@@ -61,23 +65,32 @@ export function AttachmentPreview({ attachments }: AttachmentPreviewProps) {
               </div>
               <div className={styles.fileInfo}>
                 <span className={styles.fileName}>{attachment.filename}</span>
-                <span className={styles.fileSize}>{formatFileSize(attachment.size)}</span>
+                <span className={styles.fileSize}>
+                  {formatFileSize(attachment.size)}
+                </span>
               </div>
               <div className={styles.downloadIcon}>
                 <DownloadIcon />
               </div>
             </a>
-          )
+          ),
         )}
       </div>
 
       {/* Lightbox for full-size images */}
       {lightboxImage && (
         <div className={styles.lightbox} onClick={() => setLightboxImage(null)}>
-          <button className={styles.lightboxClose} onClick={() => setLightboxImage(null)}>
+          <button
+            className={styles.lightboxClose}
+            onClick={() => setLightboxImage(null)}
+          >
             <CloseIcon />
           </button>
-          <img src={lightboxImage} alt="Full size" className={styles.lightboxImage} />
+          <img
+            src={lightboxImage}
+            alt="Full size"
+            className={styles.lightboxImage}
+          />
         </div>
       )}
     </>
@@ -87,18 +100,37 @@ export function AttachmentPreview({ attachments }: AttachmentPreviewProps) {
 // Icon components
 function FileIcon({ type }: { type: string }) {
   const colors: Record<string, string> = {
-    pdf: 'var(--color-error-500)',
-    txt: 'var(--color-text-muted)',
-    zip: 'var(--color-warning-500)',
-    file: 'var(--color-text-muted)',
+    pdf: "var(--color-error-500)",
+    txt: "var(--color-text-muted)",
+    md: "var(--color-text-muted)",
+    json: "var(--color-primary-500)",
+    jsonl: "var(--color-primary-500)",
+    zip: "var(--color-warning-500)",
+    file: "var(--color-text-muted)",
+  };
+
+  const labels: Record<string, string> = {
+    pdf: "PDF",
+    txt: "TXT",
+    md: "MD",
+    json: "JSON",
+    jsonl: "JSONL",
+    zip: "ZIP",
   };
 
   return (
-    <svg width="32" height="32" viewBox="0 0 24 24" fill={colors[type] || colors.file}>
+    <svg
+      width="32"
+      height="32"
+      viewBox="0 0 24 24"
+      fill={colors[type] || colors.file}
+    >
       <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm4 18H6V4h7v5h5v11z" />
-      {type === 'pdf' && <text x="7" y="17" fontSize="6" fill="var(--color-text-inverse)">PDF</text>}
-      {type === 'txt' && <text x="7" y="17" fontSize="6" fill="var(--color-text-inverse)">TXT</text>}
-      {type === 'zip' && <text x="7" y="17" fontSize="6" fill="var(--color-text-inverse)">ZIP</text>}
+      {labels[type] && (
+        <text x="7" y="17" fontSize="6" fill="var(--color-text-inverse)">
+          {labels[type]}
+        </text>
+      )}
     </svg>
   );
 }

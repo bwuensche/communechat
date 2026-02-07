@@ -1,19 +1,22 @@
 // File uploader component with drag-drop and paste support (F009)
 
-import { useRef, useState, useCallback } from 'react';
-import styles from './FileUploader.module.css';
+import { useRef, useState, useCallback } from "react";
+import styles from "./FileUploader.module.css";
 
 const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25MB
 const MAX_FILES = 10;
 const ALLOWED_TYPES = [
-  'image/png',
-  'image/jpeg',
-  'image/gif',
-  'image/webp',
-  'application/pdf',
-  'text/plain',
-  'application/zip',
-  'application/x-zip-compressed',
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+  "application/pdf",
+  "text/plain",
+  "text/markdown",
+  "application/json",
+  "application/x-ndjson",
+  "application/zip",
+  "application/x-zip-compressed",
 ];
 
 interface FileUploaderProps {
@@ -32,7 +35,7 @@ function formatFileSize(bytes: number): string {
 
 // Check if file is an image
 function isImage(file: File): boolean {
-  return file.type.startsWith('image/');
+  return file.type.startsWith("image/");
 }
 
 // Validate files
@@ -69,7 +72,9 @@ export function FileUploader({
       const remainingSlots = MAX_FILES - stagedFiles.length;
 
       if (fileArray.length > remainingSlots) {
-        setErrors([`Can only add ${remainingSlots} more files (max ${MAX_FILES})`]);
+        setErrors([
+          `Can only add ${remainingSlots} more files (max ${MAX_FILES})`,
+        ]);
         return;
       }
 
@@ -80,16 +85,19 @@ export function FileUploader({
         onFilesSelected(valid);
       }
     },
-    [stagedFiles.length, onFilesSelected]
+    [stagedFiles.length, onFilesSelected],
   );
 
-  const handleDragOver = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (!disabled) {
-      setIsDragging(true);
-    }
-  }, [disabled]);
+  const handleDragOver = useCallback(
+    (e: React.DragEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!disabled) {
+        setIsDragging(true);
+      }
+    },
+    [disabled],
+  );
 
   const handleDragLeave = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -110,7 +118,7 @@ export function FileUploader({
         handleFiles(files);
       }
     },
-    [disabled, handleFiles]
+    [disabled, handleFiles],
   );
 
   const handleFileInputChange = useCallback(
@@ -120,9 +128,9 @@ export function FileUploader({
         handleFiles(files);
       }
       // Reset input so same file can be selected again
-      e.target.value = '';
+      e.target.value = "";
     },
-    [handleFiles]
+    [handleFiles],
   );
 
   const openFilePicker = useCallback(() => {
@@ -136,7 +144,7 @@ export function FileUploader({
         ref={fileInputRef}
         type="file"
         multiple
-        accept={ALLOWED_TYPES.join(',')}
+        accept={ALLOWED_TYPES.join(",")}
         onChange={handleFileInputChange}
         className={styles.hiddenInput}
         disabled={disabled}
@@ -185,7 +193,9 @@ export function FileUploader({
                 </div>
               )}
               <span className={styles.stagedFileName}>{file.name}</span>
-              <span className={styles.stagedFileSize}>{formatFileSize(file.size)}</span>
+              <span className={styles.stagedFileSize}>
+                {formatFileSize(file.size)}
+              </span>
               <button
                 type="button"
                 className={styles.removeButton}

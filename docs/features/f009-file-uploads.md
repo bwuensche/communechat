@@ -17,7 +17,7 @@ Users can attach and upload files to their messages. Images display inline with 
 - [x] Users can attach files to messages (drag-drop, paste, or picker)
 - [x] Images display inline with auto-generated thumbnails
 - [x] Max file size: 25MB (flat limit for MVP)
-- [x] Supported formats: images (png, jpg, gif, webp), documents (pdf, txt), archives (zip)
+- [x] Supported formats: images (png, jpg, gif, webp), documents (pdf, txt, md, json, jsonl), archives (zip)
 - [x] Files stored in S3/MinIO with public URLs
 - [ ] Files have virus/malware scanning before storage (deferred to Phase 2)
 - [ ] NSFW image detection with spoiler blur (deferred to Phase 2)
@@ -28,9 +28,11 @@ Users can attach and upload files to their messages. Images display inline with 
 ### Backend
 
 **Files Table** (`packages/db/src/schema.ts`):
+
 - `files` table with id, uploaderId, channelId, messageId, filename, size, contentType, s3Key, width, height, thumbnailKey
 
 **File Service** (`apps/gateway/src/services/file-service.ts`):
+
 - `uploadFileToChannel()` - validates ATTACH_FILES permission, uploads to S3, generates thumbnail for images
 - `getFile()` - returns file with URL, validates membership
 - `deleteFileRecord()` - owner or MANAGE_MESSAGES permission required
@@ -38,10 +40,12 @@ Users can attach and upload files to their messages. Images display inline with 
 - `getAttachmentsForMessages()` - batch loads attachments to avoid N+1
 
 **Image Processing** (`apps/gateway/src/lib/image.ts`):
+
 - `generateThumbnail()` - resizes images to max 400px using sharp
 - `getImageDimensions()` - extracts width/height from image buffer
 
 **REST API** (`apps/gateway/src/routes/file-routes.ts`):
+
 ```
 POST   /api/v1/channels/:channelId/files   → { file: Attachment }
 GET    /api/v1/files/:id                    → redirect to URL
@@ -51,6 +55,7 @@ DELETE /api/v1/files/:id                    → { success: true }
 ### Frontend
 
 **FileUploader** (`apps/web/src/components/FileUploader/`):
+
 - Drag-drop zone with overlay
 - Hidden file input with picker button
 - Paste handler for images
@@ -58,6 +63,7 @@ DELETE /api/v1/files/:id                    → { success: true }
 - File validation (size, type)
 
 **AttachmentPreview** (`apps/web/src/components/AttachmentPreview/`):
+
 - Grid layout for multiple attachments
 - Image thumbnails with lightbox on click
 - File icons for documents/archives
@@ -65,13 +71,16 @@ DELETE /api/v1/files/:id                    → { success: true }
 - Download link
 
 **MessageComposer** updates:
+
 - Integrated FileUploader component
 - `sendMessageWithFiles()` - uploads files first, then sends message with fileIds
 
 **MessageItem** updates:
+
 - Renders AttachmentPreview for messages with attachments
 
 **Messages Store** (`apps/web/src/stores/messages.ts`):
+
 - `Attachment` interface added to `Message` type
 - `uploadFile()` - uploads single file to channel
 - `sendMessageWithFiles()` - uploads files and sends message together
@@ -81,19 +90,19 @@ DELETE /api/v1/files/:id                    → { success: true }
 
 ### Components Affected
 
-| Component | Change | Details |
-|-----------|--------|---------|
-| apps/gateway/routes | New | file-routes.ts |
-| apps/gateway/services | New | file-service.ts |
-| apps/gateway/lib | New | image.ts |
-| apps/gateway/lib | Modified | s3.ts (generic upload) |
-| apps/gateway/lib | Modified | permissions.ts (ATTACH_FILES check) |
-| packages/db/schema | New | files table |
-| packages/utils | Modified | validation.ts (fileIds in createMessage) |
-| apps/web/components | New | FileUploader, AttachmentPreview |
-| apps/web/components | Modified | MessageComposer, MessageItem |
-| apps/web/stores | Modified | messages.ts (attachments support) |
-| packages/types | New | Attachment, FileEntity types |
+| Component             | Change   | Details                                  |
+| --------------------- | -------- | ---------------------------------------- |
+| apps/gateway/routes   | New      | file-routes.ts                           |
+| apps/gateway/services | New      | file-service.ts                          |
+| apps/gateway/lib      | New      | image.ts                                 |
+| apps/gateway/lib      | Modified | s3.ts (generic upload)                   |
+| apps/gateway/lib      | Modified | permissions.ts (ATTACH_FILES check)      |
+| packages/db/schema    | New      | files table                              |
+| packages/utils        | Modified | validation.ts (fileIds in createMessage) |
+| apps/web/components   | New      | FileUploader, AttachmentPreview          |
+| apps/web/components   | Modified | MessageComposer, MessageItem             |
+| apps/web/stores       | Modified | messages.ts (attachments support)        |
+| packages/types        | New      | Attachment, FileEntity types             |
 
 ### Interface Contract
 
@@ -152,16 +161,16 @@ CREATE INDEX idx_files_uploader ON files(uploader_id);
 
 ## Test Cases
 
-| Scenario | Given | When | Then |
-|----------|-------|------|------|
-| Image upload | User attaches image | Upload completes | Thumbnail generated, displays inline |
-| Large file | 30MB file, 25MB limit | User uploads | Error: file too large |
-| Invalid type | User uploads .exe | Validation | Error: unsupported file type |
-| Permission check | User without ATTACH_FILES | Uploads file | Error: permission denied |
-| Delete own file | File owner | Deletes file | File removed from S3 and DB |
-| Delete others file | User with MANAGE_MESSAGES | Deletes file | File removed |
-| Download | User clicks file | Clicks download | Opens file URL |
-| Batch load | Message list | Fetch messages | Attachments loaded in single query |
+| Scenario           | Given                     | When             | Then                                 |
+| ------------------ | ------------------------- | ---------------- | ------------------------------------ |
+| Image upload       | User attaches image       | Upload completes | Thumbnail generated, displays inline |
+| Large file         | 30MB file, 25MB limit     | User uploads     | Error: file too large                |
+| Invalid type       | User uploads .exe         | Validation       | Error: unsupported file type         |
+| Permission check   | User without ATTACH_FILES | Uploads file     | Error: permission denied             |
+| Delete own file    | File owner                | Deletes file     | File removed from S3 and DB          |
+| Delete others file | User with MANAGE_MESSAGES | Deletes file     | File removed                         |
+| Download           | User clicks file          | Clicks download  | Opens file URL                       |
+| Batch load         | Message list              | Fetch messages   | Attachments loaded in single query   |
 
 ## Dependencies
 

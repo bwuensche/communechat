@@ -1,12 +1,12 @@
 // File service tests (F009)
 
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import * as fileService from './file-service';
-import { db } from '@commune/db';
-import { Permissions } from '@commune/types';
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import * as fileService from "./file-service";
+import { db } from "@commune/db";
+import { Permissions } from "@commune/types";
 
 // Mock the database
-vi.mock('@commune/db', () => ({
+vi.mock("@commune/db", () => ({
   db: {
     select: vi.fn(),
     insert: vi.fn(),
@@ -29,54 +29,57 @@ vi.mock('@commune/db', () => ({
     },
   },
   files: {
-    id: 'id',
-    uploaderId: 'uploaderId',
-    channelId: 'channelId',
-    messageId: 'messageId',
-    filename: 'filename',
-    size: 'size',
-    contentType: 'contentType',
-    s3Key: 's3Key',
-    width: 'width',
-    height: 'height',
-    thumbnailKey: 'thumbnailKey',
-    createdAt: 'createdAt',
+    id: "id",
+    uploaderId: "uploaderId",
+    channelId: "channelId",
+    messageId: "messageId",
+    filename: "filename",
+    size: "size",
+    contentType: "contentType",
+    s3Key: "s3Key",
+    width: "width",
+    height: "height",
+    thumbnailKey: "thumbnailKey",
+    createdAt: "createdAt",
   },
   channels: {
-    id: 'id',
-    serverId: 'serverId',
+    id: "id",
+    serverId: "serverId",
   },
   members: {
-    serverId: 'serverId',
-    userId: 'userId',
+    serverId: "serverId",
+    userId: "userId",
   },
   memberRoles: {
-    userId: 'userId',
-    serverId: 'serverId',
-    roleId: 'roleId',
+    userId: "userId",
+    serverId: "serverId",
+    roleId: "roleId",
   },
   roles: {
-    id: 'id',
-    permissions: 'permissions',
-    isDefault: 'isDefault',
+    id: "id",
+    permissions: "permissions",
+    isDefault: "isDefault",
   },
 }));
 
 // Mock the S3 module
-vi.mock('../lib/s3', () => ({
+vi.mock("../lib/s3", () => ({
   uploadFile: vi.fn().mockResolvedValue(undefined),
   deleteFile: vi.fn().mockResolvedValue(undefined),
   getFileUrl: vi.fn((key: string) => `https://cdn.example.com/${key}`),
   MAX_FILE_SIZE: 25 * 1024 * 1024,
   ALLOWED_FILE_TYPES: [
-    'image/png',
-    'image/jpeg',
-    'image/gif',
-    'image/webp',
-    'application/pdf',
-    'text/plain',
-    'application/zip',
-    'application/x-zip-compressed',
+    "image/png",
+    "image/jpeg",
+    "image/gif",
+    "image/webp",
+    "application/pdf",
+    "text/plain",
+    "text/markdown",
+    "application/json",
+    "application/x-ndjson",
+    "application/zip",
+    "application/x-zip-compressed",
   ],
   UploadError: class UploadError extends Error {
     code: string;
@@ -88,54 +91,73 @@ vi.mock('../lib/s3', () => ({
 }));
 
 // Mock the image module
-vi.mock('../lib/image', () => ({
-  isImage: vi.fn((type: string) => type.startsWith('image/')),
+vi.mock("../lib/image", () => ({
+  isImage: vi.fn((type: string) => type.startsWith("image/")),
   getImageDimensions: vi.fn().mockResolvedValue({ width: 800, height: 600 }),
-  generateThumbnail: vi.fn().mockResolvedValue({ buffer: Buffer.from('thumbnail'), width: 400, height: 300 }),
+  generateThumbnail: vi
+    .fn()
+    .mockResolvedValue({
+      buffer: Buffer.from("thumbnail"),
+      width: 400,
+      height: 300,
+    }),
 }));
 
 // Mock the permissions module
-vi.mock('../lib/permissions', () => ({
+vi.mock("../lib/permissions", () => ({
   checkAttachFilesPermission: vi.fn(),
   checkMembership: vi.fn(),
   checkManageMessagesPermission: vi.fn(),
 }));
 
-import { checkAttachFilesPermission, checkMembership, checkManageMessagesPermission } from '../lib/permissions';
+import {
+  checkAttachFilesPermission,
+  checkMembership,
+  checkManageMessagesPermission,
+} from "../lib/permissions";
 
-describe('File Service', () => {
+describe("File Service", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  describe('uploadFileToChannel', () => {
-    it('should deny upload without ATTACH_FILES permission', async () => {
+  describe("uploadFileToChannel", () => {
+    it("should deny upload without ATTACH_FILES permission", async () => {
       // Mock channel
       (db.query.channels.findFirst as any).mockResolvedValue({
-        id: 'channel1',
-        serverId: 'server1',
+        id: "channel1",
+        serverId: "server1",
       });
 
       // Mock permission check failure
       (checkAttachFilesPermission as any).mockResolvedValue({
         ok: false,
-        error: { code: 'PERMISSION_DENIED', message: 'You need ATTACH_FILES permission' },
+        error: {
+          code: "PERMISSION_DENIED",
+          message: "You need ATTACH_FILES permission",
+        },
       });
 
-      const file = new File(['test content'], 'test.png', { type: 'image/png' });
-      const result = await fileService.uploadFileToChannel('channel1', 'user1', file);
+      const file = new File(["test content"], "test.png", {
+        type: "image/png",
+      });
+      const result = await fileService.uploadFileToChannel(
+        "channel1",
+        "user1",
+        file,
+      );
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe('PERMISSION_DENIED');
+        expect(result.error.code).toBe("PERMISSION_DENIED");
       }
     });
 
-    it('should reject file exceeding size limit', async () => {
+    it("should reject file exceeding size limit", async () => {
       // Mock channel
       (db.query.channels.findFirst as any).mockResolvedValue({
-        id: 'channel1',
-        serverId: 'server1',
+        id: "channel1",
+        serverId: "server1",
       });
 
       // Mock permission check success
@@ -146,21 +168,25 @@ describe('File Service', () => {
 
       // Create large file (> 25MB)
       const largeContent = new Uint8Array(26 * 1024 * 1024);
-      const file = new File([largeContent], 'large.png', { type: 'image/png' });
+      const file = new File([largeContent], "large.png", { type: "image/png" });
 
-      const result = await fileService.uploadFileToChannel('channel1', 'user1', file);
+      const result = await fileService.uploadFileToChannel(
+        "channel1",
+        "user1",
+        file,
+      );
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe('FILE_TOO_LARGE');
+        expect(result.error.code).toBe("FILE_TOO_LARGE");
       }
     });
 
-    it('should reject unsupported file type', async () => {
+    it("should reject unsupported file type", async () => {
       // Mock channel
       (db.query.channels.findFirst as any).mockResolvedValue({
-        id: 'channel1',
-        serverId: 'server1',
+        id: "channel1",
+        serverId: "server1",
       });
 
       // Mock permission check success
@@ -169,33 +195,95 @@ describe('File Service', () => {
         value: true,
       });
 
-      const file = new File(['test'], 'test.exe', { type: 'application/x-msdownload' });
-      const result = await fileService.uploadFileToChannel('channel1', 'user1', file);
+      const file = new File(["test"], "test.exe", {
+        type: "application/x-msdownload",
+      });
+      const result = await fileService.uploadFileToChannel(
+        "channel1",
+        "user1",
+        file,
+      );
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe('INVALID_TYPE');
+        expect(result.error.code).toBe("INVALID_TYPE");
       }
     });
 
-    it('should return CHANNEL_NOT_FOUND for invalid channel', async () => {
+    it.each([
+      { name: "readme.md", type: "text/markdown", label: "markdown" },
+      { name: "data.json", type: "application/json", label: "JSON" },
+      { name: "logs.jsonl", type: "application/x-ndjson", label: "JSONL" },
+    ])("should accept $label files", async ({ name, type }) => {
+      (db.query.channels.findFirst as any).mockResolvedValue({
+        id: "channel1",
+        serverId: "server1",
+      });
+
+      (checkAttachFilesPermission as any).mockResolvedValue({
+        ok: true,
+        value: true,
+      });
+
+      (db.insert as any).mockReturnValue({
+        values: vi.fn().mockReturnValue({
+          returning: vi.fn().mockResolvedValue([
+            {
+              id: "file1",
+              uploaderId: "user1",
+              channelId: "channel1",
+              messageId: null,
+              filename: name,
+              size: 100,
+              contentType: type,
+              s3Key: `files/channel1/abc123.${name.split(".").pop()}`,
+              width: null,
+              height: null,
+              thumbnailKey: null,
+              createdAt: new Date(),
+            },
+          ]),
+        }),
+      });
+
+      const file = new File(["test content"], name, { type });
+      const result = await fileService.uploadFileToChannel(
+        "channel1",
+        "user1",
+        file,
+      );
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value.filename).toBe(name);
+        expect(result.value.contentType).toBe(type);
+      }
+    });
+
+    it("should return CHANNEL_NOT_FOUND for invalid channel", async () => {
       // Mock no channel
       (db.query.channels.findFirst as any).mockResolvedValue(null);
 
-      const file = new File(['test content'], 'test.png', { type: 'image/png' });
-      const result = await fileService.uploadFileToChannel('invalidChannel', 'user1', file);
+      const file = new File(["test content"], "test.png", {
+        type: "image/png",
+      });
+      const result = await fileService.uploadFileToChannel(
+        "invalidChannel",
+        "user1",
+        file,
+      );
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe('CHANNEL_NOT_FOUND');
+        expect(result.error.code).toBe("CHANNEL_NOT_FOUND");
       }
     });
 
-    it('should upload file successfully with ATTACH_FILES permission', async () => {
+    it("should upload file successfully with ATTACH_FILES permission", async () => {
       // Mock channel
       (db.query.channels.findFirst as any).mockResolvedValue({
-        id: 'channel1',
-        serverId: 'server1',
+        id: "channel1",
+        serverId: "server1",
       });
 
       // Mock permission check success
@@ -207,30 +295,38 @@ describe('File Service', () => {
       // Mock insert returning file record
       (db.insert as any).mockReturnValue({
         values: vi.fn().mockReturnValue({
-          returning: vi.fn().mockResolvedValue([{
-            id: 'file1',
-            uploaderId: 'user1',
-            channelId: 'channel1',
-            messageId: null,
-            filename: 'test.png',
-            size: 12,
-            contentType: 'image/png',
-            s3Key: 'files/channel1/abc123.png',
-            width: 800,
-            height: 600,
-            thumbnailKey: 'thumbnails/channel1/abc123.jpg',
-            createdAt: new Date(),
-          }]),
+          returning: vi.fn().mockResolvedValue([
+            {
+              id: "file1",
+              uploaderId: "user1",
+              channelId: "channel1",
+              messageId: null,
+              filename: "test.png",
+              size: 12,
+              contentType: "image/png",
+              s3Key: "files/channel1/abc123.png",
+              width: 800,
+              height: 600,
+              thumbnailKey: "thumbnails/channel1/abc123.jpg",
+              createdAt: new Date(),
+            },
+          ]),
         }),
       });
 
-      const file = new File(['test content'], 'test.png', { type: 'image/png' });
-      const result = await fileService.uploadFileToChannel('channel1', 'user1', file);
+      const file = new File(["test content"], "test.png", {
+        type: "image/png",
+      });
+      const result = await fileService.uploadFileToChannel(
+        "channel1",
+        "user1",
+        file,
+      );
 
       expect(result.ok).toBe(true);
       if (result.ok) {
-        expect(result.value.id).toBe('file1');
-        expect(result.value.filename).toBe('test.png');
+        expect(result.value.id).toBe("file1");
+        expect(result.value.filename).toBe("test.png");
         expect(result.value.width).toBe(800);
         expect(result.value.height).toBe(600);
         expect(result.value.thumbnailUrl).toBeDefined();
@@ -238,30 +334,30 @@ describe('File Service', () => {
     });
   });
 
-  describe('getFile', () => {
-    it('should return FILE_NOT_FOUND for invalid file ID', async () => {
+  describe("getFile", () => {
+    it("should return FILE_NOT_FOUND for invalid file ID", async () => {
       // Mock no file found
       (db.query.files.findFirst as any).mockResolvedValue(null);
 
-      const result = await fileService.getFile('invalidFile', 'user1');
+      const result = await fileService.getFile("invalidFile", "user1");
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe('FILE_NOT_FOUND');
+        expect(result.error.code).toBe("FILE_NOT_FOUND");
       }
     });
 
-    it('should deny access for non-members', async () => {
+    it("should deny access for non-members", async () => {
       // Mock file with channel
       (db.query.files.findFirst as any).mockResolvedValue({
-        id: 'file1',
-        uploaderId: 'user2',
-        channelId: 'channel1',
+        id: "file1",
+        uploaderId: "user2",
+        channelId: "channel1",
         messageId: null,
-        filename: 'test.png',
+        filename: "test.png",
         size: 12,
-        contentType: 'image/png',
-        s3Key: 'files/channel1/abc.png',
+        contentType: "image/png",
+        s3Key: "files/channel1/abc.png",
         width: 800,
         height: 600,
         thumbnailKey: null,
@@ -270,35 +366,38 @@ describe('File Service', () => {
 
       // Mock channel
       (db.query.channels.findFirst as any).mockResolvedValue({
-        id: 'channel1',
-        serverId: 'server1',
+        id: "channel1",
+        serverId: "server1",
       });
 
       // Mock membership check failure
       (checkMembership as any).mockResolvedValue({
         ok: false,
-        error: { code: 'NOT_MEMBER', message: 'You are not a member of this server' },
+        error: {
+          code: "NOT_MEMBER",
+          message: "You are not a member of this server",
+        },
       });
 
-      const result = await fileService.getFile('file1', 'user1');
+      const result = await fileService.getFile("file1", "user1");
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe('NOT_MEMBER');
+        expect(result.error.code).toBe("NOT_MEMBER");
       }
     });
 
-    it('should return file with signed URL for members', async () => {
+    it("should return file with signed URL for members", async () => {
       // Mock file with channel
       (db.query.files.findFirst as any).mockResolvedValue({
-        id: 'file1',
-        uploaderId: 'user2',
-        channelId: 'channel1',
+        id: "file1",
+        uploaderId: "user2",
+        channelId: "channel1",
         messageId: null,
-        filename: 'test.png',
+        filename: "test.png",
         size: 12,
-        contentType: 'image/png',
-        s3Key: 'files/channel1/abc.png',
+        contentType: "image/png",
+        s3Key: "files/channel1/abc.png",
         width: 800,
         height: 600,
         thumbnailKey: null,
@@ -307,8 +406,8 @@ describe('File Service', () => {
 
       // Mock channel
       (db.query.channels.findFirst as any).mockResolvedValue({
-        id: 'channel1',
-        serverId: 'server1',
+        id: "channel1",
+        serverId: "server1",
       });
 
       // Mock membership check success
@@ -317,40 +416,40 @@ describe('File Service', () => {
         value: true,
       });
 
-      const result = await fileService.getFile('file1', 'user1');
+      const result = await fileService.getFile("file1", "user1");
 
       expect(result.ok).toBe(true);
       if (result.ok) {
-        expect(result.value.id).toBe('file1');
-        expect(result.value.url).toContain('https://cdn.example.com/');
+        expect(result.value.id).toBe("file1");
+        expect(result.value.url).toContain("https://cdn.example.com/");
       }
     });
   });
 
-  describe('deleteFileRecord', () => {
-    it('should return FILE_NOT_FOUND for invalid file ID', async () => {
+  describe("deleteFileRecord", () => {
+    it("should return FILE_NOT_FOUND for invalid file ID", async () => {
       // Mock no file found
       (db.query.files.findFirst as any).mockResolvedValue(null);
 
-      const result = await fileService.deleteFileRecord('invalidFile', 'user1');
+      const result = await fileService.deleteFileRecord("invalidFile", "user1");
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe('FILE_NOT_FOUND');
+        expect(result.error.code).toBe("FILE_NOT_FOUND");
       }
     });
 
-    it('should allow owner to delete their own file', async () => {
+    it("should allow owner to delete their own file", async () => {
       // Mock file owned by user
       (db.query.files.findFirst as any).mockResolvedValue({
-        id: 'file1',
-        uploaderId: 'user1',
-        channelId: 'channel1',
+        id: "file1",
+        uploaderId: "user1",
+        channelId: "channel1",
         messageId: null,
-        filename: 'test.png',
+        filename: "test.png",
         size: 12,
-        contentType: 'image/png',
-        s3Key: 'files/channel1/abc.png',
+        contentType: "image/png",
+        s3Key: "files/channel1/abc.png",
         width: null,
         height: null,
         thumbnailKey: null,
@@ -362,22 +461,22 @@ describe('File Service', () => {
         where: vi.fn().mockResolvedValue(undefined),
       });
 
-      const result = await fileService.deleteFileRecord('file1', 'user1');
+      const result = await fileService.deleteFileRecord("file1", "user1");
 
       expect(result.ok).toBe(true);
     });
 
-    it('should allow user with MANAGE_MESSAGES to delete other users files', async () => {
+    it("should allow user with MANAGE_MESSAGES to delete other users files", async () => {
       // Mock file owned by another user
       (db.query.files.findFirst as any).mockResolvedValue({
-        id: 'file1',
-        uploaderId: 'user2',
-        channelId: 'channel1',
+        id: "file1",
+        uploaderId: "user2",
+        channelId: "channel1",
         messageId: null,
-        filename: 'test.png',
+        filename: "test.png",
         size: 12,
-        contentType: 'image/png',
-        s3Key: 'files/channel1/abc.png',
+        contentType: "image/png",
+        s3Key: "files/channel1/abc.png",
         width: null,
         height: null,
         thumbnailKey: null,
@@ -386,8 +485,8 @@ describe('File Service', () => {
 
       // Mock channel
       (db.query.channels.findFirst as any).mockResolvedValue({
-        id: 'channel1',
-        serverId: 'server1',
+        id: "channel1",
+        serverId: "server1",
       });
 
       // Mock MANAGE_MESSAGES permission success
@@ -401,22 +500,22 @@ describe('File Service', () => {
         where: vi.fn().mockResolvedValue(undefined),
       });
 
-      const result = await fileService.deleteFileRecord('file1', 'user1');
+      const result = await fileService.deleteFileRecord("file1", "user1");
 
       expect(result.ok).toBe(true);
     });
 
-    it('should deny deletion without permission or ownership', async () => {
+    it("should deny deletion without permission or ownership", async () => {
       // Mock file owned by another user
       (db.query.files.findFirst as any).mockResolvedValue({
-        id: 'file1',
-        uploaderId: 'user2',
-        channelId: 'channel1',
+        id: "file1",
+        uploaderId: "user2",
+        channelId: "channel1",
         messageId: null,
-        filename: 'test.png',
+        filename: "test.png",
         size: 12,
-        contentType: 'image/png',
-        s3Key: 'files/channel1/abc.png',
+        contentType: "image/png",
+        s3Key: "files/channel1/abc.png",
         width: null,
         height: null,
         thumbnailKey: null,
@@ -425,28 +524,31 @@ describe('File Service', () => {
 
       // Mock channel
       (db.query.channels.findFirst as any).mockResolvedValue({
-        id: 'channel1',
-        serverId: 'server1',
+        id: "channel1",
+        serverId: "server1",
       });
 
       // Mock MANAGE_MESSAGES permission failure
       (checkManageMessagesPermission as any).mockResolvedValue({
         ok: false,
-        error: { code: 'PERMISSION_DENIED', message: 'You need MANAGE_MESSAGES permission' },
+        error: {
+          code: "PERMISSION_DENIED",
+          message: "You need MANAGE_MESSAGES permission",
+        },
       });
 
-      const result = await fileService.deleteFileRecord('file1', 'user1');
+      const result = await fileService.deleteFileRecord("file1", "user1");
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe('PERMISSION_DENIED');
+        expect(result.error.code).toBe("PERMISSION_DENIED");
       }
     });
   });
 
-  describe('linkFilesToMessage', () => {
-    it('should return empty array for empty fileIds', async () => {
-      const result = await fileService.linkFilesToMessage([], 'message1');
+  describe("linkFilesToMessage", () => {
+    it("should return empty array for empty fileIds", async () => {
+      const result = await fileService.linkFilesToMessage([], "message1");
 
       expect(result.ok).toBe(true);
       if (result.ok) {
@@ -454,7 +556,7 @@ describe('File Service', () => {
       }
     });
 
-    it('should link files to message successfully', async () => {
+    it("should link files to message successfully", async () => {
       // Mock update
       (db.update as any).mockReturnValue({
         set: vi.fn().mockReturnValue({
@@ -465,28 +567,28 @@ describe('File Service', () => {
       // Mock findMany returning updated files
       (db.query.files.findMany as any).mockResolvedValue([
         {
-          id: 'file1',
-          uploaderId: 'user1',
-          channelId: 'channel1',
-          messageId: 'message1',
-          filename: 'test1.png',
+          id: "file1",
+          uploaderId: "user1",
+          channelId: "channel1",
+          messageId: "message1",
+          filename: "test1.png",
           size: 12,
-          contentType: 'image/png',
-          s3Key: 'files/channel1/abc.png',
+          contentType: "image/png",
+          s3Key: "files/channel1/abc.png",
           width: 800,
           height: 600,
           thumbnailKey: null,
           createdAt: new Date(),
         },
         {
-          id: 'file2',
-          uploaderId: 'user1',
-          channelId: 'channel1',
-          messageId: 'message1',
-          filename: 'test2.pdf',
+          id: "file2",
+          uploaderId: "user1",
+          channelId: "channel1",
+          messageId: "message1",
+          filename: "test2.pdf",
           size: 5000,
-          contentType: 'application/pdf',
-          s3Key: 'files/channel1/def.pdf',
+          contentType: "application/pdf",
+          s3Key: "files/channel1/def.pdf",
           width: null,
           height: null,
           thumbnailKey: null,
@@ -494,101 +596,104 @@ describe('File Service', () => {
         },
       ]);
 
-      const result = await fileService.linkFilesToMessage(['file1', 'file2'], 'message1');
+      const result = await fileService.linkFilesToMessage(
+        ["file1", "file2"],
+        "message1",
+      );
 
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toHaveLength(2);
-        expect(result.value[0]?.filename).toBe('test1.png');
-        expect(result.value[1]?.filename).toBe('test2.pdf');
+        expect(result.value[0]?.filename).toBe("test1.png");
+        expect(result.value[1]?.filename).toBe("test2.pdf");
       }
     });
   });
 
-  describe('getMessageAttachments', () => {
-    it('should return attachments for a message', async () => {
+  describe("getMessageAttachments", () => {
+    it("should return attachments for a message", async () => {
       // Mock findMany returning files
       (db.query.files.findMany as any).mockResolvedValue([
         {
-          id: 'file1',
-          uploaderId: 'user1',
-          channelId: 'channel1',
-          messageId: 'message1',
-          filename: 'test.png',
+          id: "file1",
+          uploaderId: "user1",
+          channelId: "channel1",
+          messageId: "message1",
+          filename: "test.png",
           size: 12,
-          contentType: 'image/png',
-          s3Key: 'files/channel1/abc.png',
+          contentType: "image/png",
+          s3Key: "files/channel1/abc.png",
           width: 800,
           height: 600,
-          thumbnailKey: 'thumbnails/channel1/abc.jpg',
+          thumbnailKey: "thumbnails/channel1/abc.jpg",
           createdAt: new Date(),
         },
       ]);
 
-      const result = await fileService.getMessageAttachments('message1');
+      const result = await fileService.getMessageAttachments("message1");
 
       expect(result).toHaveLength(1);
-      expect(result[0]?.id).toBe('file1');
+      expect(result[0]?.id).toBe("file1");
       expect(result[0]?.thumbnailUrl).toBeDefined();
     });
 
-    it('should return empty array when no attachments', async () => {
+    it("should return empty array when no attachments", async () => {
       // Mock findMany returning empty
       (db.query.files.findMany as any).mockResolvedValue([]);
 
-      const result = await fileService.getMessageAttachments('message1');
+      const result = await fileService.getMessageAttachments("message1");
 
       expect(result).toEqual([]);
     });
   });
 
-  describe('getAttachmentsForMessages', () => {
-    it('should return empty map for empty messageIds', async () => {
+  describe("getAttachmentsForMessages", () => {
+    it("should return empty map for empty messageIds", async () => {
       const result = await fileService.getAttachmentsForMessages([]);
 
       expect(result.size).toBe(0);
     });
 
-    it('should batch load attachments for multiple messages', async () => {
+    it("should batch load attachments for multiple messages", async () => {
       // Mock findMany returning files for multiple messages
       (db.query.files.findMany as any).mockResolvedValue([
         {
-          id: 'file1',
-          uploaderId: 'user1',
-          channelId: 'channel1',
-          messageId: 'message1',
-          filename: 'img1.png',
+          id: "file1",
+          uploaderId: "user1",
+          channelId: "channel1",
+          messageId: "message1",
+          filename: "img1.png",
           size: 12,
-          contentType: 'image/png',
-          s3Key: 'files/channel1/abc.png',
+          contentType: "image/png",
+          s3Key: "files/channel1/abc.png",
           width: 800,
           height: 600,
           thumbnailKey: null,
           createdAt: new Date(),
         },
         {
-          id: 'file2',
-          uploaderId: 'user1',
-          channelId: 'channel1',
-          messageId: 'message1',
-          filename: 'img2.png',
+          id: "file2",
+          uploaderId: "user1",
+          channelId: "channel1",
+          messageId: "message1",
+          filename: "img2.png",
           size: 15,
-          contentType: 'image/png',
-          s3Key: 'files/channel1/def.png',
+          contentType: "image/png",
+          s3Key: "files/channel1/def.png",
           width: 640,
           height: 480,
           thumbnailKey: null,
           createdAt: new Date(),
         },
         {
-          id: 'file3',
-          uploaderId: 'user2',
-          channelId: 'channel1',
-          messageId: 'message2',
-          filename: 'doc.pdf',
+          id: "file3",
+          uploaderId: "user2",
+          channelId: "channel1",
+          messageId: "message2",
+          filename: "doc.pdf",
           size: 5000,
-          contentType: 'application/pdf',
-          s3Key: 'files/channel1/ghi.pdf',
+          contentType: "application/pdf",
+          s3Key: "files/channel1/ghi.pdf",
           width: null,
           height: null,
           thumbnailKey: null,
@@ -596,12 +701,16 @@ describe('File Service', () => {
         },
       ]);
 
-      const result = await fileService.getAttachmentsForMessages(['message1', 'message2', 'message3']);
+      const result = await fileService.getAttachmentsForMessages([
+        "message1",
+        "message2",
+        "message3",
+      ]);
 
       expect(result.size).toBe(2);
-      expect(result.get('message1')).toHaveLength(2);
-      expect(result.get('message2')).toHaveLength(1);
-      expect(result.get('message3')).toBeUndefined();
+      expect(result.get("message1")).toHaveLength(2);
+      expect(result.get("message2")).toHaveLength(1);
+      expect(result.get("message3")).toBeUndefined();
     });
   });
 });
