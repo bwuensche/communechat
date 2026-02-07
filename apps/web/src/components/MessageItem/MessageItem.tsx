@@ -5,7 +5,7 @@ import type { Message } from "../../stores/messages";
 import { useMessagesStore } from "../../stores/messages";
 import { useThreadsStore } from "../../stores/threads";
 import { useToast } from "../../hooks/useToast";
-import { parseMarkdown } from "../../lib/markdown";
+import { ChatMarkdown } from "../ChatMarkdown";
 import { AttachmentPreview } from "../AttachmentPreview/AttachmentPreview";
 import { LinkPreviews } from "../LinkPreviewCard";
 import { ReactionBar } from "../ReactionBar/ReactionBar";
@@ -218,10 +218,7 @@ export function MessageItem({
         ) : isDeleted ? (
           <div className={styles.deletedContent}>[deleted]</div>
         ) : (
-          <div
-            className={styles.content}
-            dangerouslySetInnerHTML={{ __html: parseMarkdown(message.content) }}
-          />
+          <ChatMarkdown content={message.content} className={styles.content} />
         )}
 
         {/* Link Previews (F015) */}

@@ -5,7 +5,7 @@ import {
   useMessagesStore,
   type PinnedMessageWithAuthor,
 } from "../../stores/messages";
-import { parseMarkdown } from "../../lib/markdown";
+import { ChatMarkdown } from "../ChatMarkdown";
 import styles from "./PinnedMessagesPanel.module.css";
 
 interface PinnedMessagesPanelProps {
@@ -129,9 +129,9 @@ function PinnedMessageItem({
         </div>
 
         {/* Message text */}
-        <div
+        <ChatMarkdown
+          content={message.content}
           className={styles.messageText}
-          dangerouslySetInnerHTML={{ __html: parseMarkdown(message.content) }}
         />
 
         {/* Footer */}

@@ -1,0 +1,184 @@
+/* ChatMarkdown styles (F004c) */
+/* Markdown rendering for chat messages using design system tokens */
+
+.root {
+  font-family: var(--font-body);
+  color: var(--color-text-primary);
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+/* Paragraphs — compact for chat */
+.root p {
+  margin: 0;
+}
+
+.root p + p {
+  margin-top: var(--space-1);
+}
+
+/* Headings */
+.root h1,
+.root h2,
+.root h3,
+.root h4,
+.root h5,
+.root h6 {
+  font-family: var(--font-display);
+  font-weight: var(--font-semibold);
+  color: var(--color-text-primary);
+  margin: var(--space-2) 0 var(--space-1);
+  line-height: 1.3;
+}
+
+.root h1 {
+  font-size: var(--text-xl);
+}
+
+.root h2 {
+  font-size: var(--text-lg);
+}
+
+.root h3 {
+  font-size: var(--text-base);
+}
+
+.root h4,
+.root h5,
+.root h6 {
+  font-size: var(--text-sm);
+}
+
+.root h1:first-child,
+.root h2:first-child,
+.root h3:first-child,
+.root h4:first-child,
+.root h5:first-child,
+.root h6:first-child {
+  margin-top: 0;
+}
+
+/* Bold, Italic, Strikethrough */
+.root strong {
+  font-weight: var(--font-semibold);
+}
+
+.root em {
+  font-style: italic;
+}
+
+.root del {
+  text-decoration: line-through;
+  color: var(--color-text-muted);
+}
+
+/* Lists */
+.root ul,
+.root ol {
+  margin: var(--space-1) 0;
+  padding-left: var(--space-5);
+}
+
+.root li {
+  margin: var(--space-0) 0;
+}
+
+.root li + li {
+  margin-top: 2px;
+}
+
+/* Blockquotes */
+.root blockquote {
+  margin: var(--space-2) 0;
+  padding: var(--space-1) var(--space-3);
+  border-left: 3px solid var(--color-primary-600);
+  color: var(--color-text-secondary);
+  background: var(--color-bg-subtle);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+.root blockquote p {
+  margin: 0;
+}
+
+/* Inline code */
+.root :global(.inline-code) {
+  font-family: var(--font-mono);
+  background: var(--color-bg-subtle);
+  padding: 0.125em 0.375em;
+  border-radius: var(--radius-sm);
+  font-size: 0.9em;
+}
+
+/* Code blocks */
+.root :global(.code-block) {
+  font-family: var(--font-mono);
+  background: var(--color-bg-subtle);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-default);
+  font-size: 0.9em;
+  overflow-x: auto;
+  margin: var(--space-2) 0;
+  white-space: pre-wrap;
+}
+
+/* Links */
+.root :global(.message-link) {
+  color: var(--color-primary-400);
+  text-decoration: none;
+}
+
+.root :global(.message-link:hover) {
+  text-decoration: underline;
+}
+
+/* Mentions */
+.root :global(.mention) {
+  color: var(--color-primary-400);
+  background: var(--color-primary-900);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  font-weight: var(--font-medium);
+}
+
+.root :global(.mention-everyone) {
+  background: var(--color-primary-900);
+  color: var(--color-primary-400);
+}
+
+/* Images */
+.root img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-default);
+  margin: var(--space-2) 0;
+}
+
+/* Tables */
+.root table {
+  border-collapse: collapse;
+  margin: var(--space-2) 0;
+  font-size: var(--text-sm);
+  width: 100%;
+  overflow-x: auto;
+  display: block;
+}
+
+.root th,
+.root td {
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border-subtle);
+  text-align: left;
+}
+
+.root th {
+  background: var(--color-bg-subtle);
+  font-weight: var(--font-semibold);
+}
+
+/* Horizontal rule */
+.root hr {
+  border: none;
+  border-top: 1px solid var(--color-border-subtle);
+  margin: var(--space-3) 0;
+}

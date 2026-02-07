@@ -3,7 +3,7 @@
 
 import { useRef, useEffect } from "react";
 import { useThreadsStore, type ThreadMessage } from "../../stores/threads";
-import { parseMarkdown } from "../../lib/markdown";
+import { ChatMarkdown } from "../ChatMarkdown";
 import styles from "./ThreadPanel.module.css";
 
 interface ThreadPanelProps {
@@ -151,11 +151,9 @@ export function ThreadPanel({ onClose }: ThreadPanelProps) {
               {formatTime(activeThread.createdAt)}
             </span>
           </div>
-          <div
+          <ChatMarkdown
+            content={activeThread.parentMessage.content}
             className={styles.messageContent}
-            dangerouslySetInnerHTML={{
-              __html: parseMarkdown(activeThread.parentMessage.content),
-            }}
           />
         </div>
       </div>
@@ -255,9 +253,9 @@ function ThreadMessageItem({
             <span className={styles.sending}>Sending...</span>
           )}
         </div>
-        <div
+        <ChatMarkdown
+          content={message.content}
           className={styles.messageContent}
-          dangerouslySetInnerHTML={{ __html: parseMarkdown(message.content) }}
         />
         {message.error && <span className={styles.error}>{message.error}</span>}
       </div>

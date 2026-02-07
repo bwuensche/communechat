@@ -3,7 +3,7 @@
 import { useState, useMemo } from "react";
 import type { DMMessageWithAuthor } from "@commune/types";
 import { useDMStore } from "../../stores/dms";
-import { parseMarkdown } from "../../lib/markdown";
+import { ChatMarkdown } from "../ChatMarkdown";
 import { ReactionBar } from "../ReactionBar";
 import { LinkPreviews } from "../LinkPreviewCard";
 import styles from "./DMMessageItem.module.css";
@@ -147,9 +147,9 @@ export function DMMessageItem({
             </div>
           </div>
         ) : (
-          <div
+          <ChatMarkdown
+            content={message.content}
             className={`${styles.body} ${isDeleted ? styles.deleted : ""}`}
-            dangerouslySetInnerHTML={{ __html: parseMarkdown(message.content) }}
           />
         )}
 
