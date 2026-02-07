@@ -985,3 +985,156 @@ export async function getUnreadCountsForServer(
     return handleFetchError(error);
   }
 }
+
+// ============ Agent API Operations (F038) ============
+
+import type {
+  AgentContextResponse,
+  AgentSearchOptions,
+  AgentSearchResponse,
+  ChannelActivityResponse,
+  BotMemoryEntry,
+} from "@commune/types";
+
+export async function getChannelContext(
+  channelId: string,
+  userId: string,
+  options: { limit?: number; include?: string; since?: string } = {},
+): Promise<ChatServiceResult<AgentContextResponse>> {
+  const params = new URLSearchParams({ userId });
+  if (options.limit) params.set("limit", String(options.limit));
+  if (options.include) params.set("include", options.include);
+  if (options.since) params.set("since", options.since);
+
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/agent/channels/${channelId}/context?${params}`,
+      { method: "GET" },
+    );
+    return (await response.json()) as ChatServiceResult<AgentContextResponse>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+export async function getChannelActivity(
+  channelId: string,
+  userId: string,
+  since: string,
+): Promise<ChatServiceResult<ChannelActivityResponse>> {
+  const params = new URLSearchParams({ userId, since });
+
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/agent/channels/${channelId}/activity?${params}`,
+      { method: "GET" },
+    );
+    return (await response.json()) as ChatServiceResult<ChannelActivityResponse>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+export async function searchMessagesForAgent(
+  userId: string,
+  serverId: string,
+  options: AgentSearchOptions,
+): Promise<ChatServiceResult<AgentSearchResponse>> {
+  const params = new URLSearchParams({ userId, serverId, q: options.q });
+  if (options.channelIds)
+    params.set("channelIds", options.channelIds.join(","));
+  if (options.channelNames)
+    params.set("channelNames", options.channelNames.join(","));
+  if (options.from) params.set("from", options.from);
+  if (options.before) params.set("before", options.before);
+  if (options.after) params.set("after", options.after);
+  if (options.hasFile) params.set("hasFile", "true");
+  if (options.hasLink) params.set("hasLink", "true");
+  if (options.limit) params.set("limit", String(options.limit));
+  if (options.offset) params.set("offset", String(options.offset));
+  if (options.includeFacets) params.set("includeFacets", "true");
+
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/agent/search?${params}`,
+      { method: "GET" },
+    );
+    return (await response.json()) as ChatServiceResult<AgentSearchResponse>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+export async function getBotMemoryKeys(
+  userId: string,
+  prefix?: string,
+): Promise<ChatServiceResult<{ keys: string[] }>> {
+  const params = new URLSearchParams({ userId });
+  if (prefix) params.set("prefix", prefix);
+
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/agent/memory/keys?${params}`,
+      { method: "GET" },
+    );
+    return (await response.json()) as ChatServiceResult<{ keys: string[] }>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+export async function getBotMemoryValue(
+  userId: string,
+  key: string,
+): Promise<ChatServiceResult<BotMemoryEntry>> {
+  const params = new URLSearchParams({ userId });
+
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/agent/memory/entries/${encodeURIComponent(key)}?${params}`,
+      { method: "GET" },
+    );
+    return (await response.json()) as ChatServiceResult<BotMemoryEntry>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+export async function setBotMemoryValue(
+  userId: string,
+  key: string,
+  value: unknown,
+): Promise<ChatServiceResult<BotMemoryEntry>> {
+  const params = new URLSearchParams({ userId });
+
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/agent/memory/entries/${encodeURIComponent(key)}?${params}`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ value }),
+      },
+    );
+    return (await response.json()) as ChatServiceResult<BotMemoryEntry>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+export async function deleteBotMemoryValue(
+  userId: string,
+  key: string,
+): Promise<ChatServiceResult<boolean>> {
+  const params = new URLSearchParams({ userId });
+
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/agent/memory/entries/${encodeURIComponent(key)}?${params}`,
+      { method: "DELETE" },
+    );
+    return (await response.json()) as ChatServiceResult<boolean>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}

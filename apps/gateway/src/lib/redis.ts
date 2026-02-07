@@ -71,6 +71,9 @@ export const RATE_LIMITS = {
   passwordChange: { maxAttempts: 5, windowSeconds: 60 * 60 }, // 5 attempts per hour
   // Member search autocomplete (F036)
   memberSearch: { maxAttempts: 30, windowSeconds: 60 }, // 30 searches per minute per server
+  // Agent API operations (F038)
+  agentSearch: { maxAttempts: 20, windowSeconds: 60 }, // 20 agent searches per minute
+  agentMemoryWrite: { maxAttempts: 60, windowSeconds: 60 }, // 60 memory writes per minute
 } as const;
 
 // Generic rate limiting function

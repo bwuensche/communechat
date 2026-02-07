@@ -12,6 +12,37 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-02-07: F038 Agent-Tailored APIs — Context, Search, Memory, Activity
+
+**What changed**: Dedicated REST API endpoints optimized for AI agents and bots. Four new API groups: Agent Context API (channel catch-up for session startup), Cross-Channel Search (multi-channel FTS with channel name resolution and facets), Bot Memory Store (persistent key-value storage per bot), and Channel Activity (REST polling for message counts, participants, mentions). Includes two database migrations: FTS GIN index on `messages.content` (prerequisite for performant search) and `bot_memory` table. All agent endpoints return compact, LLM-friendly formats (no HTML, truncated content, minimal author objects). Three deferred features documented: F039 (channel summary digest), F040 (WS activity digest), F041 (semantic search).
+
+**Files changed**:
+
+- `packages/db/migrations/0018_add_fts_gin_index.sql` — **New**: GIN index for full-text search
+- `packages/db/migrations/0019_add_bot_memory.sql` — **New**: Bot memory table
+- `packages/db/migrations/meta/_journal.json` — Two new entries
+- `packages/db/src/schema.ts` — `botMemory` table definition
+- `packages/types/src/agent.ts` — **New**: Agent API types (CompactMessage, AgentContextResponse, AgentSearchResponse, etc.)
+- `packages/types/src/index.ts` — Export agent types
+- `services/chat/src/services/agent-context-service.ts` — **New**: Channel context + activity
+- `services/chat/src/services/bot-memory-service.ts` — **New**: Bot memory CRUD
+- `services/chat/src/services/search-service.ts` — `searchMessagesForAgent` function, channel name resolution, plain-text highlights, facets
+- `services/chat/src/routes/agent-routes.ts` — **New**: Chat service agent routes
+- `services/chat/src/index.ts` — Mount agent routes
+- `apps/gateway/src/lib/chat-client.ts` — 7 new proxy functions
+- `apps/gateway/src/routes/agent-routes.ts` — **New**: Gateway agent routes with authMiddleware
+- `apps/gateway/src/index.ts` — Mount agent routes
+- `docs/features/f038-agent-apis.md` — **New**: Feature documentation
+- `docs/features/f039-agent-channel-summary.md` — **New**: Deferred feature
+- `docs/features/f040-agent-ws-activity-digest.md` — **New**: Deferred feature
+- `docs/features/f041-semantic-search.md` — **New**: Deferred feature
+- `docs/plans/F038-agent-apis.md` — **New**: Implementation plan
+- `BACKLOG.md` — F038-F041 entries, next ID → F042
+
+**Impact**: 7 new REST endpoints for agent/bot consumption. Two new migrations. No changes to existing human-facing APIs. Bot memory requires bot to authenticate via JWT (same as streaming API).
+
+---
+
 ### 2026-02-07: F037 Security Hardening — Zod validation, rate limiting, atomic Redis, tests
 
 **What changed**: Post-review hardening of F037 message streaming. Added Zod schema validation on the append endpoint (matching all 21 other gateway route files). Added rate limiting to all 3 streaming endpoints. Replaced non-atomic Redis read-then-write with a Lua script for content append (fixes race condition). Added runtime type guard for `content` parameter. Created 46 new tests across 3 test files.

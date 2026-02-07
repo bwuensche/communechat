@@ -1,0 +1,139 @@
+// F038: Agent-Tailored API Types
+
+// ============ Compact Types (LLM-optimized) ============
+
+/** Compact message format for agent consumption — no full author objects or UUIDs for authors */
+export interface CompactMessage {
+  id: string;
+  content: string;
+  authorName: string;
+  authorId: string;
+  createdAt: string; // ISO 8601
+  editedAt?: string | null;
+  threadCount?: number;
+}
+
+/** Compact participant summary */
+export interface CompactParticipant {
+  name: string;
+  id: string;
+  messageCount: number;
+  lastMessageAt: string; // ISO 8601
+}
+
+/** Compact pinned message */
+export interface CompactPin {
+  id: string;
+  content: string;
+  authorName: string;
+  pinnedAt: string;
+}
+
+/** Compact file attachment info */
+export interface CompactFile {
+  id: string;
+  filename: string;
+  contentType: string;
+  size: number;
+  createdAt: string;
+  uploaderName: string;
+}
+
+// ============ Agent Context API ============
+
+/** Options for the Agent Context API */
+export interface AgentContextOptions {
+  /** Max messages to return (default 50) */
+  limit?: number;
+  /** What to include in the response */
+  include?: AgentContextInclude[];
+  /** Only return data since this timestamp (ISO 8601) */
+  since?: string;
+}
+
+export type AgentContextInclude = "pins" | "files" | "participants" | "threads";
+
+/** Response from the Agent Context API */
+export interface AgentContextResponse {
+  channel: {
+    id: string;
+    name: string;
+    topic: string | null;
+    type: string;
+  };
+  messages: CompactMessage[];
+  /** Included if 'pins' in include */
+  pins?: CompactPin[];
+  /** Included if 'participants' in include */
+  participants?: CompactParticipant[];
+  /** Included if 'files' in include */
+  recentFiles?: CompactFile[];
+}
+
+// ============ Cross-Channel Search API ============
+
+/** Search options for agent cross-channel search */
+export interface AgentSearchOptions {
+  q: string;
+  /** Filter to specific channel IDs */
+  channelIds?: string[];
+  /** Resolve channel names to IDs (alternative to channelIds) */
+  channelNames?: string[];
+  /** Username to filter by (resolved to userId) */
+  from?: string;
+  /** ISO 8601 date — messages before this */
+  before?: string;
+  /** ISO 8601 date — messages after this */
+  after?: string;
+  hasFile?: boolean;
+  hasLink?: boolean;
+  limit?: number;
+  offset?: number;
+  /** Include faceted counts */
+  includeFacets?: boolean;
+}
+
+/** Individual search result for agent */
+export interface AgentSearchResult {
+  message: CompactMessage;
+  channelName: string;
+  /** Plain text highlights (no HTML) */
+  highlights: string[];
+}
+
+/** Search facet counts */
+export interface SearchFacets {
+  byChannel: Array<{ name: string; count: number }>;
+  byAuthor: Array<{ name: string; count: number }>;
+}
+
+/** Response from agent search endpoint */
+export interface AgentSearchResponse {
+  total: number;
+  results: AgentSearchResult[];
+  facets?: SearchFacets;
+}
+
+// ============ Channel Activity API ============
+
+/** Response from channel activity endpoint */
+export interface ChannelActivityResponse {
+  messageCount: number;
+  participants: Array<{ name: string; id: string }>;
+  hasMentions: boolean;
+}
+
+// ============ Bot Memory Store ============
+
+/** A single bot memory entry */
+export interface BotMemoryEntry {
+  key: string;
+  value: unknown;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Response from listing bot memory keys */
+export interface BotMemoryListResponse {
+  keys: string[];
+}

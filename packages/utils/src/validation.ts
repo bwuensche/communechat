@@ -544,5 +544,103 @@ export type StorageKeyInput = z.infer<typeof storageKeySchema>;
 export type StorageValueInput = z.infer<typeof storageValueSchema>;
 export type StorageListQueryInput = z.infer<typeof storageListQuerySchema>;
 
+// Agent API schemas (F038)
+
+const agentContextIncludeValues = [
+  "pins",
+  "files",
+  "participants",
+  "threads",
+] as const;
+
+export const agentContextQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  include: z
+    .string()
+    .transform((val) => val.split(",").filter(Boolean))
+    .pipe(z.array(z.enum(agentContextIncludeValues)))
+    .optional(),
+  since: z
+    .string()
+    .datetime({ message: "since must be a valid ISO 8601 datetime" })
+    .optional(),
+});
+
+export const agentActivityQuerySchema = z.object({
+  since: z
+    .string()
+    .datetime({ message: "since must be a valid ISO 8601 datetime" }),
+});
+
+export const agentSearchQuerySchema = z.object({
+  q: z
+    .string()
+    .min(1, "Search query is required")
+    .max(1000, "Search query must be at most 1000 characters"),
+  channelIds: z
+    .string()
+    .transform((val) => val.split(",").filter(Boolean))
+    .pipe(z.array(z.string().min(1)).max(25))
+    .optional(),
+  channelNames: z
+    .string()
+    .transform((val) => val.split(",").filter(Boolean))
+    .pipe(z.array(z.string().min(1).max(64)).max(25))
+    .optional(),
+  from: z.string().max(32).optional(),
+  before: z
+    .string()
+    .datetime({ message: "before must be a valid ISO 8601 datetime" })
+    .optional(),
+  after: z
+    .string()
+    .datetime({ message: "after must be a valid ISO 8601 datetime" })
+    .optional(),
+  hasFile: z.coerce.boolean().optional(),
+  hasLink: z.coerce.boolean().optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+  offset: z.coerce.number().int().min(0).default(0),
+  includeFacets: z.coerce.boolean().optional(),
+});
+
+export const botMemoryListQuerySchema = z.object({
+  prefix: z
+    .string()
+    .max(255, "Prefix must be at most 255 characters")
+    .optional(),
+});
+
+export const botMemoryKeyParamSchema = z.object({
+  key: z
+    .string()
+    .min(1, "Key is required")
+    .max(255, "Key must be at most 255 characters"),
+});
+
+const MAX_MEMORY_VALUE_SIZE = 64_000; // 64KB
+
+export const botMemorySetBodySchema = z.object({
+  value: z.unknown().refine(
+    (v) => {
+      try {
+        return JSON.stringify(v).length <= MAX_MEMORY_VALUE_SIZE;
+      } catch {
+        return false;
+      }
+    },
+    {
+      message: `Memory value must be at most ${MAX_MEMORY_VALUE_SIZE} bytes when serialized`,
+    },
+  ),
+});
+
+// Agent API type exports
+export type AgentContextQueryInput = z.infer<typeof agentContextQuerySchema>;
+export type AgentActivityQueryInput = z.infer<typeof agentActivityQuerySchema>;
+export type AgentSearchQueryInput = z.infer<typeof agentSearchQuerySchema>;
+export type BotMemoryListQueryInput = z.infer<typeof botMemoryListQuerySchema>;
+export type BotMemoryKeyParamInput = z.infer<typeof botMemoryKeyParamSchema>;
+export type BotMemorySetBodyInput = z.infer<typeof botMemorySetBodySchema>;
+
 // Re-export zod for consumers
 export { z };

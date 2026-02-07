@@ -30,6 +30,7 @@ import { messageStreamRoutes } from "./routes/message-stream-routes"; // Message
 import { botRoutes } from "./routes/bot-routes"; // F024a: Bot Framework
 import { feedbackRoutes, adminFeedbackRoutes } from "./routes/feedback-routes"; // F031: Bug Reports & Feature Requests
 import { readStateRoutes } from "./routes/read-state-routes"; // F035: Unread Messages Separator
+import { agentRoutes } from "./routes/agent-routes"; // F038: Agent-Tailored APIs
 import { gameRoutes } from "./routes/game-routes"; // F029: Bomberman
 import { internalRoutes } from "./routes/internal-routes";
 import { livekitWebhookRoutes } from "./routes/livekit-webhook-routes";
@@ -183,6 +184,9 @@ app.route("/api/v1", botRoutes);
 
 // Feedback routes (F031) - User routes for submitting reports
 app.route("/api/v1/feedback", feedbackRoutes);
+
+// Agent API routes (F038) - Agent-tailored endpoints
+app.route("/api/v1", agentRoutes);
 
 const port = process.env.PORT || 3000;
 

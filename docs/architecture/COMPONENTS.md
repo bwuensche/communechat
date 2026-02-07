@@ -1290,6 +1290,65 @@ interface BotWebhookResponse {
 
 ---
 
+## Agent-Tailored APIs (F038)
+
+Dedicated REST endpoints optimized for AI agents/bots. Returns compact, LLM-friendly response formats. All routes use `authMiddleware` (JWT).
+
+### Gateway API (auth required)
+
+```typescript
+// Agent Context — channel catch-up for session startup
+GET    /api/v1/channels/:channelId/context
+  query: { limit?: number; include?: string; since?: string }
+  // include: comma-separated list of "pins", "files", "participants", "threads"
+  → AgentContextResponse
+
+// Channel Activity — REST polling for activity since timestamp
+GET    /api/v1/channels/:channelId/activity
+  query: { since: string }  // ISO 8601
+  → ChannelActivityResponse
+
+// Cross-Channel Search — multi-channel FTS with agent-optimized results
+GET    /api/v1/servers/:serverId/search/agent
+  query: { q: string; channelIds?: string; channelNames?: string;
+           from?: string; before?: string; after?: string;
+           hasFile?: boolean; hasLink?: boolean;
+           limit?: number; offset?: number; includeFacets?: boolean }
+  → AgentSearchResponse
+
+// Bot Memory — persistent key-value storage per bot
+GET    /api/v1/bots/memory
+  query: { prefix?: string }
+  → { keys: string[] }
+
+GET    /api/v1/bots/memory/:key
+  → BotMemoryEntry
+
+PUT    /api/v1/bots/memory/:key
+  body: { value: any }
+  → BotMemoryEntry
+
+DELETE /api/v1/bots/memory/:key
+  → { ok: true }
+```
+
+### Rate Limits
+
+| Endpoint            | Limit           |
+| ------------------- | --------------- |
+| Agent search        | 20 requests/min |
+| Memory writes (PUT) | 60 requests/min |
+
+### Validation
+
+All inputs validated via Zod schemas (`packages/utils/src/validation.ts`). Memory values capped at 64KB serialized.
+
+### Internal API (Chat Service on :3001)
+
+Agent routes mounted at `/agent/` on the Chat Service. Gateway proxies with `userId` from auth.
+
+---
+
 ## Shared Types (packages/types)
 
 ### Core Entities

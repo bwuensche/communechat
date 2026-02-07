@@ -612,6 +612,34 @@ CREATE INDEX idx_bot_invocations_bot_created ON bot_invocations(bot_id, created_
 
 **Note**: The `users` table also has an `is_bot` column (`BOOLEAN NOT NULL DEFAULT false`) added by migration `0017_add_bots.sql`.
 
+### bot_memory (F038)
+
+Persistent key-value storage per bot. Bots authenticate via JWT as their user account; resolution chain: `userId` → `bots` table → `botId` → CRUD on `bot_memory`.
+
+```sql
+CREATE TABLE bot_memory (
+  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  bot_id          UUID NOT NULL REFERENCES bots(id) ON DELETE CASCADE,
+  key             VARCHAR(255) NOT NULL,
+  value           JSONB NOT NULL,
+  created_at      TIMESTAMP DEFAULT NOW(),
+  updated_at      TIMESTAMP DEFAULT NOW(),
+  UNIQUE(bot_id, key)
+);
+
+CREATE INDEX idx_bot_memory_prefix ON bot_memory (bot_id, key varchar_pattern_ops);
+CREATE INDEX idx_bot_memory_bot_id ON bot_memory (bot_id);
+```
+
+### Full-Text Search Index (F038)
+
+GIN index on `messages.content` for performant full-text search. Without this, `to_tsvector`/`plainto_tsquery` queries do sequential scans.
+
+```sql
+CREATE INDEX idx_messages_content_fts
+  ON messages USING gin(to_tsvector('english', content));
+```
+
 ---
 
 ## Game System Tables (F029)

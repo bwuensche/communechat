@@ -16,7 +16,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ## Feature ID Registry
 
-**Next Available Feature ID: F038**
+**Next Available Feature ID: F042**
 
 > **IMPORTANT**: Before creating a new feature:
 >
@@ -514,6 +514,12 @@ Prioritized work queue for Commune. Features are specified before implementation
 | F024d | Context Window Management   | ⏸️ Blocked | M    | F024c |
 | F024e | Bot Management UI           | 📋 Ready   | M    | F024a |
 
+### Agent APIs
+
+| ID   | Feature             | Status  | Size | Deps              |
+| ---- | ------------------- | ------- | ---- | ----------------- |
+| F038 | Agent-Tailored APIs | ✅ Done | L    | F004, F010, F024a |
+
 ### LLM Connectors
 
 | ID    | Feature                 | Status     | Size | Deps  |
@@ -532,6 +538,45 @@ Prioritized work queue for Commune. Features are specified before implementation
 | F026d | Moderation Tools       | ⏸️ Blocked | M    | F026b   |
 
 **Detailed specifications**: See [Plan: Plugin System & Bots](docs/plans/plugin-system-bots.md)
+
+---
+
+## F038: Agent-Tailored APIs
+
+**Status**: ✅ Done | **Size**: L | **Dependencies**: F004, F010, F024a
+
+**What**: Dedicated REST API endpoints optimized for AI agents and bots. Provides compact, LLM-friendly response formats for channel context retrieval, cross-channel search, persistent memory storage, and channel activity polling. Includes FTS GIN index migration and bot_memory table.
+
+**Acceptance Criteria**:
+
+- [x] FTS GIN index migration creates index on messages.content
+- [x] Agent Context API returns compact messages, pins, participants, files for a channel
+- [x] Cross-channel search supports multiple channel IDs, channel name resolution, username filtering
+- [x] Agent search returns compact results with plain-text highlights and optional facets
+- [x] Bot memory CRUD endpoints work with JWT auth (userId → botId resolution)
+- [x] Bot memory supports prefix-based key listing
+- [x] Channel activity endpoint returns message count, participants, mention flag since timestamp
+- [x] All agent endpoints use authMiddleware and return compact formats
+
+**Technical Notes**: See [docs/features/f038-agent-apis.md](docs/features/f038-agent-apis.md). Plan: [docs/plans/F038-agent-apis.md](docs/plans/F038-agent-apis.md). Migrations: 0018_add_fts_gin_index.sql, 0019_add_bot_memory.sql.
+
+---
+
+## P3 - Agent Intelligence
+
+Future features for advanced agent capabilities. All deferred pending infrastructure prerequisites.
+
+| ID   | Feature                        | Status   | Size | Deps |
+| ---- | ------------------------------ | -------- | ---- | ---- |
+| F039 | Agent Channel Summary (Digest) | 💡 Draft | L    | F038 |
+| F040 | WebSocket Activity Digest      | 💡 Draft | L    | F038 |
+| F041 | Semantic Search                | 💡 Draft | XL   | F038 |
+
+**F039 - Agent Channel Summary**: AI-powered channel digest summaries with topic extraction and action items. Deferred because agents can self-summarize raw messages and no LLM integration exists in the codebase. See [docs/features/f039-agent-channel-summary.md](docs/features/f039-agent-channel-summary.md).
+
+**F040 - WebSocket Activity Digest**: Server-push activity digest events over WebSocket. Deferred because it breaks the reactive event pattern (all existing WS events are user-triggered, zero are timer-based). REST polling via F038 satisfies the same use case. See [docs/features/f040-agent-ws-activity-digest.md](docs/features/f040-agent-ws-activity-digest.md).
+
+**F041 - Semantic Search**: Vector embedding-based semantic search. Deferred because FTS with GIN index (F038) is sufficient for current scale, and no vector storage or embedding pipeline exists. See [docs/features/f041-semantic-search.md](docs/features/f041-semantic-search.md).
 
 ---
 
@@ -802,4 +847,8 @@ F004 ─┬─→ F021a (Plugin Schema) ─→ F021b ─→ F021c ─→ F021d �
                           │                      │
                           └─→ F024e         F026a ─→ F026b ─┬→ F026c
                                                             └→ F026d
+
+F004 + F010 + F024a ─→ F038 (Agent APIs) ─┬→ F039 (Channel Summary)
+                                           ├→ F040 (WS Activity Digest)
+                                           └→ F041 (Semantic Search)
 ```

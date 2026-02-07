@@ -1285,3 +1285,34 @@ export const botInvocations = pgTable(
 
 export type BotInvocationRecord = typeof botInvocations.$inferSelect;
 export type NewBotInvocation = typeof botInvocations.$inferInsert;
+
+// =============================================================================
+// F038: Agent Memory Store
+// =============================================================================
+
+// Bot memory table - persistent key-value storage per bot
+export const botMemory = pgTable(
+  "bot_memory",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    botId: uuid("bot_id")
+      .notNull()
+      .references(() => bots.id, { onDelete: "cascade" }),
+    key: varchar("key", { length: 255 }).notNull(),
+    value: jsonb("value").$type<unknown>().notNull(),
+    createdAt: timestamp("created_at").defaultNow(),
+    updatedAt: timestamp("updated_at").defaultNow(),
+  },
+  (table) => ({
+    botKeyUnique: uniqueIndex("unique_bot_memory_key").on(
+      table.botId,
+      table.key,
+    ),
+    botIdx: index("idx_bot_memory_bot_id").on(table.botId),
+    // NOTE: Prefix index (varchar_pattern_ops) must be created via raw SQL migration
+    // CREATE INDEX idx_bot_memory_prefix ON bot_memory (bot_id, key varchar_pattern_ops);
+  }),
+);
+
+export type BotMemoryRecord = typeof botMemory.$inferSelect;
+export type NewBotMemory = typeof botMemory.$inferInsert;

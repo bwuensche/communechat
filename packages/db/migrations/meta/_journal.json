@@ -127,6 +127,20 @@
       "when": 1769683200000,
       "tag": "0017_add_bots",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1769769600000,
+      "tag": "0018_add_fts_gin_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1769856000000,
+      "tag": "0019_add_bot_memory",
+      "breakpoints": true
     }
   ]
 }

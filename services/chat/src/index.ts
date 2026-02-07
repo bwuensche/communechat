@@ -11,6 +11,7 @@ import { threadRoutes } from "./routes/thread-routes";
 import { pinRoutes } from "./routes/pin-routes";
 import { dmRoutes } from "./routes/dm-routes";
 import { readStateRoutes } from "./routes/read-state-routes";
+import { agentRoutes } from "./routes/agent-routes";
 
 const app = new Hono();
 
@@ -29,6 +30,7 @@ app.route("/threads", threadRoutes);
 app.route("/pins", pinRoutes);
 app.route("/dm", dmRoutes);
 app.route("/read-state", readStateRoutes);
+app.route("/agent", agentRoutes);
 
 const port = process.env.PORT || 3001;
 

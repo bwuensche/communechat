@@ -13,3 +13,4 @@ export * from "./settlers";
 export * from "./feedback";
 export * from "./plugin";
 export * from "./bots";
+export * from "./agent";

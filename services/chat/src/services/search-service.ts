@@ -14,6 +14,13 @@ import {
 } from "drizzle-orm";
 import { getViewableChannelIds } from "../lib/permissions";
 import type { SearchResults, SearchResult } from "@commune/types";
+import type {
+  AgentSearchOptions,
+  AgentSearchResponse,
+  AgentSearchResult,
+  SearchFacets,
+  CompactMessage,
+} from "@commune/types";
 
 // Error types
 export type SearchErrorCode =
@@ -321,4 +328,279 @@ function truncateContent(content: string, maxLength: number = 150): string {
     return content;
   }
   return content.substring(0, maxLength) + "...";
+}
+
+// ============ Agent Search (F038) ============
+
+/**
+ * Resolve channel names to IDs within a server.
+ */
+async function resolveChannelNamesToIds(
+  names: string[],
+  serverId: string,
+): Promise<string[]> {
+  if (names.length === 0) return [];
+
+  const result = await db
+    .select({ id: channels.id })
+    .from(channels)
+    .where(and(eq(channels.serverId, serverId), inArray(channels.name, names)));
+
+  return result.map((r) => r.id);
+}
+
+/**
+ * Resolve a username to a user ID within a server context.
+ */
+async function resolveUsernameToId(
+  username: string,
+  serverId: string,
+): Promise<string | null> {
+  const { members } = await import("@commune/db");
+
+  const result = await db
+    .select({ id: users.id })
+    .from(users)
+    .innerJoin(members, eq(users.id, members.userId))
+    .where(and(eq(members.serverId, serverId), eq(users.username, username)))
+    .limit(1);
+
+  return result[0]?.id ?? null;
+}
+
+/**
+ * Generate plain-text highlights (no HTML markup) for agent consumption.
+ */
+function generatePlainHighlights(content: string, query: string): string[] {
+  const words = query
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((w) => w.length > 1);
+
+  if (words.length === 0) {
+    return [truncateContent(content)];
+  }
+
+  const sentences = content.split(/[.!?]+/).filter((s) => s.trim());
+  const highlights: string[] = [];
+
+  for (const sentence of sentences) {
+    const lower = sentence.toLowerCase();
+    if (words.some((word) => lower.includes(word))) {
+      highlights.push(sentence.trim());
+      if (highlights.length >= 2) break;
+    }
+  }
+
+  if (highlights.length === 0) {
+    return [truncateContent(content)];
+  }
+
+  return highlights;
+}
+
+/**
+ * Search messages with agent-optimized options and compact response format.
+ * Supports multi-channel filtering, channel name resolution, and username filtering.
+ */
+export async function searchMessagesForAgent(
+  userId: string,
+  serverId: string,
+  options: AgentSearchOptions,
+): Promise<SearchServiceResult<AgentSearchResponse>> {
+  const {
+    q,
+    channelIds: filterChannelIds,
+    channelNames,
+    from,
+    before,
+    after,
+    hasFile,
+    hasLink,
+    limit: rawLimit = 25,
+    offset = 0,
+    includeFacets = false,
+  } = options;
+
+  const limit = Math.min(rawLimit, 100);
+
+  try {
+    // 1. Get viewable channels
+    const channelResult = await getViewableChannelIds(userId, serverId);
+    if (!channelResult.ok) {
+      return {
+        ok: false,
+        error: {
+          code: channelResult.error.code as SearchErrorCode,
+          message: channelResult.error.message,
+        },
+      };
+    }
+
+    let allowedChannelIds = channelResult.value;
+
+    // Resolve channel names to IDs if provided
+    let resolvedChannelIds: string[] = [];
+    if (channelNames && channelNames.length > 0) {
+      resolvedChannelIds = await resolveChannelNamesToIds(
+        channelNames,
+        serverId,
+      );
+    }
+
+    // Combine explicit channel IDs with resolved names
+    const requestedChannelIds = [
+      ...(filterChannelIds || []),
+      ...resolvedChannelIds,
+    ];
+
+    // Intersect with allowed channels
+    if (requestedChannelIds.length > 0) {
+      const allowedSet = new Set(allowedChannelIds);
+      allowedChannelIds = requestedChannelIds.filter((id) =>
+        allowedSet.has(id),
+      );
+      if (allowedChannelIds.length === 0) {
+        return { ok: true, value: { total: 0, results: [] } };
+      }
+    }
+
+    if (allowedChannelIds.length === 0) {
+      return { ok: true, value: { total: 0, results: [] } };
+    }
+
+    // 2. Build conditions
+    const conditions: ReturnType<typeof eq>[] = [
+      inArray(messages.channelId, allowedChannelIds),
+      isNull(messages.deletedAt),
+    ];
+
+    const searchCondition = sql`to_tsvector('english', ${messages.content}) @@ plainto_tsquery('english', ${q})`;
+
+    // Resolve 'from' username to authorId
+    if (from) {
+      const authorId = await resolveUsernameToId(from, serverId);
+      if (authorId) {
+        conditions.push(eq(messages.authorId, authorId));
+      } else {
+        // Username not found — return empty results
+        return { ok: true, value: { total: 0, results: [] } };
+      }
+    }
+
+    if (before) {
+      conditions.push(lt(messages.createdAt, new Date(before)));
+    }
+    if (after) {
+      conditions.push(gt(messages.createdAt, new Date(after)));
+    }
+    if (hasLink) {
+      conditions.push(sql`${messages.content} ~ 'https?://'`);
+    }
+
+    // 3. Execute search
+    let searchQuery;
+    const baseCondition = hasFile
+      ? and(
+          ...conditions,
+          searchCondition,
+          inArray(
+            messages.id,
+            db
+              .selectDistinct({ messageId: files.messageId })
+              .from(files)
+              .where(isNotNull(files.messageId)),
+          ),
+        )
+      : and(...conditions, searchCondition);
+
+    const results = await db
+      .select({
+        message: messages,
+        author: {
+          id: users.id,
+          username: users.username,
+        },
+        channel: {
+          id: channels.id,
+          name: channels.name,
+        },
+      })
+      .from(messages)
+      .innerJoin(users, eq(messages.authorId, users.id))
+      .innerJoin(channels, eq(messages.channelId, channels.id))
+      .where(baseCondition)
+      .orderBy(
+        desc(
+          sql`ts_rank(to_tsvector('english', ${messages.content}), plainto_tsquery('english', ${q}))`,
+        ),
+        desc(messages.createdAt),
+      )
+      .limit(limit)
+      .offset(offset);
+
+    // 4. Get total count
+    const countResult = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(messages)
+      .where(baseCondition);
+    const total = countResult[0]?.count ?? 0;
+
+    // 5. Transform to compact format
+    const agentResults: AgentSearchResult[] = results.map((r) => ({
+      message: {
+        id: r.message.id,
+        content: truncateContent(r.message.content, 300),
+        authorName: r.author.username,
+        authorId: r.author.id,
+        createdAt: r.message.createdAt.toISOString(),
+        editedAt: r.message.editedAt?.toISOString() ?? null,
+      },
+      channelName: r.channel.name,
+      highlights: generatePlainHighlights(r.message.content, q),
+    }));
+
+    const response: AgentSearchResponse = { total, results: agentResults };
+
+    // 6. Optional facets
+    if (includeFacets && total > 0) {
+      const [channelFacets, authorFacets] = await Promise.all([
+        db
+          .select({
+            name: channels.name,
+            count: sql<number>`count(*)::int`,
+          })
+          .from(messages)
+          .innerJoin(channels, eq(messages.channelId, channels.id))
+          .where(baseCondition)
+          .groupBy(channels.name)
+          .orderBy(desc(sql`count(*)`))
+          .limit(10),
+        db
+          .select({
+            name: users.username,
+            count: sql<number>`count(*)::int`,
+          })
+          .from(messages)
+          .innerJoin(users, eq(messages.authorId, users.id))
+          .where(baseCondition)
+          .groupBy(users.username)
+          .orderBy(desc(sql`count(*)`))
+          .limit(10),
+      ]);
+
+      response.facets = {
+        byChannel: channelFacets,
+        byAuthor: authorFacets,
+      };
+    }
+
+    return { ok: true, value: response };
+  } catch (error) {
+    console.error("Agent search failed:", error);
+    return {
+      ok: false,
+      error: { code: "INVALID_INPUT", message: "Search failed" },
+    };
+  }
 }
