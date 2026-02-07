@@ -14,18 +14,25 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ### 2026-02-07: Fix duplicate WebSocket event delivery
 
-**What changed**: Events that are broadcast via Redis pub/sub (message:send/edit/delete, reaction:add/remove, message:pin/unpin, thread:create/reply, dm:send) no longer also send a direct `ws.send()` to the sender on success. Only error responses are sent directly. Success events arrive solely via the Redis pub/sub broadcast path.
+**What changed**: Two separate duplicate paths have been eliminated:
 
-**Why**: The sender was receiving two identical events — one from the direct `ws.send()` in `websocket-handler.ts` and another from the Redis broadcast in `connection-manager.ts`. The web UI's message store deduplicated by message ID, masking the issue, but API consumers (bots/plugins) would process events twice.
+1. **Gateway WS handler path**: Events broadcast via Redis pub/sub (message:send/edit/delete, reaction:add/remove, message:pin/unpin, thread:create/reply, dm:send) no longer also send a direct `ws.send()` to the sender on success. Only error responses are sent directly.
 
-**What changed**:
+2. **REST API file-upload path**: Messages sent via REST API (file attachments) now include `nonce` in the request body, which propagates through to the Redis broadcast. The client no longer processes the REST response directly — it waits for the single WebSocket broadcast event to reconcile the optimistic message.
+
+**Why**: The sender was receiving two `message:new` events per message. For WS messages, one came from the direct `ws.send()` and another from Redis broadcast. For file-upload messages sent via REST API, one came from the HTTP response processed locally and another from Redis broadcast via WebSocket.
+
+**Files changed**:
 
 - `apps/gateway/src/ws/websocket-handler.ts` — 10 event handlers now gate `ws.send()` behind `response.type === 'error'`
-- `services/chat/src/lib/pubsub.ts` — `ThreadCreatedEvent` and `publishThreadCreated()` now include optional `nonce` field
+- `apps/gateway/src/routes/message-routes.ts` — passes `nonce` from REST body to chat service
+- `apps/web/src/stores/messages.ts` — REST path sends `nonce`, no longer calls `handleMessageNew` from response
+- `packages/utils/src/validation.ts` — `createMessageSchema` accepts optional `nonce`
+- `services/chat/src/lib/pubsub.ts` — `ThreadCreatedEvent` and `publishThreadCreated()` now include optional `nonce`
 - `services/chat/src/services/thread-service.ts` — `createThread()` accepts and forwards `nonce`
-- `services/chat/src/routes/thread-routes.ts` — passes `nonce` from request body to `createThread()`
+- `services/chat/src/routes/thread-routes.ts` — passes `nonce` to `createThread()`
 
-**Impact**: API consumers that relied on the direct response path for success confirmation should instead listen for the Redis-broadcast event. Error handling is unchanged.
+**Impact**: All message events now have exactly ONE delivery path via Redis pub/sub → WebSocket broadcast. API consumers will receive each event exactly once.
 
 ### 2026-02-05: Bot reply endpoint moved to internal-only
 

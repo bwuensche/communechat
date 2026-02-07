@@ -336,6 +336,8 @@ export async function removeConnection(userId: string): Promise<void> {
 
 ### Connection Flow Diagram
 
+Both WebSocket messages and REST API requests (e.g., file uploads) follow the same single-delivery pattern: the Chat Service publishes once to Redis, and the event arrives to clients solely via the WebSocket broadcast. The REST API response is NOT used for event delivery.
+
 ```
 Client                     Gateway                    Redis
   │                           │                         │
@@ -351,9 +353,10 @@ Client                     Gateway                    Redis
   │                           │   user:{id}:dm          │
   │                           │                         │
   │──── message:send ────────▶│                         │
-  │                           │── POST /messages ──────▶│
+  │  (WS or REST with nonce)  │── POST /messages ──────▶│
   │                           │   (Chat Service publishes)
   │◀─── message:new ──────────│◀── Broadcast ──────────│
+  │  (single delivery path)   │                         │
   │                           │                         │
   │──── close ───────────────▶│                         │
   │                           │── Unsubscribe ─────────▶│

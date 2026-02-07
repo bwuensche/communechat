@@ -336,6 +336,9 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
     // If there are file attachments, use REST API; otherwise use WebSocket
     if (fileIds && fileIds.length > 0) {
       // Send via REST API to include file IDs
+      // Include nonce so the Redis broadcast can reconcile with the optimistic message.
+      // Do NOT call handleMessageNew from the REST response — the event arrives
+      // via the single Redis pub/sub → WebSocket broadcast path to avoid duplicates.
       const csrfToken = getCsrfToken();
       fetch(`${API_BASE}/channels/${channelId}/messages`, {
         method: "POST",
@@ -344,15 +347,11 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
           ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
         },
         credentials: "include",
-        body: JSON.stringify({ content, fileIds }),
+        body: JSON.stringify({ content, fileIds, nonce }),
       })
         .then((response) => {
           if (!response.ok) throw new Error("Failed to send message");
-          return response.json();
-        })
-        .then((data) => {
-          // Replace optimistic message with real message
-          get().handleMessageNew({ message: data.message, nonce });
+          // Success: event arrives via Redis pub/sub → WebSocket broadcast
         })
         .catch((error) => {
           console.error("Failed to send message:", error);

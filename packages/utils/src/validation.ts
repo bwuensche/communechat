@@ -156,6 +156,7 @@ export const createMessageSchema = z
       .array(z.string().uuid())
       .max(10, "Maximum 10 files per message")
       .optional(),
+    nonce: z.string().max(64).optional(),
   })
   .refine(
     (data) =>
