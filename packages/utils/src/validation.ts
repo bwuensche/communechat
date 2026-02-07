@@ -513,6 +513,15 @@ export type UpdateInstalledPluginInput = z.infer<
   typeof updateInstalledPluginSchema
 >;
 
+// Message streaming schemas (F037)
+export const appendStreamContentSchema = z.object({
+  content: z.string().max(16000, "Content chunk too large"),
+});
+
+export type AppendStreamContentInput = z.infer<
+  typeof appendStreamContentSchema
+>;
+
 // Plugin storage schemas (F021c)
 export const storageKeySchema = z
   .string()

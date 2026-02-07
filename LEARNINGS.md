@@ -39,6 +39,7 @@ Solutions to problems encountered during development. **Read this before debuggi
 | Feature has backend but no UI to trigger it               | Always implement complete user flow, not just backend logic                    | L023 |
 | WebSocket messages appear N times (N = connected users)   | Use ONE Redis subscription per server, not per user                            | L024 |
 | Unread indicators reappear after server switch            | Timestamp round-trip through JS Date loses microseconds — use INSERT...SELECT  | L025 |
+| Redis hgetall+hset loses data under concurrent writes     | Use Lua script for atomic read-modify-write on Redis hashes                    | L026 |
 
 ---
 
@@ -966,6 +967,15 @@ const result = (queryResult as unknown as T[]).map(...)
 **Solution**: Run `bash tools/scripts/setup-minio.sh` after starting docker-compose to create required buckets with proper permissions
 **Prevention**: The setup script is now part of QUICKSTART.md. New developers should run it during initial setup. Script is idempotent (safe to run multiple times)
 **Files**: `tools/scripts/setup-minio.sh`, `apps/gateway/src/lib/s3.ts`, `QUICKSTART.md`
+
+### L026: Redis hgetall + hset is not atomic — concurrent writes lose data
+
+**Date**: 2026-02-07
+**Symptoms**: Under concurrent append requests to the same stream, one append's data could be lost because both read the same `accumulatedContent`, concatenate independently, and overwrite each other.
+**Root Cause**: Redis hash operations (`hgetall` → modify in JS → `hset`) are not atomic. Two concurrent requests can read the same value, each append their chunk, and the second write overwrites the first.
+**Solution**: Use a Redis Lua script (`redis.call('HGET', ...) .. chunk` → `redis.call('HSET', ...)`) to atomically read, concatenate, validate length, and write back in a single command. Lua scripts execute atomically in Redis.
+**Prevention**: Any Redis read-modify-write pattern should use Lua scripts or Redis transactions. This applies to counters, accumulators, and any state that multiple clients modify concurrently.
+**Files**: `services/chat/src/services/stream-service.ts`
 
 ### Template for New Entries
 

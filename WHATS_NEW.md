@@ -12,6 +12,22 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-02-07: F037 Security Hardening — Zod validation, rate limiting, atomic Redis, tests
+
+**What changed**: Post-review hardening of F037 message streaming. Added Zod schema validation on the append endpoint (matching all 21 other gateway route files). Added rate limiting to all 3 streaming endpoints. Replaced non-atomic Redis read-then-write with a Lua script for content append (fixes race condition). Added runtime type guard for `content` parameter. Created 46 new tests across 3 test files.
+
+**Files changed**:
+
+- `packages/utils/src/validation.ts` — New `appendStreamContentSchema`
+- `apps/gateway/src/lib/redis.ts` — 3 new rate limit configs (`messageStreamStart`, `messageStreamAppend`, `messageStreamEnd`)
+- `apps/gateway/src/routes/message-stream-routes.ts` — `zValidator` + `checkRateLimitGeneric` on all endpoints
+- `services/chat/src/services/stream-service.ts` — Lua atomic append, runtime type guard
+- `services/chat/src/services/stream-service.test.ts` — **New**: 15 tests
+- `apps/gateway/src/routes/message-stream-routes.test.ts` — **New**: 14 tests
+- `apps/web/src/utils/sanitize-partial-markdown.test.ts` — **New**: 17 tests
+
+**Impact**: No API contract changes. Security and reliability improvements only. No migration needed.
+
 ### 2026-02-07: Message Streaming API for Agents/Bots (F037)
 
 **What changed**: Bots and agents can now stream message content progressively using a multi-request REST API (`start` → `append` → `end`). Text appears word-by-word as the LLM generates it. Three new Gateway endpoints with JWT cookie auth, Redis-based stream state with 120s TTL, and server-side throttled pub/sub (max one update per 150ms). Frontend renders a blinking cursor and green "Streaming..." badge during active streams, with action buttons disabled until streaming completes.

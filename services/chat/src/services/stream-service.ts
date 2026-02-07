@@ -26,6 +26,34 @@ const pendingPublish = new Map<
   { serverId: string; channelId: string; messageId: string; content: string }
 >();
 
+// Lua script for atomic content append
+// Returns: [newLength, newContent] or [-1] if key doesn't exist
+const APPEND_CONTENT_LUA = `
+local key = KEYS[1]
+local chunk = ARGV[1]
+local maxLen = tonumber(ARGV[2])
+local now = ARGV[3]
+local ttl = tonumber(ARGV[4])
+
+local exists = redis.call('EXISTS', key)
+if exists == 0 then
+  return {-1, ''}
+end
+
+local current = redis.call('HGET', key, 'accumulatedContent') or ''
+local newContent = current .. chunk
+local newLen = #newContent
+
+if newLen > maxLen then
+  return {-2, ''}
+end
+
+redis.call('HSET', key, 'accumulatedContent', newContent, 'lastAppendAt', now)
+redis.call('EXPIRE', key, ttl)
+
+return {newLen, newContent}
+`;
+
 // Result types (match existing pattern)
 export type StreamResult<T> =
   | { ok: true; value: T }
@@ -121,17 +149,25 @@ export async function startStream(
 
 /**
  * Append content to an active stream.
- * Validates ownership, appends to Redis buffer, publishes throttled update.
+ * Validates ownership, atomically appends to Redis buffer, publishes throttled update.
  */
 export async function appendToStream(
   streamId: string,
   userId: string,
   content: string,
 ): Promise<StreamResult<{ totalLength: number }>> {
+  // Runtime type guard — content comes from HTTP so could be anything at runtime
+  if (typeof content !== "string") {
+    return {
+      ok: false,
+      error: { code: "INVALID_INPUT", message: "content must be a string" },
+    };
+  }
+
   const redis = getRedis();
   const streamKey = `stream:${streamId}`;
 
-  // Get stream state
+  // Get stream state for ownership and duration checks
   const streamData = await redis.hgetall(streamKey);
   if (!streamData || !streamData.userId) {
     return {
@@ -163,10 +199,31 @@ export async function appendToStream(
     };
   }
 
-  // Check content length
-  const currentContent = streamData.accumulatedContent || "";
-  const newContent = currentContent + content;
-  if (newContent.length > MAX_CONTENT_LENGTH) {
+  // Atomic content append via Lua script (prevents race condition between concurrent appends)
+  const result = (await redis.eval(
+    APPEND_CONTENT_LUA,
+    1,
+    streamKey,
+    content,
+    String(MAX_CONTENT_LENGTH),
+    String(Date.now()),
+    String(STREAM_TTL_SECONDS),
+  )) as [number, string];
+
+  const newLength = result[0];
+  const newContent = result[1];
+
+  if (newLength === -1) {
+    return {
+      ok: false,
+      error: {
+        code: "STREAM_NOT_FOUND",
+        message: "Stream not found or expired",
+      },
+    };
+  }
+
+  if (newLength === -2) {
     return {
       ok: false,
       error: {
@@ -175,13 +232,6 @@ export async function appendToStream(
       },
     };
   }
-
-  // Update Redis
-  await redis.hset(streamKey, {
-    accumulatedContent: newContent,
-    lastAppendAt: String(Date.now()),
-  });
-  await redis.expire(streamKey, STREAM_TTL_SECONDS);
 
   // Refresh concurrent stream guard TTL
   const activeKey = `stream:active:${userId}:${streamData.channelId}`;
@@ -197,7 +247,7 @@ export async function appendToStream(
 
   return {
     ok: true,
-    value: { totalLength: newContent.length },
+    value: { totalLength: newLength },
   };
 }
 

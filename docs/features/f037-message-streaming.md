@@ -101,6 +101,13 @@ In-memory timer map in stream-service.ts. First append publishes immediately, th
 | No edited badge   | Stream ends normally              | Message displayed        | No "(edited)" marker                                          |
 | Auto-scroll       | User at bottom of chat            | Streaming update arrives | View scrolls to follow new content                            |
 
+## Security Hardening (Post-Review)
+
+- **Zod validation**: Append endpoint uses `zValidator("json", appendStreamContentSchema)` matching all other gateway routes
+- **Rate limiting**: All 3 endpoints rate-limited via `checkRateLimitGeneric` (start: 10/min, append: 120/min, end: 10/min)
+- **Runtime type guard**: `appendToStream` validates `typeof content === 'string'` before processing
+- **Atomic Redis append**: Lua script atomically reads, concatenates, and writes `accumulatedContent` to prevent data loss from concurrent appends
+
 ## Implementation Notes
 
 ### Direct DB Update on End
