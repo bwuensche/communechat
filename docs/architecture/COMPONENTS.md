@@ -245,6 +245,12 @@ interface ClientToServerEvents {
   "sound:play": (payload: { channelId: string; soundId: string }) => void;
 }
 
+// Event Delivery Model:
+// Events with Redis pub/sub broadcast (message:send/edit/delete, reaction:add/remove,
+// message:pin/unpin, thread:create/reply, dm:send) only send direct ws.send() for
+// errors. Success events arrive solely via Redis pub/sub to avoid duplicate delivery.
+// All other events (voice, presence, stream, game, etc.) still use direct ws.send().
+
 // Server → Client
 interface ServerToClientEvents {
   // Messages (F004)

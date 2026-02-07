@@ -147,7 +147,7 @@ export async function addConnection(
 
 ### Message Routing
 
-The gateway routes messages based on event type:
+The gateway routes messages based on event type. Events that are broadcast via Redis pub/sub (messages, reactions, pins, threads, DM send) only send a direct `ws.send()` for errors — success events arrive solely via the Redis broadcast path to avoid duplicate delivery. Other events (voice, presence, streams, games) still send responses directly.
 
 ```typescript
 // apps/gateway/src/ws/websocket-handler.ts:281-730
@@ -155,22 +155,27 @@ async message(ws, message) {
   const data = JSON.parse(message);
 
   switch (data.type) {
+    // Redis-broadcast events: only send errors directly
     case "message:send":
       response = await handleMessageSend(userId, username, data);
+      if (response.type === "error") {
+        ws.send(JSON.stringify(response));
+      }
+      // Success arrives via Redis pub/sub broadcast
       break;
+
+    // Non-broadcast events: always send response directly
+    case "voice:join":
+      response = await handleVoiceJoin(userId, data);
+      ws.send(JSON.stringify(response));
+      break;
+
+    // No-response events
     case "typing:start":
       await handleTypingStart(userId, username, data);
       break;
-    case "voice:join":
-      response = await handleVoiceJoin(userId, data);
-      break;
-    case "dm:send":
-      response = await handleDMSend(userId, username, data);
-      break;
     // ... 40+ event types
   }
-
-  ws.send(JSON.stringify(response));
 }
 ```
 
@@ -346,7 +351,8 @@ Client                     Gateway                    Redis
   │                           │   user:{id}:dm          │
   │                           │                         │
   │──── message:send ────────▶│                         │
-  │                           │── Publish ─────────────▶│
+  │                           │── POST /messages ──────▶│
+  │                           │   (Chat Service publishes)
   │◀─── message:new ──────────│◀── Broadcast ──────────│
   │                           │                         │
   │──── close ───────────────▶│                         │

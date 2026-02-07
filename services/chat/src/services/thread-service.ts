@@ -217,6 +217,7 @@ export async function createThread(
   initialContent: string,
   name?: string,
   fileIds?: string[],
+  nonce?: string,
 ): Promise<
   ThreadResult<{
     thread: ThreadWithPreview;
@@ -371,7 +372,7 @@ export async function createThread(
     );
 
     // Publish thread:created event
-    await publishThreadCreated(serverId, threadWithPreview, firstReply);
+    await publishThreadCreated(serverId, threadWithPreview, firstReply, nonce);
 
     return {
       ok: true,

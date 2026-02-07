@@ -30,6 +30,7 @@ threadRoutes.post("/", async (c) => {
     content,
     name,
     fileIds,
+    nonce,
   );
 
   if (!result.ok) {

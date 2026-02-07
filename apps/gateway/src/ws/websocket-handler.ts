@@ -286,7 +286,10 @@ export const websocketHandler = {
             username,
             data as MessageSendPayload,
           );
-          ws.send(JSON.stringify(response));
+          if (response.type === "error") {
+            ws.send(JSON.stringify(response));
+          }
+          // Success: event arrives via Redis pub/sub broadcast
           break;
 
         case "message:edit":
@@ -294,7 +297,10 @@ export const websocketHandler = {
             userId,
             data as MessageEditPayload,
           );
-          ws.send(JSON.stringify(response));
+          if (response.type === "error") {
+            ws.send(JSON.stringify(response));
+          }
+          // Success: event arrives via Redis pub/sub broadcast
           break;
 
         case "message:delete":
@@ -302,7 +308,10 @@ export const websocketHandler = {
             userId,
             data as MessageDeletePayload,
           );
-          ws.send(JSON.stringify(response));
+          if (response.type === "error") {
+            ws.send(JSON.stringify(response));
+          }
+          // Success: event arrives via Redis pub/sub broadcast
           break;
 
         case "typing:start":
@@ -384,7 +393,10 @@ export const websocketHandler = {
             username,
             data as ReactionAddPayload,
           );
-          ws.send(JSON.stringify(response));
+          if (response.type === "error") {
+            ws.send(JSON.stringify(response));
+          }
+          // Success: event arrives via Redis pub/sub broadcast
           break;
 
         case "reaction:remove":
@@ -392,7 +404,10 @@ export const websocketHandler = {
             userId,
             data as ReactionRemovePayload,
           );
-          ws.send(JSON.stringify(response));
+          if (response.type === "error") {
+            ws.send(JSON.stringify(response));
+          }
+          // Success: event arrives via Redis pub/sub broadcast
           break;
 
         // Pin events (F016)
@@ -402,7 +417,10 @@ export const websocketHandler = {
             username,
             data as MessagePinPayload,
           );
-          ws.send(JSON.stringify(response));
+          if (response.type === "error") {
+            ws.send(JSON.stringify(response));
+          }
+          // Success: event arrives via Redis pub/sub broadcast
           break;
 
         case "message:unpin":
@@ -410,7 +428,10 @@ export const websocketHandler = {
             userId,
             data as MessageUnpinPayload,
           );
-          ws.send(JSON.stringify(response));
+          if (response.type === "error") {
+            ws.send(JSON.stringify(response));
+          }
+          // Success: event arrives via Redis pub/sub broadcast
           break;
 
         // Thread events (F011)
@@ -420,7 +441,10 @@ export const websocketHandler = {
             username,
             data as ThreadCreatePayload,
           );
-          ws.send(JSON.stringify(response));
+          if (response.type === "error") {
+            ws.send(JSON.stringify(response));
+          }
+          // Success: event arrives via Redis pub/sub broadcast
           break;
 
         case "thread:reply":
@@ -429,7 +453,10 @@ export const websocketHandler = {
             username,
             data as ThreadReplyPayload,
           );
-          ws.send(JSON.stringify(response));
+          if (response.type === "error") {
+            ws.send(JSON.stringify(response));
+          }
+          // Success: event arrives via Redis pub/sub broadcast
           break;
 
         // DM events (F013)
@@ -439,7 +466,10 @@ export const websocketHandler = {
             username,
             data as DMSendPayload,
           );
-          ws.send(JSON.stringify(response));
+          if (response.type === "error") {
+            ws.send(JSON.stringify(response));
+          }
+          // Success: event arrives via Redis pub/sub broadcast to dm:user:{userId}
           break;
 
         case "dm:edit":

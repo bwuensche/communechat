@@ -12,6 +12,21 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-02-07: Fix duplicate WebSocket event delivery
+
+**What changed**: Events that are broadcast via Redis pub/sub (message:send/edit/delete, reaction:add/remove, message:pin/unpin, thread:create/reply, dm:send) no longer also send a direct `ws.send()` to the sender on success. Only error responses are sent directly. Success events arrive solely via the Redis pub/sub broadcast path.
+
+**Why**: The sender was receiving two identical events — one from the direct `ws.send()` in `websocket-handler.ts` and another from the Redis broadcast in `connection-manager.ts`. The web UI's message store deduplicated by message ID, masking the issue, but API consumers (bots/plugins) would process events twice.
+
+**What changed**:
+
+- `apps/gateway/src/ws/websocket-handler.ts` — 10 event handlers now gate `ws.send()` behind `response.type === 'error'`
+- `services/chat/src/lib/pubsub.ts` — `ThreadCreatedEvent` and `publishThreadCreated()` now include optional `nonce` field
+- `services/chat/src/services/thread-service.ts` — `createThread()` accepts and forwards `nonce`
+- `services/chat/src/routes/thread-routes.ts` — passes `nonce` from request body to `createThread()`
+
+**Impact**: API consumers that relied on the direct response path for success confirmation should instead listen for the Redis-broadcast event. Error handling is unchanged.
+
 ### 2026-02-05: Bot reply endpoint moved to internal-only
 
 **What changed**: The `POST /api/v1/bots/:botId/reply` route has been removed from the gateway. The reply endpoint is now only accessible directly on the bots service (`http://localhost:3004/bots/:botId/reply`), not through the public API.

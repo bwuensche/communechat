@@ -137,6 +137,7 @@ export interface ThreadCreatedEvent {
       avatarUrl: string | null;
     };
   };
+  nonce?: string;
 }
 
 export interface ThreadReplyEvent {
@@ -294,6 +295,7 @@ export async function publishThreadCreated(
   serverId: string,
   thread: ThreadCreatedEvent["thread"],
   firstReply: ThreadCreatedEvent["firstReply"],
+  nonce?: string,
 ): Promise<void> {
   const redis = getRedis();
   const event: ThreadCreatedEvent = {
@@ -301,6 +303,7 @@ export async function publishThreadCreated(
     channelId: thread.channelId,
     thread,
     firstReply,
+    nonce,
   };
   const channel = `server:${serverId}:messages`;
   await redis.publish(channel, JSON.stringify(event));
