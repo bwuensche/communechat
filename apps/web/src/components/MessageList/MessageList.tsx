@@ -126,7 +126,15 @@ export function MessageList({
       messages.length > prevMessagesLengthRef.current &&
       isAtBottomRef.current
     ) {
-      bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+      // Defer scroll to next frame so the DOM has settled after layout changes
+      // (e.g., composer textarea shrinking after send). Using scrollTop directly
+      // avoids smooth-scroll animations being interrupted by layout shifts.
+      requestAnimationFrame(() => {
+        const container = containerRef.current;
+        if (container) {
+          container.scrollTop = container.scrollHeight;
+        }
+      });
     }
     prevMessagesLengthRef.current = messages.length;
   }, [messages.length]);
