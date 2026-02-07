@@ -8,6 +8,7 @@ import { useToast } from "../../hooks/useToast";
 import { ChatMarkdown } from "../ChatMarkdown";
 import { AttachmentPreview } from "../AttachmentPreview/AttachmentPreview";
 import { LinkPreviews } from "../LinkPreviewCard";
+import { sanitizePartialMarkdown } from "../../utils/sanitize-partial-markdown";
 import { ReactionBar } from "../ReactionBar/ReactionBar";
 import { EmojiPicker } from "../EmojiPicker/EmojiPicker";
 import { ThreadIndicator } from "../ThreadIndicator";
@@ -40,6 +41,7 @@ export function MessageItem({
   const { openThread, createThread, getThreadSummary } = useThreadsStore();
   const toast = useToast();
   const isDeleted = message.content === "[deleted]";
+  const isStreaming = message.streaming === true;
   const threadSummary = getThreadSummary(message.id);
 
   const [editContent, setEditContent] = useState(message.content);
@@ -174,8 +176,15 @@ export function MessageItem({
         {/* Header */}
         <div className={styles.header}>
           <span className={styles.username}>{message.author.displayName}</span>
-          <span className={styles.timestamp}>{formattedTime}</span>
-          {message.editedAt && !isDeleted && (
+          {isStreaming ? (
+            <span className={styles.streamingBadge}>
+              <span className={styles.streamingDot} />
+              Streaming...
+            </span>
+          ) : (
+            <span className={styles.timestamp}>{formattedTime}</span>
+          )}
+          {message.editedAt && !isDeleted && !isStreaming && (
             <span className={styles.edited}>(edited)</span>
           )}
           {message.pending && (
@@ -217,6 +226,14 @@ export function MessageItem({
           </div>
         ) : isDeleted ? (
           <div className={styles.deletedContent}>[deleted]</div>
+        ) : isStreaming ? (
+          <div className={styles.streamingContent}>
+            <ChatMarkdown
+              content={sanitizePartialMarkdown(message.content)}
+              className={styles.content}
+            />
+            <span className={styles.streamingCursor} />
+          </div>
         ) : (
           <ChatMarkdown content={message.content} className={styles.content} />
         )}
@@ -234,7 +251,7 @@ export function MessageItem({
         )}
 
         {/* Reactions (F012) */}
-        {!isDeleted && !message.pending && (
+        {!isDeleted && !message.pending && !isStreaming && (
           <ReactionBar
             messageId={message.id}
             channelId={message.channelId}
@@ -257,7 +274,7 @@ export function MessageItem({
       </div>
 
       {/* Actions with Quick React Bar (F012 Enhancement) */}
-      {!isDeleted && !isEditing && !message.pending && (
+      {!isDeleted && !isEditing && !message.pending && !isStreaming && (
         <div className={styles.actions}>
           {/* Quick React Bar */}
           <div className={styles.quickReactBar}>

@@ -25,6 +25,7 @@ export interface MessageNewEvent {
     };
   };
   nonce?: string;
+  streaming?: boolean;
 }
 
 export interface MessageUpdatedEvent {
@@ -234,6 +235,25 @@ export interface MessageUnpinnedEvent {
 }
 
 export type PinEvent = MessagePinnedEvent | MessageUnpinnedEvent;
+
+// Message streaming events
+export interface MessageStreamingUpdateEvent {
+  type: "message:streaming:update";
+  channelId: string;
+  messageId: string;
+  content: string;
+}
+
+export interface MessageStreamingEndEvent {
+  type: "message:streaming:end";
+  channelId: string;
+  messageId: string;
+  finalContent: string;
+}
+
+export type MessageStreamingEvent =
+  | MessageStreamingUpdateEvent
+  | MessageStreamingEndEvent;
 
 // DM events (F013)
 export interface DMMessageNewEvent {
@@ -465,7 +485,9 @@ export type RedisMessageEvent =
   | StreamViewerJoinedEvent
   | StreamViewerLeftEvent
   | StreamChatEvent
-  | AuditLogEntryEvent;
+  | AuditLogEntryEvent
+  | MessageStreamingUpdateEvent
+  | MessageStreamingEndEvent;
 
 // Singleton subscriber client (separate from main client for pub/sub)
 let subscriberClient: Redis | null = null;

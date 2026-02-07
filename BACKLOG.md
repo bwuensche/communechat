@@ -16,7 +16,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ## Feature ID Registry
 
-**Next Available Feature ID: F037**
+**Next Available Feature ID: F038**
 
 > **IMPORTANT**: Before creating a new feature:
 >
@@ -278,6 +278,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 | F031 | Bug Report & Feature Request | ✅ Done | M    | F001, F009, F020 |
 | F032 | Slash Commands Pack          | ✅ Done | S    | F004, F021f      |
 | F033 | Settlers of Mars             | ✅ Done | XL   | F021             |
+| F037 | Message Streaming API        | ✅ Done | M    | F004, F024a      |
 
 ---
 

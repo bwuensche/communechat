@@ -35,6 +35,7 @@ export interface MessageNewEvent {
     mentionsEveryone?: boolean; // F036
   };
   nonce?: string;
+  streaming?: boolean; // true when message is from streaming API
 }
 
 export interface MessageUpdatedEvent {
@@ -179,6 +180,21 @@ export interface ThreadArchivedEvent {
   parentMessageId: string;
 }
 
+// Streaming events (message streaming API)
+export interface MessageStreamingUpdateEvent {
+  type: "message:streaming:update";
+  channelId: string;
+  messageId: string;
+  content: string; // full accumulated text so far
+}
+
+export interface MessageStreamingEndEvent {
+  type: "message:streaming:end";
+  channelId: string;
+  messageId: string;
+  finalContent: string; // full final text
+}
+
 export type MessageEvent =
   | MessageNewEvent
   | MessageUpdatedEvent
@@ -188,7 +204,9 @@ export type MessageEvent =
   | ThreadCreatedEvent
   | ThreadReplyEvent
   | ThreadUpdatedEvent
-  | ThreadArchivedEvent;
+  | ThreadArchivedEvent
+  | MessageStreamingUpdateEvent
+  | MessageStreamingEndEvent;
 
 /**
  * Publish a message:new event to Redis
@@ -198,6 +216,7 @@ export async function publishMessageNew(
   channelId: string,
   message: MessageNewEvent["message"],
   nonce?: string,
+  streaming?: boolean,
 ): Promise<void> {
   const redis = getRedis();
   const event: MessageNewEvent = {
@@ -205,6 +224,7 @@ export async function publishMessageNew(
     channelId,
     message,
     nonce,
+    streaming,
   };
   const channel = `server:${serverId}:messages`;
   await redis.publish(channel, JSON.stringify(event));
@@ -376,6 +396,46 @@ export async function publishThreadArchived(
     channelId,
     threadId,
     parentMessageId,
+  };
+  const channel = `server:${serverId}:messages`;
+  await redis.publish(channel, JSON.stringify(event));
+}
+
+/**
+ * Publish a message:streaming:update event to Redis
+ */
+export async function publishMessageStreamingUpdate(
+  serverId: string,
+  channelId: string,
+  messageId: string,
+  content: string,
+): Promise<void> {
+  const redis = getRedis();
+  const event: MessageStreamingUpdateEvent = {
+    type: "message:streaming:update",
+    channelId,
+    messageId,
+    content,
+  };
+  const channel = `server:${serverId}:messages`;
+  await redis.publish(channel, JSON.stringify(event));
+}
+
+/**
+ * Publish a message:streaming:end event to Redis
+ */
+export async function publishMessageStreamingEnd(
+  serverId: string,
+  channelId: string,
+  messageId: string,
+  finalContent: string,
+): Promise<void> {
+  const redis = getRedis();
+  const event: MessageStreamingEndEvent = {
+    type: "message:streaming:end",
+    channelId,
+    messageId,
+    finalContent,
   };
   const channel = `server:${serverId}:messages`;
   await redis.publish(channel, JSON.stringify(event));

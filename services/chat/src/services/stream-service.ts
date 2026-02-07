@@ -1,0 +1,331 @@
+// Message streaming service
+// Manages streaming lifecycle: start → append → end
+// Uses Redis for stream state and in-memory timers for throttling
+
+import { getRedis } from "@commune/utils/redis";
+import { randomUUID } from "crypto";
+import { db, messages } from "@commune/db";
+import { eq } from "drizzle-orm";
+import * as messageService from "./message-service";
+import {
+  publishMessageNew,
+  publishMessageStreamingUpdate,
+  publishMessageStreamingEnd,
+} from "../lib/pubsub";
+
+// Constants
+const STREAM_TTL_SECONDS = 120;
+const MAX_CONTENT_LENGTH = 16_000;
+const MAX_STREAM_DURATION_MS = 5 * 60 * 1000; // 5 minutes
+const THROTTLE_INTERVAL_MS = 150;
+
+// In-memory throttle timers (per stream)
+const throttleTimers = new Map<string, NodeJS.Timeout>();
+const pendingPublish = new Map<
+  string,
+  { serverId: string; channelId: string; messageId: string; content: string }
+>();
+
+// Result types (match existing pattern)
+export type StreamResult<T> =
+  | { ok: true; value: T }
+  | { ok: false; error: { code: string; message: string } };
+
+/**
+ * Start a new message stream.
+ * Creates a real message in DB with empty content, stores stream state in Redis.
+ */
+export async function startStream(
+  channelId: string,
+  userId: string,
+): Promise<StreamResult<{ streamId: string; messageId: string }>> {
+  const redis = getRedis();
+
+  // Check for existing active stream in this channel by this user
+  const activeKey = `stream:active:${userId}:${channelId}`;
+  const existingStreamId = await redis.get(activeKey);
+  if (existingStreamId) {
+    return {
+      ok: false,
+      error: {
+        code: "STREAM_CONFLICT",
+        message: "Already streaming in this channel",
+      },
+    };
+  }
+
+  // Create message in DB with empty content (reuses existing permission checks)
+  const messageResult = await messageService.createMessage(
+    channelId,
+    userId,
+    "",
+  );
+  if (!messageResult.ok) {
+    return {
+      ok: false,
+      error: {
+        code: messageResult.error.code,
+        message: messageResult.error.message,
+      },
+    };
+  }
+
+  const message = messageResult.value;
+  const streamId = randomUUID();
+
+  // Get channel info for serverId
+  const channelInfo = await messageService.getChannelInfo(channelId);
+  if (!channelInfo.ok) {
+    return { ok: false, error: channelInfo.error };
+  }
+  const { serverId } = channelInfo.value;
+
+  // Store stream state in Redis hash
+  const streamKey = `stream:${streamId}`;
+  const now = Date.now();
+  await redis.hset(streamKey, {
+    userId,
+    channelId,
+    messageId: message.id,
+    serverId,
+    accumulatedContent: "",
+    createdAt: String(now),
+    lastAppendAt: String(now),
+  });
+  await redis.expire(streamKey, STREAM_TTL_SECONDS);
+
+  // Set concurrent stream guard
+  await redis.set(activeKey, streamId, "EX", STREAM_TTL_SECONDS);
+
+  // Publish message:new with streaming flag
+  await publishMessageNew(
+    serverId,
+    channelId,
+    {
+      id: message.id,
+      channelId: message.channelId,
+      content: "",
+      editedAt: null,
+      createdAt: message.createdAt,
+      author: message.author,
+    },
+    undefined, // no nonce
+    true, // streaming
+  );
+
+  return {
+    ok: true,
+    value: { streamId, messageId: message.id },
+  };
+}
+
+/**
+ * Append content to an active stream.
+ * Validates ownership, appends to Redis buffer, publishes throttled update.
+ */
+export async function appendToStream(
+  streamId: string,
+  userId: string,
+  content: string,
+): Promise<StreamResult<{ totalLength: number }>> {
+  const redis = getRedis();
+  const streamKey = `stream:${streamId}`;
+
+  // Get stream state
+  const streamData = await redis.hgetall(streamKey);
+  if (!streamData || !streamData.userId) {
+    return {
+      ok: false,
+      error: {
+        code: "STREAM_NOT_FOUND",
+        message: "Stream not found or expired",
+      },
+    };
+  }
+
+  // Validate ownership
+  if (streamData.userId !== userId) {
+    return {
+      ok: false,
+      error: { code: "STREAM_FORBIDDEN", message: "Not the stream owner" },
+    };
+  }
+
+  // Check stream duration
+  const createdAt = parseInt(streamData.createdAt || "0", 10);
+  if (Date.now() - createdAt > MAX_STREAM_DURATION_MS) {
+    return {
+      ok: false,
+      error: {
+        code: "STREAM_TIMEOUT",
+        message: "Stream exceeded maximum duration (5 min)",
+      },
+    };
+  }
+
+  // Check content length
+  const currentContent = streamData.accumulatedContent || "";
+  const newContent = currentContent + content;
+  if (newContent.length > MAX_CONTENT_LENGTH) {
+    return {
+      ok: false,
+      error: {
+        code: "CONTENT_TOO_LONG",
+        message: "Content exceeds maximum length (16,000 chars)",
+      },
+    };
+  }
+
+  // Update Redis
+  await redis.hset(streamKey, {
+    accumulatedContent: newContent,
+    lastAppendAt: String(Date.now()),
+  });
+  await redis.expire(streamKey, STREAM_TTL_SECONDS);
+
+  // Refresh concurrent stream guard TTL
+  const activeKey = `stream:active:${userId}:${streamData.channelId}`;
+  await redis.expire(activeKey, STREAM_TTL_SECONDS);
+
+  // Throttled pub/sub publish
+  scheduleStreamingUpdate(streamId, {
+    serverId: streamData.serverId!,
+    channelId: streamData.channelId!,
+    messageId: streamData.messageId!,
+    content: newContent,
+  });
+
+  return {
+    ok: true,
+    value: { totalLength: newContent.length },
+  };
+}
+
+/**
+ * End a stream. Updates message in DB with final content, cleans up Redis.
+ */
+export async function endStream(
+  streamId: string,
+  userId: string,
+): Promise<StreamResult<{ messageId: string }>> {
+  const redis = getRedis();
+  const streamKey = `stream:${streamId}`;
+
+  // Get stream state
+  const streamData = await redis.hgetall(streamKey);
+  if (!streamData || !streamData.userId) {
+    return {
+      ok: false,
+      error: {
+        code: "STREAM_NOT_FOUND",
+        message: "Stream not found or expired",
+      },
+    };
+  }
+
+  // Validate ownership
+  if (streamData.userId !== userId) {
+    return {
+      ok: false,
+      error: { code: "STREAM_FORBIDDEN", message: "Not the stream owner" },
+    };
+  }
+
+  const finalContent = streamData.accumulatedContent || "";
+  const messageId = streamData.messageId!;
+  const channelId = streamData.channelId!;
+  const serverId = streamData.serverId!;
+
+  // Flush any pending throttled update immediately
+  flushPendingUpdate(streamId);
+
+  // Update message content directly in DB (no editedAt — content was streamed, not edited)
+  await db
+    .update(messages)
+    .set({ content: finalContent || " " })
+    .where(eq(messages.id, messageId));
+
+  // Publish streaming end event
+  await publishMessageStreamingEnd(
+    serverId,
+    channelId,
+    messageId,
+    finalContent,
+  );
+
+  // Cleanup Redis
+  const activeKey = `stream:active:${userId}:${channelId}`;
+  await redis.del(streamKey);
+  await redis.del(activeKey);
+
+  return {
+    ok: true,
+    value: { messageId },
+  };
+}
+
+/**
+ * Schedule a throttled streaming update publish.
+ * At most one publish per THROTTLE_INTERVAL_MS per stream.
+ */
+function scheduleStreamingUpdate(
+  streamId: string,
+  data: {
+    serverId: string;
+    channelId: string;
+    messageId: string;
+    content: string;
+  },
+): void {
+  // Always store latest data
+  pendingPublish.set(streamId, data);
+
+  // If no timer running, start one
+  if (!throttleTimers.has(streamId)) {
+    // Publish immediately for the first append
+    flushPendingUpdate(streamId);
+
+    // Then set up throttle timer for subsequent appends
+    const timer = setInterval(() => {
+      const pending = pendingPublish.get(streamId);
+      if (pending) {
+        publishMessageStreamingUpdate(
+          pending.serverId,
+          pending.channelId,
+          pending.messageId,
+          pending.content,
+        );
+        pendingPublish.delete(streamId);
+      } else {
+        // No more pending updates, clear timer
+        clearInterval(timer);
+        throttleTimers.delete(streamId);
+      }
+    }, THROTTLE_INTERVAL_MS);
+
+    throttleTimers.set(streamId, timer);
+  }
+}
+
+/**
+ * Flush any pending throttled update immediately (used on stream end).
+ */
+function flushPendingUpdate(streamId: string): void {
+  const pending = pendingPublish.get(streamId);
+  if (pending) {
+    publishMessageStreamingUpdate(
+      pending.serverId,
+      pending.channelId,
+      pending.messageId,
+      pending.content,
+    );
+    pendingPublish.delete(streamId);
+  }
+
+  // Clear the throttle timer
+  const timer = throttleTimers.get(streamId);
+  if (timer) {
+    clearInterval(timer);
+    throttleTimers.delete(streamId);
+  }
+}

@@ -141,6 +141,23 @@ export function MessageList({
     prevMessagesLengthRef.current = messages.length;
   }, [messages.length]);
 
+  // Streaming-aware auto-scroll: when a streaming message's content updates,
+  // scroll to bottom if user was at bottom
+  const lastMessage = messages[messages.length - 1];
+  const streamingContentKey = lastMessage?.streaming
+    ? lastMessage.content.length
+    : 0;
+  useEffect(() => {
+    if (lastMessage?.streaming && isAtBottomRef.current) {
+      requestAnimationFrame(() => {
+        const container = containerRef.current;
+        if (container) {
+          container.scrollTop = container.scrollHeight;
+        }
+      });
+    }
+  }, [streamingContentKey, lastMessage?.streaming]);
+
   // F035: Initial scroll - to unread separator if exists, otherwise to bottom
   useEffect(() => {
     if (messages.length > 0 && !hasScrolledToUnreadRef.current) {

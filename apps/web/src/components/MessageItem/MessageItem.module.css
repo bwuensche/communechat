@@ -128,6 +128,50 @@
   }
 }
 
+/* Streaming Badge */
+.streamingBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  font-family: var(--font-body);
+}
+
+.streamingDot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--color-success-500);
+  animation: streamingPulse 1.5s ease-in-out infinite;
+}
+
+@keyframes streamingPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+/* Streaming content wrapper */
+.streamingContent {
+  display: inline;
+}
+
+/* Blinking cursor after streaming content */
+.streamingCursor {
+  display: inline-block;
+  width: 2px;
+  height: 1.1em;
+  background: var(--color-text-primary);
+  margin-left: 1px;
+  vertical-align: text-bottom;
+  animation: cursorBlink 1s step-end infinite;
+}
+
+@keyframes cursorBlink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
 /* Content */
 .content {
   font-family: var(--font-body);

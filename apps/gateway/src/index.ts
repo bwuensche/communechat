@@ -26,6 +26,7 @@ import { pluginRoutes } from "./routes/plugin-routes";
 import { pluginStorageRoutes } from "./routes/plugin-storage-routes";
 import { pluginUIRoutes } from "./routes/plugin-ui-routes";
 import { soundboardRoutes } from "./routes/soundboard-routes";
+import { messageStreamRoutes } from "./routes/message-stream-routes"; // Message streaming API
 import { botRoutes } from "./routes/bot-routes"; // F024a: Bot Framework
 import { feedbackRoutes, adminFeedbackRoutes } from "./routes/feedback-routes"; // F031: Bug Reports & Feature Requests
 import { readStateRoutes } from "./routes/read-state-routes"; // F035: Unread Messages Separator
@@ -115,6 +116,9 @@ app.route("/api/v1", channelRoutes);
 
 // Message routes (mounted at root to support mixed paths)
 app.route("/api/v1", messageRoutes);
+
+// Message streaming routes
+app.route("/api/v1", messageStreamRoutes);
 
 // Role and member routes (mounted at root to support mixed paths)
 app.route("/api/v1", roleRoutes);

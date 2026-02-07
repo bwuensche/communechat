@@ -12,6 +12,27 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-02-07: Message Streaming API for Agents/Bots (F037)
+
+**What changed**: Bots and agents can now stream message content progressively using a multi-request REST API (`start` → `append` → `end`). Text appears word-by-word as the LLM generates it. Three new Gateway endpoints with JWT cookie auth, Redis-based stream state with 120s TTL, and server-side throttled pub/sub (max one update per 150ms). Frontend renders a blinking cursor and green "Streaming..." badge during active streams, with action buttons disabled until streaming completes.
+
+**Files changed**:
+
+- `services/chat/src/services/stream-service.ts` — **New**: Core streaming logic (Redis state, throttle, pub/sub)
+- `services/chat/src/routes/message-routes.ts` — 3 new stream routes
+- `services/chat/src/lib/pubsub.ts` — Streaming event types + publish functions, streaming flag on message:new
+- `apps/gateway/src/routes/message-stream-routes.ts` — **New**: Gateway routes with authMiddleware
+- `apps/gateway/src/lib/chat-client.ts` — 3 proxy functions for stream endpoints
+- `apps/gateway/src/lib/pubsub.ts` — Streaming types in RedisMessageEvent union
+- `apps/gateway/src/index.ts` — Mount message-stream-routes
+- `apps/web/src/stores/messages.ts` — Streaming flag, 2 new WS handlers, staleness cleanup
+- `apps/web/src/components/MessageItem/MessageItem.tsx` — Streaming UI (cursor, badge, disabled actions)
+- `apps/web/src/components/MessageItem/MessageItem.module.css` — Streaming cursor + badge CSS
+- `apps/web/src/components/MessageList/MessageList.tsx` — Streaming-aware auto-scroll
+- `apps/web/src/utils/sanitize-partial-markdown.ts` — **New**: Close unclosed markdown constructs
+
+**Impact**: Agents like Bloom can now stream LLM responses progressively. Three new REST endpoints, two new WebSocket event types (`message:streaming:update`, `message:streaming:end`), and `message:new` now includes optional `streaming` flag. No database migration needed.
+
 ### 2026-02-07: Markdown rendering everywhere + syntax highlighting
 
 **What changed**: Markdown rendering (bold, italic, strikethrough, code, links, mentions) now works consistently in DMs, threads, and pinned messages — previously it only worked in channel messages. Code blocks now support language-aware syntax highlighting via highlight.js (10 languages: JS, TS, Python, CSS, JSON, Bash, SQL, HTML, Rust, Go). A language label badge appears on code blocks when a language is specified.

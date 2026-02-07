@@ -814,6 +814,79 @@ export async function getPinnedMessages(
   }
 }
 
+// ============ Message Streaming Operations ============
+
+export interface StartStreamResult {
+  streamId: string;
+  messageId: string;
+}
+
+export interface AppendStreamResult {
+  totalLength: number;
+}
+
+export interface EndStreamResult {
+  messageId: string;
+}
+
+export async function startMessageStream(
+  channelId: string,
+  userId: string,
+): Promise<ChatServiceResult<StartStreamResult>> {
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/messages/stream`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ channelId, userId }),
+      },
+    );
+    return (await response.json()) as ChatServiceResult<StartStreamResult>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+export async function appendMessageStream(
+  streamId: string,
+  userId: string,
+  content: string,
+): Promise<ChatServiceResult<AppendStreamResult>> {
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/messages/stream/${streamId}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId, content }),
+      },
+    );
+    return (await response.json()) as ChatServiceResult<AppendStreamResult>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+export async function endMessageStream(
+  streamId: string,
+  userId: string,
+): Promise<ChatServiceResult<EndStreamResult>> {
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/messages/stream/${streamId}/end`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId }),
+      },
+    );
+    return (await response.json()) as ChatServiceResult<EndStreamResult>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
 // ============ Utility ============
 
 export async function getChannelInfo(

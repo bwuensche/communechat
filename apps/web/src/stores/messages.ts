@@ -73,6 +73,9 @@ export interface Message {
     displayName: string;
     avatarUrl: string | null;
   };
+  // Streaming state
+  streaming?: boolean; // true during active streaming
+  streamingUpdatedAt?: number; // timestamp of last streaming update (for staleness)
   // Optimistic update fields
   nonce?: string;
   pending?: boolean;
@@ -160,7 +163,11 @@ interface MessagesState {
   getFirstUnreadMessageId: (channelId: string) => string | null;
 
   // WebSocket event handlers
-  handleMessageNew: (data: { message: Message; nonce?: string }) => void;
+  handleMessageNew: (data: {
+    message: Message;
+    nonce?: string;
+    streaming?: boolean;
+  }) => void;
   handleMessageUpdated: (data: { message: Message }) => void;
   handleMessageDeleted: (data: {
     messageId: string;
@@ -198,6 +205,17 @@ interface MessagesState {
   handleMessageUnpinned: (data: {
     messageId: string;
     channelId: string;
+  }) => void;
+  // Streaming event handlers
+  handleStreamingUpdate: (data: {
+    messageId: string;
+    channelId: string;
+    content: string;
+  }) => void;
+  handleStreamingEnd: (data: {
+    messageId: string;
+    channelId: string;
+    finalContent: string;
   }) => void;
 
   // Helpers
@@ -523,10 +541,18 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
     set({ editingMessageId: messageId });
   },
 
-  handleMessageNew: (data: { message: Message; nonce?: string }) => {
-    const { message: rawMessage, nonce } = data;
+  handleMessageNew: (data: {
+    message: Message;
+    nonce?: string;
+    streaming?: boolean;
+  }) => {
+    const { message: rawMessage, nonce, streaming } = data;
     // F016: Derive isPinned from pinnedAt
-    const message = { ...rawMessage, isPinned: Boolean(rawMessage.pinnedAt) };
+    const message = {
+      ...rawMessage,
+      isPinned: Boolean(rawMessage.pinnedAt),
+      ...(streaming ? { streaming: true, streamingUpdatedAt: Date.now() } : {}),
+    };
 
     // F018: Play message sent sound if this is our message (indicated by nonce)
     if (nonce) {
@@ -1193,6 +1219,61 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
     });
   },
 
+  // Streaming event handlers
+  handleStreamingUpdate: (data: {
+    messageId: string;
+    channelId: string;
+    content: string;
+  }) => {
+    const { messageId, channelId, content } = data;
+
+    set((state) => {
+      const messages = new Map(state.messages);
+      const channelMessages = [...(messages.get(channelId) || [])];
+
+      const idx = channelMessages.findIndex((m) => m.id === messageId);
+      const message = channelMessages[idx];
+      if (idx !== -1 && message) {
+        channelMessages[idx] = {
+          ...message,
+          content,
+          streaming: true,
+          streamingUpdatedAt: Date.now(),
+        };
+        messages.set(channelId, channelMessages);
+      }
+
+      return { messages };
+    });
+  },
+
+  handleStreamingEnd: (data: {
+    messageId: string;
+    channelId: string;
+    finalContent: string;
+  }) => {
+    const { messageId, channelId, finalContent } = data;
+
+    set((state) => {
+      const messages = new Map(state.messages);
+      const channelMessages = [...(messages.get(channelId) || [])];
+
+      const idx = channelMessages.findIndex((m) => m.id === messageId);
+      const message = channelMessages[idx];
+      if (idx !== -1 && message) {
+        channelMessages[idx] = {
+          ...message,
+          content: finalContent,
+          streaming: undefined,
+          streamingUpdatedAt: undefined,
+        };
+        messages.set(channelId, channelMessages);
+      }
+
+      return { messages };
+    });
+  },
+
   getChannelMessages: (channelId: string) => {
     return get().messages.get(channelId) || [];
   },
@@ -1206,6 +1287,10 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
   },
 }));
 
+// Streaming staleness cleanup interval (15s check, 30s threshold)
+const STREAMING_STALE_CHECK_MS = 15_000;
+const STREAMING_STALE_THRESHOLD_MS = 30_000;
+
 // Setup WebSocket event handlers
 export function setupMessageHandlers(): () => void {
   const { addHandler, removeHandler } = useWebSocketStore.getState();
@@ -1218,11 +1303,15 @@ export function setupMessageHandlers(): () => void {
     handleReactionRemoved,
     handleMessagePinned,
     handleMessageUnpinned,
+    handleStreamingUpdate,
+    handleStreamingEnd,
   } = useMessagesStore.getState();
 
   // Wrap handlers to handle unknown type from WebSocket store
   const onMessageNew = (data: unknown) =>
-    handleMessageNew(data as { message: Message; nonce?: string });
+    handleMessageNew(
+      data as { message: Message; nonce?: string; streaming?: boolean },
+    );
   const onMessageUpdated = (data: unknown) =>
     handleMessageUpdated(data as { message: Message });
   const onMessageDeleted = (data: unknown) =>
@@ -1265,6 +1354,15 @@ export function setupMessageHandlers(): () => void {
     );
   const onMessageUnpinned = (data: unknown) =>
     handleMessageUnpinned(data as { messageId: string; channelId: string });
+  // Streaming handlers
+  const onStreamingUpdate = (data: unknown) =>
+    handleStreamingUpdate(
+      data as { messageId: string; channelId: string; content: string },
+    );
+  const onStreamingEnd = (data: unknown) =>
+    handleStreamingEnd(
+      data as { messageId: string; channelId: string; finalContent: string },
+    );
 
   addHandler("message:new", onMessageNew);
   addHandler("message:updated", onMessageUpdated);
@@ -1274,6 +1372,37 @@ export function setupMessageHandlers(): () => void {
   addHandler("reaction:removed", onReactionRemoved);
   addHandler("message:pinned", onMessagePinned);
   addHandler("message:unpinned", onMessageUnpinned);
+  addHandler("message:streaming:update", onStreamingUpdate);
+  addHandler("message:streaming:end", onStreamingEnd);
+
+  // Staleness cleanup: remove streaming flag from messages not updated in 30s
+  const stalenessInterval = setInterval(() => {
+    const state = useMessagesStore.getState();
+    const now = Date.now();
+    let changed = false;
+
+    const messages = new Map(state.messages);
+    for (const [channelId, channelMessages] of messages) {
+      const updated = channelMessages.map((m) => {
+        if (
+          m.streaming &&
+          m.streamingUpdatedAt &&
+          now - m.streamingUpdatedAt > STREAMING_STALE_THRESHOLD_MS
+        ) {
+          changed = true;
+          return { ...m, streaming: undefined, streamingUpdatedAt: undefined };
+        }
+        return m;
+      });
+      if (changed) {
+        messages.set(channelId, updated);
+      }
+    }
+
+    if (changed) {
+      useMessagesStore.setState({ messages });
+    }
+  }, STREAMING_STALE_CHECK_MS);
 
   // Return cleanup function
   return () => {
@@ -1285,5 +1414,8 @@ export function setupMessageHandlers(): () => void {
     removeHandler("reaction:removed", onReactionRemoved);
     removeHandler("message:pinned", onMessagePinned);
     removeHandler("message:unpinned", onMessageUnpinned);
+    removeHandler("message:streaming:update", onStreamingUpdate);
+    removeHandler("message:streaming:end", onStreamingEnd);
+    clearInterval(stalenessInterval);
   };
 }

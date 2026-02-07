@@ -78,6 +78,16 @@ POST   /threads/summaries                → { summaries: Record<string, ThreadS
 GET    /servers/:id/search         → { total: number, results: SearchResult[] }
   // Query params: q (required), channelId?, authorId?, before?, after?, hasFile?, hasLink?, limit?, offset?
 
+// Message Streaming (F037)
+POST   /channels/:channelId/messages/stream      → { streamId: string, messageId: string }
+       // Auth: JWT cookie. Creates message in DB, stores stream state in Redis.
+       // Enforces: one active stream per user per channel (409 STREAM_CONFLICT)
+POST   /messages/stream/:streamId                → { totalLength: number }
+       // Body: { content: string }
+       // Appends content to stream. Throttled pub/sub (150ms). Max 16K chars, 5 min duration.
+POST   /messages/stream/:streamId/end            → { messageId: string }
+       // Finalizes message in DB, publishes streaming:end, cleans up Redis.
+
 // Files (F009)
 POST   /channels/:id/files         → File
 GET    /files/:id                  → File (download)
@@ -254,13 +264,25 @@ interface ClientToServerEvents {
 // Server → Client
 interface ServerToClientEvents {
   // Messages (F004)
-  "message:new": (message: Message) => void;
+  "message:new": (message: Message & { streaming?: boolean }) => void;
   "message:updated": (message: Message) => void;
   "message:deleted": (payload: {
     messageId: string;
     channelId: string;
   }) => void;
   "typing:update": (payload: { channelId: string; users: string[] }) => void;
+
+  // Message Streaming (F037)
+  "message:streaming:update": (payload: {
+    channelId: string;
+    messageId: string;
+    content: string; // accumulated content (not delta)
+  }) => void;
+  "message:streaming:end": (payload: {
+    channelId: string;
+    messageId: string;
+    finalContent: string;
+  }) => void;
 
   // Reactions (F012)
   "reaction:added": (payload: {
@@ -615,9 +637,21 @@ GET    /search
 ```typescript
 // Channel: server:{serverId}:messages
 type MessageEvent =
-  | { type: "message:new"; message: Message }
+  | { type: "message:new"; message: Message; streaming?: boolean }
   | { type: "message:updated"; message: Message }
-  | { type: "message:deleted"; messageId: string; channelId: string };
+  | { type: "message:deleted"; messageId: string; channelId: string }
+  | {
+      type: "message:streaming:update";
+      channelId: string;
+      messageId: string;
+      content: string;
+    }
+  | {
+      type: "message:streaming:end";
+      channelId: string;
+      messageId: string;
+      finalContent: string;
+    };
 ```
 
 ---
