@@ -25,6 +25,22 @@ const ALLOWED_TYPES = [
 const ACCEPTED_EXTENSIONS = [".md", ".json", ".jsonl", ".yaml", ".yml", ".xml"];
 const ACCEPT_INPUT_VALUE = [...ALLOWED_TYPES, ...ACCEPTED_EXTENSIONS].join(",");
 
+const EXTENSION_TO_MIME: Record<string, string> = {
+  ".md": "text/markdown",
+  ".json": "application/json",
+  ".jsonl": "application/x-ndjson",
+  ".yaml": "text/yaml",
+  ".yml": "text/yaml",
+  ".xml": "text/xml",
+  ".txt": "text/plain",
+};
+
+function getEffectiveMimeType(file: File): string {
+  if (file.type && file.type !== "application/octet-stream") return file.type;
+  const ext = "." + file.name.split(".").pop()?.toLowerCase();
+  return EXTENSION_TO_MIME[ext] || file.type;
+}
+
 interface FileUploaderProps {
   onFilesSelected: (files: File[]) => void;
   stagedFiles: File[];
@@ -52,7 +68,7 @@ function validateFiles(files: File[]): { valid: File[]; errors: string[] } {
   for (const file of files) {
     if (file.size > MAX_FILE_SIZE) {
       errors.push(`${file.name}: File too large (max 25MB)`);
-    } else if (!ALLOWED_TYPES.includes(file.type)) {
+    } else if (!ALLOWED_TYPES.includes(getEffectiveMimeType(file))) {
       errors.push(`${file.name}: Unsupported file type`);
     } else {
       valid.push(file);

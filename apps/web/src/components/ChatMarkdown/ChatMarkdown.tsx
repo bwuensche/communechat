@@ -72,7 +72,11 @@ function preprocessMentions(text: string): string {
  */
 function PreBlock({ children, ...rest }: React.ComponentProps<"pre">) {
   const child = children as React.ReactElement<{ className?: string }>;
-  const lang = child?.props?.className?.replace("lang-", "") || "";
+  const lang =
+    child?.props?.className
+      ?.split(" ")
+      .find((c: string) => c.startsWith("lang-"))
+      ?.slice(5) || "";
 
   if (lang) {
     return (
@@ -102,7 +106,12 @@ function CodeBlock({
   ...rest
 }: React.ComponentProps<"code">) {
   const lang =
-    typeof className === "string" ? className.replace("lang-", "") : "";
+    typeof className === "string"
+      ? (className
+          .split(" ")
+          .find((c) => c.startsWith("lang-"))
+          ?.slice(5) ?? "")
+      : "";
 
   // Fenced code block with language — apply syntax highlighting
   if (lang) {
