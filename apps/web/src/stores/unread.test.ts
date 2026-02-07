@@ -13,6 +13,14 @@ vi.mock("./auth", () => ({
   },
 }));
 
+// Mock the channel store
+let mockCurrentChannel: { id: string } | null = null;
+vi.mock("./channels", () => ({
+  useChannelStore: {
+    getState: () => ({ currentChannel: mockCurrentChannel }),
+  },
+}));
+
 // Mock the websocket store
 vi.mock("./websocket", () => ({
   useWebSocketStore: {
@@ -34,6 +42,7 @@ describe("unread store", () => {
       loading: new Map(),
       currentServerId: null,
     });
+    mockCurrentChannel = null;
     vi.clearAllMocks();
   });
 
@@ -148,6 +157,28 @@ describe("unread store", () => {
     });
 
     it("should increment for other users messages", () => {
+      useUnreadStore
+        .getState()
+        .incrementUnread("channel1", false, "other-user-id");
+
+      const info = useUnreadStore.getState().unreadCounts.get("channel1");
+      expect(info?.unreadCount).toBe(1);
+    });
+
+    it("should not increment for the currently active channel", () => {
+      mockCurrentChannel = { id: "channel1" };
+
+      useUnreadStore
+        .getState()
+        .incrementUnread("channel1", false, "other-user-id");
+
+      const info = useUnreadStore.getState().unreadCounts.get("channel1");
+      expect(info).toBeUndefined();
+    });
+
+    it("should increment for a non-active channel", () => {
+      mockCurrentChannel = { id: "channel2" };
+
       useUnreadStore
         .getState()
         .incrementUnread("channel1", false, "other-user-id");

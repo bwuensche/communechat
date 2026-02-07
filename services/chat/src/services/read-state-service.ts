@@ -2,7 +2,7 @@
 // Tracks per-user read position in channels
 
 import { db, channelReadState, channels, messages, members } from "@commune/db";
-import { eq, and, gt, desc, isNull, sql } from "drizzle-orm";
+import { eq, and, isNull, sql } from "drizzle-orm";
 import { checkMembership } from "../lib/permissions";
 
 // Error types
@@ -153,49 +153,76 @@ export async function markChannelAsRead(
     const memberCheck = await checkMemberAccess(userId, serverId);
     if (!memberCheck.ok) return memberCheck;
 
-    // Determine the message to mark as read
-    let messageId = upToMessageId;
-    let readAt = new Date();
+    // Use INSERT...SELECT to keep timestamps within Postgres and preserve
+    // microsecond precision. Reading a timestamp into JS Date and writing it
+    // back loses sub-millisecond precision, causing getUnreadCountsForServer's
+    // "created_at > last_read_at" to incorrectly count the last-read message.
+    type ReadStateRow = {
+      channel_id: string;
+      user_id: string;
+      last_read_at: Date;
+      last_read_message_id: string | null;
+    };
 
-    if (!messageId) {
-      // Get the latest message in the channel
-      const latestMessage = await db.query.messages.findFirst({
-        where: and(
-          eq(messages.channelId, channelId),
-          isNull(messages.threadId), // Only channel messages, not thread replies
-        ),
-        orderBy: desc(messages.createdAt),
-      });
+    let rows: ReadStateRow[];
 
-      if (latestMessage) {
-        messageId = latestMessage.id;
-        readAt = latestMessage.createdAt;
-      }
+    if (upToMessageId) {
+      // Mark up to specific message
+      const result = await db.execute(sql`
+        INSERT INTO channel_read_state (channel_id, user_id, last_read_at, last_read_message_id)
+        SELECT ${channelId}, ${userId}, m.created_at, m.id
+        FROM messages m
+        WHERE m.id = ${upToMessageId}
+        ON CONFLICT (channel_id, user_id) DO UPDATE SET
+          last_read_at = EXCLUDED.last_read_at,
+          last_read_message_id = EXCLUDED.last_read_message_id
+        RETURNING channel_id, user_id, last_read_at, last_read_message_id
+      `);
+      rows = result as unknown as ReadStateRow[];
     } else {
-      // Verify the message exists and get its timestamp
-      const message = await db.query.messages.findFirst({
-        where: eq(messages.id, messageId),
-      });
-
-      if (message) {
-        readAt = message.createdAt;
-      }
+      // Mark up to latest channel message
+      const result = await db.execute(sql`
+        INSERT INTO channel_read_state (channel_id, user_id, last_read_at, last_read_message_id)
+        SELECT ${channelId}, ${userId}, m.created_at, m.id
+        FROM messages m
+        WHERE m.channel_id = ${channelId} AND m.thread_id IS NULL
+        ORDER BY m.created_at DESC
+        LIMIT 1
+        ON CONFLICT (channel_id, user_id) DO UPDATE SET
+          last_read_at = EXCLUDED.last_read_at,
+          last_read_message_id = EXCLUDED.last_read_message_id
+        RETURNING channel_id, user_id, last_read_at, last_read_message_id
+      `);
+      rows = result as unknown as ReadStateRow[];
     }
 
-    // Upsert read state
+    if (rows.length > 0 && rows[0]) {
+      return {
+        ok: true,
+        value: {
+          channelId: rows[0].channel_id,
+          userId: rows[0].user_id,
+          lastReadAt: rows[0].last_read_at,
+          lastReadMessageId: rows[0].last_read_message_id,
+        },
+      };
+    }
+
+    // No messages found (empty channel or invalid messageId) — use current time
+    const now = new Date();
     const [readState] = await db
       .insert(channelReadState)
       .values({
         channelId,
         userId,
-        lastReadAt: readAt,
-        lastReadMessageId: messageId || null,
+        lastReadAt: now,
+        lastReadMessageId: null,
       })
       .onConflictDoUpdate({
         target: [channelReadState.channelId, channelReadState.userId],
         set: {
-          lastReadAt: readAt,
-          lastReadMessageId: messageId || null,
+          lastReadAt: now,
+          lastReadMessageId: null,
         },
       })
       .returning();
@@ -263,27 +290,29 @@ export async function getFirstUnreadMessageId(
       return { ok: true, value: null };
     }
 
-    // Find the first message after lastReadAt
-    const firstUnread = await db
-      .select({ id: messages.id })
-      .from(messages)
-      .where(
-        and(
-          eq(messages.channelId, channelId),
-          isNull(messages.threadId), // Only channel messages
-          gt(messages.createdAt, readState.lastReadAt),
-          isNull(messages.deletedAt), // Skip deleted messages
-        ),
-      )
-      .orderBy(messages.createdAt)
-      .limit(1);
+    // Use raw SQL JOIN to compare timestamps within Postgres, avoiding
+    // JS Date precision loss (see L025: JS Date loses microseconds).
+    const firstUnread = await db.execute(sql`
+      SELECT m.id
+      FROM messages m
+      JOIN channel_read_state crs
+        ON crs.channel_id = m.channel_id AND crs.user_id = ${userId}
+      WHERE m.channel_id = ${channelId}
+        AND m.thread_id IS NULL
+        AND m.created_at > crs.last_read_at
+        AND m.deleted_at IS NULL
+      ORDER BY m.created_at
+      LIMIT 1
+    `);
 
-    if (firstUnread.length === 0 || !firstUnread[0]) {
+    type IdRow = { id: string };
+    const rows = firstUnread as unknown as IdRow[];
+    if (rows.length === 0 || !rows[0]) {
       // All messages are read
       return { ok: true, value: null };
     }
 
-    return { ok: true, value: firstUnread[0].id };
+    return { ok: true, value: rows[0].id };
   } catch (error) {
     console.error("Failed to get first unread message:", error);
     return {

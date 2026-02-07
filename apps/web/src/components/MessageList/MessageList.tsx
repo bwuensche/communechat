@@ -74,6 +74,8 @@ export function MessageList({
       markChannelAsRead(prevChannelId);
       // Reset scroll state for new channel
       hasScrolledToUnreadRef.current = false;
+      prevMessagesLengthRef.current = 0;
+      isAtBottomRef.current = true;
     }
     prevChannelIdRef.current = channelId;
   }, [channelId, markChannelAsRead]);
@@ -141,11 +143,7 @@ export function MessageList({
 
   // F035: Initial scroll - to unread separator if exists, otherwise to bottom
   useEffect(() => {
-    if (
-      messages.length > 0 &&
-      prevMessagesLengthRef.current === 0 &&
-      !hasScrolledToUnreadRef.current
-    ) {
+    if (messages.length > 0 && !hasScrolledToUnreadRef.current) {
       hasScrolledToUnreadRef.current = true;
 
       // Give the DOM time to render the separator

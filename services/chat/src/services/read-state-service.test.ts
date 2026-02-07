@@ -184,31 +184,20 @@ describe("Chat Service - Read State Service", () => {
     });
 
     it("should mark channel as read with latest message when no messageId provided", async () => {
-      const latestMessage = {
-        id: "msg5",
-        channelId: "channel1",
-        createdAt: new Date("2026-01-19T12:00:00Z"),
-      };
-      const mockReadState = {
-        channelId: "channel1",
-        userId: "user1",
-        lastReadAt: latestMessage.createdAt,
-        lastReadMessageId: "msg5",
-      };
-
       (db.query.channels.findFirst as any).mockResolvedValue({
         id: "channel1",
         serverId: "server1",
       });
       (checkMembership as any).mockResolvedValue({ ok: true, value: true });
-      (db.query.messages.findFirst as any).mockResolvedValue(latestMessage);
-      (db.insert as any).mockReturnValue({
-        values: vi.fn().mockReturnValue({
-          onConflictDoUpdate: vi.fn().mockReturnValue({
-            returning: vi.fn().mockResolvedValue([mockReadState]),
-          }),
-        }),
-      });
+      // INSERT...SELECT returns the upserted row with DB column names
+      (db.execute as any).mockResolvedValue([
+        {
+          channel_id: "channel1",
+          user_id: "user1",
+          last_read_at: new Date("2026-01-19T12:00:00Z"),
+          last_read_message_id: "msg5",
+        },
+      ]);
 
       const result = await readStateService.markChannelAsRead(
         "channel1",
@@ -222,24 +211,48 @@ describe("Chat Service - Read State Service", () => {
     });
 
     it("should mark channel as read up to specific message when messageId provided", async () => {
-      const specificMessage = {
-        id: "msg3",
-        channelId: "channel1",
-        createdAt: new Date("2026-01-19T10:00:00Z"),
-      };
-      const mockReadState = {
-        channelId: "channel1",
-        userId: "user1",
-        lastReadAt: specificMessage.createdAt,
-        lastReadMessageId: "msg3",
-      };
-
       (db.query.channels.findFirst as any).mockResolvedValue({
         id: "channel1",
         serverId: "server1",
       });
       (checkMembership as any).mockResolvedValue({ ok: true, value: true });
-      (db.query.messages.findFirst as any).mockResolvedValue(specificMessage);
+      // INSERT...SELECT returns the upserted row with DB column names
+      (db.execute as any).mockResolvedValue([
+        {
+          channel_id: "channel1",
+          user_id: "user1",
+          last_read_at: new Date("2026-01-19T10:00:00Z"),
+          last_read_message_id: "msg3",
+        },
+      ]);
+
+      const result = await readStateService.markChannelAsRead(
+        "channel1",
+        "user1",
+        "msg3",
+      );
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value.lastReadMessageId).toBe("msg3");
+      }
+    });
+
+    it("should fallback to current time when channel has no messages", async () => {
+      (db.query.channels.findFirst as any).mockResolvedValue({
+        id: "channel1",
+        serverId: "server1",
+      });
+      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
+      // INSERT...SELECT returns empty (no messages in channel)
+      (db.execute as any).mockResolvedValue([]);
+
+      const mockReadState = {
+        channelId: "channel1",
+        userId: "user1",
+        lastReadAt: new Date(),
+        lastReadMessageId: null,
+      };
       (db.insert as any).mockReturnValue({
         values: vi.fn().mockReturnValue({
           onConflictDoUpdate: vi.fn().mockReturnValue({
@@ -251,12 +264,11 @@ describe("Chat Service - Read State Service", () => {
       const result = await readStateService.markChannelAsRead(
         "channel1",
         "user1",
-        "msg3",
       );
 
       expect(result.ok).toBe(true);
       if (result.ok) {
-        expect(result.value.lastReadMessageId).toBe("msg3");
+        expect(result.value.lastReadMessageId).toBeNull();
       }
     });
   });
@@ -309,15 +321,8 @@ describe("Chat Service - Read State Service", () => {
       });
       (checkMembership as any).mockResolvedValue({ ok: true, value: true });
       (db.query.channelReadState.findFirst as any).mockResolvedValue(readState);
-      (db.select as any).mockReturnValue({
-        from: vi.fn().mockReturnValue({
-          where: vi.fn().mockReturnValue({
-            orderBy: vi.fn().mockReturnValue({
-              limit: vi.fn().mockResolvedValue([]),
-            }),
-          }),
-        }),
-      });
+      // Raw SQL JOIN returns no rows when all messages are read
+      (db.execute as any).mockResolvedValue([]);
 
       const result = await readStateService.getFirstUnreadMessageId(
         "channel1",
@@ -344,15 +349,8 @@ describe("Chat Service - Read State Service", () => {
       });
       (checkMembership as any).mockResolvedValue({ ok: true, value: true });
       (db.query.channelReadState.findFirst as any).mockResolvedValue(readState);
-      (db.select as any).mockReturnValue({
-        from: vi.fn().mockReturnValue({
-          where: vi.fn().mockReturnValue({
-            orderBy: vi.fn().mockReturnValue({
-              limit: vi.fn().mockResolvedValue([{ id: "msg4" }]),
-            }),
-          }),
-        }),
-      });
+      // Raw SQL JOIN returns the first unread message ID
+      (db.execute as any).mockResolvedValue([{ id: "msg4" }]);
 
       const result = await readStateService.getFirstUnreadMessageId(
         "channel1",

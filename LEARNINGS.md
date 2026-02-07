@@ -38,6 +38,7 @@ Solutions to problems encountered during development. **Read this before debuggi
 | Teal hover background with gray text (poor contrast)      | Use `--color-bg-subtle` for hover backgrounds, not `--color-interactive-hover` | L022 |
 | Feature has backend but no UI to trigger it               | Always implement complete user flow, not just backend logic                    | L023 |
 | WebSocket messages appear N times (N = connected users)   | Use ONE Redis subscription per server, not per user                            | L024 |
+| Unread indicators reappear after server switch            | Timestamp round-trip through JS Date loses microseconds — use INSERT...SELECT  | L025 |
 
 ---
 
@@ -111,6 +112,29 @@ if (serverUsers.get(serverId)?.size === 0) {
 
 - `apps/gateway/src/ws/connection-manager.ts` - Fixed subscription model
 - `apps/gateway/src/ws/connection-manager.test.ts` - Tests verifying correct behavior
+
+---
+
+### L025: JS Date loses microsecond precision on Postgres timestamp round-trip
+
+**Date**: 2026-02-07
+**Category**: Database/Timestamps
+**Severity**: High (unread indicators permanently broken)
+**Symptoms**: Channel unread indicators reappear after switching servers despite no new messages. The `/unread-counts` API returns `hasUnread: true` for channels the user already visited.
+
+**Root Cause**: `markChannelAsRead` read a message's `created_at` from Postgres into a JS Date (millisecond precision), then wrote it back as `last_read_at`. Postgres `NOW()` generates microsecond-precision timestamps (e.g., `12:00:00.123456`), but JS Date truncates to milliseconds (`12:00:00.123000`). The comparison `created_at > last_read_at` then evaluates to `true` for the very message that was "marked as read."
+
+**Solution**: Use `INSERT INTO ... SELECT ... FROM messages` to keep the timestamp entirely within Postgres, never passing through JS Date. This preserves full microsecond precision.
+
+**Prevention**:
+
+- Never read a Postgres timestamp into JS and write it back when precision matters for comparisons
+- Use SQL subqueries (INSERT...SELECT) to copy timestamps between tables
+- If round-tripping is unavoidable, use `timestamp(3)` for millisecond precision columns
+
+**Files**:
+
+- `services/chat/src/services/read-state-service.ts` - Fixed `markChannelAsRead`
 
 ---
 

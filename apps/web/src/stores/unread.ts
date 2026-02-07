@@ -4,6 +4,7 @@
 import { create } from "zustand";
 import { useWebSocketStore } from "./websocket";
 import { useAuthStore } from "./auth";
+import { useChannelStore } from "./channels";
 
 const API_BASE = "/api/v1";
 
@@ -137,6 +138,12 @@ export const useUnreadStore = create<UnreadState>((set, get) => ({
     // Don't increment for own messages
     const currentUserId = useAuthStore.getState().user?.id;
     if (authorId && authorId === currentUserId) {
+      return;
+    }
+
+    // Don't increment for the channel the user is currently viewing
+    const activeChannelId = useChannelStore.getState().currentChannel?.id;
+    if (channelId === activeChannelId) {
       return;
     }
 
