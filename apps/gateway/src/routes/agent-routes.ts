@@ -7,9 +7,9 @@ import {
   agentContextQuerySchema,
   agentActivityQuerySchema,
   agentSearchQuerySchema,
-  botMemoryListQuerySchema,
-  botMemoryKeyParamSchema,
-  botMemorySetBodySchema,
+  agentMemoryListQuerySchema,
+  agentMemoryKeyParamSchema,
+  agentMemorySetBodySchema,
 } from "@commune/utils";
 import { authMiddleware } from "../middleware/auth-middleware";
 import * as chatClient from "../lib/chat-client";
@@ -123,17 +123,17 @@ agentRoutes.get(
   },
 );
 
-// ============ Bot Memory API ============
+// ============ Agent Memory API ============
 
-// GET /bots/memory - List keys
+// GET /agents/memory - List keys
 agentRoutes.get(
-  "/bots/memory",
-  zValidator("query", botMemoryListQuerySchema),
+  "/agents/memory",
+  zValidator("query", agentMemoryListQuerySchema),
   async (c) => {
     const userId = c.get("userId");
     const { prefix } = c.req.valid("query");
 
-    const result = await chatClient.getBotMemoryKeys(userId, prefix);
+    const result = await chatClient.getAgentMemoryKeys(userId, prefix);
 
     if (!result.ok) {
       return c.json(result, result.error.code === "NOT_A_BOT" ? 403 : 400);
@@ -143,15 +143,15 @@ agentRoutes.get(
   },
 );
 
-// GET /bots/memory/:key - Get value
+// GET /agents/memory/:key - Get value
 agentRoutes.get(
-  "/bots/memory/:key",
-  zValidator("param", botMemoryKeyParamSchema),
+  "/agents/memory/:key",
+  zValidator("param", agentMemoryKeyParamSchema),
   async (c) => {
     const userId = c.get("userId");
     const { key } = c.req.valid("param");
 
-    const result = await chatClient.getBotMemoryValue(userId, key);
+    const result = await chatClient.getAgentMemoryValue(userId, key);
 
     if (!result.ok) {
       const status =
@@ -167,11 +167,11 @@ agentRoutes.get(
   },
 );
 
-// PUT /bots/memory/:key - Set value
+// PUT /agents/memory/:key - Set value
 agentRoutes.put(
-  "/bots/memory/:key",
-  zValidator("param", botMemoryKeyParamSchema),
-  zValidator("json", botMemorySetBodySchema),
+  "/agents/memory/:key",
+  zValidator("param", agentMemoryKeyParamSchema),
+  zValidator("json", agentMemorySetBodySchema),
   async (c) => {
     const userId = c.get("userId");
     const { key } = c.req.valid("param");
@@ -197,7 +197,7 @@ agentRoutes.put(
 
     const { value } = c.req.valid("json");
 
-    const result = await chatClient.setBotMemoryValue(userId, key, value);
+    const result = await chatClient.setAgentMemoryValue(userId, key, value);
 
     if (!result.ok) {
       return c.json(result, result.error.code === "NOT_A_BOT" ? 403 : 400);
@@ -207,15 +207,15 @@ agentRoutes.put(
   },
 );
 
-// DELETE /bots/memory/:key - Delete value
+// DELETE /agents/memory/:key - Delete value
 agentRoutes.delete(
-  "/bots/memory/:key",
-  zValidator("param", botMemoryKeyParamSchema),
+  "/agents/memory/:key",
+  zValidator("param", agentMemoryKeyParamSchema),
   async (c) => {
     const userId = c.get("userId");
     const { key } = c.req.valid("param");
 
-    const result = await chatClient.deleteBotMemoryValue(userId, key);
+    const result = await chatClient.deleteAgentMemoryValue(userId, key);
 
     if (!result.ok) {
       const status =

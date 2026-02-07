@@ -1,10 +1,10 @@
-// Bot Memory Service (F038)
-// Persistent key-value storage per bot, accessible via JWT auth.
-// Resolution: userId → bots table → botId → CRUD on bot_memory table.
+// Agent Memory Service (F038)
+// Persistent key-value storage per agent user (users.isBot = true).
+// Resolution: userId → users.isBot check → CRUD on agent_memory table.
 
-import { db, bots, botMemory } from "@commune/db";
+import { db, agentMemory, users } from "@commune/db";
 import { eq, and, sql } from "drizzle-orm";
-import type { BotMemoryEntry } from "@commune/types";
+import type { AgentMemoryEntry } from "@commune/types";
 
 // Error types
 export type MemoryErrorCode = "NOT_A_BOT" | "KEY_NOT_FOUND" | "INVALID_INPUT";
@@ -19,37 +19,37 @@ export type MemoryResult<T> =
   | { ok: false; error: MemoryError };
 
 /**
- * Resolve a user ID to a bot ID.
- * Bots authenticate with JWTs that contain their user account's userId.
- * We look up the bots table to find the corresponding botId.
+ * Verify that a user ID belongs to an agent user (users.isBot = true).
+ * Returns the userId on success for convenient chaining.
  */
-export async function getBotIdForUser(
+export async function verifyAgentUser(
   userId: string,
 ): Promise<MemoryResult<string>> {
-  const bot = await db.query.bots.findFirst({
-    where: eq(bots.userId, userId),
+  const user = await db.query.users.findFirst({
+    where: eq(users.id, userId),
+    columns: { id: true, isBot: true },
   });
 
-  if (!bot) {
+  if (!user || !user.isBot) {
     return {
       ok: false,
-      error: { code: "NOT_A_BOT", message: "User is not a bot" },
+      error: { code: "NOT_A_BOT", message: "User is not an agent" },
     };
   }
 
-  return { ok: true, value: bot.id };
+  return { ok: true, value: user.id };
 }
 
 /**
  * Get a single memory value by key.
  */
 export async function getMemoryValue(
-  botId: string,
+  userId: string,
   key: string,
-): Promise<MemoryResult<BotMemoryEntry>> {
+): Promise<MemoryResult<AgentMemoryEntry>> {
   try {
-    const entry = await db.query.botMemory.findFirst({
-      where: and(eq(botMemory.botId, botId), eq(botMemory.key, key)),
+    const entry = await db.query.agentMemory.findFirst({
+      where: and(eq(agentMemory.userId, userId), eq(agentMemory.key, key)),
     });
 
     if (!entry) {
@@ -81,20 +81,20 @@ export async function getMemoryValue(
  * Set a memory value (upsert — create or update).
  */
 export async function setMemoryValue(
-  botId: string,
+  userId: string,
   key: string,
   value: unknown,
-): Promise<MemoryResult<BotMemoryEntry>> {
+): Promise<MemoryResult<AgentMemoryEntry>> {
   try {
     const [entry] = await db
-      .insert(botMemory)
+      .insert(agentMemory)
       .values({
-        botId,
+        userId,
         key,
         value,
       })
       .onConflictDoUpdate({
-        target: [botMemory.botId, botMemory.key],
+        target: [agentMemory.userId, agentMemory.key],
         set: {
           value,
           updatedAt: sql`now()`,
@@ -131,14 +131,14 @@ export async function setMemoryValue(
  * Delete a memory value by key.
  */
 export async function deleteMemoryValue(
-  botId: string,
+  userId: string,
   key: string,
 ): Promise<MemoryResult<boolean>> {
   try {
     const result = await db
-      .delete(botMemory)
-      .where(and(eq(botMemory.botId, botId), eq(botMemory.key, key)))
-      .returning({ id: botMemory.id });
+      .delete(agentMemory)
+      .where(and(eq(agentMemory.userId, userId), eq(agentMemory.key, key)))
+      .returning({ id: agentMemory.id });
 
     if (result.length === 0) {
       return {
@@ -165,25 +165,25 @@ export async function deleteMemoryValue(
  * Uses the varchar_pattern_ops index for efficient LIKE 'prefix%' queries.
  */
 export async function listMemoryKeys(
-  botId: string,
+  userId: string,
   prefix?: string,
 ): Promise<MemoryResult<string[]>> {
   try {
-    const condition = eq(botMemory.botId, botId);
+    const condition = eq(agentMemory.userId, userId);
 
     let results;
     if (prefix) {
       results = await db
-        .select({ key: botMemory.key })
-        .from(botMemory)
-        .where(and(condition, sql`${botMemory.key} LIKE ${prefix + "%"}`))
-        .orderBy(botMemory.key);
+        .select({ key: agentMemory.key })
+        .from(agentMemory)
+        .where(and(condition, sql`${agentMemory.key} LIKE ${prefix + "%"}`))
+        .orderBy(agentMemory.key);
     } else {
       results = await db
-        .select({ key: botMemory.key })
-        .from(botMemory)
+        .select({ key: agentMemory.key })
+        .from(agentMemory)
         .where(condition)
-        .orderBy(botMemory.key);
+        .orderBy(agentMemory.key);
     }
 
     return { ok: true, value: results.map((r) => r.key) };
@@ -197,17 +197,17 @@ export async function listMemoryKeys(
 }
 
 /**
- * Get all memory entries for a bot.
+ * Get all memory entries for an agent user.
  */
 export async function getAllMemoryEntries(
-  botId: string,
-): Promise<MemoryResult<BotMemoryEntry[]>> {
+  userId: string,
+): Promise<MemoryResult<AgentMemoryEntry[]>> {
   try {
     const entries = await db
       .select()
-      .from(botMemory)
-      .where(eq(botMemory.botId, botId))
-      .orderBy(botMemory.key);
+      .from(agentMemory)
+      .where(eq(agentMemory.userId, userId))
+      .orderBy(agentMemory.key);
 
     return {
       ok: true,

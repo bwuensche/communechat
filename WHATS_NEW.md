@@ -12,6 +12,32 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-02-07: Decouple Agent Memory from Bots Table
+
+**What changed**: Agent memory (`bot_memory` table) was decoupled from the `bots` table and renamed to `agent_memory`. The table now keys on `user_id` (FK to `users`) instead of `bot_id` (FK to `bots`), so any user with `users.isBot = true` can use memory — not just webhook bots registered in the bots table. This fixes 403 errors for AI agent users like "bloom" who are regular user accounts.
+
+**Breaking changes**:
+
+- Gateway route paths changed: `/api/v1/bots/memory` → `/api/v1/agents/memory`
+- Type names changed: `BotMemoryEntry` → `AgentMemoryEntry`, validation schemas renamed similarly
+
+**Files changed**:
+
+- `packages/db/migrations/0020_decouple_agent_memory.sql` — **New**: Backfills user_id, drops bot_id, renames table
+- `packages/db/src/schema.ts` — `botMemory` → `agentMemory` table (userId FK to users)
+- `packages/types/src/agent.ts` — `BotMemoryEntry` → `AgentMemoryEntry`
+- `packages/types/src/entities/index.ts` — Added `isBot` to User interface
+- `packages/types/src/admin/index.ts` — Added `USER_BOT_STATUS_CHANGED`, `isBot` to `UserWithActivity`
+- `packages/utils/src/validation.ts` — Renamed `botMemory*Schema` → `agentMemory*Schema`
+- `services/chat/src/services/agent-memory-service.ts` — **New**: Replaces bot-memory-service, uses `verifyAgentUser()` (checks `users.isBot`)
+- `services/chat/src/routes/agent-routes.ts` — Updated to use agent-memory-service
+- `apps/gateway/src/lib/chat-client.ts` — Renamed proxy functions
+- `apps/gateway/src/routes/agent-routes.ts` — Route paths `/bots/memory` → `/agents/memory`
+- `apps/gateway/src/services/admin-service.ts` — Added `toggleBotStatus()`
+- `apps/gateway/src/routes/admin-routes.ts` — Added `PATCH /users/:id/toggle-bot`
+- `apps/web/src/stores/admin.ts` — Added `toggleBotStatus` action
+- `apps/web/src/pages/Admin/Users.tsx` — Added Bot badge and Mark Bot / Revoke Bot buttons
+
 ### 2026-02-07: F038 Agent-Tailored APIs — Context, Search, Memory, Activity
 
 **What changed**: Dedicated REST API endpoints optimized for AI agents and bots. Four new API groups: Agent Context API (channel catch-up for session startup), Cross-Channel Search (multi-channel FTS with channel name resolution and facets), Bot Memory Store (persistent key-value storage per bot), and Channel Activity (REST polling for message counts, participants, mentions). Includes two database migrations: FTS GIN index on `messages.content` (prerequisite for performant search) and `bot_memory` table. All agent endpoints return compact, LLM-friendly formats (no HTML, truncated content, minimal author objects). Three deferred features documented: F039 (channel summary digest), F040 (WS activity digest), F041 (semantic search).

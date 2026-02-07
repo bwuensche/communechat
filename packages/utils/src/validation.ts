@@ -603,14 +603,14 @@ export const agentSearchQuerySchema = z.object({
   includeFacets: z.coerce.boolean().optional(),
 });
 
-export const botMemoryListQuerySchema = z.object({
+export const agentMemoryListQuerySchema = z.object({
   prefix: z
     .string()
     .max(255, "Prefix must be at most 255 characters")
     .optional(),
 });
 
-export const botMemoryKeyParamSchema = z.object({
+export const agentMemoryKeyParamSchema = z.object({
   key: z
     .string()
     .min(1, "Key is required")
@@ -619,7 +619,7 @@ export const botMemoryKeyParamSchema = z.object({
 
 const MAX_MEMORY_VALUE_SIZE = 64_000; // 64KB
 
-export const botMemorySetBodySchema = z.object({
+export const agentMemorySetBodySchema = z.object({
   value: z.unknown().refine(
     (v) => {
       try {
@@ -638,9 +638,13 @@ export const botMemorySetBodySchema = z.object({
 export type AgentContextQueryInput = z.infer<typeof agentContextQuerySchema>;
 export type AgentActivityQueryInput = z.infer<typeof agentActivityQuerySchema>;
 export type AgentSearchQueryInput = z.infer<typeof agentSearchQuerySchema>;
-export type BotMemoryListQueryInput = z.infer<typeof botMemoryListQuerySchema>;
-export type BotMemoryKeyParamInput = z.infer<typeof botMemoryKeyParamSchema>;
-export type BotMemorySetBodyInput = z.infer<typeof botMemorySetBodySchema>;
+export type AgentMemoryListQueryInput = z.infer<
+  typeof agentMemoryListQuerySchema
+>;
+export type AgentMemoryKeyParamInput = z.infer<
+  typeof agentMemoryKeyParamSchema
+>;
+export type AgentMemorySetBodyInput = z.infer<typeof agentMemorySetBodySchema>;
 
 // Re-export zod for consumers
 export { z };

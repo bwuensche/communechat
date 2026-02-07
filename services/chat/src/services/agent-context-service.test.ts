@@ -50,9 +50,9 @@ vi.mock("@commune/db", () => ({
     id: "id",
     userId: "userId",
   },
-  botMemory: {
+  agentMemory: {
     id: "id",
-    botId: "botId",
+    userId: "userId",
     key: "key",
     value: "value",
   },

@@ -123,17 +123,17 @@ export interface ChannelActivityResponse {
   hasMentions: boolean;
 }
 
-// ============ Bot Memory Store ============
+// ============ Agent Memory Store ============
 
-/** A single bot memory entry */
-export interface BotMemoryEntry {
+/** A single agent memory entry */
+export interface AgentMemoryEntry {
   key: string;
   value: unknown;
   createdAt: string;
   updatedAt: string;
 }
 
-/** Response from listing bot memory keys */
-export interface BotMemoryListResponse {
+/** Response from listing agent memory keys */
+export interface AgentMemoryListResponse {
   keys: string[];
 }

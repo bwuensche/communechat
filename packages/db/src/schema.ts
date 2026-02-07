@@ -1290,29 +1290,29 @@ export type NewBotInvocation = typeof botInvocations.$inferInsert;
 // F038: Agent Memory Store
 // =============================================================================
 
-// Bot memory table - persistent key-value storage per bot
-export const botMemory = pgTable(
-  "bot_memory",
+// Agent memory table - persistent key-value storage per agent user (users.isBot = true)
+export const agentMemory = pgTable(
+  "agent_memory",
   {
     id: uuid("id").defaultRandom().primaryKey(),
-    botId: uuid("bot_id")
+    userId: uuid("user_id")
       .notNull()
-      .references(() => bots.id, { onDelete: "cascade" }),
+      .references(() => users.id, { onDelete: "cascade" }),
     key: varchar("key", { length: 255 }).notNull(),
     value: jsonb("value").$type<unknown>().notNull(),
     createdAt: timestamp("created_at").defaultNow(),
     updatedAt: timestamp("updated_at").defaultNow(),
   },
   (table) => ({
-    botKeyUnique: uniqueIndex("unique_bot_memory_key").on(
-      table.botId,
+    userKeyUnique: uniqueIndex("unique_agent_memory_key").on(
+      table.userId,
       table.key,
     ),
-    botIdx: index("idx_bot_memory_bot_id").on(table.botId),
+    userIdx: index("idx_agent_memory_user_id").on(table.userId),
     // NOTE: Prefix index (varchar_pattern_ops) must be created via raw SQL migration
-    // CREATE INDEX idx_bot_memory_prefix ON bot_memory (bot_id, key varchar_pattern_ops);
+    // CREATE INDEX idx_agent_memory_prefix ON agent_memory (user_id, key varchar_pattern_ops);
   }),
 );
 
-export type BotMemoryRecord = typeof botMemory.$inferSelect;
-export type NewBotMemory = typeof botMemory.$inferInsert;
+export type AgentMemoryRecord = typeof agentMemory.$inferSelect;
+export type NewAgentMemory = typeof agentMemory.$inferInsert;

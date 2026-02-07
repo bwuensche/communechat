@@ -1,5 +1,5 @@
-// Bot Memory Service tests (F038)
-// Tests persistent key-value storage CRUD operations for bots
+// Agent Memory Service tests (F038)
+// Tests persistent key-value storage CRUD operations for agent users
 
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
@@ -10,21 +10,21 @@ vi.mock("@commune/db", () => ({
     insert: vi.fn(),
     delete: vi.fn(),
     query: {
-      bots: {
+      users: {
         findFirst: vi.fn(),
       },
-      botMemory: {
+      agentMemory: {
         findFirst: vi.fn(),
       },
     },
   },
-  bots: {
+  users: {
+    id: "id",
+    isBot: "isBot",
+  },
+  agentMemory: {
     id: "id",
     userId: "userId",
-  },
-  botMemory: {
-    id: "id",
-    botId: "botId",
     key: "key",
     value: "value",
     createdAt: "createdAt",
@@ -34,46 +34,59 @@ vi.mock("@commune/db", () => ({
 
 import { db } from "@commune/db";
 import {
-  getBotIdForUser,
+  verifyAgentUser,
   getMemoryValue,
   setMemoryValue,
   deleteMemoryValue,
   listMemoryKeys,
-} from "./bot-memory-service";
+} from "./agent-memory-service";
 
-describe("Bot Memory Service", () => {
+describe("Agent Memory Service", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
   // =========================================================================
-  // getBotIdForUser
+  // verifyAgentUser
   // =========================================================================
-  describe("getBotIdForUser", () => {
-    it("returns NOT_A_BOT when user is not a bot", async () => {
-      (db.query.bots.findFirst as any).mockResolvedValue(null);
+  describe("verifyAgentUser", () => {
+    it("returns NOT_A_BOT when user does not exist", async () => {
+      (db.query.users.findFirst as any).mockResolvedValue(null);
 
-      const result = await getBotIdForUser("regular-user-id");
+      const result = await verifyAgentUser("regular-user-id");
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
         expect(result.error.code).toBe("NOT_A_BOT");
-        expect(result.error.message).toBe("User is not a bot");
+        expect(result.error.message).toBe("User is not an agent");
       }
     });
 
-    it("returns botId when user is a bot", async () => {
-      (db.query.bots.findFirst as any).mockResolvedValue({
-        id: "bot-123",
-        userId: "bot-user-id",
-        name: "TestBot",
+    it("returns NOT_A_BOT when user exists but isBot is false", async () => {
+      (db.query.users.findFirst as any).mockResolvedValue({
+        id: "regular-user-id",
+        isBot: false,
       });
 
-      const result = await getBotIdForUser("bot-user-id");
+      const result = await verifyAgentUser("regular-user-id");
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("NOT_A_BOT");
+      }
+    });
+
+    it("returns userId when user is an agent (isBot = true)", async () => {
+      (db.query.users.findFirst as any).mockResolvedValue({
+        id: "agent-user-id",
+        isBot: true,
+      });
+
+      const result = await verifyAgentUser("agent-user-id");
 
       expect(result.ok).toBe(true);
       if (result.ok) {
-        expect(result.value).toBe("bot-123");
+        expect(result.value).toBe("agent-user-id");
       }
     });
   });
@@ -83,9 +96,9 @@ describe("Bot Memory Service", () => {
   // =========================================================================
   describe("getMemoryValue", () => {
     it("returns KEY_NOT_FOUND when key does not exist", async () => {
-      (db.query.botMemory.findFirst as any).mockResolvedValue(null);
+      (db.query.agentMemory.findFirst as any).mockResolvedValue(null);
 
-      const result = await getMemoryValue("bot-123", "nonexistent-key");
+      const result = await getMemoryValue("agent-user-id", "nonexistent-key");
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
@@ -96,14 +109,14 @@ describe("Bot Memory Service", () => {
 
     it("returns the entry when key exists", async () => {
       const now = new Date("2025-01-15T10:00:00Z");
-      (db.query.botMemory.findFirst as any).mockResolvedValue({
+      (db.query.agentMemory.findFirst as any).mockResolvedValue({
         key: "user-prefs",
         value: { theme: "dark", lang: "en" },
         createdAt: now,
         updatedAt: now,
       });
 
-      const result = await getMemoryValue("bot-123", "user-prefs");
+      const result = await getMemoryValue("agent-user-id", "user-prefs");
 
       expect(result.ok).toBe(true);
       if (result.ok) {
@@ -138,7 +151,7 @@ describe("Bot Memory Service", () => {
         }),
       });
 
-      const result = await setMemoryValue("bot-123", "new-key", {
+      const result = await setMemoryValue("agent-user-id", "new-key", {
         data: "hello",
       });
 
@@ -173,7 +186,7 @@ describe("Bot Memory Service", () => {
         }),
       });
 
-      const result = await setMemoryValue("bot-123", "existing-key", {
+      const result = await setMemoryValue("agent-user-id", "existing-key", {
         data: "updated",
       });
 
@@ -200,7 +213,10 @@ describe("Bot Memory Service", () => {
         }),
       });
 
-      const result = await deleteMemoryValue("bot-123", "nonexistent-key");
+      const result = await deleteMemoryValue(
+        "agent-user-id",
+        "nonexistent-key",
+      );
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
@@ -216,7 +232,7 @@ describe("Bot Memory Service", () => {
         }),
       });
 
-      const result = await deleteMemoryValue("bot-123", "old-key");
+      const result = await deleteMemoryValue("agent-user-id", "old-key");
 
       expect(result.ok).toBe(true);
       if (result.ok) {
@@ -230,7 +246,7 @@ describe("Bot Memory Service", () => {
   // listMemoryKeys
   // =========================================================================
   describe("listMemoryKeys", () => {
-    it("returns all keys for a bot", async () => {
+    it("returns all keys for an agent user", async () => {
       (db.select as any).mockReturnValue({
         from: vi.fn().mockReturnValue({
           where: vi.fn().mockReturnValue({
@@ -245,7 +261,7 @@ describe("Bot Memory Service", () => {
         }),
       });
 
-      const result = await listMemoryKeys("bot-123");
+      const result = await listMemoryKeys("agent-user-id");
 
       expect(result.ok).toBe(true);
       if (result.ok) {
@@ -264,7 +280,7 @@ describe("Bot Memory Service", () => {
         }),
       });
 
-      const result = await listMemoryKeys("bot-123", "user:");
+      const result = await listMemoryKeys("agent-user-id", "user:");
 
       expect(result.ok).toBe(true);
       if (result.ok) {
@@ -283,7 +299,7 @@ describe("Bot Memory Service", () => {
         }),
       });
 
-      const result = await listMemoryKeys("bot-123");
+      const result = await listMemoryKeys("agent-user-id");
 
       expect(result.ok).toBe(true);
       if (result.ok) {

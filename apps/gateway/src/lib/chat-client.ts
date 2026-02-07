@@ -993,7 +993,7 @@ import type {
   AgentSearchOptions,
   AgentSearchResponse,
   ChannelActivityResponse,
-  BotMemoryEntry,
+  AgentMemoryEntry,
 } from "@commune/types";
 
 export async function getChannelContext(
@@ -1065,7 +1065,7 @@ export async function searchMessagesForAgent(
   }
 }
 
-export async function getBotMemoryKeys(
+export async function getAgentMemoryKeys(
   userId: string,
   prefix?: string,
 ): Promise<ChatServiceResult<{ keys: string[] }>> {
@@ -1083,10 +1083,10 @@ export async function getBotMemoryKeys(
   }
 }
 
-export async function getBotMemoryValue(
+export async function getAgentMemoryValue(
   userId: string,
   key: string,
-): Promise<ChatServiceResult<BotMemoryEntry>> {
+): Promise<ChatServiceResult<AgentMemoryEntry>> {
   const params = new URLSearchParams({ userId });
 
   try {
@@ -1094,17 +1094,17 @@ export async function getBotMemoryValue(
       `${CHAT_SERVICE_URL}/agent/memory/entries/${encodeURIComponent(key)}?${params}`,
       { method: "GET" },
     );
-    return (await response.json()) as ChatServiceResult<BotMemoryEntry>;
+    return (await response.json()) as ChatServiceResult<AgentMemoryEntry>;
   } catch (error) {
     return handleFetchError(error);
   }
 }
 
-export async function setBotMemoryValue(
+export async function setAgentMemoryValue(
   userId: string,
   key: string,
   value: unknown,
-): Promise<ChatServiceResult<BotMemoryEntry>> {
+): Promise<ChatServiceResult<AgentMemoryEntry>> {
   const params = new URLSearchParams({ userId });
 
   try {
@@ -1116,13 +1116,13 @@ export async function setBotMemoryValue(
         body: JSON.stringify({ value }),
       },
     );
-    return (await response.json()) as ChatServiceResult<BotMemoryEntry>;
+    return (await response.json()) as ChatServiceResult<AgentMemoryEntry>;
   } catch (error) {
     return handleFetchError(error);
   }
 }
 
-export async function deleteBotMemoryValue(
+export async function deleteAgentMemoryValue(
   userId: string,
   key: string,
 ): Promise<ChatServiceResult<boolean>> {

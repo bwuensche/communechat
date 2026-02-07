@@ -35,6 +35,7 @@ import {
   forcePasswordReset,
   grantGlobalAdmin,
   revokeGlobalAdmin,
+  toggleBotStatus,
   getUserActivity,
   getPlatformStats,
   getGlobalActivityLogs,
@@ -236,8 +237,10 @@ router.get("/users", zValidator("query", userListSchema), async (c) => {
         createdAt: u.createdAt,
         updatedAt: u.updatedAt,
         emailVerified: u.emailVerified,
+        isBot: u.isBot,
       },
       isGlobalAdmin: adminSet.has(u.id),
+      isBot: u.isBot,
       suspendedAt: u.suspendedAt,
       suspendedUntil: u.suspendedUntil,
       lastLoginAt: lastLoginMap.get(u.id) || null,
@@ -448,6 +451,49 @@ router.post(
       adminId,
       userId,
       body.reason,
+      ipAddress,
+    );
+
+    if (!result.ok) {
+      return c.json(
+        {
+          code: result.error.code,
+          message: result.error.message,
+        },
+        400,
+      );
+    }
+
+    return c.json({ success: true });
+  },
+);
+
+// PATCH /api/v1/admin/users/:id/toggle-bot - Toggle bot status
+const toggleBotSchema = z.object({
+  isBot: z.boolean(),
+});
+
+router.patch(
+  "/users/:id/toggle-bot",
+  zValidator("json", toggleBotSchema),
+  async (c) => {
+    const { id: userId } = c.req.param();
+    const body = c.req.valid("json") as z.infer<typeof toggleBotSchema>;
+    const adminId = c.get("userId") as string;
+    const ipAddress = getIpAddress(c);
+
+    const limited = await rateLimit(`admin:user_action:${adminId}`, 10, 60);
+    if (limited) {
+      return c.json(
+        { code: "RATE_LIMITED", message: "Too many requests" },
+        429,
+      );
+    }
+
+    const result = await toggleBotStatus(
+      adminId,
+      userId,
+      body.isBot,
       ipAddress,
     );
 

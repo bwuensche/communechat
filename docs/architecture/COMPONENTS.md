@@ -1316,19 +1316,19 @@ GET    /api/v1/servers/:serverId/search/agent
            limit?: number; offset?: number; includeFacets?: boolean }
   → AgentSearchResponse
 
-// Bot Memory — persistent key-value storage per bot
-GET    /api/v1/bots/memory
+// Agent Memory — persistent key-value storage per agent user (isBot=true)
+GET    /api/v1/agents/memory
   query: { prefix?: string }
   → { keys: string[] }
 
-GET    /api/v1/bots/memory/:key
-  → BotMemoryEntry
+GET    /api/v1/agents/memory/:key
+  → AgentMemoryEntry
 
-PUT    /api/v1/bots/memory/:key
+PUT    /api/v1/agents/memory/:key
   body: { value: any }
-  → BotMemoryEntry
+  → AgentMemoryEntry
 
-DELETE /api/v1/bots/memory/:key
+DELETE /api/v1/agents/memory/:key
   → { ok: true }
 ```
 

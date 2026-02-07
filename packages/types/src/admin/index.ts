@@ -1,6 +1,6 @@
 // F020: Global Admin System - Types and Interfaces
 
-import type { User } from '../entities';
+import type { User } from "../entities";
 
 // ============================================================================
 // Data Types (from database)
@@ -101,6 +101,7 @@ export interface UserListResponse {
 export interface UserWithActivity {
   user: User;
   isGlobalAdmin: boolean;
+  isBot: boolean;
   suspendedAt: Date | null;
   suspendedUntil: Date | null;
   lastLoginAt: Date | null;
@@ -182,19 +183,22 @@ export interface ActivityLogResponse {
 
 export enum AdminActionType {
   // User management
-  USER_CREATED = 'USER_CREATED',
-  USER_SUSPENDED = 'USER_SUSPENDED',
-  USER_UNSUSPENDED = 'USER_UNSUSPENDED',
-  USER_EMAIL_VERIFIED = 'USER_EMAIL_VERIFIED',
-  USER_PASSWORD_RESET_FORCED = 'USER_PASSWORD_RESET_FORCED',
-  USER_DELETED = 'USER_DELETED',
+  USER_CREATED = "USER_CREATED",
+  USER_SUSPENDED = "USER_SUSPENDED",
+  USER_UNSUSPENDED = "USER_UNSUSPENDED",
+  USER_EMAIL_VERIFIED = "USER_EMAIL_VERIFIED",
+  USER_PASSWORD_RESET_FORCED = "USER_PASSWORD_RESET_FORCED",
+  USER_DELETED = "USER_DELETED",
+
+  // Bot status management
+  USER_BOT_STATUS_CHANGED = "USER_BOT_STATUS_CHANGED",
 
   // Admin management
-  ADMIN_GRANTED = 'ADMIN_GRANTED',
-  ADMIN_REVOKED = 'ADMIN_REVOKED',
+  ADMIN_GRANTED = "ADMIN_GRANTED",
+  ADMIN_REVOKED = "ADMIN_REVOKED",
 
   // System
-  SYSTEM_SETTING_CHANGED = 'SYSTEM_SETTING_CHANGED',
+  SYSTEM_SETTING_CHANGED = "SYSTEM_SETTING_CHANGED",
 }
 
 // ============================================================================
@@ -202,18 +206,18 @@ export enum AdminActionType {
 // ============================================================================
 
 export type AdminErrorCode =
-  | 'NOT_GLOBAL_ADMIN'
-  | 'USER_NOT_FOUND'
-  | 'LAST_ADMIN_CANNOT_BE_REVOKED'
-  | 'USER_ALREADY_ADMIN'
-  | 'USER_ALREADY_SUSPENDED'
-  | 'USER_NOT_SUSPENDED'
-  | 'EMAIL_ALREADY_VERIFIED'
-  | 'INVALID_EMAIL'
-  | 'USERNAME_EXISTS'
-  | 'EMAIL_EXISTS'
-  | 'PERMISSION_DENIED'
-  | 'INVALID_REQUEST';
+  | "NOT_GLOBAL_ADMIN"
+  | "USER_NOT_FOUND"
+  | "LAST_ADMIN_CANNOT_BE_REVOKED"
+  | "USER_ALREADY_ADMIN"
+  | "USER_ALREADY_SUSPENDED"
+  | "USER_NOT_SUSPENDED"
+  | "EMAIL_ALREADY_VERIFIED"
+  | "INVALID_EMAIL"
+  | "USERNAME_EXISTS"
+  | "EMAIL_EXISTS"
+  | "PERMISSION_DENIED"
+  | "INVALID_REQUEST";
 
 export interface AdminError {
   code: AdminErrorCode;
@@ -221,7 +225,9 @@ export interface AdminError {
   details?: Record<string, unknown>;
 }
 
-export type AdminResult<T> = { ok: true; value: T } | { ok: false; error: AdminError };
+export type AdminResult<T> =
+  | { ok: true; value: T }
+  | { ok: false; error: AdminError };
 
 // ============================================================================
 // Context Types (for middleware)

@@ -4,7 +4,7 @@
 import { Hono } from "hono";
 import * as agentContextService from "../services/agent-context-service";
 import * as searchService from "../services/search-service";
-import * as botMemoryService from "../services/bot-memory-service";
+import * as agentMemoryService from "../services/agent-memory-service";
 import type { AgentContextInclude } from "@commune/types";
 
 const agentRoutes = new Hono();
@@ -151,7 +151,7 @@ agentRoutes.get("/search", async (c) => {
   return c.json(result);
 });
 
-// ============ Bot Memory API ============
+// ============ Agent Memory API ============
 
 // GET /agent/memory/keys - List memory keys
 agentRoutes.get("/memory/keys", async (c) => {
@@ -168,13 +168,13 @@ agentRoutes.get("/memory/keys", async (c) => {
     );
   }
 
-  // Resolve userId to botId
-  const botResult = await botMemoryService.getBotIdForUser(userId);
-  if (!botResult.ok) {
-    return c.json(botResult, 403);
+  // Verify the user is an agent (users.isBot = true)
+  const agentResult = await agentMemoryService.verifyAgentUser(userId);
+  if (!agentResult.ok) {
+    return c.json(agentResult, 403);
   }
 
-  const result = await botMemoryService.listMemoryKeys(botResult.value, prefix);
+  const result = await agentMemoryService.listMemoryKeys(userId, prefix);
 
   if (!result.ok) {
     return c.json(result, 400);
@@ -198,12 +198,12 @@ agentRoutes.get("/memory/entries/:key", async (c) => {
     );
   }
 
-  const botResult = await botMemoryService.getBotIdForUser(userId);
-  if (!botResult.ok) {
-    return c.json(botResult, 403);
+  const agentResult = await agentMemoryService.verifyAgentUser(userId);
+  if (!agentResult.ok) {
+    return c.json(agentResult, 403);
   }
 
-  const result = await botMemoryService.getMemoryValue(botResult.value, key);
+  const result = await agentMemoryService.getMemoryValue(userId, key);
 
   if (!result.ok) {
     const status = result.error.code === "KEY_NOT_FOUND" ? 404 : 400;
@@ -239,13 +239,13 @@ agentRoutes.put("/memory/entries/:key", async (c) => {
     );
   }
 
-  const botResult = await botMemoryService.getBotIdForUser(userId);
-  if (!botResult.ok) {
-    return c.json(botResult, 403);
+  const agentResult = await agentMemoryService.verifyAgentUser(userId);
+  if (!agentResult.ok) {
+    return c.json(agentResult, 403);
   }
 
-  const result = await botMemoryService.setMemoryValue(
-    botResult.value,
+  const result = await agentMemoryService.setMemoryValue(
+    userId,
     key,
     body.value,
   );
@@ -272,12 +272,12 @@ agentRoutes.delete("/memory/entries/:key", async (c) => {
     );
   }
 
-  const botResult = await botMemoryService.getBotIdForUser(userId);
-  if (!botResult.ok) {
-    return c.json(botResult, 403);
+  const agentResult = await agentMemoryService.verifyAgentUser(userId);
+  if (!agentResult.ok) {
+    return c.json(agentResult, 403);
   }
 
-  const result = await botMemoryService.deleteMemoryValue(botResult.value, key);
+  const result = await agentMemoryService.deleteMemoryValue(userId, key);
 
   if (!result.ok) {
     const status = result.error.code === "KEY_NOT_FOUND" ? 404 : 400;

@@ -68,6 +68,7 @@ interface AdminState {
   ) => Promise<void>;
   grantAdmin: (userId: string) => Promise<void>;
   revokeAdmin: (userId: string) => Promise<void>;
+  toggleBotStatus: (userId: string, isBot: boolean) => Promise<void>;
   fetchServers: (page?: number) => Promise<void>;
   fetchActivityLogs: (page?: number, actionType?: string) => Promise<void>;
 
@@ -300,6 +301,32 @@ export const useAdminStore = create<AdminState>((set, get) => ({
           ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
         },
         credentials: "include",
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      // Refresh user list
+      const state = get();
+      await state.searchUsers(
+        state.userSearchQuery,
+        state.userFilters,
+        state.userPage,
+      );
+    } catch (error) {
+      set({ usersError: String(error) });
+      throw error;
+    }
+  },
+
+  toggleBotStatus: async (userId: string, isBot: boolean) => {
+    try {
+      const csrfToken = getCsrfToken();
+      const res = await fetch(`${API_BASE}/users/${userId}/toggle-bot`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
+        },
+        credentials: "include",
+        body: JSON.stringify({ isBot }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       // Refresh user list
