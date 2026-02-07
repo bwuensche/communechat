@@ -184,7 +184,7 @@ export async function getChannelContext(
           authorId: messages.authorId,
           authorName: users.username,
           messageCount: sql<number>`count(*)::int`,
-          lastMessageAt: sql<Date>`max(${messages.createdAt})`,
+          lastMessageAt: sql<string>`max(${messages.createdAt})`,
         })
         .from(messages)
         .innerJoin(users, eq(messages.authorId, users.id))
@@ -196,7 +196,7 @@ export async function getChannelContext(
           name: p.authorName,
           id: p.authorId,
           messageCount: p.messageCount,
-          lastMessageAt: p.lastMessageAt.toISOString(),
+          lastMessageAt: p.lastMessageAt,
         }),
       );
     }

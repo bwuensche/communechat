@@ -16,7 +16,7 @@ ALTER TABLE "bot_memory" ALTER COLUMN "user_id" SET NOT NULL;
 
 -- Step 5: Drop old constraints and indexes
 ALTER TABLE "bot_memory" DROP CONSTRAINT IF EXISTS "bot_memory_bot_id_fk";
-DROP INDEX IF EXISTS "unique_bot_memory_key";
+ALTER TABLE "bot_memory" DROP CONSTRAINT IF EXISTS "unique_bot_memory_key";
 DROP INDEX IF EXISTS "idx_bot_memory_prefix";
 DROP INDEX IF EXISTS "idx_bot_memory_bot_id";
 
