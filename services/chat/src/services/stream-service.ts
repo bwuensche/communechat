@@ -17,7 +17,7 @@ import {
 const STREAM_TTL_SECONDS = 120;
 const MAX_CONTENT_LENGTH = 16_000;
 const MAX_STREAM_DURATION_MS = 5 * 60 * 1000; // 5 minutes
-const THROTTLE_INTERVAL_MS = 80;
+const THROTTLE_INTERVAL_MS = 50;
 
 // In-memory throttle timers (per stream)
 const throttleTimers = new Map<string, NodeJS.Timeout>();

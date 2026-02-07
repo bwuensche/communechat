@@ -23,7 +23,7 @@ Bots and agents can stream message content progressively using a multi-request R
 - [x] Content limit: 16,000 characters (400 CONTENT_TOO_LONG)
 - [x] Duration limit: 5 minutes (400 STREAM_TIMEOUT)
 - [x] Stream state stored in Redis with 120s TTL (auto-cleanup on abandon)
-- [x] Throttled pub/sub: at most one `message:streaming:update` per 150ms per stream
+- [x] Throttled pub/sub: at most one `message:streaming:update` per 50ms per stream
 - [x] Frontend shows blinking cursor and "Streaming..." badge during active streams
 - [x] Action buttons (react, pin, thread, edit, delete) disabled during streaming
 - [x] Streaming-aware auto-scroll follows content as it arrives
@@ -74,7 +74,7 @@ Key: stream:active:{userId}:{channelId}  (STRING=streamId, TTL 120s)
 
 ### Server-Side Throttling
 
-In-memory timer map in stream-service.ts. First append publishes immediately, then a 150ms `setInterval` checks for pending data. Multiple appends within the interval get batched — only the latest accumulated content is published. Timer is cleared when no more pending updates exist or when the stream ends.
+In-memory timer map in stream-service.ts. First append publishes immediately, then a 50ms `setInterval` checks for pending data. Multiple appends within the interval get batched — only the latest accumulated content is published. Timer is cleared when no more pending updates exist or when the stream ends.
 
 ### Frontend Rendering
 
@@ -104,7 +104,7 @@ In-memory timer map in stream-service.ts. First append publishes immediately, th
 ## Security Hardening (Post-Review)
 
 - **Zod validation**: Append endpoint uses `zValidator("json", appendStreamContentSchema)` matching all other gateway routes
-- **Rate limiting**: All 3 endpoints rate-limited via `checkRateLimitGeneric` (start: 10/min, append: 120/min, end: 10/min)
+- **Rate limiting**: All 3 endpoints rate-limited via `checkRateLimitGeneric` (start: 10/min, append: 600/min, end: 10/min)
 - **Runtime type guard**: `appendToStream` validates `typeof content === 'string'` before processing
 - **Atomic Redis append**: Lua script atomically reads, concatenates, and writes `accumulatedContent` to prevent data loss from concurrent appends
 
@@ -158,7 +158,7 @@ None — all design decisions resolved during implementation:
 - Auth: JWT cookies (chosen over HMAC to reuse existing Gateway auth)
 - Protocol: Multi-request REST (chosen over single NDJSON stream)
 - Content mode: Accumulated (chosen over delta for simplicity and late-joining clients)
-- Throttle: 150ms server-side (chosen over client-side debounce)
+- Throttle: 50ms server-side (chosen over client-side debounce)
 
 ## v1 Scope Boundaries
 

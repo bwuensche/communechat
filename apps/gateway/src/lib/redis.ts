@@ -63,7 +63,7 @@ export const RATE_LIMITS = {
   streamChat: { maxAttempts: 30, windowSeconds: 60 }, // 30 chat messages per minute
   // Message streaming operations (F037)
   messageStreamStart: { maxAttempts: 10, windowSeconds: 60 }, // 10 stream starts per minute
-  messageStreamAppend: { maxAttempts: 120, windowSeconds: 60 }, // 120 appends per minute
+  messageStreamAppend: { maxAttempts: 600, windowSeconds: 60 }, // 600 appends per minute (10/sec for smooth streaming)
   messageStreamEnd: { maxAttempts: 10, windowSeconds: 60 }, // 10 stream ends per minute
   // Audit log operations (F017)
   auditLogs: { maxAttempts: 30, windowSeconds: 60 }, // 30 requests per minute
