@@ -1,14 +1,14 @@
 // Permission grid component for role editing (F005)
 
-import { useMemo } from 'react';
+import { useMemo } from "react";
 import {
   PERMISSIONS,
   PERMISSION_METADATA,
   hasPermission,
   setPermission,
   type PermissionKey,
-} from '../../stores/roles';
-import styles from './PermissionGrid.module.css';
+} from "../../stores/roles";
+import styles from "./PermissionGrid.module.css";
 
 interface PermissionGridProps {
   permissions: bigint;
@@ -20,20 +20,49 @@ interface PermissionGridProps {
 // Group permissions by category
 const PERMISSION_GROUPS = [
   {
-    name: 'General',
-    permissions: ['VIEW_CHANNELS', 'MANAGE_CHANNELS', 'MANAGE_ROLES', 'MANAGE_SERVER'] as PermissionKey[],
+    name: "General",
+    permissions: [
+      "VIEW_CHANNELS",
+      "MANAGE_CHANNELS",
+      "MANAGE_ROLES",
+      "MANAGE_SERVER",
+    ] as PermissionKey[],
   },
   {
-    name: 'Text Channels',
-    permissions: ['SEND_MESSAGES', 'MANAGE_MESSAGES', 'EMBED_LINKS', 'ATTACH_FILES', 'MENTION_EVERYONE'] as PermissionKey[],
+    name: "Text Channels",
+    permissions: [
+      "SEND_MESSAGES",
+      "MANAGE_MESSAGES",
+      "EMBED_LINKS",
+      "ATTACH_FILES",
+      "MENTION_EVERYONE",
+      "ADD_REACTIONS",
+    ] as PermissionKey[],
   },
   {
-    name: 'Voice Channels',
-    permissions: ['CONNECT', 'SPEAK', 'MUTE_MEMBERS', 'DEAFEN_MEMBERS', 'MOVE_MEMBERS'] as PermissionKey[],
+    name: "Voice Channels",
+    permissions: [
+      "CONNECT",
+      "SPEAK",
+      "MUTE_MEMBERS",
+      "DEAFEN_MEMBERS",
+      "MOVE_MEMBERS",
+      "USE_SOUNDBOARD",
+      "MANAGE_SOUNDBOARD",
+    ] as PermissionKey[],
   },
   {
-    name: 'Administration',
-    permissions: ['ADMINISTRATOR', 'BAN_MEMBERS', 'KICK_MEMBERS'] as PermissionKey[],
+    name: "Administration",
+    permissions: [
+      "ADMINISTRATOR",
+      "BAN_MEMBERS",
+      "KICK_MEMBERS",
+      "VIEW_AUDIT_LOG",
+    ] as PermissionKey[],
+  },
+  {
+    name: "Fun",
+    permissions: ["USE_VISUAL_EFFECTS"] as PermissionKey[],
   },
 ];
 
@@ -65,13 +94,13 @@ export function PermissionGrid({
               const isEnabled = hasPermission(permissions, permValue);
               const isDisabled =
                 readOnly ||
-                (permKey !== 'ADMINISTRATOR' && isAdmin) ||
-                ((disabledPermissions & permValue) !== 0n);
+                (permKey !== "ADMINISTRATOR" && isAdmin) ||
+                (disabledPermissions & permValue) !== 0n;
 
               return (
                 <label
                   key={permKey}
-                  className={`${styles.permission} ${isDisabled ? styles.disabled : ''}`}
+                  className={`${styles.permission} ${isDisabled ? styles.disabled : ""}`}
                 >
                   <input
                     type="checkbox"

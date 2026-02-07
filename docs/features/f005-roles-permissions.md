@@ -16,7 +16,7 @@ Servers have customizable roles with granular permissions. Members can be assign
 
 - [x] Servers have a default "@everyone" role applied to all members
 - [x] Admins can create custom roles with names and colors
-- [x] Roles have configurable permissions (17 permission flags)
+- [x] Roles have configurable permissions (22 permission flags)
 - [x] Roles have positions that determine hierarchy
 - [x] Members can have multiple roles assigned
 - [x] Permissions are computed as bitwise OR of all assigned roles
@@ -27,15 +27,15 @@ Servers have customizable roles with granular permissions. Members can be assign
 
 ### Components Affected
 
-| Component | Change | Details |
-|-----------|--------|---------|
-| packages/db/schema.ts | Modify | Already has roles, member_roles tables |
-| packages/types/entities | Existing | Permissions constant already defined |
-| apps/gateway/services | New | role-service.ts for CRUD operations |
-| apps/gateway/routes | New | role-routes.ts for API endpoints |
-| apps/gateway/middleware | Modify | Add permission checking utilities |
-| apps/web/components | New | RoleEditor, RolePicker, PermissionGrid |
-| apps/web/stores | New | roles.ts for role state management |
+| Component               | Change   | Details                                |
+| ----------------------- | -------- | -------------------------------------- |
+| packages/db/schema.ts   | Modify   | Already has roles, member_roles tables |
+| packages/types/entities | Existing | Permissions constant already defined   |
+| apps/gateway/services   | New      | role-service.ts for CRUD operations    |
+| apps/gateway/routes     | New      | role-routes.ts for API endpoints       |
+| apps/gateway/middleware | Modify   | Add permission checking utilities      |
+| apps/web/components     | New      | RoleEditor, RolePicker, PermissionGrid |
+| apps/web/stores         | New      | roles.ts for role state management     |
 
 ### Interface Contract
 
@@ -66,6 +66,11 @@ const Permissions = {
   ADMINISTRATOR:    1n << 14n,
   BAN_MEMBERS:      1n << 15n,
   KICK_MEMBERS:     1n << 16n,
+  ADD_REACTIONS:    1n << 17n,
+  VIEW_AUDIT_LOG:   1n << 18n,
+  USE_SOUNDBOARD:   1n << 19n,
+  MANAGE_SOUNDBOARD:1n << 20n,
+  USE_VISUAL_EFFECTS:1n << 21n,
 } as const;
 
 // Permission computation
@@ -83,6 +88,7 @@ function hasPermission(userPerms: bigint, required: bigint): boolean {
 ### Data Changes
 
 Existing schema is sufficient:
+
 - `roles` table with permissions as BIGINT
 - `member_roles` join table for assignments
 - Add: `channel_permission_overrides` table for channel-level overrides
@@ -99,13 +105,13 @@ CREATE TABLE channel_permission_overrides (
 
 ## Test Cases
 
-| Scenario | Given | When | Then |
-|----------|-------|------|------|
-| Default role | New member joins | Check permissions | Has DEFAULT_PERMISSIONS |
-| Multiple roles | User has 2 roles | Compute permissions | Bitwise OR of both |
-| Admin bypass | User is ADMINISTRATOR | Check any permission | Returns true |
-| Role hierarchy | Role A position 1, B position 2 | A tries to edit B | Denied |
-| Channel override | Role denied SEND_MESSAGES on #mods | User sends message | 403 Forbidden |
+| Scenario         | Given                              | When                 | Then                    |
+| ---------------- | ---------------------------------- | -------------------- | ----------------------- |
+| Default role     | New member joins                   | Check permissions    | Has DEFAULT_PERMISSIONS |
+| Multiple roles   | User has 2 roles                   | Compute permissions  | Bitwise OR of both      |
+| Admin bypass     | User is ADMINISTRATOR              | Check any permission | Returns true            |
+| Role hierarchy   | Role A position 1, B position 2    | A tries to edit B    | Denied                  |
+| Channel override | Role denied SEND_MESSAGES on #mods | User sends message   | 403 Forbidden           |
 
 ## Dependencies
 
@@ -123,6 +129,7 @@ CREATE TABLE channel_permission_overrides (
 ### Shared Permissions Package (2026-01-13)
 
 Pure permission utility functions have been consolidated into `@commune/permissions` package:
+
 - `computePermissions()`, `hasPermission()`, `hasAnyPermission()`, `hasAllPermissions()`
 - `getHighestRolePosition()`, `canManageRole()`
 - Shared types: `PermissionError`, `PermissionResult<T>`, `UserPermissions`
@@ -132,16 +139,28 @@ Both Gateway and Chat Service import from this shared package to avoid code dupl
 ### Channel Override UI (2026-01-13)
 
 Frontend UI for channel-level permission overrides:
+
 - **ChannelPermissions** component: Role list with override indicators
 - **ChannelPermissionGrid** component: Tri-state UI (Inherit/Allow/Deny)
 - Accessible via "Permissions" tab in EditChannelModal
 
 API endpoints:
+
 ```
 GET    /channels/:channelId/overrides           → ChannelOverride[]
 PUT    /channels/:channelId/overrides/:roleId   → ChannelOverride
 DELETE /channels/:channelId/overrides/:roleId   → { success: boolean }
 ```
+
+### Permission Grid UI Update (2026-02-07)
+
+The `PermissionGrid` component now exposes all 22 permission flags in the role editor UI, grouped as:
+
+- **General**: VIEW_CHANNELS, MANAGE_CHANNELS, MANAGE_ROLES, MANAGE_SERVER
+- **Text Channels**: SEND_MESSAGES, MANAGE_MESSAGES, EMBED_LINKS, ATTACH_FILES, MENTION_EVERYONE, ADD_REACTIONS
+- **Voice Channels**: CONNECT, SPEAK, MUTE_MEMBERS, DEAFEN_MEMBERS, MOVE_MEMBERS, USE_SOUNDBOARD, MANAGE_SOUNDBOARD
+- **Administration**: ADMINISTRATOR, BAN_MEMBERS, KICK_MEMBERS, VIEW_AUDIT_LOG
+- **Fun**: USE_VISUAL_EFFECTS
 
 ### Test Coverage (2026-01-13)
 
