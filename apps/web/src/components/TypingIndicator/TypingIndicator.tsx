@@ -30,7 +30,7 @@ export type TypingIndicatorProps =
   | UsersTypingIndicatorProps;
 
 export function TypingIndicator(props: TypingIndicatorProps) {
-  const { typingUsers } = useMessagesStore();
+  const { typingUsers, messages } = useMessagesStore();
 
   let users: Array<{ username: string }>;
 
@@ -40,9 +40,22 @@ export function TypingIndicator(props: TypingIndicatorProps) {
       username: u.username || u.displayName || "User",
     }));
   } else if ("channelId" in props && props.channelId) {
-    // Fetch from store by channelId
+    // Collect IDs of users who currently have a streaming message in this channel
+    const channelMessages = messages.get(props.channelId) || [];
+    const streamingUserIds = new Set(
+      channelMessages
+        .filter((m) => m.streaming)
+        .map((m) => m.author?.id)
+        .filter(Boolean),
+    );
+
+    // Fetch from store by channelId, filtering out current user and users
+    // who have an active streaming message (typing indicator is redundant)
     users = (typingUsers.get(props.channelId) || [])
-      .filter((user) => user.id !== props.currentUserId)
+      .filter(
+        (user) =>
+          user.id !== props.currentUserId && !streamingUserIds.has(user.id),
+      )
       .map((u) => ({ username: u.username }));
   } else {
     users = [];

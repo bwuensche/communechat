@@ -563,6 +563,20 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
       const messages = new Map(state.messages);
       const channelMessages = [...(messages.get(message.channelId) || [])];
 
+      // When a streaming message arrives, clear the author from typing users
+      // so "X is typing..." doesn't show alongside the streaming indicator
+      let typingUsers = state.typingUsers;
+      if (streaming && message.author?.id) {
+        const channelTyping = typingUsers.get(message.channelId);
+        if (channelTyping?.some((u) => u.id === message.author.id)) {
+          typingUsers = new Map(typingUsers);
+          typingUsers.set(
+            message.channelId,
+            channelTyping.filter((u) => u.id !== message.author.id),
+          );
+        }
+      }
+
       if (nonce) {
         // Find and replace optimistic message
         const optimisticIdx = channelMessages.findIndex(
@@ -581,7 +595,7 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
             channelMessages[optimisticIdx] = { ...message, pending: false };
           }
           messages.set(message.channelId, channelMessages);
-          return { messages };
+          return { messages, typingUsers };
         }
       }
 
@@ -591,7 +605,7 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
         messages.set(message.channelId, [...channelMessages, message]);
       }
 
-      return { messages };
+      return { messages, typingUsers };
     });
   },
 
@@ -1243,7 +1257,21 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
         messages.set(channelId, channelMessages);
       }
 
-      return { messages };
+      // Clear typing for the streaming message's author (safety net
+      // in case a typing event arrived after the initial message:new)
+      let typingUsers = state.typingUsers;
+      if (message?.author?.id) {
+        const channelTyping = typingUsers.get(channelId);
+        if (channelTyping?.some((u) => u.id === message.author.id)) {
+          typingUsers = new Map(typingUsers);
+          typingUsers.set(
+            channelId,
+            channelTyping.filter((u) => u.id !== message.author.id),
+          );
+        }
+      }
+
+      return { messages, typingUsers };
     });
   },
 
