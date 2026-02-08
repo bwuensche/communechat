@@ -1194,7 +1194,7 @@ Commune.on("member:join", (event) => {
 - `Commune.log.*` (safe console with plugin prefix)
 - `Commune.context` (read-only plugin info)
 - `Commune.on/off` (event handlers, permission-based - F021e)
-- Future: commands, panels (F021f)
+- Commands, panels (F021f)
 
 ### Sandbox Lifecycle
 

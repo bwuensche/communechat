@@ -15,15 +15,15 @@ The Plugin System provides a secure, extensible architecture for running third-p
 
 ### Feature Hierarchy
 
-| ID | Name | Status | Size | Description |
-|----|------|--------|------|-------------|
-| F021a | Plugin Database Schema | ✅ Done | S | Database tables for plugins, installations, storage |
-| F021b | Plugin Registry Backend | ✅ Done | M | REST API for plugin management |
-| F021c | Plugin Storage System | ✅ Done | S | Key-value storage with 1MB quota |
-| F021d | V8 Isolate Sandbox | ✅ Done | L | QuickJS WebAssembly sandbox runtime |
-| F021e | Plugin Event Routing | ✅ Done | M | Permission-based event delivery |
-| F021f | Plugin UI Registration | ✅ Done | M | Slash commands and UI panels |
-| F021g | Plugin Management UI | 📋 Ready | M | Server Settings plugin tab |
+| ID    | Name                    | Status   | Size | Description                                         |
+| ----- | ----------------------- | -------- | ---- | --------------------------------------------------- |
+| F021a | Plugin Database Schema  | ✅ Done  | S    | Database tables for plugins, installations, storage |
+| F021b | Plugin Registry Backend | ✅ Done  | M    | REST API for plugin management                      |
+| F021c | Plugin Storage System   | ✅ Done  | S    | Key-value storage with 1MB quota                    |
+| F021d | V8 Isolate Sandbox      | ✅ Done  | L    | QuickJS WebAssembly sandbox runtime                 |
+| F021e | Plugin Event Routing    | ✅ Done  | M    | Permission-based event delivery                     |
+| F021f | Plugin UI Registration  | ✅ Done  | M    | Slash commands and UI panels                        |
+| F021g | Plugin Management UI    | 📋 Ready | M    | Server Settings plugin tab                          |
 
 ---
 
@@ -144,15 +144,15 @@ CREATE INDEX idx_plugin_storage_installed ON plugin_storage(installed_plugin_id)
 
 ```typescript
 type PluginPermissionKey =
-  | 'readMessages'     // Receive message:new/updated/deleted events
-  | 'sendMessages'     // Call sendMessage API
-  | 'manageMessages'   // Edit/delete any message
-  | 'manageRoles'      // Create/update roles
-  | 'manageChannels'   // Create/update channels
-  | 'readMemberList'   // Receive member:join/leave events
-  | 'readPresence'     // Receive presence updates
-  | 'joinVoice'        // Receive voice:join/leave events
-  | 'useStorage';      // Read/write plugin_storage
+  | "readMessages" // Receive message:new/updated/deleted events
+  | "sendMessages" // Call sendMessage API
+  | "manageMessages" // Edit/delete any message
+  | "manageRoles" // Create/update roles
+  | "manageChannels" // Create/update channels
+  | "readMemberList" // Receive member:join/leave events
+  | "readPresence" // Receive presence updates
+  | "joinVoice" // Receive voice:join/leave events
+  | "useStorage"; // Read/write plugin_storage
 ```
 
 ### Files
@@ -167,18 +167,19 @@ type PluginPermissionKey =
 
 ### API Endpoints
 
-| Method | Path | Auth | Description |
-|--------|------|------|-------------|
-| GET | `/api/v1/plugins` | None | List plugins (paginated, filterable) |
-| GET | `/api/v1/plugins/:id` | None | Get plugin details |
-| POST | `/api/v1/servers/:serverId/plugins/:pluginId/install` | ADMINISTRATOR | Install plugin |
-| DELETE | `/api/v1/servers/:serverId/plugins/:pluginId` | ADMINISTRATOR | Uninstall plugin |
-| PATCH | `/api/v1/servers/:serverId/plugins/:pluginId` | ADMINISTRATOR | Update config/enabled |
-| GET | `/api/v1/servers/:serverId/plugins` | Member | List installed plugins |
+| Method | Path                                                  | Auth          | Description                          |
+| ------ | ----------------------------------------------------- | ------------- | ------------------------------------ |
+| GET    | `/api/v1/plugins`                                     | None          | List plugins (paginated, filterable) |
+| GET    | `/api/v1/plugins/:id`                                 | None          | Get plugin details                   |
+| POST   | `/api/v1/servers/:serverId/plugins/:pluginId/install` | ADMINISTRATOR | Install plugin                       |
+| DELETE | `/api/v1/servers/:serverId/plugins/:pluginId`         | ADMINISTRATOR | Uninstall plugin                     |
+| PATCH  | `/api/v1/servers/:serverId/plugins/:pluginId`         | ADMINISTRATOR | Update config/enabled                |
+| GET    | `/api/v1/servers/:serverId/plugins`                   | Member        | List installed plugins               |
 
 ### Request/Response Examples
 
 **List Plugins**
+
 ```http
 GET /api/v1/plugins?category=utilities&limit=20&offset=0
 ```
@@ -205,6 +206,7 @@ GET /api/v1/plugins?category=utilities&limit=20&offset=0
 ```
 
 **Install Plugin**
+
 ```http
 POST /api/v1/servers/abc123/plugins/def456/install
 Content-Type: application/json
@@ -232,15 +234,15 @@ Content-Type: application/json
 
 ### Error Codes
 
-| Code | HTTP | Description |
-|------|------|-------------|
-| `PLUGIN_NOT_FOUND` | 404 | Plugin ID doesn't exist |
-| `SERVER_NOT_FOUND` | 404 | Server ID doesn't exist |
-| `PLUGIN_ALREADY_INSTALLED` | 409 | Plugin already installed on server |
-| `PLUGIN_NOT_INSTALLED` | 404 | Plugin not installed on server |
-| `NOT_MEMBER` | 403 | User not a server member |
-| `PERMISSION_DENIED` | 403 | Requires ADMINISTRATOR role |
-| `INVALID_INPUT` | 400 | Invalid request body |
+| Code                       | HTTP | Description                        |
+| -------------------------- | ---- | ---------------------------------- |
+| `PLUGIN_NOT_FOUND`         | 404  | Plugin ID doesn't exist            |
+| `SERVER_NOT_FOUND`         | 404  | Server ID doesn't exist            |
+| `PLUGIN_ALREADY_INSTALLED` | 409  | Plugin already installed on server |
+| `PLUGIN_NOT_INSTALLED`     | 404  | Plugin not installed on server     |
+| `NOT_MEMBER`               | 403  | User not a server member           |
+| `PERMISSION_DENIED`        | 403  | Requires ADMINISTRATOR role        |
+| `INVALID_INPUT`            | 400  | Invalid request body               |
 
 ### Files
 
@@ -262,13 +264,13 @@ Content-Type: application/json
 
 ### API Endpoints
 
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | `/api/v1/.../storage` | List storage keys |
-| GET | `/api/v1/.../storage/:key` | Get value |
-| PUT | `/api/v1/.../storage/:key` | Set value (upsert) |
-| DELETE | `/api/v1/.../storage/:key` | Delete value |
-| GET | `/api/v1/.../storage/usage` | Get quota usage |
+| Method | Path                        | Description        |
+| ------ | --------------------------- | ------------------ |
+| GET    | `/api/v1/.../storage`       | List storage keys  |
+| GET    | `/api/v1/.../storage/:key`  | Get value          |
+| PUT    | `/api/v1/.../storage/:key`  | Set value (upsert) |
+| DELETE | `/api/v1/.../storage/:key`  | Delete value       |
+| GET    | `/api/v1/.../storage/usage` | Get quota usage    |
 
 Full path: `/api/v1/servers/:serverId/plugins/:pluginId/storage`
 
@@ -276,14 +278,17 @@ Full path: `/api/v1/servers/:serverId/plugins/:pluginId/storage`
 
 ```typescript
 // From within plugin sandbox
-await Commune.storage.set('user_preferences', { theme: 'dark', notifications: true });
-const prefs = await Commune.storage.get('user_preferences');
+await Commune.storage.set("user_preferences", {
+  theme: "dark",
+  notifications: true,
+});
+const prefs = await Commune.storage.get("user_preferences");
 // { theme: 'dark', notifications: true }
 
-const keys = await Commune.storage.listKeys('user_');
+const keys = await Commune.storage.listKeys("user_");
 // ['user_preferences', 'user_stats', ...]
 
-await Commune.storage.delete('user_preferences');
+await Commune.storage.delete("user_preferences");
 ```
 
 ### Quota Response
@@ -307,6 +312,7 @@ await Commune.storage.delete('user_preferences');
   }
 }
 ```
+
 HTTP Status: 507 Insufficient Storage
 
 ### Files
@@ -325,23 +331,23 @@ Uses **QuickJS WebAssembly** via `@sebastianwessel/quickjs` (not `isolated-vm` d
 
 ### Resource Limits
 
-| Resource | Limit | Enforced By |
-|----------|-------|-------------|
-| Memory | 128 MB | QuickJS config |
-| CPU Time | 5 seconds | Handler timeout |
-| Code Size | 1 MB | Validation |
-| Storage | 1 MB per server | Quota check |
-| Restarts | 3 max | Crash recovery |
+| Resource  | Limit           | Enforced By     |
+| --------- | --------------- | --------------- |
+| Memory    | 128 MB          | QuickJS config  |
+| CPU Time  | 5 seconds       | Handler timeout |
+| Code Size | 1 MB            | Validation      |
+| Storage   | 1 MB per server | Quota check     |
+| Restarts  | 3 max           | Crash recovery  |
 
 ### Security Model
 
-| Allowed | Blocked |
-|---------|---------|
-| `Commune.storage.*` | Node.js APIs (fs, net, http) |
-| `Commune.log.*` | Global scope (process, require) |
-| `Commune.context` (read-only) | Environment variables |
-| `Commune.on/off` (events) | eval(), Function constructor |
-| `Commune.registerCommand/Panel` | Dynamic imports |
+| Allowed                         | Blocked                         |
+| ------------------------------- | ------------------------------- |
+| `Commune.storage.*`             | Node.js APIs (fs, net, http)    |
+| `Commune.log.*`                 | Global scope (process, require) |
+| `Commune.context` (read-only)   | Environment variables           |
+| `Commune.on/off` (events)       | eval(), Function constructor    |
+| `Commune.registerCommand/Panel` | Dynamic imports                 |
 
 ### Plugin API (Exposed to Sandbox)
 
@@ -392,6 +398,7 @@ stateDiagram-v2
 ### Code Validation
 
 Blocked patterns (security):
+
 - `eval(` - Dynamic code execution
 - `new Function(` - Function constructor
 - `require(` - CommonJS imports
@@ -411,11 +418,11 @@ Blocked patterns (security):
 
 ### Permission-to-Event Mapping
 
-| Permission | Events Delivered |
-|------------|------------------|
-| `readMessages` | `message:new`, `message:updated`, `message:deleted` |
-| `readMemberList` | `member:join`, `member:leave` |
-| `joinVoice` | `voice:join`, `voice:leave` |
+| Permission       | Events Delivered                                    |
+| ---------------- | --------------------------------------------------- |
+| `readMessages`   | `message:new`, `message:updated`, `message:deleted` |
+| `readMemberList` | `member:join`, `member:leave`                       |
+| `joinVoice`      | `voice:join`, `voice:leave`                         |
 
 ### Event Flow
 
@@ -441,23 +448,23 @@ sequenceDiagram
 
 ```typescript
 // Register handler in plugin code
-Commune.on('message:new', async (event) => {
+Commune.on("message:new", async (event) => {
   const { message, channel, server } = event;
 
-  if (message.content.startsWith('!hello')) {
+  if (message.content.startsWith("!hello")) {
     Commune.log.info(`Greeting from ${message.author.username}`);
   }
 });
 
 // Unregister handler
-Commune.off('message:new', handler);
+Commune.off("message:new", handler);
 ```
 
 ### Event Payload Structure
 
 ```typescript
 interface MessageEvent {
-  type: 'message:new' | 'message:updated' | 'message:deleted';
+  type: "message:new" | "message:updated" | "message:deleted";
   message: {
     id: string;
     content: string;
@@ -470,13 +477,13 @@ interface MessageEvent {
 }
 
 interface MemberEvent {
-  type: 'member:join' | 'member:leave';
+  type: "member:join" | "member:leave";
   member: { id: string; username: string };
   server: { id: string; name: string };
 }
 
 interface VoiceEvent {
-  type: 'voice:join' | 'voice:leave';
+  type: "voice:join" | "voice:leave";
   user: { id: string; username: string };
   channel: { id: string; name: string };
 }
@@ -495,26 +502,38 @@ interface VoiceEvent {
 ### Slash Commands
 
 **Registration**
+
 ```typescript
 Commune.registerCommand({
-  name: 'remind',
-  description: 'Set a reminder',
+  name: "remind",
+  description: "Set a reminder",
   options: [
-    { name: 'time', type: 'string', required: true, description: 'When (e.g., "5m", "1h")' },
-    { name: 'message', type: 'string', required: true, description: 'Reminder text' }
+    {
+      name: "time",
+      type: "string",
+      required: true,
+      description: 'When (e.g., "5m", "1h")',
+    },
+    {
+      name: "message",
+      type: "string",
+      required: true,
+      description: "Reminder text",
+    },
   ],
   handler: async (args) => {
     await Commune.storage.set(`reminder_${Date.now()}`, {
       time: args.time,
       message: args.message,
-      createdAt: new Date().toISOString()
+      createdAt: new Date().toISOString(),
     });
     return { success: true, message: `Reminder set for ${args.time}` };
-  }
+  },
 });
 ```
 
 **Option Types**
+
 - `string` - Text input
 - `number` - Numeric input
 - `boolean` - Checkbox
@@ -530,20 +549,21 @@ Commune.registerCommand({
 ### UI Panels
 
 **Registration**
+
 ```typescript
 Commune.registerPanel({
-  id: 'tasks',
-  title: 'Task List',
-  icon: 'check-square',
-  position: 'sidebar', // 'sidebar' | 'modal' | 'channel-header'
+  id: "tasks",
+  title: "Task List",
+  icon: "check-square",
+  position: "sidebar", // 'sidebar' | 'modal' | 'channel-header'
   render: async () => {
-    const tasks = await Commune.storage.get('tasks') || [];
+    const tasks = (await Commune.storage.get("tasks")) || [];
     return `
       <div class="task-list">
-        ${tasks.map(t => `<div class="task">${t.title}</div>`).join('')}
+        ${tasks.map((t) => `<div class="task">${t.title}</div>`).join("")}
       </div>
     `;
-  }
+  },
 });
 ```
 
@@ -563,17 +583,24 @@ Commune.registerPanel({
 **HTML Sanitization**
 
 All panel HTML is sanitized using DOMPurify before rendering:
+
 - Script tags removed
 - Event handlers stripped (onclick, etc.)
 - Safe subset of HTML allowed
+- Inline `style` attributes allowed (CSS sanitized for dangerous patterns like `expression()`, `javascript:`, `-moz-binding`, `@import`, `data:` URIs)
+- `<style>` blocks remain forbidden (only inline styles permitted)
+
+**Real-Time Panel Refresh**
+
+When plugin storage is written via the REST API, a `plugin:storage:updated` WebSocket event is broadcast to the server. The frontend plugin store debounces re-renders (500ms) for visible panels and invalidates cached content for non-visible panels.
 
 ### Frontend Components
 
-| Component | Purpose |
-|-----------|---------|
+| Component                                                                                        | Purpose                                 |
+| ------------------------------------------------------------------------------------------------ | --------------------------------------- |
 | [CommandAutocomplete](../../apps/web/src/components/CommandAutocomplete/CommandAutocomplete.tsx) | `/command` dropdown in message composer |
-| [PluginSidebarPanel](../../apps/web/src/components/PluginSidebarPanel/PluginSidebarPanel.tsx) | Sidebar panel renderer |
-| [PluginModalPanel](../../apps/web/src/components/PluginModalPanel/PluginModalPanel.tsx) | Modal panel renderer |
+| [PluginSidebarPanel](../../apps/web/src/components/PluginSidebarPanel/PluginSidebarPanel.tsx)    | Sidebar panel renderer                  |
+| [PluginModalPanel](../../apps/web/src/components/PluginModalPanel/PluginModalPanel.tsx)          | Modal panel renderer                    |
 
 ### Files
 
@@ -599,9 +626,9 @@ All panel HTML is sanitized using DOMPurify before rendering:
 
 ### Components
 
-| Component | Path |
-|-----------|------|
-| PluginsTab | [apps/web/src/components/ServerSettings/PluginsTab.tsx](../../apps/web/src/components/ServerSettings/PluginsTab.tsx) |
+| Component         | Path                                                                                                                                     |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| PluginsTab        | [apps/web/src/components/ServerSettings/PluginsTab.tsx](../../apps/web/src/components/ServerSettings/PluginsTab.tsx)                     |
 | PluginConfigModal | [apps/web/src/components/PluginConfigModal/PluginConfigModal.tsx](../../apps/web/src/components/PluginConfigModal/PluginConfigModal.tsx) |
 
 ### User Flow
@@ -626,12 +653,12 @@ flowchart TD
 
 ### Backend Tests (75 cases total)
 
-| File | Tests | Coverage |
-|------|-------|----------|
-| [plugin-service.test.ts](../../services/plugins/src/services/plugin-service.test.ts) | 20 | Registry CRUD, permissions |
-| [storage-service.test.ts](../../services/plugins/src/services/storage-service.test.ts) | 14 | Storage ops, quota |
-| [sandbox-service.test.ts](../../services/plugins/src/services/sandbox-service.test.ts) | 18 | Validation, limits |
-| [event-router.test.ts](../../services/plugins/src/services/event-router.test.ts) | 23 | Permission mapping, routing |
+| File                                                                                   | Tests | Coverage                    |
+| -------------------------------------------------------------------------------------- | ----- | --------------------------- |
+| [plugin-service.test.ts](../../services/plugins/src/services/plugin-service.test.ts)   | 20    | Registry CRUD, permissions  |
+| [storage-service.test.ts](../../services/plugins/src/services/storage-service.test.ts) | 14    | Storage ops, quota          |
+| [sandbox-service.test.ts](../../services/plugins/src/services/sandbox-service.test.ts) | 18    | Validation, limits          |
+| [event-router.test.ts](../../services/plugins/src/services/event-router.test.ts)       | 23    | Permission mapping, routing |
 
 ### Test Gaps
 
@@ -659,13 +686,13 @@ REDIS_URL=redis://127.0.0.1:6379
 
 ### Resource Limits (Hardcoded)
 
-| Limit | Value | Location |
-|-------|-------|----------|
-| Memory | 128 MB | `sandbox-service.ts` |
-| CPU Time | 5000 ms | `sandbox-service.ts` |
-| Code Size | 1 MB | `plugin-loader.ts` |
-| Storage | 1 MB | `storage-service.ts` |
-| Max Restarts | 3 | `isolate-manager.ts` |
+| Limit        | Value   | Location             |
+| ------------ | ------- | -------------------- |
+| Memory       | 128 MB  | `sandbox-service.ts` |
+| CPU Time     | 5000 ms | `sandbox-service.ts` |
+| Code Size    | 1 MB    | `plugin-loader.ts`   |
+| Storage      | 1 MB    | `storage-service.ts` |
+| Max Restarts | 3       | `isolate-manager.ts` |
 
 ---
 

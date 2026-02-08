@@ -175,4 +175,13 @@ export interface PluginMemberInfo {
   roles: string[];
 }
 
+// Plugin storage update event (for real-time panel refresh)
+export interface PluginStorageUpdatedEvent {
+  type: "plugin:storage:updated";
+  serverId: string;
+  pluginId: string;
+  installedPluginId: string;
+  key: string;
+}
+
 // Bot types moved to packages/types/src/bots.ts (F024a)

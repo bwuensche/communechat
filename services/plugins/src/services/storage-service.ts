@@ -1,21 +1,17 @@
 // Plugin storage service (F021c)
 // Key-value storage API for plugins, scoped per plugin installation
 
-import {
-  db,
-  plugins,
-  installedPlugins,
-  pluginStorage,
-} from '@commune/db';
-import { eq, and, like, sql } from 'drizzle-orm';
-import type { PluginPermissionKey } from '@commune/types';
-import { checkMembership } from '../lib/permissions';
+import { db, plugins, installedPlugins, pluginStorage } from "@commune/db";
+import { eq, and, like, sql } from "drizzle-orm";
+import type { PluginPermissionKey } from "@commune/types";
+import { getRedis } from "@commune/utils/redis";
+import { checkMembership } from "../lib/permissions";
 
 // Storage quota: 1MB per plugin per server
 const STORAGE_QUOTA_BYTES = 1 * 1024 * 1024; // 1MB
 
 // Special system user ID for internal plugin calls (bypasses membership check)
-export const PLUGIN_SYSTEM_USER = '__PLUGIN_SYSTEM__';
+export const PLUGIN_SYSTEM_USER = "__PLUGIN_SYSTEM__";
 
 /**
  * Check if user is the internal plugin system user
@@ -26,12 +22,12 @@ function isSystemUser(userId: string): boolean {
 
 // Error types
 export type StorageErrorCode =
-  | 'NOT_MEMBER'
-  | 'PERMISSION_DENIED'
-  | 'PLUGIN_NOT_INSTALLED'
-  | 'KEY_NOT_FOUND'
-  | 'QUOTA_EXCEEDED'
-  | 'INVALID_VALUE';
+  | "NOT_MEMBER"
+  | "PERMISSION_DENIED"
+  | "PLUGIN_NOT_INSTALLED"
+  | "KEY_NOT_FOUND"
+  | "QUOTA_EXCEEDED"
+  | "INVALID_VALUE";
 
 export interface StorageError {
   code: StorageErrorCode;
@@ -60,8 +56,13 @@ export interface StorageUsage {
  * Get installed plugin record and verify it exists
  */
 async function getInstalledPlugin(
-  installedPluginId: string
-): Promise<StorageResult<{ installation: typeof installedPlugins.$inferSelect; plugin: typeof plugins.$inferSelect }>> {
+  installedPluginId: string,
+): Promise<
+  StorageResult<{
+    installation: typeof installedPlugins.$inferSelect;
+    plugin: typeof plugins.$inferSelect;
+  }>
+> {
   const result = await db
     .select({
       installation: installedPlugins,
@@ -76,7 +77,10 @@ async function getInstalledPlugin(
   if (!row) {
     return {
       ok: false,
-      error: { code: 'PLUGIN_NOT_INSTALLED', message: 'Plugin installation not found' },
+      error: {
+        code: "PLUGIN_NOT_INSTALLED",
+        message: "Plugin installation not found",
+      },
     };
   }
 
@@ -87,14 +91,14 @@ async function getInstalledPlugin(
  * Check if plugin has useStorage permission
  */
 function hasStoragePermission(permissions: PluginPermissionKey[]): boolean {
-  return permissions.includes('useStorage');
+  return permissions.includes("useStorage");
 }
 
 /**
  * Calculate storage usage for an installed plugin
  */
 export async function getStorageUsage(
-  installedPluginId: string
+  installedPluginId: string,
 ): Promise<StorageResult<StorageUsage>> {
   // Verify installation exists
   const installResult = await getInstalledPlugin(installedPluginId);
@@ -127,7 +131,7 @@ export async function getStorageUsage(
 export async function listStorageKeys(
   installedPluginId: string,
   userId: string,
-  prefix?: string
+  prefix?: string,
 ): Promise<StorageResult<string[]>> {
   // Verify installation exists
   const installResult = await getInstalledPlugin(installedPluginId);
@@ -141,7 +145,10 @@ export async function listStorageKeys(
     if (!memberResult.ok) {
       return {
         ok: false,
-        error: { code: memberResult.error.code, message: memberResult.error.message },
+        error: {
+          code: memberResult.error.code,
+          message: memberResult.error.message,
+        },
       };
     }
   }
@@ -171,7 +178,7 @@ export async function listStorageKeys(
 export async function getStorageValue(
   installedPluginId: string,
   userId: string,
-  key: string
+  key: string,
 ): Promise<StorageResult<StorageEntry>> {
   // Verify installation exists
   const installResult = await getInstalledPlugin(installedPluginId);
@@ -185,7 +192,10 @@ export async function getStorageValue(
     if (!memberResult.ok) {
       return {
         ok: false,
-        error: { code: memberResult.error.code, message: memberResult.error.message },
+        error: {
+          code: memberResult.error.code,
+          message: memberResult.error.message,
+        },
       };
     }
   }
@@ -194,14 +204,17 @@ export async function getStorageValue(
   const row = await db.query.pluginStorage.findFirst({
     where: and(
       eq(pluginStorage.installedPluginId, installedPluginId),
-      eq(pluginStorage.key, key)
+      eq(pluginStorage.key, key),
     ),
   });
 
   if (!row) {
     return {
       ok: false,
-      error: { code: 'KEY_NOT_FOUND', message: `Storage key '${key}' not found` },
+      error: {
+        code: "KEY_NOT_FOUND",
+        message: `Storage key '${key}' not found`,
+      },
     };
   }
 
@@ -224,7 +237,7 @@ export async function setStorageValue(
   installedPluginId: string,
   userId: string,
   key: string,
-  value: unknown
+  value: unknown,
 ): Promise<StorageResult<StorageEntry>> {
   // Verify installation exists and get plugin permissions
   const installResult = await getInstalledPlugin(installedPluginId);
@@ -238,7 +251,10 @@ export async function setStorageValue(
     if (!memberResult.ok) {
       return {
         ok: false,
-        error: { code: memberResult.error.code, message: memberResult.error.message },
+        error: {
+          code: memberResult.error.code,
+          message: memberResult.error.message,
+        },
       };
     }
   }
@@ -248,8 +264,8 @@ export async function setStorageValue(
     return {
       ok: false,
       error: {
-        code: 'PERMISSION_DENIED',
-        message: 'Plugin does not have storage permission',
+        code: "PERMISSION_DENIED",
+        message: "Plugin does not have storage permission",
       },
     };
   }
@@ -261,7 +277,10 @@ export async function setStorageValue(
   } catch {
     return {
       ok: false,
-      error: { code: 'INVALID_VALUE', message: 'Value must be JSON-serializable' },
+      error: {
+        code: "INVALID_VALUE",
+        message: "Value must be JSON-serializable",
+      },
     };
   }
 
@@ -277,8 +296,8 @@ export async function setStorageValue(
     .where(
       and(
         eq(pluginStorage.installedPluginId, installedPluginId),
-        sql`${pluginStorage.key} != ${key}`
-      )
+        sql`${pluginStorage.key} != ${key}`,
+      ),
     );
 
   const currentBytes = currentUsage[0]?.totalBytes ?? 0;
@@ -289,7 +308,7 @@ export async function setStorageValue(
     return {
       ok: false,
       error: {
-        code: 'QUOTA_EXCEEDED',
+        code: "QUOTA_EXCEEDED",
         message: `Storage quota exceeded. Used: ${currentBytes} bytes, New value: ${newValueBytes} bytes, Quota: ${STORAGE_QUOTA_BYTES} bytes`,
       },
     };
@@ -319,9 +338,28 @@ export async function setStorageValue(
   if (!row) {
     return {
       ok: false,
-      error: { code: 'INVALID_VALUE', message: 'Failed to save storage value' },
+      error: { code: "INVALID_VALUE", message: "Failed to save storage value" },
     };
   }
+
+  // Publish storage update event for real-time panel refresh (fire-and-forget)
+  getRedis()
+    .publish(
+      `server:${installation.serverId}:messages`,
+      JSON.stringify({
+        type: "plugin:storage:updated",
+        serverId: installation.serverId,
+        pluginId: plugin.id,
+        installedPluginId,
+        key,
+      }),
+    )
+    .catch((err: unknown) => {
+      console.error(
+        "[StorageService] Failed to publish storage update event:",
+        err,
+      );
+    });
 
   return {
     ok: true,
@@ -341,7 +379,7 @@ export async function setStorageValue(
 export async function deleteStorageValue(
   installedPluginId: string,
   userId: string,
-  key: string
+  key: string,
 ): Promise<StorageResult<{ key: string }>> {
   // Verify installation exists and get plugin permissions
   const installResult = await getInstalledPlugin(installedPluginId);
@@ -355,7 +393,10 @@ export async function deleteStorageValue(
     if (!memberResult.ok) {
       return {
         ok: false,
-        error: { code: memberResult.error.code, message: memberResult.error.message },
+        error: {
+          code: memberResult.error.code,
+          message: memberResult.error.message,
+        },
       };
     }
   }
@@ -365,8 +406,8 @@ export async function deleteStorageValue(
     return {
       ok: false,
       error: {
-        code: 'PERMISSION_DENIED',
-        message: 'Plugin does not have storage permission',
+        code: "PERMISSION_DENIED",
+        message: "Plugin does not have storage permission",
       },
     };
   }
@@ -375,14 +416,17 @@ export async function deleteStorageValue(
   const existing = await db.query.pluginStorage.findFirst({
     where: and(
       eq(pluginStorage.installedPluginId, installedPluginId),
-      eq(pluginStorage.key, key)
+      eq(pluginStorage.key, key),
     ),
   });
 
   if (!existing) {
     return {
       ok: false,
-      error: { code: 'KEY_NOT_FOUND', message: `Storage key '${key}' not found` },
+      error: {
+        code: "KEY_NOT_FOUND",
+        message: `Storage key '${key}' not found`,
+      },
     };
   }
 
@@ -392,8 +436,8 @@ export async function deleteStorageValue(
     .where(
       and(
         eq(pluginStorage.installedPluginId, installedPluginId),
-        eq(pluginStorage.key, key)
-      )
+        eq(pluginStorage.key, key),
+      ),
     );
 
   return {
@@ -409,7 +453,7 @@ export async function deleteStorageValue(
  */
 export async function getAllStorageEntries(
   installedPluginId: string,
-  userId: string
+  userId: string,
 ): Promise<StorageResult<StorageEntry[]>> {
   // Verify installation exists
   const installResult = await getInstalledPlugin(installedPluginId);
@@ -423,7 +467,10 @@ export async function getAllStorageEntries(
     if (!memberResult.ok) {
       return {
         ok: false,
-        error: { code: memberResult.error.code, message: memberResult.error.message },
+        error: {
+          code: memberResult.error.code,
+          message: memberResult.error.message,
+        },
       };
     }
   }

@@ -1,8 +1,13 @@
 // Plugin store (F021f + F021g) - Manages plugin commands, panels, and installed plugins
 
 import { create } from "zustand";
-import type { PluginCategory, PluginPermissionKey } from "@commune/types";
+import type {
+  PluginCategory,
+  PluginPermissionKey,
+  PluginStorageUpdatedEvent,
+} from "@commune/types";
 import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
+import { useWebSocketStore } from "./websocket";
 
 const API_BASE = "/api/v1";
 
@@ -664,6 +669,70 @@ export const usePluginsStore = create<PluginsState>((set, get) => ({
     get().fetchInstalledPlugins(serverId);
   },
 }));
+
+/**
+ * Setup WebSocket event handlers for plugin storage updates
+ * When plugin storage is written, debounce re-renders for visible panels
+ * and invalidate cache for non-visible panels.
+ * Call this when WebSocket connects.
+ */
+export function setupPluginHandlers(): () => void {
+  const { addHandler, removeHandler } = useWebSocketStore.getState();
+  const debounceTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+  const onStorageUpdate = (data: unknown) => {
+    const event = data as PluginStorageUpdatedEvent;
+    if (event.type !== "plugin:storage:updated") return;
+
+    const store = usePluginsStore.getState();
+
+    // Find panels that belong to this plugin
+    for (const [serverId, panels] of store.panels) {
+      const matchingPanels = panels.filter(
+        (p) => p.pluginId === event.pluginId,
+      );
+
+      for (const panel of matchingPanels) {
+        const isVisible =
+          store.panelVisibility.get(panel.id) ||
+          store.activeModalPanelId === panel.id;
+
+        if (isVisible) {
+          // Debounce re-render at 500ms for visible panels
+          const timerKey = `${serverId}:${panel.id}`;
+          const existing = debounceTimers.get(timerKey);
+          if (existing) clearTimeout(existing);
+
+          debounceTimers.set(
+            timerKey,
+            setTimeout(() => {
+              debounceTimers.delete(timerKey);
+              usePluginsStore.getState().renderPanel(serverId, panel.id);
+            }, 500),
+          );
+        } else {
+          // Invalidate cache so panel re-fetches on next open
+          usePluginsStore.setState((state) => {
+            const panelContent = new Map(state.panelContent);
+            panelContent.delete(panel.id);
+            return { panelContent };
+          });
+        }
+      }
+    }
+  };
+
+  addHandler("plugin:storage:updated", onStorageUpdate);
+
+  return () => {
+    removeHandler("plugin:storage:updated", onStorageUpdate);
+    // Clear all pending debounce timers
+    for (const timer of debounceTimers.values()) {
+      clearTimeout(timer);
+    }
+    debounceTimers.clear();
+  };
+}
 
 // Helper to filter commands by prefix (for autocomplete)
 export function filterCommandsByPrefix(

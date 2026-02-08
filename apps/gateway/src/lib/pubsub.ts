@@ -5,6 +5,7 @@ import type {
   AuditLogChanges,
   AuditLogMetadata,
   GameEvent,
+  PluginStorageUpdatedEvent,
 } from "@commune/types";
 
 // Types for message events
@@ -498,7 +499,8 @@ export type RedisMessageEvent =
   | AuditLogEntryEvent
   | MessageStreamingUpdateEvent
   | MessageStreamingEndEvent
-  | AgentStatusUpdateEvent;
+  | AgentStatusUpdateEvent
+  | PluginStorageUpdatedEvent;
 
 // Singleton subscriber client (separate from main client for pub/sub)
 let subscriberClient: Redis | null = null;

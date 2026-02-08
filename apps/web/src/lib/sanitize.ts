@@ -1,77 +1,216 @@
 // HTML Sanitization utility (F021f)
 // Uses DOMPurify to sanitize HTML content from plugins
 
-import DOMPurify from 'dompurify';
+import DOMPurify from "dompurify";
 
 // Configure DOMPurify with safe defaults for plugin content
 // Whitelist only safe HTML tags and attributes
 const ALLOWED_TAGS = [
   // Text formatting
-  'p', 'br', 'span', 'div',
-  'b', 'i', 'u', 's', 'strong', 'em', 'small', 'mark', 'del', 'ins',
+  "p",
+  "br",
+  "span",
+  "div",
+  "b",
+  "i",
+  "u",
+  "s",
+  "strong",
+  "em",
+  "small",
+  "mark",
+  "del",
+  "ins",
   // Headings
-  'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
   // Lists
-  'ul', 'ol', 'li', 'dl', 'dt', 'dd',
+  "ul",
+  "ol",
+  "li",
+  "dl",
+  "dt",
+  "dd",
   // Tables
-  'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'caption', 'colgroup', 'col',
+  "table",
+  "thead",
+  "tbody",
+  "tfoot",
+  "tr",
+  "th",
+  "td",
+  "caption",
+  "colgroup",
+  "col",
   // Media
-  'img', 'figure', 'figcaption',
+  "img",
+  "figure",
+  "figcaption",
   // Links
-  'a',
+  "a",
   // Code
-  'pre', 'code', 'kbd', 'samp', 'var',
+  "pre",
+  "code",
+  "kbd",
+  "samp",
+  "var",
   // Other
-  'blockquote', 'hr', 'abbr', 'cite', 'q', 'sub', 'sup', 'time',
+  "blockquote",
+  "hr",
+  "abbr",
+  "cite",
+  "q",
+  "sub",
+  "sup",
+  "time",
   // Forms (read-only display)
-  'label', 'input', 'select', 'option', 'textarea', 'button',
-  'progress', 'meter',
+  "label",
+  "input",
+  "select",
+  "option",
+  "textarea",
+  "button",
+  "progress",
+  "meter",
 ];
 
 const ALLOWED_ATTR = [
   // Global attributes
-  'class', 'id', 'title', 'lang', 'dir',
-  'data-*', // Allow data attributes for styling hooks
+  "class",
+  "id",
+  "title",
+  "lang",
+  "dir",
+  "style",
+  "data-*", // Allow data attributes for styling hooks
   // Links
-  'href', 'target', 'rel',
+  "href",
+  "target",
+  "rel",
   // Images
-  'src', 'alt', 'width', 'height', 'loading',
+  "src",
+  "alt",
+  "width",
+  "height",
+  "loading",
   // Tables
-  'colspan', 'rowspan', 'headers', 'scope',
+  "colspan",
+  "rowspan",
+  "headers",
+  "scope",
   // Forms (for display)
-  'disabled', 'readonly', 'placeholder', 'value', 'type', 'checked', 'selected',
-  'min', 'max', 'step', 'pattern', 'required',
+  "disabled",
+  "readonly",
+  "placeholder",
+  "value",
+  "type",
+  "checked",
+  "selected",
+  "min",
+  "max",
+  "step",
+  "pattern",
+  "required",
   // ARIA accessibility
-  'role', 'aria-*',
+  "role",
+  "aria-*",
   // Time
-  'datetime',
+  "datetime",
 ];
 
 // Forbidden attributes that could lead to XSS
 const FORBID_ATTR = [
   // Event handlers
-  'onclick', 'ondblclick', 'onmousedown', 'onmouseup', 'onmouseover', 'onmouseout',
-  'onmousemove', 'onmouseenter', 'onmouseleave',
-  'onkeydown', 'onkeyup', 'onkeypress',
-  'onfocus', 'onblur', 'onchange', 'oninput', 'onsubmit', 'onreset',
-  'onload', 'onerror', 'onabort',
-  'onscroll', 'onresize',
-  'ondrag', 'ondragstart', 'ondragend', 'ondragover', 'ondragenter', 'ondragleave', 'ondrop',
-  'ontouchstart', 'ontouchend', 'ontouchmove', 'ontouchcancel',
-  'onanimationstart', 'onanimationend', 'onanimationiteration',
-  'ontransitionend',
+  "onclick",
+  "ondblclick",
+  "onmousedown",
+  "onmouseup",
+  "onmouseover",
+  "onmouseout",
+  "onmousemove",
+  "onmouseenter",
+  "onmouseleave",
+  "onkeydown",
+  "onkeyup",
+  "onkeypress",
+  "onfocus",
+  "onblur",
+  "onchange",
+  "oninput",
+  "onsubmit",
+  "onreset",
+  "onload",
+  "onerror",
+  "onabort",
+  "onscroll",
+  "onresize",
+  "ondrag",
+  "ondragstart",
+  "ondragend",
+  "ondragover",
+  "ondragenter",
+  "ondragleave",
+  "ondrop",
+  "ontouchstart",
+  "ontouchend",
+  "ontouchmove",
+  "ontouchcancel",
+  "onanimationstart",
+  "onanimationend",
+  "onanimationiteration",
+  "ontransitionend",
   // Dangerous attributes
-  'formaction', 'xlink:href', 'action',
+  "formaction",
+  "xlink:href",
+  "action",
 ];
 
 // Forbidden tags that could execute code
 const FORBID_TAGS = [
-  'script', 'style', 'iframe', 'frame', 'frameset', 'object', 'embed', 'applet',
-  'form', // Prevent form submissions
-  'base', 'link', 'meta',
-  'noscript', 'template',
-  'svg', 'math', // SVG and MathML can contain scripts
+  "script",
+  "style",
+  "iframe",
+  "frame",
+  "frameset",
+  "object",
+  "embed",
+  "applet",
+  "form", // Prevent form submissions
+  "base",
+  "link",
+  "meta",
+  "noscript",
+  "template",
+  "svg",
+  "math", // SVG and MathML can contain scripts
 ];
+
+// Dangerous CSS patterns that could lead to XSS
+const DANGEROUS_CSS_PATTERNS = [
+  /expression\s*\(/i, // IE CSS expression
+  /-moz-binding\s*:/i, // Firefox XBL binding
+  /behavior\s*:/i, // IE HTC behaviors
+  /javascript\s*:/i, // javascript: in url()
+  /vbscript\s*:/i, // vbscript: in url()
+  /@import/i, // @import rules
+  /url\s*\(\s*["']?\s*data\s*:/i, // data: URIs in url()
+];
+
+/**
+ * Sanitize a CSS value by checking for dangerous patterns
+ * Returns empty string if any dangerous pattern is detected
+ */
+export function sanitizeCSSValue(css: string): string {
+  if (!css) return "";
+  for (const pattern of DANGEROUS_CSS_PATTERNS) {
+    if (pattern.test(css)) return "";
+  }
+  return css;
+}
 
 /**
  * Sanitize HTML content from plugins
@@ -81,9 +220,21 @@ const FORBID_TAGS = [
  * @returns Sanitized HTML safe for dangerouslySetInnerHTML
  */
 export function sanitizeHTML(html: string): string {
-  if (!html || typeof html !== 'string') {
-    return '';
+  if (!html || typeof html !== "string") {
+    return "";
   }
+
+  // Add hook to sanitize inline styles before they're processed
+  DOMPurify.addHook("afterSanitizeAttributes", (node) => {
+    if (node.hasAttribute("style")) {
+      const sanitized = sanitizeCSSValue(node.getAttribute("style") || "");
+      if (sanitized) {
+        node.setAttribute("style", sanitized);
+      } else {
+        node.removeAttribute("style");
+      }
+    }
+  });
 
   // Configure DOMPurify for this sanitization
   const clean = DOMPurify.sanitize(html, {
@@ -92,9 +243,10 @@ export function sanitizeHTML(html: string): string {
     FORBID_TAGS,
     FORBID_ATTR,
     // Allow safe URI schemes only
-    ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto|tel):|[^a-z]|[a-z+.-]+(?:[^a-z+.-:]|$))/i,
+    ALLOWED_URI_REGEXP:
+      /^(?:(?:https?|mailto|tel):|[^a-z]|[a-z+.-]+(?:[^a-z+.-:]|$))/i,
     // Don't allow data: URIs (can contain scripts)
-    ADD_ATTR: ['target'],
+    ADD_ATTR: ["target"],
     // Force links to open in new tab with noopener
     FORCE_BODY: true,
     // Return string
@@ -108,27 +260,30 @@ export function sanitizeHTML(html: string): string {
     USE_PROFILES: { html: true },
   });
 
+  // Remove the hook to avoid affecting other DOMPurify calls
+  DOMPurify.removeHook("afterSanitizeAttributes");
+
   // Post-process: Force all links to have rel="noopener noreferrer" and target="_blank"
   // This is a safety measure for any links that slip through
-  const div = document.createElement('div');
+  const div = document.createElement("div");
   div.innerHTML = clean;
 
-  const links = div.querySelectorAll('a[href]');
+  const links = div.querySelectorAll("a[href]");
   links.forEach((link) => {
-    const href = link.getAttribute('href');
+    const href = link.getAttribute("href");
     // Only allow http(s), mailto, and tel links
     if (href && !href.match(/^(https?:|mailto:|tel:|#)/i)) {
-      link.removeAttribute('href');
+      link.removeAttribute("href");
     } else {
-      link.setAttribute('target', '_blank');
-      link.setAttribute('rel', 'noopener noreferrer');
+      link.setAttribute("target", "_blank");
+      link.setAttribute("rel", "noopener noreferrer");
     }
   });
 
   // Ensure all images have loading="lazy" for performance
-  const images = div.querySelectorAll('img');
+  const images = div.querySelectorAll("img");
   images.forEach((img) => {
-    img.setAttribute('loading', 'lazy');
+    img.setAttribute("loading", "lazy");
   });
 
   return div.innerHTML;
@@ -142,8 +297,8 @@ export function sanitizeHTML(html: string): string {
  * @returns Plain text with tags removed
  */
 export function stripHTML(html: string): string {
-  if (!html || typeof html !== 'string') {
-    return '';
+  if (!html || typeof html !== "string") {
+    return "";
   }
 
   const clean = DOMPurify.sanitize(html, {
@@ -162,7 +317,7 @@ export function stripHTML(html: string): string {
  * @returns true if content appears safe
  */
 export function isHTMLSafe(html: string): boolean {
-  if (!html || typeof html !== 'string') {
+  if (!html || typeof html !== "string") {
     return true;
   }
 

@@ -12,6 +12,25 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-02-08: Plugin Panel Auto-Refresh & Inline Styles (F021f)
+
+**What changed**: Two enhancements to the plugin panel system for Bloom GenUI support:
+
+1. **Storage update events**: Writing to plugin storage now publishes a `plugin:storage:updated` WebSocket event via Redis pub/sub. Frontend panels auto-refresh (debounced 500ms) when their plugin's storage changes. Non-visible panels have their cache invalidated for fresh content on next open.
+
+2. **Inline styles**: Plugin panel HTML now supports inline `style` attributes. CSS values are sanitized to block dangerous patterns (expression(), javascript:, -moz-binding, @import, data: URIs). `<style>` blocks remain forbidden.
+
+**Files changed**:
+
+- `packages/types/src/plugins/index.ts` — New `PluginStorageUpdatedEvent` type
+- `apps/gateway/src/lib/pubsub.ts` — Added to `RedisMessageEvent` union
+- `services/plugins/src/services/storage-service.ts` — Publishes Redis event after storage write
+- `apps/web/src/stores/plugins.ts` — New `setupPluginHandlers()` with debounced re-render
+- `apps/web/src/App.tsx` — Wired up plugin handlers
+- `apps/web/src/lib/sanitize.ts` — Added `style` attr + CSS sanitization hook
+
+---
+
 ### 2026-02-08: Agent Status Updates (F042)
 
 **What changed**: Agents can now broadcast real-time status updates (e.g. "searching knowledge base...", "analyzing results...") with configurable colors. Status appears in the typing indicator area with a colored pulsing dot. During message streaming, the streaming badge shows the agent's status text instead of generic "Streaming...".
