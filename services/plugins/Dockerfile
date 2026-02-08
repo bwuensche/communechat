@@ -37,20 +37,12 @@ RUN bun build ./services/plugins/src/index.ts \
     --external @jitl/quickjs-ng-wasmfile-release-sync \
     --external @sebastianwessel/quickjs
 
-# Resolve pnpm symlinks for externalized packages into a flat node_modules.
-# The pnpm virtual store for @sebastianwessel/quickjs contains the full
-# transitive dep tree (quickjs-emscripten-core, memfs, rate-limiter-flexible, etc.)
-# Copy it wholesale so we don't miss any transitive deps.
-RUN mkdir -p /runtime_modules/@jitl /runtime_modules/@sebastianwessel && \
-    cp -rL /app/services/plugins/node_modules/@jitl/quickjs-ng-wasmfile-release-sync \
-           /runtime_modules/@jitl/quickjs-ng-wasmfile-release-sync && \
-    cp -rL /app/node_modules/.pnpm/@sebastianwessel+quickjs@*/node_modules/@sebastianwessel/quickjs \
-           /runtime_modules/@sebastianwessel/quickjs && \
-    cd /app/node_modules/.pnpm/@sebastianwessel+quickjs@*/node_modules && \
-    for pkg in */; do \
-      case "$pkg" in @*) continue;; esac; \
-      cp -rL "$pkg" /runtime_modules/; \
-    done
+# Install externalized packages with bun into a clean flat node_modules.
+# pnpm uses symlinks that break when copied between stages, so we use bun
+# to get a fully resolved dependency tree for the externalized packages.
+RUN mkdir /runtime && \
+    echo '{"dependencies":{"@jitl/quickjs-ng-wasmfile-release-sync":"*","@sebastianwessel/quickjs":"*"}}' > /runtime/package.json && \
+    cd /runtime && bun install --production
 
 # Stage 3: Runtime
 FROM oven/bun:1-slim AS runtime
@@ -59,8 +51,8 @@ WORKDIR /app
 
 COPY --from=build /app/services/plugins/dist ./dist
 COPY --from=build /app/services/plugins/package.json ./
-# Copy dereferenced QuickJS WASM runtime dependencies
-COPY --from=build /runtime_modules ./node_modules
+# Copy bun-installed node_modules with full transitive dependency tree
+COPY --from=build /runtime/node_modules ./node_modules
 
 USER bun
 EXPOSE 3003
