@@ -176,6 +176,7 @@ export class IsolateManager {
       const result = await runSandboxed(async ({ evalCode }) => {
         // Wrap code to catch syntax errors
         const wrappedCode = `
+          import { Commune } from 'commune-api';
           try {
             ${managed.pluginCode}
             'OK';
