@@ -103,7 +103,7 @@ export function createPluginAPIModuleCode(context: PluginAPIContext): string {
   const hasStoragePermission = hasPermission(permissions, "useStorage");
 
   // Generate the module code
-  // Note: __commune_* are callbacks registered by the host
+  // Note: env.__commune_* are callbacks registered by the host
   return `
 // Commune Plugin API Module
 // Auto-generated - do not modify
@@ -115,32 +115,32 @@ const context = Object.freeze({
 });
 
 const log = {
-  info: (...args) => __commune_log('info', args),
-  warn: (...args) => __commune_log('warn', args),
-  error: (...args) => __commune_log('error', args),
-  debug: (...args) => __commune_log('debug', args),
+  info: (...args) => env.__commune_log('info', args),
+  warn: (...args) => env.__commune_log('warn', args),
+  error: (...args) => env.__commune_log('error', args),
+  debug: (...args) => env.__commune_log('debug', args),
 };
 
 const storage = {
   async get(key) {
     ${hasStoragePermission ? "" : 'throw new Error("PERMISSION_DENIED: useStorage permission not granted");'}
     if (typeof key !== 'string') throw new Error('Storage key must be a string');
-    return await __commune_storage_get(key);
+    return await env.__commune_storage_get(key);
   },
   async set(key, value) {
     ${hasStoragePermission ? "" : 'throw new Error("PERMISSION_DENIED: useStorage permission not granted");'}
     if (typeof key !== 'string') throw new Error('Storage key must be a string');
     if (value === undefined) throw new Error('Storage value cannot be undefined');
-    return await __commune_storage_set(key, JSON.stringify(value));
+    return await env.__commune_storage_set(key, JSON.stringify(value));
   },
   async delete(key) {
     ${hasStoragePermission ? "" : 'throw new Error("PERMISSION_DENIED: useStorage permission not granted");'}
     if (typeof key !== 'string') throw new Error('Storage key must be a string');
-    return await __commune_storage_delete(key);
+    return await env.__commune_storage_delete(key);
   },
   async listKeys(prefix) {
     ${hasStoragePermission ? "" : 'throw new Error("PERMISSION_DENIED: useStorage permission not granted");'}
-    return await __commune_storage_list(prefix || '');
+    return await env.__commune_storage_list(prefix || '');
   },
 };
 
@@ -179,7 +179,7 @@ function on(eventType, handler) {
   __handlers.get(eventType).set(handler, handlerName);
 
   // Register with host via callback
-  const success = __commune_event_register(eventType, handlerName);
+  const success = env.__commune_event_register(eventType, handlerName);
   if (!success) {
     // Clean up on failure
     delete globalThis[handlerName];
@@ -210,7 +210,7 @@ function off(eventType, handler) {
   if (!handlerName) return;
 
   // Unregister with host
-  __commune_event_unregister(eventType, handlerName);
+  env.__commune_event_unregister(eventType, handlerName);
 
   // Clean up
   delete globalThis[handlerName];
@@ -290,7 +290,7 @@ function registerCommand(command) {
   };
 
   // Register with host
-  const success = __commune_ui_register_command(JSON.stringify(registration));
+  const success = env.__commune_ui_register_command(JSON.stringify(registration));
   if (!success) {
     delete globalThis[handlerName];
     throw new Error('Failed to register command: ' + command.name);
@@ -315,7 +315,7 @@ function unregisterCommand(name) {
   if (!registered) return;
 
   // Unregister with host
-  __commune_ui_unregister_command(name);
+  env.__commune_ui_unregister_command(name);
 
   // Clean up
   delete globalThis[registered.handlerName];
@@ -375,7 +375,7 @@ function registerPanel(panel) {
   };
 
   // Register with host
-  const success = __commune_ui_register_panel(JSON.stringify(registration));
+  const success = env.__commune_ui_register_panel(JSON.stringify(registration));
   if (!success) {
     delete globalThis[renderName];
     throw new Error('Failed to register panel: ' + panel.id);
@@ -400,7 +400,7 @@ function unregisterPanel(id) {
   if (!registered) return;
 
   // Unregister with host
-  __commune_ui_unregister_panel(id);
+  env.__commune_ui_unregister_panel(id);
 
   // Clean up
   delete globalThis[registered.renderName];
