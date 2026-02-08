@@ -9,21 +9,24 @@ import {
   users,
   type PluginRecord,
   type InstalledPluginRecord,
-} from '@commune/db';
-import { eq, and, ilike, sql, or } from 'drizzle-orm';
-import type { PluginCategory, PluginPermissionKey } from '@commune/types';
-import { checkMembership, checkAdministratorPermission } from '../lib/permissions';
-import * as sandboxService from './sandbox-service';
+} from "@commune/db";
+import { eq, and, ilike, sql, or } from "drizzle-orm";
+import type { PluginCategory, PluginPermissionKey } from "@commune/types";
+import {
+  checkMembership,
+  checkAdministratorPermission,
+} from "../lib/permissions";
+import * as sandboxService from "./sandbox-service";
 
 // Error types
 export type PluginErrorCode =
-  | 'NOT_MEMBER'
-  | 'PERMISSION_DENIED'
-  | 'PLUGIN_NOT_FOUND'
-  | 'PLUGIN_ALREADY_INSTALLED'
-  | 'PLUGIN_NOT_INSTALLED'
-  | 'SERVER_NOT_FOUND'
-  | 'INVALID_INPUT';
+  | "NOT_MEMBER"
+  | "PERMISSION_DENIED"
+  | "PLUGIN_NOT_FOUND"
+  | "PLUGIN_ALREADY_INSTALLED"
+  | "PLUGIN_NOT_INSTALLED"
+  | "SERVER_NOT_FOUND"
+  | "INVALID_INPUT";
 
 export interface PluginError {
   code: PluginErrorCode;
@@ -92,7 +95,12 @@ function pluginToPublic(record: PluginRecord): PluginPublic {
 function installedPluginToPublic(
   record: InstalledPluginRecord,
   pluginRecord: PluginRecord,
-  userRecord?: { id: string; username: string; displayName: string | null; avatarUrl: string | null }
+  userRecord?: {
+    id: string;
+    username: string;
+    displayName: string | null;
+    avatarUrl: string | null;
+  },
 ): InstalledPluginPublic {
   return {
     id: record.id,
@@ -136,8 +144,8 @@ export async function listPlugins(options: {
     conditions.push(
       or(
         ilike(plugins.name, `%${search}%`),
-        ilike(plugins.description, `%${search}%`)
-      )
+        ilike(plugins.description, `%${search}%`),
+      ),
     );
   }
 
@@ -173,7 +181,7 @@ export async function listPlugins(options: {
  * Public access - no auth required
  */
 export async function getPlugin(
-  pluginId: string
+  pluginId: string,
 ): Promise<PluginResult<PluginPublic>> {
   const plugin = await db.query.plugins.findFirst({
     where: eq(plugins.id, pluginId),
@@ -182,7 +190,7 @@ export async function getPlugin(
   if (!plugin) {
     return {
       ok: false,
-      error: { code: 'PLUGIN_NOT_FOUND', message: 'Plugin not found' },
+      error: { code: "PLUGIN_NOT_FOUND", message: "Plugin not found" },
     };
   }
 
@@ -197,7 +205,7 @@ export async function installPlugin(
   pluginId: string,
   serverId: string,
   userId: string,
-  config?: Record<string, unknown>
+  config?: Record<string, unknown>,
 ): Promise<PluginResult<InstalledPluginPublic>> {
   // Check server exists
   const server = await db.query.servers.findFirst({
@@ -206,7 +214,7 @@ export async function installPlugin(
   if (!server) {
     return {
       ok: false,
-      error: { code: 'SERVER_NOT_FOUND', message: 'Server not found' },
+      error: { code: "SERVER_NOT_FOUND", message: "Server not found" },
     };
   }
 
@@ -226,7 +234,7 @@ export async function installPlugin(
   if (!plugin) {
     return {
       ok: false,
-      error: { code: 'PLUGIN_NOT_FOUND', message: 'Plugin not found' },
+      error: { code: "PLUGIN_NOT_FOUND", message: "Plugin not found" },
     };
   }
 
@@ -234,15 +242,15 @@ export async function installPlugin(
   const existingInstall = await db.query.installedPlugins.findFirst({
     where: and(
       eq(installedPlugins.pluginId, pluginId),
-      eq(installedPlugins.serverId, serverId)
+      eq(installedPlugins.serverId, serverId),
     ),
   });
   if (existingInstall) {
     return {
       ok: false,
       error: {
-        code: 'PLUGIN_ALREADY_INSTALLED',
-        message: 'Plugin is already installed on this server',
+        code: "PLUGIN_ALREADY_INSTALLED",
+        message: "Plugin is already installed on this server",
       },
     };
   }
@@ -268,7 +276,7 @@ export async function installPlugin(
   if (!installed) {
     return {
       ok: false,
-      error: { code: 'INVALID_INPUT', message: 'Failed to install plugin' },
+      error: { code: "INVALID_INPUT", message: "Failed to install plugin" },
     };
   }
 
@@ -280,7 +288,10 @@ export async function installPlugin(
 
   // F021d: Initialize sandbox for newly installed plugin (async, don't block)
   sandboxService.initializePluginSandbox(installed.id).catch((err) => {
-    console.error(`[PluginService] Failed to initialize sandbox for ${installed.id}:`, err);
+    console.error(
+      `[PluginService] Failed to initialize sandbox for ${installed.id}:`,
+      err,
+    );
   });
 
   return {
@@ -295,7 +306,7 @@ export async function installPlugin(
             displayName: user.displayName,
             avatarUrl: user.avatarUrl,
           }
-        : undefined
+        : undefined,
     ),
   };
 }
@@ -307,7 +318,7 @@ export async function installPlugin(
 export async function uninstallPlugin(
   pluginId: string,
   serverId: string,
-  userId: string
+  userId: string,
 ): Promise<PluginResult<{ pluginId: string; serverId: string }>> {
   // Check server exists
   const server = await db.query.servers.findFirst({
@@ -316,7 +327,7 @@ export async function uninstallPlugin(
   if (!server) {
     return {
       ok: false,
-      error: { code: 'SERVER_NOT_FOUND', message: 'Server not found' },
+      error: { code: "SERVER_NOT_FOUND", message: "Server not found" },
     };
   }
 
@@ -333,15 +344,15 @@ export async function uninstallPlugin(
   const installation = await db.query.installedPlugins.findFirst({
     where: and(
       eq(installedPlugins.pluginId, pluginId),
-      eq(installedPlugins.serverId, serverId)
+      eq(installedPlugins.serverId, serverId),
     ),
   });
   if (!installation) {
     return {
       ok: false,
       error: {
-        code: 'PLUGIN_NOT_INSTALLED',
-        message: 'Plugin is not installed on this server',
+        code: "PLUGIN_NOT_INSTALLED",
+        message: "Plugin is not installed on this server",
       },
     };
   }
@@ -368,7 +379,7 @@ export async function updateInstalledPlugin(
   pluginId: string,
   serverId: string,
   userId: string,
-  updates: { enabled?: boolean; config?: Record<string, unknown> }
+  updates: { enabled?: boolean; config?: Record<string, unknown> },
 ): Promise<PluginResult<InstalledPluginPublic>> {
   // Check server exists
   const server = await db.query.servers.findFirst({
@@ -377,7 +388,7 @@ export async function updateInstalledPlugin(
   if (!server) {
     return {
       ok: false,
-      error: { code: 'SERVER_NOT_FOUND', message: 'Server not found' },
+      error: { code: "SERVER_NOT_FOUND", message: "Server not found" },
     };
   }
 
@@ -394,15 +405,15 @@ export async function updateInstalledPlugin(
   const installation = await db.query.installedPlugins.findFirst({
     where: and(
       eq(installedPlugins.pluginId, pluginId),
-      eq(installedPlugins.serverId, serverId)
+      eq(installedPlugins.serverId, serverId),
     ),
   });
   if (!installation) {
     return {
       ok: false,
       error: {
-        code: 'PLUGIN_NOT_INSTALLED',
-        message: 'Plugin is not installed on this server',
+        code: "PLUGIN_NOT_INSTALLED",
+        message: "Plugin is not installed on this server",
       },
     };
   }
@@ -414,7 +425,7 @@ export async function updateInstalledPlugin(
   if (!plugin) {
     return {
       ok: false,
-      error: { code: 'PLUGIN_NOT_FOUND', message: 'Plugin not found' },
+      error: { code: "PLUGIN_NOT_FOUND", message: "Plugin not found" },
     };
   }
 
@@ -444,21 +455,27 @@ export async function updateInstalledPlugin(
   if (!updated) {
     return {
       ok: false,
-      error: { code: 'INVALID_INPUT', message: 'Failed to update plugin' },
+      error: { code: "INVALID_INPUT", message: "Failed to update plugin" },
     };
   }
 
   // F021d: Handle sandbox lifecycle when enabled status changes
-  if (updates.enabled !== undefined && updates.enabled !== installation.enabled) {
+  if (updates.enabled !== undefined) {
     if (updates.enabled) {
-      // Plugin enabled - initialize sandbox
+      // Always try to initialize — idempotent (skips if already running)
       sandboxService.initializePluginSandbox(installation.id).catch((err) => {
-        console.error(`[PluginService] Failed to initialize sandbox for ${installation.id}:`, err);
+        console.error(
+          `[PluginService] Failed to initialize sandbox for ${installation.id}:`,
+          err,
+        );
       });
-    } else {
-      // Plugin disabled - shutdown sandbox
+    } else if (updates.enabled !== installation.enabled) {
+      // Only shutdown when actually changing to disabled
       sandboxService.shutdownPluginSandbox(installation.id).catch((err) => {
-        console.error(`[PluginService] Failed to shutdown sandbox for ${installation.id}:`, err);
+        console.error(
+          `[PluginService] Failed to shutdown sandbox for ${installation.id}:`,
+          err,
+        );
       });
     }
   }
@@ -480,7 +497,7 @@ export async function updateInstalledPlugin(
             displayName: user.displayName,
             avatarUrl: user.avatarUrl,
           }
-        : undefined
+        : undefined,
     ),
   };
 }
@@ -491,7 +508,7 @@ export async function updateInstalledPlugin(
  */
 export async function getServerPlugins(
   serverId: string,
-  userId: string
+  userId: string,
 ): Promise<PluginResult<InstalledPluginPublic[]>> {
   // Check server exists
   const server = await db.query.servers.findFirst({
@@ -500,7 +517,7 @@ export async function getServerPlugins(
   if (!server) {
     return {
       ok: false,
-      error: { code: 'SERVER_NOT_FOUND', message: 'Server not found' },
+      error: { code: "SERVER_NOT_FOUND", message: "Server not found" },
     };
   }
 
@@ -509,7 +526,10 @@ export async function getServerPlugins(
   if (!memberResult.ok) {
     return {
       ok: false,
-      error: { code: memberResult.error.code, message: memberResult.error.message },
+      error: {
+        code: memberResult.error.code,
+        message: memberResult.error.message,
+      },
     };
   }
 
@@ -534,7 +554,11 @@ export async function getServerPlugins(
   return {
     ok: true,
     value: installations.map((row) =>
-      installedPluginToPublic(row.installation, row.plugin, row.user ?? undefined)
+      installedPluginToPublic(
+        row.installation,
+        row.plugin,
+        row.user ?? undefined,
+      ),
     ),
   };
 }
@@ -547,7 +571,7 @@ export async function getServerPlugins(
 export async function getInstalledPlugin(
   serverId: string,
   pluginId: string,
-  userId: string
+  userId: string,
 ): Promise<PluginResult<InstalledPluginPublic>> {
   // Check server exists
   const server = await db.query.servers.findFirst({
@@ -556,7 +580,7 @@ export async function getInstalledPlugin(
   if (!server) {
     return {
       ok: false,
-      error: { code: 'SERVER_NOT_FOUND', message: 'Server not found' },
+      error: { code: "SERVER_NOT_FOUND", message: "Server not found" },
     };
   }
 
@@ -565,7 +589,10 @@ export async function getInstalledPlugin(
   if (!memberResult.ok) {
     return {
       ok: false,
-      error: { code: memberResult.error.code, message: memberResult.error.message },
+      error: {
+        code: memberResult.error.code,
+        message: memberResult.error.message,
+      },
     };
   }
 
@@ -587,8 +614,8 @@ export async function getInstalledPlugin(
     .where(
       and(
         eq(installedPlugins.serverId, serverId),
-        eq(installedPlugins.pluginId, pluginId)
-      )
+        eq(installedPlugins.pluginId, pluginId),
+      ),
     )
     .limit(1);
 
@@ -596,12 +623,19 @@ export async function getInstalledPlugin(
   if (!row) {
     return {
       ok: false,
-      error: { code: 'PLUGIN_NOT_INSTALLED', message: 'Plugin is not installed on this server' },
+      error: {
+        code: "PLUGIN_NOT_INSTALLED",
+        message: "Plugin is not installed on this server",
+      },
     };
   }
 
   return {
     ok: true,
-    value: installedPluginToPublic(row.installation, row.plugin, row.user ?? undefined),
+    value: installedPluginToPublic(
+      row.installation,
+      row.plugin,
+      row.user ?? undefined,
+    ),
   };
 }

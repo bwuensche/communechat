@@ -1,8 +1,8 @@
 // Sandbox Service for F021d/F021e - High-level orchestration of plugin sandboxes
 // Integrates isolate manager with plugin registry, storage, and event routing
 
-import { db, plugins, installedPlugins } from '@commune/db';
-import { eq, and } from 'drizzle-orm';
+import { db, plugins, installedPlugins } from "@commune/db";
+import { eq, and } from "drizzle-orm";
 
 import {
   getIsolateManager,
@@ -12,18 +12,21 @@ import {
   type IsolateResult,
   type ExecutionResult,
   type StorageCallbacks,
-} from '../lib/sandbox';
-import * as storageService from './storage-service';
-import { registerPluginForEvents, unregisterPluginFromEvents } from './event-router';
+} from "../lib/sandbox";
+import * as storageService from "./storage-service";
+import {
+  registerPluginForEvents,
+  unregisterPluginFromEvents,
+} from "./event-router";
 
 // Error types for sandbox service
 export type SandboxErrorCode =
-  | 'PLUGIN_NOT_INSTALLED'
-  | 'PLUGIN_DISABLED'
-  | 'LOAD_FAILED'
-  | 'EXECUTION_FAILED'
-  | 'ISOLATE_NOT_FOUND'
-  | 'VALIDATION_FAILED';
+  | "PLUGIN_NOT_INSTALLED"
+  | "PLUGIN_DISABLED"
+  | "LOAD_FAILED"
+  | "EXECUTION_FAILED"
+  | "ISOLATE_NOT_FOUND"
+  | "VALIDATION_FAILED";
 
 export interface SandboxError {
   code: SandboxErrorCode;
@@ -36,7 +39,7 @@ export type SandboxResult<T> =
   | { ok: false; error: SandboxError };
 
 // Special system user for plugin-initiated storage operations
-const PLUGIN_SYSTEM_USER = '__PLUGIN_SYSTEM__';
+const PLUGIN_SYSTEM_USER = "__PLUGIN_SYSTEM__";
 
 /**
  * Create storage callbacks for a plugin instance
@@ -48,10 +51,10 @@ function createStorageCallbacks(installedPluginId: string): StorageCallbacks {
       const result = await storageService.getStorageValue(
         installedPluginId,
         PLUGIN_SYSTEM_USER,
-        key
+        key,
       );
       if (!result.ok) {
-        if (result.error.code === 'KEY_NOT_FOUND') return null;
+        if (result.error.code === "KEY_NOT_FOUND") return null;
         throw new Error(`Storage get error: ${result.error.message}`);
       }
       return result.value.value;
@@ -62,7 +65,7 @@ function createStorageCallbacks(installedPluginId: string): StorageCallbacks {
         installedPluginId,
         PLUGIN_SYSTEM_USER,
         key,
-        value
+        value,
       );
       if (!result.ok) {
         throw new Error(`Storage set error: ${result.error.message}`);
@@ -73,9 +76,9 @@ function createStorageCallbacks(installedPluginId: string): StorageCallbacks {
       const result = await storageService.deleteStorageValue(
         installedPluginId,
         PLUGIN_SYSTEM_USER,
-        key
+        key,
       );
-      if (!result.ok && result.error.code !== 'KEY_NOT_FOUND') {
+      if (!result.ok && result.error.code !== "KEY_NOT_FOUND") {
         throw new Error(`Storage delete error: ${result.error.message}`);
       }
     },
@@ -84,7 +87,7 @@ function createStorageCallbacks(installedPluginId: string): StorageCallbacks {
       const result = await storageService.listStorageKeys(
         installedPluginId,
         PLUGIN_SYSTEM_USER,
-        prefix
+        prefix,
       );
       if (!result.ok) {
         throw new Error(`Storage list error: ${result.error.message}`);
@@ -116,34 +119,46 @@ async function getInstallationWithPlugin(installedPluginId: string) {
  * Called when plugin is enabled or service starts
  */
 export async function initializePluginSandbox(
-  installedPluginId: string
+  installedPluginId: string,
 ): Promise<SandboxResult<IsolateInstance>> {
+  // Idempotency: if sandbox already exists and is ready, skip re-creation
+  const manager = getIsolateManager();
+  const existing = manager.getIsolateStatus(installedPluginId);
+  if (existing && existing.status === "ready") {
+    return { ok: true, value: existing };
+  }
+
   // Get installation with plugin details
   const row = await getInstallationWithPlugin(installedPluginId);
 
   if (!row) {
     return {
       ok: false,
-      error: { code: 'PLUGIN_NOT_INSTALLED', message: 'Plugin installation not found' },
+      error: {
+        code: "PLUGIN_NOT_INSTALLED",
+        message: "Plugin installation not found",
+      },
     };
   }
 
   if (!row.installation.enabled) {
     return {
       ok: false,
-      error: { code: 'PLUGIN_DISABLED', message: 'Plugin is disabled' },
+      error: { code: "PLUGIN_DISABLED", message: "Plugin is disabled" },
     };
   }
 
   // Load plugin code from entryPoint
-  console.log(`[SandboxService] Loading plugin code from ${row.plugin.entryPoint}`);
+  console.log(
+    `[SandboxService] Loading plugin code from ${row.plugin.entryPoint}`,
+  );
   const loadResult = await loadPluginCode(row.plugin.entryPoint);
 
   if (!loadResult.ok) {
     return {
       ok: false,
       error: {
-        code: 'LOAD_FAILED',
+        code: "LOAD_FAILED",
         message: `Failed to load plugin code: ${loadResult.error.message}`,
         details: loadResult.error,
       },
@@ -156,8 +171,8 @@ export async function initializePluginSandbox(
     return {
       ok: false,
       error: {
-        code: 'VALIDATION_FAILED',
-        message: `Plugin code validation failed: ${validation.errors.join(', ')}`,
+        code: "VALIDATION_FAILED",
+        message: `Plugin code validation failed: ${validation.errors.join(", ")}`,
         details: validation.errors,
       },
     };
@@ -166,22 +181,21 @@ export async function initializePluginSandbox(
   // Create storage callbacks
   const storageCallbacks = createStorageCallbacks(installedPluginId);
 
-  // Create isolate
-  const manager = getIsolateManager();
+  // Create isolate (reuses manager from idempotency check above)
   const createResult = await manager.createIsolate(
     installedPluginId,
     row.plugin.id,
     row.installation.serverId,
     loadResult.value.code,
     row.plugin.permissions,
-    storageCallbacks
+    storageCallbacks,
   );
 
   if (!createResult.ok) {
     return {
       ok: false,
       error: {
-        code: 'EXECUTION_FAILED',
+        code: "EXECUTION_FAILED",
         message: `Failed to create isolate: ${createResult.error.message}`,
         details: createResult.error,
       },
@@ -193,11 +207,11 @@ export async function initializePluginSandbox(
     installedPluginId,
     row.plugin.id,
     row.installation.serverId,
-    row.plugin.permissions
+    row.plugin.permissions,
   );
 
   console.log(
-    `[SandboxService] Sandbox initialized for plugin ${row.plugin.name} (${installedPluginId})`
+    `[SandboxService] Sandbox initialized for plugin ${row.plugin.name} (${installedPluginId})`,
   );
 
   return { ok: true, value: createResult.value };
@@ -209,21 +223,27 @@ export async function initializePluginSandbox(
 export async function executePluginHandler(
   installedPluginId: string,
   handlerName: string,
-  args: unknown[] = []
+  args: unknown[] = [],
 ): Promise<SandboxResult<ExecutionResult>> {
   const manager = getIsolateManager();
   const status = manager.getIsolateStatus(installedPluginId);
 
   // Auto-initialize if not found
   if (!status) {
-    console.log(`[SandboxService] Auto-initializing sandbox for ${installedPluginId}`);
+    console.log(
+      `[SandboxService] Auto-initializing sandbox for ${installedPluginId}`,
+    );
     const initResult = await initializePluginSandbox(installedPluginId);
     if (!initResult.ok) {
       return initResult as SandboxResult<ExecutionResult>;
     }
   }
 
-  const result = await manager.executeHandler(installedPluginId, handlerName, args);
+  const result = await manager.executeHandler(
+    installedPluginId,
+    handlerName,
+    args,
+  );
   return { ok: true, value: result };
 }
 
@@ -232,7 +252,7 @@ export async function executePluginHandler(
  */
 export async function executePluginCode(
   installedPluginId: string,
-  code: string
+  code: string,
 ): Promise<SandboxResult<ExecutionResult>> {
   const manager = getIsolateManager();
   const status = manager.getIsolateStatus(installedPluginId);
@@ -253,7 +273,9 @@ export async function executePluginCode(
  * Shutdown sandbox for an installed plugin
  * Called when plugin is disabled or uninstalled
  */
-export async function shutdownPluginSandbox(installedPluginId: string): Promise<void> {
+export async function shutdownPluginSandbox(
+  installedPluginId: string,
+): Promise<void> {
   // F021e: Unregister from event routing first
   await unregisterPluginFromEvents(installedPluginId);
 
@@ -266,7 +288,7 @@ export async function shutdownPluginSandbox(installedPluginId: string): Promise<
  * Restart sandbox for a plugin
  */
 export async function restartPluginSandbox(
-  installedPluginId: string
+  installedPluginId: string,
 ): Promise<SandboxResult<IsolateInstance>> {
   const manager = getIsolateManager();
   const result = await manager.restartIsolate(installedPluginId);
@@ -275,7 +297,7 @@ export async function restartPluginSandbox(
     return {
       ok: false,
       error: {
-        code: 'EXECUTION_FAILED',
+        code: "EXECUTION_FAILED",
         message: `Failed to restart isolate: ${result.error.message}`,
         details: result.error,
       },
@@ -288,7 +310,9 @@ export async function restartPluginSandbox(
 /**
  * Get sandbox status for a plugin
  */
-export function getPluginSandboxStatus(installedPluginId: string): IsolateInstance | undefined {
+export function getPluginSandboxStatus(
+  installedPluginId: string,
+): IsolateInstance | undefined {
   return getIsolateManager().getIsolateStatus(installedPluginId);
 }
 
@@ -303,7 +327,7 @@ export function getAllPluginSandboxes(): IsolateInstance[] {
  * Initialize sandboxes for all enabled plugins on service startup
  */
 export async function initializeEnabledPlugins(): Promise<void> {
-  console.log('[SandboxService] Initializing sandboxes for enabled plugins...');
+  console.log("[SandboxService] Initializing sandboxes for enabled plugins...");
 
   // Find all enabled plugin installations
   const enabledInstallations = await db
@@ -315,7 +339,9 @@ export async function initializeEnabledPlugins(): Promise<void> {
     .innerJoin(plugins, eq(installedPlugins.pluginId, plugins.id))
     .where(eq(installedPlugins.enabled, true));
 
-  console.log(`[SandboxService] Found ${enabledInstallations.length} enabled plugins`);
+  console.log(
+    `[SandboxService] Found ${enabledInstallations.length} enabled plugins`,
+  );
 
   let successCount = 0;
   let failCount = 0;
@@ -327,13 +353,13 @@ export async function initializeEnabledPlugins(): Promise<void> {
     } else {
       failCount++;
       console.error(
-        `[SandboxService] Failed to initialize ${row.plugin.name}: ${result.error.message}`
+        `[SandboxService] Failed to initialize ${row.plugin.name}: ${result.error.message}`,
       );
     }
   }
 
   console.log(
-    `[SandboxService] Initialization complete: ${successCount} succeeded, ${failCount} failed`
+    `[SandboxService] Initialization complete: ${successCount} succeeded, ${failCount} failed`,
   );
 }
 
@@ -343,5 +369,5 @@ export async function initializeEnabledPlugins(): Promise<void> {
 export async function shutdownAllSandboxes(): Promise<void> {
   const manager = getIsolateManager();
   await manager.disposeAll();
-  console.log('[SandboxService] All sandboxes shutdown');
+  console.log("[SandboxService] All sandboxes shutdown");
 }
