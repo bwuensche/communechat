@@ -1,9 +1,9 @@
 // Isolate Manager for F021d - Manages QuickJS sandbox instances
 // Uses @sebastianwessel/quickjs for WebAssembly-based JavaScript sandboxing
 
-import variant from '@jitl/quickjs-ng-wasmfile-release-sync';
-import { loadQuickJs, type SandboxOptions } from '@sebastianwessel/quickjs';
-import type { PluginPermissionKey } from '@commune/types';
+import variant from "@jitl/quickjs-ng-wasmfile-release-sync";
+import { loadQuickJs, type SandboxOptions } from "@sebastianwessel/quickjs";
+import type { PluginPermissionKey } from "@commune/types";
 
 import type {
   IsolateConfig,
@@ -14,9 +14,13 @@ import type {
   IsolateStatus,
   PluginCommandRegistration,
   PluginPanelRegistration,
-} from './types';
-import { DEFAULT_ISOLATE_CONFIG } from './types';
-import { createPluginAPIModuleCode, type StorageCallbacks, type UICallbacks } from './plugin-api-bridge';
+} from "./types";
+import { DEFAULT_ISOLATE_CONFIG } from "./types";
+import {
+  createPluginAPIModuleCode,
+  type StorageCallbacks,
+  type UICallbacks,
+} from "./plugin-api-bridge";
 
 /**
  * Managed isolate state including QuickJS context
@@ -42,11 +46,13 @@ let quickJsLoader: Awaited<ReturnType<typeof loadQuickJs>> | null = null;
  * Initialize the QuickJS WebAssembly runtime
  * Should be called once at service startup
  */
-async function initializeQuickJs(): Promise<Awaited<ReturnType<typeof loadQuickJs>>> {
+async function initializeQuickJs(): Promise<
+  Awaited<ReturnType<typeof loadQuickJs>>
+> {
   if (!quickJsLoader) {
-    console.log('[IsolateManager] Initializing QuickJS WebAssembly runtime...');
+    console.log("[IsolateManager] Initializing QuickJS WebAssembly runtime...");
     quickJsLoader = await loadQuickJs(variant);
-    console.log('[IsolateManager] QuickJS runtime initialized');
+    console.log("[IsolateManager] QuickJS runtime initialized");
   }
   return quickJsLoader;
 }
@@ -77,15 +83,15 @@ export class IsolateManager {
     serverId: string,
     pluginCode: string,
     permissions: PluginPermissionKey[],
-    storageCallbacks: StorageCallbacks
+    storageCallbacks: StorageCallbacks,
   ): Promise<IsolateResult<IsolateInstance>> {
     // Check if isolate already exists
     const existing = this.isolates.get(installedPluginId);
-    if (existing && existing.instance.status !== 'disposed') {
+    if (existing && existing.instance.status !== "disposed") {
       return {
         ok: false,
         error: {
-          code: 'INITIALIZATION_FAILED',
+          code: "INITIALIZATION_FAILED",
           message: `Isolate already exists for plugin ${installedPluginId}`,
         },
       };
@@ -96,7 +102,7 @@ export class IsolateManager {
       id: installedPluginId,
       pluginId,
       serverId,
-      status: 'initializing',
+      status: "initializing",
       createdAt: new Date(),
       lastExecutedAt: null,
       executionCount: 0,
@@ -125,27 +131,29 @@ export class IsolateManager {
       // Test that the code can be evaluated
       const testResult = await this.testPluginCode(managed);
       if (!testResult.ok) {
-        managed.instance.status = 'crashed';
+        managed.instance.status = "crashed";
         return {
           ok: false,
           error: {
-            code: 'INITIALIZATION_FAILED',
+            code: "INITIALIZATION_FAILED",
             message: `Plugin code validation failed: ${testResult.error}`,
           },
         };
       }
 
-      managed.instance.status = 'ready';
-      console.log(`[IsolateManager] Isolate created for plugin ${pluginId} (${installedPluginId})`);
+      managed.instance.status = "ready";
+      console.log(
+        `[IsolateManager] Isolate created for plugin ${pluginId} (${installedPluginId})`,
+      );
 
       return { ok: true, value: instance };
     } catch (error) {
-      managed.instance.status = 'crashed';
+      managed.instance.status = "crashed";
       managed.instance.errorCount++;
       return {
         ok: false,
         error: {
-          code: 'INITIALIZATION_FAILED',
+          code: "INITIALIZATION_FAILED",
           message: error instanceof Error ? error.message : String(error),
           stack: error instanceof Error ? error.stack : undefined,
         },
@@ -157,7 +165,7 @@ export class IsolateManager {
    * Test that plugin code can be evaluated without errors
    */
   private async testPluginCode(
-    managed: ManagedIsolate
+    managed: ManagedIsolate,
   ): Promise<{ ok: true } | { ok: false; error: string }> {
     try {
       const { runSandboxed } = await initializeQuickJs();
@@ -179,7 +187,7 @@ export class IsolateManager {
       }, options);
 
       if (!result.ok) {
-        return { ok: false, error: result.error?.message || 'Unknown error' };
+        return { ok: false, error: result.error?.message || "Unknown error" };
       }
 
       return { ok: true };
@@ -194,7 +202,10 @@ export class IsolateManager {
   /**
    * Create sandbox options for a managed isolate
    */
-  private createSandboxOptions(managed: ManagedIsolate, isTest: boolean = false): SandboxOptions {
+  private createSandboxOptions(
+    managed: ManagedIsolate,
+    isTest: boolean = false,
+  ): SandboxOptions {
     const { instance, storageCallbacks } = managed;
 
     // Create API module code
@@ -217,7 +228,10 @@ export class IsolateManager {
       try {
         return await storageCallbacks.get(key);
       } catch (error) {
-        console.error(`[Plugin:${instance.pluginId}] Storage get error:`, error);
+        console.error(
+          `[Plugin:${instance.pluginId}] Storage get error:`,
+          error,
+        );
         throw error;
       }
     };
@@ -229,7 +243,10 @@ export class IsolateManager {
         const parsed = JSON.parse(value);
         await storageCallbacks.set(key, parsed);
       } catch (error) {
-        console.error(`[Plugin:${instance.pluginId}] Storage set error:`, error);
+        console.error(
+          `[Plugin:${instance.pluginId}] Storage set error:`,
+          error,
+        );
         throw error;
       }
     };
@@ -239,7 +256,10 @@ export class IsolateManager {
       try {
         await storageCallbacks.delete(key);
       } catch (error) {
-        console.error(`[Plugin:${instance.pluginId}] Storage delete error:`, error);
+        console.error(
+          `[Plugin:${instance.pluginId}] Storage delete error:`,
+          error,
+        );
         throw error;
       }
     };
@@ -249,7 +269,10 @@ export class IsolateManager {
       try {
         return await storageCallbacks.listKeys(prefix || undefined);
       } catch (error) {
-        console.error(`[Plugin:${instance.pluginId}] Storage list error:`, error);
+        console.error(
+          `[Plugin:${instance.pluginId}] Storage list error:`,
+          error,
+        );
         throw error;
       }
     };
@@ -266,8 +289,8 @@ export class IsolateManager {
 
       // Custom modules - expose our Commune API
       nodeModules: {
-        'commune-api': {
-          'index.js': apiModuleCode,
+        "commune-api": {
+          "index.js": apiModuleCode,
         },
       },
 
@@ -278,50 +301,85 @@ export class IsolateManager {
         __commune_storage_delete: storageDelete,
         __commune_storage_list: storageList,
         __commune_log: (level: string, args: unknown[]) => {
-          const logFn = level === 'error' ? console.error :
-                        level === 'warn' ? console.warn :
-                        level === 'debug' ? console.debug : console.log;
+          const logFn =
+            level === "error"
+              ? console.error
+              : level === "warn"
+                ? console.warn
+                : level === "debug"
+                  ? console.debug
+                  : console.log;
           logFn(`[Plugin:${instance.pluginId}]`, ...args);
         },
         // Event registration callbacks (F021e)
         // Uses dynamic import to avoid circular dependency (isolate-manager ↔ event-router)
-        __commune_event_register: (eventType: string, handlerName: string): boolean => {
+        __commune_event_register: (
+          eventType: string,
+          handlerName: string,
+        ): boolean => {
           // eslint-disable-next-line @typescript-eslint/no-require-imports
-          const { registerEventHandler } = require('../../services/event-router') as typeof import('../../services/event-router');
-          return registerEventHandler(instance.id, eventType as Parameters<typeof registerEventHandler>[1], handlerName);
+          const { registerEventHandler } =
+            require("../../services/event-router") as typeof import("../../services/event-router");
+          return registerEventHandler(
+            instance.id,
+            eventType as Parameters<typeof registerEventHandler>[1],
+            handlerName,
+          );
         },
-        __commune_event_unregister: (eventType: string, handlerName: string): boolean => {
+        __commune_event_unregister: (
+          eventType: string,
+          handlerName: string,
+        ): boolean => {
           // eslint-disable-next-line @typescript-eslint/no-require-imports
-          const { unregisterEventHandler } = require('../../services/event-router') as typeof import('../../services/event-router');
-          return unregisterEventHandler(instance.id, eventType as Parameters<typeof unregisterEventHandler>[1], handlerName);
+          const { unregisterEventHandler } =
+            require("../../services/event-router") as typeof import("../../services/event-router");
+          return unregisterEventHandler(
+            instance.id,
+            eventType as Parameters<typeof unregisterEventHandler>[1],
+            handlerName,
+          );
         },
         // UI registration callbacks (F021f)
         __commune_ui_register_command: (commandJson: string): boolean => {
           try {
-            const command = JSON.parse(commandJson) as PluginCommandRegistration;
+            const command = JSON.parse(
+              commandJson,
+            ) as PluginCommandRegistration;
             // Validate command structure
             if (!command.name || !command.description || !command.handler) {
-              console.error(`[Plugin:${instance.pluginId}] Invalid command registration:`, command);
+              console.error(
+                `[Plugin:${instance.pluginId}] Invalid command registration:`,
+                command,
+              );
               return false;
             }
             // Check if command already registered
             if (managed.commands.has(command.name)) {
-              console.warn(`[Plugin:${instance.pluginId}] Command '${command.name}' already registered`);
+              console.warn(
+                `[Plugin:${instance.pluginId}] Command '${command.name}' already registered`,
+              );
               return false;
             }
             // Store registration
             managed.commands.set(command.name, command);
-            console.log(`[Plugin:${instance.pluginId}] Registered command: /${command.name}`);
+            console.log(
+              `[Plugin:${instance.pluginId}] Registered command: /${command.name}`,
+            );
             return true;
           } catch (error) {
-            console.error(`[Plugin:${instance.pluginId}] Command registration error:`, error);
+            console.error(
+              `[Plugin:${instance.pluginId}] Command registration error:`,
+              error,
+            );
             return false;
           }
         },
         __commune_ui_unregister_command: (name: string): boolean => {
           const deleted = managed.commands.delete(name);
           if (deleted) {
-            console.log(`[Plugin:${instance.pluginId}] Unregistered command: /${name}`);
+            console.log(
+              `[Plugin:${instance.pluginId}] Unregistered command: /${name}`,
+            );
           }
           return deleted;
         },
@@ -330,27 +388,39 @@ export class IsolateManager {
             const panel = JSON.parse(panelJson) as PluginPanelRegistration;
             // Validate panel structure
             if (!panel.id || !panel.title || !panel.position || !panel.render) {
-              console.error(`[Plugin:${instance.pluginId}] Invalid panel registration:`, panel);
+              console.error(
+                `[Plugin:${instance.pluginId}] Invalid panel registration:`,
+                panel,
+              );
               return false;
             }
             // Check if panel already registered
             if (managed.panels.has(panel.id)) {
-              console.warn(`[Plugin:${instance.pluginId}] Panel '${panel.id}' already registered`);
+              console.warn(
+                `[Plugin:${instance.pluginId}] Panel '${panel.id}' already registered`,
+              );
               return false;
             }
             // Store registration
             managed.panels.set(panel.id, panel);
-            console.log(`[Plugin:${instance.pluginId}] Registered panel: ${panel.id} (${panel.position})`);
+            console.log(
+              `[Plugin:${instance.pluginId}] Registered panel: ${panel.id} (${panel.position})`,
+            );
             return true;
           } catch (error) {
-            console.error(`[Plugin:${instance.pluginId}] Panel registration error:`, error);
+            console.error(
+              `[Plugin:${instance.pluginId}] Panel registration error:`,
+              error,
+            );
             return false;
           }
         },
         __commune_ui_unregister_panel: (id: string): boolean => {
           const deleted = managed.panels.delete(id);
           if (deleted) {
-            console.log(`[Plugin:${instance.pluginId}] Unregistered panel: ${id}`);
+            console.log(
+              `[Plugin:${instance.pluginId}] Unregistered panel: ${id}`,
+            );
           }
           return deleted;
         },
@@ -359,10 +429,14 @@ export class IsolateManager {
       // Custom console logging
       console: {
         log: (...args) => console.log(`[Plugin:${instance.pluginId}]`, ...args),
-        warn: (...args) => console.warn(`[Plugin:${instance.pluginId}]`, ...args),
-        error: (...args) => console.error(`[Plugin:${instance.pluginId}]`, ...args),
-        info: (...args) => console.info(`[Plugin:${instance.pluginId}]`, ...args),
-        debug: (...args) => console.debug(`[Plugin:${instance.pluginId}]`, ...args),
+        warn: (...args) =>
+          console.warn(`[Plugin:${instance.pluginId}]`, ...args),
+        error: (...args) =>
+          console.error(`[Plugin:${instance.pluginId}]`, ...args),
+        info: (...args) =>
+          console.info(`[Plugin:${instance.pluginId}]`, ...args),
+        debug: (...args) =>
+          console.debug(`[Plugin:${instance.pluginId}]`, ...args),
       },
 
       // Limit timers to prevent abuse
@@ -392,7 +466,7 @@ export class IsolateManager {
   async executeHandler(
     installedPluginId: string,
     handlerName: string,
-    args: unknown[]
+    args: unknown[],
   ): Promise<ExecutionResult> {
     const startTime = Date.now();
 
@@ -400,7 +474,10 @@ export class IsolateManager {
     if (!this.isValidHandlerName(handlerName)) {
       return {
         ok: false,
-        error: { code: 'INVALID_INPUT', message: 'Invalid handler name: must be a valid identifier' },
+        error: {
+          code: "INVALID_INPUT",
+          message: "Invalid handler name: must be a valid identifier",
+        },
         executionTimeMs: 0,
       };
     }
@@ -409,36 +486,42 @@ export class IsolateManager {
     if (!managed) {
       return {
         ok: false,
-        error: { code: 'NOT_FOUND', message: 'Isolate not found' },
+        error: { code: "NOT_FOUND", message: "Isolate not found" },
         executionTimeMs: 0,
       };
     }
 
-    if (managed.instance.status === 'disposed') {
+    if (managed.instance.status === "disposed") {
       return {
         ok: false,
-        error: { code: 'DISPOSED', message: 'Isolate has been disposed' },
+        error: { code: "DISPOSED", message: "Isolate has been disposed" },
         executionTimeMs: 0,
       };
     }
 
-    if (managed.instance.status === 'disabled') {
+    if (managed.instance.status === "disabled") {
       return {
         ok: false,
-        error: { code: 'DISABLED', message: 'Plugin is disabled due to repeated crashes' },
+        error: {
+          code: "DISABLED",
+          message: "Plugin is disabled due to repeated crashes",
+        },
         executionTimeMs: 0,
       };
     }
 
-    if (managed.instance.status === 'executing') {
+    if (managed.instance.status === "executing") {
       return {
         ok: false,
-        error: { code: 'EXECUTION_ERROR', message: 'Isolate is already executing' },
+        error: {
+          code: "EXECUTION_ERROR",
+          message: "Isolate is already executing",
+        },
         executionTimeMs: 0,
       };
     }
 
-    managed.instance.status = 'executing';
+    managed.instance.status = "executing";
 
     try {
       const { runSandboxed } = await initializeQuickJs();
@@ -466,7 +549,7 @@ export class IsolateManager {
 
       const executionTimeMs = Date.now() - startTime;
 
-      managed.instance.status = 'ready';
+      managed.instance.status = "ready";
       managed.instance.lastExecutedAt = new Date();
       managed.instance.executionCount++;
 
@@ -478,10 +561,12 @@ export class IsolateManager {
       return {
         ok: result.ok,
         data: result.ok ? result.data : undefined,
-        error: result.ok ? undefined : {
-          code: 'EXECUTION_ERROR',
-          message: result.error?.message || 'Execution failed',
-        },
+        error: result.ok
+          ? undefined
+          : {
+              code: "EXECUTION_ERROR",
+              message: result.error?.message || "Execution failed",
+            },
         executionTimeMs,
       };
     } catch (error) {
@@ -489,12 +574,12 @@ export class IsolateManager {
 
       // Check for timeout
       if (executionTimeMs >= this.config.cpuTimeLimitMs - 100) {
-        managed.instance.status = 'ready';
+        managed.instance.status = "ready";
         managed.instance.errorCount++;
         return {
           ok: false,
           error: {
-            code: 'TIMEOUT',
+            code: "TIMEOUT",
             message: `Execution exceeded ${this.config.cpuTimeLimitMs}ms limit`,
           },
           executionTimeMs,
@@ -507,7 +592,7 @@ export class IsolateManager {
       return {
         ok: false,
         error: {
-          code: 'EXECUTION_ERROR',
+          code: "EXECUTION_ERROR",
           message: error instanceof Error ? error.message : String(error),
           stack: error instanceof Error ? error.stack : undefined,
         },
@@ -519,27 +604,33 @@ export class IsolateManager {
   /**
    * Execute arbitrary code in the plugin sandbox (for testing/debugging)
    */
-  async evalCode(installedPluginId: string, code: string): Promise<ExecutionResult> {
+  async evalCode(
+    installedPluginId: string,
+    code: string,
+  ): Promise<ExecutionResult> {
     const startTime = Date.now();
 
     const managed = this.isolates.get(installedPluginId);
     if (!managed) {
       return {
         ok: false,
-        error: { code: 'NOT_FOUND', message: 'Isolate not found' },
+        error: { code: "NOT_FOUND", message: "Isolate not found" },
         executionTimeMs: 0,
       };
     }
 
-    if (managed.instance.status !== 'ready') {
+    if (managed.instance.status !== "ready") {
       return {
         ok: false,
-        error: { code: 'EXECUTION_ERROR', message: `Isolate status: ${managed.instance.status}` },
+        error: {
+          code: "EXECUTION_ERROR",
+          message: `Isolate status: ${managed.instance.status}`,
+        },
         executionTimeMs: 0,
       };
     }
 
-    managed.instance.status = 'executing';
+    managed.instance.status = "executing";
 
     try {
       const { runSandboxed } = await initializeQuickJs();
@@ -555,28 +646,30 @@ export class IsolateManager {
 
       const executionTimeMs = Date.now() - startTime;
 
-      managed.instance.status = 'ready';
+      managed.instance.status = "ready";
       managed.instance.lastExecutedAt = new Date();
       managed.instance.executionCount++;
 
       return {
         ok: result.ok,
         data: result.ok ? result.data : undefined,
-        error: result.ok ? undefined : {
-          code: 'EXECUTION_ERROR',
-          message: result.error?.message || 'Execution failed',
-        },
+        error: result.ok
+          ? undefined
+          : {
+              code: "EXECUTION_ERROR",
+              message: result.error?.message || "Execution failed",
+            },
         executionTimeMs,
       };
     } catch (error) {
       const executionTimeMs = Date.now() - startTime;
-      managed.instance.status = 'ready';
+      managed.instance.status = "ready";
       managed.instance.errorCount++;
 
       return {
         ok: false,
         error: {
-          code: 'EXECUTION_ERROR',
+          code: "EXECUTION_ERROR",
           message: error instanceof Error ? error.message : String(error),
         },
         executionTimeMs,
@@ -585,32 +678,59 @@ export class IsolateManager {
   }
 
   /**
+   * Run plugin code once with Commune API to trigger side-effect registrations
+   * (commands, panels, event handlers). Called after createIsolate succeeds.
+   */
+  async executeInit(installedPluginId: string): Promise<void> {
+    const managed = this.isolates.get(installedPluginId);
+    if (!managed) throw new Error("Isolate not found");
+
+    const { runSandboxed } = await initializeQuickJs();
+    const options = this.createSandboxOptions(managed);
+
+    const initCode = `
+      import { Commune } from 'commune-api';
+      ${managed.pluginCode}
+      export default 'init-ok';
+    `;
+
+    await runSandboxed(async ({ evalCode }) => {
+      return evalCode(initCode);
+    }, options);
+  }
+
+  /**
    * Handle isolate crash - attempt restart if under threshold
    */
-  private async handleCrash(managed: ManagedIsolate, error: unknown): Promise<void> {
-    managed.instance.status = 'crashed';
+  private async handleCrash(
+    managed: ManagedIsolate,
+    error: unknown,
+  ): Promise<void> {
+    managed.instance.status = "crashed";
     managed.instance.errorCount++;
     managed.instance.crashCount++;
 
     console.error(
       `[IsolateManager] Plugin ${managed.instance.pluginId} crashed (${managed.instance.crashCount}/${this.config.maxRestartAttempts}):`,
-      error instanceof Error ? error.message : error
+      error instanceof Error ? error.message : error,
     );
 
     // Disable if too many crashes
     if (managed.instance.crashCount >= this.config.maxRestartAttempts) {
-      managed.instance.status = 'disabled';
+      managed.instance.status = "disabled";
       console.error(
-        `[IsolateManager] Plugin ${managed.instance.pluginId} disabled due to repeated crashes`
+        `[IsolateManager] Plugin ${managed.instance.pluginId} disabled due to repeated crashes`,
       );
       return;
     }
 
     // Schedule restart
     setTimeout(() => {
-      if (managed.instance.status === 'crashed') {
-        managed.instance.status = 'ready';
-        console.log(`[IsolateManager] Plugin ${managed.instance.pluginId} restarted`);
+      if (managed.instance.status === "crashed") {
+        managed.instance.status = "ready";
+        console.log(
+          `[IsolateManager] Plugin ${managed.instance.pluginId} restarted`,
+        );
       }
     }, this.config.restartDelayMs);
   }
@@ -622,25 +742,29 @@ export class IsolateManager {
     const managed = this.isolates.get(installedPluginId);
     if (!managed) return;
 
-    managed.instance.status = 'disposed';
+    managed.instance.status = "disposed";
     managed.eventHandlers.clear();
     managed.commands.clear();
     managed.panels.clear();
 
     this.isolates.delete(installedPluginId);
 
-    console.log(`[IsolateManager] Disposed isolate for ${managed.instance.pluginId}`);
+    console.log(
+      `[IsolateManager] Disposed isolate for ${managed.instance.pluginId}`,
+    );
   }
 
   /**
    * Restart an isolate (dispose and recreate)
    */
-  async restartIsolate(installedPluginId: string): Promise<IsolateResult<IsolateInstance>> {
+  async restartIsolate(
+    installedPluginId: string,
+  ): Promise<IsolateResult<IsolateInstance>> {
     const managed = this.isolates.get(installedPluginId);
     if (!managed) {
       return {
         ok: false,
-        error: { code: 'NOT_FOUND', message: 'Isolate not found' },
+        error: { code: "NOT_FOUND", message: "Isolate not found" },
       };
     }
 
@@ -661,7 +785,7 @@ export class IsolateManager {
         set: async () => {},
         delete: async () => {},
         listKeys: async () => [],
-      }
+      },
     );
   }
 
@@ -684,7 +808,11 @@ export class IsolateManager {
    */
   getCommands(installedPluginId: string): PluginCommandRegistration[] {
     const managed = this.isolates.get(installedPluginId);
-    if (!managed || managed.instance.status === 'disposed' || managed.instance.status === 'disabled') {
+    if (
+      !managed ||
+      managed.instance.status === "disposed" ||
+      managed.instance.status === "disabled"
+    ) {
       return [];
     }
     return Array.from(managed.commands.values());
@@ -695,7 +823,11 @@ export class IsolateManager {
    */
   getPanels(installedPluginId: string): PluginPanelRegistration[] {
     const managed = this.isolates.get(installedPluginId);
-    if (!managed || managed.instance.status === 'disposed' || managed.instance.status === 'disabled') {
+    if (
+      !managed ||
+      managed.instance.status === "disposed" ||
+      managed.instance.status === "disabled"
+    ) {
       return [];
     }
     return Array.from(managed.panels.values());
@@ -704,12 +836,25 @@ export class IsolateManager {
   /**
    * Get all commands for a server across all active plugins (F021f)
    */
-  getCommandsForServer(serverId: string): Array<PluginCommandRegistration & { installedPluginId: string; pluginId: string }> {
-    const commands: Array<PluginCommandRegistration & { installedPluginId: string; pluginId: string }> = [];
+  getCommandsForServer(
+    serverId: string,
+  ): Array<
+    PluginCommandRegistration & { installedPluginId: string; pluginId: string }
+  > {
+    const commands: Array<
+      PluginCommandRegistration & {
+        installedPluginId: string;
+        pluginId: string;
+      }
+    > = [];
 
     for (const [installedPluginId, managed] of this.isolates) {
       if (managed.instance.serverId !== serverId) continue;
-      if (managed.instance.status === 'disposed' || managed.instance.status === 'disabled') continue;
+      if (
+        managed.instance.status === "disposed" ||
+        managed.instance.status === "disabled"
+      )
+        continue;
 
       for (const command of managed.commands.values()) {
         commands.push({
@@ -726,12 +871,22 @@ export class IsolateManager {
   /**
    * Get all panels for a server across all active plugins (F021f)
    */
-  getPanelsForServer(serverId: string): Array<PluginPanelRegistration & { installedPluginId: string; pluginId: string }> {
-    const panels: Array<PluginPanelRegistration & { installedPluginId: string; pluginId: string }> = [];
+  getPanelsForServer(
+    serverId: string,
+  ): Array<
+    PluginPanelRegistration & { installedPluginId: string; pluginId: string }
+  > {
+    const panels: Array<
+      PluginPanelRegistration & { installedPluginId: string; pluginId: string }
+    > = [];
 
     for (const [installedPluginId, managed] of this.isolates) {
       if (managed.instance.serverId !== serverId) continue;
-      if (managed.instance.status === 'disposed' || managed.instance.status === 'disabled') continue;
+      if (
+        managed.instance.status === "disposed" ||
+        managed.instance.status === "disabled"
+      )
+        continue;
 
       for (const panel of managed.panels.values()) {
         panels.push({
@@ -751,13 +906,13 @@ export class IsolateManager {
   async executeCommand(
     installedPluginId: string,
     commandName: string,
-    args: Record<string, unknown>
+    args: Record<string, unknown>,
   ): Promise<ExecutionResult> {
     const managed = this.isolates.get(installedPluginId);
     if (!managed) {
       return {
         ok: false,
-        error: { code: 'NOT_FOUND', message: 'Isolate not found' },
+        error: { code: "NOT_FOUND", message: "Isolate not found" },
         executionTimeMs: 0,
       };
     }
@@ -766,7 +921,10 @@ export class IsolateManager {
     if (!command) {
       return {
         ok: false,
-        error: { code: 'NOT_FOUND', message: `Command '${commandName}' not found` },
+        error: {
+          code: "NOT_FOUND",
+          message: `Command '${commandName}' not found`,
+        },
         executionTimeMs: 0,
       };
     }
@@ -778,12 +936,15 @@ export class IsolateManager {
   /**
    * Render a panel and return HTML content (F021f)
    */
-  async renderPanel(installedPluginId: string, panelId: string): Promise<ExecutionResult<string>> {
+  async renderPanel(
+    installedPluginId: string,
+    panelId: string,
+  ): Promise<ExecutionResult<string>> {
     const managed = this.isolates.get(installedPluginId);
     if (!managed) {
       return {
         ok: false,
-        error: { code: 'NOT_FOUND', message: 'Isolate not found' },
+        error: { code: "NOT_FOUND", message: "Isolate not found" },
         executionTimeMs: 0,
       };
     }
@@ -792,15 +953,19 @@ export class IsolateManager {
     if (!panel) {
       return {
         ok: false,
-        error: { code: 'NOT_FOUND', message: `Panel '${panelId}' not found` },
+        error: { code: "NOT_FOUND", message: `Panel '${panelId}' not found` },
         executionTimeMs: 0,
       };
     }
 
     // Execute the render function - it should return an HTML string
-    const result = await this.executeHandler(installedPluginId, panel.render, []);
+    const result = await this.executeHandler(
+      installedPluginId,
+      panel.render,
+      [],
+    );
 
-    if (result.ok && typeof result.data === 'string') {
+    if (result.ok && typeof result.data === "string") {
       return {
         ...result,
         data: result.data,
@@ -808,7 +973,10 @@ export class IsolateManager {
     } else if (result.ok) {
       return {
         ok: false,
-        error: { code: 'EXECUTION_ERROR', message: 'Panel render function must return a string' },
+        error: {
+          code: "EXECUTION_ERROR",
+          message: "Panel render function must return a string",
+        },
         executionTimeMs: result.executionTimeMs,
       };
     }
@@ -838,7 +1006,9 @@ export class IsolateManager {
 // Export singleton instance
 let isolateManagerInstance: IsolateManager | null = null;
 
-export function getIsolateManager(config?: Partial<IsolateConfig>): IsolateManager {
+export function getIsolateManager(
+  config?: Partial<IsolateConfig>,
+): IsolateManager {
   if (!isolateManagerInstance) {
     isolateManagerInstance = new IsolateManager(config);
   }

@@ -252,6 +252,17 @@ export async function initializePluginSandbox(
     };
   }
 
+  // Run plugin code once to trigger side-effect registrations (panels, commands)
+  try {
+    await manager.executeInit(installedPluginId);
+  } catch (err) {
+    console.warn(
+      `[SandboxService] Init execution failed for ${installedPluginId}:`,
+      err,
+    );
+    // Non-fatal — plugin may still work via event handlers
+  }
+
   // F021e: Register plugin for event routing
   await registerPluginForEvents(
     installedPluginId,
