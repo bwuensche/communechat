@@ -317,8 +317,8 @@ export class IsolateManager {
           eventType: string,
           handlerName: string,
         ): boolean => {
-          // eslint-disable-next-line @typescript-eslint/no-require-imports
           const { registerEventHandler } =
+            // eslint-disable-next-line @typescript-eslint/no-require-imports
             require("../../services/event-router") as typeof import("../../services/event-router");
           return registerEventHandler(
             instance.id,
@@ -330,8 +330,8 @@ export class IsolateManager {
           eventType: string,
           handlerName: string,
         ): boolean => {
-          // eslint-disable-next-line @typescript-eslint/no-require-imports
           const { unregisterEventHandler } =
+            // eslint-disable-next-line @typescript-eslint/no-require-imports
             require("../../services/event-router") as typeof import("../../services/event-router");
           return unregisterEventHandler(
             instance.id,
@@ -353,14 +353,7 @@ export class IsolateManager {
               );
               return false;
             }
-            // Check if command already registered
-            if (managed.commands.has(command.name)) {
-              console.warn(
-                `[Plugin:${instance.pluginId}] Command '${command.name}' already registered`,
-              );
-              return false;
-            }
-            // Store registration
+            // Upsert: update if already registered (handler name may change across sandbox invocations)
             managed.commands.set(command.name, command);
             console.log(
               `[Plugin:${instance.pluginId}] Registered command: /${command.name}`,
@@ -394,14 +387,7 @@ export class IsolateManager {
               );
               return false;
             }
-            // Check if panel already registered
-            if (managed.panels.has(panel.id)) {
-              console.warn(
-                `[Plugin:${instance.pluginId}] Panel '${panel.id}' already registered`,
-              );
-              return false;
-            }
-            // Store registration
+            // Upsert: update if already registered (render name may change across sandbox invocations)
             managed.panels.set(panel.id, panel);
             console.log(
               `[Plugin:${instance.pluginId}] Registered panel: ${panel.id} (${panel.position})`,

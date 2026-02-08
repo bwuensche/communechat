@@ -1,13 +1,21 @@
 // Plugin API Bridge for F021d/F021e/F021f - Exposes controlled APIs to sandbox via Commune global
 
-import type { PluginPermissionKey, PluginEventType, PluginCommandOption } from '@commune/types';
-import type { SandboxPluginAPI, PluginCommandRegistration, PluginPanelRegistration } from './types';
+import type {
+  PluginPermissionKey,
+  PluginEventType,
+  PluginCommandOption,
+} from "@commune/types";
+import type {
+  SandboxPluginAPI,
+  PluginCommandRegistration,
+  PluginPanelRegistration,
+} from "./types";
 
 /**
  * Permission denied error thrown when plugin lacks required permission
  */
 export class PermissionDeniedError extends Error {
-  readonly code = 'PERMISSION_DENIED' as const;
+  readonly code = "PERMISSION_DENIED" as const;
   readonly permission: PluginPermissionKey;
 
   constructor(permission: PluginPermissionKey) {
@@ -60,7 +68,10 @@ export interface PluginAPIContext {
 /**
  * Check if plugin has a specific permission
  */
-function hasPermission(permissions: PluginPermissionKey[], perm: PluginPermissionKey): boolean {
+function hasPermission(
+  permissions: PluginPermissionKey[],
+  perm: PluginPermissionKey,
+): boolean {
   return permissions.includes(perm);
 }
 
@@ -68,13 +79,13 @@ function hasPermission(permissions: PluginPermissionKey[], perm: PluginPermissio
  * Valid plugin event types for permission checking
  */
 const VALID_EVENT_TYPES: PluginEventType[] = [
-  'message:new',
-  'message:updated',
-  'message:deleted',
-  'member:join',
-  'member:leave',
-  'voice:join',
-  'voice:leave',
+  "message:new",
+  "message:updated",
+  "message:deleted",
+  "member:join",
+  "member:leave",
+  "voice:join",
+  "voice:leave",
 ];
 
 /**
@@ -89,7 +100,7 @@ const VALID_EVENT_TYPES: PluginEventType[] = [
  */
 export function createPluginAPIModuleCode(context: PluginAPIContext): string {
   const { installedPluginId, pluginId, serverId, permissions } = context;
-  const hasStoragePermission = hasPermission(permissions, 'useStorage');
+  const hasStoragePermission = hasPermission(permissions, "useStorage");
 
   // Generate the module code
   // Note: __commune_* are callbacks registered by the host
@@ -112,23 +123,23 @@ const log = {
 
 const storage = {
   async get(key) {
-    ${hasStoragePermission ? '' : 'throw new Error("PERMISSION_DENIED: useStorage permission not granted");'}
+    ${hasStoragePermission ? "" : 'throw new Error("PERMISSION_DENIED: useStorage permission not granted");'}
     if (typeof key !== 'string') throw new Error('Storage key must be a string');
     return await __commune_storage_get(key);
   },
   async set(key, value) {
-    ${hasStoragePermission ? '' : 'throw new Error("PERMISSION_DENIED: useStorage permission not granted");'}
+    ${hasStoragePermission ? "" : 'throw new Error("PERMISSION_DENIED: useStorage permission not granted");'}
     if (typeof key !== 'string') throw new Error('Storage key must be a string');
     if (value === undefined) throw new Error('Storage value cannot be undefined');
     return await __commune_storage_set(key, JSON.stringify(value));
   },
   async delete(key) {
-    ${hasStoragePermission ? '' : 'throw new Error("PERMISSION_DENIED: useStorage permission not granted");'}
+    ${hasStoragePermission ? "" : 'throw new Error("PERMISSION_DENIED: useStorage permission not granted");'}
     if (typeof key !== 'string') throw new Error('Storage key must be a string');
     return await __commune_storage_delete(key);
   },
   async listKeys(prefix) {
-    ${hasStoragePermission ? '' : 'throw new Error("PERMISSION_DENIED: useStorage permission not granted");'}
+    ${hasStoragePermission ? "" : 'throw new Error("PERMISSION_DENIED: useStorage permission not granted");'}
     return await __commune_storage_list(prefix || '');
   },
 };
@@ -263,8 +274,9 @@ function registerCommand(command) {
     }
   }
 
-  // Generate unique handler name
-  const handlerName = '__cmd_' + command.name + '_' + Date.now();
+  // Stable handler name — deterministic so re-registration across sandbox invocations
+  // produces the same name, keeping host-side handler references valid
+  const handlerName = '__cmd_' + command.name;
 
   // Store handler globally
   globalThis[handlerName] = command.handler;
@@ -346,8 +358,9 @@ function registerPanel(panel) {
     throw new Error('Panel render must be a function that returns HTML string');
   }
 
-  // Generate unique render function name
-  const renderName = '__panel_' + panel.id + '_' + Date.now();
+  // Stable render function name — deterministic so re-registration across sandbox
+  // invocations produces the same name, keeping host-side references valid
+  const renderName = '__panel_' + panel.id;
 
   // Store render function globally
   globalThis[renderName] = panel.render;
@@ -419,12 +432,20 @@ export default Commune;
  * Create the plugin API implementation for host-side callbacks
  * These functions are called from the sandbox via the registered callbacks
  */
-export function createPluginAPIBridge(context: PluginAPIContext): SandboxPluginAPI {
-  const { installedPluginId, pluginId, serverId, permissions, storageCallbacks } = context;
+export function createPluginAPIBridge(
+  context: PluginAPIContext,
+): SandboxPluginAPI {
+  const {
+    installedPluginId,
+    pluginId,
+    serverId,
+    permissions,
+    storageCallbacks,
+  } = context;
 
   const checkStoragePermission = () => {
-    if (!hasPermission(permissions, 'useStorage')) {
-      throw new PermissionDeniedError('useStorage');
+    if (!hasPermission(permissions, "useStorage")) {
+      throw new PermissionDeniedError("useStorage");
     }
   };
 
