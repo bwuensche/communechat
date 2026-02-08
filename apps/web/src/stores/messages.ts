@@ -117,6 +117,15 @@ export interface UploadProgress {
   error?: string;
 }
 
+// Agent status entry
+export interface AgentStatusEntry {
+  userId: string;
+  username: string;
+  text: string;
+  color: string;
+  receivedAt: number;
+}
+
 interface MessagesState {
   // State
   messages: Map<string, Message[]>; // channelId -> messages
@@ -131,6 +140,8 @@ interface MessagesState {
   showPinnedPanel: Map<string, boolean>; // channelId -> panel visibility
   // F035: Unread state
   firstUnreadMessageId: Map<string, string | null>; // channelId -> first unread message ID
+  // Agent status
+  agentStatuses: Map<string, Map<string, AgentStatusEntry>>; // channelId -> userId -> status
 
   // Actions
   fetchMessages: (channelId: string, before?: string) => Promise<void>;
@@ -217,6 +228,14 @@ interface MessagesState {
     channelId: string;
     finalContent: string;
   }) => void;
+  // Agent status handler
+  handleAgentStatusUpdate: (data: {
+    channelId: string;
+    userId: string;
+    username: string;
+    text: string;
+    color: string;
+  }) => void;
 
   // Helpers
   getChannelMessages: (channelId: string) => Message[];
@@ -246,6 +265,8 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
   showPinnedPanel: new Map(),
   // F035: Unread state
   firstUnreadMessageId: new Map(),
+  // Agent status
+  agentStatuses: new Map(),
 
   fetchMessages: async (channelId: string, before?: string) => {
     // Set loading state
@@ -1302,6 +1323,46 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
     });
   },
 
+  // Agent status handler
+  handleAgentStatusUpdate: (data: {
+    channelId: string;
+    userId: string;
+    username: string;
+    text: string;
+    color: string;
+  }) => {
+    const { channelId, userId, username, text, color } = data;
+
+    set((state) => {
+      const agentStatuses = new Map(state.agentStatuses);
+      const channelStatuses = new Map(
+        agentStatuses.get(channelId) || new Map(),
+      );
+
+      if (text === "") {
+        // Clear status
+        channelStatuses.delete(userId);
+      } else {
+        // Set status
+        channelStatuses.set(userId, {
+          userId,
+          username,
+          text,
+          color,
+          receivedAt: Date.now(),
+        });
+      }
+
+      if (channelStatuses.size === 0) {
+        agentStatuses.delete(channelId);
+      } else {
+        agentStatuses.set(channelId, channelStatuses);
+      }
+
+      return { agentStatuses };
+    });
+  },
+
   getChannelMessages: (channelId: string) => {
     return get().messages.get(channelId) || [];
   },
@@ -1318,6 +1379,7 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
 // Streaming staleness cleanup interval (15s check, 30s threshold)
 const STREAMING_STALE_CHECK_MS = 15_000;
 const STREAMING_STALE_THRESHOLD_MS = 30_000;
+const AGENT_STATUS_STALE_THRESHOLD_MS = 120_000; // 2 minutes
 
 // Setup WebSocket event handlers
 export function setupMessageHandlers(): () => void {
@@ -1333,6 +1395,7 @@ export function setupMessageHandlers(): () => void {
     handleMessageUnpinned,
     handleStreamingUpdate,
     handleStreamingEnd,
+    handleAgentStatusUpdate,
   } = useMessagesStore.getState();
 
   // Wrap handlers to handle unknown type from WebSocket store
@@ -1391,6 +1454,17 @@ export function setupMessageHandlers(): () => void {
     handleStreamingEnd(
       data as { messageId: string; channelId: string; finalContent: string },
     );
+  // Agent status handler
+  const onAgentStatusUpdate = (data: unknown) =>
+    handleAgentStatusUpdate(
+      data as {
+        channelId: string;
+        userId: string;
+        username: string;
+        text: string;
+        color: string;
+      },
+    );
 
   addHandler("message:new", onMessageNew);
   addHandler("message:updated", onMessageUpdated);
@@ -1402,6 +1476,7 @@ export function setupMessageHandlers(): () => void {
   addHandler("message:unpinned", onMessageUnpinned);
   addHandler("message:streaming:update", onStreamingUpdate);
   addHandler("message:streaming:end", onStreamingEnd);
+  addHandler("agent:status:update", onAgentStatusUpdate);
 
   // Staleness cleanup: remove streaming flag from messages not updated in 30s
   const stalenessInterval = setInterval(() => {
@@ -1430,6 +1505,28 @@ export function setupMessageHandlers(): () => void {
     if (changed) {
       useMessagesStore.setState({ messages });
     }
+
+    // Agent status staleness cleanup (120s threshold)
+    const agentState = useMessagesStore.getState();
+    let agentChanged = false;
+    const agentStatuses = new Map(agentState.agentStatuses);
+    for (const [channelId, channelStatuses] of agentStatuses) {
+      const updated = new Map(channelStatuses);
+      for (const [userId, entry] of updated) {
+        if (now - entry.receivedAt > AGENT_STATUS_STALE_THRESHOLD_MS) {
+          updated.delete(userId);
+          agentChanged = true;
+        }
+      }
+      if (updated.size === 0) {
+        agentStatuses.delete(channelId);
+      } else {
+        agentStatuses.set(channelId, updated);
+      }
+    }
+    if (agentChanged) {
+      useMessagesStore.setState({ agentStatuses });
+    }
   }, STREAMING_STALE_CHECK_MS);
 
   // Return cleanup function
@@ -1444,6 +1541,7 @@ export function setupMessageHandlers(): () => void {
     removeHandler("message:unpinned", onMessageUnpinned);
     removeHandler("message:streaming:update", onStreamingUpdate);
     removeHandler("message:streaming:end", onStreamingEnd);
+    removeHandler("agent:status:update", onAgentStatusUpdate);
     clearInterval(stalenessInterval);
   };
 }

@@ -104,6 +104,8 @@ export interface ServerToClientEvents {
   "audit:log_entry": AuditLogEvent;
   // Visual effects events (F028)
   "effect:triggered": EffectTriggeredEvent;
+  // Agent status updates
+  "agent:status:update": AgentStatusUpdateEvent;
 }
 
 export interface MessageNewEvent extends Message {
@@ -523,3 +525,15 @@ export type RedisEffectEvent = {
   type: "effect:triggered";
   effect: VisualEffect;
 };
+
+// =============================================================================
+// Agent Status Update Events
+// =============================================================================
+
+export interface AgentStatusUpdateEvent {
+  channelId: string;
+  userId: string;
+  username: string;
+  text: string;
+  color: string;
+}

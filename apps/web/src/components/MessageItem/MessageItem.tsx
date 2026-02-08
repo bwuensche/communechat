@@ -44,6 +44,11 @@ export function MessageItem({
   const isStreaming = message.streaming === true;
   const threadSummary = getThreadSummary(message.id);
 
+  // Check if message author has an active agent status
+  const { agentStatuses } = useMessagesStore();
+  const channelAgentStatuses = agentStatuses.get(message.channelId);
+  const authorStatus = channelAgentStatuses?.get(message.author.id);
+
   const [editContent, setEditContent] = useState(message.content);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showThreadModal, setShowThreadModal] = useState(false);
@@ -178,8 +183,26 @@ export function MessageItem({
           <span className={styles.username}>{message.author.displayName}</span>
           {isStreaming ? (
             <span className={styles.streamingBadge}>
-              <span className={styles.streamingDot} />
-              Streaming...
+              <span
+                className={styles.streamingDot}
+                style={
+                  authorStatus?.text
+                    ? {
+                        backgroundColor:
+                          (
+                            {
+                              primary: "var(--color-primary-400)",
+                              success: "var(--color-success-400)",
+                              warning: "var(--color-warning-400)",
+                              info: "var(--color-info-400)",
+                              error: "var(--color-error-400)",
+                            } as Record<string, string>
+                          )[authorStatus.color] || undefined,
+                      }
+                    : undefined
+                }
+              />
+              {authorStatus?.text || "Streaming..."}
             </span>
           ) : (
             <span className={styles.timestamp}>{formattedTime}</span>

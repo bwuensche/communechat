@@ -195,6 +195,16 @@ export interface MessageStreamingEndEvent {
   finalContent: string; // full final text
 }
 
+// Agent status events
+export interface AgentStatusUpdateEvent {
+  type: "agent:status:update";
+  channelId: string;
+  userId: string;
+  username: string;
+  text: string;
+  color: string;
+}
+
 export type MessageEvent =
   | MessageNewEvent
   | MessageUpdatedEvent
@@ -206,7 +216,8 @@ export type MessageEvent =
   | ThreadUpdatedEvent
   | ThreadArchivedEvent
   | MessageStreamingUpdateEvent
-  | MessageStreamingEndEvent;
+  | MessageStreamingEndEvent
+  | AgentStatusUpdateEvent;
 
 /**
  * Publish a message:new event to Redis
@@ -494,6 +505,30 @@ export async function publishMessageUnpinned(
     type: "message:unpinned",
     channelId,
     messageId,
+  };
+  const channel = `server:${serverId}:messages`;
+  await redis.publish(channel, JSON.stringify(event));
+}
+
+/**
+ * Publish an agent:status:update event to Redis
+ */
+export async function publishAgentStatusUpdate(
+  serverId: string,
+  channelId: string,
+  userId: string,
+  username: string,
+  text: string,
+  color: string,
+): Promise<void> {
+  const redis = getRedis();
+  const event: AgentStatusUpdateEvent = {
+    type: "agent:status:update",
+    channelId,
+    userId,
+    username,
+    text,
+    color,
   };
   const channel = `server:${serverId}:messages`;
   await redis.publish(channel, JSON.stringify(event));

@@ -1138,3 +1138,45 @@ export async function deleteAgentMemoryValue(
     return handleFetchError(error);
   }
 }
+
+// ============ Agent Status Operations ============
+
+export async function setAgentStatus(
+  channelId: string,
+  userId: string,
+  text: string,
+  color: string,
+): Promise<ChatServiceResult<void>> {
+  const params = new URLSearchParams({ userId });
+
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/agent/channels/${channelId}/status?${params}`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, color }),
+      },
+    );
+    return (await response.json()) as ChatServiceResult<void>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+export async function clearAgentStatus(
+  channelId: string,
+  userId: string,
+): Promise<ChatServiceResult<void>> {
+  const params = new URLSearchParams({ userId });
+
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/agent/channels/${channelId}/status?${params}`,
+      { method: "DELETE" },
+    );
+    return (await response.json()) as ChatServiceResult<void>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}

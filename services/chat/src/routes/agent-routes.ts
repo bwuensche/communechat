@@ -5,7 +5,8 @@ import { Hono } from "hono";
 import * as agentContextService from "../services/agent-context-service";
 import * as searchService from "../services/search-service";
 import * as agentMemoryService from "../services/agent-memory-service";
-import type { AgentContextInclude } from "@commune/types";
+import * as agentStatusService from "../services/agent-status-service";
+import type { AgentContextInclude, AgentStatusColor } from "@commune/types";
 
 const agentRoutes = new Hono();
 
@@ -281,6 +282,67 @@ agentRoutes.delete("/memory/entries/:key", async (c) => {
 
   if (!result.ok) {
     const status = result.error.code === "KEY_NOT_FOUND" ? 404 : 400;
+    return c.json(result, status);
+  }
+
+  return c.json(result);
+});
+
+// ============ Agent Status API ============
+
+// PUT /agent/channels/:channelId/status
+agentRoutes.put("/channels/:channelId/status", async (c) => {
+  const userId = c.req.query("userId");
+  const channelId = c.req.param("channelId");
+
+  if (!userId) {
+    return c.json(
+      {
+        ok: false,
+        error: { code: "INVALID_INPUT", message: "userId required" },
+      },
+      400,
+    );
+  }
+
+  const body = await c.req.json();
+  const text = body.text ?? "";
+  const color = (body.color ?? "primary") as AgentStatusColor;
+
+  const result = await agentStatusService.setStatus(
+    channelId,
+    userId,
+    text,
+    color,
+  );
+
+  if (!result.ok) {
+    const status = result.error.code === "CHANNEL_NOT_FOUND" ? 404 : 400;
+    return c.json(result, status);
+  }
+
+  return c.json(result);
+});
+
+// DELETE /agent/channels/:channelId/status
+agentRoutes.delete("/channels/:channelId/status", async (c) => {
+  const userId = c.req.query("userId");
+  const channelId = c.req.param("channelId");
+
+  if (!userId) {
+    return c.json(
+      {
+        ok: false,
+        error: { code: "INVALID_INPUT", message: "userId required" },
+      },
+      400,
+    );
+  }
+
+  const result = await agentStatusService.clearStatus(channelId, userId);
+
+  if (!result.ok) {
+    const status = result.error.code === "CHANNEL_NOT_FOUND" ? 404 : 400;
     return c.json(result, status);
   }
 

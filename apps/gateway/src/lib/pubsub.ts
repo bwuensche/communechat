@@ -255,6 +255,16 @@ export type MessageStreamingEvent =
   | MessageStreamingUpdateEvent
   | MessageStreamingEndEvent;
 
+// Agent status events
+export interface AgentStatusUpdateEvent {
+  type: "agent:status:update";
+  channelId: string;
+  userId: string;
+  username: string;
+  text: string;
+  color: string;
+}
+
 // DM events (F013)
 export interface DMMessageNewEvent {
   type: "dm:message:new";
@@ -487,7 +497,8 @@ export type RedisMessageEvent =
   | StreamChatEvent
   | AuditLogEntryEvent
   | MessageStreamingUpdateEvent
-  | MessageStreamingEndEvent;
+  | MessageStreamingEndEvent
+  | AgentStatusUpdateEvent;
 
 // Singleton subscriber client (separate from main client for pub/sub)
 let subscriberClient: Redis | null = null;

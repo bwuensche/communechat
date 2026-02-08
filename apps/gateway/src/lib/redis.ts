@@ -74,6 +74,8 @@ export const RATE_LIMITS = {
   // Agent API operations (F038)
   agentSearch: { maxAttempts: 20, windowSeconds: 60 }, // 20 agent searches per minute
   agentMemoryWrite: { maxAttempts: 60, windowSeconds: 60 }, // 60 memory writes per minute
+  // Agent status operations
+  agentStatus: { maxAttempts: 30, windowSeconds: 60 }, // 30 status updates per minute
 } as const;
 
 // Generic rate limiting function

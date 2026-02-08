@@ -16,7 +16,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ## Feature ID Registry
 
-**Next Available Feature ID: F042**
+**Next Available Feature ID: F043**
 
 > **IMPORTANT**: Before creating a new feature:
 >
@@ -516,9 +516,10 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ### Agent APIs
 
-| ID   | Feature             | Status  | Size | Deps              |
-| ---- | ------------------- | ------- | ---- | ----------------- |
-| F038 | Agent-Tailored APIs | ✅ Done | L    | F004, F010, F024a |
+| ID   | Feature              | Status  | Size | Deps                    |
+| ---- | -------------------- | ------- | ---- | ----------------------- |
+| F038 | Agent-Tailored APIs  | ✅ Done | L    | F004, F010, F024a       |
+| F042 | Agent Status Updates | ✅ Done | M    | F004, F024a, F037, F038 |
 
 ### LLM Connectors
 
@@ -559,6 +560,24 @@ Prioritized work queue for Commune. Features are specified before implementation
 - [x] All agent endpoints use authMiddleware and return compact formats
 
 **Technical Notes**: See [docs/features/f038-agent-apis.md](docs/features/f038-agent-apis.md). Plan: [docs/plans/F038-agent-apis.md](docs/plans/F038-agent-apis.md). Migrations: 0018_add_fts_gin_index.sql, 0019_add_bot_memory.sql.
+
+---
+
+## F042: Agent Status Updates
+
+**Status**: ✅ Done | **Size**: M | **Dependencies**: F004, F024a, F037, F038
+
+Real-time agent status updates (e.g. "thinking...", "searching knowledge base...") with configurable colors. Displayed in typing indicator area with pulsing colored dot. Overrides streaming badge text during active message streaming. Auto-clears on stream start, message send, and 120s TTL expiry.
+
+**Acceptance Criteria**:
+
+- [x] PUT/DELETE endpoints for setting/clearing agent status
+- [x] Status displayed in typing indicator with colored pulsing dot
+- [x] Streaming badge shows status text instead of "Streaming..." when active
+- [x] Auto-clear on stream start, message send, and 120s TTL
+- [x] Rate limited (30/min), text max 200 chars, 5 color options
+
+**Technical Notes**: See [docs/features/f042-agent-status-updates.md](docs/features/f042-agent-status-updates.md). Redis-only storage (no DB migration). Reuses existing pub/sub broadcast flow.
 
 ---
 
@@ -850,5 +869,6 @@ F004 ─┬─→ F021a (Plugin Schema) ─→ F021b ─→ F021c ─→ F021d �
 
 F004 + F010 + F024a ─→ F038 (Agent APIs) ─┬→ F039 (Channel Summary)
                                            ├→ F040 (WS Activity Digest)
-                                           └→ F041 (Semantic Search)
+                                           ├→ F041 (Semantic Search)
+                                           └→ F042 (Agent Status Updates)
 ```

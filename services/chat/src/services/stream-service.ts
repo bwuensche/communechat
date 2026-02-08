@@ -7,6 +7,7 @@ import { randomUUID } from "crypto";
 import { db, messages } from "@commune/db";
 import { eq } from "drizzle-orm";
 import * as messageService from "./message-service";
+import * as agentStatusService from "./agent-status-service";
 import {
   publishMessageNew,
   publishMessageStreamingUpdate,
@@ -140,6 +141,9 @@ export async function startStream(
     undefined, // no nonce
     true, // streaming
   );
+
+  // Auto-clear agent status when starting a stream (fire-and-forget)
+  agentStatusService.clearStatus(channelId, userId).catch(() => {});
 
   return {
     ok: true,

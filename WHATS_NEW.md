@@ -12,6 +12,32 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-02-08: Agent Status Updates (F042)
+
+**What changed**: Agents can now broadcast real-time status updates (e.g. "searching knowledge base...", "analyzing results...") with configurable colors. Status appears in the typing indicator area with a colored pulsing dot. During message streaming, the streaming badge shows the agent's status text instead of generic "Streaming...".
+
+**New endpoints**:
+
+- `PUT /api/v1/channels/:channelId/status` — Set status (body: `{ text, color }`)
+- `DELETE /api/v1/channels/:channelId/status` — Clear status
+
+**Auto-clear behavior**: Status automatically clears when the agent starts streaming or sends a message. Redis TTL (120s) handles agent disconnections.
+
+**Files changed**:
+
+- `packages/types/src/agent.ts` — New `AgentStatusColor`, `AgentStatusUpdate` types
+- `packages/types/src/events/index.ts` — New `AgentStatusUpdateEvent`
+- **NEW** `services/chat/src/services/agent-status-service.ts` — Status service
+- `services/chat/src/lib/pubsub.ts`, `services/chat/src/routes/agent-routes.ts` — Event + routes
+- `services/chat/src/services/stream-service.ts`, `message-service.ts` — Auto-clear hooks
+- `apps/gateway/src/lib/pubsub.ts`, `chat-client.ts`, `redis.ts` — Event type, proxy, rate limit
+- `apps/gateway/src/routes/agent-routes.ts` — Gateway routes
+- `apps/web/src/stores/messages.ts` — agentStatuses state + handler
+- `apps/web/src/components/TypingIndicator/` — Agent status rendering with colored dot
+- `apps/web/src/components/MessageItem/MessageItem.tsx` — Dynamic streaming badge
+
+---
+
 ### 2026-02-07: Decouple Agent Memory from Bots Table
 
 **What changed**: Agent memory (`bot_memory` table) was decoupled from the `bots` table and renamed to `agent_memory`. The table now keys on `user_id` (FK to `users`) instead of `bot_id` (FK to `bots`), so any user with `users.isBot = true` can use memory — not just webhook bots registered in the bots table. This fixes 403 errors for AI agent users like "bloom" who are regular user accounts.

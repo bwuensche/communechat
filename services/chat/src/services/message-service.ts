@@ -17,6 +17,7 @@ import {
 import { getReactionsForMessages } from "./reaction-service";
 import { fetchPreviewsForMessage } from "./link-preview-service";
 import { getFirstUnreadMessageId as getFirstUnread } from "./read-state-service";
+import * as agentStatusService from "./agent-status-service";
 import type { ReactionSummary, LinkPreview } from "@commune/types";
 
 // Error types
@@ -326,6 +327,11 @@ export async function createMessage(
       } else {
         console.error("Failed to link files to message:", linkResult.error);
       }
+    }
+
+    // Auto-clear agent status when bot sends a message (fire-and-forget)
+    if (author.isBot) {
+      agentStatusService.clearStatus(channelId, authorId).catch(() => {});
     }
 
     // New messages have no reactions yet

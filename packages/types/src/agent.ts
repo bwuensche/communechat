@@ -137,3 +137,20 @@ export interface AgentMemoryEntry {
 export interface AgentMemoryListResponse {
   keys: string[];
 }
+
+// ============ Agent Status Updates ============
+
+export type AgentStatusColor =
+  | "primary"
+  | "success"
+  | "warning"
+  | "info"
+  | "error";
+
+export interface AgentStatusUpdate {
+  channelId: string;
+  userId: string;
+  username: string;
+  text: string; // "" = clear
+  color: AgentStatusColor;
+}

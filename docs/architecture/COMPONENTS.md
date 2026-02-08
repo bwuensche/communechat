@@ -284,6 +284,15 @@ interface ServerToClientEvents {
     finalContent: string;
   }) => void;
 
+  // Agent Status Updates (F042)
+  "agent:status:update": (payload: {
+    channelId: string;
+    userId: string;
+    username: string;
+    text: string; // "" = clear
+    color: string; // "primary"|"success"|"warning"|"info"|"error"
+  }) => void;
+
   // Reactions (F012)
   "reaction:added": (payload: {
     messageId: string;
@@ -1330,6 +1339,15 @@ PUT    /api/v1/agents/memory/:key
 
 DELETE /api/v1/agents/memory/:key
   → { ok: true }
+
+// Agent Status Updates (F042)
+PUT    /api/v1/channels/:channelId/status
+  body: { text: string; color?: "primary"|"success"|"warning"|"info"|"error" }
+  → { ok: true }
+  // text="" clears the status. Max 200 chars.
+
+DELETE /api/v1/channels/:channelId/status
+  → { ok: true }
 ```
 
 ### Rate Limits
@@ -1338,6 +1356,7 @@ DELETE /api/v1/agents/memory/:key
 | ------------------- | --------------- |
 | Agent search        | 20 requests/min |
 | Memory writes (PUT) | 60 requests/min |
+| Agent status (PUT)  | 30 requests/min |
 
 ### Validation
 

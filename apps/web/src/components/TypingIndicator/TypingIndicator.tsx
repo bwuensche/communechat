@@ -1,6 +1,7 @@
 // TypingIndicator component (F004c)
 
 import { useMessagesStore } from "../../stores/messages";
+import type { AgentStatusEntry } from "../../stores/messages";
 import styles from "./TypingIndicator.module.css";
 
 // User type for direct users prop
@@ -29,10 +30,20 @@ export type TypingIndicatorProps =
   | ChannelTypingIndicatorProps
   | UsersTypingIndicatorProps;
 
+// Map color names to CSS custom property values
+const COLOR_MAP: Record<string, string> = {
+  primary: "var(--color-primary-400)",
+  success: "var(--color-success-400)",
+  warning: "var(--color-warning-400)",
+  info: "var(--color-info-400)",
+  error: "var(--color-error-400)",
+};
+
 export function TypingIndicator(props: TypingIndicatorProps) {
-  const { typingUsers, messages } = useMessagesStore();
+  const { typingUsers, messages, agentStatuses } = useMessagesStore();
 
   let users: Array<{ username: string }>;
+  let activeAgentStatuses: AgentStatusEntry[] = [];
 
   if ("users" in props && props.users) {
     // Direct users array provided
@@ -49,12 +60,27 @@ export function TypingIndicator(props: TypingIndicatorProps) {
         .filter(Boolean),
     );
 
-    // Fetch from store by channelId, filtering out current user and users
-    // who have an active streaming message (typing indicator is redundant)
+    // Get active agent statuses for this channel
+    const channelAgentStatuses = agentStatuses.get(props.channelId);
+    if (channelAgentStatuses) {
+      activeAgentStatuses = Array.from(channelAgentStatuses.values()).filter(
+        (s) => s.text !== "",
+      );
+    }
+
+    // Collect agent user IDs with active status (exclude from typing)
+    const agentStatusUserIds = new Set(
+      activeAgentStatuses.map((s) => s.userId),
+    );
+
+    // Fetch from store by channelId, filtering out current user, users
+    // who have an active streaming message, and agents with active status
     users = (typingUsers.get(props.channelId) || [])
       .filter(
         (user) =>
-          user.id !== props.currentUserId && !streamingUserIds.has(user.id),
+          user.id !== props.currentUserId &&
+          !streamingUserIds.has(user.id) &&
+          !agentStatusUserIds.has(user.id),
       )
       .map((u) => ({ username: u.username }));
   } else {
@@ -62,6 +88,7 @@ export function TypingIndicator(props: TypingIndicatorProps) {
   }
 
   const isTyping = users.length > 0;
+  const hasAgentStatuses = activeAgentStatuses.length > 0;
   const text = isTyping ? formatTypingText(users.map((u) => u.username)) : "";
 
   // Always render container to reserve layout space and prevent
@@ -73,15 +100,31 @@ export function TypingIndicator(props: TypingIndicatorProps) {
       aria-live="polite"
       aria-atomic="true"
     >
+      {/* Agent status updates */}
+      {hasAgentStatuses &&
+        activeAgentStatuses.map((status) => (
+          <div key={status.userId} className={styles.agentStatus}>
+            <span
+              className={styles.agentStatusDot}
+              style={{
+                backgroundColor: COLOR_MAP[status.color] || COLOR_MAP.primary,
+              }}
+            />
+            <span className={styles.agentStatusText}>
+              <strong>{status.username}</strong> {status.text}
+            </span>
+          </div>
+        ))}
+      {/* Regular typing indicator */}
       {isTyping && (
-        <>
+        <div className={styles.typingRow}>
           <div className={styles.dots} aria-hidden="true">
             <span className={styles.dot} />
             <span className={styles.dot} />
             <span className={styles.dot} />
           </div>
           <span className={styles.text}>{text}</span>
-        </>
+        </div>
       )}
     </div>
   );
