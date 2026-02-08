@@ -262,6 +262,7 @@ services:
       - INTERNAL_API_KEY=${INTERNAL_API_KEY}
       - MEDIA_SERVICE_URL=http://media:3002
       - BOTS_SERVICE_URL=http://bots:3004
+      - PLUGIN_SERVICE_URL=http://plugins:3003
     networks:
       - web
       - internal
@@ -304,6 +305,35 @@ services:
 
       # Service definition
       - "traefik.http.services.gateway.loadbalancer.server.port=3000"
+
+  # ===========================================================================
+  # APPLICATION - Plugins Service (Plugin Runtime, Storage, Sandbox)
+  # ===========================================================================
+  plugins:
+    image: commune-plugins:${IMAGE_TAG:-latest}
+    build:
+      context: ../..
+      dockerfile: services/plugins/Dockerfile
+    container_name: commune-plugins
+    restart: unless-stopped
+    environment:
+      - PORT=3003
+      - NODE_ENV=production
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      - REDIS_URL=redis://:${REDIS_PASSWORD}@redis:6379
+    networks:
+      - internal
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3003/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
 
   # ===========================================================================
   # APPLICATION - Bots Service
