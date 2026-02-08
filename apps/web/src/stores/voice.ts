@@ -157,6 +157,9 @@ interface VoiceState {
   toggleLocalMute: (userId: string) => void;
   isLocallyMuted: (userId: string) => boolean;
 
+  // Fetch existing voice state for a channel
+  fetchChannelState: (channelId: string) => Promise<void>;
+
   // WebSocket event handlers
   handleVoiceJoin: (data: VoiceJoinEvent) => void;
   handleVoiceLeave: (data: VoiceLeaveEvent) => void;
@@ -195,6 +198,11 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
     // Already connected to this channel
     if (connected && currentChannelId === channelId) {
       return;
+    }
+
+    // Disconnect from current channel first if switching
+    if (connected && currentChannelId) {
+      await get().leaveChannel();
     }
 
     set({ connecting: true, error: null });
@@ -572,6 +580,29 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
 
   isLocallyMuted: (userId: string) => {
     return get().locallyMutedUsers.has(userId);
+  },
+
+  fetchChannelState: async (channelId: string) => {
+    try {
+      const response = await fetch(`/api/v1/voice/${channelId}/state`, {
+        credentials: "include",
+      });
+      if (!response.ok) return;
+      const data = await response.json();
+      const participantsMap = new Map<string, VoiceParticipant>();
+      for (const p of data.participants as VoiceParticipant[]) {
+        participantsMap.set(p.userId, p);
+      }
+      if (participantsMap.size > 0) {
+        set((state) => {
+          const newParticipants = new Map(state.participants);
+          newParticipants.set(channelId, participantsMap);
+          return { participants: newParticipants };
+        });
+      }
+    } catch {
+      // Silently fail — voice state is non-critical
+    }
   },
 
   handleVoiceJoin: (data: VoiceJoinEvent) => {

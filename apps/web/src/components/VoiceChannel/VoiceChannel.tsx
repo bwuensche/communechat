@@ -1,5 +1,6 @@
 // Voice channel component with participant list (F006)
 
+import { useEffect } from "react";
 import type { Channel } from "@commune/types";
 import { useVoiceStore } from "../../stores/voice";
 import { useAuthStore } from "../../stores/auth";
@@ -21,9 +22,18 @@ export function VoiceChannel({
   onEdit,
   canManage,
 }: VoiceChannelProps) {
-  const { currentChannelId, connecting, joinChannel, getChannelParticipants } =
-    useVoiceStore();
+  const {
+    currentChannelId,
+    connecting,
+    joinChannel,
+    getChannelParticipants,
+    fetchChannelState,
+  } = useVoiceStore();
   const { user } = useAuthStore();
+
+  useEffect(() => {
+    fetchChannelState(channel.id);
+  }, [channel.id, fetchChannelState]);
 
   const participants = getChannelParticipants(channel.id);
   const isConnected = currentChannelId === channel.id;
