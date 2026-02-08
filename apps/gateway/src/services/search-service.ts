@@ -12,7 +12,10 @@ import {
   isNull,
   isNotNull,
 } from "drizzle-orm";
-import { getViewableChannelIds } from "../lib/permissions";
+import {
+  getViewableChannelIds,
+  checkChannelViewPermission,
+} from "../lib/permissions";
 import type { SearchResults, SearchResult } from "@commune/types";
 
 // Error types
@@ -81,13 +84,24 @@ export async function searchMessages(
     // If specific channel requested, validate user can view it
     if (channelId) {
       if (!allowedChannelIds.includes(channelId)) {
-        return {
-          ok: false,
-          error: {
-            code: "PERMISSION_DENIED",
-            message: "Cannot search in this channel",
-          },
-        };
+        // Fallback: direct per-channel permission check in case getViewableChannelIds missed it
+        const directCheck = await checkChannelViewPermission(
+          userId,
+          serverId,
+          channelId,
+        );
+        if (!directCheck.ok) {
+          return {
+            ok: false,
+            error: {
+              code: "PERMISSION_DENIED",
+              message: "Cannot search in this channel",
+            },
+          };
+        }
+        console.warn(
+          `[search] channelId ${channelId} passed direct permission check but was missing from getViewableChannelIds for user ${userId} in server ${serverId} — getViewableChannelIds may have a bug`,
+        );
       }
       allowedChannelIds = [channelId];
     }

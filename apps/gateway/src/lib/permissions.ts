@@ -475,6 +475,83 @@ export async function checkUseVisualEffectsPermission(
 }
 
 /**
+ * Check if a user has VIEW_CHANNELS permission for a specific channel.
+ * Used as a fallback when getViewableChannelIds may have missed a channel.
+ * Validates the channel exists, belongs to the server, and is type 'text',
+ * then computes effective permissions with channel overrides.
+ */
+export async function checkChannelViewPermission(
+  userId: string,
+  serverId: string,
+  channelId: string,
+): Promise<PermissionResult<true>> {
+  // Verify channel exists, belongs to this server, and is text type
+  const channel = await db.query.channels.findFirst({
+    where: and(
+      eq(channels.id, channelId),
+      eq(channels.serverId, serverId),
+      eq(channels.type, "text"),
+    ),
+  });
+
+  if (!channel) {
+    return {
+      ok: false,
+      error: {
+        code: "PERMISSION_DENIED",
+        message: "Channel not found or not accessible",
+      },
+    };
+  }
+
+  // Get user's base server permissions
+  const permResult = await getUserServerPermissions(userId, serverId);
+  if (!permResult.ok) return permResult;
+
+  const { permissions: basePerms, roleIds } = permResult.value;
+
+  // ADMINISTRATOR can see all channels
+  if (hasPermission(basePerms, Permissions.ADMINISTRATOR)) {
+    return { ok: true, value: true };
+  }
+
+  // Get channel overrides for user's roles
+  const overrides = await db
+    .select({
+      allow: channelPermissionOverrides.allow,
+      deny: channelPermissionOverrides.deny,
+    })
+    .from(channelPermissionOverrides)
+    .where(
+      and(
+        eq(channelPermissionOverrides.channelId, channelId),
+        inArray(channelPermissionOverrides.roleId, roleIds),
+      ),
+    );
+
+  let combinedAllow = 0n;
+  let combinedDeny = 0n;
+  for (const override of overrides) {
+    combinedAllow |= override.allow;
+    combinedDeny |= override.deny;
+  }
+
+  const effectivePerms = (basePerms & ~combinedDeny) | combinedAllow;
+
+  if (hasPermission(effectivePerms, Permissions.VIEW_CHANNELS)) {
+    return { ok: true, value: true };
+  }
+
+  return {
+    ok: false,
+    error: {
+      code: "PERMISSION_DENIED",
+      message: "Cannot view this channel",
+    },
+  };
+}
+
+/**
  * Get all channel IDs in a server that the user has VIEW_CHANNELS permission for (F010)
  * This respects channel-level permission overrides
  */

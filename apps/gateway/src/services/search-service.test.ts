@@ -1,12 +1,12 @@
 // Search service tests (F010)
 
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import * as searchService from './search-service';
-import { db } from '@commune/db';
-import { Permissions } from '@commune/types';
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import * as searchService from "./search-service";
+import { db } from "@commune/db";
+import { Permissions } from "@commune/types";
 
 // Mock the database
-vi.mock('@commune/db', () => ({
+vi.mock("@commune/db", () => ({
   db: {
     select: vi.fn(),
     query: {
@@ -25,73 +25,75 @@ vi.mock('@commune/db', () => ({
     },
   },
   messages: {
-    id: 'id',
-    channelId: 'channelId',
-    authorId: 'authorId',
-    content: 'content',
-    editedAt: 'editedAt',
-    deletedAt: 'deletedAt',
-    createdAt: 'createdAt',
+    id: "id",
+    channelId: "channelId",
+    authorId: "authorId",
+    content: "content",
+    editedAt: "editedAt",
+    deletedAt: "deletedAt",
+    createdAt: "createdAt",
   },
   channels: {
-    id: 'id',
-    serverId: 'serverId',
-    name: 'name',
-    type: 'type',
+    id: "id",
+    serverId: "serverId",
+    name: "name",
+    type: "type",
   },
   users: {
-    id: 'id',
-    username: 'username',
-    displayName: 'displayName',
-    avatarUrl: 'avatarUrl',
+    id: "id",
+    username: "username",
+    displayName: "displayName",
+    avatarUrl: "avatarUrl",
   },
   files: {
-    messageId: 'messageId',
+    messageId: "messageId",
   },
   members: {
-    serverId: 'serverId',
-    userId: 'userId',
+    serverId: "serverId",
+    userId: "userId",
   },
   memberRoles: {
-    userId: 'userId',
-    serverId: 'serverId',
-    roleId: 'roleId',
+    userId: "userId",
+    serverId: "serverId",
+    roleId: "roleId",
   },
   roles: {
-    id: 'id',
-    permissions: 'permissions',
-    isDefault: 'isDefault',
-    position: 'position',
+    id: "id",
+    permissions: "permissions",
+    isDefault: "isDefault",
+    position: "position",
   },
   channelPermissionOverrides: {
-    channelId: 'channelId',
-    roleId: 'roleId',
-    allow: 'allow',
-    deny: 'deny',
+    channelId: "channelId",
+    roleId: "roleId",
+    allow: "allow",
+    deny: "deny",
   },
 }));
 
 // Mock the permissions module
-vi.mock('../lib/permissions', () => ({
+vi.mock("../lib/permissions", () => ({
   getViewableChannelIds: vi.fn(),
+  checkChannelViewPermission: vi.fn(),
 }));
 
-import { getViewableChannelIds } from '../lib/permissions';
+import { getViewableChannelIds } from "../lib/permissions";
+import { checkChannelViewPermission } from "../lib/permissions";
 
-describe('Search Service', () => {
+describe("Search Service", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  describe('searchMessages', () => {
-    it('should return empty results when no channels are viewable', async () => {
+  describe("searchMessages", () => {
+    it("should return empty results when no channels are viewable", async () => {
       (getViewableChannelIds as any).mockResolvedValue({
         ok: true,
         value: [],
       });
 
-      const result = await searchService.searchMessages('user1', 'server1', {
-        q: 'test',
+      const result = await searchService.searchMessages("user1", "server1", {
+        q: "test",
         limit: 25,
         offset: 0,
       });
@@ -103,71 +105,133 @@ describe('Search Service', () => {
       }
     });
 
-    it('should return NOT_MEMBER error for non-members', async () => {
+    it("should return NOT_MEMBER error for non-members", async () => {
       (getViewableChannelIds as any).mockResolvedValue({
         ok: false,
-        error: { code: 'NOT_MEMBER', message: 'You are not a member of this server' },
+        error: {
+          code: "NOT_MEMBER",
+          message: "You are not a member of this server",
+        },
       });
 
-      const result = await searchService.searchMessages('user1', 'server1', {
-        q: 'test',
+      const result = await searchService.searchMessages("user1", "server1", {
+        q: "test",
         limit: 25,
         offset: 0,
       });
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe('NOT_MEMBER');
+        expect(result.error.code).toBe("NOT_MEMBER");
       }
     });
 
-    it('should return PERMISSION_DENIED when filtering by inaccessible channel', async () => {
+    it("should return PERMISSION_DENIED when filtering by inaccessible channel", async () => {
       (getViewableChannelIds as any).mockResolvedValue({
         ok: true,
-        value: ['channel1', 'channel2'], // User can only see these channels
+        value: ["channel1", "channel2"], // User can only see these channels
+      });
+      (checkChannelViewPermission as any).mockResolvedValue({
+        ok: false,
+        error: {
+          code: "PERMISSION_DENIED",
+          message: "Cannot view this channel",
+        },
       });
 
-      const result = await searchService.searchMessages('user1', 'server1', {
-        q: 'test',
-        channelId: 'private-channel', // User cannot access this
+      const result = await searchService.searchMessages("user1", "server1", {
+        q: "test",
+        channelId: "private-channel", // User cannot access this
         limit: 25,
         offset: 0,
       });
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe('PERMISSION_DENIED');
-        expect(result.error.message).toBe('Cannot search in this channel');
+        expect(result.error.code).toBe("PERMISSION_DENIED");
+        expect(result.error.message).toBe("Cannot search in this channel");
       }
     });
 
-    it('should search successfully with valid query', async () => {
+    it("should allow search via fallback when channel not in getViewableChannelIds but direct check passes", async () => {
       (getViewableChannelIds as any).mockResolvedValue({
         ok: true,
-        value: ['channel1', 'channel2'],
+        value: ["channel1", "channel2"],
+      });
+      (checkChannelViewPermission as any).mockResolvedValue({
+        ok: true,
+        value: true,
+      });
+
+      let callCount = 0;
+      (db as any).select = vi.fn().mockImplementation(() => {
+        callCount++;
+        if (callCount === 1) {
+          return {
+            from: vi.fn().mockReturnValue({
+              innerJoin: vi.fn().mockReturnValue({
+                innerJoin: vi.fn().mockReturnValue({
+                  where: vi.fn().mockReturnValue({
+                    orderBy: vi.fn().mockReturnValue({
+                      limit: vi.fn().mockReturnValue({
+                        offset: vi.fn().mockResolvedValue([]),
+                      }),
+                    }),
+                  }),
+                }),
+              }),
+            }),
+          };
+        }
+        return {
+          from: vi.fn().mockReturnValue({
+            where: vi.fn().mockResolvedValue([{ count: 0 }]),
+          }),
+        };
+      });
+
+      const result = await searchService.searchMessages("user1", "server1", {
+        q: "test",
+        channelId: "channel3", // Not in allowed list but direct check passes
+        limit: 25,
+        offset: 0,
+      });
+
+      expect(checkChannelViewPermission).toHaveBeenCalledWith(
+        "user1",
+        "server1",
+        "channel3",
+      );
+      expect(result.ok).toBe(true);
+    });
+
+    it("should search successfully with valid query", async () => {
+      (getViewableChannelIds as any).mockResolvedValue({
+        ok: true,
+        value: ["channel1", "channel2"],
       });
 
       // Mock search results
       const mockResults = [
         {
           message: {
-            id: 'msg1',
-            channelId: 'channel1',
-            authorId: 'user2',
-            content: 'Hello world, this is a test message',
+            id: "msg1",
+            channelId: "channel1",
+            authorId: "user2",
+            content: "Hello world, this is a test message",
             editedAt: null,
             deletedAt: null,
-            createdAt: new Date('2024-01-15T10:00:00Z'),
+            createdAt: new Date("2024-01-15T10:00:00Z"),
           },
           author: {
-            id: 'user2',
-            username: 'testuser',
-            displayName: 'Test User',
+            id: "user2",
+            username: "testuser",
+            displayName: "Test User",
             avatarUrl: null,
           },
           channel: {
-            id: 'channel1',
-            name: 'general',
+            id: "channel1",
+            name: "general",
           },
         },
       ];
@@ -223,8 +287,8 @@ describe('Search Service', () => {
         };
       });
 
-      const result = await searchService.searchMessages('user1', 'server1', {
-        q: 'test',
+      const result = await searchService.searchMessages("user1", "server1", {
+        q: "test",
         limit: 25,
         offset: 0,
       });
@@ -233,16 +297,16 @@ describe('Search Service', () => {
       if (result.ok) {
         expect(result.value.total).toBe(1);
         expect(result.value.results).toHaveLength(1);
-        expect(result.value.results[0]?.message.id).toBe('msg1');
-        expect(result.value.results[0]?.channel.name).toBe('general');
-        expect(result.value.results[0]?.author.username).toBe('testuser');
+        expect(result.value.results[0]?.message.id).toBe("msg1");
+        expect(result.value.results[0]?.channel.name).toBe("general");
+        expect(result.value.results[0]?.author.username).toBe("testuser");
       }
     });
 
-    it('should filter by channel when channelId is provided', async () => {
+    it("should filter by channel when channelId is provided", async () => {
       (getViewableChannelIds as any).mockResolvedValue({
         ok: true,
-        value: ['channel1', 'channel2', 'channel3'],
+        value: ["channel1", "channel2", "channel3"],
       });
 
       // Verify that the channel filter is applied
@@ -275,9 +339,9 @@ describe('Search Service', () => {
         };
       });
 
-      const result = await searchService.searchMessages('user1', 'server1', {
-        q: 'test',
-        channelId: 'channel2',
+      const result = await searchService.searchMessages("user1", "server1", {
+        q: "test",
+        channelId: "channel2",
         limit: 25,
         offset: 0,
       });
@@ -286,10 +350,10 @@ describe('Search Service', () => {
       // The channelId filter restricts to only channel2
     });
 
-    it('should filter by author when authorId is provided', async () => {
+    it("should filter by author when authorId is provided", async () => {
       (getViewableChannelIds as any).mockResolvedValue({
         ok: true,
-        value: ['channel1'],
+        value: ["channel1"],
       });
 
       let callCount = 0;
@@ -319,9 +383,9 @@ describe('Search Service', () => {
         };
       });
 
-      const result = await searchService.searchMessages('user1', 'server1', {
-        q: 'test',
-        authorId: 'specific-author',
+      const result = await searchService.searchMessages("user1", "server1", {
+        q: "test",
+        authorId: "specific-author",
         limit: 25,
         offset: 0,
       });
@@ -329,10 +393,10 @@ describe('Search Service', () => {
       expect(result.ok).toBe(true);
     });
 
-    it('should filter by date range when before/after provided', async () => {
+    it("should filter by date range when before/after provided", async () => {
       (getViewableChannelIds as any).mockResolvedValue({
         ok: true,
-        value: ['channel1'],
+        value: ["channel1"],
       });
 
       let callCount = 0;
@@ -362,10 +426,10 @@ describe('Search Service', () => {
         };
       });
 
-      const result = await searchService.searchMessages('user1', 'server1', {
-        q: 'test',
-        before: '2024-01-20T00:00:00Z',
-        after: '2024-01-01T00:00:00Z',
+      const result = await searchService.searchMessages("user1", "server1", {
+        q: "test",
+        before: "2024-01-20T00:00:00Z",
+        after: "2024-01-01T00:00:00Z",
         limit: 25,
         offset: 0,
       });
@@ -373,10 +437,10 @@ describe('Search Service', () => {
       expect(result.ok).toBe(true);
     });
 
-    it('should handle hasLink filter', async () => {
+    it("should handle hasLink filter", async () => {
       (getViewableChannelIds as any).mockResolvedValue({
         ok: true,
-        value: ['channel1'],
+        value: ["channel1"],
       });
 
       let callCount = 0;
@@ -406,8 +470,8 @@ describe('Search Service', () => {
         };
       });
 
-      const result = await searchService.searchMessages('user1', 'server1', {
-        q: 'test',
+      const result = await searchService.searchMessages("user1", "server1", {
+        q: "test",
         hasLink: true,
         limit: 25,
         offset: 0,
@@ -416,16 +480,16 @@ describe('Search Service', () => {
       expect(result.ok).toBe(true);
     });
 
-    it('should handle hasFile filter', async () => {
+    it("should handle hasFile filter", async () => {
       (getViewableChannelIds as any).mockResolvedValue({
         ok: true,
-        value: ['channel1'],
+        value: ["channel1"],
       });
 
       // Mock selectDistinct for files subquery
       (db as any).selectDistinct = vi.fn().mockReturnValue({
         from: vi.fn().mockReturnValue({
-          where: vi.fn().mockResolvedValue([{ messageId: 'msg1' }]),
+          where: vi.fn().mockResolvedValue([{ messageId: "msg1" }]),
         }),
       });
 
@@ -456,8 +520,8 @@ describe('Search Service', () => {
         };
       });
 
-      const result = await searchService.searchMessages('user1', 'server1', {
-        q: 'test',
+      const result = await searchService.searchMessages("user1", "server1", {
+        q: "test",
         hasFile: true,
         limit: 25,
         offset: 0,
@@ -466,10 +530,10 @@ describe('Search Service', () => {
       expect(result.ok).toBe(true);
     });
 
-    it('should respect pagination with limit and offset', async () => {
+    it("should respect pagination with limit and offset", async () => {
       (getViewableChannelIds as any).mockResolvedValue({
         ok: true,
-        value: ['channel1'],
+        value: ["channel1"],
       });
 
       let callCount = 0;
@@ -499,8 +563,8 @@ describe('Search Service', () => {
         };
       });
 
-      const result = await searchService.searchMessages('user1', 'server1', {
-        q: 'test',
+      const result = await searchService.searchMessages("user1", "server1", {
+        q: "test",
         limit: 10,
         offset: 20,
       });
@@ -511,32 +575,32 @@ describe('Search Service', () => {
       }
     });
 
-    it('should generate highlights for matching content', async () => {
+    it("should generate highlights for matching content", async () => {
       (getViewableChannelIds as any).mockResolvedValue({
         ok: true,
-        value: ['channel1'],
+        value: ["channel1"],
       });
 
       const mockResults = [
         {
           message: {
-            id: 'msg1',
-            channelId: 'channel1',
-            authorId: 'user2',
-            content: 'This is a test message. Another sentence with test word.',
+            id: "msg1",
+            channelId: "channel1",
+            authorId: "user2",
+            content: "This is a test message. Another sentence with test word.",
             editedAt: null,
             deletedAt: null,
-            createdAt: new Date('2024-01-15T10:00:00Z'),
+            createdAt: new Date("2024-01-15T10:00:00Z"),
           },
           author: {
-            id: 'user2',
-            username: 'testuser',
-            displayName: 'Test User',
+            id: "user2",
+            username: "testuser",
+            displayName: "Test User",
             avatarUrl: null,
           },
           channel: {
-            id: 'channel1',
-            name: 'general',
+            id: "channel1",
+            name: "general",
           },
         },
       ];
@@ -568,8 +632,8 @@ describe('Search Service', () => {
         };
       });
 
-      const result = await searchService.searchMessages('user1', 'server1', {
-        q: 'test',
+      const result = await searchService.searchMessages("user1", "server1", {
+        q: "test",
         limit: 25,
         offset: 0,
       });
@@ -579,14 +643,14 @@ describe('Search Service', () => {
         expect(result.value.results[0]?.highlights).toBeDefined();
         expect(result.value.results[0]?.highlights.length).toBeGreaterThan(0);
         // Highlights should contain <mark> tags
-        expect(result.value.results[0]?.highlights[0]).toContain('<mark>');
+        expect(result.value.results[0]?.highlights[0]).toContain("<mark>");
       }
     });
 
-    it('should exclude deleted messages from results', async () => {
+    it("should exclude deleted messages from results", async () => {
       (getViewableChannelIds as any).mockResolvedValue({
         ok: true,
-        value: ['channel1'],
+        value: ["channel1"],
       });
 
       // The search query adds isNull(messages.deletedAt) to conditions
@@ -618,8 +682,8 @@ describe('Search Service', () => {
         };
       });
 
-      const result = await searchService.searchMessages('user1', 'server1', {
-        q: 'deleted content',
+      const result = await searchService.searchMessages("user1", "server1", {
+        q: "deleted content",
         limit: 25,
         offset: 0,
       });

@@ -54,9 +54,11 @@ vi.mock("@commune/db", () => ({
 // Mock the permissions module
 vi.mock("../lib/permissions", () => ({
   getViewableChannelIds: vi.fn(),
+  checkChannelViewPermission: vi.fn(),
 }));
 
 import { getViewableChannelIds } from "../lib/permissions";
+import { checkChannelViewPermission } from "../lib/permissions";
 
 describe("Chat Service - Search Service", () => {
   beforeEach(() => {
@@ -87,6 +89,13 @@ describe("Chat Service - Search Service", () => {
         ok: true,
         value: ["channel1", "channel2"], // User can only see these
       });
+      (checkChannelViewPermission as any).mockResolvedValue({
+        ok: false,
+        error: {
+          code: "PERMISSION_DENIED",
+          message: "Cannot view this channel",
+        },
+      });
 
       const result = await searchService.searchMessages("user1", "server1", {
         q: "hello",
@@ -99,6 +108,58 @@ describe("Chat Service - Search Service", () => {
       if (!result.ok) {
         expect(result.error.code).toBe("PERMISSION_DENIED");
       }
+    });
+
+    it("should allow search via fallback when channel not in getViewableChannelIds but direct check passes", async () => {
+      (getViewableChannelIds as any).mockResolvedValue({
+        ok: true,
+        value: ["channel1", "channel2"], // Missing channel3
+      });
+      (checkChannelViewPermission as any).mockResolvedValue({
+        ok: true,
+        value: true,
+      });
+
+      let callCount = 0;
+      (db.select as any) = vi.fn().mockImplementation(() => {
+        callCount++;
+        if (callCount === 1) {
+          return {
+            from: vi.fn().mockReturnValue({
+              innerJoin: vi.fn().mockReturnValue({
+                innerJoin: vi.fn().mockReturnValue({
+                  where: vi.fn().mockReturnValue({
+                    orderBy: vi.fn().mockReturnValue({
+                      limit: vi.fn().mockReturnValue({
+                        offset: vi.fn().mockResolvedValue([]),
+                      }),
+                    }),
+                  }),
+                }),
+              }),
+            }),
+          };
+        }
+        return {
+          from: vi.fn().mockReturnValue({
+            where: vi.fn().mockResolvedValue([{ count: 0 }]),
+          }),
+        };
+      });
+
+      const result = await searchService.searchMessages("user1", "server1", {
+        q: "hello",
+        channelId: "channel3", // Not in allowed list but direct check passes
+        limit: 20,
+        offset: 0,
+      });
+
+      expect(checkChannelViewPermission).toHaveBeenCalledWith(
+        "user1",
+        "server1",
+        "channel3",
+      );
+      expect(result.ok).toBe(true);
     });
 
     it("should return empty results when user has no viewable channels", async () => {
@@ -413,6 +474,14 @@ describe("Chat Service - Search Service", () => {
         ok: true,
         value: ["ch1", "ch2", "ch3"],
       });
+      // ch-restricted is not in allowed set and fails direct check too
+      (checkChannelViewPermission as any).mockResolvedValue({
+        ok: false,
+        error: {
+          code: "PERMISSION_DENIED",
+          message: "Cannot view this channel",
+        },
+      });
 
       // Request channels ch2 and ch-restricted (not in allowed set)
       // Should only search ch2
@@ -447,6 +516,13 @@ describe("Chat Service - Search Service", () => {
       (getViewableChannelIds as any).mockResolvedValue({
         ok: true,
         value: ["ch1", "ch2"],
+      });
+      (checkChannelViewPermission as any).mockResolvedValue({
+        ok: false,
+        error: {
+          code: "PERMISSION_DENIED",
+          message: "Cannot view this channel",
+        },
       });
 
       // Request only channels that are not in the allowed set

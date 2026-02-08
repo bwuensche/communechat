@@ -12,7 +12,10 @@ import {
   isNull,
   isNotNull,
 } from "drizzle-orm";
-import { getViewableChannelIds } from "../lib/permissions";
+import {
+  getViewableChannelIds,
+  checkChannelViewPermission,
+} from "../lib/permissions";
 import type { SearchResults, SearchResult } from "@commune/types";
 import type {
   AgentSearchOptions,
@@ -88,13 +91,24 @@ export async function searchMessages(
     // If specific channel requested, validate user can view it
     if (channelId) {
       if (!allowedChannelIds.includes(channelId)) {
-        return {
-          ok: false,
-          error: {
-            code: "PERMISSION_DENIED",
-            message: "Cannot search in this channel",
-          },
-        };
+        // Fallback: direct per-channel permission check in case getViewableChannelIds missed it
+        const directCheck = await checkChannelViewPermission(
+          userId,
+          serverId,
+          channelId,
+        );
+        if (!directCheck.ok) {
+          return {
+            ok: false,
+            error: {
+              code: "PERMISSION_DENIED",
+              message: "Cannot search in this channel",
+            },
+          };
+        }
+        console.warn(
+          `[search] channelId ${channelId} passed direct permission check but was missing from getViewableChannelIds for user ${userId} in server ${serverId} — getViewableChannelIds may have a bug`,
+        );
       }
       allowedChannelIds = [channelId];
     }
@@ -457,9 +471,27 @@ export async function searchMessagesForAgent(
     // Intersect with allowed channels
     if (requestedChannelIds.length > 0) {
       const allowedSet = new Set(allowedChannelIds);
-      allowedChannelIds = requestedChannelIds.filter((id) =>
-        allowedSet.has(id),
+      const filtered = requestedChannelIds.filter((id) => allowedSet.has(id));
+
+      // Fallback: for channels not in allowedSet, do a direct permission check
+      const missingIds = requestedChannelIds.filter(
+        (id) => !allowedSet.has(id),
       );
+      for (const missingId of missingIds) {
+        const directCheck = await checkChannelViewPermission(
+          userId,
+          serverId,
+          missingId,
+        );
+        if (directCheck.ok) {
+          console.warn(
+            `[agent-search] channelId ${missingId} passed direct permission check but was missing from getViewableChannelIds for user ${userId} in server ${serverId} — getViewableChannelIds may have a bug`,
+          );
+          filtered.push(missingId);
+        }
+      }
+
+      allowedChannelIds = filtered;
       if (allowedChannelIds.length === 0) {
         return { ok: true, value: { total: 0, results: [] } };
       }
