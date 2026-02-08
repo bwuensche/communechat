@@ -316,6 +316,8 @@ services:
       dockerfile: services/plugins/Dockerfile
     container_name: commune-plugins
     restart: unless-stopped
+    extra_hosts:
+      - "s3.communechat.space:host-gateway"
     environment:
       - PORT=3003
       - NODE_ENV=production
