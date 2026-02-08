@@ -177,12 +177,8 @@ export class IsolateManager {
         // Wrap code to catch syntax errors
         const wrappedCode = `
           import { Commune } from 'commune-api';
-          try {
-            ${managed.pluginCode}
-            'OK';
-          } catch (e) {
-            throw e;
-          }
+          ${managed.pluginCode}
+          export default 'OK';
         `;
         return evalCode(wrappedCode);
       }, options);
