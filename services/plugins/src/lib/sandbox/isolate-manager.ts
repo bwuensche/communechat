@@ -345,8 +345,8 @@ export class IsolateManager {
             const command = JSON.parse(
               commandJson,
             ) as PluginCommandRegistration;
-            // Validate command structure
-            if (!command.name || !command.description || !command.handler) {
+            // Validate command structure (handler is optional — lives inside QuickJS, lost in JSON.stringify)
+            if (!command.name || !command.description) {
               console.error(
                 `[Plugin:${instance.pluginId}] Invalid command registration:`,
                 command,
@@ -380,7 +380,7 @@ export class IsolateManager {
           try {
             const panel = JSON.parse(panelJson) as PluginPanelRegistration;
             // Validate panel structure
-            if (!panel.id || !panel.title || !panel.position || !panel.render) {
+            if (!panel.id || !panel.title || !panel.position) {
               console.error(
                 `[Plugin:${instance.pluginId}] Invalid panel registration:`,
                 panel,
