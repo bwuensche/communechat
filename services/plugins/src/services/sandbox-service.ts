@@ -1,8 +1,8 @@
 // Sandbox Service for F021d/F021e - High-level orchestration of plugin sandboxes
 // Integrates isolate manager with plugin registry, storage, and event routing
 
-import { db, plugins, installedPlugins } from "@commune/db";
-import { eq, and } from "drizzle-orm";
+import { db, plugins, installedPlugins, pluginCommands } from "@commune/db";
+import { eq } from "drizzle-orm";
 
 import {
   getIsolateManager,
@@ -95,6 +95,56 @@ function createStorageCallbacks(installedPluginId: string): StorageCallbacks {
       return result.value;
     },
   };
+}
+
+/**
+ * Sync in-memory commands to the database for durability.
+ * Uses delete-then-insert in a transaction to handle command changes cleanly.
+ */
+async function syncCommandsToDb(
+  installedPluginId: string,
+  serverId: string,
+): Promise<void> {
+  const manager = getIsolateManager();
+  const commands = manager.getCommands(installedPluginId);
+
+  await db.transaction(async (tx) => {
+    // Delete all existing commands for this installed plugin
+    await tx
+      .delete(pluginCommands)
+      .where(eq(pluginCommands.installedPluginId, installedPluginId));
+
+    // Insert current commands
+    if (commands.length > 0) {
+      await tx.insert(pluginCommands).values(
+        commands.map((cmd) => ({
+          installedPluginId,
+          serverId,
+          name: cmd.name,
+          description: cmd.description,
+          options: (cmd.options || []).map((opt) => ({
+            name: opt.name,
+            description: opt.description,
+            type: opt.type,
+            required: opt.required,
+          })),
+        })),
+      );
+    }
+  });
+
+  console.log(
+    `[SandboxService] Synced ${commands.length} commands to DB for ${installedPluginId}`,
+  );
+}
+
+/**
+ * Delete command rows from DB for an installed plugin.
+ */
+async function deleteCommandsFromDb(installedPluginId: string): Promise<void> {
+  await db
+    .delete(pluginCommands)
+    .where(eq(pluginCommands.installedPluginId, installedPluginId));
 }
 
 /**
@@ -210,6 +260,16 @@ export async function initializePluginSandbox(
     row.plugin.permissions,
   );
 
+  // Sync commands to DB for durability (non-fatal on failure)
+  try {
+    await syncCommandsToDb(installedPluginId, row.installation.serverId);
+  } catch (err) {
+    console.error(
+      `[SandboxService] Failed to sync commands to DB for ${installedPluginId}:`,
+      err,
+    );
+  }
+
   console.log(
     `[SandboxService] Sandbox initialized for plugin ${row.plugin.name} (${installedPluginId})`,
   );
@@ -279,6 +339,16 @@ export async function shutdownPluginSandbox(
   // F021e: Unregister from event routing first
   await unregisterPluginFromEvents(installedPluginId);
 
+  // Remove persisted commands from DB
+  try {
+    await deleteCommandsFromDb(installedPluginId);
+  } catch (err) {
+    console.error(
+      `[SandboxService] Failed to delete commands from DB for ${installedPluginId}:`,
+      err,
+    );
+  }
+
   const manager = getIsolateManager();
   await manager.disposeIsolate(installedPluginId);
   console.log(`[SandboxService] Sandbox shutdown for ${installedPluginId}`);
@@ -302,6 +372,17 @@ export async function restartPluginSandbox(
         details: result.error,
       },
     };
+  }
+
+  // Sync commands to DB after successful restart (non-fatal on failure)
+  try {
+    const serverId = result.value.serverId;
+    await syncCommandsToDb(installedPluginId, serverId);
+  } catch (err) {
+    console.error(
+      `[SandboxService] Failed to sync commands to DB after restart for ${installedPluginId}:`,
+      err,
+    );
   }
 
   return { ok: true, value: result.value };

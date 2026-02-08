@@ -12,6 +12,22 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-02-08: Persist Plugin Slash Commands in Database (F021f)
+
+**What changed**: Plugin slash command metadata (name, description, options) is now persisted to a `plugin_commands` DB table. Previously commands lived only in-memory inside QuickJS sandboxes and disappeared on service restart.
+
+1. **New table**: `plugin_commands` with FK cascade on `installed_plugin_id` and `server_id`, unique constraint on `(installed_plugin_id, name)`.
+2. **Sandbox lifecycle hooks**: `syncCommandsToDb` runs after sandbox init/restart (delete-then-insert in a transaction). Commands are deleted from DB on shutdown. All DB operations are non-fatal (try/catch).
+3. **UI routes read from DB**: `GET /ui/commands/:serverId` and `GET /ui/commands/:installedPluginId/:commandName` now query the database instead of in-memory state. Response shapes are unchanged (no frontend changes needed). Command execution still goes through the in-memory sandbox.
+
+**Files changed**:
+
+- `packages/db/migrations/0021_add_plugin_commands.sql` — New migration
+- `packages/db/src/schema.ts` — `pluginCommands` table + types
+- `services/plugins/src/services/sandbox-service.ts` — `syncCommandsToDb`, `deleteCommandsFromDb`, lifecycle hooks
+- `services/plugins/src/routes/ui-routes.ts` — GET endpoints now read from DB
+- `services/plugins/src/services/plugin-service.test.ts` — Updated mock
+
 ### 2026-02-08: Plugin Panel Auto-Refresh & Inline Styles (F021f)
 
 **What changed**: Two enhancements to the plugin panel system for Bloom GenUI support:

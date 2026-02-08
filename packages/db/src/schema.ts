@@ -704,6 +704,48 @@ export const pluginStorage = pgTable(
 export type PluginStorageRecord = typeof pluginStorage.$inferSelect;
 export type NewPluginStorage = typeof pluginStorage.$inferInsert;
 
+// Plugin commands table - persists slash command metadata for durability
+export interface PluginCommandOptionRecord {
+  name: string;
+  description: string;
+  type: "string" | "number" | "boolean" | "user" | "channel";
+  required: boolean;
+}
+
+export const pluginCommands = pgTable(
+  "plugin_commands",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    installedPluginId: uuid("installed_plugin_id")
+      .notNull()
+      .references(() => installedPlugins.id, { onDelete: "cascade" }),
+    serverId: uuid("server_id")
+      .notNull()
+      .references(() => servers.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 32 }).notNull(),
+    description: varchar("description", { length: 100 }).notNull().default(""),
+    options: jsonb("options")
+      .$type<PluginCommandOptionRecord[]>()
+      .notNull()
+      .default([]),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => ({
+    pluginCommandNameUnique: uniqueIndex("unique_plugin_command_name").on(
+      table.installedPluginId,
+      table.name,
+    ),
+    serverIdx: index("idx_plugin_commands_server").on(table.serverId),
+    installedPluginIdx: index("idx_plugin_commands_installed").on(
+      table.installedPluginId,
+    ),
+  }),
+);
+
+export type PluginCommandRecord = typeof pluginCommands.$inferSelect;
+export type NewPluginCommand = typeof pluginCommands.$inferInsert;
+
 // =============================================================================
 // F020: Global Admin System
 // =============================================================================

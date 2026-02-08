@@ -70,6 +70,7 @@ The Plugin System provides a secure, extensible architecture for running third-p
 │ - plugins   │            │ - Pub/Sub   │
 │ - installed │            │ - Events    │
 │ - storage   │            │             │
+│ - commands  │            │             │
 └─────────────┘            └─────────────┘
 ```
 
@@ -138,6 +139,25 @@ CREATE TABLE plugin_storage (
 );
 
 CREATE INDEX idx_plugin_storage_installed ON plugin_storage(installed_plugin_id);
+```
+
+#### `plugin_commands` - Persisted Slash Command Metadata
+
+```sql
+CREATE TABLE plugin_commands (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  installed_plugin_id UUID REFERENCES installed_plugins(id) ON DELETE CASCADE,
+  server_id UUID REFERENCES servers(id) ON DELETE CASCADE,
+  name VARCHAR(32) NOT NULL,
+  description VARCHAR(100) NOT NULL DEFAULT '',
+  options JSONB NOT NULL DEFAULT '[]',   -- [{name, description, type, required}]
+  created_at TIMESTAMP DEFAULT NOW(),
+  updated_at TIMESTAMP DEFAULT NOW(),
+  UNIQUE(installed_plugin_id, name)
+);
+
+CREATE INDEX idx_plugin_commands_server ON plugin_commands(server_id);
+CREATE INDEX idx_plugin_commands_installed ON plugin_commands(installed_plugin_id);
 ```
 
 ### Permission Types
@@ -500,6 +520,8 @@ interface VoiceEvent {
 ## F021f: Plugin UI Registration
 
 ### Slash Commands
+
+**Persistence**: Command metadata (name, description, options) is persisted to the `plugin_commands` DB table on sandbox init/restart and deleted on shutdown. Listing endpoints (`GET /ui/commands/...`) read from DB, so commands survive service restarts. Execution still goes through the in-memory sandbox.
 
 **Registration**
 

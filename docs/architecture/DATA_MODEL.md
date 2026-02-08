@@ -436,6 +436,25 @@ CREATE TABLE plugin_storage (
 CREATE INDEX idx_plugin_storage_installed ON plugin_storage(installed_plugin_id);
 ```
 
+### plugin_commands
+
+```sql
+CREATE TABLE plugin_commands (
+  id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  installed_plugin_id UUID NOT NULL REFERENCES installed_plugins(id) ON DELETE CASCADE,
+  server_id           UUID NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
+  name                VARCHAR(32) NOT NULL,
+  description         VARCHAR(100) NOT NULL DEFAULT '',
+  options             JSONB NOT NULL DEFAULT '[]',
+  created_at          TIMESTAMP DEFAULT NOW() NOT NULL,
+  updated_at          TIMESTAMP DEFAULT NOW() NOT NULL,
+  UNIQUE(installed_plugin_id, name)          -- One command name per installation
+);
+
+CREATE INDEX idx_plugin_commands_server ON plugin_commands(server_id);
+CREATE INDEX idx_plugin_commands_installed ON plugin_commands(installed_plugin_id);
+```
+
 ## Global Admin System Tables (F020)
 
 ### global_admins
