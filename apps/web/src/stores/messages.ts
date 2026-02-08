@@ -124,7 +124,18 @@ export interface AgentStatusEntry {
   text: string;
   color: string;
   receivedAt: number;
+  displayUntil: number; // minimum time this status should be visible
 }
+
+// Minimum display time for agent statuses (prevents flashing)
+const AGENT_STATUS_MIN_DISPLAY_MS = 500;
+
+// Pending clear/change timeouts for agent statuses
+// Key: `${channelId}:${userId}`
+const agentStatusPendingTimers = new Map<
+  string,
+  ReturnType<typeof setTimeout>
+>();
 
 interface MessagesState {
   // State
@@ -1323,7 +1334,7 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
     });
   },
 
-  // Agent status handler
+  // Agent status handler with minimum display time
   handleAgentStatusUpdate: (data: {
     channelId: string;
     userId: string;
@@ -1332,35 +1343,62 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
     color: string;
   }) => {
     const { channelId, userId, username, text, color } = data;
+    const timerKey = `${channelId}:${userId}`;
 
-    set((state) => {
-      const agentStatuses = new Map(state.agentStatuses);
-      const channelStatuses = new Map(
-        agentStatuses.get(channelId) || new Map(),
-      );
+    // Cancel any pending delayed update for this user
+    const pendingTimer = agentStatusPendingTimers.get(timerKey);
+    if (pendingTimer) {
+      clearTimeout(pendingTimer);
+      agentStatusPendingTimers.delete(timerKey);
+    }
 
-      if (text === "") {
-        // Clear status
-        channelStatuses.delete(userId);
-      } else {
-        // Set status
-        channelStatuses.set(userId, {
-          userId,
-          username,
-          text,
-          color,
-          receivedAt: Date.now(),
-        });
-      }
+    const applyUpdate = () => {
+      set((state) => {
+        const agentStatuses = new Map(state.agentStatuses);
+        const channelStatuses = new Map(
+          agentStatuses.get(channelId) || new Map(),
+        );
 
-      if (channelStatuses.size === 0) {
-        agentStatuses.delete(channelId);
-      } else {
-        agentStatuses.set(channelId, channelStatuses);
-      }
+        if (text === "") {
+          // Clear status
+          channelStatuses.delete(userId);
+        } else {
+          // Set status
+          channelStatuses.set(userId, {
+            userId,
+            username,
+            text,
+            color,
+            receivedAt: Date.now(),
+            displayUntil: Date.now() + AGENT_STATUS_MIN_DISPLAY_MS,
+          });
+        }
 
-      return { agentStatuses };
-    });
+        if (channelStatuses.size === 0) {
+          agentStatuses.delete(channelId);
+        } else {
+          agentStatuses.set(channelId, channelStatuses);
+        }
+
+        return { agentStatuses };
+      });
+    };
+
+    // Check if the current status needs minimum display time
+    const currentState = get();
+    const currentStatus = currentState.agentStatuses
+      .get(channelId)
+      ?.get(userId);
+
+    if (currentStatus && currentStatus.displayUntil > Date.now()) {
+      // Current status hasn't been displayed long enough — delay the update
+      const delay = currentStatus.displayUntil - Date.now();
+      const timer = setTimeout(applyUpdate, delay);
+      agentStatusPendingTimers.set(timerKey, timer);
+    } else {
+      // No minimum display constraint — apply immediately
+      applyUpdate();
+    }
   },
 
   getChannelMessages: (channelId: string) => {

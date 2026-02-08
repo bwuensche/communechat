@@ -2,6 +2,7 @@
 
 import { useMessagesStore } from "../../stores/messages";
 import type { AgentStatusEntry } from "../../stores/messages";
+import { AGENT_STATUS_COLOR_MAP } from "../../lib/agent-status-colors";
 import styles from "./TypingIndicator.module.css";
 
 // User type for direct users prop
@@ -29,15 +30,6 @@ interface UsersTypingIndicatorProps {
 export type TypingIndicatorProps =
   | ChannelTypingIndicatorProps
   | UsersTypingIndicatorProps;
-
-// Map color names to CSS custom property values
-const COLOR_MAP: Record<string, string> = {
-  primary: "var(--color-primary-400)",
-  success: "var(--color-success-400)",
-  warning: "var(--color-warning-400)",
-  info: "var(--color-info-400)",
-  error: "var(--color-error-400)",
-};
 
 export function TypingIndicator(props: TypingIndicatorProps) {
   const { typingUsers, messages, agentStatuses } = useMessagesStore();
@@ -107,7 +99,9 @@ export function TypingIndicator(props: TypingIndicatorProps) {
             <span
               className={styles.agentStatusDot}
               style={{
-                backgroundColor: COLOR_MAP[status.color] || COLOR_MAP.primary,
+                backgroundColor:
+                  AGENT_STATUS_COLOR_MAP[status.color] ||
+                  AGENT_STATUS_COLOR_MAP.primary,
               }}
             />
             <span className={styles.agentStatusText}>

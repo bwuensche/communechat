@@ -1,9 +1,8 @@
 /**
- * Messages Store Tests - First Unread Message (F035/F036)
- * Regression tests for the NEW message indicator behavior
+ * Messages Store Tests - First Unread Message (F035/F036) + Agent Status (F042)
  */
 
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { useMessagesStore } from "./messages";
 import type { Message } from "./messages";
 
@@ -49,8 +48,10 @@ describe("messages store", () => {
       pinnedMessagesLoading: new Map(),
       showPinnedPanel: new Map(),
       firstUnreadMessageId: new Map(),
+      agentStatuses: new Map(),
     });
     vi.clearAllMocks();
+    vi.useRealTimers();
   });
 
   describe("clearFirstUnreadMessage", () => {
@@ -412,6 +413,207 @@ describe("messages store", () => {
         .getState()
         .getFirstUnreadMessageId("channel1");
       expect(result).toBeNull();
+    });
+  });
+
+  // F042: Agent Status Update tests
+  describe("handleAgentStatusUpdate", () => {
+    it("should set a status for a channel/user", () => {
+      useMessagesStore.getState().handleAgentStatusUpdate({
+        channelId: "ch1",
+        userId: "agent1",
+        username: "Bot",
+        text: "Thinking...",
+        color: "primary",
+      });
+
+      const statuses = useMessagesStore.getState().agentStatuses;
+      const entry = statuses.get("ch1")?.get("agent1");
+      expect(entry).toBeDefined();
+      expect(entry!.text).toBe("Thinking...");
+      expect(entry!.color).toBe("primary");
+      expect(entry!.username).toBe("Bot");
+      expect(entry!.displayUntil).toBeGreaterThan(Date.now() - 100);
+    });
+
+    it("should clear a status when text is empty", () => {
+      // Set a status first
+      useMessagesStore.getState().handleAgentStatusUpdate({
+        channelId: "ch1",
+        userId: "agent1",
+        username: "Bot",
+        text: "Working...",
+        color: "primary",
+      });
+
+      // Advance past the minimum display time
+      vi.useFakeTimers();
+      vi.advanceTimersByTime(600);
+
+      // Clear it
+      useMessagesStore.getState().handleAgentStatusUpdate({
+        channelId: "ch1",
+        userId: "agent1",
+        username: "Bot",
+        text: "",
+        color: "primary",
+      });
+
+      const statuses = useMessagesStore.getState().agentStatuses;
+      expect(statuses.get("ch1")?.get("agent1")).toBeUndefined();
+    });
+
+    it("should update an existing status", () => {
+      useMessagesStore.getState().handleAgentStatusUpdate({
+        channelId: "ch1",
+        userId: "agent1",
+        username: "Bot",
+        text: "Thinking...",
+        color: "primary",
+      });
+
+      // Advance past minimum display time
+      vi.useFakeTimers();
+      vi.advanceTimersByTime(600);
+
+      useMessagesStore.getState().handleAgentStatusUpdate({
+        channelId: "ch1",
+        userId: "agent1",
+        username: "Bot",
+        text: "Searching...",
+        color: "info",
+      });
+
+      const entry = useMessagesStore
+        .getState()
+        .agentStatuses.get("ch1")
+        ?.get("agent1");
+      expect(entry!.text).toBe("Searching...");
+      expect(entry!.color).toBe("info");
+    });
+
+    it("should remove channel from map when last status is cleared", () => {
+      useMessagesStore.getState().handleAgentStatusUpdate({
+        channelId: "ch1",
+        userId: "agent1",
+        username: "Bot",
+        text: "Working...",
+        color: "primary",
+      });
+
+      vi.useFakeTimers();
+      vi.advanceTimersByTime(600);
+
+      useMessagesStore.getState().handleAgentStatusUpdate({
+        channelId: "ch1",
+        userId: "agent1",
+        username: "Bot",
+        text: "",
+        color: "primary",
+      });
+
+      expect(useMessagesStore.getState().agentStatuses.has("ch1")).toBe(false);
+    });
+
+    it("should track multiple users in the same channel independently", () => {
+      useMessagesStore.getState().handleAgentStatusUpdate({
+        channelId: "ch1",
+        userId: "agent1",
+        username: "Bot1",
+        text: "Thinking...",
+        color: "primary",
+      });
+
+      useMessagesStore.getState().handleAgentStatusUpdate({
+        channelId: "ch1",
+        userId: "agent2",
+        username: "Bot2",
+        text: "Searching...",
+        color: "info",
+      });
+
+      const channelStatuses = useMessagesStore
+        .getState()
+        .agentStatuses.get("ch1");
+      expect(channelStatuses?.size).toBe(2);
+      expect(channelStatuses?.get("agent1")?.text).toBe("Thinking...");
+      expect(channelStatuses?.get("agent2")?.text).toBe("Searching...");
+    });
+
+    it("should delay status clear when within minimum display time", () => {
+      vi.useFakeTimers();
+
+      useMessagesStore.getState().handleAgentStatusUpdate({
+        channelId: "ch1",
+        userId: "agent1",
+        username: "Bot",
+        text: "Thinking...",
+        color: "primary",
+      });
+
+      // Immediately try to clear (within 500ms min display)
+      useMessagesStore.getState().handleAgentStatusUpdate({
+        channelId: "ch1",
+        userId: "agent1",
+        username: "Bot",
+        text: "",
+        color: "primary",
+      });
+
+      // Status should still be visible (delayed clear)
+      expect(
+        useMessagesStore.getState().agentStatuses.get("ch1")?.get("agent1")
+          ?.text,
+      ).toBe("Thinking...");
+
+      // Advance past the delay
+      vi.advanceTimersByTime(600);
+
+      // Now the status should be cleared
+      expect(
+        useMessagesStore.getState().agentStatuses.get("ch1")?.get("agent1"),
+      ).toBeUndefined();
+    });
+
+    it("should cancel pending clear when new status arrives", () => {
+      vi.useFakeTimers();
+
+      useMessagesStore.getState().handleAgentStatusUpdate({
+        channelId: "ch1",
+        userId: "agent1",
+        username: "Bot",
+        text: "Thinking...",
+        color: "primary",
+      });
+
+      // Immediately try to clear (queues a delayed clear)
+      useMessagesStore.getState().handleAgentStatusUpdate({
+        channelId: "ch1",
+        userId: "agent1",
+        username: "Bot",
+        text: "",
+        color: "primary",
+      });
+
+      // Before the clear fires, send a new status
+      vi.advanceTimersByTime(100);
+      useMessagesStore.getState().handleAgentStatusUpdate({
+        channelId: "ch1",
+        userId: "agent1",
+        username: "Bot",
+        text: "Searching...",
+        color: "info",
+      });
+
+      // Advance past original clear time
+      vi.advanceTimersByTime(600);
+
+      // The new status should be present (clear was cancelled)
+      const entry = useMessagesStore
+        .getState()
+        .agentStatuses.get("ch1")
+        ?.get("agent1");
+      expect(entry?.text).toBe("Searching...");
     });
   });
 });

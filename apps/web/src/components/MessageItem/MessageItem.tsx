@@ -14,6 +14,7 @@ import { EmojiPicker } from "../EmojiPicker/EmojiPicker";
 import { ThreadIndicator } from "../ThreadIndicator";
 import { ConfirmationModal } from "../ConfirmationModal";
 import { ThreadStartModal } from "../ThreadStartModal";
+import { AGENT_STATUS_COLOR_MAP } from "../../lib/agent-status-colors";
 import styles from "./MessageItem.module.css";
 
 interface MessageItemProps {
@@ -44,10 +45,10 @@ export function MessageItem({
   const isStreaming = message.streaming === true;
   const threadSummary = getThreadSummary(message.id);
 
-  // Check if message author has an active agent status
-  const { agentStatuses } = useMessagesStore();
-  const channelAgentStatuses = agentStatuses.get(message.channelId);
-  const authorStatus = channelAgentStatuses?.get(message.author.id);
+  // Check if message author has an active agent status (selective subscription)
+  const authorStatus = useMessagesStore((s) =>
+    s.agentStatuses.get(message.channelId)?.get(message.author.id),
+  );
 
   const [editContent, setEditContent] = useState(message.content);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -189,15 +190,8 @@ export function MessageItem({
                   authorStatus?.text
                     ? {
                         backgroundColor:
-                          (
-                            {
-                              primary: "var(--color-primary-400)",
-                              success: "var(--color-success-400)",
-                              warning: "var(--color-warning-400)",
-                              info: "var(--color-info-400)",
-                              error: "var(--color-error-400)",
-                            } as Record<string, string>
-                          )[authorStatus.color] || undefined,
+                          AGENT_STATUS_COLOR_MAP[authorStatus.color] ||
+                          undefined,
                       }
                     : undefined
                 }

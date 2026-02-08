@@ -2,6 +2,7 @@
 // All routes use authMiddleware — agent authenticates via JWT
 
 import { Hono } from "hono";
+import { z } from "zod";
 import { zValidator } from "@hono/zod-validator";
 import {
   agentContextQuerySchema,
@@ -234,47 +235,57 @@ agentRoutes.delete(
 // ============ Agent Status API ============
 
 // PUT /channels/:channelId/status — Set agent status
-agentRoutes.put("/channels/:channelId/status", async (c) => {
-  const userId = c.get("userId");
-  const channelId = c.req.param("channelId");
+agentRoutes.put(
+  "/channels/:channelId/status",
+  zValidator(
+    "json",
+    z.object({
+      text: z.string().max(200).optional(),
+      color: z.string().optional(),
+    }),
+  ),
+  async (c) => {
+    const userId = c.get("userId");
+    const channelId = c.req.param("channelId");
 
-  // Rate limit: 30 status updates per minute
-  const rateLimitResult = await checkRateLimitGeneric(
-    userId,
-    "agentStatus",
-    RATE_LIMITS.agentStatus,
-  );
-  if (!rateLimitResult.allowed) {
-    return c.json(
-      {
-        ok: false,
-        error: {
-          code: "RATE_LIMITED",
-          message: `Too many status update requests. Try again in ${rateLimitResult.resetIn} seconds.`,
-        },
-      },
-      429,
+    // Rate limit: 30 status updates per minute
+    const rateLimitResult = await checkRateLimitGeneric(
+      userId,
+      "agentStatus",
+      RATE_LIMITS.agentStatus,
     );
-  }
+    if (!rateLimitResult.allowed) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: "RATE_LIMITED",
+            message: `Too many status update requests. Try again in ${rateLimitResult.resetIn} seconds.`,
+          },
+        },
+        429,
+      );
+    }
 
-  const body = await c.req.json();
-  const text = body.text ?? "";
-  const color = body.color ?? "primary";
+    const body = c.req.valid("json");
+    const text = body.text ?? "";
+    const color = body.color ?? "primary";
 
-  const result = await chatClient.setAgentStatus(
-    channelId,
-    userId,
-    text,
-    color,
-  );
+    const result = await chatClient.setAgentStatus(
+      channelId,
+      userId,
+      text,
+      color,
+    );
 
-  if (!result.ok) {
-    const status = result.error.code === "CHANNEL_NOT_FOUND" ? 404 : 400;
-    return c.json(result, status);
-  }
+    if (!result.ok) {
+      const status = result.error.code === "CHANNEL_NOT_FOUND" ? 404 : 400;
+      return c.json(result, status);
+    }
 
-  return c.json(result);
-});
+    return c.json(result);
+  },
+);
 
 // DELETE /channels/:channelId/status — Clear agent status
 agentRoutes.delete("/channels/:channelId/status", async (c) => {
