@@ -14,7 +14,6 @@ import { EmojiPicker } from "../EmojiPicker/EmojiPicker";
 import { ThreadIndicator } from "../ThreadIndicator";
 import { ConfirmationModal } from "../ConfirmationModal";
 import { ThreadStartModal } from "../ThreadStartModal";
-import { AGENT_STATUS_COLOR_MAP } from "../../lib/agent-status-colors";
 import styles from "./MessageItem.module.css";
 
 interface MessageItemProps {
@@ -44,11 +43,6 @@ export function MessageItem({
   const isDeleted = message.content === "[deleted]";
   const isStreaming = message.streaming === true;
   const threadSummary = getThreadSummary(message.id);
-
-  // Check if message author has an active agent status (selective subscription)
-  const authorStatus = useMessagesStore((s) =>
-    s.agentStatuses.get(message.channelId)?.get(message.author.id),
-  );
 
   const [editContent, setEditContent] = useState(message.content);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -184,19 +178,8 @@ export function MessageItem({
           <span className={styles.username}>{message.author.displayName}</span>
           {isStreaming ? (
             <span className={styles.streamingBadge}>
-              <span
-                className={styles.streamingDot}
-                style={
-                  authorStatus?.text
-                    ? {
-                        backgroundColor:
-                          AGENT_STATUS_COLOR_MAP[authorStatus.color] ||
-                          undefined,
-                      }
-                    : undefined
-                }
-              />
-              {authorStatus?.text || "Streaming..."}
+              <span className={styles.streamingDot} />
+              Streaming...
             </span>
           ) : (
             <span className={styles.timestamp}>{formattedTime}</span>
