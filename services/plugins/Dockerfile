@@ -37,12 +37,20 @@ RUN bun build ./services/plugins/src/index.ts \
     --external @jitl/quickjs-ng-wasmfile-release-sync \
     --external @sebastianwessel/quickjs
 
-# Resolve pnpm symlinks for externalized packages into a flat node_modules
-RUN mkdir -p /runtime_modules && \
-    cp -rL /app/services/plugins/node_modules/@jitl /runtime_modules/@jitl && \
-    cp -rL /app/services/plugins/node_modules/@sebastianwessel /runtime_modules/@sebastianwessel && \
-    cp -rL /app/node_modules/.pnpm/@sebastianwessel+quickjs@*/node_modules/quickjs-emscripten-core /runtime_modules/quickjs-emscripten-core && \
-    cp -rL /app/node_modules/.pnpm/@sebastianwessel+quickjs@*/node_modules/memfs /runtime_modules/memfs
+# Resolve pnpm symlinks for externalized packages into a flat node_modules.
+# The pnpm virtual store for @sebastianwessel/quickjs contains the full
+# transitive dep tree (quickjs-emscripten-core, memfs, rate-limiter-flexible, etc.)
+# Copy it wholesale so we don't miss any transitive deps.
+RUN mkdir -p /runtime_modules/@jitl /runtime_modules/@sebastianwessel && \
+    cp -rL /app/services/plugins/node_modules/@jitl/quickjs-ng-wasmfile-release-sync \
+           /runtime_modules/@jitl/quickjs-ng-wasmfile-release-sync && \
+    cp -rL /app/node_modules/.pnpm/@sebastianwessel+quickjs@*/node_modules/@sebastianwessel/quickjs \
+           /runtime_modules/@sebastianwessel/quickjs && \
+    cd /app/node_modules/.pnpm/@sebastianwessel+quickjs@*/node_modules && \
+    for pkg in */; do \
+      case "$pkg" in @*) continue;; esac; \
+      cp -rL "$pkg" /runtime_modules/; \
+    done
 
 # Stage 3: Runtime
 FROM oven/bun:1-slim AS runtime
