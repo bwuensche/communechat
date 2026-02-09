@@ -518,12 +518,13 @@ export class IsolateManager {
 
         // Call the handler if it exists
         const handler = globalThis['${handlerName}'] || (typeof ${handlerName} !== 'undefined' ? ${handlerName} : undefined);
+        let __result;
         if (typeof handler === 'function') {
-          const result = await handler(...${JSON.stringify(args)});
-          export default result;
+          __result = await handler(...${JSON.stringify(args)});
         } else {
-          export default { error: 'Handler not found: ${handlerName}' };
+          __result = { error: 'Handler not found: ${handlerName}' };
         }
+        export default __result;
       `;
 
       const result = await runSandboxed(async ({ evalCode }) => {
