@@ -212,6 +212,19 @@ export function sanitizeCSSValue(css: string): string {
   return css;
 }
 
+// Register the CSS sanitization hook once at module scope to avoid race conditions
+// (DOMPurify hooks are global — registering per-call can cause concurrent calls to skip sanitization)
+DOMPurify.addHook("afterSanitizeAttributes", (node) => {
+  if (node.hasAttribute("style")) {
+    const sanitized = sanitizeCSSValue(node.getAttribute("style") || "");
+    if (sanitized) {
+      node.setAttribute("style", sanitized);
+    } else {
+      node.removeAttribute("style");
+    }
+  }
+});
+
 /**
  * Sanitize HTML content from plugins
  * Removes dangerous elements and attributes to prevent XSS
@@ -223,18 +236,6 @@ export function sanitizeHTML(html: string): string {
   if (!html || typeof html !== "string") {
     return "";
   }
-
-  // Add hook to sanitize inline styles before they're processed
-  DOMPurify.addHook("afterSanitizeAttributes", (node) => {
-    if (node.hasAttribute("style")) {
-      const sanitized = sanitizeCSSValue(node.getAttribute("style") || "");
-      if (sanitized) {
-        node.setAttribute("style", sanitized);
-      } else {
-        node.removeAttribute("style");
-      }
-    }
-  });
 
   // Configure DOMPurify for this sanitization
   const clean = DOMPurify.sanitize(html, {
@@ -259,9 +260,6 @@ export function sanitizeHTML(html: string): string {
     // Use the most restrictive mode
     USE_PROFILES: { html: true },
   });
-
-  // Remove the hook to avoid affecting other DOMPurify calls
-  DOMPurify.removeHook("afterSanitizeAttributes");
 
   // Post-process: Force all links to have rel="noopener noreferrer" and target="_blank"
   // This is a safety measure for any links that slip through

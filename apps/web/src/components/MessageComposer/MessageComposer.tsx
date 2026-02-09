@@ -655,6 +655,28 @@ export function MessageComposer({
     return JSON.parse(localStorage.getItem("user") || "{}");
   }, []);
 
+  // Handle panel response from command execution (shared by both command paths)
+  const handlePanelResponse = useCallback(
+    (resultData: { panel?: string }, serverId: string | undefined) => {
+      if (
+        !resultData.panel ||
+        typeof resultData.panel !== "string" ||
+        !serverId
+      )
+        return;
+      const panels = getPanels(serverId);
+      const targetPanel = panels.find((p) => p.id === resultData.panel);
+      if (targetPanel) {
+        if (targetPanel.position === "modal") {
+          openModalPanel(targetPanel.id);
+        } else if (targetPanel.position === "sidebar") {
+          toggleSidebarPanel(targetPanel.id);
+        }
+      }
+    },
+    [getPanels, openModalPanel, toggleSidebarPanel],
+  );
+
   // Command autocomplete handlers (F021f)
   const handleCommandSelect = useCallback(
     async (command: PluginCommand) => {
@@ -710,21 +732,7 @@ export function MessageComposer({
               await createGame(targetChannelId);
             }
             // Handle panel response from command execution
-            if (
-              resultData.panel &&
-              typeof resultData.panel === "string" &&
-              serverId
-            ) {
-              const panels = getPanels(serverId);
-              const targetPanel = panels.find((p) => p.id === resultData.panel);
-              if (targetPanel) {
-                if (targetPanel.position === "modal") {
-                  openModalPanel(targetPanel.id);
-                } else if (targetPanel.position === "sidebar") {
-                  toggleSidebarPanel(targetPanel.id);
-                }
-              }
-            }
+            handlePanelResponse(resultData, serverId);
           }
         }
       } else {
@@ -741,9 +749,7 @@ export function MessageComposer({
       executeCommand,
       getCurrentUser,
       sendMessage,
-      getPanels,
-      openModalPanel,
-      toggleSidebarPanel,
+      handlePanelResponse,
     ],
   );
 
@@ -923,21 +929,7 @@ export function MessageComposer({
           return;
         }
         // Handle panel response from command execution
-        if (
-          resultData.panel &&
-          typeof resultData.panel === "string" &&
-          serverId
-        ) {
-          const panels = getPanels(serverId);
-          const targetPanel = panels.find((p) => p.id === resultData.panel);
-          if (targetPanel) {
-            if (targetPanel.position === "modal") {
-              openModalPanel(targetPanel.id);
-            } else if (targetPanel.position === "sidebar") {
-              toggleSidebarPanel(targetPanel.id);
-            }
-          }
-        }
+        handlePanelResponse(resultData, serverId);
       }
 
       // Log result for debugging (could show in UI later)
@@ -955,9 +947,7 @@ export function MessageComposer({
       isBuiltinCommand,
       sendMessage,
       triggerEffect,
-      getPanels,
-      openModalPanel,
-      toggleSidebarPanel,
+      handlePanelResponse,
     ],
   );
 

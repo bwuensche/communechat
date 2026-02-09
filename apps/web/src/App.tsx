@@ -308,6 +308,13 @@ function ServerView() {
     return count;
   }, 0);
 
+  // Pre-compute active modal panel to avoid IIFE in JSX
+  const activeModalPanel =
+    currentServer && activeModalPanelId
+      ? (getPanels(currentServer.id).find((p) => p.id === activeModalPanelId) ??
+        null)
+      : null;
+
   if (!currentServer) {
     return (
       <div className={styles.emptyState}>
@@ -504,20 +511,13 @@ function ServerView() {
       />
 
       {/* Plugin Modal Panel */}
-      {currentServer &&
-        activeModalPanelId &&
-        (() => {
-          const panel = getPanels(currentServer.id).find(
-            (p) => p.id === activeModalPanelId,
-          );
-          return panel ? (
-            <PluginModalPanel
-              panel={panel}
-              serverId={currentServer.id}
-              onClose={closeModalPanel}
-            />
-          ) : null;
-        })()}
+      {activeModalPanel && currentServer && (
+        <PluginModalPanel
+          panel={activeModalPanel}
+          serverId={currentServer.id}
+          onClose={closeModalPanel}
+        />
+      )}
 
       <CreateCategoryModal
         isOpen={showCreateCategoryModal}

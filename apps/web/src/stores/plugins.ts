@@ -287,7 +287,7 @@ export const usePluginsStore = create<PluginsState>((set, get) => ({
       );
 
       if (!response.ok) {
-        const error = await response.json();
+        const error = await response.json().catch(() => ({}));
         throw new Error(error.message || "Command execution failed");
       }
 
@@ -653,10 +653,10 @@ export const usePluginsStore = create<PluginsState>((set, get) => ({
   },
 
   resetForServer: (serverId: string) => {
-    // Clear all panel visibility and errors when changing servers
+    // Clear modal/command state when changing servers
+    // panelVisibility and panelContent are keyed by panel ID,
+    // which is server-scoped — new fetch will populate correct data
     set(() => ({
-      panelVisibility: new Map(),
-      panelContent: new Map(),
       activeModalPanelId: null,
       lastCommandResult: null,
       lastCommandError: null,

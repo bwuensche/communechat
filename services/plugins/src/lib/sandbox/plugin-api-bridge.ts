@@ -360,7 +360,7 @@ function registerPanel(panel) {
 
   // Stable render function name — deterministic so re-registration across sandbox
   // invocations produces the same name, keeping host-side references valid
-  const renderName = '__panel_' + panel.id;
+  const renderName = '__panel_' + panel.id.replace(/-/g, '_');
 
   // Store render function globally
   globalThis[renderName] = panel.render;
