@@ -58,6 +58,9 @@ const ALLOWED_TAGS = [
   "kbd",
   "samp",
   "var",
+  // Collapsible
+  "details",
+  "summary",
   // Other
   "blockquote",
   "hr",
@@ -118,6 +121,8 @@ const ALLOWED_ATTR = [
   // ARIA accessibility
   "role",
   "aria-*",
+  // Collapsible
+  "open",
   // Time
   "datetime",
 ];
