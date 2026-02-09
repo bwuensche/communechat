@@ -33,7 +33,7 @@ import { setupVoiceHandlers, useVoiceStore } from "./stores/voice";
 import { setupThreadHandlers, useThreadsStore } from "./stores/threads";
 import { setupDMHandlers, useDMStore } from "./stores/dms";
 import { setupPresenceHandlers } from "./stores/presence"; // F008
-import { setupPluginHandlers } from "./stores/plugins"; // Plugin storage updates
+import { setupPluginHandlers, usePluginsStore } from "./stores/plugins"; // Plugin storage updates
 import { setupStreamHandlers, useStreamStore } from "./stores/stream";
 import { useAudioStore } from "./stores/audio";
 import {
@@ -48,6 +48,8 @@ import { ThreadPanel } from "./components/ThreadPanel";
 import { ChannelHeader } from "./components/ChannelHeader/ChannelHeader";
 import { PinnedMessagesPanel } from "./components/PinnedMessagesPanel/PinnedMessagesPanel";
 import { MembersPanel } from "./components/MembersPanel";
+import { PluginSidebarPanel } from "./components/PluginSidebarPanel";
+import { PluginModalPanel } from "./components/PluginModalPanel";
 import { SoundboardPanel } from "./components/SoundboardPanel";
 import {
   useSoundboardStore,
@@ -105,6 +107,16 @@ function ServerView() {
     closePanel: closeEffectsPanel,
   } = useVisualEffectsStore();
   const { isStreaming, isViewing } = useStreamStore();
+  // Plugin panels
+  const {
+    resetForServer,
+    getSidebarPanels,
+    isPanelVisible,
+    toggleSidebarPanel,
+    activeModalPanelId,
+    closeModalPanel,
+    getPanels,
+  } = usePluginsStore();
   // F008: Members panel state
   const { toggleMembersPanel, isMembersPanelOpen, closeMembersPanel, members } =
     useRolesStore();
@@ -145,13 +157,14 @@ function ServerView() {
   const [showEditCategoryModal, setShowEditCategoryModal] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
 
-  // Fetch channels and unread counts when server changes
+  // Fetch channels, unread counts, and plugin data when server changes
   useEffect(() => {
     if (currentServer) {
       fetchChannels(currentServer.id);
       fetchUnreadCounts(currentServer.id); // F036
+      resetForServer(currentServer.id); // Plugins
     }
-  }, [currentServer, fetchChannels, fetchUnreadCounts]);
+  }, [currentServer, fetchChannels, fetchUnreadCounts, resetForServer]);
 
   // F036: Mark channel as read when user views it (persists to DB and clears local state)
   useEffect(() => {
@@ -463,6 +476,19 @@ function ServerView() {
             onClose={() => closeMembersPanel(currentServer.id)}
           />
         )}
+
+        {/* Plugin Sidebar Panels */}
+        {currentServer &&
+          getSidebarPanels(currentServer.id)
+            .filter((panel) => isPanelVisible(panel.id))
+            .map((panel) => (
+              <PluginSidebarPanel
+                key={panel.id}
+                panel={panel}
+                serverId={currentServer.id}
+                onClose={() => toggleSidebarPanel(panel.id)}
+              />
+            ))}
       </div>
 
       <InviteModal
@@ -476,6 +502,22 @@ function ServerView() {
         isOpen={showSettingsModal}
         onClose={() => setShowSettingsModal(false)}
       />
+
+      {/* Plugin Modal Panel */}
+      {currentServer &&
+        activeModalPanelId &&
+        (() => {
+          const panel = getPanels(currentServer.id).find(
+            (p) => p.id === activeModalPanelId,
+          );
+          return panel ? (
+            <PluginModalPanel
+              panel={panel}
+              serverId={currentServer.id}
+              onClose={closeModalPanel}
+            />
+          ) : null;
+        })()}
 
       <CreateCategoryModal
         isOpen={showCreateCategoryModal}

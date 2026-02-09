@@ -229,7 +229,14 @@ export function MessageComposer({
     useMessagesStore();
 
   // Plugin commands (F021f) + built-in commands (F029)
-  const { getCommands, executeCommand, executingCommand } = usePluginsStore();
+  const {
+    getCommands,
+    executeCommand,
+    executingCommand,
+    toggleSidebarPanel,
+    openModalPanel,
+    getPanels,
+  } = usePluginsStore();
   const pluginCommands = serverId ? getCommands(serverId) : [];
   const commands = [...BUILTIN_COMMANDS, ...pluginCommands];
 
@@ -696,10 +703,27 @@ export function MessageComposer({
             const resultData = result.result as {
               action?: string;
               channelId?: string;
+              panel?: string;
             };
             if (resultData.action === "openBombermanGame") {
               const targetChannelId = resultData.channelId || channelId;
               await createGame(targetChannelId);
+            }
+            // Handle panel response from command execution
+            if (
+              resultData.panel &&
+              typeof resultData.panel === "string" &&
+              serverId
+            ) {
+              const panels = getPanels(serverId);
+              const targetPanel = panels.find((p) => p.id === resultData.panel);
+              if (targetPanel) {
+                if (targetPanel.position === "modal") {
+                  openModalPanel(targetPanel.id);
+                } else if (targetPanel.position === "sidebar") {
+                  toggleSidebarPanel(targetPanel.id);
+                }
+              }
             }
           }
         }
@@ -717,6 +741,9 @@ export function MessageComposer({
       executeCommand,
       getCurrentUser,
       sendMessage,
+      getPanels,
+      openModalPanel,
+      toggleSidebarPanel,
     ],
   );
 
@@ -890,10 +917,26 @@ export function MessageComposer({
 
       // Check for special actions in result (F029)
       if (result?.result && typeof result.result === "object") {
-        const resultData = result.result as { action?: string };
+        const resultData = result.result as { action?: string; panel?: string };
         if (resultData.action === "openBombermanGame") {
           createGame(channelId);
           return;
+        }
+        // Handle panel response from command execution
+        if (
+          resultData.panel &&
+          typeof resultData.panel === "string" &&
+          serverId
+        ) {
+          const panels = getPanels(serverId);
+          const targetPanel = panels.find((p) => p.id === resultData.panel);
+          if (targetPanel) {
+            if (targetPanel.position === "modal") {
+              openModalPanel(targetPanel.id);
+            } else if (targetPanel.position === "sidebar") {
+              toggleSidebarPanel(targetPanel.id);
+            }
+          }
         }
       }
 
@@ -912,6 +955,9 @@ export function MessageComposer({
       isBuiltinCommand,
       sendMessage,
       triggerEffect,
+      getPanels,
+      openModalPanel,
+      toggleSidebarPanel,
     ],
   );
 

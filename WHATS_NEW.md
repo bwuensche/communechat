@@ -12,6 +12,21 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-02-09: Wire Plugin Frontend Integration (F021f)
+
+**What changed**: Connected the existing plugin store, sidebar panel, and modal panel components into the app layout so plugins actually load and render in the browser.
+
+1. **Server change triggers plugin fetch**: `resetForServer()` is now called alongside `fetchChannels`/`fetchUnreadCounts` when the user switches servers, fetching commands, panels, and installed plugins.
+2. **Sidebar + modal panels mounted**: `PluginSidebarPanel` and `PluginModalPanel` components are now rendered in `ServerView` layout (after MembersPanel and ServerSettings respectively).
+3. **Command `panel` response handling**: When a slash command returns `{ panel: "panelId" }`, the MessageComposer now opens the corresponding sidebar or modal panel. Both the no-option and with-option execution paths are covered.
+
+**Files changed**:
+
+- `apps/web/src/App.tsx` — Import plugin store + panel components, call `resetForServer`, mount panels
+- `apps/web/src/components/MessageComposer/MessageComposer.tsx` — Handle `panel` response in both command execution paths
+
+---
+
 ### 2026-02-08: Persist Plugin Slash Commands in Database (F021f)
 
 **What changed**: Plugin slash command metadata (name, description, options) is now persisted to a `plugin_commands` DB table. Previously commands lived only in-memory inside QuickJS sandboxes and disappeared on service restart.
