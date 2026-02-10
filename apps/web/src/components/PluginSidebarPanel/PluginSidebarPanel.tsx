@@ -1,9 +1,10 @@
 // PluginSidebarPanel component (F021f)
 // Slide-out panel for plugin sidebar content
 
-import { useEffect, useCallback } from "react";
+import { useEffect, useCallback, useRef } from "react";
 import { usePluginsStore, type PluginPanel } from "../../stores/plugins";
 import { sanitizeHTML } from "../../lib/sanitize";
+import { usePluginActionHandler } from "../../hooks/usePluginActionHandler";
 import {
   getIcon,
   RefreshIcon,
@@ -25,6 +26,9 @@ export function PluginSidebarPanel({
 }: PluginSidebarPanelProps) {
   const { renderPanel, getPanelContent, panelContentLoading } =
     usePluginsStore();
+  const contentRef = useRef<HTMLDivElement>(null);
+
+  usePluginActionHandler(serverId, panel.id, contentRef);
 
   const content = getPanelContent(panel.id);
   const isLoading = panelContentLoading.get(panel.id) || false;
@@ -82,6 +86,7 @@ export function PluginSidebarPanel({
           </div>
         ) : content ? (
           <div
+            ref={contentRef}
             className={styles.htmlContent}
             dangerouslySetInnerHTML={{ __html: sanitizedContent }}
           />

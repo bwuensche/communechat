@@ -1,6 +1,6 @@
 // Sandbox types for F021d - V8 Isolate Sandbox (using QuickJS WebAssembly)
 
-import type { PluginPermissionKey } from '@commune/types';
+import type { PluginPermissionKey } from "@commune/types";
 
 /**
  * Configuration for isolate resource limits
@@ -39,12 +39,12 @@ export const DEFAULT_ISOLATE_CONFIG: IsolateConfig = {
  * Status of an isolate instance
  */
 export type IsolateStatus =
-  | 'initializing'
-  | 'ready'
-  | 'executing'
-  | 'crashed'
-  | 'disposed'
-  | 'disabled';
+  | "initializing"
+  | "ready"
+  | "executing"
+  | "crashed"
+  | "disposed"
+  | "disabled";
 
 /**
  * Runtime state of a managed isolate
@@ -76,17 +76,17 @@ export interface IsolateInstance {
  * Error codes for isolate operations
  */
 export type IsolateErrorCode =
-  | 'TIMEOUT'
-  | 'MEMORY_EXCEEDED'
-  | 'EXECUTION_ERROR'
-  | 'LOAD_ERROR'
-  | 'PERMISSION_DENIED'
-  | 'PLUGIN_CRASHED'
-  | 'DISPOSED'
-  | 'NOT_FOUND'
-  | 'DISABLED'
-  | 'INITIALIZATION_FAILED'
-  | 'INVALID_INPUT';
+  | "TIMEOUT"
+  | "MEMORY_EXCEEDED"
+  | "EXECUTION_ERROR"
+  | "LOAD_ERROR"
+  | "PERMISSION_DENIED"
+  | "PLUGIN_CRASHED"
+  | "DISPOSED"
+  | "NOT_FOUND"
+  | "DISABLED"
+  | "INITIALIZATION_FAILED"
+  | "INVALID_INPUT";
 
 /**
  * Error returned from isolate operations
@@ -123,12 +123,12 @@ export interface ExecutionResult<T = unknown> {
  * Plugin loader error codes
  */
 export type PluginLoadErrorCode =
-  | 'FETCH_ERROR'
-  | 'INVALID_URL'
-  | 'TIMEOUT'
-  | 'INVALID_CODE'
-  | 'TOO_LARGE'
-  | 'NETWORK_ERROR';
+  | "FETCH_ERROR"
+  | "INVALID_URL"
+  | "TIMEOUT"
+  | "INVALID_CODE"
+  | "TOO_LARGE"
+  | "NETWORK_ERROR";
 
 /**
  * Error from plugin loading
@@ -207,7 +207,7 @@ export interface PluginCommandRegistration {
   options?: Array<{
     name: string;
     description: string;
-    type: 'string' | 'number' | 'boolean' | 'user' | 'channel';
+    type: "string" | "number" | "boolean" | "user" | "channel";
     required: boolean;
   }>;
   handler: string; // Function name in plugin
@@ -220,6 +220,7 @@ export interface PluginPanelRegistration {
   id: string;
   title: string;
   icon?: string;
-  position: 'sidebar' | 'modal' | 'channel-header';
+  position: "sidebar" | "modal" | "channel-header";
   render: string; // Function name in plugin
+  actionHandler?: string; // Function name for action handler in plugin
 }

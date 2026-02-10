@@ -579,12 +579,26 @@ Commune.registerPanel({
   icon: "check-square",
   position: "sidebar", // 'sidebar' | 'modal' | 'channel-header'
   render: async () => {
+    const tab = (await Commune.storage.get("activeTab")) || "pending";
     const tasks = (await Commune.storage.get("tasks")) || [];
+    const filtered = tasks.filter((t) => t.status === tab);
     return `
-      <div class="task-list">
-        ${tasks.map((t) => `<div class="task">${t.title}</div>`).join("")}
+      <div>
+        <button data-action="switch-tab" data-tab="pending">Pending</button>
+        <button data-action="switch-tab" data-tab="done">Done</button>
+        ${filtered.map((t) => `<div data-action="toggle" data-id="${t.id}">${t.title}</div>`).join("")}
       </div>
     `;
+  },
+  onAction: async (action, data) => {
+    if (action === "switch-tab") {
+      await Commune.storage.set("activeTab", data.tab);
+    }
+    if (action === "toggle") {
+      // Toggle task status...
+    }
+    // Return HTML string to skip separate render() call,
+    // or return undefined to trigger automatic re-render
   },
 });
 ```
@@ -596,11 +610,23 @@ Commune.registerPanel({
 | `modal` | Full-screen modal overlay |
 | `channel-header` | Button in channel header area |
 
+**Panel Actions (Interactive Elements)**
+
+Plugin HTML can include `data-action` attributes to make elements interactive. When a user clicks an element with `data-action`, the frontend collects the action name and all other `data-*` attributes as a key-value payload, sends them to the backend, and re-renders with the returned HTML.
+
+Flow: `<div data-action="openMap" data-id="abc" data-type="map">` → click → `onAction("openMap", { id: "abc", type: "map" })` → returns new HTML → panel re-renders.
+
+- No JavaScript executes in the browser from plugin HTML (DOMPurify strips all `on*` handlers)
+- Actions are string identifiers + string data — no code injection possible
+- Action handlers execute in the existing QuickJS sandbox (memory-limited, CPU-limited)
+- Elements with `data-action` automatically get `cursor: pointer` and a hover effect
+
 **API Endpoints**
 | Method | Path | Description |
 |--------|------|-------------|
 | GET | `/api/v1/servers/:id/plugins/panels` | List all panels |
 | POST | `/api/v1/servers/:id/plugins/panels/:panelId/render` | Render panel HTML |
+| POST | `/api/v1/servers/:id/plugins/panels/:panelId/action` | Execute panel action |
 
 **HTML Sanitization**
 
@@ -608,7 +634,7 @@ All panel HTML is sanitized using DOMPurify before rendering:
 
 - Script tags removed
 - Event handlers stripped (onclick, etc.)
-- Safe subset of HTML allowed
+- Safe subset of HTML allowed; `data-*` attributes survive sanitization
 - Inline `style` attributes allowed (CSS sanitized for dangerous patterns like `expression()`, `javascript:`, `-moz-binding`, `@import`, `data:` URIs)
 - `<style>` blocks remain forbidden (only inline styles permitted)
 
@@ -618,17 +644,19 @@ When plugin storage is written via the REST API, a `plugin:storage:updated` WebS
 
 ### Frontend Components
 
-| Component                                                                                        | Purpose                                 |
-| ------------------------------------------------------------------------------------------------ | --------------------------------------- |
-| [CommandAutocomplete](../../apps/web/src/components/CommandAutocomplete/CommandAutocomplete.tsx) | `/command` dropdown in message composer |
-| [PluginSidebarPanel](../../apps/web/src/components/PluginSidebarPanel/PluginSidebarPanel.tsx)    | Sidebar panel renderer                  |
-| [PluginModalPanel](../../apps/web/src/components/PluginModalPanel/PluginModalPanel.tsx)          | Modal panel renderer                    |
+| Component                                                                                        | Purpose                                     |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------- |
+| [CommandAutocomplete](../../apps/web/src/components/CommandAutocomplete/CommandAutocomplete.tsx) | `/command` dropdown in message composer     |
+| [PluginSidebarPanel](../../apps/web/src/components/PluginSidebarPanel/PluginSidebarPanel.tsx)    | Sidebar panel renderer                      |
+| [PluginModalPanel](../../apps/web/src/components/PluginModalPanel/PluginModalPanel.tsx)          | Modal panel renderer                        |
+| [usePluginActionHandler](../../apps/web/src/hooks/usePluginActionHandler.ts)                     | Click delegation for `data-action` elements |
 
 ### Files
 
 - [services/plugins/src/routes/ui-routes.ts](../../services/plugins/src/routes/ui-routes.ts)
 - [apps/gateway/src/routes/plugin-ui-routes.ts](../../apps/gateway/src/routes/plugin-ui-routes.ts)
 - [apps/web/src/stores/plugins.ts](../../apps/web/src/stores/plugins.ts)
+- [apps/web/src/hooks/usePluginActionHandler.ts](../../apps/web/src/hooks/usePluginActionHandler.ts)
 - [apps/web/src/lib/sanitize.ts](../../apps/web/src/lib/sanitize.ts)
 
 ---

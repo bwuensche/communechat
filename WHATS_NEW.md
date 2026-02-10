@@ -12,6 +12,31 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-02-10: Interactive Plugin Panel Actions (F021f)
+
+**What changed**: Plugin panels now support interactive elements via `data-action` attributes. Clicking an element with `data-action` collects all `data-*` attributes as a payload, sends it to the plugin's `onAction` handler in the sandbox, and re-renders the panel with the returned HTML.
+
+1. **Plugin author API**: `registerPanel()` now accepts an optional `onAction(action, data)` handler. Return an HTML string to update the panel directly, or return nothing to trigger an automatic `render()` call.
+2. **Full-stack action pipeline**: New `POST .../panels/:panelId/action` endpoint through plugin service, gateway, and frontend store.
+3. **Click event delegation**: New `usePluginActionHandler` hook walks up the DOM from click target to find `[data-action]` elements, collects sibling `data-*` attributes as payload.
+4. **CSS**: Elements with `data-action` get `cursor: pointer` and hover feedback in both sidebar and modal panels.
+5. **Security**: No JavaScript executes in browser — actions are string identifiers processed server-side in the QuickJS sandbox. All existing DOMPurify sanitization is untouched.
+
+**Files changed**:
+
+- `services/plugins/src/lib/sandbox/types.ts` — Added `actionHandler` to `PluginPanelRegistration`
+- `services/plugins/src/lib/sandbox/plugin-api-bridge.ts` — Accept `onAction` in `registerPanel()`
+- `services/plugins/src/lib/sandbox/isolate-manager.ts` — Added `executePanelAction()` method
+- `services/plugins/src/routes/ui-routes.ts` — Added action endpoint
+- `apps/gateway/src/lib/plugin-ui-client.ts` — Added `panelAction()` proxy
+- `apps/gateway/src/routes/plugin-ui-routes.ts` — Added action route
+- `apps/web/src/stores/plugins.ts` — Added `panelAction()` store action
+- `apps/web/src/hooks/usePluginActionHandler.ts` — **New** click delegation hook
+- `apps/web/src/components/PluginSidebarPanel/` — Wired hook + CSS
+- `apps/web/src/components/PluginModalPanel/` — Wired hook + CSS
+
+---
+
 ### 2026-02-09: Wire Plugin Frontend Integration (F021f)
 
 **What changed**: Connected the existing plugin store, sidebar panel, and modal panel components into the app layout so plugins actually load and render in the browser.

@@ -1,7 +1,8 @@
 // HTTP client for Plugin UI operations (F021f)
 // Gateway uses this to proxy UI-related requests to the Plugin Service
 
-const PLUGIN_SERVICE_URL = process.env.PLUGIN_SERVICE_URL || 'http://localhost:3003';
+const PLUGIN_SERVICE_URL =
+  process.env.PLUGIN_SERVICE_URL || "http://localhost:3003";
 
 // Discriminated union for service results
 export type PluginUIResult<T> =
@@ -12,7 +13,7 @@ export type PluginUIResult<T> =
 export interface PluginCommandOption {
   name: string;
   description: string;
-  type: 'string' | 'number' | 'boolean' | 'user' | 'channel';
+  type: "string" | "number" | "boolean" | "user" | "channel";
   required: boolean;
 }
 
@@ -29,7 +30,7 @@ export interface PluginPanel {
   id: string;
   title: string;
   icon: string;
-  position: 'sidebar' | 'modal' | 'channel-header';
+  position: "sidebar" | "modal" | "channel-header";
   pluginId: string;
   installedPluginId: string;
 }
@@ -37,7 +38,7 @@ export interface PluginPanel {
 async function fetchWithTimeout(
   url: string,
   options: RequestInit,
-  timeout = 5000
+  timeout = 5000,
 ): Promise<Response> {
   const controller = new AbortController();
   const id = setTimeout(() => controller.abort(), timeout);
@@ -56,12 +57,12 @@ async function fetchWithTimeout(
 }
 
 async function handleFetchError<T>(error: unknown): Promise<PluginUIResult<T>> {
-  console.error('Plugin UI service error:', error);
+  console.error("Plugin UI service error:", error);
   return {
     ok: false,
     error: {
-      code: 'SERVICE_UNAVAILABLE',
-      message: 'Plugin service is temporarily unavailable',
+      code: "SERVICE_UNAVAILABLE",
+      message: "Plugin service is temporarily unavailable",
     },
   };
 }
@@ -72,14 +73,17 @@ async function handleFetchError<T>(error: unknown): Promise<PluginUIResult<T>> {
  * Get all commands registered for a server
  */
 export async function getServerCommands(
-  serverId: string
+  serverId: string,
 ): Promise<PluginUIResult<{ serverId: string; commands: PluginCommand[] }>> {
   try {
     const response = await fetchWithTimeout(
       `${PLUGIN_SERVICE_URL}/ui/commands/${serverId}`,
-      { method: 'GET' }
+      { method: "GET" },
     );
-    return await response.json() as PluginUIResult<{ serverId: string; commands: PluginCommand[] }>;
+    return (await response.json()) as PluginUIResult<{
+      serverId: string;
+      commands: PluginCommand[];
+    }>;
   } catch (error) {
     return handleFetchError(error);
   }
@@ -91,19 +95,29 @@ export async function getServerCommands(
 export async function executeCommand(
   installedPluginId: string,
   commandName: string,
-  args: Record<string, unknown>
-): Promise<PluginUIResult<{ commandName: string; result: unknown; executionTimeMs: number }>> {
+  args: Record<string, unknown>,
+): Promise<
+  PluginUIResult<{
+    commandName: string;
+    result: unknown;
+    executionTimeMs: number;
+  }>
+> {
   try {
     const response = await fetchWithTimeout(
       `${PLUGIN_SERVICE_URL}/ui/commands/${installedPluginId}/${commandName}/execute`,
       {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ args }),
       },
-      10000 // 10 second timeout for command execution
+      10000, // 10 second timeout for command execution
     );
-    return await response.json() as PluginUIResult<{ commandName: string; result: unknown; executionTimeMs: number }>;
+    return (await response.json()) as PluginUIResult<{
+      commandName: string;
+      result: unknown;
+      executionTimeMs: number;
+    }>;
   } catch (error) {
     return handleFetchError(error);
   }
@@ -115,14 +129,48 @@ export async function executeCommand(
  * Get all panels registered for a server
  */
 export async function getServerPanels(
-  serverId: string
+  serverId: string,
 ): Promise<PluginUIResult<{ serverId: string; panels: PluginPanel[] }>> {
   try {
     const response = await fetchWithTimeout(
       `${PLUGIN_SERVICE_URL}/ui/panels/${serverId}`,
-      { method: 'GET' }
+      { method: "GET" },
     );
-    return await response.json() as PluginUIResult<{ serverId: string; panels: PluginPanel[] }>;
+    return (await response.json()) as PluginUIResult<{
+      serverId: string;
+      panels: PluginPanel[];
+    }>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+/**
+ * Execute a panel action and get updated HTML content
+ */
+export async function panelAction(
+  installedPluginId: string,
+  panelId: string,
+  action: string,
+  data: Record<string, string>,
+): Promise<
+  PluginUIResult<{ panelId: string; html: string; executionTimeMs: number }>
+> {
+  try {
+    const response = await fetchWithTimeout(
+      `${PLUGIN_SERVICE_URL}/ui/panels/${installedPluginId}/${panelId}/action`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, data }),
+      },
+      10000, // 10 second timeout for action execution
+    );
+    return (await response.json()) as PluginUIResult<{
+      panelId: string;
+      html: string;
+      executionTimeMs: number;
+    }>;
   } catch (error) {
     return handleFetchError(error);
   }
@@ -133,18 +181,24 @@ export async function getServerPanels(
  */
 export async function renderPanel(
   installedPluginId: string,
-  panelId: string
-): Promise<PluginUIResult<{ panelId: string; html: string; executionTimeMs: number }>> {
+  panelId: string,
+): Promise<
+  PluginUIResult<{ panelId: string; html: string; executionTimeMs: number }>
+> {
   try {
     const response = await fetchWithTimeout(
       `${PLUGIN_SERVICE_URL}/ui/panels/${installedPluginId}/${panelId}/render`,
       {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
       },
-      10000 // 10 second timeout for panel rendering
+      10000, // 10 second timeout for panel rendering
     );
-    return await response.json() as PluginUIResult<{ panelId: string; html: string; executionTimeMs: number }>;
+    return (await response.json()) as PluginUIResult<{
+      panelId: string;
+      html: string;
+      executionTimeMs: number;
+    }>;
   } catch (error) {
     return handleFetchError(error);
   }

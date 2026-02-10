@@ -976,7 +976,7 @@ type SettlersEvent =
 
 ## Plugin Runtime (services/plugins) {#plugins}
 
-**Status**: ✅ Partial (F021a-e complete, F021f pending)
+**Status**: ✅ Partial (F021a-f complete, F021g pending)
 **Port**: 3003
 **Runtime**: Bun
 **Dependencies**: PostgreSQL (plugin registry, installations, storage), QuickJS WASM (sandbox execution), Redis (event pub/sub)
@@ -988,6 +988,7 @@ type SettlersEvent =
 - **F021c**: Plugin Storage System - 1MB quota per plugin per server
 - **F021d**: V8 Isolate Sandbox - QuickJS WebAssembly sandbox with resource limits
 - **F021e**: Plugin Event Routing - Route server events to plugins based on permissions
+- **F021f**: Plugin UI Registration - Slash commands, UI panels, interactive panel actions
 
 ### Internal API
 
@@ -1135,6 +1136,27 @@ interface Commune {
     eventType: PluginEventType,
     handler: (event: unknown) => void | Promise<void>,
   ): void;
+
+  // UI Registration (F021f)
+  registerCommand(command: {
+    name: string;
+    description: string;
+    options?: CommandOption[];
+    handler: (args: Record<string, unknown>) => unknown | Promise<unknown>;
+  }): void;
+  unregisterCommand(name: string): void;
+  registerPanel(panel: {
+    id: string;
+    title: string;
+    icon?: string;
+    position: "sidebar" | "modal" | "channel-header";
+    render: () => string | Promise<string>;
+    onAction?: (
+      action: string,
+      data: Record<string, string>,
+    ) => string | void | Promise<string | void>;
+  }): void;
+  unregisterPanel(id: string): void;
 }
 
 // Event types and required permissions
@@ -1194,7 +1216,8 @@ Commune.on("member:join", (event) => {
 - `Commune.log.*` (safe console with plugin prefix)
 - `Commune.context` (read-only plugin info)
 - `Commune.on/off` (event handlers, permission-based - F021e)
-- Commands, panels (F021f)
+- `Commune.registerCommand/registerPanel` (slash commands, UI panels - F021f)
+- Panel `onAction` handler (interactive `data-action` elements - F021f)
 
 ### Sandbox Lifecycle
 

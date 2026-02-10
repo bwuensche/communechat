@@ -384,6 +384,17 @@ export class IsolateManager {
               );
               return false;
             }
+            // Validate actionHandler name if present
+            if (
+              panel.actionHandler &&
+              !this.isValidHandlerName(panel.actionHandler)
+            ) {
+              console.error(
+                `[Plugin:${instance.pluginId}] Invalid action handler name:`,
+                panel.actionHandler,
+              );
+              return false;
+            }
             // Upsert: update if already registered (render name may change across sandbox invocations)
             managed.panels.set(panel.id, panel);
             console.log(
@@ -966,6 +977,58 @@ export class IsolateManager {
     }
 
     return result as ExecutionResult<string>;
+  }
+
+  /**
+   * Execute a panel action handler and return updated HTML (F021f panel actions)
+   */
+  async executePanelAction(
+    installedPluginId: string,
+    panelId: string,
+    action: string,
+    data: Record<string, string>,
+  ): Promise<ExecutionResult<string>> {
+    const managed = this.isolates.get(installedPluginId);
+    if (!managed) {
+      return {
+        ok: false,
+        error: { code: "NOT_FOUND", message: "Isolate not found" },
+        executionTimeMs: 0,
+      };
+    }
+
+    const panel = managed.panels.get(panelId);
+    if (!panel) {
+      return {
+        ok: false,
+        error: { code: "NOT_FOUND", message: `Panel '${panelId}' not found` },
+        executionTimeMs: 0,
+      };
+    }
+
+    // If panel has an action handler, call it
+    if (panel.actionHandler) {
+      const result = await this.executeHandler(
+        installedPluginId,
+        panel.actionHandler,
+        [action, data],
+      );
+
+      if (!result.ok) {
+        return result as ExecutionResult<string>;
+      }
+
+      // If handler returned a string, use it as HTML directly
+      if (typeof result.data === "string") {
+        return { ...result, data: result.data };
+      }
+
+      // Otherwise, re-render the panel for updated content
+      return this.renderPanel(installedPluginId, panelId);
+    }
+
+    // No action handler — graceful degradation: just re-render
+    return this.renderPanel(installedPluginId, panelId);
   }
 
   /**

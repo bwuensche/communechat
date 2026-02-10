@@ -310,3 +310,12 @@
   height: auto;
   border-radius: var(--radius-default);
 }
+
+.htmlContent [data-action] {
+  cursor: pointer;
+  transition: opacity var(--duration-fast) var(--ease-smooth);
+}
+
+.htmlContent [data-action]:hover {
+  opacity: 0.8;
+}

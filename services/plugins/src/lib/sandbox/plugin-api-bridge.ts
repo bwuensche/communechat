@@ -357,6 +357,9 @@ function registerPanel(panel) {
   if (typeof panel.render !== 'function') {
     throw new Error('Panel render must be a function that returns HTML string');
   }
+  if (panel.onAction !== undefined && typeof panel.onAction !== 'function') {
+    throw new Error('Panel onAction must be a function');
+  }
 
   // Stable render function name — deterministic so re-registration across sandbox
   // invocations produces the same name, keeping host-side references valid
@@ -365,6 +368,12 @@ function registerPanel(panel) {
   // Store render function globally
   globalThis[renderName] = panel.render;
 
+  // Store action handler if provided
+  const actionName = '__panel_action_' + panel.id.replace(/-/g, '_');
+  if (panel.onAction) {
+    globalThis[actionName] = panel.onAction;
+  }
+
   // Build registration object
   const registration = {
     id: panel.id,
@@ -372,12 +381,14 @@ function registerPanel(panel) {
     icon: panel.icon || 'puzzle-piece',
     position: panel.position,
     render: renderName,
+    actionHandler: panel.onAction ? actionName : undefined,
   };
 
   // Register with host
   const success = env.__commune_ui_register_panel(JSON.stringify(registration));
   if (!success) {
     delete globalThis[renderName];
+    if (panel.onAction) delete globalThis[actionName];
     throw new Error('Failed to register panel: ' + panel.id);
   }
 

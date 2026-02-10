@@ -4,6 +4,7 @@
 import { useEffect, useCallback, useRef } from "react";
 import { usePluginsStore, type PluginPanel } from "../../stores/plugins";
 import { sanitizeHTML } from "../../lib/sanitize";
+import { usePluginActionHandler } from "../../hooks/usePluginActionHandler";
 import {
   getIcon,
   RefreshIcon,
@@ -26,6 +27,9 @@ export function PluginModalPanel({
   const { renderPanel, getPanelContent, panelContentLoading } =
     usePluginsStore();
   const overlayRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+
+  usePluginActionHandler(serverId, panel.id, contentRef);
 
   const content = getPanelContent(panel.id);
   const isLoading = panelContentLoading.get(panel.id) || false;
@@ -117,6 +121,7 @@ export function PluginModalPanel({
             </div>
           ) : content ? (
             <div
+              ref={contentRef}
               className={styles.htmlContent}
               dangerouslySetInnerHTML={{ __html: sanitizedContent }}
             />

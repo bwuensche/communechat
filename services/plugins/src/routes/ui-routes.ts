@@ -194,6 +194,89 @@ uiRoutes.get("/panels/:installedPluginId/:panelId", (c) => {
 });
 
 /**
+ * POST /ui/panels/:installedPluginId/:panelId/action
+ * Execute a panel action and return updated HTML
+ */
+uiRoutes.post("/panels/:installedPluginId/:panelId/action", async (c) => {
+  const { installedPluginId, panelId } = c.req.param();
+  const body = await c.req
+    .json<{ action: string; data?: Record<string, string> }>()
+    .catch(() => null);
+
+  // Validate body
+  if (
+    !body ||
+    typeof body.action !== "string" ||
+    body.action.length === 0 ||
+    body.action.length > 100
+  ) {
+    return c.json(
+      {
+        ok: false,
+        error: {
+          code: "INVALID_INPUT",
+          message: "action must be a non-empty string (max 100 chars)",
+        },
+      },
+      400,
+    );
+  }
+
+  // Validate data is object of strings if provided
+  if (body.data !== undefined) {
+    if (
+      typeof body.data !== "object" ||
+      body.data === null ||
+      Array.isArray(body.data)
+    ) {
+      return c.json(
+        {
+          ok: false,
+          error: { code: "INVALID_INPUT", message: "data must be an object" },
+        },
+        400,
+      );
+    }
+    for (const [key, value] of Object.entries(body.data)) {
+      if (typeof key !== "string" || typeof value !== "string") {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: "INVALID_INPUT",
+              message: "data values must be strings",
+            },
+          },
+          400,
+        );
+      }
+    }
+  }
+
+  const manager = getIsolateManager();
+  const result = await manager.executePanelAction(
+    installedPluginId,
+    panelId,
+    body.action,
+    body.data || {},
+  );
+
+  if (!result.ok) {
+    const status = result.error?.code === "NOT_FOUND" ? 404 : 500;
+    return c.json({ ok: false, error: result.error }, status);
+  }
+
+  return c.json({
+    ok: true,
+    data: {
+      panelId,
+      html: result.data,
+      executionTimeMs: result.executionTimeMs,
+    },
+  });
+});
+
+/**
  * POST /ui/panels/:installedPluginId/:panelId/render
  * Render a panel and return HTML content
  */

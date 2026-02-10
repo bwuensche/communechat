@@ -124,6 +124,12 @@ interface PluginsState {
     args: Record<string, unknown>,
   ) => Promise<CommandExecutionResult | null>;
   renderPanel: (serverId: string, panelId: string) => Promise<string | null>;
+  panelAction: (
+    serverId: string,
+    panelId: string,
+    action: string,
+    data: Record<string, string>,
+  ) => Promise<string | null>;
 
   // Panel visibility
   toggleSidebarPanel: (panelId: string) => void;
@@ -349,6 +355,60 @@ export const usePluginsStore = create<PluginsState>((set, get) => ({
       return data.html;
     } catch (error) {
       console.error("Panel render error:", error);
+      set((state) => {
+        const panelContentLoading = new Map(state.panelContentLoading);
+        panelContentLoading.set(panelId, false);
+        return { panelContentLoading };
+      });
+      return null;
+    }
+  },
+
+  panelAction: async (
+    serverId: string,
+    panelId: string,
+    action: string,
+    data: Record<string, string>,
+  ) => {
+    // Set loading state
+    set((state) => {
+      const panelContentLoading = new Map(state.panelContentLoading);
+      panelContentLoading.set(panelId, true);
+      return { panelContentLoading };
+    });
+
+    try {
+      const csrfToken = getCsrfToken();
+      const response = await fetch(
+        `${API_BASE}/servers/${serverId}/plugins/panels/${panelId}/action`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+            ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
+          },
+          body: JSON.stringify({ action, data }),
+        },
+      );
+
+      if (!response.ok) {
+        throw new Error("Panel action failed");
+      }
+
+      const result = await response.json();
+
+      set((state) => {
+        const panelContent = new Map(state.panelContent);
+        const panelContentLoading = new Map(state.panelContentLoading);
+        panelContent.set(panelId, result.html);
+        panelContentLoading.set(panelId, false);
+        return { panelContent, panelContentLoading };
+      });
+
+      return result.html as string;
+    } catch (error) {
+      console.error("Panel action error:", error);
       set((state) => {
         const panelContentLoading = new Map(state.panelContentLoading);
         panelContentLoading.set(panelId, false);
