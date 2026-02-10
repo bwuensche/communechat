@@ -375,6 +375,10 @@ export const usePluginsStore = create<PluginsState>((set, get) => ({
     action: string,
     data: Record<string, string>,
   ) => {
+    // Record cooldown BEFORE fetch — the WS storage:updated event arrives
+    // during action execution (backend writes storage, fires WS, then returns HTTP)
+    lastPanelActionTime.set(panelId, Date.now());
+
     // Set loading state
     set((state) => {
       const panelContentLoading = new Map(state.panelContentLoading);
@@ -410,9 +414,6 @@ export const usePluginsStore = create<PluginsState>((set, get) => ({
         panelContentLoading.set(panelId, false);
         return { panelContent, panelContentLoading };
       });
-
-      // Record completion time so WS storage:updated handler skips redundant re-render
-      lastPanelActionTime.set(panelId, Date.now());
 
       return result.html as string;
     } catch (error) {
