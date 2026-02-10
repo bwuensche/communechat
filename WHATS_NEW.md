@@ -12,6 +12,17 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-02-10: Larger, maximizable plugin modal panels
+
+**What changed**: Plugin modal panels are now much larger by default and include a maximize/restore toggle button. Iframe content (full HTML documents like maps) fills the modal without padding constraints.
+
+- Default modal size: `80vw × 70vh` (min 480×400, max 900px wide), up from the old 560px fixed width
+- Maximize button in header expands to near-fullscreen with smooth animation
+- Iframe content (`<!DOCTYPE html>` panels) fills the modal container height (`height: 100%`) instead of relying on postMessage pixel height — sidebar panels still use postMessage sizing
+- No padding around iframe content so maps/rich content go edge-to-edge
+
+**Files modified**: `PluginModalPanel.tsx`, `PluginModalPanel.module.css`, `PluginPanelContent.tsx`, `PluginPanelIcons.tsx`
+
 ### 2026-02-10: Restore sandboxed iframe rendering for plugin panels
 
 **What changed**: Re-added the sandboxed iframe path in `PluginPanelContent` for rendering full HTML documents (`<!DOCTYPE html>`) from plugins. Previously removed because it was incorrectly blamed for an `InvalidCharacterError` that was actually in the markdown parser (fixed in `5dbc8bd`). Needed again for the map integration plugin.

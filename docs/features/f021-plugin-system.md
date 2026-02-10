@@ -607,7 +607,7 @@ Commune.registerPanel({
 | Position | Behavior |
 |----------|----------|
 | `sidebar` | 320px slide-in panel on right |
-| `modal` | Full-screen modal overlay |
+| `modal` | 80vw × 70vh modal with maximize/restore toggle (iframe content fills container) |
 | `channel-header` | Button in channel header area |
 
 **Panel Actions (Interactive Elements)**

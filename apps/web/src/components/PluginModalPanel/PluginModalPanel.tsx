@@ -1,13 +1,16 @@
 // PluginModalPanel component (F021f)
 // Modal dialog for plugin modal content
 
-import { useEffect, useCallback, useRef } from "react";
+import { useEffect, useCallback, useRef, useState } from "react";
 import { usePluginsStore, type PluginPanel } from "../../stores/plugins";
 import { PluginPanelContent } from "../PluginPanelContent/PluginPanelContent";
+import { isFullHtmlDocument } from "../../lib/plugin-html-detect";
 import {
   getIcon,
   RefreshIcon,
   CloseIcon,
+  MaximizeIcon,
+  RestoreIcon,
   LoadingSpinner,
 } from "../PluginPanelIcons";
 import styles from "./PluginModalPanel.module.css";
@@ -26,9 +29,11 @@ export function PluginModalPanel({
   const { renderPanel, getPanelContent, panelContentLoading } =
     usePluginsStore();
   const overlayRef = useRef<HTMLDivElement>(null);
+  const [isMaximized, setIsMaximized] = useState(false);
 
   const content = getPanelContent(panel.id);
   const isLoading = panelContentLoading.get(panel.id) || false;
+  const isIframeContent = content ? isFullHtmlDocument(content) : false;
 
   // Fetch content on mount
   useEffect(() => {
@@ -71,7 +76,7 @@ export function PluginModalPanel({
       onClick={handleOverlayClick}
     >
       <div
-        className={styles.modal}
+        className={`${styles.modal} ${isMaximized ? styles.maximized : ""}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"
@@ -97,6 +102,15 @@ export function PluginModalPanel({
             <button
               type="button"
               className={styles.iconButton}
+              onClick={() => setIsMaximized((m) => !m)}
+              aria-label={isMaximized ? "Restore size" : "Maximize"}
+              title={isMaximized ? "Restore" : "Maximize"}
+            >
+              {isMaximized ? <RestoreIcon /> : <MaximizeIcon />}
+            </button>
+            <button
+              type="button"
+              className={styles.iconButton}
               onClick={onClose}
               aria-label="Close modal"
               title="Close"
@@ -106,7 +120,9 @@ export function PluginModalPanel({
           </div>
         </header>
 
-        <div className={styles.content}>
+        <div
+          className={`${styles.content} ${isIframeContent ? styles.contentIframe : ""}`}
+        >
           {isLoading ? (
             <div className={styles.loading}>
               <LoadingSpinner size={24} className={styles.spinner} />
@@ -118,6 +134,7 @@ export function PluginModalPanel({
               serverId={serverId}
               panelId={panel.id}
               htmlContentClassName={styles.htmlContent}
+              fillHeight={isIframeContent}
             />
           ) : (
             <div className={styles.empty}>No content available</div>

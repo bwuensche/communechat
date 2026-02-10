@@ -415,11 +415,11 @@ Commune.unregisterCommand("poll");
 
 ### Panel Positions
 
-| Position         | Behavior                           |
-| ---------------- | ---------------------------------- |
-| `sidebar`        | 320px slide-in panel on right side |
-| `modal`          | Full-screen modal overlay          |
-| `channel-header` | Button in channel header area      |
+| Position         | Behavior                                                                       |
+| ---------------- | ------------------------------------------------------------------------------ |
+| `sidebar`        | 320px slide-in panel on right side                                             |
+| `modal`          | 80vw × 70vh dialog with maximize button; iframe content fills container height |
+| `channel-header` | Button in channel header area                                                  |
 
 ### Panel Structure
 

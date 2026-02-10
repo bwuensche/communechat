@@ -13,6 +13,8 @@ interface PluginPanelContentProps {
   serverId: string;
   panelId: string;
   htmlContentClassName?: string;
+  /** When true, iframe fills its container height instead of using postMessage height */
+  fillHeight?: boolean;
 }
 
 export function PluginPanelContent({
@@ -20,6 +22,7 @@ export function PluginPanelContent({
   serverId,
   panelId,
   htmlContentClassName,
+  fillHeight,
 }: PluginPanelContentProps) {
   const contentRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -36,7 +39,11 @@ export function PluginPanelContent({
         srcDoc={prepareSrcdoc(content)}
         sandbox="allow-scripts"
         title={`Plugin panel: ${panelId}`}
-        style={{ width: "100%", height: `${iframeHeight}px`, border: "none" }}
+        style={{
+          width: "100%",
+          height: fillHeight ? "100%" : `${iframeHeight}px`,
+          border: "none",
+        }}
       />
     );
   }

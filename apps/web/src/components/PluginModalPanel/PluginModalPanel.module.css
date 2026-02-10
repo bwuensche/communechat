@@ -26,14 +26,29 @@
 .modal {
   display: flex;
   flex-direction: column;
-  width: 100%;
-  max-width: 560px;
+  width: 80vw;
+  min-width: 480px;
+  max-width: 900px;
+  height: 70vh;
+  min-height: 400px;
   max-height: calc(100vh - var(--space-8));
   background: var(--color-bg-elevated);
   border: 1px solid var(--color-border-default);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-xl);
   animation: slideIn var(--duration-normal) var(--ease-smooth);
+  transition:
+    width var(--duration-normal) var(--ease-smooth),
+    height var(--duration-normal) var(--ease-smooth),
+    max-width var(--duration-normal) var(--ease-smooth),
+    border-radius var(--duration-normal) var(--ease-smooth);
+}
+
+.modal.maximized {
+  width: calc(100vw - var(--space-8));
+  height: calc(100vh - var(--space-8));
+  max-width: none;
+  border-radius: var(--radius-default);
 }
 
 @keyframes slideIn {
@@ -121,7 +136,12 @@
   flex: 1;
   overflow-y: auto;
   padding: var(--space-4);
-  min-height: 120px;
+  min-height: 0;
+}
+
+.content.contentIframe {
+  padding: 0;
+  overflow: hidden;
 }
 
 .loading {
