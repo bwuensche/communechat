@@ -3,6 +3,7 @@
 
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import * as searchService from "./search-service";
+import { normalizeDateParam } from "./search-service";
 import { db } from "@commune/db";
 
 // Mock the database
@@ -892,6 +893,41 @@ describe("Chat Service - Search Service", () => {
       });
 
       expect(limitFn).toHaveBeenCalledWith(25);
+    });
+  });
+
+  // =========================================================================
+  // normalizeDateParam
+  // =========================================================================
+  describe("normalizeDateParam", () => {
+    it("converts date-only 'before' to end of day UTC", () => {
+      const result = normalizeDateParam("2025-02-10", "before");
+      expect(result).toEqual(new Date("2025-02-10T23:59:59.999Z"));
+    });
+
+    it("converts date-only 'after' to start of day UTC", () => {
+      const result = normalizeDateParam("2025-02-10", "after");
+      expect(result).toEqual(new Date("2025-02-10T00:00:00.000Z"));
+    });
+
+    it("passes through full ISO datetime for 'before'", () => {
+      const result = normalizeDateParam("2025-02-10T14:30:00Z", "before");
+      expect(result).toEqual(new Date("2025-02-10T14:30:00Z"));
+    });
+
+    it("passes through full ISO datetime for 'after'", () => {
+      const result = normalizeDateParam("2025-02-10T14:30:00Z", "after");
+      expect(result).toEqual(new Date("2025-02-10T14:30:00Z"));
+    });
+
+    it("passes through ISO datetime with milliseconds", () => {
+      const result = normalizeDateParam("2025-02-10T14:30:00.500Z", "before");
+      expect(result).toEqual(new Date("2025-02-10T14:30:00.500Z"));
+    });
+
+    it("passes through ISO datetime with timezone offset", () => {
+      const result = normalizeDateParam("2025-02-10T14:30:00+05:00", "after");
+      expect(result).toEqual(new Date("2025-02-10T14:30:00+05:00"));
     });
   });
 });

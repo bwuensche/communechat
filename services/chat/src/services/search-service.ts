@@ -25,6 +25,19 @@ import type {
   CompactMessage,
 } from "@commune/types";
 
+/** Normalize a date-only string (YYYY-MM-DD) to a full datetime, or pass through ISO datetime. */
+export function normalizeDateParam(
+  value: string,
+  mode: "before" | "after",
+): Date {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return mode === "before"
+      ? new Date(value + "T23:59:59.999Z")
+      : new Date(value + "T00:00:00.000Z");
+  }
+  return new Date(value);
+}
+
 // Error types
 export type SearchErrorCode =
   | "NOT_MEMBER"
@@ -133,10 +146,14 @@ export async function searchMessages(
       conditions.push(eq(messages.authorId, authorId));
     }
     if (before) {
-      conditions.push(lt(messages.createdAt, new Date(before)));
+      conditions.push(
+        lt(messages.createdAt, normalizeDateParam(before, "before")),
+      );
     }
     if (after) {
-      conditions.push(gt(messages.createdAt, new Date(after)));
+      conditions.push(
+        gt(messages.createdAt, normalizeDateParam(after, "after")),
+      );
     }
     if (hasLink) {
       // PostgreSQL regex for URLs
@@ -521,10 +538,14 @@ export async function searchMessagesForAgent(
     }
 
     if (before) {
-      conditions.push(lt(messages.createdAt, new Date(before)));
+      conditions.push(
+        lt(messages.createdAt, normalizeDateParam(before, "before")),
+      );
     }
     if (after) {
-      conditions.push(gt(messages.createdAt, new Date(after)));
+      conditions.push(
+        gt(messages.createdAt, normalizeDateParam(after, "after")),
+      );
     }
     if (hasLink) {
       conditions.push(sql`${messages.content} ~ 'https?://'`);

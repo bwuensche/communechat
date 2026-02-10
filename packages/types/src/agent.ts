@@ -81,9 +81,9 @@ export interface AgentSearchOptions {
   channelNames?: string[];
   /** Username to filter by (resolved to userId) */
   from?: string;
-  /** ISO 8601 date — messages before this */
+  /** ISO 8601 date (YYYY-MM-DD) or datetime (YYYY-MM-DDTHH:mm:ssZ) — messages before this */
   before?: string;
-  /** ISO 8601 date — messages after this */
+  /** ISO 8601 date (YYYY-MM-DD) or datetime (YYYY-MM-DDTHH:mm:ssZ) — messages after this */
   after?: string;
   hasFile?: boolean;
   hasLink?: boolean;

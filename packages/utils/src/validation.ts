@@ -301,8 +301,25 @@ export const searchMessagesQuerySchema = z.object({
     .max(1000, "Search query must be at most 1000 characters"),
   channelId: z.string().uuid().optional(),
   authorId: z.string().uuid().optional(),
-  before: z.string().datetime().optional(),
-  after: z.string().datetime().optional(),
+  before: z
+    .string()
+    .refine(
+      (val) => /^\d{4}-\d{2}-\d{2}$/.test(val) || !isNaN(Date.parse(val)),
+      {
+        message:
+          "before must be a valid date (YYYY-MM-DD) or ISO 8601 datetime",
+      },
+    )
+    .optional(),
+  after: z
+    .string()
+    .refine(
+      (val) => /^\d{4}-\d{2}-\d{2}$/.test(val) || !isNaN(Date.parse(val)),
+      {
+        message: "after must be a valid date (YYYY-MM-DD) or ISO 8601 datetime",
+      },
+    )
+    .optional(),
   hasFile: z.coerce.boolean().optional(),
   hasLink: z.coerce.boolean().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(25),
@@ -590,11 +607,22 @@ export const agentSearchQuerySchema = z.object({
   from: z.string().max(32).optional(),
   before: z
     .string()
-    .datetime({ message: "before must be a valid ISO 8601 datetime" })
+    .refine(
+      (val) => /^\d{4}-\d{2}-\d{2}$/.test(val) || !isNaN(Date.parse(val)),
+      {
+        message:
+          "before must be a valid date (YYYY-MM-DD) or ISO 8601 datetime",
+      },
+    )
     .optional(),
   after: z
     .string()
-    .datetime({ message: "after must be a valid ISO 8601 datetime" })
+    .refine(
+      (val) => /^\d{4}-\d{2}-\d{2}$/.test(val) || !isNaN(Date.parse(val)),
+      {
+        message: "after must be a valid date (YYYY-MM-DD) or ISO 8601 datetime",
+      },
+    )
     .optional(),
   hasFile: z.coerce.boolean().optional(),
   hasLink: z.coerce.boolean().optional(),

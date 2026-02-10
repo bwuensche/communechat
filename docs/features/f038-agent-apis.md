@@ -71,6 +71,7 @@ GIN index on `to_tsvector('english', content)` for the messages table. Makes ful
 - Search shares core query builder with existing searchMessages, adds compact formatter
 - Context API orchestrates existing getMessages, getPinnedMessages, getChannel with new participant aggregation and recent files queries
 - **Zod validation**: All agent query/body params validated via schemas in `packages/utils/src/validation.ts` (agentContextQuerySchema, agentSearchQuerySchema, agentMemorySetBodySchema, etc.)
+- **Date normalization**: `before`/`after` search params accept both `YYYY-MM-DD` (date-only) and full ISO 8601 datetime strings. Date-only values are normalized to end-of-day (`before`) or start-of-day (`after`) UTC.
 - **Admin UI**: Bot status toggle in admin user management (Mark Bot / Revoke Bot buttons)
 - **Rate limiting**: Agent search (20/min), memory writes (60/min) — configured in `apps/gateway/src/lib/redis.ts`
 - **Memory value size limit**: 64KB max per serialized value (enforced by Zod schema)
