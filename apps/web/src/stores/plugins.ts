@@ -11,6 +11,11 @@ import { useWebSocketStore } from "./websocket";
 
 const API_BASE = "/api/v1";
 
+// Track when panelAction last completed per panel to avoid double-render
+// from WS storage:updated events that fire as a side-effect of the action
+const lastPanelActionTime = new Map<string, number>();
+const PANEL_ACTION_COOLDOWN_MS = 2000;
+
 // Installed plugin with details (serialized for frontend)
 export interface InstalledPluginWithDetails {
   id: string;
@@ -406,6 +411,9 @@ export const usePluginsStore = create<PluginsState>((set, get) => ({
         return { panelContent, panelContentLoading };
       });
 
+      // Record completion time so WS storage:updated handler skips redundant re-render
+      lastPanelActionTime.set(panelId, Date.now());
+
       return result.html as string;
     } catch (error) {
       console.error("Panel action error:", error);
@@ -758,6 +766,12 @@ export function setupPluginHandlers(): () => void {
           store.activeModalPanelId === panel.id;
 
         if (isVisible) {
+          // Skip WS-triggered re-render if panelAction just completed for this panel
+          const lastAction = lastPanelActionTime.get(panel.id) || 0;
+          if (Date.now() - lastAction < PANEL_ACTION_COOLDOWN_MS) {
+            continue;
+          }
+
           // Debounce re-render at 500ms for visible panels
           const timerKey = `${serverId}:${panel.id}`;
           const existing = debounceTimers.get(timerKey);
