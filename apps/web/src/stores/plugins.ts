@@ -367,17 +367,17 @@ export const usePluginsStore = create<PluginsState>((set, get) => ({
         throw new Error("Failed to render panel");
       }
 
-      const data: PanelRenderResult = await response.json();
+      const result: PanelRenderResult = await response.json();
 
       set((state) => {
         const panelContent = new Map(state.panelContent);
         const panelContentLoading = new Map(state.panelContentLoading);
-        panelContent.set(panelId, data.html);
+        panelContent.set(panelId, result.html);
         panelContentLoading.set(panelId, false);
         return { panelContent, panelContentLoading };
       });
 
-      return data.html;
+      return result.html;
     } catch (error) {
       console.error("Panel render error:", error);
       set((state) => {
