@@ -3,8 +3,7 @@
 
 import { useEffect, useCallback, useRef } from "react";
 import { usePluginsStore, type PluginPanel } from "../../stores/plugins";
-import { sanitizeHTML } from "../../lib/sanitize";
-import { usePluginActionHandler } from "../../hooks/usePluginActionHandler";
+import { PluginPanelContent } from "../PluginPanelContent/PluginPanelContent";
 import {
   getIcon,
   RefreshIcon,
@@ -27,9 +26,6 @@ export function PluginModalPanel({
   const { renderPanel, getPanelContent, panelContentLoading } =
     usePluginsStore();
   const overlayRef = useRef<HTMLDivElement>(null);
-  const contentRef = useRef<HTMLDivElement>(null);
-
-  usePluginActionHandler(serverId, panel.id, contentRef);
 
   const content = getPanelContent(panel.id);
   const isLoading = panelContentLoading.get(panel.id) || false;
@@ -67,9 +63,6 @@ export function PluginModalPanel({
   const handleRefresh = useCallback(() => {
     renderPanel(serverId, panel.id);
   }, [serverId, panel.id, renderPanel]);
-
-  // Sanitize content for display
-  const sanitizedContent = content ? sanitizeHTML(content) : "";
 
   return (
     <div
@@ -120,10 +113,11 @@ export function PluginModalPanel({
               <span>Loading...</span>
             </div>
           ) : content ? (
-            <div
-              ref={contentRef}
-              className={styles.htmlContent}
-              dangerouslySetInnerHTML={{ __html: sanitizedContent }}
+            <PluginPanelContent
+              content={content}
+              serverId={serverId}
+              panelId={panel.id}
+              htmlContentClassName={styles.htmlContent}
             />
           ) : (
             <div className={styles.empty}>No content available</div>
