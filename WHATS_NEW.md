@@ -12,6 +12,19 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-02-10: Restore sandboxed iframe rendering for plugin panels
+
+**What changed**: Re-added the sandboxed iframe path in `PluginPanelContent` for rendering full HTML documents (`<!DOCTYPE html>`) from plugins. Previously removed because it was incorrectly blamed for an `InvalidCharacterError` that was actually in the markdown parser (fixed in `5dbc8bd`). Needed again for the map integration plugin.
+
+- Full HTML documents render in `<iframe srcdoc sandbox="allow-scripts">` — JS executes but is fully isolated (no parent DOM, cookies, or localStorage access)
+- Fragment HTML continues through DOMPurify sanitization as before
+- `data-action` clicks inside iframes use a postMessage bridge to route back to `panelAction()`
+- Iframe auto-sizes via ResizeObserver + fallback interval (capped at 10000px)
+- Also added a panelAction cooldown (2s) in the plugin store to prevent double-render when WS `plugin:storage:updated` fires as a side-effect of an action
+
+**Files restored**: `apps/web/src/lib/iframe-bridge.ts`, `apps/web/src/lib/plugin-html-detect.ts`, `apps/web/src/hooks/usePluginIframeHandler.ts`
+**Files modified**: `apps/web/src/components/PluginPanelContent/PluginPanelContent.tsx`, `apps/web/src/stores/plugins.ts`
+
 ### 2026-02-10: Escape raw HTML in chat messages to prevent createElement errors
 
 **What changed**: `ChatMarkdown` now escapes `<` to `&lt;` in message text (outside code blocks/inline code) before passing it to markdown-to-jsx. Mention `<span>` tags are injected after escaping so they render correctly. Also removed the unused iframe srcdoc path from `PluginPanelContent`.

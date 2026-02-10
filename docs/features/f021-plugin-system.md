@@ -628,9 +628,22 @@ Flow: `<div data-action="openMap" data-id="abc" data-type="map">` → click → 
 | POST | `/api/v1/servers/:id/plugins/panels/:panelId/render` | Render panel HTML |
 | POST | `/api/v1/servers/:id/plugins/panels/:panelId/action` | Execute panel action |
 
-**HTML Sanitization**
+**HTML Rendering Modes**
 
-All panel HTML is sanitized using DOMPurify before rendering:
+Panel content is rendered in one of two modes depending on whether it is a full HTML document or a fragment:
+
+| Content Type       | Detection                                          | Rendering                                 | JS Execution                                              |
+| ------------------ | -------------------------------------------------- | ----------------------------------------- | --------------------------------------------------------- |
+| Full HTML document | Starts with `<!DOCTYPE`, `<html>`, or `<html ...>` | `<iframe srcdoc sandbox="allow-scripts">` | Yes (sandboxed — no parent DOM, cookies, or localStorage) |
+| HTML fragment      | Everything else                                    | `dangerouslySetInnerHTML` with DOMPurify  | No                                                        |
+
+**Full-document iframe rendering:**
+
+- A bridge script is injected before `</body>` to handle `data-action` clicks via `postMessage` and auto-resize via `ResizeObserver`
+- Iframe height auto-adjusts (fallback polling for 10s, capped at 10000px, default 200px)
+- Useful for plugins that need JavaScript execution (e.g., map integrations with Leaflet)
+
+**Fragment HTML sanitization (DOMPurify):**
 
 - Script tags removed
 - Event handlers stripped (onclick, etc.)
@@ -644,12 +657,14 @@ When plugin storage is written via the REST API, a `plugin:storage:updated` WebS
 
 ### Frontend Components
 
-| Component                                                                                        | Purpose                                     |
-| ------------------------------------------------------------------------------------------------ | ------------------------------------------- |
-| [CommandAutocomplete](../../apps/web/src/components/CommandAutocomplete/CommandAutocomplete.tsx) | `/command` dropdown in message composer     |
-| [PluginSidebarPanel](../../apps/web/src/components/PluginSidebarPanel/PluginSidebarPanel.tsx)    | Sidebar panel renderer                      |
-| [PluginModalPanel](../../apps/web/src/components/PluginModalPanel/PluginModalPanel.tsx)          | Modal panel renderer                        |
-| [usePluginActionHandler](../../apps/web/src/hooks/usePluginActionHandler.ts)                     | Click delegation for `data-action` elements |
+| Component                                                                                        | Purpose                                                |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
+| [CommandAutocomplete](../../apps/web/src/components/CommandAutocomplete/CommandAutocomplete.tsx) | `/command` dropdown in message composer                |
+| [PluginSidebarPanel](../../apps/web/src/components/PluginSidebarPanel/PluginSidebarPanel.tsx)    | Sidebar panel renderer                                 |
+| [PluginModalPanel](../../apps/web/src/components/PluginModalPanel/PluginModalPanel.tsx)          | Modal panel renderer                                   |
+| [PluginPanelContent](../../apps/web/src/components/PluginPanelContent/PluginPanelContent.tsx)    | Shared renderer (iframe for docs, DOMPurify for frags) |
+| [usePluginActionHandler](../../apps/web/src/hooks/usePluginActionHandler.ts)                     | Click delegation for `data-action` elements            |
+| [usePluginIframeHandler](../../apps/web/src/hooks/usePluginIframeHandler.ts)                     | postMessage bridge for iframe `data-action` + resize   |
 
 ### Files
 
@@ -657,7 +672,11 @@ When plugin storage is written via the REST API, a `plugin:storage:updated` WebS
 - [apps/gateway/src/routes/plugin-ui-routes.ts](../../apps/gateway/src/routes/plugin-ui-routes.ts)
 - [apps/web/src/stores/plugins.ts](../../apps/web/src/stores/plugins.ts)
 - [apps/web/src/hooks/usePluginActionHandler.ts](../../apps/web/src/hooks/usePluginActionHandler.ts)
+- [apps/web/src/hooks/usePluginIframeHandler.ts](../../apps/web/src/hooks/usePluginIframeHandler.ts)
 - [apps/web/src/lib/sanitize.ts](../../apps/web/src/lib/sanitize.ts)
+- [apps/web/src/lib/plugin-html-detect.ts](../../apps/web/src/lib/plugin-html-detect.ts)
+- [apps/web/src/lib/iframe-bridge.ts](../../apps/web/src/lib/iframe-bridge.ts)
+- [apps/web/src/components/PluginPanelContent/PluginPanelContent.tsx](../../apps/web/src/components/PluginPanelContent/PluginPanelContent.tsx)
 
 ---
 

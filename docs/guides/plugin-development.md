@@ -23,14 +23,14 @@ Plugins run in a **QuickJS WebAssembly sandbox** with:
 
 ### When to Build a Plugin
 
-| Use Case | Solution |
-|----------|----------|
-| Add commands to a server | Plugin |
-| React to server events | Plugin |
-| Add custom UI panels | Plugin |
-| Server-specific automation | Plugin |
+| Use Case                   | Solution            |
+| -------------------------- | ------------------- |
+| Add commands to a server   | Plugin              |
+| React to server events     | Plugin              |
+| Add custom UI panels       | Plugin              |
+| Server-specific automation | Plugin              |
 | Cross-server functionality | Bot (services/bots) |
-| Platform-wide features | Core service |
+| Platform-wide features     | Core service        |
 
 ## Quick Start
 
@@ -41,15 +41,15 @@ Plugins run in a **QuickJS WebAssembly sandbox** with:
 // A minimal plugin that responds to a slash command
 
 Commune.registerCommand({
-  name: 'hello',
-  description: 'Say hello',
+  name: "hello",
+  description: "Say hello",
   handler: async (args) => {
-    Commune.log.info('Hello command executed!');
-    return { message: 'Hello from the plugin!' };
-  }
+    Commune.log.info("Hello command executed!");
+    return { message: "Hello from the plugin!" };
+  },
 });
 
-Commune.log.info('Hello plugin loaded');
+Commune.log.info("Hello plugin loaded");
 ```
 
 ### Plugin with Event Handler
@@ -58,11 +58,11 @@ Commune.log.info('Hello plugin loaded');
 // greeter-plugin.js
 // Logs when members join the server
 
-Commune.on('member:join', async (event) => {
+Commune.on("member:join", async (event) => {
   Commune.log.info(`Welcome ${event.member.username} to ${event.server.name}!`);
 });
 
-Commune.log.info('Greeter plugin loaded');
+Commune.log.info("Greeter plugin loaded");
 ```
 
 ## Plugin API Reference
@@ -80,21 +80,21 @@ const { pluginId, serverId, installedPluginId } = Commune.context;
 Commune.log.info(`Plugin ${pluginId} running on server ${serverId}`);
 ```
 
-| Property | Type | Description |
-|----------|------|-------------|
-| `pluginId` | `string` | Unique plugin identifier |
-| `serverId` | `string` | Server where plugin is installed |
-| `installedPluginId` | `string` | This specific installation's ID |
+| Property            | Type     | Description                      |
+| ------------------- | -------- | -------------------------------- |
+| `pluginId`          | `string` | Unique plugin identifier         |
+| `serverId`          | `string` | Server where plugin is installed |
+| `installedPluginId` | `string` | This specific installation's ID  |
 
 ### Commune.log
 
 Safe logging that outputs to server logs.
 
 ```javascript
-Commune.log.info('Informational message');
-Commune.log.warn('Warning message');
-Commune.log.error('Error message');
-Commune.log.debug('Debug message');
+Commune.log.info("Informational message");
+Commune.log.warn("Warning message");
+Commune.log.error("Error message");
+Commune.log.debug("Debug message");
 ```
 
 Logs appear as `[Plugin:pluginId] message` in server logs.
@@ -107,26 +107,26 @@ Persistent key-value storage scoped to this plugin installation.
 
 ```javascript
 // Store data
-await Commune.storage.set('user_prefs', { theme: 'dark', notifications: true });
+await Commune.storage.set("user_prefs", { theme: "dark", notifications: true });
 
 // Retrieve data
-const prefs = await Commune.storage.get('user_prefs');
+const prefs = await Commune.storage.get("user_prefs");
 // { theme: 'dark', notifications: true }
 
 // List keys with prefix
-const keys = await Commune.storage.listKeys('user_');
+const keys = await Commune.storage.listKeys("user_");
 // ['user_prefs', 'user_stats', ...]
 
 // Delete data
-await Commune.storage.delete('user_prefs');
+await Commune.storage.delete("user_prefs");
 ```
 
-| Method | Parameters | Returns | Description |
-|--------|------------|---------|-------------|
-| `get(key)` | `key: string` | `Promise<T \| null>` | Get value by key |
-| `set(key, value)` | `key: string, value: any` | `Promise<void>` | Store value (JSON-serializable) |
-| `delete(key)` | `key: string` | `Promise<void>` | Delete key |
-| `listKeys(prefix?)` | `prefix?: string` | `Promise<string[]>` | List keys matching prefix |
+| Method              | Parameters                | Returns              | Description                     |
+| ------------------- | ------------------------- | -------------------- | ------------------------------- |
+| `get(key)`          | `key: string`             | `Promise<T \| null>` | Get value by key                |
+| `set(key, value)`   | `key: string, value: any` | `Promise<void>`      | Store value (JSON-serializable) |
+| `delete(key)`       | `key: string`             | `Promise<void>`      | Delete key                      |
+| `listKeys(prefix?)` | `prefix?: string`         | `Promise<string[]>`  | List keys matching prefix       |
 
 **Storage Quota:** 1MB per plugin per server (1,048,576 bytes)
 
@@ -136,18 +136,20 @@ Subscribe to server events.
 
 ```javascript
 // Register handler
-Commune.on('message:new', async (event) => {
+Commune.on("message:new", async (event) => {
   const { message, channel, server } = event;
 
-  if (message.content.includes('hello')) {
+  if (message.content.includes("hello")) {
     Commune.log.info(`Greeting detected in #${channel.name}`);
   }
 });
 
 // Unregister handler (pass the same function reference)
-const handler = (event) => { /* ... */ };
-Commune.on('message:new', handler);
-Commune.off('message:new', handler);
+const handler = (event) => {
+  /* ... */
+};
+Commune.on("message:new", handler);
+Commune.off("message:new", handler);
 ```
 
 ### Commune.registerCommand
@@ -156,20 +158,30 @@ Register slash commands users can invoke with `/commandname`.
 
 ```javascript
 Commune.registerCommand({
-  name: 'remind',
-  description: 'Set a reminder',
+  name: "remind",
+  description: "Set a reminder",
   options: [
-    { name: 'time', type: 'string', required: true, description: 'When (e.g., "5m", "1h")' },
-    { name: 'message', type: 'string', required: true, description: 'Reminder text' }
+    {
+      name: "time",
+      type: "string",
+      required: true,
+      description: 'When (e.g., "5m", "1h")',
+    },
+    {
+      name: "message",
+      type: "string",
+      required: true,
+      description: "Reminder text",
+    },
   ],
   handler: async (args) => {
     await Commune.storage.set(`reminder_${Date.now()}`, {
       time: args.time,
       message: args.message,
-      createdAt: new Date().toISOString()
+      createdAt: new Date().toISOString(),
     });
     return { success: true, message: `Reminder set for ${args.time}` };
-  }
+  },
 });
 ```
 
@@ -179,19 +191,19 @@ Register UI panels that appear in the interface.
 
 ```javascript
 Commune.registerPanel({
-  id: 'tasks',
-  title: 'Task List',
-  icon: 'check-square',
-  position: 'sidebar', // 'sidebar' | 'modal' | 'channel-header'
+  id: "tasks",
+  title: "Task List",
+  icon: "check-square",
+  position: "sidebar", // 'sidebar' | 'modal' | 'channel-header'
   render: async () => {
-    const tasks = await Commune.storage.get('tasks') || [];
+    const tasks = (await Commune.storage.get("tasks")) || [];
     return `
       <div class="task-list">
         <h3>Tasks</h3>
-        ${tasks.map(t => `<div class="task">${t.title}</div>`).join('')}
+        ${tasks.map((t) => `<div class="task">${t.title}</div>`).join("")}
       </div>
     `;
-  }
+  },
 });
 ```
 
@@ -201,41 +213,41 @@ Plugins declare required permissions in their manifest. Users see these before i
 
 ### Permission Types
 
-| Permission | Description | Enables |
-|------------|-------------|---------|
-| `readMessages` | Read channel messages | `message:new/updated/deleted` events |
-| `sendMessages` | Send messages to channels | `sendMessage()` API |
-| `manageMessages` | Edit/delete any message | `editMessage()`, `deleteMessage()` APIs |
-| `manageRoles` | Create/modify server roles | Role management APIs |
-| `manageChannels` | Create/modify channels | Channel management APIs |
-| `readMemberList` | Access member information | `member:join/leave` events |
-| `readPresence` | See user online status | Presence update events |
-| `joinVoice` | Access voice channel info | `voice:join/leave` events |
-| `useStorage` | Read/write plugin storage | `Commune.storage.*` APIs |
+| Permission       | Description                | Enables                                 |
+| ---------------- | -------------------------- | --------------------------------------- |
+| `readMessages`   | Read channel messages      | `message:new/updated/deleted` events    |
+| `sendMessages`   | Send messages to channels  | `sendMessage()` API                     |
+| `manageMessages` | Edit/delete any message    | `editMessage()`, `deleteMessage()` APIs |
+| `manageRoles`    | Create/modify server roles | Role management APIs                    |
+| `manageChannels` | Create/modify channels     | Channel management APIs                 |
+| `readMemberList` | Access member information  | `member:join/leave` events              |
+| `readPresence`   | See user online status     | Presence update events                  |
+| `joinVoice`      | Access voice channel info  | `voice:join/leave` events               |
+| `useStorage`     | Read/write plugin storage  | `Commune.storage.*` APIs                |
 
 ### Permission-to-Event Mapping
 
 Events are only delivered to plugins with the required permission:
 
-| Permission | Events Received |
-|------------|-----------------|
-| `readMessages` | `message:new`, `message:updated`, `message:deleted` |
-| `readMemberList` | `member:join`, `member:leave` |
-| `joinVoice` | `voice:join`, `voice:leave` |
+| Permission       | Events Received                                     |
+| ---------------- | --------------------------------------------------- |
+| `readMessages`   | `message:new`, `message:updated`, `message:deleted` |
+| `readMemberList` | `member:join`, `member:leave`                       |
+| `joinVoice`      | `voice:join`, `voice:leave`                         |
 
 ## Events
 
 ### Available Event Types
 
-| Event | Description | Permission Required |
-|-------|-------------|---------------------|
-| `message:new` | New message posted | `readMessages` |
-| `message:updated` | Message edited | `readMessages` |
-| `message:deleted` | Message deleted | `readMessages` |
-| `member:join` | User joined server | `readMemberList` |
-| `member:leave` | User left server | `readMemberList` |
-| `voice:join` | User joined voice | `joinVoice` |
-| `voice:leave` | User left voice | `joinVoice` |
+| Event             | Description        | Permission Required |
+| ----------------- | ------------------ | ------------------- |
+| `message:new`     | New message posted | `readMessages`      |
+| `message:updated` | Message edited     | `readMessages`      |
+| `message:deleted` | Message deleted    | `readMessages`      |
+| `member:join`     | User joined server | `readMemberList`    |
+| `member:leave`    | User left server   | `readMemberList`    |
+| `voice:join`      | User joined voice  | `joinVoice`         |
+| `voice:leave`     | User left voice    | `joinVoice`         |
 
 ### Event Payloads
 
@@ -243,7 +255,7 @@ Events are only delivered to plugins with the required permission:
 
 ```typescript
 interface MessageEvent {
-  type: 'message:new' | 'message:updated' | 'message:deleted';
+  type: "message:new" | "message:updated" | "message:deleted";
   message: {
     id: string;
     content: string;
@@ -260,7 +272,7 @@ interface MessageEvent {
 
 ```typescript
 interface MemberEvent {
-  type: 'member:join' | 'member:leave';
+  type: "member:join" | "member:leave";
   member: { id: string; username: string };
   server: { id: string; name: string };
 }
@@ -270,7 +282,7 @@ interface MemberEvent {
 
 ```typescript
 interface VoiceEvent {
-  type: 'voice:join' | 'voice:leave';
+  type: "voice:join" | "voice:leave";
   user: { id: string; username: string };
   channel: { id: string; name: string };
 }
@@ -280,25 +292,25 @@ interface VoiceEvent {
 
 ```javascript
 // Listen for new messages and respond to keywords
-Commune.on('message:new', async (event) => {
+Commune.on("message:new", async (event) => {
   const { message, channel, server } = event;
 
   // Log all messages (for debugging)
   Commune.log.debug(`[${channel.name}] ${message.content}`);
 
   // React to specific content
-  if (message.content.toLowerCase().includes('!help')) {
-    Commune.log.info('Help requested');
+  if (message.content.toLowerCase().includes("!help")) {
+    Commune.log.info("Help requested");
     // Note: sending messages requires sendMessages permission
     // and the sendMessage API (future feature)
   }
 });
 
 // Track member activity
-Commune.on('member:join', async (event) => {
+Commune.on("member:join", async (event) => {
   await Commune.storage.set(`member_${event.member.id}`, {
     joinedAt: new Date().toISOString(),
-    username: event.member.username
+    username: event.member.username,
   });
 });
 ```
@@ -309,29 +321,29 @@ Commune.on('member:join', async (event) => {
 
 ```typescript
 interface PluginCommand {
-  name: string;        // Command name (lowercase, 1-32 chars, a-z0-9_-)
+  name: string; // Command name (lowercase, 1-32 chars, a-z0-9_-)
   description: string; // Description (1-100 chars)
   options?: PluginCommandOption[];
   handler: (args: Record<string, unknown>) => void | Promise<void>;
 }
 
 interface PluginCommandOption {
-  name: string;        // Option name
+  name: string; // Option name
   description: string; // Option description
-  type: 'string' | 'number' | 'boolean' | 'user' | 'channel';
+  type: "string" | "number" | "boolean" | "user" | "channel";
   required: boolean;
 }
 ```
 
 ### Option Types
 
-| Type | Description | Example Value |
-|------|-------------|---------------|
-| `string` | Text input | `"hello world"` |
-| `number` | Numeric input | `42` |
-| `boolean` | Checkbox/toggle | `true` |
-| `user` | User picker | User ID string |
-| `channel` | Channel picker | Channel ID string |
+| Type      | Description     | Example Value     |
+| --------- | --------------- | ----------------- |
+| `string`  | Text input      | `"hello world"`   |
+| `number`  | Numeric input   | `42`              |
+| `boolean` | Checkbox/toggle | `true`            |
+| `user`    | User picker     | User ID string    |
+| `channel` | Channel picker  | Channel ID string |
 
 ### Command Examples
 
@@ -339,11 +351,11 @@ interface PluginCommandOption {
 
 ```javascript
 Commune.registerCommand({
-  name: 'ping',
-  description: 'Check if the plugin is responding',
+  name: "ping",
+  description: "Check if the plugin is responding",
   handler: async () => {
-    return { message: 'Pong!' };
-  }
+    return { message: "Pong!" };
+  },
 });
 ```
 
@@ -351,13 +363,33 @@ Commune.registerCommand({
 
 ```javascript
 Commune.registerCommand({
-  name: 'poll',
-  description: 'Create a quick poll',
+  name: "poll",
+  description: "Create a quick poll",
   options: [
-    { name: 'question', type: 'string', required: true, description: 'Poll question' },
-    { name: 'option1', type: 'string', required: true, description: 'First option' },
-    { name: 'option2', type: 'string', required: true, description: 'Second option' },
-    { name: 'anonymous', type: 'boolean', required: false, description: 'Hide voter names' }
+    {
+      name: "question",
+      type: "string",
+      required: true,
+      description: "Poll question",
+    },
+    {
+      name: "option1",
+      type: "string",
+      required: true,
+      description: "First option",
+    },
+    {
+      name: "option2",
+      type: "string",
+      required: true,
+      description: "Second option",
+    },
+    {
+      name: "anonymous",
+      type: "boolean",
+      required: false,
+      description: "Hide voter names",
+    },
   ],
   handler: async (args) => {
     const pollId = `poll_${Date.now()}`;
@@ -366,44 +398,69 @@ Commune.registerCommand({
       options: [args.option1, args.option2],
       anonymous: args.anonymous || false,
       votes: {},
-      createdAt: new Date().toISOString()
+      createdAt: new Date().toISOString(),
     });
     return { success: true, pollId };
-  }
+  },
 });
 ```
 
 **Unregistering a command:**
 
 ```javascript
-Commune.unregisterCommand('poll');
+Commune.unregisterCommand("poll");
 ```
 
 ## UI Panels
 
 ### Panel Positions
 
-| Position | Behavior |
-|----------|----------|
-| `sidebar` | 320px slide-in panel on right side |
-| `modal` | Full-screen modal overlay |
-| `channel-header` | Button in channel header area |
+| Position         | Behavior                           |
+| ---------------- | ---------------------------------- |
+| `sidebar`        | 320px slide-in panel on right side |
+| `modal`          | Full-screen modal overlay          |
+| `channel-header` | Button in channel header area      |
 
 ### Panel Structure
 
 ```typescript
 interface PluginPanel {
-  id: string;          // Panel ID (lowercase, 1-32 chars, a-z0-9_-)
-  title: string;       // Display title (1-50 chars)
-  icon?: string;       // Icon name (default: 'puzzle-piece')
-  position: 'sidebar' | 'modal' | 'channel-header';
+  id: string; // Panel ID (lowercase, 1-32 chars, a-z0-9_-)
+  title: string; // Display title (1-50 chars)
+  icon?: string; // Icon name (default: 'puzzle-piece')
+  position: "sidebar" | "modal" | "channel-header";
   render: () => string | Promise<string>; // Returns HTML
 }
 ```
 
 ### HTML Rendering
 
-Panel HTML is **sanitized** before rendering:
+Panel content is rendered in one of two modes:
+
+**Mode 1: Full HTML documents** — If your `render()` returns a string starting with `<!DOCTYPE html>`, `<html>`, or `<html ...>`, it renders inside a sandboxed `<iframe>`. JavaScript in your HTML **will execute** but is fully isolated (no access to the parent page, cookies, or localStorage). This is ideal for plugins that embed third-party libraries like map SDKs (e.g., Leaflet).
+
+```javascript
+render: async () => {
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"><\/script>
+</head>
+<body>
+  <div id="map" style="width:100%;height:400px;"></div>
+  <script>
+    var map = L.map('map').setView([51.505, -0.09], 13);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+  <\/script>
+</body>
+</html>`;
+};
+```
+
+The iframe auto-sizes to fit content (up to 10000px). `data-action` clicks inside the iframe are forwarded to your `onAction` handler via a postMessage bridge — no extra code needed from the plugin author.
+
+**Mode 2: HTML fragments** (default) — All other HTML is **sanitized** with DOMPurify before rendering:
 
 - Script tags are removed
 - Event handlers (onclick, etc.) are stripped
@@ -417,12 +474,15 @@ Panel HTML is **sanitized** before rendering:
 
 ```javascript
 Commune.registerPanel({
-  id: 'server-stats',
-  title: 'Server Statistics',
-  icon: 'chart-bar',
-  position: 'sidebar',
+  id: "server-stats",
+  title: "Server Statistics",
+  icon: "chart-bar",
+  position: "sidebar",
   render: async () => {
-    const stats = await Commune.storage.get('stats') || { messages: 0, members: 0 };
+    const stats = (await Commune.storage.get("stats")) || {
+      messages: 0,
+      members: 0,
+    };
 
     return `
       <div style="padding: 16px; font-family: sans-serif;">
@@ -439,7 +499,7 @@ Commune.registerPanel({
         </div>
       </div>
     `;
-  }
+  },
 });
 ```
 
@@ -447,14 +507,14 @@ Commune.registerPanel({
 
 ### Limits Table
 
-| Resource | Limit | Consequence of Exceeding |
-|----------|-------|--------------------------|
-| Memory | 128 MB | Plugin terminated |
-| CPU Time (per handler) | 5,000 ms | Handler timeout error |
-| Max Execution Time | 30,000 ms | Plugin terminated |
-| Code Size | 1 MB | Load rejected |
-| Storage | 1 MB per server | `QUOTA_EXCEEDED` error |
-| Max Restarts | 3 | Plugin disabled |
+| Resource               | Limit           | Consequence of Exceeding |
+| ---------------------- | --------------- | ------------------------ |
+| Memory                 | 128 MB          | Plugin terminated        |
+| CPU Time (per handler) | 5,000 ms        | Handler timeout error    |
+| Max Execution Time     | 30,000 ms       | Plugin terminated        |
+| Code Size              | 1 MB            | Load rejected            |
+| Storage                | 1 MB per server | `QUOTA_EXCEEDED` error   |
+| Max Restarts           | 3               | Plugin disabled          |
 
 ### Crash Recovery
 
@@ -469,20 +529,20 @@ When a plugin crashes:
 
 ```javascript
 // GOOD: Process data in chunks
-Commune.on('message:new', async (event) => {
+Commune.on("message:new", async (event) => {
   // Only process if needed
-  if (!event.message.content.startsWith('!')) return;
+  if (!event.message.content.startsWith("!")) return;
 
   // Keep processing minimal
-  const command = event.message.content.split(' ')[0];
+  const command = event.message.content.split(" ")[0];
   Commune.log.info(`Command: ${command}`);
 });
 
 // BAD: Heavy processing in every event
-Commune.on('message:new', async (event) => {
+Commune.on("message:new", async (event) => {
   // Don't do expensive operations on every message
   const allMessages = await fetchAllHistory(); // Avoid!
-  const analyzed = analyzeWithAI(allMessages);  // Avoid!
+  const analyzed = analyzeWithAI(allMessages); // Avoid!
 });
 ```
 
@@ -492,28 +552,28 @@ Commune.on('message:new', async (event) => {
 
 The following are blocked and will cause plugin rejection:
 
-| Pattern | Reason |
-|---------|--------|
-| `eval(` | Dynamic code execution |
-| `new Function(` | Function constructor |
-| `require(` | CommonJS imports |
-| `import(` | Dynamic imports |
-| `WebAssembly` | WASM access |
-| `process` | Node.js process object |
-| `setTimeout`/`setInterval` with string code | Dynamic execution |
+| Pattern                                     | Reason                 |
+| ------------------------------------------- | ---------------------- |
+| `eval(`                                     | Dynamic code execution |
+| `new Function(`                             | Function constructor   |
+| `require(`                                  | CommonJS imports       |
+| `import(`                                   | Dynamic imports        |
+| `WebAssembly`                               | WASM access            |
+| `process`                                   | Node.js process object |
+| `setTimeout`/`setInterval` with string code | Dynamic execution      |
 
 ### What's Allowed
 
-| Feature | Status |
-|---------|--------|
-| ES6+ syntax | Allowed |
-| `async`/`await` | Allowed |
-| `Promise` | Allowed |
-| `JSON.parse/stringify` | Allowed |
-| `Date` | Allowed |
-| `Math` | Allowed |
+| Feature                       | Status  |
+| ----------------------------- | ------- |
+| ES6+ syntax                   | Allowed |
+| `async`/`await`               | Allowed |
+| `Promise`                     | Allowed |
+| `JSON.parse/stringify`        | Allowed |
+| `Date`                        | Allowed |
+| `Math`                        | Allowed |
 | `Array/Object/String methods` | Allowed |
-| `Map/Set/WeakMap/WeakSet` | Allowed |
+| `Map/Set/WeakMap/WeakSet`     | Allowed |
 
 ### SSRF Protection
 
@@ -526,10 +586,10 @@ If network access is needed, it must go through approved platform APIs (future f
 Always validate data from storage or events:
 
 ```javascript
-Commune.on('message:new', async (event) => {
+Commune.on("message:new", async (event) => {
   // Validate event structure
   if (!event?.message?.content) {
-    Commune.log.warn('Invalid message event');
+    Commune.log.warn("Invalid message event");
     return;
   }
 
@@ -554,20 +614,20 @@ Commune.on('message:new', async (event) => {
 
 The plugin service exposes debug endpoints (internal only):
 
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/sandbox/:id/status` | GET | Get sandbox status |
-| `/sandbox/:id/execute` | POST | Execute handler (debug) |
-| `/events/:serverId/commands` | GET | List registered commands |
+| Endpoint                     | Method | Description              |
+| ---------------------------- | ------ | ------------------------ |
+| `/sandbox/:id/status`        | GET    | Get sandbox status       |
+| `/sandbox/:id/execute`       | POST   | Execute handler (debug)  |
+| `/events/:serverId/commands` | GET    | List registered commands |
 
 ### Logging Best Practices
 
 ```javascript
 // Use appropriate log levels
-Commune.log.debug('Detailed info for debugging');
-Commune.log.info('Normal operation info');
-Commune.log.warn('Something unusual happened');
-Commune.log.error('Something went wrong');
+Commune.log.debug("Detailed info for debugging");
+Commune.log.info("Normal operation info");
+Commune.log.warn("Something unusual happened");
+Commune.log.error("Something went wrong");
 
 // Include context in logs
 Commune.log.info(`Processing command: ${commandName} from user: ${userId}`);
@@ -586,26 +646,31 @@ When publishing a plugin, provide this metadata:
 
 ```typescript
 interface PluginManifest {
-  name: string;         // Display name (unique, 1-64 chars)
-  description: string;  // What the plugin does
-  version: string;      // Semantic version (e.g., "1.0.0")
-  author: string;       // Author name or organization
-  iconUrl?: string;     // URL to plugin icon (optional)
-  permissions: PluginPermissionKey[];  // Required permissions
-  entryPoint: string;   // URL to plugin JavaScript bundle
-  category: 'moderation' | 'fun' | 'utilities' | 'integrations' | 'productivity';
+  name: string; // Display name (unique, 1-64 chars)
+  description: string; // What the plugin does
+  version: string; // Semantic version (e.g., "1.0.0")
+  author: string; // Author name or organization
+  iconUrl?: string; // URL to plugin icon (optional)
+  permissions: PluginPermissionKey[]; // Required permissions
+  entryPoint: string; // URL to plugin JavaScript bundle
+  category:
+    | "moderation"
+    | "fun"
+    | "utilities"
+    | "integrations"
+    | "productivity";
 }
 ```
 
 ### Categories
 
-| Category | Use For |
-|----------|---------|
-| `moderation` | Auto-moderation, spam filters, warnings |
-| `fun` | Games, memes, entertainment |
-| `utilities` | Tools, converters, helpers |
-| `integrations` | Third-party service connections |
-| `productivity` | Tasks, reminders, organization |
+| Category       | Use For                                 |
+| -------------- | --------------------------------------- |
+| `moderation`   | Auto-moderation, spam filters, warnings |
+| `fun`          | Games, memes, entertainment             |
+| `utilities`    | Tools, converters, helpers              |
+| `integrations` | Third-party service connections         |
+| `productivity` | Tasks, reminders, organization          |
 
 ## Complete Examples
 
@@ -617,108 +682,131 @@ interface PluginManifest {
 
 // Initialize task list if not exists
 async function initTasks() {
-  const tasks = await Commune.storage.get('tasks');
+  const tasks = await Commune.storage.get("tasks");
   if (!tasks) {
-    await Commune.storage.set('tasks', []);
+    await Commune.storage.set("tasks", []);
   }
 }
 
 // Register /task add command
 Commune.registerCommand({
-  name: 'task-add',
-  description: 'Add a new task',
+  name: "task-add",
+  description: "Add a new task",
   options: [
-    { name: 'title', type: 'string', required: true, description: 'Task title' },
-    { name: 'assignee', type: 'user', required: false, description: 'Assign to user' }
+    {
+      name: "title",
+      type: "string",
+      required: true,
+      description: "Task title",
+    },
+    {
+      name: "assignee",
+      type: "user",
+      required: false,
+      description: "Assign to user",
+    },
   ],
   handler: async (args) => {
-    const tasks = await Commune.storage.get('tasks') || [];
+    const tasks = (await Commune.storage.get("tasks")) || [];
     const newTask = {
       id: Date.now().toString(),
       title: args.title,
       assignee: args.assignee || null,
       completed: false,
-      createdAt: new Date().toISOString()
+      createdAt: new Date().toISOString(),
     };
     tasks.push(newTask);
-    await Commune.storage.set('tasks', tasks);
+    await Commune.storage.set("tasks", tasks);
     Commune.log.info(`Task added: ${args.title}`);
     return { success: true, task: newTask };
-  }
+  },
 });
 
 // Register /task list command
 Commune.registerCommand({
-  name: 'task-list',
-  description: 'List all tasks',
+  name: "task-list",
+  description: "List all tasks",
   options: [
-    { name: 'show-completed', type: 'boolean', required: false, description: 'Include completed tasks' }
+    {
+      name: "show-completed",
+      type: "boolean",
+      required: false,
+      description: "Include completed tasks",
+    },
   ],
   handler: async (args) => {
-    const tasks = await Commune.storage.get('tasks') || [];
-    const filtered = args['show-completed']
+    const tasks = (await Commune.storage.get("tasks")) || [];
+    const filtered = args["show-completed"]
       ? tasks
-      : tasks.filter(t => !t.completed);
+      : tasks.filter((t) => !t.completed);
     return { tasks: filtered, total: filtered.length };
-  }
+  },
 });
 
 // Register /task complete command
 Commune.registerCommand({
-  name: 'task-complete',
-  description: 'Mark a task as complete',
+  name: "task-complete",
+  description: "Mark a task as complete",
   options: [
-    { name: 'id', type: 'string', required: true, description: 'Task ID' }
+    { name: "id", type: "string", required: true, description: "Task ID" },
   ],
   handler: async (args) => {
-    const tasks = await Commune.storage.get('tasks') || [];
-    const task = tasks.find(t => t.id === args.id);
+    const tasks = (await Commune.storage.get("tasks")) || [];
+    const task = tasks.find((t) => t.id === args.id);
     if (!task) {
-      return { success: false, error: 'Task not found' };
+      return { success: false, error: "Task not found" };
     }
     task.completed = true;
     task.completedAt = new Date().toISOString();
-    await Commune.storage.set('tasks', tasks);
+    await Commune.storage.set("tasks", tasks);
     Commune.log.info(`Task completed: ${task.title}`);
     return { success: true, task };
-  }
+  },
 });
 
 // Register task panel
 Commune.registerPanel({
-  id: 'task-panel',
-  title: 'Tasks',
-  icon: 'check-square',
-  position: 'sidebar',
+  id: "task-panel",
+  title: "Tasks",
+  icon: "check-square",
+  position: "sidebar",
   render: async () => {
-    const tasks = await Commune.storage.get('tasks') || [];
-    const pending = tasks.filter(t => !t.completed);
-    const completed = tasks.filter(t => t.completed);
+    const tasks = (await Commune.storage.get("tasks")) || [];
+    const pending = tasks.filter((t) => !t.completed);
+    const completed = tasks.filter((t) => t.completed);
 
     return `
       <div style="padding: 16px;">
         <h3 style="margin: 0 0 12px 0;">Pending (${pending.length})</h3>
-        ${pending.map(t => `
+        ${pending
+          .map(
+            (t) => `
           <div style="padding: 8px; margin-bottom: 8px; background: #f5f5f5; border-radius: 4px;">
             <div style="font-weight: bold;">${t.title}</div>
             <div style="font-size: 12px; color: #666;">${t.createdAt}</div>
           </div>
-        `).join('')}
+        `,
+          )
+          .join("")}
 
         <h3 style="margin: 16px 0 12px 0;">Completed (${completed.length})</h3>
-        ${completed.map(t => `
+        ${completed
+          .map(
+            (t) => `
           <div style="padding: 8px; margin-bottom: 8px; background: #e8f5e9; border-radius: 4px; text-decoration: line-through;">
             ${t.title}
           </div>
-        `).join('')}
+        `,
+          )
+          .join("")}
       </div>
     `;
-  }
+  },
 });
 
 // Initialize on load
 initTasks();
-Commune.log.info('Task Tracker plugin loaded');
+Commune.log.info("Task Tracker plugin loaded");
 ```
 
 ### Welcome Bot Plugin
@@ -728,32 +816,35 @@ Commune.log.info('Task Tracker plugin loaded');
 // Welcomes new members and tracks join statistics
 
 // Track member joins
-Commune.on('member:join', async (event) => {
+Commune.on("member:join", async (event) => {
   const { member, server } = event;
 
   // Log the join
   Commune.log.info(`${member.username} joined ${server.name}`);
 
   // Update stats
-  const stats = await Commune.storage.get('stats') || { totalJoins: 0, recentJoins: [] };
+  const stats = (await Commune.storage.get("stats")) || {
+    totalJoins: 0,
+    recentJoins: [],
+  };
   stats.totalJoins++;
   stats.recentJoins.unshift({
     username: member.username,
-    joinedAt: new Date().toISOString()
+    joinedAt: new Date().toISOString(),
   });
   // Keep only last 50 joins
   stats.recentJoins = stats.recentJoins.slice(0, 50);
-  await Commune.storage.set('stats', stats);
+  await Commune.storage.set("stats", stats);
 
   // Store welcome config for this member (can be used for follow-up)
   await Commune.storage.set(`welcome_${member.id}`, {
     welcomed: true,
-    joinedAt: new Date().toISOString()
+    joinedAt: new Date().toISOString(),
   });
 });
 
 // Track member leaves
-Commune.on('member:leave', async (event) => {
+Commune.on("member:leave", async (event) => {
   const { member, server } = event;
   Commune.log.info(`${member.username} left ${server.name}`);
 
@@ -763,26 +854,32 @@ Commune.on('member:leave', async (event) => {
 
 // Stats command
 Commune.registerCommand({
-  name: 'welcome-stats',
-  description: 'Show welcome statistics',
+  name: "welcome-stats",
+  description: "Show welcome statistics",
   handler: async () => {
-    const stats = await Commune.storage.get('stats') || { totalJoins: 0, recentJoins: [] };
+    const stats = (await Commune.storage.get("stats")) || {
+      totalJoins: 0,
+      recentJoins: [],
+    };
     return {
       totalJoins: stats.totalJoins,
       recentJoinCount: stats.recentJoins.length,
-      lastJoin: stats.recentJoins[0] || null
+      lastJoin: stats.recentJoins[0] || null,
     };
-  }
+  },
 });
 
 // Stats panel
 Commune.registerPanel({
-  id: 'welcome-stats',
-  title: 'Member Activity',
-  icon: 'users',
-  position: 'sidebar',
+  id: "welcome-stats",
+  title: "Member Activity",
+  icon: "users",
+  position: "sidebar",
   render: async () => {
-    const stats = await Commune.storage.get('stats') || { totalJoins: 0, recentJoins: [] };
+    const stats = (await Commune.storage.get("stats")) || {
+      totalJoins: 0,
+      recentJoins: [],
+    };
 
     return `
       <div style="padding: 16px;">
@@ -794,18 +891,23 @@ Commune.registerPanel({
         </div>
 
         <h4>Recent Joins</h4>
-        ${stats.recentJoins.slice(0, 10).map(j => `
+        ${stats.recentJoins
+          .slice(0, 10)
+          .map(
+            (j) => `
           <div style="padding: 4px 0; border-bottom: 1px solid #eee;">
             <strong>${j.username}</strong>
             <span style="color: #999; font-size: 12px;">${new Date(j.joinedAt).toLocaleDateString()}</span>
           </div>
-        `).join('')}
+        `,
+          )
+          .join("")}
       </div>
     `;
-  }
+  },
 });
 
-Commune.log.info('Welcome Bot plugin loaded');
+Commune.log.info("Welcome Bot plugin loaded");
 ```
 
 ### Moderation Plugin
@@ -824,17 +926,17 @@ const BANNED_PATTERNS = [
 // Track warnings per user
 async function addWarning(userId, reason) {
   const key = `warnings_${userId}`;
-  const warnings = await Commune.storage.get(key) || [];
+  const warnings = (await Commune.storage.get(key)) || [];
   warnings.push({
     reason,
-    timestamp: new Date().toISOString()
+    timestamp: new Date().toISOString(),
   });
   await Commune.storage.set(key, warnings);
   return warnings.length;
 }
 
 // Check messages for violations
-Commune.on('message:new', async (event) => {
+Commune.on("message:new", async (event) => {
   const { message, channel, server } = event;
 
   // Check against banned patterns
@@ -842,19 +944,22 @@ Commune.on('message:new', async (event) => {
     if (pattern.test(message.content)) {
       Commune.log.warn(
         `Potential violation in #${channel.name} by user ${message.authorId}: ` +
-        `matched pattern ${pattern}`
+          `matched pattern ${pattern}`,
       );
 
-      const warningCount = await addWarning(message.authorId, 'Banned word detected');
+      const warningCount = await addWarning(
+        message.authorId,
+        "Banned word detected",
+      );
 
       // Log action taken
       await Commune.storage.set(`action_${Date.now()}`, {
-        type: 'warning',
+        type: "warning",
         userId: message.authorId,
         channelId: channel.id,
-        reason: 'Banned word detected',
+        reason: "Banned word detected",
         warningCount,
-        timestamp: new Date().toISOString()
+        timestamp: new Date().toISOString(),
       });
 
       break; // Only one warning per message
@@ -864,44 +969,54 @@ Commune.on('message:new', async (event) => {
 
 // Check user warnings
 Commune.registerCommand({
-  name: 'mod-warnings',
-  description: 'Check warnings for a user',
+  name: "mod-warnings",
+  description: "Check warnings for a user",
   options: [
-    { name: 'user', type: 'user', required: true, description: 'User to check' }
+    {
+      name: "user",
+      type: "user",
+      required: true,
+      description: "User to check",
+    },
   ],
   handler: async (args) => {
-    const warnings = await Commune.storage.get(`warnings_${args.user}`) || [];
+    const warnings = (await Commune.storage.get(`warnings_${args.user}`)) || [];
     return {
       userId: args.user,
       warningCount: warnings.length,
-      warnings: warnings.slice(-5) // Last 5 warnings
+      warnings: warnings.slice(-5), // Last 5 warnings
     };
-  }
+  },
 });
 
 // Clear warnings
 Commune.registerCommand({
-  name: 'mod-clear',
-  description: 'Clear warnings for a user',
+  name: "mod-clear",
+  description: "Clear warnings for a user",
   options: [
-    { name: 'user', type: 'user', required: true, description: 'User to clear' }
+    {
+      name: "user",
+      type: "user",
+      required: true,
+      description: "User to clear",
+    },
   ],
   handler: async (args) => {
     await Commune.storage.delete(`warnings_${args.user}`);
     Commune.log.info(`Cleared warnings for user ${args.user}`);
-    return { success: true, message: 'Warnings cleared' };
-  }
+    return { success: true, message: "Warnings cleared" };
+  },
 });
 
 // Moderation log panel
 Commune.registerPanel({
-  id: 'mod-log',
-  title: 'Mod Log',
-  icon: 'shield',
-  position: 'sidebar',
+  id: "mod-log",
+  title: "Mod Log",
+  icon: "shield",
+  position: "sidebar",
   render: async () => {
     // Get recent actions (this is a simplified approach)
-    const keys = await Commune.storage.listKeys('action_');
+    const keys = await Commune.storage.listKeys("action_");
     const actions = [];
 
     // Get last 10 actions
@@ -913,21 +1028,26 @@ Commune.registerPanel({
     return `
       <div style="padding: 16px;">
         <h3 style="margin: 0 0 12px 0;">Recent Actions</h3>
-        ${actions.reverse().map(a => `
+        ${actions
+          .reverse()
+          .map(
+            (a) => `
           <div style="padding: 8px; margin-bottom: 8px; background: #fff3e0; border-radius: 4px; font-size: 13px;">
             <div><strong>${a.type}</strong>: ${a.reason}</div>
             <div style="color: #666; font-size: 11px;">
               ${new Date(a.timestamp).toLocaleString()}
             </div>
           </div>
-        `).join('')}
-        ${actions.length === 0 ? '<p style="color: #666;">No recent actions</p>' : ''}
+        `,
+          )
+          .join("")}
+        ${actions.length === 0 ? '<p style="color: #666;">No recent actions</p>' : ""}
       </div>
     `;
-  }
+  },
 });
 
-Commune.log.info('Moderation plugin loaded');
+Commune.log.info("Moderation plugin loaded");
 ```
 
 ## Checklist
