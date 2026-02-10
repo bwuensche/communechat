@@ -59,17 +59,41 @@ const IFRAME_BRIDGE_SCRIPT =
 <` + `/script>`;
 
 /**
- * Inject the bridge script into a full HTML document string.
- * Inserts before </body> if present, otherwise appends to the end.
+ * Permissive CSP for sandboxed iframe content.
+ * Safe because the iframe has sandbox="allow-scripts" (no allow-same-origin),
+ * giving it an opaque origin that can't access parent cookies, localStorage, or DOM.
+ * Needed so inline scripts (bridge + plugin JS like Leaflet) aren't blocked by the
+ * parent page's CSP script-src 'self'.
+ */
+const IFRAME_CSP_META =
+  "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src * 'unsafe-inline' 'unsafe-eval' data: blob:; img-src * data: blob:;\">";
+
+/**
+ * Inject a permissive CSP meta tag and the bridge script into a full HTML document.
+ * CSP meta goes after <head> (or prepended if no <head>).
+ * Bridge script goes before </body> (or appended if no </body>).
  */
 export function prepareSrcdoc(html: string): string {
-  const closingBodyIndex = html.toLowerCase().lastIndexOf("</body>");
+  // 1. Inject CSP meta tag
+  const lower = html.toLowerCase();
+  const headIndex = lower.indexOf("<head>");
+  let result: string;
+  if (headIndex !== -1) {
+    const insertPoint = headIndex + "<head>".length;
+    result =
+      html.slice(0, insertPoint) + IFRAME_CSP_META + html.slice(insertPoint);
+  } else {
+    result = IFRAME_CSP_META + html;
+  }
+
+  // 2. Inject bridge script
+  const closingBodyIndex = result.toLowerCase().lastIndexOf("</body>");
   if (closingBodyIndex !== -1) {
     return (
-      html.slice(0, closingBodyIndex) +
+      result.slice(0, closingBodyIndex) +
       IFRAME_BRIDGE_SCRIPT +
-      html.slice(closingBodyIndex)
+      result.slice(closingBodyIndex)
     );
   }
-  return html + IFRAME_BRIDGE_SCRIPT;
+  return result + IFRAME_BRIDGE_SCRIPT;
 }
