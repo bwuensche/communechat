@@ -107,6 +107,9 @@ interface PluginsState {
   panelContent: Map<string, string>;
   panelContentLoading: Map<string, boolean>;
 
+  // Data passed via showPanel() for render calls
+  showPanelData: Map<string, Record<string, unknown>>;
+
   // Active modal panel
   activeModalPanelId: string | null;
 
@@ -129,7 +132,11 @@ interface PluginsState {
     commandName: string,
     args: Record<string, unknown>,
   ) => Promise<CommandExecutionResult | null>;
-  renderPanel: (serverId: string, panelId: string) => Promise<string | null>;
+  renderPanel: (
+    serverId: string,
+    panelId: string,
+    data?: Record<string, unknown>,
+  ) => Promise<string | null>;
   panelAction: (
     serverId: string,
     panelId: string,
@@ -187,6 +194,7 @@ export const usePluginsStore = create<PluginsState>((set, get) => ({
   panelVisibility: new Map(),
   panelContent: new Map(),
   panelContentLoading: new Map(),
+  showPanelData: new Map(),
   activeModalPanelId: null,
   executingCommand: false,
   lastCommandResult: null,
@@ -325,7 +333,11 @@ export const usePluginsStore = create<PluginsState>((set, get) => ({
     }
   },
 
-  renderPanel: async (serverId: string, panelId: string) => {
+  renderPanel: async (
+    serverId: string,
+    panelId: string,
+    data?: Record<string, unknown>,
+  ) => {
     // Set loading state
     set((state) => {
       const panelContentLoading = new Map(state.panelContentLoading);
@@ -335,12 +347,19 @@ export const usePluginsStore = create<PluginsState>((set, get) => ({
 
     try {
       const csrfToken = getCsrfToken();
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+      if (csrfToken) {
+        headers[CSRF_HEADER_NAME] = csrfToken;
+      }
       const response = await fetch(
         `${API_BASE}/servers/${serverId}/plugins/panels/${panelId}/render`,
         {
           method: "POST",
           credentials: "include",
-          headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
+          headers,
+          body: JSON.stringify(data ? { data } : {}),
         },
       );
 
@@ -798,11 +817,20 @@ export function setupPluginHandlers(): () => void {
     }
   };
 
-  const onShowPanel = async (data: unknown) => {
-    const event = data as PluginShowPanelEvent;
+  const onShowPanel = async (rawData: unknown) => {
+    const event = rawData as PluginShowPanelEvent;
     if (event.type !== "plugin:show_panel") return;
 
     const store = usePluginsStore.getState();
+
+    // Store showPanel data if provided (consumed by renderPanel)
+    if (event.data) {
+      usePluginsStore.setState((state) => {
+        const showPanelData = new Map(state.showPanelData);
+        showPanelData.set(event.panelId, event.data!);
+        return { showPanelData };
+      });
+    }
 
     // If panel isn't in local state yet, fetch panels first
     let panels: PluginPanel[] = [];
@@ -813,6 +841,11 @@ export function setupPluginHandlers(): () => void {
     if (!knownPanel) {
       await store.fetchPanels(event.serverId);
     }
+
+    // Render the panel with data (if provided) before showing it
+    const renderData =
+      event.data || usePluginsStore.getState().showPanelData.get(event.panelId);
+    await store.renderPanel(event.serverId, event.panelId, renderData);
 
     if (event.position === "modal") {
       store.openModalPanel(event.panelId);

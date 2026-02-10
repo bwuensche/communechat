@@ -50,7 +50,7 @@ export interface UICallbacks {
   unregisterCommand(name: string): boolean;
   registerPanel(panel: PluginPanelRegistration): boolean;
   unregisterPanel(id: string): boolean;
-  showPanel(panelId: string): Promise<boolean>;
+  showPanel(panelId: string, data?: Record<string, unknown>): Promise<boolean>;
 }
 
 /**
@@ -424,15 +424,19 @@ function unregisterPanel(id) {
 /**
  * Show a registered panel to all connected users in the server
  * @param panelId - Panel id to broadcast
+ * @param data - Optional data to pass to the panel's render function
  */
-async function showPanel(panelId) {
+async function showPanel(panelId, data) {
   if (typeof panelId !== 'string' || panelId.length === 0) {
     throw new Error('panelId must be a non-empty string');
   }
   if (!__registeredPanels.has(panelId)) {
     throw new Error('Panel not registered: ' + panelId);
   }
-  return await env.__commune_show_panel(panelId);
+  if (data !== undefined && (typeof data !== 'object' || data === null || Array.isArray(data))) {
+    throw new Error('data must be a plain object');
+  }
+  return await env.__commune_show_panel(panelId, data !== undefined ? JSON.stringify(data) : undefined);
 }
 
 export const Commune = Object.freeze({

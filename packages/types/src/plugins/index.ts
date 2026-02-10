@@ -118,7 +118,7 @@ export interface PluginAPI {
   // UI
   registerCommand(command: PluginCommand): void;
   registerPanel(panel: PluginPanel): void;
-  showPanel(panelId: string): Promise<void>;
+  showPanel(panelId: string, data?: Record<string, unknown>): Promise<void>;
 }
 
 export type PluginEventType =
@@ -151,7 +151,7 @@ export interface PluginPanel {
   title: string;
   icon?: string;
   position: "sidebar" | "modal" | "channel-header";
-  render: () => string; // HTML string
+  render: (data?: Record<string, unknown>) => string; // HTML string
 }
 
 export interface PluginServerInfo {
@@ -194,6 +194,7 @@ export interface PluginShowPanelEvent {
   panelId: string;
   position: "sidebar" | "modal" | "channel-header";
   title: string;
+  data?: Record<string, unknown>;
 }
 
 // Bot types moved to packages/types/src/bots.ts (F024a)

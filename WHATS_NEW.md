@@ -12,17 +12,17 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
-### 2026-02-10: Add `Commune.showPanel()` API for broadcasting panels to all users
+### 2026-02-10: Add `Commune.showPanel()` API with optional `data` parameter
 
-**What changed**: Plugins can now call `Commune.showPanel(panelId)` to broadcast a registered panel to **all** connected users in the server. Previously, panels only opened for the user who triggered a command.
+**What changed**: Plugins can now call `Commune.showPanel(panelId, data?)` to broadcast a registered panel to **all** connected users in the server. An optional `data` parameter passes contextual data through the entire render pipeline — the panel's `render(data)` function receives it as its first argument.
 
-- New `Commune.showPanel(panelId)` method in the sandbox API
+- `Commune.showPanel(panelId, data?)` — data is threaded through Redis event → frontend → gateway → plugin service → sandbox `render(data)`
 - Publishes `plugin:show_panel` event via Redis pub/sub to `server:{serverId}:messages`
-- All connected WebSocket clients receive the event and auto-open the panel (modal or sidebar)
+- All connected WebSocket clients receive the event, pre-render the panel with data, then open it
 - Rate limited: max 3 calls per 60 seconds per installed plugin
-- Frontend handles edge case where panel isn't yet fetched locally (fetches first, then opens)
+- Fully backward compatible: calling without data works exactly as before (`render()` receives no args)
 
-**Files modified**: `packages/types/src/plugins/index.ts`, `services/plugins/src/lib/sandbox/plugin-api-bridge.ts`, `services/plugins/src/lib/sandbox/isolate-manager.ts`, `apps/gateway/src/lib/pubsub.ts`, `apps/web/src/stores/plugins.ts`
+**Files modified**: `packages/types/src/plugins/index.ts`, `services/plugins/src/lib/sandbox/plugin-api-bridge.ts`, `services/plugins/src/lib/sandbox/isolate-manager.ts`, `services/plugins/src/routes/ui-routes.ts`, `apps/gateway/src/lib/plugin-ui-client.ts`, `apps/gateway/src/routes/plugin-ui-routes.ts`, `apps/web/src/stores/plugins.ts`
 
 ### 2026-02-10: Larger, maximizable plugin modal panels
 

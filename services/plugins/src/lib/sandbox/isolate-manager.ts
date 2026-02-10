@@ -426,7 +426,10 @@ export class IsolateManager {
           }
           return deleted;
         },
-        __commune_show_panel: async (panelId: string): Promise<boolean> => {
+        __commune_show_panel: async (
+          panelId: string,
+          dataJson?: string,
+        ): Promise<boolean> => {
           // Validate panel exists
           const panel = managed.panels.get(panelId);
           if (!panel) return false;
@@ -446,19 +449,35 @@ export class IsolateManager {
           recent.push(now);
           showPanelTimestamps.set(instance.id, recent);
 
+          // Parse data if provided
+          let data: Record<string, unknown> | undefined;
+          if (dataJson) {
+            try {
+              data = JSON.parse(dataJson);
+            } catch {
+              console.warn(
+                `[Plugin:${instance.pluginId}] showPanel: invalid data JSON`,
+              );
+            }
+          }
+
           // Publish plugin:show_panel event to Redis
           const redis = getRedis();
+          const event: Record<string, unknown> = {
+            type: "plugin:show_panel",
+            serverId: instance.serverId,
+            pluginId: instance.pluginId,
+            installedPluginId: instance.id,
+            panelId: panel.id,
+            position: panel.position,
+            title: panel.title,
+          };
+          if (data) {
+            event.data = data;
+          }
           await redis.publish(
             `server:${instance.serverId}:messages`,
-            JSON.stringify({
-              type: "plugin:show_panel",
-              serverId: instance.serverId,
-              pluginId: instance.pluginId,
-              installedPluginId: instance.id,
-              panelId: panel.id,
-              position: panel.position,
-              title: panel.title,
-            }),
+            JSON.stringify(event),
           );
 
           console.log(
@@ -982,6 +1001,7 @@ export class IsolateManager {
   async renderPanel(
     installedPluginId: string,
     panelId: string,
+    data?: Record<string, unknown>,
   ): Promise<ExecutionResult<string>> {
     const managed = this.isolates.get(installedPluginId);
     if (!managed) {
@@ -1005,7 +1025,7 @@ export class IsolateManager {
     const result = await this.executeHandler(
       installedPluginId,
       panel.render,
-      [],
+      data ? [data] : [],
     );
 
     if (result.ok && typeof result.data === "string") {

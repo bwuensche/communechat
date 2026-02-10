@@ -182,6 +182,7 @@ export async function panelAction(
 export async function renderPanel(
   installedPluginId: string,
   panelId: string,
+  data?: Record<string, unknown>,
 ): Promise<
   PluginUIResult<{ panelId: string; html: string; executionTimeMs: number }>
 > {
@@ -191,6 +192,7 @@ export async function renderPanel(
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data ? { data } : {}),
       },
       10000, // 10 second timeout for panel rendering
     );

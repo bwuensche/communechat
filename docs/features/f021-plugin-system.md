@@ -397,7 +397,7 @@ Commune.off(eventType: PluginEventType, handler: Function): void
 // UI Registration (F021f)
 Commune.registerCommand(command: PluginCommand): void
 Commune.registerPanel(panel: PluginPanel): void
-Commune.showPanel(panelId: string): Promise<void>  // Broadcast panel to all users
+Commune.showPanel(panelId: string, data?: Record<string, unknown>): Promise<void>  // Broadcast panel to all users
 ```
 
 ### Sandbox Lifecycle
@@ -659,12 +659,13 @@ When plugin storage is written via the REST API, a `plugin:storage:updated` WebS
 
 **Broadcasting Panels to All Users (`showPanel`)**
 
-Plugins can call `Commune.showPanel(panelId)` to open a registered panel for **all** connected users in the server. This publishes a `plugin:show_panel` event via Redis pub/sub to the `server:{serverId}:messages` channel, which the gateway broadcasts to all WebSocket clients.
+Plugins can call `Commune.showPanel(panelId, data?)` to open a registered panel for **all** connected users in the server. This publishes a `plugin:show_panel` event via Redis pub/sub to the `server:{serverId}:messages` channel, which the gateway broadcasts to all WebSocket clients.
 
 - Only works for panels already registered via `registerPanel()`
 - Rate limited: max 3 calls per 60 seconds per installed plugin (silently rejected if exceeded)
 - Modal panels are opened via `openModalPanel()`; sidebar panels are toggled visible if not already showing
 - If the receiving client hasn't fetched the panel list yet, it fetches panels first then opens
+- Optional `data` parameter is passed as the first argument to the panel's `render(data)` function
 
 ```typescript
 // Example: show a panel to all users from a command handler
@@ -676,6 +677,18 @@ Commune.registerCommand({
     return { message: "Dashboard shown to all users" };
   },
 });
+
+// Example: show a panel with contextual data
+Commune.registerPanel({
+  id: "game-board",
+  title: "Game Board",
+  position: "modal",
+  render: (data) => {
+    const gameId = data?.gameId || "default";
+    return `<div>Game: ${gameId}</div>`;
+  },
+});
+await Commune.showPanel("game-board", { gameId: "abc-123" });
 ```
 
 ### Frontend Components

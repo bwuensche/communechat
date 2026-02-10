@@ -215,6 +215,11 @@ pluginUIRoutes.post(
       );
     }
 
+    // Parse optional data from request body
+    const body = await c.req
+      .json<{ data?: Record<string, unknown> }>()
+      .catch(() => ({}));
+
     // First get panels to find the installedPluginId
     const panelsResult = await pluginUIClient.getServerPanels(serverId);
     if (!panelsResult.ok) {
@@ -233,6 +238,7 @@ pluginUIRoutes.post(
     const result = await pluginUIClient.renderPanel(
       panel.installedPluginId,
       panelId,
+      body.data,
     );
 
     if (!result.ok) {

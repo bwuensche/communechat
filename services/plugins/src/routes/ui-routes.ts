@@ -282,9 +282,16 @@ uiRoutes.post("/panels/:installedPluginId/:panelId/action", async (c) => {
  */
 uiRoutes.post("/panels/:installedPluginId/:panelId/render", async (c) => {
   const { installedPluginId, panelId } = c.req.param();
+  const body = await c.req
+    .json<{ data?: Record<string, unknown> }>()
+    .catch(() => ({}));
 
   const manager = getIsolateManager();
-  const result = await manager.renderPanel(installedPluginId, panelId);
+  const result = await manager.renderPanel(
+    installedPluginId,
+    panelId,
+    body.data,
+  );
 
   if (!result.ok) {
     const status = result.error?.code === "NOT_FOUND" ? 404 : 500;
