@@ -50,6 +50,7 @@ export interface UICallbacks {
   unregisterCommand(name: string): boolean;
   registerPanel(panel: PluginPanelRegistration): boolean;
   unregisterPanel(id: string): boolean;
+  showPanel(panelId: string): Promise<boolean>;
 }
 
 /**
@@ -420,6 +421,20 @@ function unregisterPanel(id) {
   log.debug('Unregistered panel:', id);
 }
 
+/**
+ * Show a registered panel to all connected users in the server
+ * @param panelId - Panel id to broadcast
+ */
+async function showPanel(panelId) {
+  if (typeof panelId !== 'string' || panelId.length === 0) {
+    throw new Error('panelId must be a non-empty string');
+  }
+  if (!__registeredPanels.has(panelId)) {
+    throw new Error('Panel not registered: ' + panelId);
+  }
+  return await env.__commune_show_panel(panelId);
+}
+
 export const Commune = Object.freeze({
   context,
   log,
@@ -430,6 +445,7 @@ export const Commune = Object.freeze({
   unregisterCommand,
   registerPanel,
   unregisterPanel,
+  showPanel,
 });
 
 // Also expose as global for convenience

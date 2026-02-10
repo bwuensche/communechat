@@ -21,6 +21,14 @@ import {
   type StorageCallbacks,
   type UICallbacks,
 } from "./plugin-api-bridge";
+import { getRedis } from "@commune/utils/redis";
+
+/**
+ * Rate limiter for showPanel calls: max 3 per 60s per installed plugin
+ */
+const showPanelTimestamps = new Map<string, number[]>();
+const SHOW_PANEL_MAX_CALLS = 3;
+const SHOW_PANEL_WINDOW_MS = 60_000;
 
 /**
  * Managed isolate state including QuickJS context
@@ -417,6 +425,46 @@ export class IsolateManager {
             );
           }
           return deleted;
+        },
+        __commune_show_panel: async (panelId: string): Promise<boolean> => {
+          // Validate panel exists
+          const panel = managed.panels.get(panelId);
+          if (!panel) return false;
+
+          // Rate limit: max 3 calls per 60 seconds per plugin
+          const now = Date.now();
+          const timestamps = showPanelTimestamps.get(instance.id) || [];
+          const recent = timestamps.filter(
+            (t) => now - t < SHOW_PANEL_WINDOW_MS,
+          );
+          if (recent.length >= SHOW_PANEL_MAX_CALLS) {
+            console.warn(
+              `[Plugin:${instance.pluginId}] showPanel rate limited (${SHOW_PANEL_MAX_CALLS}/${SHOW_PANEL_WINDOW_MS}ms)`,
+            );
+            return false;
+          }
+          recent.push(now);
+          showPanelTimestamps.set(instance.id, recent);
+
+          // Publish plugin:show_panel event to Redis
+          const redis = getRedis();
+          await redis.publish(
+            `server:${instance.serverId}:messages`,
+            JSON.stringify({
+              type: "plugin:show_panel",
+              serverId: instance.serverId,
+              pluginId: instance.pluginId,
+              installedPluginId: instance.id,
+              panelId: panel.id,
+              position: panel.position,
+              title: panel.title,
+            }),
+          );
+
+          console.log(
+            `[Plugin:${instance.pluginId}] showPanel broadcast: ${panelId}`,
+          );
+          return true;
         },
       },
 

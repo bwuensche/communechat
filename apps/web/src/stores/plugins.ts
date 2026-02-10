@@ -5,6 +5,7 @@ import type {
   PluginCategory,
   PluginPermissionKey,
   PluginStorageUpdatedEvent,
+  PluginShowPanelEvent,
 } from "@commune/types";
 import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
 import { useWebSocketStore } from "./websocket";
@@ -797,10 +798,37 @@ export function setupPluginHandlers(): () => void {
     }
   };
 
+  const onShowPanel = async (data: unknown) => {
+    const event = data as PluginShowPanelEvent;
+    if (event.type !== "plugin:show_panel") return;
+
+    const store = usePluginsStore.getState();
+
+    // If panel isn't in local state yet, fetch panels first
+    let panels: PluginPanel[] = [];
+    for (const serverPanels of store.panels.values()) {
+      panels = panels.concat(serverPanels);
+    }
+    const knownPanel = panels.find((p) => p.id === event.panelId);
+    if (!knownPanel) {
+      await store.fetchPanels(event.serverId);
+    }
+
+    if (event.position === "modal") {
+      store.openModalPanel(event.panelId);
+    } else if (event.position === "sidebar") {
+      if (!store.isPanelVisible(event.panelId)) {
+        store.toggleSidebarPanel(event.panelId);
+      }
+    }
+  };
+
   addHandler("plugin:storage:updated", onStorageUpdate);
+  addHandler("plugin:show_panel", onShowPanel);
 
   return () => {
     removeHandler("plugin:storage:updated", onStorageUpdate);
+    removeHandler("plugin:show_panel", onShowPanel);
     // Clear all pending debounce timers
     for (const timer of debounceTimers.values()) {
       clearTimeout(timer);

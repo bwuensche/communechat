@@ -207,6 +207,44 @@ Commune.registerPanel({
 });
 ```
 
+### Commune.showPanel
+
+Broadcast a registered panel to all connected users in the server.
+
+```javascript
+// Show a panel to everyone (e.g., from a command handler)
+Commune.registerPanel({
+  id: "game-board",
+  title: "Game Board",
+  position: "modal",
+  render: async () => {
+    const state = await Commune.storage.get("game_state");
+    return `<div>Game board HTML here...</div>`;
+  },
+});
+
+Commune.registerCommand({
+  name: "start-game",
+  description: "Start the game and show board to all players",
+  handler: async () => {
+    await Commune.storage.set("game_state", { started: true });
+    await Commune.showPanel("game-board"); // Opens modal for ALL users
+    return { message: "Game started!" };
+  },
+});
+```
+
+| Method               | Parameters        | Returns         | Description                                  |
+| -------------------- | ----------------- | --------------- | -------------------------------------------- |
+| `showPanel(panelId)` | `panelId: string` | `Promise<void>` | Open a registered panel for all server users |
+
+**Rate limit:** Max 3 calls per 60 seconds per plugin installation. Exceeding the limit silently fails (returns `false`).
+
+**Requirements:**
+
+- Panel must be registered via `registerPanel()` before calling `showPanel()`
+- Modal panels open as a modal dialog; sidebar panels are toggled visible
+
 ## Permissions
 
 Plugins declare required permissions in their manifest. Users see these before installation.
@@ -507,14 +545,15 @@ Commune.registerPanel({
 
 ### Limits Table
 
-| Resource               | Limit           | Consequence of Exceeding |
-| ---------------------- | --------------- | ------------------------ |
-| Memory                 | 128 MB          | Plugin terminated        |
-| CPU Time (per handler) | 5,000 ms        | Handler timeout error    |
-| Max Execution Time     | 30,000 ms       | Plugin terminated        |
-| Code Size              | 1 MB            | Load rejected            |
-| Storage                | 1 MB per server | `QUOTA_EXCEEDED` error   |
-| Max Restarts           | 3               | Plugin disabled          |
+| Resource               | Limit            | Consequence of Exceeding |
+| ---------------------- | ---------------- | ------------------------ |
+| Memory                 | 128 MB           | Plugin terminated        |
+| CPU Time (per handler) | 5,000 ms         | Handler timeout error    |
+| Max Execution Time     | 30,000 ms        | Plugin terminated        |
+| Code Size              | 1 MB             | Load rejected            |
+| Storage                | 1 MB per server  | `QUOTA_EXCEEDED` error   |
+| Max Restarts           | 3                | Plugin disabled          |
+| `showPanel` calls      | 3 per 60 seconds | Silently rejected        |
 
 ### Crash Recovery
 

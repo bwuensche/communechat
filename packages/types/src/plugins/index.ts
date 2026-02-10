@@ -118,6 +118,7 @@ export interface PluginAPI {
   // UI
   registerCommand(command: PluginCommand): void;
   registerPanel(panel: PluginPanel): void;
+  showPanel(panelId: string): Promise<void>;
 }
 
 export type PluginEventType =
@@ -182,6 +183,17 @@ export interface PluginStorageUpdatedEvent {
   pluginId: string;
   installedPluginId: string;
   key: string;
+}
+
+// Plugin show panel event (for broadcasting panel open to all users)
+export interface PluginShowPanelEvent {
+  type: "plugin:show_panel";
+  serverId: string;
+  pluginId: string;
+  installedPluginId: string;
+  panelId: string;
+  position: "sidebar" | "modal" | "channel-header";
+  title: string;
 }
 
 // Bot types moved to packages/types/src/bots.ts (F024a)

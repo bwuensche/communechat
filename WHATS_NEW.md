@@ -12,6 +12,18 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-02-10: Add `Commune.showPanel()` API for broadcasting panels to all users
+
+**What changed**: Plugins can now call `Commune.showPanel(panelId)` to broadcast a registered panel to **all** connected users in the server. Previously, panels only opened for the user who triggered a command.
+
+- New `Commune.showPanel(panelId)` method in the sandbox API
+- Publishes `plugin:show_panel` event via Redis pub/sub to `server:{serverId}:messages`
+- All connected WebSocket clients receive the event and auto-open the panel (modal or sidebar)
+- Rate limited: max 3 calls per 60 seconds per installed plugin
+- Frontend handles edge case where panel isn't yet fetched locally (fetches first, then opens)
+
+**Files modified**: `packages/types/src/plugins/index.ts`, `services/plugins/src/lib/sandbox/plugin-api-bridge.ts`, `services/plugins/src/lib/sandbox/isolate-manager.ts`, `apps/gateway/src/lib/pubsub.ts`, `apps/web/src/stores/plugins.ts`
+
 ### 2026-02-10: Larger, maximizable plugin modal panels
 
 **What changed**: Plugin modal panels are now much larger by default and include a maximize/restore toggle button. Iframe content (full HTML documents like maps) fills the modal without padding constraints.

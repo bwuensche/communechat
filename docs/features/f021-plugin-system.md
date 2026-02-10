@@ -361,13 +361,14 @@ Uses **QuickJS WebAssembly** via `@sebastianwessel/quickjs` (not `isolated-vm` d
 
 ### Security Model
 
-| Allowed                         | Blocked                         |
-| ------------------------------- | ------------------------------- |
-| `Commune.storage.*`             | Node.js APIs (fs, net, http)    |
-| `Commune.log.*`                 | Global scope (process, require) |
-| `Commune.context` (read-only)   | Environment variables           |
-| `Commune.on/off` (events)       | eval(), Function constructor    |
-| `Commune.registerCommand/Panel` | Dynamic imports                 |
+| Allowed                            | Blocked                         |
+| ---------------------------------- | ------------------------------- |
+| `Commune.storage.*`                | Node.js APIs (fs, net, http)    |
+| `Commune.log.*`                    | Global scope (process, require) |
+| `Commune.context` (read-only)      | Environment variables           |
+| `Commune.on/off` (events)          | eval(), Function constructor    |
+| `Commune.registerCommand/Panel`    | Dynamic imports                 |
+| `Commune.showPanel` (rate-limited) | —                               |
 
 ### Plugin API (Exposed to Sandbox)
 
@@ -396,6 +397,7 @@ Commune.off(eventType: PluginEventType, handler: Function): void
 // UI Registration (F021f)
 Commune.registerCommand(command: PluginCommand): void
 Commune.registerPanel(panel: PluginPanel): void
+Commune.showPanel(panelId: string): Promise<void>  // Broadcast panel to all users
 ```
 
 ### Sandbox Lifecycle
@@ -655,6 +657,27 @@ Panel content is rendered in one of two modes depending on whether it is a full 
 
 When plugin storage is written via the REST API, a `plugin:storage:updated` WebSocket event is broadcast to the server. The frontend plugin store debounces re-renders (500ms) for visible panels and invalidates cached content for non-visible panels.
 
+**Broadcasting Panels to All Users (`showPanel`)**
+
+Plugins can call `Commune.showPanel(panelId)` to open a registered panel for **all** connected users in the server. This publishes a `plugin:show_panel` event via Redis pub/sub to the `server:{serverId}:messages` channel, which the gateway broadcasts to all WebSocket clients.
+
+- Only works for panels already registered via `registerPanel()`
+- Rate limited: max 3 calls per 60 seconds per installed plugin (silently rejected if exceeded)
+- Modal panels are opened via `openModalPanel()`; sidebar panels are toggled visible if not already showing
+- If the receiving client hasn't fetched the panel list yet, it fetches panels first then opens
+
+```typescript
+// Example: show a panel to all users from a command handler
+Commune.registerCommand({
+  name: "show-dashboard",
+  description: "Show the dashboard to everyone",
+  handler: async () => {
+    await Commune.showPanel("dashboard");
+    return { message: "Dashboard shown to all users" };
+  },
+});
+```
+
 ### Frontend Components
 
 | Component                                                                                        | Purpose                                                |
@@ -780,7 +803,7 @@ REDIS_URL=redis://127.0.0.1:6379
 
 - Network access control for plugins
 - Plugin code signing/verification
-- Per-plugin rate limiting
+- Per-plugin rate limiting (partially done: `showPanel` is rate-limited at 3/60s)
 - Audit logging for plugin actions
 - Content Security Policy for panels
 
