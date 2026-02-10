@@ -14,10 +14,11 @@ interface ChatMarkdownProps {
 }
 
 /**
- * Pre-process @mentions in raw text, protecting code blocks and inline code
- * from being modified.
+ * Pre-process message text: escape raw HTML outside code spans (prevents
+ * markdown-to-jsx from calling createElement with invalid tag names like
+ * "!DOCTYPE"), then inject @mention spans.
  */
-function preprocessMentions(text: string): string {
+function preprocessContent(text: string): string {
   const codeBlocks: string[] = [];
   const inlineCodes: string[] = [];
 
@@ -35,11 +36,14 @@ function preprocessMentions(text: string): string {
     return `\x00IC${i}\x00`;
   });
 
+  // Escape raw HTML tags outside code to prevent createElement errors
+  processed = processed.replace(/</g, "&lt;");
+
   // Replace @everyone first using placeholder
   const evPlaceholder = "\x00EV\x00";
   processed = processed.replace(/@everyone\b/g, evPlaceholder);
 
-  // Replace @username
+  // Replace @username (spans injected after escaping, so they stay as HTML)
   processed = processed.replace(
     /@([a-zA-Z0-9_]+)/g,
     '<span class="mention">@$1</span>',
@@ -161,7 +165,7 @@ const markdownOptions: MarkdownToJSX.Options = {
 };
 
 export function ChatMarkdown({ content, className }: ChatMarkdownProps) {
-  const processed = useMemo(() => preprocessMentions(content), [content]);
+  const processed = useMemo(() => preprocessContent(content), [content]);
 
   return (
     <Markdown

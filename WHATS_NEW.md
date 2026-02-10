@@ -12,11 +12,11 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
-### 2026-02-10: Remove iframe srcdoc path from plugin panels
+### 2026-02-10: Escape raw HTML in chat messages to prevent createElement errors
 
-**What changed**: Removed the iframe rendering branch from `PluginPanelContent`. All plugin panel HTML is now rendered exclusively via DOMPurify-sanitized fragments. Deleted `plugin-html-detect.ts`, `iframe-bridge.ts`, and `usePluginIframeHandler.ts`.
+**What changed**: `ChatMarkdown` now escapes `<` to `&lt;` in message text (outside code blocks/inline code) before passing it to markdown-to-jsx. Mention `<span>` tags are injected after escaping so they render correctly. Also removed the unused iframe srcdoc path from `PluginPanelContent`.
 
-**Why**: The iframe path caused `InvalidCharacterError` in production (bloom-canvas plugin) even on clean fragment content. No plugin currently needs full-document rendering, so removing the branch eliminates the bug with zero functional regression.
+**Why**: Messages containing unescaped HTML like `<!DOCTYPE html>` caused `InvalidCharacterError` — markdown-to-jsx tried to `createElement('!DOCTYPE')` which is an invalid tag name. Escaping raw HTML prevents the entire class of bugs.
 
 ### 2026-02-10: Interactive Plugin Panel Actions (F021f)
 
