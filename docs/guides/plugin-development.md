@@ -545,15 +545,15 @@ Commune.registerPanel({
 
 ### Limits Table
 
-| Resource               | Limit            | Consequence of Exceeding |
-| ---------------------- | ---------------- | ------------------------ |
-| Memory                 | 128 MB           | Plugin terminated        |
-| CPU Time (per handler) | 5,000 ms         | Handler timeout error    |
-| Max Execution Time     | 30,000 ms        | Plugin terminated        |
-| Code Size              | 1 MB             | Load rejected            |
-| Storage                | 1 MB per server  | `QUOTA_EXCEEDED` error   |
-| Max Restarts           | 3                | Plugin disabled          |
-| `showPanel` calls      | 3 per 60 seconds | Silently rejected        |
+| Resource               | Limit             | Consequence of Exceeding |
+| ---------------------- | ----------------- | ------------------------ |
+| Memory                 | 128 MB            | Plugin terminated        |
+| CPU Time (per handler) | 5,000 ms          | Handler timeout error    |
+| Max Execution Time     | 30,000 ms         | Plugin terminated        |
+| Code Size              | 1 MB              | Load rejected            |
+| Storage                | 1 MB per server   | `QUOTA_EXCEEDED` error   |
+| Max Restarts           | 3                 | Plugin disabled          |
+| `showPanel` calls      | 30 per 60 seconds | Silently rejected        |
 
 ### Crash Recovery
 

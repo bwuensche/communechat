@@ -816,7 +816,7 @@ REDIS_URL=redis://127.0.0.1:6379
 
 - Network access control for plugins
 - Plugin code signing/verification
-- Per-plugin rate limiting (partially done: `showPanel` is rate-limited at 3/60s)
+- Per-plugin rate limiting (partially done: `showPanel` is rate-limited at 30/60s)
 - Audit logging for plugin actions
 - Content Security Policy for panels
 

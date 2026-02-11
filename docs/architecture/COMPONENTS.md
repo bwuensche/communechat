@@ -194,7 +194,7 @@ POST   /servers/:id/plugins/panels/:panelId/action → { panelId, pluginId, html
 POST   /servers/:id/plugins/panels/:panelId/show  → { panelId, pluginId, broadcast: true }
        // Body: { data?: Record<string, unknown> }
        // Broadcasts plugin:show_panel event via Redis to all connected users
-       // Rate limited: 3 calls per 60s per installed plugin (shared with sandbox)
+       // Rate limited: 30 calls per 60s per installed plugin (shared with sandbox)
 
 // Soundboard (F027)
 POST   /servers/:id/sounds                       → { sound: ServerSoundWithUrl }
@@ -1141,7 +1141,7 @@ POST   /ui/panels/:installedPluginId/:panelId/action
 POST   /ui/panels/:installedPluginId/:panelId/show
   body: { data?: Record<string, unknown> }
   → { ok: boolean; data: { panelId: string; broadcast: boolean } }
-  // Publishes plugin:show_panel event to Redis. Rate limited: 3/60s per plugin.
+  // Publishes plugin:show_panel event to Redis. Rate limited: 30/60s per plugin.
 ```
 
 **Sandbox Control Routes** (internal):

@@ -103,7 +103,7 @@ describe("UI Routes - showPanel", () => {
         ok: false,
         error: {
           code: "RATE_LIMITED",
-          message: "Rate limited: max 3 calls per 60s",
+          message: "Rate limited: max 30 calls per 60s",
         },
       });
 

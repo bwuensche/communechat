@@ -24,10 +24,10 @@ import {
 import { getRedis } from "@commune/utils/redis";
 
 /**
- * Rate limiter for showPanel calls: max 3 per 60s per installed plugin
+ * Rate limiter for showPanel calls: max 30 per 60s per installed plugin
  */
 const showPanelTimestamps = new Map<string, number[]>();
-const SHOW_PANEL_MAX_CALLS = 3;
+const SHOW_PANEL_MAX_CALLS = 30;
 const SHOW_PANEL_WINDOW_MS = 60_000;
 
 /**
@@ -768,6 +768,7 @@ export class IsolateManager {
     managed.eventHandlers.clear();
     managed.commands.clear();
     managed.panels.clear();
+    showPanelTimestamps.delete(installedPluginId);
 
     this.isolates.delete(installedPluginId);
 
@@ -1091,7 +1092,7 @@ export class IsolateManager {
       };
     }
 
-    // Rate limit: max 3 calls per 60 seconds per plugin
+    // Rate limit: max 30 calls per 60 seconds per plugin
     const now = Date.now();
     const timestamps = showPanelTimestamps.get(installedPluginId) || [];
     const recent = timestamps.filter((t) => now - t < SHOW_PANEL_WINDOW_MS);
