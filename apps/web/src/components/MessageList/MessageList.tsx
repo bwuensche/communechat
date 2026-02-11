@@ -158,6 +158,21 @@ export function MessageList({
     }
   }, [streamingContentKey, lastMessage?.streaming]);
 
+  // Auto-scroll when reactions change on the last message (if user was at bottom)
+  const lastMessageReactionKey = lastMessage?.reactions
+    ? lastMessage.reactions.map((r) => `${r.emoji}:${r.count}`).join(",")
+    : "";
+  useEffect(() => {
+    if (lastMessageReactionKey && isAtBottomRef.current) {
+      requestAnimationFrame(() => {
+        const container = containerRef.current;
+        if (container) {
+          container.scrollTop = container.scrollHeight;
+        }
+      });
+    }
+  }, [lastMessageReactionKey]);
+
   // F035: Initial scroll - to unread separator if exists, otherwise to bottom
   useEffect(() => {
     if (messages.length > 0 && !hasScrolledToUnreadRef.current) {
