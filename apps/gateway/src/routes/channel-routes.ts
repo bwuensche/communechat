@@ -1,20 +1,21 @@
 // Channel and category API routes
 // Gateway routes that proxy to Chat Service
 
-import { Hono } from 'hono';
-import { zValidator } from '@hono/zod-validator';
-import { z } from 'zod';
+import { Hono } from "hono";
+import { zValidator } from "@hono/zod-validator";
+import { z } from "zod";
 import {
   createCategorySchema,
   updateCategorySchema,
   createChannelSchema,
   updateChannelSchema,
   reorderChannelsSchema,
-} from '@commune/utils';
+} from "@commune/utils";
 
-import * as chatClient from '../lib/chat-client';
-import * as channelOverrideService from '../services/channel-override-service';
-import { authMiddleware } from '../middleware/auth-middleware';
+import * as chatClient from "../lib/chat-client";
+import * as channelOverrideService from "../services/channel-override-service";
+import { authMiddleware } from "../middleware/auth-middleware";
+import { publishChannelCrudEvent } from "../lib/pubsub";
 
 // Schema for channel permission overrides
 const channelOverrideSchema = z.object({
@@ -25,20 +26,20 @@ const channelOverrideSchema = z.object({
 const channelRoutes = new Hono();
 
 // All channel routes require authentication
-channelRoutes.use('*', authMiddleware);
+channelRoutes.use("*", authMiddleware);
 
 // ============ Server-scoped routes ============
 
 // GET /api/v1/servers/:serverId/channels - List all channels for a server
-channelRoutes.get('/servers/:serverId/channels', async (c) => {
-  const userId = c.get('userId');
-  const serverId = c.req.param('serverId');
+channelRoutes.get("/servers/:serverId/channels", async (c) => {
+  const userId = c.get("userId");
+  const serverId = c.req.param("serverId");
 
   const result = await chatClient.getChannelsForServer(serverId, userId);
 
   if (!result.ok) {
     const { code, message } = result.error;
-    const status = code === 'NOT_MEMBER' ? 403 : 400;
+    const status = code === "NOT_MEMBER" ? 403 : 400;
     return c.json({ code, message }, status);
   }
 
@@ -47,133 +48,165 @@ channelRoutes.get('/servers/:serverId/channels', async (c) => {
 
 // POST /api/v1/servers/:serverId/categories - Create category
 channelRoutes.post(
-  '/servers/:serverId/categories',
-  zValidator('json', createCategorySchema),
+  "/servers/:serverId/categories",
+  zValidator("json", createCategorySchema),
   async (c) => {
-    const userId = c.get('userId');
-    const serverId = c.req.param('serverId');
-    const { name, position } = c.req.valid('json');
+    const userId = c.get("userId");
+    const serverId = c.req.param("serverId");
+    const { name, position } = c.req.valid("json");
 
-    const result = await chatClient.createCategory(serverId, userId, { name, position });
+    const result = await chatClient.createCategory(serverId, userId, {
+      name,
+      position,
+    });
 
     if (!result.ok) {
       const { code, message } = result.error;
       const status =
-        code === 'NOT_MEMBER'
-          ? 403
-          : code === 'PERMISSION_DENIED'
-          ? 403
-          : 400;
+        code === "NOT_MEMBER" ? 403 : code === "PERMISSION_DENIED" ? 403 : 400;
       return c.json({ code, message }, status);
     }
 
+    // Publish category:create event for real-time sync
+    publishChannelCrudEvent(serverId, {
+      type: "category:create",
+      serverId,
+      categoryId: result.value.id,
+      name: result.value.name,
+      position: result.value.position,
+    });
+
     return c.json({ category: result.value }, 201);
-  }
+  },
 );
 
 // POST /api/v1/servers/:serverId/channels - Create channel
 channelRoutes.post(
-  '/servers/:serverId/channels',
-  zValidator('json', createChannelSchema),
+  "/servers/:serverId/channels",
+  zValidator("json", createChannelSchema),
   async (c) => {
-    const userId = c.get('userId');
-    const serverId = c.req.param('serverId');
-    const data = c.req.valid('json');
+    const userId = c.get("userId");
+    const serverId = c.req.param("serverId");
+    const data = c.req.valid("json");
 
     const result = await chatClient.createChannel(serverId, userId, data);
 
     if (!result.ok) {
       const { code, message } = result.error;
       const status =
-        code === 'NOT_MEMBER'
+        code === "NOT_MEMBER"
           ? 403
-          : code === 'PERMISSION_DENIED'
-          ? 403
-          : code === 'CATEGORY_NOT_FOUND'
-          ? 404
-          : 400;
+          : code === "PERMISSION_DENIED"
+            ? 403
+            : code === "CATEGORY_NOT_FOUND"
+              ? 404
+              : 400;
       return c.json({ code, message }, status);
     }
 
+    // Publish channel:create event for real-time sync
+    publishChannelCrudEvent(serverId, {
+      type: "channel:create",
+      serverId,
+      channelId: result.value.id,
+      name: result.value.name,
+      channelType: result.value.type,
+      categoryId: result.value.categoryId,
+      topic: result.value.topic,
+      position: result.value.position,
+    });
+
     return c.json({ channel: result.value }, 201);
-  }
+  },
 );
 
 // PATCH /api/v1/servers/:serverId/channels/positions - Bulk reorder channels
 channelRoutes.patch(
-  '/servers/:serverId/channels/positions',
-  zValidator('json', reorderChannelsSchema),
+  "/servers/:serverId/channels/positions",
+  zValidator("json", reorderChannelsSchema),
   async (c) => {
-    const userId = c.get('userId');
-    const serverId = c.req.param('serverId');
-    const { channels } = c.req.valid('json');
+    const userId = c.get("userId");
+    const serverId = c.req.param("serverId");
+    const { channels } = c.req.valid("json");
 
     const result = await chatClient.reorderChannels(serverId, userId, channels);
 
     if (!result.ok) {
       const { code, message } = result.error;
       const status =
-        code === 'NOT_MEMBER'
-          ? 403
-          : code === 'PERMISSION_DENIED'
-          ? 403
-          : 400;
+        code === "NOT_MEMBER" ? 403 : code === "PERMISSION_DENIED" ? 403 : 400;
       return c.json({ code, message }, status);
     }
 
     return c.json({ success: true });
-  }
+  },
 );
 
 // ============ Category routes ============
 
 // PATCH /api/v1/categories/:categoryId - Update category
 channelRoutes.patch(
-  '/categories/:categoryId',
-  zValidator('json', updateCategorySchema),
+  "/categories/:categoryId",
+  zValidator("json", updateCategorySchema),
   async (c) => {
-    const userId = c.get('userId');
-    const categoryId = c.req.param('categoryId');
-    const updates = c.req.valid('json');
+    const userId = c.get("userId");
+    const categoryId = c.req.param("categoryId");
+    const updates = c.req.valid("json");
 
     const result = await chatClient.updateCategory(categoryId, userId, updates);
 
     if (!result.ok) {
       const { code, message } = result.error;
       const status =
-        code === 'NOT_MEMBER'
+        code === "NOT_MEMBER"
           ? 403
-          : code === 'PERMISSION_DENIED'
-          ? 403
-          : code === 'CATEGORY_NOT_FOUND'
-          ? 404
-          : 400;
+          : code === "PERMISSION_DENIED"
+            ? 403
+            : code === "CATEGORY_NOT_FOUND"
+              ? 404
+              : 400;
       return c.json({ code, message }, status);
     }
 
+    // Publish category:update event for real-time sync
+    publishChannelCrudEvent(result.value.serverId, {
+      type: "category:update",
+      serverId: result.value.serverId,
+      categoryId: result.value.id,
+      name: result.value.name,
+      position: result.value.position,
+    });
+
     return c.json({ category: result.value });
-  }
+  },
 );
 
 // DELETE /api/v1/categories/:categoryId - Delete category
-channelRoutes.delete('/categories/:categoryId', async (c) => {
-  const userId = c.get('userId');
-  const categoryId = c.req.param('categoryId');
+channelRoutes.delete("/categories/:categoryId", async (c) => {
+  const userId = c.get("userId");
+  const categoryId = c.req.param("categoryId");
 
   const result = await chatClient.deleteCategory(categoryId, userId);
 
   if (!result.ok) {
     const { code, message } = result.error;
     const status =
-      code === 'NOT_MEMBER'
+      code === "NOT_MEMBER"
         ? 403
-        : code === 'PERMISSION_DENIED'
-        ? 403
-        : code === 'CATEGORY_NOT_FOUND'
-        ? 404
-        : 400;
+        : code === "PERMISSION_DENIED"
+          ? 403
+          : code === "CATEGORY_NOT_FOUND"
+            ? 404
+            : 400;
     return c.json({ code, message }, status);
   }
+
+  // Publish category:delete event for real-time sync
+  publishChannelCrudEvent(result.value.serverId, {
+    type: "category:delete",
+    serverId: result.value.serverId,
+    categoryId,
+  });
 
   return c.json({ success: true });
 });
@@ -181,20 +214,16 @@ channelRoutes.delete('/categories/:categoryId', async (c) => {
 // ============ Channel routes ============
 
 // GET /api/v1/channels/:channelId - Get single channel
-channelRoutes.get('/channels/:channelId', async (c) => {
-  const userId = c.get('userId');
-  const channelId = c.req.param('channelId');
+channelRoutes.get("/channels/:channelId", async (c) => {
+  const userId = c.get("userId");
+  const channelId = c.req.param("channelId");
 
   const result = await chatClient.getChannel(channelId, userId);
 
   if (!result.ok) {
     const { code, message } = result.error;
     const status =
-      code === 'NOT_MEMBER'
-        ? 403
-        : code === 'CHANNEL_NOT_FOUND'
-        ? 404
-        : 400;
+      code === "NOT_MEMBER" ? 403 : code === "CHANNEL_NOT_FOUND" ? 404 : 400;
     return c.json({ code, message }, status);
   }
 
@@ -203,53 +232,72 @@ channelRoutes.get('/channels/:channelId', async (c) => {
 
 // PATCH /api/v1/channels/:channelId - Update channel
 channelRoutes.patch(
-  '/channels/:channelId',
-  zValidator('json', updateChannelSchema),
+  "/channels/:channelId",
+  zValidator("json", updateChannelSchema),
   async (c) => {
-    const userId = c.get('userId');
-    const channelId = c.req.param('channelId');
-    const updates = c.req.valid('json');
+    const userId = c.get("userId");
+    const channelId = c.req.param("channelId");
+    const updates = c.req.valid("json");
 
     const result = await chatClient.updateChannel(channelId, userId, updates);
 
     if (!result.ok) {
       const { code, message } = result.error;
       const status =
-        code === 'NOT_MEMBER'
+        code === "NOT_MEMBER"
           ? 403
-          : code === 'PERMISSION_DENIED'
-          ? 403
-          : code === 'CHANNEL_NOT_FOUND'
-          ? 404
-          : code === 'CATEGORY_NOT_FOUND'
-          ? 404
-          : 400;
+          : code === "PERMISSION_DENIED"
+            ? 403
+            : code === "CHANNEL_NOT_FOUND"
+              ? 404
+              : code === "CATEGORY_NOT_FOUND"
+                ? 404
+                : 400;
       return c.json({ code, message }, status);
     }
 
+    // Publish channel:update event for real-time sync
+    publishChannelCrudEvent(result.value.serverId, {
+      type: "channel:update",
+      serverId: result.value.serverId,
+      channelId: result.value.id,
+      name: result.value.name,
+      channelType: result.value.type,
+      categoryId: result.value.categoryId,
+      topic: result.value.topic,
+      position: result.value.position,
+    });
+
     return c.json({ channel: result.value });
-  }
+  },
 );
 
 // DELETE /api/v1/channels/:channelId - Delete channel
-channelRoutes.delete('/channels/:channelId', async (c) => {
-  const userId = c.get('userId');
-  const channelId = c.req.param('channelId');
+channelRoutes.delete("/channels/:channelId", async (c) => {
+  const userId = c.get("userId");
+  const channelId = c.req.param("channelId");
 
   const result = await chatClient.deleteChannel(channelId, userId);
 
   if (!result.ok) {
     const { code, message } = result.error;
     const status =
-      code === 'NOT_MEMBER'
+      code === "NOT_MEMBER"
         ? 403
-        : code === 'PERMISSION_DENIED'
-        ? 403
-        : code === 'CHANNEL_NOT_FOUND'
-        ? 404
-        : 400;
+        : code === "PERMISSION_DENIED"
+          ? 403
+          : code === "CHANNEL_NOT_FOUND"
+            ? 404
+            : 400;
     return c.json({ code, message }, status);
   }
+
+  // Publish channel:delete event for real-time sync
+  publishChannelCrudEvent(result.value.serverId, {
+    type: "channel:delete",
+    serverId: result.value.serverId,
+    channelId,
+  });
 
   return c.json({ success: true });
 });
@@ -257,22 +305,25 @@ channelRoutes.delete('/channels/:channelId', async (c) => {
 // ============ Channel permission overrides (F005) ============
 
 // GET /api/v1/channels/:channelId/overrides - List permission overrides
-channelRoutes.get('/channels/:channelId/overrides', async (c) => {
-  const userId = c.get('userId');
-  const channelId = c.req.param('channelId');
+channelRoutes.get("/channels/:channelId/overrides", async (c) => {
+  const userId = c.get("userId");
+  const channelId = c.req.param("channelId");
 
-  const result = await channelOverrideService.getChannelOverrides(channelId, userId);
+  const result = await channelOverrideService.getChannelOverrides(
+    channelId,
+    userId,
+  );
 
   if (!result.ok) {
     const { code, message } = result.error;
     const status =
-      code === 'NOT_MEMBER'
+      code === "NOT_MEMBER"
         ? 403
-        : code === 'PERMISSION_DENIED'
-        ? 403
-        : code === 'CHANNEL_NOT_FOUND'
-        ? 404
-        : 400;
+        : code === "PERMISSION_DENIED"
+          ? 403
+          : code === "CHANNEL_NOT_FOUND"
+            ? 404
+            : 400;
     return c.json({ code, message }, status);
   }
 
@@ -281,13 +332,13 @@ channelRoutes.get('/channels/:channelId/overrides', async (c) => {
 
 // PUT /api/v1/channels/:channelId/overrides/:roleId - Set permission override
 channelRoutes.put(
-  '/channels/:channelId/overrides/:roleId',
-  zValidator('json', channelOverrideSchema),
+  "/channels/:channelId/overrides/:roleId",
+  zValidator("json", channelOverrideSchema),
   async (c) => {
-    const userId = c.get('userId');
-    const channelId = c.req.param('channelId');
-    const roleId = c.req.param('roleId');
-    const { allow, deny } = c.req.valid('json');
+    const userId = c.get("userId");
+    const channelId = c.req.param("channelId");
+    const roleId = c.req.param("roleId");
+    const { allow, deny } = c.req.valid("json");
 
     // Convert string to BigInt
     let allowBigInt: bigint;
@@ -296,7 +347,10 @@ channelRoutes.put(
       allowBigInt = BigInt(allow);
       denyBigInt = BigInt(deny);
     } catch {
-      return c.json({ code: 'INVALID_INPUT', message: 'Invalid permission values' }, 400);
+      return c.json(
+        { code: "INVALID_INPUT", message: "Invalid permission values" },
+        400,
+      );
     }
 
     const result = await channelOverrideService.setChannelOverride(
@@ -304,48 +358,52 @@ channelRoutes.put(
       roleId,
       allowBigInt,
       denyBigInt,
-      userId
+      userId,
     );
 
     if (!result.ok) {
       const { code, message } = result.error;
       const status =
-        code === 'NOT_MEMBER'
+        code === "NOT_MEMBER"
           ? 403
-          : code === 'PERMISSION_DENIED'
-          ? 403
-          : code === 'CHANNEL_NOT_FOUND'
-          ? 404
-          : code === 'ROLE_NOT_FOUND'
-          ? 404
-          : 400;
+          : code === "PERMISSION_DENIED"
+            ? 403
+            : code === "CHANNEL_NOT_FOUND"
+              ? 404
+              : code === "ROLE_NOT_FOUND"
+                ? 404
+                : 400;
       return c.json({ code, message }, status);
     }
 
     return c.json({ override: result.value });
-  }
+  },
 );
 
 // DELETE /api/v1/channels/:channelId/overrides/:roleId - Delete permission override
-channelRoutes.delete('/channels/:channelId/overrides/:roleId', async (c) => {
-  const userId = c.get('userId');
-  const channelId = c.req.param('channelId');
-  const roleId = c.req.param('roleId');
+channelRoutes.delete("/channels/:channelId/overrides/:roleId", async (c) => {
+  const userId = c.get("userId");
+  const channelId = c.req.param("channelId");
+  const roleId = c.req.param("roleId");
 
-  const result = await channelOverrideService.deleteChannelOverride(channelId, roleId, userId);
+  const result = await channelOverrideService.deleteChannelOverride(
+    channelId,
+    roleId,
+    userId,
+  );
 
   if (!result.ok) {
     const { code, message } = result.error;
     const status =
-      code === 'NOT_MEMBER'
+      code === "NOT_MEMBER"
         ? 403
-        : code === 'PERMISSION_DENIED'
-        ? 403
-        : code === 'CHANNEL_NOT_FOUND'
-        ? 404
-        : code === 'OVERRIDE_NOT_FOUND'
-        ? 404
-        : 400;
+        : code === "PERMISSION_DENIED"
+          ? 403
+          : code === "CHANNEL_NOT_FOUND"
+            ? 404
+            : code === "OVERRIDE_NOT_FOUND"
+              ? 404
+              : 400;
     return c.json({ code, message }, status);
   }
 

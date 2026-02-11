@@ -1,0 +1,300 @@
+// Channel routes tests
+// Tests that channel/category CRUD operations publish real-time events
+
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import { Hono } from "hono";
+import { channelRoutes } from "./channel-routes";
+
+// Mock dependencies
+vi.mock("@commune/utils", () => ({
+  createCategorySchema: {
+    parse: (data: unknown) => data,
+  },
+  updateCategorySchema: {
+    parse: (data: unknown) => data,
+  },
+  createChannelSchema: {
+    parse: (data: unknown) => data,
+  },
+  updateChannelSchema: {
+    parse: (data: unknown) => data,
+  },
+  reorderChannelsSchema: {
+    parse: (data: unknown) => data,
+  },
+}));
+
+vi.mock("@hono/zod-validator", () => ({
+  zValidator: (target: string) => {
+    return async (c: any, next: any) => {
+      // Parse the request body and store it so c.req.valid(target) works
+      if (target === "json") {
+        const body = await c.req.json();
+        c.req.addValidatedData(target, body);
+      }
+      return next();
+    };
+  },
+}));
+
+vi.mock("../middleware/auth-middleware", () => ({
+  authMiddleware: vi.fn((c: any, next: any) => {
+    c.set("userId", "test-user-id");
+    return next();
+  }),
+}));
+
+vi.mock("../lib/chat-client", () => ({
+  createChannel: vi.fn(),
+  updateChannel: vi.fn(),
+  deleteChannel: vi.fn(),
+  getChannel: vi.fn(),
+  getChannelsForServer: vi.fn(),
+  createCategory: vi.fn(),
+  updateCategory: vi.fn(),
+  deleteCategory: vi.fn(),
+  reorderChannels: vi.fn(),
+}));
+
+vi.mock("../services/channel-override-service", () => ({
+  getChannelOverrides: vi.fn(),
+  setChannelOverride: vi.fn(),
+  deleteChannelOverride: vi.fn(),
+}));
+
+vi.mock("../lib/pubsub", () => ({
+  publishChannelCrudEvent: vi.fn(),
+}));
+
+import * as chatClient from "../lib/chat-client";
+import { publishChannelCrudEvent } from "../lib/pubsub";
+
+describe("Channel Routes - Event Publishing", () => {
+  let app: Hono;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    app = new Hono();
+    app.route("/api/v1", channelRoutes);
+  });
+
+  describe("POST /api/v1/servers/:serverId/categories", () => {
+    it("should publish category:create event on success", async () => {
+      const mockCategory = {
+        id: "cat-1",
+        serverId: "server-1",
+        name: "New Category",
+        position: 0,
+        createdAt: new Date(),
+      };
+
+      vi.mocked(chatClient.createCategory).mockResolvedValue({
+        ok: true,
+        value: mockCategory,
+      });
+
+      const response = await app.request(
+        "/api/v1/servers/server-1/categories",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: "New Category" }),
+        },
+      );
+
+      expect(response.status).toBe(201);
+      expect(publishChannelCrudEvent).toHaveBeenCalledWith("server-1", {
+        type: "category:create",
+        serverId: "server-1",
+        categoryId: "cat-1",
+        name: "New Category",
+        position: 0,
+      });
+    });
+
+    it("should not publish event on failure", async () => {
+      vi.mocked(chatClient.createCategory).mockResolvedValue({
+        ok: false,
+        error: { code: "PERMISSION_DENIED", message: "No permission" },
+      });
+
+      const response = await app.request(
+        "/api/v1/servers/server-1/categories",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: "New Category" }),
+        },
+      );
+
+      expect(response.status).toBe(403);
+      expect(publishChannelCrudEvent).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("POST /api/v1/servers/:serverId/channels", () => {
+    it("should publish channel:create event on success", async () => {
+      const mockChannel = {
+        id: "ch-1",
+        serverId: "server-1",
+        name: "general",
+        type: "text" as const,
+        categoryId: "cat-1",
+        topic: "General chat",
+        position: 0,
+        createdAt: new Date(),
+      };
+
+      vi.mocked(chatClient.createChannel).mockResolvedValue({
+        ok: true,
+        value: mockChannel,
+      });
+
+      const response = await app.request("/api/v1/servers/server-1/channels", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: "general",
+          type: "text",
+          categoryId: "cat-1",
+        }),
+      });
+
+      expect(response.status).toBe(201);
+      expect(publishChannelCrudEvent).toHaveBeenCalledWith("server-1", {
+        type: "channel:create",
+        serverId: "server-1",
+        channelId: "ch-1",
+        name: "general",
+        channelType: "text",
+        categoryId: "cat-1",
+        topic: "General chat",
+        position: 0,
+      });
+    });
+  });
+
+  describe("PATCH /api/v1/categories/:categoryId", () => {
+    it("should publish category:update event on success", async () => {
+      const mockCategory = {
+        id: "cat-1",
+        serverId: "server-1",
+        name: "Updated Name",
+        position: 2,
+        createdAt: new Date(),
+      };
+
+      vi.mocked(chatClient.updateCategory).mockResolvedValue({
+        ok: true,
+        value: mockCategory,
+      });
+
+      const response = await app.request("/api/v1/categories/cat-1", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "Updated Name" }),
+      });
+
+      expect(response.status).toBe(200);
+      expect(publishChannelCrudEvent).toHaveBeenCalledWith("server-1", {
+        type: "category:update",
+        serverId: "server-1",
+        categoryId: "cat-1",
+        name: "Updated Name",
+        position: 2,
+      });
+    });
+  });
+
+  describe("DELETE /api/v1/categories/:categoryId", () => {
+    it("should publish category:delete event on success", async () => {
+      vi.mocked(chatClient.deleteCategory).mockResolvedValue({
+        ok: true,
+        value: { serverId: "server-1" },
+      });
+
+      const response = await app.request("/api/v1/categories/cat-1", {
+        method: "DELETE",
+      });
+
+      expect(response.status).toBe(200);
+      expect(publishChannelCrudEvent).toHaveBeenCalledWith("server-1", {
+        type: "category:delete",
+        serverId: "server-1",
+        categoryId: "cat-1",
+      });
+    });
+  });
+
+  describe("PATCH /api/v1/channels/:channelId", () => {
+    it("should publish channel:update event on success", async () => {
+      const mockChannel = {
+        id: "ch-1",
+        serverId: "server-1",
+        name: "renamed",
+        type: "text" as const,
+        categoryId: null,
+        topic: "New topic",
+        position: 1,
+        createdAt: new Date(),
+      };
+
+      vi.mocked(chatClient.updateChannel).mockResolvedValue({
+        ok: true,
+        value: mockChannel,
+      });
+
+      const response = await app.request("/api/v1/channels/ch-1", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "renamed", topic: "New topic" }),
+      });
+
+      expect(response.status).toBe(200);
+      expect(publishChannelCrudEvent).toHaveBeenCalledWith("server-1", {
+        type: "channel:update",
+        serverId: "server-1",
+        channelId: "ch-1",
+        name: "renamed",
+        channelType: "text",
+        categoryId: null,
+        topic: "New topic",
+        position: 1,
+      });
+    });
+  });
+
+  describe("DELETE /api/v1/channels/:channelId", () => {
+    it("should publish channel:delete event on success", async () => {
+      vi.mocked(chatClient.deleteChannel).mockResolvedValue({
+        ok: true,
+        value: { serverId: "server-1" },
+      });
+
+      const response = await app.request("/api/v1/channels/ch-1", {
+        method: "DELETE",
+      });
+
+      expect(response.status).toBe(200);
+      expect(publishChannelCrudEvent).toHaveBeenCalledWith("server-1", {
+        type: "channel:delete",
+        serverId: "server-1",
+        channelId: "ch-1",
+      });
+    });
+
+    it("should not publish event when deletion fails", async () => {
+      vi.mocked(chatClient.deleteChannel).mockResolvedValue({
+        ok: false,
+        error: { code: "CHANNEL_NOT_FOUND", message: "Not found" },
+      });
+
+      const response = await app.request("/api/v1/channels/ch-invalid", {
+        method: "DELETE",
+      });
+
+      expect(response.status).toBe(404);
+      expect(publishChannelCrudEvent).not.toHaveBeenCalled();
+    });
+  });
+});

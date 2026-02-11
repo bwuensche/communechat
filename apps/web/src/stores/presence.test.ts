@@ -293,6 +293,44 @@ describe("presence store", () => {
       expect(usePresenceStore.getState().myCustomStatus).toBe("Do not disturb");
     });
 
+    it("should also add self to userPresence map for member count accuracy", () => {
+      (useAuthStore.getState as ReturnType<typeof vi.fn>).mockReturnValue({
+        user: { id: "user-123" },
+      });
+
+      usePresenceStore.getState().handlePresenceUpdate({
+        type: "presence:update",
+        userId: "user-123",
+        status: "online",
+        customStatus: "Available",
+      });
+
+      // Self should be in the userPresence map so member counts include self
+      const selfPresence = usePresenceStore
+        .getState()
+        .getUserPresence("user-123");
+      expect(selfPresence).not.toBeNull();
+      expect(selfPresence?.status).toBe("online");
+      expect(selfPresence?.customStatus).toBe("Available");
+
+      // Also verify myStatus was updated
+      expect(usePresenceStore.getState().myStatus).toBe("online");
+    });
+
+    it("should count self as online via isUserOnline after self-update", () => {
+      (useAuthStore.getState as ReturnType<typeof vi.fn>).mockReturnValue({
+        user: { id: "user-123" },
+      });
+
+      usePresenceStore.getState().handlePresenceUpdate({
+        type: "presence:update",
+        userId: "user-123",
+        status: "online",
+      });
+
+      expect(usePresenceStore.getState().isUserOnline("user-123")).toBe(true);
+    });
+
     it("should update other user presence", () => {
       (useAuthStore.getState as ReturnType<typeof vi.fn>).mockReturnValue({
         user: { id: "user-123" },

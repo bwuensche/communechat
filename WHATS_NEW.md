@@ -12,6 +12,20 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-02-11: Fix real-time state synchronization bugs
+
+**What changed**: Fixed three interconnected UX bugs where state changes weren't visible to other connected users without a page reload.
+
+1. **Channel/category CRUD now broadcasts in real-time** - Creating, updating, or deleting channels and categories publishes Redis events that all connected clients receive. Previously these mutations were only visible to the user who performed them. New events: `channel:create`, `channel:update`, `channel:delete`, `category:create`, `category:update`, `category:delete` flow through `server:{serverId}:messages` pub/sub channel.
+
+2. **Presence self-inclusion fix** - The current user's presence was stored separately (`myStatus`) but excluded from the `userPresence` map, causing member counts to be off by one. Now self is always included in the map for accurate counts.
+
+3. **Eager member/presence fetch on server switch** - Members and their presence are now fetched immediately when switching servers, so member counts and online indicators appear without needing to open the members panel.
+
+4. **Wired up missing handlers** - `setupRoleHandlers()` and `setupChannelHandlers()` are now called in App.tsx alongside other real-time setup functions.
+
+**Files modified**: `packages/types/src/events/index.ts`, `apps/gateway/src/lib/pubsub.ts`, `apps/gateway/src/routes/channel-routes.ts`, `apps/gateway/src/lib/chat-client.ts`, `services/chat/src/services/channel-service.ts`, `apps/web/src/stores/channels.ts`, `apps/web/src/stores/presence.ts`, `apps/web/src/App.tsx`
+
 ### 2026-02-10: Add `Commune.showPanel()` API with optional `data` parameter
 
 **What changed**: Plugins can now call `Commune.showPanel(panelId, data?)` to broadcast a registered panel to **all** connected users in the server. An optional `data` parameter passes contextual data through the entire render pipeline — the panel's `render(data)` function receives it as its first argument.

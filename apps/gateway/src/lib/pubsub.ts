@@ -192,6 +192,66 @@ export interface ChannelOverrideDeletedEvent {
   roleId: string;
 }
 
+// Channel CRUD events
+export interface ChannelCreatedEvent {
+  type: "channel:create";
+  serverId: string;
+  channelId: string;
+  name: string;
+  channelType: "text" | "voice";
+  categoryId: string | null;
+  topic: string | null;
+  position: number;
+}
+
+export interface ChannelUpdatedEvent {
+  type: "channel:update";
+  serverId: string;
+  channelId: string;
+  name: string;
+  channelType: "text" | "voice";
+  categoryId: string | null;
+  topic: string | null;
+  position: number;
+}
+
+export interface ChannelDeletedEvent {
+  type: "channel:delete";
+  serverId: string;
+  channelId: string;
+}
+
+// Category CRUD events
+export interface CategoryCreatedEvent {
+  type: "category:create";
+  serverId: string;
+  categoryId: string;
+  name: string;
+  position: number;
+}
+
+export interface CategoryUpdatedEvent {
+  type: "category:update";
+  serverId: string;
+  categoryId: string;
+  name: string;
+  position: number;
+}
+
+export interface CategoryDeletedEvent {
+  type: "category:delete";
+  serverId: string;
+  categoryId: string;
+}
+
+export type ChannelCrudEvent =
+  | ChannelCreatedEvent
+  | ChannelUpdatedEvent
+  | ChannelDeletedEvent
+  | CategoryCreatedEvent
+  | CategoryUpdatedEvent
+  | CategoryDeletedEvent;
+
 export type ChannelEvent =
   | ChannelOverrideUpdatedEvent
   | ChannelOverrideDeletedEvent;
@@ -502,7 +562,13 @@ export type RedisMessageEvent =
   | MessageStreamingEndEvent
   | AgentStatusUpdateEvent
   | PluginStorageUpdatedEvent
-  | PluginShowPanelEvent;
+  | PluginShowPanelEvent
+  | ChannelCreatedEvent
+  | ChannelUpdatedEvent
+  | ChannelDeletedEvent
+  | CategoryCreatedEvent
+  | CategoryUpdatedEvent
+  | CategoryDeletedEvent;
 
 // Singleton subscriber client (separate from main client for pub/sub)
 let subscriberClient: Redis | null = null;
@@ -678,6 +744,18 @@ export async function publishPresenceEvent(
       redis.publish(`server:${serverId}:messages`, eventJson),
     ),
   );
+}
+
+/**
+ * Publish a channel/category CRUD event to a server's channel
+ */
+export async function publishChannelCrudEvent(
+  serverId: string,
+  event: ChannelCrudEvent,
+): Promise<void> {
+  const redis = getRedis();
+  const channel = `server:${serverId}:messages`;
+  await redis.publish(channel, JSON.stringify(event));
 }
 
 /**

@@ -81,6 +81,9 @@ export interface ServerToClientEvents {
   "channel:create": ChannelEvent;
   "channel:update": ChannelEvent;
   "channel:delete": ChannelDeleteEvent;
+  "category:create": CategoryEvent;
+  "category:update": CategoryEvent;
+  "category:delete": CategoryDeleteEvent;
   // Thread events (F011)
   "thread:created": ThreadCreatedEvent;
   "thread:reply": ThreadReplyEvent;
@@ -166,11 +169,27 @@ export interface ChannelEvent {
   channelId: string;
   name: string;
   type: "text" | "voice";
+  categoryId?: string | null;
+  topic?: string | null;
+  position?: number;
 }
 
 export interface ChannelDeleteEvent {
   serverId: string;
   channelId: string;
+}
+
+// Category events
+export interface CategoryEvent {
+  serverId: string;
+  categoryId: string;
+  name: string;
+  position?: number;
+}
+
+export interface CategoryDeleteEvent {
+  serverId: string;
+  categoryId: string;
 }
 
 // Redis pub/sub event types

@@ -59,6 +59,9 @@ export interface ServerToClientEvents {
   "channel:create": ChannelEvent;
   "channel:update": ChannelEvent;
   "channel:delete": ChannelDeleteEvent;
+  "category:create": CategoryEvent;
+  "category:update": CategoryEvent;
+  "category:delete": CategoryDeleteEvent;
 }
 ```
 
@@ -97,7 +100,8 @@ Discriminated unions for type-safe event handling:
 export type RedisMessageEvent =
   | { type: "message:new"; message: Message }
   | { type: "message:updated"; message: Message }
-  | { type: "message:deleted"; messageId: string; channelId: string };
+  | { type: "message:deleted"; messageId: string; channelId: string }
+  | ChannelCrudEvent; // channel:created/updated/deleted, category:created/updated/deleted
 
 // Voice channel: server:{serverId}:voice
 export type RedisVoiceEvent =

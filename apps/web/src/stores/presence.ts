@@ -204,16 +204,15 @@ export const usePresenceStore = create<PresenceState>((set, get) => ({
     const { userId, status, customStatus, activity } = event;
     const currentUser = useAuthStore.getState().user;
 
-    // Update own presence if it's us
+    // Update own presence state if it's us
     if (currentUser && userId === currentUser.id) {
       set({
         myStatus: status,
         myCustomStatus: customStatus ?? null,
       });
-      return;
     }
 
-    // Update other user's presence
+    // Always update userPresence map (including self, so member counts are accurate)
     const { userPresence } = get();
     const newPresence = new Map(userPresence);
     newPresence.set(userId, {

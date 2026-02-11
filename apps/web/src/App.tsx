@@ -22,10 +22,15 @@ import { RegisterPage } from "./pages/RegisterPage";
 import { VerifyEmailPage } from "./pages/VerifyEmailPage";
 import { SearchModal } from "./components/SearchModal";
 import { useServerStore } from "./stores/servers";
-import { useChannelStore } from "./stores/channels";
+import { useChannelStore, setupChannelHandlers } from "./stores/channels";
 import { useSearchStore } from "./stores/search";
 import { useAuthStore } from "./stores/auth";
-import { parsePermissions, PERMISSIONS, useRolesStore } from "./stores/roles";
+import {
+  parsePermissions,
+  PERMISSIONS,
+  useRolesStore,
+  setupRoleHandlers,
+} from "./stores/roles";
 import { usePresenceStore } from "./stores/presence";
 import { useWebSocketStore } from "./stores/websocket";
 import { setupMessageHandlers, useMessagesStore } from "./stores/messages";
@@ -118,9 +123,14 @@ function ServerView() {
     getPanels,
   } = usePluginsStore();
   // F008: Members panel state
-  const { toggleMembersPanel, isMembersPanelOpen, closeMembersPanel, members } =
-    useRolesStore();
-  const { userPresence } = usePresenceStore();
+  const {
+    toggleMembersPanel,
+    isMembersPanelOpen,
+    closeMembersPanel,
+    members,
+    fetchMembers,
+  } = useRolesStore();
+  const { userPresence, fetchUsersPresence } = usePresenceStore();
   const [screenShareDismissed, setScreenShareDismissed] = useState(false);
 
   // Cmd+K to open search
@@ -157,14 +167,28 @@ function ServerView() {
   const [showEditCategoryModal, setShowEditCategoryModal] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
 
-  // Fetch channels, unread counts, and plugin data when server changes
+  // Fetch channels, members, unread counts, and plugin data when server changes
   useEffect(() => {
     if (currentServer) {
       fetchChannels(currentServer.id);
+      fetchMembers(currentServer.id); // Eager member fetch for accurate counts
       fetchUnreadCounts(currentServer.id); // F036
       resetForServer(currentServer.id); // Plugins
     }
-  }, [currentServer, fetchChannels, fetchUnreadCounts, resetForServer]);
+  }, [
+    currentServer,
+    fetchChannels,
+    fetchMembers,
+    fetchUnreadCounts,
+    resetForServer,
+  ]);
+
+  // Fetch presence for loaded members
+  useEffect(() => {
+    if (members.length > 0 && currentServer) {
+      fetchUsersPresence(members.map((m) => m.userId));
+    }
+  }, [members.length, currentServer?.id, fetchUsersPresence]);
 
   // F036: Mark channel as read when user views it (persists to DB and clears local state)
   useEffect(() => {
@@ -732,6 +756,8 @@ export default function App() {
       const unreadCleanup = setupUnreadHandlers(); // F036
       const presenceCleanup = setupPresenceHandlers(); // F008
       const pluginCleanup = setupPluginHandlers(); // Plugin storage updates
+      const roleCleanup = setupRoleHandlers(); // F005
+      const channelCleanup = setupChannelHandlers(); // Channel/category CRUD sync
       return () => {
         messageCleanup();
         voiceCleanup();
@@ -745,6 +771,8 @@ export default function App() {
         unreadCleanup();
         presenceCleanup();
         pluginCleanup();
+        roleCleanup();
+        channelCleanup();
         disconnect();
       };
     }

@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import type { Channel, Category } from "@commune/types";
 import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
+import { useWebSocketStore } from "./websocket";
 
 const API_BASE = "/api/v1";
 
@@ -574,3 +575,256 @@ export const useChannelStore = create<ChannelState>((set, get) => ({
       error: null,
     }),
 }));
+
+// Channel/category CRUD event types from WebSocket
+interface ChannelCreateEvent {
+  type: "channel:create";
+  serverId: string;
+  channelId: string;
+  name: string;
+  channelType: "text" | "voice";
+  categoryId: string | null;
+  topic: string | null;
+  position: number;
+}
+
+interface ChannelUpdateEvent {
+  type: "channel:update";
+  serverId: string;
+  channelId: string;
+  name: string;
+  channelType: "text" | "voice";
+  categoryId: string | null;
+  topic: string | null;
+  position: number;
+}
+
+interface ChannelDeleteEventData {
+  type: "channel:delete";
+  serverId: string;
+  channelId: string;
+}
+
+interface CategoryCreateEvent {
+  type: "category:create";
+  serverId: string;
+  categoryId: string;
+  name: string;
+  position: number;
+}
+
+interface CategoryUpdateEvent {
+  type: "category:update";
+  serverId: string;
+  categoryId: string;
+  name: string;
+  position: number;
+}
+
+interface CategoryDeleteEventData {
+  type: "category:delete";
+  serverId: string;
+  categoryId: string;
+}
+
+/**
+ * Setup WebSocket event handlers for channel/category CRUD events.
+ * Call this when WebSocket connects.
+ */
+export function setupChannelHandlers(): () => void {
+  const { addHandler, removeHandler } = useWebSocketStore.getState();
+
+  const onChannelCreated = (data: unknown) => {
+    const event = data as ChannelCreateEvent;
+    const state = useChannelStore.getState();
+
+    // Build the new Channel object
+    const newChannel: Channel = {
+      id: event.channelId,
+      serverId: event.serverId,
+      name: event.name,
+      type: event.channelType,
+      categoryId: event.categoryId,
+      topic: event.topic,
+      position: event.position,
+      createdAt: new Date(),
+    };
+
+    // Skip if channel already exists (idempotent for the creator)
+    const exists =
+      state.uncategorized.some((ch) => ch.id === newChannel.id) ||
+      state.categories.some((cat) =>
+        cat.channels.some((ch) => ch.id === newChannel.id),
+      );
+    if (exists) return;
+
+    if (newChannel.categoryId) {
+      useChannelStore.setState((s) => ({
+        categories: s.categories.map((cat) =>
+          cat.id === newChannel.categoryId
+            ? { ...cat, channels: [...cat.channels, newChannel] }
+            : cat,
+        ),
+      }));
+    } else {
+      useChannelStore.setState((s) => ({
+        uncategorized: [...s.uncategorized, newChannel],
+      }));
+    }
+  };
+
+  const onChannelUpdated = (data: unknown) => {
+    const event = data as ChannelUpdateEvent;
+
+    const updatedChannel: Channel = {
+      id: event.channelId,
+      serverId: event.serverId,
+      name: event.name,
+      type: event.channelType,
+      categoryId: event.categoryId,
+      topic: event.topic,
+      position: event.position,
+      createdAt: new Date(), // Will be overwritten if channel exists
+    };
+
+    useChannelStore.setState((s) => {
+      // Remove from old location, preserving createdAt
+      let existingCreatedAt: Date | undefined;
+
+      const newCategories = s.categories.map((cat) => {
+        const existing = cat.channels.find((ch) => ch.id === event.channelId);
+        if (existing) {
+          existingCreatedAt = existing.createdAt;
+          return {
+            ...cat,
+            channels: cat.channels.filter((ch) => ch.id !== event.channelId),
+          };
+        }
+        return cat;
+      });
+
+      let newUncategorized = s.uncategorized;
+      const existingUncat = s.uncategorized.find(
+        (ch) => ch.id === event.channelId,
+      );
+      if (existingUncat) {
+        existingCreatedAt = existingUncat.createdAt;
+        newUncategorized = s.uncategorized.filter(
+          (ch) => ch.id !== event.channelId,
+        );
+      }
+
+      if (existingCreatedAt) {
+        updatedChannel.createdAt = existingCreatedAt;
+      }
+
+      // Add to new location
+      if (updatedChannel.categoryId) {
+        return {
+          categories: newCategories.map((cat) =>
+            cat.id === updatedChannel.categoryId
+              ? { ...cat, channels: [...cat.channels, updatedChannel] }
+              : cat,
+          ),
+          uncategorized: newUncategorized,
+          currentChannel:
+            s.currentChannel?.id === event.channelId
+              ? updatedChannel
+              : s.currentChannel,
+        };
+      } else {
+        return {
+          categories: newCategories,
+          uncategorized: [...newUncategorized, updatedChannel],
+          currentChannel:
+            s.currentChannel?.id === event.channelId
+              ? updatedChannel
+              : s.currentChannel,
+        };
+      }
+    });
+  };
+
+  const onChannelDeleted = (data: unknown) => {
+    const event = data as ChannelDeleteEventData;
+
+    useChannelStore.setState((s) => ({
+      categories: s.categories.map((cat) => ({
+        ...cat,
+        channels: cat.channels.filter((ch) => ch.id !== event.channelId),
+      })),
+      uncategorized: s.uncategorized.filter((ch) => ch.id !== event.channelId),
+      currentChannel:
+        s.currentChannel?.id === event.channelId ? null : s.currentChannel,
+    }));
+  };
+
+  const onCategoryCreated = (data: unknown) => {
+    const event = data as CategoryCreateEvent;
+    const state = useChannelStore.getState();
+
+    // Skip if already exists
+    if (state.categories.some((cat) => cat.id === event.categoryId)) return;
+
+    useChannelStore.setState((s) => ({
+      categories: [
+        ...s.categories,
+        {
+          id: event.categoryId,
+          serverId: event.serverId,
+          name: event.name,
+          position: event.position,
+          createdAt: new Date(),
+          channels: [],
+        },
+      ],
+    }));
+  };
+
+  const onCategoryUpdated = (data: unknown) => {
+    const event = data as CategoryUpdateEvent;
+
+    useChannelStore.setState((s) => ({
+      categories: s.categories.map((cat) =>
+        cat.id === event.categoryId
+          ? { ...cat, name: event.name, position: event.position }
+          : cat,
+      ),
+    }));
+  };
+
+  const onCategoryDeleted = (data: unknown) => {
+    const event = data as CategoryDeleteEventData;
+
+    useChannelStore.setState((s) => {
+      const deletedCategory = s.categories.find(
+        (c) => c.id === event.categoryId,
+      );
+      const channelsToMove = deletedCategory?.channels || [];
+
+      return {
+        categories: s.categories.filter((c) => c.id !== event.categoryId),
+        uncategorized: [
+          ...s.uncategorized,
+          ...channelsToMove.map((ch) => ({ ...ch, categoryId: null })),
+        ],
+      };
+    });
+  };
+
+  addHandler("channel:create", onChannelCreated);
+  addHandler("channel:update", onChannelUpdated);
+  addHandler("channel:delete", onChannelDeleted);
+  addHandler("category:create", onCategoryCreated);
+  addHandler("category:update", onCategoryUpdated);
+  addHandler("category:delete", onCategoryDeleted);
+
+  return () => {
+    removeHandler("channel:create", onChannelCreated);
+    removeHandler("channel:update", onChannelUpdated);
+    removeHandler("channel:delete", onChannelDeleted);
+    removeHandler("category:create", onCategoryCreated);
+    removeHandler("category:update", onCategoryUpdated);
+    removeHandler("category:delete", onCategoryDeleted);
+  };
+}

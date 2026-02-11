@@ -286,7 +286,7 @@ export async function updateChannel(
 export async function deleteChannel(
   channelId: string,
   userId: string,
-): Promise<ChatServiceResult<void>> {
+): Promise<ChatServiceResult<{ serverId: string }>> {
   try {
     const response = await fetchWithTimeout(
       `${CHAT_SERVICE_URL}/channels/${channelId}`,
@@ -347,7 +347,7 @@ export async function updateCategory(
 export async function deleteCategory(
   categoryId: string,
   userId: string,
-): Promise<ChatServiceResult<void>> {
+): Promise<ChatServiceResult<{ serverId: string }>> {
   try {
     const response = await fetchWithTimeout(
       `${CHAT_SERVICE_URL}/channels/categories/${categoryId}`,

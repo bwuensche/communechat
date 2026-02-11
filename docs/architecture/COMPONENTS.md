@@ -367,6 +367,43 @@ interface ServerToClientEvents {
     roleId: string;
   }) => void;
 
+  // Channel/Category CRUD (real-time sync)
+  "channel:create": (payload: {
+    serverId: string;
+    channelId: string;
+    name: string;
+    channelType: "text" | "voice";
+    categoryId: string | null;
+    topic: string | null;
+    position: number;
+  }) => void;
+  "channel:update": (payload: {
+    serverId: string;
+    channelId: string;
+    name: string;
+    channelType: "text" | "voice";
+    categoryId: string | null;
+    topic: string | null;
+    position: number;
+  }) => void;
+  "channel:delete": (payload: { serverId: string; channelId: string }) => void;
+  "category:create": (payload: {
+    serverId: string;
+    categoryId: string;
+    name: string;
+    position: number;
+  }) => void;
+  "category:update": (payload: {
+    serverId: string;
+    categoryId: string;
+    name: string;
+    position: number;
+  }) => void;
+  "category:delete": (payload: {
+    serverId: string;
+    categoryId: string;
+  }) => void;
+
   // Audit Logs (F017)
   "audit:log_entry": (payload: {
     serverId: string;
