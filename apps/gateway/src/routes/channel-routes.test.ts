@@ -63,7 +63,7 @@ vi.mock("../services/channel-override-service", () => ({
 }));
 
 vi.mock("../lib/pubsub", () => ({
-  publishChannelCrudEvent: vi.fn(),
+  publishChannelCrudEvent: vi.fn().mockResolvedValue(undefined),
 }));
 
 import * as chatClient from "../lib/chat-client";
@@ -109,6 +109,7 @@ describe("Channel Routes - Event Publishing", () => {
         categoryId: "cat-1",
         name: "New Category",
         position: 0,
+        createdAt: expect.any(String),
       });
     });
 
@@ -170,6 +171,7 @@ describe("Channel Routes - Event Publishing", () => {
         categoryId: "cat-1",
         topic: "General chat",
         position: 0,
+        createdAt: expect.any(String),
       });
     });
   });
@@ -223,6 +225,55 @@ describe("Channel Routes - Event Publishing", () => {
         serverId: "server-1",
         categoryId: "cat-1",
       });
+    });
+  });
+
+  describe("PATCH /api/v1/servers/:serverId/channels/positions", () => {
+    it("should publish channels:reorder event on success", async () => {
+      vi.mocked(chatClient.reorderChannels).mockResolvedValue({
+        ok: true,
+        value: undefined,
+      });
+
+      const positions = [
+        { id: "ch-1", position: 1 },
+        { id: "ch-2", position: 0, categoryId: "cat-1" },
+      ];
+
+      const response = await app.request(
+        "/api/v1/servers/server-1/channels/positions",
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ channels: positions }),
+        },
+      );
+
+      expect(response.status).toBe(200);
+      expect(publishChannelCrudEvent).toHaveBeenCalledWith("server-1", {
+        type: "channels:reorder",
+        serverId: "server-1",
+        positions,
+      });
+    });
+
+    it("should not publish event on failure", async () => {
+      vi.mocked(chatClient.reorderChannels).mockResolvedValue({
+        ok: false,
+        error: { code: "PERMISSION_DENIED", message: "No permission" },
+      });
+
+      const response = await app.request(
+        "/api/v1/servers/server-1/channels/positions",
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ channels: [{ id: "ch-1", position: 0 }] }),
+        },
+      );
+
+      expect(response.status).toBe(403);
+      expect(publishChannelCrudEvent).not.toHaveBeenCalled();
     });
   });
 

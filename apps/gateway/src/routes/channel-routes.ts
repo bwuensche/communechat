@@ -74,7 +74,10 @@ channelRoutes.post(
       categoryId: result.value.id,
       name: result.value.name,
       position: result.value.position,
-    });
+      createdAt: result.value.createdAt.toISOString(),
+    }).catch((err) =>
+      console.error("Failed to publish category:create event:", err),
+    );
 
     return c.json({ category: result.value }, 201);
   },
@@ -114,7 +117,10 @@ channelRoutes.post(
       categoryId: result.value.categoryId,
       topic: result.value.topic,
       position: result.value.position,
-    });
+      createdAt: result.value.createdAt.toISOString(),
+    }).catch((err) =>
+      console.error("Failed to publish channel:create event:", err),
+    );
 
     return c.json({ channel: result.value }, 201);
   },
@@ -137,6 +143,15 @@ channelRoutes.patch(
         code === "NOT_MEMBER" ? 403 : code === "PERMISSION_DENIED" ? 403 : 400;
       return c.json({ code, message }, status);
     }
+
+    // Publish channels:reorder event for real-time sync
+    publishChannelCrudEvent(serverId, {
+      type: "channels:reorder",
+      serverId,
+      positions: channels,
+    }).catch((err) =>
+      console.error("Failed to publish channels:reorder event:", err),
+    );
 
     return c.json({ success: true });
   },
@@ -175,7 +190,9 @@ channelRoutes.patch(
       categoryId: result.value.id,
       name: result.value.name,
       position: result.value.position,
-    });
+    }).catch((err) =>
+      console.error("Failed to publish category:update event:", err),
+    );
 
     return c.json({ category: result.value });
   },
@@ -206,7 +223,9 @@ channelRoutes.delete("/categories/:categoryId", async (c) => {
     type: "category:delete",
     serverId: result.value.serverId,
     categoryId,
-  });
+  }).catch((err) =>
+    console.error("Failed to publish category:delete event:", err),
+  );
 
   return c.json({ success: true });
 });
@@ -266,7 +285,9 @@ channelRoutes.patch(
       categoryId: result.value.categoryId,
       topic: result.value.topic,
       position: result.value.position,
-    });
+    }).catch((err) =>
+      console.error("Failed to publish channel:update event:", err),
+    );
 
     return c.json({ channel: result.value });
   },
@@ -297,7 +318,9 @@ channelRoutes.delete("/channels/:channelId", async (c) => {
     type: "channel:delete",
     serverId: result.value.serverId,
     channelId,
-  });
+  }).catch((err) =>
+    console.error("Failed to publish channel:delete event:", err),
+  );
 
   return c.json({ success: true });
 });

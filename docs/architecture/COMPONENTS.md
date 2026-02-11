@@ -390,6 +390,7 @@ interface ServerToClientEvents {
     categoryId: string | null;
     topic: string | null;
     position: number;
+    createdAt: string; // ISO 8601
   }) => void;
   "channel:update": (payload: {
     serverId: string;
@@ -401,11 +402,20 @@ interface ServerToClientEvents {
     position: number;
   }) => void;
   "channel:delete": (payload: { serverId: string; channelId: string }) => void;
+  "channels:reorder": (payload: {
+    serverId: string;
+    positions: Array<{
+      id: string;
+      position: number;
+      categoryId?: string | null;
+    }>;
+  }) => void;
   "category:create": (payload: {
     serverId: string;
     categoryId: string;
     name: string;
     position: number;
+    createdAt: string; // ISO 8601
   }) => void;
   "category:update": (payload: {
     serverId: string;

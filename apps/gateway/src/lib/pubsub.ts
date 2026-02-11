@@ -202,6 +202,7 @@ export interface ChannelCreatedEvent {
   categoryId: string | null;
   topic: string | null;
   position: number;
+  createdAt: string;
 }
 
 export interface ChannelUpdatedEvent {
@@ -228,6 +229,7 @@ export interface CategoryCreatedEvent {
   categoryId: string;
   name: string;
   position: number;
+  createdAt: string;
 }
 
 export interface CategoryUpdatedEvent {
@@ -244,13 +246,24 @@ export interface CategoryDeletedEvent {
   categoryId: string;
 }
 
+export interface ChannelsReorderedEvent {
+  type: "channels:reorder";
+  serverId: string;
+  positions: Array<{
+    id: string;
+    position: number;
+    categoryId?: string | null;
+  }>;
+}
+
 export type ChannelCrudEvent =
   | ChannelCreatedEvent
   | ChannelUpdatedEvent
   | ChannelDeletedEvent
   | CategoryCreatedEvent
   | CategoryUpdatedEvent
-  | CategoryDeletedEvent;
+  | CategoryDeletedEvent
+  | ChannelsReorderedEvent;
 
 export type ChannelEvent =
   | ChannelOverrideUpdatedEvent
@@ -568,7 +581,8 @@ export type RedisMessageEvent =
   | ChannelDeletedEvent
   | CategoryCreatedEvent
   | CategoryUpdatedEvent
-  | CategoryDeletedEvent;
+  | CategoryDeletedEvent
+  | ChannelsReorderedEvent;
 
 // Singleton subscriber client (separate from main client for pub/sub)
 let subscriberClient: Redis | null = null;

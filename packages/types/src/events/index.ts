@@ -168,10 +168,11 @@ export interface ChannelEvent {
   serverId: string;
   channelId: string;
   name: string;
-  type: "text" | "voice";
+  channelType: "text" | "voice";
   categoryId?: string | null;
   topic?: string | null;
   position?: number;
+  createdAt?: string;
 }
 
 export interface ChannelDeleteEvent {
@@ -185,6 +186,7 @@ export interface CategoryEvent {
   categoryId: string;
   name: string;
   position?: number;
+  createdAt?: string;
 }
 
 export interface CategoryDeleteEvent {

@@ -586,6 +586,7 @@ interface ChannelCreateEvent {
   categoryId: string | null;
   topic: string | null;
   position: number;
+  createdAt?: string;
 }
 
 interface ChannelUpdateEvent {
@@ -597,6 +598,7 @@ interface ChannelUpdateEvent {
   categoryId: string | null;
   topic: string | null;
   position: number;
+  createdAt?: string;
 }
 
 interface ChannelDeleteEventData {
@@ -611,6 +613,7 @@ interface CategoryCreateEvent {
   categoryId: string;
   name: string;
   position: number;
+  createdAt?: string;
 }
 
 interface CategoryUpdateEvent {
@@ -625,6 +628,16 @@ interface CategoryDeleteEventData {
   type: "category:delete";
   serverId: string;
   categoryId: string;
+}
+
+interface ChannelsReorderEvent {
+  type: "channels:reorder";
+  serverId: string;
+  positions: Array<{
+    id: string;
+    position: number;
+    categoryId?: string | null;
+  }>;
 }
 
 /**
@@ -647,7 +660,7 @@ export function setupChannelHandlers(): () => void {
       categoryId: event.categoryId,
       topic: event.topic,
       position: event.position,
-      createdAt: new Date(),
+      createdAt: event.createdAt ? new Date(event.createdAt) : new Date(),
     };
 
     // Skip if channel already exists (idempotent for the creator)
@@ -684,7 +697,7 @@ export function setupChannelHandlers(): () => void {
       categoryId: event.categoryId,
       topic: event.topic,
       position: event.position,
-      createdAt: new Date(), // Will be overwritten if channel exists
+      createdAt: event.createdAt ? new Date(event.createdAt) : new Date(), // Will be overwritten if channel exists
     };
 
     useChannelStore.setState((s) => {
@@ -774,7 +787,7 @@ export function setupChannelHandlers(): () => void {
           serverId: event.serverId,
           name: event.name,
           position: event.position,
-          createdAt: new Date(),
+          createdAt: event.createdAt ? new Date(event.createdAt) : new Date(),
           channels: [],
         },
       ],
@@ -812,12 +825,62 @@ export function setupChannelHandlers(): () => void {
     });
   };
 
+  const onChannelsReordered = (data: unknown) => {
+    const event = data as ChannelsReorderEvent;
+
+    useChannelStore.setState((s) => {
+      // Build a lookup from the reorder positions
+      const posMap = new Map(event.positions.map((p) => [p.id, p]));
+
+      // Update positions and category assignments for all affected channels
+      const updateChannel = (ch: Channel): Channel => {
+        const pos = posMap.get(ch.id);
+        if (!pos) return ch;
+        return {
+          ...ch,
+          position: pos.position,
+          categoryId:
+            pos.categoryId !== undefined
+              ? (pos.categoryId ?? null)
+              : ch.categoryId,
+        };
+      };
+
+      // Collect all channels, apply updates, then redistribute
+      const allChannels: Channel[] = [
+        ...s.uncategorized.map(updateChannel),
+        ...s.categories.flatMap((cat) => cat.channels.map(updateChannel)),
+      ];
+
+      const newUncategorized = allChannels
+        .filter((ch) => !ch.categoryId)
+        .sort((a, b) => a.position - b.position);
+
+      const newCategories = s.categories.map((cat) => {
+        const catPos = posMap.get(cat.id);
+        return {
+          ...cat,
+          position: catPos ? catPos.position : cat.position,
+          channels: allChannels
+            .filter((ch) => ch.categoryId === cat.id)
+            .sort((a, b) => a.position - b.position),
+        };
+      });
+
+      return {
+        categories: newCategories.sort((a, b) => a.position - b.position),
+        uncategorized: newUncategorized,
+      };
+    });
+  };
+
   addHandler("channel:create", onChannelCreated);
   addHandler("channel:update", onChannelUpdated);
   addHandler("channel:delete", onChannelDeleted);
   addHandler("category:create", onCategoryCreated);
   addHandler("category:update", onCategoryUpdated);
   addHandler("category:delete", onCategoryDeleted);
+  addHandler("channels:reorder", onChannelsReordered);
 
   return () => {
     removeHandler("channel:create", onChannelCreated);
@@ -826,5 +889,6 @@ export function setupChannelHandlers(): () => void {
     removeHandler("category:create", onCategoryCreated);
     removeHandler("category:update", onCategoryUpdated);
     removeHandler("category:delete", onCategoryDeleted);
+    removeHandler("channels:reorder", onChannelsReordered);
   };
 }
