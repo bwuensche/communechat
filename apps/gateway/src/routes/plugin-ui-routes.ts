@@ -197,6 +197,79 @@ pluginUIRoutes.post(
   },
 );
 
+// POST /api/v1/servers/:serverId/plugins/panels/:panelId/show - Broadcast a panel to all users
+pluginUIRoutes.post(
+  "/servers/:serverId/plugins/panels/:panelId/show",
+  authMiddleware,
+  async (c) => {
+    const userId = c.get("userId");
+    const serverId = c.req.param("serverId");
+    const panelId = c.req.param("panelId");
+
+    // Check server membership
+    const memberCheck = await checkServerMembership(userId, serverId);
+    if (!memberCheck.ok) {
+      return c.json(
+        { code: "NOT_MEMBER", message: "You are not a member of this server" },
+        403,
+      );
+    }
+
+    // Parse optional data from request body
+    const body = await c.req
+      .json<{ data?: Record<string, unknown> }>()
+      .catch(() => ({}));
+
+    // Validate data is a plain object if provided
+    if (body.data !== undefined) {
+      if (
+        typeof body.data !== "object" ||
+        body.data === null ||
+        Array.isArray(body.data)
+      ) {
+        return c.json(
+          { code: "INVALID_INPUT", message: "data must be an object" },
+          400,
+        );
+      }
+    }
+
+    // Find the installedPluginId for this panel
+    const panelsResult = await pluginUIClient.getServerPanels(serverId);
+    if (!panelsResult.ok) {
+      return c.json(panelsResult.error, 500);
+    }
+
+    const panel = panelsResult.data.panels.find((p) => p.id === panelId);
+    if (!panel) {
+      return c.json(
+        { code: "PANEL_NOT_FOUND", message: `Panel '${panelId}' not found` },
+        404,
+      );
+    }
+
+    // Broadcast the panel
+    const result = await pluginUIClient.showPanel(
+      panel.installedPluginId,
+      panelId,
+      body.data,
+    );
+
+    if (!result.ok) {
+      const { code, message } = result.error;
+      const status =
+        code === "NOT_FOUND" ? 404 : code === "RATE_LIMITED" ? 429 : 500;
+      return c.json({ code, message }, status);
+    }
+
+    return c.json({
+      panelId,
+      pluginId: panel.pluginId,
+      broadcast: true,
+    });
+  },
+);
+
 // POST /api/v1/servers/:serverId/plugins/panels/:panelId/render - Render a panel
 pluginUIRoutes.post(
   "/servers/:serverId/plugins/panels/:panelId/render",

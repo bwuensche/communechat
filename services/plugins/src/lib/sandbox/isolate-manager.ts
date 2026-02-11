@@ -430,25 +430,6 @@ export class IsolateManager {
           panelId: string,
           dataJson?: string,
         ): Promise<boolean> => {
-          // Validate panel exists
-          const panel = managed.panels.get(panelId);
-          if (!panel) return false;
-
-          // Rate limit: max 3 calls per 60 seconds per plugin
-          const now = Date.now();
-          const timestamps = showPanelTimestamps.get(instance.id) || [];
-          const recent = timestamps.filter(
-            (t) => now - t < SHOW_PANEL_WINDOW_MS,
-          );
-          if (recent.length >= SHOW_PANEL_MAX_CALLS) {
-            console.warn(
-              `[Plugin:${instance.pluginId}] showPanel rate limited (${SHOW_PANEL_MAX_CALLS}/${SHOW_PANEL_WINDOW_MS}ms)`,
-            );
-            return false;
-          }
-          recent.push(now);
-          showPanelTimestamps.set(instance.id, recent);
-
           // Parse data if provided
           let data: Record<string, unknown> | undefined;
           if (dataJson) {
@@ -461,29 +442,8 @@ export class IsolateManager {
             }
           }
 
-          // Publish plugin:show_panel event to Redis
-          const redis = getRedis();
-          const event: Record<string, unknown> = {
-            type: "plugin:show_panel",
-            serverId: instance.serverId,
-            pluginId: instance.pluginId,
-            installedPluginId: instance.id,
-            panelId: panel.id,
-            position: panel.position,
-            title: panel.title,
-          };
-          if (data) {
-            event.data = data;
-          }
-          await redis.publish(
-            `server:${instance.serverId}:messages`,
-            JSON.stringify(event),
-          );
-
-          console.log(
-            `[Plugin:${instance.pluginId}] showPanel broadcast: ${panelId}`,
-          );
-          return true;
+          const result = await this.showPanel(instance.id, panelId, data);
+          return result.ok;
         },
       },
 
@@ -1097,6 +1057,82 @@ export class IsolateManager {
 
     // No action handler — graceful degradation: just re-render
     return this.renderPanel(installedPluginId, panelId);
+  }
+
+  /**
+   * Broadcast a show_panel event via Redis pub/sub.
+   * Used by both the sandbox callback and the REST endpoint.
+   */
+  async showPanel(
+    installedPluginId: string,
+    panelId: string,
+    data?: Record<string, unknown>,
+  ): Promise<
+    { ok: true } | { ok: false; error: { code: string; message: string } }
+  > {
+    const managed = this.isolates.get(installedPluginId);
+    if (
+      !managed ||
+      managed.instance.status === "disposed" ||
+      managed.instance.status === "disabled"
+    ) {
+      return {
+        ok: false,
+        error: { code: "NOT_FOUND", message: "Isolate not found" },
+      };
+    }
+
+    // Validate panel exists
+    const panel = managed.panels.get(panelId);
+    if (!panel) {
+      return {
+        ok: false,
+        error: { code: "NOT_FOUND", message: `Panel '${panelId}' not found` },
+      };
+    }
+
+    // Rate limit: max 3 calls per 60 seconds per plugin
+    const now = Date.now();
+    const timestamps = showPanelTimestamps.get(installedPluginId) || [];
+    const recent = timestamps.filter((t) => now - t < SHOW_PANEL_WINDOW_MS);
+    if (recent.length >= SHOW_PANEL_MAX_CALLS) {
+      console.warn(
+        `[Plugin:${managed.instance.pluginId}] showPanel rate limited (${SHOW_PANEL_MAX_CALLS}/${SHOW_PANEL_WINDOW_MS}ms)`,
+      );
+      return {
+        ok: false,
+        error: {
+          code: "RATE_LIMITED",
+          message: `Rate limited: max ${SHOW_PANEL_MAX_CALLS} calls per ${SHOW_PANEL_WINDOW_MS / 1000}s`,
+        },
+      };
+    }
+    recent.push(now);
+    showPanelTimestamps.set(installedPluginId, recent);
+
+    // Publish plugin:show_panel event to Redis
+    const redis = getRedis();
+    const event: Record<string, unknown> = {
+      type: "plugin:show_panel",
+      serverId: managed.instance.serverId,
+      pluginId: managed.instance.pluginId,
+      installedPluginId: managed.instance.id,
+      panelId: panel.id,
+      position: panel.position,
+      title: panel.title,
+    };
+    if (data) {
+      event.data = data;
+    }
+    await redis.publish(
+      `server:${managed.instance.serverId}:messages`,
+      JSON.stringify(event),
+    );
+
+    console.log(
+      `[Plugin:${managed.instance.pluginId}] showPanel broadcast: ${panelId}`,
+    );
+    return { ok: true };
   }
 
   /**

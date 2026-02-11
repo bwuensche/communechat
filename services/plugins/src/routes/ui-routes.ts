@@ -277,6 +277,49 @@ uiRoutes.post("/panels/:installedPluginId/:panelId/action", async (c) => {
 });
 
 /**
+ * POST /ui/panels/:installedPluginId/:panelId/show
+ * Broadcast a show_panel event via Redis pub/sub
+ */
+uiRoutes.post("/panels/:installedPluginId/:panelId/show", async (c) => {
+  const { installedPluginId, panelId } = c.req.param();
+  const body = await c.req
+    .json<{ data?: Record<string, unknown> }>()
+    .catch(() => ({}));
+
+  // Validate data is a plain object if provided
+  if (body.data !== undefined) {
+    if (
+      typeof body.data !== "object" ||
+      body.data === null ||
+      Array.isArray(body.data)
+    ) {
+      return c.json(
+        {
+          ok: false,
+          error: { code: "INVALID_INPUT", message: "data must be an object" },
+        },
+        400,
+      );
+    }
+  }
+
+  const manager = getIsolateManager();
+  const result = await manager.showPanel(installedPluginId, panelId, body.data);
+
+  if (!result.ok) {
+    const status =
+      result.error.code === "NOT_FOUND"
+        ? 404
+        : result.error.code === "RATE_LIMITED"
+          ? 429
+          : 500;
+    return c.json({ ok: false, error: result.error }, status);
+  }
+
+  return c.json({ ok: true, data: { panelId, broadcast: true } });
+});
+
+/**
  * POST /ui/panels/:installedPluginId/:panelId/render
  * Render a panel and return HTML content
  */

@@ -182,6 +182,20 @@ GET    /admin/stats                             → { stats: PlatformStats }
 GET    /admin/activity                          → { logs: GlobalActivityLog[], total: number, hasMore: boolean }
        // Query: actionType?, limit? (default 50), offset? (default 0)
 
+// Plugin UI (F021f)
+GET    /servers/:id/plugins/commands              → { serverId: string, commands: PluginCommand[] }
+GET    /servers/:id/plugins/panels                → { serverId: string, panels: PluginPanel[] }
+POST   /servers/:id/plugins/commands/:name/execute → { commandName, pluginId, result, executionTimeMs }
+       // Body: { args?: Record<string, unknown> }
+POST   /servers/:id/plugins/panels/:panelId/render → { panelId, pluginId, title, position, html, executionTimeMs }
+       // Body: { data?: Record<string, unknown> }
+POST   /servers/:id/plugins/panels/:panelId/action → { panelId, pluginId, html, executionTimeMs }
+       // Body: { action: string, data?: Record<string, string> }
+POST   /servers/:id/plugins/panels/:panelId/show  → { panelId, pluginId, broadcast: true }
+       // Body: { data?: Record<string, unknown> }
+       // Broadcasts plugin:show_panel event via Redis to all connected users
+       // Rate limited: 3 calls per 60s per installed plugin (shared with sandbox)
+
 // Soundboard (F027)
 POST   /servers/:id/sounds                       → { sound: ServerSoundWithUrl }
        // Body: FormData with file (audio, max 5MB/30s), name
@@ -1091,6 +1105,33 @@ PUT    /installed/:installedPluginId/storage/:key
 DELETE /installed/:installedPluginId/storage/:key
   body: { userId: string }
   → { ok: boolean; value: { key: string } }
+```
+
+**UI Routes** (internal, F021f):
+
+```typescript
+GET    /ui/commands/:serverId
+  → { ok: boolean; data: { serverId: string; commands: PluginCommand[] } }
+
+GET    /ui/panels/:serverId
+  → { ok: boolean; data: { serverId: string; panels: PluginPanel[] } }
+
+POST   /ui/commands/:installedPluginId/:commandName/execute
+  body: { args: Record<string, unknown> }
+  → { ok: boolean; data: { commandName: string; result: unknown; executionTimeMs: number } }
+
+POST   /ui/panels/:installedPluginId/:panelId/render
+  body: { data?: Record<string, unknown> }
+  → { ok: boolean; data: { panelId: string; html: string; executionTimeMs: number } }
+
+POST   /ui/panels/:installedPluginId/:panelId/action
+  body: { action: string; data?: Record<string, string> }
+  → { ok: boolean; data: { panelId: string; html: string; executionTimeMs: number } }
+
+POST   /ui/panels/:installedPluginId/:panelId/show
+  body: { data?: Record<string, unknown> }
+  → { ok: boolean; data: { panelId: string; broadcast: boolean } }
+  // Publishes plugin:show_panel event to Redis. Rate limited: 3/60s per plugin.
 ```
 
 **Sandbox Control Routes** (internal):

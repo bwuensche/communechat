@@ -12,6 +12,18 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-02-11: REST endpoint for external panel broadcast
+
+**What changed**: Added a REST endpoint that allows bots, agents, and other external consumers to broadcast a `plugin:show_panel` event to all connected users — the same event that `Commune.showPanel()` fires from inside the sandbox.
+
+- `POST /api/v1/servers/:serverId/plugins/panels/:panelId/show` with optional `{ data }` body
+- Auth: JWT + server membership required
+- Shares the same rate limit as the sandbox path (3 calls per 60s per installed plugin)
+- Publishes identical `plugin:show_panel` Redis event — no frontend or WebSocket changes needed
+- Refactored `IsolateManager`: extracted inline sandbox callback into a reusable `showPanel()` public method used by both the sandbox and the REST route
+
+**Files modified**: `services/plugins/src/lib/sandbox/isolate-manager.ts`, `services/plugins/src/routes/ui-routes.ts`, `apps/gateway/src/lib/plugin-ui-client.ts`, `apps/gateway/src/routes/plugin-ui-routes.ts`, `docs/architecture/COMPONENTS.md`
+
 ### 2026-02-11: Fix real-time state synchronization bugs
 
 **What changed**: Fixed three interconnected UX bugs where state changes weren't visible to other connected users without a page reload.

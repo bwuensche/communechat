@@ -177,6 +177,33 @@ export async function panelAction(
 }
 
 /**
+ * Broadcast a show_panel event for a panel
+ */
+export async function showPanel(
+  installedPluginId: string,
+  panelId: string,
+  data?: Record<string, unknown>,
+): Promise<PluginUIResult<{ panelId: string; broadcast: boolean }>> {
+  try {
+    const response = await fetchWithTimeout(
+      `${PLUGIN_SERVICE_URL}/ui/panels/${installedPluginId}/${panelId}/show`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data ? { data } : {}),
+      },
+      10000, // 10 second timeout
+    );
+    return (await response.json()) as PluginUIResult<{
+      panelId: string;
+      broadcast: boolean;
+    }>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+/**
  * Render a panel and get its HTML content
  */
 export async function renderPanel(
