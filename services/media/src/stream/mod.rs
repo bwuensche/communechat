@@ -16,7 +16,7 @@ use thiserror::Error;
 use uuid::Uuid;
 
 use crate::screen::force_stop_screen_share;
-use crate::voice::participants_key;
+use crate::voice::{participants_key, PARTICIPANT_HASH_TTL_SECONDS};
 use crate::AppState;
 
 /// Maximum number of viewers per stream
@@ -300,6 +300,7 @@ pub async fn start_stream(
         participant["streaming"] = serde_json::Value::Bool(true);
         conn.hset::<_, _, _, ()>(&participant_key, user_id, participant.to_string())
             .await?;
+        conn.expire::<_, ()>(&participant_key, PARTICIPANT_HASH_TTL_SECONDS).await?;
     }
 
     tracing::info!(
@@ -349,6 +350,7 @@ pub async fn end_stream(
         participant["streaming"] = serde_json::Value::Bool(false);
         conn.hset::<_, _, _, ()>(&participant_key, user_id, participant.to_string())
             .await?;
+        conn.expire::<_, ()>(&participant_key, PARTICIPANT_HASH_TTL_SECONDS).await?;
     }
 
     tracing::info!(

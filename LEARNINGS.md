@@ -928,13 +928,14 @@ const result = (queryResult as unknown as T[]).map(...)
 **Date**: 2026-01-13
 **Symptoms**: "TestUser" or other test participants always appear in voice rooms. Ghost users from crashed sessions or server restarts remain in participant lists indefinitely.
 **Root Cause**: Participant entries in Redis (`voice:{channelId}:participants`) had no TTL. When WebSocket disconnect handlers don't run (server restart, crash, abnormal disconnect), participants never get removed from Redis.
-**Solution**: Added 60-minute TTL to participant Redis hashes in `services/media/src/voice/mod.rs`. TTL refreshes on any activity (join, state update), so active participants stay, but stale ones expire automatically after 1 hour of inactivity.
+**Solution**: Added 60-minute TTL to participant Redis hashes. TTL refreshes on every write (join, leave, mute/deafen/speaking, screen share start/stop, stream start/end), so active participants stay, but stale ones expire automatically after 1 hour of inactivity. The TTL constant (`PARTICIPANT_HASH_TTL_SECONDS = 3600`) is defined once in the Rust media service and mirrored in the gateway.
 **Prevention**:
 
 - Always add TTL to presence/session data in Redis (typical: 5-60 minutes depending on use case)
 - Presence systems should assume cleanup handlers may not run
+- Every write to a TTL'd hash must also refresh the TTL — otherwise the hash silently expires while still active
 - For immediate cleanup: `redis-cli hdel voice:{channelId}:participants {userId}`
-  **Files**: `services/media/src/voice/mod.rs` (add_participant, update_participant_state functions)
+  **Files**: `services/media/src/voice/mod.rs`, `services/media/src/screen/mod.rs`, `services/media/src/stream/mod.rs`, `apps/gateway/src/services/voice-service.ts`
 
 ### L003: Internal service endpoints must use separate router to avoid auth middleware
 

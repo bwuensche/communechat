@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use thiserror::Error;
 
-use crate::voice::participants_key;
+use crate::voice::{participants_key, PARTICIPANT_HASH_TTL_SECONDS};
 use crate::AppState;
 
 #[derive(Debug, Error)]
@@ -128,6 +128,7 @@ pub async fn start_screen_share(
         participant["streaming"] = serde_json::Value::Bool(true);
         conn.hset::<_, _, _, ()>(&participant_key, user_id, participant.to_string())
             .await?;
+        conn.expire::<_, ()>(&participant_key, PARTICIPANT_HASH_TTL_SECONDS).await?;
     }
 
     tracing::info!(
@@ -165,6 +166,7 @@ pub async fn stop_screen_share(
         participant["streaming"] = serde_json::Value::Bool(false);
         conn.hset::<_, _, _, ()>(&participant_key, user_id, participant.to_string())
             .await?;
+        conn.expire::<_, ()>(&participant_key, PARTICIPANT_HASH_TTL_SECONDS).await?;
     }
 
     tracing::info!(

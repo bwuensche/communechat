@@ -1,33 +1,41 @@
 // Voice room business logic
 
-import { db, channels } from '@commune/db';
-import { getRedis } from '@commune/utils/redis';
-import { eq } from 'drizzle-orm';
-import { Permissions } from '@commune/types';
-import {
-  getChannelPermissions,
-  hasPermission,
-} from '../lib/permissions';
-import { publishVoiceEvent } from '../lib/pubsub';
+import { db, channels } from "@commune/db";
+import { getRedis } from "@commune/utils/redis";
+import { eq } from "drizzle-orm";
+import { Permissions } from "@commune/types";
+import { getChannelPermissions, hasPermission } from "../lib/permissions";
+import { publishVoiceEvent } from "../lib/pubsub";
 
 // Media service URL (use 127.0.0.1 instead of localhost to avoid IPv6 resolution issues)
-const MEDIA_SERVICE_URL = process.env.MEDIA_SERVICE_URL || 'http://127.0.0.1:3002';
+const MEDIA_SERVICE_URL =
+  process.env.MEDIA_SERVICE_URL || "http://127.0.0.1:3002";
+
+// TTL for the voice participants hash in Redis (1 hour).
+// Must match PARTICIPANT_HASH_TTL_SECONDS in media service.
+// Refreshed on every write to keep active channels alive.
+const PARTICIPANT_HASH_TTL_SECONDS = 3600;
 
 // Error types
 export type VoiceErrorCode =
-  | 'NOT_MEMBER'
-  | 'PERMISSION_DENIED'
-  | 'CHANNEL_NOT_FOUND'
-  | 'CHANNEL_FULL'
-  | 'NOT_VOICE_CHANNEL'
-  | 'NOT_IN_CHANNEL'
-  | 'MEDIA_SERVICE_ERROR'
-  | 'ALREADY_CONNECTED'
-  | 'ALREADY_SHARING'
-  | 'NOT_SHARING';
+  | "NOT_MEMBER"
+  | "PERMISSION_DENIED"
+  | "CHANNEL_NOT_FOUND"
+  | "CHANNEL_FULL"
+  | "NOT_VOICE_CHANNEL"
+  | "NOT_IN_CHANNEL"
+  | "MEDIA_SERVICE_ERROR"
+  | "ALREADY_CONNECTED"
+  | "ALREADY_SHARING"
+  | "NOT_SHARING";
 
 // Screen share quality type (F007)
-export type ScreenShareQuality = '720p30' | '1080p30' | '1080p60' | '1440p30' | '1440p60';
+export type ScreenShareQuality =
+  | "720p30"
+  | "1080p30"
+  | "1080p60"
+  | "1440p30"
+  | "1440p60";
 
 export interface VoiceError {
   code: VoiceErrorCode;
@@ -69,7 +77,7 @@ function userVoiceKey(userId: string): string {
  * Get all participants in a voice channel from Redis
  */
 export async function getParticipants(
-  channelId: string
+  channelId: string,
 ): Promise<VoiceParticipant[]> {
   const redis = getRedis();
   const key = participantsKey(channelId);
@@ -93,7 +101,7 @@ export async function getParticipants(
  * Check if user is already in any voice channel
  */
 export async function getUserCurrentChannel(
-  userId: string
+  userId: string,
 ): Promise<string | null> {
   const redis = getRedis();
   return redis.get(userVoiceKey(userId));
@@ -105,8 +113,10 @@ export async function getUserCurrentChannel(
 export async function joinVoiceChannel(
   channelId: string,
   userId: string,
-  username: string
-): Promise<VoiceResult<{ token: string; url: string; participants: VoiceParticipant[] }>> {
+  username: string,
+): Promise<
+  VoiceResult<{ token: string; url: string; participants: VoiceParticipant[] }>
+> {
   // Get channel info
   const channel = await db.query.channels.findFirst({
     where: eq(channels.id, channelId),
@@ -115,14 +125,17 @@ export async function joinVoiceChannel(
   if (!channel) {
     return {
       ok: false,
-      error: { code: 'CHANNEL_NOT_FOUND', message: 'Channel not found' },
+      error: { code: "CHANNEL_NOT_FOUND", message: "Channel not found" },
     };
   }
 
-  if (channel.type !== 'voice') {
+  if (channel.type !== "voice") {
     return {
       ok: false,
-      error: { code: 'NOT_VOICE_CHANNEL', message: 'This is not a voice channel' },
+      error: {
+        code: "NOT_VOICE_CHANNEL",
+        message: "This is not a voice channel",
+      },
     };
   }
 
@@ -142,8 +155,8 @@ export async function joinVoiceChannel(
     return {
       ok: false,
       error: {
-        code: 'PERMISSION_DENIED',
-        message: 'You do not have permission to connect to this voice channel',
+        code: "PERMISSION_DENIED",
+        message: "You do not have permission to connect to this voice channel",
       },
     };
   }
@@ -160,22 +173,28 @@ export async function joinVoiceChannel(
 
   // Call media service to get token
   try {
-    const response = await fetch(`${MEDIA_SERVICE_URL}/rooms/${channelId}/join`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        userId,
-        username,
-        canSpeak,
-      }),
-    });
+    const response = await fetch(
+      `${MEDIA_SERVICE_URL}/rooms/${channelId}/join`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId,
+          username,
+          canSpeak,
+        }),
+      },
+    );
 
     if (!response.ok) {
       const error = await response.text();
-      console.error('Media service error:', error);
+      console.error("Media service error:", error);
       return {
         ok: false,
-        error: { code: 'MEDIA_SERVICE_ERROR', message: 'Failed to connect to voice server' },
+        error: {
+          code: "MEDIA_SERVICE_ERROR",
+          message: "Failed to connect to voice server",
+        },
       };
     }
 
@@ -191,7 +210,7 @@ export async function joinVoiceChannel(
 
     // Publish voice:join event
     await publishVoiceEvent(channel.serverId, {
-      type: 'voice:join',
+      type: "voice:join",
       serverId: channel.serverId,
       channelId,
       userId,
@@ -213,10 +232,13 @@ export async function joinVoiceChannel(
       },
     };
   } catch (error) {
-    console.error('Failed to call media service:', error);
+    console.error("Failed to call media service:", error);
     return {
       ok: false,
-      error: { code: 'MEDIA_SERVICE_ERROR', message: 'Failed to connect to voice server' },
+      error: {
+        code: "MEDIA_SERVICE_ERROR",
+        message: "Failed to connect to voice server",
+      },
     };
   }
 }
@@ -226,7 +248,7 @@ export async function joinVoiceChannel(
  */
 export async function leaveVoiceChannel(
   channelId: string,
-  userId: string
+  userId: string,
 ): Promise<VoiceResult<void>> {
   const redis = getRedis();
 
@@ -238,12 +260,12 @@ export async function leaveVoiceChannel(
   // Call media service to remove participant
   try {
     await fetch(`${MEDIA_SERVICE_URL}/rooms/${channelId}/leave`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ userId }),
     });
   } catch (error) {
-    console.error('Failed to notify media service of leave:', error);
+    console.error("Failed to notify media service of leave:", error);
     // Continue anyway - we still want to clean up local state
   }
 
@@ -253,7 +275,7 @@ export async function leaveVoiceChannel(
   // Publish voice:leave event if we know the server
   if (channel) {
     await publishVoiceEvent(channel.serverId, {
-      type: 'voice:leave',
+      type: "voice:leave",
       serverId: channel.serverId,
       channelId,
       userId,
@@ -268,7 +290,7 @@ export async function leaveVoiceChannel(
  */
 export async function getVoiceChannelState(
   channelId: string,
-  userId: string
+  userId: string,
 ): Promise<VoiceResult<VoiceChannelState>> {
   // Get channel info
   const channel = await db.query.channels.findFirst({
@@ -278,14 +300,17 @@ export async function getVoiceChannelState(
   if (!channel) {
     return {
       ok: false,
-      error: { code: 'CHANNEL_NOT_FOUND', message: 'Channel not found' },
+      error: { code: "CHANNEL_NOT_FOUND", message: "Channel not found" },
     };
   }
 
-  if (channel.type !== 'voice') {
+  if (channel.type !== "voice") {
     return {
       ok: false,
-      error: { code: 'NOT_VOICE_CHANNEL', message: 'This is not a voice channel' },
+      error: {
+        code: "NOT_VOICE_CHANNEL",
+        message: "This is not a voice channel",
+      },
     };
   }
 
@@ -303,7 +328,9 @@ export async function getVoiceChannelState(
 
   // Get participants from media service
   try {
-    const response = await fetch(`${MEDIA_SERVICE_URL}/rooms/${channelId}/participants`);
+    const response = await fetch(
+      `${MEDIA_SERVICE_URL}/rooms/${channelId}/participants`,
+    );
     if (!response.ok) {
       return {
         ok: true,
@@ -311,7 +338,9 @@ export async function getVoiceChannelState(
       };
     }
 
-    const data = (await response.json()) as { participants: VoiceParticipant[] };
+    const data = (await response.json()) as {
+      participants: VoiceParticipant[];
+    };
     return {
       ok: true,
       value: {
@@ -334,7 +363,7 @@ export async function getVoiceChannelState(
 export async function updateVoiceState(
   channelId: string,
   userId: string,
-  state: { muted?: boolean; deafened?: boolean; speaking?: boolean }
+  state: { muted?: boolean; deafened?: boolean; speaking?: boolean },
 ): Promise<VoiceResult<void>> {
   const redis = getRedis();
 
@@ -343,7 +372,10 @@ export async function updateVoiceState(
   if (currentChannel !== channelId) {
     return {
       ok: false,
-      error: { code: 'NOT_IN_CHANNEL', message: 'You are not in this voice channel' },
+      error: {
+        code: "NOT_IN_CHANNEL",
+        message: "You are not in this voice channel",
+      },
     };
   }
 
@@ -355,7 +387,7 @@ export async function updateVoiceState(
   if (!channel) {
     return {
       ok: false,
-      error: { code: 'CHANNEL_NOT_FOUND', message: 'Channel not found' },
+      error: { code: "CHANNEL_NOT_FOUND", message: "Channel not found" },
     };
   }
 
@@ -370,6 +402,7 @@ export async function updateVoiceState(
       if (state.deafened !== undefined) participant.deafened = state.deafened;
       if (state.speaking !== undefined) participant.speaking = state.speaking;
       await redis.hset(key, userId, JSON.stringify(participant));
+      await redis.expire(key, PARTICIPANT_HASH_TTL_SECONDS);
     } catch {
       // Ignore parse errors
     }
@@ -377,7 +410,7 @@ export async function updateVoiceState(
 
   // Publish voice:state_update event
   await publishVoiceEvent(channel.serverId, {
-    type: 'voice:state_update',
+    type: "voice:state_update",
     serverId: channel.serverId,
     channelId,
     userId,
@@ -395,7 +428,7 @@ export async function updateVoiceState(
  * Remove user from all voice channels (called on disconnect)
  */
 export async function removeUserFromAllVoiceChannels(
-  userId: string
+  userId: string,
 ): Promise<void> {
   const currentChannel = await getUserCurrentChannel(userId);
   if (currentChannel) {
@@ -413,14 +446,17 @@ export async function removeUserFromAllVoiceChannels(
 export async function startScreenShare(
   channelId: string,
   userId: string,
-  quality: ScreenShareQuality = '1080p30'
+  quality: ScreenShareQuality = "1080p30",
 ): Promise<VoiceResult<void>> {
   // Verify user is in this channel
   const currentChannel = await getUserCurrentChannel(userId);
   if (currentChannel !== channelId) {
     return {
       ok: false,
-      error: { code: 'NOT_IN_CHANNEL', message: 'You are not in this voice channel' },
+      error: {
+        code: "NOT_IN_CHANNEL",
+        message: "You are not in this voice channel",
+      },
     };
   }
 
@@ -432,7 +468,7 @@ export async function startScreenShare(
   if (!channel) {
     return {
       ok: false,
-      error: { code: 'CHANNEL_NOT_FOUND', message: 'Channel not found' },
+      error: { code: "CHANNEL_NOT_FOUND", message: "Channel not found" },
     };
   }
 
@@ -452,50 +488,65 @@ export async function startScreenShare(
     return {
       ok: false,
       error: {
-        code: 'PERMISSION_DENIED',
-        message: 'You need SPEAK permission to share your screen',
+        code: "PERMISSION_DENIED",
+        message: "You need SPEAK permission to share your screen",
       },
     };
   }
 
   // Call media service
   try {
-    const response = await fetch(`${MEDIA_SERVICE_URL}/rooms/${channelId}/screen/start`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId, quality }),
-    });
+    const response = await fetch(
+      `${MEDIA_SERVICE_URL}/rooms/${channelId}/screen/start`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId, quality }),
+      },
+    );
 
     if (!response.ok) {
       const errorText = await response.text();
       if (response.status === 409) {
         return {
           ok: false,
-          error: { code: 'ALREADY_SHARING', message: 'Another user is already sharing in this channel' },
+          error: {
+            code: "ALREADY_SHARING",
+            message: "Another user is already sharing in this channel",
+          },
         };
       }
       if (response.status === 400) {
         return {
           ok: false,
-          error: { code: 'NOT_IN_CHANNEL', message: errorText || 'You are not in this voice channel' },
+          error: {
+            code: "NOT_IN_CHANNEL",
+            message: errorText || "You are not in this voice channel",
+          },
         };
       }
       return {
         ok: false,
-        error: { code: 'MEDIA_SERVICE_ERROR', message: errorText || 'Failed to start screen share' },
+        error: {
+          code: "MEDIA_SERVICE_ERROR",
+          message: errorText || "Failed to start screen share",
+        },
       };
     }
   } catch (error) {
-    console.error('Failed to call media service for screen share:', error);
+    console.error("Failed to call media service for screen share:", error);
     return {
       ok: false,
-      error: { code: 'MEDIA_SERVICE_ERROR', message: 'Failed to start screen share' },
+      error: {
+        code: "MEDIA_SERVICE_ERROR",
+        message: "Failed to start screen share",
+      },
     };
   }
 
   // Publish voice:state_update event with streaming: true
   await publishVoiceEvent(channel.serverId, {
-    type: 'voice:state_update',
+    type: "voice:state_update",
     serverId: channel.serverId,
     channelId,
     userId,
@@ -510,14 +561,17 @@ export async function startScreenShare(
  */
 export async function stopScreenShare(
   channelId: string,
-  userId: string
+  userId: string,
 ): Promise<VoiceResult<void>> {
   // Verify user is in this channel
   const currentChannel = await getUserCurrentChannel(userId);
   if (currentChannel !== channelId) {
     return {
       ok: false,
-      error: { code: 'NOT_IN_CHANNEL', message: 'You are not in this voice channel' },
+      error: {
+        code: "NOT_IN_CHANNEL",
+        message: "You are not in this voice channel",
+      },
     };
   }
 
@@ -529,39 +583,48 @@ export async function stopScreenShare(
   if (!channel) {
     return {
       ok: false,
-      error: { code: 'CHANNEL_NOT_FOUND', message: 'Channel not found' },
+      error: { code: "CHANNEL_NOT_FOUND", message: "Channel not found" },
     };
   }
 
   // Call media service
   try {
-    const response = await fetch(`${MEDIA_SERVICE_URL}/rooms/${channelId}/screen/stop`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId }),
-    });
+    const response = await fetch(
+      `${MEDIA_SERVICE_URL}/rooms/${channelId}/screen/stop`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId }),
+      },
+    );
 
     if (!response.ok) {
       const errorText = await response.text();
       if (response.status === 404) {
         return {
           ok: false,
-          error: { code: 'NOT_SHARING', message: 'You are not sharing your screen' },
+          error: {
+            code: "NOT_SHARING",
+            message: "You are not sharing your screen",
+          },
         };
       }
       return {
         ok: false,
-        error: { code: 'MEDIA_SERVICE_ERROR', message: errorText || 'Failed to stop screen share' },
+        error: {
+          code: "MEDIA_SERVICE_ERROR",
+          message: errorText || "Failed to stop screen share",
+        },
       };
     }
   } catch (error) {
-    console.error('Failed to call media service for screen stop:', error);
+    console.error("Failed to call media service for screen stop:", error);
     // Continue anyway - we still want to broadcast the state change
   }
 
   // Publish voice:state_update event with streaming: false
   await publishVoiceEvent(channel.serverId, {
-    type: 'voice:state_update',
+    type: "voice:state_update",
     serverId: channel.serverId,
     channelId,
     userId,

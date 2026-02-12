@@ -835,6 +835,7 @@ Key: voice:{channelId}:participants
 Type: HASH
 Field: {userId}
 Value: JSON { muted, deafened, streaming, joinedAt }
+TTL: 1 hour (refreshed on every write; safety net for failed cleanup)
 ```
 
 ### Typing Indicators

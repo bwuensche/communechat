@@ -15,6 +15,11 @@ use thiserror::Error;
 
 use crate::AppState;
 
+/// TTL for the voice participants hash in Redis (1 hour).
+/// This is a safety net for when all cleanup mechanisms (leave handler,
+/// WebSocket disconnect, LiveKit webhooks) fail. Refreshed on every write.
+pub const PARTICIPANT_HASH_TTL_SECONDS: i64 = 3600;
+
 #[derive(Debug, Error)]
 pub enum VoiceError {
     #[error("Redis error: {0}")]
@@ -117,10 +122,9 @@ pub async fn add_participant(
     conn.hset::<_, _, _, ()>(&key, &participant.user_id, json)
         .await?;
 
-    // Set TTL of 5 minutes on the entire participants hash
-    // This ensures stale participants are cleaned up quickly if webhooks and disconnect handlers fail
-    // The hash will be refreshed whenever any participant joins/leaves
-    conn.expire::<_, ()>(&key, 300).await?;
+    // Set TTL on the entire participants hash as a safety net
+    // Refreshed on every write to keep active channels alive
+    conn.expire::<_, ()>(&key, PARTICIPANT_HASH_TTL_SECONDS).await?;
 
     Ok(())
 }
@@ -135,6 +139,11 @@ pub async fn remove_participant(
     let key = participants_key(channel_id);
 
     let removed: i32 = conn.hdel(&key, user_id).await?;
+
+    // Refresh TTL for remaining participants
+    if removed > 0 {
+        conn.expire::<_, ()>(&key, PARTICIPANT_HASH_TTL_SECONDS).await?;
+    }
 
     Ok(removed > 0)
 }
@@ -238,5 +247,27 @@ impl AppError {
 impl<E: Into<anyhow::Error>> From<E> for AppError {
     fn from(err: E) -> Self {
         Self(err.into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_participant_hash_ttl_is_one_hour() {
+        assert_eq!(PARTICIPANT_HASH_TTL_SECONDS, 3600);
+    }
+
+    #[test]
+    fn test_participant_hash_ttl_is_reasonable() {
+        // TTL should be between 30 minutes and 24 hours
+        assert!(PARTICIPANT_HASH_TTL_SECONDS >= 1800, "TTL should be at least 30 minutes");
+        assert!(PARTICIPANT_HASH_TTL_SECONDS <= 86400, "TTL should be at most 24 hours");
+    }
+
+    #[test]
+    fn test_participants_key_format() {
+        assert_eq!(participants_key("chan_123"), "voice:chan_123:participants");
     }
 }

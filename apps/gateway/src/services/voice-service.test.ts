@@ -1,14 +1,14 @@
 // Voice service tests (F006)
 
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import * as voiceService from './voice-service';
-import { db } from '@commune/db';
-import { getRedis } from '@commune/utils/redis';
-import { Permissions } from '@commune/types';
-import * as permissions from '../lib/permissions';
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import * as voiceService from "./voice-service";
+import { db } from "@commune/db";
+import { getRedis } from "@commune/utils/redis";
+import { Permissions } from "@commune/types";
+import * as permissions from "../lib/permissions";
 
 // Mock the database
-vi.mock('@commune/db', () => ({
+vi.mock("@commune/db", () => ({
   db: {
     query: {
       channels: {
@@ -23,24 +23,24 @@ vi.mock('@commune/db', () => ({
     },
   },
   channels: {
-    id: 'id',
-    serverId: 'serverId',
-    type: 'type',
+    id: "id",
+    serverId: "serverId",
+    type: "type",
   },
 }));
 
 // Mock Redis
-vi.mock('@commune/utils/redis', () => ({
+vi.mock("@commune/utils/redis", () => ({
   getRedis: vi.fn(),
 }));
 
 // Mock pubsub
-vi.mock('../lib/pubsub', () => ({
+vi.mock("../lib/pubsub", () => ({
   publishVoiceEvent: vi.fn().mockResolvedValue(undefined),
 }));
 
 // Mock permissions
-vi.mock('../lib/permissions', () => ({
+vi.mock("../lib/permissions", () => ({
   getChannelPermissions: vi.fn(),
   hasPermission: vi.fn(),
 }));
@@ -48,7 +48,7 @@ vi.mock('../lib/permissions', () => ({
 // Mock fetch for media service calls
 global.fetch = vi.fn() as any;
 
-describe('Voice Service', () => {
+describe("Voice Service", () => {
   const mockRedis = {
     hgetall: vi.fn(),
     hget: vi.fn(),
@@ -56,6 +56,7 @@ describe('Voice Service', () => {
     get: vi.fn(),
     set: vi.fn(),
     del: vi.fn(),
+    expire: vi.fn(),
   };
 
   beforeEach(() => {
@@ -63,21 +64,23 @@ describe('Voice Service', () => {
     (getRedis as any).mockReturnValue(mockRedis);
   });
 
-  describe('getParticipants', () => {
-    it('should return empty array when no participants', async () => {
+  describe("getParticipants", () => {
+    it("should return empty array when no participants", async () => {
       mockRedis.hgetall.mockResolvedValue({});
 
-      const participants = await voiceService.getParticipants('channel1');
+      const participants = await voiceService.getParticipants("channel1");
 
       expect(participants).toEqual([]);
-      expect(mockRedis.hgetall).toHaveBeenCalledWith('voice:channel1:participants');
+      expect(mockRedis.hgetall).toHaveBeenCalledWith(
+        "voice:channel1:participants",
+      );
     });
 
-    it('should return participants sorted by join time', async () => {
+    it("should return participants sorted by join time", async () => {
       mockRedis.hgetall.mockResolvedValue({
         user1: JSON.stringify({
-          userId: 'user1',
-          username: 'User One',
+          userId: "user1",
+          username: "User One",
           muted: false,
           deafened: false,
           streaming: false,
@@ -85,8 +88,8 @@ describe('Voice Service', () => {
           joinedAt: 2000,
         }),
         user2: JSON.stringify({
-          userId: 'user2',
-          username: 'User Two',
+          userId: "user2",
+          username: "User Two",
           muted: true,
           deafened: false,
           streaming: false,
@@ -95,87 +98,95 @@ describe('Voice Service', () => {
         }),
       });
 
-      const participants = await voiceService.getParticipants('channel1');
+      const participants = await voiceService.getParticipants("channel1");
 
       expect(participants).toHaveLength(2);
-      expect(participants[0]?.userId).toBe('user2'); // Earlier joinedAt
-      expect(participants[1]?.userId).toBe('user1');
+      expect(participants[0]?.userId).toBe("user2"); // Earlier joinedAt
+      expect(participants[1]?.userId).toBe("user1");
     });
 
-    it('should skip malformed entries', async () => {
+    it("should skip malformed entries", async () => {
       mockRedis.hgetall.mockResolvedValue({
         user1: JSON.stringify({
-          userId: 'user1',
-          username: 'User One',
+          userId: "user1",
+          username: "User One",
           muted: false,
           deafened: false,
           streaming: false,
           speaking: false,
           joinedAt: 1000,
         }),
-        user2: 'invalid json',
+        user2: "invalid json",
       });
 
-      const participants = await voiceService.getParticipants('channel1');
+      const participants = await voiceService.getParticipants("channel1");
 
       expect(participants).toHaveLength(1);
-      expect(participants[0]?.userId).toBe('user1');
+      expect(participants[0]?.userId).toBe("user1");
     });
   });
 
-  describe('getUserCurrentChannel', () => {
-    it('should return channel ID when user is in a channel', async () => {
-      mockRedis.get.mockResolvedValue('channel1');
+  describe("getUserCurrentChannel", () => {
+    it("should return channel ID when user is in a channel", async () => {
+      mockRedis.get.mockResolvedValue("channel1");
 
-      const channelId = await voiceService.getUserCurrentChannel('user1');
+      const channelId = await voiceService.getUserCurrentChannel("user1");
 
-      expect(channelId).toBe('channel1');
-      expect(mockRedis.get).toHaveBeenCalledWith('voice:user:user1:channel');
+      expect(channelId).toBe("channel1");
+      expect(mockRedis.get).toHaveBeenCalledWith("voice:user:user1:channel");
     });
 
-    it('should return null when user is not in any channel', async () => {
+    it("should return null when user is not in any channel", async () => {
       mockRedis.get.mockResolvedValue(null);
 
-      const channelId = await voiceService.getUserCurrentChannel('user1');
+      const channelId = await voiceService.getUserCurrentChannel("user1");
 
       expect(channelId).toBeNull();
     });
   });
 
-  describe('joinVoiceChannel', () => {
-    it('should return error when channel not found', async () => {
+  describe("joinVoiceChannel", () => {
+    it("should return error when channel not found", async () => {
       (db.query.channels.findFirst as any).mockResolvedValue(null);
 
-      const result = await voiceService.joinVoiceChannel('channel1', 'user1', 'TestUser');
+      const result = await voiceService.joinVoiceChannel(
+        "channel1",
+        "user1",
+        "TestUser",
+      );
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe('CHANNEL_NOT_FOUND');
+        expect(result.error.code).toBe("CHANNEL_NOT_FOUND");
       }
     });
 
-    it('should return error when channel is not a voice channel', async () => {
+    it("should return error when channel is not a voice channel", async () => {
       (db.query.channels.findFirst as any).mockResolvedValue({
-        id: 'channel1',
-        serverId: 'server1',
-        type: 'text',
+        id: "channel1",
+        serverId: "server1",
+        type: "text",
       });
 
-      const result = await voiceService.joinVoiceChannel('channel1', 'user1', 'TestUser');
+      const result = await voiceService.joinVoiceChannel(
+        "channel1",
+        "user1",
+        "TestUser",
+      );
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe('NOT_VOICE_CHANNEL');
+        expect(result.error.code).toBe("NOT_VOICE_CHANNEL");
       }
     });
   });
 
-  describe('leaveVoiceChannel', () => {
-    it('should clean up user state on leave', async () => {
+  describe("leaveVoiceChannel", () => {
+    it("should clean up user state on leave", async () => {
       (db.query.channels.findFirst as any).mockResolvedValue({
-        id: 'channel1',
-        serverId: 'server1',
-        type: 'voice',
+        id: "channel1",
+        serverId: "server1",
+        type: "voice",
       });
 
       (global.fetch as any).mockResolvedValue({
@@ -183,60 +194,66 @@ describe('Voice Service', () => {
         json: () => Promise.resolve({ success: true }),
       });
 
-      const result = await voiceService.leaveVoiceChannel('channel1', 'user1');
+      const result = await voiceService.leaveVoiceChannel("channel1", "user1");
 
       expect(result.ok).toBe(true);
-      expect(mockRedis.del).toHaveBeenCalledWith('voice:user:user1:channel');
+      expect(mockRedis.del).toHaveBeenCalledWith("voice:user:user1:channel");
     });
 
-    it('should still clean up even if media service fails', async () => {
+    it("should still clean up even if media service fails", async () => {
       (db.query.channels.findFirst as any).mockResolvedValue({
-        id: 'channel1',
-        serverId: 'server1',
-        type: 'voice',
+        id: "channel1",
+        serverId: "server1",
+        type: "voice",
       });
 
-      (global.fetch as any).mockRejectedValue(new Error('Network error'));
+      (global.fetch as any).mockRejectedValue(new Error("Network error"));
 
-      const result = await voiceService.leaveVoiceChannel('channel1', 'user1');
+      const result = await voiceService.leaveVoiceChannel("channel1", "user1");
 
       expect(result.ok).toBe(true);
-      expect(mockRedis.del).toHaveBeenCalledWith('voice:user:user1:channel');
+      expect(mockRedis.del).toHaveBeenCalledWith("voice:user:user1:channel");
     });
   });
 
-  describe('getVoiceChannelState', () => {
-    it('should return error when channel not found', async () => {
+  describe("getVoiceChannelState", () => {
+    it("should return error when channel not found", async () => {
       (db.query.channels.findFirst as any).mockResolvedValue(null);
 
-      const result = await voiceService.getVoiceChannelState('channel1', 'user1');
+      const result = await voiceService.getVoiceChannelState(
+        "channel1",
+        "user1",
+      );
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe('CHANNEL_NOT_FOUND');
+        expect(result.error.code).toBe("CHANNEL_NOT_FOUND");
       }
     });
 
-    it('should return error when channel is not a voice channel', async () => {
+    it("should return error when channel is not a voice channel", async () => {
       (db.query.channels.findFirst as any).mockResolvedValue({
-        id: 'channel1',
-        serverId: 'server1',
-        type: 'text',
+        id: "channel1",
+        serverId: "server1",
+        type: "text",
       });
 
-      const result = await voiceService.getVoiceChannelState('channel1', 'user1');
+      const result = await voiceService.getVoiceChannelState(
+        "channel1",
+        "user1",
+      );
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe('NOT_VOICE_CHANNEL');
+        expect(result.error.code).toBe("NOT_VOICE_CHANNEL");
       }
     });
 
-    it('should return empty participants when media service unavailable', async () => {
+    it("should return empty participants when media service unavailable", async () => {
       (db.query.channels.findFirst as any).mockResolvedValue({
-        id: 'channel1',
-        serverId: 'server1',
-        type: 'voice',
+        id: "channel1",
+        serverId: "server1",
+        type: "voice",
       });
 
       vi.mocked(permissions.getChannelPermissions).mockResolvedValue({
@@ -244,9 +261,12 @@ describe('Voice Service', () => {
         value: Permissions.VIEW_CHANNELS,
       });
 
-      (global.fetch as any).mockRejectedValue(new Error('Network error'));
+      (global.fetch as any).mockRejectedValue(new Error("Network error"));
 
-      const result = await voiceService.getVoiceChannelState('channel1', 'user1');
+      const result = await voiceService.getVoiceChannelState(
+        "channel1",
+        "user1",
+      );
 
       expect(result.ok).toBe(true);
       if (result.ok) {
@@ -255,143 +275,163 @@ describe('Voice Service', () => {
     });
   });
 
-  describe('updateVoiceState', () => {
-    it('should return error when user is not in the channel', async () => {
-      mockRedis.get.mockResolvedValue('other-channel');
+  describe("updateVoiceState", () => {
+    it("should return error when user is not in the channel", async () => {
+      mockRedis.get.mockResolvedValue("other-channel");
 
-      const result = await voiceService.updateVoiceState('channel1', 'user1', { muted: true });
+      const result = await voiceService.updateVoiceState("channel1", "user1", {
+        muted: true,
+      });
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe('NOT_IN_CHANNEL');
+        expect(result.error.code).toBe("NOT_IN_CHANNEL");
       }
     });
 
-    it('should return error when channel not found', async () => {
-      mockRedis.get.mockResolvedValue('channel1');
+    it("should return error when channel not found", async () => {
+      mockRedis.get.mockResolvedValue("channel1");
       (db.query.channels.findFirst as any).mockResolvedValue(null);
 
-      const result = await voiceService.updateVoiceState('channel1', 'user1', { muted: true });
+      const result = await voiceService.updateVoiceState("channel1", "user1", {
+        muted: true,
+      });
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe('CHANNEL_NOT_FOUND');
+        expect(result.error.code).toBe("CHANNEL_NOT_FOUND");
       }
     });
 
-    it('should update muted state', async () => {
-      mockRedis.get.mockResolvedValue('channel1');
+    it("should update muted state", async () => {
+      mockRedis.get.mockResolvedValue("channel1");
       (db.query.channels.findFirst as any).mockResolvedValue({
-        id: 'channel1',
-        serverId: 'server1',
-        type: 'voice',
+        id: "channel1",
+        serverId: "server1",
+        type: "voice",
       });
-      mockRedis.hget.mockResolvedValue(JSON.stringify({
-        userId: 'user1',
-        username: 'TestUser',
-        muted: false,
-        deafened: false,
-        streaming: false,
-        speaking: false,
-        joinedAt: 1000,
-      }));
+      mockRedis.hget.mockResolvedValue(
+        JSON.stringify({
+          userId: "user1",
+          username: "TestUser",
+          muted: false,
+          deafened: false,
+          streaming: false,
+          speaking: false,
+          joinedAt: 1000,
+        }),
+      );
 
-      const result = await voiceService.updateVoiceState('channel1', 'user1', { muted: true });
+      const result = await voiceService.updateVoiceState("channel1", "user1", {
+        muted: true,
+      });
 
       expect(result.ok).toBe(true);
       expect(mockRedis.hset).toHaveBeenCalledWith(
-        'voice:channel1:participants',
-        'user1',
-        expect.stringContaining('"muted":true')
+        "voice:channel1:participants",
+        "user1",
+        expect.stringContaining('"muted":true'),
+      );
+      expect(mockRedis.expire).toHaveBeenCalledWith(
+        "voice:channel1:participants",
+        3600,
       );
     });
 
-    it('should update deafened state', async () => {
-      mockRedis.get.mockResolvedValue('channel1');
+    it("should update deafened state", async () => {
+      mockRedis.get.mockResolvedValue("channel1");
       (db.query.channels.findFirst as any).mockResolvedValue({
-        id: 'channel1',
-        serverId: 'server1',
-        type: 'voice',
+        id: "channel1",
+        serverId: "server1",
+        type: "voice",
       });
-      mockRedis.hget.mockResolvedValue(JSON.stringify({
-        userId: 'user1',
-        username: 'TestUser',
-        muted: false,
-        deafened: false,
-        streaming: false,
-        speaking: false,
-        joinedAt: 1000,
-      }));
+      mockRedis.hget.mockResolvedValue(
+        JSON.stringify({
+          userId: "user1",
+          username: "TestUser",
+          muted: false,
+          deafened: false,
+          streaming: false,
+          speaking: false,
+          joinedAt: 1000,
+        }),
+      );
 
-      const result = await voiceService.updateVoiceState('channel1', 'user1', { deafened: true });
+      const result = await voiceService.updateVoiceState("channel1", "user1", {
+        deafened: true,
+      });
 
       expect(result.ok).toBe(true);
       expect(mockRedis.hset).toHaveBeenCalledWith(
-        'voice:channel1:participants',
-        'user1',
-        expect.stringContaining('"deafened":true')
+        "voice:channel1:participants",
+        "user1",
+        expect.stringContaining('"deafened":true'),
+      );
+      expect(mockRedis.expire).toHaveBeenCalledWith(
+        "voice:channel1:participants",
+        3600,
       );
     });
   });
 
-  describe('removeUserFromAllVoiceChannels', () => {
-    it('should leave current channel when user is connected', async () => {
-      mockRedis.get.mockResolvedValue('channel1');
+  describe("removeUserFromAllVoiceChannels", () => {
+    it("should leave current channel when user is connected", async () => {
+      mockRedis.get.mockResolvedValue("channel1");
       (db.query.channels.findFirst as any).mockResolvedValue({
-        id: 'channel1',
-        serverId: 'server1',
-        type: 'voice',
+        id: "channel1",
+        serverId: "server1",
+        type: "voice",
       });
       (global.fetch as any).mockResolvedValue({
         ok: true,
         json: () => Promise.resolve({ success: true }),
       });
 
-      await voiceService.removeUserFromAllVoiceChannels('user1');
+      await voiceService.removeUserFromAllVoiceChannels("user1");
 
-      expect(mockRedis.del).toHaveBeenCalledWith('voice:user:user1:channel');
+      expect(mockRedis.del).toHaveBeenCalledWith("voice:user:user1:channel");
     });
 
-    it('should do nothing when user is not connected', async () => {
+    it("should do nothing when user is not connected", async () => {
       mockRedis.get.mockResolvedValue(null);
 
-      await voiceService.removeUserFromAllVoiceChannels('user1');
+      await voiceService.removeUserFromAllVoiceChannels("user1");
 
       expect(mockRedis.del).not.toHaveBeenCalled();
     });
   });
 
   // Screen Share Tests (F007)
-  describe('startScreenShare', () => {
-    it('should return error when user is not in the channel', async () => {
-      mockRedis.get.mockResolvedValue('other-channel');
+  describe("startScreenShare", () => {
+    it("should return error when user is not in the channel", async () => {
+      mockRedis.get.mockResolvedValue("other-channel");
 
-      const result = await voiceService.startScreenShare('channel1', 'user1');
+      const result = await voiceService.startScreenShare("channel1", "user1");
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe('NOT_IN_CHANNEL');
+        expect(result.error.code).toBe("NOT_IN_CHANNEL");
       }
     });
 
-    it('should return error when channel not found', async () => {
-      mockRedis.get.mockResolvedValue('channel1');
+    it("should return error when channel not found", async () => {
+      mockRedis.get.mockResolvedValue("channel1");
       (db.query.channels.findFirst as any).mockResolvedValue(null);
 
-      const result = await voiceService.startScreenShare('channel1', 'user1');
+      const result = await voiceService.startScreenShare("channel1", "user1");
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe('CHANNEL_NOT_FOUND');
+        expect(result.error.code).toBe("CHANNEL_NOT_FOUND");
       }
     });
 
-    it('should return error when user lacks SPEAK permission', async () => {
-      mockRedis.get.mockResolvedValue('channel1');
+    it("should return error when user lacks SPEAK permission", async () => {
+      mockRedis.get.mockResolvedValue("channel1");
       (db.query.channels.findFirst as any).mockResolvedValue({
-        id: 'channel1',
-        serverId: 'server1',
-        type: 'voice',
+        id: "channel1",
+        serverId: "server1",
+        type: "voice",
       });
       vi.mocked(permissions.getChannelPermissions).mockResolvedValue({
         ok: true,
@@ -399,20 +439,20 @@ describe('Voice Service', () => {
       });
       vi.mocked(permissions.hasPermission).mockReturnValue(false);
 
-      const result = await voiceService.startScreenShare('channel1', 'user1');
+      const result = await voiceService.startScreenShare("channel1", "user1");
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe('PERMISSION_DENIED');
+        expect(result.error.code).toBe("PERMISSION_DENIED");
       }
     });
 
-    it('should return error when another user is already sharing', async () => {
-      mockRedis.get.mockResolvedValue('channel1');
+    it("should return error when another user is already sharing", async () => {
+      mockRedis.get.mockResolvedValue("channel1");
       (db.query.channels.findFirst as any).mockResolvedValue({
-        id: 'channel1',
-        serverId: 'server1',
-        type: 'voice',
+        id: "channel1",
+        serverId: "server1",
+        type: "voice",
       });
       vi.mocked(permissions.getChannelPermissions).mockResolvedValue({
         ok: true,
@@ -423,23 +463,23 @@ describe('Voice Service', () => {
       (global.fetch as any).mockResolvedValue({
         ok: false,
         status: 409,
-        text: () => Promise.resolve('Another user is already sharing'),
+        text: () => Promise.resolve("Another user is already sharing"),
       });
 
-      const result = await voiceService.startScreenShare('channel1', 'user1');
+      const result = await voiceService.startScreenShare("channel1", "user1");
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe('ALREADY_SHARING');
+        expect(result.error.code).toBe("ALREADY_SHARING");
       }
     });
 
-    it('should start screen share successfully', async () => {
-      mockRedis.get.mockResolvedValue('channel1');
+    it("should start screen share successfully", async () => {
+      mockRedis.get.mockResolvedValue("channel1");
       (db.query.channels.findFirst as any).mockResolvedValue({
-        id: 'channel1',
-        serverId: 'server1',
-        type: 'voice',
+        id: "channel1",
+        serverId: "server1",
+        type: "voice",
       });
       vi.mocked(permissions.getChannelPermissions).mockResolvedValue({
         ok: true,
@@ -452,70 +492,70 @@ describe('Voice Service', () => {
         json: () => Promise.resolve({ success: true }),
       });
 
-      const result = await voiceService.startScreenShare('channel1', 'user1');
+      const result = await voiceService.startScreenShare("channel1", "user1");
 
       expect(result.ok).toBe(true);
       expect(global.fetch).toHaveBeenCalledWith(
-        expect.stringContaining('/rooms/channel1/screen/start'),
+        expect.stringContaining("/rooms/channel1/screen/start"),
         expect.objectContaining({
-          method: 'POST',
-        })
+          method: "POST",
+        }),
       );
     });
   });
 
-  describe('stopScreenShare', () => {
-    it('should return error when user is not in the channel', async () => {
-      mockRedis.get.mockResolvedValue('other-channel');
+  describe("stopScreenShare", () => {
+    it("should return error when user is not in the channel", async () => {
+      mockRedis.get.mockResolvedValue("other-channel");
 
-      const result = await voiceService.stopScreenShare('channel1', 'user1');
+      const result = await voiceService.stopScreenShare("channel1", "user1");
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe('NOT_IN_CHANNEL');
+        expect(result.error.code).toBe("NOT_IN_CHANNEL");
       }
     });
 
-    it('should return error when channel not found', async () => {
-      mockRedis.get.mockResolvedValue('channel1');
+    it("should return error when channel not found", async () => {
+      mockRedis.get.mockResolvedValue("channel1");
       (db.query.channels.findFirst as any).mockResolvedValue(null);
 
-      const result = await voiceService.stopScreenShare('channel1', 'user1');
+      const result = await voiceService.stopScreenShare("channel1", "user1");
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe('CHANNEL_NOT_FOUND');
+        expect(result.error.code).toBe("CHANNEL_NOT_FOUND");
       }
     });
 
-    it('should return error when user is not sharing', async () => {
-      mockRedis.get.mockResolvedValue('channel1');
+    it("should return error when user is not sharing", async () => {
+      mockRedis.get.mockResolvedValue("channel1");
       (db.query.channels.findFirst as any).mockResolvedValue({
-        id: 'channel1',
-        serverId: 'server1',
-        type: 'voice',
+        id: "channel1",
+        serverId: "server1",
+        type: "voice",
       });
 
       (global.fetch as any).mockResolvedValue({
         ok: false,
         status: 404,
-        text: () => Promise.resolve('User is not sharing'),
+        text: () => Promise.resolve("User is not sharing"),
       });
 
-      const result = await voiceService.stopScreenShare('channel1', 'user1');
+      const result = await voiceService.stopScreenShare("channel1", "user1");
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe('NOT_SHARING');
+        expect(result.error.code).toBe("NOT_SHARING");
       }
     });
 
-    it('should stop screen share successfully', async () => {
-      mockRedis.get.mockResolvedValue('channel1');
+    it("should stop screen share successfully", async () => {
+      mockRedis.get.mockResolvedValue("channel1");
       (db.query.channels.findFirst as any).mockResolvedValue({
-        id: 'channel1',
-        serverId: 'server1',
-        type: 'voice',
+        id: "channel1",
+        serverId: "server1",
+        type: "voice",
       });
 
       (global.fetch as any).mockResolvedValue({
@@ -523,14 +563,14 @@ describe('Voice Service', () => {
         json: () => Promise.resolve({ success: true }),
       });
 
-      const result = await voiceService.stopScreenShare('channel1', 'user1');
+      const result = await voiceService.stopScreenShare("channel1", "user1");
 
       expect(result.ok).toBe(true);
       expect(global.fetch).toHaveBeenCalledWith(
-        expect.stringContaining('/rooms/channel1/screen/stop'),
+        expect.stringContaining("/rooms/channel1/screen/stop"),
         expect.objectContaining({
-          method: 'POST',
-        })
+          method: "POST",
+        }),
       );
     });
   });
