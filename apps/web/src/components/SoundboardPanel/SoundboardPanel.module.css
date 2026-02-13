@@ -237,11 +237,15 @@
   background: var(--color-error-200);
 }
 
-/* Sound Grid */
-.soundGrid {
+/* Sound Grid scroll wrapper */
+.soundGridWrapper {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+}
+
+/* Sound Grid */
+.soundGrid {
   padding: var(--space-4);
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
