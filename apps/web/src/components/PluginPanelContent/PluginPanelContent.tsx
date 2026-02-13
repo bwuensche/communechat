@@ -37,7 +37,7 @@ export function PluginPanelContent({
       <iframe
         ref={iframeRef}
         srcDoc={prepareSrcdoc(content)}
-        sandbox="allow-scripts"
+        sandbox="allow-scripts allow-same-origin"
         title={`Plugin panel: ${panelId}`}
         style={{
           width: "100%",
