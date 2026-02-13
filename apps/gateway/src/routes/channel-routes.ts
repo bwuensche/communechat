@@ -74,7 +74,7 @@ channelRoutes.post(
       categoryId: result.value.id,
       name: result.value.name,
       position: result.value.position,
-      createdAt: result.value.createdAt.toISOString(),
+      createdAt: String(result.value.createdAt),
     }).catch((err) =>
       console.error("Failed to publish category:create event:", err),
     );
@@ -117,7 +117,7 @@ channelRoutes.post(
       categoryId: result.value.categoryId,
       topic: result.value.topic,
       position: result.value.position,
-      createdAt: result.value.createdAt.toISOString(),
+      createdAt: String(result.value.createdAt),
     }).catch((err) =>
       console.error("Failed to publish channel:create event:", err),
     );

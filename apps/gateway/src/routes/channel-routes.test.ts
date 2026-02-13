@@ -80,12 +80,13 @@ describe("Channel Routes - Event Publishing", () => {
 
   describe("POST /api/v1/servers/:serverId/categories", () => {
     it("should publish category:create event on success", async () => {
+      // createdAt is a string because chatClient returns JSON-deserialized data
       const mockCategory = {
         id: "cat-1",
         serverId: "server-1",
         name: "New Category",
         position: 0,
-        createdAt: new Date(),
+        createdAt: "2024-01-01T00:00:00.000Z",
       };
 
       vi.mocked(chatClient.createCategory).mockResolvedValue({
@@ -135,6 +136,7 @@ describe("Channel Routes - Event Publishing", () => {
 
   describe("POST /api/v1/servers/:serverId/channels", () => {
     it("should publish channel:create event on success", async () => {
+      // createdAt is a string because chatClient returns JSON-deserialized data
       const mockChannel = {
         id: "ch-1",
         serverId: "server-1",
@@ -143,7 +145,7 @@ describe("Channel Routes - Event Publishing", () => {
         categoryId: "cat-1",
         topic: "General chat",
         position: 0,
-        createdAt: new Date(),
+        createdAt: "2024-01-01T00:00:00.000Z",
       };
 
       vi.mocked(chatClient.createChannel).mockResolvedValue({
@@ -174,6 +176,48 @@ describe("Channel Routes - Event Publishing", () => {
         createdAt: expect.any(String),
       });
     });
+
+    it("should handle createdAt as string from JSON-deserialized response", async () => {
+      // Regression: chatClient returns JSON where dates are strings, not Date objects.
+      // Calling .toISOString() on a string crashes at runtime.
+      const mockChannel = {
+        id: "ch-2",
+        serverId: "server-1",
+        name: "bugs",
+        type: "text" as const,
+        categoryId: null,
+        topic: null,
+        position: 1,
+        createdAt: "2024-06-15T12:30:00.000Z",
+      };
+
+      vi.mocked(chatClient.createChannel).mockResolvedValue({
+        ok: true,
+        value: mockChannel,
+      });
+
+      const response = await app.request("/api/v1/servers/server-1/channels", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "bugs", type: "text" }),
+      });
+
+      expect(response.status).toBe(201);
+      const body = await response.json();
+      expect(body.channel).toBeDefined();
+      expect(body.channel.createdAt).toBe("2024-06-15T12:30:00.000Z");
+      expect(publishChannelCrudEvent).toHaveBeenCalledWith("server-1", {
+        type: "channel:create",
+        serverId: "server-1",
+        channelId: "ch-2",
+        name: "bugs",
+        channelType: "text",
+        categoryId: null,
+        topic: null,
+        position: 1,
+        createdAt: "2024-06-15T12:30:00.000Z",
+      });
+    });
   });
 
   describe("PATCH /api/v1/categories/:categoryId", () => {
@@ -183,7 +227,7 @@ describe("Channel Routes - Event Publishing", () => {
         serverId: "server-1",
         name: "Updated Name",
         position: 2,
-        createdAt: new Date(),
+        createdAt: "2024-01-01T00:00:00.000Z",
       };
 
       vi.mocked(chatClient.updateCategory).mockResolvedValue({
@@ -287,7 +331,7 @@ describe("Channel Routes - Event Publishing", () => {
         categoryId: null,
         topic: "New topic",
         position: 1,
-        createdAt: new Date(),
+        createdAt: "2024-01-01T00:00:00.000Z",
       };
 
       vi.mocked(chatClient.updateChannel).mockResolvedValue({
