@@ -1,9 +1,11 @@
 /* Soundboard Panel styles (F027) */
 
 .panel {
+  width: 280px;
   display: flex;
   flex-direction: column;
   height: 100%;
+  overflow: hidden;
   background: var(--color-bg-base);
   border-left: 1px solid var(--color-border-subtle);
 }
