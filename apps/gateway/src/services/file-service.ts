@@ -20,6 +20,39 @@ import {
 } from "../lib/s3";
 import { isImage, getImageDimensions, generateThumbnail } from "../lib/image";
 
+// Extension-to-MIME map for resolving types when browser sends application/octet-stream
+const EXTENSION_TO_MIME: Record<string, string> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+  pdf: "application/pdf",
+  txt: "text/plain",
+  md: "text/markdown",
+  json: "application/json",
+  jsonl: "application/x-ndjson",
+  yaml: "text/yaml",
+  yml: "text/yaml",
+  xml: "text/xml",
+  zip: "application/zip",
+};
+
+/**
+ * Resolve MIME type from file, falling back to extension-based lookup
+ * when the browser reports application/octet-stream or empty type.
+ */
+function getEffectiveMimeType(file: File): string {
+  if (file.type && file.type !== "application/octet-stream") {
+    return file.type;
+  }
+  const ext = file.name.split(".").pop()?.toLowerCase();
+  if (ext && EXTENSION_TO_MIME[ext]) {
+    return EXTENSION_TO_MIME[ext];
+  }
+  return file.type || "application/octet-stream";
+}
+
 // Error types
 export type FileErrorCode =
   | "NOT_MEMBER"
@@ -94,8 +127,9 @@ function validateFile(file: File): FileResult<true> {
     };
   }
 
-  // Check file type
-  if (!ALLOWED_FILE_TYPES.includes(file.type)) {
+  // Check file type (resolve via extension if browser sent octet-stream)
+  const mimeType = getEffectiveMimeType(file);
+  if (!ALLOWED_FILE_TYPES.includes(mimeType)) {
     return {
       ok: false,
       error: {
@@ -169,23 +203,26 @@ export async function uploadFileToChannel(
     const validationResult = validateFile(file);
     if (!validationResult.ok) return validationResult;
 
+    // Resolve MIME type (extension-based fallback for octet-stream)
+    const contentType = getEffectiveMimeType(file);
+
     // Read file buffer
     const buffer = Buffer.from(await file.arrayBuffer());
 
     // Generate S3 key
-    const extension = getExtension(file.name, file.type);
+    const extension = getExtension(file.name, contentType);
     const fileId = nanoid();
     const s3Key = `files/${channelId}/${fileId}.${extension}`;
 
     // Upload main file to S3
-    await uploadToS3(buffer, s3Key, file.type);
+    await uploadToS3(buffer, s3Key, contentType);
 
     // Process image: get dimensions and generate thumbnail
     let width: number | null = null;
     let height: number | null = null;
     let thumbnailKey: string | null = null;
 
-    if (isImage(file.type)) {
+    if (isImage(contentType)) {
       // Get dimensions
       const dimensions = await getImageDimensions(buffer);
       if (dimensions) {
@@ -209,7 +246,7 @@ export async function uploadFileToChannel(
         channelId,
         filename: file.name,
         size: file.size,
-        contentType: file.type,
+        contentType,
         s3Key,
         width,
         height,
