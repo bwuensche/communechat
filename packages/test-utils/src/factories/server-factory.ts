@@ -13,7 +13,7 @@ import {
   type RoleRecord,
 } from "@commune/db";
 import { eq } from "drizzle-orm";
-import { Permissions } from "@commune/types";
+import { Permissions, DEFAULT_PERMISSIONS } from "@commune/types";
 
 // Counter for unique names
 let serverCounter = 0;
@@ -85,8 +85,7 @@ export async function createTestServer(
         name: "@everyone",
         isDefault: true,
         position: 0,
-        // Default permissions: view channels, send messages
-        permissions: Permissions.VIEW_CHANNELS | Permissions.SEND_MESSAGES,
+        permissions: DEFAULT_PERMISSIONS,
       })
       .returning();
 

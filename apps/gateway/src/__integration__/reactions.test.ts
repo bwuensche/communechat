@@ -110,7 +110,6 @@ describe("Reaction System - One Reaction Per User", () => {
     expect(getResponse.status).toBe(200);
 
     const data = (await getResponse.json()) as ReactionsResponse;
-    expect(data.ok).toBe(true);
     expect(data.reactions).toHaveLength(1);
     expect(data.reactions[0]!.emoji).toBe("👍");
     expect(data.reactions[0]!.count).toBe(1);

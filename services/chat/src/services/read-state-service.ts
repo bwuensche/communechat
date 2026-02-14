@@ -382,6 +382,7 @@ export async function getUnreadCountsForServer(
           )})`,
           isNull(messages.threadId),
           isNull(messages.deletedAt),
+          sql`${messages.authorId} != ${userId}`,
         ),
       )
       .groupBy(messages.channelId);
@@ -401,17 +402,19 @@ export async function getUnreadCountsForServer(
           )})`,
           isNull(messages.threadId),
           isNull(messages.deletedAt),
+          sql`${messages.authorId} != ${userId}`,
           sql`(${messages.mentionsUserIds} @> ${JSON.stringify([userId])}::jsonb OR ${messages.mentionsEveryone} = true)`,
         ),
       )
       .groupBy(messages.channelId);
 
     // Create maps for counts (all messages in channel)
+    // Note: PostgreSQL count(*) returns bigint which postgres.js serializes as string
     const totalCountMap = new Map(
-      unreadCountsResult.map((r) => [r.channelId, r.count]),
+      unreadCountsResult.map((r) => [r.channelId, Number(r.count)]),
     );
     const totalMentionMap = new Map(
-      mentionCountsResult.map((r) => [r.channelId, r.count]),
+      mentionCountsResult.map((r) => [r.channelId, Number(r.count)]),
     );
 
     // For channels with read states, we need counts AFTER lastReadAt
@@ -441,6 +444,7 @@ export async function getUnreadCountsForServer(
           )})
           AND m.thread_id IS NULL
           AND m.deleted_at IS NULL
+          AND m.author_id != ${userId}
           AND m.created_at > crs.last_read_at
         GROUP BY m.channel_id
       `);
@@ -460,6 +464,7 @@ export async function getUnreadCountsForServer(
           )})
           AND m.thread_id IS NULL
           AND m.deleted_at IS NULL
+          AND m.author_id != ${userId}
           AND m.created_at > crs.last_read_at
           AND (m.mentions_user_ids @> ${JSON.stringify([userId])}::jsonb OR m.mentions_everyone = true)
         GROUP BY m.channel_id

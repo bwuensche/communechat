@@ -68,6 +68,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 describe("Read State - Unread Separator (F035)", () => {
   let client: TestAuthClient;
   let testUser: { user: UserRecord; password: string };
+  let otherUser: { user: UserRecord; password: string };
   let testServer: { server: ServerRecord; defaultChannel?: ChannelRecord };
 
   beforeAll(async () => {
@@ -84,9 +85,22 @@ describe("Read State - Unread Separator (F035)", () => {
       emailVerified: true,
     });
 
+    // Second user to author messages (own messages don't count as unread)
+    otherUser = await createTestUser({
+      email: "otheruser@test.commune.local",
+      username: "otheruser",
+      emailVerified: true,
+    });
+
     testServer = await createTestServer({
       ownerId: testUser.user.id,
       name: "Read State Test Server",
+    });
+
+    // Add otherUser as member
+    await createTestMember({
+      userId: otherUser.user.id,
+      serverId: testServer.server.id,
     });
 
     if (!testServer.defaultChannel) {
@@ -125,7 +139,7 @@ describe("Read State - Unread Separator (F035)", () => {
       // Create some messages first
       await createTestMessages(3, {
         channelId: testServer.defaultChannel!.id,
-        authorId: testUser.user.id,
+        authorId: otherUser.user.id,
       });
 
       // Mark as read
@@ -163,7 +177,7 @@ describe("Read State - Unread Separator (F035)", () => {
       // Create some messages
       await createTestMessages(5, {
         channelId: testServer.defaultChannel!.id,
-        authorId: testUser.user.id,
+        authorId: otherUser.user.id,
       });
 
       const response = await client.get(
@@ -191,7 +205,7 @@ describe("Read State - Unread Separator (F035)", () => {
       // Create messages
       await createTestMessages(3, {
         channelId: testServer.defaultChannel!.id,
-        authorId: testUser.user.id,
+        authorId: otherUser.user.id,
       });
 
       // Mark as read
@@ -223,7 +237,7 @@ describe("Read State - Unread Separator (F035)", () => {
       // Step 1: Create initial messages
       const initialMessages = await createTestMessages(3, {
         channelId,
-        authorId: testUser.user.id,
+        authorId: otherUser.user.id,
       });
       expect(initialMessages.length).toBe(3);
 
@@ -249,7 +263,7 @@ describe("Read State - Unread Separator (F035)", () => {
       // Step 4: Add more messages AFTER marking as read
       const newMessages = await createTestMessages(2, {
         channelId,
-        authorId: testUser.user.id,
+        authorId: otherUser.user.id,
       });
       expect(newMessages.length).toBe(2);
 
@@ -284,7 +298,7 @@ describe("Read State - Unread Separator (F035)", () => {
       // Step 8: Add one more message
       const finalMessage = await createTestMessage({
         channelId,
-        authorId: testUser.user.id,
+        authorId: otherUser.user.id,
         content: "Final message after second read",
       });
 
@@ -306,7 +320,7 @@ describe("Read State - Unread Separator (F035)", () => {
       // Create messages
       await createTestMessages(3, {
         channelId,
-        authorId: testUser.user.id,
+        authorId: otherUser.user.id,
       });
 
       // Mark as read
@@ -331,7 +345,7 @@ describe("Read State - Unread Separator (F035)", () => {
 
       await createTestMessages(3, {
         channelId,
-        authorId: testUser.user.id,
+        authorId: otherUser.user.id,
       });
 
       await client.put(`/api/v1/channels/${channelId}/read-state`, {});
@@ -346,7 +360,7 @@ describe("Read State - Unread Separator (F035)", () => {
       // Add new message while logged out (simulating another user)
       const newMessage = await createTestMessage({
         channelId,
-        authorId: testUser.user.id,
+        authorId: otherUser.user.id,
         content: "Message added while away",
       });
 
@@ -367,14 +381,14 @@ describe("Read State - Unread Separator (F035)", () => {
 
   describe("Error Handling", () => {
     it("should return 403 for non-member accessing read state", async () => {
-      // Create a second user who is NOT a member of the server
-      const otherUser = await createTestUser({
-        email: "other@test.commune.local",
-        username: "otheruser",
+      // Create a user who is NOT a member of the server
+      const nonMember = await createTestUser({
+        email: "nonmember@test.commune.local",
+        username: "nonmemberuser",
         emailVerified: true,
       });
 
-      await client.login(otherUser.user.email, otherUser.password);
+      await client.login(nonMember.user.email, nonMember.password);
 
       const response = await client.get(
         `/api/v1/channels/${testServer.defaultChannel!.id}/read-state`,
@@ -403,7 +417,7 @@ describe("Read State - Unread Separator (F035)", () => {
       // Create messages
       const messages = await createTestMessages(3, {
         channelId,
-        authorId: testUser.user.id,
+        authorId: otherUser.user.id,
       });
 
       // Mark as read
@@ -428,19 +442,19 @@ describe("Read State - Unread Separator (F035)", () => {
       // Create messages with delays to ensure ordering
       const msg1 = await createTestMessage({
         channelId,
-        authorId: testUser.user.id,
+        authorId: otherUser.user.id,
         content: "First message",
       });
       await sleep(50);
       const msg2 = await createTestMessage({
         channelId,
-        authorId: testUser.user.id,
+        authorId: otherUser.user.id,
         content: "Second message",
       });
       await sleep(50);
       await createTestMessage({
         channelId,
-        authorId: testUser.user.id,
+        authorId: otherUser.user.id,
         content: "Third message",
       });
 
@@ -472,7 +486,7 @@ describe("Read State - Unread Separator (F035)", () => {
       // Create a message
       await createTestMessage({
         channelId,
-        authorId: testUser.user.id,
+        authorId: otherUser.user.id,
         content: "Test message",
       });
 
@@ -493,7 +507,7 @@ describe("Read State - Unread Separator (F035)", () => {
       // Add another message and mark as read again
       await createTestMessage({
         channelId,
-        authorId: testUser.user.id,
+        authorId: otherUser.user.id,
         content: "Another message",
       });
 
@@ -527,12 +541,12 @@ describe("Read State - Unread Separator (F035)", () => {
       // Create messages in both channels
       await createTestMessages(3, {
         channelId: firstChannelId,
-        authorId: testUser.user.id,
+        authorId: otherUser.user.id,
       });
 
       await createTestMessages(5, {
         channelId: secondChannelId,
-        authorId: testUser.user.id,
+        authorId: otherUser.user.id,
       });
 
       // Mark only first channel as read
@@ -581,7 +595,7 @@ describe("Read State - Unread Separator (F035)", () => {
       // Create messages (from first user)
       await createTestMessages(3, {
         channelId,
-        authorId: testUser.user.id,
+        authorId: otherUser.user.id,
       });
 
       // First user marks channel as read

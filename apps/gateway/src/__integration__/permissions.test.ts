@@ -68,7 +68,7 @@ interface Member {
     displayName: string;
     avatarUrl: string | null;
   };
-  roles: Role[];
+  roleIds: string[];
 }
 
 interface ChannelOverride {
@@ -362,7 +362,7 @@ describe("Permission System (F005)", () => {
       );
 
       const memberData1 = (await memberResponse1.json()) as MemberResponse;
-      const currentRoleIds = memberData1.member.roles.map((r) => r.id);
+      const currentRoleIds = memberData1.member.roleIds;
 
       // Add custom role
       const response = await client.patch(
@@ -375,7 +375,7 @@ describe("Permission System (F005)", () => {
       expect(response.status).toBe(200);
 
       const data = (await response.json()) as MemberResponse;
-      const roleIds = data.member.roles.map((r) => r.id);
+      const roleIds = data.member.roleIds;
       expect(roleIds).toContain(customRoleId);
     });
 
@@ -388,7 +388,7 @@ describe("Permission System (F005)", () => {
       );
 
       const memberData1 = (await memberResponse1.json()) as MemberResponse;
-      const currentRoleIds = memberData1.member.roles.map((r) => r.id);
+      const currentRoleIds = memberData1.member.roleIds;
 
       await client.patch(
         `/api/v1/servers/${testServer.server.id}/members/${member.user.id}/roles`,
@@ -408,7 +408,7 @@ describe("Permission System (F005)", () => {
       expect(response.status).toBe(200);
 
       const data = (await response.json()) as MemberResponse;
-      const roleIds = data.member.roles.map((r) => r.id);
+      const roleIds = data.member.roleIds;
       expect(roleIds).not.toContain(customRoleId);
     });
 
@@ -696,7 +696,7 @@ describe("Permission System (F005)", () => {
       );
 
       const memberData = (await memberResponse.json()) as MemberResponse;
-      const currentRoleIds = memberData.member.roles.map((r) => r.id);
+      const currentRoleIds = memberData.member.roleIds;
 
       await client.patch(
         `/api/v1/servers/${testServer.server.id}/members/${member.user.id}/roles`,

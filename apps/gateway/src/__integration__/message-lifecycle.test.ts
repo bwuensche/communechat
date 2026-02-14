@@ -134,7 +134,7 @@ describe("Message Lifecycle (F004, F012)", () => {
 
         const data = (await response.json()) as MessageResponse;
         expect(data.message.content).toBe("Hello, world!");
-        expect(data.message.authorId).toBe(owner.user.id);
+        expect(data.message.author?.id).toBe(owner.user.id);
         expect(data.message.channelId).toBe(testServer.defaultChannel!.id);
       });
 
