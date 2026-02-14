@@ -12,6 +12,16 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-02-14: Fix thread summaries failing with >100 messages
+
+**What changed**: Fixed `fetchThreadSummaries` in the threads store to handle channels with more than 100 loaded messages. The gateway validates `messageIds` with a `max(100)` limit, but the frontend was sending ALL loaded message IDs on every message count change.
+
+- Added `fetchedMessageIds` tracking set to deduplicate requests (only new/unseen IDs trigger API calls)
+- Added chunking to split large ID arrays into batches of 100 (fired in parallel with `Promise.all`)
+- Result: channels with 150+ messages now work; repeat calls are skipped; incremental loads only fetch new IDs
+
+**Files modified**: `apps/web/src/stores/threads.ts`, `apps/web/src/stores/threads.test.ts`
+
 ### 2026-02-11: REST endpoint for external panel broadcast
 
 **What changed**: Added a REST endpoint that allows bots, agents, and other external consumers to broadcast a `plugin:show_panel` event to all connected users — the same event that `Commune.showPanel()` fires from inside the sandbox.

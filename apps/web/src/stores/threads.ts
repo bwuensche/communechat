@@ -80,6 +80,8 @@ interface ThreadsState {
 
   // Thread summaries for messages (messageId -> summary)
   threadSummaries: Map<string, ThreadSummary>;
+  // Track which message IDs have already been fetched for summaries
+  fetchedMessageIds: Set<string>;
 
   // Actions
   openThread: (threadId: string) => Promise<void>;
@@ -144,6 +146,7 @@ export const useThreadsStore = create<ThreadsState>((set, get) => ({
   threadHasMore: new Map(),
   threadLoading: new Map(),
   threadSummaries: new Map(),
+  fetchedMessageIds: new Set(),
 
   openThread: async (threadId: string) => {
     set({ activeThreadId: threadId });
@@ -446,23 +449,52 @@ export const useThreadsStore = create<ThreadsState>((set, get) => ({
   fetchThreadSummaries: async (messageIds) => {
     if (messageIds.length === 0) return;
 
+    // Filter out already-fetched IDs (deduplication)
+    const { fetchedMessageIds } = get();
+    const unfetchedIds = messageIds.filter((id) => !fetchedMessageIds.has(id));
+    if (unfetchedIds.length === 0) return;
+
+    // Mark as fetched immediately to prevent duplicate in-flight requests
+    const newFetchedIds = new Set(fetchedMessageIds);
+    for (const id of unfetchedIds) {
+      newFetchedIds.add(id);
+    }
+    set({ fetchedMessageIds: newFetchedIds });
+
+    // Chunk into batches of 100 (gateway limit)
+    const BATCH_SIZE = 100;
+    const batches: string[][] = [];
+    for (let i = 0; i < unfetchedIds.length; i += BATCH_SIZE) {
+      batches.push(unfetchedIds.slice(i, i + BATCH_SIZE));
+    }
+
     try {
       const csrfToken = getCsrfToken();
-      const response = await fetch(`${API_BASE}/threads/summaries`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
-        },
-        credentials: "include",
-        body: JSON.stringify({ messageIds }),
-      });
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+        ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
+      };
 
-      if (response.ok) {
-        const data = await response.json();
-        if (data.summaries) {
-          get().setThreadSummaries(data.summaries);
+      const results = await Promise.all(
+        batches.map((batch) =>
+          fetch(`${API_BASE}/threads/summaries`, {
+            method: "POST",
+            headers,
+            credentials: "include",
+            body: JSON.stringify({ messageIds: batch }),
+          }).then((res) => (res.ok ? res.json() : null)),
+        ),
+      );
+
+      // Merge all batch results
+      const allSummaries: Record<string, ThreadSummary> = {};
+      for (const data of results) {
+        if (data?.summaries) {
+          Object.assign(allSummaries, data.summaries);
         }
+      }
+      if (Object.keys(allSummaries).length > 0) {
+        get().setThreadSummaries(allSummaries);
       }
     } catch (error) {
       console.error("Failed to fetch thread summaries:", error);

@@ -43,6 +43,7 @@ describe("threads store", () => {
       threadHasMore: new Map(),
       threadLoading: new Map(),
       threadSummaries: new Map(),
+      fetchedMessageIds: new Set(),
     });
   });
 
@@ -183,6 +184,82 @@ describe("threads store", () => {
       expect(mockFetch.mock.calls[0][1]).toMatchObject({
         credentials: "include",
       });
+    });
+
+    it("should skip already-fetched IDs on second call", async () => {
+      setCsrfToken("test-token");
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ summaries: {} }),
+      });
+
+      await useThreadsStore.getState().fetchThreadSummaries(["msg-1", "msg-2"]);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+
+      // Second call with the same IDs should make zero fetch calls
+      await useThreadsStore.getState().fetchThreadSummaries(["msg-1", "msg-2"]);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it("should only fetch new IDs on incremental calls", async () => {
+      setCsrfToken("test-token");
+
+      mockFetch.mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ summaries: {} }),
+      });
+
+      await useThreadsStore.getState().fetchThreadSummaries(["msg-1", "msg-2"]);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+
+      // Call with a mix of old + new IDs
+      await useThreadsStore
+        .getState()
+        .fetchThreadSummaries(["msg-1", "msg-2", "msg-3"]);
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+
+      // Only the new ID should be in the second request
+      const secondCall = mockFetch.mock.calls[1];
+      expect(JSON.parse(secondCall[1].body)).toEqual({
+        messageIds: ["msg-3"],
+      });
+    });
+
+    it("should chunk >100 IDs into parallel batch requests", async () => {
+      setCsrfToken("test-token");
+
+      mockFetch.mockResolvedValue({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            summaries: {
+              "msg-0": {
+                id: "thread-0",
+                replyCount: 1,
+                lastReplyAt: null,
+              },
+            },
+          }),
+      });
+
+      // Generate 150 message IDs
+      const ids = Array.from({ length: 150 }, (_, i) => `msg-${i}`);
+
+      await useThreadsStore.getState().fetchThreadSummaries(ids);
+
+      // Should produce 2 requests: batch of 100 + batch of 50
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+
+      const firstBatch = JSON.parse(mockFetch.mock.calls[0][1].body).messageIds;
+      const secondBatch = JSON.parse(
+        mockFetch.mock.calls[1][1].body,
+      ).messageIds;
+      expect(firstBatch).toHaveLength(100);
+      expect(secondBatch).toHaveLength(50);
+
+      // Verify all 150 IDs are covered
+      expect([...firstBatch, ...secondBatch]).toHaveLength(150);
     });
   });
 

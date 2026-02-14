@@ -40,6 +40,7 @@ Solutions to problems encountered during development. **Read this before debuggi
 | WebSocket messages appear N times (N = connected users)   | Use ONE Redis subscription per server, not per user                            | L024 |
 | Unread indicators reappear after server switch            | Timestamp round-trip through JS Date loses microseconds — use INSERT...SELECT  | L025 |
 | Redis hgetall+hset loses data under concurrent writes     | Use Lua script for atomic read-modify-write on Redis hashes                    | L026 |
+| Thread summaries fail with >100 messages loaded           | Deduplicate + chunk arrays to stay within gateway validation limits            | L027 |
 
 ---
 
@@ -977,6 +978,36 @@ const result = (queryResult as unknown as T[]).map(...)
 **Solution**: Use a Redis Lua script (`redis.call('HGET', ...) .. chunk` → `redis.call('HSET', ...)`) to atomically read, concatenate, validate length, and write back in a single command. Lua scripts execute atomically in Redis.
 **Prevention**: Any Redis read-modify-write pattern should use Lua scripts or Redis transactions. This applies to counters, accumulators, and any state that multiple clients modify concurrently.
 **Files**: `services/chat/src/services/stream-service.ts`
+
+### L027: Frontend must chunk and deduplicate arrays sent to batch endpoints
+
+**Date**: 2026-02-14
+**Category**: Frontend/API
+**Severity**: Medium (feature breaks after scrolling or accumulating messages)
+**Symptoms**: `POST /threads/summaries` returns 400 when a channel has >100 messages loaded. The gateway validates `messageIds` with `z.array(z.string().uuid()).max(100)`, but the frontend sends ALL loaded message IDs on every `messages.length` change.
+
+**Root Cause**: Two compounding issues:
+
+1. No chunking — unbounded array sent to an endpoint with a 100-item limit
+2. No deduplication — every message count change re-requests summaries for ALL messages, not just new ones
+
+**Solution**: Add `fetchedMessageIds: Set<string>` to the store, then in `fetchThreadSummaries`:
+
+1. Filter out IDs already in `fetchedMessageIds` (deduplication)
+2. Add unfetched IDs to the set immediately (prevent duplicate in-flight requests)
+3. Chunk into batches of 100 (gateway limit)
+4. Fire all batches in parallel with `Promise.all`
+5. Merge results
+
+**Prevention**:
+
+- When sending arrays to batch endpoints, always check for server-side size limits
+- Track which IDs have already been fetched to avoid redundant requests
+- Chunk arrays to stay within validation limits rather than removing the limit
+
+**Files**: `apps/web/src/stores/threads.ts`, `apps/web/src/stores/threads.test.ts`
+
+---
 
 ### Template for New Entries
 
