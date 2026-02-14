@@ -265,10 +265,10 @@ describe("channel store", () => {
       });
     });
 
-    it("should register all 6 channel/category handlers", () => {
+    it("should register all 7 channel/category handlers", () => {
       const cleanup = setupChannelHandlers();
 
-      expect(mockAddHandler).toHaveBeenCalledTimes(6);
+      expect(mockAddHandler).toHaveBeenCalledTimes(7);
       expect(mockAddHandler).toHaveBeenCalledWith(
         "channel:create",
         expect.any(Function),
@@ -293,10 +293,14 @@ describe("channel store", () => {
         "category:delete",
         expect.any(Function),
       );
+      expect(mockAddHandler).toHaveBeenCalledWith(
+        "channels:reorder",
+        expect.any(Function),
+      );
 
       cleanup();
 
-      expect(mockRemoveHandler).toHaveBeenCalledTimes(6);
+      expect(mockRemoveHandler).toHaveBeenCalledTimes(7);
     });
 
     describe("channel:create handler", () => {
