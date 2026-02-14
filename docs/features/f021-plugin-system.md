@@ -662,7 +662,7 @@ When plugin storage is written via the REST API, a `plugin:storage:updated` WebS
 Plugins can call `Commune.showPanel(panelId, data?)` to open a registered panel for **all** connected users in the server. This publishes a `plugin:show_panel` event via Redis pub/sub to the `server:{serverId}:messages` channel, which the gateway broadcasts to all WebSocket clients.
 
 - Only works for panels already registered via `registerPanel()`
-- Rate limited: max 3 calls per 60 seconds per installed plugin (silently rejected if exceeded)
+- Rate limited: max 30 calls per 60 seconds per installed plugin (silently rejected if exceeded; enforced in `isolate-manager.ts`)
 - Modal panels are opened via `openModalPanel()`; sidebar panels are toggled visible if not already showing
 - If the receiving client hasn't fetched the panel list yet, it fetches panels first then opens
 - Optional `data` parameter is passed as the first argument to the panel's `render(data)` function

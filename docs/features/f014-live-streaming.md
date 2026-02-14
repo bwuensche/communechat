@@ -149,7 +149,7 @@ stream:{channelId}:chat → LIST
 ## Open Questions
 
 - [x] Should stream chat persist after stream ends? → No (ephemeral)
-- [x] Should streams be exclusive with screen share? → Yes (both use same LiveKit track)
+- [x] Should streams be exclusive with screen share? → Yes (both use same LiveKit track; mutual exclusion is implicit via LiveKit single-track behavior, not API-enforced)
 - [x] Stream duration limit? → None (monitor usage)
 
 ## Implementation Notes
@@ -201,7 +201,7 @@ stream:{channelId}:chat → LIST
 - `NOT_VIEWING` - User is not viewing the stream
 - `VIEWER_LIMIT` - Stream is full (max 25 viewers)
 - `PERMISSION_DENIED` - User lacks SPEAK permission
-- `TITLE_TOO_LONG` - Stream title exceeds 200 characters
+- `TITLE_TOO_LONG` - Stream title exceeds 100 characters
 - `INVALID_CONTENT` - Chat message is empty or exceeds 2000 characters
 - `RATE_LIMITED` - Too many requests (stream start: 5/min, join: 10/min, chat: 30/min)
 
@@ -209,7 +209,7 @@ stream:{channelId}:chat → LIST
 
 - **XSS Protection**: Chat message content is HTML-sanitized before storage
 - **Rate Limiting**: WebSocket stream operations are rate-limited per user
-- **Input Validation**: Title (max 200 chars) and chat content (max 2000 chars) validated
+- **Input Validation**: Title (max 100 chars) and chat content (max 2000 chars) validated
 - **Atomic Operations**: Viewer count uses Lua script to prevent race conditions
 
 ## Viewer UX

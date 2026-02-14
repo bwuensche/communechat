@@ -29,14 +29,14 @@ Users can start threaded conversations from any message, creating focused discus
 
 ### Components Affected
 
-| Component | Change | Details |
-|-----------|--------|---------|
+| Component      | Change | Details                                             |
+| -------------- | ------ | --------------------------------------------------- |
 | packages/types | Modify | Thread, ThreadSummary, ThreadWithPreview interfaces |
-| packages/db | Modify | threads table, messages.threadId column |
-| services/chat | New | thread-service.ts, thread-routes.ts |
-| apps/gateway | Modify | REST endpoints, WebSocket handlers |
-| apps/web | New | ThreadPanel, ThreadIndicator components |
-| apps/web | Modify | MessageItem, App layout, threads store |
+| packages/db    | Modify | threads table, messages.threadId column             |
+| services/chat  | New    | thread-service.ts, thread-routes.ts                 |
+| apps/gateway   | Modify | REST endpoints, WebSocket handlers                  |
+| apps/web       | New    | ThreadPanel, ThreadIndicator components             |
+| apps/web       | Modify | MessageItem, App layout, threads store              |
 
 ### Interface Contract
 
@@ -48,6 +48,7 @@ GET    /threads/:threadId/messages        → { messages, hasMore }
 POST   /threads/:threadId/messages        → { message, replyCount }
 GET    /channels/:channelId/threads       → { threads: ThreadWithPreview[] }
 POST   /threads/:threadId/archive         → { threadId, channelId }
+POST   /threads/summaries                → { value: { [messageId]: ThreadSummary } }
 
 // WebSocket Events (Client → Server)
 'thread:create': { messageId: string; content: string; name?: string; nonce: string }
@@ -115,18 +116,18 @@ CREATE INDEX idx_messages_thread_created ON messages(thread_id, created_at);
 
 ## Test Cases
 
-| Scenario | Given | When | Then |
-|----------|-------|------|------|
-| Create thread | User has SEND_MESSAGES | Starts thread with reply | Thread created, first reply added |
-| Duplicate thread | Thread exists for message | Starts thread again | Error: THREAD_EXISTS |
-| Reply to thread | User has SEND_MESSAGES | Posts reply | Message added, count incremented |
-| Reply to archived | Thread is archived | Tries to reply | Error: THREAD_ARCHIVED |
-| Archive thread | User has MANAGE_MESSAGES | Archives thread | Thread becomes read-only |
-| Archive denied | User lacks permission | Tries to archive | Error: PERMISSION_DENIED |
-| View thread | User is member | Opens thread panel | Thread and replies displayed |
-| Real-time sync | User A replies | User B viewing | User B sees reply instantly |
-| Deleted parent | Parent message deleted | User views thread | Parent shows "[deleted]" |
-| Thread indicator | Message has replies | Viewing channel | Shows reply count and last author |
+| Scenario          | Given                     | When                     | Then                              |
+| ----------------- | ------------------------- | ------------------------ | --------------------------------- |
+| Create thread     | User has SEND_MESSAGES    | Starts thread with reply | Thread created, first reply added |
+| Duplicate thread  | Thread exists for message | Starts thread again      | Error: THREAD_EXISTS              |
+| Reply to thread   | User has SEND_MESSAGES    | Posts reply              | Message added, count incremented  |
+| Reply to archived | Thread is archived        | Tries to reply           | Error: THREAD_ARCHIVED            |
+| Archive thread    | User has MANAGE_MESSAGES  | Archives thread          | Thread becomes read-only          |
+| Archive denied    | User lacks permission     | Tries to archive         | Error: PERMISSION_DENIED          |
+| View thread       | User is member            | Opens thread panel       | Thread and replies displayed      |
+| Real-time sync    | User A replies            | User B viewing           | User B sees reply instantly       |
+| Deleted parent    | Parent message deleted    | User views thread        | Parent shows "[deleted]"          |
+| Thread indicator  | Message has replies       | Viewing channel          | Shows reply count and last author |
 
 ## Implementation Notes
 
@@ -161,7 +162,7 @@ Thread replies use nonce-based optimistic updates:
 set((state) => ({ threadMessages: [...messages, optimisticMessage] }));
 
 // Send via WebSocket
-send({ type: 'thread:reply', threadId, content, nonce });
+send({ type: "thread:reply", threadId, content, nonce });
 
 // On server response, replace by nonce match
 if (message.nonce === existingMessage.nonce) {
@@ -191,6 +192,7 @@ ThreadPanel slides in from the right when a thread is opened:
 ## Files Created/Modified
 
 **New Files:**
+
 - `services/chat/src/services/thread-service.ts`
 - `services/chat/src/services/thread-service.test.ts`
 - `services/chat/src/routes/thread-routes.ts`
@@ -201,6 +203,7 @@ ThreadPanel slides in from the right when a thread is opened:
 - `apps/web/src/components/ThreadIndicator/`
 
 **Modified Files:**
+
 - `packages/types/src/entities/index.ts` - Thread interfaces
 - `packages/types/src/events/index.ts` - Thread events
 - `packages/db/src/schema.ts` - threads table, messages.threadId
@@ -220,6 +223,7 @@ ThreadPanel slides in from the right when a thread is opened:
 ## Open Questions
 
 None - all design decisions resolved during implementation:
+
 - UI: Side panel (chosen over overlay/modal)
 - Initial reply: Required when creating thread
 - File attachments: Fully supported in thread replies
