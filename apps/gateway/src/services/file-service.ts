@@ -1,6 +1,6 @@
 // File upload business logic (F009)
 
-import { db, files, channels, messages } from "@commune/db";
+import { db, files, channels, messages, isNotNull } from "@commune/db";
 import type { FileRecord } from "@commune/db";
 import type { Attachment } from "@commune/types";
 import { eq, and, inArray } from "drizzle-orm";
@@ -486,5 +486,39 @@ export async function getAttachmentsForMessages(
   } catch (error) {
     console.error("Failed to get attachments for messages:", error);
     return result;
+  }
+}
+
+/**
+ * Delete all file attachments for a message (S3 objects + DB records).
+ * Called fire-and-forget when a message is deleted.
+ */
+export async function deleteMessageAttachments(
+  messageId: string,
+): Promise<void> {
+  try {
+    const messageFiles = await db.query.files.findMany({
+      where: eq(files.messageId, messageId),
+    });
+
+    if (messageFiles.length === 0) return;
+
+    // Delete S3 objects (main file + thumbnail)
+    for (const file of messageFiles) {
+      await deleteFromS3(file.s3Key);
+      if (file.thumbnailKey) {
+        await deleteFromS3(file.thumbnailKey);
+      }
+    }
+
+    // Hard-delete DB records
+    const fileIds = messageFiles.map((f) => f.id);
+    await db.delete(files).where(inArray(files.id, fileIds));
+
+    console.log(
+      `[FileCleanup] Deleted ${messageFiles.length} files for message ${messageId}`,
+    );
+  } catch (error) {
+    console.error(`[FileCleanup] Failed for message ${messageId}:`, error);
   }
 }

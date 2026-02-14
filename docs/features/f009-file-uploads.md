@@ -38,6 +38,7 @@ Users can attach and upload files to their messages. Images display inline with 
 - `deleteFileRecord()` - owner or MANAGE_MESSAGES permission required
 - `linkFilesToMessage()` - associates uploaded files with message after creation
 - `getAttachmentsForMessages()` - batch loads attachments to avoid N+1
+- `deleteMessageAttachments()` - cleans up S3 objects and DB records when a message is deleted
 
 **Image Processing** (`apps/gateway/src/lib/image.ts`):
 
@@ -169,6 +170,7 @@ CREATE INDEX idx_files_uploader ON files(uploader_id);
 | Permission check   | User without ATTACH_FILES | Uploads file     | Error: permission denied             |
 | Delete own file    | File owner                | Deletes file     | File removed from S3 and DB          |
 | Delete others file | User with MANAGE_MESSAGES | Deletes file     | File removed                         |
+| Msg delete cleanup | Message with attachments  | Message deleted  | Attachments cleaned from S3 and DB   |
 | Download           | User clicks file          | Clicks download  | Opens file URL                       |
 | Batch load         | Message list              | Fetch messages   | Attachments loaded in single query   |
 
@@ -192,4 +194,4 @@ CREATE INDEX idx_files_uploader ON files(uploader_id);
 - [ ] Virus/malware scanning
 - [ ] NSFW detection with spoiler blur
 - [ ] Server boost for 100MB limit
-- [ ] File retention cleanup job (30 days after message delete)
+- [x] File cleanup on message deletion (immediate + periodic backfill job)

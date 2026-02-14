@@ -35,6 +35,7 @@ import { gameRoutes } from "./routes/game-routes"; // F029: Bomberman
 import { internalRoutes } from "./routes/internal-routes";
 import { livekitWebhookRoutes } from "./routes/livekit-webhook-routes";
 import { cleanupDeletedServers } from "./jobs/cleanup-deleted-servers";
+import { cleanupOrphanedFiles } from "./jobs/cleanup-orphaned-files";
 import { cleanupOldAuditLogs } from "./services/audit-service";
 import { startIdleDetection } from "./jobs/idle-detection";
 import { websocketHandler, upgradeToWebSocket } from "./ws/websocket-handler";
@@ -225,6 +226,17 @@ cleanupOldAuditLogs(90).then((deleted) => {
     console.log(`Initial audit log cleanup: deleted ${deleted} entries`);
   }
 });
+
+// Schedule orphaned file cleanup job (runs every 6 hours)
+setInterval(
+  () => {
+    cleanupOrphanedFiles();
+  },
+  6 * 60 * 60 * 1000, // 6 hours
+);
+
+// Run orphaned file cleanup once on startup
+cleanupOrphanedFiles();
 
 // Export Bun server configuration with WebSocket support
 export default {

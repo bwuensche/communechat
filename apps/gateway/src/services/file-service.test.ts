@@ -62,6 +62,8 @@ vi.mock("@commune/db", () => ({
   },
 }));
 
+import { deleteFile as deleteFromS3 } from "../lib/s3";
+
 // Mock the S3 module
 vi.mock("../lib/s3", () => ({
   uploadFile: vi.fn().mockResolvedValue(undefined),
@@ -715,6 +717,58 @@ describe("File Service", () => {
       expect(result.get("message1")).toHaveLength(2);
       expect(result.get("message2")).toHaveLength(1);
       expect(result.get("message3")).toBeUndefined();
+    });
+  });
+
+  describe("deleteMessageAttachments", () => {
+    it("should do nothing when message has no attachments", async () => {
+      (db.query.files.findMany as any).mockResolvedValue([]);
+
+      await fileService.deleteMessageAttachments("message1");
+
+      expect(deleteFromS3).not.toHaveBeenCalled();
+      expect(db.delete).not.toHaveBeenCalled();
+    });
+
+    it("should delete S3 objects and DB records for all attachments", async () => {
+      (db.query.files.findMany as any).mockResolvedValue([
+        {
+          id: "file1",
+          s3Key: "files/channel1/abc.png",
+          thumbnailKey: "thumbnails/channel1/abc.jpg",
+        },
+        {
+          id: "file2",
+          s3Key: "files/channel1/def.pdf",
+          thumbnailKey: null,
+        },
+      ]);
+
+      (db.delete as any).mockReturnValue({
+        where: vi.fn().mockResolvedValue(undefined),
+      });
+
+      await fileService.deleteMessageAttachments("message1");
+
+      // Should delete main files + thumbnail for file1
+      expect(deleteFromS3).toHaveBeenCalledTimes(3);
+      expect(deleteFromS3).toHaveBeenCalledWith("files/channel1/abc.png");
+      expect(deleteFromS3).toHaveBeenCalledWith("thumbnails/channel1/abc.jpg");
+      expect(deleteFromS3).toHaveBeenCalledWith("files/channel1/def.pdf");
+
+      // Should hard-delete DB records
+      expect(db.delete).toHaveBeenCalled();
+    });
+
+    it("should not throw on S3 or DB errors", async () => {
+      (db.query.files.findMany as any).mockRejectedValue(
+        new Error("DB connection lost"),
+      );
+
+      // Should not throw
+      await expect(
+        fileService.deleteMessageAttachments("message1"),
+      ).resolves.toBeUndefined();
     });
   });
 });

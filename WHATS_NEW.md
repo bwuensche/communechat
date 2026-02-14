@@ -12,6 +12,17 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-02-14: Delete file attachments when messages are deleted
+
+**What changed**: File attachments (S3 objects + DB records) are now cleaned up when a message is soft-deleted. Previously, files persisted forever even after message deletion.
+
+- Added `deleteMessageAttachments()` in file-service — deletes S3 objects (main + thumbnail) and hard-deletes DB records
+- Wired into both REST delete route (`message-routes.ts`) and WebSocket handler (`message-handlers.ts`) as fire-and-forget
+- Added periodic backfill job (`cleanup-orphaned-files.ts`) that runs every 6 hours to catch files missed by crashes/race conditions
+- No schema migration needed — uses existing `files.messageId` index
+
+**Files modified**: `apps/gateway/src/services/file-service.ts`, `apps/gateway/src/routes/message-routes.ts`, `apps/gateway/src/ws/message-handlers.ts`, `apps/gateway/src/jobs/cleanup-orphaned-files.ts` (new), `apps/gateway/src/index.ts`
+
 ### 2026-02-14: Fix thread summaries failing with >100 messages
 
 **What changed**: Fixed `fetchThreadSummaries` in the threads store to handle channels with more than 100 loaded messages. The gateway validates `messageIds` with a `max(100)` limit, but the frontend was sending ALL loaded message IDs on every message count change.

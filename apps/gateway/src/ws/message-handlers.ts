@@ -2,9 +2,10 @@
 // Routes through Chat Service via HTTP client
 // Note: Chat Service handles Redis pub/sub for message events
 
-import * as chatClient from '../lib/chat-client';
-import { broadcastToChannel } from './connection-manager';
-import { startTyping, stopTyping, getTypingUsers } from './typing-service';
+import * as chatClient from "../lib/chat-client";
+import { broadcastToChannel } from "./connection-manager";
+import { startTyping, stopTyping, getTypingUsers } from "./typing-service";
+import { deleteMessageAttachments } from "../services/file-service";
 
 // Re-export message type for compatibility
 export interface MessageWithAuthor {
@@ -52,7 +53,7 @@ export interface TypingPayload {
 
 // Error response
 export interface ErrorResponse {
-  type: 'error';
+  type: "error";
   code: string;
   message: string;
   originalType?: string;
@@ -60,24 +61,24 @@ export interface ErrorResponse {
 
 // Success responses
 export interface MessageNewResponse {
-  type: 'message:new';
+  type: "message:new";
   message: MessageWithAuthor;
   nonce?: string;
 }
 
 export interface MessageUpdatedResponse {
-  type: 'message:updated';
+  type: "message:updated";
   message: MessageWithAuthor;
 }
 
 export interface MessageDeletedResponse {
-  type: 'message:deleted';
+  type: "message:deleted";
   messageId: string;
   channelId: string;
 }
 
 export interface TypingUpdateResponse {
-  type: 'typing:update';
+  type: "typing:update";
   channelId: string;
   users: Array<{ id: string; username: string }>;
 }
@@ -95,29 +96,35 @@ export type WSResponse =
 export async function handleMessageSend(
   userId: string,
   username: string,
-  payload: MessageSendPayload
+  payload: MessageSendPayload,
 ): Promise<WSResponse> {
   const { channelId, content, nonce } = payload;
 
   // Validate payload
   if (!channelId || !content) {
     return {
-      type: 'error',
-      code: 'INVALID_PAYLOAD',
-      message: 'Missing channelId or content',
-      originalType: 'message:send',
+      type: "error",
+      code: "INVALID_PAYLOAD",
+      message: "Missing channelId or content",
+      originalType: "message:send",
     };
   }
 
   // Create message via Chat Service (handles Redis pub/sub)
-  const result = await chatClient.createMessage(channelId, userId, content, undefined, nonce);
+  const result = await chatClient.createMessage(
+    channelId,
+    userId,
+    content,
+    undefined,
+    nonce,
+  );
 
   if (!result.ok) {
     return {
-      type: 'error',
+      type: "error",
       code: result.error.code,
       message: result.error.message,
-      originalType: 'message:send',
+      originalType: "message:send",
     };
   }
 
@@ -127,7 +134,7 @@ export async function handleMessageSend(
   await stopTyping(channelId, userId);
 
   return {
-    type: 'message:new',
+    type: "message:new",
     message,
     nonce,
   };
@@ -138,17 +145,17 @@ export async function handleMessageSend(
  */
 export async function handleMessageEdit(
   userId: string,
-  payload: MessageEditPayload
+  payload: MessageEditPayload,
 ): Promise<WSResponse> {
   const { messageId, content } = payload;
 
   // Validate payload
   if (!messageId || !content) {
     return {
-      type: 'error',
-      code: 'INVALID_PAYLOAD',
-      message: 'Missing messageId or content',
-      originalType: 'message:edit',
+      type: "error",
+      code: "INVALID_PAYLOAD",
+      message: "Missing messageId or content",
+      originalType: "message:edit",
     };
   }
 
@@ -157,15 +164,15 @@ export async function handleMessageEdit(
 
   if (!result.ok) {
     return {
-      type: 'error',
+      type: "error",
       code: result.error.code,
       message: result.error.message,
-      originalType: 'message:edit',
+      originalType: "message:edit",
     };
   }
 
   return {
-    type: 'message:updated',
+    type: "message:updated",
     message: result.value,
   };
 }
@@ -175,17 +182,17 @@ export async function handleMessageEdit(
  */
 export async function handleMessageDelete(
   userId: string,
-  payload: MessageDeletePayload
+  payload: MessageDeletePayload,
 ): Promise<WSResponse> {
   const { messageId } = payload;
 
   // Validate payload
   if (!messageId) {
     return {
-      type: 'error',
-      code: 'INVALID_PAYLOAD',
-      message: 'Missing messageId',
-      originalType: 'message:delete',
+      type: "error",
+      code: "INVALID_PAYLOAD",
+      message: "Missing messageId",
+      originalType: "message:delete",
     };
   }
 
@@ -194,15 +201,18 @@ export async function handleMessageDelete(
 
   if (!result.ok) {
     return {
-      type: 'error',
+      type: "error",
       code: result.error.code,
       message: result.error.message,
-      originalType: 'message:delete',
+      originalType: "message:delete",
     };
   }
 
+  // Fire-and-forget: clean up file attachments
+  deleteMessageAttachments(messageId);
+
   return {
-    type: 'message:deleted',
+    type: "message:deleted",
     messageId,
     channelId: result.value.channelId,
   };
@@ -214,7 +224,7 @@ export async function handleMessageDelete(
 export async function handleTypingStart(
   userId: string,
   username: string,
-  payload: TypingPayload
+  payload: TypingPayload,
 ): Promise<void> {
   const { channelId } = payload;
 
@@ -233,7 +243,7 @@ export async function handleTypingStart(
 
     // Broadcast typing update to all users in channel
     broadcastToChannel(channelId, serverId, {
-      type: 'typing:update',
+      type: "typing:update",
       channelId,
       users,
     });
@@ -245,7 +255,7 @@ export async function handleTypingStart(
  */
 export async function handleTypingStop(
   userId: string,
-  payload: TypingPayload
+  payload: TypingPayload,
 ): Promise<void> {
   const { channelId } = payload;
 
@@ -264,7 +274,7 @@ export async function handleTypingStop(
 
     // Broadcast typing update to all users in channel
     broadcastToChannel(channelId, serverId, {
-      type: 'typing:update',
+      type: "typing:update",
       channelId,
       users,
     });

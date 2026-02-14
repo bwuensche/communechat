@@ -10,6 +10,7 @@ import {
 
 import * as chatClient from "../lib/chat-client";
 import { authMiddleware } from "../middleware/auth-middleware";
+import { deleteMessageAttachments } from "../services/file-service";
 
 const messageRoutes = new Hono();
 
@@ -158,6 +159,9 @@ messageRoutes.delete("/messages/:messageId", async (c) => {
                 : 400;
     return c.json({ code, message }, status);
   }
+
+  // Fire-and-forget: clean up file attachments
+  deleteMessageAttachments(messageId);
 
   return c.json({ success: true });
 });
