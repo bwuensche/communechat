@@ -435,7 +435,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 **What**: Users can upload custom profile pictures.
 
-**Technical Notes**: Implemented in commit b1dd063.
+**Technical Notes**: See [docs/features/f034-custom-profile-pictures.md](docs/features/f034-custom-profile-pictures.md). Backend provides avatar upload/delete endpoints with automatic center-crop to 256x256 JPEG. Frontend AvatarUpload component with preview. Max 8MB, supports PNG/JPEG/GIF.
 
 ---
 
