@@ -62,7 +62,10 @@ vi.mock("@commune/db", () => ({
   },
 }));
 
-import { deleteFile as deleteFromS3 } from "../lib/s3";
+import {
+  deleteFile as deleteFromS3,
+  uploadFile as uploadToS3,
+} from "../lib/s3";
 
 // Mock the S3 module
 vi.mock("../lib/s3", () => ({
@@ -263,6 +266,79 @@ describe("File Service", () => {
       if (result.ok) {
         expect(result.value.filename).toBe(name);
         expect(result.value.contentType).toBe(type);
+      }
+    });
+
+    it.each([
+      {
+        name: "notes.txt",
+        reportedType: "application/x-bun-formdata",
+        expectedType: "text/plain",
+        label: "TXT by extension when parser MIME is unexpected",
+      },
+      {
+        name: "data.json",
+        reportedType: "application/x-bun-formdata",
+        expectedType: "application/json",
+        label: "JSON by extension when parser MIME is unexpected",
+      },
+      {
+        name: "notes.txt",
+        reportedType: "text/plain; charset=utf-8",
+        expectedType: "text/plain",
+        label: "normalized text MIME with parameters",
+      },
+    ])("should accept $label", async ({ name, reportedType, expectedType }) => {
+      (db.query.channels.findFirst as any).mockResolvedValue({
+        id: "channel1",
+        serverId: "server1",
+      });
+
+      (checkAttachFilesPermission as any).mockResolvedValue({
+        ok: true,
+        value: true,
+      });
+
+      const values = vi.fn().mockReturnValue({
+        returning: vi.fn().mockResolvedValue([
+          {
+            id: "file1",
+            uploaderId: "user1",
+            channelId: "channel1",
+            messageId: null,
+            filename: name,
+            size: 12,
+            contentType: expectedType,
+            s3Key: `files/channel1/abc123.${name.split(".").pop()}`,
+            width: null,
+            height: null,
+            thumbnailKey: null,
+            createdAt: new Date(),
+          },
+        ]),
+      });
+
+      (db.insert as any).mockReturnValue({ values });
+
+      const file = new File(["test content"], name, { type: reportedType });
+      const result = await fileService.uploadFileToChannel(
+        "channel1",
+        "user1",
+        file,
+      );
+
+      expect(result.ok).toBe(true);
+      expect(values).toHaveBeenCalledWith(
+        expect.objectContaining({ contentType: expectedType }),
+      );
+      expect(uploadToS3 as any).toHaveBeenCalledWith(
+        expect.any(Buffer),
+        expect.stringContaining(`.${name.split(".").pop()}`),
+        expectedType,
+      );
+
+      if (result.ok) {
+        expect(result.value.contentType).toBe(expectedType);
       }
     });
 

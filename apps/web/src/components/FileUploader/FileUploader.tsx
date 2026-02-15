@@ -26,6 +26,12 @@ const ACCEPTED_EXTENSIONS = [".md", ".json", ".jsonl", ".yaml", ".yml", ".xml"];
 const ACCEPT_INPUT_VALUE = [...ALLOWED_TYPES, ...ACCEPTED_EXTENSIONS].join(",");
 
 const EXTENSION_TO_MIME: Record<string, string> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
+  ".pdf": "application/pdf",
   ".md": "text/markdown",
   ".json": "application/json",
   ".jsonl": "application/x-ndjson",
@@ -33,12 +39,17 @@ const EXTENSION_TO_MIME: Record<string, string> = {
   ".yml": "text/yaml",
   ".xml": "text/xml",
   ".txt": "text/plain",
+  ".zip": "application/zip",
 };
 
 function getEffectiveMimeType(file: File): string {
-  if (file.type && file.type !== "application/octet-stream") return file.type;
+  const rawType = file.type?.trim().toLowerCase();
+  const normalizedType = rawType ? rawType.split(";")[0] : "";
+  const hasAllowedReportedType = ALLOWED_TYPES.includes(normalizedType);
+
+  if (hasAllowedReportedType) return normalizedType;
   const ext = "." + file.name.split(".").pop()?.toLowerCase();
-  return EXTENSION_TO_MIME[ext] || file.type;
+  return EXTENSION_TO_MIME[ext] || normalizedType;
 }
 
 interface FileUploaderProps {

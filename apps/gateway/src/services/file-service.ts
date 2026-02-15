@@ -40,17 +40,21 @@ const EXTENSION_TO_MIME: Record<string, string> = {
 
 /**
  * Resolve MIME type from file, falling back to extension-based lookup
- * when the browser reports application/octet-stream or empty type.
+ * when the parser reports empty/generic/unsupported types.
  */
 function getEffectiveMimeType(file: File): string {
-  if (file.type && file.type !== "application/octet-stream") {
-    return file.type;
-  }
+  const rawType = file.type?.trim().toLowerCase();
+  const normalizedType = rawType ? rawType.split(";")[0] : "";
+  const hasAllowedReportedType = ALLOWED_FILE_TYPES.includes(normalizedType);
+
+  if (hasAllowedReportedType) return normalizedType;
+
   const ext = file.name.split(".").pop()?.toLowerCase();
   if (ext && EXTENSION_TO_MIME[ext]) {
     return EXTENSION_TO_MIME[ext];
   }
-  return file.type || "application/octet-stream";
+
+  return normalizedType || "application/octet-stream";
 }
 
 // Error types
@@ -127,7 +131,7 @@ function validateFile(file: File): FileResult<true> {
     };
   }
 
-  // Check file type (resolve via extension if browser sent octet-stream)
+  // Check file type (fall back to extension for parser-reported generic/unsupported types)
   const mimeType = getEffectiveMimeType(file);
   if (!ALLOWED_FILE_TYPES.includes(mimeType)) {
     return {
@@ -203,7 +207,7 @@ export async function uploadFileToChannel(
     const validationResult = validateFile(file);
     if (!validationResult.ok) return validationResult;
 
-    // Resolve MIME type (extension-based fallback for octet-stream)
+    // Resolve MIME type with parser-safe extension fallback
     const contentType = getEffectiveMimeType(file);
 
     // Read file buffer
