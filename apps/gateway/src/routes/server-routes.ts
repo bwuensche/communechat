@@ -16,6 +16,10 @@ import {
 import { authMiddleware } from "../middleware/auth-middleware";
 import { uploadServerIcon, UploadError } from "../lib/s3";
 import { serializeRole } from "../lib/serializers";
+import {
+  addUserToServer,
+  removeUserFromServer,
+} from "../ws/connection-manager";
 
 const serverRoutes = new Hono();
 
@@ -98,6 +102,13 @@ serverRoutes.post("/", async (c) => {
       400,
     );
   }
+
+  addUserToServer(userId, result.value.server.id).catch((err) => {
+    console.error(
+      "Failed to add WebSocket server subscription after server creation:",
+      err,
+    );
+  });
 
   return c.json(
     {
@@ -191,6 +202,8 @@ serverRoutes.delete("/:id", async (c) => {
     return c.json({ code, message }, status);
   }
 
+  removeUserFromServer(userId, serverId);
+
   return c.json({ success: true });
 });
 
@@ -237,6 +250,8 @@ serverRoutes.delete("/:id/members/@me", async (c) => {
           : 400;
     return c.json({ code, message }, status);
   }
+
+  removeUserFromServer(userId, serverId);
 
   return c.json({ success: true });
 });

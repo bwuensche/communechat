@@ -18,7 +18,12 @@ vi.mock("../middleware/auth-middleware", () => ({
   }),
 }));
 
+vi.mock("../ws/connection-manager", () => ({
+  addUserToServer: vi.fn().mockResolvedValue(undefined),
+}));
+
 import * as serverService from "../services/server-service";
+import { addUserToServer } from "../ws/connection-manager";
 
 describe("Invite Routes", () => {
   let app: Hono;
@@ -179,6 +184,7 @@ describe("Invite Routes", () => {
       };
       expect(body.server.id).toBe("server-1");
       expect(body.member.userId).toBe("test-user-id");
+      expect(addUserToServer).toHaveBeenCalledWith("test-user-id", "server-1");
     });
 
     it("should return 404 for invalid invite code when joining", async () => {
@@ -192,6 +198,7 @@ describe("Invite Routes", () => {
       });
 
       expect(response.status).toBe(404);
+      expect(addUserToServer).not.toHaveBeenCalled();
       const body = (await response.json()) as { code: string };
       expect(body.code).toBe("INVITE_NOT_FOUND");
     });

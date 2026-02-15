@@ -6,6 +6,7 @@ import {
   getInviteDetails,
 } from "../services/server-service";
 import { authMiddleware } from "../middleware/auth-middleware";
+import { addUserToServer } from "../ws/connection-manager";
 
 const inviteRoutes = new Hono();
 
@@ -46,6 +47,15 @@ inviteRoutes.post("/:code/join", authMiddleware, async (c) => {
           : 400;
     return c.json({ code: errorCode, message }, status);
   }
+
+  // If the user is currently connected via WebSocket, add live subscription
+  // for the newly joined server so real-time events arrive without reload.
+  addUserToServer(userId, result.value.server.id).catch((err) => {
+    console.error(
+      "Failed to add WebSocket server subscription after join:",
+      err,
+    );
+  });
 
   return c.json(result.value);
 });

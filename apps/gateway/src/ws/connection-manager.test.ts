@@ -20,7 +20,9 @@ vi.mock("../lib/pubsub", () => ({
 
 import {
   addConnection,
+  addUserToServer,
   removeConnection,
+  removeUserFromServer,
   broadcastToServer,
   sendToUser,
   getConnection,
@@ -349,6 +351,54 @@ describe("connection-manager", () => {
     it("should handle removeConnection for non-existent user", async () => {
       // Should not throw
       await expect(removeConnection("non-existent")).resolves.not.toThrow();
+    });
+  });
+
+  describe("dynamic server membership updates", () => {
+    it("should subscribe connected user to newly joined server without reconnect", async () => {
+      const ws1 = createMockWs("user-1");
+
+      await addTrackedConnection("user-1", "User One", ws1, [serverId1]);
+      expect(subscribeToServer).toHaveBeenCalledTimes(1);
+
+      await addUserToServer("user-1", serverId2);
+
+      expect(subscribeToServer).toHaveBeenCalledTimes(2);
+      expect(subscribeToServer).toHaveBeenCalledWith(
+        serverId2,
+        expect.any(Function),
+      );
+
+      const conn = getConnection("user-1");
+      expect(conn?.serverIds.has(serverId2)).toBe(true);
+
+      broadcastToServer(serverId2, { type: "channel:create" });
+      expect(ws1.send).toHaveBeenCalledWith(
+        JSON.stringify({ type: "channel:create" }),
+      );
+    });
+
+    it("should unsubscribe server when user leaves and is the last connected user", async () => {
+      const ws1 = createMockWs("user-1");
+
+      await addTrackedConnection("user-1", "User One", ws1, [serverId1]);
+      await addUserToServer("user-1", serverId2);
+
+      const server2Unsub = serverUnsubscribeFns.get(serverId2);
+      const gameServer2Unsub = gameUnsubscribeFns.get(serverId2);
+      expect(server2Unsub).toBeDefined();
+      expect(gameServer2Unsub).toBeDefined();
+
+      removeUserFromServer("user-1", serverId2);
+
+      expect(server2Unsub).toHaveBeenCalled();
+      expect(gameServer2Unsub).toHaveBeenCalled();
+
+      // No longer receives server-2 events
+      broadcastToServer(serverId2, { type: "category:create" });
+      expect(ws1.send).not.toHaveBeenCalledWith(
+        JSON.stringify({ type: "category:create" }),
+      );
     });
   });
 

@@ -41,6 +41,69 @@ const serverSubscriptions = new Map<string, () => void>();
 const serverGameSubscriptions = new Map<string, () => void>();
 
 /**
+ * Ensure Redis pub/sub subscriptions exist for a server.
+ * One subscription pair is shared by all connected users in that server.
+ */
+async function ensureServerSubscriptions(serverId: string): Promise<void> {
+  if (
+    serverSubscriptions.has(serverId) &&
+    serverGameSubscriptions.has(serverId)
+  ) {
+    return;
+  }
+
+  const [unsubscribe, gameUnsubscribe] = await Promise.all([
+    subscribeToServer(serverId, (event) => {
+      handleRedisEvent(serverId, event);
+    }),
+    subscribeToGameEvents(serverId, (event) => {
+      handleGameEvent(serverId, event);
+    }),
+  ]);
+
+  serverSubscriptions.set(serverId, unsubscribe);
+  serverGameSubscriptions.set(serverId, gameUnsubscribe);
+}
+
+/**
+ * Remove Redis pub/sub subscriptions for a server if present.
+ */
+function removeServerSubscriptions(serverId: string): void {
+  const unsubscribe = serverSubscriptions.get(serverId);
+  if (unsubscribe) {
+    try {
+      unsubscribe();
+    } catch (err) {
+      console.error(`Error unsubscribing from server ${serverId}:`, err);
+    }
+    serverSubscriptions.delete(serverId);
+  }
+
+  const gameUnsubscribe = serverGameSubscriptions.get(serverId);
+  if (gameUnsubscribe) {
+    try {
+      gameUnsubscribe();
+    } catch (err) {
+      console.error(`Error unsubscribing from game events ${serverId}:`, err);
+    }
+    serverGameSubscriptions.delete(serverId);
+  }
+}
+
+/**
+ * Remove a user from a server's connection tracking and clean up
+ * server-level subscriptions if no users remain.
+ */
+function removeUserFromServerTracking(userId: string, serverId: string): void {
+  serverUsers.get(serverId)?.delete(userId);
+
+  if (serverUsers.get(serverId)?.size === 0) {
+    serverUsers.delete(serverId);
+    removeServerSubscriptions(serverId);
+  }
+}
+
+/**
  * Add a new WebSocket connection
  */
 export async function addConnection(
@@ -79,17 +142,7 @@ export async function addConnection(
     // This ensures ONE subscription per server, not one per user
     if (wasEmpty) {
       try {
-        // Subscribe to both channels atomically using Promise.all
-        const [unsubscribe, gameUnsubscribe] = await Promise.all([
-          subscribeToServer(serverId, (event) => {
-            handleRedisEvent(serverId, event);
-          }),
-          subscribeToGameEvents(serverId, (event) => {
-            handleGameEvent(serverId, event);
-          }),
-        ]);
-        serverSubscriptions.set(serverId, unsubscribe);
-        serverGameSubscriptions.set(serverId, gameUnsubscribe);
+        await ensureServerSubscriptions(serverId);
       } catch (error) {
         // Rollback: remove user from server tracking on subscription failure
         serverUsers.get(serverId)?.delete(userId);
@@ -129,37 +182,7 @@ export async function removeConnection(userId: string): Promise<void> {
 
   // Remove user from server tracking and clean up server subscriptions
   for (const serverId of conn.serverIds) {
-    serverUsers.get(serverId)?.delete(userId);
-
-    // If this was the last user in the server, unsubscribe from Redis
-    if (serverUsers.get(serverId)?.size === 0) {
-      serverUsers.delete(serverId);
-
-      // Unsubscribe from server chat/messages with error handling
-      const unsubscribe = serverSubscriptions.get(serverId);
-      if (unsubscribe) {
-        try {
-          unsubscribe();
-        } catch (err) {
-          console.error(`Error unsubscribing from server ${serverId}:`, err);
-        }
-        serverSubscriptions.delete(serverId);
-      }
-
-      // Unsubscribe from game events (F029) with error handling
-      const gameUnsubscribe = serverGameSubscriptions.get(serverId);
-      if (gameUnsubscribe) {
-        try {
-          gameUnsubscribe();
-        } catch (err) {
-          console.error(
-            `Error unsubscribing from game events ${serverId}:`,
-            err,
-          );
-        }
-        serverGameSubscriptions.delete(serverId);
-      }
-    }
+    removeUserFromServerTracking(userId, serverId);
   }
 
   // Remove from channel tracking
@@ -172,6 +195,59 @@ export async function removeConnection(userId: string): Promise<void> {
 
   connections.delete(userId);
   console.log(`User ${conn.username} disconnected.`);
+}
+
+/**
+ * Add an already-connected user to a server subscription.
+ * Used when membership changes after WebSocket connection was established.
+ */
+export async function addUserToServer(
+  userId: string,
+  serverId: string,
+): Promise<void> {
+  const conn = connections.get(userId);
+  if (!conn || conn.serverIds.has(serverId)) {
+    return;
+  }
+
+  // Initialize server set if needed
+  if (!serverUsers.has(serverId)) {
+    serverUsers.set(serverId, new Set());
+  }
+
+  const users = serverUsers.get(serverId)!;
+  const wasEmpty = users.size === 0;
+
+  users.add(userId);
+  conn.serverIds.add(serverId);
+
+  if (!wasEmpty) return;
+
+  try {
+    await ensureServerSubscriptions(serverId);
+  } catch (error) {
+    // Rollback server membership tracking for this connection on failure
+    users.delete(userId);
+    conn.serverIds.delete(serverId);
+    if (users.size === 0) {
+      serverUsers.delete(serverId);
+    }
+    throw error;
+  }
+}
+
+/**
+ * Remove an already-connected user from a server subscription.
+ * Used when membership is revoked/left while socket remains connected.
+ */
+export function removeUserFromServer(userId: string, serverId: string): void {
+  const conn = connections.get(userId);
+  if (!conn || !conn.serverIds.has(serverId)) {
+    return;
+  }
+
+  conn.serverIds.delete(serverId);
+  removeUserFromServerTracking(userId, serverId);
 }
 
 /**
