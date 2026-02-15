@@ -3,7 +3,7 @@
 
 # Stage 1: Install dependencies with pnpm
 FROM node:22-slim AS deps
-RUN corepack enable && corepack prepare pnpm@9.0.0 --activate
+RUN npm install -g pnpm@9.0.0
 WORKDIR /app
 
 COPY pnpm-workspace.yaml package.json pnpm-lock.yaml tsconfig.base.json ./

@@ -2,7 +2,7 @@
 # Build from repo root: docker build -f packages/db/Dockerfile.migrate .
 
 FROM node:22-slim
-RUN corepack enable && corepack prepare pnpm@9.0.0 --activate
+RUN npm install -g pnpm@9.0.0
 WORKDIR /app
 
 COPY pnpm-workspace.yaml package.json pnpm-lock.yaml tsconfig.base.json ./

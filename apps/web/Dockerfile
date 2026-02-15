@@ -3,7 +3,7 @@
 
 # Stage 1: Install dependencies with pnpm
 FROM node:22-slim AS deps
-RUN corepack enable && corepack prepare pnpm@9.0.0 --activate
+RUN npm install -g pnpm@9.0.0
 WORKDIR /app
 
 COPY pnpm-workspace.yaml package.json pnpm-lock.yaml tsconfig.base.json ./
@@ -16,7 +16,7 @@ RUN pnpm install --frozen-lockfile
 
 # Stage 2: Build the app
 FROM node:22-slim AS build
-RUN corepack enable && corepack prepare pnpm@9.0.0 --activate
+RUN npm install -g pnpm@9.0.0
 WORKDIR /app
 
 COPY --from=deps /app/node_modules ./node_modules
