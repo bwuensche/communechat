@@ -12,6 +12,21 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-02-15: F043 — Agent-Centric Thread & Reply API
+
+**What changed**: Added agent-optimized endpoints for thread discovery, context retrieval, delta sync, and batch message fetch. Agents can now find threads on their own messages, read compact context, and poll for new activity.
+
+- New endpoints: `GET /agents/threads`, `GET /agents/threads/:id/context`, `GET /agents/threads/activity`, `POST /agents/messages/batch`
+- Extended agent search with `inThread` parameter to search within a specific thread
+- Added `updated_at` column to threads table for delta sync
+- New indexes: `idx_threads_creator`, `idx_threads_channel_activity`, `idx_messages_author_thread`, `idx_threads_updated`
+- All endpoints use compact format, cursor pagination, and rate limiting
+- Migration 0022: `0022_agent_thread_indexes.sql`
+
+**Files created**: `services/chat/src/services/agent-thread-service.ts`, `services/chat/src/routes/agent-thread-routes.ts`, `packages/db/migrations/0022_agent_thread_indexes.sql`, `docs/plans/F043-agent-thread-api.md`
+
+**Files modified**: `packages/db/src/schema.ts`, `packages/types/src/agent.ts`, `packages/utils/src/validation.ts`, `services/chat/src/index.ts`, `services/chat/src/services/thread-service.ts`, `services/chat/src/services/search-service.ts`, `services/chat/src/routes/agent-routes.ts`, `apps/gateway/src/routes/agent-routes.ts`, `apps/gateway/src/lib/chat-client.ts`, `apps/gateway/src/lib/redis.ts`
+
 ### 2026-02-14: Delete file attachments when messages are deleted
 
 **What changed**: File attachments (S3 objects + DB records) are now cleaned up when a message is soft-deleted. Previously, files persisted forever even after message deletion.

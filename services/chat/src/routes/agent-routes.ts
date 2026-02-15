@@ -130,6 +130,7 @@ agentRoutes.get("/search", async (c) => {
     ? parseInt(c.req.query("offset")!)
     : undefined;
   const includeFacets = c.req.query("includeFacets") === "true";
+  const inThread = c.req.query("inThread") || undefined;
 
   const result = await searchService.searchMessagesForAgent(userId, serverId, {
     q,
@@ -143,6 +144,7 @@ agentRoutes.get("/search", async (c) => {
     limit,
     offset,
     includeFacets,
+    inThread,
   });
 
   if (!result.ok) {

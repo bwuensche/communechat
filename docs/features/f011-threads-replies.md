@@ -218,7 +218,7 @@ ThreadPanel slides in from the right when a thread is opened:
 ## Dependencies
 
 - **Requires**: F004 (Real-time Messaging)
-- **Blocks**: None
+- **Extended by**: F043 (Agent-Centric Thread API) — agent-optimized thread discovery, context, activity, batch message endpoints
 
 ## Open Questions
 

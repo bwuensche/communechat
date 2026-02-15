@@ -994,6 +994,13 @@ import type {
   AgentSearchResponse,
   ChannelActivityResponse,
   AgentMemoryEntry,
+  AgentThreadListResponse,
+  AgentThreadListOptions,
+  AgentThreadContext,
+  AgentThreadContextOptions,
+  AgentThreadActivityResponse,
+  AgentThreadActivityOptions,
+  BatchMessageResponse,
 } from "@commune/types";
 
 export async function getChannelContext(
@@ -1053,6 +1060,7 @@ export async function searchMessagesForAgent(
   if (options.limit) params.set("limit", String(options.limit));
   if (options.offset) params.set("offset", String(options.offset));
   if (options.includeFacets) params.set("includeFacets", "true");
+  if (options.inThread) params.set("inThread", options.inThread);
 
   try {
     const response = await fetchWithTimeout(
@@ -1176,6 +1184,93 @@ export async function clearAgentStatus(
       { method: "DELETE" },
     );
     return (await response.json()) as ChatServiceResult<void>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+// ============ Agent Thread Operations (F043) ============
+
+export async function getAgentThreads(
+  userId: string,
+  options: AgentThreadListOptions = {},
+): Promise<ChatServiceResult<AgentThreadListResponse>> {
+  const params = new URLSearchParams({ userId });
+  if (options.since) params.set("since", options.since);
+  if (options.cursor) params.set("cursor", options.cursor);
+  if (options.limit) params.set("limit", String(options.limit));
+  if (options.status) params.set("status", options.status);
+  if (options.channelId) params.set("channelId", options.channelId);
+
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/agent-threads/threads?${params}`,
+      { method: "GET" },
+    );
+    return (await response.json()) as ChatServiceResult<AgentThreadListResponse>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+export async function getAgentThreadContext(
+  threadId: string,
+  userId: string,
+  options: AgentThreadContextOptions = {},
+): Promise<ChatServiceResult<AgentThreadContext>> {
+  const params = new URLSearchParams({ userId });
+  if (options.limit) params.set("limit", String(options.limit));
+  if (options.since) params.set("since", options.since);
+  if (options.include && options.include.length > 0) {
+    params.set("include", options.include.join(","));
+  }
+
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/agent-threads/threads/${threadId}/context?${params}`,
+      { method: "GET" },
+    );
+    return (await response.json()) as ChatServiceResult<AgentThreadContext>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+export async function getAgentThreadActivity(
+  userId: string,
+  options: AgentThreadActivityOptions,
+): Promise<ChatServiceResult<AgentThreadActivityResponse>> {
+  const params = new URLSearchParams({ userId, since: options.since });
+  if (options.channelId) params.set("channelId", options.channelId);
+  if (options.limit) params.set("limit", String(options.limit));
+
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/agent-threads/threads/activity?${params}`,
+      { method: "GET" },
+    );
+    return (await response.json()) as ChatServiceResult<AgentThreadActivityResponse>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+export async function batchGetMessages(
+  userId: string,
+  messageIds: string[],
+): Promise<ChatServiceResult<BatchMessageResponse>> {
+  const params = new URLSearchParams({ userId });
+
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/agent-threads/messages/batch?${params}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messageIds }),
+      },
+    );
+    return (await response.json()) as ChatServiceResult<BatchMessageResponse>;
   } catch (error) {
     return handleFetchError(error);
   }

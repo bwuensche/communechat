@@ -91,6 +91,8 @@ export interface AgentSearchOptions {
   offset?: number;
   /** Include faceted counts */
   includeFacets?: boolean;
+  /** Filter to messages in a specific thread (F043) */
+  inThread?: string;
 }
 
 /** Individual search result for agent */
@@ -153,4 +155,130 @@ export interface AgentStatusUpdate {
   username: string;
   text: string; // "" = clear
   color: AgentStatusColor;
+}
+
+// ============ Agent Thread API (F043) ============
+
+/** Compact thread info for agent thread discovery */
+export interface AgentThread {
+  id: string;
+  channelId: string;
+  channelName: string;
+  parentMessage: {
+    id: string;
+    content: string;
+    authorName: string;
+    createdAt: string;
+  };
+  replyCount: number;
+  lastReplyAt: string | null;
+  lastReplyAuthor: string | null;
+  archivedAt: string | null;
+  createdAt: string;
+}
+
+/** Response from agent thread discovery endpoint */
+export interface AgentThreadListResponse {
+  threads: AgentThread[];
+  cursor: string | null;
+  hasMore: boolean;
+}
+
+/** Options for agent thread discovery */
+export interface AgentThreadListOptions {
+  since?: string;
+  cursor?: string;
+  limit?: number;
+  status?: "active" | "archived" | "all";
+  channelId?: string;
+}
+
+/** Compact thread context for agent consumption */
+export interface AgentThreadContext {
+  thread: {
+    id: string;
+    channelId: string;
+    channelName: string;
+    replyCount: number;
+    archivedAt: string | null;
+    createdAt: string;
+  };
+  parentMessage: {
+    id: string;
+    content: string;
+    authorName: string;
+    authorId: string;
+    createdAt: string;
+  };
+  replies: CompactMessage[];
+  hasMoreReplies: boolean;
+  participants?: Array<{ name: string; id: string; replyCount: number }>;
+}
+
+/** Options for agent thread context */
+export interface AgentThreadContextOptions {
+  limit?: number;
+  since?: string;
+  include?: AgentThreadContextInclude[];
+}
+
+export type AgentThreadContextInclude =
+  | "reactions"
+  | "attachments"
+  | "participants";
+
+/** Activity thread entry for delta sync */
+export interface AgentThreadActivityEntry {
+  id: string;
+  channelName: string;
+  parentMessageId: string;
+  parentContent: string;
+  newReplyCount: number;
+  totalReplyCount: number;
+  lastReplyAt: string;
+  lastReplyAuthor: string;
+  latestReply: {
+    id: string;
+    content: string;
+    authorName: string;
+    createdAt: string;
+  };
+}
+
+/** Response from agent thread activity endpoint */
+export interface AgentThreadActivityResponse {
+  threads: AgentThreadActivityEntry[];
+  syncCursor: string;
+  hasMore: boolean;
+}
+
+/** Options for agent thread activity */
+export interface AgentThreadActivityOptions {
+  since: string;
+  channelId?: string;
+  limit?: number;
+}
+
+/** Request body for batch message fetch */
+export interface BatchMessageRequest {
+  messageIds: string[];
+}
+
+/** Compact batch message entry */
+export interface BatchMessageEntry {
+  id: string;
+  content: string;
+  authorName: string;
+  authorId: string;
+  channelId: string;
+  channelName: string;
+  createdAt: string;
+  editedAt: string | null;
+  threadId: string | null;
+}
+
+/** Response from batch message fetch */
+export interface BatchMessageResponse {
+  messages: Record<string, BatchMessageEntry>;
+  missing: string[];
 }

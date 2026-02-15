@@ -11,6 +11,10 @@ import {
   agentMemoryListQuerySchema,
   agentMemoryKeyParamSchema,
   agentMemorySetBodySchema,
+  agentThreadListQuerySchema,
+  agentThreadContextQuerySchema,
+  agentThreadActivityQuerySchema,
+  batchMessagesBodySchema,
 } from "@commune/utils";
 import { authMiddleware } from "../middleware/auth-middleware";
 import * as chatClient from "../lib/chat-client";
@@ -114,6 +118,7 @@ agentRoutes.get(
       limit: query.limit,
       offset: query.offset,
       includeFacets: query.includeFacets ?? false,
+      inThread: query.inThread,
     });
 
     if (!result.ok) {
@@ -301,5 +306,176 @@ agentRoutes.delete("/channels/:channelId/status", async (c) => {
 
   return c.json(result);
 });
+
+// ============ Agent Thread API (F043) ============
+
+// GET /agents/threads — List agent's threads
+agentRoutes.get(
+  "/agents/threads",
+  zValidator("query", agentThreadListQuerySchema),
+  async (c) => {
+    const userId = c.get("userId");
+
+    const rateLimitResult = await checkRateLimitGeneric(
+      userId,
+      "agentThreadList",
+      RATE_LIMITS.agentThreadList,
+    );
+    if (!rateLimitResult.allowed) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: "RATE_LIMITED",
+            message: `Too many requests. Try again in ${rateLimitResult.resetIn} seconds.`,
+          },
+        },
+        429,
+      );
+    }
+
+    const query = c.req.valid("query");
+
+    const result = await chatClient.getAgentThreads(userId, {
+      since: query.since,
+      cursor: query.cursor,
+      limit: query.limit,
+      status: query.status,
+      channelId: query.channelId,
+    });
+
+    if (!result.ok) {
+      return c.json(result, 400);
+    }
+
+    return c.json(result);
+  },
+);
+
+// GET /agents/threads/:threadId/context — Thread context
+agentRoutes.get(
+  "/agents/threads/:threadId/context",
+  zValidator("query", agentThreadContextQuerySchema),
+  async (c) => {
+    const userId = c.get("userId");
+    const threadId = c.req.param("threadId");
+
+    const rateLimitResult = await checkRateLimitGeneric(
+      userId,
+      "agentThreadContext",
+      RATE_LIMITS.agentThreadContext,
+    );
+    if (!rateLimitResult.allowed) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: "RATE_LIMITED",
+            message: `Too many requests. Try again in ${rateLimitResult.resetIn} seconds.`,
+          },
+        },
+        429,
+      );
+    }
+
+    const query = c.req.valid("query");
+
+    const result = await chatClient.getAgentThreadContext(threadId, userId, {
+      limit: query.limit,
+      since: query.since,
+      include: query.include,
+    });
+
+    if (!result.ok) {
+      const status =
+        result.error.code === "NOT_MEMBER"
+          ? 403
+          : result.error.code === "CHANNEL_NOT_FOUND"
+            ? 404
+            : 400;
+      return c.json(result, status);
+    }
+
+    return c.json(result);
+  },
+);
+
+// GET /agents/threads/activity — Thread activity (delta sync)
+agentRoutes.get(
+  "/agents/threads/activity",
+  zValidator("query", agentThreadActivityQuerySchema),
+  async (c) => {
+    const userId = c.get("userId");
+
+    const rateLimitResult = await checkRateLimitGeneric(
+      userId,
+      "agentThreadActivity",
+      RATE_LIMITS.agentThreadActivity,
+    );
+    if (!rateLimitResult.allowed) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: "RATE_LIMITED",
+            message: `Too many requests. Try again in ${rateLimitResult.resetIn} seconds.`,
+          },
+        },
+        429,
+      );
+    }
+
+    const query = c.req.valid("query");
+
+    const result = await chatClient.getAgentThreadActivity(userId, {
+      since: query.since,
+      channelId: query.channelId,
+      limit: query.limit,
+    });
+
+    if (!result.ok) {
+      return c.json(result, 400);
+    }
+
+    return c.json(result);
+  },
+);
+
+// POST /agents/messages/batch — Batch message fetch
+agentRoutes.post(
+  "/agents/messages/batch",
+  zValidator("json", batchMessagesBodySchema),
+  async (c) => {
+    const userId = c.get("userId");
+
+    const rateLimitResult = await checkRateLimitGeneric(
+      userId,
+      "agentBatchMessages",
+      RATE_LIMITS.agentBatchMessages,
+    );
+    if (!rateLimitResult.allowed) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: "RATE_LIMITED",
+            message: `Too many requests. Try again in ${rateLimitResult.resetIn} seconds.`,
+          },
+        },
+        429,
+      );
+    }
+
+    const { messageIds } = c.req.valid("json");
+
+    const result = await chatClient.batchGetMessages(userId, messageIds);
+
+    if (!result.ok) {
+      return c.json(result, 400);
+    }
+
+    return c.json(result);
+  },
+);
 
 export { agentRoutes };

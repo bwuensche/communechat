@@ -76,6 +76,11 @@ export const RATE_LIMITS = {
   agentMemoryWrite: { maxAttempts: 60, windowSeconds: 60 }, // 60 memory writes per minute
   // Agent status operations
   agentStatus: { maxAttempts: 30, windowSeconds: 60 }, // 30 status updates per minute
+  // Agent thread operations (F043)
+  agentThreadList: { maxAttempts: 30, windowSeconds: 60 }, // 30 thread list requests per minute
+  agentThreadContext: { maxAttempts: 60, windowSeconds: 60 }, // 60 thread context requests per minute
+  agentThreadActivity: { maxAttempts: 30, windowSeconds: 60 }, // 30 activity requests per minute
+  agentBatchMessages: { maxAttempts: 30, windowSeconds: 60 }, // 30 batch message requests per minute
 } as const;
 
 // Generic rate limiting function

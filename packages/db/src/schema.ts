@@ -371,6 +371,7 @@ export const threads = pgTable(
     lastReplyAuthorId: uuid("last_reply_author_id").references(() => users.id),
     archivedAt: timestamp("archived_at"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
   (table) => ({
     channelIdx: index("idx_threads_channel").on(table.channelId),
@@ -378,6 +379,13 @@ export const threads = pgTable(
       table.parentMessageId,
     ),
     lastReplyIdx: index("idx_threads_last_reply").on(table.lastReplyAt),
+    creatorIdx: index("idx_threads_creator").on(table.creatorId),
+    channelActivityIdx: index("idx_threads_channel_activity").on(
+      table.channelId,
+      table.lastReplyAt,
+      table.id,
+    ),
+    updatedIdx: index("idx_threads_updated").on(table.updatedAt),
   }),
 );
 

@@ -451,6 +451,7 @@ export async function searchMessagesForAgent(
     limit: rawLimit = 25,
     offset = 0,
     includeFacets = false,
+    inThread,
   } = options;
 
   const limit = Math.min(rawLimit, 100);
@@ -549,6 +550,9 @@ export async function searchMessagesForAgent(
     }
     if (hasLink) {
       conditions.push(sql`${messages.content} ~ 'https?://'`);
+    }
+    if (inThread) {
+      conditions.push(eq(messages.threadId, inThread));
     }
 
     // 3. Execute search

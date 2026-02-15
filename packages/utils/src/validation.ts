@@ -629,6 +629,7 @@ export const agentSearchQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(25),
   offset: z.coerce.number().int().min(0).default(0),
   includeFacets: z.coerce.boolean().optional(),
+  inThread: z.string().uuid("Invalid thread ID").optional(),
 });
 
 export const agentMemoryListQuerySchema = z.object({
@@ -661,6 +662,65 @@ export const agentMemorySetBodySchema = z.object({
     },
   ),
 });
+
+// Agent Thread API schemas (F043)
+
+export const agentThreadListQuerySchema = z.object({
+  since: z
+    .string()
+    .datetime({ message: "since must be a valid ISO 8601 datetime" })
+    .optional(),
+  cursor: z.string().optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+  status: z.enum(["active", "archived", "all"]).default("active"),
+  channelId: z.string().uuid().optional(),
+});
+
+const agentThreadContextIncludeValues = [
+  "reactions",
+  "attachments",
+  "participants",
+] as const;
+
+export const agentThreadContextQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  since: z
+    .string()
+    .datetime({ message: "since must be a valid ISO 8601 datetime" })
+    .optional(),
+  include: z
+    .string()
+    .transform((val) => val.split(",").filter(Boolean))
+    .pipe(z.array(z.enum(agentThreadContextIncludeValues)))
+    .optional(),
+});
+
+export const agentThreadActivityQuerySchema = z.object({
+  since: z
+    .string()
+    .datetime({ message: "since must be a valid ISO 8601 datetime" }),
+  channelId: z.string().uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+export const batchMessagesBodySchema = z.object({
+  messageIds: z
+    .array(z.string().uuid("Invalid message ID"))
+    .min(1, "At least one message ID is required")
+    .max(50, "Maximum 50 messages per batch"),
+});
+
+// Agent Thread API type exports
+export type AgentThreadListQueryInput = z.infer<
+  typeof agentThreadListQuerySchema
+>;
+export type AgentThreadContextQueryInput = z.infer<
+  typeof agentThreadContextQuerySchema
+>;
+export type AgentThreadActivityQueryInput = z.infer<
+  typeof agentThreadActivityQuerySchema
+>;
+export type BatchMessagesBodyInput = z.infer<typeof batchMessagesBodySchema>;
 
 // Agent API type exports
 export type AgentContextQueryInput = z.infer<typeof agentContextQuerySchema>;

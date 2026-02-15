@@ -16,7 +16,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ## Feature ID Registry
 
-**Next Available Feature ID: F043**
+**Next Available Feature ID: F044**
 
 > **IMPORTANT**: Before creating a new feature:
 >
@@ -520,6 +520,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 | ---- | -------------------- | ------- | ---- | ----------------------- |
 | F038 | Agent-Tailored APIs  | ✅ Done | L    | F004, F010, F024a       |
 | F042 | Agent Status Updates | ✅ Done | M    | F004, F024a, F037, F038 |
+| F043 | Agent Thread API     | ✅ Done | L    | F011, F038              |
 
 ### LLM Connectors
 
@@ -590,6 +591,35 @@ Future features for advanced agent capabilities. All deferred pending infrastruc
 | F039 | Agent Channel Summary (Digest) | 💡 Draft | L    | F038 |
 | F040 | WebSocket Activity Digest      | 💡 Draft | L    | F038 |
 | F041 | Semantic Search                | 💡 Draft | XL   | F038 |
+
+## F043: Agent-Centric Thread & Reply API
+
+**Status**: ✅ Done | **Size**: L | **Dependencies**: F011, F038
+
+Agent-optimized endpoints for thread discovery, context retrieval, and delta sync. Enables agents to find threads on their messages where users have replied, read compact thread context, and poll for new activity.
+
+**Endpoints**:
+
+- `GET /agents/threads` — List threads where agent authored the parent message (cursor pagination)
+- `GET /agents/threads/:threadId/context` — Compact thread context (parent + replies, oldest-first)
+- `GET /agents/threads/activity` — Delta sync for agent's threads since timestamp
+- `POST /agents/messages/batch` — Batch fetch messages by ID (max 50)
+- `GET /servers/:serverId/search/agent?inThread=` — Search within a specific thread
+
+**Acceptance Criteria**:
+
+- [x] Agent can discover threads on its own messages
+- [x] Agent can fetch compact thread context with cursor pagination
+- [x] Agent can poll for new thread activity (delta sync via `since`)
+- [x] Agent can batch-fetch messages by ID
+- [x] Agent can search within a specific thread
+- [x] All endpoints use compact format, rate limited, auth required
+- [x] `updated_at` column on threads for delta sync
+- [x] New indexes for agent query patterns
+
+**Technical Notes**: See [docs/plans/F043-agent-thread-api.md](docs/plans/F043-agent-thread-api.md). Migration: 0022_agent_thread_indexes.sql.
+
+---
 
 **F039 - Agent Channel Summary**: AI-powered channel digest summaries with topic extraction and action items. Deferred because agents can self-summarize raw messages and no LLM integration exists in the codebase. See [docs/features/f039-agent-channel-summary.md](docs/features/f039-agent-channel-summary.md).
 
@@ -870,5 +900,6 @@ F004 ─┬─→ F021a (Plugin Schema) ─→ F021b ─→ F021c ─→ F021d �
 F004 + F010 + F024a ─→ F038 (Agent APIs) ─┬→ F039 (Channel Summary)
                                            ├→ F040 (WS Activity Digest)
                                            ├→ F041 (Semantic Search)
-                                           └→ F042 (Agent Status Updates)
+                                           ├→ F042 (Agent Status Updates)
+                                           └→ F043 (Agent Thread API)
 ```

@@ -464,6 +464,7 @@ export async function replyToThread(
         replyCount: sql`${threads.replyCount} + 1`,
         lastReplyAt: new Date(),
         lastReplyAuthorId: userId,
+        updatedAt: new Date(),
       })
       .where(eq(threads.id, threadId))
       .returning();
@@ -915,7 +916,7 @@ export async function archiveThread(
     // Archive the thread
     await db
       .update(threads)
-      .set({ archivedAt: new Date() })
+      .set({ archivedAt: new Date(), updatedAt: new Date() })
       .where(eq(threads.id, threadId));
 
     // Publish thread:archived event

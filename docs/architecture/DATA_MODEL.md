@@ -232,24 +232,36 @@ CREATE INDEX idx_messages_channel_pinned ON messages(channel_id, pinned_at) WHER
 CREATE INDEX idx_messages_mentions ON messages USING gin(mentions_user_ids);          -- F036
 CREATE INDEX idx_messages_mentions_everyone ON messages(channel_id, mentions_everyone) WHERE mentions_everyone = true;  -- F036
 
+-- Agent thread queries (F043)
+CREATE INDEX idx_messages_author_thread ON messages(author_id, thread_id) WHERE thread_id IS NOT NULL;
+
 -- Full-text search
 CREATE INDEX idx_messages_content_search ON messages USING gin(to_tsvector('english', content));
 ```
 
-### threads (🚧 Planned - F004)
+### threads (F011, F043)
 
 ```sql
 CREATE TABLE threads (
-  id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  channel_id       UUID NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
-  parent_message_id UUID NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
-  name             VARCHAR(100),
-  created_at       TIMESTAMP DEFAULT NOW(),
-  archived_at      TIMESTAMP
+  id                   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  channel_id           UUID NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+  parent_message_id    UUID NOT NULL UNIQUE REFERENCES messages(id) ON DELETE CASCADE,
+  name                 VARCHAR(100),
+  creator_id           UUID NOT NULL REFERENCES users(id),
+  reply_count          INTEGER NOT NULL DEFAULT 0,
+  last_reply_at        TIMESTAMP,
+  last_reply_author_id UUID REFERENCES users(id),
+  archived_at          TIMESTAMP,
+  created_at           TIMESTAMP NOT NULL DEFAULT NOW(),
+  updated_at           TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
 CREATE INDEX idx_threads_channel ON threads(channel_id);
-CREATE INDEX idx_threads_parent ON threads(parent_message_id);
+CREATE UNIQUE INDEX idx_threads_parent_message ON threads(parent_message_id);
+CREATE INDEX idx_threads_last_reply ON threads(last_reply_at);
+CREATE INDEX idx_threads_creator ON threads(creator_id);                         -- F043
+CREATE INDEX idx_threads_channel_activity ON threads(channel_id, last_reply_at DESC, id DESC);  -- F043
+CREATE INDEX idx_threads_updated ON threads(updated_at DESC);                    -- F043
 ```
 
 ### message_reactions (F012)

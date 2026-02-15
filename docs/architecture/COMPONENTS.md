@@ -1459,15 +1459,43 @@ PUT    /api/v1/channels/:channelId/status
 
 DELETE /api/v1/channels/:channelId/status
   → { ok: true }
+
+// Agent Thread API (F043)
+GET    /api/v1/agents/threads
+  query: { since?: string; cursor?: string; limit?: number;
+           status?: "active"|"archived"|"all"; channelId?: string }
+  → AgentThreadListResponse
+
+GET    /api/v1/agents/threads/:threadId/context
+  query: { limit?: number; since?: string; include?: string }
+  // include: comma-separated list of "reactions", "attachments", "participants"
+  → AgentThreadContext
+
+GET    /api/v1/agents/threads/activity
+  query: { since: string; channelId?: string; limit?: number }
+  → AgentThreadActivityResponse
+
+POST   /api/v1/agents/messages/batch
+  body: { messageIds: string[] }  // max 50
+  → BatchMessageResponse
+
+// Search within thread (F043 extension)
+GET    /api/v1/servers/:serverId/search/agent
+  query: { ...existing params, inThread?: string }
+  // inThread: UUID — restricts search to messages in that thread
 ```
 
 ### Rate Limits
 
-| Endpoint            | Limit           |
-| ------------------- | --------------- |
-| Agent search        | 20 requests/min |
-| Memory writes (PUT) | 60 requests/min |
-| Agent status (PUT)  | 30 requests/min |
+| Endpoint              | Limit           |
+| --------------------- | --------------- |
+| Agent search          | 20 requests/min |
+| Memory writes (PUT)   | 60 requests/min |
+| Agent status (PUT)    | 30 requests/min |
+| Agent thread list     | 30 requests/min |
+| Agent thread context  | 60 requests/min |
+| Agent thread activity | 30 requests/min |
+| Batch messages        | 30 requests/min |
 
 ### Validation
 
@@ -1475,7 +1503,7 @@ All inputs validated via Zod schemas (`packages/utils/src/validation.ts`). Memor
 
 ### Internal API (Chat Service on :3001)
 
-Agent routes mounted at `/agent/` on the Chat Service. Gateway proxies with `userId` from auth.
+Agent routes mounted at `/agent/` and `/agent-threads/` on the Chat Service. Gateway proxies with `userId` from auth.
 
 ---
 
