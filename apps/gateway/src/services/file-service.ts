@@ -44,7 +44,7 @@ const EXTENSION_TO_MIME: Record<string, string> = {
  */
 function getEffectiveMimeType(file: File): string {
   const rawType = file.type?.trim().toLowerCase();
-  const normalizedType = rawType ? rawType.split(";")[0] : "";
+  const normalizedType = rawType ? (rawType.split(";")[0] ?? "") : "";
   const hasAllowedReportedType = ALLOWED_FILE_TYPES.includes(normalizedType);
 
   if (hasAllowedReportedType) return normalizedType;
