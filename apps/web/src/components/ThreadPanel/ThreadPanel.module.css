@@ -102,6 +102,51 @@
   margin-bottom: var(--space-1);
 }
 
+/* Collapsible content wrapper */
+.contentWrapper {
+  position: relative;
+  overflow: hidden;
+}
+
+.contentWrapper.collapsed {
+  max-height: 100px;
+}
+
+/* Fade gradient when collapsed */
+.fadeOverlay {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 40px;
+  background: linear-gradient(to bottom, transparent, var(--color-bg-subtle));
+  pointer-events: none;
+}
+
+/* Show more / Show less toggle */
+.toggleButton {
+  margin-top: var(--space-1);
+  padding: 0;
+  background: none;
+  border: none;
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: var(--font-medium);
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition: color var(--duration-fast) var(--ease-smooth);
+}
+
+.toggleButton:hover {
+  color: var(--color-primary-400);
+}
+
+.toggleButton:focus-visible {
+  outline: 2px solid var(--color-primary-500);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
 /* Shared avatar styles */
 .avatar {
   width: 36px;

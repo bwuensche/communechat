@@ -1,7 +1,7 @@
 // Thread panel component (F011)
 // Slide-out panel showing thread conversation
 
-import { useRef, useEffect } from "react";
+import { useRef, useEffect, useState } from "react";
 import { useThreadsStore, type ThreadMessage } from "../../stores/threads";
 import { ChatMarkdown } from "../ChatMarkdown";
 import styles from "./ThreadPanel.module.css";
@@ -22,6 +22,30 @@ export function ThreadPanel({ onClose }: ThreadPanelProps) {
   } = useThreadsStore();
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const parentContentRef = useRef<HTMLDivElement>(null);
+
+  const [isParentCollapsed, setIsParentCollapsed] = useState(true);
+  const [needsCollapse, setNeedsCollapse] = useState(false);
+
+  const COLLAPSE_THRESHOLD = 100;
+
+  // Measure content height to determine if collapse UI is needed
+  useEffect(() => {
+    const el = parentContentRef.current;
+    if (!el) return;
+
+    const check = () => setNeedsCollapse(el.scrollHeight > COLLAPSE_THRESHOLD);
+    check();
+
+    const observer = new ResizeObserver(check);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [activeThread?.parentMessage.content]);
+
+  // Reset collapse state when switching threads
+  useEffect(() => {
+    setIsParentCollapsed(true);
+  }, [activeThreadId]);
 
   // Get messages for active thread
   const messages = activeThreadId
@@ -151,10 +175,30 @@ export function ThreadPanel({ onClose }: ThreadPanelProps) {
               {formatTime(activeThread.createdAt)}
             </span>
           </div>
-          <ChatMarkdown
-            content={activeThread.parentMessage.content}
-            className={styles.messageContent}
-          />
+
+          <div
+            className={`${styles.contentWrapper} ${needsCollapse && isParentCollapsed ? styles.collapsed : ""}`}
+          >
+            <div ref={parentContentRef}>
+              <ChatMarkdown
+                content={activeThread.parentMessage.content}
+                className={styles.messageContent}
+              />
+            </div>
+            {needsCollapse && isParentCollapsed && (
+              <div className={styles.fadeOverlay} aria-hidden="true" />
+            )}
+          </div>
+
+          {needsCollapse && (
+            <button
+              className={styles.toggleButton}
+              onClick={() => setIsParentCollapsed((prev) => !prev)}
+              type="button"
+            >
+              {isParentCollapsed ? "Show more" : "Show less"}
+            </button>
+          )}
         </div>
       </div>
 
