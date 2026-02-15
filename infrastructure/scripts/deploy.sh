@@ -32,6 +32,14 @@ else
 fi
 COMPOSE_FILE="$DOCKER_DIR/docker-compose.prod.yml"
 ENV_FILE="$DOCKER_DIR/.env.prod"
+IMAGES_DIR="/opt/commune/images"
+
+# Resolve IMAGE_TAG early so all code paths (--restart, --migrate, etc.) use the correct tag
+if [[ -f "$IMAGES_DIR/CURRENT_TAG" ]]; then
+    export IMAGE_TAG="$(cat "$IMAGES_DIR/CURRENT_TAG")"
+else
+    export IMAGE_TAG="${IMAGE_TAG:-latest}"
+fi
 
 # Colors for output
 RED='\033[0;31m'
@@ -135,24 +143,12 @@ validate_env_vars() {
 }
 
 load_images() {
-    log_info "Loading Docker images from tarballs..."
-
-    IMAGES_DIR="/opt/commune/images"
+    log_info "Loading Docker images from tarballs (tag: $IMAGE_TAG)..."
 
     if [[ ! -d "$IMAGES_DIR" ]]; then
         log_error "Images directory not found: $IMAGES_DIR"
         log_info "Run build-push.sh locally first to build and transfer images"
         exit 1
-    fi
-
-    # Load current tag
-    if [[ -f "$IMAGES_DIR/CURRENT_TAG" ]]; then
-        IMAGE_TAG=$(cat "$IMAGES_DIR/CURRENT_TAG")
-        log_info "Using image tag: $IMAGE_TAG"
-        export IMAGE_TAG
-    else
-        log_warn "CURRENT_TAG file not found, using 'latest'"
-        export IMAGE_TAG="latest"
     fi
 
     # Load each tarball

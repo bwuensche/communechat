@@ -13,7 +13,9 @@ RUN cargo build --release
 
 # Runtime stage
 FROM debian:bookworm-slim
-RUN apt-get update && apt-get install -y ca-certificates curl && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y ca-certificates curl && rm -rf /var/lib/apt/lists/* \
+    && groupadd -r commune && useradd -r -g commune commune
 COPY --from=builder /app/target/release/commune-media /usr/local/bin/commune-media
+USER commune
 EXPOSE 3002
 CMD ["commune-media"]

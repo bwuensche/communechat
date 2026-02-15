@@ -14,6 +14,15 @@
 
 name: commune
 
+# =============================================================================
+# SHARED CONFIGURATION
+# =============================================================================
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   # ===========================================================================
   # REVERSE PROXY - Traefik
@@ -45,6 +54,12 @@ services:
       interval: 10s
       timeout: 5s
       retries: 3
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: '0.25'
 
   # ===========================================================================
   # CERTIFICATE DUMPER - Extract PEM files from Traefik's acme.json
@@ -68,6 +83,17 @@ services:
       - livekit_certs:/certs
     depends_on:
       - traefik
+    healthcheck:
+      test: ["CMD", "ls", "/certs"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+          cpus: '0.10'
 
   # ===========================================================================
   # DATABASE - PostgreSQL 16
@@ -118,6 +144,12 @@ services:
       timeout: 5s
       retries: 5
       start_period: 30s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+          cpus: '2.0'
 
   # ===========================================================================
   # CACHE - Redis 7
@@ -137,10 +169,16 @@ services:
     networks:
       - internal
     healthcheck:
-      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$REDIS_PASSWORD redis-cli ping"]
       interval: 10s
       timeout: 5s
       retries: 5
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 1536M
+          cpus: '0.50'
 
   # ===========================================================================
   # MEDIA - LiveKit Server
@@ -169,12 +207,20 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          cpus: '2.0'
 
   # ===========================================================================
   # OBJECT STORAGE - MinIO
   # ===========================================================================
+  # Pin to a specific release — never use :latest in production.
+  # Check https://hub.docker.com/r/minio/minio/tags for available tags.
   minio:
-    image: minio/minio:latest
+    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
     container_name: commune-minio
     restart: unless-stopped
     command: server /data --console-address ":9001"
@@ -207,6 +253,12 @@ services:
       - "traefik.http.routers.minio-console.service=minio-console"
       - "traefik.http.services.minio-console.loadbalancer.server.port=9001"
       - "traefik.http.routers.minio-console.middlewares=basic-auth@file,security-headers@file"
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: '0.50'
 
   # ===========================================================================
   # DATABASE MIGRATIONS
@@ -226,6 +278,7 @@ services:
         condition: service_healthy
     profiles:
       - migrate
+    logging: *default-logging
 
   # ===========================================================================
   # APPLICATION - Gateway (REST + WebSocket)
@@ -305,6 +358,12 @@ services:
 
       # Service definition
       - "traefik.http.services.gateway.loadbalancer.server.port=3000"
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: '1.0'
 
   # ===========================================================================
   # APPLICATION - Plugins Service (Plugin Runtime, Storage, Sandbox)
@@ -337,6 +396,12 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.50'
 
   # ===========================================================================
   # APPLICATION - Bots Service
@@ -373,6 +438,12 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.50'
 
   # ===========================================================================
   # APPLICATION - Chat Service
@@ -404,6 +475,12 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.50'
 
   # ===========================================================================
   # APPLICATION - Media Service (LiveKit Token Generation)
@@ -433,6 +510,12 @@ services:
       timeout: 10s
       retries: 3
       start_period: 10s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.50'
 
   # ===========================================================================
   # APPLICATION - Bomberman Game Service
@@ -464,6 +547,12 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: '0.25'
 
   # ===========================================================================
   # APPLICATION - Settlers Game Service
@@ -495,6 +584,12 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: '0.25'
 
   # ===========================================================================
   # FRONTEND - Static Web App
@@ -508,6 +603,11 @@ services:
     restart: unless-stopped
     networks:
       - web
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:80/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.web.rule=Host(`${DOMAIN}`) || Host(`www.${DOMAIN}`)"
@@ -519,6 +619,12 @@ services:
       - "traefik.http.middlewares.www-redirect.redirectregex.replacement=https://$${1}"
       - "traefik.http.middlewares.www-redirect.redirectregex.permanent=true"
       - "traefik.http.routers.web.middlewares=www-redirect,basic-auth@file,security-headers@file"
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: '0.25'
 
 # =============================================================================
 # NETWORKS
