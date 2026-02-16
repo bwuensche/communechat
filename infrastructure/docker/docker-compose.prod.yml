@@ -25,32 +25,6 @@ x-logging: &default-logging
 
 services:
   # ===========================================================================
-  # DOCKER SOCKET PROXY - Limits Traefik's access to Docker API
-  # ===========================================================================
-  # Without this, Traefik's read-only docker.sock mount still allows reading
-  # environment variables (containing secrets) from every container.
-  # The proxy exposes only the container/network/service listing endpoints.
-  docker-socket-proxy:
-    image: tecnativa/docker-socket-proxy:0.3
-    container_name: commune-socket-proxy
-    restart: unless-stopped
-    environment:
-      CONTAINERS: 1
-      NETWORKS: 1
-      SERVICES: 1
-      TASKS: 1
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-    networks:
-      - web
-    logging: *default-logging
-    deploy:
-      resources:
-        limits:
-          memory: 64M
-          cpus: '0.10'
-
-  # ===========================================================================
   # REVERSE PROXY - Traefik
   # ===========================================================================
   traefik:
@@ -61,6 +35,7 @@ services:
       - "80:80"
       - "443:443"
     volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
       - ./traefik/traefik.yml:/etc/traefik/traefik.yml:ro
       - ./traefik/dynamic:/etc/traefik/dynamic:ro
       - ./traefik/auth:/etc/traefik/auth:ro
@@ -72,8 +47,6 @@ services:
       - "host.docker.internal:host-gateway"
     environment:
       - TZ=UTC
-    depends_on:
-      - docker-socket-proxy
     labels:
       - "traefik.enable=false"
     healthcheck:
@@ -112,7 +85,7 @@ services:
       - traefik
     healthcheck:
       test: ["CMD", "ls", "/certs"]
-      interval: 10s
+      interval: 60s
       timeout: 5s
       retries: 3
     logging: *default-logging
@@ -279,7 +252,7 @@ services:
       - "traefik.http.routers.minio-console.tls.certresolver=letsencrypt"
       - "traefik.http.routers.minio-console.service=minio-console"
       - "traefik.http.services.minio-console.loadbalancer.server.port=9001"
-      - "traefik.http.routers.minio-console.middlewares=admin-whitelist@file,basic-auth@file,security-headers@file"
+      - "traefik.http.routers.minio-console.middlewares=basic-auth@file,security-headers@file"
     logging: *default-logging
     deploy:
       resources:
