@@ -98,6 +98,8 @@ import {
   type EffectTriggerPayload,
 } from "./effect-handlers";
 import { handleSoundPlay, type SoundPlayPayload } from "./soundboard-handlers";
+import { handleComponentInteraction } from "./component-handlers";
+import type { ComponentInteractionPayload } from "@commune/types";
 import {
   handleGameCreate,
   handleGameJoin,
@@ -752,6 +754,19 @@ export const websocketHandler = {
             data as SettlersEndTurnPayload,
           );
           ws.send(JSON.stringify(response));
+          break;
+
+        // Component interaction events (GenUI)
+        case "component:interaction":
+          response = await handleComponentInteraction(
+            userId,
+            username,
+            data as ComponentInteractionPayload,
+          );
+          if (response.type === "error") {
+            ws.send(JSON.stringify(response));
+          }
+          // Success: event arrives via Redis pub/sub broadcast
           break;
 
         // Note: default case should never be reached due to Zod validation

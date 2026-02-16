@@ -16,7 +16,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ## Feature ID Registry
 
-**Next Available Feature ID: F044**
+**Next Available Feature ID: F045**
 
 > **IMPORTANT**: Before creating a new feature:
 >
@@ -521,6 +521,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 | F038 | Agent-Tailored APIs  | ✅ Done | L    | F004, F010, F024a       |
 | F042 | Agent Status Updates | ✅ Done | M    | F004, F024a, F037, F038 |
 | F043 | Agent Thread API     | ✅ Done | L    | F011, F038              |
+| F044 | GenUI Components     | ✅ Done | L    | F004, F024a, F037       |
 
 ### LLM Connectors
 
@@ -618,6 +619,27 @@ Agent-optimized endpoints for thread discovery, context retrieval, and delta syn
 - [x] New indexes for agent query patterns
 
 **Technical Notes**: See [docs/plans/F043-agent-thread-api.md](docs/plans/F043-agent-thread-api.md). Migration: 0022_agent_thread_indexes.sql.
+
+---
+
+## F044: GenUI Component Messages
+
+**Status**: ✅ Done | **Size**: L | **Dependencies**: F004, F024a, F037
+
+Structured interactive UI blocks for chat messages. Bots/agents can send messages with buttons, selects, tables, code blocks, media galleries, and modals. User interactions are relayed via WebSocket.
+
+**Acceptance Criteria**:
+
+- [x] Messages support optional `components` JSONB field with typed blocks
+- [x] 7 block types: text, section, actions, media-gallery, separator, code, table
+- [x] Button and select interactions via WebSocket `component:interaction` event
+- [x] Modal system with form fields (text, textarea, select, toggle)
+- [x] Container styling: accent color + variant backgrounds
+- [x] Stream finalization with components
+- [x] Server-side validation (block limits, text lengths, action ID format)
+- [x] Full frontend rendering with design system tokens
+
+**Technical Notes**: See [docs/features/f044-genui-component-messages.md](docs/features/f044-genui-component-messages.md). Migration: 0023_add_message_components.sql. ADR: [010-genui-jsonb-components](docs/adr/010-genui-jsonb-components.md).
 
 ---
 
@@ -902,4 +924,6 @@ F004 + F010 + F024a ─→ F038 (Agent APIs) ─┬→ F039 (Channel Summary)
                                            ├→ F041 (Semantic Search)
                                            ├→ F042 (Agent Status Updates)
                                            └→ F043 (Agent Thread API)
+
+F004 + F024a + F037 ─→ F044 (GenUI Component Messages)
 ```

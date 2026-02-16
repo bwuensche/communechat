@@ -215,6 +215,7 @@ CREATE TABLE messages (
   content       TEXT NOT NULL,
   thread_id     UUID,                              -- F011: Thread reply parent
   link_previews JSONB,                             -- F015: OpenGraph preview metadata
+  components    JSONB,                             -- F044: GenUI interactive UI blocks (buttons, selects, tables, modals)
   mentions_user_ids JSONB NOT NULL DEFAULT '[]',   -- F036: Array of mentioned user IDs
   mentions_everyone BOOLEAN NOT NULL DEFAULT FALSE, -- F036: Whether @everyone was used
   pinned_at     TIMESTAMP,                         -- F016: null = not pinned

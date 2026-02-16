@@ -8,19 +8,23 @@ import {
   publishMessageNew,
   publishMessageUpdated,
   publishMessageDeleted,
+  publishComponentInteraction,
 } from "../lib/pubsub";
+import type { ComponentInteractionEvent } from "../lib/pubsub";
 
 const messageRoutes = new Hono();
 
 // POST /messages - Create a message
 messageRoutes.post("/", async (c) => {
-  const { channelId, authorId, content, fileIds, nonce } = await c.req.json();
+  const { channelId, authorId, content, fileIds, nonce, components } =
+    await c.req.json();
 
   const result = await messageService.createMessage(
     channelId,
     authorId,
     content,
     fileIds,
+    components,
   );
 
   if (!result.ok) {
@@ -101,7 +105,7 @@ messageRoutes.get("/channel/:channelId", async (c) => {
 // PATCH /messages/:messageId - Update a message
 messageRoutes.patch("/:messageId", async (c) => {
   const messageId = c.req.param("messageId");
-  const { userId, content } = await c.req.json();
+  const { userId, content, components } = await c.req.json();
 
   if (!userId || !content) {
     return c.json(
@@ -116,7 +120,12 @@ messageRoutes.patch("/:messageId", async (c) => {
     );
   }
 
-  const result = await messageService.updateMessage(messageId, userId, content);
+  const result = await messageService.updateMessage(
+    messageId,
+    userId,
+    content,
+    components,
+  );
 
   if (!result.ok) {
     return c.json(result, 400);
@@ -244,7 +253,7 @@ messageRoutes.post("/stream/:streamId", async (c) => {
 // POST /messages/stream/:streamId/end - End stream
 messageRoutes.post("/stream/:streamId/end", async (c) => {
   const streamId = c.req.param("streamId");
-  const { userId } = await c.req.json();
+  const { userId, components } = await c.req.json();
 
   if (!userId) {
     return c.json(
@@ -256,7 +265,7 @@ messageRoutes.post("/stream/:streamId/end", async (c) => {
     );
   }
 
-  const result = await streamService.endStream(streamId, userId);
+  const result = await streamService.endStream(streamId, userId, components);
 
   if (!result.ok) {
     const status =
@@ -269,6 +278,58 @@ messageRoutes.post("/stream/:streamId/end", async (c) => {
   }
 
   return c.json(result);
+});
+
+// ============ Component interaction routes (GenUI) ============
+
+// POST /messages/component-interaction - Handle component interaction
+messageRoutes.post("/component-interaction", async (c) => {
+  const {
+    messageId,
+    channelId,
+    userId,
+    username,
+    action,
+    kind,
+    values,
+    fields,
+  } = await c.req.json();
+
+  if (!messageId || !channelId || !userId || !username || !action || !kind) {
+    return c.json(
+      {
+        ok: false,
+        error: {
+          code: "INVALID_INPUT",
+          message:
+            "messageId, channelId, userId, username, action, and kind required",
+        },
+      },
+      400,
+    );
+  }
+
+  // Look up message to get serverId
+  const channelInfo = await messageService.getChannelInfo(channelId);
+  if (!channelInfo.ok) {
+    return c.json(channelInfo, 400);
+  }
+
+  const event: ComponentInteractionEvent = {
+    type: "component:interaction",
+    channelId,
+    messageId,
+    userId,
+    username,
+    action,
+    kind,
+    ...(values ? { values } : {}),
+    ...(fields ? { fields } : {}),
+  };
+
+  await publishComponentInteraction(channelInfo.value.serverId, event);
+
+  return c.json({ ok: true, value: { published: true } });
 });
 
 export { messageRoutes };

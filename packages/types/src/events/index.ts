@@ -41,6 +41,8 @@ export interface ClientToServerEvents {
   "stream:chat": StreamChatPayload;
   // Visual effects events (F028)
   "effect:trigger": EffectTriggerPayload;
+  // Component interaction events (GenUI)
+  "component:interaction": ComponentInteractionPayload;
 }
 
 export interface MessageSendPayload {
@@ -109,6 +111,8 @@ export interface ServerToClientEvents {
   "effect:triggered": EffectTriggeredEvent;
   // Agent status updates
   "agent:status:update": AgentStatusUpdateEvent;
+  // Component interaction events (GenUI)
+  "component:interaction": ComponentInteractionEvent;
 }
 
 export interface MessageNewEvent extends Message {
@@ -557,4 +561,29 @@ export interface AgentStatusUpdateEvent {
   username: string;
   text: string;
   color: string;
+}
+
+// =============================================================================
+// GenUI: Component Interaction Events
+// =============================================================================
+
+export interface ComponentInteractionPayload {
+  messageId: string;
+  channelId: string;
+  action: string;
+  kind: "button" | "select" | "modal-submit";
+  values?: string[]; // for select
+  fields?: Record<string, string>; // for modal-submit
+}
+
+export interface ComponentInteractionEvent {
+  type: "component:interaction";
+  messageId: string;
+  channelId: string;
+  userId: string;
+  username: string;
+  action: string;
+  kind: "button" | "select" | "modal-submit";
+  values?: string[];
+  fields?: Record<string, string>;
 }

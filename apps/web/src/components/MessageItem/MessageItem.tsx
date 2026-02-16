@@ -6,6 +6,7 @@ import { useMessagesStore } from "../../stores/messages";
 import { useThreadsStore } from "../../stores/threads";
 import { useToast } from "../../hooks/useToast";
 import { ChatMarkdown } from "../ChatMarkdown";
+import { ComponentRenderer } from "../ComponentBlocks";
 import { AttachmentPreview } from "../AttachmentPreview/AttachmentPreview";
 import { LinkPreviews } from "../LinkPreviewCard";
 import { sanitizePartialMarkdown } from "../../utils/sanitize-partial-markdown";
@@ -236,6 +237,15 @@ export function MessageItem({
           </div>
         ) : (
           <ChatMarkdown content={message.content} className={styles.content} />
+        )}
+
+        {/* GenUI Component Blocks */}
+        {!isDeleted && message.components && (
+          <ComponentRenderer
+            components={message.components}
+            messageId={message.id}
+            channelId={message.channelId}
+          />
         )}
 
         {/* Link Previews (F015) */}

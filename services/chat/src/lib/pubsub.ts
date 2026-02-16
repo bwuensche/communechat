@@ -2,7 +2,7 @@
 // Chat Service publishes events; Gateway subscribes and broadcasts
 
 import { getRedis } from "@commune/utils/redis";
-import type { LinkPreview } from "@commune/types";
+import type { LinkPreview, ComponentMessage } from "@commune/types";
 
 // Types for message events (from Gateway)
 export interface MessageNewEvent {
@@ -33,6 +33,7 @@ export interface MessageNewEvent {
     linkPreviews?: LinkPreview[]; // F015
     mentionsUserIds?: string[]; // F036
     mentionsEveryone?: boolean; // F036
+    components?: ComponentMessage; // GenUI
   };
   nonce?: string;
   streaming?: boolean; // true when message is from streaming API
@@ -64,6 +65,7 @@ export interface MessageUpdatedEvent {
       thumbnailUrl?: string;
     }>;
     linkPreviews?: LinkPreview[]; // F015
+    components?: ComponentMessage; // GenUI
   };
 }
 
@@ -193,6 +195,20 @@ export interface MessageStreamingEndEvent {
   channelId: string;
   messageId: string;
   finalContent: string; // full final text
+  components?: ComponentMessage; // GenUI
+}
+
+// Component interaction events (GenUI)
+export interface ComponentInteractionEvent {
+  type: "component:interaction";
+  channelId: string;
+  messageId: string;
+  userId: string;
+  username: string;
+  action: string;
+  kind: "button" | "select" | "modal-submit";
+  values?: string[];
+  fields?: Record<string, string>;
 }
 
 // Agent status events
@@ -217,7 +233,8 @@ export type MessageEvent =
   | ThreadArchivedEvent
   | MessageStreamingUpdateEvent
   | MessageStreamingEndEvent
-  | AgentStatusUpdateEvent;
+  | AgentStatusUpdateEvent
+  | ComponentInteractionEvent;
 
 /**
  * Publish a message:new event to Redis
@@ -440,6 +457,7 @@ export async function publishMessageStreamingEnd(
   channelId: string,
   messageId: string,
   finalContent: string,
+  components?: ComponentMessage,
 ): Promise<void> {
   const redis = getRedis();
   const event: MessageStreamingEndEvent = {
@@ -447,6 +465,7 @@ export async function publishMessageStreamingEnd(
     channelId,
     messageId,
     finalContent,
+    ...(components ? { components } : {}),
   };
   const channel = `server:${serverId}:messages`;
   await redis.publish(channel, JSON.stringify(event));
@@ -506,6 +525,18 @@ export async function publishMessageUnpinned(
     channelId,
     messageId,
   };
+  const channel = `server:${serverId}:messages`;
+  await redis.publish(channel, JSON.stringify(event));
+}
+
+/**
+ * Publish a component:interaction event to Redis (GenUI)
+ */
+export async function publishComponentInteraction(
+  serverId: string,
+  event: ComponentInteractionEvent,
+): Promise<void> {
+  const redis = getRedis();
   const channel = `server:${serverId}:messages`;
   await redis.publish(channel, JSON.stringify(event));
 }

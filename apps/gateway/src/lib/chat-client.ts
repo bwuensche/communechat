@@ -115,12 +115,20 @@ export async function createMessage(
   content: string,
   fileIds?: string[],
   nonce?: string,
+  components?: unknown,
 ): Promise<ChatServiceResult<MessageWithAuthor>> {
   try {
     const response = await fetchWithTimeout(`${CHAT_SERVICE_URL}/messages`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ channelId, authorId, content, fileIds, nonce }),
+      body: JSON.stringify({
+        channelId,
+        authorId,
+        content,
+        fileIds,
+        nonce,
+        ...(components ? { components } : {}),
+      }),
     });
     return (await response.json()) as ChatServiceResult<MessageWithAuthor>;
   } catch (error) {
@@ -168,6 +176,7 @@ export async function updateMessage(
   messageId: string,
   userId: string,
   content: string,
+  components?: unknown,
 ): Promise<ChatServiceResult<MessageWithAuthor>> {
   try {
     const response = await fetchWithTimeout(
@@ -175,7 +184,11 @@ export async function updateMessage(
       {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId, content }),
+        body: JSON.stringify({
+          userId,
+          content,
+          ...(components !== undefined ? { components } : {}),
+        }),
       },
     );
     return (await response.json()) as ChatServiceResult<MessageWithAuthor>;
@@ -871,6 +884,7 @@ export async function appendMessageStream(
 export async function endMessageStream(
   streamId: string,
   userId: string,
+  components?: unknown,
 ): Promise<ChatServiceResult<EndStreamResult>> {
   try {
     const response = await fetchWithTimeout(
@@ -878,10 +892,46 @@ export async function endMessageStream(
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId }),
+        body: JSON.stringify({ userId, ...(components ? { components } : {}) }),
       },
     );
     return (await response.json()) as ChatServiceResult<EndStreamResult>;
+  } catch (error) {
+    return handleFetchError(error);
+  }
+}
+
+// ============ Component Interaction (GenUI) ============
+
+export async function sendComponentInteraction(
+  messageId: string,
+  channelId: string,
+  userId: string,
+  username: string,
+  action: string,
+  kind: string,
+  values?: string[],
+  fields?: Record<string, string>,
+): Promise<ChatServiceResult<{ published: boolean }>> {
+  try {
+    const response = await fetchWithTimeout(
+      `${CHAT_SERVICE_URL}/messages/component-interaction`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          messageId,
+          channelId,
+          userId,
+          username,
+          action,
+          kind,
+          ...(values ? { values } : {}),
+          ...(fields ? { fields } : {}),
+        }),
+      },
+    );
+    return (await response.json()) as ChatServiceResult<{ published: boolean }>;
   } catch (error) {
     return handleFetchError(error);
   }

@@ -87,6 +87,13 @@ POST   /messages/stream/:streamId                → { totalLength: number }
        // Appends content to stream. Throttled pub/sub (150ms). Max 16K chars, 5 min duration.
 POST   /messages/stream/:streamId/end            → { messageId: string }
        // Finalizes message in DB, publishes streaming:end, cleans up Redis.
+       // Body: { components?: ComponentMessage } — optional GenUI blocks (F044)
+
+// Component Interactions (F044 — GenUI)
+// Note: message create/update bodies also accept optional `components` field
+POST   /messages/component-interaction          → { ok: true; published: true }
+       // Body: { messageId, channelId, userId, username, action, kind, values?, fields? }
+       // Internal route — proxied from Gateway WS handler, not called directly
 
 // Files (F009)
 POST   /channels/:id/files         → File
@@ -267,6 +274,15 @@ interface ClientToServerEvents {
   }) => void;
   // Soundboard (F027)
   "sound:play": (payload: { channelId: string; soundId: string }) => void;
+  // Component Interactions (F044 — GenUI)
+  "component:interaction": (payload: {
+    messageId: string;
+    channelId: string;
+    action: string;
+    kind: "button" | "select" | "modal-submit";
+    values?: string[]; // for select
+    fields?: Record<string, string>; // for modal-submit
+  }) => void;
 }
 
 // Event Delivery Model:
@@ -296,6 +312,19 @@ interface ServerToClientEvents {
     channelId: string;
     messageId: string;
     finalContent: string;
+    components?: ComponentMessage; // F044: optional GenUI blocks on finalization
+  }) => void;
+
+  // Component Interactions (F044 — GenUI)
+  "component:interaction": (payload: {
+    messageId: string;
+    channelId: string;
+    userId: string;
+    username: string;
+    action: string;
+    kind: "button" | "select" | "modal-submit";
+    values?: string[];
+    fields?: Record<string, string>;
   }) => void;
 
   // Agent Status Updates (F042)

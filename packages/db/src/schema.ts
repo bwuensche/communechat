@@ -15,7 +15,7 @@ import {
   uniqueIndex,
   jsonb,
 } from "drizzle-orm/pg-core";
-import type { LinkPreview } from "@commune/types";
+import type { LinkPreview, ComponentMessage } from "@commune/types";
 import { sql } from "drizzle-orm";
 
 // Users table
@@ -268,6 +268,7 @@ export const messages = pgTable(
     content: text("content").notNull(),
     threadId: uuid("thread_id"), // F011: null for channel messages, set for thread replies
     linkPreviews: jsonb("link_previews").$type<LinkPreview[]>(), // F015: link preview metadata
+    components: jsonb("components").$type<ComponentMessage>(), // GenUI: structured interactive UI blocks
     // F036: Mention tracking for unread indicators
     mentionsUserIds: jsonb("mentions_user_ids")
       .$type<string[]>()

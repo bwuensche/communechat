@@ -18,7 +18,12 @@ import { getReactionsForMessages } from "./reaction-service";
 import { fetchPreviewsForMessage } from "./link-preview-service";
 import { getFirstUnreadMessageId as getFirstUnread } from "./read-state-service";
 import * as agentStatusService from "./agent-status-service";
-import type { ReactionSummary, LinkPreview } from "@commune/types";
+import type {
+  ReactionSummary,
+  LinkPreview,
+  ComponentMessage,
+} from "@commune/types";
+import { validateComponents } from "../lib/component-validation";
 
 // Error types
 export type MessageErrorCode =
@@ -61,6 +66,8 @@ export interface MessageWithAuthor {
   // F036: Mention tracking
   mentionsUserIds?: string[];
   mentionsEveryone?: boolean;
+  // GenUI: Component message
+  components?: ComponentMessage;
 }
 
 /**
@@ -176,6 +183,10 @@ function messageToPublic(
     // F036: Include mention data
     mentionsUserIds: record.deletedAt ? undefined : record.mentionsUserIds,
     mentionsEveryone: record.deletedAt ? undefined : record.mentionsEveryone,
+    // GenUI: Include components
+    components: record.deletedAt
+      ? undefined
+      : (record.components as ComponentMessage | undefined) || undefined,
   };
 }
 
@@ -261,6 +272,7 @@ export async function createMessage(
   authorId: string,
   content: string,
   fileIds?: string[],
+  components?: ComponentMessage,
 ): Promise<MessageResult<MessageWithAuthor>> {
   try {
     // Get channel info
@@ -298,6 +310,20 @@ export async function createMessage(
     const { mentionsUserIds, mentionsEveryone } =
       await extractAndResolveMentions(content, serverId);
 
+    // GenUI: Validate components if present
+    if (components) {
+      const validation = validateComponents(components);
+      if (!validation.ok) {
+        return {
+          ok: false,
+          error: {
+            code: "INVALID_INPUT",
+            message: `Invalid components: ${validation.errors[0]?.message}`,
+          },
+        };
+      }
+    }
+
     // Create message with link previews and mentions
     const [newMessage] = await db
       .insert(messages)
@@ -308,6 +334,7 @@ export async function createMessage(
         linkPreviews: linkPreviews, // F015: Store previews in DB
         mentionsUserIds, // F036: Store mentioned user IDs
         mentionsEveryone, // F036: Store @everyone flag
+        ...(components ? { components } : {}), // GenUI
       })
       .returning();
 
@@ -477,6 +504,7 @@ export async function updateMessage(
   messageId: string,
   userId: string,
   content: string,
+  components?: ComponentMessage,
 ): Promise<MessageResult<MessageWithAuthor>> {
   try {
     // Find message with author
@@ -527,12 +555,27 @@ export async function updateMessage(
       };
     }
 
+    // GenUI: Validate components if present
+    if (components) {
+      const validation = validateComponents(components);
+      if (!validation.ok) {
+        return {
+          ok: false,
+          error: {
+            code: "INVALID_INPUT",
+            message: `Invalid components: ${validation.errors[0]?.message}`,
+          },
+        };
+      }
+    }
+
     // Update message
     const [updated] = await db
       .update(messages)
       .set({
         content,
         editedAt: new Date(),
+        ...(components !== undefined ? { components: components } : {}),
       })
       .where(eq(messages.id, messageId))
       .returning();

@@ -8,6 +8,8 @@ import { db, messages } from "@commune/db";
 import { eq } from "drizzle-orm";
 import * as messageService from "./message-service";
 import * as agentStatusService from "./agent-status-service";
+import type { ComponentMessage } from "@commune/types";
+import { validateComponents } from "../lib/component-validation";
 import {
   publishMessageNew,
   publishMessageStreamingUpdate,
@@ -261,6 +263,7 @@ export async function appendToStream(
 export async function endStream(
   streamId: string,
   userId: string,
+  components?: ComponentMessage,
 ): Promise<StreamResult<{ messageId: string }>> {
   const redis = getRedis();
   const streamKey = `stream:${streamId}`;
@@ -290,13 +293,30 @@ export async function endStream(
   const channelId = streamData.channelId!;
   const serverId = streamData.serverId!;
 
+  // GenUI: Validate components if present
+  if (components) {
+    const validation = validateComponents(components);
+    if (!validation.ok) {
+      return {
+        ok: false,
+        error: {
+          code: "INVALID_INPUT",
+          message: `Invalid components: ${validation.errors[0]?.message}`,
+        },
+      };
+    }
+  }
+
   // Flush any pending throttled update immediately
   flushPendingUpdate(streamId);
 
   // Update message content directly in DB (no editedAt — content was streamed, not edited)
   await db
     .update(messages)
-    .set({ content: finalContent || " " })
+    .set({
+      content: finalContent || " ",
+      ...(components ? { components } : {}),
+    })
     .where(eq(messages.id, messageId));
 
   // Publish streaming end event
@@ -305,6 +325,7 @@ export async function endStream(
     channelId,
     messageId,
     finalContent,
+    components,
   );
 
   // Cleanup Redis

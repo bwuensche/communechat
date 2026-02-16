@@ -323,6 +323,7 @@ describe("Chat Service - Stream Service", () => {
         "channel-1",
         "msg-1",
         "Final content",
+        undefined,
       );
       expect(mockRedis.del).toHaveBeenCalledWith("stream:stream-1");
       expect(mockRedis.del).toHaveBeenCalledWith(

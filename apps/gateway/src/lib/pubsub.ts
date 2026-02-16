@@ -7,6 +7,7 @@ import type {
   GameEvent,
   PluginStorageUpdatedEvent,
   PluginShowPanelEvent,
+  ComponentInteractionEvent,
 } from "@commune/types";
 
 // Types for message events
@@ -582,7 +583,8 @@ export type RedisMessageEvent =
   | CategoryCreatedEvent
   | CategoryUpdatedEvent
   | CategoryDeletedEvent
-  | ChannelsReorderedEvent;
+  | ChannelsReorderedEvent
+  | ComponentInteractionEvent;
 
 // Singleton subscriber client (separate from main client for pub/sub)
 let subscriberClient: Redis | null = null;

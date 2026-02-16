@@ -59,6 +59,9 @@ messageRoutes.post(
     const userId = c.get("userId");
     const channelId = c.req.param("channelId");
     const { content, fileIds, nonce } = c.req.valid("json");
+    // GenUI: Extract optional components (not in zod schema, read from raw body)
+    const body = await c.req.json();
+    const components = body.components;
 
     const result = await chatClient.createMessage(
       channelId,
@@ -66,6 +69,7 @@ messageRoutes.post(
       content,
       fileIds,
       nonce,
+      components,
     );
 
     if (!result.ok) {
@@ -112,8 +116,16 @@ messageRoutes.patch(
     const userId = c.get("userId");
     const messageId = c.req.param("messageId");
     const { content } = c.req.valid("json");
+    // GenUI: Extract optional components (not in zod schema, read from raw body)
+    const body = await c.req.json();
+    const components = body.components;
 
-    const result = await chatClient.updateMessage(messageId, userId, content);
+    const result = await chatClient.updateMessage(
+      messageId,
+      userId,
+      content,
+      components,
+    );
 
     if (!result.ok) {
       const { code, message } = result.error;

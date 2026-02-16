@@ -4,17 +4,18 @@ One-line summaries of architectural decisions. Full details in [docs/adr/](docs/
 
 ## Active Decisions
 
-| ID      | Decision                     | Why (Brief)                                             | Trade-off                              |
-| ------- | ---------------------------- | ------------------------------------------------------- | -------------------------------------- |
-| ADR-001 | Monorepo with Turborepo      | Shared types, atomic deploys, unified tooling           | Build complexity                       |
-| ADR-002 | TypeScript + Rust split      | TS for web/API (velocity), Rust for media (performance) | Two toolchains                         |
-| ADR-003 | LiveKit for WebRTC           | Battle-tested, Rust-based, handles SFU complexity       | External dependency                    |
-| ADR-004 | PostgreSQL + Redis           | ACID for data, Redis for real-time pub/sub + cache      | Two datastores to manage               |
-| ADR-005 | Chat Service Extraction      | Separates chat logic from gateway for scalability       | Additional service to maintain         |
-| ADR-006 | Client-Side Password Hashing | Argon2id in browser before transmission                 | Requires client JS, HTTPS still needed |
-| ADR-007 | Audit Logging System         | Tracks security-relevant actions for accountability     | Storage overhead, query complexity     |
-| ADR-008 | QuickJS Plugin Sandbox       | Bun-compatible WASM sandbox for plugins                 | Smaller ecosystem than V8 isolated-vm  |
-| ADR-009 | Separate Game Microservices  | Native performance for real-time games                  | More services to deploy/monitor        |
+| ID      | Decision                     | Why (Brief)                                             | Trade-off                               |
+| ------- | ---------------------------- | ------------------------------------------------------- | --------------------------------------- |
+| ADR-001 | Monorepo with Turborepo      | Shared types, atomic deploys, unified tooling           | Build complexity                        |
+| ADR-002 | TypeScript + Rust split      | TS for web/API (velocity), Rust for media (performance) | Two toolchains                          |
+| ADR-003 | LiveKit for WebRTC           | Battle-tested, Rust-based, handles SFU complexity       | External dependency                     |
+| ADR-004 | PostgreSQL + Redis           | ACID for data, Redis for real-time pub/sub + cache      | Two datastores to manage                |
+| ADR-005 | Chat Service Extraction      | Separates chat logic from gateway for scalability       | Additional service to maintain          |
+| ADR-006 | Client-Side Password Hashing | Argon2id in browser before transmission                 | Requires client JS, HTTPS still needed  |
+| ADR-007 | Audit Logging System         | Tracks security-relevant actions for accountability     | Storage overhead, query complexity      |
+| ADR-008 | QuickJS Plugin Sandbox       | Bun-compatible WASM sandbox for plugins                 | Smaller ecosystem than V8 isolated-vm   |
+| ADR-009 | Separate Game Microservices  | Native performance for real-time games                  | More services to deploy/monitor         |
+| ADR-010 | JSONB Storage for Components | Single column, no joins, schema-free evolution          | No relational queries on component data |
 
 ## Pending Decisions
 
@@ -41,3 +42,4 @@ One-line summaries of architectural decisions. Full details in [docs/adr/](docs/
 - [ADR-007: Audit Logging System](docs/adr/007-audit-logging.md)
 - [ADR-008: QuickJS Plugin Sandbox](docs/adr/008-quickjs-plugin-sandbox.md)
 - [ADR-009: Separate Game Microservices](docs/adr/009-game-microservices.md)
+- [ADR-010: JSONB Storage for Components](docs/adr/010-genui-jsonb-components.md)

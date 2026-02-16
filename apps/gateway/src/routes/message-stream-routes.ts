@@ -128,7 +128,20 @@ messageStreamRoutes.post("/messages/stream/:streamId/end", async (c) => {
     );
   }
 
-  const result = await chatClient.endMessageStream(streamId, userId);
+  // GenUI: Parse optional components from body
+  let components: unknown;
+  try {
+    const body = await c.req.json();
+    components = body.components;
+  } catch {
+    // Body may be empty, that's fine
+  }
+
+  const result = await chatClient.endMessageStream(
+    streamId,
+    userId,
+    components,
+  );
 
   if (!result.ok) {
     const { code, message } = result.error;

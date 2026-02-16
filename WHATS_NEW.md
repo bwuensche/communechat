@@ -12,6 +12,25 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-02-16: F044 — GenUI Component Messages
+
+**What changed**: Messages can now contain structured interactive UI blocks (buttons, selects, tables, code, media galleries, modals) via an optional `components` JSONB field. Bots/agents send rich content; user interactions are relayed via WebSocket `component:interaction` events.
+
+- New `components jsonb` column on messages table (migration 0023)
+- 7 block types: text, section, actions, media-gallery, separator, code, table
+- Button (4 style variants) and select interactions via WebSocket
+- Modal system: button triggers overlay with form fields (text, textarea, select, toggle), submit sends interaction with `kind: "modal-submit"`
+- Container styling: accent color (left border) + variant backgrounds (info, warning, success, error)
+- Stream finalization (`POST /messages/stream/:streamId/end`) can attach components
+- Server-side validation: max 20 blocks, max 10 elements, text/code length limits, action ID format
+- 15 new React components in `apps/web/src/components/ComponentBlocks/` with full design system integration
+- New WS event: `component:interaction` (client→server and server→client)
+- New internal route: `POST /messages/component-interaction`
+
+**Files created**: `packages/types/src/components/index.ts`, `packages/db/migrations/0023_add_message_components.sql`, `services/chat/src/lib/component-validation.ts`, `apps/gateway/src/ws/component-handlers.ts`, `apps/web/src/components/ComponentBlocks/` (15 files)
+
+**Files modified**: `packages/types/src/{index,entities/index,events/index}.ts`, `packages/db/src/schema.ts`, `services/chat/src/{lib/pubsub,services/message-service,services/stream-service,routes/message-routes}.ts`, `apps/gateway/src/{lib/chat-client,lib/pubsub,routes/message-routes,routes/message-stream-routes,ws/ws-validation,ws/websocket-handler}.ts`, `apps/web/src/{stores/messages,components/MessageItem/MessageItem}.tsx`
+
 ### 2026-02-15: F043 — Agent-Centric Thread & Reply API
 
 **What changed**: Added agent-optimized endpoints for thread discovery, context retrieval, delta sync, and batch message fetch. Agents can now find threads on their own messages, read compact context, and poll for new activity.

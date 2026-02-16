@@ -81,6 +81,7 @@ export interface Message {
   linkPreviews?: LinkPreview[]; // F015: link preview metadata
   mentionsUserIds?: string[]; // F036: user IDs mentioned in this message
   mentionsEveryone?: boolean; // F036: whether @everyone was mentioned
+  components?: import("../components").ComponentMessage; // GenUI component blocks
 }
 
 // File attachment for messages (F009)

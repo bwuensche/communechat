@@ -462,6 +462,17 @@ export const settlersEndTurnSchema = z.object({
   gameId: z.string().uuid(),
 });
 
+// Component interaction event schema (GenUI)
+export const componentInteractionSchema = z.object({
+  type: z.literal("component:interaction"),
+  messageId: z.string().uuid(),
+  channelId: z.string().uuid(),
+  action: z.string().min(1).max(100),
+  kind: z.enum(["button", "select", "modal-submit"]),
+  values: z.array(z.string().max(500)).max(25).optional(),
+  fields: z.record(z.string().max(4000)).optional(),
+});
+
 // Union of all message types for validation
 export const wsMessageSchema = z.discriminatedUnion("type", [
   messageSendSchema,
@@ -528,6 +539,8 @@ export const wsMessageSchema = z.discriminatedUnion("type", [
   settlersBuyTechCardSchema,
   settlersPlayTechCardSchema,
   settlersEndTurnSchema,
+  // Component interaction events (GenUI)
+  componentInteractionSchema,
 ]);
 
 // Type for validated message

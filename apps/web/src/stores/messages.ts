@@ -3,7 +3,7 @@
 import { create } from "zustand";
 import { useWebSocketStore } from "./websocket";
 import { useAuthStore } from "./auth";
-import type { User } from "@commune/types";
+import type { User, ComponentMessage } from "@commune/types";
 import {
   playMessageSentSound,
   playUploadCompleteSound,
@@ -73,6 +73,8 @@ export interface Message {
     displayName: string;
     avatarUrl: string | null;
   };
+  // GenUI component blocks
+  components?: ComponentMessage;
   // Streaming state
   streaming?: boolean; // true during active streaming
   streamingUpdatedAt?: number; // timestamp of last streaming update (for staleness)
@@ -178,6 +180,15 @@ interface MessagesState {
   unpinMessage: (messageId: string, channelId: string) => void;
   togglePinnedPanel: (channelId: string) => void;
   jumpToMessage: (messageId: string, channelId: string) => void;
+  // GenUI component interaction
+  sendComponentInteraction: (
+    messageId: string,
+    channelId: string,
+    action: string,
+    kind: string,
+    values?: string[],
+    fields?: Record<string, string>,
+  ) => void;
   // F035: Read state actions
   markChannelAsRead: (channelId: string) => Promise<void>;
   clearFirstUnreadMessage: (channelId: string) => void;
@@ -238,6 +249,7 @@ interface MessagesState {
     messageId: string;
     channelId: string;
     finalContent: string;
+    components?: ComponentMessage;
   }) => void;
   // Agent status handler
   handleAgentStatusUpdate: (data: {
@@ -1095,6 +1107,27 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
     }
   },
 
+  // GenUI component interaction
+  sendComponentInteraction: (
+    messageId: string,
+    channelId: string,
+    action: string,
+    kind: string,
+    values?: string[],
+    fields?: Record<string, string>,
+  ) => {
+    const { send } = useWebSocketStore.getState();
+    send({
+      type: "component:interaction",
+      messageId,
+      channelId,
+      action,
+      kind,
+      ...(values ? { values } : {}),
+      ...(fields ? { fields } : {}),
+    });
+  },
+
   // F035: Read state actions
   markChannelAsRead: async (channelId: string) => {
     try {
@@ -1311,8 +1344,9 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
     messageId: string;
     channelId: string;
     finalContent: string;
+    components?: ComponentMessage;
   }) => {
-    const { messageId, channelId, finalContent } = data;
+    const { messageId, channelId, finalContent, components } = data;
 
     set((state) => {
       const messages = new Map(state.messages);
@@ -1326,6 +1360,7 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
           content: finalContent,
           streaming: undefined,
           streamingUpdatedAt: undefined,
+          ...(components ? { components } : {}),
         };
         messages.set(channelId, channelMessages);
       }
@@ -1490,7 +1525,12 @@ export function setupMessageHandlers(): () => void {
     );
   const onStreamingEnd = (data: unknown) =>
     handleStreamingEnd(
-      data as { messageId: string; channelId: string; finalContent: string },
+      data as {
+        messageId: string;
+        channelId: string;
+        finalContent: string;
+        components?: ComponentMessage;
+      },
     );
   // Agent status handler
   const onAgentStatusUpdate = (data: unknown) =>
@@ -1515,6 +1555,13 @@ export function setupMessageHandlers(): () => void {
   addHandler("message:streaming:update", onStreamingUpdate);
   addHandler("message:streaming:end", onStreamingEnd);
   addHandler("agent:status:update", onAgentStatusUpdate);
+  // Component interaction handler (GenUI) - updates message components from server
+  const onComponentInteraction = (data: unknown) => {
+    // Server echoes back interaction events; no local state update needed for now
+    // Future: could show visual feedback (e.g., disable clicked button)
+    void data;
+  };
+  addHandler("component:interaction", onComponentInteraction);
 
   // Staleness cleanup: remove streaming flag from messages not updated in 30s
   const stalenessInterval = setInterval(() => {
@@ -1580,6 +1627,7 @@ export function setupMessageHandlers(): () => void {
     removeHandler("message:streaming:update", onStreamingUpdate);
     removeHandler("message:streaming:end", onStreamingEnd);
     removeHandler("agent:status:update", onAgentStatusUpdate);
+    removeHandler("component:interaction", onComponentInteraction);
     clearInterval(stalenessInterval);
   };
 }
