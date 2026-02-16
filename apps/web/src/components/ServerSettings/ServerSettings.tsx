@@ -1,6 +1,7 @@
 // Server settings component with tabs (F021g)
 
 import { useState, useRef, useEffect } from "react";
+import { useAuthStore } from "../../stores/auth";
 import { useServerStore } from "../../stores/servers";
 import { RolesTab } from "./RolesTab";
 import { MembersTab } from "./MembersTab";
@@ -36,7 +37,7 @@ export function ServerSettings({ isOpen, onClose }: ServerSettingsProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Check if current user is owner
-  const userId = localStorage.getItem("userId");
+  const userId = useAuthStore((s) => s.user?.id);
   const isOwner = currentServer?.ownerId === userId;
 
   useEffect(() => {
