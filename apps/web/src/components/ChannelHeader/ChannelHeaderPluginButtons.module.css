@@ -25,6 +25,7 @@
   transition: all var(--duration-fast) var(--ease-smooth);
   position: relative;
   overflow: hidden;
+  box-shadow: inset 0 0 12px rgba(var(--color-info-500-rgb), 0.2);
   font-size: 16px;
   line-height: 1;
   padding: 0;
@@ -73,9 +74,36 @@
   opacity: 1;
 }
 
+.pluginButton.active::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: var(--radius-default);
+  background: transparent;
+  border: 2px solid var(--color-info-400);
+  animation: pluginPulse 2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes pluginPulse {
+  0%, 100% {
+    opacity: 0.3;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.6;
+    transform: scale(1.05);
+  }
+}
+
 .pluginButtonIcon {
   position: relative;
   z-index: 1;
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.pluginButton:hover .pluginButtonIcon {
+  transform: scale(1.15);
 }
 
 /* Overflow "more" button */
@@ -124,6 +152,7 @@
   min-width: 180px;
   z-index: 100;
   padding: var(--space-1);
+  animation: dropdownEnter var(--duration-fast) var(--ease-smooth);
 }
 
 .overflowMenuItem {
@@ -173,6 +202,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  animation: dropdownEnter var(--duration-fast) var(--ease-smooth);
 }
 
 .dropdownHeader {
@@ -276,6 +306,17 @@
   animation: pluginSpin 1s linear infinite;
 }
 
+@keyframes dropdownEnter {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 /* HTML content styling for dropdown (mirrors sidebar panel) */
 .htmlContent {
   font-family: var(--font-body);
@@ -339,9 +380,3 @@
   border-radius: var(--radius-default);
 }
 
-/* Click-outside backdrop */
-.backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 99;
-}

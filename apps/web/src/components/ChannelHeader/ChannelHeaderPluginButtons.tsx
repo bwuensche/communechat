@@ -1,14 +1,14 @@
 // Channel Header Plugin Buttons (F021f)
 // Renders plugin-registered channel-header panels as buttons with dropdown
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { usePluginsStore } from "../../stores/plugins";
 import { getIcon } from "../PluginPanelIcons";
 import { ChannelHeaderPluginDropdown } from "./ChannelHeaderPluginDropdown";
 import styles from "./ChannelHeaderPluginButtons.module.css";
 
 const MAX_VISIBLE_BUTTONS = 5;
-const MAX_VISIBLE_BEFORE_OVERFLOW = 4;
+const MAX_VISIBLE_BEFORE_OVERFLOW = MAX_VISIBLE_BUTTONS - 1;
 
 interface ChannelHeaderPluginButtonsProps {
   serverId: string;
@@ -18,23 +18,36 @@ export function ChannelHeaderPluginButtons({
   serverId,
 }: ChannelHeaderPluginButtonsProps) {
   const {
-    getChannelHeaderPanels,
+    panels: allPanels,
     activeChannelHeaderPanelId,
     toggleChannelHeaderPanel,
     closeChannelHeaderPanel,
   } = usePluginsStore();
 
   const [overflowOpen, setOverflowOpen] = useState(false);
+  const overflowRef = useRef<HTMLDivElement>(null);
 
-  const panels = getChannelHeaderPanels(serverId);
-
-  // Close overflow menu when clicking outside
-  const closeOverflow = useCallback(() => setOverflowOpen(false), []);
+  const serverPanels = allPanels.get(serverId);
+  const panels = useMemo(
+    () => (serverPanels || []).filter((p) => p.position === "channel-header"),
+    [serverPanels],
+  );
 
   // Close overflow when active panel changes
   useEffect(() => {
     setOverflowOpen(false);
   }, [activeChannelHeaderPanelId]);
+
+  // Click-outside closes overflow menu
+  useEffect(() => {
+    if (!overflowOpen) return;
+    const handleMouseDown = (e: MouseEvent) => {
+      if (overflowRef.current?.contains(e.target as Node)) return;
+      setOverflowOpen(false);
+    };
+    document.addEventListener("mousedown", handleMouseDown);
+    return () => document.removeEventListener("mousedown", handleMouseDown);
+  }, [overflowOpen]);
 
   if (panels.length === 0) return null;
 
@@ -62,6 +75,8 @@ export function ChannelHeaderPluginButtons({
             onClick={() => toggleChannelHeaderPanel(panel.id)}
             aria-label={panel.title}
             aria-pressed={activeChannelHeaderPanelId === panel.id}
+            aria-haspopup="true"
+            aria-expanded={activeChannelHeaderPanelId === panel.id}
             title={panel.title}
           >
             <span className={styles.pluginButtonIcon}>
@@ -81,39 +96,39 @@ export function ChannelHeaderPluginButtons({
 
       {/* Overflow button */}
       {needsOverflow && (
-        <div className={styles.dropdownWrapper}>
+        <div className={styles.dropdownWrapper} ref={overflowRef}>
           <button
             type="button"
             className={`${styles.overflowButton} ${overflowOpen ? styles.active : ""}`}
             onClick={() => setOverflowOpen((prev) => !prev)}
             aria-label="More plugin panels"
+            aria-haspopup="true"
+            aria-expanded={overflowOpen}
             title="More plugins"
           >
             ···
           </button>
 
           {overflowOpen && (
-            <>
-              <div className={styles.backdrop} onClick={closeOverflow} />
-              <div className={styles.overflowMenu}>
-                {overflowPanels.map((panel) => (
-                  <button
-                    key={panel.id}
-                    type="button"
-                    className={styles.overflowMenuItem}
-                    onClick={() => {
-                      setOverflowOpen(false);
-                      toggleChannelHeaderPanel(panel.id);
-                    }}
-                  >
-                    <span className={styles.overflowMenuIcon}>
-                      {getIcon(panel.icon)}
-                    </span>
-                    {panel.title}
-                  </button>
-                ))}
-              </div>
-            </>
+            <div className={styles.overflowMenu} role="menu">
+              {overflowPanels.map((panel) => (
+                <button
+                  key={panel.id}
+                  type="button"
+                  role="menuitem"
+                  className={styles.overflowMenuItem}
+                  onClick={() => {
+                    setOverflowOpen(false);
+                    toggleChannelHeaderPanel(panel.id);
+                  }}
+                >
+                  <span className={styles.overflowMenuIcon}>
+                    {getIcon(panel.icon)}
+                  </span>
+                  {panel.title}
+                </button>
+              ))}
+            </div>
           )}
 
           {/* Show dropdown for overflow panel if active */}

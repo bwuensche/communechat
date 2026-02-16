@@ -7,8 +7,8 @@ import type { PluginPermissionKey } from "@commune/types";
 import { getRedis } from "@commune/utils/redis";
 import { checkMembership } from "../lib/permissions";
 
-// Storage quota: 1MB per plugin per server
-const STORAGE_QUOTA_BYTES = 1 * 1024 * 1024; // 1MB
+// Storage quota: 20MB per plugin per server
+const STORAGE_QUOTA_BYTES = 20 * 1024 * 1024; // 20MB
 
 // Special system user ID for internal plugin calls (bypasses membership check)
 export const PLUGIN_SYSTEM_USER = "__PLUGIN_SYSTEM__";
@@ -55,9 +55,7 @@ export interface StorageUsage {
 /**
  * Get installed plugin record and verify it exists
  */
-async function getInstalledPlugin(
-  installedPluginId: string,
-): Promise<
+async function getInstalledPlugin(installedPluginId: string): Promise<
   StorageResult<{
     installation: typeof installedPlugins.$inferSelect;
     plugin: typeof plugins.$inferSelect;

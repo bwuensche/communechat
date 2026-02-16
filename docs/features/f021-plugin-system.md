@@ -278,7 +278,7 @@ Content-Type: application/json
 ### Features
 
 - **Scope**: Isolated per plugin installation (installedPluginId)
-- **Quota**: 1MB (1,048,576 bytes) per plugin per server
+- **Quota**: 20MB (20,971,520 bytes) per plugin per server
 - **Permission**: Requires `useStorage` permission for write/delete
 - **Data Format**: JSON-serializable values (JSONB)
 
@@ -316,7 +316,7 @@ await Commune.storage.delete("user_preferences");
 ```json
 {
   "usedBytes": 524288,
-  "quotaBytes": 1048576,
+  "quotaBytes": 20971520,
   "percentUsed": 50.0
 }
 ```
@@ -328,7 +328,7 @@ await Commune.storage.delete("user_preferences");
   "ok": false,
   "error": {
     "code": "QUOTA_EXCEEDED",
-    "message": "Storage quota exceeded (1048576 bytes)"
+    "message": "Storage quota exceeded (20971520 bytes)"
   }
 }
 ```
@@ -351,13 +351,13 @@ Uses **QuickJS WebAssembly** via `@sebastianwessel/quickjs` (not `isolated-vm` d
 
 ### Resource Limits
 
-| Resource  | Limit           | Enforced By     |
-| --------- | --------------- | --------------- |
-| Memory    | 128 MB          | QuickJS config  |
-| CPU Time  | 5 seconds       | Handler timeout |
-| Code Size | 1 MB            | Validation      |
-| Storage   | 1 MB per server | Quota check     |
-| Restarts  | 3 max           | Crash recovery  |
+| Resource  | Limit            | Enforced By     |
+| --------- | ---------------- | --------------- |
+| Memory    | 128 MB           | QuickJS config  |
+| CPU Time  | 5 seconds        | Handler timeout |
+| Code Size | 5 MB             | Validation      |
+| Storage   | 20 MB per server | Quota check     |
+| Restarts  | 3 max            | Crash recovery  |
 
 ### Security Model
 
@@ -809,8 +809,8 @@ REDIS_URL=redis://127.0.0.1:6379
 | ---------------------------- | ------- | -------------------- |
 | Memory                       | 128 MB  | `sandbox-service.ts` |
 | CPU Time                     | 5000 ms | `sandbox-service.ts` |
-| Code Size                    | 1 MB    | `plugin-loader.ts`   |
-| Storage                      | 1 MB    | `storage-service.ts` |
+| Code Size                    | 5 MB    | `plugin-loader.ts`   |
+| Storage                      | 20 MB   | `storage-service.ts` |
 | Max Restarts                 | 3       | `isolate-manager.ts` |
 | Channel-header panels/plugin | 3       | `isolate-manager.ts` |
 

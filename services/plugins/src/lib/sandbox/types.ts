@@ -14,7 +14,7 @@ export interface IsolateConfig {
   maxExecutionTimeMs: number;
   /** Maximum stack size in bytes (default: 1MB) */
   maxStackSizeBytes: number;
-  /** Maximum code size in bytes (default: 1MB) */
+  /** Maximum code size in bytes (default: 5MB) */
   maxCodeSizeBytes: number;
   /** Maximum restart attempts before disabling plugin (default: 3) */
   maxRestartAttempts: number;
@@ -30,7 +30,7 @@ export const DEFAULT_ISOLATE_CONFIG: IsolateConfig = {
   cpuTimeLimitMs: 5000, // 5 seconds
   maxExecutionTimeMs: 30000, // 30 seconds
   maxStackSizeBytes: 1024 * 1024, // 1MB
-  maxCodeSizeBytes: 1024 * 1024, // 1MB
+  maxCodeSizeBytes: 5 * 1024 * 1024, // 5MB
   maxRestartAttempts: 3,
   restartDelayMs: 1000,
 };
