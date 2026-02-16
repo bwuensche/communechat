@@ -128,7 +128,7 @@ await Commune.storage.delete("user_prefs");
 | `delete(key)`       | `key: string`             | `Promise<void>`      | Delete key                      |
 | `listKeys(prefix?)` | `prefix?: string`         | `Promise<string[]>`  | List keys matching prefix       |
 
-**Storage Quota:** 1MB per plugin per server (1,048,576 bytes)
+**Storage Quota:** 20MB per plugin per server (20,971,520 bytes)
 
 ### Commune.on / Commune.off
 
@@ -243,7 +243,7 @@ Commune.registerCommand({
 **Requirements:**
 
 - Panel must be registered via `registerPanel()` before calling `showPanel()`
-- Modal panels open as a modal dialog; sidebar panels are toggled visible
+- Modal panels open as a modal dialog; sidebar panels are toggled visible; channel-header panels open their dropdown
 
 ## Permissions
 
@@ -457,7 +457,7 @@ Commune.unregisterCommand("poll");
 | ---------------- | ------------------------------------------------------------------------------ |
 | `sidebar`        | 320px slide-in panel on right side                                             |
 | `modal`          | 80vw × 70vh dialog with maximize button; iframe content fills container height |
-| `channel-header` | Button in channel header area                                                  |
+| `channel-header` | Button in channel header bar with 360×480px dropdown panel                     |
 
 ### Panel Structure
 
@@ -541,6 +541,138 @@ Commune.registerPanel({
 });
 ```
 
+### Channel Header Panels
+
+Channel header panels render as **buttons in the channel header bar**, next to system buttons like Members and Soundboard. Clicking a button opens a **dropdown panel** (360px wide, up to 480px tall) anchored below it.
+
+This position is ideal for quick-access dashboards, status indicators, or compact tools that users check frequently without leaving the chat view.
+
+#### Basic Example
+
+```javascript
+// Register a server status dashboard in the channel header
+Commune.registerPanel({
+  id: "server-status",
+  title: "Server Status",
+  icon: "chart", // Shows 📊 in the header button
+  position: "channel-header",
+  render: async () => {
+    const stats = (await Commune.storage.get("stats")) || {
+      uptime: "99.9%",
+      activeUsers: 0,
+    };
+    return `
+      <div style="padding: 12px;">
+        <h3 style="margin: 0 0 8px 0;">Server Status</h3>
+        <div style="display: grid; gap: 8px;">
+          <div style="background: #1a3a1a; padding: 8px; border-radius: 6px;">
+            <div style="font-size: 20px; font-weight: bold;">${stats.uptime}</div>
+            <div style="font-size: 12px; color: #aaa;">Uptime</div>
+          </div>
+          <div style="background: #1a2a3a; padding: 8px; border-radius: 6px;">
+            <div style="font-size: 20px; font-weight: bold;">${stats.activeUsers}</div>
+            <div style="font-size: 12px; color: #aaa;">Active Users</div>
+          </div>
+        </div>
+      </div>
+    `;
+  },
+});
+```
+
+#### Interactive Example with Actions
+
+```javascript
+// Quick-action panel with data-action buttons
+Commune.registerPanel({
+  id: "quick-actions",
+  title: "Quick Actions",
+  icon: "settings", // Shows ⚙️ in the header button
+  position: "channel-header",
+  render: async () => {
+    const config = (await Commune.storage.get("config")) || {
+      slowMode: false,
+      welcomeEnabled: true,
+    };
+    return `
+      <div style="padding: 12px;">
+        <h3 style="margin: 0 0 12px 0;">Quick Actions</h3>
+        <button data-action="toggle-slow-mode" style="width: 100%; padding: 8px; margin-bottom: 8px; border-radius: 6px; cursor: pointer;">
+          ${config.slowMode ? "🔴 Disable" : "🟢 Enable"} Slow Mode
+        </button>
+        <button data-action="toggle-welcome" style="width: 100%; padding: 8px; border-radius: 6px; cursor: pointer;">
+          ${config.welcomeEnabled ? "🔴 Disable" : "🟢 Enable"} Welcome Messages
+        </button>
+      </div>
+    `;
+  },
+  onAction: async (action, data) => {
+    const config = (await Commune.storage.get("config")) || {
+      slowMode: false,
+      welcomeEnabled: true,
+    };
+    if (action === "toggle-slow-mode") {
+      config.slowMode = !config.slowMode;
+    } else if (action === "toggle-welcome") {
+      config.welcomeEnabled = !config.welcomeEnabled;
+    }
+    await Commune.storage.set("config", config);
+    // Returning undefined triggers automatic re-render with updated state
+  },
+});
+```
+
+#### Opening via showPanel
+
+You can programmatically open a channel-header dropdown for all users:
+
+```javascript
+Commune.registerPanel({
+  id: "alert-panel",
+  title: "Alert",
+  icon: "bell",
+  position: "channel-header",
+  render: (data) => {
+    const message = data?.message || "No alerts";
+    return `<div style="padding: 16px; text-align: center;"><strong>${message}</strong></div>`;
+  },
+});
+
+// Open the dropdown for everyone with contextual data
+Commune.registerCommand({
+  name: "alert",
+  description: "Send an alert to all users",
+  options: [
+    {
+      name: "message",
+      type: "string",
+      required: true,
+      description: "Alert text",
+    },
+  ],
+  handler: async (args) => {
+    await Commune.showPanel("alert-panel", { message: args.message });
+    return { message: "Alert sent!" };
+  },
+});
+```
+
+#### Design Behavior
+
+- **Visual style**: Plugin buttons appear after system buttons, separated by a vertical line. They use a blue (info) color with a dashed border to distinguish them from built-in buttons.
+- **Icons**: Set via the `icon` field — mapped to emoji (e.g., `"chart"` → 📊, `"settings"` → ⚙️, `"bell"` → 🔔). Unknown names fall back to 🧩.
+- **Dropdown**: Opens on click, closes on click-outside, Escape, or clicking the same button again. Only one dropdown can be open at a time.
+- **Overflow**: If a server has more than 5 channel-header plugin buttons, the first 4 are shown directly and the rest are accessible via a "more" (···) menu.
+
+#### Limits
+
+| Limit                            | Value |
+| -------------------------------- | ----- |
+| Max channel-header panels/plugin | 3     |
+| Max visible buttons              | 5     |
+| Dropdown max width               | 360px |
+| Dropdown max height              | 480px |
+
 ## Resource Limits
 
 ### Limits Table
@@ -550,8 +682,8 @@ Commune.registerPanel({
 | Memory                 | 128 MB            | Plugin terminated        |
 | CPU Time (per handler) | 5,000 ms          | Handler timeout error    |
 | Max Execution Time     | 30,000 ms         | Plugin terminated        |
-| Code Size              | 1 MB              | Load rejected            |
-| Storage                | 1 MB per server   | `QUOTA_EXCEEDED` error   |
+| Code Size              | 5 MB              | Load rejected            |
+| Storage                | 20 MB per server  | `QUOTA_EXCEEDED` error   |
 | Max Restarts           | 3                 | Plugin disabled          |
 | `showPanel` calls      | 30 per 60 seconds | Silently rejected        |
 
@@ -1100,7 +1232,7 @@ Before considering your plugin complete:
 - [ ] Logging at appropriate levels
 - [ ] Panel HTML is clean and readable
 - [ ] Tested with real events
-- [ ] Storage usage stays within 1MB quota
+- [ ] Storage usage stays within 20MB quota
 - [ ] No blocked patterns in code
 - [ ] Plugin loads without errors
 
