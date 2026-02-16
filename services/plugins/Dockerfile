@@ -41,7 +41,7 @@ RUN bun build ./services/plugins/src/index.ts \
 # pnpm uses symlinks that break when copied between stages, so we use bun
 # to get a fully resolved dependency tree for the externalized packages.
 RUN mkdir /runtime && \
-    echo '{"dependencies":{"@jitl/quickjs-ng-wasmfile-release-sync":"*","@sebastianwessel/quickjs":"*"}}' > /runtime/package.json && \
+    echo '{"dependencies":{"@jitl/quickjs-ng-wasmfile-release-sync":"0.31.0","@sebastianwessel/quickjs":"3.0.0"}}' > /runtime/package.json && \
     cd /runtime && bun install --production
 
 # Stage 3: Runtime
