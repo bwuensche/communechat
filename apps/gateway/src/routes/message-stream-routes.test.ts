@@ -234,6 +234,7 @@ describe("Message Stream Routes", () => {
       expect(chatClient.endMessageStream).toHaveBeenCalledWith(
         "stream-1",
         "test-user-id",
+        undefined,
       );
     });
 

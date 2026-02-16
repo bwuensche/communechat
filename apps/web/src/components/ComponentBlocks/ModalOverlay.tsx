@@ -31,6 +31,8 @@ export function ModalOverlay({
     return initial;
   });
 
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
   const focusTrapRef = useFocusTrap<HTMLDivElement>({
     isActive: true,
     autoFocus: true,
@@ -39,9 +41,38 @@ export function ModalOverlay({
 
   const handleFieldChange = (name: string, value: string) => {
     setFormValues((prev) => ({ ...prev, [name]: value }));
+    // Clear error on change
+    if (fieldErrors[name]) {
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        delete next[name];
+        return next;
+      });
+    }
+  };
+
+  const validateFields = (): boolean => {
+    const errors: Record<string, string> = {};
+    for (const field of modal.fields) {
+      const value = formValues[field.name] || "";
+      if (field.required && value.length === 0) {
+        errors[field.name] = `${field.label} is required`;
+      } else if (
+        field.minLength &&
+        value.length > 0 &&
+        value.length < field.minLength
+      ) {
+        errors[field.name] = `Minimum ${field.minLength} characters`;
+      } else if (field.maxLength && value.length > field.maxLength) {
+        errors[field.name] = `Maximum ${field.maxLength} characters`;
+      }
+    }
+    setFieldErrors(errors);
+    return Object.keys(errors).length === 0;
   };
 
   const handleSubmit = () => {
+    if (!validateFields()) return;
     sendComponentInteraction(
       messageId,
       channelId,
@@ -90,7 +121,7 @@ export function ModalOverlay({
                 <input
                   id={`${modalId}-${field.name}`}
                   type="text"
-                  className={styles.fieldInput}
+                  className={`${styles.fieldInput} ${fieldErrors[field.name] ? styles.fieldError : ""}`}
                   value={formValues[field.name] || ""}
                   onChange={(e) =>
                     handleFieldChange(field.name, e.target.value)
@@ -98,13 +129,19 @@ export function ModalOverlay({
                   placeholder={field.placeholder}
                   minLength={field.minLength}
                   maxLength={field.maxLength}
+                  aria-invalid={!!fieldErrors[field.name]}
+                  aria-describedby={
+                    fieldErrors[field.name]
+                      ? `${modalId}-${field.name}-error`
+                      : undefined
+                  }
                 />
               )}
 
               {field.type === "textarea" && (
                 <textarea
                   id={`${modalId}-${field.name}`}
-                  className={`${styles.fieldInput} ${styles.fieldTextarea}`}
+                  className={`${styles.fieldInput} ${styles.fieldTextarea} ${fieldErrors[field.name] ? styles.fieldError : ""}`}
                   value={formValues[field.name] || ""}
                   onChange={(e) =>
                     handleFieldChange(field.name, e.target.value)
@@ -112,6 +149,12 @@ export function ModalOverlay({
                   placeholder={field.placeholder}
                   minLength={field.minLength}
                   maxLength={field.maxLength}
+                  aria-invalid={!!fieldErrors[field.name]}
+                  aria-describedby={
+                    fieldErrors[field.name]
+                      ? `${modalId}-${field.name}-error`
+                      : undefined
+                  }
                 />
               )}
 
@@ -152,6 +195,16 @@ export function ModalOverlay({
                     {formValues[field.name] === "true" ? "On" : "Off"}
                   </span>
                 </div>
+              )}
+
+              {fieldErrors[field.name] && (
+                <span
+                  id={`${modalId}-${field.name}-error`}
+                  className={styles.fieldErrorText}
+                  role="alert"
+                >
+                  {fieldErrors[field.name]}
+                </span>
               )}
             </div>
           ))}

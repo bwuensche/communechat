@@ -2,6 +2,7 @@
 // Proxies component:interaction events to the Chat Service
 
 import * as chatClient from "../lib/chat-client";
+import { checkRateLimitGeneric, RATE_LIMITS } from "../lib/redis";
 import type { ComponentInteractionPayload } from "@commune/types";
 
 // Response types
@@ -30,6 +31,21 @@ export async function handleComponentInteraction(
   payload: ComponentInteractionPayload,
 ): Promise<ComponentWSResponse> {
   const { messageId, channelId, action, kind, values, fields } = payload;
+
+  // Rate limit component interactions
+  const rateLimit = await checkRateLimitGeneric(
+    userId,
+    "componentInteraction",
+    RATE_LIMITS.componentInteraction,
+  );
+  if (!rateLimit.allowed) {
+    return {
+      type: "error",
+      code: "RATE_LIMITED",
+      message: `Too many interactions. Try again in ${rateLimit.resetIn} seconds.`,
+      originalType: "component:interaction",
+    };
+  }
 
   const result = await chatClient.sendComponentInteraction(
     messageId,

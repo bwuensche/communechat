@@ -81,6 +81,8 @@ export const RATE_LIMITS = {
   agentThreadContext: { maxAttempts: 60, windowSeconds: 60 }, // 60 thread context requests per minute
   agentThreadActivity: { maxAttempts: 30, windowSeconds: 60 }, // 30 activity requests per minute
   agentBatchMessages: { maxAttempts: 30, windowSeconds: 60 }, // 30 batch message requests per minute
+  // GenUI component interactions (F044)
+  componentInteraction: { maxAttempts: 30, windowSeconds: 60 }, // 30 interactions per minute
 } as const;
 
 // Generic rate limiting function
