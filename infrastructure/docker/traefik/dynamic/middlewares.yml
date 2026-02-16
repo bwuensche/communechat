@@ -73,12 +73,12 @@ http:
           - text/event-stream
 
     # =========================================================================
-    # IP Whitelist (for admin endpoints if needed)
+    # IP Whitelist - VPN only (for admin endpoints)
     # =========================================================================
-    # admin-whitelist:
-    #   ipWhiteList:
-    #     sourceRange:
-    #       - "10.253.47.0/24"  # WireGuard VPN only
+    admin-whitelist:
+      ipAllowList:
+        sourceRange:
+          - "10.253.47.0/24"  # WireGuard VPN only
 
   # ===========================================================================
   # Routers for LiveKit (since it uses host networking)

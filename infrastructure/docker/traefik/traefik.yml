@@ -63,9 +63,10 @@ certificatesResolvers:
 # PROVIDERS
 # =============================================================================
 providers:
-  # Docker provider - auto-discover services
+  # Docker provider - auto-discover services via socket proxy
+  # The proxy limits API access (no env var reads, no exec, no image ops)
   docker:
-    endpoint: "unix:///var/run/docker.sock"
+    endpoint: "tcp://docker-socket-proxy:2375"
     exposedByDefault: false
     network: commune_web
     watch: true

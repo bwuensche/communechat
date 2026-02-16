@@ -218,7 +218,7 @@ deploy_stack() {
 
     # Start infrastructure first
     docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" up -d \
-        traefik postgres redis minio livekit
+        docker-socket-proxy traefik postgres redis minio livekit
 
     log_info "Waiting for infrastructure services..."
     sleep 10
