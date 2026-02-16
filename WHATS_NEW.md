@@ -12,6 +12,22 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-02-16: F021f — Plugin Channel Header Buttons
+
+**What changed**: Plugins that register panels with `position: "channel-header"` now render as clickable buttons in the channel header. Clicking a button opens a 360x480px dropdown panel with the plugin's rendered content.
+
+- New frontend components: `ChannelHeaderPluginButtons`, `ChannelHeaderPluginDropdown`
+- Max 3 channel-header panels per plugin (enforced backend)
+- Max 5 visible buttons; overflow panels shown via "more" dropdown
+- Plugin buttons use info-blue color with dashed border, separated from system buttons
+- Dropdown reuses `PluginPanelContent` (DOMPurify / sandboxed iframe)
+- `Commune.showPanel()` now toggles channel-header dropdowns (was silently ignored)
+- Store gains `activeChannelHeaderPanelId`, `toggleChannelHeaderPanel()`, `closeChannelHeaderPanel()`
+
+**Files created**: `apps/web/src/components/ChannelHeader/ChannelHeaderPluginButtons.tsx`, `ChannelHeaderPluginDropdown.tsx`, `ChannelHeaderPluginButtons.module.css`
+
+**Files modified**: `services/plugins/src/lib/sandbox/isolate-manager.ts`, `apps/web/src/stores/plugins.ts`, `apps/web/src/components/ChannelHeader/ChannelHeader.tsx`, `apps/web/src/App.tsx`
+
 ### 2026-02-16: F044 — GenUI Component Messages
 
 **What changed**: Messages can now contain structured interactive UI blocks (buttons, selects, tables, code, media galleries, modals) via an optional `components` JSONB field. Bots/agents send rich content; user interactions are relayed via WebSocket `component:interaction` events.

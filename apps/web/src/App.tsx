@@ -429,6 +429,7 @@ function ServerView() {
             <>
               <ChannelHeader
                 channel={currentChannel}
+                serverId={currentServer.id}
                 onSoundboardToggle={
                   soundboardPermissions.canUse
                     ? () => toggleSoundboardPanel(currentServer.id)

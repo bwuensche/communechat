@@ -1,0 +1,347 @@
+/* Channel Header Plugin Buttons (F021f) */
+/* Uses Commune design system tokens */
+
+/* Vertical separator between system buttons and plugin buttons */
+.pluginSeparator {
+  width: 1px;
+  height: 24px;
+  background: var(--color-border-subtle);
+  margin: 0 var(--space-1);
+  flex-shrink: 0;
+}
+
+/* Plugin button - 36px square matching system buttons, info-blue color */
+.pluginButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  background: rgba(var(--color-info-500-rgb), 0.12);
+  border: 1px dashed var(--color-info-600);
+  color: var(--color-info-300);
+  cursor: pointer;
+  border-radius: var(--radius-default);
+  transition: all var(--duration-fast) var(--ease-smooth);
+  position: relative;
+  overflow: hidden;
+  font-size: 16px;
+  line-height: 1;
+  padding: 0;
+}
+
+.pluginButton::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at center, rgba(var(--color-info-500-rgb), 0.15), transparent 70%);
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-smooth);
+}
+
+.pluginButton:hover {
+  background: rgba(var(--color-info-500-rgb), 0.22);
+  border-color: var(--color-info-500);
+  border-style: solid;
+  color: var(--color-info-200);
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 0 12px rgba(var(--color-info-500-rgb), 0.3),
+    0 4px 16px rgba(var(--color-info-500-rgb), 0.25);
+}
+
+.pluginButton:hover::before {
+  opacity: 1;
+}
+
+.pluginButton:active {
+  transform: translateY(0);
+}
+
+/* Active state when dropdown is open */
+.pluginButton.active {
+  background: rgba(var(--color-info-500-rgb), 0.2);
+  border-color: var(--color-info-400);
+  border-style: solid;
+  color: var(--color-info-200);
+  box-shadow:
+    inset 0 0 16px rgba(var(--color-info-500-rgb), 0.35),
+    0 0 8px rgba(var(--color-info-500-rgb), 0.25);
+}
+
+.pluginButton.active::before {
+  opacity: 1;
+}
+
+.pluginButtonIcon {
+  position: relative;
+  z-index: 1;
+}
+
+/* Overflow "more" button */
+.overflowButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  background: rgba(var(--color-info-500-rgb), 0.08);
+  border: 1px dashed var(--color-info-700);
+  color: var(--color-info-400);
+  cursor: pointer;
+  border-radius: var(--radius-default);
+  transition: all var(--duration-fast) var(--ease-smooth);
+  font-size: var(--text-lg);
+  font-weight: var(--font-bold);
+  padding: 0;
+  line-height: 1;
+  letter-spacing: 1px;
+}
+
+.overflowButton:hover {
+  background: rgba(var(--color-info-500-rgb), 0.18);
+  border-color: var(--color-info-500);
+  border-style: solid;
+  color: var(--color-info-200);
+}
+
+.overflowButton.active {
+  background: rgba(var(--color-info-500-rgb), 0.2);
+  border-color: var(--color-info-400);
+  border-style: solid;
+}
+
+/* Overflow menu dropdown */
+.overflowMenu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin-top: var(--space-2);
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  min-width: 180px;
+  z-index: 100;
+  padding: var(--space-1);
+}
+
+.overflowMenuItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  background: none;
+  border: none;
+  color: var(--color-text-secondary);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  cursor: pointer;
+  border-radius: var(--radius-default);
+  transition: background var(--duration-fast) var(--ease-smooth);
+  text-align: left;
+}
+
+.overflowMenuItem:hover {
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
+}
+
+.overflowMenuIcon {
+  font-size: 16px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+/* Dropdown panel */
+.dropdownWrapper {
+  position: relative;
+}
+
+.dropdown {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  width: 360px;
+  max-height: 480px;
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.dropdownHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--color-border-subtle);
+  flex-shrink: 0;
+}
+
+.dropdownHeaderContent {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.dropdownIcon {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.dropdownTitle {
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  font-weight: var(--font-semibold);
+  color: var(--color-text-primary);
+  margin: 0;
+}
+
+.dropdownActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.dropdownIconButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  background: none;
+  border: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  border-radius: var(--radius-default);
+  transition: all var(--duration-fast) var(--ease-smooth);
+  padding: 0;
+}
+
+.dropdownIconButton:hover {
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
+}
+
+.dropdownIconButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.dropdownContent {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-3);
+}
+
+.dropdownLoading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-8);
+  color: var(--color-text-muted);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+}
+
+.dropdownEmpty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-8);
+  color: var(--color-text-muted);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+}
+
+/* Spinner animation */
+@keyframes pluginSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spinner {
+  animation: pluginSpin 1s linear infinite;
+}
+
+/* HTML content styling for dropdown (mirrors sidebar panel) */
+.htmlContent {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  line-height: 1.6;
+  word-break: break-word;
+}
+
+.htmlContent h1,
+.htmlContent h2,
+.htmlContent h3,
+.htmlContent h4,
+.htmlContent h5,
+.htmlContent h6 {
+  font-family: var(--font-display);
+  color: var(--color-text-primary);
+  margin: var(--space-3) 0 var(--space-2);
+}
+
+.htmlContent h1 { font-size: var(--text-lg); }
+.htmlContent h2 { font-size: var(--text-base); }
+.htmlContent h3 { font-size: var(--text-sm); font-weight: var(--font-semibold); }
+
+.htmlContent p {
+  margin: var(--space-2) 0;
+}
+
+.htmlContent a {
+  color: var(--color-info-400);
+  text-decoration: none;
+}
+
+.htmlContent a:hover {
+  text-decoration: underline;
+}
+
+.htmlContent code {
+  background: var(--color-bg-subtle);
+  padding: 1px var(--space-1);
+  border-radius: var(--radius-sm);
+  font-size: 0.9em;
+}
+
+.htmlContent pre {
+  background: var(--color-bg-subtle);
+  padding: var(--space-2);
+  border-radius: var(--radius-default);
+  overflow-x: auto;
+  font-size: var(--text-xs);
+}
+
+.htmlContent ul,
+.htmlContent ol {
+  padding-left: var(--space-4);
+  margin: var(--space-2) 0;
+}
+
+.htmlContent img {
+  max-width: 100%;
+  border-radius: var(--radius-default);
+}
+
+/* Click-outside backdrop */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 99;
+}

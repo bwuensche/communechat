@@ -113,6 +113,9 @@ interface PluginsState {
   // Active modal panel
   activeModalPanelId: string | null;
 
+  // Active channel-header dropdown panel
+  activeChannelHeaderPanelId: string | null;
+
   // Command execution state
   executingCommand: boolean;
   lastCommandResult: CommandExecutionResult | null;
@@ -148,6 +151,8 @@ interface PluginsState {
   toggleSidebarPanel: (panelId: string) => void;
   openModalPanel: (panelId: string) => void;
   closeModalPanel: () => void;
+  toggleChannelHeaderPanel: (panelId: string) => void;
+  closeChannelHeaderPanel: () => void;
 
   // F021g: Installed plugins actions
   fetchInstalledPlugins: (serverId: string) => Promise<void>;
@@ -196,6 +201,7 @@ export const usePluginsStore = create<PluginsState>((set, get) => ({
   panelContentLoading: new Map(),
   showPanelData: new Map(),
   activeModalPanelId: null,
+  activeChannelHeaderPanelId: null,
   executingCommand: false,
   lastCommandResult: null,
   lastCommandError: null,
@@ -461,6 +467,17 @@ export const usePluginsStore = create<PluginsState>((set, get) => ({
 
   closeModalPanel: () => {
     set({ activeModalPanelId: null });
+  },
+
+  toggleChannelHeaderPanel: (panelId: string) => {
+    set((state) => ({
+      activeChannelHeaderPanelId:
+        state.activeChannelHeaderPanelId === panelId ? null : panelId,
+    }));
+  },
+
+  closeChannelHeaderPanel: () => {
+    set({ activeChannelHeaderPanelId: null });
   },
 
   // F021g: Installed plugins actions
@@ -747,6 +764,7 @@ export const usePluginsStore = create<PluginsState>((set, get) => ({
     // which is server-scoped — new fetch will populate correct data
     set(() => ({
       activeModalPanelId: null,
+      activeChannelHeaderPanelId: null,
       lastCommandResult: null,
       lastCommandError: null,
       updatingPluginId: null,
@@ -853,6 +871,8 @@ export function setupPluginHandlers(): () => void {
       if (!store.isPanelVisible(event.panelId)) {
         store.toggleSidebarPanel(event.panelId);
       }
+    } else if (event.position === "channel-header") {
+      store.toggleChannelHeaderPanel(event.panelId);
     }
   };
 

@@ -610,7 +610,19 @@ Commune.registerPanel({
 |----------|----------|
 | `sidebar` | 320px slide-in panel on right |
 | `modal` | 80vw × 70vh modal with maximize/restore toggle (iframe content fills container) |
-| `channel-header` | Button in channel header area |
+| `channel-header` | Button in channel header area with 360×480px dropdown panel |
+
+**Channel-Header Panels**
+
+Plugins can register panels with `position: "channel-header"` to add buttons to the channel header bar. Clicking a button opens a dropdown panel anchored below it.
+
+- Max 3 channel-header panels per plugin (enforced in `isolate-manager.ts`)
+- Max 5 plugin buttons visible; overflow panels go into a "more" dropdown
+- Buttons use `--color-info-*` (blue) with dashed border to distinguish from system buttons
+- A vertical separator divides system buttons from plugin buttons
+- Only one dropdown can be open at a time; click-outside or Escape closes it
+- Dropdown reuses `PluginPanelContent` for HTML rendering (DOMPurify / sandboxed iframe)
+- `Commune.showPanel()` works for channel-header panels (toggles the dropdown open)
 
 **Panel Actions (Interactive Elements)**
 
@@ -663,7 +675,7 @@ Plugins can call `Commune.showPanel(panelId, data?)` to open a registered panel 
 
 - Only works for panels already registered via `registerPanel()`
 - Rate limited: max 30 calls per 60 seconds per installed plugin (silently rejected if exceeded; enforced in `isolate-manager.ts`)
-- Modal panels are opened via `openModalPanel()`; sidebar panels are toggled visible if not already showing
+- Modal panels are opened via `openModalPanel()`; sidebar panels are toggled visible if not already showing; channel-header panels toggle their dropdown open
 - If the receiving client hasn't fetched the panel list yet, it fetches panels first then opens
 - Optional `data` parameter is passed as the first argument to the panel's `render(data)` function
 
@@ -693,14 +705,16 @@ await Commune.showPanel("game-board", { gameId: "abc-123" });
 
 ### Frontend Components
 
-| Component                                                                                        | Purpose                                                |
-| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
-| [CommandAutocomplete](../../apps/web/src/components/CommandAutocomplete/CommandAutocomplete.tsx) | `/command` dropdown in message composer                |
-| [PluginSidebarPanel](../../apps/web/src/components/PluginSidebarPanel/PluginSidebarPanel.tsx)    | Sidebar panel renderer                                 |
-| [PluginModalPanel](../../apps/web/src/components/PluginModalPanel/PluginModalPanel.tsx)          | Modal panel renderer                                   |
-| [PluginPanelContent](../../apps/web/src/components/PluginPanelContent/PluginPanelContent.tsx)    | Shared renderer (iframe for docs, DOMPurify for frags) |
-| [usePluginActionHandler](../../apps/web/src/hooks/usePluginActionHandler.ts)                     | Click delegation for `data-action` elements            |
-| [usePluginIframeHandler](../../apps/web/src/hooks/usePluginIframeHandler.ts)                     | postMessage bridge for iframe `data-action` + resize   |
+| Component                                                                                                  | Purpose                                                |
+| ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| [CommandAutocomplete](../../apps/web/src/components/CommandAutocomplete/CommandAutocomplete.tsx)           | `/command` dropdown in message composer                |
+| [PluginSidebarPanel](../../apps/web/src/components/PluginSidebarPanel/PluginSidebarPanel.tsx)              | Sidebar panel renderer                                 |
+| [PluginModalPanel](../../apps/web/src/components/PluginModalPanel/PluginModalPanel.tsx)                    | Modal panel renderer                                   |
+| [ChannelHeaderPluginButtons](../../apps/web/src/components/ChannelHeader/ChannelHeaderPluginButtons.tsx)   | Channel-header button bar with overflow                |
+| [ChannelHeaderPluginDropdown](../../apps/web/src/components/ChannelHeader/ChannelHeaderPluginDropdown.tsx) | Dropdown panel for channel-header buttons              |
+| [PluginPanelContent](../../apps/web/src/components/PluginPanelContent/PluginPanelContent.tsx)              | Shared renderer (iframe for docs, DOMPurify for frags) |
+| [usePluginActionHandler](../../apps/web/src/hooks/usePluginActionHandler.ts)                               | Click delegation for `data-action` elements            |
+| [usePluginIframeHandler](../../apps/web/src/hooks/usePluginIframeHandler.ts)                               | postMessage bridge for iframe `data-action` + resize   |
 
 ### Files
 
@@ -791,13 +805,14 @@ REDIS_URL=redis://127.0.0.1:6379
 
 ### Resource Limits (Hardcoded)
 
-| Limit        | Value   | Location             |
-| ------------ | ------- | -------------------- |
-| Memory       | 128 MB  | `sandbox-service.ts` |
-| CPU Time     | 5000 ms | `sandbox-service.ts` |
-| Code Size    | 1 MB    | `plugin-loader.ts`   |
-| Storage      | 1 MB    | `storage-service.ts` |
-| Max Restarts | 3       | `isolate-manager.ts` |
+| Limit                        | Value   | Location             |
+| ---------------------------- | ------- | -------------------- |
+| Memory                       | 128 MB  | `sandbox-service.ts` |
+| CPU Time                     | 5000 ms | `sandbox-service.ts` |
+| Code Size                    | 1 MB    | `plugin-loader.ts`   |
+| Storage                      | 1 MB    | `storage-service.ts` |
+| Max Restarts                 | 3       | `isolate-manager.ts` |
+| Channel-header panels/plugin | 3       | `isolate-manager.ts` |
 
 ---
 

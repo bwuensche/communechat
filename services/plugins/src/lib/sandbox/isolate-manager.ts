@@ -403,6 +403,18 @@ export class IsolateManager {
               );
               return false;
             }
+            // Enforce max 3 channel-header panels per plugin
+            if (panel.position === "channel-header") {
+              const existing = Array.from(managed.panels.values()).filter(
+                (p) => p.position === "channel-header" && p.id !== panel.id,
+              );
+              if (existing.length >= 3) {
+                console.error(
+                  `[Plugin:${instance.pluginId}] Max channel-header panels (3) reached`,
+                );
+                return false;
+              }
+            }
             // Upsert: update if already registered (render name may change across sandbox invocations)
             managed.panels.set(panel.id, panel);
             console.log(
