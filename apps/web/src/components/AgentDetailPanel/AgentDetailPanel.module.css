@@ -292,59 +292,6 @@
   margin-left: auto;
 }
 
-/* Delete actions */
-.deleteButton {
-  width: 100%;
-  padding: var(--space-2) var(--space-4);
-  background: transparent;
-  border: 1px solid var(--color-error-400);
-  color: var(--color-error-400);
-  border-radius: var(--radius-default);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  cursor: pointer;
-  transition: all var(--duration-fast) var(--ease-smooth);
-}
-
-.deleteButton:hover {
-  background: var(--color-error-400);
-  color: var(--color-text-primary);
-}
-
-.confirmRow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.confirmText {
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  color: var(--color-error-400);
-  flex: 1;
-}
-
-.confirmDelete {
-  padding: var(--space-1) var(--space-3);
-  background: var(--color-error-400);
-  border: none;
-  color: var(--color-text-primary);
-  border-radius: var(--radius-default);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  cursor: pointer;
-}
-
-.cancelDelete {
-  padding: var(--space-1) var(--space-3);
-  background: transparent;
-  border: 1px solid var(--color-border-default);
-  color: var(--color-text-secondary);
-  border-radius: var(--radius-default);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  cursor: pointer;
-}
 
 @media (prefers-reduced-motion: reduce) {
   .panel {

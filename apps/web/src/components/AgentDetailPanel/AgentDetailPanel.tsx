@@ -1,12 +1,11 @@
 // F045e: Agent Detail Panel
 // Slide-out panel showing agent profile, activity, and artifacts
 
-import { useState, useEffect } from "react";
+import { useEffect } from "react";
 import type { AgentProfile, Artifact, SubagentInfo } from "@commune/types";
 import type { PresenceData } from "@commune/types";
 import { usePresenceStore } from "../../stores/presence";
 import { useArtifactStore } from "../../stores/artifacts";
-import { useAuthStore } from "../../stores/auth";
 import { useAgentStore } from "../../stores/agents";
 
 function subagentStatusColor(status: string): string {
@@ -38,10 +37,7 @@ export function AgentDetailPanel({
 }: AgentDetailPanelProps) {
   const { userPresence } = usePresenceStore();
   const { artifacts, fetchArtifacts } = useArtifactStore();
-  const { deleteAgent, getSubagents } = useAgentStore();
-  const userId = useAuthStore((s) => s.user?.id);
-  const isOwner = userId === agent.ownerId;
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const { getSubagents } = useAgentStore();
 
   const presence: PresenceData | undefined = userPresence.get(agent.id);
   const status = presence?.status || "offline";
@@ -62,15 +58,6 @@ export function AgentDetailPanel({
     document.addEventListener("keydown", handleEscape);
     return () => document.removeEventListener("keydown", handleEscape);
   }, [onClose]);
-
-  const handleDelete = async () => {
-    try {
-      await deleteAgent(agent.id);
-      onClose();
-    } catch {
-      // Error handled by store
-    }
-  };
 
   const statusLabel =
     status === "busy"
@@ -216,39 +203,6 @@ export function AgentDetailPanel({
                 </button>
               ))}
             </div>
-          </div>
-        )}
-
-        {/* Owner actions */}
-        {isOwner && (
-          <div className={styles.section}>
-            {!showDeleteConfirm ? (
-              <button
-                className={styles.deleteButton}
-                onClick={() => setShowDeleteConfirm(true)}
-                type="button"
-              >
-                Delete Agent
-              </button>
-            ) : (
-              <div className={styles.confirmRow}>
-                <span className={styles.confirmText}>Are you sure?</span>
-                <button
-                  className={styles.confirmDelete}
-                  onClick={handleDelete}
-                  type="button"
-                >
-                  Yes, Delete
-                </button>
-                <button
-                  className={styles.cancelDelete}
-                  onClick={() => setShowDeleteConfirm(false)}
-                  type="button"
-                >
-                  Cancel
-                </button>
-              </div>
-            )}
           </div>
         )}
       </div>
