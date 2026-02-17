@@ -54,6 +54,11 @@ function mockOk(body: unknown) {
   };
 }
 
+/** Mock a successful Result-wrapped response: { ok: true, value: body } */
+function mockResult(body: unknown) {
+  return mockOk({ ok: true, value: body });
+}
+
 function mockError(message: string, status = 400) {
   return {
     ok: false,
@@ -93,7 +98,9 @@ describe("artifact store", () => {
         makeArtifact({ id: "a1" }),
         makeArtifact({ id: "a2" }),
       ];
-      mockFetch.mockResolvedValueOnce(mockOk({ artifacts, hasMore: false }));
+      mockFetch.mockResolvedValueOnce(
+        mockResult({ artifacts, hasMore: false }),
+      );
 
       await useArtifactStore.getState().fetchArtifacts("server-1");
 
@@ -115,7 +122,7 @@ describe("artifact store", () => {
 
     it("should pass query options to URL params", async () => {
       mockFetch.mockResolvedValueOnce(
-        mockOk({ artifacts: [], hasMore: false }),
+        mockResult({ artifacts: [], hasMore: false }),
       );
 
       await useArtifactStore.getState().fetchArtifacts("server-1", {
@@ -141,7 +148,7 @@ describe("artifact store", () => {
 
       const newArtifacts = [makeArtifact({ id: "new" })];
       mockFetch.mockResolvedValueOnce(
-        mockOk({ artifacts: newArtifacts, hasMore: false }),
+        mockResult({ artifacts: newArtifacts, hasMore: false }),
       );
 
       await useArtifactStore.getState().fetchArtifacts("server-1");
@@ -157,7 +164,7 @@ describe("artifact store", () => {
 
       const moreArtifacts = [makeArtifact({ id: "appended" })];
       mockFetch.mockResolvedValueOnce(
-        mockOk({ artifacts: moreArtifacts, hasMore: true }),
+        mockResult({ artifacts: moreArtifacts, hasMore: true }),
       );
 
       await useArtifactStore
@@ -175,7 +182,7 @@ describe("artifact store", () => {
       let capturedLoading = false;
       mockFetch.mockImplementation(() => {
         capturedLoading = useArtifactStore.getState().loading;
-        return Promise.resolve(mockOk({ artifacts: [], hasMore: false }));
+        return Promise.resolve(mockResult({ artifacts: [], hasMore: false }));
       });
 
       await useArtifactStore.getState().fetchArtifacts("server-1");
@@ -198,7 +205,7 @@ describe("artifact store", () => {
   describe("getArtifact", () => {
     it("should fetch a single artifact by id", async () => {
       const artifact = makeArtifact({ id: "art-99" });
-      mockFetch.mockResolvedValueOnce(mockOk(artifact));
+      mockFetch.mockResolvedValueOnce(mockResult(artifact));
 
       const result = await useArtifactStore.getState().getArtifact("art-99");
 
@@ -222,7 +229,7 @@ describe("artifact store", () => {
   describe("createArtifact", () => {
     it("should create an artifact and return it", async () => {
       const created = makeArtifact({ id: "created-1" });
-      mockFetch.mockResolvedValueOnce(mockOk(created));
+      mockFetch.mockResolvedValueOnce(mockResult(created));
 
       const result = await useArtifactStore.getState().createArtifact({
         serverId: "server-1",

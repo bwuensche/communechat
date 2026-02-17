@@ -94,10 +94,15 @@ export const useArtifactStore = create<ArtifactState>((set, get) => ({
       );
       if (!response.ok) {
         const err = await response.json();
-        throw new Error(err.message || "Failed to fetch artifacts");
+        throw new Error(
+          err.error?.message || err.message || "Failed to fetch artifacts",
+        );
       }
-      const data: { artifacts: Artifact[]; hasMore: boolean } =
-        await response.json();
+      const result: {
+        ok: boolean;
+        value: { artifacts: Artifact[]; hasMore: boolean };
+      } = await response.json();
+      const data = result.value;
 
       if (options.append) {
         const { artifacts: existing } = get();
@@ -129,9 +134,12 @@ export const useArtifactStore = create<ArtifactState>((set, get) => ({
     });
     if (!response.ok) {
       const err = await response.json();
-      throw new Error(err.message || "Failed to fetch artifact");
+      throw new Error(
+        err.message || err.error?.message || "Failed to fetch artifact",
+      );
     }
-    return response.json();
+    const result: { ok: boolean; value: Artifact } = await response.json();
+    return result.value;
   },
 
   createArtifact: async (data) => {
@@ -149,12 +157,14 @@ export const useArtifactStore = create<ArtifactState>((set, get) => ({
       });
       if (!response.ok) {
         const err = await response.json();
-        throw new Error(err.message || "Failed to create artifact");
+        throw new Error(
+          err.error?.message || err.message || "Failed to create artifact",
+        );
       }
-      const artifact: Artifact = await response.json();
+      const result: { ok: boolean; value: Artifact } = await response.json();
       // WS broadcast will add it to the list
       set({ loading: false });
-      return artifact;
+      return result.value;
     } catch (err) {
       set({
         error: err instanceof Error ? err.message : "Failed to create artifact",
@@ -179,7 +189,9 @@ export const useArtifactStore = create<ArtifactState>((set, get) => ({
       });
       if (!response.ok) {
         const err = await response.json();
-        throw new Error(err.message || "Failed to update artifact");
+        throw new Error(
+          err.error?.message || err.message || "Failed to update artifact",
+        );
       }
       // WS broadcast will update the list
       set({ loading: false });
@@ -205,7 +217,9 @@ export const useArtifactStore = create<ArtifactState>((set, get) => ({
       });
       if (!response.ok) {
         const err = await response.json();
-        throw new Error(err.message || "Failed to delete artifact");
+        throw new Error(
+          err.error?.message || err.message || "Failed to delete artifact",
+        );
       }
       // WS broadcast will remove it from the list
       set({ loading: false });
