@@ -4,7 +4,7 @@
 import { useEffect, useMemo } from "react";
 import { useAgentStore } from "../../stores/agents";
 import { usePresenceStore } from "../../stores/presence";
-import type { AgentProfile } from "@commune/types";
+import type { AgentProfile, SubagentInfo } from "@commune/types";
 import type { PresenceStatus, PresenceData } from "@commune/types";
 import styles from "./AgentSidebar.module.css";
 
@@ -19,7 +19,7 @@ export function AgentSidebar({
   onClose,
   onSelectAgent,
 }: AgentSidebarProps) {
-  const { fetchAgents, getAgents, loading } = useAgentStore();
+  const { fetchAgents, getAgents, getSubagents, loading } = useAgentStore();
   const { userPresence, fetchUsersPresence } = usePresenceStore();
 
   useEffect(() => {
@@ -109,6 +109,7 @@ export function AgentSidebar({
                 title="Active"
                 agents={grouped.active}
                 userPresence={userPresence}
+                getSubagents={getSubagents}
                 onSelect={onSelectAgent}
               />
             )}
@@ -117,6 +118,7 @@ export function AgentSidebar({
                 title="Idle"
                 agents={grouped.idle}
                 userPresence={userPresence}
+                getSubagents={getSubagents}
                 onSelect={onSelectAgent}
               />
             )}
@@ -125,6 +127,7 @@ export function AgentSidebar({
                 title="Offline"
                 agents={grouped.offline}
                 userPresence={userPresence}
+                getSubagents={getSubagents}
                 onSelect={onSelectAgent}
               />
             )}
@@ -139,6 +142,7 @@ interface AgentGroupProps {
   title: string;
   agents: AgentProfile[];
   userPresence: Map<string, PresenceData>;
+  getSubagents: (userId: string) => SubagentInfo[];
   onSelect: (agent: AgentProfile) => void;
 }
 
@@ -146,6 +150,7 @@ function AgentGroup({
   title,
   agents,
   userPresence,
+  getSubagents,
   onSelect,
 }: AgentGroupProps) {
   return (
@@ -159,6 +164,10 @@ function AgentGroup({
             key={agent.id}
             agent={agent}
             presence={userPresence.get(agent.id)}
+            runningSubagentCount={
+              getSubagents(agent.id).filter((s) => s.status === "running")
+                .length
+            }
             onSelect={() => onSelect(agent)}
           />
         ))}
@@ -185,10 +194,16 @@ function statusColor(status: PresenceStatus): string {
 interface AgentItemProps {
   agent: AgentProfile;
   presence?: PresenceData;
+  runningSubagentCount: number;
   onSelect: () => void;
 }
 
-function AgentItem({ agent, presence, onSelect }: AgentItemProps) {
+function AgentItem({
+  agent,
+  presence,
+  runningSubagentCount,
+  onSelect,
+}: AgentItemProps) {
   const displayName = agent.displayName || agent.username;
   const status: PresenceStatus = presence?.status || "offline";
   const activity = presence?.agentActivity;
@@ -211,7 +226,14 @@ function AgentItem({ agent, presence, onSelect }: AgentItemProps) {
         />
       </div>
       <div className={styles.agentInfo}>
-        <span className={styles.agentName}>{displayName}</span>
+        <div className={styles.agentNameRow}>
+          <span className={styles.agentName}>{displayName}</span>
+          {runningSubagentCount > 0 && (
+            <span className={styles.subagentBadge}>
+              ×{runningSubagentCount}
+            </span>
+          )}
+        </div>
         {activity && <span className={styles.agentActivity}>{activity}</span>}
         {!activity && agent.agentMeta?.description && (
           <span className={styles.agentDescription}>

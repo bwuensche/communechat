@@ -221,6 +221,77 @@
   white-space: nowrap;
 }
 
+/* Subagents */
+.subagentList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.subagentRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-left: 3px solid;
+  border-radius: var(--radius-sm);
+  animation: subagentFadeIn var(--duration-normal) var(--ease-smooth) both;
+}
+
+@keyframes subagentFadeIn {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.subagentDot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  flex-shrink: 0;
+}
+
+.subagentDotPulse {
+  animation: dotPulse 2s ease-in-out infinite;
+}
+
+@keyframes dotPulse {
+  0%,
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 currentColor;
+  }
+  50% {
+    opacity: 0.7;
+    box-shadow: 0 0 6px 2px currentColor;
+  }
+}
+
+.subagentName {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-text-primary);
+  font-weight: var(--font-medium);
+  flex-shrink: 0;
+}
+
+.subagentActivity {
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-left: auto;
+}
+
 /* Delete actions */
 .deleteButton {
   width: 100%;
@@ -277,6 +348,12 @@
 
 @media (prefers-reduced-motion: reduce) {
   .panel {
+    animation: none;
+  }
+  .subagentRow {
+    animation: none;
+  }
+  .subagentDotPulse {
     animation: none;
   }
 }

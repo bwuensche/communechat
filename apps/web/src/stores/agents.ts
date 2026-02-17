@@ -7,6 +7,7 @@ import type {
   AgentServerSettings,
   AgentMeta,
   AgentCreateResponse,
+  SubagentInfo,
 } from "@commune/types";
 import type { PresenceData } from "@commune/types";
 import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
@@ -19,6 +20,7 @@ interface AgentState {
   // State - keyed by serverId
   agentsByServer: Map<string, AgentProfile[]>;
   settingsByServer: Map<string, AgentServerSettings>;
+  subagentsByUser: Map<string, SubagentInfo[]>;
   selectedAgentId: string | null;
   loading: boolean;
   error: string | null;
@@ -54,6 +56,7 @@ interface AgentState {
   // Getters
   getAgents: (serverId: string) => AgentProfile[];
   getSettings: (serverId: string) => AgentServerSettings | null;
+  getSubagents: (userId: string) => SubagentInfo[];
 
   // WS handlers
   handleAgentStatus: (data: unknown) => void;
@@ -64,6 +67,7 @@ interface AgentState {
 export const useAgentStore = create<AgentState>((set, get) => ({
   agentsByServer: new Map(),
   settingsByServer: new Map(),
+  subagentsByUser: new Map(),
   selectedAgentId: null,
   loading: false,
   error: null,
@@ -258,6 +262,8 @@ export const useAgentStore = create<AgentState>((set, get) => ({
 
   getSettings: (serverId) => get().settingsByServer.get(serverId) || null,
 
+  getSubagents: (userId) => get().subagentsByUser.get(userId) || [],
+
   handleAgentStatus: (data: unknown) => {
     const event = data as {
       type: string;
@@ -266,6 +272,7 @@ export const useAgentStore = create<AgentState>((set, get) => ({
       activity?: string;
       activityDetail?: string;
       channelId?: string;
+      subagents?: SubagentInfo[];
     };
     // Update presence store with agent fields
     const { userPresence } = usePresenceStore.getState();
@@ -280,6 +287,13 @@ export const useAgentStore = create<AgentState>((set, get) => ({
       agentChannelId: event.channelId,
     });
     usePresenceStore.setState({ userPresence: newPresence });
+
+    // Update subagents if present
+    if (event.subagents) {
+      const newSubagents = new Map(get().subagentsByUser);
+      newSubagents.set(event.userId, event.subagents);
+      set({ subagentsByUser: newSubagents });
+    }
   },
 
   clearError: () => set({ error: null }),

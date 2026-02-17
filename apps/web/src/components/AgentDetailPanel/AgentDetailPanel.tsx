@@ -2,12 +2,25 @@
 // Slide-out panel showing agent profile, activity, and artifacts
 
 import { useState, useEffect } from "react";
-import type { AgentProfile, Artifact } from "@commune/types";
+import type { AgentProfile, Artifact, SubagentInfo } from "@commune/types";
 import type { PresenceData } from "@commune/types";
 import { usePresenceStore } from "../../stores/presence";
 import { useArtifactStore } from "../../stores/artifacts";
 import { useAuthStore } from "../../stores/auth";
 import { useAgentStore } from "../../stores/agents";
+
+function subagentStatusColor(status: string): string {
+  switch (status) {
+    case "running":
+      return "var(--color-primary-400)";
+    case "completed":
+      return "var(--color-success-400)";
+    case "error":
+      return "var(--color-error-400)";
+    default:
+      return "var(--color-text-muted)";
+  }
+}
 import styles from "./AgentDetailPanel.module.css";
 
 interface AgentDetailPanelProps {
@@ -25,7 +38,7 @@ export function AgentDetailPanel({
 }: AgentDetailPanelProps) {
   const { userPresence } = usePresenceStore();
   const { artifacts, fetchArtifacts } = useArtifactStore();
-  const { deleteAgent } = useAgentStore();
+  const { deleteAgent, getSubagents } = useAgentStore();
   const userId = useAuthStore((s) => s.user?.id);
   const isOwner = userId === agent.ownerId;
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -34,6 +47,7 @@ export function AgentDetailPanel({
   const status = presence?.status || "offline";
   const activity = presence?.agentActivity;
   const activityDetail = presence?.agentActivityDetail;
+  const subagents = getSubagents(agent.id);
 
   // Fetch this agent's artifacts
   useEffect(() => {
@@ -128,6 +142,34 @@ export function AgentDetailPanel({
               {activityDetail && (
                 <span className={styles.activityDetail}>{activityDetail}</span>
               )}
+            </div>
+          </div>
+        )}
+
+        {/* Subagents */}
+        {subagents.length > 0 && (
+          <div className={styles.section}>
+            <h3 className={styles.sectionTitle}>Subagents</h3>
+            <div className={styles.subagentList}>
+              {subagents.map((sub, i) => (
+                <div
+                  key={sub.id}
+                  className={styles.subagentRow}
+                  style={{
+                    borderLeftColor: subagentStatusColor(sub.status),
+                    animationDelay: `${i * 50}ms`,
+                  }}
+                >
+                  <span
+                    className={`${styles.subagentDot} ${sub.status === "running" ? styles.subagentDotPulse : ""}`}
+                    style={{ backgroundColor: subagentStatusColor(sub.status) }}
+                  />
+                  <span className={styles.subagentName}>{sub.name}</span>
+                  <span className={styles.subagentActivity}>
+                    {sub.activity || sub.status}
+                  </span>
+                </div>
+              ))}
             </div>
           </div>
         )}

@@ -224,6 +224,24 @@
   gap: 1px;
 }
 
+.agentNameRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.subagentBadge {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--color-primary-400);
+  background: var(--color-primary-900);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-full);
+  flex-shrink: 0;
+  line-height: 1.4;
+}
+
 .agentName {
   font-family: var(--font-body);
   font-size: var(--text-sm);
