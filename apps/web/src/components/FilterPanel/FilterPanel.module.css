@@ -166,6 +166,11 @@
   transition: all var(--duration-fast) var(--ease-smooth);
 }
 
+.pillRemove svg {
+  width: 10px;
+  height: 10px;
+}
+
 .pillRemove:hover {
   color: var(--color-status-error);
   background-color: color-mix(in srgb, var(--color-status-error) 15%, transparent);
@@ -588,15 +593,21 @@
 }
 
 .presetDelete {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   padding: var(--space-1) var(--space-2);
-  font-size: 14px;
-  line-height: 1;
   color: var(--color-text-muted);
   background: none;
   border: none;
   border-left: 1px solid var(--color-border-subtle);
   cursor: pointer;
   transition: all var(--duration-fast) var(--ease-smooth);
+}
+
+.presetDelete svg {
+  width: 10px;
+  height: 10px;
 }
 
 .presetDelete:hover {

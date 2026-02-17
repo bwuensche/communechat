@@ -13,9 +13,9 @@
  * />
  */
 
-import { useState, useCallback, memo, useId } from 'react';
-import { FilterPills } from './FilterPills';
-import styles from './FilterPanel.module.css';
+import { useState, useCallback, memo, useId } from "react";
+import { FilterPills } from "./FilterPills";
+import styles from "./FilterPanel.module.css";
 
 // ============================================================================
 // Types
@@ -30,7 +30,7 @@ export interface FilterOption {
 export interface FilterDefinition {
   key: string;
   label: string;
-  type: 'select' | 'multi-select' | 'date-range' | 'boolean' | 'search';
+  type: "select" | "multi-select" | "date-range" | "boolean" | "search";
   options?: FilterOption[];
   placeholder?: string;
 }
@@ -77,13 +77,20 @@ interface FilterPanelProps {
 
 function FilterIcon() {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+    >
       <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
     </svg>
   );
 }
 
-function ChevronIcon({ direction }: { direction: 'up' | 'down' }) {
+function ChevronIcon({ direction }: { direction: "up" | "down" }) {
   return (
     <svg
       width="16"
@@ -92,7 +99,7 @@ function ChevronIcon({ direction }: { direction: 'up' | 'down' }) {
       fill="none"
       stroke="currentColor"
       strokeWidth="2"
-      style={{ transform: direction === 'up' ? 'rotate(180deg)' : undefined }}
+      style={{ transform: direction === "up" ? "rotate(180deg)" : undefined }}
     >
       <polyline points="6 9 12 15 18 9" />
     </svg>
@@ -101,7 +108,14 @@ function ChevronIcon({ direction }: { direction: 'up' | 'down' }) {
 
 function SearchIcon() {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+    >
       <circle cx="11" cy="11" r="8" />
       <line x1="21" y1="21" x2="16.65" y2="16.65" />
     </svg>
@@ -110,7 +124,14 @@ function SearchIcon() {
 
 function CalendarIcon() {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+    >
       <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
       <line x1="16" y1="2" x2="16" y2="6" />
       <line x1="8" y1="2" x2="8" y2="6" />
@@ -121,7 +142,14 @@ function CalendarIcon() {
 
 function SaveIcon() {
   return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+    >
       <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
       <polyline points="17 21 17 13 7 13 7 21" />
       <polyline points="7 3 7 8 15 8" />
@@ -139,7 +167,11 @@ interface SelectFilterProps {
   onChange: (value: string | undefined) => void;
 }
 
-const SelectFilter = memo(function SelectFilter({ filter, value, onChange }: SelectFilterProps) {
+const SelectFilter = memo(function SelectFilter({
+  filter,
+  value,
+  onChange,
+}: SelectFilterProps) {
   const id = useId();
 
   return (
@@ -150,10 +182,10 @@ const SelectFilter = memo(function SelectFilter({ filter, value, onChange }: Sel
       <select
         id={id}
         className={styles.select}
-        value={value || ''}
+        value={value || ""}
         onChange={(e) => onChange(e.target.value || undefined)}
       >
-        <option value="">{filter.placeholder || 'All'}</option>
+        <option value="">{filter.placeholder || "All"}</option>
         {filter.options?.map((opt) => (
           <option key={opt.value} value={opt.value}>
             {opt.label}
@@ -171,7 +203,11 @@ interface MultiSelectFilterProps {
   onChange: (value: string[] | undefined) => void;
 }
 
-const MultiSelectFilter = memo(function MultiSelectFilter({ filter, value = [], onChange }: MultiSelectFilterProps) {
+const MultiSelectFilter = memo(function MultiSelectFilter({
+  filter,
+  value = [],
+  onChange,
+}: MultiSelectFilterProps) {
   const toggleOption = (optValue: string) => {
     if (value.includes(optValue)) {
       const newValue = value.filter((v) => v !== optValue);
@@ -212,7 +248,11 @@ interface DateRangeFilterProps {
   onChange: (value: DateRange | undefined) => void;
 }
 
-const DateRangeFilter = memo(function DateRangeFilter({ filter, value, onChange }: DateRangeFilterProps) {
+const DateRangeFilter = memo(function DateRangeFilter({
+  filter,
+  value,
+  onChange,
+}: DateRangeFilterProps) {
   const startId = useId();
   const endId = useId();
 
@@ -220,7 +260,7 @@ const DateRangeFilter = memo(function DateRangeFilter({ filter, value, onChange 
     if (!start && !value?.end) {
       onChange(undefined);
     } else {
-      onChange({ start, end: value?.end || '' });
+      onChange({ start, end: value?.end || "" });
     }
   };
 
@@ -228,7 +268,7 @@ const DateRangeFilter = memo(function DateRangeFilter({ filter, value, onChange 
     if (!end && !value?.start) {
       onChange(undefined);
     } else {
-      onChange({ start: value?.start || '', end });
+      onChange({ start: value?.start || "", end });
     }
   };
 
@@ -241,7 +281,7 @@ const DateRangeFilter = memo(function DateRangeFilter({ filter, value, onChange 
           <input
             id={startId}
             type="date"
-            value={value?.start || ''}
+            value={value?.start || ""}
             onChange={(e) => handleStartChange(e.target.value)}
             placeholder="Start date"
           />
@@ -252,7 +292,7 @@ const DateRangeFilter = memo(function DateRangeFilter({ filter, value, onChange 
           <input
             id={endId}
             type="date"
-            value={value?.end || ''}
+            value={value?.end || ""}
             onChange={(e) => handleEndChange(e.target.value)}
             placeholder="End date"
           />
@@ -268,7 +308,11 @@ interface BooleanFilterProps {
   onChange: (value: boolean | undefined) => void;
 }
 
-const BooleanFilter = memo(function BooleanFilter({ filter, value, onChange }: BooleanFilterProps) {
+const BooleanFilter = memo(function BooleanFilter({
+  filter,
+  value,
+  onChange,
+}: BooleanFilterProps) {
   const id = useId();
 
   return (
@@ -295,7 +339,11 @@ interface SearchFilterProps {
   onChange: (value: string | undefined) => void;
 }
 
-const SearchFilter = memo(function SearchFilter({ filter, value, onChange }: SearchFilterProps) {
+const SearchFilter = memo(function SearchFilter({
+  filter,
+  value,
+  onChange,
+}: SearchFilterProps) {
   const id = useId();
 
   return (
@@ -308,9 +356,9 @@ const SearchFilter = memo(function SearchFilter({ filter, value, onChange }: Sea
         <input
           id={id}
           type="text"
-          value={value || ''}
+          value={value || ""}
           onChange={(e) => onChange(e.target.value || undefined)}
-          placeholder={filter.placeholder || 'Search...'}
+          placeholder={filter.placeholder || "Search..."}
         />
       </div>
     </div>
@@ -330,23 +378,24 @@ export const FilterPanel = memo(function FilterPanel({
   presets = [],
   onSavePreset,
   onDeletePreset,
-  title = 'Filters',
+  title = "Filters",
 }: FilterPanelProps) {
   const [isCollapsed, setIsCollapsed] = useState(defaultCollapsed);
   const [showSavePreset, setShowSavePreset] = useState(false);
-  const [presetName, setPresetName] = useState('');
+  const [presetName, setPresetName] = useState("");
 
   const activeFilterCount = Object.values(values).filter((v) => {
     if (Array.isArray(v)) return v.length > 0;
-    if (typeof v === 'object' && v !== null) return !!(v as DateRange).start || !!(v as DateRange).end;
-    return v !== undefined && v !== '' && v !== false;
+    if (typeof v === "object" && v !== null)
+      return !!(v as DateRange).start || !!(v as DateRange).end;
+    return v !== undefined && v !== "" && v !== false;
   }).length;
 
   const handleFilterChange = useCallback(
     (key: string, value: FilterValues[string]) => {
       onChange({ ...values, [key]: value });
     },
-    [values, onChange]
+    [values, onChange],
   );
 
   const handleClearAll = useCallback(() => {
@@ -359,13 +408,13 @@ export const FilterPanel = memo(function FilterPanel({
       delete newValues[key];
       onChange(newValues);
     },
-    [values, onChange]
+    [values, onChange],
   );
 
   const handleSavePreset = useCallback(() => {
     if (presetName.trim() && onSavePreset) {
       onSavePreset(presetName.trim(), values);
-      setPresetName('');
+      setPresetName("");
       setShowSavePreset(false);
     }
   }, [presetName, values, onSavePreset]);
@@ -374,11 +423,11 @@ export const FilterPanel = memo(function FilterPanel({
     (preset: FilterPreset) => {
       onChange(preset.values);
     },
-    [onChange]
+    [onChange],
   );
 
   return (
-    <div className={`${styles.panel} ${isCollapsed ? styles.collapsed : ''}`}>
+    <div className={`${styles.panel} ${isCollapsed ? styles.collapsed : ""}`}>
       {/* Header */}
       <div className={styles.header}>
         <button
@@ -394,7 +443,7 @@ export const FilterPanel = memo(function FilterPanel({
           )}
           {collapsible && (
             <span className={styles.chevron}>
-              <ChevronIcon direction={isCollapsed ? 'down' : 'up'} />
+              <ChevronIcon direction={isCollapsed ? "down" : "up"} />
             </span>
           )}
         </button>
@@ -426,7 +475,7 @@ export const FilterPanel = memo(function FilterPanel({
             const value = values[filter.key];
 
             switch (filter.type) {
-              case 'select':
+              case "select":
                 return (
                   <SelectFilter
                     key={filter.key}
@@ -435,7 +484,7 @@ export const FilterPanel = memo(function FilterPanel({
                     onChange={(v) => handleFilterChange(filter.key, v)}
                   />
                 );
-              case 'multi-select':
+              case "multi-select":
                 return (
                   <MultiSelectFilter
                     key={filter.key}
@@ -444,7 +493,7 @@ export const FilterPanel = memo(function FilterPanel({
                     onChange={(v) => handleFilterChange(filter.key, v)}
                   />
                 );
-              case 'date-range':
+              case "date-range":
                 return (
                   <DateRangeFilter
                     key={filter.key}
@@ -453,7 +502,7 @@ export const FilterPanel = memo(function FilterPanel({
                     onChange={(v) => handleFilterChange(filter.key, v)}
                   />
                 );
-              case 'boolean':
+              case "boolean":
                 return (
                   <BooleanFilter
                     key={filter.key}
@@ -462,7 +511,7 @@ export const FilterPanel = memo(function FilterPanel({
                     onChange={(v) => handleFilterChange(filter.key, v)}
                   />
                 );
-              case 'search':
+              case "search":
                 return (
                   <SearchFilter
                     key={filter.key}
@@ -501,7 +550,7 @@ export const FilterPanel = memo(function FilterPanel({
                     onChange={(e) => setPresetName(e.target.value)}
                     placeholder="Preset name..."
                     className={styles.presetNameInput}
-                    onKeyDown={(e) => e.key === 'Enter' && handleSavePreset()}
+                    onKeyDown={(e) => e.key === "Enter" && handleSavePreset()}
                   />
                   <button
                     className={styles.savePresetConfirm}
@@ -532,7 +581,14 @@ export const FilterPanel = memo(function FilterPanel({
                           type="button"
                           aria-label={`Delete ${preset.name}`}
                         >
-                          ×
+                          <svg
+                            width="10"
+                            height="10"
+                            viewBox="0 0 24 24"
+                            fill="currentColor"
+                          >
+                            <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
+                          </svg>
                         </button>
                       )}
                     </div>

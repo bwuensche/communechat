@@ -1,8 +1,8 @@
 // Emoji picker component (F012)
 // Enhanced with search, recently used, category tabs, and keyboard navigation
 
-import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
-import styles from './EmojiPicker.module.css';
+import { useCallback, useEffect, useRef, useState, useMemo } from "react";
+import styles from "./EmojiPicker.module.css";
 import {
   EMOJI_DATABASE,
   ALL_EMOJIS,
@@ -10,22 +10,22 @@ import {
   getRecentEmojis,
   saveRecentEmoji,
   type EmojiData,
-} from '../../lib/emoji-data';
+} from "../../lib/emoji-data";
 
 // Category metadata with icons
 const CATEGORIES = [
-  { id: 'recent', name: 'Recent', icon: '🕐' },
-  { id: 'smileys', name: 'Smileys', icon: '😊' },
-  { id: 'gestures', name: 'Gestures', icon: '👋' },
-  { id: 'hearts', name: 'Hearts', icon: '❤️' },
-  { id: 'objects', name: 'Objects', icon: '⭐' },
-  { id: 'nature', name: 'Nature', icon: '🌸' },
-  { id: 'food', name: 'Food', icon: '🍕' },
-  { id: 'animals', name: 'Animals', icon: '🐶' },
+  { id: "recent", name: "Recent", icon: "🕐" },
+  { id: "smileys", name: "Smileys", icon: "😊" },
+  { id: "gestures", name: "Gestures", icon: "👋" },
+  { id: "hearts", name: "Hearts", icon: "❤️" },
+  { id: "objects", name: "Objects", icon: "⭐" },
+  { id: "nature", name: "Nature", icon: "🌸" },
+  { id: "food", name: "Food", icon: "🍕" },
+  { id: "animals", name: "Animals", icon: "🐶" },
 ];
 
 // Quick reactions - most commonly used
-const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🎉'];
+const QUICK_REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🎉"];
 
 // ═══════════════════════════════════════════════════════════════
 // COMPONENT
@@ -41,8 +41,8 @@ export function EmojiPicker({ onSelect, onClose }: EmojiPickerProps) {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
 
-  const [searchQuery, setSearchQuery] = useState('');
-  const [activeCategory, setActiveCategory] = useState('smileys');
+  const [searchQuery, setSearchQuery] = useState("");
+  const [activeCategory, setActiveCategory] = useState("smileys");
   const [recentEmojis, setRecentEmojis] = useState<string[]>([]);
   const [focusedIndex, setFocusedIndex] = useState(-1);
 
@@ -64,10 +64,10 @@ export function EmojiPicker({ onSelect, onClose }: EmojiPickerProps) {
     if (searchQuery) {
       return searchEmojis(searchQuery);
     }
-    if (activeCategory === 'recent') {
+    if (activeCategory === "recent") {
       return recentEmojis.map((emoji) => ({
         emoji,
-        name: '',
+        name: "",
         keywords: [],
       }));
     }
@@ -77,18 +77,21 @@ export function EmojiPicker({ onSelect, onClose }: EmojiPickerProps) {
   // Close picker when clicking outside
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (pickerRef.current && !pickerRef.current.contains(event.target as Node)) {
+      if (
+        pickerRef.current &&
+        !pickerRef.current.contains(event.target as Node)
+      ) {
         onClose();
       }
     };
 
     const timeoutId = setTimeout(() => {
-      document.addEventListener('mousedown', handleClickOutside);
+      document.addEventListener("mousedown", handleClickOutside);
     }, 100);
 
     return () => {
       clearTimeout(timeoutId);
-      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener("mousedown", handleClickOutside);
     };
   }, [onClose]);
 
@@ -99,26 +102,26 @@ export function EmojiPicker({ onSelect, onClose }: EmojiPickerProps) {
       const cols = 8; // Grid columns
 
       switch (event.key) {
-        case 'Escape':
+        case "Escape":
           onClose();
           break;
-        case 'ArrowRight':
+        case "ArrowRight":
           event.preventDefault();
           setFocusedIndex((prev) => (prev + 1) % emojiCount);
           break;
-        case 'ArrowLeft':
+        case "ArrowLeft":
           event.preventDefault();
           setFocusedIndex((prev) => (prev - 1 + emojiCount) % emojiCount);
           break;
-        case 'ArrowDown':
+        case "ArrowDown":
           event.preventDefault();
           setFocusedIndex((prev) => Math.min(prev + cols, emojiCount - 1));
           break;
-        case 'ArrowUp':
+        case "ArrowUp":
           event.preventDefault();
           setFocusedIndex((prev) => Math.max(prev - cols, 0));
           break;
-        case 'Enter': {
+        case "Enter": {
           const selectedEmoji = displayedEmojis[focusedIndex];
           if (focusedIndex >= 0 && selectedEmoji) {
             event.preventDefault();
@@ -129,15 +132,18 @@ export function EmojiPicker({ onSelect, onClose }: EmojiPickerProps) {
       }
     };
 
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
   }, [displayedEmojis, focusedIndex, onClose]);
 
   // Scroll focused emoji into view
   useEffect(() => {
     if (focusedIndex >= 0 && gridRef.current) {
-      const buttons = gridRef.current.querySelectorAll('button');
-      buttons[focusedIndex]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      const buttons = gridRef.current.querySelectorAll("button");
+      buttons[focusedIndex]?.scrollIntoView({
+        block: "nearest",
+        behavior: "smooth",
+      });
     }
   }, [focusedIndex]);
 
@@ -147,17 +153,20 @@ export function EmojiPicker({ onSelect, onClose }: EmojiPickerProps) {
       setRecentEmojis(getRecentEmojis());
       onSelect(emoji);
     },
-    [onSelect]
+    [onSelect],
   );
 
-  const handleSearchChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    setSearchQuery(e.target.value);
-    setFocusedIndex(-1);
-  }, []);
+  const handleSearchChange = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      setSearchQuery(e.target.value);
+      setFocusedIndex(-1);
+    },
+    [],
+  );
 
   const handleCategoryClick = useCallback((categoryId: string) => {
     setActiveCategory(categoryId);
-    setSearchQuery('');
+    setSearchQuery("");
     setFocusedIndex(-1);
   }, []);
 
@@ -190,10 +199,12 @@ export function EmojiPicker({ onSelect, onClose }: EmojiPickerProps) {
           <button
             type="button"
             className={styles.clearSearch}
-            onClick={() => setSearchQuery('')}
+            onClick={() => setSearchQuery("")}
             aria-label="Clear search"
           >
-            ×
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
+            </svg>
           </button>
         )}
       </div>
@@ -205,10 +216,10 @@ export function EmojiPicker({ onSelect, onClose }: EmojiPickerProps) {
             <button
               key={cat.id}
               type="button"
-              className={`${styles.categoryTab} ${activeCategory === cat.id ? styles.activeTab : ''}`}
+              className={`${styles.categoryTab} ${activeCategory === cat.id ? styles.activeTab : ""}`}
               onClick={() => handleCategoryClick(cat.id)}
               title={cat.name}
-              disabled={cat.id === 'recent' && recentEmojis.length === 0}
+              disabled={cat.id === "recent" && recentEmojis.length === 0}
             >
               {cat.icon}
             </button>
@@ -217,7 +228,7 @@ export function EmojiPicker({ onSelect, onClose }: EmojiPickerProps) {
       )}
 
       {/* Quick reactions (only show when not searching) */}
-      {!searchQuery && activeCategory !== 'recent' && (
+      {!searchQuery && activeCategory !== "recent" && (
         <>
           <div className={styles.quickReactions}>
             <div className={styles.sectionLabel}>Quick reactions</div>
@@ -244,8 +255,8 @@ export function EmojiPicker({ onSelect, onClose }: EmojiPickerProps) {
           <div className={styles.searchResults}>
             <div className={styles.sectionLabel}>
               {displayedEmojis.length > 0
-                ? `${displayedEmojis.length} result${displayedEmojis.length !== 1 ? 's' : ''}`
-                : 'No results found'}
+                ? `${displayedEmojis.length} result${displayedEmojis.length !== 1 ? "s" : ""}`
+                : "No results found"}
             </div>
           </div>
         )}
@@ -256,7 +267,7 @@ export function EmojiPicker({ onSelect, onClose }: EmojiPickerProps) {
               <button
                 key={`${emojiData.emoji}-${index}`}
                 type="button"
-                className={`${styles.emojiButton} ${index === focusedIndex ? styles.focused : ''}`}
+                className={`${styles.emojiButton} ${index === focusedIndex ? styles.focused : ""}`}
                 onClick={() => handleEmojiSelect(emojiData.emoji)}
                 title={emojiData.name || undefined}
                 onMouseEnter={() => setFocusedIndex(index)}
@@ -268,9 +279,11 @@ export function EmojiPicker({ onSelect, onClose }: EmojiPickerProps) {
         ) : searchQuery ? (
           <div className={styles.emptyState}>
             <span className={styles.emptyIcon}>🔍</span>
-            <span className={styles.emptyText}>No emoji found for "{searchQuery}"</span>
+            <span className={styles.emptyText}>
+              No emoji found for "{searchQuery}"
+            </span>
           </div>
-        ) : activeCategory === 'recent' && recentEmojis.length === 0 ? (
+        ) : activeCategory === "recent" && recentEmojis.length === 0 ? (
           <div className={styles.emptyState}>
             <span className={styles.emptyIcon}>🕐</span>
             <span className={styles.emptyText}>No recent emojis yet</span>

@@ -34,7 +34,7 @@ Solutions to problems encountered during development. **Read this before debuggi
 | POST request returns 403 `CSRF_HEADER_MISSING`            | Add CSRF token to fetch headers (see L018)                                     | L018 |
 | API fails with nonce ID (e.g., `1768854-abc123`)          | Filter out `pending` messages before using IDs in API calls                    | L019 |
 | Voice chat users can't hear each other                    | Use `pauseUpstream()`/`resumeUpstream()` not `mute()`                          | L020 |
-| SVG icons render at 2px or collapse                       | Add explicit CSS `width` and `height` to SVG elements                          | L021 |
+| SVG icons render at 0px or collapse in buttons            | Add `padding: 0` to button + `.btn svg { width; height }` in CSS module        | L021 |
 | Teal hover background with gray text (poor contrast)      | Use `--color-bg-subtle` for hover backgrounds, not `--color-interactive-hover` | L022 |
 | Feature has backend but no UI to trigger it               | Always implement complete user flow, not just backend logic                    | L023 |
 | WebSocket messages appear N times (N = connected users)   | Use ONE Redis subscription per server, not per user                            | L024 |
@@ -223,36 +223,40 @@ if (serverUsers.get(serverId)?.size === 0) {
 
 **How it happens**:
 
-1. SVG element has inline attributes: `<svg width="20" height="20">`
-2. CSS reset or browser default applies: `svg { width: auto; height: auto; }`
-3. Without explicit CSS sizing, SVG collapses to minimal size
-4. Result: icon renders at 2px or disappears
+1. Design system reset (`packages/design-system/src/css/reset.css`) sets `svg { max-width: 100%; height: auto; }`
+2. Browsers add default padding to `<button>` elements
+3. Button padding shrinks content area, `max-width: 100%` resolves to 0, SVG collapses
+4. Even inline `style={{ width: 20, height: 20 }}` can lose to the cascade in some cases
+5. Result: icon renders at 0px width or disappears entirely
 
-**Solution**: Always add explicit CSS sizing to SVG elements:
+**Solution**: Two things are needed for icon-only buttons:
 
 ```css
-/* WRONG - relying only on HTML attributes */
-<svg width="20" height="20" viewBox="0 0 24 24" > .button svg {
-  /* No width/height specified */
-  position: relative;
+/* 1. Reset button padding */
+.iconButton {
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-/* CORRECT - explicit CSS sizing */
-.button svg {
-  width: 20px;
-  height: 20px;
-  position: relative;
+/* 2. Explicit CSS sizing on SVG (overrides the reset) */
+.iconButton svg {
+  width: 16px;
+  height: 16px;
 }
 ```
 
+For inline-styled buttons (no CSS module), use `padding: 0` on the button AND `style={{ width: 16, height: 16 }}` on the SVG.
+
 **Prevention**:
 
-- ALWAYS add explicit `width` and `height` in CSS for SVG icons
-- Don't rely on HTML attributes alone - they can be overridden
-- Use consistent sizing pattern across all icon buttons
-- Check icon rendering in different browsers
+- ALWAYS add `padding: 0` to icon-only buttons
+- ALWAYS add `.buttonClass svg { width: Xpx; height: Xpx; }` in CSS modules
+- Don't use emoji/unicode characters as icon substitutes (they don't scale or theme correctly)
+- Don't rely on HTML attributes alone - they can be overridden by CSS resets
 
-**Files**: [apps/web/src/components/ChannelHeader/ChannelHeader.module.css](apps/web/src/components/ChannelHeader/ChannelHeader.module.css)
+**Files**: Multiple components affected — see `ChannelList`, `VoiceChannel`, `ArtifactViewer`, `ArtifactBrowser`, `EmojiPicker`, `FilterPanel`, `Settlers`
 
 ---
 
