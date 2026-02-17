@@ -77,6 +77,8 @@ async function initializeQuickJs(): Promise<
 export class IsolateManager {
   private isolates: Map<string, ManagedIsolate> = new Map();
   private config: IsolateConfig;
+  /** Per-isolate promise queue to serialize concurrent executions */
+  private executionQueues = new Map<string, Promise<unknown>>();
 
   constructor(config?: Partial<IsolateConfig>) {
     this.config = { ...DEFAULT_ISOLATE_CONFIG, ...config };
@@ -494,7 +496,8 @@ export class IsolateManager {
   }
 
   /**
-   * Execute a handler function in the plugin sandbox
+   * Execute a handler function in the plugin sandbox.
+   * Concurrent calls for the same isolate are queued (QuickJS is single-threaded).
    */
   async executeHandler(
     installedPluginId: string,
@@ -543,14 +546,54 @@ export class IsolateManager {
       };
     }
 
-    if (managed.instance.status === "executing") {
+    // Queue behind any in-flight execution for this isolate
+    const prev =
+      this.executionQueues.get(installedPluginId) ?? Promise.resolve();
+    let resolve!: () => void;
+    const gate = new Promise<void>((r) => {
+      resolve = r;
+    });
+    this.executionQueues.set(installedPluginId, gate);
+
+    try {
+      // Wait for previous execution, with timeout
+      const queueTimeoutMs = this.config.cpuTimeLimitMs * 2;
+      await Promise.race([
+        prev,
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error("queue timeout")), queueTimeoutMs),
+        ),
+      ]);
+    } catch {
+      resolve();
       return {
         ok: false,
         error: {
-          code: "EXECUTION_ERROR",
-          message: "Isolate is already executing",
+          code: "TIMEOUT",
+          message: "Execution queue timeout — previous handler took too long",
         },
-        executionTimeMs: 0,
+        executionTimeMs: Date.now() - startTime,
+      };
+    }
+
+    // Re-check status after waiting (could be disposed/disabled while queued)
+    if (managed.instance.status === "disposed") {
+      resolve();
+      return {
+        ok: false,
+        error: { code: "DISPOSED", message: "Isolate has been disposed" },
+        executionTimeMs: Date.now() - startTime,
+      };
+    }
+    if (managed.instance.status === "disabled") {
+      resolve();
+      return {
+        ok: false,
+        error: {
+          code: "DISABLED",
+          message: "Plugin is disabled due to repeated crashes",
+        },
+        executionTimeMs: Date.now() - startTime,
       };
     }
 
@@ -632,11 +675,14 @@ export class IsolateManager {
         },
         executionTimeMs,
       };
+    } finally {
+      resolve();
     }
   }
 
   /**
-   * Execute arbitrary code in the plugin sandbox (for testing/debugging)
+   * Execute arbitrary code in the plugin sandbox (for testing/debugging).
+   * Concurrent calls for the same isolate are queued.
    */
   async evalCode(
     installedPluginId: string,
@@ -653,7 +699,10 @@ export class IsolateManager {
       };
     }
 
-    if (managed.instance.status !== "ready") {
+    if (
+      managed.instance.status === "disposed" ||
+      managed.instance.status === "disabled"
+    ) {
       return {
         ok: false,
         error: {
@@ -661,6 +710,51 @@ export class IsolateManager {
           message: `Isolate status: ${managed.instance.status}`,
         },
         executionTimeMs: 0,
+      };
+    }
+
+    // Queue behind any in-flight execution for this isolate
+    const prev =
+      this.executionQueues.get(installedPluginId) ?? Promise.resolve();
+    let resolve!: () => void;
+    const gate = new Promise<void>((r) => {
+      resolve = r;
+    });
+    this.executionQueues.set(installedPluginId, gate);
+
+    try {
+      const queueTimeoutMs = this.config.cpuTimeLimitMs * 2;
+      await Promise.race([
+        prev,
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error("queue timeout")), queueTimeoutMs),
+        ),
+      ]);
+    } catch {
+      resolve();
+      return {
+        ok: false,
+        error: {
+          code: "TIMEOUT",
+          message: "Execution queue timeout — previous handler took too long",
+        },
+        executionTimeMs: Date.now() - startTime,
+      };
+    }
+
+    // Re-check status after waiting
+    if (
+      managed.instance.status === "disposed" ||
+      managed.instance.status === "disabled"
+    ) {
+      resolve();
+      return {
+        ok: false,
+        error: {
+          code: "EXECUTION_ERROR",
+          message: `Isolate status: ${managed.instance.status}`,
+        },
+        executionTimeMs: Date.now() - startTime,
       };
     }
 
@@ -708,6 +802,8 @@ export class IsolateManager {
         },
         executionTimeMs,
       };
+    } finally {
+      resolve();
     }
   }
 
@@ -781,6 +877,7 @@ export class IsolateManager {
     managed.commands.clear();
     managed.panels.clear();
     showPanelTimestamps.delete(installedPluginId);
+    this.executionQueues.delete(installedPluginId);
 
     this.isolates.delete(installedPluginId);
 
