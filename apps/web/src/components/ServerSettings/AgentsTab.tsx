@@ -350,6 +350,11 @@ export function AgentsTab({ serverId }: AgentsTabProps) {
                 <span className={styles.agentRowUsername}>
                   @{agent.username}
                 </span>
+                {(agent.ownerDisplayName || agent.ownerUsername) && (
+                  <span className={styles.agentRowOwner}>
+                    Owner: {agent.ownerDisplayName || agent.ownerUsername}
+                  </span>
+                )}
               </div>
               {agent.ownerId === userId && (
                 <button

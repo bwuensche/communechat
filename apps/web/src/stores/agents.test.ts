@@ -37,6 +37,8 @@ function makeAgent(overrides: Partial<AgentProfile> = {}): AgentProfile {
     displayName: "Test Agent",
     userType: "agent",
     ownerId: "owner-1",
+    ownerUsername: "owner-user",
+    ownerDisplayName: "Owner User",
     agentMeta: { description: "A test agent", capabilities: ["chat"] },
     createdAt: "2025-01-01T00:00:00Z",
     ...overrides,

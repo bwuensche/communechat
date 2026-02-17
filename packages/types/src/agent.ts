@@ -159,6 +159,8 @@ export interface AgentProfile {
   displayName: string | null;
   userType: UserType;
   ownerId: string;
+  ownerUsername: string | null;
+  ownerDisplayName: string | null;
   agentMeta: AgentMeta | null;
   createdAt: string;
 }

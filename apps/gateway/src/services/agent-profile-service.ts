@@ -2,6 +2,7 @@
 // CRUD operations for agent user profiles and server agent settings
 
 import { db, users, members, servers, eq, and, sql } from "@commune/db";
+import { alias } from "drizzle-orm/pg-core";
 import type {
   AgentProfile,
   AgentMeta,
@@ -26,6 +27,8 @@ function toAgentProfile(user: {
   ownerId: string | null;
   agentMeta: AgentMeta | null;
   createdAt: Date;
+  ownerUsername?: string | null;
+  ownerDisplayName?: string | null;
 }): AgentProfile {
   return {
     id: user.id,
@@ -33,6 +36,8 @@ function toAgentProfile(user: {
     displayName: user.displayName,
     userType: user.userType as "agent",
     ownerId: user.ownerId!,
+    ownerUsername: user.ownerUsername ?? null,
+    ownerDisplayName: user.ownerDisplayName ?? null,
     agentMeta: user.agentMeta,
     createdAt: user.createdAt.toISOString(),
   };
@@ -105,7 +110,7 @@ export async function createAgent(
   // 3. Validate ownerId is a human user and a member of the server
   const ownerUser = await db.query.users.findFirst({
     where: eq(users.id, ownerId),
-    columns: { id: true, userType: true },
+    columns: { id: true, userType: true, username: true, displayName: true },
   });
 
   if (!ownerUser || ownerUser.userType !== "human") {
@@ -243,7 +248,11 @@ export async function createAgent(
   return {
     ok: true,
     value: {
-      agent: toAgentProfile(agentUser),
+      agent: toAgentProfile({
+        ...agentUser,
+        ownerUsername: ownerUser.username,
+        ownerDisplayName: ownerUser.displayName,
+      }),
       token: tokenResult.value,
     },
   };
@@ -255,6 +264,7 @@ export async function createAgent(
 export async function listAgents(
   serverId: string,
 ): Promise<Result<AgentProfile[]>> {
+  const owners = alias(users, "owners");
   const agentRows = await db
     .select({
       id: users.id,
@@ -264,9 +274,12 @@ export async function listAgents(
       ownerId: users.ownerId,
       agentMeta: users.agentMeta,
       createdAt: users.createdAt,
+      ownerUsername: owners.username,
+      ownerDisplayName: owners.displayName,
     })
     .from(users)
     .innerJoin(members, eq(users.id, members.userId))
+    .leftJoin(owners, eq(users.ownerId, owners.id))
     .where(and(eq(members.serverId, serverId), eq(users.userType, "agent")));
 
   return { ok: true, value: agentRows.map(toAgentProfile) };
@@ -276,27 +289,32 @@ export async function listAgents(
  * Get a single agent by user ID.
  */
 export async function getAgent(userId: string): Promise<Result<AgentProfile>> {
-  const user = await db.query.users.findFirst({
-    where: and(eq(users.id, userId), eq(users.userType, "agent")),
-    columns: {
-      id: true,
-      username: true,
-      displayName: true,
-      userType: true,
-      ownerId: true,
-      agentMeta: true,
-      createdAt: true,
-    },
-  });
+  const owners = alias(users, "owners");
+  const [row] = await db
+    .select({
+      id: users.id,
+      username: users.username,
+      displayName: users.displayName,
+      userType: users.userType,
+      ownerId: users.ownerId,
+      agentMeta: users.agentMeta,
+      createdAt: users.createdAt,
+      ownerUsername: owners.username,
+      ownerDisplayName: owners.displayName,
+    })
+    .from(users)
+    .leftJoin(owners, eq(users.ownerId, owners.id))
+    .where(and(eq(users.id, userId), eq(users.userType, "agent")))
+    .limit(1);
 
-  if (!user) {
+  if (!row) {
     return {
       ok: false,
       error: { code: "NOT_FOUND", message: "Agent not found" },
     };
   }
 
-  return { ok: true, value: toAgentProfile(user) };
+  return { ok: true, value: toAgentProfile(row) };
 }
 
 /**

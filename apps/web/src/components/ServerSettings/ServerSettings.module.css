@@ -471,6 +471,12 @@
   color: var(--color-text-muted);
 }
 
+.agentRowOwner {
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
 .deleteSmall {
   font-family: var(--font-body);
   font-size: var(--text-xs);
