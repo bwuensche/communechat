@@ -80,6 +80,7 @@ export function ArtifactViewer({ artifact, onClose }: ArtifactViewerProps) {
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="2"
+                style={{ width: 16, height: 16, flexShrink: 0 }}
               >
                 <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
                 <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
@@ -99,6 +100,7 @@ export function ArtifactViewer({ artifact, onClose }: ArtifactViewerProps) {
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="2"
+                style={{ width: 16, height: 16, flexShrink: 0 }}
               >
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                 <polyline points="7 10 12 15 17 10" />
@@ -116,6 +118,7 @@ export function ArtifactViewer({ artifact, onClose }: ArtifactViewerProps) {
                 height="20"
                 viewBox="0 0 24 24"
                 fill="currentColor"
+                style={{ width: 20, height: 20, flexShrink: 0 }}
               >
                 <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
               </svg>

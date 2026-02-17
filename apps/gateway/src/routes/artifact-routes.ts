@@ -140,9 +140,10 @@ artifactRoutes.get("/artifacts/:id/render", authMiddleware, async (c) => {
   }
 
   // Set strict CSP headers for sandboxed rendering
+  // frame-ancestors 'self' allows embedding in iframes from the same origin
   c.header(
     "Content-Security-Policy",
-    "default-src 'none'; style-src 'unsafe-inline'; img-src https: data:;",
+    "default-src 'none'; style-src 'unsafe-inline'; img-src https: data:; frame-ancestors 'self';",
   );
   c.header("X-Frame-Options", "SAMEORIGIN");
   c.header("X-Content-Type-Options", "nosniff");
