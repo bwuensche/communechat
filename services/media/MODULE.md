@@ -5,6 +5,7 @@ Voice, video, and screen sharing for Commune. Written in Rust.
 ## Overview
 
 The Media Service handles all real-time media:
+
 - Voice room management
 - Screen share coordination
 - LiveKit integration
@@ -15,6 +16,7 @@ The Media Service handles all real-time media:
 **Recommended**: Use `pnpm dev` from the project root - the media service starts automatically.
 
 **Standalone mode**:
+
 ```bash
 cd services/media
 cargo build
@@ -40,15 +42,15 @@ cargo run    # Starts on :3002
 
 ## API Endpoints
 
-| Method | Path | Description |
-|--------|------|-------------|
-| POST | /rooms/:channelId/join | Join voice room |
-| POST | /rooms/:channelId/leave | Leave voice room |
-| GET | /rooms/:channelId/participants | List participants |
-| POST | /rooms/:channelId/screen-share/start | Start screen share |
-| POST | /rooms/:channelId/screen-share/stop | Stop screen share |
+| Method | Path                                 | Description        |
+| ------ | ------------------------------------ | ------------------ |
+| POST   | /rooms/:channelId/join               | Join voice room    |
+| POST   | /rooms/:channelId/leave              | Leave voice room   |
+| GET    | /rooms/:channelId/participants       | List participants  |
+| POST   | /rooms/:channelId/screen-share/start | Start screen share |
+| POST   | /rooms/:channelId/screen-share/stop  | Stop screen share  |
 
-See [docs/architecture/COMPONENTS.md](../../docs/architecture/COMPONENTS.md#media) for full API.
+See [Media Service API](../../docs/architecture/components/media-service.md) for full API.
 
 ## Directory Structure
 

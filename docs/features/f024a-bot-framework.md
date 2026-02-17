@@ -54,6 +54,6 @@ Flow:
 ## Related
 
 - [BACKLOG.md](../../BACKLOG.md) - F024a-e
-- [COMPONENTS.md](../architecture/COMPONENTS.md#bots) - API reference
-- [DATA_MODEL.md](../architecture/DATA_MODEL.md) - Table schemas
+- [Bot API](../architecture/components/bots.md) - API reference
+- [Bot Data Model](../architecture/data-model/bots-agents.md) - Table schemas
 - [services/bots/MODULE.md](../../services/bots/MODULE.md) - Service docs

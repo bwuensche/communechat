@@ -228,7 +228,7 @@ If your service needs new tables:
 1. Create migration in `packages/db/migrations/NNNN_my_service_tables.ts`
 2. Update `packages/db/schema.ts`
 3. Run `pnpm db:migrate`
-4. Document tables in `docs/architecture/DATA_MODEL.md`
+4. Document tables in `docs/architecture/data-model/` (add to existing domain file or create new one)
 
 ### 11. Add Tests
 
@@ -256,7 +256,7 @@ MY_SERVICE_URL=http://localhost:3002
 
 ### 13. Update Documentation
 
-- Add entry to `docs/architecture/COMPONENTS.md` with API contract
+- Add entry to `docs/architecture/components/` with API contract (create a new file or add to existing)
 - If using Redis pub/sub, document channels in `docs/concepts/event-types.md`
 - Create feature spec in `docs/features/` if implementing a user-facing feature
 - Create ADR if architectural decisions were made
@@ -290,7 +290,7 @@ Before considering your service complete:
 
 - [ ] `MODULE.md` documentation created
 - [ ] Health check endpoint (`/health`) implemented
-- [ ] API contract documented in `docs/architecture/COMPONENTS.md`
+- [ ] API contract documented in `docs/architecture/components/` (per-service file)
 - [ ] Environment variables documented in `.env.example`
 - [ ] Integration tests written
 - [ ] Gateway integration added (if needed)

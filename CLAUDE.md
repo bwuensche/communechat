@@ -127,14 +127,14 @@ Create `docs/concepts/concept-name.md` (use TEMPLATE.md) when you:
 
 **Automatic (always update)**:
 
-| If you changed...            | Update these docs                       |
-| ---------------------------- | --------------------------------------- |
-| Database schema (migrations) | `docs/architecture/DATA_MODEL.md`       |
-| REST API endpoints           | `docs/architecture/COMPONENTS.md`       |
-| WebSocket events             | `docs/architecture/COMPONENTS.md`       |
-| External service integration | `docs/architecture/INTEGRATIONS.md`     |
-| Feature implementation       | `docs/features/fXXX-*.md`, `BACKLOG.md` |
-| Significant change (any)     | `WHATS_NEW.md`                          |
+| If you changed...            | Update these docs                                |
+| ---------------------------- | ------------------------------------------------ |
+| Database schema (migrations) | Relevant file in `docs/architecture/data-model/` |
+| REST API endpoints           | Relevant file in `docs/architecture/components/` |
+| WebSocket events             | `docs/architecture/components/gateway.md`        |
+| External service integration | `docs/architecture/INTEGRATIONS.md`              |
+| Feature implementation       | `docs/features/fXXX-*.md`, `BACKLOG.md`          |
+| Significant change (any)     | `WHATS_NEW.md`                                   |
 
 **Conditional (update if significant)**:
 
@@ -150,38 +150,38 @@ Create `docs/concepts/concept-name.md` (use TEMPLATE.md) when you:
 
 | When updating...        | Also check...                        |
 | ----------------------- | ------------------------------------ |
-| `DATA_MODEL.md`         | Feature spec with data changes       |
-| `COMPONENTS.md`         | Feature spec with interface contract |
+| `data-model/*.md`       | Feature spec with data changes       |
+| `components/*.md`       | Feature spec with interface contract |
 | Feature spec (complete) | `BACKLOG.md`, `WHATS_NEW.md`         |
 
 ## Quick Navigation
 
-| Need                    | Location                                                                       |
-| ----------------------- | ------------------------------------------------------------------------------ |
-| **Recent changes**      | [WHATS_NEW.md](WHATS_NEW.md)                                                   |
-| **Pick work**           | [BACKLOG.md](BACKLOG.md)                                                       |
-| **Plan templates**      | [docs/plans/TEMPLATE.md](docs/plans/TEMPLATE.md)                               |
-| **Hook automation**     | [HOOK_RECOMMENDATIONS.md](HOOK_RECOMMENDATIONS.md)                             |
-| **Avoid past mistakes** | [LEARNINGS.md](LEARNINGS.md)                                                   |
-| **Future ideas**        | [docs/future_enhancements.md](docs/future_enhancements.md)                     |
-| **System design**       | [docs/architecture/OVERVIEW.md](docs/architecture/OVERVIEW.md)                 |
-| **Component APIs**      | [docs/architecture/COMPONENTS.md](docs/architecture/COMPONENTS.md)             |
-| **Data models**         | [docs/architecture/DATA_MODEL.md](docs/architecture/DATA_MODEL.md)             |
-| **Why decisions**       | [DECISIONS_QUICK.md](DECISIONS_QUICK.md)                                       |
-| **Code style**          | [CONVENTIONS.md](CONVENTIONS.md)                                               |
-| **Features**            |                                                                                |
-| Threads & Replies       | [docs/features/f011-threads-replies.md](docs/features/f011-threads-replies.md) |
-| Reactions & Emoji       | [docs/features/f012-reactions-emoji.md](docs/features/f012-reactions-emoji.md) |
-| Direct Messages         | [docs/features/f013-direct-messages.md](docs/features/f013-direct-messages.md) |
-| Link Previews           | [docs/features/f015-link-previews.md](docs/features/f015-link-previews.md)     |
-| **Guides**              |                                                                                |
-| Add new service         | [docs/guides/adding-a-service.md](docs/guides/adding-a-service.md)             |
-| Add visual effects      | [docs/guides/adding-visual-effects.md](docs/guides/adding-visual-effects.md)   |
-| Integration testing     | [docs/guides/integration-testing.md](docs/guides/integration-testing.md)       |
-| **Patterns**            |                                                                                |
-| Rate limiting           | [docs/concepts/rate-limiting.md](docs/concepts/rate-limiting.md)               |
-| Security headers        | [docs/concepts/security-middleware.md](docs/concepts/security-middleware.md)   |
-| File uploads            | [docs/concepts/file-upload-flow.md](docs/concepts/file-upload-flow.md)         |
+| Need                    | Location                                                                                       |
+| ----------------------- | ---------------------------------------------------------------------------------------------- |
+| **Recent changes**      | [WHATS_NEW.md](WHATS_NEW.md)                                                                   |
+| **Pick work**           | [BACKLOG.md](BACKLOG.md)                                                                       |
+| **Plan templates**      | [docs/plans/TEMPLATE.md](docs/plans/TEMPLATE.md)                                               |
+| **Hook automation**     | [HOOK_RECOMMENDATIONS.md](HOOK_RECOMMENDATIONS.md)                                             |
+| **Avoid past mistakes** | [LEARNINGS.md](LEARNINGS.md)                                                                   |
+| **Future ideas**        | [docs/future_enhancements.md](docs/future_enhancements.md)                                     |
+| **System design**       | [docs/architecture/OVERVIEW.md](docs/architecture/OVERVIEW.md)                                 |
+| **Component APIs**      | [docs/architecture/COMPONENTS.md](docs/architecture/COMPONENTS.md) (index → per-service files) |
+| **Data models**         | [docs/architecture/DATA_MODEL.md](docs/architecture/DATA_MODEL.md) (index → per-domain files)  |
+| **Why decisions**       | [DECISIONS_QUICK.md](DECISIONS_QUICK.md)                                                       |
+| **Code style**          | [CONVENTIONS.md](CONVENTIONS.md)                                                               |
+| **Features**            |                                                                                                |
+| Threads & Replies       | [docs/features/f011-threads-replies.md](docs/features/f011-threads-replies.md)                 |
+| Reactions & Emoji       | [docs/features/f012-reactions-emoji.md](docs/features/f012-reactions-emoji.md)                 |
+| Direct Messages         | [docs/features/f013-direct-messages.md](docs/features/f013-direct-messages.md)                 |
+| Link Previews           | [docs/features/f015-link-previews.md](docs/features/f015-link-previews.md)                     |
+| **Guides**              |                                                                                                |
+| Add new service         | [docs/guides/adding-a-service.md](docs/guides/adding-a-service.md)                             |
+| Add visual effects      | [docs/guides/adding-visual-effects.md](docs/guides/adding-visual-effects.md)                   |
+| Integration testing     | [docs/guides/integration-testing.md](docs/guides/integration-testing.md)                       |
+| **Patterns**            |                                                                                                |
+| Rate limiting           | [docs/concepts/rate-limiting.md](docs/concepts/rate-limiting.md)                               |
+| Security headers        | [docs/concepts/security-middleware.md](docs/concepts/security-middleware.md)                   |
+| File uploads            | [docs/concepts/file-upload-flow.md](docs/concepts/file-upload-flow.md)                         |
 
 ## Architecture Snapshot
 

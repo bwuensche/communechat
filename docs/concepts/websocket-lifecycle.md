@@ -407,5 +407,5 @@ if (!connected) {
 
 - [event-types.md](event-types.md) - WebSocket event definitions
 - [optimistic-updates.md](optimistic-updates.md) - Nonce pattern for message reconciliation
-- [COMPONENTS.md](../architecture/COMPONENTS.md) - Gateway WebSocket interface contract
+- [Gateway WebSocket Interface](../architecture/components/gateway.md) - Gateway WebSocket interface contract
 - [INTEGRATIONS.md](../architecture/INTEGRATIONS.md) - Redis pub/sub configuration

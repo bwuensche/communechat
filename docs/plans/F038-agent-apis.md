@@ -11,7 +11,7 @@ Implement dedicated REST API endpoints optimized for AI agents and bots interact
 Before implementing, complete these steps:
 
 - [ ] Read feature spec: [docs/features/f038-agent-apis.md](../features/f038-agent-apis.md)
-- [ ] Read relevant architecture: [docs/architecture/COMPONENTS.md](../architecture/COMPONENTS.md)
+- [ ] Read relevant architecture: [Agent APIs](../architecture/components/agent-apis.md)
 - [ ] Check [LEARNINGS.md](../../LEARNINGS.md) for related issues
 - [ ] Verify dependencies are complete: F004 (Real-time Messaging) ✅, F010 (Message Search) ✅, F024a (Bot Framework) ✅
 
@@ -154,8 +154,8 @@ Before implementing, complete these steps:
 After implementation, update these docs (run `/docs-touched` to verify):
 
 - [ ] `docs/features/f038-agent-apis.md` - Update status to Done, add implementation notes
-- [ ] `docs/architecture/COMPONENTS.md` - Add agent API endpoints
-- [ ] `docs/architecture/DATA_MODEL.md` - Add bot_memory table schema
+- [ ] `docs/architecture/components/agent-apis.md` - Add agent API endpoints
+- [ ] `docs/architecture/data-model/bots-agents.md` - Add bot_memory table schema
 - [ ] `BACKLOG.md` - Mark F038 complete, check acceptance criteria
 - [ ] `WHATS_NEW.md` - Add entry for Agent-Tailored APIs
 

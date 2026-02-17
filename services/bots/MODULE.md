@@ -146,6 +146,6 @@ CHAT_SERVICE_URL=http://localhost:3001
 
 ## Related Docs
 
-- [Bot API Endpoints](../../docs/architecture/COMPONENTS.md)
-- [Data Model](../../docs/architecture/DATA_MODEL.md)
+- [Bot API Endpoints](../../docs/architecture/components/bots.md)
+- [Bot Data Model](../../docs/architecture/data-model/bots-agents.md)
 - [Backlog](../../BACKLOG.md) - F024a

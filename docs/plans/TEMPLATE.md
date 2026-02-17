@@ -10,8 +10,8 @@
 
 Before implementing, complete these steps:
 
-- [ ] Read feature spec: [docs/features/fXXX-*.md](link)
-- [ ] Read relevant architecture: [docs/architecture/*.md](link)
+- [ ] Read feature spec: [docs/features/fXXX-\*.md](link)
+- [ ] Read relevant architecture: [docs/architecture/\*.md](link)
 - [ ] Check [LEARNINGS.md](../../LEARNINGS.md) for related issues
 - [ ] Verify dependencies are complete: FXXX, FYYY
 
@@ -22,10 +22,12 @@ Before implementing, complete these steps:
 **Description**: [How this approach works - 2-3 sentences]
 
 **Pros**:
+
 - [Advantage 1]
 - [Advantage 2]
 
 **Cons**:
+
 - [Disadvantage 1]
 
 **Effort**: S/M/L
@@ -35,9 +37,11 @@ Before implementing, complete these steps:
 **Description**: [Alternative approach]
 
 **Pros**:
+
 - [Advantage 1]
 
 **Cons**:
+
 - [Disadvantage 1]
 - [Disadvantage 2]
 
@@ -72,13 +76,14 @@ Before implementing, complete these steps:
 
 ## Test Strategy
 
-| Test Type | Coverage | Location |
-|-----------|----------|----------|
-| Unit | Service functions, utilities | `services/*/src/*.test.ts` |
-| Integration | API endpoints | `tests/integration/` |
-| E2E | User flows (optional) | `tests/e2e/` |
+| Test Type   | Coverage                     | Location                   |
+| ----------- | ---------------------------- | -------------------------- |
+| Unit        | Service functions, utilities | `services/*/src/*.test.ts` |
+| Integration | API endpoints                | `tests/integration/`       |
+| E2E         | User flows (optional)        | `tests/e2e/`               |
 
 **Key test cases**:
+
 - [ ] Happy path: [describe]
 - [ ] Error handling: [describe]
 - [ ] Edge cases: [describe]
@@ -88,17 +93,17 @@ Before implementing, complete these steps:
 After implementation, update these docs (run `/docs-touched` to verify):
 
 - [ ] `docs/features/fXXX-*.md` - Update status, add implementation notes
-- [ ] `docs/architecture/COMPONENTS.md` - Add new API endpoints
-- [ ] `docs/architecture/DATA_MODEL.md` - Add schema changes
+- [ ] `docs/architecture/components/*.md` - Add new API endpoints (pick the relevant service file)
+- [ ] `docs/architecture/data-model/*.md` - Add schema changes (pick the relevant domain file)
 - [ ] `BACKLOG.md` - Mark feature complete, check acceptance criteria
 - [ ] `WHATS_NEW.md` - Add entry for significant changes
 
 ## Risks & Mitigations
 
-| Risk | Impact | Likelihood | Mitigation |
-|------|--------|------------|------------|
-| [Risk 1] | H/M/L | H/M/L | [How to handle] |
-| [Risk 2] | H/M/L | H/M/L | [How to handle] |
+| Risk     | Impact | Likelihood | Mitigation      |
+| -------- | ------ | ---------- | --------------- |
+| [Risk 1] | H/M/L  | H/M/L      | [How to handle] |
+| [Risk 2] | H/M/L  | H/M/L      | [How to handle] |
 
 ## Open Questions
 
@@ -127,15 +132,19 @@ Track progress across sessions. Add entries as you work.
 ### Session 1 - YYYY-MM-DD
 
 **Completed**:
+
 - Steps 1-2
 
 **Blocked** (if any):
+
 - [Issue encountered]
 
 **Next**:
+
 - Step 3
 
 **Learnings** (if any):
+
 - [Add to LEARNINGS.md if useful for future]
 
 ---
@@ -143,9 +152,11 @@ Track progress across sessions. Add entries as you work.
 ### Session 2 - YYYY-MM-DD
 
 **Completed**:
+
 - Steps 3-4
 
 **Notes**:
+
 - [Any relevant observations]
 
 ---

@@ -79,7 +79,7 @@ GIN index on `to_tsvector('english', content)` for the messages table. Makes ful
 ## Related
 
 - [BACKLOG.md](../../BACKLOG.md) - F038
-- [COMPONENTS.md](../architecture/COMPONENTS.md) - API reference
-- [DATA_MODEL.md](../architecture/DATA_MODEL.md) - Table schemas
+- [Agent APIs](../architecture/components/agent-apis.md) - API reference
+- [Agent Data Model](../architecture/data-model/bots-agents.md) - Table schemas
 - [f024a-bot-framework.md](f024a-bot-framework.md) - Bot framework (dependency)
 - [f010-message-search.md](f010-message-search.md) - Message search (dependency)

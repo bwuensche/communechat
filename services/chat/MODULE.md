@@ -5,6 +5,7 @@ Message handling, channel management, and search for Commune.
 ## Overview
 
 The Chat Service handles all text communication:
+
 - Message CRUD operations
 - Channel and category management
 - Full-text search
@@ -35,15 +36,15 @@ pnpm dev    # Starts on :3001
 
 ## API Endpoints
 
-| Method | Path | Description |
-|--------|------|-------------|
-| POST | /messages | Create message |
-| GET | /messages | Get messages (paginated) |
-| PATCH | /messages/:id | Update message |
-| DELETE | /messages/:id | Delete message |
-| GET | /search | Search messages |
+| Method | Path          | Description              |
+| ------ | ------------- | ------------------------ |
+| POST   | /messages     | Create message           |
+| GET    | /messages     | Get messages (paginated) |
+| PATCH  | /messages/:id | Update message           |
+| DELETE | /messages/:id | Delete message           |
+| GET    | /search       | Search messages          |
 
-See [docs/architecture/COMPONENTS.md](../../docs/architecture/COMPONENTS.md#chat) for full API.
+See [Chat Service API](../../docs/architecture/components/chat-service.md) for full API.
 
 ## Directory Structure
 
@@ -83,7 +84,7 @@ services/chat/
 // Publish to: server:{serverId}:messages
 await redis.publish(
   `server:${serverId}:messages`,
-  JSON.stringify({ type: 'message:new', message })
+  JSON.stringify({ type: "message:new", message }),
 );
 ```
 
@@ -97,5 +98,5 @@ REDIS_URL=redis://localhost:6379
 
 ## Related Docs
 
-- [Data Model](../../docs/architecture/DATA_MODEL.md)
+- [Messaging Data Model](../../docs/architecture/data-model/messaging.md)
 - [F004: Real-time Messaging](../../docs/features/f004-realtime-messaging.md)

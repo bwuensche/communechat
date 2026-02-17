@@ -149,6 +149,6 @@ Value: { text, color, updatedAt }
 ## Related
 
 - [BACKLOG.md](../../BACKLOG.md) — F042
-- [COMPONENTS.md](../architecture/COMPONENTS.md) — API reference
+- [Agent APIs](../architecture/components/agent-apis.md) — API reference
 - [f037-message-streaming.md](f037-message-streaming.md) — Streaming (enhanced by this feature)
 - [f038-agent-apis.md](f038-agent-apis.md) — Agent APIs (sibling feature)

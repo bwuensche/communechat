@@ -9,6 +9,7 @@ Accepted
 The Gateway monolith initially handled all functionality including authentication, server management, channels, messages, search, files, voice, and presence. As the codebase grew, the Gateway became harder to maintain and scale.
 
 Chat functionality (messages, channels, categories, search) represents a significant portion of the codebase with distinct scaling requirements. Message operations are read-heavy and benefit from independent scaling. Additionally, separating chat logic enables:
+
 - Independent deployment and scaling
 - Better fault isolation
 - Clearer code organization
@@ -34,6 +35,7 @@ Client → Gateway (auth) → Chat Service (business logic) → PostgreSQL
 ### HTTP Client Pattern
 
 Gateway uses a typed HTTP client (`apps/gateway/src/lib/chat-client.ts`) to communicate with Chat Service. The client:
+
 - Returns discriminated unions (`{ ok: true; data } | { ok: false; error }`)
 - Handles all error cases explicitly
 - Passes user ID as a parameter (already authenticated by Gateway)
@@ -41,6 +43,7 @@ Gateway uses a typed HTTP client (`apps/gateway/src/lib/chat-client.ts`) to comm
 ### Internal API Contract
 
 Chat Service exposes these internal endpoints (no authentication - Gateway already authenticated):
+
 - `POST /messages` - Create message
 - `GET /messages/:id` - Get message
 - `GET /messages/channel/:channelId` - List messages
@@ -94,4 +97,4 @@ Chat Service exposes these internal endpoints (no authentication - Gateway alrea
 ## References
 
 - [Architecture Overview](../architecture/OVERVIEW.md)
-- [Component Interfaces](../architecture/COMPONENTS.md)
+- [Chat Service API](../architecture/components/chat-service.md)

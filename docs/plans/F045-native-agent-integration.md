@@ -256,8 +256,8 @@ Implement native agent integration in Commune: `user_type` enum, API token auth,
 
 After implementation:
 
-- [ ] Update docs/architecture/DATA_MODEL.md (new tables)
-- [ ] Update docs/architecture/COMPONENTS.md (new endpoints)
+- [ ] Update docs/architecture/data-model/bots-agents.md (new tables)
+- [ ] Update docs/architecture/components/agent-apis.md (new endpoints)
 - [ ] Update BACKLOG.md (F045 status)
 - [ ] Add to WHATS_NEW.md
 - [ ] Update dependency graph in BACKLOG.md

@@ -16,6 +16,7 @@ Redis-backed rate limiting using token bucket pattern. Tracks request counts per
 ### Token Bucket Algorithm
 
 Rate limiting uses a simplified token bucket:
+
 1. Each request increments a counter in Redis
 2. Counter has a TTL (time-to-live) for the window
 3. If counter exceeds limit, reject request
@@ -25,7 +26,11 @@ Rate limiting uses a simplified token bucket:
 // Redis key format: ratelimit:{identifier}:{action}
 // Example: ratelimit:192.168.1.1:login
 
-async function checkRateLimit(identifier: string, action: string, config: RateLimitConfig) {
+async function checkRateLimit(
+  identifier: string,
+  action: string,
+  config: RateLimitConfig,
+) {
   const key = `ratelimit:${identifier}:${action}`;
 
   // Increment counter (atomic operation)
@@ -55,19 +60,19 @@ Different endpoints have different limits:
 export const RATE_LIMITS = {
   login: {
     maxAttempts: 5,
-    windowSeconds: 15 * 60  // 5 attempts per 15 minutes
+    windowSeconds: 15 * 60, // 5 attempts per 15 minutes
   },
   register: {
     maxAttempts: 3,
-    windowSeconds: 60 * 60  // 3 registrations per hour
+    windowSeconds: 60 * 60, // 3 registrations per hour
   },
   resendVerification: {
     maxAttempts: 3,
-    windowSeconds: 15 * 60  // 3 resends per 15 minutes
+    windowSeconds: 15 * 60, // 3 resends per 15 minutes
   },
   fileUpload: {
     maxAttempts: 30,
-    windowSeconds: 60  // 30 uploads per minute
+    windowSeconds: 60, // 30 uploads per minute
   },
 } as const;
 ```
@@ -78,9 +83,9 @@ Rate limit results include metadata for client feedback:
 
 ```typescript
 interface RateLimitResult {
-  allowed: boolean;      // Can the request proceed?
-  remaining: number;     // Requests left in window
-  resetIn: number;       // Seconds until counter resets
+  allowed: boolean; // Can the request proceed?
+  remaining: number; // Requests left in window
+  resetIn: number; // Seconds until counter resets
 }
 ```
 
@@ -90,29 +95,32 @@ interface RateLimitResult {
 
 ```typescript
 // apps/gateway/src/routes/auth-routes.ts
-import { checkRateLimitGeneric, RATE_LIMITS } from '../lib/redis';
+import { checkRateLimitGeneric, RATE_LIMITS } from "../lib/redis";
 
-authRoutes.post('/login', async (c) => {
-  const ip = c.req.header('x-forwarded-for') || c.req.header('cf-connecting-ip') || 'unknown';
+authRoutes.post("/login", async (c) => {
+  const ip =
+    c.req.header("x-forwarded-for") ||
+    c.req.header("cf-connecting-ip") ||
+    "unknown";
 
   // Check rate limit before processing
-  const rateLimit = await checkRateLimitGeneric(ip, 'login', RATE_LIMITS.login);
+  const rateLimit = await checkRateLimitGeneric(ip, "login", RATE_LIMITS.login);
 
   if (!rateLimit.allowed) {
     return c.json(
       {
-        code: 'RATE_LIMIT_EXCEEDED',
+        code: "RATE_LIMIT_EXCEEDED",
         message: `Too many login attempts. Try again in ${Math.ceil(rateLimit.resetIn / 60)} minutes.`,
         resetIn: rateLimit.resetIn,
       },
-      429
+      429,
     );
   }
 
   // Set rate limit headers (informational)
-  c.header('X-RateLimit-Limit', String(RATE_LIMITS.login.maxAttempts));
-  c.header('X-RateLimit-Remaining', String(rateLimit.remaining));
-  c.header('X-RateLimit-Reset', String(Date.now() + rateLimit.resetIn * 1000));
+  c.header("X-RateLimit-Limit", String(RATE_LIMITS.login.maxAttempts));
+  c.header("X-RateLimit-Remaining", String(rateLimit.remaining));
+  c.header("X-RateLimit-Reset", String(Date.now() + rateLimit.resetIn * 1000));
 
   // Process login...
 });
@@ -124,22 +132,22 @@ For authenticated endpoints, use user ID instead of IP:
 
 ```typescript
 // Rate limit file uploads per user
-authRoutes.post('/channels/:id/files', authMiddleware, async (c) => {
-  const userId = c.get('userId');
+authRoutes.post("/channels/:id/files", authMiddleware, async (c) => {
+  const userId = c.get("userId");
 
   const rateLimit = await checkRateLimitGeneric(
     userId,
-    'fileUpload',
-    RATE_LIMITS.fileUpload
+    "fileUpload",
+    RATE_LIMITS.fileUpload,
   );
 
   if (!rateLimit.allowed) {
     return c.json(
       {
-        code: 'RATE_LIMIT_EXCEEDED',
-        message: 'Upload rate limit exceeded. Slow down.',
+        code: "RATE_LIMIT_EXCEEDED",
+        message: "Upload rate limit exceeded. Slow down.",
       },
-      429
+      429,
     );
   }
 
@@ -152,21 +160,21 @@ authRoutes.post('/channels/:id/files', authMiddleware, async (c) => {
 Sometimes you need to reset limits (e.g., after successful login):
 
 ```typescript
-import { resetRateLimitGeneric } from '../lib/redis';
+import { resetRateLimitGeneric } from "../lib/redis";
 
 // After successful login, optionally reset limit
-await resetRateLimitGeneric(ip, 'login');
+await resetRateLimitGeneric(ip, "login");
 ```
 
 ## Best Practices
 
 ### 1. Choose Appropriate Identifiers
 
-| Endpoint Type | Identifier | Rationale |
-|--------------|------------|-----------|
-| Login/Register | IP Address | Prevent credential stuffing from single source |
-| Authenticated API | User ID | Prevent abuse per account |
-| Public API | API Key | Track usage per client |
+| Endpoint Type     | Identifier | Rationale                                      |
+| ----------------- | ---------- | ---------------------------------------------- |
+| Login/Register    | IP Address | Prevent credential stuffing from single source |
+| Authenticated API | User ID    | Prevent abuse per account                      |
+| Public API        | API Key    | Track usage per client                         |
 
 ### 2. Set Reasonable Limits
 
@@ -186,20 +194,23 @@ await resetRateLimitGeneric(ip, 'login');
 Always tell users when they can retry:
 
 ```typescript
-return c.json({
-  code: 'RATE_LIMIT_EXCEEDED',
-  message: `Try again in ${Math.ceil(resetIn / 60)} minutes`,
-  resetIn: resetIn,  // Seconds until reset
-}, 429);
+return c.json(
+  {
+    code: "RATE_LIMIT_EXCEEDED",
+    message: `Try again in ${Math.ceil(resetIn / 60)} minutes`,
+    resetIn: resetIn, // Seconds until reset
+  },
+  429,
+);
 ```
 
 ### 4. Use Standard HTTP Headers
 
 ```typescript
-c.header('X-RateLimit-Limit', String(maxAttempts));
-c.header('X-RateLimit-Remaining', String(remaining));
-c.header('X-RateLimit-Reset', String(resetTimestamp));
-c.header('Retry-After', String(resetIn));  // Standard HTTP header
+c.header("X-RateLimit-Limit", String(maxAttempts));
+c.header("X-RateLimit-Remaining", String(remaining));
+c.header("X-RateLimit-Reset", String(resetTimestamp));
+c.header("Retry-After", String(resetIn)); // Standard HTTP header
 ```
 
 ### 5. Log Rate Limit Violations
@@ -223,12 +234,13 @@ const config = user.isPremium
   ? { maxAttempts: 100, windowSeconds: 60 }
   : RATE_LIMITS.fileUpload;
 
-const rateLimit = await checkRateLimitGeneric(userId, 'fileUpload', config);
+const rateLimit = await checkRateLimitGeneric(userId, "fileUpload", config);
 ```
 
 ### Distributed Rate Limiting
 
 Redis provides automatic distributed rate limiting across multiple Gateway instances:
+
 - All Gateway instances share the same Redis
 - Counters are synchronized automatically
 - No coordination needed between instances
@@ -252,54 +264,54 @@ try {
 ## Testing Rate Limits
 
 ```typescript
-import { describe, it, expect, beforeEach } from 'vitest';
-import { checkRateLimitGeneric } from '../lib/redis';
+import { describe, it, expect, beforeEach } from "vitest";
+import { checkRateLimitGeneric } from "../lib/redis";
 
-describe('Rate Limiting', () => {
+describe("Rate Limiting", () => {
   beforeEach(async () => {
     // Clear test keys before each test
     await redis.flushdb();
   });
 
-  it('allows requests within limit', async () => {
+  it("allows requests within limit", async () => {
     const config = { maxAttempts: 3, windowSeconds: 60 };
 
     for (let i = 0; i < 3; i++) {
-      const result = await checkRateLimitGeneric('test-user', 'action', config);
+      const result = await checkRateLimitGeneric("test-user", "action", config);
       expect(result.allowed).toBe(true);
       expect(result.remaining).toBe(3 - i - 1);
     }
   });
 
-  it('blocks requests exceeding limit', async () => {
+  it("blocks requests exceeding limit", async () => {
     const config = { maxAttempts: 2, windowSeconds: 60 };
 
     // First 2 succeed
-    await checkRateLimitGeneric('test-user', 'action', config);
-    await checkRateLimitGeneric('test-user', 'action', config);
+    await checkRateLimitGeneric("test-user", "action", config);
+    await checkRateLimitGeneric("test-user", "action", config);
 
     // Third is blocked
-    const result = await checkRateLimitGeneric('test-user', 'action', config);
+    const result = await checkRateLimitGeneric("test-user", "action", config);
     expect(result.allowed).toBe(false);
     expect(result.remaining).toBe(0);
   });
 
-  it('resets after window expires', async () => {
+  it("resets after window expires", async () => {
     const config = { maxAttempts: 1, windowSeconds: 1 };
 
     // First request allowed
-    const first = await checkRateLimitGeneric('test-user', 'action', config);
+    const first = await checkRateLimitGeneric("test-user", "action", config);
     expect(first.allowed).toBe(true);
 
     // Second blocked
-    const second = await checkRateLimitGeneric('test-user', 'action', config);
+    const second = await checkRateLimitGeneric("test-user", "action", config);
     expect(second.allowed).toBe(false);
 
     // Wait for window to expire
-    await new Promise(resolve => setTimeout(resolve, 1100));
+    await new Promise((resolve) => setTimeout(resolve, 1100));
 
     // Third allowed (window reset)
-    const third = await checkRateLimitGeneric('test-user', 'action', config);
+    const third = await checkRateLimitGeneric("test-user", "action", config);
     expect(third.allowed).toBe(true);
   });
 });
@@ -308,5 +320,5 @@ describe('Rate Limiting', () => {
 ## Related
 
 - [Security Middleware](security-middleware.md) - Other security patterns
-- [COMPONENTS.md](../architecture/COMPONENTS.md) - API security requirements
+- [Gateway API](../architecture/components/gateway.md) - API security requirements
 - [INTEGRATIONS.md](../architecture/INTEGRATIONS.md) - Redis configuration

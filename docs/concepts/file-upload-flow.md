@@ -65,6 +65,7 @@ End-to-end flow for uploading files to channels, including validation, S3 storag
 ### Phase 1: Upload File (Without Message)
 
 Users upload files first, then attach them to messages. This enables:
+
 - Parallel uploads while typing message
 - Upload progress indication
 - Ability to cancel uploads
@@ -73,12 +74,12 @@ Users upload files first, then attach them to messages. This enables:
 ```typescript
 // Client: Upload file to channel
 const formData = new FormData();
-formData.append('file', fileBlob);
+formData.append("file", fileBlob);
 
 const response = await fetch(`/api/v1/channels/${channelId}/files`, {
-  method: 'POST',
+  method: "POST",
   body: formData,
-  headers: { 'Authorization': `Bearer ${token}` },
+  headers: { Authorization: `Bearer ${token}` },
 });
 
 const { file } = await response.json();
@@ -89,16 +90,16 @@ const { file } = await response.json();
 
 ```typescript
 // apps/gateway/src/routes/file-routes.ts
-fileRoutes.post('/channels/:channelId/files', async (c) => {
-  const userId = c.get('userId');
-  const { channelId } = c.req.valid('param');
+fileRoutes.post("/channels/:channelId/files", async (c) => {
+  const userId = c.get("userId");
+  const { channelId } = c.req.valid("param");
 
   // 1. Parse multipart form data
   const formData = await c.req.formData();
-  const file = formData.get('file');
+  const file = formData.get("file");
 
   if (!file || !(file instanceof File)) {
-    return c.json({ code: 'INVALID_INPUT', message: 'No file provided' }, 400);
+    return c.json({ code: "INVALID_INPUT", message: "No file provided" }, 400);
   }
 
   // 2. Upload and process
@@ -106,7 +107,10 @@ fileRoutes.post('/channels/:channelId/files', async (c) => {
 
   if (!result.ok) {
     // Handle errors: NOT_MEMBER, PERMISSION_DENIED, FILE_TOO_LARGE, etc.
-    return c.json({ code: result.error.code, message: result.error.message }, statusCode);
+    return c.json(
+      { code: result.error.code, message: result.error.message },
+      statusCode,
+    );
   }
 
   // 3. Return attachment metadata
@@ -121,7 +125,7 @@ fileRoutes.post('/channels/:channelId/files', async (c) => {
 export async function uploadFileToChannel(
   channelId: string,
   uploaderId: string,
-  file: File
+  file: File,
 ): Promise<FileResult<Attachment>> {
   // 1. Get channel and check membership
   const { serverId } = await getChannelWithServer(channelId);
@@ -130,7 +134,7 @@ export async function uploadFileToChannel(
   await checkAttachFilesPermission(uploaderId, serverId);
 
   // 3. Validate file (size, type)
-  validateFile(file);  // Throws if invalid
+  validateFile(file); // Throws if invalid
 
   // 4. Read file buffer
   const buffer = Buffer.from(await file.arrayBuffer());
@@ -153,23 +157,26 @@ export async function uploadFileToChannel(
     const thumbnail = await generateThumbnail(buffer);
     if (thumbnail) {
       thumbnailKey = `thumbnails/${channelId}/${fileId}.jpg`;
-      await uploadToS3(thumbnail.buffer, thumbnailKey, 'image/jpeg');
+      await uploadToS3(thumbnail.buffer, thumbnailKey, "image/jpeg");
     }
   }
 
   // 8. Create database record
-  const fileRecord = await db.insert(files).values({
-    uploaderId,
-    channelId,
-    filename: file.name,
-    size: file.size,
-    contentType: file.type,
-    s3Key,
-    width,
-    height,
-    thumbnailKey,
-    // Note: messageId is NULL at this point
-  }).returning();
+  const fileRecord = await db
+    .insert(files)
+    .values({
+      uploaderId,
+      channelId,
+      filename: file.name,
+      size: file.size,
+      contentType: file.type,
+      s3Key,
+      width,
+      height,
+      thumbnailKey,
+      // Note: messageId is NULL at this point
+    })
+    .returning();
 
   // 9. Return public attachment
   return { ok: true, value: fileToAttachment(fileRecord) };
@@ -183,11 +190,11 @@ After uploading file(s), client sends message with file IDs:
 ```typescript
 // Client: Send message with attachments
 const response = await fetch(`/api/v1/channels/${channelId}/messages`, {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
   body: JSON.stringify({
-    content: 'Check out these images!',
-    fileIds: [file1.id, file2.id],  // From previous uploads
+    content: "Check out these images!",
+    fileIds: [file1.id, file2.id], // From previous uploads
   }),
 });
 ```
@@ -196,16 +203,16 @@ const response = await fetch(`/api/v1/channels/${channelId}/messages`, {
 
 ```typescript
 // apps/gateway/src/routes/message-routes.ts (proxies to chat service)
-messageRoutes.post('/channels/:channelId/messages', async (c) => {
+messageRoutes.post("/channels/:channelId/messages", async (c) => {
   const { content, fileIds } = await c.req.json();
-  const userId = c.get('userId');
+  const userId = c.get("userId");
 
   // 1. Create message (via chat service)
   const message = await chatClient.createMessage({
     channelId,
     authorId: userId,
     content,
-    fileIds,  // Pass file IDs
+    fileIds, // Pass file IDs
   });
 
   // 2. Chat service links files to message (internal API)
@@ -224,13 +231,10 @@ messageRoutes.post('/channels/:channelId/messages', async (c) => {
 // apps/gateway/src/services/file-service.ts
 export async function linkFilesToMessage(
   fileIds: string[],
-  messageId: string
+  messageId: string,
 ): Promise<FileResult<Attachment[]>> {
   // Update files table: set messageId
-  await db
-    .update(files)
-    .set({ messageId })
-    .where(inArray(files.id, fileIds));
+  await db.update(files).set({ messageId }).where(inArray(files.id, fileIds));
 
   // Fetch and return updated files
   const updatedFiles = await db.query.files.findMany({
@@ -251,10 +255,10 @@ const response = await fetch(`/api/v1/channels/${channelId}/messages?limit=50`);
 const { messages } = await response.json();
 
 // Each message has attachments array
-messages.forEach(msg => {
-  msg.attachments?.forEach(file => {
+messages.forEach((msg) => {
+  msg.attachments?.forEach((file) => {
     // Display based on type
-    if (file.contentType.startsWith('image/')) {
+    if (file.contentType.startsWith("image/")) {
       // Show image with thumbnail
       showImage(file.thumbnailUrl || file.url, file.url);
     } else {
@@ -270,7 +274,7 @@ messages.forEach(msg => {
 ```typescript
 // apps/gateway/src/services/file-service.ts
 export async function getAttachmentsForMessages(
-  messageIds: string[]
+  messageIds: string[],
 ): Promise<Map<string, Attachment[]>> {
   // Single query for all attachments
   const messageFiles = await db.query.files.findMany({
@@ -299,7 +303,7 @@ export const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
 function validateFile(file: File) {
   if (file.size > MAX_FILE_SIZE) {
-    throw new Error('File must be under 10MB');
+    throw new Error("File must be under 10MB");
   }
 }
 ```
@@ -309,23 +313,23 @@ function validateFile(file: File) {
 ```typescript
 export const ALLOWED_FILE_TYPES = [
   // Images
-  'image/png',
-  'image/jpeg',
-  'image/gif',
-  'image/webp',
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
 
   // Documents
-  'application/pdf',
-  'text/plain',
+  "application/pdf",
+  "text/plain",
 
   // Archives
-  'application/zip',
-  'application/x-zip-compressed',
+  "application/zip",
+  "application/x-zip-compressed",
 ];
 
 function validateFile(file: File) {
   if (!ALLOWED_FILE_TYPES.includes(file.type)) {
-    throw new Error('Unsupported file type');
+    throw new Error("Unsupported file type");
   }
 }
 ```
@@ -336,10 +340,10 @@ function validateFile(file: File) {
 
 ```typescript
 // apps/gateway/src/lib/image.ts
-import sharp from 'sharp';
+import sharp from "sharp";
 
 export async function getImageDimensions(
-  buffer: Buffer
+  buffer: Buffer,
 ): Promise<{ width: number; height: number } | null> {
   try {
     const metadata = await sharp(buffer).metadata();
@@ -347,7 +351,7 @@ export async function getImageDimensions(
       return { width: metadata.width, height: metadata.height };
     }
   } catch (error) {
-    console.error('Failed to get image dimensions:', error);
+    console.error("Failed to get image dimensions:", error);
   }
   return null;
 }
@@ -357,15 +361,15 @@ export async function getImageDimensions(
 
 ```typescript
 export async function generateThumbnail(
-  buffer: Buffer
+  buffer: Buffer,
 ): Promise<{ buffer: Buffer; width: number; height: number } | null> {
   try {
     const thumbnail = await sharp(buffer)
       .resize(400, 400, {
-        fit: 'inside',           // Maintain aspect ratio
+        fit: "inside", // Maintain aspect ratio
         withoutEnlargement: true, // Don't upscale small images
       })
-      .jpeg({ quality: 80 })     // Convert to JPEG
+      .jpeg({ quality: 80 }) // Convert to JPEG
       .toBuffer();
 
     const metadata = await sharp(thumbnail).metadata();
@@ -376,7 +380,7 @@ export async function generateThumbnail(
       height: metadata.height!,
     };
   } catch (error) {
-    console.error('Failed to generate thumbnail:', error);
+    console.error("Failed to generate thumbnail:", error);
     return null;
   }
 }
@@ -388,30 +392,30 @@ export async function generateThumbnail(
 
 ```typescript
 // apps/gateway/src/lib/s3.ts
-import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
+import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 
 const s3 = new S3Client({
   endpoint: process.env.S3_ENDPOINT,
-  region: 'us-east-1',
+  region: "us-east-1",
   credentials: {
     accessKeyId: process.env.S3_ACCESS_KEY!,
     secretAccessKey: process.env.S3_SECRET_KEY!,
   },
-  forcePathStyle: true,  // Required for MinIO
+  forcePathStyle: true, // Required for MinIO
 });
 
 export async function uploadFile(
   buffer: Buffer,
   key: string,
-  contentType: string
+  contentType: string,
 ): Promise<void> {
   await s3.send(
     new PutObjectCommand({
-      Bucket: process.env.S3_BUCKET_FILES || 'commune-files',
+      Bucket: process.env.S3_BUCKET_FILES || "commune-files",
       Key: key,
       Body: buffer,
       ContentType: contentType,
-    })
+    }),
   );
 }
 ```
@@ -420,8 +424,8 @@ export async function uploadFile(
 
 ```typescript
 export function getFileUrl(s3Key: string): string {
-  const endpoint = process.env.S3_ENDPOINT || 'http://localhost:9000';
-  const bucket = process.env.S3_BUCKET_FILES || 'commune-files';
+  const endpoint = process.env.S3_ENDPOINT || "http://localhost:9000";
+  const bucket = process.env.S3_BUCKET_FILES || "commune-files";
   return `${endpoint}/${bucket}/${s3Key}`;
 }
 ```
@@ -445,11 +449,11 @@ if (!isOwner) {
 
 ```typescript
 // Server-side validation (don't trust client Content-Type)
-import { fileTypeFromBuffer } from 'file-type';
+import { fileTypeFromBuffer } from "file-type";
 
 const detectedType = await fileTypeFromBuffer(buffer);
 if (!ALLOWED_FILE_TYPES.includes(detectedType?.mime)) {
-  throw new Error('Invalid file type detected');
+  throw new Error("Invalid file type detected");
 }
 ```
 
@@ -466,21 +470,21 @@ export async function scanFile(buffer: Buffer): Promise<boolean> {
 
 ```typescript
 export type FileErrorCode =
-  | 'NOT_MEMBER'
-  | 'PERMISSION_DENIED'
-  | 'CHANNEL_NOT_FOUND'
-  | 'FILE_NOT_FOUND'
-  | 'FILE_TOO_LARGE'
-  | 'INVALID_TYPE'
-  | 'UPLOAD_FAILED'
-  | 'NOT_OWNER';
+  | "NOT_MEMBER"
+  | "PERMISSION_DENIED"
+  | "CHANNEL_NOT_FOUND"
+  | "FILE_NOT_FOUND"
+  | "FILE_TOO_LARGE"
+  | "INVALID_TYPE"
+  | "UPLOAD_FAILED"
+  | "NOT_OWNER";
 
 // Return structured errors
 return {
   ok: false,
   error: {
-    code: 'FILE_TOO_LARGE',
-    message: 'File must be under 10MB',
+    code: "FILE_TOO_LARGE",
+    message: "File must be under 10MB",
   },
 };
 ```
@@ -550,5 +554,5 @@ function MessageComposer() {
 
 - [F009: File Uploads](../features/f009-file-uploads.md) - Feature specification
 - [Service Layer Pattern](service-layer.md) - Error handling patterns
-- [DATA_MODEL.md](../architecture/DATA_MODEL.md) - Files table schema
+- [Messaging Data Model](../architecture/data-model/messaging.md) - Files table schema
 - [INTEGRATIONS.md](../architecture/INTEGRATIONS.md) - S3/MinIO configuration

@@ -261,4 +261,4 @@ export const channelPermissionOverrides = pgTable(
 
 - [f005-roles-permissions.md](../features/f005-roles-permissions.md) - Feature specification
 - [f020-global-admin.md](../features/f020-global-admin.md) - Global admin system
-- [DATA_MODEL.md](../architecture/DATA_MODEL.md) - Database schema for roles and overrides
+- [Permissions Data Model](../architecture/data-model/permissions.md) - Database schema for roles and overrides

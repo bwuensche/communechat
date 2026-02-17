@@ -120,7 +120,7 @@ New tables added to database:
 - `server_sounds` - Sound metadata and S3 references
 - `user_sound_favorites` - User favorite relationships
 
-See [DATA_MODEL.md](../architecture/DATA_MODEL.md#soundboard-tables-f027) for schema.
+See [Games Data Model](../architecture/data-model/games.md) for schema.
 
 ## Test Cases
 

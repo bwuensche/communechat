@@ -144,11 +144,11 @@ See these files:
 
 - `packages/types/src/events/index.ts` - All event type definitions
 - `apps/gateway/src/routes/auth-routes.ts` - Gateway routes (WebSocket planned)
-- `docs/architecture/COMPONENTS.md` - WebSocket event contracts
+- `docs/architecture/components/gateway.md` - WebSocket event contracts
 
 ## Related
 
 - [optimistic-updates.md](optimistic-updates.md) - Full nonce pattern documentation with deduplication
 - [websocket-lifecycle.md](websocket-lifecycle.md) - Connection management and message routing
-- [COMPONENTS.md](../architecture/COMPONENTS.md) - WebSocket interface spec
+- [Gateway WebSocket Interface](../architecture/components/gateway.md) - WebSocket interface spec
 - [INTEGRATIONS.md](../architecture/INTEGRATIONS.md) - Redis pub/sub configuration

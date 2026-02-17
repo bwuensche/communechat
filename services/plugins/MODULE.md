@@ -5,6 +5,7 @@ Sandboxed execution environment for third-party plugins.
 ## Overview
 
 The Plugin Runtime provides:
+
 - Secure plugin sandbox (V8 isolates)
 - Plugin installation and lifecycle
 - Permission enforcement
@@ -37,12 +38,12 @@ pnpm dev    # Starts on :3003
 
 ## API Endpoints
 
-| Method | Path | Description |
-|--------|------|-------------|
-| POST | /plugins/install | Install plugin to server |
-| DELETE | /plugins/:id/servers/:serverId | Uninstall plugin |
-| GET | /plugins/servers/:serverId | List installed plugins |
-| POST | /plugins/:id/execute | Execute plugin handler |
+| Method | Path                           | Description              |
+| ------ | ------------------------------ | ------------------------ |
+| POST   | /plugins/install               | Install plugin to server |
+| DELETE | /plugins/:id/servers/:serverId | Uninstall plugin         |
+| GET    | /plugins/servers/:serverId     | List installed plugins   |
+| POST   | /plugins/:id/execute           | Execute plugin handler   |
 
 ## Directory Structure
 
@@ -69,16 +70,23 @@ services/plugins/
 
 ```typescript
 // Plugins run in isolated V8 contexts
-import ivm from 'isolated-vm';
+import ivm from "isolated-vm";
 
 const isolate = new ivm.Isolate({ memoryLimit: 128 });
 const context = await isolate.createContext();
 
 // Expose limited API
-await context.global.set('commune', new ivm.Reference({
-  sendMessage: async (channelId, content) => { /* ... */ },
-  storage: { /* ... */ },
-}));
+await context.global.set(
+  "commune",
+  new ivm.Reference({
+    sendMessage: async (channelId, content) => {
+      /* ... */
+    },
+    storage: {
+      /* ... */
+    },
+  }),
+);
 
 // Execute plugin code
 await isolate.compileScript(pluginCode).run(context);
@@ -145,6 +153,6 @@ REDIS_URL=redis://localhost:6379
 
 ## Related Docs
 
-- [Plugin API](../../docs/architecture/COMPONENTS.md#plugins)
+- [Plugin API](../../docs/architecture/components/plugins.md)
 - Plugin Sandbox Concept (docs/concepts/plugin-sandbox.md - to be created)
 - [F020: Plugin Sandbox Runtime](../../docs/features/) (coming soon)

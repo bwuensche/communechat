@@ -80,7 +80,9 @@ All non-trivial work must have a task packet:
 - Single-writer policy for high-conflict files:
   - `BACKLOG.md`
   - `WHATS_NEW.md`
-  - `docs/architecture/COMPONENTS.md`
+  - `docs/architecture/COMPONENTS.md` (index file)
+  - `docs/architecture/DATA_MODEL.md` (index file)
+  - Individual split files (`components/*.md`, `data-model/*.md`) are lower-conflict — coordinate if two agents need the same file
 
 ## Minimum Validation Before Handoff or PR
 

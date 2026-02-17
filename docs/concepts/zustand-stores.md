@@ -229,5 +229,5 @@ See these files:
 
 ## Related
 
-- [COMPONENTS.md](../architecture/COMPONENTS.md) - Store interface contracts
+- [Web App Components](../architecture/components/web.md) - Store interface contracts
 - [Result Types](result-types.md) - Error handling in async actions

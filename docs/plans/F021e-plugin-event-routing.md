@@ -11,7 +11,7 @@ Route events (messages, members, voice) to plugins based on their declared permi
 Before implementing, complete these steps:
 
 - [x] Read feature spec: [docs/plans/plugin-system-bots.md](../plans/plugin-system-bots.md)
-- [x] Read relevant architecture: [docs/architecture/COMPONENTS.md](../architecture/COMPONENTS.md)
+- [x] Read relevant architecture: [Plugin API](../architecture/components/plugins.md)
 - [x] Check [LEARNINGS.md](../../LEARNINGS.md) for related issues
 - [x] Verify dependencies are complete: F021d (V8 Isolate Sandbox) ✅
 
@@ -22,12 +22,14 @@ Before implementing, complete these steps:
 **Description**: Subscribe to Redis pub/sub channels for each server that has enabled plugins. Filter events based on plugin permissions and route to registered handlers in isolates.
 
 **Pros**:
+
 - Leverages existing Redis pub/sub infrastructure
 - Only subscribes to servers with active plugins (efficient)
 - Clean separation between event routing and sandbox execution
 - Handles multiple plugins per server
 
 **Cons**:
+
 - Requires tracking which servers need subscriptions
 - Must manage subscription lifecycle on plugin enable/disable
 
@@ -38,9 +40,11 @@ Before implementing, complete these steps:
 **Description**: Single subscription to all events, filter by server and permission at routing time.
 
 **Pros**:
+
 - Simpler subscription management
 
 **Cons**:
+
 - Receives events for servers without plugins (wasteful)
 - Higher memory/CPU overhead for filtering
 - Pattern subscription (`server:*:messages`) less precise
@@ -91,12 +95,13 @@ Before implementing, complete these steps:
 
 ## Test Strategy
 
-| Test Type | Coverage | Location |
-|-----------|----------|----------|
-| Unit | Event filtering, permission mapping | `services/plugins/src/services/event-router.test.ts` |
-| Integration | Full event flow from Redis to handler | Same file |
+| Test Type   | Coverage                              | Location                                             |
+| ----------- | ------------------------------------- | ---------------------------------------------------- |
+| Unit        | Event filtering, permission mapping   | `services/plugins/src/services/event-router.test.ts` |
+| Integration | Full event flow from Redis to handler | Same file                                            |
 
 **Key test cases**:
+
 - [x] Happy path: Plugin with `readMessages` permission receives `message:new` event
 - [x] Error handling: Plugin without permission does NOT receive event
 - [x] Edge cases: Multiple plugins on same server, plugin disabled mid-event
@@ -106,17 +111,17 @@ Before implementing, complete these steps:
 After implementation, update these docs (run `/docs-touched` to verify):
 
 - [x] `docs/features/f021-plugin-system.md` - Update implementation notes (skipped - no feature doc exists)
-- [x] `docs/architecture/COMPONENTS.md` - Add event routing internal routes (documented in WHATS_NEW instead)
+- [x] `docs/architecture/components/plugins.md` - Add event routing internal routes (documented in WHATS_NEW instead)
 - [x] `BACKLOG.md` - Mark F021e complete, update F021f to Ready
 - [x] `WHATS_NEW.md` - Add entry for Plugin Event Routing
 
 ## Risks & Mitigations
 
-| Risk | Impact | Likelihood | Mitigation |
-|------|--------|------------|------------|
-| Handler execution blocks event processing | M | M | Process events async, use queue if needed |
-| Memory leak from stale subscriptions | M | L | Cleanup on plugin disable, track subscription refs |
-| Redis disconnection | H | L | Reconnection logic, graceful degradation |
+| Risk                                      | Impact | Likelihood | Mitigation                                         |
+| ----------------------------------------- | ------ | ---------- | -------------------------------------------------- |
+| Handler execution blocks event processing | M      | M          | Process events async, use queue if needed          |
+| Memory leak from stale subscriptions      | M      | L          | Cleanup on plugin disable, track subscription refs |
+| Redis disconnection                       | H      | L          | Reconnection logic, graceful degradation           |
 
 ## Open Questions
 
@@ -140,9 +145,11 @@ Before starting implementation, verify:
 ### Session 1 - 2026-01-15
 
 **Completed**:
+
 - Steps 1-8 (all phases)
 
 **Notes**:
+
 - Event router uses server-scoped Redis subscriptions
 - Permission filtering maps cleanly to event types
 - Handler execution uses existing isolate manager infrastructure

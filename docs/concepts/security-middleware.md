@@ -16,34 +16,37 @@ Security middleware is applied globally to all routes in the Gateway. No explici
 // apps/gateway/src/middleware/security-middleware.ts
 
 export const securityHeaders: MiddlewareHandler = async (c, next) => {
-  await next();  // Process request first
+  await next(); // Process request first
 
   // 1. Prevent Clickjacking
-  c.header('X-Frame-Options', 'DENY');
+  c.header("X-Frame-Options", "DENY");
 
   // 2. Prevent MIME Type Sniffing
-  c.header('X-Content-Type-Options', 'nosniff');
+  c.header("X-Content-Type-Options", "nosniff");
 
   // 3. Enable XSS Filter (legacy, for older browsers)
-  c.header('X-XSS-Protection', '1; mode=block');
+  c.header("X-XSS-Protection", "1; mode=block");
 
   // 4. Control Referrer Information
-  c.header('Referrer-Policy', 'no-referrer');
+  c.header("Referrer-Policy", "no-referrer");
 
   // 5. Disable Unnecessary Browser Features
-  c.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  c.header("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
 
   // 6. Content Security Policy
-  c.header('Content-Security-Policy', CSP_POLICY);
+  c.header("Content-Security-Policy", CSP_POLICY);
 
   // 7. Enforce HTTPS (production only)
-  if (process.env.NODE_ENV === 'production') {
-    c.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  if (process.env.NODE_ENV === "production") {
+    c.header(
+      "Strict-Transport-Security",
+      "max-age=31536000; includeSubDomains",
+    );
   }
 
   // 8. Prevent Caching of Sensitive Data
-  if (!c.res.headers.get('Cache-Control')) {
-    c.header('Cache-Control', 'no-store');
+  if (!c.res.headers.get("Cache-Control")) {
+    c.header("Cache-Control", "no-store");
   }
 };
 ```
@@ -61,6 +64,7 @@ X-Frame-Options: DENY
 ```
 
 Alternative values:
+
 - `DENY` - Never allow framing (most secure)
 - `SAMEORIGIN` - Allow framing by same origin only
 - Not set - Allow all framing (insecure)
@@ -76,6 +80,7 @@ X-Content-Type-Options: nosniff
 ```
 
 Attack scenario prevented:
+
 ```
 // Without nosniff, browser might execute this as HTML:
 Content-Type: application/json
@@ -105,6 +110,7 @@ Referrer-Policy: no-referrer
 ```
 
 Example leak prevented:
+
 ```
 User clicks link in email: https://commune.app/reset-password?token=SECRET
 External link clicked: https://evil.com
@@ -132,11 +138,11 @@ Permissions-Policy: camera=(), microphone=(), geolocation=()
 
 ```typescript
 const CSP_POLICY = [
-  "default-src 'none'",      // Block everything by default
-  "frame-ancestors 'none'",  // Can't be framed
-  "base-uri 'none'",         // Prevent <base> tag injection
-  "form-action 'none'",      // No form submissions
-].join('; ');
+  "default-src 'none'", // Block everything by default
+  "frame-ancestors 'none'", // Can't be framed
+  "base-uri 'none'", // Prevent <base> tag injection
+  "form-action 'none'", // No form submissions
+].join("; ");
 ```
 
 **Rationale**: Since this is an API (not serving HTML), we use the most restrictive policy. Frontend app has its own CSP.
@@ -169,8 +175,8 @@ Applied by default, but routes can override for static content:
 
 ```typescript
 // Route that serves public images
-app.get('/public/images/:id', async (c) => {
-  c.header('Cache-Control', 'public, max-age=86400'); // 1 day
+app.get("/public/images/:id", async (c) => {
+  c.header("Cache-Control", "public, max-age=86400"); // 1 day
   // ... serve image
 });
 ```
@@ -181,12 +187,12 @@ app.get('/public/images/:id', async (c) => {
 
 ```typescript
 // apps/gateway/src/index.ts
-import { securityHeaders } from './middleware/security-middleware';
+import { securityHeaders } from "./middleware/security-middleware";
 
 const app = new Hono();
 
 // Apply to all routes
-app.use('*', securityHeaders);
+app.use("*", securityHeaders);
 
 // All responses now include security headers automatically
 ```
@@ -196,9 +202,9 @@ app.use('*', securityHeaders);
 If a route needs different headers, set them after security middleware runs:
 
 ```typescript
-app.get('/public/file/:id', securityHeaders, async (c) => {
+app.get("/public/file/:id", securityHeaders, async (c) => {
   // Override cache control for public files
-  c.header('Cache-Control', 'public, max-age=31536000');
+  c.header("Cache-Control", "public, max-age=31536000");
 
   // Security headers already set by middleware
   return c.body(fileBuffer);
@@ -208,33 +214,35 @@ app.get('/public/file/:id', securityHeaders, async (c) => {
 ## Testing Security Headers
 
 ```typescript
-import { describe, it, expect } from 'vitest';
-import { testClient } from 'hono/testing';
-import app from '../index';
+import { describe, it, expect } from "vitest";
+import { testClient } from "hono/testing";
+import app from "../index";
 
-describe('Security Headers', () => {
+describe("Security Headers", () => {
   const client = testClient(app);
 
-  it('applies security headers to all responses', async () => {
+  it("applies security headers to all responses", async () => {
     const res = await client.index.$get();
 
-    expect(res.headers.get('X-Frame-Options')).toBe('DENY');
-    expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff');
-    expect(res.headers.get('X-XSS-Protection')).toBe('1; mode=block');
-    expect(res.headers.get('Referrer-Policy')).toBe('no-referrer');
-    expect(res.headers.get('Cache-Control')).toBe('no-store');
+    expect(res.headers.get("X-Frame-Options")).toBe("DENY");
+    expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(res.headers.get("X-XSS-Protection")).toBe("1; mode=block");
+    expect(res.headers.get("Referrer-Policy")).toBe("no-referrer");
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
   });
 
-  it('includes HSTS only in production', async () => {
+  it("includes HSTS only in production", async () => {
     const originalEnv = process.env.NODE_ENV;
 
-    process.env.NODE_ENV = 'production';
+    process.env.NODE_ENV = "production";
     const prodRes = await client.index.$get();
-    expect(prodRes.headers.get('Strict-Transport-Security')).toContain('max-age=31536000');
+    expect(prodRes.headers.get("Strict-Transport-Security")).toContain(
+      "max-age=31536000",
+    );
 
-    process.env.NODE_ENV = 'development';
+    process.env.NODE_ENV = "development";
     const devRes = await client.index.$get();
-    expect(devRes.headers.get('Strict-Transport-Security')).toBeNull();
+    expect(devRes.headers.get("Strict-Transport-Security")).toBeNull();
 
     process.env.NODE_ENV = originalEnv;
   });
@@ -247,24 +255,24 @@ Security middleware works alongside CORS middleware:
 
 ```typescript
 // apps/gateway/src/middleware/cors-middleware.ts
-import { cors } from 'hono/cors';
+import { cors } from "hono/cors";
 
-const allowedOrigins = process.env.ALLOWED_ORIGINS?.split(',') || [
-  'http://localhost:5173',  // Development
+const allowedOrigins = process.env.ALLOWED_ORIGINS?.split(",") || [
+  "http://localhost:5173", // Development
 ];
 
 export const corsMiddleware = cors({
   origin: allowedOrigins,
-  credentials: true,  // Allow cookies
-  allowMethods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowHeaders: ['Content-Type', 'Authorization'],
-  exposeHeaders: ['X-RateLimit-Limit', 'X-RateLimit-Remaining'],
-  maxAge: 86400,  // Preflight cache: 1 day
+  credentials: true, // Allow cookies
+  allowMethods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+  allowHeaders: ["Content-Type", "Authorization"],
+  exposeHeaders: ["X-RateLimit-Limit", "X-RateLimit-Remaining"],
+  maxAge: 86400, // Preflight cache: 1 day
 });
 
 // Apply both
-app.use('*', corsMiddleware);
-app.use('*', securityHeaders);
+app.use("*", corsMiddleware);
+app.use("*", securityHeaders);
 ```
 
 ## Security Checklist
@@ -297,8 +305,8 @@ ALLOWED_ORIGINS=https://app.commune.com,https://staging.commune.com
 **Fix**: Use `SAMEORIGIN` for preview endpoints only
 
 ```typescript
-app.get('/preview/:messageId', async (c) => {
-  c.header('X-Frame-Options', 'SAMEORIGIN');  // Override
+app.get("/preview/:messageId", async (c) => {
+  c.header("X-Frame-Options", "SAMEORIGIN"); // Override
   // ... render preview
 });
 ```
@@ -310,8 +318,8 @@ app.get('/preview/:messageId', async (c) => {
 **Fix**: Override for static content
 
 ```typescript
-app.get('/static/*', async (c) => {
-  c.header('Cache-Control', 'public, max-age=31536000, immutable');
+app.get("/static/*", async (c) => {
+  c.header("Cache-Control", "public, max-age=31536000, immutable");
   // ... serve static file
 });
 ```
@@ -319,6 +327,6 @@ app.get('/static/*', async (c) => {
 ## Related
 
 - [Rate Limiting](rate-limiting.md) - Additional abuse prevention
-- [COMPONENTS.md](../architecture/COMPONENTS.md) - Security requirements per endpoint
+- [Gateway API](../architecture/components/gateway.md) - Security requirements per endpoint
 - [ADR-006: Client-Side Password Hashing](../adr/006-client-side-password-hashing.md) - Auth security
 - [OWASP Secure Headers Project](https://owasp.org/www-project-secure-headers/) - Header reference

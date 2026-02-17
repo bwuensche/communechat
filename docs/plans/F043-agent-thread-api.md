@@ -858,8 +858,8 @@ All functions return compact types (`CompactMessage`-style), not full `ThreadWit
 
 **Files:**
 
-- `docs/architecture/COMPONENTS.md` (edit — add new endpoints)
-- `docs/architecture/DATA_MODEL.md` (edit — add indexes, `updated_at`)
+- `docs/architecture/components/agent-apis.md` (edit — add new endpoints)
+- `docs/architecture/data-model/bots-agents.md` (edit — add indexes, `updated_at`)
 - `docs/features/f011-threads-replies.md` (edit — reference F043)
 - `BACKLOG.md` (edit — add F043 entry, update next ID to F044)
 - `WHATS_NEW.md` (edit — add entry)

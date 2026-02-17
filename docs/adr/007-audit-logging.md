@@ -7,6 +7,7 @@ Accepted
 ## Context
 
 Server administrators need visibility into administrative actions performed on their servers. This includes:
+
 - Role management (create, update, delete)
 - Member management (role assignments, kicks, bans)
 - Channel operations (create, update, delete)
@@ -14,6 +15,7 @@ Server administrators need visibility into administrative actions performed on t
 - Permission modifications
 
 Without audit logs, administrators cannot:
+
 - Investigate security incidents
 - Track who made specific changes
 - Hold moderators accountable
@@ -30,6 +32,7 @@ Implement a dedicated audit logging system (F017) with the following design choi
 Audit logs are created synchronously within the same transaction as the action being audited.
 
 **Rationale:**
+
 - Guarantees audit log exists if action succeeded
 - No risk of losing audit records due to queue failures
 - Simpler implementation without message queue
@@ -45,6 +48,7 @@ metadata JSONB  -- { ip?: string, userAgent?: string, extra?: {...} }
 ```
 
 **Rationale:**
+
 - Flexible schema for different action types
 - Before/after snapshots enable diff visualization
 - No schema migrations needed for new action types
@@ -55,6 +59,7 @@ metadata JSONB  -- { ip?: string, userAgent?: string, extra?: {...} }
 Audit logging is implemented as a dedicated service module (`audit-service.ts`) rather than embedded in each service.
 
 **Rationale:**
+
 - Single point for audit log creation and retrieval
 - Consistent permission checking (VIEW_AUDIT_LOG)
 - Reusable change capture helpers (captureRoleChanges, etc.)
@@ -65,6 +70,7 @@ Audit logging is implemented as a dedicated service module (`audit-service.ts`) 
 Audit logs are automatically cleaned up after 90 days via a daily background job.
 
 **Rationale:**
+
 - Prevents unbounded storage growth
 - Sufficient for typical administrative investigations
 - Configurable via environment variable if needed
@@ -75,6 +81,7 @@ Audit logs are automatically cleaned up after 90 days via a daily background job
 Uses cursor pagination (before UUID) instead of offset pagination.
 
 **Rationale:**
+
 - Stable pagination when new logs are added
 - Better performance for large datasets
 - Consistent with other list endpoints in the codebase
@@ -84,6 +91,7 @@ Uses cursor pagination (before UUID) instead of offset pagination.
 Targets (roles, channels, etc.) are resolved in batch queries to avoid N+1 issues.
 
 **Rationale:**
+
 - Single query per target type instead of per entry
 - Significantly better performance for large result sets
 - Map-based lookup for O(1) target resolution
@@ -138,5 +146,5 @@ Targets (roles, channels, etc.) are resolved in batch queries to avoid N+1 issue
 ## References
 
 - [Feature Spec](../features/f017-audit-logs.md)
-- [Data Model](../architecture/DATA_MODEL.md#audit_logs-f017)
-- [Component Interfaces](../architecture/COMPONENTS.md#audit-logs-f017)
+- [Data Model](../architecture/data-model/admin.md) - Audit log tables
+- [Component Interfaces](../architecture/components/gateway.md) - Gateway API
