@@ -218,6 +218,13 @@
       "when": 1770806400000,
       "tag": "0030_add_presence_visibility",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1770892800000,
+      "tag": "0031_remove_games_and_plugins",
+      "breakpoints": true
     }
   ]
 }

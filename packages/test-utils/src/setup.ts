@@ -14,18 +14,9 @@ const ADMIN_DATABASE_URL =
 // List of all tables in order for truncation (respects foreign key dependencies)
 // Tables are listed in reverse dependency order so truncation works correctly
 const ALL_TABLES = [
-  // Game system tables (F029)
-  "bomberman_session_players",
-  "bomberman_sessions",
-  "bomberman_player_stats",
-  "bomberman_maps",
   // Feedback system (F031)
   "feedback_attachments",
   "feedback_reports",
-  // Plugin system (F020/F021)
-  "plugin_storage",
-  "installed_plugins",
-  "plugins",
   // Admin system (F020)
   "global_activity_logs",
   "user_login_history",

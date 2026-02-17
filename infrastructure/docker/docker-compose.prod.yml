@@ -296,8 +296,6 @@ services:
       - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       - REDIS_URL=redis://:${REDIS_PASSWORD}@redis:6379
       - CHAT_SERVICE_URL=http://chat:3001
-      - GAME_SERVICE_URL=http://bomberman:3005
-      - SETTLERS_SERVICE_URL=http://settlers:3006
       - JWT_SECRET=${JWT_SECRET}
       - JWT_ACCESS_EXPIRES_IN=15m
       - JWT_REFRESH_EXPIRES_IN=7d
@@ -315,7 +313,6 @@ services:
       - INTERNAL_API_KEY=${INTERNAL_API_KEY}
       - MEDIA_SERVICE_URL=http://media:3002
       - BOTS_SERVICE_URL=http://bots:3004
-      - PLUGIN_SERVICE_URL=http://plugins:3003
     networks:
       - web
       - internal
@@ -364,44 +361,6 @@ services:
         limits:
           memory: 1G
           cpus: '1.0'
-
-  # ===========================================================================
-  # APPLICATION - Plugins Service (Plugin Runtime, Storage, Sandbox)
-  # ===========================================================================
-  plugins:
-    image: commune-plugins:${IMAGE_TAG:-latest}
-    build:
-      context: ../..
-      dockerfile: services/plugins/Dockerfile
-    container_name: commune-plugins
-    restart: unless-stopped
-    environment:
-      - PORT=3003
-      - NODE_ENV=production
-      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
-      - REDIS_URL=redis://:${REDIS_PASSWORD}@redis:6379
-    extra_hosts:
-      - "s3.communechat.space:host-gateway"
-    networks:
-      - internal
-      - host-bridge
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3003/health"]
-      interval: 10s
-      timeout: 5s
-      retries: 3
-      start_period: 30s
-    logging: *default-logging
-    deploy:
-      resources:
-        limits:
-          memory: 1024M
-          cpus: '1'
 
   # ===========================================================================
   # APPLICATION - Bots Service
@@ -516,80 +475,6 @@ services:
         limits:
           memory: 4G
           cpus: '4'
-
-  # ===========================================================================
-  # APPLICATION - Bomberman Game Service
-  # ===========================================================================
-  bomberman:
-    image: commune-bomberman:${IMAGE_TAG:-latest}
-    build:
-      context: ../..
-      dockerfile: services/bomberman/Dockerfile
-    container_name: commune-bomberman
-    restart: unless-stopped
-    environment:
-      - PORT=3005
-      - NODE_ENV=production
-      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
-      - REDIS_URL=redis://:${REDIS_PASSWORD}@redis:6379
-      - GATEWAY_URL=http://gateway:3000
-      - INTERNAL_API_KEY=${INTERNAL_API_KEY}
-    networks:
-      - internal
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3005/health"]
-      interval: 10s
-      timeout: 5s
-      retries: 3
-      start_period: 30s
-    logging: *default-logging
-    deploy:
-      resources:
-        limits:
-          memory: 256M
-          cpus: '0.25'
-
-  # ===========================================================================
-  # APPLICATION - Settlers Game Service
-  # ===========================================================================
-  settlers:
-    image: commune-settlers:${IMAGE_TAG:-latest}
-    build:
-      context: ../..
-      dockerfile: services/settlers/Dockerfile
-    container_name: commune-settlers
-    restart: unless-stopped
-    environment:
-      - PORT=3006
-      - NODE_ENV=production
-      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
-      - REDIS_URL=redis://:${REDIS_PASSWORD}@redis:6379
-      - GATEWAY_URL=http://gateway:3000
-      - INTERNAL_API_KEY=${INTERNAL_API_KEY}
-    networks:
-      - internal
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3006/health"]
-      interval: 10s
-      timeout: 5s
-      retries: 3
-      start_period: 30s
-    logging: *default-logging
-    deploy:
-      resources:
-        limits:
-          memory: 256M
-          cpus: '0.25'
 
   # ===========================================================================
   # FRONTEND - Static Web App

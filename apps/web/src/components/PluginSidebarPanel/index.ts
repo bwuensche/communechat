@@ -1,1 +1,0 @@
-export { PluginSidebarPanel } from './PluginSidebarPanel';

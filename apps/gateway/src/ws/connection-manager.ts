@@ -2,11 +2,9 @@
 // Tracks connected users and their server subscriptions
 
 import type { ServerWebSocket } from "bun";
-import type { GameEvent } from "@commune/types";
 import {
   subscribeToServer,
   subscribeToUserDM,
-  subscribeToGameEvents,
   type RedisMessageEvent,
   type DMEvent,
 } from "../lib/pubsub";
@@ -38,31 +36,21 @@ const channelUsers = new Map<string, Set<string>>();
 // Server-level subscriptions (ONE per server, not per user)
 // This prevents duplicate broadcasts when multiple users are in the same server
 const serverSubscriptions = new Map<string, () => void>();
-const serverGameSubscriptions = new Map<string, () => void>();
 
 /**
  * Ensure Redis pub/sub subscriptions exist for a server.
  * One subscription pair is shared by all connected users in that server.
  */
 async function ensureServerSubscriptions(serverId: string): Promise<void> {
-  if (
-    serverSubscriptions.has(serverId) &&
-    serverGameSubscriptions.has(serverId)
-  ) {
+  if (serverSubscriptions.has(serverId)) {
     return;
   }
 
-  const [unsubscribe, gameUnsubscribe] = await Promise.all([
-    subscribeToServer(serverId, (event) => {
-      handleRedisEvent(serverId, event);
-    }),
-    subscribeToGameEvents(serverId, (event) => {
-      handleGameEvent(serverId, event);
-    }),
-  ]);
+  const unsubscribe = await subscribeToServer(serverId, (event) => {
+    handleRedisEvent(serverId, event);
+  });
 
   serverSubscriptions.set(serverId, unsubscribe);
-  serverGameSubscriptions.set(serverId, gameUnsubscribe);
 }
 
 /**
@@ -77,16 +65,6 @@ function removeServerSubscriptions(serverId: string): void {
       console.error(`Error unsubscribing from server ${serverId}:`, err);
     }
     serverSubscriptions.delete(serverId);
-  }
-
-  const gameUnsubscribe = serverGameSubscriptions.get(serverId);
-  if (gameUnsubscribe) {
-    try {
-      gameUnsubscribe();
-    } catch (err) {
-      console.error(`Error unsubscribing from game events ${serverId}:`, err);
-    }
-    serverGameSubscriptions.delete(serverId);
   }
 }
 
@@ -381,14 +359,6 @@ function handleRedisEvent(serverId: string, event: RedisMessageEvent): void {
  */
 function handleDMEvent(userId: string, event: DMEvent): void {
   sendToUser(userId, event);
-}
-
-/**
- * Handle game Redis pub/sub event (F029 Bomberman)
- * Broadcast game events to all connected users in this server
- */
-function handleGameEvent(serverId: string, event: GameEvent): void {
-  broadcastToServer(serverId, event);
 }
 
 /**

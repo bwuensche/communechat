@@ -1,7 +1,7 @@
 // Command search utilities (F030)
 // Fuzzy search for slash command autocomplete
 
-import type { PluginCommand } from '../stores/plugins';
+import type { SlashCommand as PluginCommand } from "./command-types";
 
 export interface FuzzyMatch {
   command: PluginCommand;
@@ -48,7 +48,10 @@ function calculateScore(query: string, target: string): ScoreResult {
   if (containsIndex !== -1) {
     return {
       score: 0.7,
-      matchedChars: Array.from({ length: query.length }, (_, i) => containsIndex + i),
+      matchedChars: Array.from(
+        { length: query.length },
+        (_, i) => containsIndex + i,
+      ),
     };
   }
 
@@ -58,17 +61,24 @@ function calculateScore(query: string, target: string): ScoreResult {
   let wordBoundaryBonus = 0;
   const matchedChars: number[] = [];
 
-  for (let i = 0; i < targetLower.length && queryIndex < queryLower.length; i++) {
+  for (
+    let i = 0;
+    i < targetLower.length && queryIndex < queryLower.length;
+    i++
+  ) {
     if (targetLower[i] === queryLower[queryIndex]) {
       matchedChars.push(i);
 
       // Bonus for consecutive matches
-      if (matchedChars.length > 1 && i === matchedChars[matchedChars.length - 2]! + 1) {
+      if (
+        matchedChars.length > 1 &&
+        i === matchedChars[matchedChars.length - 2]! + 1
+      ) {
         consecutiveBonus += 0.05;
       }
 
       // Bonus for matching at word boundaries (start, after space/hyphen/underscore)
-      if (i === 0 || /[\s\-_]/.test(targetLower[i - 1] || '')) {
+      if (i === 0 || /[\s\-_]/.test(targetLower[i - 1] || "")) {
         wordBoundaryBonus += 0.1;
       }
 
@@ -86,7 +96,10 @@ function calculateScore(query: string, target: string): ScoreResult {
   const baseScore = 0.3 + matchDensity * 0.2;
 
   // Cap the total score below contains match
-  const totalScore = Math.min(baseScore + consecutiveBonus + wordBoundaryBonus, 0.69);
+  const totalScore = Math.min(
+    baseScore + consecutiveBonus + wordBoundaryBonus,
+    0.69,
+  );
 
   return { score: totalScore, matchedChars };
 }
@@ -98,7 +111,7 @@ function calculateScore(query: string, target: string): ScoreResult {
 export function fuzzySearchCommands(
   commands: PluginCommand[],
   query: string,
-  options?: SearchOptions
+  options?: SearchOptions,
 ): FuzzyMatch[] {
   const threshold = options?.threshold ?? 0.1;
   const limit = options?.limit ?? 8;
@@ -133,7 +146,8 @@ export function fuzzySearchCommands(
         command,
         score: bestScore,
         // Use name match chars if name score was used, otherwise empty
-        matchedChars: nameResult.score >= descScore ? nameResult.matchedChars : [],
+        matchedChars:
+          nameResult.score >= descScore ? nameResult.matchedChars : [],
       });
     }
   }
@@ -158,14 +172,17 @@ export interface TextSegment {
   isMatch: boolean;
 }
 
-export function highlightMatches(text: string, matchedChars: number[]): TextSegment[] {
+export function highlightMatches(
+  text: string,
+  matchedChars: number[],
+): TextSegment[] {
   if (matchedChars.length === 0) {
     return [{ text, isMatch: false }];
   }
 
   const matchSet = new Set(matchedChars);
   const segments: TextSegment[] = [];
-  let currentSegment = '';
+  let currentSegment = "";
   let currentIsMatch = false;
 
   for (let i = 0; i < text.length; i++) {

@@ -4,9 +4,6 @@ import { getRedis, Redis } from "@commune/utils/redis";
 import type {
   AuditLogChanges,
   AuditLogMetadata,
-  GameEvent,
-  PluginStorageUpdatedEvent,
-  PluginShowPanelEvent,
   ComponentInteractionEvent,
 } from "@commune/types";
 
@@ -577,8 +574,6 @@ export type RedisMessageEvent =
   | MessageStreamingUpdateEvent
   | MessageStreamingEndEvent
   | AgentStatusUpdateEvent
-  | PluginStorageUpdatedEvent
-  | PluginShowPanelEvent
   | ChannelCreatedEvent
   | ChannelUpdatedEvent
   | ChannelDeletedEvent
@@ -660,45 +655,6 @@ export async function subscribeToServer(
         sub.unsubscribe(channel);
         channelHandlers.delete(channel);
         console.log(`Unsubscribed from Redis channel: ${channel}`);
-      }
-    }
-  };
-}
-
-/**
- * Subscribe to a server's game events channel (F029 Bomberman)
- * Returns an unsubscribe function
- */
-export async function subscribeToGameEvents(
-  serverId: string,
-  handler: (event: GameEvent) => void,
-): Promise<() => void> {
-  const channel = `game:${serverId}:events`;
-  const sub = getSubscriber();
-
-  if (!channelHandlers.has(channel)) {
-    channelHandlers.set(channel, new Set());
-    await sub.subscribe(channel);
-    console.log(`Subscribed to game events channel: ${channel}`);
-  }
-
-  // Wrapper to cast the event to GameEvent
-  const wrappedHandler = (event: RedisMessageEvent) => {
-    handler(event as unknown as GameEvent);
-  };
-
-  channelHandlers.get(channel)!.add(wrappedHandler);
-
-  // Return unsubscribe function
-  return () => {
-    const handlers = channelHandlers.get(channel);
-    if (handlers) {
-      handlers.delete(wrappedHandler);
-      // Unsubscribe from Redis if no more handlers
-      if (handlers.size === 0) {
-        sub.unsubscribe(channel);
-        channelHandlers.delete(channel);
-        console.log(`Unsubscribed from game events channel: ${channel}`);
       }
     }
   };

@@ -15,10 +15,7 @@ const BLOCKED_HOSTNAMES = new Set([
   "gateway",
   "chat",
   "media",
-  "plugins",
   "bots",
-  "bomberman",
-  "settlers",
 ]);
 
 /** Ports commonly used by internal services */

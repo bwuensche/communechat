@@ -113,41 +113,6 @@ vi.mock("./soundboard-handlers", () => ({
   handleSoundPlay: vi.fn(),
 }));
 
-vi.mock("./game-handlers", () => ({
-  handleGameCreate: vi.fn(),
-  handleGameJoin: vi.fn(),
-  handleGameLeave: vi.fn(),
-  handleGameReady: vi.fn(),
-  handleGameChangeMap: vi.fn(),
-  handleGameStart: vi.fn(),
-  handleGameMove: vi.fn(),
-  handleGameStopMove: vi.fn(),
-  handleGameBomb: vi.fn(),
-  handleGameDisconnect: vi.fn(),
-  handlePluginListLobbies: vi.fn(),
-}));
-
-vi.mock("./settlers-handlers", () => ({
-  handleSettlersCreate: vi.fn(),
-  handleSettlersJoin: vi.fn(),
-  handleSettlersLeave: vi.fn(),
-  handleSettlersReady: vi.fn(),
-  handleSettlersStart: vi.fn(),
-  handleSettlersRollDice: vi.fn(),
-  handleSettlersBuild: vi.fn(),
-  handleSettlersMoveDustStorm: vi.fn(),
-  handleSettlersDiscard: vi.fn(),
-  handleSettlersTradePropose: vi.fn(),
-  handleSettlersTradeRespond: vi.fn(),
-  handleSettlersTradeComplete: vi.fn(),
-  handleSettlersTradeCancel: vi.fn(),
-  handleSettlersBankTrade: vi.fn(),
-  handleSettlersBuyTechCard: vi.fn(),
-  handleSettlersPlayTechCard: vi.fn(),
-  handleSettlersEndTurn: vi.fn(),
-  handleSettlersDisconnect: vi.fn(),
-}));
-
 vi.mock("./ws-validation", () => ({
   validateWSMessage: vi.fn((data: unknown) => ({ ok: true, value: data })),
 }));

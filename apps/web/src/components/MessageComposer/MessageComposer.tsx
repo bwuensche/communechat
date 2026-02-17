@@ -1,11 +1,9 @@
-// MessageComposer component (F004c, F009, F012-messages, F021f, F029, F032)
+// MessageComposer component (F004c, F009, F012-messages, F032)
 
 import { useState, useRef, useCallback, useEffect } from "react";
 import { useMessagesStore } from "../../stores/messages";
-import { usePluginsStore, type PluginCommand } from "../../stores/plugins";
-import { useBombermanStore } from "../../stores/bomberman";
-import { useSettlersStore } from "../../stores/settlers";
 import { useVisualEffectsStore } from "../../stores/visualEffects";
+import type { SlashCommand } from "../../lib/command-types";
 import {
   FileUploader,
   validateFiles,
@@ -69,23 +67,8 @@ interface MessageComposerProps {
 const MAX_CONTENT_LENGTH = 2000;
 const TYPING_DEBOUNCE_MS = 3000;
 
-// Built-in commands (always available, handled client-side) - F029, F032
-const BUILTIN_COMMANDS: PluginCommand[] = [
-  {
-    name: "bomberman",
-    description: "Start a Bomberman game in this channel",
-    options: [],
-    pluginId: "builtin",
-    installedPluginId: "builtin",
-  },
-  {
-    name: "settlers",
-    description: "Start a Settlers of Mars game in this channel",
-    options: [],
-    pluginId: "builtin",
-    installedPluginId: "builtin",
-  },
-  // F032: Slash Commands Pack
+// Built-in commands (always available, handled client-side) - F032
+const BUILTIN_COMMANDS: SlashCommand[] = [
   {
     name: "coinflip",
     description: "Flip a coin - heads or tails",
@@ -208,7 +191,7 @@ export function MessageComposer({
   // Command autocomplete state (F021f)
   const [commandAutocomplete, setCommandAutocomplete] =
     useState<CommandAutocompleteState | null>(null);
-  const [selectedCommand, setSelectedCommand] = useState<PluginCommand | null>(
+  const [selectedCommand, setSelectedCommand] = useState<SlashCommand | null>(
     null,
   );
   // Mention autocomplete state (F036)
@@ -228,17 +211,8 @@ export function MessageComposer({
   const { sendMessage, sendMessageWithFiles, startTyping, stopTyping } =
     useMessagesStore();
 
-  // Plugin commands (F021f) + built-in commands (F029)
-  const {
-    getCommands,
-    executeCommand,
-    executingCommand,
-    toggleSidebarPanel,
-    openModalPanel,
-    getPanels,
-  } = usePluginsStore();
-  const pluginCommands = serverId ? getCommands(serverId) : [];
-  const commands = [...BUILTIN_COMMANDS, ...pluginCommands];
+  // Built-in slash commands (F032)
+  const commands = BUILTIN_COMMANDS;
 
   // Auto-resize textarea
   const adjustTextareaHeight = useCallback(() => {
@@ -636,72 +610,23 @@ export function MessageComposer({
     );
   }, []);
 
-  // Bomberman store (F029) - must be before handleCommandSelect
-  const { createGame, openJoinDialog } = useBombermanStore();
-
-  // Settlers store - must be before handleCommandSelect
-  const { openJoinDialog: openSettlersJoinDialog } = useSettlersStore();
-
   // Visual effects store (F032)
   const { triggerEffect } = useVisualEffectsStore();
-
-  // Helper to check if command is built-in (F032)
-  const isBuiltinCommand = useCallback((commandName: string) => {
-    return BUILTIN_COMMANDS.some((cmd) => cmd.name === commandName);
-  }, []);
 
   // Helper to get current user
   const getCurrentUser = useCallback(() => {
     return JSON.parse(localStorage.getItem("user") || "{}");
   }, []);
 
-  // Handle panel response from command execution (shared by both command paths)
-  const handlePanelResponse = useCallback(
-    (resultData: { panel?: string }, serverId: string | undefined) => {
-      if (
-        !resultData.panel ||
-        typeof resultData.panel !== "string" ||
-        !serverId
-      )
-        return;
-      const panels = getPanels(serverId);
-      const targetPanel = panels.find((p) => p.id === resultData.panel);
-      if (targetPanel) {
-        if (targetPanel.position === "modal") {
-          openModalPanel(targetPanel.id);
-        } else if (targetPanel.position === "sidebar") {
-          toggleSidebarPanel(targetPanel.id);
-        }
-      }
-    },
-    [getPanels, openModalPanel, toggleSidebarPanel],
-  );
-
-  // Command autocomplete handlers (F021f)
+  // Command autocomplete handlers (F032)
   const handleCommandSelect = useCallback(
-    async (command: PluginCommand) => {
+    (command: SlashCommand) => {
       setCommandAutocomplete(null);
       setContent("");
 
       // If command has no options, execute immediately
       if (!command.options || command.options.length === 0) {
         setSelectedCommand(command);
-
-        // Special handling for Bomberman command (F029) - open join dialog
-        if (command.name === "bomberman") {
-          openJoinDialog(channelId);
-          setSelectedCommand(null);
-          textareaRef.current?.focus();
-          return;
-        }
-
-        // Special handling for Settlers command - open join dialog
-        if (command.name === "settlers") {
-          openSettlersJoinDialog(channelId);
-          setSelectedCommand(null);
-          textareaRef.current?.focus();
-          return;
-        }
 
         // F032: Handle coinflip (no options)
         if (command.name === "coinflip") {
@@ -714,43 +639,15 @@ export function MessageComposer({
           return;
         }
 
-        // For other no-option commands, execute through normal flow
-        if (serverId) {
-          const result = await executeCommand(serverId, command.name, {});
-          setSelectedCommand(null);
-          textareaRef.current?.focus();
-
-          // Check for special actions in result
-          if (result?.result && typeof result.result === "object") {
-            const resultData = result.result as {
-              action?: string;
-              channelId?: string;
-              panel?: string;
-            };
-            if (resultData.action === "openBombermanGame") {
-              const targetChannelId = resultData.channelId || channelId;
-              await createGame(targetChannelId);
-            }
-            // Handle panel response from command execution
-            handlePanelResponse(resultData, serverId);
-          }
-        }
+        // No-option command with no special handling
+        setSelectedCommand(null);
+        textareaRef.current?.focus();
       } else {
         // Show command input form for options
         setSelectedCommand(command);
       }
     },
-    [
-      channelId,
-      serverId,
-      createGame,
-      openJoinDialog,
-      openSettlersJoinDialog,
-      executeCommand,
-      getCurrentUser,
-      sendMessage,
-      handlePanelResponse,
-    ],
+    [channelId, getCurrentUser, sendMessage],
   );
 
   const closeCommandAutocomplete = useCallback(() => {
@@ -763,191 +660,146 @@ export function MessageComposer({
     );
   }, []);
 
-  // Execute command (F021f, F029, F032)
+  // Execute built-in command (F032)
   const handleCommandExecute = useCallback(
-    async (args: Record<string, unknown>) => {
+    (args: Record<string, unknown>) => {
       if (!selectedCommand) return;
 
       const user = getCurrentUser();
       const username = user.username || "Someone";
 
-      // Special handling for Bomberman command (F029)
-      if (selectedCommand.name === "bomberman") {
-        await createGame(channelId);
-        setSelectedCommand(null);
-        textareaRef.current?.focus();
-        return;
-      }
+      try {
+        let message: string;
 
-      // F032: Handle built-in commands with options
-      if (isBuiltinCommand(selectedCommand.name)) {
-        try {
-          let message: string;
+        switch (selectedCommand.name) {
+          case "roll": {
+            const diceNotation = (args.dice as string) || "1d6";
+            const result = rollDice(diceNotation);
+            message = formatDiceRoll(result, username);
+            break;
+          }
 
-          switch (selectedCommand.name) {
-            case "roll": {
-              const diceNotation = (args.dice as string) || "1d6";
-              const result = rollDice(diceNotation);
-              message = formatDiceRoll(result, username);
-              break;
-            }
-
-            case "pick": {
-              const options = args.options as string;
-              if (!options) {
-                sendMessage(
-                  channelId,
-                  `❌ **/pick** requires options. Usage: \`/pick option1, option2, option3\``,
-                );
-                setSelectedCommand(null);
-                textareaRef.current?.focus();
-                return;
-              }
-              const choice = pickRandom(options);
-              message = formatPick(choice, options, username);
-              break;
-            }
-
-            case "8ball": {
-              const question = args.question as string;
-              if (!question) {
-                sendMessage(
-                  channelId,
-                  `❌ **/8ball** requires a question. Usage: \`/8ball Will it rain tomorrow?\``,
-                );
-                setSelectedCommand(null);
-                textareaRef.current?.focus();
-                return;
-              }
-              const answer = shake8Ball();
-              message = format8Ball(question, answer, username);
-              break;
-            }
-
-            case "hug": {
-              const recipientUsername = args.user as string;
-              if (!recipientUsername) {
-                sendMessage(
-                  channelId,
-                  `❌ **/hug** requires a user. Usage: \`/hug @username\``,
-                );
-                setSelectedCommand(null);
-                textareaRef.current?.focus();
-                return;
-              }
-              message = formatHug(username, recipientUsername);
-              // Trigger hearts visual effect (F028)
-              if (serverId) {
-                triggerEffect("hearts", channelId, serverId);
-              }
-              break;
-            }
-
-            case "shoutout": {
-              const recipientUsername = args.user as string;
-              const reason = args.reason as string | undefined;
-              if (!recipientUsername) {
-                sendMessage(
-                  channelId,
-                  `❌ **/shoutout** requires a user. Usage: \`/shoutout @username [reason]\``,
-                );
-                setSelectedCommand(null);
-                textareaRef.current?.focus();
-                return;
-              }
-              message = formatShoutout(username, recipientUsername, reason);
-              break;
-            }
-
-            case "countdown": {
-              const name = args.name as string;
-              const duration = args.duration as number;
-              if (!name || !duration) {
-                sendMessage(
-                  channelId,
-                  `❌ **/countdown** requires a name and duration. Usage: \`/countdown name 60\``,
-                );
-                setSelectedCommand(null);
-                textareaRef.current?.focus();
-                return;
-              }
-              const countdownState = createCountdown(name, duration);
-              message = formatCountdown(countdownState, username);
-
-              // Schedule the completion message with cleanup tracking
-              const timeoutId = setTimeout(() => {
-                countdownTimeoutsRef.current.delete(timeoutId);
-                const completeMessage = formatCountdownComplete(name);
-                sendMessage(channelId, completeMessage);
-              }, duration * 1000);
-              countdownTimeoutsRef.current.add(timeoutId);
-              break;
-            }
-
-            default:
+          case "pick": {
+            const options = args.options as string;
+            if (!options) {
               sendMessage(
                 channelId,
-                `❌ Unknown command: **/${selectedCommand.name}**`,
+                `❌ **/pick** requires options. Usage: \`/pick option1, option2, option3\``,
               );
               setSelectedCommand(null);
               textareaRef.current?.focus();
               return;
+            }
+            const choice = pickRandom(options);
+            message = formatPick(choice, options, username);
+            break;
           }
 
-          sendMessage(channelId, message);
-          setSelectedCommand(null);
-          textareaRef.current?.focus();
-          return;
-        } catch (error) {
-          const errorMessage =
-            error instanceof Error ? error.message : "Command failed";
-          console.error("Built-in command error:", errorMessage);
-          // Post error message to channel
-          sendMessage(channelId, `❌ Command error: ${errorMessage}`);
-          setSelectedCommand(null);
-          textareaRef.current?.focus();
-          return;
+          case "8ball": {
+            const question = args.question as string;
+            if (!question) {
+              sendMessage(
+                channelId,
+                `❌ **/8ball** requires a question. Usage: \`/8ball Will it rain tomorrow?\``,
+              );
+              setSelectedCommand(null);
+              textareaRef.current?.focus();
+              return;
+            }
+            const answer = shake8Ball();
+            message = format8Ball(question, answer, username);
+            break;
+          }
+
+          case "hug": {
+            const recipientUsername = args.user as string;
+            if (!recipientUsername) {
+              sendMessage(
+                channelId,
+                `❌ **/hug** requires a user. Usage: \`/hug @username\``,
+              );
+              setSelectedCommand(null);
+              textareaRef.current?.focus();
+              return;
+            }
+            message = formatHug(username, recipientUsername);
+            // Trigger hearts visual effect (F028)
+            if (serverId) {
+              triggerEffect("hearts", channelId, serverId);
+            }
+            break;
+          }
+
+          case "shoutout": {
+            const recipientUsername = args.user as string;
+            const reason = args.reason as string | undefined;
+            if (!recipientUsername) {
+              sendMessage(
+                channelId,
+                `❌ **/shoutout** requires a user. Usage: \`/shoutout @username [reason]\``,
+              );
+              setSelectedCommand(null);
+              textareaRef.current?.focus();
+              return;
+            }
+            message = formatShoutout(username, recipientUsername, reason);
+            break;
+          }
+
+          case "countdown": {
+            const name = args.name as string;
+            const duration = args.duration as number;
+            if (!name || !duration) {
+              sendMessage(
+                channelId,
+                `❌ **/countdown** requires a name and duration. Usage: \`/countdown name 60\``,
+              );
+              setSelectedCommand(null);
+              textareaRef.current?.focus();
+              return;
+            }
+            const countdownState = createCountdown(name, duration);
+            message = formatCountdown(countdownState, username);
+
+            // Schedule the completion message with cleanup tracking
+            const timeoutId = setTimeout(() => {
+              countdownTimeoutsRef.current.delete(timeoutId);
+              const completeMessage = formatCountdownComplete(name);
+              sendMessage(channelId, completeMessage);
+            }, duration * 1000);
+            countdownTimeoutsRef.current.add(timeoutId);
+            break;
+          }
+
+          default:
+            sendMessage(
+              channelId,
+              `❌ Unknown command: **/${selectedCommand.name}**`,
+            );
+            setSelectedCommand(null);
+            textareaRef.current?.focus();
+            return;
         }
-      }
 
-      // Non-builtin commands require serverId
-      if (!serverId) return;
-
-      const result = await executeCommand(serverId, selectedCommand.name, args);
-
-      // Clear selected command after execution
-      setSelectedCommand(null);
-
-      // Focus back on textarea
-      textareaRef.current?.focus();
-
-      // Check for special actions in result (F029)
-      if (result?.result && typeof result.result === "object") {
-        const resultData = result.result as { action?: string; panel?: string };
-        if (resultData.action === "openBombermanGame") {
-          createGame(channelId);
-          return;
-        }
-        // Handle panel response from command execution
-        handlePanelResponse(resultData, serverId);
-      }
-
-      // Log result for debugging (could show in UI later)
-      if (result) {
-        console.log(`Command /${selectedCommand.name} executed:`, result);
+        sendMessage(channelId, message);
+        setSelectedCommand(null);
+        textareaRef.current?.focus();
+      } catch (error) {
+        const errorMessage =
+          error instanceof Error ? error.message : "Command failed";
+        console.error("Built-in command error:", errorMessage);
+        sendMessage(channelId, `❌ Command error: ${errorMessage}`);
+        setSelectedCommand(null);
+        textareaRef.current?.focus();
       }
     },
     [
       selectedCommand,
       serverId,
       channelId,
-      executeCommand,
-      createGame,
       getCurrentUser,
-      isBuiltinCommand,
       sendMessage,
       triggerEffect,
-      handlePanelResponse,
     ],
   );
 
@@ -1071,7 +923,7 @@ export function MessageComposer({
             command={selectedCommand}
             onExecute={handleCommandExecute}
             onCancel={cancelCommandInput}
-            executing={executingCommand}
+            executing={false}
           />
         )}
         {/* Mention autocomplete popup (F036) */}

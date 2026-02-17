@@ -5,12 +5,11 @@ import { useAuthStore } from "../../stores/auth";
 import { useServerStore } from "../../stores/servers";
 import { RolesTab } from "./RolesTab";
 import { MembersTab } from "./MembersTab";
-import { PluginsTab } from "./PluginsTab";
 import { BotsTab } from "./BotsTab";
 import { AgentsTab } from "./AgentsTab";
 import styles from "./ServerSettings.module.css";
 
-type TabId = "overview" | "roles" | "members" | "plugins" | "bots" | "agents";
+type TabId = "overview" | "roles" | "members" | "bots" | "agents";
 
 interface ServerSettingsProps {
   isOpen: boolean;
@@ -137,13 +136,6 @@ export function ServerSettings({ isOpen, onClose }: ServerSettingsProps) {
             onClick={() => setActiveTab("members")}
           >
             Members
-          </button>
-          <button
-            type="button"
-            className={`${styles.tab} ${activeTab === "plugins" ? styles.tabActive : ""}`}
-            onClick={() => setActiveTab("plugins")}
-          >
-            Plugins
           </button>
           <button
             type="button"
@@ -334,10 +326,6 @@ export function ServerSettings({ isOpen, onClose }: ServerSettingsProps) {
 
           {activeTab === "members" && (
             <MembersTab serverId={currentServer.id} />
-          )}
-
-          {activeTab === "plugins" && (
-            <PluginsTab serverId={currentServer.id} />
           )}
 
           {activeTab === "bots" && <BotsTab serverId={currentServer.id} />}

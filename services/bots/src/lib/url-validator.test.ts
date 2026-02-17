@@ -68,10 +68,7 @@ describe("validateWebhookUrl (synchronous format checks)", () => {
       "gateway",
       "chat",
       "media",
-      "plugins",
       "bots",
-      "bomberman",
-      "settlers",
     ];
 
     for (const host of blockedHosts) {

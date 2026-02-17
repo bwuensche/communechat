@@ -821,7 +821,7 @@ import { DEFAULT_GAME_SETTINGS, PLAYER_COLORS } from "@commune/types";
 - Only use `import type` for actual types (interfaces, type aliases)
 - Runtime constants, enums, and classes need regular imports
 - If unsure, use regular import - TypeScript will tree-shake unused code
-  **Files**: `services/bomberman/src/sessions/session-manager.ts`
+  **Files**: (originally in services/bomberman, now removed)
 
 ### L007: Drizzle db.execute() returns rows directly, not wrapped in { rows: [] }
 

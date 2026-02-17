@@ -1,7 +1,6 @@
-// Channel Header component with pin, soundboard, effects, members, and plugin buttons (F016, F027, F028, F008, F021f)
+// Channel Header component with pin, soundboard, effects, and members buttons (F016, F027, F028, F008)
 
 import { useMessagesStore } from "../../stores/messages";
-import { ChannelHeaderPluginButtons } from "./ChannelHeaderPluginButtons";
 import styles from "./ChannelHeader.module.css";
 
 interface Channel {
@@ -24,7 +23,7 @@ interface ChannelHeaderProps {
 
 export function ChannelHeader({
   channel,
-  serverId,
+  serverId: _serverId,
   onSoundboardToggle,
   soundboardOpen,
   onEffectsToggle,
@@ -114,9 +113,6 @@ export function ChannelHeader({
             )}
           </button>
         )}
-
-        {/* Plugin Channel Header Buttons (F021f) */}
-        {serverId && <ChannelHeaderPluginButtons serverId={serverId} />}
       </div>
     </div>
   );

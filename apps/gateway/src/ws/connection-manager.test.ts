@@ -15,7 +15,6 @@ import {
 vi.mock("../lib/pubsub", () => ({
   subscribeToServer: vi.fn(),
   subscribeToUserDM: vi.fn(),
-  subscribeToGameEvents: vi.fn(),
 }));
 
 import {
@@ -33,11 +32,7 @@ import {
   getChannelUsers,
 } from "./connection-manager";
 import type { WSData } from "./connection-manager";
-import {
-  subscribeToServer,
-  subscribeToUserDM,
-  subscribeToGameEvents,
-} from "../lib/pubsub";
+import { subscribeToServer, subscribeToUserDM } from "../lib/pubsub";
 import type { ServerWebSocket } from "bun";
 
 // Create a mock WebSocket
@@ -55,7 +50,6 @@ describe("connection-manager", () => {
 
   // Track unsubscribe functions for each mock
   let serverUnsubscribeFns: Map<string, Mock>;
-  let gameUnsubscribeFns: Map<string, Mock>;
   let dmUnsubscribeFns: Map<string, Mock>;
 
   // Track connected users dynamically for proper cleanup
@@ -67,7 +61,6 @@ describe("connection-manager", () => {
 
     // Reset tracking maps
     serverUnsubscribeFns = new Map();
-    gameUnsubscribeFns = new Map();
     dmUnsubscribeFns = new Map();
 
     // Setup mock implementations that return unique unsubscribe functions
@@ -82,14 +75,6 @@ describe("connection-manager", () => {
           console.warn(`subscribeToServer called again for ${serverId}`);
         }
         serverUnsubscribeFns.set(key, unsub);
-        return unsub;
-      },
-    );
-
-    vi.mocked(subscribeToGameEvents).mockImplementation(
-      async (serverId: string) => {
-        const unsub = vi.fn();
-        gameUnsubscribeFns.set(serverId, unsub);
         return unsub;
       },
     );
@@ -137,21 +122,17 @@ describe("connection-manager", () => {
         serverId1,
         expect.any(Function),
       );
-      expect(subscribeToGameEvents).toHaveBeenCalledTimes(1);
-
       // User 2 connects to the SAME server
       await addTrackedConnection("user-2", "User Two", ws2, [serverId1]);
 
       // Should NOT have created additional subscriptions - still just 1
       expect(subscribeToServer).toHaveBeenCalledTimes(1);
-      expect(subscribeToGameEvents).toHaveBeenCalledTimes(1);
 
       // User 3 also connects to the same server
       await addTrackedConnection("user-3", "User Three", ws3, [serverId1]);
 
       // Still only 1 subscription per server
       expect(subscribeToServer).toHaveBeenCalledTimes(1);
-      expect(subscribeToGameEvents).toHaveBeenCalledTimes(1);
     });
 
     it("should create separate subscriptions for different servers", async () => {
@@ -206,14 +187,12 @@ describe("connection-manager", () => {
       await addTrackedConnection("user-2", "User Two", ws2, [serverId1]);
 
       const serverUnsub = serverUnsubscribeFns.get(serverId1);
-      const gameUnsub = gameUnsubscribeFns.get(serverId1);
 
       // Remove user-1, but user-2 is still connected
       await removeConnection("user-1");
 
       // Server subscriptions should NOT be called
       expect(serverUnsub).not.toHaveBeenCalled();
-      expect(gameUnsub).not.toHaveBeenCalled();
 
       // But user-1's DM subscription should be unsubscribed
       const user1DmUnsub = dmUnsubscribeFns.get("user-1");
@@ -228,7 +207,6 @@ describe("connection-manager", () => {
       await addTrackedConnection("user-2", "User Two", ws2, [serverId1]);
 
       const serverUnsub = serverUnsubscribeFns.get(serverId1);
-      const gameUnsub = gameUnsubscribeFns.get(serverId1);
 
       // Remove user-1
       await removeConnection("user-1");
@@ -239,7 +217,6 @@ describe("connection-manager", () => {
 
       // Now server subscriptions SHOULD be unsubscribed
       expect(serverUnsub).toHaveBeenCalled();
-      expect(gameUnsub).toHaveBeenCalled();
     });
 
     it("should handle user connecting to multiple servers", async () => {
@@ -252,7 +229,6 @@ describe("connection-manager", () => {
       ]);
 
       expect(subscribeToServer).toHaveBeenCalledTimes(2);
-      expect(subscribeToGameEvents).toHaveBeenCalledTimes(2);
 
       const server1Unsub = serverUnsubscribeFns.get(serverId1);
       const server2Unsub = serverUnsubscribeFns.get(serverId2);
@@ -385,14 +361,11 @@ describe("connection-manager", () => {
       await addUserToServer("user-1", serverId2);
 
       const server2Unsub = serverUnsubscribeFns.get(serverId2);
-      const gameServer2Unsub = gameUnsubscribeFns.get(serverId2);
       expect(server2Unsub).toBeDefined();
-      expect(gameServer2Unsub).toBeDefined();
 
       removeUserFromServer("user-1", serverId2);
 
       expect(server2Unsub).toHaveBeenCalled();
-      expect(gameServer2Unsub).toHaveBeenCalled();
 
       // No longer receives server-2 events
       broadcastToServer(serverId2, { type: "category:create" });
@@ -494,21 +467,6 @@ describe("connection-manager", () => {
       expect(getStats().totalConnections).toBe(0);
     });
 
-    it("should rollback connection if subscribeToGameEvents fails", async () => {
-      vi.mocked(subscribeToGameEvents).mockRejectedValueOnce(
-        new Error("Game events failed"),
-      );
-      const ws1 = createMockWs("user-1");
-
-      await expect(
-        addConnection("user-1", "User One", ws1, [serverId1]),
-      ).rejects.toThrow("Game events failed");
-
-      // Verify rollback: user not connected, no orphaned subscriptions
-      expect(isConnected("user-1")).toBe(false);
-      expect(getStats().serverCount).toBe(0);
-    });
-
     it("should handle ws.send() errors gracefully during broadcast", async () => {
       const ws1 = createMockWs("user-1");
       const ws2 = createMockWs("user-2");
@@ -564,7 +522,6 @@ describe("connection-manager", () => {
       // Note: In Node.js single-threaded model, this is guaranteed, but the
       // atomic check protects against async gaps in the subscription setup
       expect(subscribeToServer).toHaveBeenCalledTimes(1);
-      expect(subscribeToGameEvents).toHaveBeenCalledTimes(1);
 
       // All users should be connected
       expect(getStats().totalConnections).toBe(3);

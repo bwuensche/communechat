@@ -12,7 +12,7 @@ The original autocomplete required exact prefix matching, making it difficult to
 
 ## Acceptance Criteria
 
-- [x] Fuzzy matching for command names (e.g., "bmbr" matches "bomberman")
+- [x] Fuzzy matching for command names (e.g., "sndb" matches "soundboard")
 - [x] Recent commands section showing up to 3 most recently used commands per server
 - [x] Command preview panel showing full description and options before selection
 - [x] Recent commands persisted in localStorage per server (30-day TTL)
@@ -88,7 +88,7 @@ interface RecentCommand {
 {
   "server-uuid-1": [
     {
-      "command": { "name": "bomberman", ... },
+      "command": { "name": "soundboard", ... },
       "lastUsedAt": 1705516800000
     }
   ]
@@ -97,18 +97,18 @@ interface RecentCommand {
 
 ## Test Cases
 
-| Scenario          | Given                              | When                      | Then                                         |
-| ----------------- | ---------------------------------- | ------------------------- | -------------------------------------------- |
-| Fuzzy match       | Commands list includes "bomberman" | User types "bmbr"         | "bomberman" appears with highlighted matches |
-| Recent commands   | User ran "/roll" 5 times           | User types "/"            | "/roll" appears at top of autocomplete       |
-| Preview panel     | User hovers over command           | Preview panel opens       | Shows full description and options           |
-| Mobile responsive | User on mobile (<768px)            | User opens autocomplete   | Preview panel hidden, only list shown        |
-| TTL expiration    | Command used 31 days ago           | User opens autocomplete   | Old command not in recent list               |
-| Server scoping    | Commands used in Server A          | User switches to Server B | Different recent commands list shown         |
+| Scenario          | Given                               | When                      | Then                                          |
+| ----------------- | ----------------------------------- | ------------------------- | --------------------------------------------- |
+| Fuzzy match       | Commands list includes "soundboard" | User types "sndb"         | "soundboard" appears with highlighted matches |
+| Recent commands   | User ran "/roll" 5 times            | User types "/"            | "/roll" appears at top of autocomplete        |
+| Preview panel     | User hovers over command            | Preview panel opens       | Shows full description and options            |
+| Mobile responsive | User on mobile (<768px)             | User opens autocomplete   | Preview panel hidden, only list shown         |
+| TTL expiration    | Command used 31 days ago            | User opens autocomplete   | Old command not in recent list                |
+| Server scoping    | Commands used in Server A           | User switches to Server B | Different recent commands list shown          |
 
 ## Dependencies
 
-- **Requires**: F021f (Plugin UI Registration) - Slash commands registered via plugin system
+- **Requires**: F004 (WebSocket) - Slash commands registered via built-in command system
 - **Blocks**: None
 
 ## Files Modified

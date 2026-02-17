@@ -3,7 +3,7 @@
 // Enhanced with fuzzy search, recent commands, and preview panel
 
 import { useEffect, useRef, useCallback, useState, useMemo } from "react";
-import { type PluginCommand } from "../../stores/plugins";
+import { type SlashCommand as PluginCommand } from "../../lib/command-types";
 import {
   useRecentCommandsStore,
   resolveRecentCommands,

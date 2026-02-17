@@ -38,7 +38,6 @@ import { setupVoiceHandlers, useVoiceStore } from "./stores/voice";
 import { setupThreadHandlers, useThreadsStore } from "./stores/threads";
 import { setupDMHandlers, useDMStore } from "./stores/dms";
 import { setupPresenceHandlers } from "./stores/presence"; // F008
-import { setupPluginHandlers, usePluginsStore } from "./stores/plugins"; // Plugin storage updates
 import { setupStreamHandlers, useStreamStore } from "./stores/stream";
 import { useAudioStore } from "./stores/audio";
 import {
@@ -53,8 +52,6 @@ import { ThreadPanel } from "./components/ThreadPanel";
 import { ChannelHeader } from "./components/ChannelHeader/ChannelHeader";
 import { PinnedMessagesPanel } from "./components/PinnedMessagesPanel/PinnedMessagesPanel";
 import { MembersPanel } from "./components/MembersPanel";
-import { PluginSidebarPanel } from "./components/PluginSidebarPanel";
-import { PluginModalPanel } from "./components/PluginModalPanel";
 import { SoundboardPanel } from "./components/SoundboardPanel";
 import {
   useSoundboardStore,
@@ -66,8 +63,6 @@ import {
   useVisualEffectsStore,
   setupVisualEffectsHandlers,
 } from "./stores/visualEffects";
-import { BombermanGame } from "./components/Bomberman";
-import { setupBombermanHandlers } from "./stores/bomberman";
 import { setupAgentHandlers } from "./stores/agents"; // F045e
 import { setupArtifactHandlers } from "./stores/artifacts"; // F045e
 import { AgentSidebar } from "./components/AgentSidebar"; // F045e
@@ -119,16 +114,6 @@ function ServerView() {
     closePanel: closeEffectsPanel,
   } = useVisualEffectsStore();
   const { isStreaming, isViewing } = useStreamStore();
-  // Plugin panels
-  const {
-    resetForServer,
-    getSidebarPanels,
-    isPanelVisible,
-    toggleSidebarPanel,
-    activeModalPanelId,
-    closeModalPanel,
-    getPanels,
-  } = usePluginsStore();
   // F008: Members panel state
   const {
     toggleMembersPanel,
@@ -179,21 +164,14 @@ function ServerView() {
   const [showEditCategoryModal, setShowEditCategoryModal] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
 
-  // Fetch channels, members, unread counts, and plugin data when server changes
+  // Fetch channels, members, and unread counts when server changes
   useEffect(() => {
     if (currentServer) {
       fetchChannels(currentServer.id);
       fetchMembers(currentServer.id); // Eager member fetch for accurate counts
       fetchUnreadCounts(currentServer.id); // F036
-      resetForServer(currentServer.id); // Plugins
     }
-  }, [
-    currentServer,
-    fetchChannels,
-    fetchMembers,
-    fetchUnreadCounts,
-    resetForServer,
-  ]);
+  }, [currentServer, fetchChannels, fetchMembers, fetchUnreadCounts]);
 
   // Fetch presence for loaded members
   useEffect(() => {
@@ -343,13 +321,6 @@ function ServerView() {
     }
     return count;
   }, 0);
-
-  // Pre-compute active modal panel to avoid IIFE in JSX
-  const activeModalPanel =
-    currentServer && activeModalPanelId
-      ? (getPanels(currentServer.id).find((p) => p.id === activeModalPanelId) ??
-        null)
-      : null;
 
   if (!currentServer) {
     return (
@@ -550,19 +521,6 @@ function ServerView() {
             onViewArtifact={(artifact) => setViewingArtifact(artifact)}
           />
         )}
-
-        {/* Plugin Sidebar Panels */}
-        {currentServer &&
-          getSidebarPanels(currentServer.id)
-            .filter((panel) => isPanelVisible(panel.id))
-            .map((panel) => (
-              <PluginSidebarPanel
-                key={panel.id}
-                panel={panel}
-                serverId={currentServer.id}
-                onClose={() => toggleSidebarPanel(panel.id)}
-              />
-            ))}
       </div>
 
       <InviteModal
@@ -576,15 +534,6 @@ function ServerView() {
         isOpen={showSettingsModal}
         onClose={() => setShowSettingsModal(false)}
       />
-
-      {/* Plugin Modal Panel */}
-      {activeModalPanel && currentServer && (
-        <PluginModalPanel
-          panel={activeModalPanel}
-          serverId={currentServer.id}
-          onClose={closeModalPanel}
-        />
-      )}
 
       <CreateCategoryModal
         isOpen={showCreateCategoryModal}
@@ -813,10 +762,8 @@ export default function App() {
       const audioCleanup = setupAudioNotifications(); // F018
       const effectsCleanup = setupVisualEffectsHandlers(); // F028
       const soundboardCleanup = setupSoundboardHandlers(); // F027
-      const bombermanCleanup = setupBombermanHandlers(); // F029
       const unreadCleanup = setupUnreadHandlers(); // F036
       const presenceCleanup = setupPresenceHandlers(); // F008
-      const pluginCleanup = setupPluginHandlers(); // Plugin storage updates
       const roleCleanup = setupRoleHandlers(); // F005
       const channelCleanup = setupChannelHandlers(); // Channel/category CRUD sync
       const agentCleanup = setupAgentHandlers(); // F045e
@@ -830,10 +777,8 @@ export default function App() {
         audioCleanup();
         effectsCleanup();
         soundboardCleanup();
-        bombermanCleanup();
         unreadCleanup();
         presenceCleanup();
-        pluginCleanup();
         roleCleanup();
         channelCleanup();
         agentCleanup();
@@ -847,9 +792,6 @@ export default function App() {
     <div className={styles.app}>
       {/* Visual Effects Overlay (F028) - renders above content */}
       <VisualEffectsOverlay />
-
-      {/* Bomberman Game Modal (F029) */}
-      <BombermanGame />
 
       <Routes>
         {/* Public routes */}

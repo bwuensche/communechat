@@ -77,10 +77,7 @@ SERVICES=(
     "gateway:apps/gateway/Dockerfile"
     "chat:services/chat/Dockerfile"
     "media:services/media/Dockerfile"
-    "plugins:services/plugins/Dockerfile"
     "bots:services/bots/Dockerfile"
-    "bomberman:services/bomberman/Dockerfile"
-    "settlers:services/settlers/Dockerfile"
     "migrate:packages/db/Dockerfile.migrate"
     "web:apps/web/Dockerfile"
 )

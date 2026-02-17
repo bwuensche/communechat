@@ -1,1 +1,0 @@
-export { PluginModalPanel } from './PluginModalPanel';

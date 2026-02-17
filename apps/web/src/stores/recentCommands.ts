@@ -3,7 +3,7 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { PluginCommand } from "./plugins";
+import type { SlashCommand as PluginCommand } from "../lib/command-types";
 
 const STORAGE_KEY = "commune:recentCommands";
 const MAX_RECENT_COMMANDS = 10;

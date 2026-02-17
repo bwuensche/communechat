@@ -261,24 +261,24 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ## P1 - Enhanced Features
 
-| ID   | Feature                      | Status  | Size | Dependencies     |
-| ---- | ---------------------------- | ------- | ---- | ---------------- |
-| F011 | Threads & Replies            | ✅ Done | M    | F004             |
-| F012 | Reactions & Emoji            | ✅ Done | S    | F004             |
-| F013 | Direct Messages              | ✅ Done | M    | F004             |
-| F014 | Live Streaming               | ✅ Done | L    | F007             |
-| F015 | Link Previews                | ✅ Done | S    | F004             |
-| F016 | Pinned Messages              | ✅ Done | S    | F004             |
-| F017 | Audit Logs                   | ✅ Done | M    | F005             |
-| F018 | Audio Notifications          | ✅ Done | M    | F008             |
-| F019 | User Settings                | ✅ Done | L    | F006, F008, F018 |
-| F020 | Global Admin System          | ✅ Done | L    | F005             |
-| F027 | Soundboard                   | ✅ Done | M    | F005, F018       |
-| F028 | Visual Effects               | ✅ Done | M    | F005, F018       |
-| F031 | Bug Report & Feature Request | ✅ Done | M    | F001, F009, F020 |
-| F032 | Slash Commands Pack          | ✅ Done | S    | F004, F021f      |
-| F033 | Settlers of Mars             | ✅ Done | XL   | F021             |
-| F037 | Message Streaming API        | ✅ Done | M    | F004, F024a      |
+| ID   | Feature                      | Status     | Size | Dependencies     |
+| ---- | ---------------------------- | ---------- | ---- | ---------------- |
+| F011 | Threads & Replies            | ✅ Done    | M    | F004             |
+| F012 | Reactions & Emoji            | ✅ Done    | S    | F004             |
+| F013 | Direct Messages              | ✅ Done    | M    | F004             |
+| F014 | Live Streaming               | ✅ Done    | L    | F007             |
+| F015 | Link Previews                | ✅ Done    | S    | F004             |
+| F016 | Pinned Messages              | ✅ Done    | S    | F004             |
+| F017 | Audit Logs                   | ✅ Done    | M    | F005             |
+| F018 | Audio Notifications          | ✅ Done    | M    | F008             |
+| F019 | User Settings                | ✅ Done    | L    | F006, F008, F018 |
+| F020 | Global Admin System          | ✅ Done    | L    | F005             |
+| F027 | Soundboard                   | ✅ Done    | M    | F005, F018       |
+| F028 | Visual Effects               | ✅ Done    | M    | F005, F018       |
+| F031 | Bug Report & Feature Request | ✅ Done    | M    | F001, F009, F020 |
+| F032 | Slash Commands Pack          | ✅ Done    | S    | F004, F021f      |
+| F033 | Settlers of Mars             | ❌ Removed | XL   | F021             |
+| F037 | Message Streaming API        | ✅ Done    | M    | F004, F024a      |
 
 ---
 
@@ -406,26 +406,9 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ## F033: Settlers of Mars
 
-**Status**: ✅ Done | **Size**: XL | **Dependencies**: F021 (Plugin System)
+**Status**: ❌ Removed | **Size**: XL
 
-**What**: Turn-based multiplayer strategy game inspired by Settlers of Catan, themed for Mars colonization. Supports 3-6 players competing to colonize Mars by collecting resources, building structures, and terraforming the planet.
-
-**Acceptance Criteria**:
-
-- [x] `/settlers` command starts a new game lobby
-- [x] 3-6 players can join a game session
-- [x] Host can start game when all players ready
-- [x] Hexagonal board renders with Mars-themed terrain
-- [x] Players roll dice and collect resources (Water, Energy, Minerals, Oxygen, Carbon)
-- [x] Players can build outposts, domes, and tubes
-- [x] Dust Storm (robber equivalent) blocks hex production
-- [x] Players can trade with each other and the bank
-- [x] Terraforming track provides VP bonuses
-- [x] Technology cards provide special abilities
-- [x] Game ends when player reaches 10 VP (3-4 players) or 12 VP (5-6 players)
-- [x] Victory modal shows final standings
-
-**Technical Notes**: See [docs/features/f033-settlers-of-mars.md](docs/features/f033-settlers-of-mars.md). Dedicated Hono service on port 3006. Uses axial hex coordinate system for board. Turn-based state machine for game phases. Redis pub/sub for real-time state sync. SVG-based hex grid renderer.
+Removed in migration 0031. Game was not working; all code, services, types, DB tables, and documentation removed.
 
 ---
 
@@ -479,15 +462,15 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ### Plugin Runtime
 
-| ID    | Feature                 | Status   | Size | Deps  |
-| ----- | ----------------------- | -------- | ---- | ----- |
-| F021a | Plugin Database Schema  | ✅ Done  | S    | F004  |
-| F021b | Plugin Registry Backend | ✅ Done  | M    | F021a |
-| F021c | Plugin Storage System   | ✅ Done  | S    | F021b |
-| F021d | V8 Isolate Sandbox      | ✅ Done  | L    | F021c |
-| F021e | Plugin Event Routing    | ✅ Done  | M    | F021d |
-| F021f | Plugin UI Registration  | ✅ Done  | M    | F021e |
-| F021g | Plugin Management UI    | 📋 Ready | M    | F021b |
+| ID    | Feature                 | Status     | Size | Deps  |
+| ----- | ----------------------- | ---------- | ---- | ----- |
+| F021a | Plugin Database Schema  | ❌ Removed | S    | F004  |
+| F021b | Plugin Registry Backend | ❌ Removed | M    | F021a |
+| F021c | Plugin Storage System   | ❌ Removed | S    | F021b |
+| F021d | V8 Isolate Sandbox      | ❌ Removed | L    | F021c |
+| F021e | Plugin Event Routing    | ❌ Removed | M    | F021d |
+| F021f | Plugin UI Registration  | ❌ Removed | M    | F021e |
+| F021g | Plugin Management UI    | ❌ Removed | M    | F021b |
 
 ### Plugin Permissions
 
@@ -839,43 +822,9 @@ Structured interactive UI blocks for chat messages. Bots/agents can send message
 
 ### F029: Bomberman Multiplayer Game
 
-**Status**: ✅ Done | **Size**: XL | **Dependencies**: F021 (Plugin System)
+**Status**: ❌ Removed | **Size**: XL
 
-**What**: Classic Bomberman multiplayer game for up to 8 players with multiple preset maps, real-time gameplay, and leaderboards. Accessible via `/bomberman` command in any text channel.
-
-**Acceptance Criteria**:
-
-- [x] Game Service microservice running 60 tick/sec game loop
-- [x] WebSocket integration through Gateway for real-time gameplay
-- [x] Canvas-based frontend rendering at 60fps
-- [x] 4 preset maps (Classic, Maze, Open Arena, Crossfire)
-- [x] Full game mechanics: movement, bombs, explosions, power-ups
-- [x] Client-side prediction with server reconciliation
-- [x] Lobby system with ready status and map selection
-- [x] Player leaderboard per server
-- [x] Default plugin auto-installed on all servers
-- [x] Modal overlay UI matching voice call interface
-
-**Technical Implementation**:
-
-- **Database**: game_maps, game_sessions, game_session_players, game_player_stats tables
-- **Game Service** (port 3005): Hono server with 60 tick/sec loop, physics, bomb/powerup systems
-- **Gateway**: WebSocket handlers for game:\* events routing to Game Service
-- **Frontend**: Zustand store, Canvas rendering, keyboard controls (WASD/Arrows + Space)
-- **Plugin**: Bomberman default plugin (UUID: 00000000-0000-0000-0000-000000000001)
-- **Architecture**: Hybrid - Game loop in service (overcomes plugin sandbox 5s CPU limit)
-- **Real-time**: Redis pub/sub for broadcasting state updates (20 updates/sec to clients)
-
-**Game Mechanics**:
-
-- Grid-based movement with smooth interpolation
-- Bombs explode in cross pattern after 3 seconds
-- Destructible blocks drop power-ups (25% chance)
-- Power-ups: Extra Bombs 💣, Bigger Range 🔥, Speed Boost 👟
-- Win condition: Last player standing
-- Sudden death: Arena shrinks after time limit
-
-</details>
+Removed in migration 0031. Game was not working; all code, services, types, DB tables, and documentation removed.
 
 ---
 

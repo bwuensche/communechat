@@ -33,17 +33,14 @@ Use these skills to navigate and maintain docs efficiently:
 
 ## Component Quick Reference
 
-| Component      | Purpose         | Key Location          | Interface Doc                                   | Module Doc                                    |
-| -------------- | --------------- | --------------------- | ----------------------------------------------- | --------------------------------------------- |
-| Gateway        | API + WebSocket | `apps/gateway/`       | [gateway.md](components/gateway.md)             | -                                             |
-| Web App        | React frontend  | `apps/web/`           | [web.md](components/web.md)                     | -                                             |
-| Chat Service   | Messaging       | `services/chat/`      | [chat-service.md](components/chat-service.md)   | [MODULE.md](../../services/chat/MODULE.md)    |
-| Media Service  | Voice/Video     | `services/media/`     | [media-service.md](components/media-service.md) | [MODULE.md](../../services/media/MODULE.md)   |
-| Bomberman      | Browser game    | `services/bomberman/` | [bomberman.md](components/bomberman.md)         | -                                             |
-| Settlers       | Browser game    | `services/settlers/`  | [settlers.md](components/settlers.md)           | -                                             |
-| Plugin Runtime | Extensions      | `services/plugins/`   | [plugins.md](components/plugins.md)             | [MODULE.md](../../services/plugins/MODULE.md) |
-| Bot Framework  | Chatbots        | `services/bots/`      | [bots.md](components/bots.md)                   | [MODULE.md](../../services/bots/MODULE.md)    |
-| Agent APIs     | Native agents   | `apps/gateway/`       | [agent-apis.md](components/agent-apis.md)       | -                                             |
+| Component     | Purpose         | Key Location      | Interface Doc                                   | Module Doc                                  |
+| ------------- | --------------- | ----------------- | ----------------------------------------------- | ------------------------------------------- |
+| Gateway       | API + WebSocket | `apps/gateway/`   | [gateway.md](components/gateway.md)             | -                                           |
+| Web App       | React frontend  | `apps/web/`       | [web.md](components/web.md)                     | -                                           |
+| Chat Service  | Messaging       | `services/chat/`  | [chat-service.md](components/chat-service.md)   | [MODULE.md](../../services/chat/MODULE.md)  |
+| Media Service | Voice/Video     | `services/media/` | [media-service.md](components/media-service.md) | [MODULE.md](../../services/media/MODULE.md) |
+| Bot Framework | Chatbots        | `services/bots/`  | [bots.md](components/bots.md)                   | [MODULE.md](../../services/bots/MODULE.md)  |
+| Agent APIs    | Native agents   | `apps/gateway/`   | [agent-apis.md](components/agent-apis.md)       | -                                           |
 
 ## Concept Dependencies
 

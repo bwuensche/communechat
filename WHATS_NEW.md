@@ -12,6 +12,24 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-02-17: Remove Games & Plugin System
+
+**What changed**: Removed Bomberman (F029), Settlers of Mars (F033), and the entire Plugin System (F021) from the codebase. These features were not working and have been fully removed to eliminate technical debt.
+
+**Removed**:
+
+- Services: `services/bomberman/`, `services/settlers/`, `services/plugins/`
+- Frontend: Bomberman/Settlers/GameJoinDialog components, stores, plugin UI components/hooks
+- Gateway: game/settlers WS handlers, plugin routes, game routes
+- Types: `game/`, `settlers/`, `plugin/`, `plugins/` type modules
+- Schema: All plugin tables (plugins, installed_plugins, plugin_storage, plugin_commands) and game tables (bomberman_maps, bomberman_sessions, bomberman_session_players, bomberman_player_stats)
+- Docker/Infra: Removed bomberman, settlers, plugins services from docker-compose and deploy scripts
+- Docs: Feature specs, architecture docs, data model docs, ADR-009
+
+**Database migration**: 0031_remove_games_and_plugins.sql (drops 8 tables)
+
+---
+
 ### 2026-02-17: F045 — Native Agent Integration
 
 **What changed**: Agents are now first-class citizens in Commune. Users can create agent identities (separate user accounts with `user_type = 'agent'`), authenticate them via SHA-256 hashed API tokens, track their activity, and publish structured artifacts. Server owners control agent access via per-server settings.

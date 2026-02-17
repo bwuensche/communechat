@@ -22,9 +22,6 @@ import { dmRoutes } from "./routes/dm-routes";
 import { userRoutes } from "./routes/user-routes";
 import { auditRoutes } from "./routes/audit-routes";
 import { default as adminRoutes } from "./routes/admin-routes"; // F020: Global Admin System
-import { pluginRoutes } from "./routes/plugin-routes";
-import { pluginStorageRoutes } from "./routes/plugin-storage-routes";
-import { pluginUIRoutes } from "./routes/plugin-ui-routes";
 import { soundboardRoutes } from "./routes/soundboard-routes";
 import { messageStreamRoutes } from "./routes/message-stream-routes"; // Message streaming API
 import { botRoutes } from "./routes/bot-routes"; // F024a: Bot Framework
@@ -36,7 +33,6 @@ import { tokenRoutes } from "./routes/token-routes"; // F045b: API Token Managem
 import { agentStatusRoutes } from "./routes/agent-status-routes"; // F045c: Agent Status + Activity
 import { artifactRoutes } from "./routes/artifact-routes"; // F045d: Artifacts System
 import { cleanupOldEvents as cleanupOldActivityEvents } from "./services/activity-service";
-import { gameRoutes } from "./routes/game-routes"; // F029: Bomberman
 import { internalRoutes } from "./routes/internal-routes";
 import { livekitWebhookRoutes } from "./routes/livekit-webhook-routes";
 import { cleanupDeletedServers } from "./jobs/cleanup-deleted-servers";
@@ -167,23 +163,11 @@ app.route("/api/v1/admin/feedback", adminFeedbackRoutes);
 // Admin routes (F020) - Protected by globalAdminMiddleware
 app.route("/api/v1/admin", adminRoutes);
 
-// Plugin routes (F021b)
-app.route("/api/v1", pluginRoutes);
-
-// Plugin storage routes (F021c)
-app.route("/api/v1", pluginStorageRoutes);
-
-// Plugin UI routes (F021f)
-app.route("/api/v1", pluginUIRoutes);
-
 // Soundboard routes (F027)
 app.route("/api/v1", soundboardRoutes);
 
 // Read state routes (F035) - Unread messages separator
 app.route("/api/v1", readStateRoutes);
-
-// Game routes (F029) - Bomberman and other games
-app.route("/api/v1/game", gameRoutes);
 
 // Bot routes (F024a) - Bot framework
 app.route("/api/v1", botRoutes);

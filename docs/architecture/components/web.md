@@ -203,19 +203,6 @@ VisualEffectsState {
   triggerEffect(), playEffect(), removeEffect()
 }
 
-// bomberman.ts (F029) — Bomberman game
-// WS: game:* (all game events)
-BombermanState {
-  phase, lobby, gameState, localPlayerId, inputSequence
-  createGame(), joinGame(), move(), placeBomb()
-}
-
-// settlers.ts (F030) — Settlers of Mars game
-// WS: settlers:* (all settlers events)
-SettlersState {
-  phase, lobby, gameState, localPlayerId, placementMode
-  createGame(), joinGame(), rollDice(), build(), proposeTrade()
-}
 
 // unread.ts (F036) — Unread message tracking
 // WS: message:new (for unread counting)
