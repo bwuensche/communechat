@@ -2,7 +2,7 @@
 name: realtime
 description: Real-time systems engineer implementing WebSocket handlers, Redis pub/sub patterns, and streaming protocol logic. Use in team workflows when features involve real-time communication.
 tools: Read, Grep, Glob, Bash, Write, Edit
-model: sonnet
+model: opus
 permissionMode: acceptEdits
 memory: project
 ---

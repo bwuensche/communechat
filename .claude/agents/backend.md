@@ -2,7 +2,7 @@
 name: backend
 description: Senior backend engineer implementing service-layer business logic, gateway REST routes, proxy clients, and middleware. Use in team workflows for backend feature implementation.
 tools: Read, Grep, Glob, Bash, Write, Edit
-model: sonnet
+model: opus
 permissionMode: acceptEdits
 memory: project
 ---
