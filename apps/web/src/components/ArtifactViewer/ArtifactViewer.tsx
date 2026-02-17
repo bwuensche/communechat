@@ -134,7 +134,7 @@ export function ArtifactViewer({ artifact, onClose }: ArtifactViewerProps) {
             <iframe
               className={styles.htmlFrame}
               src={`${API_BASE}/artifacts/${artifact.id}/render`}
-              sandbox="allow-styles"
+              sandbox="allow-same-origin" // TODO create sub domain and use that for better isolation?
               title={artifact.title}
             />
           ) : artifact.type === "image" ? (

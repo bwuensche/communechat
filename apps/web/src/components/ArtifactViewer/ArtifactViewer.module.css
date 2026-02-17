@@ -52,6 +52,8 @@
   align-items: center;
   gap: var(--space-3);
   min-width: 0;
+  flex: 1;
+  overflow: hidden;
 }
 
 .typeTag {
@@ -90,16 +92,17 @@
   justify-content: center;
   width: 32px;
   height: 32px;
-  background: transparent;
-  border: none;
-  color: var(--color-text-muted);
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border-subtle);
+  color: var(--color-text-secondary);
   cursor: pointer;
   border-radius: var(--radius-sm);
   transition: all var(--duration-fast) var(--ease-smooth);
 }
 
 .actionBtn:hover {
-  background: var(--color-bg-subtle);
+  background: var(--color-bg-tertiary);
+  border-color: var(--color-primary-700);
   color: var(--color-text-primary);
 }
 
@@ -109,9 +112,9 @@
   justify-content: center;
   width: 32px;
   height: 32px;
-  background: transparent;
-  border: none;
-  color: var(--color-text-muted);
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border-subtle);
+  color: var(--color-text-secondary);
   cursor: pointer;
   border-radius: var(--radius-sm);
   transition: all var(--duration-fast) var(--ease-smooth);
@@ -119,7 +122,8 @@
 }
 
 .closeBtn:hover {
-  background: var(--color-bg-subtle);
+  background: var(--color-bg-tertiary);
+  border-color: var(--color-primary-700);
   color: var(--color-text-primary);
 }
 

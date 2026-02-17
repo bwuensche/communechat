@@ -175,6 +175,8 @@
   cursor: pointer;
   text-align: left;
   width: 100%;
+  min-width: 0;
+  overflow: hidden;
   transition: all var(--duration-fast) var(--ease-smooth);
 }
 
