@@ -1,25 +1,32 @@
 // User settings modal (F018, F019)
 
-import { useState, useEffect, useRef, useCallback } from 'react';
-import { AccountTab } from './AccountTab';
-import { DevicesTab } from './DevicesTab';
-import { VoiceVideoTab } from './VoiceVideoTab';
-import { AudioTab } from './AudioTab';
-import { AppearanceTab } from './AppearanceTab';
-import { NotificationsTab } from './NotificationsTab';
-import { PrivacyTab } from './PrivacyTab';
-import styles from './UserSettings.module.css';
+import { useState, useEffect, useRef, useCallback } from "react";
+import { AccountTab } from "./AccountTab";
+import { DevicesTab } from "./DevicesTab";
+import { VoiceVideoTab } from "./VoiceVideoTab";
+import { AudioTab } from "./AudioTab";
+import { AppearanceTab } from "./AppearanceTab";
+import { NotificationsTab } from "./NotificationsTab";
+import { PrivacyTab } from "./PrivacyTab";
+import styles from "./UserSettings.module.css";
 
-type TabId = 'account' | 'devices' | 'voice' | 'audio' | 'appearance' | 'notifications' | 'privacy';
+type TabId =
+  | "account"
+  | "devices"
+  | "voice"
+  | "audio"
+  | "appearance"
+  | "notifications"
+  | "privacy";
 
 const TABS: { id: TabId; label: string }[] = [
-  { id: 'account', label: 'Account' },
-  { id: 'devices', label: 'Devices' },
-  { id: 'voice', label: 'Voice & Video' },
-  { id: 'audio', label: 'Audio' },
-  { id: 'appearance', label: 'Appearance' },
-  { id: 'notifications', label: 'Notifications' },
-  { id: 'privacy', label: 'Privacy' },
+  { id: "account", label: "Account" },
+  { id: "devices", label: "Devices" },
+  { id: "voice", label: "Voice & Video" },
+  { id: "audio", label: "Audio" },
+  { id: "appearance", label: "Appearance" },
+  { id: "notifications", label: "Notifications" },
+  { id: "privacy", label: "Privacy" },
 ];
 
 interface UserSettingsProps {
@@ -28,30 +35,69 @@ interface UserSettingsProps {
 }
 
 export function UserSettings({ isOpen, onClose }: UserSettingsProps) {
-  const [activeTab, setActiveTab] = useState<TabId>('account');
+  const [activeTab, setActiveTab] = useState<TabId>("account");
   const modalRef = useRef<HTMLDivElement>(null);
+  const tabsRef = useRef<HTMLDivElement>(null);
   const previousActiveElement = useRef<HTMLElement | null>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
+  const updateScrollIndicators = useCallback(() => {
+    const el = tabsRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 2);
+    setCanScrollRight(el.scrollLeft < el.scrollWidth - el.clientWidth - 2);
+  }, []);
+
+  // Check scroll indicators on mount and resize
+  useEffect(() => {
+    if (!isOpen) return;
+    // Small delay to let the modal render
+    const timer = setTimeout(updateScrollIndicators, 50);
+    window.addEventListener("resize", updateScrollIndicators);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("resize", updateScrollIndicators);
+    };
+  }, [isOpen, updateScrollIndicators]);
+
+  // Scroll active tab into view
+  useEffect(() => {
+    if (!tabsRef.current) return;
+    const activeButton = tabsRef.current.querySelector<HTMLElement>(
+      '[aria-selected="true"]',
+    );
+    if (activeButton) {
+      activeButton.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+        inline: "nearest",
+      });
+      // Update indicators after scroll settles
+      setTimeout(updateScrollIndicators, 300);
+    }
+  }, [activeTab, updateScrollIndicators]);
 
   // Focus trap: get all focusable elements
   const getFocusableElements = useCallback(() => {
     if (!modalRef.current) return [];
     return Array.from(
       modalRef.current.querySelectorAll<HTMLElement>(
-        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-      )
-    ).filter((el) => !el.hasAttribute('disabled'));
+        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+      ),
+    ).filter((el) => !el.hasAttribute("disabled"));
   }, []);
 
   // Handle keyboard navigation
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === "Escape") {
         onClose();
         return;
       }
 
       // Focus trap with Tab key
-      if (e.key === 'Tab') {
+      if (e.key === "Tab") {
         const focusableElements = getFocusableElements();
         if (focusableElements.length === 0) return;
 
@@ -77,7 +123,7 @@ export function UserSettings({ isOpen, onClose }: UserSettingsProps) {
     if (isOpen) {
       // Store the previously focused element
       previousActiveElement.current = document.activeElement as HTMLElement;
-      document.addEventListener('keydown', handleKeyDown);
+      document.addEventListener("keydown", handleKeyDown);
 
       // Focus the first focusable element in the modal
       requestAnimationFrame(() => {
@@ -90,7 +136,7 @@ export function UserSettings({ isOpen, onClose }: UserSettingsProps) {
     }
 
     return () => {
-      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener("keydown", handleKeyDown);
       // Restore focus to previously focused element
       if (previousActiveElement.current && !isOpen) {
         previousActiveElement.current.focus();
@@ -103,16 +149,16 @@ export function UserSettings({ isOpen, onClose }: UserSettingsProps) {
     (e: React.KeyboardEvent, currentIndex: number) => {
       let newIndex = currentIndex;
 
-      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+      if (e.key === "ArrowRight" || e.key === "ArrowDown") {
         e.preventDefault();
         newIndex = (currentIndex + 1) % TABS.length;
-      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+      } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
         e.preventDefault();
         newIndex = (currentIndex - 1 + TABS.length) % TABS.length;
-      } else if (e.key === 'Home') {
+      } else if (e.key === "Home") {
         e.preventDefault();
         newIndex = 0;
-      } else if (e.key === 'End') {
+      } else if (e.key === "End") {
         e.preventDefault();
         newIndex = TABS.length - 1;
       } else {
@@ -122,10 +168,11 @@ export function UserSettings({ isOpen, onClose }: UserSettingsProps) {
       const newTab = TABS[newIndex];
       if (newTab) setActiveTab(newTab.id);
       // Focus the new tab
-      const tabButtons = document.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+      const tabButtons =
+        document.querySelectorAll<HTMLButtonElement>('[role="tab"]');
       tabButtons[newIndex]?.focus();
     },
-    []
+    [],
   );
 
   if (!isOpen) return null;
@@ -170,22 +217,32 @@ export function UserSettings({ isOpen, onClose }: UserSettingsProps) {
           </button>
         </div>
 
-        <div className={styles.tabs} role="tablist" aria-label="Settings sections">
-          {TABS.map((tab, index) => (
-            <button
-              key={tab.id}
-              role="tab"
-              id={`tab-${tab.id}`}
-              aria-selected={activeTab === tab.id}
-              aria-controls={`tabpanel-${tab.id}`}
-              tabIndex={activeTab === tab.id ? 0 : -1}
-              className={`${styles.tab} ${activeTab === tab.id ? styles.tabActive : ''}`}
-              onClick={() => setActiveTab(tab.id)}
-              onKeyDown={(e) => handleTabKeyDown(e, index)}
-            >
-              {tab.label}
-            </button>
-          ))}
+        <div
+          className={`${styles.tabsWrapper} ${canScrollLeft ? styles.canScrollLeft : ""} ${canScrollRight ? styles.canScrollRight : ""}`}
+        >
+          <div
+            ref={tabsRef}
+            className={styles.tabs}
+            role="tablist"
+            aria-label="Settings sections"
+            onScroll={updateScrollIndicators}
+          >
+            {TABS.map((tab, index) => (
+              <button
+                key={tab.id}
+                role="tab"
+                id={`tab-${tab.id}`}
+                aria-selected={activeTab === tab.id}
+                aria-controls={`tabpanel-${tab.id}`}
+                tabIndex={activeTab === tab.id ? 0 : -1}
+                className={`${styles.tab} ${activeTab === tab.id ? styles.tabActive : ""}`}
+                onClick={() => setActiveTab(tab.id)}
+                onKeyDown={(e) => handleTabKeyDown(e, index)}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div
@@ -194,13 +251,13 @@ export function UserSettings({ isOpen, onClose }: UserSettingsProps) {
           id={`tabpanel-${activeTab}`}
           aria-labelledby={`tab-${activeTab}`}
         >
-          {activeTab === 'account' && <AccountTab />}
-          {activeTab === 'devices' && <DevicesTab />}
-          {activeTab === 'voice' && <VoiceVideoTab />}
-          {activeTab === 'audio' && <AudioTab />}
-          {activeTab === 'appearance' && <AppearanceTab />}
-          {activeTab === 'notifications' && <NotificationsTab />}
-          {activeTab === 'privacy' && <PrivacyTab />}
+          {activeTab === "account" && <AccountTab />}
+          {activeTab === "devices" && <DevicesTab />}
+          {activeTab === "voice" && <VoiceVideoTab />}
+          {activeTab === "audio" && <AudioTab />}
+          {activeTab === "appearance" && <AppearanceTab />}
+          {activeTab === "notifications" && <NotificationsTab />}
+          {activeTab === "privacy" && <PrivacyTab />}
         </div>
       </div>
     </div>
