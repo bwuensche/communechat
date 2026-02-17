@@ -8,6 +8,7 @@ Analyze code changes and generate a checklist of documentation that needs updati
 ## Arguments
 
 Optional:
+
 - Feature ID (e.g., `F011`) - Scope analysis to a specific feature
 - If omitted, analyze all uncommitted changes
 
@@ -29,17 +30,17 @@ Optional:
 
 3. **Map categories to documentation**:
 
-| Change Category | Documentation to Update |
-|-----------------|------------------------|
-| Schema/migrations | `docs/architecture/DATA_MODEL.md` |
-| REST routes | `docs/architecture/COMPONENTS.md` |
-| WebSocket events | `docs/architecture/COMPONENTS.md` |
-| Service internals | `docs/concepts/*.md` (if new pattern) |
-| Frontend stores | `docs/concepts/zustand-stores.md` (if new pattern) |
-| New external service | `docs/architecture/INTEGRATIONS.md` |
-| New package/module | `docs/architecture/DEPENDENCIES.md`, consider ADR |
-| Feature completion | `docs/features/fXXX-*.md`, `BACKLOG.md` |
-| Any significant change | `WHATS_NEW.md` |
+| Change Category        | Documentation to Update                                      |
+| ---------------------- | ------------------------------------------------------------ |
+| Schema/migrations      | Relevant file in `docs/architecture/data-model/` (see index) |
+| REST routes            | Relevant file in `docs/architecture/components/` (see index) |
+| WebSocket events       | `docs/architecture/components/gateway.md`                    |
+| Service internals      | `docs/concepts/*.md` (if new pattern)                        |
+| Frontend stores        | `docs/concepts/zustand-stores.md` (if new pattern)           |
+| New external service   | `docs/architecture/INTEGRATIONS.md`                          |
+| New package/module     | `docs/architecture/DEPENDENCIES.md`, consider ADR            |
+| Feature completion     | `docs/features/fXXX-*.md`, `BACKLOG.md`                      |
+| Any significant change | `WHATS_NEW.md`                                               |
 
 4. **Generate checklist output**:
 
@@ -50,19 +51,19 @@ Based on changes: [scope description]
 
 ### Required Updates
 
-- [ ] **docs/features/fXXX-*.md**
+- [ ] **docs/features/fXXX-\*.md**
   - Update status: `Ready` -> `Done`
   - Check acceptance criteria boxes
   - Add Implementation Notes if behavior differs from spec
 
-- [ ] **docs/architecture/COMPONENTS.md**
-  Changes detected: `services/chat/src/routes/threads.ts`
-  - [ ] Add thread REST endpoints to Chat Service section
-  - [ ] Add thread WebSocket events
+- [ ] **docs/architecture/components/[service].md** (pick relevant service file from [index](docs/architecture/COMPONENTS.md))
+      Changes detected: `services/chat/src/routes/threads.ts`
+  - [ ] Add thread REST endpoints to relevant service file
+  - [ ] Add thread WebSocket events to `components/gateway.md`
 
-- [ ] **docs/architecture/DATA_MODEL.md**
-  Changes detected: `packages/db/migrations/0011_threads.ts`
-  - [ ] Add threads table schema
+- [ ] **docs/architecture/data-model/[domain].md** (pick relevant domain file from [index](docs/architecture/DATA_MODEL.md))
+      Changes detected: `packages/db/migrations/0011_threads.ts`
+  - [ ] Add threads table schema to relevant domain file
   - [ ] Update relationships diagram if needed
 
 - [ ] **BACKLOG.md**
@@ -72,18 +73,20 @@ Based on changes: [scope description]
 ### Recommended Updates
 
 - [ ] **docs/concepts/[concept].md**
-  Changes detected: `apps/web/src/stores/threads.ts`
+      Changes detected: `apps/web/src/stores/threads.ts`
   - Consider documenting [pattern] if reusable
 
 - [ ] **WHATS_NEW.md**
-  New feature completed - add entry with:
+      New feature completed - add entry with:
   - What changed
   - Impact on system
   - Files affected
 
 ### No Updates Needed
+
 These docs were checked but don't require changes:
-- docs/adr/* - No architectural decisions changed
+
+- docs/adr/\* - No architectural decisions changed
 - docs/architecture/INTEGRATIONS.md - No external service changes
 
 ### Quick Actions
@@ -100,14 +103,14 @@ These docs were checked but don't require changes:
 
 Look for these indicators:
 
-| File Pattern | Indicates |
-|--------------|-----------|
-| `*.migration.ts`, `migrations/*` | Schema change |
-| `routes/*.ts` with HTTP methods | REST endpoint |
-| `ws/*.ts`, `websocket/*.ts` | WebSocket events |
-| `stores/*.ts` with create/export | Frontend state |
-| `services/*.ts` with new exports | Service changes |
-| `package.json` with new deps | May need ADR |
+| File Pattern                     | Indicates        |
+| -------------------------------- | ---------------- |
+| `*.migration.ts`, `migrations/*` | Schema change    |
+| `routes/*.ts` with HTTP methods  | REST endpoint    |
+| `ws/*.ts`, `websocket/*.ts`      | WebSocket events |
+| `stores/*.ts` with create/export | Frontend state   |
+| `services/*.ts` with new exports | Service changes  |
+| `package.json` with new deps     | May need ADR     |
 
 ## Notes
 

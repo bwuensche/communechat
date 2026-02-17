@@ -5,6 +5,7 @@ This document provides ready-to-use Claude Code hooks to automate documentation 
 ## What Are Hooks?
 
 Hooks are automated responses to events in Claude Code (file edits, commits, session starts, etc.). They help:
+
 - **Token efficiency**: Inject context automatically without agent searching
 - **Doc freshness**: Remind agents to update docs at the right moments
 - **Consistency**: Enforce workflow without manual checking
@@ -26,6 +27,7 @@ Hooks are automated responses to events in Claude Code (file edits, commits, ses
 Automatically shows recent changes from WHATS_NEW.md at session start so agents have context.
 
 **Configuration**:
+
 ```json
 {
   "hooks": {
@@ -45,11 +47,13 @@ Automatically shows recent changes from WHATS_NEW.md at session start so agents 
 ```
 
 **What it does**:
+
 - Reads first 50 lines of WHATS_NEW.md
 - Injects as context at session start
 - Falls back gracefully if file doesn't exist
 
 **Expected behavior**:
+
 ```
 📋 Recent changes:
 # What's New
@@ -71,6 +75,7 @@ Recent changes for returning agents...
 Reminds agents to check documentation before committing.
 
 **Configuration**:
+
 ```json
 {
   "hooks": {
@@ -90,11 +95,13 @@ Reminds agents to check documentation before committing.
 ```
 
 **What it does**:
+
 - Triggers before `git commit` commands
 - Shows checklist of documentation tasks
 - Does NOT block the commit (exit 0)
 
 **Expected behavior**:
+
 ```
 📝 Documentation checklist before commit:
 - Run /docs-touched to see what needs updating
@@ -113,9 +120,10 @@ Reminds agents to check documentation before committing.
 
 **Priority**: Medium | **Risk**: None | **Value**: Targeted for specific changes
 
-Reminds agents to update DATA_MODEL.md after creating database migrations.
+Reminds agents to update the relevant data model split file after creating database migrations.
 
 **Configuration**:
+
 ```json
 {
   "hooks": {
@@ -125,7 +133,7 @@ Reminds agents to update DATA_MODEL.md after creating database migrations.
         "hooks": [
           {
             "type": "command",
-            "command": "echo '{\"message\": \"📊 Database migration detected.\\n\\nUpdate docs/architecture/DATA_MODEL.md with:\\n- New table schemas\\n- Updated relationships\\n- New indexes\\n- Migration notes\"}'"
+            "command": "echo '{\"message\": \"📊 Database migration detected.\\n\\nUpdate the relevant file in docs/architecture/data-model/:\\n- core.md (users, servers, members, roles, channels, invites)\\n- messaging.md (messages, threads, reactions, files, read_state)\\n- dm.md (dm_conversations, dm_participants, dm_messages)\\n- admin.md (audit_logs, suspensions)\\n- plugins.md (plugins, installed_plugins)\\n- bots-agents.md (bots, agent_memory, api_tokens)\\n- games.md (game_maps, game_sessions)\\n- redis.md (in-memory structures)\\n- permissions.md (bitfield system)\\n\\nSee docs/architecture/DATA_MODEL.md index to pick the right file.\"}'"
           }
         ]
       }
@@ -135,19 +143,22 @@ Reminds agents to update DATA_MODEL.md after creating database migrations.
 ```
 
 **What it does**:
+
 - Triggers after creating/editing migration files
-- Reminds to update DATA_MODEL.md with schema changes
-- Lists specific things to update
+- Reminds to update the relevant `data-model/*.md` split file
+- Lists domain-to-file mapping so agents pick the right file
 
 **Expected behavior**:
+
 ```
 📊 Database migration detected.
 
-Update docs/architecture/DATA_MODEL.md with:
-- New table schemas
-- Updated relationships
-- New indexes
-- Migration notes
+Update the relevant file in docs/architecture/data-model/:
+- core.md (users, servers, members, roles, channels, invites)
+- messaging.md (messages, threads, reactions, files, read_state)
+- ...
+
+See docs/architecture/DATA_MODEL.md index to pick the right file.
 ```
 
 **Test it**: Create a file in `packages/db/migrations/` and verify the reminder appears.
@@ -161,6 +172,7 @@ Update docs/architecture/DATA_MODEL.md with:
 Prompts for an ADR when a new service is created.
 
 **Configuration**:
+
 ```json
 {
   "hooks": {
@@ -180,11 +192,13 @@ Prompts for an ADR when a new service is created.
 ```
 
 **What it does**:
+
 - Triggers when creating `package.json` in services/ or packages/
 - Suggests creating an ADR to document the architectural decision
 - Lists what to include in the ADR
 
 **Expected behavior**:
+
 ```
 📋 New service/package detected.
 
@@ -203,9 +217,10 @@ Consider creating an ADR (docs/adr/XXX-title.md) to document:
 
 **Priority**: Medium | **Risk**: None | **Value**: API documentation sync
 
-Reminds to update COMPONENTS.md when route files are edited.
+Reminds to update the relevant component split file when route files are edited.
 
 **Configuration**:
+
 ```json
 {
   "hooks": {
@@ -215,7 +230,7 @@ Reminds to update COMPONENTS.md when route files are edited.
         "hooks": [
           {
             "type": "command",
-            "command": "echo '{\"message\": \"🔌 API route modified.\\n\\nIf you added/changed endpoints, update docs/architecture/COMPONENTS.md:\\n- REST endpoint signatures\\n- WebSocket event types\\n- Request/response schemas\"}'"
+            "command": "echo '{\"message\": \"🔌 API route modified.\\n\\nIf you added/changed endpoints, update the relevant file in docs/architecture/components/:\\n- gateway.md (REST endpoints, WebSocket events, auth)\\n- chat-service.md (internal chat API)\\n- media-service.md (LiveKit integration)\\n- plugins.md (plugin sandbox)\\n- bots.md (bot framework)\\n- agent-apis.md (agent features)\\n\\nSee docs/architecture/COMPONENTS.md index to pick the right file.\"}'"
           }
         ]
       }
@@ -225,8 +240,9 @@ Reminds to update COMPONENTS.md when route files are edited.
 ```
 
 **What it does**:
+
 - Triggers when route files are created or edited
-- Reminds to update API documentation in COMPONENTS.md
+- Reminds to update the relevant `components/*.md` split file
 
 **Test it**: Edit any file in a `routes/` directory.
 
@@ -267,7 +283,7 @@ To use all hooks together, add this to `.claude/settings.json`:
         "hooks": [
           {
             "type": "command",
-            "command": "echo '{\"message\": \"📊 Database migration detected.\\n\\nUpdate docs/architecture/DATA_MODEL.md with:\\n- New table schemas\\n- Updated relationships\\n- New indexes\\n- Migration notes\"}'"
+            "command": "echo '{\"message\": \"📊 Database migration detected.\\n\\nUpdate the relevant file in docs/architecture/data-model/ (see DATA_MODEL.md index).\\n- core.md, messaging.md, dm.md, admin.md, plugins.md, bots-agents.md, games.md, redis.md, permissions.md\"}'"
           }
         ]
       },
@@ -285,7 +301,7 @@ To use all hooks together, add this to `.claude/settings.json`:
         "hooks": [
           {
             "type": "command",
-            "command": "echo '{\"message\": \"🔌 API route modified.\\n\\nIf you added/changed endpoints, update docs/architecture/COMPONENTS.md:\\n- REST endpoint signatures\\n- WebSocket event types\\n- Request/response schemas\"}'"
+            "command": "echo '{\"message\": \"🔌 API route modified.\\n\\nIf you added/changed endpoints, update the relevant file in docs/architecture/components/ (see COMPONENTS.md index).\\n- gateway.md, chat-service.md, media-service.md, plugins.md, bots.md, agent-apis.md\"}'"
           }
         ]
       }
@@ -297,21 +313,25 @@ To use all hooks together, add this to `.claude/settings.json`:
 ## Implementation Strategy
 
 ### Week 1: Foundation
+
 1. **Add SessionStart hook** (highest value, zero risk)
 2. Test with multiple sessions
 3. Verify WHATS_NEW.md content appears
 
 ### Week 2: Pre-Commit
+
 1. **Add PreToolUse commit hook**
 2. Test by making commits
 3. Observe if agents follow the checklist
 
 ### Week 3: Targeted Reminders
+
 1. **Add PostToolUse hooks** (migrations, services, routes)
 2. Test each by creating/editing relevant files
 3. Verify reminders are helpful, not noisy
 
 ### Week 4: Refinement
+
 1. Review which hooks are most helpful
 2. Adjust wording or conditions as needed
 3. Consider adding more hooks for specific patterns
@@ -321,12 +341,14 @@ To use all hooks together, add this to `.claude/settings.json`:
 ### Hook doesn't trigger
 
 **Check**:
+
 1. JSON syntax is valid (no trailing commas, proper escaping)
 2. Matcher pattern matches the tool/file path
 3. Hook is in the correct file (`.claude/settings.json` or `.claude/settings.local.json`)
 4. Restart Claude Code session after adding hooks
 
 **Debug**:
+
 ```bash
 # Check if jq is installed (needed for SessionStart hook)
 which jq
@@ -338,17 +360,20 @@ head -50 "$PWD/WHATS_NEW.md" | jq -Rs '{message: "Test: " + .}'
 ### Hook triggers too often
 
 **Solution**: Make matcher more specific
+
 - Change `"Write(*)"` to `"Write(packages/db/migrations/*)"`
 - Add multiple conditions: `"Write(*.ts)|Write(*.tsx)"`
 
 ### Hook message format wrong
 
 **Check**:
+
 - JSON must have `message` field
 - Escape special characters: `\"` for quotes, `\\n` for newlines
 - Use single quotes for outer shell command, double quotes for JSON
 
 **Example**:
+
 ```bash
 # Correct
 echo '{\"message\": \"Hello\\nWorld\"}'
@@ -360,11 +385,13 @@ echo '{"message": "Hello\nWorld"}'
 ### WHATS_NEW.md not showing
 
 **Check**:
+
 1. File exists at project root: `ls -la WHATS_NEW.md`
 2. File is readable: `cat WHATS_NEW.md`
 3. `jq` is installed: `brew install jq` (macOS) or `apt-get install jq` (Linux)
 
 **Fallback** (if jq unavailable):
+
 ```json
 {
   "type": "command",
@@ -411,26 +438,26 @@ Run multiple commands:
 
 ### Available Hook Events
 
-| Event | Trigger | Use For |
-|-------|---------|---------|
-| SessionStart | Session begins/resumes | Context injection, setup |
-| PreToolUse | Before tool executes | Validation, blocking, reminders |
-| PostToolUse | After tool completes | Follow-ups, documentation |
-| PermissionRequest | Permission dialog | Auto-approve/deny |
-| Stop | Agent finishes | Verification, summaries |
-| PreCompact | Before context compression | Backup, preservation |
-| SubagentStop | Sub-agent completes | Validate, follow-up |
+| Event             | Trigger                    | Use For                         |
+| ----------------- | -------------------------- | ------------------------------- |
+| SessionStart      | Session begins/resumes     | Context injection, setup        |
+| PreToolUse        | Before tool executes       | Validation, blocking, reminders |
+| PostToolUse       | After tool completes       | Follow-ups, documentation       |
+| PermissionRequest | Permission dialog          | Auto-approve/deny               |
+| Stop              | Agent finishes             | Verification, summaries         |
+| PreCompact        | Before context compression | Backup, preservation            |
+| SubagentStop      | Sub-agent completes        | Validate, follow-up             |
 
 ### Matcher Patterns
 
-| Pattern | Matches |
-|---------|---------|
-| `"Write"` | Write tool |
-| `"Write\|Edit"` | Write OR Edit tools |
-| `"Bash(git commit*)"` | Bash with command starting with "git commit" |
-| `"Write(*.ts)"` | Write tool on any .ts file |
-| `"Write(packages/db/*)"` | Write tool in packages/db directory |
-| `"*"` | All tools/events |
+| Pattern                  | Matches                                      |
+| ------------------------ | -------------------------------------------- |
+| `"Write"`                | Write tool                                   |
+| `"Write\|Edit"`          | Write OR Edit tools                          |
+| `"Bash(git commit*)"`    | Bash with command starting with "git commit" |
+| `"Write(*.ts)"`          | Write tool on any .ts file                   |
+| `"Write(packages/db/*)"` | Write tool in packages/db directory          |
+| `"*"`                    | All tools/events                             |
 
 ### Environment Variables
 

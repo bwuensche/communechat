@@ -8,6 +8,7 @@ Generate a prioritized reading list of documentation relevant to a specific feat
 ## Arguments
 
 The user should provide a feature ID in one of these formats:
+
 - `F011`, `f011`, or `011` - Feature number
 - If no argument provided, prompt for the feature ID
 
@@ -33,6 +34,7 @@ The user should provide a feature ID in one of these formats:
 ## Context for FXXX: [Feature Name]
 
 ### Priority 1: Must Read (~X min)
+
 These docs are essential before implementing:
 
 1. **[fXXX-feature-name.md](docs/features/fXXX-*.md)** - Feature spec
@@ -43,14 +45,17 @@ These docs are essential before implementing:
    - [Why this is relevant]
    - Key sections: [specific sections to read]
 
-3. **[DATA_MODEL.md](docs/architecture/DATA_MODEL.md)** - Schema reference
+3. **[data-model/[domain].md](docs/architecture/data-model/)** - Schema reference (pick relevant domain file)
+   - See [DATA_MODEL.md index](docs/architecture/DATA_MODEL.md) to find the right file
    - Existing: [relevant tables]
    - You may add: [predicted schema changes]
 
 ### Priority 2: Reference as Needed (~X min)
+
 Consult during implementation:
 
-4. **[COMPONENTS.md](docs/architecture/COMPONENTS.md)** - API contracts
+4. **[components/[service].md](docs/architecture/components/)** - API contracts (pick relevant service file)
+   - See [COMPONENTS.md index](docs/architecture/COMPONENTS.md) to find the right file
    - Sections: [relevant sections]
    - You'll add: [predicted additions]
 
@@ -58,21 +63,26 @@ Consult during implementation:
    - [Why this pattern applies]
 
 ### Priority 3: Background Context
+
 Helpful for understanding decisions:
 
 6. **[ADR-XXX: Title](docs/adr/XXX-*.md)**
    - [Why this ADR is relevant]
 
 ### Related Files (code)
+
 Based on components affected:
+
 - `services/[service]/src/` - [what to look at]
 - `apps/web/src/components/` - [what to look at]
 - `packages/types/src/` - [what to look at]
 
 ### Open Questions from Spec
+
 - [ ] [Any unresolved questions]
 
 ### Existing Plan (if any)
+
 - [Link to docs/plans/FXXX-*.md if exists]
 ```
 
@@ -82,16 +92,16 @@ Based on components affected:
 
 Use these heuristics to determine relevance:
 
-| Component Affected | Related Docs |
-|-------------------|--------------|
-| Database/Schema | DATA_MODEL.md, feature's data changes section |
-| REST API | COMPONENTS.md (Gateway section), service-layer.md |
-| WebSocket | COMPONENTS.md (WebSocket section), event-types.md |
-| Frontend stores | zustand-stores.md |
-| Error handling | result-types.md |
-| Permissions | f005-roles-permissions.md |
-| Voice/Media | f006/f007, INTEGRATIONS.md (LiveKit) |
-| Files/Upload | f009-file-uploads.md, INTEGRATIONS.md (S3) |
+| Component Affected | Related Docs                                                             |
+| ------------------ | ------------------------------------------------------------------------ |
+| Database/Schema    | `data-model/core.md`, `data-model/messaging.md`, or relevant domain file |
+| REST API           | `components/gateway.md` (REST endpoints), service-layer.md               |
+| WebSocket          | `components/gateway.md` (WebSocket section), event-types.md              |
+| Frontend stores    | zustand-stores.md                                                        |
+| Error handling     | result-types.md                                                          |
+| Permissions        | f005-roles-permissions.md                                                |
+| Voice/Media        | f006/f007, INTEGRATIONS.md (LiveKit)                                     |
+| Files/Upload       | f009-file-uploads.md, INTEGRATIONS.md (S3)                               |
 
 ## Notes
 

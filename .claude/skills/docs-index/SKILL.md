@@ -25,9 +25,11 @@ Generate a comprehensive documentation index for the Commune project. This helps
 
 ```markdown
 ## Documentation Index
+
 Generated: [date]
 
 ### Quick Stats
+
 - Total docs: [count]
 - Features: [X complete, Y draft]
 - ADRs: [count] (all accepted/proposed)
@@ -37,9 +39,12 @@ Generated: [date]
 ### By Category
 
 **Architecture** ([count] files)
+
 - [OVERVIEW.md](docs/architecture/OVERVIEW.md) - System architecture (~[lines] lines)
-- [COMPONENTS.md](docs/architecture/COMPONENTS.md) - Component interfaces (~[lines] lines)
-- [DATA_MODEL.md](docs/architecture/DATA_MODEL.md) - Database schema
+- [COMPONENTS.md](docs/architecture/COMPONENTS.md) - Component index → 10 per-service files in `components/`
+  - gateway.md, chat-service.md, media-service.md, web.md, plugins.md, bots.md, agent-apis.md, bomberman.md, settlers.md, shared-types.md
+- [DATA_MODEL.md](docs/architecture/DATA_MODEL.md) - Data model index → 9 per-domain files in `data-model/`
+  - core.md, messaging.md, dm.md, admin.md, plugins.md, bots-agents.md, games.md, redis.md, permissions.md
 - [INTEGRATIONS.md](docs/architecture/INTEGRATIONS.md) - External services
 - [DEPENDENCIES.md](docs/architecture/DEPENDENCIES.md) - Module dependencies
 
@@ -57,6 +62,7 @@ Generated: [date]
 | ... | | |
 
 **Concepts** ([count] files)
+
 - [result-types.md](docs/concepts/result-types.md) - Error handling pattern
 - [service-layer.md](docs/concepts/service-layer.md) - Service abstraction
 - ...
@@ -67,9 +73,11 @@ Generated: [date]
 | [plan name] | [status] | [date] |
 
 ### Dependency Graph
+
 [Show feature dependency tree from BACKLOG.md]
 
 ### Stale Docs (>30 days since feature completion)
+
 - [List any docs that may need updates]
 ```
 

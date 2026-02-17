@@ -168,15 +168,15 @@ Required:
 
 #### 2.7 Documentation (5% weight)
 
-| Check                 | What to Look For              | Pass Criteria                          |
-| --------------------- | ----------------------------- | -------------------------------------- |
-| Feature spec complete | Status, acceptance criteria   | All sections filled, status accurate   |
-| COMPONENTS.md updated | API endpoints documented      | REST/WebSocket events documented       |
-| DATA_MODEL.md updated | Schema changes (migrations)   | New tables/columns/indexes documented  |
-| WHATS_NEW.md entry    | Significant changes logged    | Entry for feature completion           |
-| Implementation notes  | Complex behavior              | Non-obvious decisions documented       |
-| ADR created           | Architectural decisions made  | ADR exists if triggers met (see below) |
-| Concept doc created   | Reusable patterns implemented | Concept doc exists if triggers met     |
+| Check                              | What to Look For              | Pass Criteria                                     |
+| ---------------------------------- | ----------------------------- | ------------------------------------------------- |
+| Feature spec complete              | Status, acceptance criteria   | All sections filled, status accurate              |
+| Relevant `components/*.md` updated | API endpoints documented      | REST/WebSocket events in correct service file     |
+| Relevant `data-model/*.md` updated | Schema changes (migrations)   | New tables/columns/indexes in correct domain file |
+| WHATS_NEW.md entry                 | Significant changes logged    | Entry for feature completion                      |
+| Implementation notes               | Complex behavior              | Non-obvious decisions documented                  |
+| ADR created                        | Architectural decisions made  | ADR exists if triggers met (see below)            |
+| Concept doc created                | Reusable patterns implemented | Concept doc exists if triggers met                |
 
 **ADR Required When** (check `docs/adr/`):
 
@@ -191,7 +191,7 @@ Required:
 - Built something requiring understanding beyond reading the code
 - Created abstractions other features will depend on
 
-**DATA_MODEL.md Update Required When**:
+**`data-model/*.md` Update Required When** (pick the relevant domain file via [DATA_MODEL.md index](docs/architecture/DATA_MODEL.md)):
 
 - Added new database tables
 - Added/modified columns in existing tables
@@ -309,7 +309,7 @@ Before finalizing, verify against existing standards:
 
 ### Documentation Completeness
 
-- [ ] DATA_MODEL.md updated (if schema changed): [Pass/Fail/N/A]
+- [ ] Relevant `data-model/*.md` updated (if schema changed): [Pass/Fail/N/A]
 - [ ] ADR created (if architectural decision): [Pass/Fail/N/A]
 - [ ] Concept doc created (if reusable pattern): [Pass/Fail/N/A]
 

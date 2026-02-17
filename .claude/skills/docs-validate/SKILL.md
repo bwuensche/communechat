@@ -7,7 +7,13 @@ Validate the documentation system's integrity by checking for broken links, orph
 
 ## Execution Steps
 
-1. **Build documentation link graph**:
+0. **Run the validation script first** (if available):
+   - Run `npx tsx scripts/docs-validate.ts` to get structured JSON output
+   - The script checks: broken links, orphaned docs, BACKLOG/spec status sync, and line count drift in index files
+   - Use the JSON findings as the foundation for your report
+   - Add context-aware suggestions and additional checks that the script cannot perform
+
+1. **Build documentation link graph** (supplement script findings):
    - Scan all `.md` files in `docs/`, root level
    - Extract all markdown links `[text](path)`
    - Build graph of which docs link to which
@@ -38,6 +44,7 @@ Validate the documentation system's integrity by checking for broken links, orph
 ## Documentation Validation Report
 
 ### Summary
+
 - Total docs scanned: [count]
 - Issues found: [X errors, Y warnings]
 
@@ -52,8 +59,8 @@ Validate the documentation system's integrity by checking for broken links, orph
 
 3. **Status Mismatch**
    - BACKLOG.md: F004 = Done
-   - docs/features/f004-*.md: Status = Ready
-   Action: Update feature spec status
+   - docs/features/f004-\*.md: Status = Ready
+     Action: Update feature spec status
 
 ### Warnings (should fix)
 
@@ -67,13 +74,14 @@ Validate the documentation system's integrity by checking for broken links, orph
 
 ### Sync Status
 
-| Feature | BACKLOG Status | Spec Status | Spec Exists |
-|---------|----------------|-------------|-------------|
-| F001 | Done | Done | Yes |
-| F004 | Done | Ready | Yes (MISMATCH) |
-| F011 | Draft | - | No |
+| Feature | BACKLOG Status | Spec Status | Spec Exists    |
+| ------- | -------------- | ----------- | -------------- |
+| F001    | Done           | Done        | Yes            |
+| F004    | Done           | Ready       | Yes (MISMATCH) |
+| F011    | Draft          | -           | No             |
 
 ### Link Graph Health
+
 - Docs with no outgoing links: [count]
 - Docs with no incoming links: [count]
 - Most connected doc: [name] ([count] links)
@@ -89,14 +97,14 @@ Validate the documentation system's integrity by checking for broken links, orph
 
 ## Validation Rules
 
-| Check | Severity | Condition |
-|-------|----------|-----------|
-| Broken link | Error | Link target doesn't exist |
-| Missing spec | Error | Feature in BACKLOG but no spec file |
-| Status mismatch | Error | BACKLOG and spec status disagree |
-| Orphaned doc | Warning | Doc has no incoming links (except templates/indexes) |
-| Missing WHATS_NEW | Warning | Recent feature completion without entry |
-| Empty section | Info | Doc section with only placeholder text |
+| Check             | Severity | Condition                                            |
+| ----------------- | -------- | ---------------------------------------------------- |
+| Broken link       | Error    | Link target doesn't exist                            |
+| Missing spec      | Error    | Feature in BACKLOG but no spec file                  |
+| Status mismatch   | Error    | BACKLOG and spec status disagree                     |
+| Orphaned doc      | Warning  | Doc has no incoming links (except templates/indexes) |
+| Missing WHATS_NEW | Warning  | Recent feature completion without entry              |
+| Empty section     | Info     | Doc section with only placeholder text               |
 
 ## Notes
 
