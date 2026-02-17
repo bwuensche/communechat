@@ -69,7 +69,7 @@ Gateway routes → Proxy client (HTTP) → Service routes → Service logic → 
 **Gateway proxy pattern** (`apps/gateway/src/lib/*-client.ts`):
 
 - Create proxy client with `fetch()` to service internal URL
-- Pass `x-user-id` header for auth context
+- Pass `userId` as query param (GET) or in JSON body (POST/PUT/PATCH/DELETE)
 - Return `Result<T>` discriminated union
 
 ### 2. Data Model & Schema Design
@@ -107,11 +107,11 @@ Service publishes → Redis channel `server:{serverId}:messages` → Gateway sub
 - Nonce-based deduplication for optimistic updates
 - Atomic Redis operations for concurrent writes (Lua scripts, not hgetall+hset) (L026)
 
-**Broadcast functions**:
+**Broadcast functions** (in `connection-manager.ts`):
 
-- `broadcastToChannel(channelId, event)` — all users viewing channel
-- `broadcastToServer(serverId, event)` — all users in server
-- `broadcastToUser(userId, event)` — specific user (DMs, notifications)
+- `broadcastToChannel(channelId, serverId, event, excludeUserId?)` — all users viewing channel
+- `broadcastToServer(serverId, event, excludeUserId?)` — all users in server
+- `sendToUser(userId, event)` — specific user (DMs, notifications)
 
 ### 4. Error Handling & Resilience
 
