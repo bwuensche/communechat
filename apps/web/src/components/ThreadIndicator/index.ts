@@ -1,1 +1,0 @@
-export { ThreadIndicator } from './ThreadIndicator';

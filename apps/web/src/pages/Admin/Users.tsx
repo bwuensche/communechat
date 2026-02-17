@@ -4,14 +4,12 @@
 
 import { useEffect, useState, useRef, useCallback, useMemo } from "react";
 import { useAdminStore } from "../../stores/admin";
-import { AdminLayout } from "../../components/Admin/AdminLayout";
-import { UserAvatar } from "../../components/UserAvatar";
-import { UserHoverCard } from "../../components/UserHoverCard";
-import { SkeletonTableRows } from "../../components/Skeleton";
+import { AdminLayout, KeyboardShortcutsModal } from "../../components/admin";
+import { UserAvatar, UserHoverCard } from "../../components/profile";
+import { SkeletonTableRows } from "../../components/ui";
 import { useKeyboardShortcuts } from "../../hooks/useKeyboardShortcuts";
-import { KeyboardShortcutsModal } from "../../components/KeyboardShortcutsModal";
 import { hashPassword } from "../../lib/crypto";
-import styles from "../../components/Admin/Admin.module.css";
+import styles from "../../components/admin/Admin.module.css";
 
 interface ModalState {
   type:

@@ -239,6 +239,26 @@ src/components/
 │   └── index.ts                    # Re-export
 ```
 
+### Component Domain Organization (Web)
+
+To avoid a flat `src/components` namespace, group components by domain first:
+
+```
+apps/web/src/components/
+├── admin/
+├── chat/
+├── dm/
+├── server/
+├── voice/
+└── shared/
+```
+
+Rules:
+
+- Use domain barrels (`index.ts`) and component barrels for imports.
+- Prefer `import { X } from "@/components/<domain>"` or `@/components/<domain>/<Component>`.
+- Avoid deep file imports like `.../ComponentName/ComponentName.tsx` from outside the component folder.
+
 ### CSS Module Example
 
 ```css

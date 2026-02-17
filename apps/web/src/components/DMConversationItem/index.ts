@@ -1,1 +1,0 @@
-export { DMConversationItem } from './DMConversationItem';

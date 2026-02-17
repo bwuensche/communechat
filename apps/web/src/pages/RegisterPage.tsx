@@ -1,5 +1,4 @@
-import { AuthLayout } from '../components/AuthLayout';
-import { RegisterForm } from '../components/RegisterForm';
+import { AuthLayout, RegisterForm } from "../components/auth";
 
 export function RegisterPage() {
   return (

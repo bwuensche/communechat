@@ -1,1 +1,0 @@
-export { DMSidebar } from './DMSidebar';

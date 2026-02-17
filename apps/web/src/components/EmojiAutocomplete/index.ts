@@ -1,1 +1,0 @@
-export { EmojiAutocomplete } from './EmojiAutocomplete';

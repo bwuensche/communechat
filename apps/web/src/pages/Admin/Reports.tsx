@@ -3,9 +3,11 @@
 
 import { useEffect, useState } from "react";
 import { useAdminFeedbackStore } from "../../stores/adminFeedback";
-import { AdminLayout } from "../../components/Admin/AdminLayout";
-import { ReportDetailSlideOver } from "../../components/Admin/ReportDetailSlideOver";
-import { ExportReportsModal } from "../../components/Admin/ExportReportsModal";
+import {
+  AdminLayout,
+  ReportDetailSlideOver,
+  ExportReportsModal,
+} from "../../components/admin";
 import {
   FEEDBACK_STATUS_LABELS,
   BUG_SEVERITY_LABELS,
@@ -16,7 +18,7 @@ import type {
   FeedbackStatus,
   BugSeverity,
 } from "@commune/types/feedback";
-import styles from "../../components/Admin/Admin.module.css";
+import styles from "../../components/admin/Admin.module.css";
 import reportStyles from "./Reports.module.css";
 
 export function AdminReports() {

@@ -1,1 +1,0 @@
-export { GoLiveModal } from './GoLiveModal';

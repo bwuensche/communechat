@@ -1,1 +1,0 @@
-export { ChannelPermissionGrid } from './ChannelPermissionGrid';

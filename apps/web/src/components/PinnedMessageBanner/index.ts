@@ -1,1 +1,0 @@
-export { PinnedMessageBanner } from './PinnedMessageBanner';

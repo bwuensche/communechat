@@ -2,25 +2,31 @@
 // Main admin dashboard showing platform statistics and quick actions
 // Enhanced with visualizations and dynamic components
 
-import { useEffect, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useAdminStore } from '../../stores/admin';
-import { AdminLayout } from '../../components/Admin/AdminLayout';
-import { SkeletonStatCard } from '../../components/Skeleton';
+import { useEffect, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
+import { useAdminStore } from "../../stores/admin";
+import { AdminLayout, KeyboardShortcutsModal } from "../../components/admin";
+import { SkeletonStatCard } from "../../components/ui";
 import {
   Sparkline,
   UserGrowthChart,
   ActivityHeatmap,
   PlatformHealthIndicator,
   MiniActivityFeed,
-} from '../../components/Admin/visualizations';
-import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts';
-import { KeyboardShortcutsModal } from '../../components/KeyboardShortcutsModal';
-import styles from '../../components/Admin/Admin.module.css';
+} from "../../components/admin/visualizations";
+import { useKeyboardShortcuts } from "../../hooks/useKeyboardShortcuts";
+import styles from "../../components/admin/Admin.module.css";
 
 export function AdminDashboard() {
   const navigate = useNavigate();
-  const { stats, statsLoading, statsError, fetchStats, activityLogs, fetchActivityLogs } = useAdminStore();
+  const {
+    stats,
+    statsLoading,
+    statsError,
+    fetchStats,
+    activityLogs,
+    fetchActivityLogs,
+  } = useAdminStore();
 
   useEffect(() => {
     fetchStats();
@@ -34,28 +40,28 @@ export function AdminDashboard() {
   const keyboardShortcuts = useMemo(
     () => [
       {
-        key: 'nav-users',
-        combo: 'g+u',
-        description: 'Go to Users',
-        category: 'Navigation',
-        handler: () => navigate('/admin/users'),
+        key: "nav-users",
+        combo: "g+u",
+        description: "Go to Users",
+        category: "Navigation",
+        handler: () => navigate("/admin/users"),
       },
       {
-        key: 'nav-servers',
-        combo: 'g+s',
-        description: 'Go to Servers',
-        category: 'Navigation',
-        handler: () => navigate('/admin/servers'),
+        key: "nav-servers",
+        combo: "g+s",
+        description: "Go to Servers",
+        category: "Navigation",
+        handler: () => navigate("/admin/servers"),
       },
       {
-        key: 'nav-activity',
-        combo: 'g+a',
-        description: 'Go to Activity',
-        category: 'Navigation',
-        handler: () => navigate('/admin/activity'),
+        key: "nav-activity",
+        combo: "g+a",
+        description: "Go to Activity",
+        category: "Navigation",
+        handler: () => navigate("/admin/activity"),
       },
     ],
-    [navigate]
+    [navigate],
   );
 
   useKeyboardShortcuts({
@@ -82,11 +88,14 @@ export function AdminDashboard() {
     for (let i = 29; i >= 0; i--) {
       const date = new Date();
       date.setDate(date.getDate() - i);
-      const dateStr = date.toISOString().split('T')[0];
+      const dateStr = date.toISOString().split("T")[0];
       if (dateStr) {
         data.push({
           date: dateStr,
-          registrations: Math.max(0, Math.round(avgDaily + (Math.random() - 0.5) * avgDaily * 0.8)),
+          registrations: Math.max(
+            0,
+            Math.round(avgDaily + (Math.random() - 0.5) * avgDaily * 0.8),
+          ),
         });
       }
     }
@@ -127,8 +136,15 @@ export function AdminDashboard() {
     return (
       <AdminLayout>
         <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-8)' }}>
-            <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '28px' }}>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              marginBottom: "var(--space-8)",
+            }}
+          >
+            <h1 style={{ fontFamily: "var(--font-display)", fontSize: "28px" }}>
               Platform Dashboard
             </h1>
             <PlatformHealthIndicator status="degraded" />
@@ -148,7 +164,9 @@ export function AdminDashboard() {
   if (statsError) {
     return (
       <AdminLayout>
-        <div className={styles.error}>Error loading dashboard: {statsError}</div>
+        <div className={styles.error}>
+          Error loading dashboard: {statsError}
+        </div>
       </AdminLayout>
     );
   }
@@ -162,24 +180,35 @@ export function AdminDashboard() {
   }
 
   // Calculate trends
-  const userTrend = stats.registrationsToday > 0 ? (stats.registrationsToday / stats.totalUsers) * 100 : 0;
-  const activeTrend = stats.activeUsers.today > stats.activeUsers.week / 7 ? 5 : -2;
+  const userTrend =
+    stats.registrationsToday > 0
+      ? (stats.registrationsToday / stats.totalUsers) * 100
+      : 0;
+  const activeTrend =
+    stats.activeUsers.today > stats.activeUsers.week / 7 ? 5 : -2;
 
   return (
     <AdminLayout>
       <div>
         {/* Header with Health Indicator */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-8)' }}>
-          <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '28px' }}>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            marginBottom: "var(--space-8)",
+          }}
+        >
+          <h1 style={{ fontFamily: "var(--font-display)", fontSize: "28px" }}>
             Platform Dashboard
           </h1>
           <PlatformHealthIndicator
             status="healthy"
             services={[
-              { name: 'API Gateway', status: 'up', latency: 45 },
-              { name: 'Database', status: 'up', latency: 12 },
-              { name: 'Redis Cache', status: 'up', latency: 3 },
-              { name: 'WebSocket', status: 'up', latency: 8 },
+              { name: "API Gateway", status: "up", latency: 45 },
+              { name: "Database", status: "up", latency: 12 },
+              { name: "Redis Cache", status: "up", latency: 3 },
+              { name: "WebSocket", status: "up", latency: 8 },
             ]}
           />
         </div>
@@ -188,10 +217,12 @@ export function AdminDashboard() {
         <div className={styles.statGrid}>
           <div className={styles.statCard}>
             <div className={styles.statLabel}>Total Users</div>
-            <div className={styles.statValue}>{stats.totalUsers.toLocaleString()}</div>
+            <div className={styles.statValue}>
+              {stats.totalUsers.toLocaleString()}
+            </div>
             <Sparkline
               data={generateSparklineData(stats.totalUsers, 0.5)}
-              trend={userTrend > 0 ? 'up' : userTrend < 0 ? 'down' : 'flat'}
+              trend={userTrend > 0 ? "up" : userTrend < 0 ? "down" : "flat"}
               percentChange={userTrend}
               height={40}
             />
@@ -199,10 +230,15 @@ export function AdminDashboard() {
 
           <div className={styles.statCard}>
             <div className={styles.statLabel}>Active Users (24h)</div>
-            <div className={styles.statValue}>{stats.activeUsers.today.toLocaleString()}</div>
+            <div className={styles.statValue}>
+              {stats.activeUsers.today.toLocaleString()}
+            </div>
             <Sparkline
-              data={generateSparklineData(stats.activeUsers.today, activeTrend > 0 ? 0.3 : -0.2)}
-              trend={activeTrend > 0 ? 'up' : activeTrend < 0 ? 'down' : 'flat'}
+              data={generateSparklineData(
+                stats.activeUsers.today,
+                activeTrend > 0 ? 0.3 : -0.2,
+              )}
+              trend={activeTrend > 0 ? "up" : activeTrend < 0 ? "down" : "flat"}
               percentChange={activeTrend}
               height={40}
             />
@@ -210,11 +246,17 @@ export function AdminDashboard() {
 
           <div className={styles.statCard}>
             <div className={styles.statLabel}>Total Servers</div>
-            <div className={styles.statValue}>{stats.totalServers.toLocaleString()}</div>
+            <div className={styles.statValue}>
+              {stats.totalServers.toLocaleString()}
+            </div>
             <Sparkline
               data={generateSparklineData(stats.totalServers, 0.3)}
-              trend={stats.newServersToday > 0 ? 'up' : 'flat'}
-              percentChange={stats.newServersToday > 0 ? (stats.newServersToday / stats.totalServers) * 100 : 0}
+              trend={stats.newServersToday > 0 ? "up" : "flat"}
+              percentChange={
+                stats.newServersToday > 0
+                  ? (stats.newServersToday / stats.totalServers) * 100
+                  : 0
+              }
               height={40}
             />
           </div>
@@ -229,7 +271,10 @@ export function AdminDashboard() {
 
           <div className={styles.statCard}>
             <div className={styles.statLabel}>Email Verified</div>
-            <div className={styles.statValue}>{((stats.emailVerifiedCount / stats.totalUsers) * 100).toFixed(0)}%</div>
+            <div className={styles.statValue}>
+              {((stats.emailVerifiedCount / stats.totalUsers) * 100).toFixed(0)}
+              %
+            </div>
             <Sparkline
               data={generateSparklineData(stats.emailVerifiedCount, 0.2)}
               trend="up"
@@ -240,68 +285,131 @@ export function AdminDashboard() {
 
           <div className={styles.statCard}>
             <div className={styles.statLabel}>Active (7 days)</div>
-            <div className={styles.statValue}>{stats.activeUsers.week.toLocaleString()}</div>
+            <div className={styles.statValue}>
+              {stats.activeUsers.week.toLocaleString()}
+            </div>
             <div className={styles.statChange}>
-              {((stats.activeUsers.week / stats.totalUsers) * 100).toFixed(1)}% of total
+              {((stats.activeUsers.week / stats.totalUsers) * 100).toFixed(1)}%
+              of total
             </div>
           </div>
         </div>
 
         {/* Quick Actions */}
-        <div style={{ marginBottom: 'var(--space-8)' }}>
-          <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '18px', marginBottom: 'var(--space-4)' }}>
+        <div style={{ marginBottom: "var(--space-8)" }}>
+          <h2
+            style={{
+              fontFamily: "var(--font-display)",
+              fontSize: "18px",
+              marginBottom: "var(--space-4)",
+            }}
+          >
             Quick Actions
           </h2>
-          <div style={{ display: 'flex', gap: 'var(--space-4)', flexWrap: 'wrap' }}>
+          <div
+            style={{ display: "flex", gap: "var(--space-4)", flexWrap: "wrap" }}
+          >
             <button
-              className={styles.button + ' ' + styles.primary}
-              onClick={() => navigate('/admin/users')}
+              className={styles.button + " " + styles.primary}
+              onClick={() => navigate("/admin/users")}
             >
-              <span style={{ marginRight: 'var(--space-2)' }}>👥</span>
+              <span style={{ marginRight: "var(--space-2)" }}>👥</span>
               Manage Users
-              <kbd style={{ marginLeft: 'var(--space-2)', opacity: 0.7, fontSize: '10px', padding: '2px 4px', background: 'rgba(0,0,0,0.2)', borderRadius: '3px' }}>G U</kbd>
+              <kbd
+                style={{
+                  marginLeft: "var(--space-2)",
+                  opacity: 0.7,
+                  fontSize: "10px",
+                  padding: "2px 4px",
+                  background: "rgba(0,0,0,0.2)",
+                  borderRadius: "3px",
+                }}
+              >
+                G U
+              </kbd>
             </button>
             <button
-              className={styles.button + ' ' + styles.primary}
-              onClick={() => navigate('/admin/servers')}
+              className={styles.button + " " + styles.primary}
+              onClick={() => navigate("/admin/servers")}
             >
-              <span style={{ marginRight: 'var(--space-2)' }}>🏢</span>
+              <span style={{ marginRight: "var(--space-2)" }}>🏢</span>
               View Servers
-              <kbd style={{ marginLeft: 'var(--space-2)', opacity: 0.7, fontSize: '10px', padding: '2px 4px', background: 'rgba(0,0,0,0.2)', borderRadius: '3px' }}>G S</kbd>
+              <kbd
+                style={{
+                  marginLeft: "var(--space-2)",
+                  opacity: 0.7,
+                  fontSize: "10px",
+                  padding: "2px 4px",
+                  background: "rgba(0,0,0,0.2)",
+                  borderRadius: "3px",
+                }}
+              >
+                G S
+              </kbd>
             </button>
             <button
-              className={styles.button + ' ' + styles.primary}
-              onClick={() => navigate('/admin/activity')}
+              className={styles.button + " " + styles.primary}
+              onClick={() => navigate("/admin/activity")}
             >
-              <span style={{ marginRight: 'var(--space-2)' }}>📝</span>
+              <span style={{ marginRight: "var(--space-2)" }}>📝</span>
               View Activity Log
-              <kbd style={{ marginLeft: 'var(--space-2)', opacity: 0.7, fontSize: '10px', padding: '2px 4px', background: 'rgba(0,0,0,0.2)', borderRadius: '3px' }}>G A</kbd>
+              <kbd
+                style={{
+                  marginLeft: "var(--space-2)",
+                  opacity: 0.7,
+                  fontSize: "10px",
+                  padding: "2px 4px",
+                  background: "rgba(0,0,0,0.2)",
+                  borderRadius: "3px",
+                }}
+              >
+                G A
+              </kbd>
             </button>
             <button
-              className={styles.button + ' ' + styles.primary}
-              onClick={() => navigate('/admin/admins')}
+              className={styles.button + " " + styles.primary}
+              onClick={() => navigate("/admin/admins")}
             >
-              <span style={{ marginRight: 'var(--space-2)' }}>🔐</span>
+              <span style={{ marginRight: "var(--space-2)" }}>🔐</span>
               Manage Admins
             </button>
           </div>
         </div>
 
         {/* User Growth Chart */}
-        <div style={{ marginBottom: 'var(--space-8)' }}>
-          <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '18px', marginBottom: 'var(--space-4)' }}>User Growth (30 Days)</h2>
-          <UserGrowthChart
-            data={growthData}
-          />
+        <div style={{ marginBottom: "var(--space-8)" }}>
+          <h2
+            style={{
+              fontFamily: "var(--font-display)",
+              fontSize: "18px",
+              marginBottom: "var(--space-4)",
+            }}
+          >
+            User Growth (30 Days)
+          </h2>
+          <UserGrowthChart data={growthData} />
         </div>
 
         {/* Activity Heatmap and Recent Activity Grid */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 350px', gap: 'var(--space-6)', marginBottom: 'var(--space-8)' }}>
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "1fr 350px",
+            gap: "var(--space-6)",
+            marginBottom: "var(--space-8)",
+          }}
+        >
           <div>
-            <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '18px', marginBottom: 'var(--space-4)' }}>Activity by Hour</h2>
-            <ActivityHeatmap
-              data={heatmapData}
-            />
+            <h2
+              style={{
+                fontFamily: "var(--font-display)",
+                fontSize: "18px",
+                marginBottom: "var(--space-4)",
+              }}
+            >
+              Activity by Hour
+            </h2>
+            <ActivityHeatmap data={heatmapData} />
           </div>
           <MiniActivityFeed
             logs={recentActivityLogs}
@@ -312,7 +420,13 @@ export function AdminDashboard() {
 
         {/* Weekly Breakdown */}
         <div>
-          <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '18px', marginBottom: 'var(--space-4)' }}>
+          <h2
+            style={{
+              fontFamily: "var(--font-display)",
+              fontSize: "18px",
+              marginBottom: "var(--space-4)",
+            }}
+          >
             Weekly Activity
           </h2>
           <div className={styles.tableContainer}>
@@ -324,21 +438,39 @@ export function AdminDashboard() {
             </div>
             <div className={styles.tableRow}>
               <div className={styles.tableCell}>Active Users</div>
-              <div className={styles.tableCell}>{stats.activeUsers.today.toLocaleString()}</div>
-              <div className={styles.tableCell}>{stats.activeUsers.week.toLocaleString()}</div>
-              <div className={styles.tableCell}>{stats.activeUsers.month.toLocaleString()}</div>
+              <div className={styles.tableCell}>
+                {stats.activeUsers.today.toLocaleString()}
+              </div>
+              <div className={styles.tableCell}>
+                {stats.activeUsers.week.toLocaleString()}
+              </div>
+              <div className={styles.tableCell}>
+                {stats.activeUsers.month.toLocaleString()}
+              </div>
             </div>
             <div className={styles.tableRow}>
               <div className={styles.tableCell}>New Registrations</div>
-              <div className={styles.tableCell}>{stats.registrationsToday.toLocaleString()}</div>
-              <div className={styles.tableCell}>{(stats.registrationsToday * 7).toLocaleString()}</div>
-              <div className={styles.tableCell}>{(stats.registrationsToday * 30).toLocaleString()}</div>
+              <div className={styles.tableCell}>
+                {stats.registrationsToday.toLocaleString()}
+              </div>
+              <div className={styles.tableCell}>
+                {(stats.registrationsToday * 7).toLocaleString()}
+              </div>
+              <div className={styles.tableCell}>
+                {(stats.registrationsToday * 30).toLocaleString()}
+              </div>
             </div>
             <div className={styles.tableRow}>
               <div className={styles.tableCell}>New Servers</div>
-              <div className={styles.tableCell}>{stats.newServersToday.toLocaleString()}</div>
-              <div className={styles.tableCell}>{(stats.newServersToday * 7).toLocaleString()}</div>
-              <div className={styles.tableCell}>{(stats.newServersToday * 30).toLocaleString()}</div>
+              <div className={styles.tableCell}>
+                {stats.newServersToday.toLocaleString()}
+              </div>
+              <div className={styles.tableCell}>
+                {(stats.newServersToday * 7).toLocaleString()}
+              </div>
+              <div className={styles.tableCell}>
+                {(stats.newServersToday * 30).toLocaleString()}
+              </div>
             </div>
           </div>
         </div>

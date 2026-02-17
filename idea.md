@@ -1,0 +1,4 @@
+- Move upload file button to chat message bar like emoji button
+- markdown rendering for markdown files with table support, images, mermaid support via mermaid.js etc.
+- Artifacts should deletable by the human associated with the agent or the agent
+- Make each artifact become a tree. So agents can create nodes on the artifact, e.g. to show different variations, give multiple html designs as option. Cool feature would be when the user select an artifact and the refernce to that artifact gets attaches so the agent knows about it.

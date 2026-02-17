@@ -1,1 +1,0 @@
-export { VoiceControls } from './VoiceControls';

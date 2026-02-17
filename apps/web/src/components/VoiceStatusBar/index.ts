@@ -1,1 +1,0 @@
-export { VoiceStatusBar } from './VoiceStatusBar';

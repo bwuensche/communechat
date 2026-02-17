@@ -3,24 +3,32 @@
 import { useState, useEffect } from "react";
 import { Routes, Route, useNavigate } from "react-router-dom";
 import type { Channel, Category } from "@commune/types";
-import { ServerList } from "./components/ServerList";
-import { CreateServerModal } from "./components/CreateServerModal";
-import { InviteModal } from "./components/InviteModal";
-import { ServerSettings } from "./components/ServerSettings";
-import { UserSettings } from "./components/UserSettings";
-import { ChannelList } from "./components/ChannelList";
-import { CreateCategoryModal } from "./components/CreateCategoryModal";
-import { CreateChannelModal } from "./components/CreateChannelModal";
-import { EditChannelModal } from "./components/EditChannelModal";
-import { EditCategoryModal } from "./components/EditCategoryModal/EditCategoryModal";
-import { MessageList } from "./components/MessageList/MessageList";
-import { MessageComposer } from "./components/MessageComposer/MessageComposer";
-import { TypingIndicator } from "./components/TypingIndicator/TypingIndicator";
-import { ProtectedRoute } from "./components/ProtectedRoute";
+import {
+  ServerList,
+  CreateServerModal,
+  InviteModal,
+  ServerSettings,
+  ChannelList,
+  CreateCategoryModal,
+  CreateChannelModal,
+  EditChannelModal,
+  EditCategoryModal,
+  ChannelHeader,
+  MembersPanel,
+} from "./components/server";
+import { UserSettings } from "./components/profile";
+import {
+  MessageList,
+  MessageComposer,
+  TypingIndicator,
+  SearchModal,
+  ThreadPanel,
+  PinnedMessagesPanel,
+} from "./components/chat";
+import { ProtectedRoute } from "./components/auth";
 import { LoginPage } from "./pages/LoginPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { VerifyEmailPage } from "./pages/VerifyEmailPage";
-import { SearchModal } from "./components/SearchModal";
 import { useServerStore } from "./stores/servers";
 import { useChannelStore, setupChannelHandlers } from "./stores/channels";
 import { useSearchStore } from "./stores/search";
@@ -45,34 +53,31 @@ import {
   initAudioOnInteraction,
 } from "./hooks/useAudioNotifications";
 import { useUnreadStore, setupUnreadHandlers } from "./stores/unread";
-import { VoiceStatusBar } from "./components/VoiceStatusBar";
-import { ScreenShareViewer } from "./components/ScreenShareViewer";
-import { StreamViewer } from "./components/StreamViewer";
-import { ThreadPanel } from "./components/ThreadPanel";
-import { ChannelHeader } from "./components/ChannelHeader/ChannelHeader";
-import { PinnedMessagesPanel } from "./components/PinnedMessagesPanel/PinnedMessagesPanel";
-import { MembersPanel } from "./components/MembersPanel";
-import { SoundboardPanel } from "./components/SoundboardPanel";
+import {
+  VoiceStatusBar,
+  ScreenShareViewer,
+  StreamViewer,
+} from "./components/voice";
+import { SoundboardPanel } from "./components/shell";
 import {
   useSoundboardStore,
   setupSoundboardHandlers,
 } from "./stores/soundboard";
-import { VisualEffectsPanel } from "./components/VisualEffectsPanel";
-import { VisualEffectsOverlay } from "./components/VisualEffectsOverlay";
+import { VisualEffectsPanel, VisualEffectsOverlay } from "./components/shell";
 import {
   useVisualEffectsStore,
   setupVisualEffectsHandlers,
 } from "./stores/visualEffects";
 import { setupAgentHandlers } from "./stores/agents"; // F045e
 import { setupArtifactHandlers } from "./stores/artifacts"; // F045e
-import { AgentSidebar } from "./components/AgentSidebar"; // F045e
-import { AgentDetailPanel } from "./components/AgentDetailPanel"; // F045e
-import { ArtifactViewer } from "./components/ArtifactViewer"; // F045e
-import { ArtifactBrowser } from "./components/ArtifactBrowser"; // F045e
+import {
+  AgentSidebar,
+  AgentDetailPanel,
+  ArtifactViewer,
+  ArtifactBrowser,
+} from "./components/ai"; // F045e
 import type { AgentProfile, Artifact } from "@commune/types"; // F045e
-import { DMSidebar } from "./components/DMSidebar";
-import { DMView } from "./components/DMView";
-import { CreateDMModal } from "./components/CreateDMModal";
+import { DMSidebar, DMView, CreateDMModal } from "./components/dm";
 // F020: Global Admin System
 import { AdminDashboard } from "./pages/Admin/Dashboard";
 import { AdminUsers } from "./pages/Admin/Users";
@@ -81,10 +86,12 @@ import { AdminActivity } from "./pages/Admin/Activity";
 import { AdminAdmins } from "./pages/Admin/Admins";
 import { AdminReports } from "./pages/Admin/Reports"; // F031
 // F031: Bug Report and Feature Request System
-import { FeedbackModal } from "./components/FeedbackModal";
-import { FeedbackTrigger } from "./components/FeedbackTrigger";
+import {
+  FeedbackModal,
+  FeedbackTrigger,
+  ToastContainer,
+} from "./components/shell";
 // Toast notifications
-import { ToastContainer } from "./components/Toast";
 import styles from "./App.module.css";
 
 function ServerView() {

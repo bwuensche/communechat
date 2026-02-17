@@ -1,1 +1,0 @@
-export { VoiceParticipant } from './VoiceParticipant';
