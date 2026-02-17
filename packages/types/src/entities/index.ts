@@ -10,7 +10,7 @@ export interface User {
   customStatus: string | null;
   // F020: Global admin fields
   isGlobalAdmin?: boolean;
-  isBot?: boolean;
+  userType?: "human" | "bot" | "agent";
   suspendedAt?: Date | null;
   suspendedUntil?: Date | null;
   emailVerified?: boolean;

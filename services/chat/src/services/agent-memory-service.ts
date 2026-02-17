@@ -1,6 +1,6 @@
 // Agent Memory Service (F038)
-// Persistent key-value storage per agent user (users.isBot = true).
-// Resolution: userId → users.isBot check → CRUD on agent_memory table.
+// Persistent key-value storage per agent/bot user (users.user_type IN ('bot','agent')).
+// Resolution: userId → user_type check → CRUD on agent_memory table.
 
 import { db, agentMemory, users } from "@commune/db";
 import { eq, and, sql } from "drizzle-orm";
@@ -19,7 +19,7 @@ export type MemoryResult<T> =
   | { ok: false; error: MemoryError };
 
 /**
- * Verify that a user ID belongs to an agent user (users.isBot = true).
+ * Verify that a user ID belongs to an agent/bot user (user_type IN ('bot','agent')).
  * Returns the userId on success for convenient chaining.
  */
 export async function verifyAgentUser(
@@ -27,12 +27,10 @@ export async function verifyAgentUser(
 ): Promise<MemoryResult<string>> {
   const user = await db.query.users.findFirst({
     where: eq(users.id, userId),
-    columns: { id: true, isBot: true, userType: true },
+    columns: { id: true, userType: true },
   });
 
-  // F045: Check user_type IN ('bot', 'agent') for broader compatibility
-  const isAgent =
-    user?.isBot || user?.userType === "bot" || user?.userType === "agent";
+  const isAgent = user?.userType === "bot" || user?.userType === "agent";
 
   if (!user || !isAgent) {
     return {

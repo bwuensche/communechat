@@ -356,8 +356,8 @@ export async function createMessage(
       }
     }
 
-    // Auto-clear agent status when bot sends a message (fire-and-forget)
-    if (author.isBot) {
+    // Auto-clear agent status when bot/agent sends a message (fire-and-forget)
+    if (author.userType === "bot" || author.userType === "agent") {
       agentStatusService.clearStatus(channelId, authorId).catch(() => {});
     }
 

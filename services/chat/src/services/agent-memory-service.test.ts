@@ -20,7 +20,7 @@ vi.mock("@commune/db", () => ({
   },
   users: {
     id: "id",
-    isBot: "isBot",
+    userType: "userType",
   },
   agentMemory: {
     id: "id",
@@ -62,10 +62,10 @@ describe("Agent Memory Service", () => {
       }
     });
 
-    it("returns NOT_A_BOT when user exists but isBot is false", async () => {
+    it("returns NOT_A_BOT when user exists but userType is human", async () => {
       (db.query.users.findFirst as any).mockResolvedValue({
         id: "regular-user-id",
-        isBot: false,
+        userType: "human",
       });
 
       const result = await verifyAgentUser("regular-user-id");
@@ -76,10 +76,10 @@ describe("Agent Memory Service", () => {
       }
     });
 
-    it("returns userId when user is an agent (isBot = true)", async () => {
+    it("returns userId when user is a bot (userType = 'bot')", async () => {
       (db.query.users.findFirst as any).mockResolvedValue({
         id: "agent-user-id",
-        isBot: true,
+        userType: "bot",
       });
 
       const result = await verifyAgentUser("agent-user-id");

@@ -409,13 +409,13 @@ export async function forcePasswordReset(
 // ============================================================================
 
 /**
- * Toggle the isBot flag on a user account.
+ * Toggle the bot/agent user type on a user account.
  * This controls whether a user can access agent memory endpoints.
  */
 export async function toggleBotStatus(
   adminId: string,
   targetUserId: string,
-  isBot: boolean,
+  makeBotOrAgent: boolean,
   ipAddress: string | null = null,
 ): Promise<AdminResult<true>> {
   // Verify user exists
@@ -430,7 +430,8 @@ export async function toggleBotStatus(
   }
 
   try {
-    await db.update(users).set({ isBot }).where(eq(users.id, targetUserId));
+    const userType = makeBotOrAgent ? "bot" : "human";
+    await db.update(users).set({ userType }).where(eq(users.id, targetUserId));
 
     // Log activity
     await logActivity(
@@ -438,8 +439,11 @@ export async function toggleBotStatus(
       "USER_BOT_STATUS_CHANGED" as AdminActionType,
       "user",
       targetUserId,
-      { isBot },
-      { before: { isBot: user.isBot }, after: { isBot } },
+      { userType },
+      {
+        before: { userType: user.userType },
+        after: { userType },
+      },
       ipAddress,
     );
 

@@ -777,9 +777,11 @@ export function AdminUsers() {
                         Admin
                       </span>
                     )}
-                    {userWithActivity.isBot && (
+                    {userWithActivity.userType !== "human" && (
                       <span className={styles.badge + " " + styles.warning}>
-                        Bot
+                        {userWithActivity.userType === "agent"
+                          ? "Agent"
+                          : "Bot"}
                       </span>
                     )}
                   </div>
@@ -881,7 +883,7 @@ export function AdminUsers() {
                         Revoke Admin
                       </button>
                     )}
-                    {!userWithActivity.isBot ? (
+                    {userWithActivity.userType === "human" ? (
                       <button
                         className={styles.button + " " + styles.secondary}
                         disabled={actionLoading}

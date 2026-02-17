@@ -171,7 +171,7 @@ agentRoutes.get("/memory/keys", async (c) => {
     );
   }
 
-  // Verify the user is an agent (users.isBot = true)
+  // Verify the user is an agent (users.user_type IN ('bot','agent'))
   const agentResult = await agentMemoryService.verifyAgentUser(userId);
   if (!agentResult.ok) {
     return c.json(agentResult, 403);

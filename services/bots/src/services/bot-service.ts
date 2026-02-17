@@ -90,7 +90,7 @@ export interface UpdateBotInput {
 
 /**
  * Create a new bot for a server.
- * Creates: user row (isBot), member row, member role assignment, bot row.
+ * Creates: user row (userType='bot'), member row, member role assignment, bot row.
  */
 export async function createBot(
   serverId: string,
@@ -117,7 +117,7 @@ export async function createBot(
         passwordHash: generatePlaceholderHash(),
         displayName: input.name,
         avatarUrl: input.avatarUrl || null,
-        isBot: true,
+        userType: "bot",
         emailVerified: true,
         status: "online",
       })

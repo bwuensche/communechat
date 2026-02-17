@@ -30,10 +30,11 @@ export const users = pgTable(
     avatarUrl: text("avatar_url"),
     status: varchar("status", { length: 20 }).default("offline"),
     customStatus: varchar("custom_status", { length: 128 }),
-    isBot: boolean("is_bot").notNull().default(false), // F024a: Bot framework
-    // F045: Native Agent Integration
+    // F045: Native Agent Integration (is_bot removed in migration 0029, replaced by user_type)
     userType: varchar("user_type", { length: 10 }).notNull().default("human"),
-    ownerId: uuid("owner_id").references(() => users.id),
+    ownerId: uuid("owner_id").references(() => users.id, {
+      onDelete: "cascade",
+    }),
     agentMeta: jsonb("agent_meta").$type<AgentMeta>(),
     emailVerified: boolean("email_verified").default(false).notNull(),
     emailVerifiedManually: boolean("email_verified_manually").default(false), // F020: admin verified email
@@ -1348,7 +1349,7 @@ export type NewBotInvocation = typeof botInvocations.$inferInsert;
 // F038: Agent Memory Store
 // =============================================================================
 
-// Agent memory table - persistent key-value storage per agent user (users.isBot = true)
+// Agent memory table - persistent key-value storage per agent/bot user (users.user_type IN ('bot','agent'))
 export const agentMemory = pgTable(
   "agent_memory",
   {
@@ -1391,13 +1392,16 @@ export const apiTokens = pgTable(
     tokenPrefix: varchar("token_prefix", { length: 12 }).notNull(),
     tokenHash: varchar("token_hash", { length: 64 }).notNull(),
     scopes: text("scopes").array().notNull(),
-    createdAt: timestamp("created_at").defaultNow(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
     lastUsedAt: timestamp("last_used_at"),
     expiresAt: timestamp("expires_at"),
     revokedAt: timestamp("revoked_at"),
   },
   (table) => ({
-    prefixIdx: index("idx_api_tokens_prefix").on(table.tokenPrefix),
+    // Partial index: only index non-revoked tokens for O(1) prefix lookup
+    prefixIdx: index("idx_api_tokens_prefix")
+      .on(table.tokenPrefix)
+      .where(sql`${table.revokedAt} IS NULL`),
     userIdx: index("idx_api_tokens_user").on(table.userId),
   }),
 );

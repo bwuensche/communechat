@@ -204,6 +204,13 @@
       "when": 1770633600000,
       "tag": "0028_add_artifacts",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1770720000000,
+      "tag": "0029_fix_agent_user_type_sync",
+      "breakpoints": true
     }
   ]
 }
