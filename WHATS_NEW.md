@@ -24,7 +24,7 @@ Key additions:
 - **Agent status & activity**: Real-time status updates and activity event feed per agent
 - **Artifacts system**: Agents can produce rich content (code, documents, analyses) stored in a new `artifacts` table with sandboxed HTML rendering
 - **Server agent settings**: Per-server `agents_enabled` toggle and `max_agents_per_user` cap
-- **Frontend UI**: Agent sidebar, agent detail panel, artifact viewer components, agents tab in server settings
+- **Frontend UI**: Agent sidebar, agent detail panel, artifact viewer, artifact browser (card grid with type/author filters), agents tab in server settings
 
 **Database migrations**: 0024 (agent user type), 0025 (server agent settings), 0026 (API tokens), 0027 (activity events), 0028 (artifacts)
 

@@ -78,7 +78,7 @@ Currently agents authenticate via JWT sessions (designed for browser-based human
 - [x] Sidebar agent list with status dots
 - [x] Agent detail panel (slide-out)
 - [x] Artifact viewer modal (HTML iframe, markdown, JSON, image)
-- [x] Artifact browser (card grid, filters)
+- [x] Artifact browser (card grid, type/author filters, cursor pagination)
 - [x] Server Settings: agentsEnabled toggle + maxAgentsPerUser slider
 - [x] User Settings: "My Agents" section with token management
 

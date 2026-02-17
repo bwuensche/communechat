@@ -73,6 +73,7 @@ import { setupArtifactHandlers } from "./stores/artifacts"; // F045e
 import { AgentSidebar } from "./components/AgentSidebar"; // F045e
 import { AgentDetailPanel } from "./components/AgentDetailPanel"; // F045e
 import { ArtifactViewer } from "./components/ArtifactViewer"; // F045e
+import { ArtifactBrowser } from "./components/ArtifactBrowser"; // F045e
 import type { AgentProfile, Artifact } from "@commune/types"; // F045e
 import { DMSidebar } from "./components/DMSidebar";
 import { DMView } from "./components/DMView";
@@ -139,6 +140,7 @@ function ServerView() {
   const { userPresence, fetchUsersPresence } = usePresenceStore();
   // F045e: Agent panel state
   const [agentsPanelOpen, setAgentsPanelOpen] = useState(false);
+  const [artifactBrowserOpen, setArtifactBrowserOpen] = useState(false);
   const [selectedAgent, setSelectedAgent] = useState<AgentProfile | null>(null);
   const [viewingArtifact, setViewingArtifact] = useState<Artifact | null>(null);
   const [screenShareDismissed, setScreenShareDismissed] = useState(false);
@@ -403,6 +405,12 @@ function ServerView() {
             Agents
           </button>
           <button
+            onClick={() => setArtifactBrowserOpen((v) => !v)}
+            className={styles.actionButton}
+          >
+            Artifacts
+          </button>
+          <button
             onClick={() => setShowSettingsModal(true)}
             className={styles.actionButton}
           >
@@ -531,6 +539,15 @@ function ServerView() {
             serverId={currentServer.id}
             onClose={() => setAgentsPanelOpen(false)}
             onSelectAgent={(agent) => setSelectedAgent(agent)}
+          />
+        )}
+
+        {/* Artifact Browser (F045e) */}
+        {artifactBrowserOpen && (
+          <ArtifactBrowser
+            serverId={currentServer.id}
+            onClose={() => setArtifactBrowserOpen(false)}
+            onViewArtifact={(artifact) => setViewingArtifact(artifact)}
           />
         )}
 
