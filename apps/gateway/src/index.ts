@@ -31,6 +31,11 @@ import { botRoutes } from "./routes/bot-routes"; // F024a: Bot Framework
 import { feedbackRoutes, adminFeedbackRoutes } from "./routes/feedback-routes"; // F031: Bug Reports & Feature Requests
 import { readStateRoutes } from "./routes/read-state-routes"; // F035: Unread Messages Separator
 import { agentRoutes } from "./routes/agent-routes"; // F038: Agent-Tailored APIs
+import { agentProfileRoutes } from "./routes/agent-profile-routes"; // F045a: Agent Profile CRUD
+import { tokenRoutes } from "./routes/token-routes"; // F045b: API Token Management
+import { agentStatusRoutes } from "./routes/agent-status-routes"; // F045c: Agent Status + Activity
+import { artifactRoutes } from "./routes/artifact-routes"; // F045d: Artifacts System
+import { cleanupOldEvents as cleanupOldActivityEvents } from "./services/activity-service";
 import { gameRoutes } from "./routes/game-routes"; // F029: Bomberman
 import { internalRoutes } from "./routes/internal-routes";
 import { livekitWebhookRoutes } from "./routes/livekit-webhook-routes";
@@ -189,6 +194,18 @@ app.route("/api/v1/feedback", feedbackRoutes);
 // Agent API routes (F038) - Agent-tailored endpoints
 app.route("/api/v1", agentRoutes);
 
+// Agent profile routes (F045a) - Agent CRUD and server settings
+app.route("/api/v1", agentProfileRoutes);
+
+// Token routes (F045b) - API token management
+app.route("/api/v1", tokenRoutes);
+
+// Agent status + activity routes (F045c)
+app.route("/api/v1", agentStatusRoutes);
+
+// Artifact routes (F045d) - Agent-produced artifacts
+app.route("/api/v1", artifactRoutes);
+
 const port = process.env.PORT || 3000;
 
 console.log(`Gateway starting on port ${port}`);
@@ -237,6 +254,26 @@ setInterval(
 
 // Run orphaned file cleanup once on startup
 cleanupOrphanedFiles();
+
+// Schedule activity event cleanup job (F045c - runs daily, deletes events older than 30 days)
+setInterval(
+  async () => {
+    const deleted = await cleanupOldActivityEvents(30);
+    if (deleted > 0) {
+      console.log(
+        `Activity event cleanup: deleted ${deleted} entries older than 30 days`,
+      );
+    }
+  },
+  24 * 60 * 60 * 1000, // 24 hours
+);
+
+// Run activity event cleanup once on startup
+cleanupOldActivityEvents(30).then((deleted) => {
+  if (deleted > 0) {
+    console.log(`Initial activity event cleanup: deleted ${deleted} entries`);
+  }
+});
 
 // Export Bun server configuration with WebSocket support
 export default {

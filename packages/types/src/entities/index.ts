@@ -178,7 +178,7 @@ export interface VoiceState {
   joinedAt: Date;
 }
 
-export type PresenceStatus = "online" | "idle" | "dnd" | "offline";
+export type PresenceStatus = "online" | "idle" | "dnd" | "offline" | "busy";
 
 export interface PresenceActivity {
   type: "voice" | "typing" | "custom";
@@ -191,6 +191,10 @@ export interface PresenceData {
   lastSeen: number; // timestamp
   connectedAt?: number; // timestamp
   activity?: PresenceActivity;
+  // F045: Agent-specific presence fields
+  agentActivity?: string;
+  agentActivityDetail?: string;
+  agentChannelId?: string;
 }
 
 // Permission bits

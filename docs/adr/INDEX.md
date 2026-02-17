@@ -16,6 +16,7 @@ Log of significant architectural decisions.
 | [ADR-008](008-quickjs-plugin-sandbox.md)       | QuickJS Plugin Sandbox       | Accepted | 2026-01 |
 | [ADR-009](009-game-microservices.md)           | Separate Game Microservices  | Accepted | 2026-01 |
 | [ADR-010](010-genui-jsonb-components.md)       | JSONB Storage for Components | Accepted | 2026-02 |
+| [ADR-011](011-api-token-auth-design.md)        | API Token Auth for Agents    | Accepted | 2026-02 |
 
 ## Status Definitions
 

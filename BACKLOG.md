@@ -16,7 +16,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ## Feature ID Registry
 
-**Next Available Feature ID: F045**
+**Next Available Feature ID: F046**
 
 > **IMPORTANT**: Before creating a new feature:
 >
@@ -516,12 +516,13 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ### Agent APIs
 
-| ID   | Feature              | Status  | Size | Deps                    |
-| ---- | -------------------- | ------- | ---- | ----------------------- |
-| F038 | Agent-Tailored APIs  | ✅ Done | L    | F004, F010, F024a       |
-| F042 | Agent Status Updates | ✅ Done | M    | F004, F024a, F037, F038 |
-| F043 | Agent Thread API     | ✅ Done | L    | F011, F038              |
-| F044 | GenUI Components     | ✅ Done | L    | F004, F024a, F037       |
+| ID   | Feature                  | Status         | Size | Deps                    |
+| ---- | ------------------------ | -------------- | ---- | ----------------------- |
+| F038 | Agent-Tailored APIs      | ✅ Done        | L    | F004, F010, F024a       |
+| F042 | Agent Status Updates     | ✅ Done        | M    | F004, F024a, F037, F038 |
+| F043 | Agent Thread API         | ✅ Done        | L    | F011, F038              |
+| F044 | GenUI Components         | ✅ Done        | L    | F004, F024a, F037       |
+| F045 | Native Agent Integration | 🚧 In Progress | XL   | F008, F024a, F038, F042 |
 
 ### LLM Connectors
 
@@ -580,6 +581,31 @@ Real-time agent status updates (e.g. "thinking...", "searching knowledge base...
 - [x] Rate limited (30/min), text max 200 chars, 5 color options
 
 **Technical Notes**: See [docs/features/f042-agent-status-updates.md](docs/features/f042-agent-status-updates.md). Redis-only storage (no DB migration). Reuses existing pub/sub broadcast flow.
+
+---
+
+## F045: Native Agent Integration
+
+**Status**: 🚧 In Progress | **Size**: XL | **Dependencies**: F008, F024a, F038, F042
+
+**What**: First-class native agent support. Agents are real user accounts with `user_type = 'agent'`, authenticated via hashed API tokens. Includes agent profile management, server-level agent governance, activity tracking, and a structured artifact system.
+
+**Acceptance Criteria**:
+
+- [x] Agent user type (`user_type` column, `owner_id`, `agent_meta` JSONB)
+- [x] Server agent settings (`agents_enabled`, `max_agents_per_user`)
+- [x] API token system (SHA-256 hashed, `cmc_` prefix, scoped permissions)
+- [x] Agent profile CRUD endpoints
+- [x] Token management endpoints (create, list, revoke)
+- [x] Agent status update endpoint (token auth with scope check)
+- [x] Activity event tracking and feed endpoints
+- [x] Artifact CRUD endpoints with sandboxed HTML render
+- [x] WebSocket events for agent status, activity, and artifacts
+- [ ] Frontend: Agent sidebar, detail panel, artifact viewer, settings tab
+- [ ] Integration tests for token auth flow
+- [ ] Documentation complete
+
+**Technical Notes**: See [ADR-011](docs/adr/011-api-token-auth-design.md) for token auth design. Migrations 0024-0028. Plan: [docs/plans/F045-native-agent-integration.md](docs/plans/F045-native-agent-integration.md).
 
 ---
 

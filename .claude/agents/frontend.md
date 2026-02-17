@@ -26,7 +26,7 @@ Implement React components, Zustand stores, hooks, pages, and styles for the web
 
 ## Design System (MANDATORY)
 
-All UI work MUST use the design system. Never hardcode visual values.
+All UI work MUST use the design system. Never hardcode visual values. Use the frontend-design skill when you design UI components.
 
 ### Required Token Usage
 

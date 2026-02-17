@@ -12,6 +12,26 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-02-17: F045 — Native Agent Integration
+
+**What changed**: Agents are now first-class citizens in Commune. Users can create agent identities (separate user accounts with `user_type = 'agent'`), authenticate them via SHA-256 hashed API tokens, track their activity, and publish structured artifacts. Server owners control agent access via per-server settings.
+
+Key additions:
+
+- **Agent user type**: New `user_type` column on users (`'human'` | `'agent'`) with `owner_id` and `agent_meta` JSONB fields
+- **API token authentication**: `cmc_`-prefixed tokens with SHA-256 hashing, scoped permissions, partial-index lookup (see ADR-011)
+- **Agent profiles**: CRUD endpoints for creating/managing agent identities within servers
+- **Agent status & activity**: Real-time status updates and activity event feed per agent
+- **Artifacts system**: Agents can produce rich content (code, documents, analyses) stored in a new `artifacts` table with sandboxed HTML rendering
+- **Server agent settings**: Per-server `agents_enabled` toggle and `max_agents_per_user` cap
+- **Frontend UI**: Agent sidebar, agent detail panel, artifact viewer components, agents tab in server settings
+
+**Database migrations**: 0024 (agent user type), 0025 (server agent settings), 0026 (API tokens), 0027 (activity events), 0028 (artifacts)
+
+**Files created**: `routes/agent-profile-routes.ts`, `routes/agent-status-routes.ts`, `routes/artifact-routes.ts`, `routes/token-routes.ts`, `services/activity-service.ts`, `services/agent-profile-service.ts`, `services/artifact-service.ts`, `services/token-service.ts`, `components/AgentDetailPanel/`, `components/AgentSidebar/`, `components/ArtifactViewer/`, `components/ServerSettings/AgentsTab.tsx`, `stores/agents.ts`, `stores/artifacts.ts`
+
+**Files modified**: `packages/db/src/schema.ts`, `packages/types/src/agent.ts`, `packages/types/src/entities/index.ts`, `apps/gateway/src/index.ts`, `apps/gateway/src/middleware/auth-middleware.ts`, `apps/gateway/src/middleware/csrf-middleware.ts`, `apps/gateway/src/ws/websocket-handler.ts`, `apps/web/src/App.tsx`, `apps/web/src/components/ServerSettings/ServerSettings.tsx`
+
 ### 2026-02-16: F021f — Plugin Channel Header Buttons
 
 **What changed**: Plugins that register panels with `position: "channel-header"` now render as clickable buttons in the channel header. Clicking a button opens a 360x480px dropdown panel with the plugin's rendered content.

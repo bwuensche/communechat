@@ -1,0 +1,430 @@
+// Artifact Service tests (F045d)
+
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import { db } from "@commune/db";
+
+// Mock the database
+vi.mock("@commune/db", () => {
+  const mockLimit = vi.fn();
+  const mockOrderBy = vi.fn().mockReturnValue({ limit: mockLimit });
+  const mockWhere = vi
+    .fn()
+    .mockReturnValue({ orderBy: mockOrderBy, returning: vi.fn() });
+  const mockFrom = vi.fn().mockReturnValue({ where: mockWhere });
+  const mockReturning = vi.fn();
+  const mockUpdateWhere = vi.fn().mockReturnValue({ returning: mockReturning });
+  const mockSet = vi.fn().mockReturnValue({ where: mockUpdateWhere });
+  const mockInsertValues = vi.fn().mockReturnValue({ returning: vi.fn() });
+  const mockDeleteWhere = vi.fn();
+
+  return {
+    db: {
+      query: {
+        artifacts: { findFirst: vi.fn() },
+        members: { findFirst: vi.fn() },
+      },
+      select: vi.fn().mockReturnValue({ from: mockFrom }),
+      insert: vi.fn().mockReturnValue({ values: mockInsertValues }),
+      update: vi.fn().mockReturnValue({ set: mockSet }),
+      delete: vi.fn().mockReturnValue({ where: mockDeleteWhere }),
+    },
+    artifacts: {
+      id: "id",
+      serverId: "serverId",
+      authorId: "authorId",
+      channelId: "channelId",
+      type: "type",
+      createdAt: "createdAt",
+    },
+    members: { userId: "userId", serverId: "serverId" },
+    eq: vi.fn((...args: unknown[]) => ({ type: "eq", args })),
+    and: vi.fn((...args: unknown[]) => ({ type: "and", args })),
+    desc: vi.fn((col: unknown) => ({ type: "desc", col })),
+    lt: vi.fn((...args: unknown[]) => ({ type: "lt", args })),
+  };
+});
+
+// Mock connection-manager
+vi.mock("../ws/connection-manager", () => ({
+  broadcastToServer: vi.fn(),
+}));
+
+// Mock sanitize-html
+vi.mock("sanitize-html", () => ({
+  default: vi.fn((html: string) =>
+    html.replace(/<script[^>]*>.*?<\/script>/gi, ""),
+  ),
+}));
+
+// Helper to get deep mock references
+function getMockChain() {
+  const selectFrom = (db.select as any)().from;
+  const selectFromWhere = selectFrom().where;
+  const selectFromWhereOrderBy = selectFromWhere().orderBy;
+  const selectFromWhereOrderByLimit = selectFromWhereOrderBy().limit;
+  const insertValuesReturning = (db.insert as any)().values().returning;
+  const updateSet = (db.update as any)().set;
+  const updateSetWhere = updateSet().where;
+  const updateSetWhereReturning = updateSetWhere().returning;
+  const deleteWhere = (db.delete as any)().where;
+
+  return {
+    selectFrom,
+    selectFromWhere,
+    selectFromWhereOrderBy,
+    selectFromWhereOrderByLimit,
+    insertValuesReturning,
+    updateSet,
+    updateSetWhere,
+    updateSetWhereReturning,
+    deleteWhere,
+  };
+}
+
+import * as artifactService from "./artifact-service";
+import { broadcastToServer } from "../ws/connection-manager";
+
+const NOW = new Date("2024-01-15T10:00:00.000Z");
+
+function makeArtifactRecord(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "artifact-1",
+    authorId: "author-1",
+    serverId: "server-1",
+    channelId: null,
+    type: "html",
+    title: "Test Artifact",
+    summary: null,
+    content: "<p>Hello</p>",
+    metadata: null,
+    pinned: false,
+    createdAt: NOW,
+    updatedAt: NOW,
+    ...overrides,
+  };
+}
+
+describe("Artifact Service", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  describe("createArtifact", () => {
+    it("should create an artifact and broadcast", async () => {
+      const record = makeArtifactRecord();
+
+      (db.query.members.findFirst as any).mockResolvedValue({
+        userId: "author-1",
+        serverId: "server-1",
+      });
+
+      const mocks = getMockChain();
+      mocks.insertValuesReturning.mockResolvedValue([record]);
+
+      const result = await artifactService.createArtifact("author-1", {
+        serverId: "server-1",
+        type: "html",
+        title: "Test Artifact",
+        content: "<p>Hello</p>",
+      });
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value.id).toBe("artifact-1");
+        expect(result.value.title).toBe("Test Artifact");
+        expect(result.value.createdAt).toBe(NOW.toISOString());
+      }
+
+      expect(broadcastToServer).toHaveBeenCalledWith("server-1", {
+        type: "artifact:created",
+        artifact: expect.objectContaining({ id: "artifact-1" }),
+      });
+    });
+
+    it("should return INVALID_TYPE for bad artifact type", async () => {
+      const result = await artifactService.createArtifact("author-1", {
+        serverId: "server-1",
+        type: "executable" as any,
+        title: "Bad",
+        content: "data",
+      });
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("INVALID_TYPE");
+      }
+    });
+
+    it("should return CONTENT_TOO_LARGE for content exceeding 5MB", async () => {
+      const largeContent = "x".repeat(5 * 1024 * 1024 + 1);
+
+      const result = await artifactService.createArtifact("author-1", {
+        serverId: "server-1",
+        type: "text",
+        title: "Large",
+        content: largeContent,
+      });
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("CONTENT_TOO_LARGE");
+      }
+    });
+
+    it("should return NOT_MEMBER when author is not a server member", async () => {
+      (db.query.members.findFirst as any).mockResolvedValue(null);
+
+      const result = await artifactService.createArtifact("author-1", {
+        serverId: "server-1",
+        type: "text",
+        title: "Test",
+        content: "hello",
+      });
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("NOT_MEMBER");
+      }
+    });
+  });
+
+  describe("getArtifact", () => {
+    it("should return an artifact when found", async () => {
+      const record = makeArtifactRecord();
+      (db.query.artifacts.findFirst as any).mockResolvedValue(record);
+
+      const result = await artifactService.getArtifact("artifact-1");
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value.id).toBe("artifact-1");
+        expect(result.value.type).toBe("html");
+      }
+    });
+
+    it("should return NOT_FOUND when artifact does not exist", async () => {
+      (db.query.artifacts.findFirst as any).mockResolvedValue(null);
+
+      const result = await artifactService.getArtifact("nonexistent");
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("NOT_FOUND");
+      }
+    });
+  });
+
+  describe("listArtifacts", () => {
+    it("should return paginated artifacts with hasMore=false", async () => {
+      const records = [
+        makeArtifactRecord({ id: "a-1" }),
+        makeArtifactRecord({ id: "a-2" }),
+      ];
+
+      const mocks = getMockChain();
+      mocks.selectFromWhereOrderByLimit.mockResolvedValue(records);
+
+      const result = await artifactService.listArtifacts({
+        serverId: "server-1",
+        limit: 20,
+      });
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value.artifacts).toHaveLength(2);
+        expect(result.value.hasMore).toBe(false);
+      }
+    });
+
+    it("should return hasMore=true when more items exist", async () => {
+      // Return limit+1 items to trigger hasMore
+      const records = Array.from({ length: 3 }, (_, i) =>
+        makeArtifactRecord({ id: `a-${i}` }),
+      );
+
+      const mocks = getMockChain();
+      mocks.selectFromWhereOrderByLimit.mockResolvedValue(records);
+
+      const result = await artifactService.listArtifacts({
+        serverId: "server-1",
+        limit: 2,
+      });
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value.artifacts).toHaveLength(2);
+        expect(result.value.hasMore).toBe(true);
+      }
+    });
+
+    it("should apply filters", async () => {
+      const mocks = getMockChain();
+      mocks.selectFromWhereOrderByLimit.mockResolvedValue([]);
+
+      const result = await artifactService.listArtifacts({
+        serverId: "server-1",
+        authorId: "author-1",
+        type: "html",
+        before: "2024-01-15T00:00:00.000Z",
+      });
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value.artifacts).toHaveLength(0);
+        expect(result.value.hasMore).toBe(false);
+      }
+    });
+  });
+
+  describe("updateArtifact", () => {
+    it("should update artifact when requester is the author", async () => {
+      const record = makeArtifactRecord();
+      (db.query.artifacts.findFirst as any).mockResolvedValue(record);
+
+      const updatedRecord = makeArtifactRecord({ title: "Updated Title" });
+      const mocks = getMockChain();
+      mocks.updateSetWhereReturning.mockResolvedValue([updatedRecord]);
+
+      const result = await artifactService.updateArtifact(
+        "artifact-1",
+        "author-1",
+        { title: "Updated Title" },
+      );
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value.title).toBe("Updated Title");
+      }
+
+      expect(broadcastToServer).toHaveBeenCalledWith("server-1", {
+        type: "artifact:updated",
+        artifact: expect.objectContaining({ title: "Updated Title" }),
+      });
+    });
+
+    it("should return FORBIDDEN when requester is not the author", async () => {
+      const record = makeArtifactRecord({ authorId: "other-author" });
+      (db.query.artifacts.findFirst as any).mockResolvedValue(record);
+
+      const result = await artifactService.updateArtifact(
+        "artifact-1",
+        "author-1",
+        { title: "Updated" },
+      );
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("FORBIDDEN");
+      }
+    });
+
+    it("should return CONTENT_TOO_LARGE for oversized content update", async () => {
+      const record = makeArtifactRecord();
+      (db.query.artifacts.findFirst as any).mockResolvedValue(record);
+
+      const largeContent = "x".repeat(5 * 1024 * 1024 + 1);
+
+      const result = await artifactService.updateArtifact(
+        "artifact-1",
+        "author-1",
+        { content: largeContent },
+      );
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("CONTENT_TOO_LARGE");
+      }
+    });
+  });
+
+  describe("deleteArtifact", () => {
+    it("should delete artifact when requester is the author and broadcast", async () => {
+      (db.query.artifacts.findFirst as any).mockResolvedValue({
+        id: "artifact-1",
+        authorId: "author-1",
+        serverId: "server-1",
+      });
+
+      const result = await artifactService.deleteArtifact(
+        "artifact-1",
+        "author-1",
+      );
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value.deleted).toBe(true);
+      }
+
+      expect(broadcastToServer).toHaveBeenCalledWith("server-1", {
+        type: "artifact:deleted",
+        artifactId: "artifact-1",
+        serverId: "server-1",
+      });
+    });
+
+    it("should return FORBIDDEN when requester is not the author", async () => {
+      (db.query.artifacts.findFirst as any).mockResolvedValue({
+        id: "artifact-1",
+        authorId: "other-author",
+        serverId: "server-1",
+      });
+
+      const result = await artifactService.deleteArtifact(
+        "artifact-1",
+        "author-1",
+      );
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("FORBIDDEN");
+      }
+    });
+  });
+
+  describe("renderArtifact", () => {
+    it("should sanitize HTML artifacts", async () => {
+      (db.query.artifacts.findFirst as any).mockResolvedValue({
+        content: '<p>Hello</p><script>alert("xss")</script>',
+        type: "html",
+        title: "Test",
+      });
+
+      const result = await artifactService.renderArtifact("artifact-1");
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value.type).toBe("html");
+        expect(result.value.content).not.toContain("<script>");
+      }
+    });
+
+    it("should pass through non-HTML artifacts without sanitization", async () => {
+      const markdownContent = "# Hello\n\nSome **bold** text.";
+      (db.query.artifacts.findFirst as any).mockResolvedValue({
+        content: markdownContent,
+        type: "markdown",
+        title: "MD Doc",
+      });
+
+      const result = await artifactService.renderArtifact("artifact-1");
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value.type).toBe("markdown");
+        expect(result.value.content).toBe(markdownContent);
+        expect(result.value.title).toBe("MD Doc");
+      }
+    });
+
+    it("should return NOT_FOUND for missing artifact", async () => {
+      (db.query.artifacts.findFirst as any).mockResolvedValue(null);
+
+      const result = await artifactService.renderArtifact("nonexistent");
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("NOT_FOUND");
+      }
+    });
+  });
+});

@@ -1,0 +1,489 @@
+// Agent Profile Service tests (F045a)
+
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import { db } from "@commune/db";
+
+// Mock the database
+vi.mock("@commune/db", () => {
+  const mockReturning = vi.fn();
+  const mockWhere = vi.fn().mockReturnValue({ returning: mockReturning });
+  const mockSet = vi.fn().mockReturnValue({ where: mockWhere });
+  const mockValues = vi.fn().mockReturnValue({ returning: mockReturning });
+  const mockInnerJoin = vi.fn().mockReturnValue({ where: vi.fn() });
+  const mockFrom = vi.fn().mockReturnValue({ innerJoin: mockInnerJoin });
+
+  return {
+    db: {
+      query: {
+        servers: { findFirst: vi.fn() },
+        members: { findFirst: vi.fn() },
+        users: { findFirst: vi.fn() },
+      },
+      select: vi.fn().mockReturnValue({ from: mockFrom }),
+      insert: vi.fn().mockReturnValue({ values: mockValues }),
+      update: vi.fn().mockReturnValue({ set: mockSet }),
+      delete: vi.fn().mockReturnValue({ where: vi.fn() }),
+      transaction: vi.fn(),
+    },
+    users: {
+      id: "id",
+      username: "username",
+      userType: "userType",
+      ownerId: "ownerId",
+    },
+    members: { userId: "userId", serverId: "serverId" },
+    servers: { id: "id" },
+    eq: vi.fn((...args: unknown[]) => ({ type: "eq", args })),
+    and: vi.fn((...args: unknown[]) => ({ type: "and", args })),
+    sql: Object.assign(vi.fn(), { raw: vi.fn() }),
+  };
+});
+
+// Helper to get deep mock references
+function getMockChain() {
+  const selectFrom = (db.select as any)().from;
+  const selectFromInnerJoin = selectFrom().innerJoin;
+  const selectFromInnerJoinWhere = selectFromInnerJoin().where;
+  const insertValues = (db.insert as any)().values;
+  const insertReturning = insertValues().returning;
+  const updateSet = (db.update as any)().set;
+  const updateWhere = updateSet().where;
+  const updateReturning = updateWhere().returning;
+  const deleteWhere = (db.delete as any)().where;
+
+  return {
+    selectFrom,
+    selectFromInnerJoin,
+    selectFromInnerJoinWhere,
+    insertValues,
+    insertReturning,
+    updateSet,
+    updateWhere,
+    updateReturning,
+    deleteWhere,
+  };
+}
+
+// Import after mocking
+import * as agentProfileService from "./agent-profile-service";
+
+const NOW = new Date("2024-01-15T10:00:00.000Z");
+
+function makeAgentUser(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "agent-1",
+    username: "test-bot",
+    displayName: "Test Bot",
+    userType: "agent",
+    ownerId: "owner-1",
+    agentMeta: null,
+    createdAt: NOW,
+    ...overrides,
+  };
+}
+
+describe("Agent Profile Service", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  describe("createAgent", () => {
+    it("should create an agent successfully", async () => {
+      const agentUser = makeAgentUser();
+
+      (db.query.servers.findFirst as any).mockResolvedValue({
+        id: "server-1",
+        agentsEnabled: true,
+        maxAgentsPerUser: 3,
+        deletedAt: null,
+      });
+
+      (db.query.members.findFirst as any).mockResolvedValue({
+        userId: "owner-1",
+        serverId: "server-1",
+      });
+
+      const mocks = getMockChain();
+      mocks.selectFromInnerJoinWhere.mockResolvedValue([{ count: 0 }]);
+
+      (db.transaction as any).mockImplementation(async (fn: any) => {
+        const tx = {
+          insert: vi.fn().mockReturnValue({
+            values: vi.fn().mockReturnValue({
+              returning: vi.fn().mockResolvedValue([agentUser]),
+            }),
+          }),
+        };
+        return fn(tx);
+      });
+
+      const result = await agentProfileService.createAgent(
+        "server-1",
+        "owner-1",
+        {
+          username: "test-bot",
+          displayName: "Test Bot",
+        },
+      );
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value.id).toBe("agent-1");
+        expect(result.value.username).toBe("test-bot");
+        expect(result.value.userType).toBe("agent");
+        expect(result.value.ownerId).toBe("owner-1");
+        expect(result.value.createdAt).toBe(NOW.toISOString());
+      }
+    });
+
+    it("should return NOT_FOUND when server does not exist", async () => {
+      (db.query.servers.findFirst as any).mockResolvedValue(null);
+
+      const result = await agentProfileService.createAgent(
+        "bad-server",
+        "owner-1",
+        {
+          username: "test-bot",
+        },
+      );
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("NOT_FOUND");
+      }
+    });
+
+    it("should return AGENTS_DISABLED when agents are not enabled", async () => {
+      (db.query.servers.findFirst as any).mockResolvedValue({
+        id: "server-1",
+        agentsEnabled: false,
+        maxAgentsPerUser: 3,
+        deletedAt: null,
+      });
+
+      const result = await agentProfileService.createAgent(
+        "server-1",
+        "owner-1",
+        {
+          username: "test-bot",
+        },
+      );
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("AGENTS_DISABLED");
+      }
+    });
+
+    it("should return NOT_MEMBER when owner is not a member of the server", async () => {
+      (db.query.servers.findFirst as any).mockResolvedValue({
+        id: "server-1",
+        agentsEnabled: true,
+        maxAgentsPerUser: 3,
+        deletedAt: null,
+      });
+
+      (db.query.members.findFirst as any).mockResolvedValue(null);
+
+      const result = await agentProfileService.createAgent(
+        "server-1",
+        "owner-1",
+        {
+          username: "test-bot",
+        },
+      );
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("NOT_MEMBER");
+      }
+    });
+
+    it("should return AGENT_LIMIT_REACHED when at max agents", async () => {
+      (db.query.servers.findFirst as any).mockResolvedValue({
+        id: "server-1",
+        agentsEnabled: true,
+        maxAgentsPerUser: 2,
+        deletedAt: null,
+      });
+
+      (db.query.members.findFirst as any).mockResolvedValue({
+        userId: "owner-1",
+        serverId: "server-1",
+      });
+
+      const mocks = getMockChain();
+      mocks.selectFromInnerJoinWhere.mockResolvedValue([{ count: 2 }]);
+
+      const result = await agentProfileService.createAgent(
+        "server-1",
+        "owner-1",
+        {
+          username: "test-bot",
+        },
+      );
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("AGENT_LIMIT_REACHED");
+      }
+    });
+
+    it("should return USERNAME_TAKEN on unique constraint violation", async () => {
+      (db.query.servers.findFirst as any).mockResolvedValue({
+        id: "server-1",
+        agentsEnabled: true,
+        maxAgentsPerUser: 3,
+        deletedAt: null,
+      });
+
+      (db.query.members.findFirst as any).mockResolvedValue({
+        userId: "owner-1",
+        serverId: "server-1",
+      });
+
+      const mocks = getMockChain();
+      mocks.selectFromInnerJoinWhere.mockResolvedValue([{ count: 0 }]);
+
+      (db.transaction as any).mockRejectedValue(
+        new Error("unique constraint violation"),
+      );
+
+      const result = await agentProfileService.createAgent(
+        "server-1",
+        "owner-1",
+        {
+          username: "taken-name",
+        },
+      );
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("USERNAME_TAKEN");
+      }
+    });
+  });
+
+  describe("listAgents", () => {
+    it("should return agents in a server", async () => {
+      const agents = [
+        makeAgentUser({ id: "agent-1", username: "bot-1" }),
+        makeAgentUser({ id: "agent-2", username: "bot-2" }),
+      ];
+
+      const mocks = getMockChain();
+      mocks.selectFromInnerJoinWhere.mockResolvedValue(agents);
+
+      const result = await agentProfileService.listAgents("server-1");
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value).toHaveLength(2);
+        expect(result.value[0].username).toBe("bot-1");
+        expect(result.value[1].username).toBe("bot-2");
+      }
+    });
+
+    it("should return empty list when no agents exist", async () => {
+      const mocks = getMockChain();
+      mocks.selectFromInnerJoinWhere.mockResolvedValue([]);
+
+      const result = await agentProfileService.listAgents("server-1");
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value).toHaveLength(0);
+      }
+    });
+  });
+
+  describe("getAgent", () => {
+    it("should return an agent when found", async () => {
+      const agentUser = makeAgentUser();
+      (db.query.users.findFirst as any).mockResolvedValue(agentUser);
+
+      const result = await agentProfileService.getAgent("agent-1");
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value.id).toBe("agent-1");
+        expect(result.value.username).toBe("test-bot");
+      }
+    });
+
+    it("should return NOT_FOUND when agent does not exist", async () => {
+      (db.query.users.findFirst as any).mockResolvedValue(null);
+
+      const result = await agentProfileService.getAgent("nonexistent");
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("NOT_FOUND");
+      }
+    });
+  });
+
+  describe("updateAgent", () => {
+    it("should update agent when requester is the owner", async () => {
+      const agentUser = makeAgentUser();
+      // First call: findFirst for ownership check
+      // Second call: findFirst for getAgent re-fetch
+      (db.query.users.findFirst as any)
+        .mockResolvedValueOnce(agentUser)
+        .mockResolvedValueOnce({
+          ...agentUser,
+          displayName: "Updated Name",
+        });
+
+      const result = await agentProfileService.updateAgent(
+        "agent-1",
+        "owner-1",
+        { displayName: "Updated Name" },
+      );
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value.displayName).toBe("Updated Name");
+      }
+    });
+
+    it("should return FORBIDDEN when requester is not the owner", async () => {
+      const agentUser = makeAgentUser({ ownerId: "other-owner" });
+      (db.query.users.findFirst as any).mockResolvedValue(agentUser);
+
+      const result = await agentProfileService.updateAgent(
+        "agent-1",
+        "owner-1",
+        { displayName: "Updated Name" },
+      );
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("FORBIDDEN");
+      }
+    });
+  });
+
+  describe("deleteAgent", () => {
+    it("should delete agent when requester is the owner", async () => {
+      (db.query.users.findFirst as any).mockResolvedValue({
+        id: "agent-1",
+        ownerId: "owner-1",
+        userType: "agent",
+      });
+
+      const result = await agentProfileService.deleteAgent(
+        "agent-1",
+        "owner-1",
+      );
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value.deleted).toBe(true);
+      }
+    });
+
+    it("should return FORBIDDEN when requester is not the owner", async () => {
+      (db.query.users.findFirst as any).mockResolvedValue({
+        id: "agent-1",
+        ownerId: "other-owner",
+        userType: "agent",
+      });
+
+      const result = await agentProfileService.deleteAgent(
+        "agent-1",
+        "owner-1",
+      );
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("FORBIDDEN");
+      }
+    });
+  });
+
+  describe("getAgentServerSettings", () => {
+    it("should return server agent settings", async () => {
+      (db.query.servers.findFirst as any).mockResolvedValue({
+        agentsEnabled: true,
+        maxAgentsPerUser: 5,
+        deletedAt: null,
+      });
+
+      const result =
+        await agentProfileService.getAgentServerSettings("server-1");
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value.agentsEnabled).toBe(true);
+        expect(result.value.maxAgentsPerUser).toBe(5);
+      }
+    });
+
+    it("should return NOT_FOUND for deleted server", async () => {
+      (db.query.servers.findFirst as any).mockResolvedValue({
+        agentsEnabled: true,
+        maxAgentsPerUser: 5,
+        deletedAt: new Date(),
+      });
+
+      const result =
+        await agentProfileService.getAgentServerSettings("server-1");
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("NOT_FOUND");
+      }
+    });
+  });
+
+  describe("updateAgentServerSettings", () => {
+    it("should update settings when requester is the server owner", async () => {
+      (db.query.servers.findFirst as any).mockResolvedValue({
+        id: "server-1",
+        ownerId: "owner-1",
+        agentsEnabled: false,
+        maxAgentsPerUser: 3,
+        deletedAt: null,
+      });
+
+      const mocks = getMockChain();
+      mocks.updateReturning.mockResolvedValue([
+        { agentsEnabled: true, maxAgentsPerUser: 10 },
+      ]);
+
+      const result = await agentProfileService.updateAgentServerSettings(
+        "server-1",
+        "owner-1",
+        { agentsEnabled: true, maxAgentsPerUser: 10 },
+      );
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value.agentsEnabled).toBe(true);
+        expect(result.value.maxAgentsPerUser).toBe(10);
+      }
+    });
+
+    it("should return FORBIDDEN when requester is not the server owner", async () => {
+      (db.query.servers.findFirst as any).mockResolvedValue({
+        id: "server-1",
+        ownerId: "other-owner",
+        agentsEnabled: false,
+        maxAgentsPerUser: 3,
+        deletedAt: null,
+      });
+
+      const result = await agentProfileService.updateAgentServerSettings(
+        "server-1",
+        "owner-1",
+        { agentsEnabled: true },
+      );
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("FORBIDDEN");
+      }
+    });
+  });
+});

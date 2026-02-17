@@ -2,6 +2,7 @@
 
 import type { ServerWebSocket } from "bun";
 import { verifyToken } from "../lib/jwt";
+import { verifyToken as verifyApiToken } from "../services/token-service";
 import { db, members } from "@commune/db";
 import { eq } from "drizzle-orm";
 import {
@@ -856,6 +857,22 @@ function parseCookies(cookieHeader: string | null): Record<string, string> {
 export async function upgradeToWebSocket(
   request: Request,
 ): Promise<WSData | null> {
+  // F045b: Check for API token auth (cmc_ prefix)
+  const authHeader = request.headers.get("authorization");
+  if (authHeader && authHeader.startsWith("Bearer cmc_")) {
+    const rawToken = authHeader.slice(7);
+    const tokenResult = await verifyApiToken(rawToken);
+    if (tokenResult.ok) {
+      // Check ws:connect scope
+      if (!tokenResult.value.scopes.includes("ws:connect")) {
+        return null;
+      }
+      const username = await getUsername(tokenResult.value.userId);
+      return { userId: tokenResult.value.userId, username };
+    }
+    return null;
+  }
+
   // Get token from httpOnly cookie only (secure - tokens should never be in URLs)
   const cookieHeader = request.headers.get("cookie");
   const cookies = parseCookies(cookieHeader);

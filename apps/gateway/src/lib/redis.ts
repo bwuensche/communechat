@@ -83,6 +83,8 @@ export const RATE_LIMITS = {
   agentBatchMessages: { maxAttempts: 30, windowSeconds: 60 }, // 30 batch message requests per minute
   // GenUI component interactions (F044)
   componentInteraction: { maxAttempts: 30, windowSeconds: 60 }, // 30 interactions per minute
+  // API token management (F045b)
+  tokenCreate: { maxAttempts: 10, windowSeconds: 60 * 60 }, // 10 tokens per hour
 } as const;
 
 // Generic rate limiting function

@@ -68,6 +68,12 @@ import {
 } from "./stores/visualEffects";
 import { BombermanGame } from "./components/Bomberman";
 import { setupBombermanHandlers } from "./stores/bomberman";
+import { setupAgentHandlers } from "./stores/agents"; // F045e
+import { setupArtifactHandlers } from "./stores/artifacts"; // F045e
+import { AgentSidebar } from "./components/AgentSidebar"; // F045e
+import { AgentDetailPanel } from "./components/AgentDetailPanel"; // F045e
+import { ArtifactViewer } from "./components/ArtifactViewer"; // F045e
+import type { AgentProfile, Artifact } from "@commune/types"; // F045e
 import { DMSidebar } from "./components/DMSidebar";
 import { DMView } from "./components/DMView";
 import { CreateDMModal } from "./components/CreateDMModal";
@@ -131,6 +137,10 @@ function ServerView() {
     fetchMembers,
   } = useRolesStore();
   const { userPresence, fetchUsersPresence } = usePresenceStore();
+  // F045e: Agent panel state
+  const [agentsPanelOpen, setAgentsPanelOpen] = useState(false);
+  const [selectedAgent, setSelectedAgent] = useState<AgentProfile | null>(null);
+  const [viewingArtifact, setViewingArtifact] = useState<Artifact | null>(null);
   const [screenShareDismissed, setScreenShareDismissed] = useState(false);
 
   // Cmd+K to open search
@@ -387,6 +397,12 @@ function ServerView() {
             Invite
           </button>
           <button
+            onClick={() => setAgentsPanelOpen((v) => !v)}
+            className={styles.actionButton}
+          >
+            Agents
+          </button>
+          <button
             onClick={() => setShowSettingsModal(true)}
             className={styles.actionButton}
           >
@@ -509,6 +525,15 @@ function ServerView() {
           />
         )}
 
+        {/* Agent Sidebar (F045e) */}
+        {agentsPanelOpen && (
+          <AgentSidebar
+            serverId={currentServer.id}
+            onClose={() => setAgentsPanelOpen(false)}
+            onSelectAgent={(agent) => setSelectedAgent(agent)}
+          />
+        )}
+
         {/* Plugin Sidebar Panels */}
         {currentServer &&
           getSidebarPanels(currentServer.id)
@@ -578,6 +603,24 @@ function ServerView() {
           setEditingCategory(null);
         }}
       />
+
+      {/* F045e: Agent Detail Panel */}
+      {selectedAgent && (
+        <AgentDetailPanel
+          agent={selectedAgent}
+          serverId={currentServer.id}
+          onClose={() => setSelectedAgent(null)}
+          onViewArtifact={(artifact) => setViewingArtifact(artifact)}
+        />
+      )}
+
+      {/* F045e: Artifact Viewer */}
+      {viewingArtifact && (
+        <ArtifactViewer
+          artifact={viewingArtifact}
+          onClose={() => setViewingArtifact(null)}
+        />
+      )}
 
       <SearchModal
         onNavigateToMessage={(channelId, messageId) => {
@@ -759,6 +802,8 @@ export default function App() {
       const pluginCleanup = setupPluginHandlers(); // Plugin storage updates
       const roleCleanup = setupRoleHandlers(); // F005
       const channelCleanup = setupChannelHandlers(); // Channel/category CRUD sync
+      const agentCleanup = setupAgentHandlers(); // F045e
+      const artifactCleanup = setupArtifactHandlers(); // F045e
       return () => {
         messageCleanup();
         voiceCleanup();
@@ -774,6 +819,8 @@ export default function App() {
         pluginCleanup();
         roleCleanup();
         channelCleanup();
+        agentCleanup();
+        artifactCleanup();
         disconnect();
       };
     }

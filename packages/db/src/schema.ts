@@ -15,7 +15,7 @@ import {
   uniqueIndex,
   jsonb,
 } from "drizzle-orm/pg-core";
-import type { LinkPreview, ComponentMessage } from "@commune/types";
+import type { LinkPreview, ComponentMessage, AgentMeta } from "@commune/types";
 import { sql } from "drizzle-orm";
 
 // Users table
@@ -31,6 +31,10 @@ export const users = pgTable(
     status: varchar("status", { length: 20 }).default("offline"),
     customStatus: varchar("custom_status", { length: 128 }),
     isBot: boolean("is_bot").notNull().default(false), // F024a: Bot framework
+    // F045: Native Agent Integration
+    userType: varchar("user_type", { length: 10 }).notNull().default("human"),
+    ownerId: uuid("owner_id").references(() => users.id),
+    agentMeta: jsonb("agent_meta").$type<AgentMeta>(),
     emailVerified: boolean("email_verified").default(false).notNull(),
     emailVerifiedManually: boolean("email_verified_manually").default(false), // F020: admin verified email
     verificationToken: varchar("verification_token", { length: 64 }),
@@ -67,6 +71,9 @@ export const servers = pgTable(
       .references(() => users.id),
     description: text("description"),
     deletedAt: timestamp("deleted_at"),
+    // F045: Agent settings
+    agentsEnabled: boolean("agents_enabled").notNull().default(false),
+    maxAgentsPerUser: integer("max_agents_per_user").notNull().default(3),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
@@ -1367,3 +1374,106 @@ export const agentMemory = pgTable(
 
 export type AgentMemoryRecord = typeof agentMemory.$inferSelect;
 export type NewAgentMemory = typeof agentMemory.$inferInsert;
+
+// =============================================================================
+// F045: Native Agent Integration
+// =============================================================================
+
+// API tokens table - SHA-256 hashed tokens with prefix index for O(1) lookup
+export const apiTokens = pgTable(
+  "api_tokens",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 64 }).notNull(),
+    tokenPrefix: varchar("token_prefix", { length: 12 }).notNull(),
+    tokenHash: varchar("token_hash", { length: 64 }).notNull(),
+    scopes: text("scopes").array().notNull(),
+    createdAt: timestamp("created_at").defaultNow(),
+    lastUsedAt: timestamp("last_used_at"),
+    expiresAt: timestamp("expires_at"),
+    revokedAt: timestamp("revoked_at"),
+  },
+  (table) => ({
+    prefixIdx: index("idx_api_tokens_prefix").on(table.tokenPrefix),
+    userIdx: index("idx_api_tokens_user").on(table.userId),
+  }),
+);
+
+export type ApiTokenRecord = typeof apiTokens.$inferSelect;
+export type NewApiToken = typeof apiTokens.$inferInsert;
+
+// Activity events table - append-only log for agent activity feed
+export const activityEvents = pgTable(
+  "activity_events",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    serverId: uuid("server_id")
+      .notNull()
+      .references(() => servers.id, { onDelete: "cascade" }),
+    eventType: varchar("event_type", { length: 50 }).notNull(),
+    description: text("description"),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => ({
+    userCreatedIdx: index("idx_activity_events_user").on(
+      table.userId,
+      table.createdAt,
+    ),
+    serverCreatedIdx: index("idx_activity_events_server").on(
+      table.serverId,
+      table.createdAt,
+    ),
+  }),
+);
+
+export type ActivityEventRecord = typeof activityEvents.$inferSelect;
+export type NewActivityEvent = typeof activityEvents.$inferInsert;
+
+// Artifacts table - agent-produced documents (HTML, markdown, JSON, image, text)
+export const artifacts = pgTable(
+  "artifacts",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    authorId: uuid("author_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    serverId: uuid("server_id")
+      .notNull()
+      .references(() => servers.id, { onDelete: "cascade" }),
+    channelId: uuid("channel_id").references(() => channels.id, {
+      onDelete: "set null",
+    }),
+    type: varchar("type", { length: 20 }).notNull(),
+    title: varchar("title", { length: 255 }).notNull(),
+    summary: varchar("summary", { length: 500 }),
+    content: text("content").notNull(),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>(),
+    pinned: boolean("pinned").notNull().default(false),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => ({
+    authorCreatedIdx: index("idx_artifacts_author").on(
+      table.authorId,
+      table.createdAt,
+    ),
+    serverCreatedIdx: index("idx_artifacts_server").on(
+      table.serverId,
+      table.createdAt,
+    ),
+    channelCreatedIdx: index("idx_artifacts_channel").on(
+      table.channelId,
+      table.createdAt,
+    ),
+  }),
+);
+
+export type ArtifactRecord = typeof artifacts.$inferSelect;
+export type NewArtifact = typeof artifacts.$inferInsert;

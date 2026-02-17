@@ -7,6 +7,7 @@ import type {
   PresenceStatus,
   PresenceData,
   PresenceActivity,
+  SubagentInfo,
 } from "@commune/types";
 
 // Constants
@@ -214,6 +215,17 @@ async function getPresenceInternal(
     }
   }
 
+  // F045: Agent-specific presence fields
+  if (data.agentActivity) {
+    presence.agentActivity = data.agentActivity;
+  }
+  if (data.agentActivityDetail) {
+    presence.agentActivityDetail = data.agentActivityDetail;
+  }
+  if (data.agentChannelId) {
+    presence.agentChannelId = data.agentChannelId;
+  }
+
   return presence;
 }
 
@@ -273,6 +285,17 @@ export async function getUsersPresence(
       } catch {
         // Ignore invalid activity data
       }
+    }
+
+    // F045: Agent-specific presence fields
+    if (data.agentActivity) {
+      presence.agentActivity = data.agentActivity;
+    }
+    if (data.agentActivityDetail) {
+      presence.agentActivityDetail = data.agentActivityDetail;
+    }
+    if (data.agentChannelId) {
+      presence.agentChannelId = data.agentChannelId;
     }
 
     const userId = userIds[i];
@@ -444,4 +467,82 @@ export async function refreshPresence(userId: string): Promise<void> {
   if (exists) {
     await redis.expire(key, PRESENCE_TTL_SECONDS);
   }
+}
+
+// ============ F045: Agent Status Functions ============
+
+/**
+ * Update agent-specific status fields in presence.
+ * If activity is provided, sets status to 'busy'.
+ * If activity is empty/null, clears agent fields and sets status to 'online'.
+ */
+export async function updateAgentStatus(
+  userId: string,
+  activity?: string,
+  activityDetail?: string,
+  channelId?: string,
+): Promise<void> {
+  const redis = getRedis();
+  const key = presenceKey(userId);
+  const now = Date.now();
+
+  if (activity) {
+    // Set agent fields and transition to busy
+    const updates: Record<string, string> = {
+      status: "busy",
+      lastSeen: now.toString(),
+      agentActivity: activity,
+    };
+    if (activityDetail) {
+      updates.agentActivityDetail = activityDetail;
+    }
+    if (channelId) {
+      updates.agentChannelId = channelId;
+    }
+    await redis.hset(key, updates);
+  } else {
+    // Clear agent fields and transition to online
+    await redis.hdel(
+      key,
+      "agentActivity",
+      "agentActivityDetail",
+      "agentChannelId",
+    );
+    await redis.hset(key, {
+      status: "online",
+      lastSeen: now.toString(),
+    });
+  }
+
+  await redis.expire(key, PRESENCE_TTL_SECONDS);
+}
+
+/**
+ * Get subagent info for an agent user.
+ */
+export async function getSubagents(userId: string): Promise<SubagentInfo[]> {
+  const redis = getRedis();
+  const raw = await redis.get(`agent:subagents:${userId}`);
+  if (!raw) return [];
+  try {
+    return JSON.parse(raw) as SubagentInfo[];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Set subagent info for an agent user.
+ */
+export async function setSubagents(
+  userId: string,
+  subagents: SubagentInfo[],
+): Promise<void> {
+  const redis = getRedis();
+  await redis.set(
+    `agent:subagents:${userId}`,
+    JSON.stringify(subagents),
+    "EX",
+    PRESENCE_TTL_SECONDS,
+  );
 }

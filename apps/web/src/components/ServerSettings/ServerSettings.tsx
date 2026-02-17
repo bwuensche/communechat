@@ -7,9 +7,10 @@ import { RolesTab } from "./RolesTab";
 import { MembersTab } from "./MembersTab";
 import { PluginsTab } from "./PluginsTab";
 import { BotsTab } from "./BotsTab";
+import { AgentsTab } from "./AgentsTab";
 import styles from "./ServerSettings.module.css";
 
-type TabId = "overview" | "roles" | "members" | "plugins" | "bots";
+type TabId = "overview" | "roles" | "members" | "plugins" | "bots" | "agents";
 
 interface ServerSettingsProps {
   isOpen: boolean;
@@ -150,6 +151,13 @@ export function ServerSettings({ isOpen, onClose }: ServerSettingsProps) {
             onClick={() => setActiveTab("bots")}
           >
             Bots
+          </button>
+          <button
+            type="button"
+            className={`${styles.tab} ${activeTab === "agents" ? styles.tabActive : ""}`}
+            onClick={() => setActiveTab("agents")}
+          >
+            Agents
           </button>
         </div>
 
@@ -333,6 +341,8 @@ export function ServerSettings({ isOpen, onClose }: ServerSettingsProps) {
           )}
 
           {activeTab === "bots" && <BotsTab serverId={currentServer.id} />}
+
+          {activeTab === "agents" && <AgentsTab serverId={currentServer.id} />}
         </div>
       </div>
     </div>

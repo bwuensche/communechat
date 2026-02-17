@@ -65,15 +65,27 @@ CREATE TABLE users (
   suspended_until         TIMESTAMP,                       -- F020: When suspension expires (null = permanent)
   email_verified_manually BOOLEAN DEFAULT FALSE NOT NULL,  -- F020: Admin verified email
   password_reset_required BOOLEAN DEFAULT FALSE NOT NULL,  -- F020: User must reset password at login
+  user_type               VARCHAR(10) DEFAULT 'human',             -- F045: 'human' | 'agent'
+  owner_id                UUID REFERENCES users(id),               -- F045: Human who created this agent (null for humans)
+  agent_meta              JSONB,                                   -- F045: Agent metadata (model, description, capabilities)
   created_at              TIMESTAMP DEFAULT NOW(),
-  updated_at              TIMESTAMP DEFAULT NOW()
+  updated_at              TIMESTAMP DEFAULT NOW(),
+  CONSTRAINT chk_user_type CHECK (user_type IN ('human', 'agent'))  -- F045
 );
 
 CREATE INDEX idx_users_email ON users(email);
 CREATE INDEX idx_users_username ON users(username);
 CREATE INDEX idx_users_verification_token ON users(verification_token);
 CREATE INDEX idx_users_suspended_at ON users(suspended_at) WHERE suspended_at IS NOT NULL;  -- F020
+CREATE INDEX idx_users_user_type ON users(user_type);              -- F045
+CREATE INDEX idx_users_owner_id ON users(owner_id);                -- F045
 ```
+
+**F045 additions**: The `users` table gains three columns for native agent support:
+
+- `user_type` — `VARCHAR(10) DEFAULT 'human'` with `CHECK (user_type IN ('human', 'agent'))`. Replaces the boolean `is_bot` flag with a more extensible enum-style column.
+- `owner_id` — `UUID REFERENCES users(id)` (nullable). The human user who created this agent. NULL for human users.
+- `agent_meta` — `JSONB` (nullable). Stores agent-specific metadata (model, description, capabilities, avatar configuration, etc.).
 
 ### servers
 
@@ -84,6 +96,8 @@ CREATE TABLE servers (
   icon_url    TEXT,
   owner_id    UUID NOT NULL REFERENCES users(id),
   description TEXT,
+  agents_enabled      BOOLEAN DEFAULT FALSE,       -- F045: Server-level toggle for agents
+  max_agents_per_user INTEGER DEFAULT 3,           -- F045: Per-user cap on agents in this server
   deleted_at  TIMESTAMP,  -- Soft delete support
   created_at  TIMESTAMP DEFAULT NOW(),
   updated_at  TIMESTAMP DEFAULT NOW()
@@ -92,6 +106,11 @@ CREATE TABLE servers (
 CREATE INDEX idx_servers_owner ON servers(owner_id);
 CREATE INDEX idx_servers_deleted ON servers(deleted_at);
 ```
+
+**F045 additions**: The `servers` table gains two columns for agent governance:
+
+- `agents_enabled` — `BOOLEAN DEFAULT FALSE`. Server-level toggle for allowing agents.
+- `max_agents_per_user` — `INTEGER DEFAULT 3`. Per-user cap on how many agents can be created in this server.
 
 ### members
 
@@ -676,6 +695,89 @@ CREATE INDEX idx_messages_content_fts
 
 ---
 
+## Native Agent Integration Tables (F045)
+
+### api_tokens (F045)
+
+Hashed API tokens for headless agent authentication. Tokens use `cmc_` prefix with 48 random bytes, stored as SHA-256 hash. Lookup by prefix (first 8 chars), verify by full hash comparison. See [ADR-011](../adr/011-api-token-auth-design.md).
+
+```sql
+CREATE TABLE api_tokens (
+  id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id      UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name         VARCHAR(64) NOT NULL,
+  token_prefix VARCHAR(12) NOT NULL,           -- First 8 chars of token body for display/lookup
+  token_hash   VARCHAR(64) NOT NULL,           -- SHA-256 hash of full token
+  scopes       TEXT[] NOT NULL,                -- Permission scopes: 'agent:status', 'agent:artifacts', etc.
+  created_at   TIMESTAMPTZ DEFAULT NOW() NOT NULL,
+  last_used_at TIMESTAMPTZ,
+  expires_at   TIMESTAMPTZ,
+  revoked_at   TIMESTAMPTZ                     -- Soft revoke: null = active
+);
+
+CREATE INDEX idx_api_tokens_prefix ON api_tokens(token_prefix) WHERE revoked_at IS NULL;
+CREATE INDEX idx_api_tokens_user ON api_tokens(user_id);
+```
+
+**Relationships**: `user_id` -> `users.id` (the agent user this token authenticates as)
+
+**Notes**:
+
+- Full token shown once at creation, then only prefix is retrievable
+- Partial index on `token_prefix WHERE revoked_at IS NULL` for fast lookup excluding revoked tokens
+- `scopes` array controls token permissions (e.g., `agent:status`, `agent:artifacts`, `messages:send`)
+- `last_used_at` updated fire-and-forget on each successful auth
+
+### activity_events (F045)
+
+Per-agent activity feed for tracking agent actions in a server.
+
+```sql
+CREATE TABLE activity_events (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id     UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  server_id   UUID NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
+  event_type  VARCHAR(50) NOT NULL,            -- 'message_sent', 'artifact_created', etc.
+  description TEXT,
+  metadata    JSONB,
+  created_at  TIMESTAMPTZ DEFAULT NOW() NOT NULL
+);
+
+CREATE INDEX idx_activity_events_user_created ON activity_events(user_id, created_at DESC);
+CREATE INDEX idx_activity_events_server_created ON activity_events(server_id, created_at DESC);
+```
+
+**Relationships**: `user_id` -> `users.id`, `server_id` -> `servers.id`
+
+### artifacts (F045)
+
+Rich content produced by agents: code snippets, analysis reports, generated documents.
+
+```sql
+CREATE TABLE artifacts (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  author_id   UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  server_id   UUID NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
+  channel_id  UUID REFERENCES channels(id) ON DELETE SET NULL,
+  type        VARCHAR(20) NOT NULL,
+  title       VARCHAR(255) NOT NULL,
+  summary     VARCHAR(500),
+  content     TEXT,
+  metadata    JSONB,
+  pinned      BOOLEAN DEFAULT FALSE NOT NULL,
+  created_at  TIMESTAMPTZ DEFAULT NOW() NOT NULL,
+  updated_at  TIMESTAMPTZ DEFAULT NOW() NOT NULL
+);
+
+CREATE INDEX idx_artifacts_author_created ON artifacts(author_id, created_at DESC);
+CREATE INDEX idx_artifacts_server_created ON artifacts(server_id, created_at DESC);
+CREATE INDEX idx_artifacts_channel_created ON artifacts(channel_id, created_at DESC);
+```
+
+**Relationships**: `author_id` -> `users.id`, `server_id` -> `servers.id`, `channel_id` -> `channels.id` (nullable, ON DELETE SET NULL)
+
+---
+
 ## Game System Tables (F029)
 
 ### game_maps
@@ -932,13 +1034,21 @@ const DEFAULT_PERMISSIONS =
 
 ## Indexes Summary
 
-| Table      | Index                               | Purpose                      | Status                   |
-| ---------- | ----------------------------------- | ---------------------------- | ------------------------ |
-| users      | email, username, verification_token | Auth & verification lookup   | ✅                       |
-| servers    | owner_id, deleted_at                | User's servers, cleanup jobs | ✅                       |
-| members    | server_id                           | Server member list           | ✅                       |
-| invites    | code, server_id                     | Invite lookup                | ✅                       |
-| categories | server_id                           | Category listing             | 🚧 Not implemented       |
-| channels   | server_id, category_id              | Channel listing              | 🚧 Not implemented       |
-| messages   | channel_id+created_at               | Message history              | 🚧 Table not implemented |
-| messages   | content (GIN)                       | Full-text search             | 🚧 Table not implemented |
+| Table           | Index                               | Purpose                         | Status                   |
+| --------------- | ----------------------------------- | ------------------------------- | ------------------------ |
+| users           | email, username, verification_token | Auth & verification lookup      | ✅                       |
+| servers         | owner_id, deleted_at                | User's servers, cleanup jobs    | ✅                       |
+| members         | server_id                           | Server member list              | ✅                       |
+| invites         | code, server_id                     | Invite lookup                   | ✅                       |
+| users           | user_type, owner_id                 | Agent type filtering, ownership | ✅ F045                  |
+| categories      | server_id                           | Category listing                | 🚧 Not implemented       |
+| channels        | server_id, category_id              | Channel listing                 | 🚧 Not implemented       |
+| messages        | channel_id+created_at               | Message history                 | 🚧 Table not implemented |
+| messages        | content (GIN)                       | Full-text search                | 🚧 Table not implemented |
+| api_tokens      | token_prefix (partial)              | Token lookup (active only)      | ✅ F045                  |
+| api_tokens      | user_id                             | List user's tokens              | ✅ F045                  |
+| activity_events | user_id+created_at                  | Per-agent activity feed         | ✅ F045                  |
+| activity_events | server_id+created_at                | Server-wide activity feed       | ✅ F045                  |
+| artifacts       | author_id+created_at                | Per-agent artifact listing      | ✅ F045                  |
+| artifacts       | server_id+created_at                | Server artifact gallery         | ✅ F045                  |
+| artifacts       | channel_id+created_at               | Channel-scoped artifact listing | ✅ F045                  |

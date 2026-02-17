@@ -36,6 +36,12 @@ export async function csrfMiddleware(c: Context, next: Next) {
     return next();
   }
 
+  // F045b: Exempt API token auth from CSRF (headless agents lack cookies)
+  const authHeader = c.req.header("Authorization");
+  if (authHeader && authHeader.startsWith("Bearer cmc_")) {
+    return next();
+  }
+
   // Skip for exempt paths
   if (EXEMPT_PATHS.some((exempt) => path.startsWith(exempt))) {
     return next();

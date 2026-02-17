@@ -140,6 +140,143 @@ export interface AgentMemoryListResponse {
   keys: string[];
 }
 
+// ============ F045: Native Agent Integration ============
+
+/** User type discriminator */
+export type UserType = "human" | "bot" | "agent";
+
+/** Agent metadata stored as JSONB on users table */
+export interface AgentMeta {
+  description?: string;
+  capabilities?: string[];
+  avatarUrl?: string;
+}
+
+/** Agent profile (public view) */
+export interface AgentProfile {
+  id: string;
+  username: string;
+  displayName: string | null;
+  userType: UserType;
+  ownerId: string;
+  agentMeta: AgentMeta | null;
+  createdAt: string;
+}
+
+/** Server agent settings */
+export interface AgentServerSettings {
+  agentsEnabled: boolean;
+  maxAgentsPerUser: number;
+}
+
+/** API token scope */
+export type ApiTokenScope =
+  | "agent:status"
+  | "agent:artifacts"
+  | "messages:send"
+  | "messages:read"
+  | "channels:read"
+  | "ws:connect";
+
+/** API token (public view — never includes full token or hash) */
+export interface ApiToken {
+  id: string;
+  name: string;
+  prefix: string;
+  scopes: ApiTokenScope[];
+  createdAt: string;
+  lastUsedAt: string | null;
+  expiresAt: string | null;
+}
+
+/** Response from token creation — full token shown exactly once */
+export interface ApiTokenCreateResponse {
+  token: string;
+  id: string;
+  name: string;
+  prefix: string;
+  scopes: ApiTokenScope[];
+  createdAt: string;
+  expiresAt: string | null;
+}
+
+/** Artifact types */
+export type ArtifactType = "html" | "markdown" | "json" | "image" | "text";
+
+/** Artifact entity */
+export interface Artifact {
+  id: string;
+  authorId: string;
+  serverId: string;
+  channelId: string | null;
+  type: ArtifactType;
+  title: string;
+  summary: string | null;
+  content: string;
+  metadata: Record<string, unknown> | null;
+  pinned: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Activity event entity */
+export interface ActivityEvent {
+  id: string;
+  userId: string;
+  serverId: string;
+  eventType: string;
+  description: string | null;
+  metadata: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+/** Subagent info for agent status */
+export interface SubagentInfo {
+  id: string;
+  name: string;
+  status: string;
+  activity?: string;
+}
+
+// ============ F045: WebSocket Events ============
+
+/** Agent status WS event (broadcast to server) */
+export interface AgentStatusWsEvent {
+  type: "agent:status";
+  userId: string;
+  serverId: string;
+  status: string;
+  activity?: string;
+  activityDetail?: string;
+  channelId?: string;
+  subagents?: SubagentInfo[];
+}
+
+/** Agent activity WS event */
+export interface AgentActivityWsEvent {
+  type: "agent:activity";
+  event: ActivityEvent;
+}
+
+/** Artifact created WS event */
+export interface ArtifactCreatedEvent {
+  type: "artifact:created";
+  artifact: Artifact;
+}
+
+/** Artifact updated WS event */
+export interface ArtifactUpdatedEvent {
+  type: "artifact:updated";
+  artifact: Artifact;
+}
+
+/** Artifact deleted WS event */
+export interface ArtifactDeletedEvent {
+  type: "artifact:deleted";
+  artifactId: string;
+  serverId: string;
+}
+
 // ============ Agent Status Updates ============
 
 export type AgentStatusColor =

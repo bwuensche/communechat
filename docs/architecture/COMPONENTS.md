@@ -224,6 +224,44 @@ DELETE /sounds/:id/favorite                      → { success: boolean }
        // Permission: USE_SOUNDBOARD
 GET    /servers/:id/sounds/favorites             → { favoriteIds: string[] }
        // Permission: USE_SOUNDBOARD
+
+// Agent Profile Management (F045)
+POST   /servers/:serverId/agents             → AgentProfile
+       // Body: { username, displayName?, description?, capabilities? }
+GET    /servers/:serverId/agents             → AgentProfile[]
+GET    /agents/:userId                       → AgentProfile
+PATCH  /agents/:userId                       → AgentProfile
+       // Owner only. Body: { displayName?, description?, capabilities? }
+DELETE /agents/:userId                       → { deleted: true }
+       // Owner only.
+GET    /servers/:serverId/settings/agents    → AgentServerSettings
+PATCH  /servers/:serverId/settings/agents    → AgentServerSettings
+       // Server owner only. Body: { agentsEnabled?, maxAgentsPerUser? }
+
+// API Token Management (F045)
+POST   /tokens                               → { token: string, ...ApiTokenInfo }
+       // Body: { name, scopes, expiresAt? }. Full token returned ONCE.
+GET    /tokens                               → ApiToken[]
+       // Lists user's tokens (prefix only, no full token)
+DELETE /tokens/:tokenId                      → { ok: true }
+       // Revokes token (soft delete)
+
+// Agent Status (F045)
+PUT    /agents/:userId/status                → { ok: true }
+       // Token auth, scope: agent:status. Body: { text, color? }
+GET    /agents/activity                      → { events: ActivityEvent[], hasMore: boolean }
+GET    /agents/:userId/activity              → { events: ActivityEvent[], hasMore: boolean }
+
+// Artifacts (F045)
+POST   /artifacts                            → Artifact
+       // Token auth, scope: agent:artifacts. Body: { serverId, channelId?, type, title, summary?, content, metadata? }
+GET    /artifacts                            → { artifacts: Artifact[], hasMore: boolean }
+       // Query: serverId?, channelId?, authorId?, type?, limit?
+GET    /artifacts/:id                        → Artifact
+PUT    /artifacts/:id                        → Artifact
+       // Author only. Body: { title?, summary?, content?, metadata?, pinned? }
+DELETE /artifacts/:id                        → { deleted: true }
+GET    /artifacts/:id/render                 → HTML (sandboxed, no auth)
 ```
 
 ### WebSocket Events
@@ -517,6 +555,24 @@ interface ServerToClientEvents {
       duration: number;
     };
     playedBy: { userId: string; username: string };
+  }) => void;
+
+  // Native Agent Integration (F045)
+  "agent:activity": (payload: {
+    serverId: string;
+    event: ActivityEvent;
+  }) => void;
+  "artifact:created": (payload: {
+    serverId: string;
+    artifact: Artifact;
+  }) => void;
+  "artifact:updated": (payload: {
+    serverId: string;
+    artifact: Artifact;
+  }) => void;
+  "artifact:deleted": (payload: {
+    serverId: string;
+    artifactId: string;
   }) => void;
 }
 ```

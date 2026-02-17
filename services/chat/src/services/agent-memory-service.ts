@@ -27,10 +27,14 @@ export async function verifyAgentUser(
 ): Promise<MemoryResult<string>> {
   const user = await db.query.users.findFirst({
     where: eq(users.id, userId),
-    columns: { id: true, isBot: true },
+    columns: { id: true, isBot: true, userType: true },
   });
 
-  if (!user || !user.isBot) {
+  // F045: Check user_type IN ('bot', 'agent') for broader compatibility
+  const isAgent =
+    user?.isBot || user?.userType === "bot" || user?.userType === "agent";
+
+  if (!user || !isAgent) {
     return {
       ok: false,
       error: { code: "NOT_A_BOT", message: "User is not an agent" },
