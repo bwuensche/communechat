@@ -6,6 +6,7 @@ import type {
   AgentProfile,
   AgentServerSettings,
   AgentMeta,
+  AgentCreateResponse,
 } from "@commune/types";
 import type { PresenceData } from "@commune/types";
 import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
@@ -31,8 +32,9 @@ interface AgentState {
       displayName?: string;
       description?: string;
       capabilities?: string[];
+      ownerId: string;
     },
-  ) => Promise<AgentProfile>;
+  ) => Promise<AgentCreateResponse>;
   updateAgent: (
     userId: string,
     data: {
@@ -106,13 +108,13 @@ export const useAgentStore = create<AgentState>((set, get) => ({
         const err = await response.json();
         throw new Error(err.message || "Failed to create agent");
       }
-      const agent: AgentProfile = await response.json();
+      const result: AgentCreateResponse = await response.json();
       const { agentsByServer } = get();
       const newMap = new Map(agentsByServer);
       const existing = newMap.get(serverId) || [];
-      newMap.set(serverId, [...existing, agent]);
+      newMap.set(serverId, [...existing, result.agent]);
       set({ agentsByServer: newMap, loading: false });
-      return agent;
+      return result;
     } catch (err) {
       set({
         error: err instanceof Error ? err.message : "Failed to create agent",

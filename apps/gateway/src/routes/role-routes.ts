@@ -220,7 +220,7 @@ roleRoutes.get(
   async (c) => {
     const userId = c.get("userId");
     const serverId = c.req.param("serverId");
-    const { q, limit } = c.req.valid("query");
+    const { q, limit, userType } = c.req.valid("query");
 
     // Rate limit: 30 searches per minute per user per server (F036)
     const rateLimitResult = await checkRateLimitGeneric(
@@ -238,7 +238,9 @@ roleRoutes.get(
       );
     }
 
-    const result = await searchServerMembers(serverId, userId, q, limit);
+    const result = await searchServerMembers(serverId, userId, q, limit, {
+      userTypeFilter: userType,
+    });
 
     if (!result.ok) {
       const { code, message } = result.error;

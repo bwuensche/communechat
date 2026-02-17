@@ -161,13 +161,25 @@ describe("agent store", () => {
       useAgentStore.setState({ agentsByServer: map });
 
       const created = makeAgent({ id: "new-agent", username: "new-bot" });
-      mockFetch.mockResolvedValueOnce(mockOk(created));
+      const tokenResponse = {
+        token: "tok_abc123",
+        id: "token-1",
+        name: "new-bot-token",
+        prefix: "tok_abc",
+        scopes: ["messages:send"],
+        createdAt: "2025-01-01T00:00:00Z",
+        expiresAt: null,
+      };
+      mockFetch.mockResolvedValueOnce(
+        mockOk({ agent: created, token: tokenResponse }),
+      );
 
       const result = await useAgentStore
         .getState()
-        .createAgent("server-1", { username: "new-bot" });
+        .createAgent("server-1", { username: "new-bot", ownerId: "owner-1" });
 
-      expect(result).toEqual(created);
+      expect(result.agent).toEqual(created);
+      expect(result.token).toEqual(tokenResponse);
       expect(mockFetch).toHaveBeenCalledWith(
         "/api/v1/servers/server-1/agents",
         expect.objectContaining({
@@ -187,11 +199,22 @@ describe("agent store", () => {
 
     it("should create agent when no existing list for server", async () => {
       const created = makeAgent({ id: "first-agent" });
-      mockFetch.mockResolvedValueOnce(mockOk(created));
+      const tokenResponse = {
+        token: "tok_xyz789",
+        id: "token-2",
+        name: "first-agent-token",
+        prefix: "tok_xyz",
+        scopes: ["messages:send"],
+        createdAt: "2025-01-01T00:00:00Z",
+        expiresAt: null,
+      };
+      mockFetch.mockResolvedValueOnce(
+        mockOk({ agent: created, token: tokenResponse }),
+      );
 
       await useAgentStore
         .getState()
-        .createAgent("server-1", { username: "bot" });
+        .createAgent("server-1", { username: "bot", ownerId: "owner-1" });
 
       const agents = useAgentStore.getState().agentsByServer.get("server-1");
       expect(agents).toEqual([created]);
@@ -201,7 +224,9 @@ describe("agent store", () => {
       mockFetch.mockResolvedValueOnce(mockError("Username taken"));
 
       await expect(
-        useAgentStore.getState().createAgent("server-1", { username: "taken" }),
+        useAgentStore
+          .getState()
+          .createAgent("server-1", { username: "taken", ownerId: "owner-1" }),
       ).rejects.toThrow("Username taken");
 
       const state = useAgentStore.getState();

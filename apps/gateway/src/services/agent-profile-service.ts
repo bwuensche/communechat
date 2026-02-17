@@ -6,7 +6,9 @@ import type {
   AgentProfile,
   AgentMeta,
   AgentServerSettings,
+  AgentCreateResponse,
 } from "@commune/types";
+import { generateToken } from "./token-service";
 
 // Result type (matches codebase pattern)
 type Result<T> =
@@ -38,13 +40,17 @@ function toAgentProfile(user: {
 
 /**
  * Create an agent user in a server.
+ * - Checks requester is a server member
+ * - Validates ownerId refers to a human member of the server
  * - Checks server exists and agentsEnabled is true
  * - Checks owner's agent count < maxAgentsPerUser
  * - Creates user row with userType='agent'
  * - Adds to members table
+ * - Auto-generates an API token for the agent
  */
 export async function createAgent(
   serverId: string,
+  requesterId: string,
   ownerId: string,
   data: {
     username: string;
@@ -52,7 +58,7 @@ export async function createAgent(
     description?: string;
     capabilities?: string[];
   },
-): Promise<Result<AgentProfile>> {
+): Promise<Result<AgentCreateResponse>> {
   // 1. Fetch server and verify agents are enabled
   const server = await db.query.servers.findFirst({
     where: eq(servers.id, serverId),
@@ -81,12 +87,12 @@ export async function createAgent(
     };
   }
 
-  // 2. Verify owner is a member of the server
-  const ownerMember = await db.query.members.findFirst({
-    where: and(eq(members.userId, ownerId), eq(members.serverId, serverId)),
+  // 2. Verify requester is a member of the server
+  const requesterMember = await db.query.members.findFirst({
+    where: and(eq(members.userId, requesterId), eq(members.serverId, serverId)),
   });
 
-  if (!ownerMember) {
+  if (!requesterMember) {
     return {
       ok: false,
       error: {
@@ -96,7 +102,37 @@ export async function createAgent(
     };
   }
 
-  // 3. Count owner's existing agents in this server
+  // 3. Validate ownerId is a human user and a member of the server
+  const ownerUser = await db.query.users.findFirst({
+    where: eq(users.id, ownerId),
+    columns: { id: true, userType: true },
+  });
+
+  if (!ownerUser || ownerUser.userType !== "human") {
+    return {
+      ok: false,
+      error: {
+        code: "INVALID_OWNER",
+        message: "Owner must be a human user",
+      },
+    };
+  }
+
+  const ownerMember = await db.query.members.findFirst({
+    where: and(eq(members.userId, ownerId), eq(members.serverId, serverId)),
+  });
+
+  if (!ownerMember) {
+    return {
+      ok: false,
+      error: {
+        code: "INVALID_OWNER",
+        message: "Owner must be a member of this server",
+      },
+    };
+  }
+
+  // 4. Count owner's existing agents in this server
   const [agentCount] = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(users)
@@ -119,13 +155,14 @@ export async function createAgent(
     };
   }
 
-  // 4. Create the agent user + member in a transaction for atomicity
+  // 5. Create the agent user + member in a transaction for atomicity
   const agentMeta: AgentMeta = {};
   if (data.description) agentMeta.description = data.description;
   if (data.capabilities) agentMeta.capabilities = data.capabilities;
 
+  let agentUser;
   try {
-    const agentUser = await db.transaction(async (tx) => {
+    agentUser = await db.transaction(async (tx) => {
       const [newAgent] = await tx
         .insert(users)
         .values({
@@ -143,7 +180,7 @@ export async function createAgent(
         throw new Error("CREATE_FAILED");
       }
 
-      // 5. Add to members
+      // 6. Add to members
       await tx.insert(members).values({
         userId: newAgent.id,
         serverId,
@@ -151,8 +188,6 @@ export async function createAgent(
 
       return newAgent;
     });
-
-    return { ok: true, value: toAgentProfile(agentUser) };
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
     // Handle unique constraint violation on username or email
@@ -176,6 +211,42 @@ export async function createAgent(
     }
     throw error;
   }
+
+  // 7. Generate API token for the agent
+  const allScopes = [
+    "agent:status",
+    "agent:artifacts",
+    "messages:send",
+    "messages:read",
+    "channels:read",
+    "ws:connect",
+  ];
+
+  const tokenResult = await generateToken(
+    agentUser.id,
+    `${data.username}-auto-token`,
+    allScopes,
+  );
+
+  if (!tokenResult.ok) {
+    // Clean up: delete the agent user we just created
+    await db.delete(users).where(eq(users.id, agentUser.id));
+    return {
+      ok: false,
+      error: {
+        code: "TOKEN_FAILED",
+        message: "Failed to generate API token for agent",
+      },
+    };
+  }
+
+  return {
+    ok: true,
+    value: {
+      agent: toAgentProfile(agentUser),
+      token: tokenResult.value,
+    },
+  };
 }
 
 /**

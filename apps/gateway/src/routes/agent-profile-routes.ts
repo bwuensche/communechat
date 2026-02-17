@@ -36,6 +36,7 @@ const createAgentSchema = z.object({
   displayName: z.string().max(64).optional(),
   description: z.string().max(500).optional(),
   capabilities: z.array(z.string().max(100)).max(20).optional(),
+  ownerId: z.string().uuid(),
 });
 
 const updateAgentSchema = z.object({
@@ -53,13 +54,17 @@ const updateSettingsSchema = z.object({
 // Helper: map error codes to HTTP status
 // ============================================================================
 
-function errorStatus(code: string): 400 | 403 | 404 {
+function errorStatus(code: string): 400 | 403 | 404 | 422 {
   switch (code) {
     case "NOT_FOUND":
       return 404;
     case "FORBIDDEN":
     case "NOT_MEMBER":
       return 403;
+    case "INVALID_OWNER":
+      return 422;
+    case "TOKEN_FAILED":
+      return 400;
     default:
       return 400;
   }
@@ -74,11 +79,11 @@ agentProfileRoutes.post(
   "/servers/:serverId/agents",
   zValidator("json", createAgentSchema),
   async (c) => {
-    const userId = c.get("userId");
+    const requesterId = c.get("userId");
     const serverId = c.req.param("serverId");
     const body = c.req.valid("json");
 
-    const result = await createAgent(serverId, userId, body);
+    const result = await createAgent(serverId, requesterId, body.ownerId, body);
 
     if (!result.ok) {
       return c.json(result.error, errorStatus(result.error.code));

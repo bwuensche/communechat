@@ -441,6 +441,7 @@ export async function searchServerMembers(
   actorId: string,
   query: string,
   limit: number = 8,
+  options?: { userTypeFilter?: string },
 ): Promise<MemberResult<MemberSearchResult[]>> {
   // Check membership
   const memberCheck = await checkMembership(actorId, serverId);
@@ -459,6 +460,22 @@ export async function searchServerMembers(
     // For search, use prefix matching for autocomplete-style search
     const searchPattern = query ? `${query}%` : "%";
 
+    const conditions = [eq(members.serverId, serverId)];
+
+    if (query) {
+      conditions.push(
+        or(
+          ilike(users.username, searchPattern),
+          ilike(users.displayName, searchPattern),
+          ilike(members.nickname, searchPattern),
+        )!,
+      );
+    }
+
+    if (options?.userTypeFilter) {
+      conditions.push(eq(users.userType, options.userTypeFilter));
+    }
+
     const results = await db
       .select({
         userId: members.userId,
@@ -469,18 +486,7 @@ export async function searchServerMembers(
       })
       .from(members)
       .innerJoin(users, eq(members.userId, users.id))
-      .where(
-        query
-          ? and(
-              eq(members.serverId, serverId),
-              or(
-                ilike(users.username, searchPattern),
-                ilike(users.displayName, searchPattern),
-                ilike(members.nickname, searchPattern),
-              ),
-            )
-          : eq(members.serverId, serverId),
-      )
+      .where(and(...conditions))
       .orderBy(desc(members.joinedAt))
       .limit(limit);
 

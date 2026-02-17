@@ -3,6 +3,11 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { db } from "@commune/db";
 
+// Mock the token service
+vi.mock("./token-service", () => ({
+  generateToken: vi.fn(),
+}));
+
 // Mock the database
 vi.mock("@commune/db", () => {
   const mockReturning = vi.fn();
@@ -66,6 +71,7 @@ function getMockChain() {
 
 // Import after mocking
 import * as agentProfileService from "./agent-profile-service";
+import { generateToken } from "./token-service";
 
 const NOW = new Date("2024-01-15T10:00:00.000Z");
 
@@ -98,9 +104,16 @@ describe("Agent Profile Service", () => {
         deletedAt: null,
       });
 
+      // members.findFirst called twice: once for requester, once for owner
       (db.query.members.findFirst as any).mockResolvedValue({
         userId: "owner-1",
         serverId: "server-1",
+      });
+
+      // users.findFirst for human check on owner
+      (db.query.users.findFirst as any).mockResolvedValue({
+        id: "owner-1",
+        userType: "human",
       });
 
       const mocks = getMockChain();
@@ -117,8 +130,20 @@ describe("Agent Profile Service", () => {
         return fn(tx);
       });
 
+      const mockToken = {
+        token: "cmc_test-token",
+        id: "token-1",
+        name: "test-bot-auto-token",
+        prefix: "test-tok",
+        scopes: ["messages:send"],
+        createdAt: NOW.toISOString(),
+        expiresAt: null,
+      };
+      (generateToken as any).mockResolvedValue({ ok: true, value: mockToken });
+
       const result = await agentProfileService.createAgent(
         "server-1",
+        "owner-1",
         "owner-1",
         {
           username: "test-bot",
@@ -128,11 +153,12 @@ describe("Agent Profile Service", () => {
 
       expect(result.ok).toBe(true);
       if (result.ok) {
-        expect(result.value.id).toBe("agent-1");
-        expect(result.value.username).toBe("test-bot");
-        expect(result.value.userType).toBe("agent");
-        expect(result.value.ownerId).toBe("owner-1");
-        expect(result.value.createdAt).toBe(NOW.toISOString());
+        expect(result.value.agent.id).toBe("agent-1");
+        expect(result.value.agent.username).toBe("test-bot");
+        expect(result.value.agent.userType).toBe("agent");
+        expect(result.value.agent.ownerId).toBe("owner-1");
+        expect(result.value.agent.createdAt).toBe(NOW.toISOString());
+        expect(result.value.token.token).toBe("cmc_test-token");
       }
     });
 
@@ -141,6 +167,7 @@ describe("Agent Profile Service", () => {
 
       const result = await agentProfileService.createAgent(
         "bad-server",
+        "owner-1",
         "owner-1",
         {
           username: "test-bot",
@@ -164,6 +191,7 @@ describe("Agent Profile Service", () => {
       const result = await agentProfileService.createAgent(
         "server-1",
         "owner-1",
+        "owner-1",
         {
           username: "test-bot",
         },
@@ -175,7 +203,7 @@ describe("Agent Profile Service", () => {
       }
     });
 
-    it("should return NOT_MEMBER when owner is not a member of the server", async () => {
+    it("should return NOT_MEMBER when requester is not a member of the server", async () => {
       (db.query.servers.findFirst as any).mockResolvedValue({
         id: "server-1",
         agentsEnabled: true,
@@ -187,6 +215,7 @@ describe("Agent Profile Service", () => {
 
       const result = await agentProfileService.createAgent(
         "server-1",
+        "requester-1",
         "owner-1",
         {
           username: "test-bot",
@@ -196,6 +225,36 @@ describe("Agent Profile Service", () => {
       expect(result.ok).toBe(false);
       if (!result.ok) {
         expect(result.error.code).toBe("NOT_MEMBER");
+      }
+    });
+
+    it("should return INVALID_OWNER when owner is not a human user", async () => {
+      (db.query.servers.findFirst as any).mockResolvedValue({
+        id: "server-1",
+        agentsEnabled: true,
+        maxAgentsPerUser: 3,
+        deletedAt: null,
+      });
+
+      (db.query.members.findFirst as any).mockResolvedValue({
+        userId: "requester-1",
+        serverId: "server-1",
+      });
+
+      (db.query.users.findFirst as any).mockResolvedValue(null);
+
+      const result = await agentProfileService.createAgent(
+        "server-1",
+        "requester-1",
+        "bot-user",
+        {
+          username: "test-bot",
+        },
+      );
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("INVALID_OWNER");
       }
     });
 
@@ -212,11 +271,17 @@ describe("Agent Profile Service", () => {
         serverId: "server-1",
       });
 
+      (db.query.users.findFirst as any).mockResolvedValue({
+        id: "owner-1",
+        userType: "human",
+      });
+
       const mocks = getMockChain();
       mocks.selectFromInnerJoinWhere.mockResolvedValue([{ count: 2 }]);
 
       const result = await agentProfileService.createAgent(
         "server-1",
+        "owner-1",
         "owner-1",
         {
           username: "test-bot",
@@ -242,6 +307,11 @@ describe("Agent Profile Service", () => {
         serverId: "server-1",
       });
 
+      (db.query.users.findFirst as any).mockResolvedValue({
+        id: "owner-1",
+        userType: "human",
+      });
+
       const mocks = getMockChain();
       mocks.selectFromInnerJoinWhere.mockResolvedValue([{ count: 0 }]);
 
@@ -251,6 +321,7 @@ describe("Agent Profile Service", () => {
 
       const result = await agentProfileService.createAgent(
         "server-1",
+        "owner-1",
         "owner-1",
         {
           username: "taken-name",

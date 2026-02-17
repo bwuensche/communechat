@@ -1,15 +1,23 @@
 // F045e: Agents tab for Server Settings
 // Toggle agents, set max per user, create/manage agents
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useAgentStore } from "../../stores/agents";
 import { useAuthStore } from "../../stores/auth";
 import { useServerStore } from "../../stores/servers";
-import type { AgentProfile } from "@commune/types";
+import type { AgentProfile, ApiTokenCreateResponse } from "@commune/types";
 import styles from "./ServerSettings.module.css";
 
 interface AgentsTabProps {
   serverId: string;
+}
+
+interface OwnerCandidate {
+  userId: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+  nickname: string | null;
 }
 
 export function AgentsTab({ serverId }: AgentsTabProps) {
@@ -36,6 +44,24 @@ export function AgentsTab({ serverId }: AgentsTabProps) {
   const [newDisplayName, setNewDisplayName] = useState("");
   const [newDescription, setNewDescription] = useState("");
 
+  // Owner autocomplete state
+  const [ownerSearch, setOwnerSearch] = useState("");
+  const [selectedOwner, setSelectedOwner] = useState<OwnerCandidate | null>(
+    null,
+  );
+  const [ownerResults, setOwnerResults] = useState<OwnerCandidate[]>([]);
+  const [showOwnerDropdown, setShowOwnerDropdown] = useState(false);
+  const ownerSearchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  // Token display state
+  const [createdToken, setCreatedToken] =
+    useState<ApiTokenCreateResponse | null>(null);
+  const [tokenCopied, setTokenCopied] = useState(false);
+
   useEffect(() => {
     fetchAgents(serverId);
     fetchAgentSettings(serverId);
@@ -51,6 +77,87 @@ export function AgentsTab({ serverId }: AgentsTabProps) {
     }
   }, [settings]);
 
+  // Debounced owner search
+  const searchOwners = useCallback(
+    async (query: string) => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+      abortControllerRef.current = new AbortController();
+
+      try {
+        const params = new URLSearchParams({
+          q: query,
+          limit: "8",
+          userType: "human",
+        });
+        const response = await fetch(
+          `/api/v1/servers/${serverId}/members/search?${params}`,
+          {
+            credentials: "include",
+            signal: abortControllerRef.current.signal,
+          },
+        );
+        if (!response.ok) return;
+        const data = await response.json();
+        setOwnerResults(data.members || []);
+        setShowOwnerDropdown(true);
+      } catch (err) {
+        if (err instanceof Error && err.name === "AbortError") return;
+        setOwnerResults([]);
+      }
+    },
+    [serverId],
+  );
+
+  useEffect(() => {
+    if (ownerSearchTimeoutRef.current) {
+      clearTimeout(ownerSearchTimeoutRef.current);
+    }
+
+    if (!ownerSearch.trim()) {
+      setOwnerResults([]);
+      setShowOwnerDropdown(false);
+      return;
+    }
+
+    ownerSearchTimeoutRef.current = setTimeout(() => {
+      searchOwners(ownerSearch);
+    }, 200);
+
+    return () => {
+      if (ownerSearchTimeoutRef.current) {
+        clearTimeout(ownerSearchTimeoutRef.current);
+      }
+    };
+  }, [ownerSearch, searchOwners]);
+
+  // Close dropdown on outside click
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(e.target as Node)
+      ) {
+        setShowOwnerDropdown(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+      if (ownerSearchTimeoutRef.current) {
+        clearTimeout(ownerSearchTimeoutRef.current);
+      }
+    };
+  }, []);
+
   const handleSaveSettings = async () => {
     clearError();
     try {
@@ -63,22 +170,56 @@ export function AgentsTab({ serverId }: AgentsTabProps) {
     }
   };
 
+  const handleSelectOwner = (member: OwnerCandidate) => {
+    setSelectedOwner(member);
+    setOwnerSearch("");
+    setOwnerResults([]);
+    setShowOwnerDropdown(false);
+  };
+
   const handleCreateAgent = async () => {
-    if (!newUsername.trim()) return;
+    if (!newUsername.trim() || !selectedOwner) return;
     clearError();
     try {
-      await createAgent(serverId, {
+      const result = await createAgent(serverId, {
         username: newUsername.trim(),
         displayName: newDisplayName.trim() || undefined,
         description: newDescription.trim() || undefined,
+        ownerId: selectedOwner.userId,
       });
+      setCreatedToken(result.token);
+      setTokenCopied(false);
+      // Reset form fields but don't close — show token display
       setNewUsername("");
       setNewDisplayName("");
       setNewDescription("");
-      setShowCreateForm(false);
+      setSelectedOwner(null);
     } catch {
       // Error shown via store
     }
+  };
+
+  const handleCopyToken = async () => {
+    if (!createdToken) return;
+    try {
+      await navigator.clipboard.writeText(createdToken.token);
+      setTokenCopied(true);
+    } catch {
+      // Fallback: select the text
+      const el = document.querySelector(`.${styles.tokenCode}`);
+      if (el) {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const sel = window.getSelection();
+        sel?.removeAllRanges();
+        sel?.addRange(range);
+      }
+    }
+  };
+
+  const handleDismissToken = () => {
+    setCreatedToken(null);
+    setShowCreateForm(false);
   };
 
   const handleDeleteAgent = async (agent: AgentProfile) => {
@@ -94,6 +235,38 @@ export function AgentsTab({ serverId }: AgentsTabProps) {
     settings &&
     (agentsEnabled !== settings.agentsEnabled ||
       maxAgents !== settings.maxAgentsPerUser);
+
+  // If we just created an agent and have a token to display
+  if (createdToken) {
+    return (
+      <div className={styles.tabContent}>
+        <div className={styles.tokenDisplay}>
+          <h3 className={styles.tokenTitle}>Agent API Token</h3>
+          <p className={styles.tokenWarning}>
+            Copy this token now. It will not be shown again.
+          </p>
+          <div className={styles.tokenValue}>
+            <code className={styles.tokenCode}>{createdToken.token}</code>
+            <button
+              className={styles.copyButton}
+              onClick={handleCopyToken}
+              type="button"
+              aria-label="Copy token to clipboard"
+            >
+              {tokenCopied ? "Copied" : "Copy"}
+            </button>
+          </div>
+          <button
+            className={styles.saveButton}
+            onClick={handleDismissToken}
+            type="button"
+          >
+            Done
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={styles.tabContent}>
@@ -186,13 +359,76 @@ export function AgentsTab({ serverId }: AgentsTabProps) {
             </button>
           ) : (
             <div className={styles.createForm}>
+              {/* Owner autocomplete */}
+              <div className={styles.autocompleteWrapper} ref={dropdownRef}>
+                <label className={styles.fieldLabel}>
+                  Owner (human member)
+                </label>
+                {selectedOwner ? (
+                  <div className={styles.selectedOwner}>
+                    <span className={styles.selectedOwnerName}>
+                      {selectedOwner.displayName || selectedOwner.username}
+                      <span className={styles.selectedOwnerUsername}>
+                        {" "}
+                        @{selectedOwner.username}
+                      </span>
+                    </span>
+                    <button
+                      className={styles.changeOwnerButton}
+                      onClick={() => setSelectedOwner(null)}
+                      type="button"
+                    >
+                      Change
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <input
+                      type="text"
+                      placeholder="Search for a member..."
+                      value={ownerSearch}
+                      onChange={(e) => setOwnerSearch(e.target.value)}
+                      onFocus={() => {
+                        if (ownerResults.length > 0) setShowOwnerDropdown(true);
+                      }}
+                      className={styles.textInput}
+                      autoFocus
+                    />
+                    {showOwnerDropdown && ownerResults.length > 0 && (
+                      <div
+                        className={styles.autocompleteDropdown}
+                        role="listbox"
+                        aria-label="Owner search results"
+                      >
+                        {ownerResults.map((member) => (
+                          <button
+                            key={member.userId}
+                            className={styles.autocompleteItem}
+                            onClick={() => handleSelectOwner(member)}
+                            type="button"
+                            role="option"
+                            aria-selected={false}
+                          >
+                            <span className={styles.autocompleteItemName}>
+                              {member.displayName || member.username}
+                            </span>
+                            <span className={styles.autocompleteItemUsername}>
+                              @{member.username}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+
               <input
                 type="text"
-                placeholder="Username (required)"
+                placeholder="Agent Username (required)"
                 value={newUsername}
                 onChange={(e) => setNewUsername(e.target.value)}
                 className={styles.textInput}
-                autoFocus
               />
               <input
                 type="text"
@@ -212,7 +448,7 @@ export function AgentsTab({ serverId }: AgentsTabProps) {
                 <button
                   className={styles.saveButton}
                   onClick={handleCreateAgent}
-                  disabled={loading || !newUsername.trim()}
+                  disabled={loading || !newUsername.trim() || !selectedOwner}
                   type="button"
                 >
                   {loading ? "Creating..." : "Create"}

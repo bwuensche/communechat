@@ -163,6 +163,12 @@ export interface AgentProfile {
   createdAt: string;
 }
 
+/** Response from agent creation -- includes one-time API token */
+export interface AgentCreateResponse {
+  agent: AgentProfile;
+  token: ApiTokenCreateResponse;
+}
+
 /** Server agent settings */
 export interface AgentServerSettings {
   agentsEnabled: boolean;
