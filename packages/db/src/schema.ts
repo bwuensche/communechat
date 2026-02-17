@@ -30,11 +30,12 @@ export const users = pgTable(
     avatarUrl: text("avatar_url"),
     status: varchar("status", { length: 20 }).default("offline"),
     customStatus: varchar("custom_status", { length: 128 }),
+    showActivityStatus: varchar("show_activity_status", { length: 10 })
+      .notNull()
+      .default("everyone"),
     // F045: Native Agent Integration (is_bot removed in migration 0029, replaced by user_type)
     userType: varchar("user_type", { length: 10 }).notNull().default("human"),
-    ownerId: uuid("owner_id").references(() => users.id, {
-      onDelete: "cascade",
-    }),
+    ownerId: uuid("owner_id"),
     agentMeta: jsonb("agent_meta").$type<AgentMeta>(),
     emailVerified: boolean("email_verified").default(false).notNull(),
     emailVerifiedManually: boolean("email_verified_manually").default(false), // F020: admin verified email
@@ -49,6 +50,11 @@ export const users = pgTable(
   (table) => ({
     emailIdx: index("idx_users_email").on(table.email),
     usernameIdx: index("idx_users_username").on(table.username),
+    ownerFk: foreignKey({
+      columns: [table.ownerId],
+      foreignColumns: [table.id],
+      name: "users_owner_id_fkey",
+    }).onDelete("cascade"),
     verificationTokenIdx: index("idx_users_verification_token").on(
       table.verificationToken,
     ),

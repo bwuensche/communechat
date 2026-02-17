@@ -160,8 +160,10 @@ export type VoiceEvent =
 export interface PresenceUpdateEvent {
   type: "presence:update";
   userId: string;
-  status: "online" | "idle" | "dnd" | "offline";
+  status: "online" | "idle" | "dnd" | "offline" | "busy";
   customStatus?: string;
+  // Privacy-aware recipient filter (consumed in connection-manager, not forwarded to clients)
+  allowedUserIds?: string[];
   activity?: {
     type: "voice" | "typing" | "custom";
     details: string;

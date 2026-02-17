@@ -1,8 +1,14 @@
 // Presence service for user online/idle/dnd/offline status (F008)
 
-import { db, users, members } from "@commune/db";
+import {
+  db,
+  users,
+  members,
+  dmConversations,
+  dmParticipants,
+} from "@commune/db";
 import { getRedis } from "@commune/utils/redis";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import type {
   PresenceStatus,
   PresenceData,
@@ -11,9 +17,12 @@ import type {
 } from "@commune/types";
 
 // Constants
-const PRESENCE_TTL_SECONDS = 300; // 5 minutes
-const ACTIVITY_TTL_SECONDS = 300; // 5 minutes for idle detection
-const IDLE_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
+const PRESENCE_TTL_SECONDS = 60 * 60; // 60 minutes
+const ACTIVITY_TTL_SECONDS = 30 * 60; // 30 minutes for idle detection
+const OFFLINE_PRESENCE_TTL_SECONDS = 30 * 60; // Keep lastSeen/privacy state
+
+export type PresenceVisibility = "everyone" | "friends" | "nobody";
+const DEFAULT_PRESENCE_VISIBILITY: PresenceVisibility = "everyone";
 
 // Error types
 export type PresenceErrorCode =
@@ -29,6 +38,15 @@ export interface PresenceError {
 export type PresenceResult<T> =
   | { ok: true; value: T }
   | { ok: false; error: PresenceError };
+
+function normalizeVisibility(
+  value: string | null | undefined,
+): PresenceVisibility {
+  if (value === "friends" || value === "nobody" || value === "everyone") {
+    return value;
+  }
+  return DEFAULT_PRESENCE_VISIBILITY;
+}
 
 // Redis key helpers
 function presenceKey(userId: string): string {
@@ -90,7 +108,7 @@ export async function setOffline(userId: string): Promise<void> {
   });
 
   // Keep presence data for a short time for "last seen" display
-  await redis.expire(key, 60); // 1 minute
+  await redis.expire(key, OFFLINE_PRESENCE_TTL_SECONDS);
 
   // Remove activity key
   await redis.del(activityKey(userId));
@@ -174,7 +192,6 @@ export async function updateStatus(
 export async function getPresence(
   userId: string,
 ): Promise<PresenceData | null> {
-  const redis = getRedis();
   const key = presenceKey(userId);
   return getPresenceInternal(userId, key);
 }
@@ -310,20 +327,28 @@ export async function getUsersPresence(
 /**
  * Record user activity to prevent idle transition
  */
-export async function recordActivity(userId: string): Promise<void> {
+export async function recordActivity(
+  userId: string,
+): Promise<{ becameOnline: boolean }> {
   const redis = getRedis();
   const key = presenceKey(userId);
   const now = Date.now();
 
   // Check current status
   const currentStatus = await redis.hget(key, "status");
+  let becameOnline = false;
 
-  // If user was idle, transition back to online
-  if (currentStatus === "idle") {
+  // If status is missing/offline/idle while socket activity exists, restore online.
+  if (
+    currentStatus === "idle" ||
+    currentStatus === "offline" ||
+    currentStatus === null
+  ) {
     await redis.hset(key, {
       status: "online",
       lastSeen: now.toString(),
     });
+    becameOnline = true;
   } else {
     // Just update lastSeen
     await redis.hset(key, "lastSeen", now.toString());
@@ -339,6 +364,8 @@ export async function recordActivity(userId: string): Promise<void> {
     "EX",
     ACTIVITY_TTL_SECONDS,
   );
+
+  return { becameOnline };
 }
 
 /**
@@ -433,12 +460,7 @@ export async function checkIdleUsers(): Promise<string[]> {
 export async function transitionToIdle(userId: string): Promise<void> {
   const redis = getRedis();
   const key = presenceKey(userId);
-  const now = Date.now();
-
-  await redis.hset(key, {
-    status: "idle",
-    lastSeen: now.toString(),
-  });
+  await redis.hset(key, { status: "idle" });
 
   await redis.expire(key, PRESENCE_TTL_SECONDS);
 }
@@ -453,6 +475,170 @@ export async function getUserServerIds(userId: string): Promise<string[]> {
   });
 
   return userMembers.map((m) => m.serverId);
+}
+
+/**
+ * Get per-user activity status visibility preference.
+ */
+export async function getUsersPresenceVisibility(
+  userIds: string[],
+): Promise<Map<string, PresenceVisibility>> {
+  const map = new Map<string, PresenceVisibility>();
+  if (userIds.length === 0) return map;
+
+  const rows = await db
+    .select({
+      id: users.id,
+      showActivityStatus: users.showActivityStatus,
+    })
+    .from(users)
+    .where(inArray(users.id, userIds));
+
+  for (const row of rows) {
+    map.set(row.id, normalizeVisibility(row.showActivityStatus));
+  }
+
+  return map;
+}
+
+/**
+ * Returns subset of target user IDs that share at least one server with requester.
+ */
+export async function getSharedServerUserIdsForRequester(
+  requestingUserId: string,
+  targetUserIds: string[],
+): Promise<Set<string>> {
+  const result = new Set<string>();
+  if (targetUserIds.length === 0) return result;
+
+  const requesterServerIds = new Set(await getUserServerIds(requestingUserId));
+  if (requesterServerIds.size === 0) return result;
+
+  const targetMemberships = await db
+    .select({ userId: members.userId, serverId: members.serverId })
+    .from(members)
+    .where(inArray(members.userId, targetUserIds));
+
+  for (const membership of targetMemberships) {
+    if (requesterServerIds.has(membership.serverId)) {
+      result.add(membership.userId);
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Returns subset of target IDs that have a direct (non-group) DM with requester.
+ */
+export async function getDirectDmUserIdsForRequester(
+  requestingUserId: string,
+  targetUserIds: string[],
+): Promise<Set<string>> {
+  const result = new Set<string>();
+  if (targetUserIds.length === 0) return result;
+
+  const directConversations = await db
+    .select({ conversationId: dmParticipants.conversationId })
+    .from(dmParticipants)
+    .innerJoin(
+      dmConversations,
+      eq(dmParticipants.conversationId, dmConversations.id),
+    )
+    .where(
+      and(
+        eq(dmParticipants.userId, requestingUserId),
+        eq(dmConversations.isGroup, false),
+      ),
+    );
+
+  const conversationIds = directConversations.map((row) => row.conversationId);
+  if (conversationIds.length === 0) return result;
+
+  const participants = await db
+    .select({ userId: dmParticipants.userId })
+    .from(dmParticipants)
+    .where(
+      and(
+        inArray(dmParticipants.conversationId, conversationIds),
+        inArray(dmParticipants.userId, targetUserIds),
+      ),
+    );
+
+  for (const participant of participants) {
+    result.add(participant.userId);
+  }
+
+  return result;
+}
+
+/**
+ * Compute all allowed viewer IDs for a target user's presence.
+ * Used for privacy-aware real-time presence event fanout.
+ */
+export async function getAllowedPresenceViewerIds(
+  targetUserId: string,
+): Promise<string[]> {
+  const visibilityMap = await getUsersPresenceVisibility([targetUserId]);
+  const visibility =
+    visibilityMap.get(targetUserId) ?? DEFAULT_PRESENCE_VISIBILITY;
+
+  const allowed = new Set<string>([targetUserId]);
+
+  if (visibility === "nobody") {
+    return Array.from(allowed);
+  }
+
+  if (visibility === "friends") {
+    const directConversations = await db
+      .select({ conversationId: dmParticipants.conversationId })
+      .from(dmParticipants)
+      .innerJoin(
+        dmConversations,
+        eq(dmParticipants.conversationId, dmConversations.id),
+      )
+      .where(
+        and(
+          eq(dmParticipants.userId, targetUserId),
+          eq(dmConversations.isGroup, false),
+        ),
+      );
+
+    const conversationIds = directConversations.map(
+      (row) => row.conversationId,
+    );
+    if (conversationIds.length === 0) {
+      return Array.from(allowed);
+    }
+
+    const participants = await db
+      .select({ userId: dmParticipants.userId })
+      .from(dmParticipants)
+      .where(inArray(dmParticipants.conversationId, conversationIds));
+
+    for (const participant of participants) {
+      allowed.add(participant.userId);
+    }
+
+    return Array.from(allowed);
+  }
+
+  // everyone
+  const serverIds = await getUserServerIds(targetUserId);
+  if (serverIds.length === 0) {
+    return Array.from(allowed);
+  }
+
+  const serverMembers = await db
+    .select({ userId: members.userId })
+    .from(members)
+    .where(inArray(members.serverId, serverIds));
+
+  for (const member of serverMembers) {
+    allowed.add(member.userId);
+  }
+
+  return Array.from(allowed);
 }
 
 /**

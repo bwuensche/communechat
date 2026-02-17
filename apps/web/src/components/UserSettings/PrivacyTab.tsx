@@ -1,16 +1,22 @@
 // Privacy settings tab (F019)
 
-import { useSettingsStore } from '../../stores/settings';
-import type { VisibilityOption } from '@commune/types';
-import styles from './PrivacyTab.module.css';
+import { useEffect } from "react";
+import { useSettingsStore } from "../../stores/settings";
+import { useAuthStore } from "../../stores/auth";
+import type { VisibilityOption } from "@commune/types";
+import styles from "./PrivacyTab.module.css";
 
 const VISIBILITY_OPTIONS: { value: VisibilityOption; label: string }[] = [
-  { value: 'everyone', label: 'Everyone' },
-  { value: 'friends', label: 'Friends Only' },
-  { value: 'nobody', label: 'Nobody' },
+  { value: "everyone", label: "Everyone" },
+  { value: "friends", label: "Friends Only" },
+  { value: "nobody", label: "Nobody" },
 ];
 
-const VALID_VISIBILITY_VALUES: VisibilityOption[] = ['everyone', 'friends', 'nobody'];
+const VALID_VISIBILITY_VALUES: VisibilityOption[] = [
+  "everyone",
+  "friends",
+  "nobody",
+];
 
 /**
  * Type guard to validate visibility option values
@@ -27,6 +33,23 @@ export function PrivacyTab() {
     setAllowDirectMessages,
     resetPrivacy,
   } = useSettingsStore();
+  const userVisibility = useAuthStore(
+    (state) => state.user?.showActivityStatus,
+  );
+  const updateProfile = useAuthStore((state) => state.updateProfile);
+
+  useEffect(() => {
+    if (
+      userVisibility &&
+      userVisibility !== settings.privacy.showActivityStatus
+    ) {
+      setShowActivityStatus(userVisibility);
+    }
+  }, [
+    userVisibility,
+    settings.privacy.showActivityStatus,
+    setShowActivityStatus,
+  ]);
 
   return (
     <div className={styles.container}>
@@ -36,9 +59,12 @@ export function PrivacyTab() {
 
         <div className={styles.settingRow}>
           <div className={styles.settingInfo}>
-            <span className={styles.settingLabel}>Who can see your online status</span>
+            <span className={styles.settingLabel}>
+              Who can see your online status
+            </span>
             <span className={styles.settingDescription}>
-              Control who can see when you&apos;re online, idle, or in Do Not Disturb mode
+              Control who can see when you&apos;re online, idle, or in Do Not
+              Disturb mode
             </span>
           </div>
           <div className={styles.selectWrapper}>
@@ -50,6 +76,9 @@ export function PrivacyTab() {
                 const value = e.target.value;
                 if (isVisibilityOption(value)) {
                   setShowActivityStatus(value);
+                  updateProfile({ showActivityStatus: value }).catch((err) => {
+                    console.error("Failed to update activity visibility:", err);
+                  });
                 }
               }}
             >
@@ -59,7 +88,15 @@ export function PrivacyTab() {
                 </option>
               ))}
             </select>
-            <svg className={styles.selectIcon} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <svg
+              className={styles.selectIcon}
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
               <polyline points="6 9 12 15 18 9" />
             </svg>
           </div>
@@ -76,7 +113,8 @@ export function PrivacyTab() {
           <div className={styles.toggleInfo}>
             <span className={styles.toggleLabel}>Show Typing Indicator</span>
             <span className={styles.toggleDescription}>
-              Let others see when you&apos;re typing a message. When disabled, others won&apos;t see &quot;User is typing...&quot;
+              Let others see when you&apos;re typing a message. When disabled,
+              others won&apos;t see &quot;User is typing...&quot;
             </span>
           </div>
           <input
@@ -96,7 +134,9 @@ export function PrivacyTab() {
 
         <div className={styles.settingRow}>
           <div className={styles.settingInfo}>
-            <span className={styles.settingLabel}>Who can send you direct messages</span>
+            <span className={styles.settingLabel}>
+              Who can send you direct messages
+            </span>
             <span className={styles.settingDescription}>
               Control who can start direct message conversations with you
             </span>
@@ -119,14 +159,29 @@ export function PrivacyTab() {
                 </option>
               ))}
             </select>
-            <svg className={styles.selectIcon} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <svg
+              className={styles.selectIcon}
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
               <polyline points="6 9 12 15 18 9" />
             </svg>
           </div>
         </div>
 
         <p className={styles.infoText}>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+          >
             <circle cx="12" cy="12" r="10" />
             <line x1="12" y1="16" x2="12" y2="12" />
             <line x1="12" y1="8" x2="12.01" y2="8" />
@@ -137,12 +192,20 @@ export function PrivacyTab() {
 
       {/* Privacy Notice */}
       <div className={styles.notice}>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+        >
           <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
         </svg>
         <span>
-          Your privacy settings are stored locally and apply to this device only.
-          Some settings may require server support to be fully enforced.
+          Activity status visibility syncs to your account. Other privacy
+          settings remain local to this device until full server-side support is
+          added.
         </span>
       </div>
 

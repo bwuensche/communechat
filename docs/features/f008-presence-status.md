@@ -15,12 +15,13 @@ Users have real-time presence status (online/idle/dnd/offline) that updates auto
 ## Acceptance Criteria
 
 - [x] Users appear as online when connected to WebSocket
-- [x] Users transition to idle after 5 minutes of inactivity
+- [x] Users transition to idle after 30 minutes of inactivity
 - [x] Users can manually set status: online, idle, dnd, offline (invisible)
 - [x] Users can set custom status text (max 128 chars)
 - [x] Status updates propagate to all servers user belongs to
 - [x] Activity display shows what user is doing (e.g., "In #general voice")
 - [x] Presence indicator shown on user avatars and member lists
+- [x] Presence visibility is filtered by user privacy preference (everyone/friends/nobody)
 
 ## Technical Approach
 
@@ -87,7 +88,7 @@ Fields:
   - customStatus: string
   - lastSeen: timestamp
   - connectedAt: timestamp
-TTL: 5 minutes (refreshed on activity)
+TTL: 60 minutes (refreshed on activity)
 ```
 
 Idle detection via activity tracking:
@@ -96,7 +97,7 @@ Idle detection via activity tracking:
 Key: activity:{userId}
 Type: STRING
 Value: timestamp of last activity
-TTL: 5 minutes
+TTL: 30 minutes
 ```
 
 ## Test Cases
@@ -104,7 +105,7 @@ TTL: 5 minutes
 | Scenario       | Given                    | When                   | Then                          |
 | -------------- | ------------------------ | ---------------------- | ----------------------------- |
 | Go online      | User connects WebSocket  | Connection established | status: online                |
-| Go idle        | User inactive 5 minutes  | Idle timer triggers    | status: idle                  |
+| Go idle        | User inactive 30 minutes | Idle timer triggers    | status: idle                  |
 | Set DND        | User sets DND manually   | API call               | status: dnd, no notifications |
 | Custom status  | User sets "In a meeting" | API call               | customStatus shows on profile |
 | Go offline     | User disconnects         | WebSocket closes       | status: offline after TTL     |
@@ -122,6 +123,6 @@ TTL: 5 minutes
 
 ## Resolved Questions
 
-- [x] Idle timeout duration? → **5 minutes** (implemented in presence-service.ts)
+- [x] Idle timeout duration? → **30 minutes** (implemented in presence-service.ts)
 - [x] Should "invisible" be a status option? → **Yes**, users can set status to "offline" to appear invisible
 - [x] Persist custom status across sessions? → **Yes**, stored in users table and loaded on reconnect

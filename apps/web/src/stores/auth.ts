@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { User } from "@commune/types";
+import type { User, VisibilityOption } from "@commune/types";
 import { hashPassword } from "../lib/crypto";
 import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
 
@@ -52,6 +52,7 @@ interface AuthState {
   updateProfile: (updates: {
     displayName?: string;
     customStatus?: string | null;
+    showActivityStatus?: VisibilityOption;
   }) => Promise<void>;
   uploadAvatar: (file: File) => Promise<void>;
   removeAvatar: () => Promise<void>;
@@ -446,6 +447,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   updateProfile: async (updates: {
     displayName?: string;
     customStatus?: string | null;
+    showActivityStatus?: VisibilityOption;
   }) => {
     set({ profileUpdateLoading: true, profileUpdateError: null });
 

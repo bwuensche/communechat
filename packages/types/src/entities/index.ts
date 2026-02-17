@@ -8,6 +8,7 @@ export interface User {
   avatarUrl: string | null;
   status: PresenceStatus;
   customStatus: string | null;
+  showActivityStatus?: "everyone" | "friends" | "nobody";
   // F020: Global admin fields
   isGlobalAdmin?: boolean;
   userType?: "human" | "bot" | "agent";

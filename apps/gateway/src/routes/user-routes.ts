@@ -6,7 +6,7 @@ import { zValidator } from "@hono/zod-validator";
 import { userSearchQuerySchema } from "@commune/utils";
 import { db, users, globalAdmins } from "@commune/db";
 import { like, and, ne, eq, isNull } from "drizzle-orm";
-import type { User, PresenceStatus } from "@commune/types";
+import type { User, PresenceStatus, VisibilityOption } from "@commune/types";
 import { authMiddleware } from "../middleware/auth-middleware";
 import { changePassword, updateProfile } from "../services/auth-service";
 import { checkRateLimitGeneric, RATE_LIMITS } from "../lib/redis";
@@ -152,6 +152,8 @@ userRoutes.get("/@me", async (c) => {
       avatarUrl: user.avatarUrl,
       status: (user.status || "offline") as PresenceStatus,
       customStatus: user.customStatus || null,
+      showActivityStatus: (user.showActivityStatus ||
+        "everyone") as VisibilityOption,
       isGlobalAdmin,
       emailVerified: user.emailVerified,
       passwordResetRequired: user.passwordResetRequired || false,
@@ -190,6 +192,7 @@ const updateProfileSchema = z.object({
     .max(128, "Custom status must be at most 128 characters")
     .nullable()
     .optional(),
+  showActivityStatus: z.enum(["everyone", "friends", "nobody"]).optional(),
 });
 
 // PATCH /api/v1/users/@me - Update current user profile (F034)

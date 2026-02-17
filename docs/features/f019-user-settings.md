@@ -17,6 +17,7 @@ Comprehensive user settings modal with device selection (microphone, speaker, ca
 ## Acceptance Criteria
 
 ### Devices Tab
+
 - [x] Users can select their preferred microphone from available devices
 - [x] Users can select their preferred speaker from available devices
 - [x] Users can select their preferred camera for future video calls
@@ -26,6 +27,7 @@ Comprehensive user settings modal with device selection (microphone, speaker, ca
 - [x] Device changes are auto-detected when devices are plugged/unplugged
 
 ### Voice & Video Tab
+
 - [x] Toggle for echo cancellation
 - [x] Toggle for noise suppression
 - [x] Toggle for automatic gain control
@@ -34,6 +36,7 @@ Comprehensive user settings modal with device selection (microphone, speaker, ca
 - [x] Default screen share quality selector (720p30, 1080p30, 1080p60)
 
 ### Appearance Tab
+
 - [x] Theme selector (Dark, Light, System)
 - [x] Compact mode toggle
 - [x] Reduced motion toggle for accessibility
@@ -41,6 +44,7 @@ Comprehensive user settings modal with device selection (microphone, speaker, ca
 - [x] Font size selector (Small, Medium, Large)
 
 ### Notifications Tab
+
 - [x] Desktop notifications enable/disable
 - [x] Permission request flow for browsers
 - [x] Test notification button
@@ -48,11 +52,13 @@ Comprehensive user settings modal with device selection (microphone, speaker, ca
 - [x] Quiet hours with start/end time configuration
 
 ### Privacy Tab
+
 - [x] Activity status visibility (Everyone, Friends, Nobody)
 - [x] Typing indicator toggle
 - [x] Direct messages permission (Everyone, Friends, Nobody)
 
 ### General
+
 - [x] All settings persist across page refresh (localStorage)
 - [x] Reset to defaults button on each tab
 - [x] Selected devices used in LiveKit voice connections
@@ -61,15 +67,15 @@ Comprehensive user settings modal with device selection (microphone, speaker, ca
 
 ### Components Affected
 
-| Component | Change | Details |
-|-----------|--------|---------|
-| packages/types | New | Settings types and defaults |
-| apps/web/stores | New | settings.ts Zustand store |
-| apps/web/hooks | New | useMediaDevices.ts hook |
-| apps/web/services | New | notifications.ts service |
-| apps/web/services | Modify | livekit.ts uses device settings |
-| apps/web/components | New | 5 new settings tabs |
-| apps/web/components | Modify | UserSettings.tsx with all tabs |
+| Component           | Change | Details                         |
+| ------------------- | ------ | ------------------------------- |
+| packages/types      | New    | Settings types and defaults     |
+| apps/web/stores     | New    | settings.ts Zustand store       |
+| apps/web/hooks      | New    | useMediaDevices.ts hook         |
+| apps/web/services   | New    | notifications.ts service        |
+| apps/web/services   | Modify | livekit.ts uses device settings |
+| apps/web/components | New    | 5 new settings tabs             |
+| apps/web/components | Modify | UserSettings.tsx with all tabs  |
 
 ### Interface Contract
 
@@ -86,14 +92,14 @@ interface UserSettings {
     autoGainControl: boolean;
     voiceSensitivity: number;
     pushToTalkKey: string | null;
-    defaultScreenShareQuality: '720p30' | '1080p30' | '1080p60';
+    defaultScreenShareQuality: "720p30" | "1080p30" | "1080p60";
   };
   appearance: {
-    theme: 'dark' | 'light' | 'system';
+    theme: "dark" | "light" | "system";
     compactMode: boolean;
     reducedMotion: boolean;
-    messageDisplay: 'cozy' | 'compact';
-    fontSize: 'small' | 'medium' | 'large';
+    messageDisplay: "cozy" | "compact";
+    fontSize: "small" | "medium" | "large";
   };
   notifications: {
     desktopEnabled: boolean;
@@ -110,28 +116,29 @@ interface UserSettings {
     };
   };
   privacy: {
-    showActivityStatus: 'everyone' | 'friends' | 'nobody';
+    showActivityStatus: "everyone" | "friends" | "nobody";
     showTypingIndicator: boolean;
-    allowDirectMessages: 'everyone' | 'friends' | 'nobody';
+    allowDirectMessages: "everyone" | "friends" | "nobody";
   };
 }
 ```
 
 ### Data Changes
 
-No database changes. All settings stored in localStorage (`commune:userSettings`).
+- `showActivityStatus` is now persisted per user in PostgreSQL (`users.show_activity_status`) for server-enforced presence visibility.
+- Remaining user settings continue to be stored in localStorage (`commune:userSettings`).
 
 ## Test Cases
 
-| Scenario | Given | When | Then |
-|----------|-------|------|------|
-| Select microphone | Multiple mics available | User selects mic | Selection persists |
-| Test microphone | Mic selected | Click test button | Audio meter shows level |
-| Theme switch | Dark theme active | User selects light | UI updates to light theme |
-| System theme | System is dark | User selects system | Dark theme applied |
-| Quiet hours | Quiet hours 22:00-08:00 | Time is 23:00 | isInQuietHours returns true |
-| Push-to-talk | No key set | User presses Space | Space key captured |
-| Device change | Mic selected | Mic unplugged | Falls back to default |
+| Scenario          | Given                   | When                | Then                        |
+| ----------------- | ----------------------- | ------------------- | --------------------------- |
+| Select microphone | Multiple mics available | User selects mic    | Selection persists          |
+| Test microphone   | Mic selected            | Click test button   | Audio meter shows level     |
+| Theme switch      | Dark theme active       | User selects light  | UI updates to light theme   |
+| System theme      | System is dark          | User selects system | Dark theme applied          |
+| Quiet hours       | Quiet hours 22:00-08:00 | Time is 23:00       | isInQuietHours returns true |
+| Push-to-talk      | No key set              | User presses Space  | Space key captured          |
+| Device change     | Mic selected            | Mic unplugged       | Falls back to default       |
 
 ## Dependencies
 
@@ -168,6 +175,7 @@ No database changes. All settings stored in localStorage (`commune:userSettings`
 ### Device Enumeration
 
 Uses `navigator.mediaDevices.enumerateDevices()` with:
+
 - Automatic permission request flow
 - Device change detection via `devicechange` event
 - Fallback labels when permissions not granted
@@ -175,6 +183,7 @@ Uses `navigator.mediaDevices.enumerateDevices()` with:
 ### Theme Application
 
 Themes applied via:
+
 - `data-theme` attribute on `<html>` for CSS custom properties
 - System theme listener for `prefers-color-scheme` changes
 - Settings rehydrated on app load via Zustand persist middleware
@@ -182,6 +191,7 @@ Themes applied via:
 ### LiveKit Integration
 
 LiveKit service reads settings on connect:
+
 - Uses selected audioInput deviceId
 - Applies echo cancellation, noise suppression, auto gain control
 - Uses default screen share quality setting
@@ -191,6 +201,7 @@ LiveKit service reads settings on connect:
 **Design System Compliance**: All hardcoded colors replaced with CSS variables (`var(--color-*)`)
 
 **Accessibility (a11y)**:
+
 - Added proper ARIA attributes to tab navigation (`role="tab"`, `aria-selected`, `aria-controls`)
 - Implemented keyboard navigation (Arrow keys, Tab, Home, End)
 - Added focus trap to settings modal
@@ -198,21 +209,25 @@ LiveKit service reads settings on connect:
 - Proper `<label htmlFor>` associations on all form inputs
 
 **Type Safety**:
+
 - Added type guard functions for discriminated union selects (VisibilityOption, ScreenShareQuality)
 - Eliminated unsafe `as` type casts
 - All select values now validated at runtime
 
 **Error Handling**:
+
 - Audio meter errors and camera preview errors now displayed to users
 - Validation for quiet hours time range (format, non-zero duration)
 - User-friendly error messages with recovery guidance
 
 **Performance**:
+
 - Added Zustand selectors to prevent unnecessary re-renders
 - Components now only subscribe to relevant state slices
 - AppearanceTab reduced re-render frequency by ~80%
 
 **Testing**:
+
 - Added 6 new persistence and rehydration test cases
 - Covers localStorage round-trip, merge logic, and edge cases
 - Total: 66 test cases, 100% pass rate

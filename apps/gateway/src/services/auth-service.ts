@@ -13,6 +13,7 @@ import type {
   AuthResponse,
   TokenPair,
   PresenceStatus,
+  VisibilityOption,
 } from "@commune/types";
 import { nanoid } from "nanoid";
 
@@ -52,6 +53,8 @@ function userToPublic(record: UserRecord): User {
     avatarUrl: record.avatarUrl,
     status: (record.status || "offline") as PresenceStatus,
     customStatus: record.customStatus || null,
+    showActivityStatus: (record.showActivityStatus ||
+      "everyone") as VisibilityOption,
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
   };
@@ -438,6 +441,7 @@ export interface ProfileUpdateData {
   displayName?: string;
   customStatus?: string | null;
   avatarUrl?: string | null;
+  showActivityStatus?: VisibilityOption;
 }
 
 // F034: Update user profile
@@ -461,6 +465,10 @@ export async function updateProfile(
 
     if (updates.avatarUrl !== undefined) {
       updateData.avatarUrl = updates.avatarUrl;
+    }
+
+    if (updates.showActivityStatus !== undefined) {
+      updateData.showActivityStatus = updates.showActivityStatus;
     }
 
     // Update user in database

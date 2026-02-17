@@ -348,6 +348,29 @@ export function isConnected(userId: string): boolean {
  * Handle Redis pub/sub event
  */
 function handleRedisEvent(serverId: string, event: RedisMessageEvent): void {
+  // Presence events can carry a privacy audience list. Filter per recipient.
+  if (event.type === "presence:update" && Array.isArray(event.allowedUserIds)) {
+    const userIds = serverUsers.get(serverId);
+    if (!userIds || userIds.size === 0) return;
+
+    const allowed = new Set(event.allowedUserIds);
+    const clientEvent = { ...event };
+    delete (clientEvent as { allowedUserIds?: string[] }).allowedUserIds;
+    const payload = JSON.stringify(clientEvent);
+
+    for (const userId of userIds) {
+      if (!allowed.has(userId)) continue;
+      const conn = connections.get(userId);
+      if (!conn) continue;
+      try {
+        conn.ws.send(payload);
+      } catch (err) {
+        console.error(`Failed to send to user ${userId}:`, err);
+      }
+    }
+    return;
+  }
+
   // Broadcast the event to all connected users in this server
   broadcastToServer(serverId, event);
 }

@@ -5,8 +5,9 @@ import {
   checkIdleUsers,
   transitionToIdle,
   getUserServerIds,
-} from '../services/presence-service';
-import { publishPresenceEvent } from '../lib/pubsub';
+  getAllowedPresenceViewerIds,
+} from "../services/presence-service";
+import { publishPresenceEvent } from "../lib/pubsub";
 
 const IDLE_CHECK_INTERVAL_MS = 60 * 1000; // Check every 60 seconds
 
@@ -26,19 +27,23 @@ async function checkAndTransitionIdleUsers(): Promise<void> {
       // Broadcast to user's servers
       const serverIds = await getUserServerIds(userId);
       if (serverIds.length > 0) {
+        const allowedUserIds = await getAllowedPresenceViewerIds(userId);
         await publishPresenceEvent(serverIds, {
-          type: 'presence:update',
+          type: "presence:update",
           userId,
-          status: 'idle',
+          status: "idle",
+          allowedUserIds,
         });
       }
     }
 
     if (idleUsers.length > 0) {
-      console.log(`[Idle Detection] Transitioned ${idleUsers.length} users to idle`);
+      console.log(
+        `[Idle Detection] Transitioned ${idleUsers.length} users to idle`,
+      );
     }
   } catch (error) {
-    console.error('[Idle Detection] Error checking idle users:', error);
+    console.error("[Idle Detection] Error checking idle users:", error);
   }
 }
 
@@ -47,14 +52,14 @@ async function checkAndTransitionIdleUsers(): Promise<void> {
  */
 export function startIdleDetection(): void {
   if (idleCheckInterval) {
-    console.warn('[Idle Detection] Already running');
+    console.warn("[Idle Detection] Already running");
     return;
   }
 
-  console.log('[Idle Detection] Starting idle detection job');
+  console.log("[Idle Detection] Starting idle detection job");
   idleCheckInterval = setInterval(
     checkAndTransitionIdleUsers,
-    IDLE_CHECK_INTERVAL_MS
+    IDLE_CHECK_INTERVAL_MS,
   );
 
   // Run once immediately
@@ -68,6 +73,6 @@ export function stopIdleDetection(): void {
   if (idleCheckInterval) {
     clearInterval(idleCheckInterval);
     idleCheckInterval = null;
-    console.log('[Idle Detection] Stopped idle detection job');
+    console.log("[Idle Detection] Stopped idle detection job");
   }
 }

@@ -25,10 +25,19 @@ vi.mock("@commune/db", () => ({
   users: {
     id: "id",
     customStatus: "customStatus",
+    showActivityStatus: "showActivityStatus",
   },
   members: {
     userId: "userId",
     serverId: "serverId",
+  },
+  dmConversations: {
+    id: "id",
+    isGroup: "isGroup",
+  },
+  dmParticipants: {
+    conversationId: "conversationId",
+    userId: "userId",
   },
 }));
 
@@ -78,7 +87,7 @@ describe("Presence Service", () => {
           status: "online",
         }),
       );
-      expect(mockRedis.expire).toHaveBeenCalledWith("presence:user1", 300);
+      expect(mockRedis.expire).toHaveBeenCalledWith("presence:user1", 3600);
     });
 
     it("should include existing custom status from database", async () => {
@@ -106,7 +115,7 @@ describe("Presence Service", () => {
         "activity:user1",
         expect.any(String),
         "EX",
-        300,
+        1800,
       );
     });
   });
@@ -143,7 +152,7 @@ describe("Presence Service", () => {
     it("should set short TTL on presence for last seen display", async () => {
       await presenceService.setOffline("user1");
 
-      expect(mockRedis.expire).toHaveBeenCalledWith("presence:user1", 60);
+      expect(mockRedis.expire).toHaveBeenCalledWith("presence:user1", 1800);
     });
   });
 
@@ -225,7 +234,7 @@ describe("Presence Service", () => {
         "activity:user1",
         expect.any(String),
         "EX",
-        300,
+        1800,
       );
     });
   });
@@ -336,7 +345,7 @@ describe("Presence Service", () => {
         "activity:user1",
         expect.any(String),
         "EX",
-        300,
+        1800,
       );
     });
 
@@ -353,12 +362,28 @@ describe("Presence Service", () => {
       );
     });
 
+    it("should transition missing status to online", async () => {
+      mockRedis.hget.mockResolvedValue(null);
+
+      const result = await presenceService.recordActivity("user1");
+
+      expect(result).toEqual({ becameOnline: true });
+      expect(mockRedis.hset).toHaveBeenCalledWith(
+        "presence:user1",
+        expect.objectContaining({
+          status: "online",
+          lastSeen: expect.any(String),
+        }),
+      );
+    });
+
     it("should not change status if already online", async () => {
       mockRedis.hget.mockResolvedValue("online");
 
-      await presenceService.recordActivity("user1");
+      const result = await presenceService.recordActivity("user1");
 
       // Should only update lastSeen, not status
+      expect(result).toEqual({ becameOnline: false });
       expect(mockRedis.hset).toHaveBeenCalledWith(
         "presence:user1",
         "lastSeen",
@@ -495,7 +520,7 @@ describe("Presence Service", () => {
     it("should refresh presence TTL", async () => {
       await presenceService.transitionToIdle("user1");
 
-      expect(mockRedis.expire).toHaveBeenCalledWith("presence:user1", 300);
+      expect(mockRedis.expire).toHaveBeenCalledWith("presence:user1", 3600);
     });
   });
 
@@ -527,7 +552,7 @@ describe("Presence Service", () => {
 
       await presenceService.refreshPresence("user1");
 
-      expect(mockRedis.expire).toHaveBeenCalledWith("presence:user1", 300);
+      expect(mockRedis.expire).toHaveBeenCalledWith("presence:user1", 3600);
     });
 
     it("should not set TTL when presence does not exist", async () => {
@@ -565,7 +590,7 @@ describe("Presence Service", () => {
     it("should refresh TTL when activity is provided", async () => {
       await presenceService.updateAgentStatus("agent1", "coding");
 
-      expect(mockRedis.expire).toHaveBeenCalledWith("presence:agent1", 300);
+      expect(mockRedis.expire).toHaveBeenCalledWith("presence:agent1", 3600);
     });
 
     it("should omit agentActivityDetail when not provided", async () => {
@@ -640,7 +665,7 @@ describe("Presence Service", () => {
     it("should refresh TTL when clearing agent status", async () => {
       await presenceService.updateAgentStatus("agent1");
 
-      expect(mockRedis.expire).toHaveBeenCalledWith("presence:agent1", 300);
+      expect(mockRedis.expire).toHaveBeenCalledWith("presence:agent1", 3600);
     });
   });
 
@@ -695,7 +720,7 @@ describe("Presence Service", () => {
         "agent:subagents:agent1",
         JSON.stringify(subagents),
         "EX",
-        300,
+        3600,
       );
     });
 
@@ -706,7 +731,7 @@ describe("Presence Service", () => {
         "agent:subagents:agent1",
         "[]",
         "EX",
-        300,
+        3600,
       );
     });
 
@@ -723,7 +748,7 @@ describe("Presence Service", () => {
         "agent:subagents:agent1",
         JSON.stringify(subagents),
         "EX",
-        300,
+        3600,
       );
     });
   });
