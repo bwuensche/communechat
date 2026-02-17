@@ -57,9 +57,11 @@ export function AgentsTab({ serverId }: AgentsTabProps) {
   const abortControllerRef = useRef<AbortController | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  // Token display state
-  const [createdToken, setCreatedToken] =
-    useState<ApiTokenCreateResponse | null>(null);
+  // Creation result state (agent profile + one-time token)
+  const [createResult, setCreateResult] = useState<{
+    agent: AgentProfile;
+    token: ApiTokenCreateResponse;
+  } | null>(null);
   const [tokenCopied, setTokenCopied] = useState(false);
 
   useEffect(() => {
@@ -187,7 +189,7 @@ export function AgentsTab({ serverId }: AgentsTabProps) {
         description: newDescription.trim() || undefined,
         ownerId: selectedOwner.userId,
       });
-      setCreatedToken(result.token);
+      setCreateResult({ agent: result.agent, token: result.token });
       setTokenCopied(false);
       // Reset form fields but don't close — show token display
       setNewUsername("");
@@ -200,9 +202,9 @@ export function AgentsTab({ serverId }: AgentsTabProps) {
   };
 
   const handleCopyToken = async () => {
-    if (!createdToken) return;
+    if (!createResult) return;
     try {
-      await navigator.clipboard.writeText(createdToken.token);
+      await navigator.clipboard.writeText(createResult.token.token);
       setTokenCopied(true);
     } catch {
       // Fallback: select the text
@@ -218,7 +220,7 @@ export function AgentsTab({ serverId }: AgentsTabProps) {
   };
 
   const handleDismissToken = () => {
-    setCreatedToken(null);
+    setCreateResult(null);
     setShowCreateForm(false);
   };
 
@@ -237,25 +239,43 @@ export function AgentsTab({ serverId }: AgentsTabProps) {
       maxAgents !== settings.maxAgentsPerUser);
 
   // If we just created an agent and have a token to display
-  if (createdToken) {
+  if (createResult) {
     return (
       <div className={styles.tabContent}>
         <div className={styles.tokenDisplay}>
-          <h3 className={styles.tokenTitle}>Agent API Token</h3>
-          <p className={styles.tokenWarning}>
-            Copy this token now. It will not be shown again.
-          </p>
-          <div className={styles.tokenValue}>
-            <code className={styles.tokenCode}>{createdToken.token}</code>
-            <button
-              className={styles.copyButton}
-              onClick={handleCopyToken}
-              type="button"
-              aria-label="Copy token to clipboard"
-            >
-              {tokenCopied ? "Copied" : "Copy"}
-            </button>
+          <h3 className={styles.tokenTitle}>
+            Agent Created:{" "}
+            {createResult.agent.displayName || createResult.agent.username}
+          </h3>
+
+          <div className={styles.credentialRow}>
+            <span className={styles.credentialLabel}>Agent ID</span>
+            <code className={styles.credentialValue}>
+              {createResult.agent.id}
+            </code>
           </div>
+
+          <div className={styles.credentialRow}>
+            <span className={styles.credentialLabel}>API Token</span>
+            <div className={styles.tokenValue}>
+              <code className={styles.tokenCode}>
+                {createResult.token.token}
+              </code>
+              <button
+                className={styles.copyButton}
+                onClick={handleCopyToken}
+                type="button"
+                aria-label="Copy token to clipboard"
+              >
+                {tokenCopied ? "Copied" : "Copy"}
+              </button>
+            </div>
+          </div>
+
+          <p className={styles.tokenWarning}>
+            Save these credentials now. The API token will not be shown again.
+          </p>
+
           <button
             className={styles.saveButton}
             onClick={handleDismissToken}
