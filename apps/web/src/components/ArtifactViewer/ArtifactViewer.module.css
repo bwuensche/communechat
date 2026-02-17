@@ -100,6 +100,12 @@
   transition: all var(--duration-fast) var(--ease-smooth);
 }
 
+.actionBtn svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
 .actionBtn:hover {
   background: var(--color-bg-tertiary);
   border-color: var(--color-primary-700);
@@ -119,6 +125,12 @@
   border-radius: var(--radius-sm);
   transition: all var(--duration-fast) var(--ease-smooth);
   margin-left: var(--space-2);
+}
+
+.closeBtn svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
 }
 
 .closeBtn:hover {

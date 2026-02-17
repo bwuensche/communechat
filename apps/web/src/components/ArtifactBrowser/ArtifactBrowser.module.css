@@ -74,6 +74,12 @@
   transition: all var(--duration-fast) var(--ease-smooth);
 }
 
+.closeButton svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
 .closeButton:hover {
   background: var(--color-bg-subtle);
   color: var(--color-text-primary);
@@ -327,6 +333,8 @@
 }
 
 .emptyState svg {
+  width: 48px;
+  height: 48px;
   opacity: 0.2;
   color: var(--color-primary-500);
 }

@@ -60,6 +60,7 @@ agentStatusRoutes.put(
     }
 
     // Broadcast status update to all servers the agent belongs to
+    // TODO: make this configurable especially with the sub agents for security reasons
     const serverIds = await presenceService.getUserServerIds(userId);
     for (const serverId of serverIds) {
       broadcastToServer(serverId, {

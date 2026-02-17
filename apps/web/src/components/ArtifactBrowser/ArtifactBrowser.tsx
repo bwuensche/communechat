@@ -102,13 +102,7 @@ export function ArtifactBrowser({
           aria-label="Close artifacts panel"
           type="button"
         >
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="currentColor"
-            style={{ width: 20, height: 20, flexShrink: 0 }}
-          >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
             <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
           </svg>
         </button>
@@ -159,7 +153,6 @@ export function ArtifactBrowser({
               viewBox="0 0 24 24"
               fill="currentColor"
               opacity="0.3"
-              style={{ width: 48, height: 48 }}
             >
               <path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11z" />
             </svg>
