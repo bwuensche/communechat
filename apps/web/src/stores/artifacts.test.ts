@@ -148,7 +148,7 @@ describe("artifact store", () => {
 
       const state = useArtifactStore.getState();
       expect(state.artifacts).toHaveLength(1);
-      expect(state.artifacts[0].id).toBe("new");
+      expect(state.artifacts[0]!.id).toBe("new");
     });
 
     it("should append artifacts when append option is true", async () => {
@@ -166,8 +166,8 @@ describe("artifact store", () => {
 
       const state = useArtifactStore.getState();
       expect(state.artifacts).toHaveLength(2);
-      expect(state.artifacts[0].id).toBe("existing");
-      expect(state.artifacts[1].id).toBe("appended");
+      expect(state.artifacts[0]!.id).toBe("existing");
+      expect(state.artifacts[1]!.id).toBe("appended");
       expect(state.hasMore).toBe(true);
     });
 
@@ -412,17 +412,15 @@ describe("artifact store", () => {
       });
 
       const newArtifact = makeArtifact({ id: "new", serverId: "server-1" });
-      useArtifactStore
-        .getState()
-        .handleArtifactCreated({
-          type: "artifact:created",
-          artifact: newArtifact,
-        });
+      useArtifactStore.getState().handleArtifactCreated({
+        type: "artifact:created",
+        artifact: newArtifact,
+      });
 
       const state = useArtifactStore.getState();
       expect(state.artifacts).toHaveLength(2);
-      expect(state.artifacts[0].id).toBe("new");
-      expect(state.artifacts[1].id).toBe("old");
+      expect(state.artifacts[0]!.id).toBe("new");
+      expect(state.artifacts[1]!.id).toBe("old");
     });
 
     it("should not add artifact when server does not match", () => {
@@ -435,15 +433,13 @@ describe("artifact store", () => {
         id: "other",
         serverId: "server-2",
       });
-      useArtifactStore
-        .getState()
-        .handleArtifactCreated({
-          type: "artifact:created",
-          artifact: otherArtifact,
-        });
+      useArtifactStore.getState().handleArtifactCreated({
+        type: "artifact:created",
+        artifact: otherArtifact,
+      });
 
       expect(useArtifactStore.getState().artifacts).toHaveLength(1);
-      expect(useArtifactStore.getState().artifacts[0].id).toBe("existing");
+      expect(useArtifactStore.getState().artifacts[0]!.id).toBe("existing");
     });
 
     it("should not add artifact when no current server", () => {
@@ -473,7 +469,7 @@ describe("artifact store", () => {
         .getState()
         .handleArtifactUpdated({ type: "artifact:updated", artifact: updated });
 
-      expect(useArtifactStore.getState().artifacts[0].title).toBe("New Title");
+      expect(useArtifactStore.getState().artifacts[0]!.title).toBe("New Title");
     });
 
     it("should update selectedArtifact if it matches", () => {
@@ -523,8 +519,8 @@ describe("artifact store", () => {
         .handleArtifactUpdated({ type: "artifact:updated", artifact: updated });
 
       const state = useArtifactStore.getState();
-      expect(state.artifacts[0].title).toBe("New");
-      expect(state.artifacts[1].title).toBe("Keep Me");
+      expect(state.artifacts[0]!.title).toBe("New");
+      expect(state.artifacts[1]!.title).toBe("Keep Me");
     });
   });
 
@@ -546,7 +542,7 @@ describe("artifact store", () => {
 
       const state = useArtifactStore.getState();
       expect(state.artifacts).toHaveLength(1);
-      expect(state.artifacts[0].id).toBe("art-2");
+      expect(state.artifacts[0]!.id).toBe("art-2");
     });
 
     it("should clear selectedArtifact if it matches deleted id", () => {

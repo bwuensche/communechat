@@ -182,7 +182,7 @@ describe("agent store", () => {
 
       const agents = useAgentStore.getState().agentsByServer.get("server-1");
       expect(agents).toHaveLength(2);
-      expect(agents![1].id).toBe("new-agent");
+      expect(agents![1]!.id).toBe("new-agent");
     });
 
     it("should create agent when no existing list for server", async () => {
@@ -238,14 +238,14 @@ describe("agent store", () => {
       );
 
       const state = useAgentStore.getState();
-      expect(state.agentsByServer.get("server-1")![0].displayName).toBe(
+      expect(state.agentsByServer.get("server-1")![0]!.displayName).toBe(
         "New Name",
       );
-      expect(state.agentsByServer.get("server-2")![0].displayName).toBe(
+      expect(state.agentsByServer.get("server-2")![0]!.displayName).toBe(
         "New Name",
       );
       // Other agent in server-2 should be untouched
-      expect(state.agentsByServer.get("server-2")![1].id).toBe("a2");
+      expect(state.agentsByServer.get("server-2")![1]!.id).toBe("a2");
     });
 
     it("should set error and throw on failure", async () => {
@@ -288,7 +288,7 @@ describe("agent store", () => {
 
       const state = useAgentStore.getState();
       expect(state.agentsByServer.get("server-1")).toHaveLength(1);
-      expect(state.agentsByServer.get("server-1")![0].id).toBe("a2");
+      expect(state.agentsByServer.get("server-1")![0]!.id).toBe("a2");
       expect(state.agentsByServer.get("server-2")).toHaveLength(0);
     });
 
