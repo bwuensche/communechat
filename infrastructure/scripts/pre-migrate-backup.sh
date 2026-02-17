@@ -54,8 +54,8 @@ check_prerequisites() {
         exit 1
     fi
 
-    if ! docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" ps postgres 2>/dev/null | grep -q "running"; then
-        log_error "PostgreSQL container is not running."
+    if ! docker container inspect -f '{{.State.Running}}' commune-postgres 2>/dev/null | grep -q "true"; then
+        log_error "PostgreSQL container (commune-postgres) is not running."
         log_info "Start it with: docker compose -f $COMPOSE_FILE --env-file $ENV_FILE up -d postgres"
         exit 1
     fi
