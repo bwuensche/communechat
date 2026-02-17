@@ -173,6 +173,8 @@
 .card {
   display: flex;
   flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
   gap: var(--space-1);
   padding: var(--space-3);
   background: var(--color-bg-surface);
@@ -225,6 +227,7 @@
   font-weight: var(--font-semibold);
   color: var(--color-text-primary);
   margin: 0;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
