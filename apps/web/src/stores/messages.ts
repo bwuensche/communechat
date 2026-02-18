@@ -180,6 +180,7 @@ interface MessagesState {
   unpinMessage: (messageId: string, channelId: string) => void;
   togglePinnedPanel: (channelId: string) => void;
   jumpToMessage: (messageId: string, channelId: string) => void;
+  fetchMessagesAround: (channelId: string, messageId: string) => Promise<void>;
   // GenUI component interaction
   sendComponentInteraction: (
     messageId: string,
@@ -1086,24 +1087,104 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
     }
   },
 
-  jumpToMessage: (messageId: string, _channelId: string) => {
+  fetchMessagesAround: async (channelId: string, messageId: string) => {
+    set((state) => {
+      const loading = new Map(state.loading);
+      loading.set(channelId, true);
+      return { loading };
+    });
+
+    try {
+      const params = new URLSearchParams({
+        around: messageId,
+        limit: "50",
+      });
+
+      const response = await fetch(
+        `${API_BASE}/channels/${channelId}/messages?${params}`,
+        { credentials: "include" },
+      );
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        console.error(
+          "Fetch messages around error:",
+          response.status,
+          errorData,
+        );
+        throw new Error(errorData.message || "Failed to fetch messages");
+      }
+
+      const data = await response.json();
+
+      const transformedMessages = data.messages.map((msg: Message) => ({
+        ...msg,
+        isPinned: Boolean(msg.pinnedAt),
+      }));
+
+      set((state) => {
+        const messages = new Map(state.messages);
+        messages.set(channelId, transformedMessages);
+
+        const hasMore = new Map(state.hasMore);
+        hasMore.set(channelId, data.hasMore);
+
+        const loading = new Map(state.loading);
+        loading.set(channelId, false);
+
+        return { messages, hasMore, loading };
+      });
+    } catch (error) {
+      console.error("Failed to fetch messages around:", error);
+      set((state) => {
+        const loading = new Map(state.loading);
+        loading.set(channelId, false);
+        return { loading };
+      });
+    }
+  },
+
+  jumpToMessage: (messageId: string, channelId: string) => {
+    const scrollAndHighlight = (element: Element) => {
+      element.scrollIntoView({ behavior: "smooth", block: "center" });
+      element.classList.add("message-highlight");
+      setTimeout(() => {
+        element.classList.remove("message-highlight");
+      }, 2000);
+    };
+
     // Find message element by data attribute
     const messageElement = document.querySelector(
       `[data-message-id="${messageId}"]`,
     );
 
     if (messageElement) {
-      // Scroll into view with smooth behavior
-      messageElement.scrollIntoView({ behavior: "smooth", block: "center" });
-
-      // Add temporary highlight class (if you add CSS for this)
-      messageElement.classList.add("message-highlight");
-      setTimeout(() => {
-        messageElement.classList.remove("message-highlight");
-      }, 2000);
+      scrollAndHighlight(messageElement);
     } else {
-      console.warn("Message not found in viewport:", messageId);
-      // TODO: Could show a toast "Message not visible - load more history"
+      // Message not in DOM - fetch surrounding messages
+      get()
+        .fetchMessagesAround(channelId, messageId)
+        .then(() => {
+          // Wait for React to re-render with the new messages
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              const el = document.querySelector(
+                `[data-message-id="${messageId}"]`,
+              );
+              if (el) {
+                scrollAndHighlight(el);
+              } else {
+                console.warn(
+                  "Message not found after fetching around:",
+                  messageId,
+                );
+              }
+            });
+          });
+        })
+        .catch((err) => {
+          console.error("Failed to jump to message:", err);
+        });
     }
   },
 

@@ -179,6 +179,8 @@ export const getMessagesQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
   before: z.string().uuid().optional(),
   after: z.string().uuid().optional(),
+  authorId: z.string().uuid().optional(),
+  around: z.string().uuid().optional(),
 });
 
 // Role schemas (F005)

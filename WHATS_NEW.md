@@ -12,6 +12,18 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-02-18: F046 Message Navigator
+
+**What changed**: Added an inline message navigator triggered by pressing Up arrow in an empty chat input. Users can browse their own messages, search by content, filter by author (`@username`) or channel (`#channel`), and jump to any result in the scrollback.
+
+**Backend**: Added `authorId` and `around` query parameters to `GET /channels/:channelId/messages`. The `authorId` filter returns messages by a specific user. The `around` parameter fetches messages centered on a target message ID (for jump-to-message when the target is outside the current scroll buffer).
+
+**Frontend**: New `MessageNavigator/` component directory with panel, result items, and filter bar. New `useNavigatorStore` Zustand store manages navigator state (filters, results, selection). New `useNavigatorSearch` hook implements client-first search with API fallback and 300ms debounced text search. Enhanced `jumpToMessage()` in messages store to fetch surrounding messages when target is off-screen. `MessageComposer` modified to support navigator mode as a 4th input mode with mutual exclusivity against autocompletes.
+
+**Files**: 8 new files (types, store, hook, 4 components + barrel), 6 modified files (gateway routes/client, chat service, messages store, MessageComposer + CSS, types index, validation schema).
+
+---
+
 ### 2026-02-18: Artifact Deletion from UI
 
 **What changed**: Expanded artifact delete authorization so agent owners and server owners can delete artifacts (previously only the artifact's author could). Added delete UI to both ArtifactViewer and ArtifactBrowser.

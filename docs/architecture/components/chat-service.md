@@ -19,8 +19,10 @@ GET    /messages/:messageId
   → Message
 
 GET    /messages/channel/:channelId
-  query: { userId: string; limit?: number; before?: string; after?: string }
-  → { messages: Message[]; cursor?: string }
+  query: { userId: string; limit?: number; before?: string; after?: string; authorId?: string; around?: string }
+  → { messages: Message[]; cursor?: string; hasPrevious?: boolean }
+  // authorId: filter messages by author UUID (F046)
+  // around: fetch messages centered on a target message ID, mutually exclusive with before/after (F046)
 
 PATCH  /messages/:messageId
   body: { userId: string; content: string }

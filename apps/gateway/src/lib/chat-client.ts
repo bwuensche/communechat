@@ -154,12 +154,20 @@ export async function getMessage(
 export async function getMessages(
   channelId: string,
   userId: string,
-  options: { limit?: number; before?: string; after?: string } = {},
+  options: {
+    limit?: number;
+    before?: string;
+    after?: string;
+    authorId?: string;
+    around?: string;
+  } = {},
 ): Promise<ChatServiceResult<MessageWithAuthor[]>> {
   const params = new URLSearchParams({ userId });
   if (options.limit) params.set("limit", String(options.limit));
   if (options.before) params.set("before", options.before);
   if (options.after) params.set("after", options.after);
+  if (options.authorId) params.set("authorId", options.authorId);
+  if (options.around) params.set("around", options.around);
 
   try {
     const response = await fetchWithTimeout(

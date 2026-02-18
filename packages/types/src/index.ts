@@ -11,3 +11,4 @@ export * from "./feedback";
 export * from "./bots";
 export * from "./agent";
 export * from "./components";
+export * from "./navigator";

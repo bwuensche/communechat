@@ -78,6 +78,8 @@ messageRoutes.get("/channel/:channelId", async (c) => {
     : undefined;
   const before = c.req.query("before");
   const after = c.req.query("after");
+  const authorId = c.req.query("authorId");
+  const around = c.req.query("around");
 
   if (!userId) {
     return c.json(
@@ -93,6 +95,8 @@ messageRoutes.get("/channel/:channelId", async (c) => {
     limit,
     before,
     after,
+    authorId,
+    around,
   });
 
   if (!result.ok) {

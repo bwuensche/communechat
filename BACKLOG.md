@@ -16,7 +16,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ## Feature ID Registry
 
-**Next Available Feature ID: F046**
+**Next Available Feature ID: F047**
 
 > **IMPORTANT**: Before creating a new feature:
 >
@@ -279,6 +279,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 | F032 | Slash Commands Pack          | ✅ Done    | S    | F004, F021f      |
 | F033 | Settlers of Mars             | ❌ Removed | XL   | F021             |
 | F037 | Message Streaming API        | ✅ Done    | M    | F004, F024a      |
+| F046 | Message Navigator            | ✅ Done    | M    | F004             |
 
 ---
 
@@ -525,6 +526,29 @@ Removed in migration 0031. Game was not working; all code, services, types, DB t
 | F026d | Moderation Tools       | ⏸️ Blocked | M    | F026b   |
 
 **Detailed specifications**: See [Plan: Plugin System & Bots](docs/plans/plugin-system-bots.md)
+
+---
+
+## F046: Message Navigator
+
+**Status**: ✅ Done | **Size**: M | **Dependencies**: F004
+
+**What**: Keyboard-native inline message navigator triggered by Up arrow in an empty chat input. Users can browse their own messages, search by content, filter by author (`@username`), and change channel scope (`#channel`). Selecting a message jumps to it in the scrollback. Mobile/tablet get a dedicated trigger button.
+
+**Acceptance Criteria**:
+
+- [x] Up arrow in empty input activates navigator mode
+- [x] Default shows current user's own messages in current channel (newest first)
+- [x] Text search filters messages by content
+- [x] `@username` resolves to author filter pill
+- [x] `#channel` resolves to channel scope filter pill
+- [x] Arrow Up/Down navigates results, Enter jumps to message
+- [x] Escape dismisses navigator
+- [x] Mobile: dedicated clock/history button trigger
+- [x] Touch targets meet 44px minimum height
+- [x] Loading and empty states handled
+
+**Technical Notes**: See [docs/features/f046-message-navigator.md](docs/features/f046-message-navigator.md). Complements F010 (full search modal) as a quick inline navigator. Reuses MentionAutocomplete data for @user resolution. Client-first data strategy with API fallback for deeper searches.
 
 ---
 
@@ -893,6 +917,8 @@ F004 ─┬─→ F021a (Plugin Schema) ─→ F021b ─→ F021c ─→ F021d �
                           │                      │
                           └─→ F024e         F026a ─→ F026b ─┬→ F026c
                                                             └→ F026d
+
+F004 ─→ F046 (Message Navigator) [complements F010]
 
 F004 + F010 + F024a ─→ F038 (Agent APIs) ─┬→ F039 (Channel Summary)
                                            ├→ F040 (WS Activity Digest)

@@ -197,6 +197,12 @@
   }
 }
 
+/* F046: Navigator mode - teal border when navigator is open */
+.navigatorMode {
+  border: 1px solid var(--color-primary-500);
+  transition: border-color var(--duration-fast) var(--ease-smooth);
+}
+
 .charCount {
   margin-top: var(--space-1);
   font-size: var(--text-xs);

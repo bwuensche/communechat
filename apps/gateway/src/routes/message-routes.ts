@@ -26,12 +26,14 @@ messageRoutes.get(
   async (c) => {
     const userId = c.get("userId");
     const channelId = c.req.param("channelId");
-    const { limit, before, after } = c.req.valid("query");
+    const { limit, before, after, authorId, around } = c.req.valid("query");
 
     const result = await chatClient.getMessages(channelId, userId, {
       limit,
       before,
       after,
+      authorId,
+      around,
     });
 
     if (!result.ok) {

@@ -3,7 +3,18 @@
 
 import { db, messages, channels, users, members } from "@commune/db";
 import type { MessageRecord } from "@commune/db";
-import { eq, and, lt, gt, desc, isNull, inArray } from "drizzle-orm";
+import {
+  eq,
+  and,
+  lt,
+  gt,
+  gte,
+  desc,
+  asc,
+  isNull,
+  inArray,
+  sql,
+} from "drizzle-orm";
 import {
   checkMembership as checkMembershipPerm,
   checkSendMessagesPermission as checkSendPerm,
@@ -382,16 +393,23 @@ export async function createMessage(
 export async function getMessages(
   channelId: string,
   userId: string,
-  options: { limit?: number; before?: string; after?: string } = {},
+  options: {
+    limit?: number;
+    before?: string;
+    after?: string;
+    authorId?: string;
+    around?: string;
+  } = {},
 ): Promise<
   MessageResult<{
     messages: MessageWithAuthor[];
     hasMore: boolean;
+    hasPrevious?: boolean;
     firstUnreadMessageId?: string | null;
   }>
 > {
-  const { limit = 50, before, after } = options;
-  const isInitialFetch = !before && !after;
+  const { limit = 50, before, after, authorId, around } = options;
+  const isInitialFetch = !before && !after && !around;
 
   try {
     // Get channel info
@@ -404,12 +422,22 @@ export async function getMessages(
     const memberCheck = await checkMembership(userId, serverId);
     if (!memberCheck.ok) return memberCheck;
 
+    // "around" mode: fetch messages surrounding a target message
+    if (around) {
+      return getMessagesAround(channelId, userId, around, limit, authorId);
+    }
+
     // Build query conditions
     // Exclude thread replies - they should only appear in their thread view
     const conditions = [
       eq(messages.channelId, channelId),
       isNull(messages.threadId),
     ];
+
+    // Author filter
+    if (authorId) {
+      conditions.push(eq(messages.authorId, authorId));
+    }
 
     // Cursor-based pagination
     if (before) {
@@ -488,6 +516,158 @@ export async function getMessages(
     };
   } catch (error) {
     console.error("Failed to get messages:", error);
+    const errorMessage =
+      error instanceof Error ? error.message : "Failed to fetch messages";
+    return {
+      ok: false,
+      error: { code: "INVALID_INPUT", message: errorMessage },
+    };
+  }
+}
+
+/**
+ * Get messages around a target message (for jump-to-message)
+ * Fetches half before and half after the target message's timestamp
+ */
+async function getMessagesAround(
+  channelId: string,
+  userId: string,
+  aroundMessageId: string,
+  limit: number,
+  authorId?: string,
+): Promise<
+  MessageResult<{
+    messages: MessageWithAuthor[];
+    hasMore: boolean;
+    hasPrevious?: boolean;
+    firstUnreadMessageId?: string | null;
+  }>
+> {
+  try {
+    // Look up the target message's createdAt
+    const targetMessage = await db.query.messages.findFirst({
+      where: eq(messages.id, aroundMessageId),
+    });
+
+    if (!targetMessage) {
+      return {
+        ok: false,
+        error: {
+          code: "MESSAGE_NOT_FOUND",
+          message: "Target message not found",
+        },
+      };
+    }
+
+    const half = Math.floor(limit / 2);
+
+    // Base conditions for both queries
+    const baseConditions = [
+      eq(messages.channelId, channelId),
+      isNull(messages.threadId),
+    ];
+    if (authorId) {
+      baseConditions.push(eq(messages.authorId, authorId));
+    }
+
+    // Fetch messages before the target (including the target itself)
+    const beforeConditions = [
+      ...baseConditions,
+      lt(messages.createdAt, targetMessage.createdAt),
+    ];
+    const beforeRecords = await db
+      .select({
+        message: messages,
+        author: {
+          id: users.id,
+          username: users.username,
+          displayName: users.displayName,
+          avatarUrl: users.avatarUrl,
+        },
+      })
+      .from(messages)
+      .innerJoin(users, eq(messages.authorId, users.id))
+      .where(and(...beforeConditions))
+      .orderBy(desc(messages.createdAt))
+      .limit(half + 1); // +1 to check hasPrevious
+
+    // Fetch messages after the target
+    const afterConditions = [
+      ...baseConditions,
+      gt(messages.createdAt, targetMessage.createdAt),
+    ];
+    const afterRecords = await db
+      .select({
+        message: messages,
+        author: {
+          id: users.id,
+          username: users.username,
+          displayName: users.displayName,
+          avatarUrl: users.avatarUrl,
+        },
+      })
+      .from(messages)
+      .innerJoin(users, eq(messages.authorId, users.id))
+      .where(and(...afterConditions))
+      .orderBy(asc(messages.createdAt))
+      .limit(half + 1); // +1 to check hasMore
+
+    // Fetch the target message itself with author
+    const targetRecords = await db
+      .select({
+        message: messages,
+        author: {
+          id: users.id,
+          username: users.username,
+          displayName: users.displayName,
+          avatarUrl: users.avatarUrl,
+        },
+      })
+      .from(messages)
+      .innerJoin(users, eq(messages.authorId, users.id))
+      .where(eq(messages.id, aroundMessageId))
+      .limit(1);
+
+    // Check pagination bounds
+    const hasPrevious = beforeRecords.length > half;
+    const hasMore = afterRecords.length > half;
+
+    // Trim to limit
+    const trimmedBefore = hasPrevious
+      ? beforeRecords.slice(0, half)
+      : beforeRecords;
+    const trimmedAfter = hasMore ? afterRecords.slice(0, half) : afterRecords;
+
+    // Combine: before (reversed to chronological) + target + after
+    const allRecords = [
+      ...trimmedBefore.reverse(),
+      ...targetRecords,
+      ...trimmedAfter,
+    ];
+
+    // Batch load attachments and reactions
+    const messageIds = allRecords.map((r) => r.message.id);
+    const [attachmentsMap, reactionsMap] = await Promise.all([
+      getAttachmentsViaGateway(messageIds),
+      getReactionsForMessages(messageIds, userId),
+    ]);
+
+    // Transform to public type
+    const publicMessages = allRecords.map((record) =>
+      messageToPublic(
+        record.message,
+        record.author,
+        attachmentsMap.get(record.message.id) || [],
+        reactionsMap.get(record.message.id) || [],
+      ),
+    );
+
+    return {
+      ok: true,
+      value: { messages: publicMessages, hasMore, hasPrevious },
+    };
+  } catch (error) {
+    console.error("Failed to get messages around:", error);
     const errorMessage =
       error instanceof Error ? error.message : "Failed to fetch messages";
     return {

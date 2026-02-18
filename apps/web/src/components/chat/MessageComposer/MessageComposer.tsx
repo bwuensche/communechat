@@ -1,7 +1,9 @@
-// MessageComposer component (F004c, F009, F012-messages, F032)
+// MessageComposer component (F004c, F009, F012-messages, F032, F046)
 
 import { useState, useRef, useCallback, useEffect } from "react";
 import { useMessagesStore } from "../../../stores/messages";
+import { useNavigatorStore } from "../../../stores/navigator";
+import { useAuthStore } from "../../../stores/auth";
 import { useVisualEffectsStore } from "../../../stores/visualEffects";
 import type { SlashCommand } from "../../../lib/command-types";
 import {
@@ -14,6 +16,7 @@ import type { FileUploaderHandle } from "../FileUploader/FileUploader";
 import { EmojiPicker } from "../EmojiPicker";
 import { EmojiAutocomplete } from "../EmojiAutocomplete";
 import { MentionAutocomplete } from "../MentionAutocomplete";
+import { MessageNavigator } from "../MessageNavigator";
 import { CommandAutocomplete, CommandInputForm } from "../../ui";
 import { convertShortcodes } from "../../../lib/emoji-data";
 import {
@@ -211,11 +214,77 @@ export function MessageComposer({
     new Set(),
   );
 
-  const { sendMessage, sendMessageWithFiles, startTyping, stopTyping } =
-    useMessagesStore();
+  const {
+    sendMessage,
+    sendMessageWithFiles,
+    startTyping,
+    stopTyping,
+    jumpToMessage,
+  } = useMessagesStore();
+
+  // F046: Navigator state
+  const navigatorOpen = useNavigatorStore((s) => s.isOpen);
+  const navigatorClose = useNavigatorStore((s) => s.close);
+  const navigatorOpen_ = useNavigatorStore((s) => s.open);
+  const navigatorSetQuery = useNavigatorStore((s) => s.setQuery);
+  const [navigatorInput, setNavigatorInput] = useState("");
 
   // Built-in slash commands (F032)
   const commands = BUILTIN_COMMANDS;
+
+  // F046: Open navigator (ArrowUp in empty input)
+  const openNavigator = useCallback(() => {
+    const user = useAuthStore.getState().user;
+    if (!user) return;
+    // Close any open autocompletes
+    setAutocomplete(null);
+    setCommandAutocomplete(null);
+    setMentionAutocomplete(null);
+    setShowEmojiPicker(false);
+    navigatorOpen_(channelId, user.id, user.displayName || user.username);
+    setNavigatorInput("");
+  }, [channelId, navigatorOpen_]);
+
+  // F046: Handle navigator input changes (text goes to setQuery for filtering)
+  const handleNavigatorInputChange = useCallback(
+    (value: string) => {
+      setNavigatorInput(value);
+      // Only set query for text that's not @ or # prefix (those are filter triggers)
+      if (!value.startsWith("@") && !value.startsWith("#")) {
+        navigatorSetQuery(value);
+      }
+    },
+    [navigatorSetQuery],
+  );
+
+  // F046: Handle jump to message from navigator
+  const handleNavigatorJump = useCallback(
+    (messageId: string, msgChannelId: string) => {
+      jumpToMessage(messageId, msgChannelId);
+      navigatorClose();
+      setNavigatorInput("");
+      textareaRef.current?.focus();
+    },
+    [jumpToMessage, navigatorClose],
+  );
+
+  // F046: Close navigator
+  const closeNavigator = useCallback(() => {
+    navigatorClose();
+    setNavigatorInput("");
+    textareaRef.current?.focus();
+  }, [navigatorClose]);
+
+  // F046: Close navigator on channel change
+  const prevChannelRef = useRef(channelId);
+  useEffect(() => {
+    if (prevChannelRef.current !== channelId) {
+      prevChannelRef.current = channelId;
+      if (useNavigatorStore.getState().isOpen) {
+        closeNavigator();
+      }
+    }
+  }, [channelId, closeNavigator]);
 
   // Auto-resize textarea
   const adjustTextareaHeight = useCallback(() => {
@@ -375,6 +444,12 @@ export function MessageComposer({
 
   // Handle input change
   const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    // F046: When navigator is open, route input to navigator
+    if (navigatorOpen) {
+      handleNavigatorInputChange(e.target.value);
+      return;
+    }
+
     const newContent = e.target.value;
     if (newContent.length <= MAX_CONTENT_LENGTH) {
       setContent(newContent);
@@ -416,6 +491,26 @@ export function MessageComposer({
 
   // Handle key press
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // F046: When navigator is open, delegate keys to it (handled by document keydown)
+    if (navigatorOpen) {
+      if (["ArrowUp", "ArrowDown", "Enter", "Escape"].includes(e.key)) {
+        e.preventDefault();
+        return;
+      }
+      // Backspace on empty input with filters → remove last filter
+      if (e.key === "Backspace" && navigatorInput === "") {
+        e.preventDefault();
+        const { filters, removeFilter } = useNavigatorStore.getState();
+        if (filters.channelId) {
+          removeFilter("channelId");
+        } else if (filters.authorId) {
+          removeFilter("authorId");
+        }
+        return;
+      }
+      return;
+    }
+
     // If autocomplete is open, let it handle navigation keys
     if (
       autocomplete?.isOpen ||
@@ -426,6 +521,19 @@ export function MessageComposer({
         // These keys are handled by the autocomplete components
         return;
       }
+    }
+
+    // F046: ArrowUp in empty input opens navigator
+    if (
+      e.key === "ArrowUp" &&
+      content === "" &&
+      !autocomplete?.isOpen &&
+      !commandAutocomplete?.isOpen &&
+      !mentionAutocomplete?.isOpen
+    ) {
+      e.preventDefault();
+      openNavigator();
+      return;
     }
 
     // Enter to send (without shift)
@@ -908,7 +1016,21 @@ export function MessageComposer({
         hideButton
       />
 
-      <div className={styles.inputContainer} ref={inputContainerRef}>
+      <div
+        className={`${styles.inputContainer} ${navigatorOpen ? styles.navigatorMode : ""}`}
+        ref={inputContainerRef}
+      >
+        {/* F046: Message Navigator */}
+        {navigatorOpen && serverId && (
+          <MessageNavigator
+            channelId={channelId}
+            serverId={serverId}
+            inputValue={navigatorInput}
+            onInputChange={handleNavigatorInputChange}
+            onClose={closeNavigator}
+            onJumpToMessage={handleNavigatorJump}
+          />
+        )}
         {/* Command autocomplete popup (F021f, F030, F036) */}
         {commandAutocomplete?.isOpen && commands.length > 0 && (
           <CommandAutocomplete
@@ -957,15 +1079,21 @@ export function MessageComposer({
         <textarea
           ref={textareaRef}
           className={styles.input}
-          placeholder={`Message #${channelName}`}
-          value={content}
+          placeholder={
+            navigatorOpen
+              ? "Search messages... (@ filter user, # filter channel)"
+              : `Message #${channelName}`
+          }
+          value={navigatorOpen ? navigatorInput : content}
           onChange={handleChange}
           onKeyDown={handleKeyDown}
           onBlur={handleBlur}
           onPaste={handlePaste}
           disabled={disabled || isSending}
           rows={1}
-          aria-label={`Message ${channelName}`}
+          aria-label={
+            navigatorOpen ? "Search messages" : `Message ${channelName}`
+          }
         />
         <div className={styles.buttonGroup}>
           <div className={styles.emojiPickerWrapper}>
