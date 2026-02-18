@@ -8,7 +8,9 @@ import {
   FileUploader,
   validateFiles,
   MAX_FILES,
+  AttachIcon,
 } from "../FileUploader/FileUploader";
+import type { FileUploaderHandle } from "../FileUploader/FileUploader";
 import { EmojiPicker } from "../EmojiPicker";
 import { EmojiAutocomplete } from "../EmojiAutocomplete";
 import { MentionAutocomplete } from "../MentionAutocomplete";
@@ -199,6 +201,7 @@ export function MessageComposer({
     useState<MentionAutocompleteState | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const emojiButtonRef = useRef<HTMLButtonElement>(null);
+  const fileUploaderRef = useRef<FileUploaderHandle>(null);
   const inputContainerRef = useRef<HTMLDivElement>(null);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isTypingRef = useRef(false);
@@ -895,12 +898,14 @@ export function MessageComposer({
       onDragOver={handleDragOver}
       onDrop={handleDrop}
     >
-      {/* File uploader with staged files */}
+      {/* File uploader with staged files (button rendered inline in inputContainer) */}
       <FileUploader
+        ref={fileUploaderRef}
         onFilesSelected={handleFilesSelected}
         stagedFiles={stagedFiles}
         onRemoveFile={handleRemoveFile}
         disabled={disabled || isSending}
+        hideButton
       />
 
       <div className={styles.inputContainer} ref={inputContainerRef}>
@@ -984,6 +989,17 @@ export function MessageComposer({
               </div>
             )}
           </div>
+          <button
+            type="button"
+            className={styles.attachButton}
+            onClick={() => fileUploaderRef.current?.openFilePicker()}
+            disabled={disabled || isSending || stagedFiles.length >= MAX_FILES}
+            aria-label="Attach files"
+            title="Attach files"
+          >
+            <AttachIcon />
+          </button>
+          <div className={styles.buttonSeparator} />
           <button
             type="button"
             className={styles.sendButton}
