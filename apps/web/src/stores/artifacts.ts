@@ -2,7 +2,7 @@
 // CRUD operations for agent-produced artifacts
 
 import { create } from "zustand";
-import type { Artifact, ArtifactType } from "@commune/types";
+import type { Artifact, ArtifactType, AgentProfile } from "@commune/types";
 import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
 import { useWebSocketStore } from "./websocket";
 
@@ -282,6 +282,23 @@ export const useArtifactStore = create<ArtifactState>((set, get) => ({
 
   clearError: () => set({ error: null }),
 }));
+
+/**
+ * Check if the current user can delete an artifact.
+ * Allowed for: artifact author, agent owner, or server owner.
+ */
+export function canDeleteArtifact(
+  artifact: Artifact,
+  currentUserId: string,
+  agents: AgentProfile[],
+  serverOwnerId: string | undefined,
+): boolean {
+  if (artifact.authorId === currentUserId) return true;
+  const agent = agents.find((a) => a.id === artifact.authorId);
+  if (agent?.ownerId === currentUserId) return true;
+  if (serverOwnerId === currentUserId) return true;
+  return false;
+}
 
 /**
  * Setup WebSocket event handlers for artifact events.

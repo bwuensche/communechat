@@ -1,19 +1,28 @@
 // F045e: Artifact Viewer component
 // Modal for viewing agent-produced artifacts (HTML, markdown, JSON, text, image)
 
-import { useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import type { Artifact } from "@commune/types";
+import { ConfirmationModal } from "../../ui/ConfirmationModal/ConfirmationModal";
 import styles from "./ArtifactViewer.module.css";
 
 interface ArtifactViewerProps {
   artifact: Artifact;
   onClose: () => void;
+  canDelete?: boolean;
+  onDelete?: (id: string) => void;
 }
 
 const API_BASE = "/api/v1";
 
-export function ArtifactViewer({ artifact, onClose }: ArtifactViewerProps) {
+export function ArtifactViewer({
+  artifact,
+  onClose,
+  canDelete,
+  onDelete,
+}: ArtifactViewerProps) {
   const modalRef = useRef<HTMLDivElement>(null);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   // Escape key handler
   useEffect(() => {
@@ -105,6 +114,27 @@ export function ArtifactViewer({ artifact, onClose }: ArtifactViewerProps) {
                 <line x1="12" y1="15" x2="12" y2="3" />
               </svg>
             </button>
+            {canDelete && (
+              <button
+                className={styles.deleteBtn}
+                onClick={() => setShowDeleteConfirm(true)}
+                title="Delete artifact"
+                type="button"
+                aria-label="Delete artifact"
+              >
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <polyline points="3 6 5 6 21 6" />
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                </svg>
+              </button>
+            )}
             <button
               className={styles.closeBtn}
               onClick={onClose}
@@ -183,6 +213,19 @@ export function ArtifactViewer({ artifact, onClose }: ArtifactViewerProps) {
           )}
         </footer>
       </div>
+
+      <ConfirmationModal
+        isOpen={showDeleteConfirm}
+        title="Delete Artifact"
+        message={`Are you sure you want to delete "${artifact.title}"? This action cannot be undone.`}
+        confirmLabel="Delete"
+        variant="danger"
+        onConfirm={() => {
+          onDelete?.(artifact.id);
+          onClose();
+        }}
+        onCancel={() => setShowDeleteConfirm(false)}
+      />
     </div>
   );
 }

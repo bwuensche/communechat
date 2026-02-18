@@ -1,9 +1,12 @@
 // F045e: Artifact Browser — card grid with type/author filters and pagination
 
-import { useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
 import type { Artifact, ArtifactType } from "@commune/types";
-import { useArtifactStore } from "../../../stores/artifacts";
+import { useArtifactStore, canDeleteArtifact } from "../../../stores/artifacts";
 import { useAgentStore } from "../../../stores/agents";
+import { useAuthStore } from "../../../stores/auth";
+import { useServerStore } from "../../../stores/servers";
+import { ConfirmationModal } from "../../ui/ConfirmationModal/ConfirmationModal";
 import styles from "./ArtifactBrowser.module.css";
 
 const ARTIFACT_TYPES: (ArtifactType | null)[] = [
@@ -38,9 +41,12 @@ export function ArtifactBrowser({
     filterAuthorId,
     fetchArtifacts,
     setFilters,
+    deleteArtifact,
   } = useArtifactStore();
   const { getAgents, fetchAgents } = useAgentStore();
   const agents = getAgents(serverId);
+  const { user } = useAuthStore();
+  const { currentServer } = useServerStore();
 
   // Initial fetch
   useEffect(() => {
@@ -169,6 +175,17 @@ export function ArtifactBrowser({
                     authorMap.get(artifact.authorId)?.displayName ||
                     authorMap.get(artifact.authorId)?.username
                   }
+                  canDelete={
+                    user
+                      ? canDeleteArtifact(
+                          artifact,
+                          user.id,
+                          agents,
+                          currentServer?.ownerId,
+                        )
+                      : false
+                  }
+                  onDelete={deleteArtifact}
                   onClick={() => onViewArtifact(artifact)}
                 />
               ))}
@@ -193,10 +210,19 @@ export function ArtifactBrowser({
 interface ArtifactCardProps {
   artifact: Artifact;
   authorName?: string;
+  canDelete?: boolean;
+  onDelete?: (id: string) => void;
   onClick: () => void;
 }
 
-function ArtifactCard({ artifact, authorName, onClick }: ArtifactCardProps) {
+function ArtifactCard({
+  artifact,
+  authorName,
+  canDelete,
+  onDelete,
+  onClick,
+}: ArtifactCardProps) {
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const date = new Date(artifact.createdAt);
   const dateStr = date.toLocaleDateString(undefined, {
     month: "short",
@@ -204,19 +230,61 @@ function ArtifactCard({ artifact, authorName, onClick }: ArtifactCardProps) {
   });
 
   return (
-    <button className={styles.card} onClick={onClick} type="button">
-      <div className={styles.cardHeader}>
-        <span className={styles.typeTag}>{artifact.type}</span>
-        {artifact.pinned && <span className={styles.pinnedBadge}>Pinned</span>}
-      </div>
-      <h3 className={styles.cardTitle}>{artifact.title}</h3>
-      {artifact.summary && (
-        <p className={styles.cardSummary}>{artifact.summary}</p>
-      )}
-      <div className={styles.cardFooter}>
-        {authorName && <span className={styles.cardAuthor}>{authorName}</span>}
-        <span className={styles.cardDate}>{dateStr}</span>
-      </div>
-    </button>
+    <>
+      <button className={styles.card} onClick={onClick} type="button">
+        <div className={styles.cardHeader}>
+          <span className={styles.typeTag}>{artifact.type}</span>
+          {artifact.pinned && (
+            <span className={styles.pinnedBadge}>Pinned</span>
+          )}
+          {canDelete && (
+            <button
+              className={styles.cardDeleteBtn}
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowDeleteConfirm(true);
+              }}
+              title="Delete artifact"
+              type="button"
+              aria-label="Delete artifact"
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
+                <polyline points="3 6 5 6 21 6" />
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+              </svg>
+            </button>
+          )}
+        </div>
+        <h3 className={styles.cardTitle}>{artifact.title}</h3>
+        {artifact.summary && (
+          <p className={styles.cardSummary}>{artifact.summary}</p>
+        )}
+        <div className={styles.cardFooter}>
+          {authorName && (
+            <span className={styles.cardAuthor}>{authorName}</span>
+          )}
+          <span className={styles.cardDate}>{dateStr}</span>
+        </div>
+      </button>
+      <ConfirmationModal
+        isOpen={showDeleteConfirm}
+        title="Delete Artifact"
+        message={`Are you sure you want to delete "${artifact.title}"? This action cannot be undone.`}
+        confirmLabel="Delete"
+        variant="danger"
+        onConfirm={() => {
+          onDelete?.(artifact.id);
+          setShowDeleteConfirm(false);
+        }}
+        onCancel={() => setShowDeleteConfirm(false)}
+      />
+    </>
   );
 }

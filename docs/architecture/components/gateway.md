@@ -257,6 +257,7 @@ GET    /artifacts/:id                        → Artifact
 PUT    /artifacts/:id                        → Artifact
        // Author only. Body: { title?, summary?, content?, metadata?, pinned? }
 DELETE /artifacts/:id                        → { deleted: true }
+       // Author, agent owner, or server owner
 GET    /artifacts/:id/render                 → HTML (sandboxed, no auth)
 ```
 

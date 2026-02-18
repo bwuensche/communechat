@@ -1,7 +1,17 @@
 // F045d: Artifact Service
 // CRUD operations for agent-produced artifacts (HTML, markdown, JSON, image, text)
 
-import { db, artifacts, members, eq, and, desc, lt } from "@commune/db";
+import {
+  db,
+  artifacts,
+  members,
+  users,
+  servers,
+  eq,
+  and,
+  desc,
+  lt,
+} from "@commune/db";
 import type { ArtifactRecord } from "@commune/db";
 import type { Artifact, ArtifactType } from "@commune/types";
 import { broadcastToServer } from "../ws/connection-manager";
@@ -402,14 +412,32 @@ export async function deleteArtifact(
     };
   }
 
+  // Allow deletion by: artifact author, agent owner, or server owner
   if (existing.authorId !== requesterId) {
-    return {
-      ok: false,
-      error: {
-        code: "FORBIDDEN",
-        message: "Only the artifact author can delete it",
-      },
-    };
+    const [author, server] = await Promise.all([
+      db.query.users.findFirst({
+        where: eq(users.id, existing.authorId),
+        columns: { ownerId: true },
+      }),
+      db.query.servers.findFirst({
+        where: eq(servers.id, existing.serverId),
+        columns: { ownerId: true },
+      }),
+    ]);
+
+    const isAgentOwner = author?.ownerId === requesterId;
+    const isServerOwner = server?.ownerId === requesterId;
+
+    if (!isAgentOwner && !isServerOwner) {
+      return {
+        ok: false,
+        error: {
+          code: "FORBIDDEN",
+          message:
+            "Only the artifact author, agent owner, or server owner can delete it",
+        },
+      };
+    }
   }
 
   await db.delete(artifacts).where(eq(artifacts.id, id));

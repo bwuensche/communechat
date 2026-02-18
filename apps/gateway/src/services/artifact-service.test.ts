@@ -22,6 +22,8 @@ vi.mock("@commune/db", () => {
       query: {
         artifacts: { findFirst: vi.fn() },
         members: { findFirst: vi.fn() },
+        users: { findFirst: vi.fn() },
+        servers: { findFirst: vi.fn() },
       },
       select: vi.fn().mockReturnValue({ from: mockFrom }),
       insert: vi.fn().mockReturnValue({ values: mockInsertValues }),
@@ -37,6 +39,8 @@ vi.mock("@commune/db", () => {
       createdAt: "createdAt",
     },
     members: { userId: "userId", serverId: "serverId" },
+    users: { id: "id", ownerId: "ownerId", userType: "userType" },
+    servers: { id: "id", ownerId: "ownerId" },
     eq: vi.fn((...args: unknown[]) => ({ type: "eq", args })),
     and: vi.fn((...args: unknown[]) => ({ type: "and", args })),
     desc: vi.fn((col: unknown) => ({ type: "desc", col })),
@@ -362,11 +366,59 @@ describe("Artifact Service", () => {
       });
     });
 
-    it("should return FORBIDDEN when requester is not the author", async () => {
+    it("should allow deletion by agent owner", async () => {
+      (db.query.artifacts.findFirst as any).mockResolvedValue({
+        id: "artifact-1",
+        authorId: "agent-user",
+        serverId: "server-1",
+      });
+      (db.query.users.findFirst as any).mockResolvedValue({
+        ownerId: "human-owner",
+      });
+      (db.query.servers.findFirst as any).mockResolvedValue({
+        ownerId: "server-owner",
+      });
+
+      const result = await artifactService.deleteArtifact(
+        "artifact-1",
+        "human-owner",
+      );
+
+      expect(result.ok).toBe(true);
+    });
+
+    it("should allow deletion by server owner", async () => {
+      (db.query.artifacts.findFirst as any).mockResolvedValue({
+        id: "artifact-1",
+        authorId: "agent-user",
+        serverId: "server-1",
+      });
+      (db.query.users.findFirst as any).mockResolvedValue({
+        ownerId: "someone-else",
+      });
+      (db.query.servers.findFirst as any).mockResolvedValue({
+        ownerId: "server-owner",
+      });
+
+      const result = await artifactService.deleteArtifact(
+        "artifact-1",
+        "server-owner",
+      );
+
+      expect(result.ok).toBe(true);
+    });
+
+    it("should return FORBIDDEN when requester is not the author, agent owner, or server owner", async () => {
       (db.query.artifacts.findFirst as any).mockResolvedValue({
         id: "artifact-1",
         authorId: "other-author",
         serverId: "server-1",
+      });
+      (db.query.users.findFirst as any).mockResolvedValue({
+        ownerId: "someone-else",
+      });
+      (db.query.servers.findFirst as any).mockResolvedValue({
+        ownerId: "server-owner",
       });
 
       const result = await artifactService.deleteArtifact(

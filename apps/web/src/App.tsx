@@ -68,8 +68,12 @@ import {
   useVisualEffectsStore,
   setupVisualEffectsHandlers,
 } from "./stores/visualEffects";
-import { setupAgentHandlers } from "./stores/agents"; // F045e
-import { setupArtifactHandlers } from "./stores/artifacts"; // F045e
+import { setupAgentHandlers, useAgentStore } from "./stores/agents"; // F045e
+import {
+  setupArtifactHandlers,
+  useArtifactStore,
+  canDeleteArtifact,
+} from "./stores/artifacts"; // F045e
 import {
   AgentSidebar,
   AgentDetailPanel,
@@ -131,6 +135,8 @@ function ServerView() {
   } = useRolesStore();
   const { userPresence, fetchUsersPresence } = usePresenceStore();
   // F045e: Agent panel state
+  const { getAgents } = useAgentStore();
+  const { deleteArtifact } = useArtifactStore();
   const [agentsPanelOpen, setAgentsPanelOpen] = useState(false);
   const [artifactBrowserOpen, setArtifactBrowserOpen] = useState(false);
   const [selectedAgent, setSelectedAgent] = useState<AgentProfile | null>(null);
@@ -592,6 +598,20 @@ function ServerView() {
         <ArtifactViewer
           artifact={viewingArtifact}
           onClose={() => setViewingArtifact(null)}
+          canDelete={
+            user && currentServer
+              ? canDeleteArtifact(
+                  viewingArtifact,
+                  user.id,
+                  getAgents(currentServer.id),
+                  currentServer.ownerId,
+                )
+              : false
+          }
+          onDelete={(id) => {
+            deleteArtifact(id);
+            setViewingArtifact(null);
+          }}
         />
       )}
 

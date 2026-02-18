@@ -12,6 +12,18 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-02-18: Artifact Deletion from UI
+
+**What changed**: Expanded artifact delete authorization so agent owners and server owners can delete artifacts (previously only the artifact's author could). Added delete UI to both ArtifactViewer and ArtifactBrowser.
+
+**Backend**: `deleteArtifact()` in `apps/gateway/src/services/artifact-service.ts` now checks three authorization paths: artifact author, agent owner (`users.ownerId`), or server owner (`servers.ownerId`).
+
+**Frontend**: Delete buttons with confirmation modals added to ArtifactViewer header and ArtifactCard (visible on hover). `canDeleteArtifact()` utility in `apps/web/src/stores/artifacts.ts` provides client-side permission checks.
+
+**Files**: artifact-service.ts, artifacts store, ArtifactViewer, ArtifactBrowser, App.tsx, plus tests and CSS.
+
+---
+
 ### 2026-02-17: Remove Games & Plugin System
 
 **What changed**: Removed Bomberman (F029), Settlers of Mars (F033), and the entire Plugin System (F021) from the codebase. These features were not working and have been fully removed to eliminate technical debt.
