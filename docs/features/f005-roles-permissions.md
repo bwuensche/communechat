@@ -162,6 +162,23 @@ The `PermissionGrid` component now exposes all 22 permission flags in the role e
 - **Administration**: ADMINISTRATOR, BAN_MEMBERS, KICK_MEMBERS, VIEW_AUDIT_LOG
 - **Fun**: USE_VISUAL_EFFECTS
 
+### Channel-Level Permission Enforcement (2026-02-18)
+
+All chat service operations now use `checkChannelPermission(userId, channelId, permission, errorMsg)` instead of server-level checks. This means channel permission overrides (allow/deny per role per channel) are fully enforced:
+
+| Service              | Permissions Enforced at Channel Level                                         |
+| -------------------- | ----------------------------------------------------------------------------- |
+| message-service      | SEND_MESSAGES, ATTACH_FILES, MENTION_EVERYONE, VIEW_CHANNELS, MANAGE_MESSAGES |
+| thread-service       | SEND_MESSAGES, VIEW_CHANNELS, MANAGE_MESSAGES                                 |
+| reaction-service     | ADD_REACTIONS, MANAGE_MESSAGES                                                |
+| read-state-service   | VIEW_CHANNELS (per-channel ops); server-level for `getUnreadCountsForServer`  |
+| pin-service          | MANAGE_MESSAGES, VIEW_CHANNELS                                                |
+| agent-status-service | `checkMembership` (server-level, was previously missing)                      |
+
+**MENTION_EVERYONE behavior**: If a user lacks the MENTION_EVERYONE permission in a channel, the flag is silently stripped rather than returning an error (matches Discord behavior).
+
+Gateway routes for agent profiles (`GET /servers/:id/agents`, `GET /servers/:id/settings/agents`) and bots (`POST/GET /servers/:id/bots`) now require server membership (403 if not member).
+
 ### Test Coverage (2026-01-13)
 
 - `packages/permissions/src/utils.test.ts` - 17 tests for pure permission functions

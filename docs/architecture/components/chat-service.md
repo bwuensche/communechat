@@ -75,6 +75,20 @@ GET    /search
   → { total: number; results: SearchResult[] }
 ```
 
+### Permission Model
+
+All service operations use **channel-level** permission checks via `checkChannelPermission(userId, channelId, permission, errorMsg)` from `lib/permissions.ts`. This respects channel permission overrides (allow/deny per role). The `ADMINISTRATOR` permission bypasses all channel overrides.
+
+| Operation                                     | Permission Required                              |
+| --------------------------------------------- | ------------------------------------------------ |
+| Send message / create thread / reply          | `SEND_MESSAGES`                                  |
+| Attach files                                  | `ATTACH_FILES`                                   |
+| View messages / threads / pins / read state   | `VIEW_CHANNELS`                                  |
+| Delete messages / archive threads / pin/unpin | `MANAGE_MESSAGES`                                |
+| Add reactions                                 | `ADD_REACTIONS`                                  |
+| Mention @everyone                             | `MENTION_EVERYONE` (silently stripped if denied) |
+| Set agent status                              | Server membership (`checkMembership`)            |
+
 ### Events Published (Redis)
 
 ```typescript

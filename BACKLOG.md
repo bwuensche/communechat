@@ -121,7 +121,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 - [x] Channels have name, description, and position
 - [x] Channel names are unique within a category
 
-**Technical Notes**: See [docs/features/f003-channel-system.md](docs/features/f003-channel-system.md). Channel-level permission overrides deferred to F005.
+**Technical Notes**: See [docs/features/f003-channel-system.md](docs/features/f003-channel-system.md). Channel-level permission overrides implemented in F005 and enforced across all services.
 
 ---
 
@@ -726,7 +726,7 @@ Structured interactive UI blocks for chat messages. Bots/agents can send message
 - Position-based ordering for drag-drop reordering
 - Frontend components (ChannelList, CreateCategoryModal, CreateChannelModal, EditChannelModal)
 - Zustand channel store with grouped channels/categories
-- Channel-level permission overrides deferred to F005
+- Channel-level permission overrides implemented in F005, enforcement hardened 2026-02-18
 
 ### F004: Real-time Messaging
 
@@ -752,6 +752,11 @@ Structured interactive UI blocks for chat messages. Bots/agents can send message
   - Channel Override UI with tri-state ChannelPermissionGrid (Inherit/Allow/Deny)
   - `@commune/permissions` shared package for DRY permission utilities
   - Member service tests and permission utility tests (17 tests)
+- **Hardened enforcement (2026-02-18)**:
+  - All chat service operations now use `checkChannelPermission` (channel-level) instead of server-level checks
+  - Channel overrides enforced for: messages, threads, reactions, pins, read state
+  - ATTACH_FILES and MENTION_EVERYONE now checked per-channel
+  - Gateway agent/bot routes now require server membership
 
 ### F006: Voice Rooms
 

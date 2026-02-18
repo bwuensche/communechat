@@ -48,9 +48,9 @@ vi.mock("@commune/db", () => ({
 
 // Mock the permissions module
 vi.mock("../lib/permissions", () => ({
-  checkMembership: vi.fn(),
-  checkSendMessagesPermission: vi.fn(),
-  checkManageMessagesPermission: vi.fn(),
+  checkChannelPermission: vi.fn(),
+  getChannelPermissions: vi.fn(),
+  hasPermission: vi.fn(),
 }));
 
 // Mock the file client
@@ -60,9 +60,9 @@ vi.mock("../lib/file-client", () => ({
 }));
 
 import {
-  checkMembership,
-  checkSendMessagesPermission,
-  checkManageMessagesPermission,
+  checkChannelPermission,
+  getChannelPermissions,
+  hasPermission,
 } from "../lib/permissions";
 import {
   linkFilesToMessage,
@@ -97,9 +97,13 @@ describe("Chat Service - Message Service", () => {
         id: "channel1",
         serverId: "server1",
       });
-      (checkSendMessagesPermission as any).mockResolvedValue({
+      (checkChannelPermission as any).mockResolvedValue({
         ok: false,
-        error: { code: "PERMISSION_DENIED", message: "Missing SEND_MESSAGES" },
+        error: {
+          code: "PERMISSION_DENIED",
+          message:
+            "You do not have permission to send messages in this channel",
+        },
       });
 
       const result = await messageService.createMessage(
@@ -136,7 +140,7 @@ describe("Chat Service - Message Service", () => {
         id: "channel1",
         serverId: "server1",
       });
-      (checkSendMessagesPermission as any).mockResolvedValue({
+      (checkChannelPermission as any).mockResolvedValue({
         ok: true,
         value: true,
       });
@@ -157,6 +161,97 @@ describe("Chat Service - Message Service", () => {
       if (result.ok) {
         expect(result.value.content).toBe("Hello world");
         expect(result.value.author.username).toBe("testuser");
+      }
+    });
+
+    it("should return PERMISSION_DENIED when attaching files without ATTACH_FILES permission", async () => {
+      (db.query.channels.findFirst as any).mockResolvedValue({
+        id: "channel1",
+        serverId: "server1",
+      });
+      // First call for SEND_MESSAGES succeeds, second for ATTACH_FILES fails
+      (checkChannelPermission as any)
+        .mockResolvedValueOnce({ ok: true, value: true })
+        .mockResolvedValueOnce({
+          ok: false,
+          error: {
+            code: "PERMISSION_DENIED",
+            message: "You do not have permission to attach files",
+          },
+        });
+
+      const result = await messageService.createMessage(
+        "channel1",
+        "user1",
+        "Hello",
+        ["file1"],
+      );
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("PERMISSION_DENIED");
+      }
+    });
+
+    it("should strip mentionsEveryone when user lacks MENTION_EVERYONE permission", async () => {
+      const mockMessage = {
+        id: "msg1",
+        channelId: "channel1",
+        authorId: "user1",
+        content: "Hello @everyone",
+        editedAt: null,
+        deletedAt: null,
+        createdAt: new Date(),
+        mentionsEveryone: false,
+        mentionsUserIds: [],
+      };
+
+      const mockAuthor = {
+        id: "user1",
+        username: "testuser",
+        displayName: "Test User",
+        avatarUrl: null,
+      };
+
+      (db.query.channels.findFirst as any).mockResolvedValue({
+        id: "channel1",
+        serverId: "server1",
+      });
+      (checkChannelPermission as any).mockResolvedValue({
+        ok: true,
+        value: true,
+      });
+      (db.query.users.findFirst as any).mockResolvedValue(mockAuthor);
+      // getChannelPermissions returns effective perms without MENTION_EVERYONE
+      (getChannelPermissions as any).mockResolvedValue({
+        ok: true,
+        value: 0n,
+      });
+      (hasPermission as any).mockReturnValue(false);
+      (db.insert as any).mockReturnValue({
+        values: vi.fn().mockReturnValue({
+          returning: vi.fn().mockResolvedValue([mockMessage]),
+        }),
+      });
+      // Mock db.select for resolveUsernamesToIds
+      (db.select as any).mockReturnValue({
+        from: vi.fn().mockReturnValue({
+          innerJoin: vi.fn().mockReturnValue({
+            where: vi.fn().mockResolvedValue([]),
+          }),
+        }),
+      });
+
+      const result = await messageService.createMessage(
+        "channel1",
+        "user1",
+        "Hello @everyone",
+      );
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        // mentionsEveryone should be false because user lacks permission
+        expect(result.value.mentionsEveryone).toBeFalsy();
       }
     });
 
@@ -190,7 +285,7 @@ describe("Chat Service - Message Service", () => {
         id: "channel1",
         serverId: "server1",
       });
-      (checkSendMessagesPermission as any).mockResolvedValue({
+      (checkChannelPermission as any).mockResolvedValue({
         ok: true,
         value: true,
       });
@@ -222,8 +317,11 @@ describe("Chat Service - Message Service", () => {
   });
 
   describe("getMessages", () => {
-    it("should return CHANNEL_NOT_FOUND for invalid channel", async () => {
-      (db.query.channels.findFirst as any).mockResolvedValue(null);
+    it("should return PERMISSION_DENIED for invalid channel", async () => {
+      (checkChannelPermission as any).mockResolvedValue({
+        ok: false,
+        error: { code: "PERMISSION_DENIED", message: "Channel not found" },
+      });
 
       const result = await messageService.getMessages(
         "invalid-channel",
@@ -232,25 +330,24 @@ describe("Chat Service - Message Service", () => {
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe("CHANNEL_NOT_FOUND");
+        expect(result.error.code).toBe("PERMISSION_DENIED");
       }
     });
 
-    it("should return NOT_MEMBER for non-members", async () => {
-      (db.query.channels.findFirst as any).mockResolvedValue({
-        id: "channel1",
-        serverId: "server1",
-      });
-      (checkMembership as any).mockResolvedValue({
+    it("should return PERMISSION_DENIED for non-members", async () => {
+      (checkChannelPermission as any).mockResolvedValue({
         ok: false,
-        error: { code: "NOT_MEMBER", message: "Not a member" },
+        error: {
+          code: "PERMISSION_DENIED",
+          message: "You do not have permission to view this channel",
+        },
       });
 
       const result = await messageService.getMessages("channel1", "user1");
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe("NOT_MEMBER");
+        expect(result.error.code).toBe("PERMISSION_DENIED");
       }
     });
 
@@ -275,11 +372,10 @@ describe("Chat Service - Message Service", () => {
         },
       ];
 
-      (db.query.channels.findFirst as any).mockResolvedValue({
-        id: "channel1",
-        serverId: "server1",
+      (checkChannelPermission as any).mockResolvedValue({
+        ok: true,
+        value: true,
       });
-      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
       (db.select as any).mockReturnValue({
         from: vi.fn().mockReturnValue({
           innerJoin: vi.fn().mockReturnValue({
@@ -542,7 +638,7 @@ describe("Chat Service - Message Service", () => {
         id: "channel1",
         serverId: "server1",
       });
-      (checkManageMessagesPermission as any).mockResolvedValue({
+      (checkChannelPermission as any).mockResolvedValue({
         ok: true,
         value: true,
       });
@@ -555,10 +651,7 @@ describe("Chat Service - Message Service", () => {
       const result = await messageService.deleteMessage("msg1", "user1");
 
       expect(result.ok).toBe(true);
-      expect(checkManageMessagesPermission).toHaveBeenCalledWith(
-        "user1",
-        "server1",
-      );
+      expect(checkChannelPermission).toHaveBeenCalled();
     });
 
     it("should deny deletion without permission or authorship", async () => {
@@ -574,7 +667,7 @@ describe("Chat Service - Message Service", () => {
         id: "channel1",
         serverId: "server1",
       });
-      (checkManageMessagesPermission as any).mockResolvedValue({
+      (checkChannelPermission as any).mockResolvedValue({
         ok: false,
         error: { code: "PERMISSION_DENIED", message: "Missing permission" },
       });
@@ -608,7 +701,7 @@ describe("Chat Service - Message Service", () => {
       }
     });
 
-    it("should return NOT_MEMBER for non-members", async () => {
+    it("should return PERMISSION_DENIED for non-members", async () => {
       (db.select as any).mockReturnValue({
         from: vi.fn().mockReturnValue({
           innerJoin: vi.fn().mockReturnValue({
@@ -636,20 +729,19 @@ describe("Chat Service - Message Service", () => {
           }),
         }),
       });
-      (db.query.channels.findFirst as any).mockResolvedValue({
-        id: "channel1",
-        serverId: "server1",
-      });
-      (checkMembership as any).mockResolvedValue({
+      (checkChannelPermission as any).mockResolvedValue({
         ok: false,
-        error: { code: "NOT_MEMBER", message: "Not a member" },
+        error: {
+          code: "PERMISSION_DENIED",
+          message: "You do not have permission to view this channel",
+        },
       });
 
       const result = await messageService.getMessage("msg1", "user1");
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe("NOT_MEMBER");
+        expect(result.error.code).toBe("PERMISSION_DENIED");
       }
     });
 
@@ -696,11 +788,10 @@ describe("Chat Service - Message Service", () => {
           }),
         }),
       });
-      (db.query.channels.findFirst as any).mockResolvedValue({
-        id: "channel1",
-        serverId: "server1",
+      (checkChannelPermission as any).mockResolvedValue({
+        ok: true,
+        value: true,
       });
-      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
       (getAttachmentsForMessages as any).mockResolvedValue(mockAttachments);
 
       const result = await messageService.getMessage("msg1", "user1");

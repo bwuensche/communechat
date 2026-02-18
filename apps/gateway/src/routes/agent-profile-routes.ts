@@ -14,6 +14,7 @@ import {
   getAgentServerSettings,
   updateAgentServerSettings,
 } from "../services/agent-profile-service";
+import { checkMembership } from "../lib/permissions";
 
 export const agentProfileRoutes = new Hono();
 
@@ -94,7 +95,13 @@ agentProfileRoutes.post(
 
 // GET /api/v1/servers/:serverId/agents — list agents in server
 agentProfileRoutes.get("/servers/:serverId/agents", async (c) => {
+  const userId = c.get("userId");
   const serverId = c.req.param("serverId");
+
+  const memberCheck = await checkMembership(userId, serverId);
+  if (!memberCheck.ok) {
+    return c.json({ error: memberCheck.error.message }, 403);
+  }
 
   const result = await listAgents(serverId);
 
@@ -149,7 +156,13 @@ agentProfileRoutes.delete("/agents/:userId", async (c) => {
 
 // GET /api/v1/servers/:serverId/settings/agents — get agent settings
 agentProfileRoutes.get("/servers/:serverId/settings/agents", async (c) => {
+  const userId = c.get("userId");
   const serverId = c.req.param("serverId");
+
+  const memberCheck = await checkMembership(userId, serverId);
+  if (!memberCheck.ok) {
+    return c.json({ error: memberCheck.error.message }, 403);
+  }
 
   const result = await getAgentServerSettings(serverId);
 

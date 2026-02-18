@@ -3,23 +3,13 @@
 
 import { db, messages, channels, users, members } from "@commune/db";
 import type { MessageRecord } from "@commune/db";
+import { eq, and, lt, gt, desc, asc, isNull, inArray } from "drizzle-orm";
 import {
-  eq,
-  and,
-  lt,
-  gt,
-  gte,
-  desc,
-  asc,
-  isNull,
-  inArray,
-  sql,
-} from "drizzle-orm";
-import {
-  checkMembership as checkMembershipPerm,
-  checkSendMessagesPermission as checkSendPerm,
-  checkManageMessagesPermission as checkManagePerm,
+  checkChannelPermission,
+  getChannelPermissions,
+  hasPermission,
 } from "../lib/permissions";
+import { Permissions } from "@commune/types";
 import type { Attachment } from "../lib/file-client";
 import {
   linkFilesToMessage as linkFilesViaGateway,
@@ -105,47 +95,20 @@ async function getChannelWithServer(
 }
 
 /**
- * Wrapper for send permission check that converts to MessageResult type
+ * Wrapper for channel permission check that converts to MessageResult type
  */
-async function checkSendPermission(
+async function checkChannelPerm(
   userId: string,
-  serverId: string,
+  channelId: string,
+  required: bigint,
+  errorMessage: string,
 ): Promise<MessageResult<true>> {
-  const result = await checkSendPerm(userId, serverId);
-  if (!result.ok) {
-    return {
-      ok: false,
-      error: { code: result.error.code, message: result.error.message },
-    };
-  }
-  return { ok: true, value: true };
-}
-
-/**
- * Wrapper for manage messages permission check that converts to MessageResult type
- */
-async function checkManageMessagesPermission(
-  userId: string,
-  serverId: string,
-): Promise<MessageResult<true>> {
-  const result = await checkManagePerm(userId, serverId);
-  if (!result.ok) {
-    return {
-      ok: false,
-      error: { code: result.error.code, message: result.error.message },
-    };
-  }
-  return { ok: true, value: true };
-}
-
-/**
- * Wrapper for membership check that converts to MessageResult type
- */
-async function checkMembership(
-  userId: string,
-  serverId: string,
-): Promise<MessageResult<true>> {
-  const result = await checkMembershipPerm(userId, serverId);
+  const result = await checkChannelPermission(
+    userId,
+    channelId,
+    required,
+    errorMessage,
+  );
   if (!result.ok) {
     return {
       ok: false,
@@ -292,9 +255,25 @@ export async function createMessage(
 
     const { serverId } = channelResult.value;
 
-    // Check SEND_MESSAGES permission
-    const permCheck = await checkSendPermission(authorId, serverId);
+    // Check SEND_MESSAGES permission (channel-level)
+    const permCheck = await checkChannelPerm(
+      authorId,
+      channelId,
+      Permissions.SEND_MESSAGES,
+      "You do not have permission to send messages in this channel",
+    );
     if (!permCheck.ok) return permCheck;
+
+    // Check ATTACH_FILES permission if files are being uploaded
+    if (fileIds && fileIds.length > 0) {
+      const attachCheck = await checkChannelPerm(
+        authorId,
+        channelId,
+        Permissions.ATTACH_FILES,
+        "You do not have permission to attach files",
+      );
+      if (!attachCheck.ok) return attachCheck;
+    }
 
     // Get author info
     const author = await db.query.users.findFirst({
@@ -318,8 +297,24 @@ export async function createMessage(
     }
 
     // F036: Extract and resolve mentions
-    const { mentionsUserIds, mentionsEveryone } =
+    const { mentionsUserIds, mentionsEveryone: rawMentionsEveryone } =
       await extractAndResolveMentions(content, serverId);
+
+    // Check MENTION_EVERYONE permission - silently strip if denied
+    let mentionsEveryone = rawMentionsEveryone;
+    if (mentionsEveryone) {
+      const chanPermsResult = await getChannelPermissions(authorId, channelId);
+      if (chanPermsResult.ok) {
+        if (
+          !hasPermission(chanPermsResult.value, Permissions.MENTION_EVERYONE)
+        ) {
+          mentionsEveryone = false;
+        }
+      } else {
+        // If we can't check, strip the flag for safety
+        mentionsEveryone = false;
+      }
+    }
 
     // GenUI: Validate components if present
     if (components) {
@@ -412,15 +407,14 @@ export async function getMessages(
   const isInitialFetch = !before && !after && !around;
 
   try {
-    // Get channel info
-    const channelResult = await getChannelWithServer(channelId);
-    if (!channelResult.ok) return channelResult;
-
-    const { serverId } = channelResult.value;
-
-    // Check membership
-    const memberCheck = await checkMembership(userId, serverId);
-    if (!memberCheck.ok) return memberCheck;
+    // Check VIEW_CHANNELS permission (channel-level)
+    const viewCheck = await checkChannelPerm(
+      userId,
+      channelId,
+      Permissions.VIEW_CHANNELS,
+      "You do not have permission to view this channel",
+    );
+    if (!viewCheck.ok) return viewCheck;
 
     // "around" mode: fetch messages surrounding a target message
     if (around) {
@@ -825,11 +819,16 @@ export async function deleteMessage(
 
     const { serverId } = channelResult.value;
 
-    // Check if user is author or has MANAGE_MESSAGES permission
+    // Check if user is author or has MANAGE_MESSAGES permission (channel-level)
     const isAuthor = message.authorId === userId;
 
     if (!isAuthor) {
-      const permCheck = await checkManageMessagesPermission(userId, serverId);
+      const permCheck = await checkChannelPerm(
+        userId,
+        message.channelId,
+        Permissions.MANAGE_MESSAGES,
+        "You do not have permission to manage messages",
+      );
       if (!permCheck.ok) {
         return {
           ok: false,
@@ -895,15 +894,14 @@ export async function getMessage(
 
     const { message, author } = record;
 
-    // Get channel info to check membership
-    const channelResult = await getChannelWithServer(message.channelId);
-    if (!channelResult.ok) return channelResult;
-
-    const { serverId } = channelResult.value;
-
-    // Check membership
-    const memberCheck = await checkMembership(userId, serverId);
-    if (!memberCheck.ok) return memberCheck;
+    // Check VIEW_CHANNELS permission (channel-level)
+    const viewCheck = await checkChannelPerm(
+      userId,
+      message.channelId,
+      Permissions.VIEW_CHANNELS,
+      "You do not have permission to view this channel",
+    );
+    if (!viewCheck.ok) return viewCheck;
 
     // Get attachments and reactions for the message
     const [attachmentsMap, reactionsMap] = await Promise.all([

@@ -52,9 +52,10 @@ vi.mock("@commune/db", () => ({
 // Mock the permissions module
 vi.mock("../lib/permissions", () => ({
   checkMembership: vi.fn(),
+  checkChannelPermission: vi.fn(),
 }));
 
-import { checkMembership } from "../lib/permissions";
+import { checkMembership, checkChannelPermission } from "../lib/permissions";
 
 describe("Chat Service - Read State Service", () => {
   beforeEach(() => {
@@ -62,8 +63,11 @@ describe("Chat Service - Read State Service", () => {
   });
 
   describe("getChannelReadState", () => {
-    it("should return CHANNEL_NOT_FOUND for invalid channel", async () => {
-      (db.query.channels.findFirst as any).mockResolvedValue(null);
+    it("should return PERMISSION_DENIED for invalid channel or no access", async () => {
+      (checkChannelPermission as any).mockResolvedValue({
+        ok: false,
+        error: { code: "PERMISSION_DENIED", message: "Channel not found" },
+      });
 
       const result = await readStateService.getChannelReadState(
         "invalid-channel",
@@ -72,18 +76,17 @@ describe("Chat Service - Read State Service", () => {
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe("CHANNEL_NOT_FOUND");
+        expect(result.error.code).toBe("PERMISSION_DENIED");
       }
     });
 
-    it("should return NOT_MEMBER for non-members", async () => {
-      (db.query.channels.findFirst as any).mockResolvedValue({
-        id: "channel1",
-        serverId: "server1",
-      });
-      (checkMembership as any).mockResolvedValue({
+    it("should return PERMISSION_DENIED for non-members", async () => {
+      (checkChannelPermission as any).mockResolvedValue({
         ok: false,
-        error: { code: "NOT_MEMBER", message: "Not a member" },
+        error: {
+          code: "PERMISSION_DENIED",
+          message: "You do not have permission to view this channel",
+        },
       });
 
       const result = await readStateService.getChannelReadState(
@@ -93,16 +96,15 @@ describe("Chat Service - Read State Service", () => {
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe("NOT_MEMBER");
+        expect(result.error.code).toBe("PERMISSION_DENIED");
       }
     });
 
     it("should return null for first-time visitor (no read state)", async () => {
-      (db.query.channels.findFirst as any).mockResolvedValue({
-        id: "channel1",
-        serverId: "server1",
+      (checkChannelPermission as any).mockResolvedValue({
+        ok: true,
+        value: true,
       });
-      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
       (db.query.channelReadState.findFirst as any).mockResolvedValue(null);
 
       const result = await readStateService.getChannelReadState(
@@ -124,11 +126,10 @@ describe("Chat Service - Read State Service", () => {
         lastReadMessageId: "msg1",
       };
 
-      (db.query.channels.findFirst as any).mockResolvedValue({
-        id: "channel1",
-        serverId: "server1",
+      (checkChannelPermission as any).mockResolvedValue({
+        ok: true,
+        value: true,
       });
-      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
       (db.query.channelReadState.findFirst as any).mockResolvedValue(
         mockReadState,
       );
@@ -148,8 +149,11 @@ describe("Chat Service - Read State Service", () => {
   });
 
   describe("markChannelAsRead", () => {
-    it("should return CHANNEL_NOT_FOUND for invalid channel", async () => {
-      (db.query.channels.findFirst as any).mockResolvedValue(null);
+    it("should return PERMISSION_DENIED for invalid channel or no access", async () => {
+      (checkChannelPermission as any).mockResolvedValue({
+        ok: false,
+        error: { code: "PERMISSION_DENIED", message: "Channel not found" },
+      });
 
       const result = await readStateService.markChannelAsRead(
         "invalid-channel",
@@ -158,18 +162,17 @@ describe("Chat Service - Read State Service", () => {
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe("CHANNEL_NOT_FOUND");
+        expect(result.error.code).toBe("PERMISSION_DENIED");
       }
     });
 
-    it("should return NOT_MEMBER for non-members", async () => {
-      (db.query.channels.findFirst as any).mockResolvedValue({
-        id: "channel1",
-        serverId: "server1",
-      });
-      (checkMembership as any).mockResolvedValue({
+    it("should return PERMISSION_DENIED for non-members", async () => {
+      (checkChannelPermission as any).mockResolvedValue({
         ok: false,
-        error: { code: "NOT_MEMBER", message: "Not a member" },
+        error: {
+          code: "PERMISSION_DENIED",
+          message: "You do not have permission to view this channel",
+        },
       });
 
       const result = await readStateService.markChannelAsRead(
@@ -179,16 +182,15 @@ describe("Chat Service - Read State Service", () => {
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe("NOT_MEMBER");
+        expect(result.error.code).toBe("PERMISSION_DENIED");
       }
     });
 
     it("should mark channel as read with latest message when no messageId provided", async () => {
-      (db.query.channels.findFirst as any).mockResolvedValue({
-        id: "channel1",
-        serverId: "server1",
+      (checkChannelPermission as any).mockResolvedValue({
+        ok: true,
+        value: true,
       });
-      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
       // INSERT...SELECT returns the upserted row with DB column names
       (db.execute as any).mockResolvedValue([
         {
@@ -211,11 +213,10 @@ describe("Chat Service - Read State Service", () => {
     });
 
     it("should mark channel as read up to specific message when messageId provided", async () => {
-      (db.query.channels.findFirst as any).mockResolvedValue({
-        id: "channel1",
-        serverId: "server1",
+      (checkChannelPermission as any).mockResolvedValue({
+        ok: true,
+        value: true,
       });
-      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
       // INSERT...SELECT returns the upserted row with DB column names
       (db.execute as any).mockResolvedValue([
         {
@@ -239,11 +240,10 @@ describe("Chat Service - Read State Service", () => {
     });
 
     it("should fallback to current time when channel has no messages", async () => {
-      (db.query.channels.findFirst as any).mockResolvedValue({
-        id: "channel1",
-        serverId: "server1",
+      (checkChannelPermission as any).mockResolvedValue({
+        ok: true,
+        value: true,
       });
-      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
       // INSERT...SELECT returns empty (no messages in channel)
       (db.execute as any).mockResolvedValue([]);
 
@@ -274,8 +274,11 @@ describe("Chat Service - Read State Service", () => {
   });
 
   describe("getFirstUnreadMessageId", () => {
-    it("should return CHANNEL_NOT_FOUND for invalid channel", async () => {
-      (db.query.channels.findFirst as any).mockResolvedValue(null);
+    it("should return PERMISSION_DENIED for invalid channel or no access", async () => {
+      (checkChannelPermission as any).mockResolvedValue({
+        ok: false,
+        error: { code: "PERMISSION_DENIED", message: "Channel not found" },
+      });
 
       const result = await readStateService.getFirstUnreadMessageId(
         "invalid-channel",
@@ -284,16 +287,15 @@ describe("Chat Service - Read State Service", () => {
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe("CHANNEL_NOT_FOUND");
+        expect(result.error.code).toBe("PERMISSION_DENIED");
       }
     });
 
     it("should return null for first-time visitor (no read state)", async () => {
-      (db.query.channels.findFirst as any).mockResolvedValue({
-        id: "channel1",
-        serverId: "server1",
+      (checkChannelPermission as any).mockResolvedValue({
+        ok: true,
+        value: true,
       });
-      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
       (db.query.channelReadState.findFirst as any).mockResolvedValue(null);
 
       const result = await readStateService.getFirstUnreadMessageId(
@@ -315,11 +317,10 @@ describe("Chat Service - Read State Service", () => {
         lastReadMessageId: "msg5",
       };
 
-      (db.query.channels.findFirst as any).mockResolvedValue({
-        id: "channel1",
-        serverId: "server1",
+      (checkChannelPermission as any).mockResolvedValue({
+        ok: true,
+        value: true,
       });
-      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
       (db.query.channelReadState.findFirst as any).mockResolvedValue(readState);
       // Raw SQL JOIN returns no rows when all messages are read
       (db.execute as any).mockResolvedValue([]);
@@ -343,11 +344,10 @@ describe("Chat Service - Read State Service", () => {
         lastReadMessageId: "msg3",
       };
 
-      (db.query.channels.findFirst as any).mockResolvedValue({
-        id: "channel1",
-        serverId: "server1",
+      (checkChannelPermission as any).mockResolvedValue({
+        ok: true,
+        value: true,
       });
-      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
       (db.query.channelReadState.findFirst as any).mockResolvedValue(readState);
       // Raw SQL JOIN returns the first unread message ID
       (db.execute as any).mockResolvedValue([{ id: "msg4" }]);
@@ -625,7 +625,7 @@ describe("Chat Service - Read State Service", () => {
 
   describe("edge cases", () => {
     it("should handle database errors gracefully in getChannelReadState", async () => {
-      (db.query.channels.findFirst as any).mockRejectedValue(
+      (checkChannelPermission as any).mockRejectedValue(
         new Error("Database error"),
       );
 
@@ -641,7 +641,7 @@ describe("Chat Service - Read State Service", () => {
     });
 
     it("should handle database errors gracefully in markChannelAsRead", async () => {
-      (db.query.channels.findFirst as any).mockRejectedValue(
+      (checkChannelPermission as any).mockRejectedValue(
         new Error("Database error"),
       );
 
@@ -657,7 +657,7 @@ describe("Chat Service - Read State Service", () => {
     });
 
     it("should handle database errors gracefully in getFirstUnreadMessageId", async () => {
-      (db.query.channels.findFirst as any).mockRejectedValue(
+      (checkChannelPermission as any).mockRejectedValue(
         new Error("Database error"),
       );
 

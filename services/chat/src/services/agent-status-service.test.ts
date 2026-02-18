@@ -35,10 +35,15 @@ vi.mock("../lib/pubsub", () => ({
   publishAgentStatusUpdate: vi.fn(),
 }));
 
+vi.mock("../lib/permissions", () => ({
+  checkMembership: vi.fn(),
+}));
+
 import { db } from "@commune/db";
 import * as agentStatusService from "./agent-status-service";
 import { getChannelInfo } from "./message-service";
 import { publishAgentStatusUpdate } from "../lib/pubsub";
+import { checkMembership } from "../lib/permissions";
 
 describe("Agent Status Service", () => {
   beforeEach(() => {
@@ -113,6 +118,31 @@ describe("Agent Status Service", () => {
       }
     });
 
+    it("should return NOT_MEMBER when user is not a server member", async () => {
+      (db.query.users.findFirst as any).mockResolvedValue({
+        username: "bot-agent",
+      });
+      (getChannelInfo as any).mockResolvedValue({
+        ok: true,
+        value: { channelId: "channel1", serverId: "server1" },
+      });
+      (checkMembership as any).mockResolvedValue({
+        ok: false,
+        error: { code: "NOT_MEMBER", message: "Not a member of this server" },
+      });
+
+      const result = await agentStatusService.setStatus(
+        "channel1",
+        "user1",
+        "working...",
+      );
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("NOT_MEMBER");
+      }
+    });
+
     it("should store status in Redis with TTL and publish event", async () => {
       (db.query.users.findFirst as any).mockResolvedValue({
         username: "bot-agent",
@@ -121,6 +151,7 @@ describe("Agent Status Service", () => {
         ok: true,
         value: { channelId: "channel1", serverId: "server1" },
       });
+      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
       mockRedisSet.mockResolvedValue("OK");
       (publishAgentStatusUpdate as any).mockResolvedValue(undefined);
 
@@ -164,6 +195,7 @@ describe("Agent Status Service", () => {
         ok: true,
         value: { channelId: "channel1", serverId: "server1" },
       });
+      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
       mockRedisDel.mockResolvedValue(1);
       (publishAgentStatusUpdate as any).mockResolvedValue(undefined);
 
@@ -200,6 +232,7 @@ describe("Agent Status Service", () => {
         ok: true,
         value: { channelId: "channel1", serverId: "server1" },
       });
+      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
       mockRedisDel.mockResolvedValue(1);
       (publishAgentStatusUpdate as any).mockResolvedValue(undefined);
 

@@ -2,10 +2,10 @@
 
 Webhook-based bot framework. External bots register a webhook URL and receive message events via HTTP POST.
 
-### Gateway API (auth required)
+### Gateway API (auth required, server membership required)
 
 ```typescript
-// Bot CRUD
+// Bot CRUD (all server-scoped routes require server membership — 403 if not member)
 POST   /api/v1/servers/:serverId/bots
   body: { name: string; webhookUrl: string; description?: string; config?: BotConfig }
   → Bot

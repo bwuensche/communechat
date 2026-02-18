@@ -4,11 +4,8 @@ import { db, messages, messageReactions, users, channels } from "@commune/db";
 import type { MessageReactionRecord } from "@commune/db";
 import { eq, and, sql } from "drizzle-orm";
 import type { ReactionSummary } from "@commune/types";
-import {
-  checkMembership,
-  checkAddReactionsPermission,
-  checkManageMessagesPermission,
-} from "../lib/permissions";
+import { checkChannelPermission } from "../lib/permissions";
+import { Permissions } from "@commune/types";
 
 // Error types
 export type ReactionErrorCode =
@@ -102,30 +99,20 @@ async function getMessageWithServer(
 }
 
 /**
- * Wrapper for ADD_REACTIONS permission check
+ * Wrapper for channel permission check that converts to ReactionResult type
  */
-async function checkAddReaction(
+async function checkChannelPerm(
   userId: string,
-  serverId: string,
+  channelId: string,
+  required: bigint,
+  errorMessage: string,
 ): Promise<ReactionResult<true>> {
-  const result = await checkAddReactionsPermission(userId, serverId);
-  if (!result.ok) {
-    return {
-      ok: false,
-      error: { code: result.error.code, message: result.error.message },
-    };
-  }
-  return { ok: true, value: true };
-}
-
-/**
- * Wrapper for MANAGE_MESSAGES permission check
- */
-async function checkManageReactions(
-  userId: string,
-  serverId: string,
-): Promise<ReactionResult<true>> {
-  const result = await checkManageMessagesPermission(userId, serverId);
+  const result = await checkChannelPermission(
+    userId,
+    channelId,
+    required,
+    errorMessage,
+  );
   if (!result.ok) {
     return {
       ok: false,
@@ -162,8 +149,13 @@ export async function addReaction(
 
     const { serverId, channelId } = messageResult.value;
 
-    // Check ADD_REACTIONS permission
-    const permCheck = await checkAddReaction(userId, serverId);
+    // Check ADD_REACTIONS permission (channel-level)
+    const permCheck = await checkChannelPerm(
+      userId,
+      channelId,
+      Permissions.ADD_REACTIONS,
+      "You do not have permission to add reactions",
+    );
     if (!permCheck.ok) return permCheck;
 
     // Get user info
@@ -284,9 +276,14 @@ export async function removeReaction(
     const reactionOwnerId = targetUserId || userId;
     const isRemovingOwnReaction = reactionOwnerId === userId;
 
-    // If removing someone else's reaction, check MANAGE_MESSAGES permission
+    // If removing someone else's reaction, check MANAGE_MESSAGES permission (channel-level)
     if (!isRemovingOwnReaction) {
-      const permCheck = await checkManageReactions(userId, serverId);
+      const permCheck = await checkChannelPerm(
+        userId,
+        channelId,
+        Permissions.MANAGE_MESSAGES,
+        "You do not have permission to manage messages",
+      );
       if (!permCheck.ok) {
         return {
           ok: false,
@@ -298,14 +295,19 @@ export async function removeReaction(
         };
       }
     } else {
-      // Check membership at minimum
-      const memberCheck = await checkMembership(userId, serverId);
-      if (!memberCheck.ok) {
+      // Check VIEW_CHANNELS at minimum (channel-level membership check)
+      const viewCheck = await checkChannelPerm(
+        userId,
+        channelId,
+        Permissions.VIEW_CHANNELS,
+        "You do not have permission to view this channel",
+      );
+      if (!viewCheck.ok) {
         return {
           ok: false,
           error: {
-            code: memberCheck.error.code,
-            message: memberCheck.error.message,
+            code: viewCheck.error.code,
+            message: viewCheck.error.message,
           },
         };
       }
@@ -364,16 +366,21 @@ export async function getMessageReactions(
     const messageResult = await getMessageWithServer(messageId);
     if (!messageResult.ok) return messageResult;
 
-    const { serverId } = messageResult.value;
+    const { channelId } = messageResult.value;
 
-    // Check membership
-    const memberCheck = await checkMembership(currentUserId, serverId);
-    if (!memberCheck.ok) {
+    // Check VIEW_CHANNELS permission (channel-level)
+    const viewCheck = await checkChannelPerm(
+      currentUserId,
+      channelId,
+      Permissions.VIEW_CHANNELS,
+      "You do not have permission to view this channel",
+    );
+    if (!viewCheck.ok) {
       return {
         ok: false,
         error: {
-          code: memberCheck.error.code,
-          message: memberCheck.error.message,
+          code: viewCheck.error.code,
+          message: viewCheck.error.message,
         },
       };
     }

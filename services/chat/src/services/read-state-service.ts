@@ -1,9 +1,10 @@
 // Read State business logic (F035: Unread Messages Separator)
 // Tracks per-user read position in channels
 
-import { db, channelReadState, channels, messages, members } from "@commune/db";
+import { db, channelReadState, channels, messages } from "@commune/db";
 import { eq, and, isNull, sql } from "drizzle-orm";
-import { checkMembership } from "../lib/permissions";
+import { checkMembership, checkChannelPermission } from "../lib/permissions";
+import { Permissions } from "@commune/types";
 
 // Error types
 export type ReadStateErrorCode =
@@ -40,36 +41,37 @@ export interface UnreadCount {
 }
 
 /**
- * Get channel with server info
- */
-async function getChannelWithServer(
-  channelId: string,
-): Promise<ReadStateResult<{ channelId: string; serverId: string }>> {
-  const channel = await db.query.channels.findFirst({
-    where: eq(channels.id, channelId),
-  });
-
-  if (!channel) {
-    return {
-      ok: false,
-      error: { code: "CHANNEL_NOT_FOUND", message: "Channel not found" },
-    };
-  }
-
-  return {
-    ok: true,
-    value: { channelId: channel.id, serverId: channel.serverId },
-  };
-}
-
-/**
- * Wrapper for membership check
+ * Wrapper for membership check (used for server-level operations like getUnreadCountsForServer)
  */
 async function checkMemberAccess(
   userId: string,
   serverId: string,
 ): Promise<ReadStateResult<true>> {
   const result = await checkMembership(userId, serverId);
+  if (!result.ok) {
+    return {
+      ok: false,
+      error: { code: result.error.code, message: result.error.message },
+    };
+  }
+  return { ok: true, value: true };
+}
+
+/**
+ * Wrapper for channel permission check
+ */
+async function checkChannelPerm(
+  userId: string,
+  channelId: string,
+  required: bigint,
+  errorMessage: string,
+): Promise<ReadStateResult<true>> {
+  const result = await checkChannelPermission(
+    userId,
+    channelId,
+    required,
+    errorMessage,
+  );
   if (!result.ok) {
     return {
       ok: false,
@@ -89,15 +91,14 @@ export async function getChannelReadState(
   userId: string,
 ): Promise<ReadStateResult<ChannelReadStateInfo | null>> {
   try {
-    // Get channel info
-    const channelResult = await getChannelWithServer(channelId);
-    if (!channelResult.ok) return channelResult;
-
-    const { serverId } = channelResult.value;
-
-    // Check membership
-    const memberCheck = await checkMemberAccess(userId, serverId);
-    if (!memberCheck.ok) return memberCheck;
+    // Check VIEW_CHANNELS permission (channel-level)
+    const viewCheck = await checkChannelPerm(
+      userId,
+      channelId,
+      Permissions.VIEW_CHANNELS,
+      "You do not have permission to view this channel",
+    );
+    if (!viewCheck.ok) return viewCheck;
 
     // Get read state
     const readState = await db.query.channelReadState.findFirst({
@@ -143,15 +144,14 @@ export async function markChannelAsRead(
   upToMessageId?: string,
 ): Promise<ReadStateResult<ChannelReadStateInfo>> {
   try {
-    // Get channel info
-    const channelResult = await getChannelWithServer(channelId);
-    if (!channelResult.ok) return channelResult;
-
-    const { serverId } = channelResult.value;
-
-    // Check membership
-    const memberCheck = await checkMemberAccess(userId, serverId);
-    if (!memberCheck.ok) return memberCheck;
+    // Check VIEW_CHANNELS permission (channel-level)
+    const viewCheck = await checkChannelPerm(
+      userId,
+      channelId,
+      Permissions.VIEW_CHANNELS,
+      "You do not have permission to view this channel",
+    );
+    if (!viewCheck.ok) return viewCheck;
 
     // Use INSERT...SELECT to keep timestamps within Postgres and preserve
     // microsecond precision. Reading a timestamp into JS Date and writing it
@@ -267,15 +267,14 @@ export async function getFirstUnreadMessageId(
   userId: string,
 ): Promise<ReadStateResult<string | null>> {
   try {
-    // Get channel info
-    const channelResult = await getChannelWithServer(channelId);
-    if (!channelResult.ok) return channelResult;
-
-    const { serverId } = channelResult.value;
-
-    // Check membership
-    const memberCheck = await checkMemberAccess(userId, serverId);
-    if (!memberCheck.ok) return memberCheck;
+    // Check VIEW_CHANNELS permission (channel-level)
+    const viewCheck = await checkChannelPerm(
+      userId,
+      channelId,
+      Permissions.VIEW_CHANNELS,
+      "You do not have permission to view this channel",
+    );
+    if (!viewCheck.ok) return viewCheck;
 
     // Get read state
     const readState = await db.query.channelReadState.findFirst({

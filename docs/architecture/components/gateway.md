@@ -225,12 +225,14 @@ GET    /servers/:id/sounds/favorites             → { favoriteIds: string[] }
 POST   /servers/:serverId/agents             → AgentProfile
        // Body: { username, displayName?, description?, capabilities? }
 GET    /servers/:serverId/agents             → AgentProfile[]
+       // Requires server membership (403 if not member)
 GET    /agents/:userId                       → AgentProfile
 PATCH  /agents/:userId                       → AgentProfile
        // Owner only. Body: { displayName?, description?, capabilities? }
 DELETE /agents/:userId                       → { deleted: true }
        // Owner only.
 GET    /servers/:serverId/settings/agents    → AgentServerSettings
+       // Requires server membership (403 if not member)
 PATCH  /servers/:serverId/settings/agents    → AgentServerSettings
        // Server owner only. Body: { agentsEnabled?, maxAgentsPerUser? }
 

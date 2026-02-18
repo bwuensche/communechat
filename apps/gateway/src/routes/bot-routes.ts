@@ -4,6 +4,7 @@
 import { Hono } from "hono";
 import * as botsClient from "../lib/bots-client";
 import { authMiddleware } from "../middleware/auth-middleware";
+import { checkMembership } from "../lib/permissions";
 
 export const botRoutes = new Hono();
 
@@ -18,6 +19,12 @@ botRoutes.use("/bots/:botId/invocations", authMiddleware);
 botRoutes.post("/servers/:serverId/bots", async (c) => {
   const userId = c.get("userId");
   const serverId = c.req.param("serverId");
+
+  const memberCheck = await checkMembership(userId, serverId);
+  if (!memberCheck.ok) {
+    return c.json({ error: memberCheck.error.message }, 403);
+  }
+
   const body = await c.req.json();
 
   const result = await botsClient.createBot(serverId, userId, body);
@@ -34,6 +41,12 @@ botRoutes.post("/servers/:serverId/bots", async (c) => {
 botRoutes.get("/servers/:serverId/bots", async (c) => {
   const userId = c.get("userId");
   const serverId = c.req.param("serverId");
+
+  const memberCheck = await checkMembership(userId, serverId);
+  if (!memberCheck.ok) {
+    return c.json({ error: memberCheck.error.message }, 403);
+  }
+
   const result = await botsClient.listBots(serverId, userId);
 
   if (!result.ok) {

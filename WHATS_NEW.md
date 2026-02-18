@@ -12,6 +12,29 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-02-18: Harden Endpoint Permission Checks (Channel-Level Enforcement)
+
+**What changed**: All chat service operations now use **channel-level** permission checks (`checkChannelPermission`) instead of server-level checks. This means channel permission overrides (allow/deny per role per channel) are now respected for messages, threads, reactions, pins, and read state. Gateway routes for agent profiles and bots now enforce server membership.
+
+**Files changed**:
+
+- `services/chat/src/services/message-service.ts` — SEND_MESSAGES, ATTACH_FILES, MENTION_EVERYONE (silently stripped if denied), VIEW_CHANNELS, MANAGE_MESSAGES now channel-level
+- `services/chat/src/services/thread-service.ts` — SEND_MESSAGES, VIEW_CHANNELS, MANAGE_MESSAGES now channel-level
+- `services/chat/src/services/reaction-service.ts` — ADD_REACTIONS, MANAGE_MESSAGES now channel-level
+- `services/chat/src/services/read-state-service.ts` — VIEW_CHANNELS now channel-level (except `getUnreadCountsForServer` which stays server-level)
+- `services/chat/src/services/pin-service.ts` — MANAGE_MESSAGES, VIEW_CHANNELS now channel-level
+- `services/chat/src/services/agent-status-service.ts` — Added `checkMembership` (was missing entirely)
+- `apps/gateway/src/routes/agent-profile-routes.ts` — Added membership check on GET agents/settings
+- `apps/gateway/src/routes/bot-routes.ts` — Added membership check on POST/GET bots
+- All corresponding `.test.ts` files updated + 2 new gateway test files
+
+**Behavioral changes**:
+
+- Channel overrides now enforced: a role denied SEND_MESSAGES in a specific channel is now blocked
+- MENTION_EVERYONE silently stripped if user lacks permission (matches Discord behavior)
+- ATTACH_FILES checked per-channel when file attachments are present
+- Non-members get 403 on `/servers/:id/agents` and `/servers/:id/bots`
+
 ### 2026-02-18: Frontend HTTP 429 Rate Limit Handling
 
 **What changed**: Added shared `handleIfRateLimited()` utility in `api.ts` that intercepts HTTP 429 responses, shows a deduplicated toast with the rate limit message and reset time, and throws a typed `RateLimitError`. Previously only `auth.ts` (login + password change) checked for `RATE_LIMITED` — all other stores silently swallowed 429 as a generic error.

@@ -44,16 +44,10 @@ vi.mock("@commune/db", () => ({
 
 // Mock the permissions module
 vi.mock("../lib/permissions", () => ({
-  checkMembership: vi.fn(),
-  checkAddReactionsPermission: vi.fn(),
-  checkManageMessagesPermission: vi.fn(),
+  checkChannelPermission: vi.fn(),
 }));
 
-import {
-  checkMembership,
-  checkAddReactionsPermission,
-  checkManageMessagesPermission,
-} from "../lib/permissions";
+import { checkChannelPermission } from "../lib/permissions";
 
 describe("Chat Service - Reaction Service", () => {
   beforeEach(() => {
@@ -160,9 +154,12 @@ describe("Chat Service - Reaction Service", () => {
           }),
         }),
       });
-      (checkAddReactionsPermission as any).mockResolvedValue({
+      (checkChannelPermission as any).mockResolvedValue({
         ok: false,
-        error: { code: "PERMISSION_DENIED", message: "Missing ADD_REACTIONS" },
+        error: {
+          code: "PERMISSION_DENIED",
+          message: "You do not have permission to add reactions",
+        },
       });
 
       const result = await reactionService.addReaction("msg1", "user1", "👍");
@@ -203,7 +200,7 @@ describe("Chat Service - Reaction Service", () => {
           }),
         }),
       });
-      (checkAddReactionsPermission as any).mockResolvedValue({
+      (checkChannelPermission as any).mockResolvedValue({
         ok: true,
         value: true,
       });
@@ -261,7 +258,7 @@ describe("Chat Service - Reaction Service", () => {
           }),
         }),
       });
-      (checkAddReactionsPermission as any).mockResolvedValue({
+      (checkChannelPermission as any).mockResolvedValue({
         ok: true,
         value: true,
       });
@@ -320,7 +317,7 @@ describe("Chat Service - Reaction Service", () => {
           }),
         }),
       });
-      (checkAddReactionsPermission as any).mockResolvedValue({
+      (checkChannelPermission as any).mockResolvedValue({
         ok: true,
         value: true,
       });
@@ -396,7 +393,10 @@ describe("Chat Service - Reaction Service", () => {
           }),
         }),
       });
-      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
+      (checkChannelPermission as any).mockResolvedValue({
+        ok: true,
+        value: true,
+      });
       (db.delete as any).mockReturnValue({
         where: vi.fn().mockReturnValue({
           returning: vi.fn().mockResolvedValue([
@@ -445,11 +445,11 @@ describe("Chat Service - Reaction Service", () => {
           }),
         }),
       });
-      (checkManageMessagesPermission as any).mockResolvedValue({
+      (checkChannelPermission as any).mockResolvedValue({
         ok: false,
         error: {
           code: "PERMISSION_DENIED",
-          message: "Missing MANAGE_MESSAGES",
+          message: "You do not have permission to manage messages",
         },
       });
 
@@ -488,7 +488,7 @@ describe("Chat Service - Reaction Service", () => {
           }),
         }),
       });
-      (checkManageMessagesPermission as any).mockResolvedValue({
+      (checkChannelPermission as any).mockResolvedValue({
         ok: true,
         value: true,
       });
@@ -540,7 +540,10 @@ describe("Chat Service - Reaction Service", () => {
           }),
         }),
       });
-      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
+      (checkChannelPermission as any).mockResolvedValue({
+        ok: true,
+        value: true,
+      });
       (db.delete as any).mockReturnValue({
         where: vi.fn().mockReturnValue({
           returning: vi.fn().mockResolvedValue([]),
@@ -583,7 +586,7 @@ describe("Chat Service - Reaction Service", () => {
       }
     });
 
-    it("should return NOT_MEMBER for non-members", async () => {
+    it("should return PERMISSION_DENIED for non-members", async () => {
       // First call for message lookup
       (db.select as any).mockReturnValueOnce({
         from: vi.fn().mockReturnValue({
@@ -606,16 +609,19 @@ describe("Chat Service - Reaction Service", () => {
           }),
         }),
       });
-      (checkMembership as any).mockResolvedValue({
+      (checkChannelPermission as any).mockResolvedValue({
         ok: false,
-        error: { code: "NOT_MEMBER", message: "Not a member" },
+        error: {
+          code: "PERMISSION_DENIED",
+          message: "You do not have permission to view this channel",
+        },
       });
 
       const result = await reactionService.getMessageReactions("msg1", "user1");
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe("NOT_MEMBER");
+        expect(result.error.code).toBe("PERMISSION_DENIED");
       }
     });
 
@@ -655,7 +661,10 @@ describe("Chat Service - Reaction Service", () => {
             where: vi.fn().mockResolvedValue(mockReactions),
           }),
         });
-      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
+      (checkChannelPermission as any).mockResolvedValue({
+        ok: true,
+        value: true,
+      });
 
       const result = await reactionService.getMessageReactions("msg1", "user1");
 
@@ -745,7 +754,7 @@ describe("Chat Service - Reaction Service", () => {
           }),
         }),
       });
-      (checkAddReactionsPermission as any).mockResolvedValue({
+      (checkChannelPermission as any).mockResolvedValue({
         ok: true,
         value: true,
       });
@@ -797,7 +806,7 @@ describe("Chat Service - Reaction Service", () => {
           }),
         }),
       });
-      (checkAddReactionsPermission as any).mockResolvedValue({
+      (checkChannelPermission as any).mockResolvedValue({
         ok: true,
         value: true,
       });
@@ -868,11 +877,11 @@ describe("Chat Service - Reaction Service", () => {
           }),
         }),
       });
-      (checkAddReactionsPermission as any).mockResolvedValue({
+      (checkChannelPermission as any).mockResolvedValue({
         ok: false,
         error: {
           code: "PERMISSION_DENIED",
-          message: "Missing ADD_REACTIONS permission",
+          message: "You do not have permission to add reactions",
         },
       });
 

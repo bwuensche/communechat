@@ -7,6 +7,7 @@ import { eq } from "drizzle-orm";
 import type { AgentStatusColor } from "@commune/types";
 import * as messageService from "./message-service";
 import { publishAgentStatusUpdate } from "../lib/pubsub";
+import { checkMembership } from "../lib/permissions";
 
 const STATUS_TTL_SECONDS = 120;
 const MAX_STATUS_TEXT_LENGTH = 200;
@@ -72,6 +73,12 @@ export async function setStatus(
     return { ok: false, error: channelInfo.error };
   }
   const { serverId } = channelInfo.value;
+
+  // Check membership
+  const memberCheck = await checkMembership(userId, serverId);
+  if (!memberCheck.ok) {
+    return { ok: false, error: memberCheck.error };
+  }
 
   const redis = getRedis();
   const key = `agent:status:${channelId}:${userId}`;

@@ -47,14 +47,10 @@ vi.mock("@commune/db", () => ({
 
 // Mock the permissions module
 vi.mock("../lib/permissions", () => ({
-  checkMembership: vi.fn(),
-  checkManageMessagesPermission: vi.fn(),
+  checkChannelPermission: vi.fn(),
 }));
 
-import {
-  checkMembership,
-  checkManageMessagesPermission,
-} from "../lib/permissions";
+import { checkChannelPermission } from "../lib/permissions";
 
 describe("Chat Service - Pin Service", () => {
   beforeEach(() => {
@@ -92,11 +88,8 @@ describe("Chat Service - Pin Service", () => {
         }),
       });
 
-      // Mock membership check
-      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
-
-      // Mock permission check
-      (checkManageMessagesPermission as any).mockResolvedValue({
+      // Mock channel permission check (MANAGE_MESSAGES)
+      (checkChannelPermission as any).mockResolvedValue({
         ok: true,
         value: true,
       });
@@ -219,7 +212,7 @@ describe("Chat Service - Pin Service", () => {
       }
     });
 
-    it("should return NOT_MEMBER when user is not a server member", async () => {
+    it("should return PERMISSION_DENIED when user lacks access or MANAGE_MESSAGES permission", async () => {
       const mockMessage = {
         id: "msg1",
         channelId: "ch1",
@@ -248,50 +241,7 @@ describe("Chat Service - Pin Service", () => {
         }),
       });
 
-      (checkMembership as any).mockResolvedValue({
-        ok: false,
-        error: { code: "NOT_MEMBER", message: "Not a member" },
-      });
-
-      const result = await pinService.pinMessage("msg1", "user1");
-
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe("NOT_MEMBER");
-      }
-    });
-
-    it("should return PERMISSION_DENIED when user lacks MANAGE_MESSAGES permission", async () => {
-      const mockMessage = {
-        id: "msg1",
-        channelId: "ch1",
-        authorId: "user2",
-        content: "Test message",
-        deletedAt: null,
-        pinnedAt: null,
-        pinnedBy: null,
-      };
-      const mockChannel = {
-        id: "ch1",
-        serverId: "srv1",
-      };
-
-      (db.select as any).mockReturnValue({
-        from: vi.fn().mockReturnValue({
-          innerJoin: vi.fn().mockReturnValue({
-            where: vi.fn().mockReturnValue({
-              limit: vi
-                .fn()
-                .mockResolvedValue([
-                  { message: mockMessage, channel: mockChannel },
-                ]),
-            }),
-          }),
-        }),
-      });
-
-      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
-      (checkManageMessagesPermission as any).mockResolvedValue({
+      (checkChannelPermission as any).mockResolvedValue({
         ok: false,
         error: { code: "PERMISSION_DENIED", message: "Permission denied" },
       });
@@ -334,8 +284,7 @@ describe("Chat Service - Pin Service", () => {
         }),
       });
 
-      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
-      (checkManageMessagesPermission as any).mockResolvedValue({
+      (checkChannelPermission as any).mockResolvedValue({
         ok: true,
         value: true,
       });
@@ -386,8 +335,7 @@ describe("Chat Service - Pin Service", () => {
         }),
       });
 
-      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
-      (checkManageMessagesPermission as any).mockResolvedValue({
+      (checkChannelPermission as any).mockResolvedValue({
         ok: true,
         value: true,
       });
@@ -464,7 +412,7 @@ describe("Chat Service - Pin Service", () => {
       }
     });
 
-    it("should return NOT_MEMBER when user is not a server member", async () => {
+    it("should return PERMISSION_DENIED when user lacks access or MANAGE_MESSAGES permission", async () => {
       const mockMessage = {
         id: "msg1",
         channelId: "ch1",
@@ -493,50 +441,7 @@ describe("Chat Service - Pin Service", () => {
         }),
       });
 
-      (checkMembership as any).mockResolvedValue({
-        ok: false,
-        error: { code: "NOT_MEMBER", message: "Not a member" },
-      });
-
-      const result = await pinService.unpinMessage("msg1", "user1");
-
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe("NOT_MEMBER");
-      }
-    });
-
-    it("should return PERMISSION_DENIED when user lacks MANAGE_MESSAGES permission", async () => {
-      const mockMessage = {
-        id: "msg1",
-        channelId: "ch1",
-        authorId: "user2",
-        content: "Test message",
-        deletedAt: null,
-        pinnedAt: new Date(),
-        pinnedBy: "user1",
-      };
-      const mockChannel = {
-        id: "ch1",
-        serverId: "srv1",
-      };
-
-      (db.select as any).mockReturnValue({
-        from: vi.fn().mockReturnValue({
-          innerJoin: vi.fn().mockReturnValue({
-            where: vi.fn().mockReturnValue({
-              limit: vi
-                .fn()
-                .mockResolvedValue([
-                  { message: mockMessage, channel: mockChannel },
-                ]),
-            }),
-          }),
-        }),
-      });
-
-      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
-      (checkManageMessagesPermission as any).mockResolvedValue({
+      (checkChannelPermission as any).mockResolvedValue({
         ok: false,
         error: { code: "PERMISSION_DENIED", message: "Permission denied" },
       });
@@ -552,13 +457,10 @@ describe("Chat Service - Pin Service", () => {
 
   describe("getPinnedMessages", () => {
     it("should return all pinned messages for a channel", async () => {
-      const mockChannel = {
-        id: "ch1",
-        serverId: "srv1",
-      };
-
-      (db.query.channels.findFirst as any).mockResolvedValue(mockChannel);
-      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
+      (checkChannelPermission as any).mockResolvedValue({
+        ok: true,
+        value: true,
+      });
 
       const mockResults = [
         {
@@ -602,13 +504,10 @@ describe("Chat Service - Pin Service", () => {
     });
 
     it("should return empty array when no messages are pinned", async () => {
-      const mockChannel = {
-        id: "ch1",
-        serverId: "srv1",
-      };
-
-      (db.query.channels.findFirst as any).mockResolvedValue(mockChannel);
-      (checkMembership as any).mockResolvedValue({ ok: true, value: true });
+      (checkChannelPermission as any).mockResolvedValue({
+        ok: true,
+        value: true,
+      });
       (db.execute as any).mockResolvedValue([]);
 
       const result = await pinService.getPinnedMessages("ch1", "user1");
@@ -619,34 +518,17 @@ describe("Chat Service - Pin Service", () => {
       }
     });
 
-    it("should return INVALID_INPUT for invalid channel", async () => {
-      (db.query.channels.findFirst as any).mockResolvedValue(undefined);
+    it("should return PERMISSION_DENIED for invalid channel or no access", async () => {
+      (checkChannelPermission as any).mockResolvedValue({
+        ok: false,
+        error: { code: "PERMISSION_DENIED", message: "Channel not found" },
+      });
 
       const result = await pinService.getPinnedMessages("invalid-ch", "user1");
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe("INVALID_INPUT");
-      }
-    });
-
-    it("should return NOT_MEMBER when user is not a server member", async () => {
-      const mockChannel = {
-        id: "ch1",
-        serverId: "srv1",
-      };
-
-      (db.query.channels.findFirst as any).mockResolvedValue(mockChannel);
-      (checkMembership as any).mockResolvedValue({
-        ok: false,
-        error: { code: "NOT_MEMBER", message: "Not a member" },
-      });
-
-      const result = await pinService.getPinnedMessages("ch1", "user1");
-
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe("NOT_MEMBER");
+        expect(result.error.code).toBe("PERMISSION_DENIED");
       }
     });
   });

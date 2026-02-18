@@ -9,11 +9,8 @@ import type {
   ThreadWithPreview,
   ReactionSummary,
 } from "@commune/types";
-import {
-  checkMembership as checkMembershipPerm,
-  checkSendMessagesPermission as checkSendPerm,
-  checkManageMessagesPermission as checkManagePerm,
-} from "../lib/permissions";
+import { checkChannelPermission } from "../lib/permissions";
+import { Permissions } from "@commune/types";
 import type { Attachment } from "../lib/file-client";
 import {
   linkFilesToMessage as linkFilesViaGateway,
@@ -67,39 +64,18 @@ export interface ThreadMessageWithAuthor {
 
 // ============ Permission Helpers ============
 
-async function checkMembership(
+async function checkChannelPerm(
   userId: string,
-  serverId: string,
+  channelId: string,
+  required: bigint,
+  errorMessage: string,
 ): Promise<ThreadResult<true>> {
-  const result = await checkMembershipPerm(userId, serverId);
-  if (!result.ok) {
-    return {
-      ok: false,
-      error: { code: result.error.code, message: result.error.message },
-    };
-  }
-  return { ok: true, value: true };
-}
-
-async function checkSendPermission(
-  userId: string,
-  serverId: string,
-): Promise<ThreadResult<true>> {
-  const result = await checkSendPerm(userId, serverId);
-  if (!result.ok) {
-    return {
-      ok: false,
-      error: { code: result.error.code, message: result.error.message },
-    };
-  }
-  return { ok: true, value: true };
-}
-
-async function checkManageMessagesPermission(
-  userId: string,
-  serverId: string,
-): Promise<ThreadResult<true>> {
-  const result = await checkManagePerm(userId, serverId);
+  const result = await checkChannelPermission(
+    userId,
+    channelId,
+    required,
+    errorMessage,
+  );
   if (!result.ok) {
     return {
       ok: false,
@@ -258,8 +234,13 @@ export async function createThread(
       };
     }
 
-    // Check SEND_MESSAGES permission
-    const permCheck = await checkSendPermission(userId, serverId);
+    // Check SEND_MESSAGES permission (channel-level)
+    const permCheck = await checkChannelPerm(
+      userId,
+      channelId,
+      Permissions.SEND_MESSAGES,
+      "You do not have permission to send messages in this channel",
+    );
     if (!permCheck.ok) return permCheck;
 
     // Get user info
@@ -423,8 +404,13 @@ export async function replyToThread(
       };
     }
 
-    // Check SEND_MESSAGES permission
-    const permCheck = await checkSendPermission(userId, serverId);
+    // Check SEND_MESSAGES permission (channel-level)
+    const permCheck = await checkChannelPerm(
+      userId,
+      channelId,
+      Permissions.SEND_MESSAGES,
+      "You do not have permission to send messages in this channel",
+    );
     if (!permCheck.ok) return permCheck;
 
     // Get user info
@@ -529,11 +515,16 @@ export async function getThreadReplies(
     const threadResult = await getThreadWithChannel(threadId);
     if (!threadResult.ok) return threadResult;
 
-    const { serverId } = threadResult.value;
+    const { channelId } = threadResult.value;
 
-    // Check membership
-    const memberCheck = await checkMembership(userId, serverId);
-    if (!memberCheck.ok) return memberCheck;
+    // Check VIEW_CHANNELS permission (channel-level)
+    const viewCheck = await checkChannelPerm(
+      userId,
+      channelId,
+      Permissions.VIEW_CHANNELS,
+      "You do not have permission to view this channel",
+    );
+    if (!viewCheck.ok) return viewCheck;
 
     // Build query conditions
     const conditions = [eq(messages.threadId, threadId)];
@@ -628,11 +619,16 @@ export async function getThread(
     const threadResult = await getThreadWithChannel(threadId);
     if (!threadResult.ok) return threadResult;
 
-    const { thread, serverId } = threadResult.value;
+    const { thread, channelId } = threadResult.value;
 
-    // Check membership
-    const memberCheck = await checkMembership(userId, serverId);
-    if (!memberCheck.ok) return memberCheck;
+    // Check VIEW_CHANNELS permission (channel-level)
+    const viewCheck = await checkChannelPerm(
+      userId,
+      channelId,
+      Permissions.VIEW_CHANNELS,
+      "You do not have permission to view this channel",
+    );
+    if (!viewCheck.ok) return viewCheck;
 
     // Get parent message with author
     const parentMessageRecord = await db
@@ -725,21 +721,14 @@ export async function getChannelThreads(
   const { limit = 20, includeArchived = false } = options;
 
   try {
-    // Get channel info
-    const channel = await db.query.channels.findFirst({
-      where: eq(channels.id, channelId),
-    });
-
-    if (!channel) {
-      return {
-        ok: false,
-        error: { code: "CHANNEL_NOT_FOUND", message: "Channel not found" },
-      };
-    }
-
-    // Check membership
-    const memberCheck = await checkMembership(userId, channel.serverId);
-    if (!memberCheck.ok) return memberCheck;
+    // Check VIEW_CHANNELS permission (channel-level)
+    const viewCheck = await checkChannelPerm(
+      userId,
+      channelId,
+      Permissions.VIEW_CHANNELS,
+      "You do not have permission to view this channel",
+    );
+    if (!viewCheck.ok) return viewCheck;
 
     // Build query conditions
     const conditions = [eq(threads.channelId, channelId)];
@@ -909,8 +898,13 @@ export async function archiveThread(
       };
     }
 
-    // Check MANAGE_MESSAGES permission
-    const permCheck = await checkManageMessagesPermission(userId, serverId);
+    // Check MANAGE_MESSAGES permission (channel-level)
+    const permCheck = await checkChannelPerm(
+      userId,
+      channelId,
+      Permissions.MANAGE_MESSAGES,
+      "You do not have permission to manage messages",
+    );
     if (!permCheck.ok) return permCheck;
 
     // Archive the thread
