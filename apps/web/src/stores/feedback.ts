@@ -19,6 +19,7 @@ import {
   getCsrfToken,
   CSRF_HEADER_NAME,
   handleIfRateLimited,
+  RateLimitError,
 } from "../lib/api";
 
 interface FeedbackState {
@@ -272,6 +273,11 @@ export const useFeedbackStore = create<FeedbackState>((set, get) => ({
       });
       return reportId;
     } catch (error) {
+      // Rate limit errors show a toast — don't also set inline error
+      if (error instanceof RateLimitError) {
+        set({ submitting: false });
+        return null;
+      }
       set({
         submitting: false,
         submitError:
@@ -325,6 +331,11 @@ export const useFeedbackStore = create<FeedbackState>((set, get) => ({
       });
       return reportId;
     } catch (error) {
+      // Rate limit errors show a toast — don't also set inline error
+      if (error instanceof RateLimitError) {
+        set({ submitting: false });
+        return null;
+      }
       set({
         submitting: false,
         submitError:

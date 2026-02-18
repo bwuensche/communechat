@@ -34,6 +34,7 @@ vi.mock("./auth", () => ({
 vi.mock("../lib/api", () => ({
   getCsrfToken: () => "test-token",
   CSRF_HEADER_NAME: "X-CSRF-Token",
+  handleIfRateLimited: async () => {},
 }));
 
 // Mock fetch

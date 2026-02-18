@@ -203,6 +203,7 @@ export const useSearchStore = create<SearchState>((set, get) => ({
       );
 
       if (!response.ok) {
+        await handleIfRateLimited(response);
         throw new Error("Failed to load more results");
       }
 

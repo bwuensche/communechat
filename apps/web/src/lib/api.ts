@@ -32,12 +32,13 @@ const RATE_LIMIT_TOAST_COOLDOWN_MS = 3000;
 
 /**
  * Check if a response is a 429 rate limit. If so, show a deduplicated toast
- * and throw a RateLimitError. Returns false for non-429 responses (no-op).
+ * and throw a RateLimitError. No-op for non-429 responses.
+ *
+ * On 429: consumes the response body to extract resetIn, then always throws.
+ * On non-429: returns without reading the body, so callers can still parse it.
  */
-export async function handleIfRateLimited(
-  response: Response,
-): Promise<boolean> {
-  if (response.status !== 429) return false;
+export async function handleIfRateLimited(response: Response): Promise<void> {
+  if (response.status !== 429) return;
 
   let message = "Too many requests. Please try again later.";
   let resetIn: number | undefined;
@@ -58,6 +59,8 @@ export async function handleIfRateLimited(
   // Build toast message with reset time
   let toastMessage = message;
   if (resetIn !== undefined) {
+    // Ensure proper sentence separation
+    if (!/[.!?]$/.test(toastMessage)) toastMessage += ".";
     const minutes = Math.ceil(resetIn / 60);
     toastMessage +=
       minutes > 1

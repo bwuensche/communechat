@@ -39,26 +39,27 @@ describe("handleIfRateLimited", () => {
     _resetRateLimitToastTimer();
   });
 
-  it("returns false for non-429 responses", async () => {
-    const res200 = mockResponse(200);
-    expect(await handleIfRateLimited(res200)).toBe(false);
-
-    const res400 = mockResponse(400, { message: "bad request" });
-    expect(await handleIfRateLimited(res400)).toBe(false);
-
-    const res500 = mockResponse(500);
-    expect(await handleIfRateLimited(res500)).toBe(false);
-
+  it("returns undefined for non-429 responses", async () => {
+    expect(await handleIfRateLimited(mockResponse(200))).toBeUndefined();
+    expect(
+      await handleIfRateLimited(mockResponse(400, { message: "bad" })),
+    ).toBeUndefined();
+    expect(await handleIfRateLimited(mockResponse(500))).toBeUndefined();
     expect(mockAddToast).not.toHaveBeenCalled();
   });
 
   it("throws RateLimitError for 429 responses", async () => {
-    const res = mockResponse(429, {
-      code: "RATE_LIMITED",
-      message: "Rate limit exceeded",
-    });
+    await expect(
+      handleIfRateLimited(
+        mockResponse(429, {
+          code: "RATE_LIMITED",
+          message: "Rate limit exceeded",
+        }),
+      ),
+    ).rejects.toThrow(RateLimitError);
 
-    await expect(handleIfRateLimited(res)).rejects.toThrow(RateLimitError);
+    _resetRateLimitToastTimer();
+
     await expect(
       handleIfRateLimited(
         mockResponse(429, {
@@ -69,47 +70,49 @@ describe("handleIfRateLimited", () => {
     ).rejects.toThrow("Rate limit exceeded");
   });
 
+  it("RateLimitError is instanceof Error", async () => {
+    const err = new RateLimitError("test", 60);
+    expect(err).toBeInstanceOf(Error);
+    expect(err).toBeInstanceOf(RateLimitError);
+    expect(err.name).toBe("RateLimitError");
+  });
+
   it("extracts resetIn from JSON body", async () => {
+    expect.assertions(1);
     const res = mockResponse(429, {
       code: "RATE_LIMITED",
       message: "Too many requests",
       resetIn: 120,
     });
 
-    try {
-      await handleIfRateLimited(res);
-    } catch (err) {
-      expect(err).toBeInstanceOf(RateLimitError);
-      expect((err as RateLimitError).resetIn).toBe(120);
-    }
+    await expect(handleIfRateLimited(res)).rejects.toMatchObject({
+      resetIn: 120,
+    });
   });
 
   it("falls back to Retry-After header when body is not JSON", async () => {
+    expect.assertions(1);
     const res = mockResponse(429, undefined, { "Retry-After": "60" });
 
-    try {
-      await handleIfRateLimited(res);
-    } catch (err) {
-      expect(err).toBeInstanceOf(RateLimitError);
-      expect((err as RateLimitError).resetIn).toBe(60);
-    }
+    await expect(handleIfRateLimited(res)).rejects.toMatchObject({
+      resetIn: 60,
+    });
   });
 
   it("handles non-JSON 429 gracefully without Retry-After", async () => {
+    expect.assertions(2);
     const res = mockResponse(429, undefined);
 
-    try {
-      await handleIfRateLimited(res);
-    } catch (err) {
-      expect(err).toBeInstanceOf(RateLimitError);
-      expect((err as RateLimitError).resetIn).toBeUndefined();
-      expect((err as RateLimitError).message).toBe(
-        "Too many requests. Please try again later.",
-      );
-    }
+    await expect(handleIfRateLimited(res)).rejects.toSatisfy((err: unknown) => {
+      expect(err).toMatchObject({
+        message: "Too many requests. Please try again later.",
+        resetIn: undefined,
+      });
+      return true;
+    });
   });
 
-  it("shows a toast notification on 429", async () => {
+  it("shows a toast notification on 429 with period separator", async () => {
     const res = mockResponse(429, {
       code: "RATE_LIMITED",
       message: "Search rate limit exceeded",
@@ -126,7 +129,26 @@ describe("handleIfRateLimited", () => {
     expect(mockAddToast).toHaveBeenCalledWith({
       type: "warning",
       title: "Rate Limited",
-      message: "Search rate limit exceeded Try again in 3 minutes.",
+      message: "Search rate limit exceeded. Try again in 3 minutes.",
+    });
+  });
+
+  it("does not double-add period when message already ends with one", async () => {
+    const res = mockResponse(429, {
+      message: "Too many requests.",
+      resetIn: 120,
+    });
+
+    try {
+      await handleIfRateLimited(res);
+    } catch {
+      // expected
+    }
+
+    expect(mockAddToast).toHaveBeenCalledWith({
+      type: "warning",
+      title: "Rate Limited",
+      message: "Too many requests. Try again in 2 minutes.",
     });
   });
 
@@ -192,7 +214,25 @@ describe("handleIfRateLimited", () => {
     expect(mockAddToast).toHaveBeenCalledWith({
       type: "warning",
       title: "Rate Limited",
-      message: "Rate limited Try again in about a minute.",
+      message: "Rate limited. Try again in about a minute.",
+    });
+  });
+
+  it("omits reset time suffix when resetIn is not provided", async () => {
+    const res = mockResponse(429, {
+      message: "Rate limited",
+    });
+
+    try {
+      await handleIfRateLimited(res);
+    } catch {
+      // expected
+    }
+
+    expect(mockAddToast).toHaveBeenCalledWith({
+      type: "warning",
+      title: "Rate Limited",
+      message: "Rate limited",
     });
   });
 });

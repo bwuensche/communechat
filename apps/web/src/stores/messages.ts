@@ -13,6 +13,7 @@ import {
   getCsrfToken,
   CSRF_HEADER_NAME,
   handleIfRateLimited,
+  RateLimitError,
 } from "../lib/api";
 
 const API_BASE = "/api/v1";
@@ -423,6 +424,24 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
           // Success: event arrives via Redis pub/sub → WebSocket broadcast
         })
         .catch((error) => {
+          // Rate limit errors already show a toast; mark as retryable
+          if (error instanceof RateLimitError) {
+            set((state) => {
+              const messages = new Map(state.messages);
+              const channelMessages = [...(messages.get(channelId) || [])];
+              const idx = channelMessages.findIndex((m) => m.nonce === nonce);
+              if (idx !== -1) {
+                channelMessages[idx] = {
+                  ...channelMessages[idx],
+                  error: "Rate limited",
+                  pending: false,
+                } as Message;
+                messages.set(channelId, channelMessages);
+              }
+              return { messages };
+            });
+            return;
+          }
           console.error("Failed to send message:", error);
           // Mark message as failed
           set((state) => {
