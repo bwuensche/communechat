@@ -1,7 +1,11 @@
 import { create } from "zustand";
 import type { User, VisibilityOption } from "@commune/types";
 import { hashPassword } from "../lib/crypto";
-import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
+import {
+  getCsrfToken,
+  CSRF_HEADER_NAME,
+  handleIfRateLimited,
+} from "../lib/api";
 
 const API_BASE = "/api/v1";
 
@@ -184,6 +188,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       });
 
       if (!response.ok) {
+        await handleIfRateLimited(response);
         const error = await response.json();
 
         // Handle specific error codes

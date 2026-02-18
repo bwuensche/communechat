@@ -9,7 +9,11 @@ import {
   playUploadCompleteSound,
   playErrorSound,
 } from "../hooks/useAudioNotifications";
-import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
+import {
+  getCsrfToken,
+  CSRF_HEADER_NAME,
+  handleIfRateLimited,
+} from "../lib/api";
 
 const API_BASE = "/api/v1";
 
@@ -310,6 +314,7 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
       );
 
       if (!response.ok) {
+        await handleIfRateLimited(response);
         const errorData = await response.json().catch(() => ({}));
         console.error("Fetch messages error:", response.status, errorData);
         throw new Error(errorData.message || "Failed to fetch messages");
@@ -412,7 +417,8 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
         credentials: "include",
         body: JSON.stringify({ content, fileIds, nonce }),
       })
-        .then((response) => {
+        .then(async (response) => {
+          await handleIfRateLimited(response);
           if (!response.ok) throw new Error("Failed to send message");
           // Success: event arrives via Redis pub/sub → WebSocket broadcast
         })
@@ -474,6 +480,7 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
       });
 
       if (!response.ok) {
+        await handleIfRateLimited(response);
         const error = await response.json();
         throw new Error(error.message || "Upload failed");
       }

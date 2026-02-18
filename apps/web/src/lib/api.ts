@@ -13,6 +13,78 @@ const API_BASE = "/api/v1";
 const CSRF_COOKIE_NAME = "csrf_token";
 export const CSRF_HEADER_NAME = "X-CSRF-Token";
 
+// ============================================================================
+// Rate Limit Handling
+// ============================================================================
+
+export class RateLimitError extends Error {
+  resetIn?: number;
+
+  constructor(message: string, resetIn?: number) {
+    super(message);
+    this.name = "RateLimitError";
+    this.resetIn = resetIn;
+  }
+}
+
+let lastRateLimitToastAt = 0;
+const RATE_LIMIT_TOAST_COOLDOWN_MS = 3000;
+
+/**
+ * Check if a response is a 429 rate limit. If so, show a deduplicated toast
+ * and throw a RateLimitError. Returns false for non-429 responses (no-op).
+ */
+export async function handleIfRateLimited(
+  response: Response,
+): Promise<boolean> {
+  if (response.status !== 429) return false;
+
+  let message = "Too many requests. Please try again later.";
+  let resetIn: number | undefined;
+
+  try {
+    const body = await response.json();
+    if (body.message) message = body.message;
+    if (typeof body.resetIn === "number") resetIn = body.resetIn;
+  } catch {
+    // Body wasn't JSON — try Retry-After header as fallback
+    const retryAfter = response.headers.get("Retry-After");
+    if (retryAfter) {
+      const parsed = parseInt(retryAfter, 10);
+      if (!isNaN(parsed)) resetIn = parsed;
+    }
+  }
+
+  // Build toast message with reset time
+  let toastMessage = message;
+  if (resetIn !== undefined) {
+    const minutes = Math.ceil(resetIn / 60);
+    toastMessage +=
+      minutes > 1
+        ? ` Try again in ${minutes} minutes.`
+        : " Try again in about a minute.";
+  }
+
+  // Show deduplicated toast (3s cooldown prevents flood from parallel requests)
+  const now = Date.now();
+  if (now - lastRateLimitToastAt > RATE_LIMIT_TOAST_COOLDOWN_MS) {
+    lastRateLimitToastAt = now;
+    const { useToastStore } = await import("../stores/toast");
+    useToastStore.getState().addToast({
+      type: "warning",
+      title: "Rate Limited",
+      message: toastMessage,
+    });
+  }
+
+  throw new RateLimitError(message, resetIn);
+}
+
+/** @internal Exported for testing only */
+export function _resetRateLimitToastTimer() {
+  lastRateLimitToastAt = 0;
+}
+
 // credentials is always 'include' for cookie auth
 type FetchOptions = Omit<RequestInit, "credentials">;
 
@@ -115,10 +187,15 @@ export async function apiFetch(
 ): Promise<Response> {
   const url = endpoint.startsWith("http") ? endpoint : `${API_BASE}${endpoint}`;
 
-  return fetch(url, {
+  const response = await fetch(url, {
     ...options,
     credentials: "include", // Always send cookies for authentication
   });
+
+  // Auto-intercept 429 for all callers using apiFetch/apiGet/apiPost/etc.
+  await handleIfRateLimited(response);
+
+  return response;
 }
 
 /**

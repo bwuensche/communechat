@@ -15,7 +15,11 @@ import {
   MAX_ATTACHMENT_SIZE,
   ALLOWED_ATTACHMENT_TYPES,
 } from "@commune/types/feedback";
-import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
+import {
+  getCsrfToken,
+  CSRF_HEADER_NAME,
+  handleIfRateLimited,
+} from "../lib/api";
 
 interface FeedbackState {
   // Modal state
@@ -247,6 +251,7 @@ export const useFeedbackStore = create<FeedbackState>((set, get) => ({
       });
 
       if (!res.ok) {
+        await handleIfRateLimited(res);
         const error = await res.json();
         throw new Error(error.message || "Failed to submit bug report");
       }
@@ -299,6 +304,7 @@ export const useFeedbackStore = create<FeedbackState>((set, get) => ({
       });
 
       if (!res.ok) {
+        await handleIfRateLimited(res);
         const error = await res.json();
         throw new Error(error.message || "Failed to submit feature request");
       }

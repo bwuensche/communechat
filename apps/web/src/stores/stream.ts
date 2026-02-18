@@ -10,7 +10,11 @@ import type {
   StreamChatMessage,
   StreamQuality,
 } from "@commune/types";
-import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
+import {
+  getCsrfToken,
+  CSRF_HEADER_NAME,
+  handleIfRateLimited,
+} from "../lib/api";
 
 // Stream events from WebSocket
 interface StreamStartedEvent {
@@ -134,6 +138,7 @@ export const useStreamStore = create<StreamState>((set, get) => ({
       });
 
       if (!response.ok) {
+        await handleIfRateLimited(response);
         const error = await response.json();
         throw new Error(error.message || "Failed to start stream");
       }
@@ -213,6 +218,7 @@ export const useStreamStore = create<StreamState>((set, get) => ({
       });
 
       if (!response.ok) {
+        await handleIfRateLimited(response);
         const error = await response.json();
         throw new Error(error.message || "Failed to join stream");
       }
@@ -296,6 +302,7 @@ export const useStreamStore = create<StreamState>((set, get) => ({
       );
 
       if (!response.ok) {
+        await handleIfRateLimited(response);
         const error = await response.json();
         throw new Error(error.message || "Failed to send message");
       }

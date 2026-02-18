@@ -12,6 +12,18 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-02-18: Frontend HTTP 429 Rate Limit Handling
+
+**What changed**: Added shared `handleIfRateLimited()` utility in `api.ts` that intercepts HTTP 429 responses, shows a deduplicated toast with the rate limit message and reset time, and throws a typed `RateLimitError`. Previously only `auth.ts` (login + password change) checked for `RATE_LIMITED` — all other stores silently swallowed 429 as a generic error.
+
+**Files changed**:
+
+- `apps/web/src/lib/api.ts` — `RateLimitError` class, `handleIfRateLimited()` utility, 429 auto-interception in `apiFetch()`
+- 8 stores updated with one-liner `await handleIfRateLimited(response)` in `!response.ok` blocks: `messages.ts`, `channels.ts`, `servers.ts`, `search.ts`, `threads.ts`, `stream.ts`, `feedback.ts`, `auth.ts` (register only)
+- `apps/web/src/lib/api.test.ts` — 9 tests for the new utility
+
+**Design decisions**: No auto-retry (rate windows are 1-15 min). Toast deduplication with 3s cooldown prevents floods from parallel API calls. Auth login/changePassword keep their existing inline error handling.
+
 ### 2026-02-18: F046 Message Navigator
 
 **What changed**: Added an inline message navigator triggered by pressing Up arrow in an empty chat input. Users can browse their own messages, search by content, filter by author (`@username`) or channel (`#channel`), and jump to any result in the scrollback.

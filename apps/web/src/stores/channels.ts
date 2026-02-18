@@ -2,7 +2,11 @@
 
 import { create } from "zustand";
 import type { Channel, Category } from "@commune/types";
-import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
+import {
+  getCsrfToken,
+  CSRF_HEADER_NAME,
+  handleIfRateLimited,
+} from "../lib/api";
 import { useWebSocketStore } from "./websocket";
 
 const API_BASE = "/api/v1";
@@ -141,6 +145,7 @@ export const useChannelStore = create<ChannelState>((set, get) => ({
       );
 
       if (!response.ok) {
+        await handleIfRateLimited(response);
         const error = await response.json();
         throw new Error(error.message || "Failed to create category");
       }
@@ -178,6 +183,7 @@ export const useChannelStore = create<ChannelState>((set, get) => ({
       });
 
       if (!response.ok) {
+        await handleIfRateLimited(response);
         const error = await response.json();
         throw new Error(error.message || "Failed to update category");
       }
@@ -207,6 +213,7 @@ export const useChannelStore = create<ChannelState>((set, get) => ({
       });
 
       if (!response.ok) {
+        await handleIfRateLimited(response);
         const error = await response.json();
         throw new Error(error.message || "Failed to delete category");
       }
@@ -245,6 +252,7 @@ export const useChannelStore = create<ChannelState>((set, get) => ({
       });
 
       if (!response.ok) {
+        await handleIfRateLimited(response);
         const error = await response.json();
         throw new Error(error.message || "Failed to create channel");
       }
@@ -294,6 +302,7 @@ export const useChannelStore = create<ChannelState>((set, get) => ({
       });
 
       if (!response.ok) {
+        await handleIfRateLimited(response);
         const error = await response.json();
         throw new Error(error.message || "Failed to update channel");
       }
@@ -374,6 +383,7 @@ export const useChannelStore = create<ChannelState>((set, get) => ({
       });
 
       if (!response.ok) {
+        await handleIfRateLimited(response);
         const error = await response.json();
         throw new Error(error.message || "Failed to delete channel");
       }

@@ -3,7 +3,11 @@
 import { create } from "zustand";
 import type { Server, Member, Channel } from "@commune/types";
 import type { SerializedRole } from "./roles";
-import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
+import {
+  getCsrfToken,
+  CSRF_HEADER_NAME,
+  handleIfRateLimited,
+} from "../lib/api";
 import { useChannelStore } from "./channels";
 
 const API_BASE = "/api/v1";
@@ -118,6 +122,7 @@ export const useServerStore = create<ServerState>((set) => ({
       });
 
       if (!response.ok) {
+        await handleIfRateLimited(response);
         const error = await response.json();
         throw new Error(error.message || "Failed to create server");
       }
@@ -195,6 +200,7 @@ export const useServerStore = create<ServerState>((set) => ({
       });
 
       if (!response.ok) {
+        await handleIfRateLimited(response);
         const error = await response.json();
         throw new Error(error.message || "Failed to update server");
       }
@@ -296,6 +302,7 @@ export const useServerStore = create<ServerState>((set) => ({
       });
 
       if (!response.ok) {
+        await handleIfRateLimited(response);
         const error = await response.json();
         throw new Error(error.message || "Failed to create invite");
       }
@@ -320,6 +327,7 @@ export const useServerStore = create<ServerState>((set) => ({
       });
 
       if (!response.ok) {
+        await handleIfRateLimited(response);
         const error = await response.json();
         throw new Error(error.message || "Failed to join server");
       }

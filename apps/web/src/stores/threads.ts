@@ -3,7 +3,11 @@
 import { create } from "zustand";
 import { useWebSocketStore } from "./websocket";
 import { useAuthStore } from "./auth";
-import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
+import {
+  getCsrfToken,
+  CSRF_HEADER_NAME,
+  handleIfRateLimited,
+} from "../lib/api";
 import type { User } from "@commune/types";
 import type { MessageAuthor, Attachment, ReactionSummary } from "./messages";
 
@@ -252,6 +256,7 @@ export const useThreadsStore = create<ThreadsState>((set, get) => ({
       );
 
       if (!response.ok) {
+        await handleIfRateLimited(response);
         throw new Error("Failed to fetch thread messages");
       }
 

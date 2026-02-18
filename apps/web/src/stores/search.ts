@@ -1,6 +1,7 @@
 // Search store for message search (F010)
 
 import { create } from "zustand";
+import { handleIfRateLimited } from "../lib/api";
 
 const API_BASE = "/api/v1";
 
@@ -147,6 +148,7 @@ export const useSearchStore = create<SearchState>((set, get) => ({
       );
 
       if (!response.ok) {
+        await handleIfRateLimited(response);
         const errorData = await response.json();
         throw new Error(errorData.message || "Search failed");
       }
