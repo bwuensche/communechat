@@ -203,6 +203,63 @@
   transition: border-color var(--duration-fast) var(--ease-smooth);
 }
 
+/* F046: Mobile navigator trigger button (hidden on desktop) */
+.navigatorButton {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-default);
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-smooth);
+  flex-shrink: 0;
+}
+
+.navigatorButton:hover:not(:disabled) {
+  background: var(--color-bg-subtle);
+  color: var(--color-text-primary);
+}
+
+.navigatorButton:active:not(:disabled) {
+  background: var(--color-interactive-active);
+}
+
+.navigatorButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+  .navigatorButton {
+    display: flex;
+  }
+}
+
+/* F046: Up-arrow hint for desktop (hidden on mobile) */
+.upArrowHint {
+  position: absolute;
+  right: calc(36px * 4 + var(--space-1) * 5 + var(--space-2));
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--color-text-muted);
+  opacity: 0.5;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  pointer-events: none;
+  user-select: none;
+}
+
+@media (max-width: 768px) {
+  .upArrowHint {
+    display: none;
+  }
+}
+
 .charCount {
   margin-top: var(--space-1);
   font-size: var(--text-xs);

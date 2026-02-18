@@ -1,7 +1,11 @@
 // Navigator result item component (F046)
 
+import { memo } from "react";
+import DOMPurify from "dompurify";
 import type { NavigatorResult } from "@commune/types";
 import styles from "./MessageNavigator.module.css";
+
+const PURIFY_CONFIG = { ALLOWED_TAGS: ["mark"], ALLOWED_ATTR: [] as string[] };
 
 interface NavigatorResultItemProps {
   result: NavigatorResult;
@@ -31,7 +35,7 @@ function formatRelativeTime(dateStr: string): string {
   return date.toLocaleDateString([], { month: "short", day: "numeric" });
 }
 
-export function NavigatorResultItem({
+export const NavigatorResultItem = memo(function NavigatorResultItem({
   result,
   isSelected,
   showAvatar,
@@ -83,7 +87,9 @@ export function NavigatorResultItem({
         {useHighlightHtml ? (
           <div
             className={styles.resultSnippet}
-            dangerouslySetInnerHTML={{ __html: displayContent }}
+            dangerouslySetInnerHTML={{
+              __html: DOMPurify.sanitize(displayContent, PURIFY_CONFIG),
+            }}
           />
         ) : (
           <div className={styles.resultSnippet}>{displayContent}</div>
@@ -91,4 +97,4 @@ export function NavigatorResultItem({
       </div>
     </div>
   );
-}
+});

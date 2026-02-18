@@ -225,7 +225,7 @@ export function MessageComposer({
   // F046: Navigator state
   const navigatorOpen = useNavigatorStore((s) => s.isOpen);
   const navigatorClose = useNavigatorStore((s) => s.close);
-  const navigatorOpen_ = useNavigatorStore((s) => s.open);
+  const openNavigatorPanel = useNavigatorStore((s) => s.open);
   const navigatorSetQuery = useNavigatorStore((s) => s.setQuery);
   const [navigatorInput, setNavigatorInput] = useState("");
 
@@ -241,9 +241,9 @@ export function MessageComposer({
     setCommandAutocomplete(null);
     setMentionAutocomplete(null);
     setShowEmojiPicker(false);
-    navigatorOpen_(channelId, user.id, user.displayName || user.username);
+    openNavigatorPanel(channelId, user.id, user.displayName || user.username);
     setNavigatorInput("");
-  }, [channelId, navigatorOpen_]);
+  }, [channelId, openNavigatorPanel]);
 
   // F046: Handle navigator input changes (text goes to setQuery for filtering)
   const handleNavigatorInputChange = useCallback(
@@ -1095,7 +1095,28 @@ export function MessageComposer({
             navigatorOpen ? "Search messages" : `Message ${channelName}`
           }
         />
+        {/* Up-arrow hint on empty input (desktop only) */}
+        {!navigatorOpen && content === "" && !disabled && (
+          <span
+            className={styles.upArrowHint}
+            aria-hidden="true"
+            title="Press ↑ to search messages"
+          >
+            ↑
+          </span>
+        )}
         <div className={styles.buttonGroup}>
+          {/* Mobile navigator trigger (hidden on desktop where ArrowUp works) */}
+          <button
+            type="button"
+            className={styles.navigatorButton}
+            onClick={openNavigator}
+            disabled={disabled || isSending}
+            aria-label="Search messages"
+            title="Search messages"
+          >
+            <ClockIcon />
+          </button>
           <div className={styles.emojiPickerWrapper}>
             <button
               ref={emojiButtonRef}
@@ -1188,6 +1209,25 @@ function LoadingIcon() {
     >
       <circle cx="12" cy="12" r="10" strokeOpacity="0.25" />
       <path d="M12 2a10 10 0 0 1 10 10" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+// Clock icon component (for mobile navigator trigger)
+function ClockIcon() {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle cx="12" cy="12" r="10" />
+      <polyline points="12 6 12 12 16 14" />
     </svg>
   );
 }

@@ -93,6 +93,22 @@ export function MessageNavigator({
     isOpen,
   });
 
+  // Click-outside dismissal
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handlePointerDown = (e: PointerEvent) => {
+      if (panelRef.current && !panelRef.current.contains(e.target as Node)) {
+        onClose();
+      }
+    };
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => document.removeEventListener("pointerdown", handlePointerDown);
+  }, [isOpen, onClose]);
+
   // Infinite scroll
   const sentinelRef = useRef<HTMLDivElement>(null);
   const resultsListRef = useRef<HTMLDivElement>(null);
@@ -254,7 +270,7 @@ export function MessageNavigator({
       : "No results found";
 
   return (
-    <div className={styles.panel}>
+    <div ref={panelRef} className={styles.panel}>
       {/* Header */}
       <div className={styles.header}>
         <div className={styles.headerLeft}>

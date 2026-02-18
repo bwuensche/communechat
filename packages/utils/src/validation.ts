@@ -296,6 +296,13 @@ export const batchPresenceSchema = z.object({
     .max(100, "Maximum 100 users per batch"),
 });
 
+// Shared param schemas
+export const serverIdParamSchema = z.object({
+  serverId: z.string().uuid("Invalid server ID"),
+});
+
+export type ServerIdParamInput = z.infer<typeof serverIdParamSchema>;
+
 // Search schemas (F010)
 export const searchMessagesQuerySchema = z.object({
   q: z
@@ -600,7 +607,7 @@ export const agentSearchQuerySchema = z.object({
   channelIds: z
     .string()
     .transform((val) => val.split(",").filter(Boolean))
-    .pipe(z.array(z.string().min(1)).max(25))
+    .pipe(z.array(z.string().uuid("Invalid channel ID")).max(25))
     .optional(),
   channelNames: z
     .string()

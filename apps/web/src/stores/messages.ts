@@ -1145,6 +1145,13 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
   },
 
   jumpToMessage: (messageId: string, channelId: string) => {
+    const UUID_RE =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!UUID_RE.test(messageId)) {
+      console.warn("jumpToMessage: invalid messageId");
+      return;
+    }
+
     const scrollAndHighlight = (element: Element) => {
       element.scrollIntoView({ behavior: "smooth", block: "center" });
       element.classList.add("message-highlight");
