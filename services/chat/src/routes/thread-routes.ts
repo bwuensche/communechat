@@ -2,7 +2,11 @@
 // Called by Gateway (no auth middleware - Gateway already authenticated)
 
 import { Hono } from "hono";
+import { db, threads } from "@commune/db";
+import { sql } from "drizzle-orm";
 import * as threadService from "../services/thread-service";
+import { checkChannelPermission } from "../lib/permissions";
+import { Permissions } from "@commune/types";
 
 const threadRoutes = new Hono();
 
@@ -194,7 +198,7 @@ threadRoutes.post("/:threadId/archive", async (c) => {
 
 // GET /threads/summaries - Batch load thread summaries for messages
 threadRoutes.post("/summaries", async (c) => {
-  const { messageIds } = await c.req.json();
+  const { messageIds, userId } = await c.req.json();
 
   if (!messageIds || !Array.isArray(messageIds)) {
     return c.json(
@@ -206,13 +210,75 @@ threadRoutes.post("/summaries", async (c) => {
     );
   }
 
+  if (!userId) {
+    return c.json(
+      {
+        ok: false,
+        error: { code: "INVALID_INPUT", message: "userId required" },
+      },
+      400,
+    );
+  }
+
   const summaries =
     await threadService.getThreadSummariesForMessages(messageIds);
 
-  // Convert Map to object for JSON serialization
+  // Look up channelIds for threads matching these parentMessageIds
+  // to filter by VIEW_CHANNELS permission
+  const summaryMessageIds = Array.from(summaries.keys());
+  let allowedMessageIds = new Set<string>(summaryMessageIds);
+
+  if (summaryMessageIds.length > 0) {
+    // Query threads to get channelId for each parentMessageId
+    const threadChannels = await db
+      .select({
+        parentMessageId: threads.parentMessageId,
+        channelId: threads.channelId,
+      })
+      .from(threads)
+      .where(
+        sql`${threads.parentMessageId} IN (${sql.join(
+          summaryMessageIds.map((id) => sql`${id}`),
+          sql`, `,
+        )})`,
+      );
+
+    // Get unique channelIds and check permissions for each
+    const uniqueChannelIds = [
+      ...new Set(threadChannels.map((tc) => tc.channelId)),
+    ];
+    const channelPermissions = new Map<string, boolean>();
+
+    await Promise.all(
+      uniqueChannelIds.map(async (channelId) => {
+        const permCheck = await checkChannelPermission(
+          userId,
+          channelId,
+          Permissions.VIEW_CHANNELS,
+          "Cannot view channel",
+        );
+        channelPermissions.set(channelId, permCheck.ok);
+      }),
+    );
+
+    // Build set of allowed parentMessageIds based on channel permissions
+    const channelByMessage = new Map(
+      threadChannels.map((tc) => [tc.parentMessageId, tc.channelId]),
+    );
+    allowedMessageIds = new Set(
+      summaryMessageIds.filter((msgId) => {
+        const channelId = channelByMessage.get(msgId);
+        return channelId ? channelPermissions.get(channelId) === true : false;
+      }),
+    );
+  }
+
+  // Convert Map to object for JSON serialization, filtering by permission
   const summariesObject: Record<string, unknown> = {};
   for (const [messageId, summary] of summaries.entries()) {
-    summariesObject[messageId] = summary;
+    if (allowedMessageIds.has(messageId)) {
+      summariesObject[messageId] = summary;
+    }
   }
 
   return c.json({ ok: true, value: summariesObject });

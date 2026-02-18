@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { zValidator } from "@hono/zod-validator";
 import { authMiddleware, requireScope } from "../middleware/auth-middleware";
+import { checkMembership } from "../lib/permissions";
 import * as presenceService from "../services/presence-service";
 import * as activityService from "../services/activity-service";
 import { broadcastToServer } from "../ws/connection-manager";
@@ -92,7 +93,14 @@ agentStatusRoutes.get(
     }),
   ),
   async (c) => {
+    const userId = c.get("userId");
     const query = c.req.valid("query");
+
+    const memberCheck = await checkMembership(userId, query.serverId);
+    if (!memberCheck.ok) {
+      return c.json({ error: memberCheck.error.message }, 403);
+    }
+
     const result = await activityService.getActivityFeed({
       serverId: query.serverId,
       limit: query.limit,

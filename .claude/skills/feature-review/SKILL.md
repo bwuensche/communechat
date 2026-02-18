@@ -191,7 +191,7 @@ Required:
 - Built something requiring understanding beyond reading the code
 - Created abstractions other features will depend on
 
-**`data-model/*.md` Update Required When** (pick the relevant domain file via [DATA_MODEL.md index](docs/architecture/DATA_MODEL.md)):
+**`data-model/*.md` Update Required When** (pick the relevant domain file via [DATA_MODEL.md index]):
 
 - Added new database tables
 - Added/modified columns in existing tables

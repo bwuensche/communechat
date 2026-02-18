@@ -3,6 +3,8 @@
 
 import { Hono } from "hono";
 import * as readStateService from "../services/read-state-service";
+import { checkChannelPermission } from "../lib/permissions";
+import { Permissions } from "@commune/types";
 
 const readStateRoutes = new Hono();
 
@@ -125,6 +127,17 @@ readStateRoutes.post("/channel/:channelId/initialize", async (c) => {
       },
       400,
     );
+  }
+
+  // Check VIEW_CHANNELS permission before initializing read state
+  const permCheck = await checkChannelPermission(
+    userId,
+    channelId,
+    Permissions.VIEW_CHANNELS,
+    "You do not have permission to view this channel",
+  );
+  if (!permCheck.ok) {
+    return c.json(permCheck, 403);
   }
 
   const result = await readStateService.initializeReadState(channelId, userId);

@@ -6,6 +6,7 @@ import * as chatClient from "../lib/chat-client";
 import { broadcastToChannel } from "./connection-manager";
 import { startTyping, stopTyping, getTypingUsers } from "./typing-service";
 import { deleteMessageAttachments } from "../services/file-service";
+import { checkMembership } from "../lib/permissions";
 
 // Re-export message type for compatibility
 export interface MessageWithAuthor {
@@ -230,24 +231,27 @@ export async function handleTypingStart(
 
   if (!channelId) return;
 
+  // Get server ID for broadcasting
+  const channelResult = await chatClient.getChannelInfo(channelId);
+  if (!channelResult.ok) return;
+
+  const { serverId } = channelResult.value;
+
+  // Check membership before allowing typing broadcast
+  const memberCheck = await checkMembership(userId, serverId);
+  if (!memberCheck.ok) return;
+
   // Mark user as typing
   await startTyping(channelId, userId, username);
 
   // Get all typing users and broadcast
   const users = await getTypingUsers(channelId);
 
-  // Get server ID for broadcasting
-  const channelResult = await chatClient.getChannelInfo(channelId);
-  if (channelResult.ok) {
-    const { serverId } = channelResult.value;
-
-    // Broadcast typing update to all users in channel
-    broadcastToChannel(channelId, serverId, {
-      type: "typing:update",
-      channelId,
-      users,
-    });
-  }
+  broadcastToChannel(channelId, serverId, {
+    type: "typing:update",
+    channelId,
+    users,
+  });
 }
 
 /**
@@ -261,22 +265,25 @@ export async function handleTypingStop(
 
   if (!channelId) return;
 
+  // Get server ID for broadcasting
+  const channelResult = await chatClient.getChannelInfo(channelId);
+  if (!channelResult.ok) return;
+
+  const { serverId } = channelResult.value;
+
+  // Check membership before allowing typing broadcast
+  const memberCheck = await checkMembership(userId, serverId);
+  if (!memberCheck.ok) return;
+
   // Remove user from typing
   await stopTyping(channelId, userId);
 
   // Get all typing users and broadcast
   const users = await getTypingUsers(channelId);
 
-  // Get server ID for broadcasting
-  const channelResult = await chatClient.getChannelInfo(channelId);
-  if (channelResult.ok) {
-    const { serverId } = channelResult.value;
-
-    // Broadcast typing update to all users in channel
-    broadcastToChannel(channelId, serverId, {
-      type: "typing:update",
-      channelId,
-      users,
-    });
-  }
+  broadcastToChannel(channelId, serverId, {
+    type: "typing:update",
+    channelId,
+    users,
+  });
 }

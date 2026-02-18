@@ -11,6 +11,8 @@ import {
   publishComponentInteraction,
 } from "../lib/pubsub";
 import type { ComponentInteractionEvent } from "../lib/pubsub";
+import { checkChannelPermission } from "../lib/permissions";
+import { Permissions } from "@commune/types";
 
 const messageRoutes = new Hono();
 
@@ -317,6 +319,17 @@ messageRoutes.post("/component-interaction", async (c) => {
   const channelInfo = await messageService.getChannelInfo(channelId);
   if (!channelInfo.ok) {
     return c.json(channelInfo, 400);
+  }
+
+  // Check VIEW_CHANNELS permission before publishing interaction
+  const permCheck = await checkChannelPermission(
+    userId,
+    channelId,
+    Permissions.VIEW_CHANNELS,
+    "You do not have permission to interact with this channel",
+  );
+  if (!permCheck.ok) {
+    return c.json(permCheck, 403);
   }
 
   const event: ComponentInteractionEvent = {

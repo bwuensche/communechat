@@ -7,6 +7,7 @@ import type { Category, Channel } from "@commune/types";
 import {
   checkManageChannelsPermission as checkManageChannelsPerm,
   checkMembership as checkMembershipPerm,
+  getViewableChannelIds,
 } from "../lib/permissions";
 
 // Limits
@@ -643,9 +644,18 @@ export async function getServerChannels(
       orderBy: [asc(channels.position)],
     });
 
+    // Filter channels by VIEW_CHANNELS permission (respects channel overrides)
+    const viewableResult = await getViewableChannelIds(userId, serverId);
+    const viewableIds = viewableResult.ok
+      ? new Set(viewableResult.value)
+      : new Set<string>();
+    const filteredChannels = serverChannels.filter((ch) =>
+      viewableIds.has(ch.id),
+    );
+
     // Group channels by category
     const channelsByCategory = new Map<string | null, Channel[]>();
-    for (const channel of serverChannels) {
+    for (const channel of filteredChannels) {
       const key = channel.categoryId;
       if (!channelsByCategory.has(key)) {
         channelsByCategory.set(key, []);

@@ -1,9 +1,13 @@
 // WebSocket DM event handlers (F013)
 // Routes through Chat Service via HTTP client
 
-import * as dmClient from '../lib/dm-client';
-import { sendToUser } from './connection-manager';
-import { startDMTyping, stopDMTyping, getDMTypingUsers } from './dm-typing-service';
+import * as dmClient from "../lib/dm-client";
+import { sendToUser } from "./connection-manager";
+import {
+  startDMTyping,
+  stopDMTyping,
+  getDMTypingUsers,
+} from "./dm-typing-service";
 
 // Client -> Server event types
 export interface DMSendPayload {
@@ -38,7 +42,7 @@ export interface DMReactionRemovePayload {
 
 // Error response
 export interface ErrorResponse {
-  type: 'error';
+  type: "error";
   code: string;
   message: string;
   originalType?: string;
@@ -46,7 +50,7 @@ export interface ErrorResponse {
 
 // Success responses
 export interface DMMessageNewResponse {
-  type: 'dm:message:new';
+  type: "dm:message:new";
   message: {
     id: string;
     conversationId: string;
@@ -66,7 +70,7 @@ export interface DMMessageNewResponse {
 }
 
 export interface DMMessageUpdatedResponse {
-  type: 'dm:message:updated';
+  type: "dm:message:updated";
   message: {
     id: string;
     conversationId: string;
@@ -83,13 +87,13 @@ export interface DMMessageUpdatedResponse {
 }
 
 export interface DMMessageDeletedResponse {
-  type: 'dm:message:deleted';
+  type: "dm:message:deleted";
   conversationId: string;
   messageId: string;
 }
 
 export interface DMReactionResponse {
-  type: 'dm:reaction:added' | 'dm:reaction:removed';
+  type: "dm:reaction:added" | "dm:reaction:removed";
   conversationId: string;
   messageId: string;
   emoji: string;
@@ -108,27 +112,33 @@ export type WSResponse =
 export async function handleDMSend(
   userId: string,
   username: string,
-  payload: DMSendPayload
+  payload: DMSendPayload,
 ): Promise<WSResponse> {
   const { conversationId, content, nonce, fileIds } = payload;
 
   if (!conversationId || !content) {
     return {
-      type: 'error',
-      code: 'INVALID_PAYLOAD',
-      message: 'Missing conversationId or content',
-      originalType: 'dm:send',
+      type: "error",
+      code: "INVALID_PAYLOAD",
+      message: "Missing conversationId or content",
+      originalType: "dm:send",
     };
   }
 
-  const result = await dmClient.sendMessage(conversationId, userId, content, nonce, fileIds);
+  const result = await dmClient.sendMessage(
+    conversationId,
+    userId,
+    content,
+    nonce,
+    fileIds,
+  );
 
   if (!result.ok) {
     return {
-      type: 'error',
+      type: "error",
       code: result.error.code,
       message: result.error.message,
-      originalType: 'dm:send',
+      originalType: "dm:send",
     };
   }
 
@@ -136,7 +146,7 @@ export async function handleDMSend(
   await stopDMTyping(conversationId, userId);
 
   return {
-    type: 'dm:message:new',
+    type: "dm:message:new",
     message: {
       ...result.value.message,
       attachments: result.value.message.attachments ?? [],
@@ -151,16 +161,16 @@ export async function handleDMSend(
  */
 export async function handleDMEdit(
   userId: string,
-  payload: DMEditPayload
+  payload: DMEditPayload,
 ): Promise<WSResponse> {
   const { messageId, content } = payload;
 
   if (!messageId || !content) {
     return {
-      type: 'error',
-      code: 'INVALID_PAYLOAD',
-      message: 'Missing messageId or content',
-      originalType: 'dm:edit',
+      type: "error",
+      code: "INVALID_PAYLOAD",
+      message: "Missing messageId or content",
+      originalType: "dm:edit",
     };
   }
 
@@ -168,15 +178,15 @@ export async function handleDMEdit(
 
   if (!result.ok) {
     return {
-      type: 'error',
+      type: "error",
       code: result.error.code,
       message: result.error.message,
-      originalType: 'dm:edit',
+      originalType: "dm:edit",
     };
   }
 
   return {
-    type: 'dm:message:updated',
+    type: "dm:message:updated",
     message: result.value.message,
   };
 }
@@ -186,16 +196,16 @@ export async function handleDMEdit(
  */
 export async function handleDMDelete(
   userId: string,
-  payload: DMDeletePayload
+  payload: DMDeletePayload,
 ): Promise<WSResponse> {
   const { messageId } = payload;
 
   if (!messageId) {
     return {
-      type: 'error',
-      code: 'INVALID_PAYLOAD',
-      message: 'Missing messageId',
-      originalType: 'dm:delete',
+      type: "error",
+      code: "INVALID_PAYLOAD",
+      message: "Missing messageId",
+      originalType: "dm:delete",
     };
   }
 
@@ -203,15 +213,15 @@ export async function handleDMDelete(
 
   if (!result.ok) {
     return {
-      type: 'error',
+      type: "error",
       code: result.error.code,
       message: result.error.message,
-      originalType: 'dm:delete',
+      originalType: "dm:delete",
     };
   }
 
   return {
-    type: 'dm:message:deleted',
+    type: "dm:message:deleted",
     conversationId: result.value.conversationId,
     messageId,
   };
@@ -223,31 +233,30 @@ export async function handleDMDelete(
 export async function handleDMTyping(
   userId: string,
   username: string,
-  payload: DMTypingPayload
+  payload: DMTypingPayload,
 ): Promise<void> {
   const { conversationId } = payload;
 
   if (!conversationId) return;
 
-  // Mark user as typing
+  // Verify the user is a participant in this conversation BEFORE setting typing state
+  const convResult = await dmClient.getConversation(conversationId, userId);
+  if (!convResult.ok) return;
+
+  // Mark user as typing (only after conversation check passes)
   await startDMTyping(conversationId, userId, username);
 
   // Get all typing users and broadcast to participants
   const users = await getDMTypingUsers(conversationId);
+  const participantIds = convResult.value.participants.map((p) => p.userId);
 
-  // Get participant IDs from the conversation
-  const convResult = await dmClient.getConversation(conversationId, userId);
-  if (convResult.ok) {
-    const participantIds = convResult.value.participants.map((p) => p.userId);
-
-    // Send to all participants
-    for (const participantId of participantIds) {
-      sendToUser(participantId, {
-        type: 'dm:typing:update',
-        conversationId,
-        users,
-      });
-    }
+  // Send to all participants
+  for (const participantId of participantIds) {
+    sendToUser(participantId, {
+      type: "dm:typing:update",
+      conversationId,
+      users,
+    });
   }
 }
 
@@ -257,16 +266,16 @@ export async function handleDMTyping(
 export async function handleDMReactionAdd(
   userId: string,
   username: string,
-  payload: DMReactionAddPayload
+  payload: DMReactionAddPayload,
 ): Promise<WSResponse> {
   const { messageId, emoji } = payload;
 
   if (!messageId || !emoji) {
     return {
-      type: 'error',
-      code: 'INVALID_PAYLOAD',
-      message: 'Missing messageId or emoji',
-      originalType: 'dm:reaction:add',
+      type: "error",
+      code: "INVALID_PAYLOAD",
+      message: "Missing messageId or emoji",
+      originalType: "dm:reaction:add",
     };
   }
 
@@ -274,15 +283,15 @@ export async function handleDMReactionAdd(
 
   if (!result.ok) {
     return {
-      type: 'error',
+      type: "error",
       code: result.error.code,
       message: result.error.message,
-      originalType: 'dm:reaction:add',
+      originalType: "dm:reaction:add",
     };
   }
 
   return {
-    type: 'dm:reaction:added',
+    type: "dm:reaction:added",
     conversationId: result.value.conversationId,
     messageId,
     emoji,
@@ -294,16 +303,16 @@ export async function handleDMReactionAdd(
  */
 export async function handleDMReactionRemove(
   userId: string,
-  payload: DMReactionRemovePayload
+  payload: DMReactionRemovePayload,
 ): Promise<WSResponse> {
   const { messageId, emoji } = payload;
 
   if (!messageId || !emoji) {
     return {
-      type: 'error',
-      code: 'INVALID_PAYLOAD',
-      message: 'Missing messageId or emoji',
-      originalType: 'dm:reaction:remove',
+      type: "error",
+      code: "INVALID_PAYLOAD",
+      message: "Missing messageId or emoji",
+      originalType: "dm:reaction:remove",
     };
   }
 
@@ -311,15 +320,15 @@ export async function handleDMReactionRemove(
 
   if (!result.ok) {
     return {
-      type: 'error',
+      type: "error",
       code: result.error.code,
       message: result.error.message,
-      originalType: 'dm:reaction:remove',
+      originalType: "dm:reaction:remove",
     };
   }
 
   return {
-    type: 'dm:reaction:removed',
+    type: "dm:reaction:removed",
     conversationId: result.value.conversationId,
     messageId,
     emoji,

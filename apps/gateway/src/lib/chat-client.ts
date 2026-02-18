@@ -740,6 +740,7 @@ export async function archiveThread(
 
 export async function getThreadSummaries(
   messageIds: string[],
+  userId: string,
 ): Promise<ChatServiceResult<Record<string, ThreadSummary>>> {
   try {
     const response = await fetchWithTimeout(
@@ -747,7 +748,7 @@ export async function getThreadSummaries(
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messageIds }),
+        body: JSON.stringify({ messageIds, userId }),
       },
     );
     return (await response.json()) as ChatServiceResult<

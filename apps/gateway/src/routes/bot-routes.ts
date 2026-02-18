@@ -59,6 +59,7 @@ botRoutes.get("/servers/:serverId/bots", async (c) => {
 
 // GET /api/v1/bots/:botId - Get bot details
 botRoutes.get("/bots/:botId", async (c) => {
+  const userId = c.get("userId");
   const botId = c.req.param("botId");
   const result = await botsClient.getBot(botId);
 
@@ -68,6 +69,14 @@ botRoutes.get("/bots/:botId", async (c) => {
       code === "NOT_FOUND" ? 404 : code === "SERVICE_UNAVAILABLE" ? 503 : 400;
     return c.json({ code, message }, status);
   }
+
+  // Check that requesting user is a member of the bot's server
+  const bot = result.value as { serverId: string };
+  const memberCheck = await checkMembership(userId, bot.serverId);
+  if (!memberCheck.ok) {
+    return c.json({ error: memberCheck.error.message }, 403);
+  }
+
   return c.json(result.value);
 });
 
@@ -119,9 +128,35 @@ botRoutes.post("/bots/:botId/regenerate-secret", async (c) => {
 
 // GET /api/v1/bots/:botId/invocations - Get bot invocation log
 botRoutes.get("/bots/:botId/invocations", async (c) => {
+  const userId = c.get("userId");
   const botId = c.req.param("botId");
-  const result = await botsClient.getBotInvocations(botId);
 
+  // Get bot to check ownership and membership
+  const botResult = await botsClient.getBot(botId);
+  if (!botResult.ok) {
+    const { code, message } = botResult.error;
+    const status =
+      code === "NOT_FOUND" ? 404 : code === "SERVICE_UNAVAILABLE" ? 503 : 400;
+    return c.json({ code, message }, status);
+  }
+
+  const bot = botResult.value as { serverId: string; ownerId: string };
+
+  // Check membership in the bot's server
+  const memberCheck = await checkMembership(userId, bot.serverId);
+  if (!memberCheck.ok) {
+    return c.json({ error: memberCheck.error.message }, 403);
+  }
+
+  // Restrict invocations to the bot's owner (sensitive operational data)
+  if (bot.ownerId !== userId) {
+    return c.json(
+      { code: "FORBIDDEN", message: "Only the bot owner can view invocations" },
+      403,
+    );
+  }
+
+  const result = await botsClient.getBotInvocations(botId);
   if (!result.ok) {
     const { code, message } = result.error;
     return c.json({ code, message }, 503);

@@ -201,9 +201,10 @@ threadRoutes.post(
     z.object({ messageIds: z.array(z.string().uuid()).min(1).max(100) }),
   ),
   async (c) => {
+    const userId = c.get("userId");
     const { messageIds } = c.req.valid("json");
 
-    const result = await chatClient.getThreadSummaries(messageIds);
+    const result = await chatClient.getThreadSummaries(messageIds, userId);
 
     if (!result.ok) {
       return c.json(

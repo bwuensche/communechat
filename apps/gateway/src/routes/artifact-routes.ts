@@ -5,6 +5,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { zValidator } from "@hono/zod-validator";
 import { authMiddleware, requireScope } from "../middleware/auth-middleware";
+import { checkMembership } from "../lib/permissions";
 import * as artifactService from "../services/artifact-service";
 
 export const artifactRoutes = new Hono();
@@ -83,7 +84,21 @@ artifactRoutes.get(
   authMiddleware,
   zValidator("query", listArtifactsSchema),
   async (c) => {
+    const userId = c.get("userId");
     const query = c.req.valid("query");
+
+    // Check membership (serverId is required in the query schema)
+    const memberCheck = await checkMembership(userId, query.serverId);
+    if (!memberCheck.ok) {
+      return c.json(
+        {
+          ok: false,
+          error: { code: "FORBIDDEN", message: memberCheck.error.message },
+        },
+        403,
+      );
+    }
+
     const result = await artifactService.listArtifacts(query);
     if (!result.ok) {
       return c.json(result, 400);
@@ -94,11 +109,25 @@ artifactRoutes.get(
 
 // GET /artifacts/:id — get single artifact
 artifactRoutes.get("/artifacts/:id", authMiddleware, async (c) => {
+  const userId = c.get("userId");
   const id = c.req.param("id");
   const result = await artifactService.getArtifact(id);
   if (!result.ok) {
     return c.json(result, 404);
   }
+
+  // Check membership in the artifact's server
+  const memberCheck = await checkMembership(userId, result.value.serverId);
+  if (!memberCheck.ok) {
+    return c.json(
+      {
+        ok: false,
+        error: { code: "FORBIDDEN", message: memberCheck.error.message },
+      },
+      403,
+    );
+  }
+
   return c.json(result);
 });
 
@@ -133,7 +162,30 @@ artifactRoutes.delete("/artifacts/:id", authMiddleware, async (c) => {
 
 // GET /artifacts/:id/render — sandboxed HTML rendering
 artifactRoutes.get("/artifacts/:id/render", authMiddleware, async (c) => {
+  const userId = c.get("userId");
   const id = c.req.param("id");
+
+  // Get artifact first for membership check (renderArtifact doesn't return serverId)
+  const artifactResult = await artifactService.getArtifact(id);
+  if (!artifactResult.ok) {
+    return c.json(artifactResult, 404);
+  }
+
+  // Check membership in the artifact's server
+  const memberCheck = await checkMembership(
+    userId,
+    artifactResult.value.serverId,
+  );
+  if (!memberCheck.ok) {
+    return c.json(
+      {
+        ok: false,
+        error: { code: "FORBIDDEN", message: memberCheck.error.message },
+      },
+      403,
+    );
+  }
+
   const result = await artifactService.renderArtifact(id);
   if (!result.ok) {
     return c.json(result, 404);

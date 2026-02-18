@@ -8,6 +8,8 @@ import {
   type RedisMessageEvent,
   type DMEvent,
 } from "../lib/pubsub";
+import { getViewableChannelIds, checkPermission } from "../lib/permissions";
+import { Permissions } from "@commune/types";
 
 // WebSocket data attached to each connection
 export interface WSData {
@@ -36,6 +38,59 @@ const channelUsers = new Map<string, Set<string>>();
 // Server-level subscriptions (ONE per server, not per user)
 // This prevents duplicate broadcasts when multiple users are in the same server
 const serverSubscriptions = new Map<string, () => void>();
+
+// Channel permission cache for filtered broadcasts
+// Key: `${userId}:${serverId}`, Value: set of viewable channelIds + expiry
+interface ChannelPermCacheEntry {
+  channelIds: Set<string>;
+  expiresAt: number;
+}
+const channelPermCache = new Map<string, ChannelPermCacheEntry>();
+const CHANNEL_PERM_CACHE_TTL = 30_000; // 30 seconds
+
+/**
+ * Get viewable channel IDs for a user, with short-TTL caching
+ */
+async function getCachedViewableChannels(
+  userId: string,
+  serverId: string,
+): Promise<Set<string>> {
+  const cacheKey = `${userId}:${serverId}`;
+  const cached = channelPermCache.get(cacheKey);
+
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.channelIds;
+  }
+
+  const result = await getViewableChannelIds(userId, serverId);
+  if (!result.ok) {
+    return new Set(); // Not a member or error — don't send anything
+  }
+
+  const channelIds = new Set(result.value);
+  channelPermCache.set(cacheKey, {
+    channelIds,
+    expiresAt: Date.now() + CHANNEL_PERM_CACHE_TTL,
+  });
+
+  return channelIds;
+}
+
+/**
+ * Invalidate channel permission cache entries.
+ * Call when permissions change (role updates, channel override changes).
+ */
+export function invalidateChannelPermissionCache(userId?: string): void {
+  if (userId) {
+    for (const key of channelPermCache.keys()) {
+      if (key.startsWith(`${userId}:`)) {
+        channelPermCache.delete(key);
+      }
+    }
+  } else {
+    channelPermCache.clear();
+  }
+}
 
 /**
  * Ensure Redis pub/sub subscriptions exist for a server.
@@ -171,6 +226,9 @@ export async function removeConnection(userId: string): Promise<void> {
     }
   }
 
+  // Clean up channel permission cache for this user
+  invalidateChannelPermissionCache(userId);
+
   connections.delete(userId);
   console.log(`User ${conn.username} disconnected.`);
 }
@@ -274,17 +332,40 @@ export function broadcastToServer(
 }
 
 /**
- * Broadcast event to users in a specific channel
+ * Broadcast event to users who can view a specific channel.
+ * Checks channel-level permissions (with caching) to filter recipients.
  */
-export function broadcastToChannel(
+export async function broadcastToChannel(
   channelId: string,
   serverId: string,
   event: unknown,
   excludeUserId?: string,
-): void {
-  // For now, broadcast to all server users
-  // Channel-specific filtering will be added in F005 with permission overrides
-  broadcastToServer(serverId, event, excludeUserId);
+): Promise<void> {
+  const userIds = serverUsers.get(serverId);
+  if (!userIds || userIds.size === 0) return;
+
+  const message = JSON.stringify(event);
+  const sendPromises: Promise<void>[] = [];
+
+  for (const userId of userIds) {
+    if (userId === excludeUserId) continue;
+
+    sendPromises.push(
+      getCachedViewableChannels(userId, serverId).then((viewable) => {
+        if (!viewable.has(channelId)) return;
+        const conn = connections.get(userId);
+        if (conn) {
+          try {
+            conn.ws.send(message);
+          } catch (err) {
+            console.error(`Failed to send to user ${userId}:`, err);
+          }
+        }
+      }),
+    );
+  }
+
+  await Promise.all(sendPromises);
 }
 
 /**
@@ -322,11 +403,84 @@ export function isConnected(userId: string): boolean {
   return connections.has(userId);
 }
 
+// Event types that are scoped to a channel and should be filtered by VIEW_CHANNELS
+const CHANNEL_SCOPED_TYPES = new Set([
+  "message:new",
+  "message:updated",
+  "message:deleted",
+  "typing:update",
+  "reaction:added",
+  "reaction:removed",
+  "message:pinned",
+  "message:unpinned",
+  "message:streaming:update",
+  "message:streaming:end",
+  "channel:override_updated",
+  "channel:override_deleted",
+  "component:interaction",
+  "agent:status:update",
+  // Thread events (published by chat service, not in gateway type union)
+  "thread:created",
+  "thread:reply",
+  "thread:archived",
+]);
+
+// Event types whose arrival means permissions may have changed
+const PERMISSION_CHANGE_TYPES = new Set([
+  "channel:override_updated",
+  "channel:override_deleted",
+  "role:updated",
+  "role:deleted",
+  "roles:reordered",
+  "member:roles_updated",
+]);
+
+/**
+ * Broadcast audit log entries only to users with VIEW_AUDIT_LOG permission
+ */
+async function broadcastToAuditLogViewers(
+  serverId: string,
+  event: unknown,
+): Promise<void> {
+  const userIds = serverUsers.get(serverId);
+  if (!userIds || userIds.size === 0) return;
+
+  const message = JSON.stringify(event);
+  const sendPromises: Promise<void>[] = [];
+
+  for (const userId of userIds) {
+    sendPromises.push(
+      checkPermission(userId, serverId, Permissions.VIEW_AUDIT_LOG, "").then(
+        (result) => {
+          if (!result.ok) return;
+          const conn = connections.get(userId);
+          if (conn) {
+            try {
+              conn.ws.send(message);
+            } catch (err) {
+              console.error(`Failed to send audit log to user ${userId}:`, err);
+            }
+          }
+        },
+      ),
+    );
+  }
+
+  await Promise.all(sendPromises);
+}
+
 /**
  * Handle Redis pub/sub event
  */
 function handleRedisEvent(serverId: string, event: RedisMessageEvent): void {
-  // Presence events can carry a privacy audience list. Filter per recipient.
+  // Step 1: Invalidate permission cache if permissions changed
+  if (PERMISSION_CHANGE_TYPES.has(event.type)) {
+    invalidateChannelPermissionCache();
+  }
+
+  // Step 2: Route event to appropriate broadcast method
+
+  // Presence events carry a privacy audience list — filter per recipient
   if (event.type === "presence:update" && Array.isArray(event.allowedUserIds)) {
     const userIds = serverUsers.get(serverId);
     if (!userIds || userIds.size === 0) return;
@@ -349,7 +503,26 @@ function handleRedisEvent(serverId: string, event: RedisMessageEvent): void {
     return;
   }
 
-  // Broadcast the event to all connected users in this server
+  // Audit log events: filter to users with VIEW_AUDIT_LOG permission
+  if (event.type === "audit:log_entry") {
+    broadcastToAuditLogViewers(serverId, event).catch((err) => {
+      console.error(`Error broadcasting audit log to server ${serverId}:`, err);
+    });
+    return;
+  }
+
+  // Channel-scoped events: filter by channel view permission
+  if (CHANNEL_SCOPED_TYPES.has(event.type)) {
+    const channelId = (event as unknown as { channelId?: string }).channelId;
+    if (channelId) {
+      broadcastToChannel(channelId, serverId, event).catch((err) => {
+        console.error(`Error broadcasting to channel ${channelId}:`, err);
+      });
+      return;
+    }
+  }
+
+  // Server-wide events (roles, channels CRUD, voice, etc.)
   broadcastToServer(serverId, event);
 }
 
