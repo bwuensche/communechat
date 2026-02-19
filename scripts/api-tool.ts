@@ -52,6 +52,7 @@ interface DiscoveredRoute {
   policy?: RouteSecurityPolicy;
   responseType?: string;
   group: string;
+  description?: string;
 }
 
 interface WSEvent {
@@ -59,6 +60,7 @@ interface WSEvent {
   direction: "client-to-server" | "server-to-client";
   payloadType: string;
   fields: SchemaField[];
+  description?: string;
 }
 
 interface ApiManifest {
@@ -309,6 +311,7 @@ interface RawRoute {
   path: string;
   hasInlineSecurity: boolean;
   schemas: Array<{ location: "json" | "query" | "param"; schemaName: string }>;
+  description?: string;
 }
 
 const SECURE_MIDDLEWARE_NAMES = new Set([
@@ -405,6 +408,50 @@ function patternToRegExp(pattern: string): RegExp {
   return new RegExp(regex);
 }
 
+/**
+ * Extract the JSDoc description from a node's leading comment.
+ * stripping @tags and leaving only the description.
+ */
+function extractJsDocDescription(
+  node: ts.Node,
+  sourceFile: ts.SourceFile,
+): string | undefined {
+  // Walk up to the ExpressionStatement containing this call
+  let stmt: ts.Node = node;
+  while (stmt && !ts.isExpressionStatement(stmt)) {
+    stmt = stmt.parent;
+  }
+  if (!stmt) return undefined;
+
+  const sourceText = sourceFile.getFullText();
+  const commentRanges = ts.getLeadingCommentRanges(
+    sourceText,
+    stmt.getFullStart(),
+  );
+  if (!commentRanges) return undefined;
+
+  // Find the last JSDoc comment (closest to the node)
+  for (let i = commentRanges.length - 1; i >= 0; i--) {
+    const range = commentRanges[i];
+    if (range.kind !== ts.SyntaxKind.MultiLineCommentTrivia) continue;
+    const text = sourceText.slice(range.pos, range.end);
+    if (!text.startsWith("/**")) continue;
+
+    // Parse JSDoc content: strip /** */, strip leading * on each line
+    const lines = text
+      .replace(/^\/\*\*\s*/, "")
+      .replace(/\s*\*\/$/, "")
+      .split("\n")
+      .map((line) => line.replace(/^\s*\*\s?/, "").trim())
+      .filter((line) => !line.startsWith("@")); // Remove @param, @returns, @throws lines
+
+    const description = lines.join(" ").trim();
+    return description || undefined;
+  }
+
+  return undefined;
+}
+
 function discoverRoutesFromModule(routeModulePath: string): {
   routes: RawRoute[];
   useRules: Map<string, string[]>;
@@ -463,12 +510,16 @@ function discoverRoutesFromModule(routeModulePath: string): {
             // Extract zValidator schemas
             const schemas = extractZValidatorInfo(args, sourceFile);
 
+            // Extract JSDoc description from leading comment
+            const description = extractJsDocDescription(node, sourceFile);
+
             routes.push({
               objectName,
               method,
               path: firstArg.text,
               hasInlineSecurity,
               schemas,
+              description,
             });
           }
         }
@@ -578,6 +629,7 @@ function discoverGatewayRoutes(): DiscoveredRoute[] {
           fields: [],
         })),
         group: inferGroup(fullPath),
+        description: route.description,
       });
     }
   }
@@ -686,11 +738,38 @@ function extractWSEvents(): WSEvent[] {
         payloadType = member.type.getText(sourceFile);
       }
 
+      // Extract JSDoc from member's leading comments
+      let description: string | undefined;
+      const sourceText = sourceFile.getFullText();
+      const commentRanges = ts.getLeadingCommentRanges(
+        sourceText,
+        member.getFullStart(),
+      );
+      if (commentRanges) {
+        for (let i = commentRanges.length - 1; i >= 0; i--) {
+          const range = commentRanges[i];
+          const commentText = sourceText.slice(range.pos, range.end);
+          if (commentText.startsWith("/**")) {
+            description =
+              commentText
+                .replace(/^\/\*\*\s*/, "")
+                .replace(/\s*\*\/$/, "")
+                .split("\n")
+                .map((line) => line.replace(/^\s*\*\s?/, "").trim())
+                .filter((line) => !line.startsWith("@"))
+                .join(" ")
+                .trim() || undefined;
+            break;
+          }
+        }
+      }
+
       events.push({
         name: eventName,
         direction,
         payloadType,
         fields: [],
+        description,
       });
     }
   }
@@ -949,6 +1028,9 @@ function formatList(manifest: ApiManifest): string {
       lines.push(
         `  ${method} ${path} ${schemaStr.padEnd(35)} → ${responseStr}`,
       );
+      if (route.description) {
+        lines.push(`         ${route.description}`);
+      }
     }
     lines.push("");
   }
@@ -969,6 +1051,10 @@ function formatShow(manifest: ApiManifest, target: string): string {
 
   const lines: string[] = [];
   lines.push(`${route.method} ${route.path}`);
+
+  if (route.description) {
+    lines.push(`\n${route.description}`);
+  }
 
   if (route.policy) {
     const p = route.policy;
@@ -1048,6 +1134,9 @@ function formatWS(manifest: ApiManifest): string {
         ? `{${event.fields.map((f) => `${f.name}${f.required ? "" : "?"}`).join(", ")}}`
         : event.payloadType;
     lines.push(`  ${event.name.padEnd(25)} ${fieldStr}`);
+    if (event.description) {
+      lines.push(`    ${event.description}`);
+    }
   }
 
   lines.push("");
@@ -1058,6 +1147,9 @@ function formatWS(manifest: ApiManifest): string {
         ? `{${event.fields.map((f) => `${f.name}${f.required ? "" : "?"}`).join(", ")}}`
         : event.payloadType;
     lines.push(`  ${event.name.padEnd(25)} ${fieldStr}`);
+    if (event.description) {
+      lines.push(`    ${event.description}`);
+    }
   }
 
   return lines.join("\n");
@@ -1174,7 +1266,7 @@ function formatHtml(manifest: ApiManifest): string {
 
   let routeRows = "";
   for (const [group, groupRoutes] of groups) {
-    routeRows += `<tr class="group-header"><td colspan="5">${escapeHtml(group)}</td></tr>\n`;
+    routeRows += `<tr class="group-header"><td colspan="6">${escapeHtml(group)}</td></tr>\n`;
     for (const route of groupRoutes) {
       const color = methodColors[route.method] || "#666";
       const vis = route.policy?.visibility || "unknown";
@@ -1196,9 +1288,13 @@ function formatHtml(manifest: ApiManifest): string {
         }
       }
 
+      const descHtml = route.description
+        ? `<span class="description">${escapeHtml(route.description)}</span>`
+        : "";
+
       routeRows += `<tr>
         <td><span class="method" style="background:${color}">${route.method}</span></td>
-        <td class="path">${escapeHtml(route.path)}</td>
+        <td class="path">${escapeHtml(route.path)}${descHtml ? `<br>${descHtml}` : ""}</td>
         <td><span class="${visClass}">${vis}</span></td>
         <td>${schemaDetail || "—"}</td>
         <td>${route.responseType ? escapeHtml(route.responseType) : "—"}</td>
@@ -1227,7 +1323,10 @@ function formatHtml(manifest: ApiManifest): string {
             )
             .join(", ")
         : escapeHtml(event.payloadType);
-    wsRows += `<tr><td><code>${escapeHtml(event.name)}</code></td><td>C→S</td><td>${fieldsStr}</td></tr>\n`;
+    const descC = event.description
+      ? `<br><span class="description">${escapeHtml(event.description)}</span>`
+      : "";
+    wsRows += `<tr><td><code>${escapeHtml(event.name)}</code>${descC}</td><td>C→S</td><td>${fieldsStr}</td></tr>\n`;
   }
   wsRows +=
     '<tr class="group-header"><td colspan="3">Server → Client</td></tr>\n';
@@ -1241,7 +1340,10 @@ function formatHtml(manifest: ApiManifest): string {
             )
             .join(", ")
         : escapeHtml(event.payloadType);
-    wsRows += `<tr><td><code>${escapeHtml(event.name)}</code></td><td>S→C</td><td>${fieldsStr}</td></tr>\n`;
+    const descS = event.description
+      ? `<br><span class="description">${escapeHtml(event.description)}</span>`
+      : "";
+    wsRows += `<tr><td><code>${escapeHtml(event.name)}</code>${descS}</td><td>S→C</td><td>${fieldsStr}</td></tr>\n`;
   }
 
   return `<!DOCTYPE html>
@@ -1276,6 +1378,7 @@ function formatHtml(manifest: ApiManifest): string {
   .schema-block ul { margin: 0.2rem 0 0 1.2rem; }
   .schema-block li { font-size: 0.85rem; }
   .constraints { color: #888; font-size: 0.8rem; }
+  .description { color: #999; font-size: 0.82rem; font-style: italic; display: inline-block; margin-top: 0.25rem; }
   code { background: #16213e; padding: 1px 5px; border-radius: 3px; font-family: 'SF Mono', Consolas, monospace; font-size: 0.85rem; }
   nav { background: #16213e; padding: 1rem 2rem; position: sticky; top: 0; z-index: 10; border-bottom: 1px solid #333; }
   nav a { color: #4fc3f7; text-decoration: none; margin-right: 1.5rem; font-size: 0.9rem; }

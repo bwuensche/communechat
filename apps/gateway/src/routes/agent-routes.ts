@@ -27,7 +27,17 @@ agentRoutes.use("*", authMiddleware);
 
 // ============ Agent Context API ============
 
-// GET /channels/:channelId/context
+/**
+ * Get channel context for an agent. Returns recent messages, members, and
+ * channel metadata based on the include parameter.
+ * @param {string} params.channelId - The channel to get context for
+ * @param {number} query.limit - Max messages to return
+ * @param {string[]} query.include - Sections to include (e.g. "members", "pins")
+ * @param {string} query.since - ISO timestamp to fetch messages after
+ * @returns {200} Channel context with requested sections
+ * @throws {403} NOT_MEMBER - Agent is not a member of the channel's server
+ * @throws {400} Invalid request parameters
+ */
 agentRoutes.get(
   "/channels/:channelId/context",
   zValidator("query", agentContextQuerySchema),
@@ -52,7 +62,15 @@ agentRoutes.get(
 
 // ============ Channel Activity API ============
 
-// GET /channels/:channelId/activity
+/**
+ * Get channel activity summary since a given timestamp.
+ * Useful for agents to detect new messages without fetching full context.
+ * @param {string} params.channelId - The channel to check activity for
+ * @param {string} query.since - ISO timestamp to check activity after
+ * @returns {200} Activity summary (message count, active users, etc.)
+ * @throws {403} NOT_MEMBER - Agent is not a member of the channel's server
+ * @throws {400} Invalid request parameters
+ */
 agentRoutes.get(
   "/channels/:channelId/activity",
   zValidator("query", agentActivityQuerySchema),
@@ -77,7 +95,23 @@ agentRoutes.get(
 
 // ============ Agent Search API ============
 
-// GET /servers/:serverId/search/agent
+/**
+ * Search messages within a server, optimized for agent consumption.
+ * Rate limited to 20 requests per minute. Supports filters by channel,
+ * author, date range, file/link presence, and thread context.
+ * @param {string} params.serverId - The server to search in
+ * @param {string} query.q - Search query string
+ * @param {string[]} query.channelIds - Filter to specific channel IDs
+ * @param {string[]} query.channelNames - Filter to specific channel names
+ * @param {string} query.from - Filter by author username
+ * @param {number} query.limit - Max results (default varies)
+ * @param {number} query.offset - Offset for pagination
+ * @param {boolean} query.includeFacets - Include faceted counts in response
+ * @returns {200} Search results with messages and optional facets
+ * @throws {403} NOT_MEMBER - Agent is not a member of the server
+ * @throws {429} RATE_LIMITED - Too many search requests
+ * @throws {400} Invalid search parameters
+ */
 agentRoutes.get(
   "/servers/:serverId/search/agent",
   zValidator("query", agentSearchQuerySchema),
@@ -131,7 +165,14 @@ agentRoutes.get(
 
 // ============ Agent Memory API ============
 
-// GET /agents/memory - List keys
+/**
+ * List agent memory keys. Only accessible by bot/agent users.
+ * Optionally filter keys by a prefix string.
+ * @param {string} query.prefix - Optional key prefix filter
+ * @returns {200} List of memory keys
+ * @throws {403} NOT_A_BOT - Caller is not a bot/agent user
+ * @throws {400} Invalid request
+ */
 agentRoutes.get(
   "/agents/memory",
   zValidator("query", agentMemoryListQuerySchema),
@@ -149,7 +190,14 @@ agentRoutes.get(
   },
 );
 
-// GET /agents/memory/:key - Get value
+/**
+ * Get a single agent memory value by key. Only accessible by bot/agent users.
+ * @param {string} params.key - The memory key to retrieve
+ * @returns {200} The stored value for the key
+ * @throws {403} NOT_A_BOT - Caller is not a bot/agent user
+ * @throws {404} KEY_NOT_FOUND - The key does not exist
+ * @throws {400} Invalid request
+ */
 agentRoutes.get(
   "/agents/memory/:key",
   zValidator("param", agentMemoryKeyParamSchema),
@@ -173,7 +221,16 @@ agentRoutes.get(
   },
 );
 
-// PUT /agents/memory/:key - Set value
+/**
+ * Set an agent memory key-value pair. Rate limited to 60 writes per minute.
+ * Only accessible by bot/agent users.
+ * @param {string} params.key - The memory key to set
+ * @param {unknown} body.value - The value to store
+ * @returns {200} Confirmation of the stored value
+ * @throws {403} NOT_A_BOT - Caller is not a bot/agent user
+ * @throws {429} RATE_LIMITED - Too many memory write requests
+ * @throws {400} Invalid request
+ */
 agentRoutes.put(
   "/agents/memory/:key",
   zValidator("param", agentMemoryKeyParamSchema),
@@ -213,7 +270,14 @@ agentRoutes.put(
   },
 );
 
-// DELETE /agents/memory/:key - Delete value
+/**
+ * Delete an agent memory key. Only accessible by bot/agent users.
+ * @param {string} params.key - The memory key to delete
+ * @returns {200} Confirmation of deletion
+ * @throws {403} NOT_A_BOT - Caller is not a bot/agent user
+ * @throws {404} KEY_NOT_FOUND - The key does not exist
+ * @throws {400} Invalid request
+ */
 agentRoutes.delete(
   "/agents/memory/:key",
   zValidator("param", agentMemoryKeyParamSchema),
@@ -239,7 +303,17 @@ agentRoutes.delete(
 
 // ============ Agent Status API ============
 
-// PUT /channels/:channelId/status — Set agent status
+/**
+ * Set agent status in a specific channel. Rate limited to 30 updates per minute.
+ * Updates the agent's presence status text and color within the channel context.
+ * @param {string} params.channelId - The channel to set status in
+ * @param {string} body.text - Status text (max 200 chars, defaults to "")
+ * @param {string} body.color - Status color (defaults to "primary")
+ * @returns {200} Updated status
+ * @throws {404} CHANNEL_NOT_FOUND - Channel does not exist
+ * @throws {429} RATE_LIMITED - Too many status updates
+ * @throws {400} Invalid request
+ */
 agentRoutes.put(
   "/channels/:channelId/status",
   zValidator(
@@ -292,7 +366,13 @@ agentRoutes.put(
   },
 );
 
-// DELETE /channels/:channelId/status — Clear agent status
+/**
+ * Clear agent status in a specific channel.
+ * @param {string} params.channelId - The channel to clear status in
+ * @returns {200} Confirmation
+ * @throws {404} CHANNEL_NOT_FOUND - Channel does not exist
+ * @throws {400} Invalid request
+ */
 agentRoutes.delete("/channels/:channelId/status", async (c) => {
   const userId = c.get("userId");
   const channelId = c.req.param("channelId");
@@ -309,7 +389,18 @@ agentRoutes.delete("/channels/:channelId/status", async (c) => {
 
 // ============ Agent Thread API (F043) ============
 
-// GET /agents/threads — List agent's threads
+/**
+ * List threads the agent participates in. Rate limited.
+ * Supports filtering by channel, status, and cursor-based pagination.
+ * @param {string} query.since - ISO timestamp to filter threads updated after
+ * @param {string} query.cursor - Cursor for pagination
+ * @param {number} query.limit - Max threads to return
+ * @param {string} query.status - Filter by thread status
+ * @param {string} query.channelId - Filter to a specific channel
+ * @returns {200} Paginated list of threads
+ * @throws {429} RATE_LIMITED - Too many requests
+ * @throws {400} Invalid request parameters
+ */
 agentRoutes.get(
   "/agents/threads",
   zValidator("query", agentThreadListQuerySchema),
@@ -352,7 +443,19 @@ agentRoutes.get(
   },
 );
 
-// GET /agents/threads/:threadId/context — Thread context
+/**
+ * Get full context for a specific thread. Rate limited.
+ * Returns thread messages and metadata for agent processing.
+ * @param {string} params.threadId - The thread (parent message) ID
+ * @param {number} query.limit - Max messages to return
+ * @param {string} query.since - ISO timestamp to fetch messages after
+ * @param {string[]} query.include - Additional sections to include
+ * @returns {200} Thread context with messages and metadata
+ * @throws {403} NOT_MEMBER - Agent is not a member of the thread's server
+ * @throws {404} CHANNEL_NOT_FOUND - Thread does not exist
+ * @throws {429} RATE_LIMITED - Too many requests
+ * @throws {400} Invalid request parameters
+ */
 agentRoutes.get(
   "/agents/threads/:threadId/context",
   zValidator("query", agentThreadContextQuerySchema),
@@ -400,7 +503,16 @@ agentRoutes.get(
   },
 );
 
-// GET /agents/threads/activity — Thread activity (delta sync)
+/**
+ * Get thread activity for delta sync. Rate limited.
+ * Returns threads with new messages since a given timestamp.
+ * @param {string} query.since - ISO timestamp to check activity after
+ * @param {string} query.channelId - Filter to a specific channel
+ * @param {number} query.limit - Max results to return
+ * @returns {200} Threads with activity since the given timestamp
+ * @throws {429} RATE_LIMITED - Too many requests
+ * @throws {400} Invalid request parameters
+ */
 agentRoutes.get(
   "/agents/threads/activity",
   zValidator("query", agentThreadActivityQuerySchema),
@@ -441,7 +553,14 @@ agentRoutes.get(
   },
 );
 
-// POST /agents/messages/batch — Batch message fetch
+/**
+ * Fetch multiple messages by ID in a single batch request. Rate limited.
+ * Useful for agents that need to resolve message references.
+ * @param {string[]} body.messageIds - Array of message IDs to fetch
+ * @returns {200} Map of message IDs to message objects
+ * @throws {429} RATE_LIMITED - Too many requests
+ * @throws {400} Invalid request body
+ */
 agentRoutes.post(
   "/agents/messages/batch",
   zValidator("json", batchMessagesBodySchema),

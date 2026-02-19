@@ -12,10 +12,14 @@ import {
 const livekitWebhookRoutes = new Hono();
 
 /**
- * POST /api/v1/webhooks/livekit
- *
- * Receives webhook events from LiveKit server.
- * Authentication is handled via JWT signature verification, not user auth.
+ * Receive and process webhook events from the LiveKit server.
+ * Authentication is via JWT signature in the Authorization header, not user auth.
+ * Handles participant_joined, participant_left, room_finished, room_started,
+ * and track events. Cleans up voice channel state on participant disconnect
+ * and room closure. Always returns 200 to prevent LiveKit retries.
+ * @param {string} header.Authorization - LiveKit webhook JWT signature
+ * @returns {200} { ok: true } on success, or { ok: true, warning: string } on handler error
+ * @throws {401} Webhook signature verification failed
  */
 livekitWebhookRoutes.post("/livekit", async (c) => {
   // Get raw body for signature verification

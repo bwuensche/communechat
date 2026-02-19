@@ -13,7 +13,17 @@ const messageStreamRoutes = new Hono();
 // All stream routes require authentication
 messageStreamRoutes.use("*", authMiddleware);
 
-// POST /api/v1/channels/:channelId/messages/stream - Start a new stream
+/**
+ * Start a new progressive message stream in a channel.
+ * Creates a placeholder message that content can be appended to incrementally.
+ * Used by bots/agents for streaming LLM responses. Rate-limited.
+ * @param {string} param.channelId - Channel ID to stream in
+ * @returns {201} { streamId: string, messageId: string }
+ * @throws {403} NOT_MEMBER | PERMISSION_DENIED
+ * @throws {409} STREAM_CONFLICT - User already has an active stream
+ * @throws {502} SERVICE_UNAVAILABLE - Chat service is down
+ * @throws {429} RATE_LIMITED
+ */
 messageStreamRoutes.post("/channels/:channelId/messages/stream", async (c) => {
   const userId = c.get("userId");
   const channelId = c.req.param("channelId");
@@ -54,7 +64,19 @@ messageStreamRoutes.post("/channels/:channelId/messages/stream", async (c) => {
   return c.json(result.value, 201);
 });
 
-// POST /api/v1/messages/stream/:streamId - Append to stream
+/**
+ * Append content to an active message stream.
+ * The stream must belong to the authenticated user and not have timed out.
+ * Rate-limited to prevent abuse.
+ * @param {string} param.streamId - Stream ID returned from stream start
+ * @param {string} body.content - Content to append to the message
+ * @returns {200} { totalLength: number }
+ * @throws {404} STREAM_NOT_FOUND
+ * @throws {403} STREAM_FORBIDDEN - Stream belongs to another user
+ * @throws {400} CONTENT_TOO_LONG | STREAM_TIMEOUT
+ * @throws {502} SERVICE_UNAVAILABLE
+ * @throws {429} RATE_LIMITED
+ */
 messageStreamRoutes.post(
   "/messages/stream/:streamId",
   zValidator("json", appendStreamContentSchema),
@@ -107,7 +129,18 @@ messageStreamRoutes.post(
   },
 );
 
-// POST /api/v1/messages/stream/:streamId/end - End stream
+/**
+ * End an active message stream, finalizing the message content.
+ * Optionally attaches GenUI components to the finalized message.
+ * Rate-limited.
+ * @param {string} param.streamId - Stream ID to end
+ * @param {object} [body.components] - Optional GenUI components to attach
+ * @returns {200} { messageId: string }
+ * @throws {404} STREAM_NOT_FOUND
+ * @throws {403} STREAM_FORBIDDEN - Stream belongs to another user
+ * @throws {502} SERVICE_UNAVAILABLE
+ * @throws {429} RATE_LIMITED
+ */
 messageStreamRoutes.post("/messages/stream/:streamId/end", async (c) => {
   const userId = c.get("userId");
   const streamId = c.req.param("streamId");

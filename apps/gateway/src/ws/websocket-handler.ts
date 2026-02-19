@@ -1,4 +1,19 @@
-// WebSocket handler for Bun (F004b)
+/**
+ * WebSocket handler for Bun (F004b).
+ *
+ * Implements the WebSocket lifecycle (open/message/close) for the gateway.
+ * All incoming messages are validated via Zod schemas (ws-validation.ts), then
+ * dispatched to domain-specific handlers. Success results are typically broadcast
+ * via Redis pub/sub (not direct WS reply); only errors are sent back directly.
+ *
+ * Connection lifecycle:
+ * 1. HTTP upgrade authenticated via cookie or API token (upgradeToWebSocket)
+ * 2. On open: register connection, subscribe to servers, set presence online
+ * 3. On message: validate with Zod, dispatch to handler, record activity
+ * 4. On close: unregister, clear typing/voice state, set presence offline
+ *
+ * @module websocket-handler
+ */
 
 import type { ServerWebSocket } from "bun";
 import { verifyToken } from "../lib/jwt";
@@ -129,11 +144,24 @@ async function getUsername(userId: string): Promise<string> {
 }
 
 /**
- * WebSocket handler configuration for Bun
+ * Bun WebSocket handler configuration.
+ *
+ * Exports open/message/close handlers that Bun calls for each WebSocket lifecycle event.
+ * The handler is registered with `Bun.serve({ websocket: websocketHandler })` in the
+ * gateway's main entry point.
  */
 export const websocketHandler = {
   /**
-   * Called when a WebSocket connection is opened
+   * Called when a WebSocket connection is successfully opened (after HTTP upgrade).
+   *
+   * Performs the following setup:
+   * 1. Validates the connection has authenticated user data (set during upgrade)
+   * 2. Queries the user's server memberships from the database
+   * 3. Registers the connection in the connection manager (subscribes to Redis pub/sub channels)
+   * 4. Sets the user's presence to "online" and broadcasts to their servers
+   * 5. Sends a "connected" welcome message with userId and server count
+   *
+   * Closes the connection with code 4001 if authentication data is missing.
    */
   async open(ws: ServerWebSocket<WSData>) {
     console.log(`WebSocket opened for user: ${ws.data?.userId || "unknown"}`);
@@ -165,7 +193,21 @@ export const websocketHandler = {
   },
 
   /**
-   * Called when a message is received
+   * Called when a WebSocket message is received from the client.
+   *
+   * Processing pipeline:
+   * 1. Verifies the connection is authenticated
+   * 2. Enforces a 256KB max message size to prevent memory exhaustion
+   * 3. Parses JSON and validates the message structure with Zod (ws-validation.ts)
+   * 4. Records user activity for presence idle detection (fire-and-forget)
+   * 5. Dispatches to the appropriate domain handler based on the `type` field
+   *
+   * For most events (messages, reactions, threads), success results are broadcast
+   * via Redis pub/sub and only errors are sent back directly on the WebSocket.
+   * For some events (voice, presence, streams), the response is always sent directly.
+   *
+   * The switch statement is exhaustive over the ValidatedWSMessage discriminated union;
+   * the default case should never be reached due to Zod validation.
    */
   async message(ws: ServerWebSocket<WSData>, message: string | Buffer) {
     const userId = ws.data?.userId;
@@ -540,7 +582,14 @@ export const websocketHandler = {
   },
 
   /**
-   * Called when the WebSocket connection is closed
+   * Called when the WebSocket connection is closed (client disconnect or server close).
+   *
+   * Performs cleanup in order:
+   * 1. Removes the connection from the connection manager (unsubscribes Redis pub/sub)
+   * 2. Removes the user from all channel typing indicators
+   * 3. Removes the user from all DM typing indicators (F013)
+   * 4. Disconnects the user from all voice channels (F006)
+   * 5. Sets the user's presence to "offline" and broadcasts to their servers (F008)
    */
   async close(ws: ServerWebSocket<WSData>) {
     const userId = ws.data?.userId;
@@ -567,10 +616,9 @@ export const websocketHandler = {
 };
 
 /**
- * Upgrade HTTP request to WebSocket
- * Returns the WSData if authentication succeeds, null otherwise
+ * Parses a Cookie header string into a key-value record.
+ * Handles URL-encoded values and multi-value cookies (takes the first value).
  */
-// Parse cookies from request header
 function parseCookies(cookieHeader: string | null): Record<string, string> {
   if (!cookieHeader) return {};
 
@@ -590,6 +638,19 @@ function parseCookies(cookieHeader: string | null): Record<string, string> {
   return cookies;
 }
 
+/**
+ * Authenticates an HTTP request for WebSocket upgrade.
+ *
+ * Supports two authentication methods (checked in order):
+ * 1. **API token** (F045b): Bearer token with `cmc_` prefix in Authorization header.
+ *    Must have the `ws:connect` scope.
+ * 2. **Session cookie**: JWT access token from the `access_token` httpOnly cookie.
+ *    Query parameter auth is intentionally not supported (tokens in URLs leak via
+ *    browser history, server logs, proxy logs, and referer headers).
+ *
+ * @param request - The HTTP upgrade request
+ * @returns WSData with userId and username if authenticated, null otherwise
+ */
 export async function upgradeToWebSocket(
   request: Request,
 ): Promise<WSData | null> {

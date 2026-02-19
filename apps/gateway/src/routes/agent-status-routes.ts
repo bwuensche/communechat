@@ -11,7 +11,19 @@ import { broadcastToServer } from "../ws/connection-manager";
 
 const agentStatusRoutes = new Hono();
 
-// PUT /agents/:userId/status - Update global agent status
+/**
+ * Update an agent's global status. Requires agent:status scope.
+ * Only the agent itself can update its own status (requester must match userId).
+ * Updates presence in Redis and broadcasts agent:status events to all
+ * servers the agent belongs to. Optionally sets subagent info.
+ * @param {string} params.userId - The agent's user ID
+ * @param {string} body.activity - Activity description (max 200 chars)
+ * @param {string} body.activityDetail - Extended activity detail (max 500 chars)
+ * @param {string} body.channelId - Channel the agent is working in
+ * @param {object[]} body.subagents - Array of subagent info objects (max 10)
+ * @returns {200} { ok: true }
+ * @throws {403} FORBIDDEN - Requester is not the agent itself
+ */
 agentStatusRoutes.put(
   "/agents/:userId/status",
   authMiddleware,
@@ -80,7 +92,15 @@ agentStatusRoutes.put(
   },
 );
 
-// GET /agents/activity - Global activity feed for a server
+/**
+ * Get the global agent activity feed for a server. Requires server membership.
+ * Returns activity events sorted by most recent, with cursor-based pagination.
+ * @param {string} query.serverId - The server to get activity for (required)
+ * @param {number} query.limit - Max events to return (1-100, default 50)
+ * @param {string} query.before - ISO timestamp cursor for pagination
+ * @returns {200} { events: ActivityEvent[], hasMore: boolean }
+ * @throws {403} User is not a member of the server
+ */
 agentStatusRoutes.get(
   "/agents/activity",
   authMiddleware,
@@ -110,7 +130,14 @@ agentStatusRoutes.get(
   },
 );
 
-// GET /agents/:userId/activity - Per-agent activity feed
+/**
+ * Get the activity feed for a specific agent. No membership check is performed.
+ * Returns activity events sorted by most recent, with cursor-based pagination.
+ * @param {string} params.userId - The agent's user ID
+ * @param {number} query.limit - Max events to return (1-100, default 50)
+ * @param {string} query.before - ISO timestamp cursor for pagination
+ * @returns {200} { events: ActivityEvent[], hasMore: boolean }
+ */
 agentStatusRoutes.get(
   "/agents/:userId/activity",
   authMiddleware,

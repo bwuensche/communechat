@@ -1,7 +1,7 @@
 // DM API routes (F013)
 
-import { Hono } from 'hono';
-import { zValidator } from '@hono/zod-validator';
+import { Hono } from "hono";
+import { zValidator } from "@hono/zod-validator";
 import {
   createDMConversationSchema,
   findOrCreateDMSchema,
@@ -11,27 +11,36 @@ import {
   getDMConversationsQuerySchema,
   updateDMGroupNameSchema,
   addDMParticipantSchema,
-} from '@commune/utils';
+} from "@commune/utils";
 
-import * as dmClient from '../lib/dm-client';
-import { authMiddleware } from '../middleware/auth-middleware';
+import * as dmClient from "../lib/dm-client";
+import { authMiddleware } from "../middleware/auth-middleware";
 
 const dmRoutes = new Hono();
 
 // All DM routes require authentication
-dmRoutes.use('*', authMiddleware);
+dmRoutes.use("*", authMiddleware);
 
 // ============ Conversation Routes ============
 
-// GET /api/v1/dm/conversations - List user's DM conversations
+/**
+ * List the authenticated user's DM conversations with pagination.
+ * Returns conversations sorted by most recent activity.
+ * @param {number} [query.limit] - Max conversations to return
+ * @param {string} [query.before] - Cursor for pagination (conversation ID)
+ * @returns {200} { conversations: DMConversationPreview[], hasMore: boolean }
+ */
 dmRoutes.get(
-  '/conversations',
-  zValidator('query', getDMConversationsQuerySchema),
+  "/conversations",
+  zValidator("query", getDMConversationsQuerySchema),
   async (c) => {
-    const userId = c.get('userId');
-    const { limit, before } = c.req.valid('query');
+    const userId = c.get("userId");
+    const { limit, before } = c.req.valid("query");
 
-    const result = await dmClient.getUserConversations(userId, { limit, before });
+    const result = await dmClient.getUserConversations(userId, {
+      limit,
+      before,
+    });
 
     if (!result.ok) {
       const { code, message } = result.error;
@@ -39,203 +48,277 @@ dmRoutes.get(
     }
 
     return c.json(result.value);
-  }
+  },
 );
 
-// POST /api/v1/dm/conversations - Create new DM/group DM
+/**
+ * Create a new DM or group DM conversation.
+ * For 1:1 DMs, use find-or-create instead to avoid duplicates.
+ * @param {string[]} body.participantIds - User IDs to include in conversation
+ * @param {string} [body.name] - Optional group name (group DMs only)
+ * @returns {201} { conversation: DMConversationWithParticipants }
+ * @throws {404} USER_NOT_FOUND - A participant does not exist
+ * @throws {400} MAX_PARTICIPANTS - Too many participants
+ */
 dmRoutes.post(
-  '/conversations',
-  zValidator('json', createDMConversationSchema),
+  "/conversations",
+  zValidator("json", createDMConversationSchema),
   async (c) => {
-    const userId = c.get('userId');
-    const { participantIds, name } = c.req.valid('json');
+    const userId = c.get("userId");
+    const { participantIds, name } = c.req.valid("json");
 
-    const result = await dmClient.createConversation(userId, participantIds, name);
+    const result = await dmClient.createConversation(
+      userId,
+      participantIds,
+      name,
+    );
 
     if (!result.ok) {
       const { code, message } = result.error;
       const status =
-        code === 'USER_NOT_FOUND'
+        code === "USER_NOT_FOUND"
           ? 404
-          : code === 'MAX_PARTICIPANTS'
-          ? 400
-          : 400;
+          : code === "MAX_PARTICIPANTS"
+            ? 400
+            : 400;
       return c.json({ code, message }, status);
     }
 
     return c.json({ conversation: result.value }, 201);
-  }
+  },
 );
 
-// POST /api/v1/dm/conversations/find-or-create - Find or create 1:1 DM
+/**
+ * Find an existing 1:1 DM conversation with a target user, or create one.
+ * Returns the existing conversation if one already exists between the two users.
+ * @param {string} body.targetUserId - The user to DM
+ * @returns {200} { conversation: DMConversationWithParticipants }
+ * @throws {404} USER_NOT_FOUND - Target user does not exist
+ * @throws {400} INVALID_INPUT - Cannot DM yourself
+ */
 dmRoutes.post(
-  '/conversations/find-or-create',
-  zValidator('json', findOrCreateDMSchema),
+  "/conversations/find-or-create",
+  zValidator("json", findOrCreateDMSchema),
   async (c) => {
-    const userId = c.get('userId');
-    const { targetUserId } = c.req.valid('json');
+    const userId = c.get("userId");
+    const { targetUserId } = c.req.valid("json");
 
     const result = await dmClient.findOrCreateDM(userId, targetUserId);
 
     if (!result.ok) {
       const { code, message } = result.error;
       const status =
-        code === 'USER_NOT_FOUND'
-          ? 404
-          : code === 'INVALID_INPUT'
-          ? 400
-          : 400;
+        code === "USER_NOT_FOUND" ? 404 : code === "INVALID_INPUT" ? 400 : 400;
       return c.json({ code, message }, status);
     }
 
     return c.json({ conversation: result.value });
-  }
+  },
 );
 
-// GET /api/v1/dm/conversations/:conversationId - Get conversation details
-dmRoutes.get('/conversations/:conversationId', async (c) => {
-  const userId = c.get('userId');
-  const conversationId = c.req.param('conversationId');
+/**
+ * Get full details of a DM conversation including participants.
+ * Caller must be a participant in the conversation.
+ * @param {string} param.conversationId - Conversation ID
+ * @returns {200} { conversation: DMConversationWithParticipants }
+ * @throws {403} NOT_PARTICIPANT - Caller is not in this conversation
+ * @throws {404} CONVERSATION_NOT_FOUND
+ */
+dmRoutes.get("/conversations/:conversationId", async (c) => {
+  const userId = c.get("userId");
+  const conversationId = c.req.param("conversationId");
 
   const result = await dmClient.getConversation(conversationId, userId);
 
   if (!result.ok) {
     const { code, message } = result.error;
     const status =
-      code === 'NOT_PARTICIPANT'
+      code === "NOT_PARTICIPANT"
         ? 403
-        : code === 'CONVERSATION_NOT_FOUND'
-        ? 404
-        : 400;
+        : code === "CONVERSATION_NOT_FOUND"
+          ? 404
+          : 400;
     return c.json({ code, message }, status);
   }
 
   return c.json({ conversation: result.value });
 });
 
-// PATCH /api/v1/dm/conversations/:conversationId - Update group name
+/**
+ * Update the display name of a group DM conversation.
+ * Only works on group DMs (3+ participants), not 1:1 DMs.
+ * @param {string} param.conversationId - Conversation ID
+ * @param {string} body.name - New group name
+ * @returns {200} { conversation: DMConversationWithParticipants }
+ * @throws {403} NOT_PARTICIPANT - Caller is not in this conversation
+ * @throws {404} CONVERSATION_NOT_FOUND
+ * @throws {400} NOT_GROUP_DM - Cannot rename a 1:1 DM
+ */
 dmRoutes.patch(
-  '/conversations/:conversationId',
-  zValidator('json', updateDMGroupNameSchema),
+  "/conversations/:conversationId",
+  zValidator("json", updateDMGroupNameSchema),
   async (c) => {
-    const userId = c.get('userId');
-    const conversationId = c.req.param('conversationId');
-    const { name } = c.req.valid('json');
+    const userId = c.get("userId");
+    const conversationId = c.req.param("conversationId");
+    const { name } = c.req.valid("json");
 
     const result = await dmClient.updateGroupName(conversationId, userId, name);
 
     if (!result.ok) {
       const { code, message } = result.error;
       const status =
-        code === 'NOT_PARTICIPANT'
+        code === "NOT_PARTICIPANT"
           ? 403
-          : code === 'CONVERSATION_NOT_FOUND'
-          ? 404
-          : code === 'NOT_GROUP_DM'
-          ? 400
-          : 400;
+          : code === "CONVERSATION_NOT_FOUND"
+            ? 404
+            : code === "NOT_GROUP_DM"
+              ? 400
+              : 400;
       return c.json({ code, message }, status);
     }
 
     return c.json({ conversation: result.value });
-  }
+  },
 );
 
 // ============ Message Routes ============
 
-// GET /api/v1/dm/conversations/:conversationId/messages - Get messages
+/**
+ * Get paginated messages for a DM conversation.
+ * Supports cursor-based pagination with before/after message IDs.
+ * @param {string} param.conversationId - Conversation ID
+ * @param {number} [query.limit] - Max messages to return
+ * @param {string} [query.before] - Return messages before this message ID
+ * @param {string} [query.after] - Return messages after this message ID
+ * @returns {200} { messages: DMMessageWithAuthor[], hasMore: boolean }
+ * @throws {403} NOT_PARTICIPANT - Caller is not in this conversation
+ * @throws {404} CONVERSATION_NOT_FOUND
+ */
 dmRoutes.get(
-  '/conversations/:conversationId/messages',
-  zValidator('query', getDMMessagesQuerySchema),
+  "/conversations/:conversationId/messages",
+  zValidator("query", getDMMessagesQuerySchema),
   async (c) => {
-    const userId = c.get('userId');
-    const conversationId = c.req.param('conversationId');
-    const { limit, before, after } = c.req.valid('query');
+    const userId = c.get("userId");
+    const conversationId = c.req.param("conversationId");
+    const { limit, before, after } = c.req.valid("query");
 
-    const result = await dmClient.getMessages(conversationId, userId, { limit, before, after });
+    const result = await dmClient.getMessages(conversationId, userId, {
+      limit,
+      before,
+      after,
+    });
 
     if (!result.ok) {
       const { code, message } = result.error;
       const status =
-        code === 'NOT_PARTICIPANT'
+        code === "NOT_PARTICIPANT"
           ? 403
-          : code === 'CONVERSATION_NOT_FOUND'
-          ? 404
-          : 400;
+          : code === "CONVERSATION_NOT_FOUND"
+            ? 404
+            : 400;
       return c.json({ code, message }, status);
     }
 
     return c.json(result.value);
-  }
+  },
 );
 
-// POST /api/v1/dm/conversations/:conversationId/messages - Send message
+/**
+ * Send a new message in a DM conversation.
+ * Supports text content and optional file attachments.
+ * @param {string} param.conversationId - Conversation ID
+ * @param {string} body.content - Message text content
+ * @param {string} [body.nonce] - Client-generated dedup ID
+ * @param {string[]} [body.fileIds] - Attached file IDs
+ * @returns {201} { message: DMMessageWithAuthor }
+ * @throws {403} NOT_PARTICIPANT - Caller is not in this conversation
+ * @throws {404} USER_NOT_FOUND
+ */
 dmRoutes.post(
-  '/conversations/:conversationId/messages',
-  zValidator('json', createDMMessageSchema),
+  "/conversations/:conversationId/messages",
+  zValidator("json", createDMMessageSchema),
   async (c) => {
-    const userId = c.get('userId');
-    const conversationId = c.req.param('conversationId');
-    const { content, nonce, fileIds } = c.req.valid('json');
+    const userId = c.get("userId");
+    const conversationId = c.req.param("conversationId");
+    const { content, nonce, fileIds } = c.req.valid("json");
 
-    const result = await dmClient.sendMessage(conversationId, userId, content, nonce, fileIds);
+    const result = await dmClient.sendMessage(
+      conversationId,
+      userId,
+      content,
+      nonce,
+      fileIds,
+    );
 
     if (!result.ok) {
       const { code, message } = result.error;
       const status =
-        code === 'NOT_PARTICIPANT'
+        code === "NOT_PARTICIPANT"
           ? 403
-          : code === 'USER_NOT_FOUND'
-          ? 404
-          : 400;
+          : code === "USER_NOT_FOUND"
+            ? 404
+            : 400;
       return c.json({ code, message }, status);
     }
 
     return c.json({ message: result.value.message }, 201);
-  }
+  },
 );
 
-// PATCH /api/v1/dm/messages/:messageId - Edit message
+/**
+ * Edit a DM message. Only the original author can edit their messages.
+ * @param {string} param.messageId - Message ID to edit
+ * @param {string} body.content - New message content
+ * @returns {200} { message: DMMessageWithAuthor }
+ * @throws {403} NOT_PARTICIPANT - Caller is not in this conversation
+ * @throws {404} MESSAGE_NOT_FOUND
+ */
 dmRoutes.patch(
-  '/messages/:messageId',
-  zValidator('json', updateDMMessageSchema),
+  "/messages/:messageId",
+  zValidator("json", updateDMMessageSchema),
   async (c) => {
-    const userId = c.get('userId');
-    const messageId = c.req.param('messageId');
-    const { content } = c.req.valid('json');
+    const userId = c.get("userId");
+    const messageId = c.req.param("messageId");
+    const { content } = c.req.valid("json");
 
     const result = await dmClient.editMessage(messageId, userId, content);
 
     if (!result.ok) {
       const { code, message } = result.error;
       const status =
-        code === 'NOT_PARTICIPANT'
+        code === "NOT_PARTICIPANT"
           ? 403
-          : code === 'MESSAGE_NOT_FOUND'
-          ? 404
-          : 400;
+          : code === "MESSAGE_NOT_FOUND"
+            ? 404
+            : 400;
       return c.json({ code, message }, status);
     }
 
     return c.json({ message: result.value.message });
-  }
+  },
 );
 
-// DELETE /api/v1/dm/messages/:messageId - Delete message
-dmRoutes.delete('/messages/:messageId', async (c) => {
-  const userId = c.get('userId');
-  const messageId = c.req.param('messageId');
+/**
+ * Delete a DM message. Only the original author can delete their messages.
+ * @param {string} param.messageId - Message ID to delete
+ * @returns {200} { success: true }
+ * @throws {403} NOT_PARTICIPANT - Caller is not in this conversation
+ * @throws {404} MESSAGE_NOT_FOUND
+ */
+dmRoutes.delete("/messages/:messageId", async (c) => {
+  const userId = c.get("userId");
+  const messageId = c.req.param("messageId");
 
   const result = await dmClient.deleteMessage(messageId, userId);
 
   if (!result.ok) {
     const { code, message } = result.error;
     const status =
-      code === 'NOT_PARTICIPANT'
+      code === "NOT_PARTICIPANT"
         ? 403
-        : code === 'MESSAGE_NOT_FOUND'
-        ? 404
-        : 400;
+        : code === "MESSAGE_NOT_FOUND"
+          ? 404
+          : 400;
     return c.json({ code, message }, status);
   }
 
@@ -244,69 +327,92 @@ dmRoutes.delete('/messages/:messageId', async (c) => {
 
 // ============ Reaction Routes ============
 
-// PUT /api/v1/dm/messages/:messageId/reactions/:emoji - Add reaction
-dmRoutes.put('/messages/:messageId/reactions/:emoji', async (c) => {
-  const userId = c.get('userId');
-  const messageId = c.req.param('messageId');
-  const emoji = decodeURIComponent(c.req.param('emoji'));
+/**
+ * Add an emoji reaction to a DM message.
+ * Idempotent -- adding the same reaction twice is a no-op.
+ * @param {string} param.messageId - Message ID to react to
+ * @param {string} param.emoji - URL-encoded emoji character
+ * @returns {201} { success: true }
+ * @throws {403} NOT_PARTICIPANT - Caller is not in this conversation
+ * @throws {404} MESSAGE_NOT_FOUND
+ * @throws {400} INVALID_EMOJI
+ */
+dmRoutes.put("/messages/:messageId/reactions/:emoji", async (c) => {
+  const userId = c.get("userId");
+  const messageId = c.req.param("messageId");
+  const emoji = decodeURIComponent(c.req.param("emoji"));
 
   const result = await dmClient.addReaction(messageId, userId, emoji);
 
   if (!result.ok) {
     const { code, message } = result.error;
     const status =
-      code === 'NOT_PARTICIPANT'
+      code === "NOT_PARTICIPANT"
         ? 403
-        : code === 'MESSAGE_NOT_FOUND'
-        ? 404
-        : code === 'INVALID_EMOJI'
-        ? 400
-        : 400;
+        : code === "MESSAGE_NOT_FOUND"
+          ? 404
+          : code === "INVALID_EMOJI"
+            ? 400
+            : 400;
     return c.json({ code, message }, status);
   }
 
   return c.json({ success: true }, 201);
 });
 
-// DELETE /api/v1/dm/messages/:messageId/reactions/:emoji - Remove reaction
-dmRoutes.delete('/messages/:messageId/reactions/:emoji', async (c) => {
-  const userId = c.get('userId');
-  const messageId = c.req.param('messageId');
-  const emoji = decodeURIComponent(c.req.param('emoji'));
+/**
+ * Remove the caller's emoji reaction from a DM message.
+ * @param {string} param.messageId - Message ID
+ * @param {string} param.emoji - URL-encoded emoji character to remove
+ * @returns {200} { success: true }
+ * @throws {403} NOT_PARTICIPANT - Caller is not in this conversation
+ * @throws {404} MESSAGE_NOT_FOUND
+ * @throws {400} INVALID_EMOJI
+ */
+dmRoutes.delete("/messages/:messageId/reactions/:emoji", async (c) => {
+  const userId = c.get("userId");
+  const messageId = c.req.param("messageId");
+  const emoji = decodeURIComponent(c.req.param("emoji"));
 
   const result = await dmClient.removeReaction(messageId, userId, emoji);
 
   if (!result.ok) {
     const { code, message } = result.error;
     const status =
-      code === 'NOT_PARTICIPANT'
+      code === "NOT_PARTICIPANT"
         ? 403
-        : code === 'MESSAGE_NOT_FOUND'
-        ? 404
-        : code === 'INVALID_EMOJI'
-        ? 400
-        : 400;
+        : code === "MESSAGE_NOT_FOUND"
+          ? 404
+          : code === "INVALID_EMOJI"
+            ? 400
+            : 400;
     return c.json({ code, message }, status);
   }
 
   return c.json({ success: true });
 });
 
-// GET /api/v1/dm/messages/:messageId/reactions - Get reactions
-dmRoutes.get('/messages/:messageId/reactions', async (c) => {
-  const userId = c.get('userId');
-  const messageId = c.req.param('messageId');
+/**
+ * Get all reactions on a DM message, grouped by emoji with user lists.
+ * @param {string} param.messageId - Message ID
+ * @returns {200} { reactions: ReactionSummary[] }
+ * @throws {403} NOT_PARTICIPANT - Caller is not in this conversation
+ * @throws {404} MESSAGE_NOT_FOUND
+ */
+dmRoutes.get("/messages/:messageId/reactions", async (c) => {
+  const userId = c.get("userId");
+  const messageId = c.req.param("messageId");
 
   const result = await dmClient.getReactions(messageId, userId);
 
   if (!result.ok) {
     const { code, message } = result.error;
     const status =
-      code === 'NOT_PARTICIPANT'
+      code === "NOT_PARTICIPANT"
         ? 403
-        : code === 'MESSAGE_NOT_FOUND'
-        ? 404
-        : 400;
+        : code === "MESSAGE_NOT_FOUND"
+          ? 404
+          : 400;
     return c.json({ code, message }, status);
   }
 
@@ -315,81 +421,124 @@ dmRoutes.get('/messages/:messageId/reactions', async (c) => {
 
 // ============ Participant Routes ============
 
-// POST /api/v1/dm/conversations/:conversationId/participants - Add participant
+/**
+ * Add a user to a group DM conversation.
+ * Only works on group DMs; cannot add participants to 1:1 DMs.
+ * @param {string} param.conversationId - Conversation ID
+ * @param {string} body.userId - User ID to add
+ * @returns {200} { conversation: DMConversationWithParticipants }
+ * @throws {403} NOT_PARTICIPANT - Caller is not in this conversation
+ * @throws {404} CONVERSATION_NOT_FOUND
+ * @throws {404} USER_NOT_FOUND - User to add does not exist
+ * @throws {400} NOT_GROUP_DM - Cannot add participants to 1:1 DMs
+ * @throws {400} ALREADY_EXISTS - User is already a participant
+ * @throws {400} MAX_PARTICIPANTS - Group DM participant limit reached
+ */
 dmRoutes.post(
-  '/conversations/:conversationId/participants',
-  zValidator('json', addDMParticipantSchema),
+  "/conversations/:conversationId/participants",
+  zValidator("json", addDMParticipantSchema),
   async (c) => {
-    const userId = c.get('userId');
-    const conversationId = c.req.param('conversationId');
-    const { userId: userIdToAdd } = c.req.valid('json');
+    const userId = c.get("userId");
+    const conversationId = c.req.param("conversationId");
+    const { userId: userIdToAdd } = c.req.valid("json");
 
-    const result = await dmClient.addParticipant(conversationId, userId, userIdToAdd);
+    const result = await dmClient.addParticipant(
+      conversationId,
+      userId,
+      userIdToAdd,
+    );
 
     if (!result.ok) {
       const { code, message } = result.error;
       const status =
-        code === 'NOT_PARTICIPANT'
+        code === "NOT_PARTICIPANT"
           ? 403
-          : code === 'CONVERSATION_NOT_FOUND'
-          ? 404
-          : code === 'USER_NOT_FOUND'
-          ? 404
-          : code === 'NOT_GROUP_DM'
-          ? 400
-          : code === 'ALREADY_EXISTS'
-          ? 400
-          : code === 'MAX_PARTICIPANTS'
-          ? 400
-          : 400;
+          : code === "CONVERSATION_NOT_FOUND"
+            ? 404
+            : code === "USER_NOT_FOUND"
+              ? 404
+              : code === "NOT_GROUP_DM"
+                ? 400
+                : code === "ALREADY_EXISTS"
+                  ? 400
+                  : code === "MAX_PARTICIPANTS"
+                    ? 400
+                    : 400;
       return c.json({ code, message }, status);
     }
 
     return c.json({ conversation: result.value });
-  }
+  },
 );
 
-// DELETE /api/v1/dm/conversations/:conversationId/participants/:userId - Remove/leave
-dmRoutes.delete('/conversations/:conversationId/participants/:userId', async (c) => {
-  const userId = c.get('userId');
-  const conversationId = c.req.param('conversationId');
-  const userIdToRemove = c.req.param('userId');
+/**
+ * Remove a participant from a group DM, or leave it yourself.
+ * When removing yourself, the response includes { left: true }.
+ * @param {string} param.conversationId - Conversation ID
+ * @param {string} param.userId - User ID to remove
+ * @returns {200} { left: boolean }
+ * @throws {403} NOT_PARTICIPANT - Caller is not in this conversation
+ * @throws {404} CONVERSATION_NOT_FOUND
+ * @throws {400} NOT_GROUP_DM - Cannot remove participants from 1:1 DMs
+ */
+dmRoutes.delete(
+  "/conversations/:conversationId/participants/:userId",
+  async (c) => {
+    const userId = c.get("userId");
+    const conversationId = c.req.param("conversationId");
+    const userIdToRemove = c.req.param("userId");
 
-  const result = await dmClient.removeParticipant(conversationId, userId, userIdToRemove);
+    const result = await dmClient.removeParticipant(
+      conversationId,
+      userId,
+      userIdToRemove,
+    );
+
+    if (!result.ok) {
+      const { code, message } = result.error;
+      const status =
+        code === "NOT_PARTICIPANT"
+          ? 403
+          : code === "CONVERSATION_NOT_FOUND"
+            ? 404
+            : code === "NOT_GROUP_DM"
+              ? 400
+              : 400;
+      return c.json({ code, message }, status);
+    }
+
+    return c.json({ left: result.value.left });
+  },
+);
+
+/**
+ * Leave a group DM conversation. Shorthand for removing yourself as a participant.
+ * @param {string} param.conversationId - Conversation ID to leave
+ * @returns {200} { success: true }
+ * @throws {403} NOT_PARTICIPANT - Caller is not in this conversation
+ * @throws {404} CONVERSATION_NOT_FOUND
+ * @throws {400} NOT_GROUP_DM - Cannot leave a 1:1 DM
+ */
+dmRoutes.delete("/conversations/:conversationId/leave", async (c) => {
+  const userId = c.get("userId");
+  const conversationId = c.req.param("conversationId");
+
+  const result = await dmClient.removeParticipant(
+    conversationId,
+    userId,
+    userId,
+  );
 
   if (!result.ok) {
     const { code, message } = result.error;
     const status =
-      code === 'NOT_PARTICIPANT'
+      code === "NOT_PARTICIPANT"
         ? 403
-        : code === 'CONVERSATION_NOT_FOUND'
-        ? 404
-        : code === 'NOT_GROUP_DM'
-        ? 400
-        : 400;
-    return c.json({ code, message }, status);
-  }
-
-  return c.json({ left: result.value.left });
-});
-
-// DELETE /api/v1/dm/conversations/:conversationId/leave - Leave conversation (shorthand)
-dmRoutes.delete('/conversations/:conversationId/leave', async (c) => {
-  const userId = c.get('userId');
-  const conversationId = c.req.param('conversationId');
-
-  const result = await dmClient.removeParticipant(conversationId, userId, userId);
-
-  if (!result.ok) {
-    const { code, message } = result.error;
-    const status =
-      code === 'NOT_PARTICIPANT'
-        ? 403
-        : code === 'CONVERSATION_NOT_FOUND'
-        ? 404
-        : code === 'NOT_GROUP_DM'
-        ? 400
-        : 400;
+        : code === "CONVERSATION_NOT_FOUND"
+          ? 404
+          : code === "NOT_GROUP_DM"
+            ? 400
+            : 400;
     return c.json({ code, message }, status);
   }
 

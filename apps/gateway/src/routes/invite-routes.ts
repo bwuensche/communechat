@@ -10,7 +10,15 @@ import { addUserToServer } from "../ws/connection-manager";
 
 const inviteRoutes = new Hono();
 
-// GET /api/v1/invites/:code - Get invite details (no auth required)
+/**
+ * Get invite details for preview. No authentication required. Returns
+ * server name, icon, description, and member count for the invite landing page.
+ * @param {string} code - Invite code (path parameter)
+ * @returns {200} { server: { id, name, iconUrl, description, memberCount }, invite: { code, expiresAt } }
+ * @throws {404} INVITE_NOT_FOUND - Invalid invite code
+ * @throws {400} INVITE_EXPIRED - Invite has passed its expiration date
+ * @throws {400} INVITE_EXHAUSTED - Invite has reached its maximum use count
+ */
 inviteRoutes.get("/:code", async (c) => {
   const code = c.req.param("code");
 
@@ -30,7 +38,17 @@ inviteRoutes.get("/:code", async (c) => {
   return c.json(result.value);
 });
 
-// POST /api/v1/invites/:code/join - Join server via invite
+/**
+ * Join a server using an invite code. Requires authentication. Validates
+ * the invite (not expired, not exhausted), adds the user as a member,
+ * increments the invite use count, seeds permission projections, and
+ * subscribes the user's active WebSocket connections to the new server.
+ * @param {string} code - Invite code (path parameter)
+ * @returns {200} { server: Server, member: Member }
+ * @throws {404} INVITE_NOT_FOUND - Invalid invite code
+ * @throws {409} ALREADY_MEMBER - User is already a member of this server
+ * @throws {400} INVITE_EXPIRED | INVITE_EXHAUSTED - Invite no longer valid
+ */
 inviteRoutes.post("/:code/join", authMiddleware, async (c) => {
   const userId = c.get("userId");
   const code = c.req.param("code");

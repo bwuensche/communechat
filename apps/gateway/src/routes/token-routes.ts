@@ -23,7 +23,18 @@ const createTokenSchema = z.object({
   expiresInDays: z.number().int().positive().optional(),
 });
 
-// POST /tokens — Create a new API token
+/**
+ * Create a new API token with the "cmc_" prefix (F045b). The raw token
+ * is returned only once; only a SHA-256 hash is stored. Rate-limited
+ * per user to prevent token farming.
+ * @param {string} json.name - Human-readable token name (1-64 chars)
+ * @param {string[]} json.scopes - Token scopes (e.g. "messages:send", "ws:connect")
+ * @param {number} [json.expiresInDays] - Expiration in days (max 365, omit for no expiry)
+ * @returns {201} { ok: true, value: ApiTokenCreateResponse } - Includes the raw token (shown once)
+ * @throws {400} INVALID_SCOPE - One or more scopes not in the allowed set
+ * @throws {400} INVALID_EXPIRY - Expiry in the past or exceeds 365 days
+ * @throws {429} RATE_LIMITED - Too many token creation attempts
+ */
 tokenRoutes.post(
   "/tokens",
   zValidator("json", createTokenSchema),
@@ -63,7 +74,11 @@ tokenRoutes.post(
   },
 );
 
-// GET /tokens — List user's active tokens
+/**
+ * List all active (non-revoked) API tokens for the authenticated user.
+ * Returns metadata only -- never the raw token value.
+ * @returns {200} { ok: true, value: ApiToken[] } - Token metadata (id, name, prefix, scopes, timestamps)
+ */
 tokenRoutes.get("/tokens", async (c) => {
   const userId = c.get("userId");
 
@@ -76,7 +91,14 @@ tokenRoutes.get("/tokens", async (c) => {
   return c.json(result);
 });
 
-// DELETE /tokens/:tokenId — Revoke a token
+/**
+ * Revoke an API token by ID. Soft-deletes by setting revokedAt timestamp.
+ * Only the token's owner can revoke it.
+ * @param {string} tokenId - Token ID (path parameter)
+ * @returns {200} { ok: true, value: { ok: true } }
+ * @throws {404} TOKEN_NOT_FOUND - Token not found or not owned by user
+ * @throws {400} TOKEN_ALREADY_REVOKED - Token was already revoked
+ */
 tokenRoutes.delete("/tokens/:tokenId", async (c) => {
   const userId = c.get("userId");
   const tokenId = c.req.param("tokenId");

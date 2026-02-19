@@ -67,7 +67,18 @@ function getClientIp(c: {
   return "unknown";
 }
 
-// POST /api/v1/auth/register
+/**
+ * Register a new user account. Creates an unverified user and sends a
+ * verification email. Rate-limited by client IP.
+ * @param {string} json.email - User email (normalized to lowercase)
+ * @param {string} json.username - Unique username (normalized to lowercase, display casing preserved)
+ * @param {string} json.password - Password (SHA-256 hash from client)
+ * @returns {201} { message: string } - Verification email sent confirmation
+ * @throws {400} EMAIL_EXISTS - Email already registered
+ * @throws {400} USERNAME_EXISTS - Username already taken
+ * @throws {429} RATE_LIMITED - Too many registration attempts from this IP
+ * @throws {500} REGISTRATION_ERROR - Unexpected server error
+ */
 authRoutes.post("/register", zValidator("json", registerSchema), async (c) => {
   const ip = getClientIp(c);
 
@@ -113,7 +124,13 @@ authRoutes.post("/register", zValidator("json", registerSchema), async (c) => {
   }
 });
 
-// POST /api/v1/auth/verify-email
+/**
+ * Verify a user's email address using a one-time token. On success, marks
+ * the email as verified, generates auth tokens, and sets httpOnly cookies.
+ * @param {string} json.token - Verification token from the email link
+ * @returns {200} { user: User, expiresIn: number, tokens: TokenPair } - Authenticated session
+ * @throws {400} VERIFICATION_TOKEN_INVALID - Token not found or already used
+ */
 authRoutes.post(
   "/verify-email",
   zValidator("json", verifyEmailSchema),
@@ -147,7 +164,14 @@ authRoutes.post(
   },
 );
 
-// POST /api/v1/auth/resend-verification
+/**
+ * Resend email verification link. Generates a new verification token and
+ * sends it to the provided email. Does not reveal whether the email exists
+ * (always returns a success-like message). Rate-limited by client IP.
+ * @param {string} json.email - Email address to resend verification to
+ * @returns {200} { message: string } - Generic success message
+ * @throws {429} RATE_LIMITED - Too many resend attempts from this IP
+ */
 authRoutes.post(
   "/resend-verification",
   zValidator("json", resendVerificationSchema),
@@ -185,7 +209,19 @@ authRoutes.post(
   },
 );
 
-// POST /api/v1/auth/login
+/**
+ * Authenticate a user with email and password. On success, generates auth
+ * tokens, sets httpOnly cookies, resets the login rate limiter, and records
+ * the login attempt in history. Rate-limited by client IP.
+ * @param {string} json.email - User email
+ * @param {string} json.password - Password (SHA-256 hash from client)
+ * @returns {200} { user: User, expiresIn: number, tokens: TokenPair }
+ * @throws {401} INVALID_CREDENTIALS - Wrong email or password
+ * @throws {403} EMAIL_NOT_VERIFIED - Email not yet verified
+ * @throws {401} ACCOUNT_SUSPENDED - User account is suspended (F020)
+ * @throws {401} PASSWORD_RESET_REQUIRED - Admin-forced password reset pending (F020)
+ * @throws {429} RATE_LIMITED - Too many login attempts from this IP
+ */
 authRoutes.post("/login", zValidator("json", loginSchema), async (c) => {
   const ip = getClientIp(c);
 
@@ -236,7 +272,17 @@ authRoutes.post("/login", zValidator("json", loginSchema), async (c) => {
   });
 });
 
-// POST /api/v1/auth/refresh
+/**
+ * Refresh the access token using a refresh token. Reads the refresh token
+ * from the httpOnly cookie first, falling back to the request body for
+ * backward compatibility. Performs token rotation (old session deleted,
+ * new tokens issued). Clears cookies on invalid token.
+ * @param {string} [cookie.refreshToken] - Refresh token from httpOnly cookie
+ * @param {string} [json.refreshToken] - Refresh token from request body (fallback)
+ * @returns {200} { expiresIn: number, tokens: TokenPair }
+ * @throws {400} MISSING_TOKEN - No refresh token provided
+ * @throws {401} TOKEN_INVALID - Refresh token not found in session store
+ */
 authRoutes.post("/refresh", async (c) => {
   // Try to get refresh token from cookie first, then fallback to body
   let refreshToken = getCookie(c, REFRESH_TOKEN_COOKIE);
@@ -284,7 +330,12 @@ authRoutes.post("/refresh", async (c) => {
   });
 });
 
-// POST /api/v1/auth/logout
+/**
+ * Log out the current user. Clears httpOnly auth cookies and invalidates
+ * the refresh token session in Redis. Requires authentication. Always
+ * clears cookies even if the refresh token is missing or already invalid.
+ * @returns {200} { success: true }
+ */
 authRoutes.post("/logout", authMiddleware, async (c) => {
   // Try to get refresh token from cookie first, then header for backward compatibility
   let refreshToken = getCookie(c, REFRESH_TOKEN_COOKIE);

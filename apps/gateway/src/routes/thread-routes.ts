@@ -50,7 +50,18 @@ const getChannelThreadsQuerySchema = z.object({
 
 // ============ Routes ============
 
-// POST /api/v1/messages/:messageId/thread - Create thread from message
+/**
+ * Create a new thread from a message, with an initial reply. Each message can have at most one thread.
+ * @param {string} param.messageId - Parent message ID to create the thread from
+ * @param {string} body.content - Initial reply content (1-2000 chars)
+ * @param {string} [body.name] - Optional thread name (max 100 chars)
+ * @param {string[]} [body.fileIds] - File attachment IDs for the initial reply (max 10)
+ * @returns {201} { thread: ThreadWithPreview, firstReply: ThreadMessageWithAuthor }
+ * @throws {403} NOT_MEMBER | PERMISSION_DENIED
+ * @throws {404} MESSAGE_NOT_FOUND
+ * @throws {409} THREAD_EXISTS - Message already has a thread
+ * @throws {400} MESSAGE_DELETED
+ */
 threadRoutes.post(
   "/messages/:messageId/thread",
   zValidator("json", createThreadSchema),
@@ -89,7 +100,13 @@ threadRoutes.post(
   },
 );
 
-// GET /api/v1/threads/:threadId - Get thread details
+/**
+ * Get thread details including parent message preview and last reply author.
+ * @param {string} param.threadId - Thread ID to retrieve
+ * @returns {200} { thread: ThreadWithPreview }
+ * @throws {403} NOT_MEMBER
+ * @throws {404} THREAD_NOT_FOUND
+ */
 threadRoutes.get("/threads/:threadId", async (c) => {
   const userId = c.get("userId");
   const threadId = c.req.param("threadId");
@@ -106,7 +123,16 @@ threadRoutes.get("/threads/:threadId", async (c) => {
   return c.json({ thread: result.value });
 });
 
-// GET /api/v1/threads/:threadId/messages - Get thread replies
+/**
+ * Fetch paginated replies in a thread with cursor-based pagination.
+ * @param {string} param.threadId - Thread ID
+ * @param {number} [query.limit=50] - Max replies to return (1-100)
+ * @param {string} [query.before] - Message ID cursor for older replies
+ * @param {string} [query.after] - Message ID cursor for newer replies
+ * @returns {200} { messages: ThreadMessageWithAuthor[], hasMore: boolean }
+ * @throws {403} NOT_MEMBER
+ * @throws {404} THREAD_NOT_FOUND
+ */
 threadRoutes.get(
   "/threads/:threadId/messages",
   zValidator("query", getThreadRepliesQuerySchema),
@@ -132,7 +158,16 @@ threadRoutes.get(
   },
 );
 
-// POST /api/v1/threads/:threadId/messages - Reply to thread
+/**
+ * Post a reply to an existing thread. Content or file attachments required.
+ * Cannot reply to archived threads.
+ * @param {string} param.threadId - Thread ID to reply to
+ * @param {string} body.content - Reply content (max 2000 chars; can be empty if fileIds provided)
+ * @param {string[]} [body.fileIds] - File attachment IDs (max 10)
+ * @returns {201} { message: ThreadMessageWithAuthor, replyCount: number }
+ * @throws {403} NOT_MEMBER | PERMISSION_DENIED | THREAD_ARCHIVED
+ * @throws {404} THREAD_NOT_FOUND
+ */
 threadRoutes.post(
   "/threads/:threadId/messages",
   zValidator("json", threadReplySchema),
@@ -168,7 +203,16 @@ threadRoutes.post(
   },
 );
 
-// GET /api/v1/channels/:channelId/threads - List channel threads
+/**
+ * List threads in a channel, sorted by most recent activity.
+ * By default excludes archived threads.
+ * @param {string} param.channelId - Channel ID
+ * @param {number} [query.limit=20] - Max threads to return (1-50)
+ * @param {boolean} [query.includeArchived=false] - Include archived threads
+ * @returns {200} { threads: ThreadWithPreview[] }
+ * @throws {403} NOT_MEMBER
+ * @throws {404} CHANNEL_NOT_FOUND
+ */
 threadRoutes.get(
   "/channels/:channelId/threads",
   zValidator("query", getChannelThreadsQuerySchema),
@@ -193,7 +237,13 @@ threadRoutes.get(
   },
 );
 
-// POST /api/v1/threads/summaries - Batch load thread summaries for messages
+/**
+ * Batch-load thread summaries for a set of messages. Returns a map of messageId to ThreadSummary
+ * (replyCount, lastReplyAt, lastReplyAuthor). Used by the client to show thread indicators on messages.
+ * @param {string[]} body.messageIds - Array of message IDs to look up (1-100)
+ * @returns {200} { summaries: Record<string, ThreadSummary> }
+ * @throws {400} Generic error
+ */
 threadRoutes.post(
   "/threads/summaries",
   zValidator(
@@ -217,7 +267,14 @@ threadRoutes.post(
   },
 );
 
-// POST /api/v1/threads/:threadId/archive - Archive thread
+/**
+ * Archive a thread, preventing further replies. Requires MANAGE_MESSAGES or thread creator permission.
+ * @param {string} param.threadId - Thread ID to archive
+ * @returns {200} { success: true }
+ * @throws {403} NOT_MEMBER | PERMISSION_DENIED
+ * @throws {404} THREAD_NOT_FOUND
+ * @throws {409} THREAD_ARCHIVED - Already archived
+ */
 threadRoutes.post("/threads/:threadId/archive", async (c) => {
   const userId = c.get("userId");
   const threadId = c.req.param("threadId");

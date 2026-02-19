@@ -140,7 +140,19 @@ const exportQuerySchema = z.object({
 // Apply auth middleware to all routes
 feedbackRoutes.use("*", authMiddleware);
 
-// POST /api/v1/feedback - Submit a bug report or feature request
+/**
+ * Submit a bug report or feature request. Discriminates on body.type.
+ * Rate limited to 5 submissions per hour per user.
+ * @param {string} body.type - "bug" or "feature" (discriminated union)
+ * @param {string} body.title - Report title (5-255 chars)
+ * @param {string} body.description - Description (10-5000 chars)
+ * @param {string} body.severity - Bug severity: critical | high | medium | low (bug only)
+ * @param {string} body.useCase - Use case description (feature only)
+ * @param {object} body.systemInfo - Optional browser/system info
+ * @returns {201} Created FeedbackReport object
+ * @throws {400} DATABASE_ERROR - Failed to create report
+ * @throws {429} RATE_LIMITED - Too many submissions
+ */
 feedbackRoutes.post(
   "/",
   zValidator("json", createFeedbackSchema),
@@ -192,7 +204,13 @@ feedbackRoutes.post(
   },
 );
 
-// GET /api/v1/feedback/mine - Get user's own reports
+/**
+ * Get the authenticated user's own feedback reports with pagination.
+ * @param {number} query.limit - Max reports (default 20, max 100)
+ * @param {number} query.offset - Offset for pagination (default 0)
+ * @returns {200} { reports: FeedbackReportListItem[], total: number, hasMore: boolean }
+ * @throws {400} Failed to fetch reports
+ */
 feedbackRoutes.get("/mine", zValidator("query", listQuerySchema), async (c) => {
   const userId = c.get("userId") as string;
   const { limit, offset } = c.req.valid("query");
@@ -209,7 +227,14 @@ feedbackRoutes.get("/mine", zValidator("query", listQuerySchema), async (c) => {
   return c.json(result.value);
 });
 
-// GET /api/v1/feedback/:id - Get a specific report
+/**
+ * Get a specific feedback report by ID. Accessible to the reporter or global admins.
+ * Returns full report details including assignee and attachments.
+ * @param {string} params.id - The report ID
+ * @returns {200} FeedbackReportWithDetails object
+ * @throws {403} NOT_AUTHORIZED - Not the reporter and not an admin
+ * @throws {404} REPORT_NOT_FOUND - Report does not exist
+ */
 feedbackRoutes.get("/:id", async (c) => {
   const userId = c.get("userId") as string;
   const reportId = c.req.param("id");
@@ -227,7 +252,19 @@ feedbackRoutes.get("/:id", async (c) => {
   return c.json(result.value);
 });
 
-// POST /api/v1/feedback/:reportId/attachments - Upload attachment
+/**
+ * Upload a file attachment to a feedback report. Rate limited to 20 uploads per hour.
+ * Validates file size (max 5MB) and type (PNG, JPG, GIF, WebP, PDF, TXT, Markdown).
+ * Uploads to S3 and records in the database. Max 5 attachments per report.
+ * @param {string} params.reportId - The report to attach to
+ * @param {File} body.file - Multipart file upload
+ * @returns {201} FeedbackAttachment with URL
+ * @throws {400} INVALID_REQUEST | FILE_TOO_LARGE | INVALID_FILE_TYPE | MAX_ATTACHMENTS_REACHED
+ * @throws {403} NOT_AUTHORIZED - Not the reporter and not an admin
+ * @throws {404} REPORT_NOT_FOUND - Report does not exist
+ * @throws {429} RATE_LIMITED - Too many uploads
+ * @throws {500} UPLOAD_FAILED - S3 or processing error
+ */
 feedbackRoutes.post("/:reportId/attachments", async (c) => {
   const userId = c.get("userId") as string;
   const reportId = c.req.param("reportId");
@@ -323,7 +360,14 @@ feedbackRoutes.post("/:reportId/attachments", async (c) => {
   }
 });
 
-// DELETE /api/v1/feedback/attachments/:attachmentId - Delete attachment
+/**
+ * Delete a feedback attachment. Only the uploader or a global admin can delete.
+ * Removes the record from the database and deletes the S3 object.
+ * @param {string} params.attachmentId - The attachment ID
+ * @returns {200} { success: true }
+ * @throws {403} NOT_AUTHORIZED - Not the uploader and not an admin
+ * @throws {404} ATTACHMENT_NOT_FOUND - Attachment does not exist
+ */
 feedbackRoutes.delete("/attachments/:attachmentId", async (c) => {
   const userId = c.get("userId") as string;
   const attachmentId = c.req.param("attachmentId");
@@ -354,7 +398,24 @@ const adminFeedbackRoutes = new Hono();
 // Apply global admin middleware (already includes auth check)
 adminFeedbackRoutes.use("*", globalAdminMiddleware);
 
-// GET /api/v1/admin/feedback - List all reports with filters
+/**
+ * List all feedback reports with optional filters. Global admin only.
+ * Supports filtering by type, status, severity, assignee, reporter, and search.
+ * Rate limited to 60 requests per minute.
+ * @param {string} query.type - Filter by "bug" or "feature"
+ * @param {string} query.status - Filter by status (open, in_review, planned, in_progress, resolved, wont_fix)
+ * @param {string} query.severity - Filter by severity (critical, high, medium, low)
+ * @param {string} query.assigneeId - Filter by assignee UUID
+ * @param {string} query.reporterId - Filter by reporter UUID
+ * @param {string} query.search - Full-text search in title and description
+ * @param {number} query.limit - Max results (default 20, max 100)
+ * @param {number} query.offset - Offset for pagination
+ * @param {string} query.sortBy - Sort field: created_at | updated_at | status
+ * @param {string} query.sortOrder - Sort direction: asc | desc
+ * @returns {200} { reports: FeedbackReportListItem[], total: number, hasMore: boolean }
+ * @throws {403} NOT_AUTHORIZED - Not a global admin
+ * @throws {429} RATE_LIMITED
+ */
 adminFeedbackRoutes.get(
   "/",
   zValidator("query", adminListQuerySchema),
@@ -394,7 +455,14 @@ adminFeedbackRoutes.get(
   },
 );
 
-// GET /api/v1/admin/feedback/stats - Get feedback statistics
+/**
+ * Get aggregate feedback statistics. Global admin only.
+ * Returns counts by type, status, severity, and recent weekly activity.
+ * Rate limited to 30 requests per minute.
+ * @returns {200} FeedbackStats object
+ * @throws {403} NOT_AUTHORIZED - Not a global admin
+ * @throws {429} RATE_LIMITED
+ */
 adminFeedbackRoutes.get("/stats", async (c) => {
   const userId = c.get("userId") as string;
 
@@ -415,7 +483,13 @@ adminFeedbackRoutes.get("/stats", async (c) => {
   return c.json(result.value);
 });
 
-// GET /api/v1/admin/feedback/assignees - Get list of admins for assignment
+/**
+ * Get list of global admins available for report assignment. Global admin only.
+ * Rate limited to 30 requests per minute.
+ * @returns {200} { assignees: Array<{id, username, displayName, avatarUrl}> }
+ * @throws {429} RATE_LIMITED
+ * @throws {500} INTERNAL_ERROR - Failed to fetch assignees
+ */
 adminFeedbackRoutes.get("/assignees", async (c) => {
   const userId = c.get("userId") as string;
 
@@ -435,7 +509,20 @@ adminFeedbackRoutes.get("/assignees", async (c) => {
   }
 });
 
-// GET /api/v1/admin/feedback/export - Export reports
+/**
+ * Export feedback reports as markdown or JSON file download. Global admin only.
+ * Supports filtering by type, status, severity, and date range.
+ * Rate limited to 5 exports per minute.
+ * @param {string} query.format - Export format: "markdown" or "json" (default "markdown")
+ * @param {string} query.type - Filter by "bug" or "feature"
+ * @param {string} query.status - Filter by status
+ * @param {string} query.severity - Filter by severity
+ * @param {string} query.dateFrom - Start date filter
+ * @param {string} query.dateTo - End date filter
+ * @returns {200} File download (text/markdown or application/json) with Content-Disposition header
+ * @throws {403} NOT_AUTHORIZED - Not a global admin
+ * @throws {429} RATE_LIMITED
+ */
 adminFeedbackRoutes.get(
   "/export",
   zValidator("query", exportQuerySchema),
@@ -481,7 +568,14 @@ adminFeedbackRoutes.get(
   },
 );
 
-// GET /api/v1/admin/feedback/:id - Get report details
+/**
+ * Get a specific feedback report with full details. Global admin only.
+ * Returns report, reporter, assignee, and attachments.
+ * @param {string} params.id - The report ID
+ * @returns {200} FeedbackReportWithDetails object
+ * @throws {403} NOT_AUTHORIZED - Not a global admin or not the reporter
+ * @throws {404} REPORT_NOT_FOUND - Report does not exist
+ */
 adminFeedbackRoutes.get("/:id", async (c) => {
   const userId = c.get("userId") as string;
   const reportId = c.req.param("id");
@@ -499,7 +593,20 @@ adminFeedbackRoutes.get("/:id", async (c) => {
   return c.json(result.value);
 });
 
-// PATCH /api/v1/admin/feedback/:id - Update report status, assignee, notes
+/**
+ * Update a feedback report's status, assignee, notes, or resolution. Global admin only.
+ * Automatically sets/clears resolvedAt when transitioning to/from resolved/wont_fix.
+ * Rate limited to 30 updates per minute.
+ * @param {string} params.id - The report ID
+ * @param {string} body.status - New status (open, in_review, planned, in_progress, resolved, wont_fix)
+ * @param {string|null} body.assigneeId - Assignee user ID, or null to unassign
+ * @param {string} body.adminNotes - Admin notes (max 5000 chars)
+ * @param {string} body.resolution - Resolution description (max 2000 chars)
+ * @returns {200} Updated FeedbackReport object
+ * @throws {403} NOT_AUTHORIZED - Not a global admin
+ * @throws {404} REPORT_NOT_FOUND - Report does not exist
+ * @throws {429} RATE_LIMITED
+ */
 adminFeedbackRoutes.patch(
   "/:id",
   zValidator("json", updateReportSchema),
@@ -535,7 +642,15 @@ adminFeedbackRoutes.patch(
   },
 );
 
-// DELETE /api/v1/admin/feedback/:id - Delete a report
+/**
+ * Delete a feedback report. Global admin only. Attachments cascade-delete.
+ * Rate limited to 10 deletes per minute.
+ * @param {string} params.id - The report ID
+ * @returns {200} { success: true }
+ * @throws {403} NOT_AUTHORIZED - Not a global admin
+ * @throws {404} REPORT_NOT_FOUND - Report does not exist
+ * @throws {429} RATE_LIMITED
+ */
 adminFeedbackRoutes.delete("/:id", async (c) => {
   const userId = c.get("userId") as string;
   const reportId = c.req.param("id");

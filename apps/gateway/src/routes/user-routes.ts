@@ -29,8 +29,14 @@ const userRoutes = new Hono();
 // All user routes require authentication
 userRoutes.use("*", authMiddleware);
 
-// GET /api/v1/users/search - Search users by username
-// Used for starting DMs
+/**
+ * Search users by username for DM discovery (F013). Performs a
+ * case-insensitive partial match and excludes the current user.
+ * @param {string} query.q - Search query (matched against username with LIKE)
+ * @param {number} query.limit - Maximum number of results
+ * @returns {200} { users: Array<{ id, username, displayName, avatarUrl, status }> }
+ * @throws {500} SEARCH_FAILED - Database query error
+ */
 userRoutes.get(
   "/search",
   zValidator("query", userSearchQuerySchema),
@@ -82,7 +88,17 @@ const changePasswordSchema = z.object({
   newPassword: z.string().length(64, "Invalid password hash format"),
 });
 
-// POST /api/v1/users/me/password - Change own password
+/**
+ * Change the authenticated user's password. Expects SHA-256 hex hashes
+ * (64 chars) for both current and new passwords. Verifies current password
+ * against Argon2id hash in DB. Clears any forced password reset flag on
+ * success. Rate-limited per user.
+ * @param {string} json.currentPassword - Current password SHA-256 hash (64 chars)
+ * @param {string} json.newPassword - New password SHA-256 hash (64 chars)
+ * @returns {200} { success: true }
+ * @throws {400} INVALID_CREDENTIALS - Current password is incorrect or user not found
+ * @throws {429} RATE_LIMITED - Too many password change attempts
+ */
 userRoutes.post(
   "/me/password",
   zValidator("json", changePasswordSchema),
@@ -119,8 +135,14 @@ userRoutes.post(
   },
 );
 
-// GET /api/v1/users/@me - Get current user with latest admin status
-// F020: Fetch updated user data to get latest admin status on token refresh
+/**
+ * Get the authenticated user's full profile with fresh admin status from
+ * the database (not from JWT). Issues a CSRF cookie if one is missing,
+ * fixing session restoration without CSRF (F020).
+ * @returns {200} { data: User } - Full user object including isGlobalAdmin, suspendedAt, etc.
+ * @throws {404} USER_NOT_FOUND - User ID from token not found in database
+ * @throws {500} INTERNAL_ERROR - Database query error
+ */
 userRoutes.get("/@me", async (c) => {
   const userId = c.get("userId");
 
@@ -195,7 +217,16 @@ const updateProfileSchema = z.object({
   showActivityStatus: z.enum(["everyone", "friends", "nobody"]).optional(),
 });
 
-// PATCH /api/v1/users/@me - Update current user profile (F034)
+/**
+ * Update the authenticated user's profile fields (F034). At least one
+ * field must be provided.
+ * @param {string} [json.displayName] - Display name (1-64 chars)
+ * @param {string|null} [json.customStatus] - Custom status text (max 128 chars, null to clear)
+ * @param {"everyone"|"friends"|"nobody"} [json.showActivityStatus] - Activity status visibility
+ * @returns {200} { data: User } - Updated user object
+ * @throws {400} INVALID_REQUEST - No fields provided
+ * @throws {400} INVALID_CREDENTIALS - User not found (from service layer)
+ */
 userRoutes.patch("/@me", zValidator("json", updateProfileSchema), async (c) => {
   const userId = c.get("userId");
   const updates = c.req.valid("json");
@@ -220,7 +251,17 @@ userRoutes.patch("/@me", zValidator("json", updateProfileSchema), async (c) => {
   return c.json({ data: result.value });
 });
 
-// POST /api/v1/users/@me/avatar - Upload avatar (F034)
+/**
+ * Upload a new avatar for the authenticated user (F034). Accepts multipart
+ * form data with an "avatar" file field. Validates file type/size, resizes
+ * to 256x256 JPEG, uploads to S3, and updates the user's avatarUrl.
+ * @param {File} formData.avatar - Image file (validated by validateUserAvatar)
+ * @returns {200} { data: { avatarUrl: string } } - New avatar URL
+ * @throws {400} INVALID_REQUEST - No avatar file provided
+ * @throws {400} FILE_TOO_LARGE | INVALID_FILE_TYPE - File validation errors
+ * @throws {400} INVALID_IMAGE - Image processing failed
+ * @throws {500} UPLOAD_FAILED - S3 upload or profile update error
+ */
 userRoutes.post("/@me/avatar", async (c) => {
   const userId = c.get("userId");
 
@@ -284,7 +325,12 @@ userRoutes.post("/@me/avatar", async (c) => {
   }
 });
 
-// DELETE /api/v1/users/@me/avatar - Remove avatar (F034)
+/**
+ * Remove the authenticated user's avatar (F034). Deletes the file from
+ * S3 (best effort) and sets avatarUrl to null in the database.
+ * @returns {200} { data: { avatarUrl: null } }
+ * @throws {500} DELETE_FAILED - S3 deletion or profile update error
+ */
 userRoutes.delete("/@me/avatar", async (c) => {
   const userId = c.get("userId");
 

@@ -31,7 +31,11 @@ function offlinePresenceResponse() {
   };
 }
 
-// GET /api/v1/users/@me/presence - Get current user's presence
+/**
+ * Get the authenticated user's own presence status from Redis.
+ * Returns offline status if no presence data exists.
+ * @returns {200} PresenceData { status, customStatus, lastSeen, connectedAt, activity }
+ */
 presenceRoutes.get("/users/@me/presence", async (c) => {
   const userId = c.get("userId");
 
@@ -45,7 +49,16 @@ presenceRoutes.get("/users/@me/presence", async (c) => {
   return c.json(presence);
 });
 
-// PATCH /api/v1/users/@me/presence - Update current user's presence
+/**
+ * Update the authenticated user's presence status and/or custom status text.
+ * Persists custom status to the database and updates Redis. Broadcasts a
+ * presence:update event to all servers the user belongs to, respecting
+ * the user's privacy visibility settings.
+ * @param {string} body.status - Presence status: online | idle | dnd | offline
+ * @param {string|null} body.customStatus - Custom status text (max 128 chars), or null to clear
+ * @returns {200} Updated PresenceData
+ * @throws {400} INVALID_REQUEST (no fields provided) | CUSTOM_STATUS_TOO_LONG
+ */
 presenceRoutes.patch(
   "/users/@me/presence",
   zValidator("json", updatePresenceSchema),
@@ -95,7 +108,13 @@ presenceRoutes.patch(
   },
 );
 
-// GET /api/v1/users/:userId/presence - Get another user's presence
+/**
+ * Get another user's presence status. Respects the target user's privacy
+ * visibility settings: "everyone" requires a shared server, "friends" requires
+ * a direct DM, "nobody" always returns offline. Always allows viewing own presence.
+ * @param {string} params.userId - The target user's ID
+ * @returns {200} PresenceData (returns offline if not visible)
+ */
 presenceRoutes.get("/users/:userId/presence", async (c) => {
   const requestingUserId = c.get("userId");
   const targetUserId = c.req.param("userId");
@@ -139,7 +158,13 @@ presenceRoutes.get("/users/:userId/presence", async (c) => {
   return c.json(presence);
 });
 
-// POST /api/v1/users/presence/batch - Get presence for multiple users
+/**
+ * Get presence for multiple users in a single batch request. Respects each
+ * target user's privacy visibility settings. Uses pipeline Redis fetching
+ * for efficiency. Returns offline for users who are not visible.
+ * @param {string[]} body.userIds - Array of user IDs to query
+ * @returns {200} Record<userId, PresenceData> - Map of user IDs to presence data
+ */
 presenceRoutes.post(
   "/users/presence/batch",
   zValidator("json", batchPresenceSchema),

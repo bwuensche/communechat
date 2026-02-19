@@ -12,7 +12,23 @@ const searchRoutes = new Hono();
 // All search routes require authentication
 searchRoutes.use("*", authMiddleware);
 
-// GET /api/v1/servers/:serverId/search - Search messages in a server
+/**
+ * Full-text search of messages within a server. Rate-limited to 30 requests/minute per user.
+ * Supports filtering by channel, author, date range, and attachment/link presence.
+ * @param {string} param.serverId - Server ID to search within
+ * @param {string} query.q - Search query string (2-1000 chars)
+ * @param {string} [query.channelId] - Filter to a specific channel
+ * @param {string} [query.authorId] - Filter by message author
+ * @param {string} [query.before] - Date filter (YYYY-MM-DD or ISO 8601)
+ * @param {string} [query.after] - Date filter (YYYY-MM-DD or ISO 8601)
+ * @param {boolean} [query.hasFile] - Only messages with file attachments
+ * @param {boolean} [query.hasLink] - Only messages containing links
+ * @param {number} [query.limit=25] - Max results (1-100)
+ * @param {number} [query.offset=0] - Offset for pagination
+ * @returns {200} { messages: MessageWithAuthor[], total: number, hasMore: boolean }
+ * @throws {403} NOT_MEMBER | PERMISSION_DENIED
+ * @throws {429} RATE_LIMITED - Exceeded 30 searches/minute
+ */
 searchRoutes.get(
   "/servers/:serverId/search",
   zValidator("param", serverIdParamSchema),

@@ -37,14 +37,24 @@ const roleRoutes = new Hono();
 // All role routes require authentication
 roleRoutes.use("*", authMiddleware);
 
-// GET /api/v1/permissions/catalog - List canonical permission catalog metadata
+/**
+ * List the canonical permission catalog. Returns all available permission
+ * flags with their names, descriptions, and bit positions. No server membership required.
+ * @returns {200} { permissions: PermissionCatalogEntry[] }
+ */
 roleRoutes.get("/permissions/catalog", async (c) => {
   return c.json({ permissions: serializePermissionCatalog() });
 });
 
 // ============ Server-scoped role routes ============
 
-// GET /api/v1/servers/:serverId/roles - List all roles for a server
+/**
+ * List all roles for a server, ordered by position descending.
+ * Requires server membership. Permissions are serialized as strings.
+ * @param {string} serverId - Server ID (path)
+ * @returns {200} { roles: Role[] }
+ * @throws {403} NOT_MEMBER
+ */
 roleRoutes.get("/servers/:serverId/roles", async (c) => {
   const userId = c.get("userId");
   const serverId = c.req.param("serverId");
@@ -60,7 +70,18 @@ roleRoutes.get("/servers/:serverId/roles", async (c) => {
   return c.json({ roles: result.value.map(serializeRole) });
 });
 
-// POST /api/v1/servers/:serverId/roles - Create a new role
+/**
+ * Create a new role in a server. Requires MANAGE_ROLES permission.
+ * The new role is positioned one below the creator's highest role. Users cannot
+ * grant permissions they do not have. Max 50 roles per server.
+ * @param {string} serverId - Server ID (path)
+ * @param {string} json.name - Role name (must be unique within server)
+ * @param {string} [json.color] - Hex color code
+ * @param {string} [json.permissions] - Permission bitmap as string
+ * @returns {201} { role: Role }
+ * @throws {403} NOT_MEMBER | PERMISSION_DENIED
+ * @throws {400} ROLE_LIMIT_EXCEEDED | DUPLICATE_NAME | CANNOT_GRANT_PERMISSIONS
+ */
 roleRoutes.post(
   "/servers/:serverId/roles",
   zValidator("json", createRoleSchema),
@@ -92,7 +113,17 @@ roleRoutes.post(
   },
 );
 
-// PATCH /api/v1/servers/:serverId/roles/positions - Reorder roles
+/**
+ * Bulk reorder roles within a server. Requires MANAGE_ROLES permission.
+ * Users cannot move roles to positions equal to or higher than their own highest role.
+ * The @everyone role must stay at position 0.
+ * @param {string} serverId - Server ID (path)
+ * @param {Array} json.roles - Array of { id, position }
+ * @returns {200} { success: true }
+ * @throws {403} NOT_MEMBER | PERMISSION_DENIED
+ * @throws {400} CANNOT_MODIFY_DEFAULT_NAME | CANNOT_MODIFY_HIGHER_ROLE
+ * @throws {404} ROLE_NOT_FOUND
+ */
 roleRoutes.patch(
   "/servers/:serverId/roles/positions",
   zValidator("json", reorderRolesSchema),
@@ -122,7 +153,14 @@ roleRoutes.patch(
 
 // ============ Individual role routes ============
 
-// GET /api/v1/roles/:roleId - Get a single role
+/**
+ * Get a single role by ID. Requires membership in the role's server.
+ * Permissions are serialized as a string.
+ * @param {string} roleId - Role ID (path)
+ * @returns {200} { role: Role }
+ * @throws {403} NOT_MEMBER
+ * @throws {404} ROLE_NOT_FOUND
+ */
 roleRoutes.get("/roles/:roleId", async (c) => {
   const userId = c.get("userId");
   const roleId = c.req.param("roleId");
@@ -139,7 +177,19 @@ roleRoutes.get("/roles/:roleId", async (c) => {
   return c.json({ role: serializeRole(result.value) });
 });
 
-// PATCH /api/v1/roles/:roleId - Update a role
+/**
+ * Update a role's name, color, or permissions. Requires MANAGE_ROLES permission.
+ * Users cannot modify roles at or above their own highest position, change the
+ * @everyone role's name, or grant permissions they do not have.
+ * @param {string} roleId - Role ID (path)
+ * @param {string} [json.name] - New role name
+ * @param {string|null} [json.color] - New hex color
+ * @param {string} [json.permissions] - New permission bitmap as string
+ * @returns {200} { role: Role }
+ * @throws {403} NOT_MEMBER | PERMISSION_DENIED
+ * @throws {400} CANNOT_MODIFY_HIGHER_ROLE | CANNOT_MODIFY_DEFAULT_NAME | DUPLICATE_NAME | CANNOT_GRANT_PERMISSIONS
+ * @throws {404} ROLE_NOT_FOUND
+ */
 roleRoutes.patch(
   "/roles/:roleId",
   zValidator("json", updateRoleSchema),
@@ -171,7 +221,16 @@ roleRoutes.patch(
   },
 );
 
-// DELETE /api/v1/roles/:roleId - Delete a role
+/**
+ * Delete a role. Requires MANAGE_ROLES permission. The @everyone role cannot be
+ * deleted. Users cannot delete roles at or above their own highest position.
+ * Member role assignments are cascade-deleted.
+ * @param {string} roleId - Role ID (path)
+ * @returns {200} { success: true }
+ * @throws {403} NOT_MEMBER | PERMISSION_DENIED
+ * @throws {400} CANNOT_DELETE_DEFAULT | CANNOT_MODIFY_HIGHER_ROLE
+ * @throws {404} ROLE_NOT_FOUND
+ */
 roleRoutes.delete("/roles/:roleId", async (c) => {
   const userId = c.get("userId");
   const roleId = c.req.param("roleId");
@@ -198,7 +257,15 @@ roleRoutes.delete("/roles/:roleId", async (c) => {
 
 // ============ Server-scoped member routes ============
 
-// GET /api/v1/servers/:serverId/members - List all members
+/**
+ * List server members with user info and role assignments. Paginated via cursor.
+ * Requires server membership. Returns members ordered by join date descending.
+ * @param {string} serverId - Server ID (path)
+ * @param {number} [query.limit] - Max members to return (default 50)
+ * @param {string} [query.after] - User ID cursor for pagination
+ * @returns {200} { members: MemberWithUser[], hasMore: boolean }
+ * @throws {403} NOT_MEMBER
+ */
 roleRoutes.get(
   "/servers/:serverId/members",
   zValidator("query", getMembersQuerySchema),
@@ -219,7 +286,18 @@ roleRoutes.get(
   },
 );
 
-// GET /api/v1/servers/:serverId/members/search - Search members for autocomplete (F036)
+/**
+ * Search server members by username, display name, or nickname for autocomplete (F036).
+ * Uses prefix matching (ILIKE 'query%') for performance. Rate-limited to 30 requests
+ * per minute per user per server. Requires server membership.
+ * @param {string} serverId - Server ID (path)
+ * @param {string} query.q - Search query prefix
+ * @param {number} [query.limit] - Max results (default 8)
+ * @param {string} [query.userType] - Filter by user type (e.g. "bot", "human")
+ * @returns {200} { members: MemberSearchResult[] }
+ * @throws {403} NOT_MEMBER
+ * @throws {429} RATE_LIMITED
+ */
 roleRoutes.get(
   "/servers/:serverId/members/search",
   zValidator("query", searchMembersQuerySchema),
@@ -258,7 +336,15 @@ roleRoutes.get(
   },
 );
 
-// GET /api/v1/servers/:serverId/members/:userId - Get a single member
+/**
+ * Get a single server member with user info and role assignments.
+ * Requires server membership.
+ * @param {string} serverId - Server ID (path)
+ * @param {string} targetUserId - Target user ID (path)
+ * @returns {200} { member: MemberWithUser }
+ * @throws {403} NOT_MEMBER
+ * @throws {404} MEMBER_NOT_FOUND
+ */
 roleRoutes.get("/servers/:serverId/members/:targetUserId", async (c) => {
   const userId = c.get("userId");
   const serverId = c.req.param("serverId");
@@ -276,7 +362,17 @@ roleRoutes.get("/servers/:serverId/members/:targetUserId", async (c) => {
   return c.json({ member: result.value });
 });
 
-// PATCH /api/v1/servers/:serverId/members/:userId/roles - Update member's roles
+/**
+ * Replace a member's assigned roles. Requires MANAGE_ROLES permission.
+ * Users cannot modify roles of members with equal or higher position, and cannot
+ * assign roles at or above their own highest position. The @everyone role is implicit.
+ * @param {string} serverId - Server ID (path)
+ * @param {string} targetUserId - Target user ID (path)
+ * @param {string[]} json.roleIds - New set of role IDs to assign
+ * @returns {200} { member: MemberWithUser }
+ * @throws {403} NOT_MEMBER | PERMISSION_DENIED | CANNOT_MODIFY_HIGHER_MEMBER | CANNOT_ASSIGN_HIGHER_ROLE
+ * @throws {404} MEMBER_NOT_FOUND | ROLE_NOT_FOUND
+ */
 roleRoutes.patch(
   "/servers/:serverId/members/:targetUserId/roles",
   zValidator("json", updateMemberRolesSchema),
@@ -312,7 +408,16 @@ roleRoutes.patch(
   },
 );
 
-// PATCH /api/v1/servers/:serverId/members/:userId/nickname - Update member's nickname
+/**
+ * Update a member's server nickname. Users can update their own nickname freely.
+ * Updating another member's nickname requires MANAGE_ROLES permission.
+ * @param {string} serverId - Server ID (path)
+ * @param {string} targetUserId - Target user ID (path)
+ * @param {string|null} json.nickname - New nickname (null to clear)
+ * @returns {200} { member: MemberWithUser }
+ * @throws {403} NOT_MEMBER | PERMISSION_DENIED
+ * @throws {404} MEMBER_NOT_FOUND
+ */
 roleRoutes.patch(
   "/servers/:serverId/members/:targetUserId/nickname",
   zValidator("json", updateMemberNicknameSchema),

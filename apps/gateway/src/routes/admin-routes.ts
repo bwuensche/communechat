@@ -59,7 +59,7 @@ router.use("*", globalAdminMiddleware);
 // User Management Endpoints
 // ============================================================================
 
-// GET /api/v1/admin/users - List/search users
+/** @internal Schema for GET /admin/users query params */
 const userListSchema = z.object({
   search: z.string().optional(),
   verified: z
@@ -78,6 +78,20 @@ const userListSchema = z.object({
   offset: z.coerce.number().default(0),
 });
 
+/**
+ * List and search platform users with activity stats. Supports filtering by
+ * verification, suspension, and admin status. Includes login count, server count,
+ * and last login time. Rate-limited to 20 requests per minute.
+ * @param {string} [query.search] - Search by username or email (case-insensitive LIKE)
+ * @param {string} [query.verified] - Filter by email verification ("true"/"false")
+ * @param {string} [query.suspended] - Filter by suspension status ("true"/"false")
+ * @param {string} [query.admin] - Filter by global admin status ("true"/"false")
+ * @param {number} [query.limit] - Page size (max 100, default 20)
+ * @param {number} [query.offset] - Pagination offset (default 0)
+ * @returns {200} { users: UserWithActivity[], total: number, hasMore: boolean }
+ * @throws {429} RATE_LIMITED
+ * @throws {500} INTERNAL_ERROR
+ */
 router.get("/users", zValidator("query", userListSchema), async (c) => {
   const query = c.req.valid("query") as z.infer<typeof userListSchema>;
   const userId = c.get("userId") as string;
@@ -262,7 +276,7 @@ router.get("/users", zValidator("query", userListSchema), async (c) => {
   }
 });
 
-// POST /api/v1/admin/users - Create user with verification
+/** @internal Schema for POST /admin/users body */
 const createUserSchema = z.object({
   email: z.string().email(),
   username: z.string().min(3).max(32),
@@ -270,6 +284,17 @@ const createUserSchema = z.object({
   grantGlobalAdmin: z.boolean().optional().default(false),
 });
 
+/**
+ * Create a new user with immediate email verification (bypasses verification flow).
+ * Optionally grant global admin privileges. Rate-limited to 10 per minute.
+ * @param {string} json.email - User email address
+ * @param {string} json.username - Username (3-32 chars)
+ * @param {string} json.password - Password (min 8 chars)
+ * @param {boolean} [json.grantGlobalAdmin] - Also make the user a global admin
+ * @returns {201} { userId, email, username }
+ * @throws {400} EMAIL_EXISTS | USERNAME_EXISTS | INVALID_REQUEST
+ * @throws {429} RATE_LIMITED
+ */
 router.post("/users", zValidator("json", createUserSchema), async (c) => {
   const body = c.req.valid("json") as z.infer<typeof createUserSchema>;
   const adminId = c.get("userId") as string;
@@ -304,7 +329,14 @@ router.post("/users", zValidator("json", createUserSchema), async (c) => {
   return c.json(result.value, 201);
 });
 
-// GET /api/v1/admin/users/:id - Get user details with activity
+/**
+ * Get a user's profile details with activity history (login history,
+ * suspension history) and server membership count.
+ * @param {string} id - User ID (path)
+ * @returns {200} { user, activity: { loginHistory, suspensionHistory, total }, serverCount }
+ * @throws {404} USER_NOT_FOUND
+ * @throws {500} INTERNAL_ERROR
+ */
 router.get("/users/:id", async (c) => {
   const { id: userId } = c.req.param();
 
@@ -348,12 +380,22 @@ router.get("/users/:id", async (c) => {
   }
 });
 
-// PATCH /api/v1/admin/users/:id/suspend - Suspend user
+/** @internal Schema for PATCH /admin/users/:id/suspend body */
 const suspendSchema = z.object({
   reason: z.string(),
   expiresAt: z.string().datetime().optional(),
 });
 
+/**
+ * Suspend a user account. Prevents login and invalidates all active sessions.
+ * Admins cannot suspend themselves. Rate-limited to 10 actions per minute.
+ * @param {string} id - User ID (path)
+ * @param {string} json.reason - Reason for suspension
+ * @param {string} [json.expiresAt] - ISO 8601 datetime for auto-unsuspension
+ * @returns {200} UserSuspension record
+ * @throws {400} INVALID_REQUEST | USER_NOT_FOUND | USER_ALREADY_SUSPENDED
+ * @throws {429} RATE_LIMITED
+ */
 router.patch(
   "/users/:id/suspend",
   zValidator("json", suspendSchema),
@@ -394,7 +436,14 @@ router.patch(
   },
 );
 
-// PATCH /api/v1/admin/users/:id/unsuspend - Unsuspend user
+/**
+ * Lift a user's suspension and restore login access.
+ * Rate-limited to 10 actions per minute.
+ * @param {string} id - User ID (path)
+ * @returns {200} { success: true }
+ * @throws {400} USER_NOT_SUSPENDED
+ * @throws {429} RATE_LIMITED
+ */
 router.patch("/users/:id/unsuspend", async (c) => {
   const { id: userId } = c.req.param();
   const adminId = c.get("userId") as string;
@@ -425,11 +474,20 @@ router.patch("/users/:id/unsuspend", async (c) => {
   return c.json({ success: true });
 });
 
-// POST /api/v1/admin/users/:id/force-reset - Force password reset
+/** @internal Schema for POST /admin/users/:id/force-reset body */
 const forceResetSchema = z.object({
   reason: z.string().min(1).max(500).optional().default("Forced by admin"),
 });
 
+/**
+ * Force a user to reset their password on next login. Invalidates all
+ * active sessions so the user must re-authenticate. Rate-limited to 10 per minute.
+ * @param {string} id - User ID (path)
+ * @param {string} [json.reason] - Reason for the forced reset (max 500 chars)
+ * @returns {200} { success: true }
+ * @throws {400} USER_NOT_FOUND | INVALID_REQUEST
+ * @throws {429} RATE_LIMITED
+ */
 router.post(
   "/users/:id/force-reset",
   zValidator("json", forceResetSchema),
@@ -468,11 +526,20 @@ router.post(
   },
 );
 
-// PATCH /api/v1/admin/users/:id/toggle-bot - Toggle bot status
+/** @internal Schema for PATCH /admin/users/:id/toggle-bot body */
 const toggleBotSchema = z.object({
   isBot: z.boolean(),
 });
 
+/**
+ * Toggle a user's account type between "human" and "bot". Bot accounts
+ * gain access to agent memory endpoints. Rate-limited to 10 per minute.
+ * @param {string} id - User ID (path)
+ * @param {boolean} json.isBot - true to set as bot, false to set as human
+ * @returns {200} { success: true }
+ * @throws {400} USER_NOT_FOUND | INVALID_REQUEST
+ * @throws {429} RATE_LIMITED
+ */
 router.patch(
   "/users/:id/toggle-bot",
   zValidator("json", toggleBotSchema),
@@ -515,7 +582,14 @@ router.patch(
 // Global Admin Management Endpoints
 // ============================================================================
 
-// POST /api/v1/admin/users/:id/grant-admin - Grant global admin
+/**
+ * Grant global admin privileges to a user. Admins cannot promote themselves.
+ * Rate-limited to 5 requests per 5 minutes.
+ * @param {string} id - User ID (path)
+ * @returns {201} GlobalAdmin record
+ * @throws {400} USER_NOT_FOUND | USER_ALREADY_ADMIN | PERMISSION_DENIED (self-promotion)
+ * @throws {429} RATE_LIMITED
+ */
 router.post("/users/:id/grant-admin", async (c) => {
   const { id: userId } = c.req.param();
   const adminId = c.get("userId") as string;
@@ -546,7 +620,14 @@ router.post("/users/:id/grant-admin", async (c) => {
   return c.json(result.value, 201);
 });
 
-// DELETE /api/v1/admin/users/:id/revoke-admin - Revoke global admin
+/**
+ * Revoke global admin privileges from a user. Cannot revoke the last remaining
+ * global admin. Invalidates all of the target's sessions. Rate-limited to 5 per 5 min.
+ * @param {string} id - User ID (path)
+ * @returns {200} { success: true }
+ * @throws {400} USER_NOT_FOUND | LAST_ADMIN_CANNOT_BE_REVOKED
+ * @throws {429} RATE_LIMITED
+ */
 router.delete("/users/:id/revoke-admin", async (c) => {
   const { id: userId } = c.req.param();
   const adminId = c.get("userId") as string;
@@ -581,13 +662,23 @@ router.delete("/users/:id/revoke-admin", async (c) => {
 // Server Management Endpoints
 // ============================================================================
 
-// GET /api/v1/admin/servers - List all servers
+/** @internal Schema for GET /admin/servers query params */
 const serverListSchema = z.object({
   search: z.string().optional(),
   limit: z.coerce.number().max(100).default(20),
   offset: z.coerce.number().default(0),
 });
 
+/**
+ * List all platform servers with member and channel counts. Supports name search
+ * and pagination. Rate-limited to 30 per minute.
+ * @param {string} [query.search] - Filter servers by name (LIKE match)
+ * @param {number} [query.limit] - Page size (max 100, default 20)
+ * @param {number} [query.offset] - Pagination offset (default 0)
+ * @returns {200} { servers: ServerWithStats[], total: number, hasMore: boolean }
+ * @throws {429} RATE_LIMITED
+ * @throws {500} INTERNAL_ERROR
+ */
 router.get("/servers", zValidator("query", serverListSchema), async (c) => {
   const query = c.req.valid("query") as z.infer<typeof serverListSchema>;
   const adminId = c.get("userId");
@@ -654,7 +745,14 @@ router.get("/servers", zValidator("query", serverListSchema), async (c) => {
 // Platform Stats & Activity Endpoints
 // ============================================================================
 
-// GET /api/v1/admin/stats - Get platform statistics
+/**
+ * Get platform-wide statistics: total users, active users (today/week/month),
+ * total servers, channels, messages, admin count, suspended users, verified users,
+ * and today's registrations/new servers. Rate-limited to 30 per minute.
+ * @returns {200} PlatformStats
+ * @throws {429} RATE_LIMITED
+ * @throws {500} INTERNAL_ERROR
+ */
 router.get("/stats", async (c) => {
   const adminId = c.get("userId") as string;
 
@@ -675,13 +773,23 @@ router.get("/stats", async (c) => {
   }
 });
 
-// GET /api/v1/admin/activity - Get global activity logs
+/** @internal Schema for GET /admin/activity query params */
 const activitySchema = z.object({
   actionType: z.string().optional(),
   limit: z.coerce.number().max(200).default(50),
   offset: z.coerce.number().default(0),
 });
 
+/**
+ * Get paginated global admin activity logs (user creation, suspensions,
+ * admin grants, etc.). Optionally filter by action type. Rate-limited to 30/min.
+ * @param {string} [query.actionType] - Filter by action type (e.g. "USER_SUSPENDED")
+ * @param {number} [query.limit] - Page size (max 200, default 50)
+ * @param {number} [query.offset] - Pagination offset (default 0)
+ * @returns {200} { logs: GlobalActivityLog[], total: number, hasMore: boolean }
+ * @throws {429} RATE_LIMITED
+ * @throws {500} INTERNAL_ERROR
+ */
 router.get("/activity", zValidator("query", activitySchema), async (c) => {
   const query = c.req.valid("query") as z.infer<typeof activitySchema>;
   const adminId = c.get("userId");

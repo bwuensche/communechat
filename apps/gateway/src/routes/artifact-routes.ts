@@ -61,7 +61,21 @@ const listArtifactsSchema = z.object({
 // Routes
 // ============================================================================
 
-// POST /artifacts — create artifact
+/**
+ * Create a new artifact. Requires agent:artifacts scope and server membership.
+ * Validates content size (max 5MB), title (max 255 chars), and type.
+ * Broadcasts artifact:created event to the server via WebSocket.
+ * @param {string} body.serverId - The server to create the artifact in
+ * @param {string} body.channelId - Optional channel association
+ * @param {string} body.type - Artifact type: html | markdown | json | image | text
+ * @param {string} body.title - Artifact title (1-255 chars)
+ * @param {string} body.summary - Optional summary (max 500 chars)
+ * @param {string} body.content - Artifact content (min 1 char)
+ * @param {object} body.metadata - Optional arbitrary metadata
+ * @returns {201} Created Artifact object
+ * @throws {400} INVALID_TYPE | CONTENT_TOO_LARGE | TITLE_TOO_LONG | SUMMARY_TOO_LONG | CREATE_FAILED
+ * @throws {403} NOT_MEMBER - Author is not a member of the server
+ */
 artifactRoutes.post(
   "/artifacts",
   authMiddleware,
@@ -78,7 +92,18 @@ artifactRoutes.post(
   },
 );
 
-// GET /artifacts — list artifacts
+/**
+ * List artifacts in a server with optional filters and cursor-based pagination.
+ * Requires server membership. Filters by author, channel, and type.
+ * @param {string} query.serverId - The server to list artifacts for (required)
+ * @param {string} query.authorId - Filter by author user ID
+ * @param {string} query.channelId - Filter by channel ID
+ * @param {string} query.type - Filter by artifact type
+ * @param {number} query.limit - Max results (1-100, default 20)
+ * @param {string} query.before - ISO timestamp cursor for pagination
+ * @returns {200} { artifacts: Artifact[], hasMore: boolean }
+ * @throws {403} FORBIDDEN - User is not a member of the server
+ */
 artifactRoutes.get(
   "/artifacts",
   authMiddleware,
@@ -107,7 +132,13 @@ artifactRoutes.get(
   },
 );
 
-// GET /artifacts/:id — get single artifact
+/**
+ * Get a single artifact by ID. Requires membership in the artifact's server.
+ * @param {string} params.id - The artifact ID
+ * @returns {200} Artifact object
+ * @throws {403} FORBIDDEN - User is not a member of the artifact's server
+ * @throws {404} NOT_FOUND - Artifact does not exist
+ */
 artifactRoutes.get("/artifacts/:id", authMiddleware, async (c) => {
   const userId = c.get("userId");
   const id = c.req.param("id");
@@ -131,7 +162,20 @@ artifactRoutes.get("/artifacts/:id", authMiddleware, async (c) => {
   return c.json(result);
 });
 
-// PUT /artifacts/:id — update artifact
+/**
+ * Update an artifact. Requires agent:artifacts scope. Only the artifact's
+ * author can update it. Broadcasts artifact:updated event to the server.
+ * @param {string} params.id - The artifact ID
+ * @param {string} body.title - New title (1-255 chars)
+ * @param {string} body.summary - New summary (max 500 chars)
+ * @param {string} body.content - New content
+ * @param {object} body.metadata - New metadata
+ * @param {boolean} body.pinned - Pin/unpin the artifact
+ * @returns {200} Updated Artifact object
+ * @throws {403} FORBIDDEN - Requester is not the artifact author
+ * @throws {404} NOT_FOUND - Artifact does not exist
+ * @throws {400} CONTENT_TOO_LARGE | TITLE_TOO_LONG | SUMMARY_TOO_LONG | UPDATE_FAILED
+ */
 artifactRoutes.put(
   "/artifacts/:id",
   authMiddleware,
@@ -149,7 +193,14 @@ artifactRoutes.put(
   },
 );
 
-// DELETE /artifacts/:id — delete artifact
+/**
+ * Delete an artifact. Allowed by the artifact author, agent owner, or server owner.
+ * Broadcasts artifact:deleted event to the server.
+ * @param {string} params.id - The artifact ID
+ * @returns {200} { ok: true }
+ * @throws {403} FORBIDDEN - Requester lacks permission to delete
+ * @throws {404} NOT_FOUND - Artifact does not exist
+ */
 artifactRoutes.delete("/artifacts/:id", authMiddleware, async (c) => {
   const userId = c.get("userId");
   const id = c.req.param("id");
@@ -160,7 +211,15 @@ artifactRoutes.delete("/artifacts/:id", authMiddleware, async (c) => {
   return c.json({ ok: true });
 });
 
-// GET /artifacts/:id/render — sandboxed HTML rendering
+/**
+ * Render an artifact for sandboxed display. For HTML artifacts, sanitizes content
+ * and returns raw HTML with strict CSP headers. For non-HTML types, returns
+ * content as JSON. Requires membership in the artifact's server.
+ * @param {string} params.id - The artifact ID
+ * @returns {200} Sanitized HTML (text/html) for HTML artifacts, or JSON for others
+ * @throws {403} FORBIDDEN - User is not a member of the artifact's server
+ * @throws {404} NOT_FOUND - Artifact does not exist
+ */
 artifactRoutes.get("/artifacts/:id/render", authMiddleware, async (c) => {
   const userId = c.get("userId");
   const id = c.req.param("id");

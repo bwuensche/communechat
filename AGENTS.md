@@ -1,132 +1,266 @@
-# Agent Operating Contract
+# Commune
 
-Shared operating contract for all coding agents in this repository.
+> A modular real-time community platform with plug-and-play extensions.
 
-## Purpose
+## Instant Start
 
-This repository supports:
+New here? Read [QUICKSTART.md](QUICKSTART.md) (2 min).
 
-- OpenClaw as the coordinating project agent
-- Claude Code as an implementation/review/testing/documentation agent
-- Codex as an implementation/review/testing/documentation agent
-- Humans as final decision-makers for priorities and high-risk approvals
+## Commands
 
-Claude Code and Codex are peer-capable in this repo. Neither is restricted to reviewer-only or implementer-only work.
+```bash
+pnpm install                      # Install dependencies
+pnpm dev                          # Start all services
+pnpm test                         # Run tests
+pnpm lint                         # Check style
+docker-compose up -d              # Start PostgreSQL + Redis + LiveKit
+```
 
-## Agent Roles
+## Documentation Commands
 
-### OpenClaw (Coordinator)
+Use these slash commands to navigate and maintain documentation:
 
-- Owns user interaction and project-level orchestration
-- Decomposes complex work into task packets
-- Assigns work to Claude Code and/or Codex
-- Ensures handoffs are explicit and auditable
+| Command                | Purpose                      | When to Use                         |
+| ---------------------- | ---------------------------- | ----------------------------------- |
+| `/docs-index`          | Generate doc map with stats  | Starting a session, finding docs    |
+| `/docs-context FXXX`   | Get reading list for feature | Before implementing a feature       |
+| `/docs-touched`        | Show docs needing updates    | After completing implementation     |
+| `/docs-validate`       | Find broken links, orphans   | Weekly maintenance, before releases |
+| `/docs-quality`        | Score doc effectiveness      | Monthly review                      |
+| `/feature-review FXXX` | Grade implementation quality | After implementing, before release  |
 
-### Claude Code and Codex (Execution Agents)
+### Quick Examples
 
-Both agents may perform all of the following:
+```bash
+# Starting work on threads feature
+/docs-context F011
 
-- implement code changes
-- add/update tests
-- review patches and report findings
-- update documentation
-- run local checks
+# After implementing, check what to update
+/docs-touched
 
-### Human
+# Review implementation quality before release
+/feature-review F011
 
-- Approves architecture and policy changes
-- Resolves ambiguous requirements and conflicts
-- Owns final merge/release decisions
+# Weekly: ensure docs are healthy
+/docs-validate
+```
 
-## Work Modes
+## Task Workflow
 
-### Coordinated Mode (default for complex work)
+### Before Starting Any Task
 
-OpenClaw creates task packets using `.agents/TASK_TEMPLATE.md` and assigns owners.
+1. **Check recent changes**: Read [WHATS_NEW.md](WHATS_NEW.md) entries since your last session
+2. **Check learnings**: Search [LEARNINGS.md](LEARNINGS.md) for related issues
+3. **Get context**: Run `/docs-context FXXX` for your target feature
 
-### Direct Mode (user starts Claude/Codex directly)
+### Starting a Feature (requires plan)
 
-Direct sessions are valid. The active agent must still follow this contract and produce/update a task packet before opening a PR.
+For features (FXXX items from BACKLOG), cross-service changes, schema migrations, or any change touching 5+ files:
 
-## Task Packet Requirement
+0. **Reserve feature ID**: If creating a NEW feature:
+   - Check BACKLOG.md's "Next Available Feature ID" section
+   - Use that number and immediately increment the counter
+   - Skip this step if working on an existing feature
+1. **Create a plan** in `docs/plans/FXXX-feature-name.md`
+   - Use [docs/plans/TEMPLATE.md](docs/plans/TEMPLATE.md)
+   - Use frontend-design skill when planning fromtend implementations
+   - Document approach, alternatives considered, and implementation steps
+   - List test strategy and docs to update
+2. **Self-review** using the checklist in the template
+3. **Update BACKLOG.md**: Change status to `🚧 In Progress`
+4. Run `pnpm test:watch` while working
+5. **Track progress** in the plan's Execution Log section
 
-All non-trivial work must have a task packet:
+### Starting a Bug Fix (no plan needed)
 
-- File location: `.agents/tasks/<task-id>.md`
-- Template: `.agents/TASK_TEMPLATE.md`
-- Required fields:
-  - `task_id`
-  - `mode` (`implement`, `test`, `review`, `docs`, `mixed`)
-  - `owner_agent`
-  - `scope_paths`
-  - `acceptance_checks`
-  - `handoff_to` (or `none`)
+For bug fixes, doc-only changes, and single-file refactors:
 
-## Branch and Commit Conventions
+1. Check [LEARNINGS.md](LEARNINGS.md) for similar issues
+2. Always strive for good solutions, not wuick fixes
+3. Run `pnpm test:watch` while working
+4. Document fix in commit message
 
-- Branch naming:
-  - `agent/<agent>/<task-id>-<slug>`
-  - Examples:
-    - `agent/claude/F043-status-api`
-    - `agent/codex/F043-status-api-tests`
-- Commit message trailers (required):
-  - `Agent: claude|codex|openclaw|human`
-  - `Task: <task-id>`
+### Completing a Task
 
-## Coordination and Conflict Rules
+1. Ensure `pnpm test` and `pnpm lint` pass
+2. **Run `/docs-touched`** to see what docs need updates
+3. **Update documentation**:
+   - Update `docs/features/fXXX-*.md` status and implementation notes
+   - Update `docs/architecture/*.md` if APIs, schema, or integrations changed
+   - Update `BACKLOG.md` status and check acceptance criteria
+   - Add entry to [WHATS_NEW.md](WHATS_NEW.md) for significant changes
+   - Create ADR if architectural decision made (see rules below)
+4. **Update plan** (if created): Mark as Completed, fill final Execution Log entry
+5. **Commit**: `git commit -m "feat: implement FXXX: Feature Name"`
+6. Add to [LEARNINGS.md](LEARNINGS.md) if you solved a non-obvious bug
 
-- Do not run two agents in parallel on the same file set.
-- If overlap is detected, OpenClaw (or the human) must re-scope and reassign before continuing.
-- Single-writer policy for high-conflict files:
-  - `BACKLOG.md`
-  - `WHATS_NEW.md`
-  - `docs/architecture/COMPONENTS.md` (index file)
-  - `docs/architecture/DATA_MODEL.md` (index file)
-  - Individual split files (`components/*.md`, `data-model/*.md`) are lower-conflict — coordinate if two agents need the same file
+### When to Skip the Plan
 
-## Minimum Validation Before Handoff or PR
+You can skip creating a plan for:
 
-Unless explicitly waived in the task packet:
+- Bug fixes (unless architectural changes needed)
+- Documentation-only changes
+- Dependency updates
+- Test additions for existing code
+- Refactoring within a single file
 
-- `pnpm lint`
-- `pnpm test`
-- `pnpm typecheck`
-- migration validation when touching `packages/db/migrations/*`
+## Documentation Rules
 
-If a check cannot run, state exactly why and what was run instead.
+### When to Create an ADR
 
-## Review Expectations
+Create `docs/adr/XXX-title.md` (use TEMPLATE.md) when you:
 
-Any agent review must include:
+- Add a new external dependency or service
+- Change the module structure or add new packages
+- Choose between multiple valid technical approaches with trade-offs
+- Deviate from an existing pattern for good reasons
 
-- Findings first, ordered by severity
-- File and line references for each finding
-- Explicit statement when no findings are present
-- Residual risk/testing gaps
+### When to Create a Concept Doc
 
-## Documentation Requirements
+Create `docs/concepts/concept-name.md` (use TEMPLATE.md) when you:
 
-When behavior or interfaces change, update as applicable:
+- Implement a complex pattern that will be reused
+- Build something that requires understanding beyond reading the code
+- Create abstractions that other features will depend on
 
-- `docs/features/*`
-- `docs/architecture/*`
-- `BACKLOG.md`
-- `WHATS_NEW.md`
-- `LEARNINGS.md` (for non-obvious incidents/fixes)
+### Documentation Update Triggers
 
-## Escalation Rules
+**Automatic (always update)**:
 
-Escalate to human before proceeding when:
+| If you changed...            | Update these docs                                |
+| ---------------------------- | ------------------------------------------------ |
+| Database schema (migrations) | Relevant file in `docs/architecture/data-model/` |
+| REST API endpoints           | Relevant file in `docs/architecture/components/` |
+| WebSocket events             | `docs/architecture/components/gateway.md`        |
+| External service integration | `docs/architecture/INTEGRATIONS.md`              |
+| Feature implementation       | `docs/features/fXXX-*.md`, `BACKLOG.md`          |
+| Significant change (any)     | `WHATS_NEW.md`                                   |
 
-- architectural direction is unclear
-- security/privacy impact is non-trivial
-- destructive migrations/data operations are required
-- agent instructions conflict
+**Conditional (update if significant)**:
 
-## Source of Truth and Precedence
+| If you changed... | Consider updating...                                 |
+| ----------------- | ---------------------------------------------------- |
+| Service internals | `docs/concepts/*.md` (if pattern is reusable)        |
+| Error handling    | `docs/concepts/result-types.md` (if new error types) |
+| Frontend stores   | `docs/concepts/zustand-stores.md` (if new pattern)   |
+| Dependencies      | `docs/architecture/DEPENDENCIES.md`                  |
+| Module structure  | Create new ADR                                       |
 
-For agent workflow in this repo:
+**Cross-reference requirements**:
 
-1. This file (`AGENTS.md`)
-2. Task packet (`.agents/tasks/<task-id>.md`)
-3. Existing project docs (`CLAUDE.md`, `CONVENTIONS.md`, architecture/feature docs)
+| When updating...        | Also check...                        |
+| ----------------------- | ------------------------------------ |
+| `data-model/*.md`       | Feature spec with data changes       |
+| `components/*.md`       | Feature spec with interface contract |
+| Feature spec (complete) | `BACKLOG.md`, `WHATS_NEW.md`         |
+
+## Quick Navigation
+
+| Need                    | Location                                                                                       |
+| ----------------------- | ---------------------------------------------------------------------------------------------- |
+| **Recent changes**      | [WHATS_NEW.md](WHATS_NEW.md)                                                                   |
+| **Pick work**           | [BACKLOG.md](BACKLOG.md)                                                                       |
+| **Plan templates**      | [docs/plans/TEMPLATE.md](docs/plans/TEMPLATE.md)                                               |
+| **Hook automation**     | [HOOK_RECOMMENDATIONS.md](HOOK_RECOMMENDATIONS.md)                                             |
+| **Avoid past mistakes** | [LEARNINGS.md](LEARNINGS.md)                                                                   |
+| **Future ideas**        | [docs/future_enhancements.md](docs/future_enhancements.md)                                     |
+| **System design**       | [docs/architecture/OVERVIEW.md](docs/architecture/OVERVIEW.md)                                 |
+| **Component APIs**      | [docs/architecture/COMPONENTS.md](docs/architecture/COMPONENTS.md) (index → per-service files) |
+| **Data models**         | [docs/architecture/DATA_MODEL.md](docs/architecture/DATA_MODEL.md) (index → per-domain files)  |
+| **Why decisions**       | [DECISIONS_QUICK.md](DECISIONS_QUICK.md)                                                       |
+| **Code style**          | [CONVENTIONS.md](CONVENTIONS.md)                                                               |
+| **Features**            |                                                                                                |
+| Threads & Replies       | [docs/features/f011-threads-replies.md](docs/features/f011-threads-replies.md)                 |
+| Reactions & Emoji       | [docs/features/f012-reactions-emoji.md](docs/features/f012-reactions-emoji.md)                 |
+| Direct Messages         | [docs/features/f013-direct-messages.md](docs/features/f013-direct-messages.md)                 |
+| Link Previews           | [docs/features/f015-link-previews.md](docs/features/f015-link-previews.md)                     |
+| **Guides**              |                                                                                                |
+| Add new service         | [docs/guides/adding-a-service.md](docs/guides/adding-a-service.md)                             |
+| Add visual effects      | [docs/guides/adding-visual-effects.md](docs/guides/adding-visual-effects.md)                   |
+| Integration testing     | [docs/guides/integration-testing.md](docs/guides/integration-testing.md)                       |
+| API documentation tool  | [docs/guides/api-tool.md](docs/guides/api-tool.md)                                             |
+| **Patterns**            |                                                                                                |
+| Rate limiting           | [docs/concepts/rate-limiting.md](docs/concepts/rate-limiting.md)                               |
+| Security headers        | [docs/concepts/security-middleware.md](docs/concepts/security-middleware.md)                   |
+| File uploads            | [docs/concepts/file-upload-flow.md](docs/concepts/file-upload-flow.md)                         |
+
+## Architecture Snapshot
+
+```
+┌─────────────┐     ┌─────────────┐     ┌─────────────┐
+│   Web App   │────▶│   Gateway   │────▶│  Services   │
+│   (React)   │     │ (Bun/Hono)  │     │(Chat/Media) │
+└─────────────┘     └─────────────┘     └─────────────┘
+                           │
+              ┌────────────┼────────────┐
+              ▼            ▼            ▼
+        ┌──────────┐ ┌──────────┐ ┌──────────┐
+        │PostgreSQL│ │  Redis   │ │ LiveKit  │
+        └──────────┘ └──────────┘ └──────────┘
+```
+
+## Key Patterns
+
+- **API**: REST + WebSocket via Gateway (apps/gateway)
+- **State**: Zustand stores in apps/web/src/stores/
+- **Types**: Shared types in packages/types/
+- **Database**: Drizzle ORM in packages/db/
+- **Real-time**: Redis pub/sub for message distribution
+- **Media**: LiveKit for voice/video/screen share
+
+## Module Overview
+
+| Module                 | Language       | Purpose                           |
+| ---------------------- | -------------- | --------------------------------- |
+| apps/web               | TypeScript     | React web client                  |
+| apps/gateway           | TypeScript     | API gateway, WebSocket            |
+| services/chat          | TypeScript     | Message handling, channels        |
+| services/media         | Rust           | LiveKit integration, voice/screen |
+| services/bots          | TypeScript     | Bot framework, LLM connectors     |
+| packages/design-system | TypeScript/CSS | Design tokens, themes, styles     |
+
+## Frontend Development Rules (MANDATORY)
+
+### Design System Usage
+
+All frontend work in `apps/web` MUST follow these rules:
+
+1. **Use the `/frontend-design` skill** before creating any new UI components
+2. **Import from `@commune/design-system`** - never hardcode colors, spacing, or typography
+3. **Use CSS custom properties** - `var(--color-*)`, `var(--space-*)`, `var(--font-*)`
+4. **Reference documentation** - see [Design System Docs](packages/design-system/DESIGN_SYSTEM.md)
+
+### Required Imports
+
+```typescript
+// At app entry point
+import '@commune/design-system/css/tokens.css';
+import '@commune/design-system/css/reset.css';
+import '@commune/design-system/css/base.css';
+
+// In components - use CSS variables
+style={{ color: 'var(--color-text-primary)' }}
+style={{ padding: 'var(--space-4)' }}
+style={{ fontFamily: 'var(--font-body)' }}
+```
+
+### Forbidden Patterns
+
+| Pattern                              | Status | Use Instead                                 |
+| ------------------------------------ | ------ | ------------------------------------------- |
+| Hardcoded colors (`#1cadb3`)         | BANNED | `var(--color-primary-500)`                  |
+| Generic fonts (Inter, Arial, Roboto) | BANNED | `var(--font-display)` or `var(--font-body)` |
+| Hardcoded spacing (`16px`, `1rem`)   | BANNED | `var(--space-4)`                            |
+| Purple gradients on white            | BANNED | Follow design system palette                |
+| System fonts (`-apple-system`)       | BANNED | Use designated font families                |
+
+### Design System Tokens
+
+| Category   | CSS Variable Pattern                 | Example                                             |
+| ---------- | ------------------------------------ | --------------------------------------------------- |
+| Colors     | `var(--color-*)`                     | `var(--color-bg-base)`, `var(--color-text-primary)` |
+| Typography | `var(--font-*)`, `var(--text-*)`     | `var(--font-display)`, `var(--text-lg)`             |
+| Spacing    | `var(--space-*)`                     | `var(--space-4)`, `var(--space-8)`                  |
+| Borders    | `var(--radius-*)`                    | `var(--radius-default)`, `var(--radius-lg)`         |
+| Shadows    | `var(--shadow-*)`                    | `var(--shadow-md)`, `var(--shadow-lg)`              |
+| Motion     | `var(--duration-*)`, `var(--ease-*)` | `var(--duration-fast)`, `var(--ease-smooth)`        |

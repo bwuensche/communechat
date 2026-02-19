@@ -26,7 +26,12 @@ const serverRoutes = new Hono();
 // All server routes require authentication
 serverRoutes.use("*", authMiddleware);
 
-// GET /api/v1/servers - List user's servers
+/**
+ * List all servers the authenticated user is a member of.
+ * Excludes soft-deleted servers.
+ * @returns {200} { servers: Server[] }
+ * @throws {500} INTERNAL_ERROR - database failure
+ */
 serverRoutes.get("/", async (c) => {
   const userId = c.get("userId");
 
@@ -42,8 +47,19 @@ serverRoutes.get("/", async (c) => {
   return c.json({ servers: result.value });
 });
 
-// POST /api/v1/servers - Create new server
-// Accepts multipart/form-data for icon upload
+/**
+ * Create a new server with the authenticated user as owner.
+ * Accepts multipart/form-data. Automatically creates an @everyone role, an Owner role,
+ * a "General" category, and a #general text channel. Subscribes the user's
+ * WebSocket connections to the new server's events.
+ * @param {string} formData.name - Server name (1-100 chars, required)
+ * @param {string} [formData.description] - Server description
+ * @param {File} [formData.icon] - Server icon image
+ * @returns {201} { server, defaultChannel, defaultRole }
+ * @throws {400} INVALID_NAME - missing or too-long name
+ * @throws {400} UploadError - invalid icon file (type/size)
+ * @throws {500} UPLOAD_FAILED - S3 upload failure
+ */
 serverRoutes.post("/", async (c) => {
   const userId = c.get("userId");
 
@@ -120,7 +136,14 @@ serverRoutes.post("/", async (c) => {
   );
 });
 
-// GET /api/v1/servers/:id - Get server details
+/**
+ * Get detailed information about a server including channels, roles, and the
+ * requesting user's membership. Requires server membership.
+ * @param {string} id - Server ID (path)
+ * @returns {200} { server, member, channels, roles }
+ * @throws {403} NOT_MEMBER - user is not a member
+ * @throws {404} SERVER_NOT_FOUND - server does not exist or is deleted
+ */
 serverRoutes.get("/:id", async (c) => {
   const userId = c.get("userId");
   const serverId = c.req.param("id");
@@ -142,8 +165,19 @@ serverRoutes.get("/:id", async (c) => {
   });
 });
 
-// PATCH /api/v1/servers/:id - Update server (owner only)
-// Accepts multipart/form-data for icon updates
+/**
+ * Update server properties. Only the server owner may call this endpoint.
+ * Accepts multipart/form-data for optional icon upload.
+ * @param {string} id - Server ID (path)
+ * @param {string} [formData.name] - New server name
+ * @param {string} [formData.description] - New description
+ * @param {File} [formData.icon] - New server icon image
+ * @returns {200} { server: Server }
+ * @throws {403} NOT_OWNER - caller is not the server owner
+ * @throws {404} SERVER_NOT_FOUND - server does not exist or is deleted
+ * @throws {400} UploadError - invalid icon file
+ * @throws {500} UPLOAD_FAILED - S3 upload failure
+ */
 serverRoutes.patch("/:id", async (c) => {
   const userId = c.get("userId");
   const serverId = c.req.param("id");
@@ -188,7 +222,14 @@ serverRoutes.patch("/:id", async (c) => {
   return c.json({ server: result.value });
 });
 
-// DELETE /api/v1/servers/:id - Soft delete server (owner only)
+/**
+ * Soft-delete a server. Only the server owner may call this endpoint.
+ * Sets deletedAt timestamp and removes the owner's WebSocket subscription.
+ * @param {string} id - Server ID (path)
+ * @returns {200} { success: true }
+ * @throws {403} NOT_OWNER - caller is not the server owner
+ * @throws {404} SERVER_NOT_FOUND - server does not exist
+ */
 serverRoutes.delete("/:id", async (c) => {
   const userId = c.get("userId");
   const serverId = c.req.param("id");
@@ -207,7 +248,15 @@ serverRoutes.delete("/:id", async (c) => {
   return c.json({ success: true });
 });
 
-// POST /api/v1/servers/:id/invites - Create invite (requires membership)
+/**
+ * Create a server invite link. Requires server membership.
+ * Generates a unique invite code with optional max uses and expiration.
+ * @param {string} id - Server ID (path)
+ * @param {number} [json.maxUses] - Maximum number of times the invite can be used
+ * @param {number} [json.expiresIn] - Seconds until the invite expires
+ * @returns {201} { code, url, expiresAt, maxUses }
+ * @throws {403} NOT_MEMBER - caller is not a server member
+ */
 serverRoutes.post(
   "/:id/invites",
   zValidator("json", createInviteSchema),
@@ -233,7 +282,14 @@ serverRoutes.post(
   },
 );
 
-// DELETE /api/v1/servers/:id/members/@me - Leave server
+/**
+ * Leave a server. The server owner cannot leave; they must transfer ownership
+ * or delete the server. Removes the user's membership and WebSocket subscription.
+ * @param {string} id - Server ID (path)
+ * @returns {200} { success: true }
+ * @throws {400} CANNOT_LEAVE_AS_OWNER - owners must transfer or delete
+ * @throws {404} SERVER_NOT_FOUND - server does not exist
+ */
 serverRoutes.delete("/:id/members/@me", async (c) => {
   const userId = c.get("userId");
   const serverId = c.req.param("id");

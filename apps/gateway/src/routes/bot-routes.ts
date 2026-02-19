@@ -15,7 +15,16 @@ botRoutes.use("/bots/:botId", authMiddleware);
 botRoutes.use("/bots/:botId/regenerate-secret", authMiddleware);
 botRoutes.use("/bots/:botId/invocations", authMiddleware);
 
-// POST /api/v1/servers/:serverId/bots - Create a bot
+/**
+ * Create a new webhook bot in a server.
+ * Requires server membership. Proxies to the Bots Service.
+ * @param {string} params.serverId - The server to create the bot in
+ * @param {object} body - Bot configuration (name, webhookUrl, description, avatarUrl, config)
+ * @returns {201} The created bot object
+ * @throws {403} User is not a member of the server
+ * @throws {400} Invalid input or bot creation failed
+ * @throws {503} SERVICE_UNAVAILABLE - Bots service is down
+ */
 botRoutes.post("/servers/:serverId/bots", async (c) => {
   const userId = c.get("userId");
   const serverId = c.req.param("serverId");
@@ -37,7 +46,13 @@ botRoutes.post("/servers/:serverId/bots", async (c) => {
   return c.json(result.value, 201);
 });
 
-// GET /api/v1/servers/:serverId/bots - List bots in a server
+/**
+ * List all bots in a server. Requires server membership.
+ * @param {string} params.serverId - The server to list bots for
+ * @returns {200} Array of bot objects
+ * @throws {403} User is not a member of the server, or FORBIDDEN from bots service
+ * @throws {503} SERVICE_UNAVAILABLE - Bots service is down
+ */
 botRoutes.get("/servers/:serverId/bots", async (c) => {
   const userId = c.get("userId");
   const serverId = c.req.param("serverId");
@@ -57,7 +72,15 @@ botRoutes.get("/servers/:serverId/bots", async (c) => {
   return c.json(result.value);
 });
 
-// GET /api/v1/bots/:botId - Get bot details
+/**
+ * Get details for a specific bot. Verifies the requesting user
+ * is a member of the bot's server after fetching the bot.
+ * @param {string} params.botId - The bot ID
+ * @returns {200} Bot details object
+ * @throws {403} User is not a member of the bot's server
+ * @throws {404} NOT_FOUND - Bot does not exist
+ * @throws {503} SERVICE_UNAVAILABLE - Bots service is down
+ */
 botRoutes.get("/bots/:botId", async (c) => {
   const userId = c.get("userId");
   const botId = c.req.param("botId");
@@ -80,7 +103,15 @@ botRoutes.get("/bots/:botId", async (c) => {
   return c.json(result.value);
 });
 
-// PATCH /api/v1/bots/:botId - Update a bot
+/**
+ * Update a bot's configuration (name, webhookUrl, description, etc.).
+ * Authorization is handled by the Bots Service (owner check).
+ * @param {string} params.botId - The bot ID
+ * @param {object} body - Fields to update
+ * @returns {200} Updated bot object
+ * @throws {400} Invalid input or update failed
+ * @throws {503} SERVICE_UNAVAILABLE - Bots service is down
+ */
 botRoutes.patch("/bots/:botId", async (c) => {
   const userId = c.get("userId");
   const botId = c.req.param("botId");
@@ -96,7 +127,13 @@ botRoutes.patch("/bots/:botId", async (c) => {
   return c.json(result.value);
 });
 
-// DELETE /api/v1/bots/:botId - Delete a bot
+/**
+ * Delete a bot. Authorization is handled by the Bots Service (owner check).
+ * @param {string} params.botId - The bot ID
+ * @returns {200} { ok: true }
+ * @throws {400} Deletion failed (e.g. not the owner)
+ * @throws {503} SERVICE_UNAVAILABLE - Bots service is down
+ */
 botRoutes.delete("/bots/:botId", async (c) => {
   const userId = c.get("userId");
   const botId = c.req.param("botId");
@@ -111,7 +148,14 @@ botRoutes.delete("/bots/:botId", async (c) => {
   return c.json({ ok: true });
 });
 
-// POST /api/v1/bots/:botId/regenerate-secret - Regenerate webhook secret
+/**
+ * Regenerate the webhook secret for a bot. The new secret is returned
+ * in the response. Authorization is handled by the Bots Service.
+ * @param {string} params.botId - The bot ID
+ * @returns {200} { webhookSecret: string } - The new webhook secret
+ * @throws {400} Regeneration failed (e.g. not the owner)
+ * @throws {503} SERVICE_UNAVAILABLE - Bots service is down
+ */
 botRoutes.post("/bots/:botId/regenerate-secret", async (c) => {
   const userId = c.get("userId");
   const botId = c.req.param("botId");
@@ -126,7 +170,15 @@ botRoutes.post("/bots/:botId/regenerate-secret", async (c) => {
   return c.json(result.value);
 });
 
-// GET /api/v1/bots/:botId/invocations - Get bot invocation log
+/**
+ * Get the invocation log for a bot. Restricted to the bot's owner only.
+ * Checks bot existence, server membership, and ownership before returning.
+ * @param {string} params.botId - The bot ID
+ * @returns {200} Array of invocation log entries
+ * @throws {403} User is not a server member, or is not the bot owner (FORBIDDEN)
+ * @throws {404} NOT_FOUND - Bot does not exist
+ * @throws {503} SERVICE_UNAVAILABLE - Bots service is down
+ */
 botRoutes.get("/bots/:botId/invocations", async (c) => {
   const userId = c.get("userId");
   const botId = c.req.param("botId");

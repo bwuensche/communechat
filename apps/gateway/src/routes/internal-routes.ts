@@ -1,27 +1,31 @@
 // Internal API routes (authenticated with service token)
 // These endpoints are for service-to-service communication only
 
-import { Hono } from 'hono';
-import { zValidator } from '@hono/zod-validator';
-import { z } from '@commune/utils';
-import type { MiddlewareHandler } from 'hono';
+import { Hono } from "hono";
+import { zValidator } from "@hono/zod-validator";
+import { z } from "@commune/utils";
+import type { MiddlewareHandler } from "hono";
 
 import {
   linkFilesToMessage,
   getAttachmentsForMessages,
-} from '../services/file-service';
+} from "../services/file-service";
 
 // Security: Require INTERNAL_API_KEY for service-to-service calls
 function getInternalApiKey(): string {
   const key = process.env.INTERNAL_API_KEY;
 
   if (!key) {
-    if (process.env.NODE_ENV === 'production') {
-      throw new Error('FATAL: INTERNAL_API_KEY environment variable must be set in production');
+    if (process.env.NODE_ENV === "production") {
+      throw new Error(
+        "FATAL: INTERNAL_API_KEY environment variable must be set in production",
+      );
     }
     // Allow development fallback only in non-production
-    console.warn('WARNING: Using development internal API key. Set INTERNAL_API_KEY in production.');
-    return 'development-internal-key';
+    console.warn(
+      "WARNING: Using development internal API key. Set INTERNAL_API_KEY in production.",
+    );
+    return "development-internal-key";
   }
 
   return key;
@@ -31,15 +35,15 @@ const INTERNAL_API_KEY = getInternalApiKey();
 
 // Middleware to validate internal service token
 const internalAuthMiddleware: MiddlewareHandler = async (c, next) => {
-  const apiKey = c.req.header('X-Internal-Api-Key');
+  const apiKey = c.req.header("X-Internal-Api-Key");
 
   if (!apiKey || apiKey !== INTERNAL_API_KEY) {
     return c.json(
       {
-        code: 'UNAUTHORIZED',
-        message: 'Invalid or missing internal API key',
+        code: "UNAUTHORIZED",
+        message: "Invalid or missing internal API key",
       },
-      401
+      401,
     );
   }
 
@@ -49,7 +53,7 @@ const internalAuthMiddleware: MiddlewareHandler = async (c, next) => {
 const internalRoutes = new Hono();
 
 // Apply internal auth middleware to all routes
-internalRoutes.use('*', internalAuthMiddleware);
+internalRoutes.use("*", internalAuthMiddleware);
 
 // Schema for link request
 const linkFilesSchema = z.object({
@@ -57,12 +61,21 @@ const linkFilesSchema = z.object({
   messageId: z.string().uuid(),
 });
 
-// POST /api/v1/internal/files/link - Link files to a message
+/**
+ * Link uploaded files to a message after message creation.
+ * Internal service-to-service endpoint; requires X-Internal-Api-Key header.
+ * Updates each file record's messageId field.
+ * @param {string[]} body.fileIds - Array of file UUIDs to link
+ * @param {string} body.messageId - The message UUID to link files to
+ * @returns {200} { ok: true, value: Attachment[] } - Linked file attachments
+ * @throws {401} UNAUTHORIZED - Missing or invalid internal API key
+ * @throws {500} File linking failed
+ */
 internalRoutes.post(
-  '/files/link',
-  zValidator('json', linkFilesSchema),
+  "/files/link",
+  zValidator("json", linkFilesSchema),
   async (c) => {
-    const { fileIds, messageId } = c.req.valid('json');
+    const { fileIds, messageId } = c.req.valid("json");
 
     if (fileIds.length === 0) {
       return c.json({ ok: true, value: [] });
@@ -75,18 +88,25 @@ internalRoutes.post(
     }
 
     return c.json({ ok: true, value: result.value });
-  }
+  },
 );
 
-// GET /api/v1/internal/files/batch - Get attachments for multiple messages
-internalRoutes.get('/files/batch', async (c) => {
-  const idsParam = c.req.query('ids');
+/**
+ * Get file attachments for multiple messages in a single batch query.
+ * Internal service-to-service endpoint; requires X-Internal-Api-Key header.
+ * Used by the chat service to include attachments in message responses.
+ * @param {string} query.ids - Comma-separated message IDs
+ * @returns {200} { ok: true, value: Record<messageId, Attachment[]> }
+ * @throws {401} UNAUTHORIZED - Missing or invalid internal API key
+ */
+internalRoutes.get("/files/batch", async (c) => {
+  const idsParam = c.req.query("ids");
 
   if (!idsParam) {
     return c.json({ ok: true, value: {} });
   }
 
-  const messageIds = idsParam.split(',').filter((id) => id.length > 0);
+  const messageIds = idsParam.split(",").filter((id) => id.length > 0);
 
   if (messageIds.length === 0) {
     return c.json({ ok: true, value: {} });

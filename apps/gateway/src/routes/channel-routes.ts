@@ -42,7 +42,13 @@ channelRoutes.use("*", authMiddleware);
 
 // ============ Server-scoped routes ============
 
-// GET /api/v1/servers/:serverId/channels - List all channels for a server
+/**
+ * List all channels for a server, grouped by category.
+ * Returns categories with nested channels plus uncategorized channels. Requires membership.
+ * @param {string} serverId - Server ID (path)
+ * @returns {200} { categories: Array<Category & { channels: Channel[] }>, uncategorized: Channel[] }
+ * @throws {403} NOT_MEMBER - caller is not a server member
+ */
 channelRoutes.get("/servers/:serverId/channels", async (c) => {
   const userId = c.get("userId");
   const serverId = c.req.param("serverId");
@@ -58,7 +64,15 @@ channelRoutes.get("/servers/:serverId/channels", async (c) => {
   return c.json(result.value);
 });
 
-// POST /api/v1/servers/:serverId/categories - Create category
+/**
+ * Create a new channel category within a server. Requires membership and
+ * MANAGE_CHANNELS permission. Publishes a category:create real-time event.
+ * @param {string} serverId - Server ID (path)
+ * @param {string} json.name - Category name
+ * @param {number} [json.position] - Display position
+ * @returns {201} { category: Category }
+ * @throws {403} NOT_MEMBER | PERMISSION_DENIED
+ */
 channelRoutes.post(
   "/servers/:serverId/categories",
   zValidator("json", createCategorySchema),
@@ -95,7 +109,19 @@ channelRoutes.post(
   },
 );
 
-// POST /api/v1/servers/:serverId/channels - Create channel
+/**
+ * Create a new text or voice channel within a server. Requires membership and
+ * MANAGE_CHANNELS permission. Publishes a channel:create real-time event.
+ * @param {string} serverId - Server ID (path)
+ * @param {string} json.name - Channel name
+ * @param {string} [json.type] - "text" or "voice" (default "text")
+ * @param {string} [json.categoryId] - Category to place channel in
+ * @param {string} [json.topic] - Channel topic
+ * @param {number} [json.position] - Display position
+ * @returns {201} { channel: Channel }
+ * @throws {403} NOT_MEMBER | PERMISSION_DENIED
+ * @throws {404} CATEGORY_NOT_FOUND - specified category does not exist
+ */
 channelRoutes.post(
   "/servers/:serverId/channels",
   zValidator("json", createChannelSchema),
@@ -138,7 +164,14 @@ channelRoutes.post(
   },
 );
 
-// PATCH /api/v1/servers/:serverId/channels/positions - Bulk reorder channels
+/**
+ * Bulk reorder channels and optionally move them between categories.
+ * Requires membership and MANAGE_CHANNELS permission. Publishes a channels:reorder event.
+ * @param {string} serverId - Server ID (path)
+ * @param {Array} json.channels - Array of { id, position, categoryId? }
+ * @returns {200} { success: true }
+ * @throws {403} NOT_MEMBER | PERMISSION_DENIED
+ */
 channelRoutes.patch(
   "/servers/:serverId/channels/positions",
   zValidator("json", reorderChannelsSchema),
@@ -171,7 +204,16 @@ channelRoutes.patch(
 
 // ============ Category routes ============
 
-// PATCH /api/v1/categories/:categoryId - Update category
+/**
+ * Update a category's name or position. Requires server membership and
+ * MANAGE_CHANNELS permission. Publishes a category:update real-time event.
+ * @param {string} categoryId - Category ID (path)
+ * @param {string} [json.name] - New category name
+ * @param {number} [json.position] - New display position
+ * @returns {200} { category: Category }
+ * @throws {403} NOT_MEMBER | PERMISSION_DENIED
+ * @throws {404} CATEGORY_NOT_FOUND
+ */
 channelRoutes.patch(
   "/categories/:categoryId",
   zValidator("json", updateCategorySchema),
@@ -210,7 +252,15 @@ channelRoutes.patch(
   },
 );
 
-// DELETE /api/v1/categories/:categoryId - Delete category
+/**
+ * Delete a category. Channels in the category become uncategorized.
+ * Requires server membership and MANAGE_CHANNELS permission.
+ * Publishes a category:delete real-time event.
+ * @param {string} categoryId - Category ID (path)
+ * @returns {200} { success: true }
+ * @throws {403} NOT_MEMBER | PERMISSION_DENIED
+ * @throws {404} CATEGORY_NOT_FOUND
+ */
 channelRoutes.delete("/categories/:categoryId", async (c) => {
   const userId = c.get("userId");
   const categoryId = c.req.param("categoryId");
@@ -244,7 +294,13 @@ channelRoutes.delete("/categories/:categoryId", async (c) => {
 
 // ============ Channel routes ============
 
-// GET /api/v1/channels/:channelId - Get single channel
+/**
+ * Get a single channel by ID. Requires membership in the channel's server.
+ * @param {string} channelId - Channel ID (path)
+ * @returns {200} { channel: Channel }
+ * @throws {403} NOT_MEMBER
+ * @throws {404} CHANNEL_NOT_FOUND
+ */
 channelRoutes.get("/channels/:channelId", async (c) => {
   const userId = c.get("userId");
   const channelId = c.req.param("channelId");
@@ -261,7 +317,18 @@ channelRoutes.get("/channels/:channelId", async (c) => {
   return c.json({ channel: result.value });
 });
 
-// PATCH /api/v1/channels/:channelId - Update channel
+/**
+ * Update a channel's name, topic, category, or position. Requires server membership
+ * and MANAGE_CHANNELS permission. Publishes a channel:update real-time event.
+ * @param {string} channelId - Channel ID (path)
+ * @param {string} [json.name] - New channel name
+ * @param {string|null} [json.topic] - New topic
+ * @param {string|null} [json.categoryId] - Move to a different category
+ * @param {number} [json.position] - New display position
+ * @returns {200} { channel: Channel }
+ * @throws {403} NOT_MEMBER | PERMISSION_DENIED
+ * @throws {404} CHANNEL_NOT_FOUND | CATEGORY_NOT_FOUND
+ */
 channelRoutes.patch(
   "/channels/:channelId",
   zValidator("json", updateChannelSchema),
@@ -305,7 +372,14 @@ channelRoutes.patch(
   },
 );
 
-// DELETE /api/v1/channels/:channelId - Delete channel
+/**
+ * Delete a channel. Requires server membership and MANAGE_CHANNELS permission.
+ * Publishes a channel:delete real-time event.
+ * @param {string} channelId - Channel ID (path)
+ * @returns {200} { success: true }
+ * @throws {403} NOT_MEMBER | PERMISSION_DENIED
+ * @throws {404} CHANNEL_NOT_FOUND
+ */
 channelRoutes.delete("/channels/:channelId", async (c) => {
   const userId = c.get("userId");
   const channelId = c.req.param("channelId");
@@ -339,7 +413,14 @@ channelRoutes.delete("/channels/:channelId", async (c) => {
 
 // ============ Channel permission overrides (F005) ============
 
-// GET /api/v1/channels/:channelId/overrides - List permission overrides
+/**
+ * List all role-based permission overrides for a channel. Requires server membership
+ * and MANAGE_CHANNELS permission. Returns overrides with role metadata.
+ * @param {string} channelId - Channel ID (path)
+ * @returns {200} { overrides: ChannelOverride[] }
+ * @throws {403} NOT_MEMBER | PERMISSION_DENIED
+ * @throws {404} CHANNEL_NOT_FOUND
+ */
 channelRoutes.get("/channels/:channelId/overrides", async (c) => {
   const userId = c.get("userId");
   const channelId = c.req.param("channelId");
@@ -365,7 +446,19 @@ channelRoutes.get("/channels/:channelId/overrides", async (c) => {
   return c.json({ overrides: result.value });
 });
 
-// PUT /api/v1/channels/:channelId/overrides/:roleId - Set permission override
+/**
+ * Create or update a permission override for a role in a channel.
+ * Requires server membership and MANAGE_CHANNELS permission. Allow/deny are
+ * 64-bit permission bitmaps as strings. Publishes a channel:override_updated event.
+ * @param {string} channelId - Channel ID (path)
+ * @param {string} roleId - Role ID (path)
+ * @param {string} json.allow - Permission bitmap to allow (numeric string)
+ * @param {string} json.deny - Permission bitmap to deny (numeric string)
+ * @returns {200} { override: ChannelOverride }
+ * @throws {400} INVALID_INPUT - invalid permission bitmap values
+ * @throws {403} NOT_MEMBER | PERMISSION_DENIED
+ * @throws {404} CHANNEL_NOT_FOUND | ROLE_NOT_FOUND
+ */
 channelRoutes.put(
   "/channels/:channelId/overrides/:roleId",
   zValidator("json", channelOverrideSchema),
@@ -415,7 +508,16 @@ channelRoutes.put(
   },
 );
 
-// DELETE /api/v1/channels/:channelId/overrides/:roleId - Delete permission override
+/**
+ * Delete a permission override for a role in a channel.
+ * Requires server membership and MANAGE_CHANNELS permission.
+ * Publishes a channel:override_deleted event.
+ * @param {string} channelId - Channel ID (path)
+ * @param {string} roleId - Role ID (path)
+ * @returns {200} { success: true }
+ * @throws {403} NOT_MEMBER | PERMISSION_DENIED
+ * @throws {404} CHANNEL_NOT_FOUND | OVERRIDE_NOT_FOUND
+ */
 channelRoutes.delete("/channels/:channelId/overrides/:roleId", async (c) => {
   const userId = c.get("userId");
   const channelId = c.req.param("channelId");
