@@ -44,6 +44,7 @@ Solutions to problems encountered during development. **Read this before debuggi
 | Permission denied after role update (stale projection)    | Wrap projection recompute DELETE+INSERT in a transaction                       | L028 |
 | BigInt("-1") sets all permission bits including ADMIN     | Validate bitmaps as non-negative and within 64-bit range                       | L029 |
 | Stale over-permissive bitmaps after mutation error        | Propagate projection recompute errors, don't swallow them                      | L030 |
+| Voice channels disappear on reload/server switch          | `getViewableChannelIds` was text-only; add channelType param                   | L031 |
 
 ---
 
@@ -1080,6 +1081,54 @@ await recomputeProjection(serverId); // throws on failure, rolls back mutation
 
 **Prevention**: Never swallow errors in security-critical post-mutation hooks. If a projection recompute fails, the permission state is inconsistent — this must be surfaced, not hidden.
 **Files**: `apps/gateway/src/lib/permissions-projection.ts`
+
+---
+
+### L031: getViewableChannelIds was text-only, hiding voice channels from API and WebSocket
+
+**Date**: 2026-02-19
+**Category**: Permissions/API
+**Severity**: High (voice channels invisible to users)
+**Symptoms**: Voice channels disappear from the sidebar on page reload or server switch. They still exist in the database (duplicate name check blocks re-creation) and users already in a voice call can still communicate, but no voice channels appear in the channel list.
+
+**Root Cause**: `getViewableChannelIds()` in `permissions.ts` was hardcoded to filter `eq(channels.type, "text")`. This function was originally written for the search feature (F010) where only text channels are relevant (voice channels have no messages). However, it was later reused by:
+
+1. `channel-service.ts:getServerChannels()` — the channel listing API, which filtered its results through `getViewableChannelIds` causing voice channels to be silently excluded
+2. `connection-manager.ts` — WebSocket channel subscriptions, meaning real-time events for voice channels were also missed
+
+**How it happens**:
+
+1. `getServerChannels()` fetches ALL channels from the database (text + voice)
+2. It then calls `getViewableChannelIds()` to get the user's viewable channel IDs
+3. `getViewableChannelIds()` queries only `type = "text"` channels
+4. The filter step removes all voice channels since they're not in the viewable set
+5. API returns only text channels — voice channels silently dropped
+
+**Solution**: Added an optional `channelType` parameter to `getViewableChannelIds()`:
+
+```typescript
+export async function getViewableChannelIds(
+  userId: string,
+  serverId: string,
+  channelType?: "text" | "voice", // omit for all types
+): Promise<PermissionResult<string[]>>;
+```
+
+Callers that need text-only (search, agent context) now pass `"text"` explicitly. Channel listing and WebSocket callers omit the parameter to get all types.
+
+**Prevention**:
+
+- When reusing a query helper in a new context, verify its filters match the new use case
+- Functions with hardcoded type filters should accept the filter as a parameter
+- If a function name suggests general behavior (e.g., "getViewable**Channel**Ids"), it should not silently exclude channel types
+
+**Files**:
+
+- `services/chat/src/lib/permissions.ts`
+- `apps/gateway/src/lib/permissions.ts`
+- `services/chat/src/services/search-service.ts`
+- `apps/gateway/src/services/search-service.ts`
+- `services/chat/src/services/agent-context-service.ts`
 
 ---
 

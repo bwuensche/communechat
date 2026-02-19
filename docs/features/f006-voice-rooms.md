@@ -215,3 +215,21 @@ All acceptance criteria met and tested:
 - ✅ Mute/deafen controls sync across clients
 - ✅ Push-to-talk mode functional
 - ✅ Screen share integration complete (F007)
+
+### Bug Fix: Voice Channels Not Displayed (2026-02-19)
+
+**Problem**: Voice channels disappeared from the channel list on page reload or server switch. They still existed in the database (preventing duplicate names) and users could still talk via them if they had a direct reference, but they were not returned by the channels API.
+
+**Root Cause**: `getViewableChannelIds()` in `permissions.ts` was hardcoded to only query text channels (`eq(channels.type, "text")`). This function was originally written for search (F010) where only text channels have searchable messages, but was later reused by `getServerChannels()` to filter the channel listing API response and by the WebSocket connection manager for event subscriptions. Voice channels were silently excluded from both.
+
+**Fix**: Added an optional `channelType` parameter to `getViewableChannelIds()`. When omitted, all channel types are returned. Search and agent context callers now pass `"text"` explicitly.
+
+**Files changed**:
+
+- `services/chat/src/lib/permissions.ts` — added `channelType` parameter
+- `apps/gateway/src/lib/permissions.ts` — added `channelType` parameter
+- `services/chat/src/services/search-service.ts` — passes `"text"`
+- `apps/gateway/src/services/search-service.ts` — passes `"text"`
+- `services/chat/src/services/agent-context-service.ts` — passes `"text"`
+
+See also: [LEARNINGS.md L031](../../LEARNINGS.md#l031)
