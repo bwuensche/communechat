@@ -87,8 +87,8 @@ export async function searchMessages(
   } = options;
 
   try {
-    // 1. Get viewable channels for user
-    const channelResult = await getViewableChannelIds(userId, serverId);
+    // 1. Get viewable text channels for user (voice channels don't have searchable messages)
+    const channelResult = await getViewableChannelIds(userId, serverId, "text");
     if (!channelResult.ok) {
       return {
         ok: false,
@@ -457,8 +457,8 @@ export async function searchMessagesForAgent(
   const limit = Math.min(rawLimit, 100);
 
   try {
-    // 1. Get viewable channels
-    const channelResult = await getViewableChannelIds(userId, serverId);
+    // 1. Get viewable text channels (voice channels don't have searchable messages)
+    const channelResult = await getViewableChannelIds(userId, serverId, "text");
     if (!channelResult.ok) {
       return {
         ok: false,

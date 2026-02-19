@@ -61,6 +61,7 @@ export async function getChannelContext(
     const viewableResult = await getViewableChannelIds(
       userId,
       channel.serverId,
+      "text",
     );
     if (!viewableResult.ok) {
       return {
@@ -272,6 +273,7 @@ export async function getChannelActivity(
     const viewableResult = await getViewableChannelIds(
       userId,
       channel.serverId,
+      "text",
     );
     if (!viewableResult.ok) {
       return {
