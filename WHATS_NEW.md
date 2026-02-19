@@ -12,6 +12,25 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-02-19: Fix Voice Channels Not Displayed
+
+**What changed**: Voice channels were not returned by the channels API, causing them to disappear from the sidebar on page reload or server switch. The root cause was `getViewableChannelIds()` in both gateway and chat service `permissions.ts` files — it was hardcoded to only return text channels. This function was originally written for search (F010) but was later reused by the channel listing API and WebSocket connection manager, silently excluding voice channels from both.
+
+**Behavioral changes**:
+
+- Voice channels now appear in the channel list after page reload and server switch
+- WebSocket connection manager now subscribes to voice channel events (previously missed)
+- Search and agent context services remain text-only (correct behavior — voice channels have no messages)
+
+**Files changed**:
+
+- `services/chat/src/lib/permissions.ts` — `getViewableChannelIds()` accepts optional `channelType` filter
+- `apps/gateway/src/lib/permissions.ts` — same change
+- `services/chat/src/services/search-service.ts` — passes `"text"` explicitly
+- `apps/gateway/src/services/search-service.ts` — passes `"text"` explicitly
+- `services/chat/src/services/agent-context-service.ts` — passes `"text"` explicitly
+- `docs/features/f006-voice-rooms.md` — bug fix documented
+
 ### 2026-02-19: F047 Projection Freshness Monitor
 
 **What changed**: Added a gateway background monitor to detect permission projection drift after the bitmap cutover.

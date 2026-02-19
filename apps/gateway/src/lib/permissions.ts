@@ -559,11 +559,13 @@ export async function checkChannelViewPermission(
 
 /**
  * Get all channel IDs in a server that the user has VIEW_CHANNELS permission for (F010)
- * This respects channel-level permission overrides
+ * This respects channel-level permission overrides.
+ * Pass channelType to filter by type (e.g. "text" for search); omit to return all types.
  */
 export async function getViewableChannelIds(
   userId: string,
   serverId: string,
+  channelType?: "text" | "voice",
 ): Promise<PermissionResult<string[]>> {
   // 1. Check membership and get base permissions
   const permResult = await getUserServerPermissions(userId, serverId);
@@ -571,9 +573,11 @@ export async function getViewableChannelIds(
 
   const { permissions: basePerms } = permResult.value;
 
-  // 2. Get all text channels in server (voice channels don't have searchable messages)
+  // 2. Get channels in server, optionally filtered by type
   const serverChannels = await db.query.channels.findMany({
-    where: and(eq(channels.serverId, serverId), eq(channels.type, "text")),
+    where: channelType
+      ? and(eq(channels.serverId, serverId), eq(channels.type, channelType))
+      : eq(channels.serverId, serverId),
   });
 
   // 3. ADMINISTRATOR can see all channels
@@ -581,7 +585,7 @@ export async function getViewableChannelIds(
     return { ok: true, value: serverChannels.map((c) => c.id) };
   }
 
-  // 4. Get all channel IDs and early return if server has no text channels.
+  // 4. Get all channel IDs and early return if server has no channels.
   const channelIds = serverChannels.map((c) => c.id);
   if (channelIds.length === 0) {
     return { ok: true, value: [] };
