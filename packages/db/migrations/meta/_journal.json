@@ -225,6 +225,13 @@
       "when": 1770892800000,
       "tag": "0031_remove_games_and_plugins",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1770979200000,
+      "tag": "0032_add_permission_bitmaps",
+      "breakpoints": true
     }
   ]
 }

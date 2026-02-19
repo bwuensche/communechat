@@ -21,6 +21,7 @@ import { eq, and, isNull, sql } from "drizzle-orm";
 import type { Server, Member, Role, Invite, Channel } from "@commune/types";
 import { Permissions, DEFAULT_PERMISSIONS } from "@commune/types";
 import { generateUniqueInviteCode } from "../lib/invite-codes";
+import { recomputePermissionProjectionsForMember } from "../lib/permissions-projection";
 
 // Error types
 export type ServerErrorCode =
@@ -43,6 +44,21 @@ export interface ServerError {
 export type ServerResult<T> =
   | { ok: true; value: T }
   | { ok: false; error: ServerError };
+
+async function refreshMemberPermissionProjections(
+  serverId: string,
+  userId: string,
+): Promise<void> {
+  try {
+    await recomputePermissionProjectionsForMember(serverId, userId);
+  } catch (error) {
+    console.error(
+      "Failed to refresh permission projections for server member:",
+      { serverId, userId },
+      error,
+    );
+  }
+}
 
 // Transform database records to public types
 function serverToPublic(record: ServerRecord): Server {
@@ -198,6 +214,9 @@ export async function createServer(
         defaultRole: roleToPublic(everyoneRole!),
       };
     });
+
+    // Seed projections for the owner member.
+    await refreshMemberPermissionProjections(result.server.id, userId);
 
     return { ok: true, value: result };
   } catch (error) {
@@ -619,6 +638,9 @@ export async function joinServerViaInvite(
         .set({ uses: sql`${invites.uses} + 1` })
         .where(eq(invites.id, invite.id));
     });
+
+    // Seed projections for the newly joined member.
+    await refreshMemberPermissionProjections(invite.serverId, userId);
 
     // Fetch server details
     const server = await db.query.servers.findFirst({

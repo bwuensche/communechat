@@ -12,7 +12,11 @@ export async function handleBotReply(
   payload: { channelId: string; content: string },
 ): Promise<
   | { ok: true; value: MessageWithAuthor }
-  | { ok: false; status: number; error: { code: string; message: string } }
+  | {
+      ok: false;
+      status: 401 | 403 | 404 | 502;
+      error: { code: string; message: string };
+    }
 > {
   const bot = await botService.getBot(botId);
   if (!bot) {

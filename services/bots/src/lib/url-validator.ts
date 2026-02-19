@@ -183,8 +183,9 @@ function isIpLiteral(hostname: string): boolean {
   return /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(hostname);
 }
 
-function ipParts(ip: string): number[] {
-  return ip.split(".").map(Number);
+function ipParts(ip: string): [number, number, number, number] {
+  const [a = NaN, b = NaN, c = NaN, d = NaN] = ip.split(".").map(Number);
+  return [a, b, c, d];
 }
 
 /** 127.0.0.0/8 */

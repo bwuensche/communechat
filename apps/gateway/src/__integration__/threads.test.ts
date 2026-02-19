@@ -469,7 +469,10 @@ describe("Threads and Replies (F011)", () => {
     it("should archive a thread", async () => {
       await client.login(testUser.user.email, testUser.password);
 
-      const response = await client.post(`/api/v1/threads/${threadId}/archive`);
+      const response = await client.post(
+        `/api/v1/threads/${threadId}/archive`,
+        {},
+      );
 
       expect(response.status).toBe(200);
 
@@ -484,7 +487,7 @@ describe("Threads and Replies (F011)", () => {
       await client.login(testUser.user.email, testUser.password);
 
       // Archive the thread
-      await client.post(`/api/v1/threads/${threadId}/archive`);
+      await client.post(`/api/v1/threads/${threadId}/archive`, {});
 
       // Try to reply
       const response = await client.post(
@@ -504,10 +507,13 @@ describe("Threads and Replies (F011)", () => {
       await client.login(testUser.user.email, testUser.password);
 
       // Archive the thread
-      await client.post(`/api/v1/threads/${threadId}/archive`);
+      await client.post(`/api/v1/threads/${threadId}/archive`, {});
 
       // Try to archive again
-      const response = await client.post(`/api/v1/threads/${threadId}/archive`);
+      const response = await client.post(
+        `/api/v1/threads/${threadId}/archive`,
+        {},
+      );
 
       expect(response.status).toBe(409);
 
@@ -560,7 +566,7 @@ describe("Threads and Replies (F011)", () => {
       );
 
       const data1 = (await response1.json()) as CreateThreadResponse;
-      await client.post(`/api/v1/threads/${data1.thread.id}/archive`);
+      await client.post(`/api/v1/threads/${data1.thread.id}/archive`, {});
 
       // List threads without archived
       const response2 = await client.get(
@@ -589,7 +595,7 @@ describe("Threads and Replies (F011)", () => {
       );
 
       const data1 = (await response1.json()) as CreateThreadResponse;
-      await client.post(`/api/v1/threads/${data1.thread.id}/archive`);
+      await client.post(`/api/v1/threads/${data1.thread.id}/archive`, {});
 
       // List threads with archived
       const response2 = await client.get(

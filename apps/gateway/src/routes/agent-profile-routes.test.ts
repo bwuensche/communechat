@@ -68,7 +68,7 @@ describe("Agent Profile Routes - Membership Checks", () => {
       });
 
       expect(response.status).toBe(403);
-      const body = await response.json();
+      const body = (await response.json()) as { error: string };
       expect(body.error).toBe("You are not a member of this server");
       expect(listAgents).not.toHaveBeenCalled();
     });
@@ -106,7 +106,7 @@ describe("Agent Profile Routes - Membership Checks", () => {
       );
 
       expect(response.status).toBe(403);
-      const body = await response.json();
+      const body = (await response.json()) as { error: string };
       expect(body.error).toBe("You are not a member of this server");
       expect(getAgentServerSettings).not.toHaveBeenCalled();
     });

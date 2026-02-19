@@ -723,11 +723,11 @@ describe("Direct Messages (F013)", () => {
       const data = (await response.json()) as ConversationsResponse;
 
       // User C should not see the DM between A and B
-      const userCConversations = data.conversations.filter((c) =>
-        c.participants.some(
-          (p) => p.id === userA.user.id && p.id === userB.user.id,
-        ),
-      );
+      const userCConversations = data.conversations.filter((c) => {
+        const hasUserA = c.participants.some((p) => p.userId === userA.user.id);
+        const hasUserB = c.participants.some((p) => p.userId === userB.user.id);
+        return hasUserA && hasUserB;
+      });
 
       expect(userCConversations).toHaveLength(0);
     });

@@ -1,10 +1,11 @@
 // Tri-state permission grid for channel overrides (F005)
 // Supports Inherit / Allow / Deny for each permission
 
+import { useMemo } from "react";
 import {
-  PERMISSIONS,
-  PERMISSION_METADATA,
-  type PermissionKey,
+  getPermissionBit,
+  getPermissionGroupsByScope,
+  useRolesStore,
 } from "../../../stores/roles";
 import styles from "./ChannelPermissionGrid.module.css";
 
@@ -16,47 +17,6 @@ interface ChannelPermissionGridProps {
   onChange: (allow: bigint, deny: bigint) => void;
   readOnly?: boolean;
 }
-
-// Group permissions by category (same as PermissionGrid)
-const PERMISSION_GROUPS = [
-  {
-    name: "General",
-    permissions: [
-      "VIEW_CHANNELS",
-      "MANAGE_CHANNELS",
-      "MANAGE_ROLES",
-      "MANAGE_SERVER",
-    ] as PermissionKey[],
-  },
-  {
-    name: "Text Channels",
-    permissions: [
-      "SEND_MESSAGES",
-      "MANAGE_MESSAGES",
-      "EMBED_LINKS",
-      "ATTACH_FILES",
-      "MENTION_EVERYONE",
-    ] as PermissionKey[],
-  },
-  {
-    name: "Voice Channels",
-    permissions: [
-      "CONNECT",
-      "SPEAK",
-      "MUTE_MEMBERS",
-      "DEAFEN_MEMBERS",
-      "MOVE_MEMBERS",
-    ] as PermissionKey[],
-  },
-  {
-    name: "Administration",
-    permissions: [
-      "ADMINISTRATOR",
-      "BAN_MEMBERS",
-      "KICK_MEMBERS",
-    ] as PermissionKey[],
-  },
-];
 
 function getPermissionState(
   allow: bigint,
@@ -94,15 +54,18 @@ export function ChannelPermissionGrid({
   onChange,
   readOnly = false,
 }: ChannelPermissionGridProps) {
-  const handleStateChange = (
-    permKey: PermissionKey,
-    newState: PermissionState,
-  ) => {
-    const permValue = PERMISSIONS[permKey];
+  const { permissionCatalog } = useRolesStore();
+
+  const groups = useMemo(
+    () => getPermissionGroupsByScope(permissionCatalog, "channel"),
+    [permissionCatalog],
+  );
+
+  const handleStateChange = (bit: bigint, newState: PermissionState) => {
     const { allow: newAllow, deny: newDeny } = setPermissionState(
       allow,
       deny,
-      permValue,
+      bit,
       newState,
     );
     onChange(newAllow, newDeny);
@@ -110,31 +73,32 @@ export function ChannelPermissionGrid({
 
   return (
     <div className={styles.grid}>
-      {PERMISSION_GROUPS.map((group) => (
+      {groups.map((group) => (
         <div key={group.name} className={styles.group}>
           <h4 className={styles.groupTitle}>{group.name}</h4>
           <div className={styles.permissions}>
-            {group.permissions.map((permKey) => {
-              const meta = PERMISSION_METADATA[permKey];
-              const permValue = PERMISSIONS[permKey];
-              const state = getPermissionState(allow, deny, permValue);
+            {group.permissions.map((permission) => {
+              const bit = getPermissionBit(permission);
+              const state = getPermissionState(allow, deny, bit);
 
               return (
                 <div
-                  key={permKey}
+                  key={`${permission.key}-${permission.bit}`}
                   className={`${styles.permission} ${readOnly ? styles.disabled : ""}`}
                 >
                   <div className={styles.permissionInfo}>
-                    <span className={styles.permissionLabel}>{meta.label}</span>
+                    <span className={styles.permissionLabel}>
+                      {permission.label}
+                    </span>
                     <span className={styles.permissionDescription}>
-                      {meta.description}
+                      {permission.description}
                     </span>
                   </div>
                   <div className={styles.stateSelector}>
                     <button
                       type="button"
                       className={`${styles.stateButton} ${state === "inherit" ? styles.active : ""}`}
-                      onClick={() => handleStateChange(permKey, "inherit")}
+                      onClick={() => handleStateChange(bit, "inherit")}
                       disabled={readOnly}
                       title="Inherit from role"
                     >
@@ -144,7 +108,7 @@ export function ChannelPermissionGrid({
                     <button
                       type="button"
                       className={`${styles.stateButton} ${styles.allowButton} ${state === "allow" ? styles.active : ""}`}
-                      onClick={() => handleStateChange(permKey, "allow")}
+                      onClick={() => handleStateChange(bit, "allow")}
                       disabled={readOnly}
                       title="Allow"
                     >
@@ -154,7 +118,7 @@ export function ChannelPermissionGrid({
                     <button
                       type="button"
                       className={`${styles.stateButton} ${styles.denyButton} ${state === "deny" ? styles.active : ""}`}
-                      onClick={() => handleStateChange(permKey, "deny")}
+                      onClick={() => handleStateChange(bit, "deny")}
                       disabled={readOnly}
                       title="Deny"
                     >

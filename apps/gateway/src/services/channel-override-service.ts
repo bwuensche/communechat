@@ -1,19 +1,19 @@
 // Channel permission override service (F005)
 
-import { db, channelPermissionOverrides, channels, roles } from '@commune/db';
-import { eq, and } from 'drizzle-orm';
-import { checkManageChannelsPermission, hasPermission } from '../lib/permissions';
-import { publishChannelEvent } from '../lib/pubsub';
-import { Permissions } from '@commune/types';
+import { db, channelPermissionOverrides, channels, roles } from "@commune/db";
+import { eq, and } from "drizzle-orm";
+import { checkManageChannelsPermission } from "../lib/permissions";
+import { recomputePermissionProjectionsForChannel } from "../lib/permissions-projection";
+import { publishChannelEvent } from "../lib/pubsub";
 
 // Error types
 export type OverrideErrorCode =
-  | 'NOT_MEMBER'
-  | 'PERMISSION_DENIED'
-  | 'CHANNEL_NOT_FOUND'
-  | 'ROLE_NOT_FOUND'
-  | 'OVERRIDE_NOT_FOUND'
-  | 'INVALID_INPUT';
+  | "NOT_MEMBER"
+  | "PERMISSION_DENIED"
+  | "CHANNEL_NOT_FOUND"
+  | "ROLE_NOT_FOUND"
+  | "OVERRIDE_NOT_FOUND"
+  | "INVALID_INPUT";
 
 export interface OverrideError {
   code: OverrideErrorCode;
@@ -38,12 +38,27 @@ export interface ChannelOverride {
   };
 }
 
+async function refreshChannelPermissionProjections(
+  serverId: string,
+  channelId: string,
+): Promise<void> {
+  try {
+    await recomputePermissionProjectionsForChannel(serverId, channelId);
+  } catch (error) {
+    console.error("Failed to refresh channel permission projections:", {
+      serverId,
+      channelId,
+      error,
+    });
+  }
+}
+
 /**
  * Get all permission overrides for a channel
  */
 export async function getChannelOverrides(
   channelId: string,
-  actorUserId: string
+  actorUserId: string,
 ): Promise<OverrideResult<ChannelOverride[]>> {
   // Get channel to find serverId
   const channel = await db.query.channels.findFirst({
@@ -53,12 +68,15 @@ export async function getChannelOverrides(
   if (!channel) {
     return {
       ok: false,
-      error: { code: 'CHANNEL_NOT_FOUND', message: 'Channel not found' },
+      error: { code: "CHANNEL_NOT_FOUND", message: "Channel not found" },
     };
   }
 
   // Check MANAGE_CHANNELS permission
-  const permCheck = await checkManageChannelsPermission(actorUserId, channel.serverId);
+  const permCheck = await checkManageChannelsPermission(
+    actorUserId,
+    channel.serverId,
+  );
   if (!permCheck.ok) {
     return {
       ok: false,
@@ -96,10 +114,13 @@ export async function getChannelOverrides(
       })),
     };
   } catch (error) {
-    console.error('Failed to get channel overrides:', error);
+    console.error("Failed to get channel overrides:", error);
     return {
       ok: false,
-      error: { code: 'INVALID_INPUT', message: 'Failed to fetch channel overrides' },
+      error: {
+        code: "INVALID_INPUT",
+        message: "Failed to fetch channel overrides",
+      },
     };
   }
 }
@@ -112,7 +133,7 @@ export async function setChannelOverride(
   roleId: string,
   allow: bigint,
   deny: bigint,
-  actorUserId: string
+  actorUserId: string,
 ): Promise<OverrideResult<ChannelOverride>> {
   // Get channel to find serverId
   const channel = await db.query.channels.findFirst({
@@ -122,12 +143,15 @@ export async function setChannelOverride(
   if (!channel) {
     return {
       ok: false,
-      error: { code: 'CHANNEL_NOT_FOUND', message: 'Channel not found' },
+      error: { code: "CHANNEL_NOT_FOUND", message: "Channel not found" },
     };
   }
 
   // Check MANAGE_CHANNELS permission
-  const permCheck = await checkManageChannelsPermission(actorUserId, channel.serverId);
+  const permCheck = await checkManageChannelsPermission(
+    actorUserId,
+    channel.serverId,
+  );
   if (!permCheck.ok) {
     return {
       ok: false,
@@ -143,7 +167,10 @@ export async function setChannelOverride(
   if (!role) {
     return {
       ok: false,
-      error: { code: 'ROLE_NOT_FOUND', message: 'Role not found or does not belong to this server' },
+      error: {
+        code: "ROLE_NOT_FOUND",
+        message: "Role not found or does not belong to this server",
+      },
     };
   }
 
@@ -152,7 +179,7 @@ export async function setChannelOverride(
     const existing = await db.query.channelPermissionOverrides.findFirst({
       where: and(
         eq(channelPermissionOverrides.channelId, channelId),
-        eq(channelPermissionOverrides.roleId, roleId)
+        eq(channelPermissionOverrides.roleId, roleId),
       ),
     });
 
@@ -164,8 +191,8 @@ export async function setChannelOverride(
         .where(
           and(
             eq(channelPermissionOverrides.channelId, channelId),
-            eq(channelPermissionOverrides.roleId, roleId)
-          )
+            eq(channelPermissionOverrides.roleId, roleId),
+          ),
         );
     } else {
       // Create new override
@@ -176,6 +203,9 @@ export async function setChannelOverride(
         deny,
       });
     }
+
+    // Channel overrides affect effective channel permissions for members.
+    await refreshChannelPermissionProjections(channel.serverId, channelId);
 
     const result: ChannelOverride = {
       channelId,
@@ -192,7 +222,7 @@ export async function setChannelOverride(
 
     // Publish channel override event
     await publishChannelEvent(channel.serverId, {
-      type: 'channel:override_updated',
+      type: "channel:override_updated",
       channelId,
       roleId,
       override: result,
@@ -200,10 +230,13 @@ export async function setChannelOverride(
 
     return { ok: true, value: result };
   } catch (error) {
-    console.error('Failed to set channel override:', error);
+    console.error("Failed to set channel override:", error);
     return {
       ok: false,
-      error: { code: 'INVALID_INPUT', message: 'Failed to set channel override' },
+      error: {
+        code: "INVALID_INPUT",
+        message: "Failed to set channel override",
+      },
     };
   }
 }
@@ -214,7 +247,7 @@ export async function setChannelOverride(
 export async function deleteChannelOverride(
   channelId: string,
   roleId: string,
-  actorUserId: string
+  actorUserId: string,
 ): Promise<OverrideResult<true>> {
   // Get channel to find serverId
   const channel = await db.query.channels.findFirst({
@@ -224,12 +257,15 @@ export async function deleteChannelOverride(
   if (!channel) {
     return {
       ok: false,
-      error: { code: 'CHANNEL_NOT_FOUND', message: 'Channel not found' },
+      error: { code: "CHANNEL_NOT_FOUND", message: "Channel not found" },
     };
   }
 
   // Check MANAGE_CHANNELS permission
-  const permCheck = await checkManageChannelsPermission(actorUserId, channel.serverId);
+  const permCheck = await checkManageChannelsPermission(
+    actorUserId,
+    channel.serverId,
+  );
   if (!permCheck.ok) {
     return {
       ok: false,
@@ -242,14 +278,17 @@ export async function deleteChannelOverride(
     const existing = await db.query.channelPermissionOverrides.findFirst({
       where: and(
         eq(channelPermissionOverrides.channelId, channelId),
-        eq(channelPermissionOverrides.roleId, roleId)
+        eq(channelPermissionOverrides.roleId, roleId),
       ),
     });
 
     if (!existing) {
       return {
         ok: false,
-        error: { code: 'OVERRIDE_NOT_FOUND', message: 'Permission override not found' },
+        error: {
+          code: "OVERRIDE_NOT_FOUND",
+          message: "Permission override not found",
+        },
       };
     }
 
@@ -259,23 +298,29 @@ export async function deleteChannelOverride(
       .where(
         and(
           eq(channelPermissionOverrides.channelId, channelId),
-          eq(channelPermissionOverrides.roleId, roleId)
-        )
+          eq(channelPermissionOverrides.roleId, roleId),
+        ),
       );
+
+    // Channel overrides affect effective channel permissions for members.
+    await refreshChannelPermissionProjections(channel.serverId, channelId);
 
     // Publish channel override deleted event
     await publishChannelEvent(channel.serverId, {
-      type: 'channel:override_deleted',
+      type: "channel:override_deleted",
       channelId,
       roleId,
     });
 
     return { ok: true, value: true };
   } catch (error) {
-    console.error('Failed to delete channel override:', error);
+    console.error("Failed to delete channel override:", error);
     return {
       ok: false,
-      error: { code: 'INVALID_INPUT', message: 'Failed to delete channel override' },
+      error: {
+        code: "INVALID_INPUT",
+        message: "Failed to delete channel override",
+      },
     };
   }
 }

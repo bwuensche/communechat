@@ -2,6 +2,7 @@
 
 import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
+import { serializePermissionCatalog } from "@commune/permissions";
 import {
   createRoleSchema,
   updateRoleSchema,
@@ -35,6 +36,11 @@ const roleRoutes = new Hono();
 
 // All role routes require authentication
 roleRoutes.use("*", authMiddleware);
+
+// GET /api/v1/permissions/catalog - List canonical permission catalog metadata
+roleRoutes.get("/permissions/catalog", async (c) => {
+  return c.json({ permissions: serializePermissionCatalog() });
+});
 
 // ============ Server-scoped role routes ============
 

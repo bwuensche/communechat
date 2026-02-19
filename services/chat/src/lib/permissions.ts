@@ -5,11 +5,13 @@ import {
   db,
   members,
   memberRoles,
+  memberServerPermissions,
+  memberChannelPermissions,
   roles,
   channelPermissionOverrides,
   channels,
 } from "@commune/db";
-import { eq, and, desc, sql, inArray } from "drizzle-orm";
+import { eq, and, desc, inArray } from "drizzle-orm";
 import { Permissions } from "@commune/types";
 import {
   computePermissions,
@@ -22,6 +24,9 @@ import {
   type PermissionResult,
   type UserPermissions,
 } from "@commune/permissions";
+
+const LEGACY_PERMISSION_FALLBACK_ENABLED =
+  process.env.PERMISSION_LEGACY_FALLBACK !== "false";
 
 // Re-export pure utilities and types from shared package
 export {
@@ -59,6 +64,82 @@ export async function checkMembership(
   return { ok: true, value: true };
 }
 
+type LegacyRoleData = {
+  roleId: string;
+  permissions: bigint;
+  position: number;
+};
+
+async function getLegacyRoleData(
+  userId: string,
+  serverId: string,
+): Promise<{
+  userRoles: LegacyRoleData[];
+  everyoneRole:
+    | { id: string; permissions: bigint; position: number }
+    | undefined;
+}> {
+  const userRoles = await db
+    .select({
+      roleId: roles.id,
+      permissions: roles.permissions,
+      position: roles.position,
+    })
+    .from(memberRoles)
+    .innerJoin(roles, eq(memberRoles.roleId, roles.id))
+    .where(
+      and(eq(memberRoles.userId, userId), eq(memberRoles.serverId, serverId)),
+    )
+    .orderBy(desc(roles.position));
+
+  const everyoneRole = await db.query.roles.findFirst({
+    where: and(eq(roles.serverId, serverId), eq(roles.isDefault, true)),
+    columns: {
+      id: true,
+      permissions: true,
+      position: true,
+    },
+  });
+
+  return { userRoles, everyoneRole };
+}
+
+async function computeLegacyChannelPermissions(
+  channelId: string,
+  basePermissions: bigint,
+  roleIds: string[],
+): Promise<bigint> {
+  if (roleIds.length === 0) {
+    return basePermissions;
+  }
+
+  const overrides = await db
+    .select({
+      allow: channelPermissionOverrides.allow,
+      deny: channelPermissionOverrides.deny,
+      position: roles.position,
+    })
+    .from(channelPermissionOverrides)
+    .innerJoin(roles, eq(channelPermissionOverrides.roleId, roles.id))
+    .where(
+      and(
+        eq(channelPermissionOverrides.channelId, channelId),
+        inArray(channelPermissionOverrides.roleId, roleIds),
+      ),
+    )
+    .orderBy(desc(roles.position));
+
+  let combinedAllow = 0n;
+  let combinedDeny = 0n;
+
+  for (const override of overrides) {
+    combinedAllow |= override.allow;
+    combinedDeny |= override.deny;
+  }
+
+  return (basePermissions & ~combinedDeny) | combinedAllow;
+}
+
 /**
  * Get a user's combined permissions, role IDs, and highest role position for a server
  * This is the main function to use for permission checking
@@ -82,31 +163,36 @@ export async function getUserServerPermissions(
     };
   }
 
-  // Get user's assigned roles with their permissions and positions
-  const userRoles = await db
-    .select({
-      roleId: roles.id,
-      permissions: roles.permissions,
-      position: roles.position,
-    })
-    .from(memberRoles)
-    .innerJoin(roles, eq(memberRoles.roleId, roles.id))
-    .where(
-      and(eq(memberRoles.userId, userId), eq(memberRoles.serverId, serverId)),
-    )
-    .orderBy(desc(roles.position));
-
-  // Get the @everyone role (always applies to all members)
-  const everyoneRole = await db.query.roles.findFirst({
-    where: and(eq(roles.serverId, serverId), eq(roles.isDefault, true)),
+  // Projection-first read: use precomputed member_server_permissions if present.
+  const projectedPerms = await db.query.memberServerPermissions?.findFirst({
+    where: and(
+      eq(memberServerPermissions.userId, userId),
+      eq(memberServerPermissions.serverId, serverId),
+    ),
+    columns: {
+      permissions: true,
+    },
   });
 
-  // Compute combined permissions: @everyone + all assigned roles
-  const allPermissions = [
-    everyoneRole?.permissions ?? 0n,
-    ...userRoles.map((r) => r.permissions),
-  ];
-  const combinedPermissions = computePermissions(allPermissions);
+  const { userRoles, everyoneRole } = await getLegacyRoleData(userId, serverId);
+
+  if (!projectedPerms && !LEGACY_PERMISSION_FALLBACK_ENABLED) {
+    return {
+      ok: false,
+      error: {
+        code: "PERMISSION_DENIED",
+        message: "Permission projection data is unavailable",
+      },
+    };
+  }
+
+  // Fallback to legacy compute if projection row is missing.
+  const combinedPermissions =
+    projectedPerms?.permissions ??
+    computePermissions([
+      everyoneRole?.permissions ?? 0n,
+      ...userRoles.map((r) => r.permissions),
+    ]);
 
   // Get role IDs (including @everyone)
   const roleIds = userRoles.map((r) => r.roleId);
@@ -284,41 +370,49 @@ export async function getChannelPermissions(
     return { ok: true, value: basePermissions };
   }
 
-  // Get all channel overrides for the user's roles
-  const overrides = await db
-    .select({
-      roleId: channelPermissionOverrides.roleId,
-      allow: channelPermissionOverrides.allow,
-      deny: channelPermissionOverrides.deny,
-      position: roles.position,
-    })
-    .from(channelPermissionOverrides)
-    .innerJoin(roles, eq(channelPermissionOverrides.roleId, roles.id))
-    .where(
-      and(
-        eq(channelPermissionOverrides.channelId, channelId),
-        sql`${channelPermissionOverrides.roleId} IN (${sql.join(
-          roleIds.map((id) => sql`${id}`),
-          sql`, `,
-        )})`,
-      ),
-    )
-    .orderBy(desc(roles.position)); // Higher position roles take precedence
+  // Projection-first read for channel permissions.
+  const projectedPerms = await db.query.memberChannelPermissions?.findFirst({
+    where: and(
+      eq(memberChannelPermissions.userId, userId),
+      eq(memberChannelPermissions.serverId, channel.serverId),
+      eq(memberChannelPermissions.channelId, channelId),
+    ),
+    columns: {
+      permissions: true,
+    },
+  });
 
-  // Combine all overrides (allow and deny are cumulative across roles)
-  let combinedAllow = 0n;
-  let combinedDeny = 0n;
-
-  for (const override of overrides) {
-    combinedAllow |= override.allow;
-    combinedDeny |= override.deny;
+  if (projectedPerms) {
+    return { ok: true, value: projectedPerms.permissions };
   }
 
-  // Apply overrides to base permissions
-  // deny takes precedence over allow for the same permission
-  const effectivePermissions =
-    (basePermissions & ~combinedDeny) | combinedAllow;
+  // Fast path for channels without overrides.
+  const hasAnyOverrides = await db.query.channelPermissionOverrides.findFirst({
+    where: eq(channelPermissionOverrides.channelId, channelId),
+    columns: {
+      roleId: true,
+    },
+  });
+  if (!hasAnyOverrides) {
+    return { ok: true, value: basePermissions };
+  }
 
+  if (!LEGACY_PERMISSION_FALLBACK_ENABLED) {
+    return {
+      ok: false,
+      error: {
+        code: "PERMISSION_DENIED",
+        message: "Channel permission projection data is unavailable",
+      },
+    };
+  }
+
+  // Fallback for stale/missing projection data.
+  const effectivePermissions = await computeLegacyChannelPermissions(
+    channelId,
+    basePermissions,
+    roleIds,
+  );
   return { ok: true, value: effectivePermissions };
 }
 
@@ -420,41 +514,12 @@ export async function checkChannelViewPermission(
     };
   }
 
-  // Get user's base server permissions
-  const permResult = await getUserServerPermissions(userId, serverId);
-  if (!permResult.ok) return permResult;
-
-  const { permissions: basePerms, roleIds } = permResult.value;
-
-  // ADMINISTRATOR can see all channels
-  if (hasPermission(basePerms, Permissions.ADMINISTRATOR)) {
-    return { ok: true, value: true };
+  const channelPermResult = await getChannelPermissions(userId, channelId);
+  if (!channelPermResult.ok) {
+    return channelPermResult;
   }
 
-  // Get channel overrides for user's roles
-  const overrides = await db
-    .select({
-      allow: channelPermissionOverrides.allow,
-      deny: channelPermissionOverrides.deny,
-    })
-    .from(channelPermissionOverrides)
-    .where(
-      and(
-        eq(channelPermissionOverrides.channelId, channelId),
-        inArray(channelPermissionOverrides.roleId, roleIds),
-      ),
-    );
-
-  let combinedAllow = 0n;
-  let combinedDeny = 0n;
-  for (const override of overrides) {
-    combinedAllow |= override.allow;
-    combinedDeny |= override.deny;
-  }
-
-  const effectivePerms = (basePerms & ~combinedDeny) | combinedAllow;
-
-  if (hasPermission(effectivePerms, Permissions.VIEW_CHANNELS)) {
+  if (hasPermission(channelPermResult.value, Permissions.VIEW_CHANNELS)) {
     return { ok: true, value: true };
   }
 
@@ -488,54 +553,92 @@ export async function getViewableChannelIds(
     return { ok: true, value: serverChannels.map((c) => c.id) };
   }
 
-  // 4. If user has base VIEW_CHANNELS and no overrides exist, return all
-  const hasBaseViewPermission = hasPermission(
-    basePerms,
-    Permissions.VIEW_CHANNELS,
-  );
-
-  // 5. Get all channel overrides for the user's roles in one query
+  // 4. Get all channel IDs and early return if server has no text channels.
   const channelIds = serverChannels.map((c) => c.id);
   if (channelIds.length === 0) {
     return { ok: true, value: [] };
   }
 
-  const overrides = await db
+  // 5. Fetch projected channel permissions in bulk.
+  const projectedPerms = await db
     .select({
-      channelId: channelPermissionOverrides.channelId,
-      allow: channelPermissionOverrides.allow,
-      deny: channelPermissionOverrides.deny,
+      channelId: memberChannelPermissions.channelId,
+      permissions: memberChannelPermissions.permissions,
     })
-    .from(channelPermissionOverrides)
+    .from(memberChannelPermissions)
     .where(
       and(
-        inArray(channelPermissionOverrides.channelId, channelIds),
-        inArray(channelPermissionOverrides.roleId, roleIds),
+        eq(memberChannelPermissions.userId, userId),
+        eq(memberChannelPermissions.serverId, serverId),
+        inArray(memberChannelPermissions.channelId, channelIds),
       ),
     );
 
-  // 6. Group overrides by channel
-  const overridesByChannel = new Map<string, { allow: bigint; deny: bigint }>();
-  for (const override of overrides) {
-    const existing = overridesByChannel.get(override.channelId) || {
-      allow: 0n,
-      deny: 0n,
-    };
-    existing.allow |= override.allow;
-    existing.deny |= override.deny;
-    overridesByChannel.set(override.channelId, existing);
+  const projectedByChannel = new Map<string, bigint>();
+  for (const projection of projectedPerms) {
+    projectedByChannel.set(projection.channelId, projection.permissions);
   }
 
-  // 7. Compute effective permissions for each channel
+  // 6. Identify channels without projection rows.
+  const missingChannelIds = channelIds.filter(
+    (id) => !projectedByChannel.has(id),
+  );
+
+  // 7. Legacy fallback for missing projections.
+  const overridesByChannel = new Map<string, { allow: bigint; deny: bigint }>();
+  const channelsMissingProjectionWithOverrides = new Set<string>();
+  if (missingChannelIds.length > 0) {
+    const channelsWithOverrides = await db
+      .select({
+        channelId: channelPermissionOverrides.channelId,
+      })
+      .from(channelPermissionOverrides)
+      .where(inArray(channelPermissionOverrides.channelId, missingChannelIds))
+      .groupBy(channelPermissionOverrides.channelId);
+
+    if (!LEGACY_PERMISSION_FALLBACK_ENABLED) {
+      for (const row of channelsWithOverrides) {
+        channelsMissingProjectionWithOverrides.add(row.channelId);
+      }
+    } else if (roleIds.length > 0) {
+      const overrides = await db
+        .select({
+          channelId: channelPermissionOverrides.channelId,
+          allow: channelPermissionOverrides.allow,
+          deny: channelPermissionOverrides.deny,
+        })
+        .from(channelPermissionOverrides)
+        .where(
+          and(
+            inArray(channelPermissionOverrides.channelId, missingChannelIds),
+            inArray(channelPermissionOverrides.roleId, roleIds),
+          ),
+        );
+
+      for (const override of overrides) {
+        const existing = overridesByChannel.get(override.channelId) || {
+          allow: 0n,
+          deny: 0n,
+        };
+        existing.allow |= override.allow;
+        existing.deny |= override.deny;
+        overridesByChannel.set(override.channelId, existing);
+      }
+    }
+  }
+
+  // 8. Compute effective permissions for each channel.
   const viewableIds: string[] = [];
   for (const channel of serverChannels) {
-    const override = overridesByChannel.get(channel.id);
-    let effectivePerms = basePerms;
-
-    if (override) {
-      // Apply overrides: (base_perms & ~deny) | allow
-      effectivePerms = (basePerms & ~override.deny) | override.allow;
+    if (channelsMissingProjectionWithOverrides.has(channel.id)) {
+      continue;
     }
+
+    const projected = projectedByChannel.get(channel.id);
+    const override = overridesByChannel.get(channel.id);
+    const effectivePerms =
+      projected ??
+      (override ? (basePerms & ~override.deny) | override.allow : basePerms);
 
     if (hasPermission(effectivePerms, Permissions.VIEW_CHANNELS)) {
       viewableIds.push(channel.id);

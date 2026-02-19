@@ -14,8 +14,26 @@ vi.mock("@commune/db", () => {
   const mockWhere = vi.fn().mockReturnValue({ returning: mockReturning });
   const mockSet = vi.fn().mockReturnValue({ where: mockWhere });
   const mockValues = vi.fn().mockReturnValue({ returning: mockReturning });
-  const mockInnerJoin = vi.fn().mockReturnValue({ where: vi.fn() });
-  const mockFrom = vi.fn().mockReturnValue({ innerJoin: mockInnerJoin });
+  const mockLeftJoinLimit = vi.fn();
+  const mockFromLeftJoinWhere = vi.fn().mockReturnValue({
+    limit: mockLeftJoinLimit,
+  });
+  const mockFromLeftJoin = vi.fn().mockReturnValue({
+    where: mockFromLeftJoinWhere,
+  });
+  const mockInnerJoinWhere = vi.fn();
+  const mockInnerJoinLeftJoinWhere = vi.fn();
+  const mockInnerJoinLeftJoin = vi.fn().mockReturnValue({
+    where: mockInnerJoinLeftJoinWhere,
+  });
+  const mockInnerJoin = vi.fn().mockReturnValue({
+    where: mockInnerJoinWhere,
+    leftJoin: mockInnerJoinLeftJoin,
+  });
+  const mockFrom = vi.fn().mockReturnValue({
+    innerJoin: mockInnerJoin,
+    leftJoin: mockFromLeftJoin,
+  });
 
   return {
     db: {
@@ -47,8 +65,15 @@ vi.mock("@commune/db", () => {
 // Helper to get deep mock references
 function getMockChain() {
   const selectFrom = (db.select as any)().from;
-  const selectFromInnerJoin = selectFrom().innerJoin;
-  const selectFromInnerJoinWhere = selectFromInnerJoin().where;
+  const selectFromResult = selectFrom();
+  const selectFromInnerJoin = selectFromResult.innerJoin;
+  const selectFromInnerJoinResult = selectFromInnerJoin();
+  const selectFromInnerJoinWhere = selectFromInnerJoinResult.where;
+  const selectFromInnerJoinLeftJoin = selectFromInnerJoinResult.leftJoin;
+  const selectFromInnerJoinLeftJoinWhere = selectFromInnerJoinLeftJoin().where;
+  const selectFromLeftJoin = selectFromResult.leftJoin;
+  const selectFromLeftJoinWhere = selectFromLeftJoin().where;
+  const selectFromLeftJoinWhereLimit = selectFromLeftJoinWhere().limit;
   const insertValues = (db.insert as any)().values;
   const insertReturning = insertValues().returning;
   const updateSet = (db.update as any)().set;
@@ -60,6 +85,11 @@ function getMockChain() {
     selectFrom,
     selectFromInnerJoin,
     selectFromInnerJoinWhere,
+    selectFromInnerJoinLeftJoin,
+    selectFromInnerJoinLeftJoinWhere,
+    selectFromLeftJoin,
+    selectFromLeftJoinWhere,
+    selectFromLeftJoinWhereLimit,
     insertValues,
     insertReturning,
     updateSet,
@@ -343,21 +373,23 @@ describe("Agent Profile Service", () => {
       ];
 
       const mocks = getMockChain();
-      mocks.selectFromInnerJoinWhere.mockResolvedValue(agents);
+      mocks.selectFromInnerJoinLeftJoinWhere.mockResolvedValue(agents);
 
       const result = await agentProfileService.listAgents("server-1");
 
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toHaveLength(2);
-        expect(result.value[0].username).toBe("bot-1");
-        expect(result.value[1].username).toBe("bot-2");
+        expect(result.value.map((agent) => agent.username)).toEqual([
+          "bot-1",
+          "bot-2",
+        ]);
       }
     });
 
     it("should return empty list when no agents exist", async () => {
       const mocks = getMockChain();
-      mocks.selectFromInnerJoinWhere.mockResolvedValue([]);
+      mocks.selectFromInnerJoinLeftJoinWhere.mockResolvedValue([]);
 
       const result = await agentProfileService.listAgents("server-1");
 
@@ -371,7 +403,8 @@ describe("Agent Profile Service", () => {
   describe("getAgent", () => {
     it("should return an agent when found", async () => {
       const agentUser = makeAgentUser();
-      (db.query.users.findFirst as any).mockResolvedValue(agentUser);
+      const mocks = getMockChain();
+      mocks.selectFromLeftJoinWhereLimit.mockResolvedValue([agentUser]);
 
       const result = await agentProfileService.getAgent("agent-1");
 
@@ -383,7 +416,8 @@ describe("Agent Profile Service", () => {
     });
 
     it("should return NOT_FOUND when agent does not exist", async () => {
-      (db.query.users.findFirst as any).mockResolvedValue(null);
+      const mocks = getMockChain();
+      mocks.selectFromLeftJoinWhereLimit.mockResolvedValue([]);
 
       const result = await agentProfileService.getAgent("nonexistent");
 
@@ -397,14 +431,15 @@ describe("Agent Profile Service", () => {
   describe("updateAgent", () => {
     it("should update agent when requester is the owner", async () => {
       const agentUser = makeAgentUser();
-      // First call: findFirst for ownership check
-      // Second call: findFirst for getAgent re-fetch
-      (db.query.users.findFirst as any)
-        .mockResolvedValueOnce(agentUser)
-        .mockResolvedValueOnce({
+      // findFirst is only used for ownership check
+      (db.query.users.findFirst as any).mockResolvedValueOnce(agentUser);
+      const mocks = getMockChain();
+      mocks.selectFromLeftJoinWhereLimit.mockResolvedValue([
+        {
           ...agentUser,
           displayName: "Updated Name",
-        });
+        },
+      ]);
 
       const result = await agentProfileService.updateAgent(
         "agent-1",

@@ -239,11 +239,18 @@ describe("Agent Context Service", () => {
       if (result.ok) {
         // Should be reversed to oldest-first
         expect(result.value.messages).toHaveLength(2);
-        expect(result.value.messages[0].id).toBe("msg1");
-        expect(result.value.messages[0].content).toBe("First");
-        expect(result.value.messages[0].authorName).toBe("alice");
-        expect(result.value.messages[1].id).toBe("msg2");
-        expect(result.value.messages[1].content).toBe("Second");
+        expect(result.value.messages.map((m) => m.id)).toEqual([
+          "msg1",
+          "msg2",
+        ]);
+        expect(result.value.messages.map((m) => m.content)).toEqual([
+          "First",
+          "Second",
+        ]);
+        expect(result.value.messages.map((m) => m.authorName)).toEqual([
+          "alice",
+          "bob",
+        ]);
 
         // Channel info should be present
         expect(result.value.channel.id).toBe("ch1");
@@ -278,12 +285,14 @@ describe("Agent Context Service", () => {
 
       expect(result.ok).toBe(true);
       if (result.ok) {
-        expect(result.value.pins).toBeDefined();
-        expect(result.value.pins).toHaveLength(1);
-        expect(result.value.pins![0].id).toBe("pin1");
-        expect(result.value.pins![0].content).toBe("Important announcement");
-        expect(result.value.pins![0].authorName).toBe("alice");
-        expect(result.value.pins![0].pinnedAt).toBe("2025-01-10T08:00:00.000Z");
+        const [pin] = result.value.pins ?? [];
+        expect(pin).toBeDefined();
+        if (pin) {
+          expect(pin.id).toBe("pin1");
+          expect(pin.content).toBe("Important announcement");
+          expect(pin.authorName).toBe("alice");
+          expect(pin.pinnedAt).toBe("2025-01-10T08:00:00.000Z");
+        }
       }
       expect(getPinnedMessages).toHaveBeenCalledWith("ch1", "user1");
     });
@@ -328,12 +337,11 @@ describe("Agent Context Service", () => {
 
       expect(result.ok).toBe(true);
       if (result.ok) {
-        expect(result.value.participants).toBeDefined();
-        expect(result.value.participants).toHaveLength(2);
-        expect(result.value.participants![0].name).toBe("alice");
-        expect(result.value.participants![0].id).toBe("user2");
-        expect(result.value.participants![0].messageCount).toBe(5);
-        expect(result.value.participants![1].name).toBe("bob");
+        const participants = result.value.participants ?? [];
+        expect(participants).toHaveLength(2);
+        expect(participants.map((p) => p.name)).toEqual(["alice", "bob"]);
+        expect(participants[0]?.id).toBe("user2");
+        expect(participants[0]?.messageCount).toBe(5);
       }
     });
 
@@ -372,15 +380,15 @@ describe("Agent Context Service", () => {
 
       expect(result.ok).toBe(true);
       if (result.ok) {
-        expect(result.value.recentFiles).toBeDefined();
-        expect(result.value.recentFiles).toHaveLength(1);
-        expect(result.value.recentFiles![0].id).toBe("file1");
-        expect(result.value.recentFiles![0].filename).toBe("report.pdf");
-        expect(result.value.recentFiles![0].contentType).toBe(
-          "application/pdf",
-        );
-        expect(result.value.recentFiles![0].size).toBe(1024);
-        expect(result.value.recentFiles![0].uploaderName).toBe("alice");
+        const [file] = result.value.recentFiles ?? [];
+        expect(file).toBeDefined();
+        if (file) {
+          expect(file.id).toBe("file1");
+          expect(file.filename).toBe("report.pdf");
+          expect(file.contentType).toBe("application/pdf");
+          expect(file.size).toBe(1024);
+          expect(file.uploaderName).toBe("alice");
+        }
       }
     });
 
@@ -405,8 +413,8 @@ describe("Agent Context Service", () => {
 
       expect(result.ok).toBe(true);
       if (result.ok) {
-        expect(result.value.messages).toHaveLength(1);
-        expect(result.value.messages[0].id).toBe("msg-recent");
+        const [message] = result.value.messages;
+        expect(message?.id).toBe("msg-recent");
       }
       // Verify db.select was called (the since filter is applied in the where clause)
       expect(db.select).toHaveBeenCalled();

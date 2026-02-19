@@ -114,13 +114,11 @@ export async function getChannelContext(
     const messageIds = messageRecords.map((m) => m.id);
     const threadSummaries: Map<string, { replyCount: number }> = new Map();
     if (include.includes("threads") && messageIds.length > 0) {
-      const summaryResult = await getThreadSummariesForMessages(messageIds);
-      if (summaryResult.ok) {
-        for (const summary of summaryResult.value) {
-          threadSummaries.set(summary.parentMessageId, {
-            replyCount: summary.replyCount,
-          });
-        }
+      const summaryMap = await getThreadSummariesForMessages(messageIds);
+      for (const [parentMessageId, summary] of summaryMap.entries()) {
+        threadSummaries.set(parentMessageId, {
+          replyCount: summary.replyCount,
+        });
       }
     }
 

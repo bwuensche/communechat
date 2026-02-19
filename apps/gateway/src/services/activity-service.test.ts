@@ -142,8 +142,9 @@ describe("Activity Service", () => {
 
       expect(result.events).toHaveLength(2);
       expect(result.hasMore).toBe(false);
-      expect(result.events[0].id).toBe("e-1");
-      expect(result.events[0].createdAt).toBe(NOW.toISOString());
+      const [firstEvent] = result.events;
+      expect(firstEvent?.id).toBe("e-1");
+      expect(firstEvent?.createdAt).toBe(NOW.toISOString());
     });
 
     it("should return hasMore=true when more events exist", async () => {

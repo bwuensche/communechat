@@ -205,9 +205,9 @@ describe("WebSocket handler - no duplicate event delivery", () => {
       );
 
       expect(ws.send).toHaveBeenCalledTimes(1);
-      const sent = JSON.parse(
-        (ws.send as ReturnType<typeof vi.fn>).mock.calls[0][0],
-      );
+      const firstCall = (ws.send as ReturnType<typeof vi.fn>).mock.calls[0];
+      expect(firstCall).toBeDefined();
+      const sent = JSON.parse(firstCall![0]);
       expect(sent.type).toBe("error");
       expect(sent.code).toBe("NOT_MEMBER");
     });
@@ -262,9 +262,9 @@ describe("WebSocket handler - no duplicate event delivery", () => {
       );
 
       expect(ws.send).toHaveBeenCalledTimes(1);
-      expect(
-        JSON.parse((ws.send as ReturnType<typeof vi.fn>).mock.calls[0][0]).type,
-      ).toBe("error");
+      const firstCall = (ws.send as ReturnType<typeof vi.fn>).mock.calls[0];
+      expect(firstCall).toBeDefined();
+      expect(JSON.parse(firstCall![0]).type).toBe("error");
     });
   });
 
@@ -597,7 +597,6 @@ describe("WebSocket handler - no duplicate event delivery", () => {
     it("should still send success response directly", async () => {
       vi.mocked(handlePresenceUpdate).mockResolvedValue({
         type: "presence:updated",
-        userId: "user1",
         status: "dnd",
       });
 
@@ -631,9 +630,10 @@ describe("WebSocket handler - no duplicate event delivery", () => {
       );
 
       expect(unauthWs.send).toHaveBeenCalledTimes(1);
-      const sent = JSON.parse(
-        (unauthWs.send as ReturnType<typeof vi.fn>).mock.calls[0][0],
-      );
+      const firstCall = (unauthWs.send as ReturnType<typeof vi.fn>).mock
+        .calls[0];
+      expect(firstCall).toBeDefined();
+      const sent = JSON.parse(firstCall![0]);
       expect(sent.type).toBe("error");
       expect(sent.code).toBe("NOT_AUTHENTICATED");
     });
@@ -644,9 +644,9 @@ describe("WebSocket handler - no duplicate event delivery", () => {
       await websocketHandler.message(ws, "not-json{{{");
 
       expect(ws.send).toHaveBeenCalledTimes(1);
-      const sent = JSON.parse(
-        (ws.send as ReturnType<typeof vi.fn>).mock.calls[0][0],
-      );
+      const firstCall = (ws.send as ReturnType<typeof vi.fn>).mock.calls[0];
+      expect(firstCall).toBeDefined();
+      const sent = JSON.parse(firstCall![0]);
       expect(sent.type).toBe("error");
       expect(sent.code).toBe("INVALID_MESSAGE");
     });

@@ -22,6 +22,7 @@ Servers have customizable roles with granular permissions. Members can be assign
 - [x] Permissions are computed as bitwise OR of all assigned roles
 - [x] Higher-positioned roles can manage lower-positioned roles
 - [x] Channel-level permission overrides (allow/deny per role)
+- [x] Permission editor UI is driven by canonical backend catalog metadata
 
 ## Technical Approach
 
@@ -162,6 +163,28 @@ The `PermissionGrid` component now exposes all 22 permission flags in the role e
 - **Administration**: ADMINISTRATOR, BAN_MEMBERS, KICK_MEMBERS, VIEW_AUDIT_LOG
 - **Fun**: USE_VISUAL_EFFECTS
 
+### Canonical Permission Catalog (F047, 2026-02-19)
+
+Permission metadata is now centralized in `@commune/permissions` (`packages/permissions/src/catalog.ts`) and includes:
+
+- permission key + bit index
+- scope applicability (`global`, `server`, `channel`)
+- configurable scopes for UI controls
+- display metadata (group, order, label, description)
+
+Gateway exposes this catalog via:
+
+```
+GET /api/v1/permissions/catalog
+```
+
+Web role and channel permission editors now render dynamically from this endpoint:
+
+- `PermissionGrid` renders server-configurable permissions.
+- `ChannelPermissionGrid` renders channel-configurable permissions.
+
+Result: when new permission bits are added to the catalog and exposed by the API, they become configurable in UI without hardcoded group/metadata updates in frontend components.
+
 ### Channel-Level Permission Enforcement (2026-02-18)
 
 All chat service operations now use `checkChannelPermission(userId, channelId, permission, errorMsg)` instead of server-level checks. This means channel permission overrides (allow/deny per role per channel) are fully enforced:
@@ -178,6 +201,46 @@ All chat service operations now use `checkChannelPermission(userId, channelId, p
 **MENTION_EVERYONE behavior**: If a user lacks the MENTION_EVERYONE permission in a channel, the flag is silently stripped rather than returning an error (matches Discord behavior).
 
 Gateway routes for agent profiles (`GET /servers/:id/agents`, `GET /servers/:id/settings/agents`) and bots (`POST/GET /servers/:id/bots`) now require server membership (403 if not member).
+
+### Scoped Bitmap Redesign (F047, 2026-02-18)
+
+The original F005 implementation computes permissions from role joins at read time. This remains correct, but it is being extended with a faster projection model:
+
+- `user_global_permissions` for global permissions (for platform-level actions)
+- `member_server_permissions` for resolved server-level bitmaps
+- `member_channel_permissions` for resolved channel-level bitmaps (sparse rows for channels with overrides)
+
+Rollout strategy:
+
+1. Keep `roles`, `member_roles`, and `channel_permission_overrides` as source-of-truth during migration.
+2. Backfill and maintain projection tables.
+3. Switch permission checks to projection-first reads with temporary fallback to legacy computation.
+4. Add route security contracts + linter so non-public endpoints must declare and enforce authz requirements.
+
+Planning + phased implementation details: `docs/plans/F047-permission-bitmap-v2.md`.
+
+Fallback behavior is gated by `PERMISSION_LEGACY_FALLBACK`:
+
+- default (unset / not `"false"`): projection-first with legacy fallback
+- `"false"`: projection-only for rows with overrides (fails closed when required projection rows are missing)
+
+### Route Security Contracts (F047, 2026-02-18)
+
+Gateway routes now have an explicit security manifest and a validator script:
+
+- Manifest: `apps/gateway/src/routes/route-security.ts`
+- Validator: `scripts/validate-route-security.ts`
+- CI/lint hook: `pnpm validate:route-security` (wired into root `pnpm lint`)
+
+The validator enforces:
+
+- Every mounted gateway route has a policy contract.
+- No stale policy entries exist for removed routes.
+- Public routes require explicit rationale.
+- Authenticated/service routes declare auth mechanism and authorization type.
+- Mutating global/server/channel routes must declare permission-style or ownership authorization.
+
+Current baseline requires explicit route contracts with either concrete permission bits, ownership-based authorization, or service-level authorization. The gateway manifest does not use placeholder permission markers.
 
 ### Test Coverage (2026-01-13)
 

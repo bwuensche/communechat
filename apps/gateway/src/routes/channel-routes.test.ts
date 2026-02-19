@@ -87,7 +87,7 @@ describe("Channel Routes - Event Publishing", () => {
         name: "New Category",
         position: 0,
         createdAt: "2024-01-01T00:00:00.000Z",
-      };
+      } as any;
 
       vi.mocked(chatClient.createCategory).mockResolvedValue({
         ok: true,
@@ -146,7 +146,7 @@ describe("Channel Routes - Event Publishing", () => {
         topic: "General chat",
         position: 0,
         createdAt: "2024-01-01T00:00:00.000Z",
-      };
+      } as any;
 
       vi.mocked(chatClient.createChannel).mockResolvedValue({
         ok: true,
@@ -189,7 +189,7 @@ describe("Channel Routes - Event Publishing", () => {
         topic: null,
         position: 1,
         createdAt: "2024-06-15T12:30:00.000Z",
-      };
+      } as any;
 
       vi.mocked(chatClient.createChannel).mockResolvedValue({
         ok: true,
@@ -203,7 +203,9 @@ describe("Channel Routes - Event Publishing", () => {
       });
 
       expect(response.status).toBe(201);
-      const body = await response.json();
+      const body = (await response.json()) as {
+        channel: { createdAt: string };
+      };
       expect(body.channel).toBeDefined();
       expect(body.channel.createdAt).toBe("2024-06-15T12:30:00.000Z");
       expect(publishChannelCrudEvent).toHaveBeenCalledWith("server-1", {
@@ -228,7 +230,7 @@ describe("Channel Routes - Event Publishing", () => {
         name: "Updated Name",
         position: 2,
         createdAt: "2024-01-01T00:00:00.000Z",
-      };
+      } as any;
 
       vi.mocked(chatClient.updateCategory).mockResolvedValue({
         ok: true,
@@ -332,7 +334,7 @@ describe("Channel Routes - Event Publishing", () => {
         topic: "New topic",
         position: 1,
         createdAt: "2024-01-01T00:00:00.000Z",
-      };
+      } as any;
 
       vi.mocked(chatClient.updateChannel).mockResolvedValue({
         ok: true,

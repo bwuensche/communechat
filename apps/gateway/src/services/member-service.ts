@@ -9,6 +9,7 @@ import {
   canManageRole,
   getHighestRolePosition,
 } from "../lib/permissions";
+import { recomputePermissionProjectionsForMember } from "../lib/permissions-projection";
 import { publishRoleEvent } from "../lib/pubsub";
 import { createAuditLog, captureMemberChanges } from "./audit-service";
 
@@ -44,6 +45,21 @@ export interface MemberWithUser {
     displayName: string;
     avatarUrl: string | null;
   };
+}
+
+async function refreshMemberPermissionProjections(
+  serverId: string,
+  userId: string,
+): Promise<void> {
+  try {
+    await recomputePermissionProjectionsForMember(serverId, userId);
+  } catch (error) {
+    console.error(
+      "Failed to refresh permission projections for member:",
+      { serverId, userId },
+      error,
+    );
+  }
 }
 
 /**
@@ -380,6 +396,9 @@ export async function updateMemberRoles(
         );
       }
     });
+
+    // Member role changes affect this member's server + channel projections.
+    await refreshMemberPermissionProjections(serverId, targetUserId);
 
     // Get updated member
     const result = await getMember(serverId, targetUserId, actorUserId);

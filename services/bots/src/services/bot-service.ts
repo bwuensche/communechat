@@ -122,6 +122,9 @@ export async function createBot(
         status: "online",
       })
       .returning();
+    if (!botUser) {
+      return { ok: false, error: "Failed to create bot user" };
+    }
 
     // Add bot user as a member of the server
     await db.insert(members).values({
@@ -158,6 +161,9 @@ export async function createBot(
         config,
       })
       .returning();
+    if (!bot) {
+      return { ok: false, error: "Failed to create bot" };
+    }
 
     return { ok: true, value: bot };
   } catch (error: unknown) {
@@ -247,6 +253,9 @@ export async function updateBot(
       .set(updates)
       .where(eq(bots.id, botId))
       .returning();
+    if (!updated) {
+      return { ok: false, error: "Bot not found" };
+    }
 
     // If name changed, also update the user display name
     if (input.name !== undefined) {

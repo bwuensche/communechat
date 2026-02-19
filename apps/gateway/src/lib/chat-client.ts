@@ -317,7 +317,7 @@ export async function deleteChannel(
         body: JSON.stringify({ userId }),
       },
     );
-    return (await response.json()) as ChatServiceResult<void>;
+    return (await response.json()) as ChatServiceResult<{ serverId: string }>;
   } catch (error) {
     return handleFetchError(error);
   }
@@ -378,7 +378,7 @@ export async function deleteCategory(
         body: JSON.stringify({ userId }),
       },
     );
-    return (await response.json()) as ChatServiceResult<void>;
+    return (await response.json()) as ChatServiceResult<{ serverId: string }>;
   } catch (error) {
     return handleFetchError(error);
   }

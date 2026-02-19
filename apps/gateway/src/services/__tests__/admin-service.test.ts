@@ -1,9 +1,9 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { db } from '@commune/db';
-import * as adminService from '../admin-service';
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import { db } from "@commune/db";
+import * as adminService from "../admin-service";
 
 // Mock database with proper chainable query builder
-vi.mock('@commune/db', () => {
+vi.mock("@commune/db", () => {
   const mockChainableSelect = {
     from: vi.fn().mockReturnValue({
       where: vi.fn().mockResolvedValue([{ count: 10 }]),
@@ -15,12 +15,14 @@ vi.mock('@commune/db', () => {
       select: vi.fn().mockReturnValue(mockChainableSelect),
       insert: vi.fn().mockReturnValue({
         values: vi.fn().mockReturnValue({
-          returning: vi.fn().mockResolvedValue([{
-            id: 'mock-id',
-            userId: 'user-id',
-            reason: 'mock-reason',
-            createdAt: new Date(),
-          }]),
+          returning: vi.fn().mockResolvedValue([
+            {
+              id: "mock-id",
+              userId: "user-id",
+              reason: "mock-reason",
+              createdAt: new Date(),
+            },
+          ]),
         }),
       }),
       update: vi.fn().mockReturnValue({
@@ -34,17 +36,19 @@ vi.mock('@commune/db', () => {
       query: {
         users: {
           findFirst: vi.fn().mockResolvedValue({
-            id: 'user-id',
-            email: 'user@example.com',
-            username: 'testuser',
+            id: "user-id",
+            email: "user@example.com",
+            username: "testuser",
           }),
         },
         globalAdmins: {
           findFirst: vi.fn().mockResolvedValue(null),
-          findMany: vi.fn().mockResolvedValue([
-            { userId: 'admin-id' },
-            { userId: 'other-admin-id' },
-          ]),
+          findMany: vi
+            .fn()
+            .mockResolvedValue([
+              { userId: "admin-id" },
+              { userId: "other-admin-id" },
+            ]),
         },
         globalActivityLogs: {
           findMany: vi.fn().mockResolvedValue([]),
@@ -66,7 +70,7 @@ vi.mock('@commune/db', () => {
 });
 
 // Mock Redis
-vi.mock('../lib/redis', () => ({
+vi.mock("../../lib/redis", () => ({
   redis: {
     keys: vi.fn().mockResolvedValue([]),
     del: vi.fn().mockResolvedValue(undefined),
@@ -75,31 +79,31 @@ vi.mock('../lib/redis', () => ({
 }));
 
 // Mock password hashing
-vi.mock('../lib/password', () => ({
-  hashPassword: vi.fn().mockResolvedValue('hashedpassword'),
+vi.mock("../../lib/password", () => ({
+  hashPassword: vi.fn().mockResolvedValue("hashedpassword"),
 }));
 
-describe('admin-service', () => {
+describe("admin-service", () => {
   beforeEach(() => {
     vi.clearAllMocks();
 
     // Reset default mock behaviors
     (db.query.users.findFirst as any).mockImplementation((args: any) => {
       const userId = args?.where?._value?.right;
-      if (userId === 'nonexistent-id') return null;
+      if (userId === "nonexistent-id") return null;
       return Promise.resolve({
-        id: userId || 'user-id',
-        email: 'user@example.com',
-        username: 'testuser',
+        id: userId || "user-id",
+        email: "user@example.com",
+        username: "testuser",
       });
     });
 
     (db.query.globalAdmins.findFirst as any).mockImplementation((args: any) => {
       const userId = args?.where?._left?._value?.right;
-      if (userId === 'user-id' || userId === 'admin-id') {
+      if (userId === "user-id" || userId === "admin-id") {
         return Promise.resolve({
           userId,
-          grantedBy: 'admin-id',
+          grantedBy: "admin-id",
           grantedAt: new Date(),
         });
       }
@@ -108,11 +112,13 @@ describe('admin-service', () => {
 
     (db.insert as any).mockReturnValue({
       values: vi.fn().mockReturnValue({
-        returning: vi.fn().mockResolvedValue([{
-          id: 'new-user-id',
-          email: 'newuser@example.com',
-          username: 'newuser',
-        }]),
+        returning: vi.fn().mockResolvedValue([
+          {
+            id: "new-user-id",
+            email: "newuser@example.com",
+            username: "newuser",
+          },
+        ]),
       }),
     });
 
@@ -133,81 +139,81 @@ describe('admin-service', () => {
     });
   });
 
-  describe('suspendUser', () => {
-    it('should suspend a user with reason', async () => {
+  describe("suspendUser", () => {
+    it("should suspend a user with reason", async () => {
       const result = await adminService.suspendUser(
-        'admin-id',
-        'user-id',
-        'Spamming content',
+        "admin-id",
+        "user-id",
+        "Spamming content",
         null,
-        '192.168.1.1'
+        "192.168.1.1",
       );
 
       expect(result.ok).toBe(true);
     });
 
-    it('should return error if user not found', async () => {
+    it("should return error if user not found", async () => {
       // Override mock: user not found
       (db.query.users.findFirst as any).mockResolvedValueOnce(null);
 
       const result = await adminService.suspendUser(
-        'admin-id',
-        'nonexistent-id',
-        'Test reason',
+        "admin-id",
+        "nonexistent-id",
+        "Test reason",
         null,
-        null
+        null,
       );
 
       expect(result.ok).toBe(false);
     });
 
-    it('should support temporary suspension with expiration', async () => {
+    it("should support temporary suspension with expiration", async () => {
       const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
       const result = await adminService.suspendUser(
-        'admin-id',
-        'user-id',
-        '7-day ban',
+        "admin-id",
+        "user-id",
+        "7-day ban",
         expiresAt,
-        null
+        null,
       );
 
       expect(result.ok).toBe(true);
     });
   });
 
-  describe('grantGlobalAdmin', () => {
-    it('should grant global admin status', async () => {
+  describe("grantGlobalAdmin", () => {
+    it("should grant global admin status", async () => {
       // Override mock: user exists but is not yet an admin
       (db.query.globalAdmins.findFirst as any).mockResolvedValueOnce(null);
 
       const result = await adminService.grantGlobalAdmin(
-        'admin-id',
-        'user-id',
-        'Promoted to moderator',
-        null
+        "admin-id",
+        "user-id",
+        "Promoted to moderator",
+        null,
       );
 
       expect(result.ok).toBe(true);
     });
 
-    it('should prevent self-promotion', async () => {
+    it("should prevent self-promotion", async () => {
       const result = await adminService.grantGlobalAdmin(
-        'same-id',
-        'same-id',
-        'Self-promotion attempt',
-        null
+        "same-id",
+        "same-id",
+        "Self-promotion attempt",
+        null,
       );
 
       expect(result.ok).toBe(false);
     });
   });
 
-  describe('revokeGlobalAdmin', () => {
-    it('should revoke global admin status', async () => {
+  describe("revokeGlobalAdmin", () => {
+    it("should revoke global admin status", async () => {
       // Override mock: user is an admin and there are multiple admins
       (db.query.globalAdmins.findFirst as any).mockResolvedValueOnce({
-        userId: 'user-id',
-        grantedBy: 'admin-id',
+        userId: "user-id",
+        grantedBy: "admin-id",
         grantedAt: new Date(),
       });
       // Mock count query to return 2 admins
@@ -218,20 +224,20 @@ describe('admin-service', () => {
       });
 
       const result = await adminService.revokeGlobalAdmin(
-        'admin-id',
-        'user-id',
-        'Demoted due to inactivity',
-        null
+        "admin-id",
+        "user-id",
+        "Demoted due to inactivity",
+        null,
       );
 
       expect(result.ok).toBe(true);
     });
 
-    it('should prevent revoking last admin', async () => {
+    it("should prevent revoking last admin", async () => {
       // Override mock: user is an admin but is the last one
       (db.query.globalAdmins.findFirst as any).mockResolvedValueOnce({
-        userId: 'admin-id',
-        grantedBy: 'admin-id',
+        userId: "admin-id",
+        grantedBy: "admin-id",
         grantedAt: new Date(),
       });
       // Mock count query to return 1 admin
@@ -242,140 +248,144 @@ describe('admin-service', () => {
       });
 
       const result = await adminService.revokeGlobalAdmin(
-        'admin-id',
-        'admin-id',
-        'Last admin revocation',
-        null
+        "admin-id",
+        "admin-id",
+        "Last admin revocation",
+        null,
       );
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe('LAST_ADMIN_CANNOT_BE_REVOKED');
+        expect(result.error.code).toBe("LAST_ADMIN_CANNOT_BE_REVOKED");
       }
     });
   });
 
-  describe('createUserWithVerification', () => {
-    it('should create user with verified email', async () => {
+  describe("createUserWithVerification", () => {
+    it("should create user with verified email", async () => {
       // Override mock: email and username don't exist yet
       (db.query.users.findFirst as any).mockResolvedValueOnce(null); // email check
       (db.query.users.findFirst as any).mockResolvedValueOnce(null); // username check
 
       const result = await adminService.createUserWithVerification(
-        'admin-id',
-        'newuser@example.com',
-        'newuser',
-        'hashedpassword123',
+        "admin-id",
+        "newuser@example.com",
+        "newuser",
+        "hashedpassword123",
         false,
-        null
+        null,
       );
 
       expect(result.ok).toBe(true);
     });
 
-    it('should support granting admin on creation', async () => {
+    it("should support granting admin on creation", async () => {
       // Override mock: email and username don't exist yet
       (db.query.users.findFirst as any).mockResolvedValueOnce(null); // email check
       (db.query.users.findFirst as any).mockResolvedValueOnce(null); // username check
 
       const result = await adminService.createUserWithVerification(
-        'admin-id',
-        'admin@example.com',
-        'newadmin',
-        'hashedpassword123',
+        "admin-id",
+        "admin@example.com",
+        "newadmin",
+        "hashedpassword123",
         true,
-        null
+        null,
       );
 
       expect(result.ok).toBe(true);
     });
 
-    it('should prevent duplicate email', async () => {
+    it("should prevent duplicate email", async () => {
       const result = await adminService.createUserWithVerification(
-        'admin-id',
-        'existing@example.com',
-        'newuser',
-        'hashedpassword123',
+        "admin-id",
+        "existing@example.com",
+        "newuser",
+        "hashedpassword123",
         false,
-        null
+        null,
       );
 
       expect(result.ok).toBe(false);
     });
 
-    it('should prevent duplicate username', async () => {
+    it("should prevent duplicate username", async () => {
       const result = await adminService.createUserWithVerification(
-        'admin-id',
-        'unique@example.com',
-        'existinguser',
-        'hashedpassword123',
+        "admin-id",
+        "unique@example.com",
+        "existinguser",
+        "hashedpassword123",
         false,
-        null
+        null,
       );
 
       expect(result.ok).toBe(false);
     });
   });
 
-  describe('forcePasswordReset', () => {
-    it('should set password reset flag', async () => {
+  describe("forcePasswordReset", () => {
+    it("should set password reset flag", async () => {
       const result = await adminService.forcePasswordReset(
-        'admin-id',
-        'user-id',
-        'Security concern',
-        null
+        "admin-id",
+        "user-id",
+        "Security concern",
+        null,
       );
 
       expect(result.ok).toBe(true);
     });
 
-    it('should invalidate user sessions', async () => {
+    it("should invalidate user sessions", async () => {
       const result = await adminService.forcePasswordReset(
-        'admin-id',
-        'user-id',
-        'Password compromise detected',
-        null
+        "admin-id",
+        "user-id",
+        "Password compromise detected",
+        null,
       );
 
       expect(result.ok).toBe(true);
     });
   });
 
-  describe('getPlatformStats', () => {
-    it('should return platform statistics', async () => {
+  describe("getPlatformStats", () => {
+    it("should return platform statistics", async () => {
       const stats = await adminService.getPlatformStats();
 
-      expect(stats).toHaveProperty('totalUsers');
-      expect(stats).toHaveProperty('activeUsers');
-      expect(stats.activeUsers).toHaveProperty('today');
-      expect(stats.activeUsers).toHaveProperty('week');
-      expect(stats.activeUsers).toHaveProperty('month');
-      expect(stats).toHaveProperty('globalAdminCount');
-      expect(stats).toHaveProperty('suspendedUserCount');
-      expect(stats).toHaveProperty('emailVerifiedCount');
-      expect(stats).toHaveProperty('registrationsToday');
+      expect(stats).toHaveProperty("totalUsers");
+      expect(stats).toHaveProperty("activeUsers");
+      expect(stats.activeUsers).toHaveProperty("today");
+      expect(stats.activeUsers).toHaveProperty("week");
+      expect(stats.activeUsers).toHaveProperty("month");
+      expect(stats).toHaveProperty("globalAdminCount");
+      expect(stats).toHaveProperty("suspendedUserCount");
+      expect(stats).toHaveProperty("emailVerifiedCount");
+      expect(stats).toHaveProperty("registrationsToday");
     });
   });
 
-  describe('getGlobalActivityLogs', () => {
-    it('should return paginated activity logs', async () => {
+  describe("getGlobalActivityLogs", () => {
+    it("should return paginated activity logs", async () => {
       const result = await adminService.getGlobalActivityLogs(20, 0);
 
-      expect(result).toHaveProperty('logs');
-      expect(result).toHaveProperty('total');
+      expect(result).toHaveProperty("logs");
+      expect(result).toHaveProperty("total");
       expect(Array.isArray(result.logs)).toBe(true);
     });
 
-    it('should support filtering by action type', async () => {
-      const result = await adminService.getGlobalActivityLogs(20, 0, 'USER_SUSPENDED');
+    it("should support filtering by action type", async () => {
+      const result = await adminService.getGlobalActivityLogs(
+        20,
+        0,
+        "USER_SUSPENDED",
+      );
 
       expect(Array.isArray(result.logs)).toBe(true);
-      result.logs.forEach(log => {
-        expect(log.actionType).toBe('USER_SUSPENDED');
+      result.logs.forEach((log) => {
+        expect(log.actionType).toBe("USER_SUSPENDED");
       });
     });
 
-    it('should support offset pagination', async () => {
+    it("should support offset pagination", async () => {
       const page1 = await adminService.getGlobalActivityLogs(10, 0);
       const page2 = await adminService.getGlobalActivityLogs(10, 10);
 
@@ -384,27 +394,27 @@ describe('admin-service', () => {
     });
   });
 
-  describe('Activity logging', () => {
-    it('should log all admin actions with IP and user agent', async () => {
+  describe("Activity logging", () => {
+    it("should log all admin actions with IP and user agent", async () => {
       await adminService.suspendUser(
-        'admin-id',
-        'user-id',
-        'Test suspension',
+        "admin-id",
+        "user-id",
+        "Test suspension",
         null,
-        '203.0.113.42'
+        "203.0.113.42",
       );
 
       // Verify activity was logged (would check global_activity_logs table)
       // This is a conceptual test - actual verification depends on DB setup
     });
 
-    it('should track actor, action, target, and metadata', async () => {
-      const ipAddress = '192.0.2.1';
+    it("should track actor, action, target, and metadata", async () => {
+      const ipAddress = "192.0.2.1";
       await adminService.grantGlobalAdmin(
-        'admin-id',
-        'user-id',
-        'Promoted for good behavior',
-        ipAddress
+        "admin-id",
+        "user-id",
+        "Promoted for good behavior",
+        ipAddress,
       );
 
       // Activity log should contain:
@@ -417,36 +427,36 @@ describe('admin-service', () => {
     });
   });
 
-  describe('Session invalidation', () => {
-    it('should invalidate sessions when suspending user', async () => {
+  describe("Session invalidation", () => {
+    it("should invalidate sessions when suspending user", async () => {
       await adminService.suspendUser(
-        'admin-id',
-        'user-id',
-        'Violation',
+        "admin-id",
+        "user-id",
+        "Violation",
         null,
-        null
+        null,
       );
 
       // Should have deleted all Redis sessions for the user
     });
 
-    it('should invalidate sessions when revoking admin', async () => {
+    it("should invalidate sessions when revoking admin", async () => {
       await adminService.revokeGlobalAdmin(
-        'other-admin-id',
-        'user-id',
-        'Removing privileges',
-        null
+        "other-admin-id",
+        "user-id",
+        "Removing privileges",
+        null,
       );
 
       // Should have deleted all Redis sessions for the user
     });
 
-    it('should invalidate sessions when forcing password reset', async () => {
+    it("should invalidate sessions when forcing password reset", async () => {
       await adminService.forcePasswordReset(
-        'admin-id',
-        'user-id',
-        'Suspicious activity',
-        null
+        "admin-id",
+        "user-id",
+        "Suspicious activity",
+        null,
       );
 
       // Should have deleted all Redis sessions for the user

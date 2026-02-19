@@ -651,7 +651,11 @@ describe("Chat Service - Search Service", () => {
         expect(result.value.total).toBe(1);
         expect(result.value.results).toHaveLength(1);
 
-        const r = result.value.results[0];
+        const [r] = result.value.results;
+        expect(r).toBeDefined();
+        if (!r) {
+          return;
+        }
         expect(r.message.id).toBe("msg1");
         expect(r.message.authorName).toBe("alice");
         expect(r.message.authorId).toBe("user2");
@@ -760,9 +764,9 @@ describe("Chat Service - Search Service", () => {
       if (result.ok) {
         expect(result.value.facets).toBeDefined();
         expect(result.value.facets!.byChannel).toHaveLength(1);
-        expect(result.value.facets!.byChannel[0].name).toBe("general");
+        expect(result.value.facets!.byChannel[0]?.name).toBe("general");
         expect(result.value.facets!.byAuthor).toHaveLength(1);
-        expect(result.value.facets!.byAuthor[0].name).toBe("alice");
+        expect(result.value.facets!.byAuthor[0]?.name).toBe("alice");
       }
     });
 
@@ -849,10 +853,11 @@ describe("Chat Service - Search Service", () => {
 
       expect(result.ok).toBe(true);
       if (result.ok) {
+        const [firstResult] = result.value.results;
         // Content should be truncated to 300 chars + "..."
-        expect(
-          result.value.results[0].message.content.length,
-        ).toBeLessThanOrEqual(303);
+        expect(firstResult?.message.content.length ?? 0).toBeLessThanOrEqual(
+          303,
+        );
       }
     });
 

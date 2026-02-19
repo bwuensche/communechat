@@ -27,15 +27,39 @@ export interface MemberWithUser {
   };
 }
 
+export type PermissionScope = "global" | "server" | "channel";
+
+export interface PermissionCatalogItem {
+  key: string;
+  bit: string;
+  bitIndex: number;
+  label: string;
+  description: string;
+  group: string;
+  groupOrder: number;
+  order: number;
+  scopes: PermissionScope[];
+  configurableScopes: PermissionScope[];
+  configurable: boolean;
+  defaultEnabled: boolean;
+}
+
+interface PermissionCatalogResponse {
+  permissions: PermissionCatalogItem[];
+}
+
 interface RolesState {
   // State
   roles: SerializedRole[];
   members: MemberWithUser[];
+  permissionCatalog: PermissionCatalogItem[];
+  permissionCatalogLoaded: boolean;
   loading: boolean;
   error: string | null;
   showMembersPanel: Map<string, boolean>; // serverId -> panel visibility (F008)
 
   // Role actions
+  fetchPermissionCatalog: (forceRefresh?: boolean) => Promise<void>;
   fetchRoles: (serverId: string) => Promise<void>;
   createRole: (
     serverId: string,
@@ -93,17 +117,51 @@ interface RolesState {
 export const useRolesStore = create<RolesState>((set, get) => ({
   roles: [],
   members: [],
+  permissionCatalog: [],
+  permissionCatalogLoaded: false,
   loading: false,
   error: null,
   showMembersPanel: new Map(),
 
+  fetchPermissionCatalog: async (forceRefresh = false) => {
+    if (!forceRefresh && get().permissionCatalogLoaded) {
+      return;
+    }
+
+    try {
+      const response = await fetch(`${API_BASE}/permissions/catalog`, {
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || "Failed to fetch permission catalog");
+      }
+
+      const data = (await response.json()) as PermissionCatalogResponse;
+      set({
+        permissionCatalog: normalizePermissionCatalog(data.permissions),
+        permissionCatalogLoaded: true,
+      });
+    } catch (error) {
+      // Keep role/member flows functional even if catalog is temporarily unavailable.
+      console.warn(
+        "Permission catalog request failed:",
+        (error as Error).message,
+      );
+    }
+  },
+
   fetchRoles: async (serverId) => {
     set({ loading: true, error: null });
     try {
+      const catalogPromise = get().fetchPermissionCatalog();
       const response = await fetch(`${API_BASE}/servers/${serverId}/roles`, {
         headers: { "Content-Type": "application/json" },
         credentials: "include",
       });
+      await catalogPromise;
 
       if (!response.ok) {
         const error = await response.json();
@@ -373,6 +431,8 @@ export const useRolesStore = create<RolesState>((set, get) => ({
     set({
       roles: [],
       members: [],
+      permissionCatalog: [],
+      permissionCatalogLoaded: false,
       loading: false,
       error: null,
       showMembersPanel: new Map(),
@@ -519,123 +579,117 @@ export const PERMISSIONS = {
 
 export type PermissionKey = keyof typeof PERMISSIONS;
 
-// Permission metadata for UI display
-export const PERMISSION_METADATA: Record<
-  PermissionKey,
-  { label: string; description: string; category: string }
-> = {
-  VIEW_CHANNELS: {
-    label: "View Channels",
-    description: "Allows members to view channels",
-    category: "General",
-  },
-  MANAGE_CHANNELS: {
-    label: "Manage Channels",
-    description: "Allows members to create, edit, and delete channels",
-    category: "General",
-  },
-  MANAGE_ROLES: {
-    label: "Manage Roles",
-    description: "Allows members to create, edit, and delete roles",
-    category: "General",
-  },
-  MANAGE_SERVER: {
-    label: "Manage Server",
-    description: "Allows members to change server settings",
-    category: "General",
-  },
-  SEND_MESSAGES: {
-    label: "Send Messages",
-    description: "Allows members to send messages in text channels",
-    category: "Text",
-  },
-  MANAGE_MESSAGES: {
-    label: "Manage Messages",
-    description: "Allows members to delete messages from other users",
-    category: "Text",
-  },
-  EMBED_LINKS: {
-    label: "Embed Links",
-    description: "Allows links to show previews",
-    category: "Text",
-  },
-  ATTACH_FILES: {
-    label: "Attach Files",
-    description: "Allows members to upload files",
-    category: "Text",
-  },
-  MENTION_EVERYONE: {
-    label: "Mention Everyone",
-    description: "Allows members to use @everyone and @here",
-    category: "Text",
-  },
-  CONNECT: {
-    label: "Connect",
-    description: "Allows members to join voice channels",
-    category: "Voice",
-  },
-  SPEAK: {
-    label: "Speak",
-    description: "Allows members to speak in voice channels",
-    category: "Voice",
-  },
-  MUTE_MEMBERS: {
-    label: "Mute Members",
-    description: "Allows members to mute others in voice channels",
-    category: "Voice",
-  },
-  DEAFEN_MEMBERS: {
-    label: "Deafen Members",
-    description: "Allows members to deafen others in voice channels",
-    category: "Voice",
-  },
-  MOVE_MEMBERS: {
-    label: "Move Members",
-    description: "Allows members to move others between voice channels",
-    category: "Voice",
-  },
-  ADMINISTRATOR: {
-    label: "Administrator",
-    description: "Grants all permissions and bypasses channel overrides",
-    category: "Admin",
-  },
-  BAN_MEMBERS: {
-    label: "Ban Members",
-    description: "Allows members to ban users from the server",
-    category: "Admin",
-  },
-  KICK_MEMBERS: {
-    label: "Kick Members",
-    description: "Allows members to kick users from the server",
-    category: "Admin",
-  },
-  ADD_REACTIONS: {
-    label: "Add Reactions",
-    description: "Allows members to add reactions to messages",
-    category: "Text",
-  },
-  VIEW_AUDIT_LOG: {
-    label: "View Audit Log",
-    description: "Allows members to view the server audit log",
-    category: "Admin",
-  },
-  USE_SOUNDBOARD: {
-    label: "Use Soundboard",
-    description: "Allows members to play sounds from the soundboard",
-    category: "Voice",
-  },
-  MANAGE_SOUNDBOARD: {
-    label: "Manage Soundboard",
-    description: "Allows members to upload and delete soundboard sounds",
-    category: "Voice",
-  },
-  USE_VISUAL_EFFECTS: {
-    label: "Use Visual Effects",
-    description:
-      "Allows members to send visual effects (fireworks, confetti, etc.) to the channel",
-    category: "Fun",
-  },
-};
+interface PermissionGroup {
+  name: string;
+  order: number;
+  permissions: PermissionCatalogItem[];
+}
+
+const KNOWN_PERMISSION_SCOPES = new Set<PermissionScope>([
+  "global",
+  "server",
+  "channel",
+]);
+
+function normalizePermissionScopes(
+  scopes: PermissionScope[] | undefined,
+): PermissionScope[] {
+  if (!Array.isArray(scopes)) return [];
+  return scopes.filter((scope): scope is PermissionScope =>
+    KNOWN_PERMISSION_SCOPES.has(scope),
+  );
+}
+
+export function normalizePermissionCatalog(
+  entries: PermissionCatalogItem[] | undefined,
+): PermissionCatalogItem[] {
+  if (!entries || entries.length === 0) {
+    return [];
+  }
+
+  const deduped = new Map<string, PermissionCatalogItem>();
+
+  for (const entry of entries) {
+    const bit = parsePermissions(entry.bit);
+    if (bit <= 0n) continue;
+
+    const scopes = normalizePermissionScopes(entry.scopes);
+    const configurableScopes = normalizePermissionScopes(
+      entry.configurableScopes,
+    );
+
+    deduped.set(entry.key, {
+      ...entry,
+      bit: bit.toString(),
+      scopes,
+      configurableScopes,
+      configurable: entry.configurable || configurableScopes.length > 0,
+      groupOrder: Number.isFinite(entry.groupOrder)
+        ? entry.groupOrder
+        : Number.MAX_SAFE_INTEGER,
+      order: Number.isFinite(entry.order)
+        ? entry.order
+        : Number.MAX_SAFE_INTEGER,
+      bitIndex: Number.isFinite(entry.bitIndex)
+        ? entry.bitIndex
+        : Number.MAX_SAFE_INTEGER,
+    });
+  }
+
+  return [...deduped.values()].sort(
+    (a, b) =>
+      a.groupOrder - b.groupOrder ||
+      a.order - b.order ||
+      a.bitIndex - b.bitIndex ||
+      a.key.localeCompare(b.key),
+  );
+}
+
+export function getPermissionBit(
+  item: Pick<PermissionCatalogItem, "bit">,
+): bigint {
+  return parsePermissions(item.bit);
+}
+
+export function getPermissionGroupsByScope(
+  catalog: PermissionCatalogItem[],
+  scope: Extract<PermissionScope, "server" | "channel">,
+): PermissionGroup[] {
+  const groupsByName = new Map<string, PermissionGroup>();
+
+  for (const permission of catalog) {
+    if (
+      !permission.configurable ||
+      !permission.configurableScopes.includes(scope)
+    ) {
+      continue;
+    }
+
+    const existing = groupsByName.get(permission.group);
+    if (!existing) {
+      groupsByName.set(permission.group, {
+        name: permission.group,
+        order: permission.groupOrder,
+        permissions: [permission],
+      });
+      continue;
+    }
+
+    existing.permissions.push(permission);
+  }
+
+  return [...groupsByName.values()]
+    .map((group) => ({
+      ...group,
+      permissions: [...group.permissions].sort(
+        (a, b) =>
+          a.order - b.order ||
+          a.bitIndex - b.bitIndex ||
+          a.key.localeCompare(b.key),
+      ),
+    }))
+    .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
+}
 
 // Helper to check if a permission is set
 export function hasPermission(

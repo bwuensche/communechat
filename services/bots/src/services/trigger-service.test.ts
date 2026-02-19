@@ -107,8 +107,8 @@ describe("Trigger Service - Mention Detection", () => {
 
   it("handles undefined mentionsUserIds", () => {
     const botUserId = "bot-user-123";
-    const mentionsUserIds: string[] | undefined = undefined;
+    const mentionsUserIds = undefined as string[] | undefined;
 
-    expect(mentionsUserIds?.includes(botUserId) ?? false).toBe(false);
+    expect((mentionsUserIds ?? []).includes(botUserId)).toBe(false);
   });
 });

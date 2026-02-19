@@ -98,6 +98,14 @@ interface OverridesResponse {
   overrides: ChannelOverride[];
 }
 
+interface PermissionCatalogResponse {
+  permissions: Array<{
+    key: string;
+    bit: string;
+    configurableScopes: string[];
+  }>;
+}
+
 interface ErrorResponse {
   code: string;
   message: string;
@@ -149,6 +157,29 @@ describe("Permission System (F005)", () => {
   });
 
   describe("Role Management", () => {
+    describe("GET /api/v1/permissions/catalog", () => {
+      it("should return canonical permission metadata for authenticated users", async () => {
+        await client.login(owner.user.email, owner.password);
+
+        const response = await client.get("/api/v1/permissions/catalog");
+        expect(response.status).toBe(200);
+
+        const data = (await response.json()) as PermissionCatalogResponse;
+        expect(data.permissions.length).toBeGreaterThan(0);
+
+        const sendMessages = data.permissions.find(
+          (permission) => permission.key === "SEND_MESSAGES",
+        );
+        expect(sendMessages?.bit).toBe(String(Permissions.SEND_MESSAGES));
+        expect(sendMessages?.configurableScopes).toContain("channel");
+      });
+
+      it("should require authentication", async () => {
+        const response = await client.get("/api/v1/permissions/catalog");
+        expect(response.status).toBe(401);
+      });
+    });
+
     describe("GET /api/v1/servers/:serverId/roles", () => {
       it("should list all roles for server", async () => {
         await client.login(owner.user.email, owner.password);

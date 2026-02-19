@@ -3,10 +3,11 @@
 import { useMemo } from "react";
 import {
   PERMISSIONS,
-  PERMISSION_METADATA,
+  getPermissionBit,
+  getPermissionGroupsByScope,
   hasPermission,
   setPermission,
-  type PermissionKey,
+  useRolesStore,
 } from "../../../stores/roles";
 import styles from "./PermissionGrid.module.css";
 
@@ -17,102 +18,72 @@ interface PermissionGridProps {
   readOnly?: boolean;
 }
 
-// Group permissions by category
-const PERMISSION_GROUPS = [
-  {
-    name: "General",
-    permissions: [
-      "VIEW_CHANNELS",
-      "MANAGE_CHANNELS",
-      "MANAGE_ROLES",
-      "MANAGE_SERVER",
-    ] as PermissionKey[],
-  },
-  {
-    name: "Text Channels",
-    permissions: [
-      "SEND_MESSAGES",
-      "MANAGE_MESSAGES",
-      "EMBED_LINKS",
-      "ATTACH_FILES",
-      "MENTION_EVERYONE",
-      "ADD_REACTIONS",
-    ] as PermissionKey[],
-  },
-  {
-    name: "Voice Channels",
-    permissions: [
-      "CONNECT",
-      "SPEAK",
-      "MUTE_MEMBERS",
-      "DEAFEN_MEMBERS",
-      "MOVE_MEMBERS",
-      "USE_SOUNDBOARD",
-      "MANAGE_SOUNDBOARD",
-    ] as PermissionKey[],
-  },
-  {
-    name: "Administration",
-    permissions: [
-      "ADMINISTRATOR",
-      "BAN_MEMBERS",
-      "KICK_MEMBERS",
-      "VIEW_AUDIT_LOG",
-    ] as PermissionKey[],
-  },
-  {
-    name: "Fun",
-    permissions: ["USE_VISUAL_EFFECTS"] as PermissionKey[],
-  },
-];
-
 export function PermissionGrid({
   permissions,
   onChange,
   disabledPermissions = 0n,
   readOnly = false,
 }: PermissionGridProps) {
-  const handleToggle = (permKey: PermissionKey) => {
-    const permValue = PERMISSIONS[permKey];
-    const isEnabled = hasPermission(permissions, permValue);
-    const newPermissions = setPermission(permissions, permValue, !isEnabled);
+  const { permissionCatalog } = useRolesStore();
+
+  const groups = useMemo(
+    () => getPermissionGroupsByScope(permissionCatalog, "server"),
+    [permissionCatalog],
+  );
+
+  const adminPermission = useMemo(
+    () =>
+      permissionCatalog.find(
+        (permission) => permission.key === "ADMINISTRATOR",
+      ),
+    [permissionCatalog],
+  );
+
+  const adminPermissionBit = adminPermission
+    ? getPermissionBit(adminPermission)
+    : PERMISSIONS.ADMINISTRATOR;
+
+  const handleToggle = (bit: bigint) => {
+    const isEnabled = hasPermission(permissions, bit);
+    const newPermissions = setPermission(permissions, bit, !isEnabled);
     onChange(newPermissions);
   };
 
   // Check if ADMINISTRATOR is enabled (which enables all other permissions)
-  const isAdmin = hasPermission(permissions, PERMISSIONS.ADMINISTRATOR);
+  const isAdmin = hasPermission(permissions, adminPermissionBit);
 
   return (
     <div className={styles.grid}>
-      {PERMISSION_GROUPS.map((group) => (
+      {groups.map((group) => (
         <div key={group.name} className={styles.group}>
           <h4 className={styles.groupTitle}>{group.name}</h4>
           <div className={styles.permissions}>
-            {group.permissions.map((permKey) => {
-              const meta = PERMISSION_METADATA[permKey];
-              const permValue = PERMISSIONS[permKey];
+            {group.permissions.map((permission) => {
+              const permValue = getPermissionBit(permission);
               const isEnabled = hasPermission(permissions, permValue);
               const isDisabled =
                 readOnly ||
-                (permKey !== "ADMINISTRATOR" && isAdmin) ||
+                (permission.key !== "ADMINISTRATOR" && isAdmin) ||
                 (disabledPermissions & permValue) !== 0n;
 
               return (
                 <label
-                  key={permKey}
+                  key={`${permission.key}-${permission.bit}`}
                   className={`${styles.permission} ${isDisabled ? styles.disabled : ""}`}
                 >
                   <input
                     type="checkbox"
                     checked={isEnabled}
-                    onChange={() => handleToggle(permKey)}
+                    onChange={() => handleToggle(permValue)}
                     disabled={isDisabled}
                     className={styles.checkbox}
                   />
                   <div className={styles.permissionInfo}>
-                    <span className={styles.permissionLabel}>{meta.label}</span>
+                    <span className={styles.permissionLabel}>
+                      {permission.label}
+                    </span>
                     <span className={styles.permissionDescription}>
-                      {meta.description}
+                      {permission.description}
                     </span>
                   </div>
                 </label>

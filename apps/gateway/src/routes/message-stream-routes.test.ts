@@ -114,7 +114,7 @@ describe("Message Stream Routes", () => {
       );
 
       expect(response.status).toBe(429);
-      const body = await response.json();
+      const body = (await response.json()) as { code: string };
       expect(body.code).toBe("RATE_LIMITED");
     });
   });

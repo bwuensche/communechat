@@ -1,0 +1,211 @@
+# Plan: F047 - Scoped Permission Bitmaps and Route Security Contracts
+
+**Author**: Codex | **Created**: 2026-02-18 | **Status**: Draft
+
+## Overview
+
+This plan introduces a fast, scoped permission system using precomputed bitmaps at three levels: global, server, and channel. It keeps the current role model as the source of truth during rollout, then progressively switches read paths to bitmap lookups and adds route-level security contracts that can be linted in CI.
+
+## Goals
+
+- Reduce endpoint permission check cost to O(1) bitmap lookup in the common path.
+- Support explicit permission scopes: global, server, channel.
+- Keep permission model easy to extend (new bit definitions, scope mapping, UI configurability).
+- Make route security auditable with a route-policy manifest and linter.
+- Ship with no auth regression during migration.
+
+## Non-Goals
+
+- Immediate removal of `roles`, `member_roles`, or `channel_permission_overrides`.
+- One-shot refactor of every gateway/chat route in a single PR.
+
+## Prerequisites
+
+- [x] Read feature spec: [docs/features/f005-roles-permissions.md](../features/f005-roles-permissions.md)
+- [x] Read architecture: [docs/architecture/data-model/permissions.md](../architecture/data-model/permissions.md)
+- [x] Verify migration constraints in `packages/db/migrations/meta/_journal.json`
+
+## Approach
+
+### Option A: Projection Tables + Gradual Cutover (Recommended)
+
+Keep current role tables as write-source. Maintain projection tables containing resolved bitmaps per scope:
+
+- `user_global_permissions`
+- `member_server_permissions`
+- `member_channel_permissions`
+
+Permission checks read projections first and can temporarily fall back to legacy computation when projection data is missing.
+
+Pros:
+
+- Fast lookups without blocking migration.
+- Safer rollout with fallback path.
+- Backfill + incremental updates are straightforward.
+
+Cons:
+
+- Temporary dual-write/dual-read complexity.
+
+### Option B: Hard Cutover to New Tables
+
+Move all writes and reads to new tables immediately.
+
+Why not chosen:
+
+- High outage risk; hard to validate across all routes/services in one deployment.
+
+## Permission Resolution Model
+
+1. Global check: read `user_global_permissions.permissions`.
+2. Server check: read `member_server_permissions.permissions` (already includes default role + assigned roles + global overlays where defined).
+3. Channel check:
+   - read `member_channel_permissions.permissions` for `(user_id, channel_id)`;
+   - if missing, use server bitmap from `member_server_permissions`.
+4. Evaluate with bitwise predicate:
+   - single: `(perms & required) = required`
+   - any-of: `(perms & mask) <> 0`
+5. `ADMINISTRATOR` remains super-bit bypass.
+
+## Implementation Steps
+
+### Phase 1: Foundation (current slice)
+
+1. [x] Add projection tables + indexes + backfill migration.
+   - **Files**: `packages/db/migrations/0032_add_permission_bitmaps.sql`, `packages/db/src/schema.ts`
+2. [x] Update architecture and feature docs for the new model.
+   - **Files**: `docs/architecture/data-model/permissions.md`, `docs/features/f005-roles-permissions.md`, `docs/architecture/DATA_MODEL.md`
+
+### Phase 2: Projection Writers
+
+3. [x] Add projection recompute paths in role/member/channel override write operations.
+   - **Files**: `apps/gateway/src/services/role-service.ts`, `apps/gateway/src/services/member-service.ts`, `apps/gateway/src/services/channel-override-service.ts`
+4. [x] Add idempotent recompute helpers and tests.
+   - **Files**: `apps/gateway/src/lib/permissions-projection.ts`, `apps/gateway/src/lib/permissions-projection.test.ts`
+
+### Phase 3: Read Path Cutover
+
+5. [x] Switch gateway and chat permission reads to projection-first logic.
+   - **Files**: `apps/gateway/src/lib/permissions.ts`, `services/chat/src/lib/permissions.ts`
+6. [x] Keep fallback to legacy computation behind a temporary feature flag.
+   - **Files**: same as above
+
+### Phase 4: Route Security Contracts + Linter
+
+7. [x] Introduce route-policy manifest with explicit auth/permission requirements.
+   - **Files**: `apps/gateway/src/routes/route-security.ts`
+8. [x] Add CI linter that fails on undocumented/unsecured non-public routes.
+   - **Files**: `scripts/validate-route-security.ts`, root `package.json`
+
+### Phase 5: Permission Catalog + UI Configurability
+
+9. [x] Create canonical permission catalog (bit, scope, configurable, default visibility).
+   - **Files**: `packages/permissions/src/catalog.ts`
+10. [x] Expose catalog via API and render dynamically in role/permission UI.
+
+- **Files**: gateway route + `apps/web/src/stores/roles.ts` + role editor components
+
+### Phase 6: Cleanup
+
+11. [ ] Remove legacy fallback and dead code once coverage passes.
+12. [ ] Reassess whether projection tables become source-of-truth or remain derived caches.
+
+## Route-Linter Design
+
+Route policy contract (target shape):
+
+```ts
+type RouteVisibility = "public" | "authenticated";
+
+type RoutePolicy = {
+  id: string;
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  path: string;
+  visibility: RouteVisibility;
+  requiredScopes?: ("global" | "server" | "channel")[];
+  requiredPermissions?: string[];
+  rationale?: string; // required for public routes
+};
+```
+
+Linter checks:
+
+1. Every registered route has one policy entry.
+2. Non-public routes require `authMiddleware`.
+3. Non-public mutating routes require either permission contract or explicit rationale.
+4. Public routes require explicit rationale.
+
+## Parallel Execution Plan (Sub-Agent Friendly)
+
+- Lane A (DB + Projection Engine): schema, migration, projection recompute services.
+- Lane B (Gateway Read Path): gateway permission lib + route integration.
+- Lane C (Chat Read Path): chat permission lib + internal route integration.
+- Lane D (Security Contracts): route-policy manifest + linter + CI.
+- Lane E (Web Configurability): permission catalog API + dynamic UI controls.
+
+Coordination rule: each lane owns a distinct file set; shared files (`docs/features/f005-roles-permissions.md`, `docs/architecture/data-model/permissions.md`) are updated by a single lane at merge time.
+
+## Validation Strategy
+
+- Unit tests for bitmap checks and projection recompute helpers.
+- Integration tests for server/channel/global authz decisions.
+- Route-linter CI check for policy coverage.
+- Required repo checks:
+  - `pnpm lint`
+  - `pnpm test`
+  - `pnpm typecheck`
+  - `pnpm --filter @commune/db validate-migrations`
+
+## Risks and Mitigations
+
+| Risk                                | Impact | Likelihood | Mitigation                                                    |
+| ----------------------------------- | ------ | ---------- | ------------------------------------------------------------- |
+| Projection stale after role updates | High   | Medium     | Transactional recompute hooks + fallback reads during rollout |
+| Channel projection table growth     | Medium | Medium     | Store sparse channel rows (only channels with overrides)      |
+| Route policy drift                  | High   | Medium     | Linter in CI + policy as code                                 |
+| Permission bit collisions           | High   | Low        | Central catalog with reserved bit allocation                  |
+
+## Open Questions
+
+- Should global-level permissions be user-based only, or also token/principal-based in v1?
+- Should channel projections be sparse forever, or materialized fully for hot servers?
+- Should `ADMINISTRATOR` remain bypass-all across all scopes, or be split by scope in the future?
+
+## Execution Log
+
+### Session 1 - 2026-02-18
+
+Completed:
+
+- Drafted scoped bitmap rollout plan.
+- Implemented phase-1 schema migration and documentation updates.
+
+Next:
+
+- Add projection recompute functions and projection-first read path in gateway/chat.
+
+### Session 2 - 2026-02-18
+
+Completed:
+
+- Added projection recompute helper + tests and wired recompute triggers in role/member/channel-override/server write paths.
+- Switched gateway/chat permission reads to projection-first with legacy fallback when projection data is missing.
+- Added route security manifest (`apps/gateway/src/routes/route-security.ts`) with full coverage for mounted gateway routes.
+- Added route security validator (`scripts/validate-route-security.ts`) and wired it into root lint pipeline via `pnpm validate:route-security`.
+
+Next:
+
+- Keep route-security manifest aligned with new endpoints so each policy declares concrete permission bits or explicit ownership/service authorization.
+
+### Session 3 - 2026-02-19
+
+Completed:
+
+- Added canonical permission catalog in `@commune/permissions` with integrity checks to prevent missing/duplicate bit definitions.
+- Exposed catalog over authenticated gateway endpoint `GET /api/v1/permissions/catalog`.
+- Added integration coverage for the catalog endpoint in `apps/gateway/src/__integration__/permissions.test.ts`.
+- Refactored web role and channel permission grids to render dynamically from the backend catalog (`apps/web/src/stores/roles.ts`, `PermissionGrid`, `ChannelPermissionGrid`).
+
+Next:
+
+- Execute Phase 6 cleanup (remove legacy fallback once projection + route coverage is strong enough).

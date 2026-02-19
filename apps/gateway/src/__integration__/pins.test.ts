@@ -66,7 +66,6 @@ async function pinMessageDirectly(
   await testDb
     .update(messages)
     .set({
-      isPinned: true,
       pinnedBy: userId,
       pinnedAt: new Date(),
     })
@@ -78,7 +77,6 @@ async function unpinMessageDirectly(messageId: string): Promise<void> {
   await testDb
     .update(messages)
     .set({
-      isPinned: false,
       pinnedBy: null,
       pinnedAt: null,
     })

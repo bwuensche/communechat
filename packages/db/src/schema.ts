@@ -265,6 +265,98 @@ export type ChannelPermissionOverrideRecord =
 export type NewChannelPermissionOverride =
   typeof channelPermissionOverrides.$inferInsert;
 
+// User global permission bitmap (F047)
+// Stores platform-level effective permissions per user
+export const userGlobalPermissions = pgTable(
+  "user_global_permissions",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" })
+      .primaryKey(),
+    permissions: bigint("permissions", { mode: "bigint" })
+      .notNull()
+      .default(sql`'0'`),
+    computedAt: timestamp("computed_at").defaultNow().notNull(),
+  },
+  (table) => ({
+    permissionsIdx: index("idx_user_global_permissions_permissions").on(
+      table.permissions,
+    ),
+  }),
+);
+
+export type UserGlobalPermissionRecord =
+  typeof userGlobalPermissions.$inferSelect;
+export type NewUserGlobalPermission = typeof userGlobalPermissions.$inferInsert;
+
+// Member server-scoped effective permission bitmap (F047)
+// Precomputed from @everyone + assigned roles (+ global overlays where applicable)
+export const memberServerPermissions = pgTable(
+  "member_server_permissions",
+  {
+    userId: uuid("user_id").notNull(),
+    serverId: uuid("server_id").notNull(),
+    permissions: bigint("permissions", { mode: "bigint" })
+      .notNull()
+      .default(sql`'0'`),
+    computedAt: timestamp("computed_at").defaultNow().notNull(),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.userId, table.serverId] }),
+    memberFk: foreignKey({
+      columns: [table.userId, table.serverId],
+      foreignColumns: [members.userId, members.serverId],
+    }).onDelete("cascade"),
+    serverUserIdx: index("idx_member_server_permissions_server_user").on(
+      table.serverId,
+      table.userId,
+    ),
+  }),
+);
+
+export type MemberServerPermissionRecord =
+  typeof memberServerPermissions.$inferSelect;
+export type NewMemberServerPermission =
+  typeof memberServerPermissions.$inferInsert;
+
+// Member channel-scoped effective permission bitmap (F047)
+// Sparse projection: stores rows where channel overrides affect effective permissions
+export const memberChannelPermissions = pgTable(
+  "member_channel_permissions",
+  {
+    userId: uuid("user_id").notNull(),
+    serverId: uuid("server_id").notNull(),
+    channelId: uuid("channel_id")
+      .notNull()
+      .references(() => channels.id, { onDelete: "cascade" }),
+    permissions: bigint("permissions", { mode: "bigint" })
+      .notNull()
+      .default(sql`'0'`),
+    computedAt: timestamp("computed_at").defaultNow().notNull(),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.userId, table.channelId] }),
+    memberFk: foreignKey({
+      columns: [table.userId, table.serverId],
+      foreignColumns: [members.userId, members.serverId],
+    }).onDelete("cascade"),
+    channelUserIdx: index("idx_member_channel_permissions_channel_user").on(
+      table.channelId,
+      table.userId,
+    ),
+    serverUserIdx: index("idx_member_channel_permissions_server_user").on(
+      table.serverId,
+      table.userId,
+    ),
+  }),
+);
+
+export type MemberChannelPermissionRecord =
+  typeof memberChannelPermissions.$inferSelect;
+export type NewMemberChannelPermission =
+  typeof memberChannelPermissions.$inferInsert;
+
 // Messages table (F004)
 // NOTE: threadId is added for F011 (Threads) - null for channel messages, set for thread replies
 // NOTE: pinnedAt/pinnedBy are added for F016 (Pinned Messages) - tracks pinned message metadata
