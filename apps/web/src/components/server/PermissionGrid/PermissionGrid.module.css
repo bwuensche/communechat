@@ -1,5 +1,12 @@
 /* Permission grid styles using design system tokens */
 
+.loadingState {
+  padding: var(--space-4);
+  color: var(--color-text-secondary);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+}
+
 .grid {
   display: flex;
   flex-direction: column;

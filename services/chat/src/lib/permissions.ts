@@ -120,7 +120,7 @@ export async function getUserServerPermissions(
   }
 
   // Projection-first read: use precomputed member_server_permissions if present.
-  const projectedPerms = await db.query.memberServerPermissions?.findFirst({
+  const projectedPerms = await db.query.memberServerPermissions.findFirst({
     where: and(
       eq(memberServerPermissions.userId, userId),
       eq(memberServerPermissions.serverId, serverId),
@@ -323,7 +323,7 @@ export async function getChannelPermissions(
   }
 
   // Projection-first read for channel permissions.
-  const projectedPerms = await db.query.memberChannelPermissions?.findFirst({
+  const projectedPerms = await db.query.memberChannelPermissions.findFirst({
     where: and(
       eq(memberChannelPermissions.userId, userId),
       eq(memberChannelPermissions.serverId, channel.serverId),

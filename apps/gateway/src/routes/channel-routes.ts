@@ -17,10 +17,22 @@ import * as channelOverrideService from "../services/channel-override-service";
 import { authMiddleware } from "../middleware/auth-middleware";
 import { publishChannelCrudEvent } from "../lib/pubsub";
 
+// 64-bit unsigned max — matches PostgreSQL BIGINT storage
+const MAX_PERMISSION_BITMAP = (1n << 64n) - 1n;
+
+const permissionBitmapField = z.string().refine((val) => {
+  try {
+    const b = BigInt(val);
+    return b >= 0n && b <= MAX_PERMISSION_BITMAP;
+  } catch {
+    return false;
+  }
+}, "Invalid permission bitmap: must be a non-negative integer within 64-bit range");
+
 // Schema for channel permission overrides
 const channelOverrideSchema = z.object({
-  allow: z.string(), // BigInt as string
-  deny: z.string(),
+  allow: permissionBitmapField,
+  deny: permissionBitmapField,
 });
 
 const channelRoutes = new Hono();

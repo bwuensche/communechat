@@ -49,15 +49,7 @@ async function refreshMemberPermissionProjections(
   serverId: string,
   userId: string,
 ): Promise<void> {
-  try {
-    await recomputePermissionProjectionsForMember(serverId, userId);
-  } catch (error) {
-    console.error(
-      "Failed to refresh permission projections for server member:",
-      { serverId, userId },
-      error,
-    );
-  }
+  await recomputePermissionProjectionsForMember(serverId, userId);
 }
 
 // Transform database records to public types

@@ -54,6 +54,7 @@ interface RolesState {
   members: MemberWithUser[];
   permissionCatalog: PermissionCatalogItem[];
   permissionCatalogLoaded: boolean;
+  catalogError: string | null;
   loading: boolean;
   error: string | null;
   showMembersPanel: Map<string, boolean>; // serverId -> panel visibility (F008)
@@ -119,6 +120,7 @@ export const useRolesStore = create<RolesState>((set, get) => ({
   members: [],
   permissionCatalog: [],
   permissionCatalogLoaded: false,
+  catalogError: null,
   loading: false,
   error: null,
   showMembersPanel: new Map(),
@@ -127,6 +129,8 @@ export const useRolesStore = create<RolesState>((set, get) => ({
     if (!forceRefresh && get().permissionCatalogLoaded) {
       return;
     }
+
+    set({ catalogError: null });
 
     try {
       const response = await fetch(`${API_BASE}/permissions/catalog`, {
@@ -143,13 +147,11 @@ export const useRolesStore = create<RolesState>((set, get) => ({
       set({
         permissionCatalog: normalizePermissionCatalog(data.permissions),
         permissionCatalogLoaded: true,
+        catalogError: null,
       });
     } catch (error) {
       // Keep role/member flows functional even if catalog is temporarily unavailable.
-      console.warn(
-        "Permission catalog request failed:",
-        (error as Error).message,
-      );
+      set({ catalogError: (error as Error).message });
     }
   },
 
@@ -433,6 +435,7 @@ export const useRolesStore = create<RolesState>((set, get) => ({
       members: [],
       permissionCatalog: [],
       permissionCatalogLoaded: false,
+      catalogError: null,
       loading: false,
       error: null,
       showMembersPanel: new Map(),

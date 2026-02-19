@@ -1,16 +1,14 @@
 import { db } from "@commune/db";
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 
 type DbOrTx = {
-  execute?: (...args: any[]) => any;
+  execute: (query: SQL) => Promise<unknown>;
 };
 
 function assertExecutor(
-  dbOrTx: DbOrTx,
+  dbOrTx: Partial<DbOrTx>,
   label: string,
-): asserts dbOrTx is {
-  execute: (...args: any[]) => any;
-} {
+): asserts dbOrTx is DbOrTx {
   if (typeof dbOrTx.execute !== "function") {
     throw new Error(`Projection recompute requires execute() for ${label}`);
   }
@@ -102,14 +100,18 @@ async function recomputeMemberChannelPermissionProjection(
     ? sql`AND c.id = ${options.channelId}`
     : sql``;
 
-  await dbOrTx.execute(sql`
-    DELETE FROM member_channel_permissions mcp
-    WHERE mcp.server_id = ${serverId}
-    ${userFilterDelete}
-    ${channelFilterDelete}
-  `);
+  // DELETE + INSERT must be atomic to avoid a window where reads see no row
+  // and hit the fail-closed path. When the caller has not already provided a
+  // transaction we wrap the two statements in one ourselves.
+  const runInTx = async (tx: DbOrTx) => {
+    await tx.execute(sql`
+      DELETE FROM member_channel_permissions mcp
+      WHERE mcp.server_id = ${serverId}
+      ${userFilterDelete}
+      ${channelFilterDelete}
+    `);
 
-  await dbOrTx.execute(sql`
+    await tx.execute(sql`
     WITH member_role_scope AS (
       SELECT
         m.user_id,
@@ -171,6 +173,17 @@ async function recomputeMemberChannelPermissionProjection(
       permissions = EXCLUDED.permissions,
       computed_at = EXCLUDED.computed_at
   `);
+  };
+
+  // If we already have a transaction from the caller, run inside it directly.
+  // Otherwise wrap in a new transaction for atomicity.
+  if (dbOrTx === db) {
+    await db.transaction(async (tx) => {
+      await runInTx(tx as unknown as DbOrTx);
+    });
+  } else {
+    await runInTx(dbOrTx);
+  }
 }
 
 export async function recomputePermissionProjectionsForMember(

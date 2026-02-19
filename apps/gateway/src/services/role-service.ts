@@ -20,15 +20,7 @@ const MAX_ROLES_PER_SERVER = 50;
 async function refreshServerPermissionProjections(
   serverId: string,
 ): Promise<void> {
-  try {
-    await recomputePermissionProjectionsForServer(serverId);
-  } catch (error) {
-    console.error(
-      "Failed to refresh permission projections for server:",
-      serverId,
-      error,
-    );
-  }
+  await recomputePermissionProjectionsForServer(serverId);
 }
 
 // Error types
@@ -248,6 +240,11 @@ export async function createRole(
         ok: false,
         error: { code: "INVALID_INPUT", message: "Failed to create role" },
       };
+    }
+
+    // Role creation with non-zero permissions affects projections for consistency.
+    if (requestedPerms !== 0n) {
+      await refreshServerPermissionProjections(serverId);
     }
 
     // Publish role created event

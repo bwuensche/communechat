@@ -1,6 +1,6 @@
 // Permission grid component for role editing (F005)
 
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import {
   PERMISSIONS,
   getPermissionBit,
@@ -24,7 +24,7 @@ export function PermissionGrid({
   disabledPermissions = 0n,
   readOnly = false,
 }: PermissionGridProps) {
-  const { permissionCatalog } = useRolesStore();
+  const { permissionCatalog, permissionCatalogLoaded } = useRolesStore();
 
   const groups = useMemo(
     () => getPermissionGroupsByScope(permissionCatalog, "server"),
@@ -43,14 +43,25 @@ export function PermissionGrid({
     ? getPermissionBit(adminPermission)
     : PERMISSIONS.ADMINISTRATOR;
 
-  const handleToggle = (bit: bigint) => {
-    const isEnabled = hasPermission(permissions, bit);
-    const newPermissions = setPermission(permissions, bit, !isEnabled);
-    onChange(newPermissions);
-  };
+  const handleToggle = useCallback(
+    (bit: bigint) => {
+      const isEnabled = hasPermission(permissions, bit);
+      const newPermissions = setPermission(permissions, bit, !isEnabled);
+      onChange(newPermissions);
+    },
+    [permissions, onChange],
+  );
 
   // Check if ADMINISTRATOR is enabled (which enables all other permissions)
   const isAdmin = hasPermission(permissions, adminPermissionBit);
+
+  if (!permissionCatalogLoaded) {
+    return (
+      <div className={styles.loadingState} aria-busy="true">
+        Loading permissions...
+      </div>
+    );
+  }
 
   return (
     <div className={styles.grid}>

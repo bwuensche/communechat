@@ -1,7 +1,7 @@
 // Tri-state permission grid for channel overrides (F005)
 // Supports Inherit / Allow / Deny for each permission
 
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import {
   getPermissionBit,
   getPermissionGroupsByScope,
@@ -54,22 +54,33 @@ export function ChannelPermissionGrid({
   onChange,
   readOnly = false,
 }: ChannelPermissionGridProps) {
-  const { permissionCatalog } = useRolesStore();
+  const { permissionCatalog, permissionCatalogLoaded } = useRolesStore();
 
   const groups = useMemo(
     () => getPermissionGroupsByScope(permissionCatalog, "channel"),
     [permissionCatalog],
   );
 
-  const handleStateChange = (bit: bigint, newState: PermissionState) => {
-    const { allow: newAllow, deny: newDeny } = setPermissionState(
-      allow,
-      deny,
-      bit,
-      newState,
+  const handleStateChange = useCallback(
+    (bit: bigint, newState: PermissionState) => {
+      const { allow: newAllow, deny: newDeny } = setPermissionState(
+        allow,
+        deny,
+        bit,
+        newState,
+      );
+      onChange(newAllow, newDeny);
+    },
+    [allow, deny, onChange],
+  );
+
+  if (!permissionCatalogLoaded) {
+    return (
+      <div className={styles.loadingState} aria-busy="true">
+        Loading permissions...
+      </div>
     );
-    onChange(newAllow, newDeny);
-  };
+  }
 
   return (
     <div className={styles.grid}>
@@ -94,13 +105,19 @@ export function ChannelPermissionGrid({
                       {permission.description}
                     </span>
                   </div>
-                  <div className={styles.stateSelector}>
+                  <div
+                    role="group"
+                    aria-label={`${permission.label} permission`}
+                    className={styles.stateSelector}
+                  >
                     <button
                       type="button"
                       className={`${styles.stateButton} ${state === "inherit" ? styles.active : ""}`}
                       onClick={() => handleStateChange(bit, "inherit")}
                       disabled={readOnly}
                       title="Inherit from role"
+                      aria-label={`${permission.label}: Inherit from role`}
+                      aria-pressed={state === "inherit"}
                     >
                       <span className={styles.stateIcon}>○</span>
                       <span className={styles.stateText}>Inherit</span>
@@ -111,6 +128,8 @@ export function ChannelPermissionGrid({
                       onClick={() => handleStateChange(bit, "allow")}
                       disabled={readOnly}
                       title="Allow"
+                      aria-label={`${permission.label}: Allow`}
+                      aria-pressed={state === "allow"}
                     >
                       <span className={styles.stateIcon}>✓</span>
                       <span className={styles.stateText}>Allow</span>
@@ -121,6 +140,8 @@ export function ChannelPermissionGrid({
                       onClick={() => handleStateChange(bit, "deny")}
                       disabled={readOnly}
                       title="Deny"
+                      aria-label={`${permission.label}: Deny`}
+                      aria-pressed={state === "deny"}
                     >
                       <span className={styles.stateIcon}>✕</span>
                       <span className={styles.stateText}>Deny</span>

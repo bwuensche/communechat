@@ -41,6 +41,9 @@ Solutions to problems encountered during development. **Read this before debuggi
 | Unread indicators reappear after server switch            | Timestamp round-trip through JS Date loses microseconds — use INSERT...SELECT  | L025 |
 | Redis hgetall+hset loses data under concurrent writes     | Use Lua script for atomic read-modify-write on Redis hashes                    | L026 |
 | Thread summaries fail with >100 messages loaded           | Deduplicate + chunk arrays to stay within gateway validation limits            | L027 |
+| Permission denied after role update (stale projection)    | Wrap projection recompute DELETE+INSERT in a transaction                       | L028 |
+| BigInt("-1") sets all permission bits including ADMIN     | Validate bitmaps as non-negative and within 64-bit range                       | L029 |
+| Stale over-permissive bitmaps after mutation error        | Propagate projection recompute errors, don't swallow them                      | L030 |
 
 ---
 
@@ -1010,6 +1013,73 @@ const result = (queryResult as unknown as T[]).map(...)
 - Chunk arrays to stay within validation limits rather than removing the limit
 
 **Files**: `apps/web/src/stores/threads.ts`, `apps/web/src/stores/threads.test.ts`
+
+---
+
+### L028: Projection recompute DELETE+INSERT must be wrapped in a transaction
+
+**Date**: 2026-02-18
+**Category**: Database/Permissions
+**Severity**: High (legitimate users denied access)
+**Symptoms**: After a role update, some users are temporarily denied access to channels they should have permission for. The denial is transient — a retry moments later succeeds.
+**Root Cause**: Channel projection recompute performs a DELETE (remove old projection row) followed by an INSERT (write new computed bitmap). Without a transaction, there is a window between the DELETE and INSERT where a concurrent permission check sees no projection row and triggers fail-closed denial.
+**Solution**: Wrap the DELETE + INSERT in a database transaction so the operation is atomic:
+
+```typescript
+await db.transaction(async (tx) => {
+  await tx.delete(channelMemberProjections).where(...);
+  await tx.insert(channelMemberProjections).values(...);
+});
+```
+
+**Prevention**: Any DELETE + INSERT pair that replaces a row used for authorization checks must be transactional. Fail-closed systems amplify the impact of missing rows.
+**Files**: `apps/gateway/src/lib/permissions-projection.ts`
+
+---
+
+### L029: BigInt bitmap validation — reject negative values and values beyond 64-bit range
+
+**Date**: 2026-02-18
+**Category**: Security/Validation
+**Severity**: Critical (privilege escalation)
+**Symptoms**: A crafted permission bitmap value of `-1` grants all permissions including ADMINISTRATOR. `BigInt("-1")` in two's complement representation sets all 64 bits.
+**Root Cause**: Permission bitmaps sent by clients were parsed with `BigInt(value)` without validating the range. Negative BigInt values and values exceeding 64 bits can set permission bits that the client should not be able to set, including ADMINISTRATOR.
+**Solution**: Validate all incoming bitmap values:
+
+```typescript
+function validateBitmap(value: bigint): boolean {
+  return value >= 0n && value < 1n << 64n;
+}
+```
+
+**Prevention**: All permission bitmap inputs from clients must be validated as non-negative and within the 64-bit unsigned range before any processing. Never trust client-supplied bitmaps without bounds checking.
+**Files**: `packages/utils/src/validation.ts`
+
+---
+
+### L030: Projection recompute errors must propagate, not be silently swallowed
+
+**Date**: 2026-02-18
+**Category**: Permissions/Error Handling
+**Severity**: High (stale over-permissive bitmaps)
+**Symptoms**: A user retains permissions from a role that was already removed. The role mutation API returned success, but the projection still contains the old (more permissive) bitmap.
+**Root Cause**: The projection recompute triggered after a role/permission mutation was wrapped in a try/catch that logged the error but did not re-throw. The mutation endpoint returned 200 OK to the caller, but the projection was never updated. Subsequent permission checks read the stale, over-permissive projection.
+**Solution**: Let projection recompute errors propagate to the caller. The mutation should fail (or at minimum return a warning) if the projection cannot be updated:
+
+```typescript
+// WRONG — silently swallows recompute failure
+try {
+  await recomputeProjection(serverId);
+} catch (e) {
+  log.error(e);
+}
+
+// CORRECT — propagate the error
+await recomputeProjection(serverId); // throws on failure, rolls back mutation
+```
+
+**Prevention**: Never swallow errors in security-critical post-mutation hooks. If a projection recompute fails, the permission state is inconsistent — this must be surfaced, not hidden.
+**Files**: `apps/gateway/src/lib/permissions-projection.ts`
 
 ---
 

@@ -1151,9 +1151,11 @@ export const ROUTE_SECURITY_POLICIES: RouteSecurityPolicy[] = [
     path: "/api/v1/roles/:roleId",
     visibility: "authenticated",
     auth: "jwt",
-    authorization: "membership",
-    requiredScopes: ["user"],
-    rationale: "Access requires authentication and scoped membership checks.",
+    authorization: "permission",
+    requiredScopes: ["server"],
+    requiredPermissions: ["MANAGE_ROLES"],
+    rationale:
+      "Deleting a role requires MANAGE_ROLES and role hierarchy checks.",
   },
   {
     method: "GET",
@@ -1169,9 +1171,11 @@ export const ROUTE_SECURITY_POLICIES: RouteSecurityPolicy[] = [
     path: "/api/v1/roles/:roleId",
     visibility: "authenticated",
     auth: "jwt",
-    authorization: "membership",
-    requiredScopes: ["user"],
-    rationale: "Access requires authentication and scoped membership checks.",
+    authorization: "permission",
+    requiredScopes: ["server"],
+    requiredPermissions: ["MANAGE_ROLES"],
+    rationale:
+      "Updating a role requires MANAGE_ROLES and role hierarchy checks.",
   },
   {
     method: "GET",

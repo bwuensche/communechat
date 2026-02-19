@@ -1,5 +1,12 @@
 /* Tri-state permission grid styles using design system tokens */
 
+.loadingState {
+  padding: var(--space-4);
+  color: var(--color-text-secondary);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+}
+
 .grid {
   display: flex;
   flex-direction: column;
@@ -105,13 +112,13 @@
 .stateButton.allowButton.active {
   border-color: var(--color-success-500);
   background: var(--color-success-500);
-  color: white;
+  color: var(--color-text-inverse);
 }
 
 .stateButton.denyButton.active {
   border-color: var(--color-error-500);
   background: var(--color-error-500);
-  color: white;
+  color: var(--color-text-inverse);
 }
 
 .stateIcon {

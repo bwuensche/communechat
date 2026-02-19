@@ -142,7 +142,12 @@ export function ChannelPermissions({
                 )}
                 <span className={styles.roleName}>{role.name}</span>
                 {hasOverride && (
-                  <span className={styles.overrideIndicator}>*</span>
+                  <span
+                    className={styles.overrideIndicator}
+                    aria-label="has custom permissions"
+                  >
+                    <span aria-hidden="true">*</span>
+                  </span>
                 )}
               </button>
             );

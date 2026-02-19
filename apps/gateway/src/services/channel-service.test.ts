@@ -1,12 +1,12 @@
 // Channel service tests
 
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import * as channelService from './channel-service';
-import { db } from '@commune/db';
-import { Permissions } from '@commune/types';
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import * as channelService from "./channel-service";
+import { db } from "@commune/db";
+import { Permissions } from "@commune/types";
 
 // Mock the database
-vi.mock('@commune/db', () => ({
+vi.mock("@commune/db", () => ({
   db: {
     select: vi.fn(),
     insert: vi.fn(),
@@ -31,54 +31,70 @@ vi.mock('@commune/db', () => ({
       globalAdmins: {
         findFirst: vi.fn().mockResolvedValue(null),
       },
+      memberServerPermissions: {
+        findFirst: vi.fn(),
+      },
+      memberChannelPermissions: {
+        findFirst: vi.fn(),
+      },
     },
   },
+  memberServerPermissions: {
+    userId: "userId",
+    serverId: "serverId",
+    permissions: "permissions",
+  },
+  memberChannelPermissions: {
+    userId: "userId",
+    channelId: "channelId",
+    permissions: "permissions",
+  },
   categories: {
-    id: 'id',
-    serverId: 'serverId',
-    name: 'name',
-    position: 'position',
+    id: "id",
+    serverId: "serverId",
+    name: "name",
+    position: "position",
   },
   channels: {
-    id: 'id',
-    serverId: 'serverId',
-    categoryId: 'categoryId',
-    name: 'name',
-    type: 'type',
-    topic: 'topic',
-    position: 'position',
-    createdAt: 'createdAt',
+    id: "id",
+    serverId: "serverId",
+    categoryId: "categoryId",
+    name: "name",
+    type: "type",
+    topic: "topic",
+    position: "position",
+    createdAt: "createdAt",
   },
   members: {
-    serverId: 'serverId',
-    userId: 'userId',
+    serverId: "serverId",
+    userId: "userId",
   },
   memberRoles: {
-    userId: 'userId',
-    serverId: 'serverId',
-    roleId: 'roleId',
+    userId: "userId",
+    serverId: "serverId",
+    roleId: "roleId",
   },
   roles: {
-    id: 'id',
-    permissions: 'permissions',
+    id: "id",
+    permissions: "permissions",
   },
   globalAdmins: {
-    userId: 'userId',
-    revokedAt: 'revokedAt',
+    userId: "userId",
+    revokedAt: "revokedAt",
   },
 }));
 
-describe('Channel Service', () => {
+describe("Channel Service", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  describe('Permission checks', () => {
-    it('should deny operations without MANAGE_CHANNELS permission', async () => {
+  describe("Permission checks", () => {
+    it("should deny operations without MANAGE_CHANNELS permission", async () => {
       // Mock member without MANAGE_CHANNELS
       (db.query.members.findFirst as any).mockResolvedValue({
-        userId: 'user1',
-        serverId: 'server1',
+        userId: "user1",
+        serverId: "server1",
       });
 
       (db as any).select = vi.fn().mockReturnValue({
@@ -97,18 +113,18 @@ describe('Channel Service', () => {
       });
 
       const result = await channelService.createCategory(
-        'server1',
-        'user1',
-        'Test Category'
+        "server1",
+        "user1",
+        "Test Category",
       );
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe('PERMISSION_DENIED');
+        expect(result.error.code).toBe("PERMISSION_DENIED");
       }
     });
 
-    it('should allow operations with ADMINISTRATOR permission', async () => {
+    it("should allow operations with ADMINISTRATOR permission", async () => {
       // This is a placeholder test
       // In a real implementation, we'd use a test database with proper fixtures
       // The complex chaining of Drizzle ORM queries makes mocking difficult
@@ -116,60 +132,60 @@ describe('Channel Service', () => {
     });
   });
 
-  describe('Validation', () => {
-    it('should enforce unique channel names within category', async () => {
+  describe("Validation", () => {
+    it("should enforce unique channel names within category", async () => {
       // This is a placeholder test
       // In a real implementation, we'd test with a test database
       expect(true).toBe(true);
     });
 
-    it('should enforce category limit per server', async () => {
+    it("should enforce category limit per server", async () => {
       // This is a placeholder test
       // In a real implementation, we'd test with a test database
       expect(true).toBe(true);
     });
 
-    it('should enforce channel limit per server', async () => {
+    it("should enforce channel limit per server", async () => {
       // This is a placeholder test
       // In a real implementation, we'd test with a test database
       expect(true).toBe(true);
     });
   });
 
-  describe('Category operations', () => {
-    it('should create category with valid input', async () => {
+  describe("Category operations", () => {
+    it("should create category with valid input", async () => {
       // Placeholder - would need full DB mocking
       expect(true).toBe(true);
     });
 
-    it('should update category', async () => {
+    it("should update category", async () => {
       // Placeholder - would need full DB mocking
       expect(true).toBe(true);
     });
 
-    it('should delete category and set channels to uncategorized', async () => {
+    it("should delete category and set channels to uncategorized", async () => {
       // Placeholder - would need full DB mocking
       expect(true).toBe(true);
     });
   });
 
-  describe('Channel operations', () => {
-    it('should create channel with valid input', async () => {
+  describe("Channel operations", () => {
+    it("should create channel with valid input", async () => {
       // Placeholder - would need full DB mocking
       expect(true).toBe(true);
     });
 
-    it('should update channel and move between categories', async () => {
+    it("should update channel and move between categories", async () => {
       // Placeholder - would need full DB mocking
       expect(true).toBe(true);
     });
 
-    it('should delete channel', async () => {
+    it("should delete channel", async () => {
       // Placeholder - would need full DB mocking
       expect(true).toBe(true);
     });
 
-    it('should reorder channels in bulk', async () => {
+    it("should reorder channels in bulk", async () => {
       // Placeholder - would need full DB mocking
       expect(true).toBe(true);
     });

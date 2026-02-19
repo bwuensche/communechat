@@ -42,15 +42,7 @@ async function refreshChannelPermissionProjections(
   serverId: string,
   channelId: string,
 ): Promise<void> {
-  try {
-    await recomputePermissionProjectionsForChannel(serverId, channelId);
-  } catch (error) {
-    console.error("Failed to refresh channel permission projections:", {
-      serverId,
-      channelId,
-      error,
-    });
-  }
+  await recomputePermissionProjectionsForChannel(serverId, channelId);
 }
 
 /**

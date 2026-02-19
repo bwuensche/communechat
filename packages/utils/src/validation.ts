@@ -186,6 +186,21 @@ export const getMessagesQuerySchema = z.object({
 // Role schemas (F005)
 const hexColorRegex = /^#[0-9A-Fa-f]{6}$/;
 
+// 64-bit unsigned max — matches PostgreSQL BIGINT storage
+const MAX_PERMISSION_BITMAP = (1n << 64n) - 1n;
+
+const permissionBitmapSchema = z
+  .string()
+  .refine((val) => {
+    try {
+      const b = BigInt(val);
+      return b >= 0n && b <= MAX_PERMISSION_BITMAP;
+    } catch {
+      return false;
+    }
+  }, "Invalid permissions value: must be a non-negative integer within 64-bit range")
+  .transform((val) => BigInt(val));
+
 export const createRoleSchema = z.object({
   name: z
     .string()
@@ -197,18 +212,7 @@ export const createRoleSchema = z.object({
     .regex(hexColorRegex, "Color must be a valid hex color (e.g., #FF5733)")
     .optional()
     .nullable(),
-  permissions: z
-    .string()
-    .refine((val) => {
-      try {
-        BigInt(val);
-        return true;
-      } catch {
-        return false;
-      }
-    }, "Invalid permissions value")
-    .transform((val) => BigInt(val))
-    .optional(),
+  permissions: permissionBitmapSchema.optional(),
 });
 
 export const updateRoleSchema = z.object({
@@ -223,31 +227,24 @@ export const updateRoleSchema = z.object({
     .regex(hexColorRegex, "Color must be a valid hex color (e.g., #FF5733)")
     .nullable()
     .optional(),
-  permissions: z
-    .string()
-    .refine((val) => {
-      try {
-        BigInt(val);
-        return true;
-      } catch {
-        return false;
-      }
-    }, "Invalid permissions value")
-    .transform((val) => BigInt(val))
-    .optional(),
+  permissions: permissionBitmapSchema.optional(),
 });
 
 export const reorderRolesSchema = z.object({
-  roles: z.array(
-    z.object({
-      id: z.string().uuid(),
-      position: z.number().int().min(0),
-    }),
-  ),
+  roles: z
+    .array(
+      z.object({
+        id: z.string().uuid(),
+        position: z.number().int().min(0),
+      }),
+    )
+    .max(50, "Cannot reorder more than 50 roles at once"),
 });
 
 export const updateMemberRolesSchema = z.object({
-  roleIds: z.array(z.string().uuid()),
+  roleIds: z
+    .array(z.string().uuid())
+    .max(50, "Cannot assign more than 50 roles"),
 });
 
 export const updateMemberNicknameSchema = z.object({
