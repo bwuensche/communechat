@@ -93,13 +93,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: 16px;
+  height: 16px;
   padding: 0;
   border: none;
   border-radius: var(--radius-default);
   background-color: transparent;
-  color: var(--color-text-secondary);
+  color: var(--color-text-muted);
   cursor: pointer;
   opacity: 0;
   transition: opacity var(--duration-fast) var(--ease-smooth),
@@ -107,8 +107,8 @@
 }
 
 .editButton svg {
-  width: 14px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
 }
 
 .channel:hover .editButton {
@@ -116,8 +116,8 @@
 }
 
 .editButton:hover {
-  color: var(--color-primary-400);
-  background-color: var(--color-bg-subtle);
+  color: var(--color-text-primary);
+  background-color: transparent;
 }
 
 .spinner {

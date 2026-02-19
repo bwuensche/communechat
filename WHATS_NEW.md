@@ -12,6 +12,20 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-02-19: Channel Action Icon Consistency
+
+**What changed**: Unified the styling of channel edit/settings icons across the channel list and voice channel rows, removing subtle sizing and hover inconsistencies that came from partial CSS cleanup.
+
+**Impact**:
+
+- Voice-channel edit button now matches compact sidebar action icon sizing and hover treatment
+- Channel-list settings/edit icon styling remains visually aligned with the category create (“+”) icon
+
+**Files affected**:
+
+- `apps/web/src/components/voice/VoiceChannel/VoiceChannel.module.css`
+- `apps/web/src/components/server/ChannelList/ChannelList.module.css`
+
 ### 2026-02-19: Fix Voice Channels Not Displayed
 
 **What changed**: Voice channels were not returned by the channels API, causing them to disappear from the sidebar on page reload or server switch. The root cause was `getViewableChannelIds()` in both gateway and chat service `permissions.ts` files — it was hardcoded to only return text channels. This function was originally written for search (F010) but was later reused by the channel listing API and WebSocket connection manager, silently excluding voice channels from both.
