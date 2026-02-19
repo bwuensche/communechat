@@ -134,6 +134,9 @@ export const roles = pgTable(
   },
   (table) => ({
     serverIdx: index("idx_roles_server").on(table.serverId),
+    defaultRoleUnique: uniqueIndex("idx_roles_one_default_per_server")
+      .on(table.serverId)
+      .where(sql`${table.isDefault} = TRUE`),
   }),
 );
 

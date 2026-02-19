@@ -48,7 +48,26 @@ CREATE INDEX IF NOT EXISTS idx_member_channel_permissions_server_user
   ON member_channel_permissions(server_id, user_id);
 
 -- ============================================================================
--- 2) Backfill global projections
+-- 2) Enforce single default role per server
+-- ============================================================================
+
+-- Defensive cleanup: remove duplicate default roles (keep earliest per server)
+DELETE FROM roles
+WHERE is_default = TRUE
+  AND id NOT IN (
+    SELECT DISTINCT ON (server_id) id
+    FROM roles
+    WHERE is_default = TRUE
+    ORDER BY server_id, created_at ASC
+  );
+
+-- Enforce exactly one default role per server
+CREATE UNIQUE INDEX IF NOT EXISTS idx_roles_one_default_per_server
+  ON roles(server_id)
+  WHERE is_default = TRUE;
+
+-- ============================================================================
+-- 3) Backfill global projections
 -- ============================================================================
 -- 14 = ADMINISTRATOR bit in current permission map.
 
@@ -70,9 +89,9 @@ SET
   computed_at = EXCLUDED.computed_at;
 
 -- ============================================================================
--- 3) Backfill server projections
+-- 4) Backfill server projections
 -- ============================================================================
--- server_permissions = everyone_role_permissions OR assigned_role_permissions
+-- server_permissions = everyone_role_permissions OR assigned_role_permissions OR global_permissions
 
 WITH everyone_roles AS (
   SELECT r.server_id, r.permissions
@@ -92,7 +111,7 @@ INSERT INTO member_server_permissions (user_id, server_id, permissions, computed
 SELECT
   m.user_id,
   m.server_id,
-  (COALESCE(er.permissions, 0::BIGINT) | COALESCE(arp.permissions, 0::BIGINT)) AS permissions,
+  (COALESCE(er.permissions, 0::BIGINT) | COALESCE(arp.permissions, 0::BIGINT) | COALESCE(ugp.permissions, 0::BIGINT)) AS permissions,
   NOW()
 FROM members m
 LEFT JOIN everyone_roles er
@@ -100,13 +119,15 @@ LEFT JOIN everyone_roles er
 LEFT JOIN assigned_role_permissions arp
   ON arp.user_id = m.user_id
  AND arp.server_id = m.server_id
+LEFT JOIN user_global_permissions ugp
+  ON ugp.user_id = m.user_id
 ON CONFLICT (user_id, server_id) DO UPDATE
 SET
   permissions = EXCLUDED.permissions,
   computed_at = EXCLUDED.computed_at;
 
 -- ============================================================================
--- 4) Backfill sparse channel projections
+-- 5) Backfill sparse channel projections
 -- ============================================================================
 -- Only channels affected by overrides get rows.
 -- channel_permissions = (server_permissions & ~deny_mask) | allow_mask
