@@ -16,7 +16,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ## Feature ID Registry
 
-**Next Available Feature ID: F047**
+**Next Available Feature ID: F048**
 
 > **IMPORTANT**: Before creating a new feature:
 >
@@ -280,6 +280,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 | F033 | Settlers of Mars             | ❌ Removed | XL   | F021             |
 | F037 | Message Streaming API        | ✅ Done    | M    | F004, F024a      |
 | F046 | Message Navigator            | ✅ Done    | M    | F004             |
+| F047 | Scoped Permission Bitmaps    | ✅ Done    | L    | F005             |
 
 ---
 
@@ -552,6 +553,25 @@ Removed in migration 0031. Game was not working; all code, services, types, DB t
 
 ---
 
+## F047: Scoped Permission Bitmaps
+
+**Status**: ✅ Done | **Size**: L | **Dependencies**: F005
+
+**What**: Replace hot-path role-join permission reads with scoped bitmap projections (global/server/channel), add route-security contracts with CI validation, and make permission configurability catalog-driven in UI.
+
+**Acceptance Criteria**:
+
+- [x] Projection tables + backfill migration for global/server/channel effective permissions
+- [x] Projection recompute hooks wired to role/member/override write paths
+- [x] Gateway + chat permission reads are projection-authoritative and fail closed on missing required projection rows
+- [x] Route security manifest + validator enforce authz contracts for mounted gateway routes
+- [x] Canonical permission catalog exposed via API and rendered dynamically in role/channel permission editors
+- [x] Source-of-truth decision documented (projections stay derived caches in v1)
+
+**Technical Notes**: See [docs/plans/F047-permission-bitmap-v2.md](docs/plans/F047-permission-bitmap-v2.md), [docs/features/f005-roles-permissions.md](docs/features/f005-roles-permissions.md), and [docs/architecture/data-model/permissions.md](docs/architecture/data-model/permissions.md).
+
+---
+
 ## F038: Agent-Tailored APIs
 
 **Status**: ✅ Done | **Size**: L | **Dependencies**: F004, F010, F024a
@@ -757,6 +777,10 @@ Structured interactive UI blocks for chat messages. Bots/agents can send message
   - Channel overrides enforced for: messages, threads, reactions, pins, read state
   - ATTACH_FILES and MENTION_EVERYONE now checked per-channel
   - Gateway agent/bot routes now require server membership
+- **Scoped bitmap rollout (2026-02-19, F047)**:
+  - Added global/server/channel permission projection tables with backfill + recompute hooks
+  - Permission reads are projection-authoritative with fail-closed behavior for missing required projection rows
+  - Route-policy security contracts validated in CI and catalog-driven permission UI
 
 ### F006: Voice Rooms
 

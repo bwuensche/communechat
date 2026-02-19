@@ -7,7 +7,7 @@
 - `mode`: mixed
 - `owner_agent`: codex
 - `created_at`: 2026-02-18
-- `status`: handoff
+- `status`: completed
 - `priority`: P0
 - `risk_level`: high
 
@@ -37,9 +37,10 @@
   - `apps/web/src/stores/roles.ts`
   - `apps/web/src/components/server/PermissionGrid/PermissionGrid.tsx`
   - `apps/web/src/components/server/ChannelPermissionGrid/ChannelPermissionGrid.tsx`
+  - `BACKLOG.md`
+  - `WHATS_NEW.md`
   - `package.json`
 - `out_of_scope`:
-  - complete removal of legacy permission fallback logic
   - complete UI replacement for permission management
 
 ## Inputs
@@ -65,6 +66,8 @@
 5. Add projection recompute and projection-first runtime reads in gateway/chat.
 6. Add route-security policy manifest + validator and wire it into lint/CI.
 7. Add canonical permission catalog + API exposure + dynamic role/channel permission UI rendering.
+8. Remove legacy permission fallback code and enforce projection-authoritative reads.
+9. Finalize source-of-truth decision for projection tables and update project docs/changelog.
 
 ## Acceptance Criteria
 
@@ -75,6 +78,8 @@
 - [x] Projection recompute hooks and projection-first read paths are implemented.
 - [x] Gateway route-security manifest + validator are implemented and passing.
 - [x] Canonical permission catalog + catalog API + dynamic permission grids are implemented.
+- [x] Legacy fallback code removed; projection reads are authoritative and fail closed.
+- [x] Source-of-truth decision documented: projections remain derived caches in v1.
 
 ## Validation
 
@@ -87,13 +92,14 @@
 - `additional_checks`:
   - [x] `pnpm --filter @commune/db typecheck`
   - [x] `pnpm --filter @commune/permissions test`
+  - [x] `pnpm --filter @commune/db validate-migrations`
 
 ## Documentation Impact
 
 - [x] `docs/features/*` updated (if needed)
 - [x] `docs/architecture/*` updated (if needed)
-- [ ] `BACKLOG.md` updated (if needed)
-- [ ] `WHATS_NEW.md` updated (if needed)
+- [x] `BACKLOG.md` updated (if needed)
+- [x] `WHATS_NEW.md` updated (if needed)
 - [ ] `LEARNINGS.md` updated (if needed)
 
 ## Handoff
@@ -106,6 +112,8 @@
   - projection recompute + projection-first read-path implementation
   - route-security manifest + validator + lint integration
   - canonical permission catalog + authenticated catalog endpoint + dynamic web permission grids
+  - projection-authoritative permission reads with legacy fallback code removed
+  - phase-6 source-of-truth decision documented across plan/feature/architecture/backlog/changelog
 
 ## Escalation
 
@@ -117,9 +125,11 @@
 - outcome:
   - Added scoped permission bitmap foundation docs and migration plan (`F047`).
   - Added schema + migration for `user_global_permissions`, `member_server_permissions`, and `member_channel_permissions` with backfill from existing role/override data.
-  - Added projection recompute helper + hooks and switched gateway/chat permission reads to projection-first behavior with legacy fallback.
+  - Added projection recompute helper + hooks and switched gateway/chat permission reads to projection-first behavior.
   - Added explicit route security contracts and static validator for mounted gateway routes.
   - Added canonical permission catalog (`packages/permissions/src/catalog.ts`) and exposed it via `GET /api/v1/permissions/catalog`.
   - Refactored web role/channel permission grids to render from catalog metadata instead of hardcoded permission groups.
+  - Removed `PERMISSION_LEGACY_FALLBACK` fallback code paths and made gateway/chat permission reads projection-authoritative with fail-closed behavior for missing overridden-channel projections.
+  - Finalized Phase 6 decision: projection tables remain derived caches in v1 while role/member-role/channel-override tables remain write-source-of-truth.
 - unresolved:
-  - Phase 6 cleanup (removing legacy permission fallback and dead-path code) remains pending.
+  - none

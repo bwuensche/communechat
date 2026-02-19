@@ -204,7 +204,7 @@ Gateway routes for agent profiles (`GET /servers/:id/agents`, `GET /servers/:id/
 
 ### Scoped Bitmap Redesign (F047, 2026-02-18)
 
-The original F005 implementation computes permissions from role joins at read time. This remains correct, but it is being extended with a faster projection model:
+The original F005 implementation computed permissions from role joins at read time. F047 adds a faster projection model:
 
 - `user_global_permissions` for global permissions (for platform-level actions)
 - `member_server_permissions` for resolved server-level bitmaps
@@ -212,17 +212,23 @@ The original F005 implementation computes permissions from role joins at read ti
 
 Rollout strategy:
 
-1. Keep `roles`, `member_roles`, and `channel_permission_overrides` as source-of-truth during migration.
+1. Keep `roles`, `member_roles`, and `channel_permission_overrides` as write-source-of-truth in v1.
 2. Backfill and maintain projection tables.
-3. Switch permission checks to projection-first reads with temporary fallback to legacy computation.
+3. Switch permission checks to projection-based reads.
 4. Add route security contracts + linter so non-public endpoints must declare and enforce authz requirements.
 
 Planning + phased implementation details: `docs/plans/F047-permission-bitmap-v2.md`.
 
-Fallback behavior is gated by `PERMISSION_LEGACY_FALLBACK`:
+Projection read behavior is now authoritative (Phase 6, 2026-02-19):
 
-- default (unset / not `"false"`): projection-first with legacy fallback
-- `"false"`: projection-only for rows with overrides (fails closed when required projection rows are missing)
+- server checks require a `member_server_permissions` row for members
+- channel checks use `member_channel_permissions` when present
+- if a channel has overrides but the channel projection row is missing, checks fail closed
+
+Source-of-truth decision (Phase 6, 2026-02-19):
+
+- projection tables remain derived caches
+- write-source remains role/member-role/channel-override tables
 
 ### Route Security Contracts (F047, 2026-02-18)
 

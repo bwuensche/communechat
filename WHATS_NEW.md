@@ -12,6 +12,36 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-02-19: F047 Scoped Permission Bitmap Rollout Completed (Phase 6)
+
+**What changed**: Completed the F047 cleanup/cutover phase. Gateway and chat permission checks are now projection-authoritative with legacy fallback paths removed. Permission metadata is centralized in a canonical catalog endpoint and the web permission editors render dynamically from that catalog. Route-level security contracts are validated in CI.
+
+**Behavioral changes**:
+
+- `PERMISSION_LEGACY_FALLBACK` runtime path removed from gateway/chat permission resolution
+- Server checks require `member_server_permissions` rows for members
+- Channel checks use `member_channel_permissions` when present
+- If a channel has overrides but no channel projection row, access fails closed
+
+**Design decision (Phase 6 step 12)**:
+
+- Projection tables remain derived caches in v1
+- Authoritative write-source remains `roles` + `member_roles` + `channel_permission_overrides`
+
+**Files changed** (highlights):
+
+- `apps/gateway/src/lib/permissions.ts`
+- `services/chat/src/lib/permissions.ts`
+- `packages/permissions/src/catalog.ts`
+- `apps/gateway/src/routes/role-routes.ts` (`GET /api/v1/permissions/catalog`)
+- `apps/gateway/src/routes/route-security.ts`
+- `apps/web/src/stores/roles.ts`
+- `apps/web/src/components/server/PermissionGrid/PermissionGrid.tsx`
+- `apps/web/src/components/server/ChannelPermissionGrid/ChannelPermissionGrid.tsx`
+- `docs/plans/F047-permission-bitmap-v2.md`
+- `docs/features/f005-roles-permissions.md`
+- `docs/architecture/data-model/permissions.md`
+
 ### 2026-02-18: Harden Endpoint Permission Checks (Channel-Level Enforcement)
 
 **What changed**: All chat service operations now use **channel-level** permission checks (`checkChannelPermission`) instead of server-level checks. This means channel permission overrides (allow/deny per role per channel) are now respected for messages, threads, reactions, pins, and read state. Gateway routes for agent profiles and bots now enforce server membership.

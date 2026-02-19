@@ -1,6 +1,6 @@
 # Plan: F047 - Scoped Permission Bitmaps and Route Security Contracts
 
-**Author**: Codex | **Created**: 2026-02-18 | **Status**: Draft
+**Author**: Codex | **Created**: 2026-02-18 | **Status**: Completed
 
 ## Overview
 
@@ -35,17 +35,17 @@ Keep current role tables as write-source. Maintain projection tables containing 
 - `member_server_permissions`
 - `member_channel_permissions`
 
-Permission checks read projections first and can temporarily fall back to legacy computation when projection data is missing.
+Permission checks are projection-authoritative. Missing required projection rows fail closed.
 
 Pros:
 
 - Fast lookups without blocking migration.
-- Safer rollout with fallback path.
+- Safer rollout with staged cutover and fail-closed behavior.
 - Backfill + incremental updates are straightforward.
 
 Cons:
 
-- Temporary dual-write/dual-read complexity.
+- Temporary dual-write complexity while role tables remain write-source.
 
 ### Option B: Hard Cutover to New Tables
 
@@ -61,7 +61,8 @@ Why not chosen:
 2. Server check: read `member_server_permissions.permissions` (already includes default role + assigned roles + global overlays where defined).
 3. Channel check:
    - read `member_channel_permissions.permissions` for `(user_id, channel_id)`;
-   - if missing, use server bitmap from `member_server_permissions`.
+   - if missing and channel has no overrides, use server bitmap from `member_server_permissions`;
+   - if channel has overrides and projection row is missing, deny (fail closed).
 4. Evaluate with bitwise predicate:
    - single: `(perms & required) = required`
    - any-of: `(perms & mask) <> 0`
@@ -87,7 +88,7 @@ Why not chosen:
 
 5. [x] Switch gateway and chat permission reads to projection-first logic.
    - **Files**: `apps/gateway/src/lib/permissions.ts`, `services/chat/src/lib/permissions.ts`
-6. [x] Keep fallback to legacy computation behind a temporary feature flag.
+6. [x] Use temporary fallback behind a feature flag during the initial cutover window.
    - **Files**: same as above
 
 ### Phase 4: Route Security Contracts + Linter
@@ -107,8 +108,9 @@ Why not chosen:
 
 ### Phase 6: Cleanup
 
-11. [ ] Remove legacy fallback and dead code once coverage passes.
-12. [ ] Reassess whether projection tables become source-of-truth or remain derived caches.
+11. [x] Remove legacy fallback and dead code once coverage passes.
+12. [x] Reassess whether projection tables become source-of-truth or remain derived caches.
+    - **Decision (2026-02-19)**: keep projection tables as derived caches in v1; keep `roles`/`member_roles`/`channel_permission_overrides` as write-source-of-truth.
 
 ## Route-Linter Design
 
@@ -158,12 +160,12 @@ Coordination rule: each lane owns a distinct file set; shared files (`docs/featu
 
 ## Risks and Mitigations
 
-| Risk                                | Impact | Likelihood | Mitigation                                                    |
-| ----------------------------------- | ------ | ---------- | ------------------------------------------------------------- |
-| Projection stale after role updates | High   | Medium     | Transactional recompute hooks + fallback reads during rollout |
-| Channel projection table growth     | Medium | Medium     | Store sparse channel rows (only channels with overrides)      |
-| Route policy drift                  | High   | Medium     | Linter in CI + policy as code                                 |
-| Permission bit collisions           | High   | Low        | Central catalog with reserved bit allocation                  |
+| Risk                                | Impact | Likelihood | Mitigation                                                                |
+| ----------------------------------- | ------ | ---------- | ------------------------------------------------------------------------- |
+| Projection stale after role updates | High   | Medium     | Transactional recompute hooks + fail-closed checks on missing projections |
+| Channel projection table growth     | Medium | Medium     | Store sparse channel rows (only channels with overrides)                  |
+| Route policy drift                  | High   | Medium     | Linter in CI + policy as code                                             |
+| Permission bit collisions           | High   | Low        | Central catalog with reserved bit allocation                              |
 
 ## Open Questions
 
@@ -189,7 +191,7 @@ Next:
 Completed:
 
 - Added projection recompute helper + tests and wired recompute triggers in role/member/channel-override/server write paths.
-- Switched gateway/chat permission reads to projection-first with legacy fallback when projection data is missing.
+- Switched gateway/chat permission reads to projection-first with temporary legacy fallback during initial cutover.
 - Added route security manifest (`apps/gateway/src/routes/route-security.ts`) with full coverage for mounted gateway routes.
 - Added route security validator (`scripts/validate-route-security.ts`) and wired it into root lint pipeline via `pnpm validate:route-security`.
 
@@ -209,3 +211,27 @@ Completed:
 Next:
 
 - Execute Phase 6 cleanup (remove legacy fallback once projection + route coverage is strong enough).
+
+### Session 4 - 2026-02-19
+
+Completed:
+
+- Removed `PERMISSION_LEGACY_FALLBACK` runtime fallback paths from gateway/chat permission resolution.
+- Removed legacy role/override recomputation fallback code from permission reads and made projection lookups authoritative.
+- Kept fail-closed behavior when channel overrides exist but channel projection rows are missing.
+
+Next:
+
+- Finalize Phase 6 step 12 source-of-truth decision.
+
+### Session 5 - 2026-02-19
+
+Completed:
+
+- Finalized source-of-truth decision: projection tables remain derived caches in v1.
+- Confirmed role assignment + override tables remain authoritative write path.
+- Updated docs/task packet/changelog to reflect Phase 6 completion.
+
+Next:
+
+- Monitor projection freshness and route-policy coverage as ongoing operational work.

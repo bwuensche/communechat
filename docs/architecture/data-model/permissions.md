@@ -1,6 +1,6 @@
 # Permissions Data Model
 
-Commune uses `BIGINT` bitmaps for permissions and is migrating to scoped bitmap projections for faster checks.
+Commune uses `BIGINT` bitmaps for permissions with scoped projection tables for faster checks.
 
 ## Bit Definitions
 
@@ -23,7 +23,7 @@ Gateway exposes this metadata for dynamic clients:
 
 ## Source-of-Truth Tables (Current)
 
-These remain authoritative during migration:
+These are the authoritative write-source tables in v1 (F047 Phase 6 decision, 2026-02-19):
 
 ```sql
 -- Role definitions per server
@@ -101,13 +101,28 @@ Purpose:
 - Stores effective channel permissions where channel overrides apply
 - Sparse by design: when row is absent, use `member_server_permissions`
 
+## Source-of-Truth Decision (F047 Phase 6)
+
+As of 2026-02-19:
+
+- `roles`, `member_roles`, and `channel_permission_overrides` remain the authoritative write path.
+- projection tables remain derived caches optimized for read performance.
+- reads are projection-authoritative at runtime; missing required projection rows are treated as deny (fail closed).
+
+Rationale:
+
+- existing role/override write flows are stable and UI-backed.
+- projection recompute is idempotent and already wired to role/member/override mutations.
+- this keeps read-path latency low without introducing a high-risk write-path hard cutover.
+
 ## Lookup Order
 
 1. Global endpoint: `user_global_permissions`
 2. Server endpoint: `member_server_permissions`
 3. Channel endpoint:
    - use `member_channel_permissions` if present
-   - else fall back to `member_server_permissions`
+   - if missing and channel has no overrides, use `member_server_permissions`
+   - if missing and channel has overrides, deny (fail closed)
 
 Catalog lookup for UI/editor behavior:
 
@@ -138,4 +153,4 @@ Migration backfill computes:
 2. `member_channel_permissions` from role-derived override masks and server projections
 3. `user_global_permissions` from existing global-admin state
 
-During rollout, permission reads can be projection-first with legacy fallback until projection writers are fully deployed.
+Permission reads are projection-authoritative. Missing projection rows for channels with overrides fail closed.
