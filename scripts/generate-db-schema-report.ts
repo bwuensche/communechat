@@ -88,9 +88,21 @@ interface MigrationForeignKey {
   onDelete?: string;
 }
 
+interface MigrationIndexColumn {
+  expression: string;
+  isExpression: boolean;
+}
+
+interface MigrationIndex {
+  name: string;
+  isUnique: boolean;
+  columns?: MigrationIndexColumn[];
+}
+
 interface MigrationTable {
   name: string;
   schema?: string;
+  indexes?: Record<string, MigrationIndex>;
   columns?: Record<
     string,
     {
@@ -212,6 +224,37 @@ function compareStringArray(
     missing: [...lhsSet].filter((value) => !rhsSet.has(value)),
     extra: [...rhsSet].filter((value) => !lhsSet.has(value)),
   };
+}
+
+function normalizeName(value: string): string {
+  return value.trim().toLowerCase();
+}
+
+function normalizeIndexIdentifier(value: string): string {
+  return normalizeName(value.replace(/(^"|"$)/g, "").replaceAll("`", ""));
+}
+
+function buildIndexSignature(columns: string[], isUnique: boolean): string {
+  const normalizedColumns = columns.map((column) =>
+    normalizeIndexIdentifier(column),
+  );
+  return `${isUnique ? "unique" : "index"}:${normalizedColumns.join("|")}`;
+}
+
+function normalizeSnapshotIndexColumns(
+  columns: MigrationIndexColumn[] = [],
+): string[] {
+  return columns
+    .filter((column) => !column.isExpression && Boolean(column.expression))
+    .map((column) => normalizeIndexIdentifier(column.expression));
+}
+
+function parseIndexColumnsForComparison(index: IndexInfo): string[] {
+  return index.columns.map((column) => normalizeIndexIdentifier(column));
+}
+
+function buildIndexDisplayText(columns: string[], isUnique: boolean): string {
+  return `${isUnique ? "UNIQUE" : "INDEX"}(${columns.join(", ")})`;
 }
 
 function buildSnapshotFkKey(
@@ -1182,6 +1225,68 @@ function runAutomatedChecks(
         recommendation:
           "Align primary key definitions and regenerate the migration snapshot.",
       });
+    }
+
+    const dbIndexes = dbTable.indexes
+      .filter((index) => index.kind !== "primary")
+      .map((index) => ({
+        signature: buildIndexSignature(
+          parseIndexColumnsForComparison(index),
+          index.kind === "unique",
+        ),
+        columns: parseIndexColumnsForComparison(index),
+        isUnique: index.kind === "unique",
+        name: index.name,
+      }))
+      .filter((index) => index.columns.length > 0);
+
+    const snapshotIndexes = Object.values(snapshotTable.indexes || {})
+      .map((index) => {
+        const normalizedColumns = normalizeSnapshotIndexColumns(
+          index.columns || [],
+        );
+        return {
+          signature: buildIndexSignature(normalizedColumns, index.isUnique),
+          columns: normalizedColumns,
+          isUnique: index.isUnique,
+          name: index.name,
+        };
+      })
+      .filter((index) => index.columns.length > 0);
+
+    const dbIndexSignatures = new Set(
+      dbIndexes.map((index) => index.signature),
+    );
+    const snapshotIndexSignatures = new Set(
+      snapshotIndexes.map((index) => index.signature),
+    );
+
+    for (const dbIndex of dbIndexes) {
+      if (!snapshotIndexSignatures.has(dbIndex.signature)) {
+        checks.push({
+          id: `snapshot-${relationIndex++}`,
+          title: `${dbTable.name}: index missing from snapshot`,
+          severity: "warning",
+          table: dbTable.name,
+          details: `Index ${dbIndex.name} (${buildIndexDisplayText(dbIndex.columns, dbIndex.isUnique)}) is defined in schema.ts but not found in migration snapshot.`,
+          recommendation:
+            "Run migration generation if the index was intentionally added, or align schema.ts so index definitions match the snapshot.",
+        });
+      }
+    }
+
+    for (const snapshotIndex of snapshotIndexes) {
+      if (!dbIndexSignatures.has(snapshotIndex.signature)) {
+        checks.push({
+          id: `snapshot-${relationIndex++}`,
+          title: `${dbTable.name}: extra snapshot index`,
+          severity: "error",
+          table: dbTable.name,
+          details: `Snapshot index ${snapshotIndex.name} (${buildIndexDisplayText(snapshotIndex.columns, snapshotIndex.isUnique)}) exists in migration snapshot but is not in schema.ts.`,
+          recommendation:
+            "Update schema.ts if this index is still required, or refresh the snapshot after removing stale migration artifacts.",
+        });
+      }
     }
   }
 
