@@ -69,7 +69,8 @@
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-default);
   cursor: pointer;
-  transition: background var(--duration-fast) var(--ease-smooth),
+  transition:
+    background var(--duration-fast) var(--ease-smooth),
     border-color var(--duration-fast) var(--ease-smooth);
 }
 

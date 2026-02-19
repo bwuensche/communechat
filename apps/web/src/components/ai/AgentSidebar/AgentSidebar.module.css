@@ -29,7 +29,8 @@
   padding: var(--space-3) var(--space-4);
   border-bottom: 2px solid transparent;
   background:
-    linear-gradient(to right, var(--color-primary-500), transparent) bottom / 100% 2px no-repeat,
+    linear-gradient(to right, var(--color-primary-500), transparent) bottom /
+      100% 2px no-repeat,
     var(--color-bg-surface);
   flex-shrink: 0;
 }
@@ -118,7 +119,9 @@
 }
 
 @keyframes spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .loadingState p {

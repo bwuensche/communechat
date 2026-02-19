@@ -1,38 +1,38 @@
 // Soundboard service (F027)
 
-import { db, servers, serverSounds, userSoundFavorites } from '@commune/db';
-import type { ServerSoundRecord, NewServerSound } from '@commune/db';
-import type { ServerSoundWithUrl, SOUNDBOARD_LIMITS } from '@commune/types';
-import { eq, and, desc, sql } from 'drizzle-orm';
-import { nanoid } from 'nanoid';
+import { db, servers, serverSounds, userSoundFavorites } from "@commune/db";
+import type { ServerSoundRecord, NewServerSound } from "@commune/db";
+import type { ServerSoundWithUrl, SOUNDBOARD_LIMITS } from "@commune/types";
+import { eq, and, desc, sql } from "drizzle-orm";
+import { nanoid } from "nanoid";
 import {
   checkUseSoundboardPermission,
   checkManageSoundboardPermission,
   checkMembership,
-} from '../lib/permissions';
+} from "../lib/permissions";
 import {
   uploadFile as uploadToS3,
   deleteFile as deleteFromS3,
   getFileUrl,
-} from '../lib/s3';
+} from "../lib/s3";
 import {
   validateSoundboardAudio,
   getAudioExtension,
   getValidationErrorMessage,
-} from '../lib/audio';
+} from "../lib/audio";
 
 // Error types
 export type SoundboardErrorCode =
-  | 'NOT_MEMBER'
-  | 'PERMISSION_DENIED'
-  | 'SERVER_NOT_FOUND'
-  | 'SOUND_NOT_FOUND'
-  | 'INVALID_AUDIO'
-  | 'DURATION_TOO_LONG'
-  | 'FILE_TOO_LARGE'
-  | 'UPLOAD_FAILED'
-  | 'NAME_EXISTS'
-  | 'INVALID_TYPE';
+  | "NOT_MEMBER"
+  | "PERMISSION_DENIED"
+  | "SERVER_NOT_FOUND"
+  | "SOUND_NOT_FOUND"
+  | "INVALID_AUDIO"
+  | "DURATION_TOO_LONG"
+  | "FILE_TOO_LARGE"
+  | "UPLOAD_FAILED"
+  | "NAME_EXISTS"
+  | "INVALID_TYPE";
 
 export interface SoundboardError {
   code: SoundboardErrorCode;
@@ -83,23 +83,29 @@ export async function uploadSound(
   serverId: string,
   uploaderId: string,
   file: File,
-  name: string
+  name: string,
 ): Promise<SoundboardResult<ServerSoundWithUrl>> {
   try {
     // Check server exists
     if (!(await serverExists(serverId))) {
       return {
         ok: false,
-        error: { code: 'SERVER_NOT_FOUND', message: 'Server not found' },
+        error: { code: "SERVER_NOT_FOUND", message: "Server not found" },
       };
     }
 
     // Check MANAGE_SOUNDBOARD permission
-    const permCheck = await checkManageSoundboardPermission(uploaderId, serverId);
+    const permCheck = await checkManageSoundboardPermission(
+      uploaderId,
+      serverId,
+    );
     if (!permCheck.ok) {
       return {
         ok: false,
-        error: { code: permCheck.error.code as SoundboardErrorCode, message: permCheck.error.message },
+        error: {
+          code: permCheck.error.code as SoundboardErrorCode,
+          message: permCheck.error.message,
+        },
       };
     }
 
@@ -107,7 +113,11 @@ export async function uploadSound(
     const buffer = Buffer.from(await file.arrayBuffer());
 
     // Validate audio file
-    const validation = await validateSoundboardAudio(buffer, file.name, file.type);
+    const validation = await validateSoundboardAudio(
+      buffer,
+      file.name,
+      file.type,
+    );
     if (!validation.ok) {
       return {
         ok: false,
@@ -122,14 +132,17 @@ export async function uploadSound(
     const existingSound = await db.query.serverSounds.findFirst({
       where: and(
         eq(serverSounds.serverId, serverId),
-        eq(serverSounds.name, name)
+        eq(serverSounds.name, name),
       ),
     });
 
     if (existingSound) {
       return {
         ok: false,
-        error: { code: 'NAME_EXISTS', message: `A sound named "${name}" already exists` },
+        error: {
+          code: "NAME_EXISTS",
+          message: `A sound named "${name}" already exists`,
+        },
       };
     }
 
@@ -161,16 +174,19 @@ export async function uploadSound(
       await deleteFromS3(s3Key);
       return {
         ok: false,
-        error: { code: 'UPLOAD_FAILED', message: 'Failed to create sound record' },
+        error: {
+          code: "UPLOAD_FAILED",
+          message: "Failed to create sound record",
+        },
       };
     }
 
     return { ok: true, value: soundToPublic(soundRecord) };
   } catch (error) {
-    console.error('Failed to upload sound:', error);
+    console.error("Failed to upload sound:", error);
     return {
       ok: false,
-      error: { code: 'UPLOAD_FAILED', message: 'Failed to upload sound' },
+      error: { code: "UPLOAD_FAILED", message: "Failed to upload sound" },
     };
   }
 }
@@ -180,7 +196,7 @@ export async function uploadSound(
  */
 export async function getSounds(
   serverId: string,
-  userId: string
+  userId: string,
 ): Promise<SoundboardResult<ServerSoundWithUrl[]>> {
   try {
     // Check USE_SOUNDBOARD permission
@@ -188,7 +204,10 @@ export async function getSounds(
     if (!permCheck.ok) {
       return {
         ok: false,
-        error: { code: permCheck.error.code as SoundboardErrorCode, message: permCheck.error.message },
+        error: {
+          code: permCheck.error.code as SoundboardErrorCode,
+          message: permCheck.error.message,
+        },
       };
     }
 
@@ -200,10 +219,10 @@ export async function getSounds(
 
     return { ok: true, value: sounds.map(soundToPublic) };
   } catch (error) {
-    console.error('Failed to get sounds:', error);
+    console.error("Failed to get sounds:", error);
     return {
       ok: false,
-      error: { code: 'SERVER_NOT_FOUND', message: 'Failed to fetch sounds' },
+      error: { code: "SERVER_NOT_FOUND", message: "Failed to fetch sounds" },
     };
   }
 }
@@ -213,7 +232,7 @@ export async function getSounds(
  */
 export async function getSound(
   soundId: string,
-  userId: string
+  userId: string,
 ): Promise<SoundboardResult<ServerSoundWithUrl>> {
   try {
     // Find sound
@@ -224,25 +243,31 @@ export async function getSound(
     if (!sound) {
       return {
         ok: false,
-        error: { code: 'SOUND_NOT_FOUND', message: 'Sound not found' },
+        error: { code: "SOUND_NOT_FOUND", message: "Sound not found" },
       };
     }
 
     // Check USE_SOUNDBOARD permission
-    const permCheck = await checkUseSoundboardPermission(userId, sound.serverId);
+    const permCheck = await checkUseSoundboardPermission(
+      userId,
+      sound.serverId,
+    );
     if (!permCheck.ok) {
       return {
         ok: false,
-        error: { code: permCheck.error.code as SoundboardErrorCode, message: permCheck.error.message },
+        error: {
+          code: permCheck.error.code as SoundboardErrorCode,
+          message: permCheck.error.message,
+        },
       };
     }
 
     return { ok: true, value: soundToPublic(sound) };
   } catch (error) {
-    console.error('Failed to get sound:', error);
+    console.error("Failed to get sound:", error);
     return {
       ok: false,
-      error: { code: 'SOUND_NOT_FOUND', message: 'Failed to fetch sound' },
+      error: { code: "SOUND_NOT_FOUND", message: "Failed to fetch sound" },
     };
   }
 }
@@ -252,7 +277,7 @@ export async function getSound(
  */
 export async function deleteSound(
   soundId: string,
-  userId: string
+  userId: string,
 ): Promise<SoundboardResult<true>> {
   try {
     // Find sound
@@ -263,7 +288,7 @@ export async function deleteSound(
     if (!sound) {
       return {
         ok: false,
-        error: { code: 'SOUND_NOT_FOUND', message: 'Sound not found' },
+        error: { code: "SOUND_NOT_FOUND", message: "Sound not found" },
       };
     }
 
@@ -271,13 +296,17 @@ export async function deleteSound(
     const isOwner = sound.uploaderId === userId;
 
     if (!isOwner) {
-      const permCheck = await checkManageSoundboardPermission(userId, sound.serverId);
+      const permCheck = await checkManageSoundboardPermission(
+        userId,
+        sound.serverId,
+      );
       if (!permCheck.ok) {
         return {
           ok: false,
           error: {
-            code: 'PERMISSION_DENIED',
-            message: 'You can only delete sounds you uploaded or need MANAGE_SOUNDBOARD permission',
+            code: "PERMISSION_DENIED",
+            message:
+              "You can only delete sounds you uploaded or need MANAGE_SOUNDBOARD permission",
           },
         };
       }
@@ -287,7 +316,7 @@ export async function deleteSound(
       if (!memberCheck.ok) {
         return {
           ok: false,
-          error: { code: 'NOT_MEMBER', message: memberCheck.error.message },
+          error: { code: "NOT_MEMBER", message: memberCheck.error.message },
         };
       }
     }
@@ -300,10 +329,10 @@ export async function deleteSound(
 
     return { ok: true, value: true };
   } catch (error) {
-    console.error('Failed to delete sound:', error);
+    console.error("Failed to delete sound:", error);
     return {
       ok: false,
-      error: { code: 'SOUND_NOT_FOUND', message: 'Failed to delete sound' },
+      error: { code: "SOUND_NOT_FOUND", message: "Failed to delete sound" },
     };
   }
 }
@@ -314,7 +343,7 @@ export async function deleteSound(
 export async function updateSound(
   soundId: string,
   userId: string,
-  updates: { name?: string; volume?: number }
+  updates: { name?: string; volume?: number },
 ): Promise<SoundboardResult<ServerSoundWithUrl>> {
   try {
     // Find sound
@@ -325,16 +354,22 @@ export async function updateSound(
     if (!sound) {
       return {
         ok: false,
-        error: { code: 'SOUND_NOT_FOUND', message: 'Sound not found' },
+        error: { code: "SOUND_NOT_FOUND", message: "Sound not found" },
       };
     }
 
     // Check MANAGE_SOUNDBOARD permission
-    const permCheck = await checkManageSoundboardPermission(userId, sound.serverId);
+    const permCheck = await checkManageSoundboardPermission(
+      userId,
+      sound.serverId,
+    );
     if (!permCheck.ok) {
       return {
         ok: false,
-        error: { code: permCheck.error.code as SoundboardErrorCode, message: permCheck.error.message },
+        error: {
+          code: permCheck.error.code as SoundboardErrorCode,
+          message: permCheck.error.message,
+        },
       };
     }
 
@@ -343,23 +378,32 @@ export async function updateSound(
       const existingSound = await db.query.serverSounds.findFirst({
         where: and(
           eq(serverSounds.serverId, sound.serverId),
-          eq(serverSounds.name, updates.name)
+          eq(serverSounds.name, updates.name),
         ),
       });
 
       if (existingSound) {
         return {
           ok: false,
-          error: { code: 'NAME_EXISTS', message: `A sound named "${updates.name}" already exists` },
+          error: {
+            code: "NAME_EXISTS",
+            message: `A sound named "${updates.name}" already exists`,
+          },
         };
       }
     }
 
     // Validate volume
-    if (updates.volume !== undefined && (updates.volume < 0 || updates.volume > 100)) {
+    if (
+      updates.volume !== undefined &&
+      (updates.volume < 0 || updates.volume > 100)
+    ) {
       return {
         ok: false,
-        error: { code: 'INVALID_AUDIO', message: 'Volume must be between 0 and 100' },
+        error: {
+          code: "INVALID_AUDIO",
+          message: "Volume must be between 0 and 100",
+        },
       };
     }
 
@@ -376,16 +420,16 @@ export async function updateSound(
     if (!updatedSound) {
       return {
         ok: false,
-        error: { code: 'SOUND_NOT_FOUND', message: 'Failed to update sound' },
+        error: { code: "SOUND_NOT_FOUND", message: "Failed to update sound" },
       };
     }
 
     return { ok: true, value: soundToPublic(updatedSound) };
   } catch (error) {
-    console.error('Failed to update sound:', error);
+    console.error("Failed to update sound:", error);
     return {
       ok: false,
-      error: { code: 'SOUND_NOT_FOUND', message: 'Failed to update sound' },
+      error: { code: "SOUND_NOT_FOUND", message: "Failed to update sound" },
     };
   }
 }
@@ -395,7 +439,7 @@ export async function updateSound(
  */
 export async function recordPlayback(
   soundId: string,
-  userId: string
+  userId: string,
 ): Promise<SoundboardResult<true>> {
   try {
     // Find sound
@@ -406,16 +450,22 @@ export async function recordPlayback(
     if (!sound) {
       return {
         ok: false,
-        error: { code: 'SOUND_NOT_FOUND', message: 'Sound not found' },
+        error: { code: "SOUND_NOT_FOUND", message: "Sound not found" },
       };
     }
 
     // Check USE_SOUNDBOARD permission
-    const permCheck = await checkUseSoundboardPermission(userId, sound.serverId);
+    const permCheck = await checkUseSoundboardPermission(
+      userId,
+      sound.serverId,
+    );
     if (!permCheck.ok) {
       return {
         ok: false,
-        error: { code: permCheck.error.code as SoundboardErrorCode, message: permCheck.error.message },
+        error: {
+          code: permCheck.error.code as SoundboardErrorCode,
+          message: permCheck.error.message,
+        },
       };
     }
 
@@ -426,10 +476,10 @@ export async function recordPlayback(
 
     return { ok: true, value: true };
   } catch (error) {
-    console.error('Failed to record sound playback:', error);
+    console.error("Failed to record sound playback:", error);
     return {
       ok: false,
-      error: { code: 'SOUND_NOT_FOUND', message: 'Failed to record playback' },
+      error: { code: "SOUND_NOT_FOUND", message: "Failed to record playback" },
     };
   }
 }
@@ -441,7 +491,7 @@ export async function recordPlayback(
  */
 export async function addFavorite(
   soundId: string,
-  userId: string
+  userId: string,
 ): Promise<SoundboardResult<true>> {
   try {
     // Find sound
@@ -452,16 +502,22 @@ export async function addFavorite(
     if (!sound) {
       return {
         ok: false,
-        error: { code: 'SOUND_NOT_FOUND', message: 'Sound not found' },
+        error: { code: "SOUND_NOT_FOUND", message: "Sound not found" },
       };
     }
 
     // Check USE_SOUNDBOARD permission
-    const permCheck = await checkUseSoundboardPermission(userId, sound.serverId);
+    const permCheck = await checkUseSoundboardPermission(
+      userId,
+      sound.serverId,
+    );
     if (!permCheck.ok) {
       return {
         ok: false,
-        error: { code: permCheck.error.code as SoundboardErrorCode, message: permCheck.error.message },
+        error: {
+          code: permCheck.error.code as SoundboardErrorCode,
+          message: permCheck.error.message,
+        },
       };
     }
 
@@ -469,27 +525,25 @@ export async function addFavorite(
     const existing = await db.query.userSoundFavorites.findFirst({
       where: and(
         eq(userSoundFavorites.soundId, soundId),
-        eq(userSoundFavorites.userId, userId)
+        eq(userSoundFavorites.userId, userId),
       ),
     });
 
     // Add to favorites if not already exists
     if (!existing) {
-      await db
-        .insert(userSoundFavorites)
-        .values({
-          soundId,
-          userId,
-          serverId: sound.serverId,
-        });
+      await db.insert(userSoundFavorites).values({
+        soundId,
+        userId,
+        serverId: sound.serverId,
+      });
     }
 
     return { ok: true, value: true };
   } catch (error) {
-    console.error('Failed to add favorite:', error);
+    console.error("Failed to add favorite:", error);
     return {
       ok: false,
-      error: { code: 'SOUND_NOT_FOUND', message: 'Failed to add favorite' },
+      error: { code: "SOUND_NOT_FOUND", message: "Failed to add favorite" },
     };
   }
 }
@@ -499,7 +553,7 @@ export async function addFavorite(
  */
 export async function removeFavorite(
   soundId: string,
-  userId: string
+  userId: string,
 ): Promise<SoundboardResult<true>> {
   try {
     await db
@@ -507,16 +561,16 @@ export async function removeFavorite(
       .where(
         and(
           eq(userSoundFavorites.soundId, soundId),
-          eq(userSoundFavorites.userId, userId)
-        )
+          eq(userSoundFavorites.userId, userId),
+        ),
       );
 
     return { ok: true, value: true };
   } catch (error) {
-    console.error('Failed to remove favorite:', error);
+    console.error("Failed to remove favorite:", error);
     return {
       ok: false,
-      error: { code: 'SOUND_NOT_FOUND', message: 'Failed to remove favorite' },
+      error: { code: "SOUND_NOT_FOUND", message: "Failed to remove favorite" },
     };
   }
 }
@@ -526,7 +580,7 @@ export async function removeFavorite(
  */
 export async function getFavorites(
   serverId: string,
-  userId: string
+  userId: string,
 ): Promise<SoundboardResult<string[]>> {
   try {
     // Check USE_SOUNDBOARD permission
@@ -534,23 +588,26 @@ export async function getFavorites(
     if (!permCheck.ok) {
       return {
         ok: false,
-        error: { code: permCheck.error.code as SoundboardErrorCode, message: permCheck.error.message },
+        error: {
+          code: permCheck.error.code as SoundboardErrorCode,
+          message: permCheck.error.message,
+        },
       };
     }
 
     const favorites = await db.query.userSoundFavorites.findMany({
       where: and(
         eq(userSoundFavorites.userId, userId),
-        eq(userSoundFavorites.serverId, serverId)
+        eq(userSoundFavorites.serverId, serverId),
       ),
     });
 
     return { ok: true, value: favorites.map((f) => f.soundId) };
   } catch (error) {
-    console.error('Failed to get favorites:', error);
+    console.error("Failed to get favorites:", error);
     return {
       ok: false,
-      error: { code: 'SERVER_NOT_FOUND', message: 'Failed to fetch favorites' },
+      error: { code: "SERVER_NOT_FOUND", message: "Failed to fetch favorites" },
     };
   }
 }

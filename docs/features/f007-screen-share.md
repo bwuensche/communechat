@@ -27,12 +27,12 @@ Users can share their screen or specific application windows while in a voice ch
 
 ### Components Affected
 
-| Component | Change | Details |
-|-----------|--------|---------|
-| services/media | Modify | Screen share track handling |
-| apps/web/components | New | ScreenSharePicker, ScreenShareViewer |
-| apps/web/services/voice.ts | Modify | Add screen share methods |
-| packages/types/events | Existing | voice:screen event in RedisVoiceEvent |
+| Component                  | Change   | Details                               |
+| -------------------------- | -------- | ------------------------------------- |
+| services/media             | Modify   | Screen share track handling           |
+| apps/web/components        | New      | ScreenSharePicker, ScreenShareViewer  |
+| apps/web/services/voice.ts | Modify   | Add screen share methods              |
+| packages/types/events      | Existing | voice:screen event in RedisVoiceEvent |
 
 ### Interface Contract
 
@@ -72,22 +72,23 @@ const stream = await navigator.mediaDevices.getDisplayMedia({
 ### Data Changes
 
 No new tables. Screen share state tracked in existing Redis voice state:
+
 - `streaming: boolean` field in voice state hash
 
 ## Test Cases
 
-| Scenario | Given | When | Then |
-|----------|-------|------|------|
-| Start share | User in voice with SPEAK | Starts screen share | streaming: true, viewers see feed |
-| Stop share | User sharing screen | Stops sharing | streaming: false, feed ends |
-| Conflict | User A sharing | User B tries to share | Error: another user is sharing |
-| Disconnect | User sharing | Disconnects | Screen share auto-stops |
-| Permission denied | User lacks SPEAK | Tries to share | 403 Forbidden |
+| Scenario          | Given                    | When                  | Then                              |
+| ----------------- | ------------------------ | --------------------- | --------------------------------- |
+| Start share       | User in voice with SPEAK | Starts screen share   | streaming: true, viewers see feed |
+| Stop share        | User sharing screen      | Stops sharing         | streaming: false, feed ends       |
+| Conflict          | User A sharing           | User B tries to share | Error: another user is sharing    |
+| Disconnect        | User sharing             | Disconnects           | Screen share auto-stops           |
+| Permission denied | User lacks SPEAK         | Tries to share        | 403 Forbidden                     |
 
 ## Dependencies
 
 - **Requires**: F006 (Voice Rooms) - must be in voice to share
-- **Blocks**: F014 (Live Streaming) - extends screen share
+- **Blocks**: Extends screen share from F006
 
 ## Open Questions
 
@@ -99,26 +100,26 @@ No new tables. Screen share state tracked in existing Redis voice state:
 
 ### Files Modified
 
-| File | Changes |
-|------|---------|
-| `services/media/src/screen/mod.rs` | Full screen share state management with SETNX for single-screener enforcement |
-| `services/media/src/main.rs` | Added screen start/stop/status routes |
-| `services/media/src/voice/mod.rs` | Auto-cleanup on leave via `force_stop_screen_share` |
-| `apps/gateway/src/services/voice-service.ts` | `startScreenShare`, `stopScreenShare` with permission checks |
-| `apps/gateway/src/routes/voice-routes.ts` | REST endpoints for screen share |
-| `apps/gateway/src/ws/voice-handlers.ts` | WebSocket handlers for screen events |
-| `apps/gateway/src/ws/websocket-handler.ts` | Event routing for `voice:screen_start`, `voice:screen_stop` |
-| `apps/web/src/stores/voice.ts` | Screen share state and actions |
-| `apps/web/src/components/VoiceControls/VoiceControls.tsx` | Screen share button |
-| `apps/web/src/components/VoiceParticipant/VoiceParticipant.tsx` | Streaming indicator |
+| File                                                            | Changes                                                                       |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `services/media/src/screen/mod.rs`                              | Full screen share state management with SETNX for single-screener enforcement |
+| `services/media/src/main.rs`                                    | Added screen start/stop/status routes                                         |
+| `services/media/src/voice/mod.rs`                               | Auto-cleanup on leave via `force_stop_screen_share`                           |
+| `apps/gateway/src/services/voice-service.ts`                    | `startScreenShare`, `stopScreenShare` with permission checks                  |
+| `apps/gateway/src/routes/voice-routes.ts`                       | REST endpoints for screen share                                               |
+| `apps/gateway/src/ws/voice-handlers.ts`                         | WebSocket handlers for screen events                                          |
+| `apps/gateway/src/ws/websocket-handler.ts`                      | Event routing for `voice:screen_start`, `voice:screen_stop`                   |
+| `apps/web/src/stores/voice.ts`                                  | Screen share state and actions                                                |
+| `apps/web/src/components/VoiceControls/VoiceControls.tsx`       | Screen share button                                                           |
+| `apps/web/src/components/VoiceParticipant/VoiceParticipant.tsx` | Streaming indicator                                                           |
 
 ### Files Created
 
-| File | Purpose |
-|------|---------|
-| `apps/web/src/components/ScreenShareViewer/ScreenShareViewer.tsx` | Video viewer component |
-| `apps/web/src/components/ScreenShareViewer/ScreenShareViewer.module.css` | Viewer styles |
-| `apps/web/src/components/ScreenShareViewer/index.ts` | Export barrel |
+| File                                                                     | Purpose                |
+| ------------------------------------------------------------------------ | ---------------------- |
+| `apps/web/src/components/ScreenShareViewer/ScreenShareViewer.tsx`        | Video viewer component |
+| `apps/web/src/components/ScreenShareViewer/ScreenShareViewer.module.css` | Viewer styles          |
+| `apps/web/src/components/ScreenShareViewer/index.ts`                     | Export barrel          |
 
 ### Redis Keys
 
@@ -138,10 +139,12 @@ No new tables. Screen share state tracked in existing Redis voice state:
 **Issue**: Screen share showed black screen for both sharer and viewers.
 
 **Root causes**:
+
 1. ScreenShareViewer component was never imported/rendered in App.tsx
 2. Incorrect LiveKit API - used `getTrack()` instead of `getTrackPublication()`
 
 **Resolution**:
+
 - Added ScreenShareViewer overlay rendering in `apps/web/src/App.tsx` when `currentScreenSharer` is set
 - Added overlay styles to `apps/web/src/App.module.css` (dark background, centered positioning)
 - Fixed `apps/web/src/services/livekit.ts` to use correct `getTrackPublication()` API in attach/detach methods

@@ -19,7 +19,8 @@
   font-family: var(--font-body);
   cursor: pointer;
   text-align: left;
-  transition: background-color var(--duration-fast) var(--ease-smooth),
+  transition:
+    background-color var(--duration-fast) var(--ease-smooth),
     color var(--duration-fast) var(--ease-smooth);
 }
 
@@ -70,7 +71,8 @@
   background-color: var(--color-bg-subtle);
   color: var(--color-success-500);
   cursor: pointer;
-  transition: background-color var(--duration-fast) var(--ease-smooth),
+  transition:
+    background-color var(--duration-fast) var(--ease-smooth),
     color var(--duration-fast) var(--ease-smooth),
     transform var(--duration-fast) var(--ease-smooth);
 }
@@ -102,7 +104,8 @@
   color: var(--color-text-muted);
   cursor: pointer;
   opacity: 0;
-  transition: opacity var(--duration-fast) var(--ease-smooth),
+  transition:
+    opacity var(--duration-fast) var(--ease-smooth),
     background-color var(--duration-fast) var(--ease-smooth);
 }
 

@@ -1,6 +1,6 @@
 // WebSocket thread event handlers (F011)
 
-import * as chatClient from '../lib/chat-client';
+import * as chatClient from "../lib/chat-client";
 
 // Payload types
 export interface ThreadCreatePayload {
@@ -28,23 +28,30 @@ interface WSResponse {
 export async function handleThreadCreate(
   userId: string,
   username: string,
-  payload: ThreadCreatePayload
+  payload: ThreadCreatePayload,
 ): Promise<WSResponse> {
   const { messageId, content, name, nonce } = payload;
 
   if (!messageId || !content) {
     return {
-      type: 'error',
-      code: 'INVALID_PAYLOAD',
-      message: 'messageId and content are required',
+      type: "error",
+      code: "INVALID_PAYLOAD",
+      message: "messageId and content are required",
     };
   }
 
-  const result = await chatClient.createThread(messageId, userId, content, name, undefined, nonce);
+  const result = await chatClient.createThread(
+    messageId,
+    userId,
+    content,
+    name,
+    undefined,
+    nonce,
+  );
 
   if (!result.ok) {
     return {
-      type: 'error',
+      type: "error",
       code: result.error.code,
       message: result.error.message,
       nonce,
@@ -54,7 +61,7 @@ export async function handleThreadCreate(
   // Event is published via Redis pub/sub by chat service
   // Return success to sender
   return {
-    type: 'thread:created',
+    type: "thread:created",
     thread: result.value.thread,
     firstReply: result.value.firstReply,
     nonce,
@@ -67,23 +74,29 @@ export async function handleThreadCreate(
 export async function handleThreadReply(
   userId: string,
   username: string,
-  payload: ThreadReplyPayload
+  payload: ThreadReplyPayload,
 ): Promise<WSResponse> {
   const { threadId, content, nonce } = payload;
 
   if (!threadId || !content) {
     return {
-      type: 'error',
-      code: 'INVALID_PAYLOAD',
-      message: 'threadId and content are required',
+      type: "error",
+      code: "INVALID_PAYLOAD",
+      message: "threadId and content are required",
     };
   }
 
-  const result = await chatClient.replyToThread(threadId, userId, content, undefined, nonce);
+  const result = await chatClient.replyToThread(
+    threadId,
+    userId,
+    content,
+    undefined,
+    nonce,
+  );
 
   if (!result.ok) {
     return {
-      type: 'error',
+      type: "error",
       code: result.error.code,
       message: result.error.message,
       nonce,
@@ -93,7 +106,7 @@ export async function handleThreadReply(
   // Event is published via Redis pub/sub by chat service
   // Return success to sender
   return {
-    type: 'thread:reply',
+    type: "thread:reply",
     message: result.value.message,
     replyCount: result.value.replyCount,
     nonce,

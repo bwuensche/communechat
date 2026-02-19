@@ -6,8 +6,8 @@
  * <UserGrowthChart data={growthData} />
  */
 
-import { useState, useMemo, memo, useId } from 'react';
-import styles from './Visualizations.module.css';
+import { useState, useMemo, memo, useId } from "react";
+import styles from "./Visualizations.module.css";
 
 // ============================================================================
 // Types
@@ -40,7 +40,7 @@ export const UserGrowthChart = memo(function UserGrowthChart({
   width = 600,
   height = 200,
   animate = true,
-  className = '',
+  className = "",
 }: UserGrowthChartProps) {
   const gradientId = useId();
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
@@ -52,23 +52,30 @@ export const UserGrowthChart = memo(function UserGrowthChart({
 
   const { linePath, areaPath, points, max, yLabels } = useMemo(() => {
     if (data.length === 0) {
-      return { linePath: '', areaPath: '', points: [], max: 0, yLabels: [] };
+      return { linePath: "", areaPath: "", points: [], max: 0, yLabels: [] };
     }
 
     const values = data.map((d) => d.registrations);
     const max = Math.max(...values, 1);
 
-    const getX = (index: number) => padding.left + (index / (data.length - 1)) * chartWidth;
-    const getY = (value: number) => padding.top + chartHeight - (value / max) * chartHeight;
+    const getX = (index: number) =>
+      padding.left + (index / (data.length - 1)) * chartWidth;
+    const getY = (value: number) =>
+      padding.top + chartHeight - (value / max) * chartHeight;
 
-    const points = data.map((d, i) => ({ x: getX(i), y: getY(d.registrations) }));
+    const points = data.map((d, i) => ({
+      x: getX(i),
+      y: getY(d.registrations),
+    }));
 
-    const linePath = points.map((p, i) => (i === 0 ? `M${p.x},${p.y}` : `L${p.x},${p.y}`)).join(' ');
+    const linePath = points
+      .map((p, i) => (i === 0 ? `M${p.x},${p.y}` : `L${p.x},${p.y}`))
+      .join(" ");
 
     const lastPoint = points[points.length - 1];
     const areaPath = lastPoint
       ? `${linePath} L${lastPoint.x},${padding.top + chartHeight} L${padding.left},${padding.top + chartHeight} Z`
-      : '';
+      : "";
 
     const yLabels = [0, Math.round(max / 2), max];
 
@@ -87,11 +94,24 @@ export const UserGrowthChart = memo(function UserGrowthChart({
     <div className={`${styles.growthChart} ${className}`}>
       <h3 className={styles.growthChartTitle}>User Registrations (30 Days)</h3>
 
-      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className={styles.growthChartSvg}>
+      <svg
+        width={width}
+        height={height}
+        viewBox={`0 0 ${width} ${height}`}
+        className={styles.growthChartSvg}
+      >
         <defs>
           <linearGradient id={gradientId} x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="var(--color-primary-500)" stopOpacity="0.4" />
-            <stop offset="100%" stopColor="var(--color-primary-950)" stopOpacity="0.1" />
+            <stop
+              offset="0%"
+              stopColor="var(--color-primary-500)"
+              stopOpacity="0.4"
+            />
+            <stop
+              offset="100%"
+              stopColor="var(--color-primary-950)"
+              stopOpacity="0.1"
+            />
           </linearGradient>
         </defs>
 
@@ -126,7 +146,7 @@ export const UserGrowthChart = memo(function UserGrowthChart({
         <path
           d={areaPath}
           fill={`url(#${gradientId})`}
-          className={animate ? styles.growthChartArea : ''}
+          className={animate ? styles.growthChartArea : ""}
         />
 
         {/* Line */}
@@ -137,8 +157,15 @@ export const UserGrowthChart = memo(function UserGrowthChart({
           strokeWidth="2.5"
           strokeLinecap="round"
           strokeLinejoin="round"
-          className={animate ? styles.growthChartLine : ''}
-          style={animate ? { strokeDasharray: chartWidth * 2, strokeDashoffset: chartWidth * 2 } : undefined}
+          className={animate ? styles.growthChartLine : ""}
+          style={
+            animate
+              ? {
+                  strokeDasharray: chartWidth * 2,
+                  strokeDashoffset: chartWidth * 2,
+                }
+              : undefined
+          }
         />
 
         {/* Interactive hitboxes and dots */}
@@ -153,7 +180,7 @@ export const UserGrowthChart = memo(function UserGrowthChart({
               fill="transparent"
               onMouseEnter={(e) => handleHover(i, e)}
               onMouseLeave={() => handleHover(null)}
-              style={{ cursor: 'pointer' }}
+              style={{ cursor: "pointer" }}
             />
 
             {/* Visible dot on hover */}
@@ -199,7 +226,10 @@ export const UserGrowthChart = memo(function UserGrowthChart({
                 fontSize="10"
                 fontFamily="var(--font-body)"
               >
-                {new Date(d.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                {new Date(d.date).toLocaleDateString("en-US", {
+                  month: "short",
+                  day: "numeric",
+                })}
               </text>
             );
           })}
@@ -210,17 +240,17 @@ export const UserGrowthChart = memo(function UserGrowthChart({
         <div
           className={styles.growthChartTooltip}
           style={{
-            position: 'fixed',
+            position: "fixed",
             left: tooltipPos.x,
             top: tooltipPos.y - 60,
-            transform: 'translateX(-50%)',
+            transform: "translateX(-50%)",
           }}
         >
           <div className={styles.growthChartTooltipDate}>
-            {new Date(data[hoveredIndex].date).toLocaleDateString('en-US', {
-              weekday: 'short',
-              month: 'short',
-              day: 'numeric',
+            {new Date(data[hoveredIndex].date).toLocaleDateString("en-US", {
+              weekday: "short",
+              month: "short",
+              day: "numeric",
             })}
           </div>
           <div className={styles.growthChartTooltipValue}>

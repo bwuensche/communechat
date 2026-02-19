@@ -1,9 +1,9 @@
 // Audit logs store (F017)
 
-import { create } from 'zustand';
-import { useWebSocketStore } from './websocket';
+import { create } from "zustand";
+import { useWebSocketStore } from "./websocket";
 
-const API_BASE = '/api/v1';
+const API_BASE = "/api/v1";
 
 // Actor info
 export interface AuditActor {
@@ -65,7 +65,7 @@ interface AuditState {
 
   // WebSocket handler
   handleAuditLogEntry: (data: {
-    type: 'audit:log_entry';
+    type: "audit:log_entry";
     serverId: string;
     entry: AuditLogEntry;
   }) => void;
@@ -89,23 +89,23 @@ export const useAuditStore = create<AuditState>((set, get) => ({
     try {
       // Build query params
       const params = new URLSearchParams();
-      if (filters?.actionType) params.set('actionType', filters.actionType);
-      if (filters?.actorId) params.set('actorId', filters.actorId);
-      if (filters?.targetType) params.set('targetType', filters.targetType);
-      if (filters?.targetId) params.set('targetId', filters.targetId);
+      if (filters?.actionType) params.set("actionType", filters.actionType);
+      if (filters?.actorId) params.set("actorId", filters.actorId);
+      if (filters?.targetType) params.set("targetType", filters.targetType);
+      if (filters?.targetId) params.set("targetId", filters.targetId);
 
       const queryString = params.toString();
-      const url = `${API_BASE}/servers/${serverId}/audit-logs${queryString ? `?${queryString}` : ''}`;
+      const url = `${API_BASE}/servers/${serverId}/audit-logs${queryString ? `?${queryString}` : ""}`;
 
       const response = await fetch(url, {
         headers: {
-          'X-Auth-Token': localStorage.getItem('accessToken') || '',
+          "X-Auth-Token": localStorage.getItem("accessToken") || "",
         },
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to fetch audit logs');
+        throw new Error(error.message || "Failed to fetch audit logs");
       }
 
       const data = await response.json();
@@ -131,13 +131,16 @@ export const useAuditStore = create<AuditState>((set, get) => ({
         };
       });
     } catch (error) {
-      console.error('Failed to fetch audit logs:', error);
+      console.error("Failed to fetch audit logs:", error);
       set((state) => {
         const newLoading = new Map(state.loading);
         newLoading.set(serverId, false);
         return {
           loading: newLoading,
-          error: error instanceof Error ? error.message : 'Failed to fetch audit logs',
+          error:
+            error instanceof Error
+              ? error.message
+              : "Failed to fetch audit logs",
         };
       });
     }
@@ -167,22 +170,22 @@ export const useAuditStore = create<AuditState>((set, get) => ({
 
       // Build query params
       const params = new URLSearchParams();
-      params.set('before', lastEntry.id);
-      if (filters?.actionType) params.set('actionType', filters.actionType);
-      if (filters?.actorId) params.set('actorId', filters.actorId);
-      if (filters?.targetType) params.set('targetType', filters.targetType);
-      if (filters?.targetId) params.set('targetId', filters.targetId);
+      params.set("before", lastEntry.id);
+      if (filters?.actionType) params.set("actionType", filters.actionType);
+      if (filters?.actorId) params.set("actorId", filters.actorId);
+      if (filters?.targetType) params.set("targetType", filters.targetType);
+      if (filters?.targetId) params.set("targetId", filters.targetId);
 
       const url = `${API_BASE}/servers/${serverId}/audit-logs?${params.toString()}`;
 
       const response = await fetch(url, {
         headers: {
-          'X-Auth-Token': localStorage.getItem('accessToken') || '',
+          "X-Auth-Token": localStorage.getItem("accessToken") || "",
         },
       });
 
       if (!response.ok) {
-        throw new Error('Failed to load more audit logs');
+        throw new Error("Failed to load more audit logs");
       }
 
       const data = await response.json();
@@ -204,7 +207,7 @@ export const useAuditStore = create<AuditState>((set, get) => ({
         };
       });
     } catch (error) {
-      console.error('Failed to load more audit logs:', error);
+      console.error("Failed to load more audit logs:", error);
       set((state) => {
         const newLoading = new Map(state.loading);
         newLoading.set(serverId, false);
@@ -248,34 +251,34 @@ export const useAuditStore = create<AuditState>((set, get) => ({
 
 // Action type labels for display
 export const ACTION_TYPE_LABELS: Record<string, string> = {
-  SERVER_UPDATE: 'Server Updated',
-  SERVER_DELETE: 'Server Deleted',
-  ROLE_CREATE: 'Role Created',
-  ROLE_UPDATE: 'Role Updated',
-  ROLE_DELETE: 'Role Deleted',
-  ROLES_REORDER: 'Roles Reordered',
-  MEMBER_JOIN: 'Member Joined',
-  MEMBER_LEAVE: 'Member Left',
-  MEMBER_KICK: 'Member Kicked',
-  MEMBER_BAN: 'Member Banned',
-  MEMBER_UNBAN: 'Member Unbanned',
-  MEMBER_ROLES_UPDATE: 'Member Roles Updated',
-  MEMBER_NICKNAME_UPDATE: 'Nickname Changed',
-  CHANNEL_CREATE: 'Channel Created',
-  CHANNEL_UPDATE: 'Channel Updated',
-  CHANNEL_DELETE: 'Channel Deleted',
-  CATEGORY_CREATE: 'Category Created',
-  CATEGORY_UPDATE: 'Category Updated',
-  CATEGORY_DELETE: 'Category Deleted',
-  MESSAGE_DELETE_MOD: 'Message Deleted',
-  MESSAGES_BULK_DELETE: 'Messages Bulk Deleted',
-  MESSAGE_PIN: 'Message Pinned',
-  MESSAGE_UNPIN: 'Message Unpinned',
-  INVITE_CREATE: 'Invite Created',
-  INVITE_DELETE: 'Invite Deleted',
-  PERMISSION_OVERRIDE_CREATE: 'Permission Override Created',
-  PERMISSION_OVERRIDE_UPDATE: 'Permission Override Updated',
-  PERMISSION_OVERRIDE_DELETE: 'Permission Override Deleted',
+  SERVER_UPDATE: "Server Updated",
+  SERVER_DELETE: "Server Deleted",
+  ROLE_CREATE: "Role Created",
+  ROLE_UPDATE: "Role Updated",
+  ROLE_DELETE: "Role Deleted",
+  ROLES_REORDER: "Roles Reordered",
+  MEMBER_JOIN: "Member Joined",
+  MEMBER_LEAVE: "Member Left",
+  MEMBER_KICK: "Member Kicked",
+  MEMBER_BAN: "Member Banned",
+  MEMBER_UNBAN: "Member Unbanned",
+  MEMBER_ROLES_UPDATE: "Member Roles Updated",
+  MEMBER_NICKNAME_UPDATE: "Nickname Changed",
+  CHANNEL_CREATE: "Channel Created",
+  CHANNEL_UPDATE: "Channel Updated",
+  CHANNEL_DELETE: "Channel Deleted",
+  CATEGORY_CREATE: "Category Created",
+  CATEGORY_UPDATE: "Category Updated",
+  CATEGORY_DELETE: "Category Deleted",
+  MESSAGE_DELETE_MOD: "Message Deleted",
+  MESSAGES_BULK_DELETE: "Messages Bulk Deleted",
+  MESSAGE_PIN: "Message Pinned",
+  MESSAGE_UNPIN: "Message Unpinned",
+  INVITE_CREATE: "Invite Created",
+  INVITE_DELETE: "Invite Deleted",
+  PERMISSION_OVERRIDE_CREATE: "Permission Override Created",
+  PERMISSION_OVERRIDE_UPDATE: "Permission Override Updated",
+  PERMISSION_OVERRIDE_DELETE: "Permission Override Deleted",
 };
 
 // Setup WebSocket handlers
@@ -283,9 +286,11 @@ export function setupAuditHandlers(): void {
   const { addHandler } = useWebSocketStore.getState();
 
   // Register handler for audit log events
-  addHandler('audit:log_entry', (data: unknown) => {
-    useAuditStore.getState().handleAuditLogEntry(
-      data as Parameters<AuditState['handleAuditLogEntry']>[0]
-    );
+  addHandler("audit:log_entry", (data: unknown) => {
+    useAuditStore
+      .getState()
+      .handleAuditLogEntry(
+        data as Parameters<AuditState["handleAuditLogEntry"]>[0],
+      );
   });
 }

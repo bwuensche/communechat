@@ -8,8 +8,8 @@ Configuration and usage of external services.
 
 ```typescript
 // packages/db/src/client.ts
-import { drizzle } from 'drizzle-orm/postgres-js';
-import postgres from 'postgres';
+import { drizzle } from "drizzle-orm/postgres-js";
+import postgres from "postgres";
 
 const connectionString = process.env.DATABASE_URL;
 const sql = postgres(connectionString, { max: 20 });
@@ -48,7 +48,7 @@ postgres:
 
 ```typescript
 // packages/utils/src/redis.ts
-import { Redis } from 'ioredis';
+import { Redis } from "ioredis";
 
 // Lazy-initialized singleton with retry strategy
 let redis: Redis | null = null;
@@ -90,7 +90,11 @@ redis:
 // ✅ Currently Implemented: Session Storage
 // apps/gateway/src/lib/redis.ts
 const SESSION_TTL = 60 * 60 * 24 * 7; // 7 days
-await redis.setex(`session:${refreshToken}`, SESSION_TTL, JSON.stringify(sessionData));
+await redis.setex(
+  `session:${refreshToken}`,
+  SESSION_TTL,
+  JSON.stringify(sessionData),
+);
 
 // ✅ Currently Implemented: Rate Limiting
 // apps/gateway/src/lib/redis.ts
@@ -125,9 +129,9 @@ livekit:
   image: livekit/livekit-server:latest
   command: --config /etc/livekit.yaml
   ports:
-    - "7880:7880"  # HTTP API
-    - "7881:7881"  # RTC (WebRTC)
-    - "7882:7882"  # TURN/UDP
+    - "7880:7880" # HTTP API
+    - "7881:7881" # RTC (WebRTC)
+    - "7882:7882" # TURN/UDP
   volumes:
     - ./tools/docker/livekit.yaml:/etc/livekit.yaml
 ```
@@ -140,7 +144,7 @@ rtc:
   port_range_end: 60000
   use_external_ip: false
 keys:
-  devkey: secret  # API key: secret pair
+  devkey: secret # API key: secret pair
 ```
 
 ### Server SDK (Rust)
@@ -180,7 +184,7 @@ impl LiveKitClient {
 
 ```typescript
 // apps/web/src/services/voice.ts
-import { Room, RoomEvent, Track } from 'livekit-client';
+import { Room, RoomEvent, Track } from "livekit-client";
 
 export class VoiceClient {
   private room: Room;
@@ -188,12 +192,15 @@ export class VoiceClient {
   async connect(token: string, url: string) {
     this.room = new Room();
 
-    this.room.on(RoomEvent.TrackSubscribed, (track, publication, participant) => {
-      if (track.kind === Track.Kind.Audio) {
-        const audio = track.attach();
-        document.body.appendChild(audio);
-      }
-    });
+    this.room.on(
+      RoomEvent.TrackSubscribed,
+      (track, publication, participant) => {
+        if (track.kind === Track.Kind.Audio) {
+          const audio = track.attach();
+          document.body.appendChild(audio);
+        }
+      },
+    );
 
     await this.room.connect(url, token);
   }
@@ -231,8 +238,8 @@ minio:
     MINIO_ROOT_USER: commune
     MINIO_ROOT_PASSWORD: commune123
   ports:
-    - "9000:9000"   # S3 API
-    - "9001:9001"   # Console
+    - "9000:9000" # S3 API
+    - "9001:9001" # Console
   volumes:
     - minio_data:/data
 ```
@@ -244,6 +251,7 @@ bash tools/scripts/setup-minio.sh
 ```
 
 This creates the required S3 buckets:
+
 - `commune-files` - File attachments (images, PDFs, documents)
 - `commune-avatars` - Server icons and user avatars
 
@@ -253,17 +261,21 @@ The script is idempotent and safe to run multiple times.
 
 ```typescript
 // packages/utils/src/storage.ts
-import { S3Client, PutObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import {
+  S3Client,
+  PutObjectCommand,
+  GetObjectCommand,
+} from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 export const s3 = new S3Client({
   endpoint: process.env.S3_ENDPOINT,
-  region: 'us-east-1',
+  region: "us-east-1",
   credentials: {
     accessKeyId: process.env.S3_ACCESS_KEY!,
     secretAccessKey: process.env.S3_SECRET_KEY!,
   },
-  forcePathStyle: true,  // Required for MinIO
+  forcePathStyle: true, // Required for MinIO
 });
 
 export async function uploadFile(bucket: string, key: string, body: Buffer) {
@@ -296,7 +308,7 @@ S3_BUCKET_AVATARS=commune-avatars
 
 ```typescript
 // services/bots/src/connectors/openai.ts
-import OpenAI from 'openai';
+import OpenAI from "openai";
 
 export class OpenAIConnector implements LLMConnector {
   private client: OpenAI;
@@ -307,7 +319,7 @@ export class OpenAIConnector implements LLMConnector {
 
   async chat(params: ChatParams): Promise<ChatResponse> {
     const response = await this.client.chat.completions.create({
-      model: 'gpt-4o',
+      model: "gpt-4o",
       messages: params.messages,
       tools: params.tools,
     });
@@ -320,7 +332,7 @@ export class OpenAIConnector implements LLMConnector {
 
 ```typescript
 // services/bots/src/connectors/anthropic.ts
-import Anthropic from '@anthropic-ai/sdk';
+import Anthropic from "@anthropic-ai/sdk";
 
 export class AnthropicConnector implements LLMConnector {
   private client: Anthropic;
@@ -331,7 +343,7 @@ export class AnthropicConnector implements LLMConnector {
 
   async chat(params: ChatParams): Promise<ChatResponse> {
     const response = await this.client.messages.create({
-      model: 'claude-sonnet-4-20250514',
+      model: "claude-sonnet-4-20250514",
       messages: params.messages,
       tools: params.tools,
     });
@@ -352,7 +364,7 @@ ANTHROPIC_API_KEY=sk-ant-...
 ## Complete docker-compose.yml
 
 ```yaml
-version: '3.8'
+version: "3.8"
 
 services:
   postgres:

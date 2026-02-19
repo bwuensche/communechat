@@ -30,14 +30,14 @@ When users share URLs in messages, the system automatically fetches OpenGraph/me
 
 ### Components Affected
 
-| Component | Change | Details |
-|-----------|--------|---------|
-| packages/types | Modify | Add LinkPreview interface |
-| packages/db | Modify | Add link_previews JSONB column to messages and dm_messages |
-| services/chat | New | link-preview-service.ts for URL extraction and OpenGraph parsing |
-| services/chat | Modify | message-service.ts, dm-service.ts to fetch previews |
-| apps/web | New | LinkPreviewCard component |
-| apps/web | Modify | MessageItem, DMMessageItem to render previews |
+| Component      | Change | Details                                                          |
+| -------------- | ------ | ---------------------------------------------------------------- |
+| packages/types | Modify | Add LinkPreview interface                                        |
+| packages/db    | Modify | Add link_previews JSONB column to messages and dm_messages       |
+| services/chat  | New    | link-preview-service.ts for URL extraction and OpenGraph parsing |
+| services/chat  | Modify | message-service.ts, dm-service.ts to fetch previews              |
+| apps/web       | New    | LinkPreviewCard component                                        |
+| apps/web       | Modify | MessageItem, DMMessageItem to render previews                    |
 
 ### Interface Contract
 
@@ -71,19 +71,19 @@ ALTER TABLE dm_messages ADD COLUMN IF NOT EXISTS link_previews JSONB;
 
 ## Test Cases
 
-| Scenario | Given | When | Then |
-|----------|-------|------|------|
-| Single URL | Message with one URL | Message sent | Preview card appears |
-| Multiple URLs | Message with 6 URLs | Message sent | First 5 get previews |
-| No URLs | Message without URLs | Message sent | No preview section |
-| Invalid URL | Malformed URL | Message sent | Gracefully ignored, message still sent |
-| Slow fetch | URL takes >3s | Message sent | Message sent without preview |
-| Cached URL | Same URL sent twice | Second message | Uses cached preview (no fetch) |
-| Localhost blocked | http://localhost:3000 | Message sent | URL blocked, no preview |
-| Private IP blocked | http://192.168.1.1 | Message sent | URL blocked, no preview |
-| Missing OpenGraph | Page without OG tags | URL fetched | Falls back to title tag |
-| Non-HTML content | URL returns JSON | URL fetched | No preview generated |
-| DM support | URL in DM message | Message sent | Preview shown in DM |
+| Scenario           | Given                 | When           | Then                                   |
+| ------------------ | --------------------- | -------------- | -------------------------------------- |
+| Single URL         | Message with one URL  | Message sent   | Preview card appears                   |
+| Multiple URLs      | Message with 6 URLs   | Message sent   | First 5 get previews                   |
+| No URLs            | Message without URLs  | Message sent   | No preview section                     |
+| Invalid URL        | Malformed URL         | Message sent   | Gracefully ignored, message still sent |
+| Slow fetch         | URL takes >3s         | Message sent   | Message sent without preview           |
+| Cached URL         | Same URL sent twice   | Second message | Uses cached preview (no fetch)         |
+| Localhost blocked  | http://localhost:3000 | Message sent   | URL blocked, no preview                |
+| Private IP blocked | http://192.168.1.1    | Message sent   | URL blocked, no preview                |
+| Missing OpenGraph  | Page without OG tags  | URL fetched    | Falls back to title tag                |
+| Non-HTML content   | URL returns JSON      | URL fetched    | No preview generated                   |
+| DM support         | URL in DM message     | Message sent   | Preview shown in DM                    |
 
 ## Implementation Notes
 
@@ -96,6 +96,7 @@ const URL_REGEX = /https?:\/\/[^\s<>\[\]{}|\\^`"]+/gi;
 ```
 
 Security filtering applied before fetching:
+
 - Blocks `localhost`, `127.0.0.1`, `0.0.0.0`
 - Blocks private IP ranges (`10.x.x.x`, `192.168.x.x`, `172.16-31.x.x`)
 - Only allows `http://` and `https://` protocols
@@ -114,7 +115,10 @@ Uses a regex-based parser (no DOM required for server-side):
 
 ```typescript
 const getMetaContent = (html: string, property: string) => {
-  const regex = new RegExp(`<meta[^>]*(?:property|name)=["']${property}["'][^>]*content=["']([^"']+)["']`, 'i');
+  const regex = new RegExp(
+    `<meta[^>]*(?:property|name)=["']${property}["'][^>]*content=["']([^"']+)["']`,
+    "i",
+  );
   return html.match(regex)?.[1] || null;
 };
 ```
@@ -129,6 +133,7 @@ const getMetaContent = (html: string, property: string) => {
 ### Frontend Component
 
 `LinkPreviewCard` displays:
+
 - Favicon and site name in header
 - Title (max 2 lines, truncated)
 - Description (max 3 lines, truncated)
@@ -139,6 +144,7 @@ Uses CSS Grid for layout with design system tokens.
 ## Files Created/Modified
 
 **New Files:**
+
 - `services/chat/src/services/link-preview-service.ts`
 - `services/chat/src/services/link-preview-service.test.ts`
 - `packages/db/migrations/0004_add_link_previews.sql`
@@ -147,6 +153,7 @@ Uses CSS Grid for layout with design system tokens.
 - `apps/web/src/components/LinkPreviewCard/index.ts`
 
 **Modified Files:**
+
 - `packages/types/src/entities/index.ts` - Added LinkPreview interface
 - `packages/db/src/schema.ts` - Added linkPreviews column to messages and dmMessages
 - `services/chat/src/services/message-service.ts` - Integrated preview fetching
@@ -160,19 +167,19 @@ Uses CSS Grid for layout with design system tokens.
 
 ## Security Considerations
 
-| Risk | Mitigation |
-|------|------------|
-| SSRF attacks | Block localhost, private IPs, non-HTTP protocols |
-| Slow external sites | 3-second timeout per URL |
-| Malicious content | Only parse HTML, never execute JavaScript |
-| Rate limiting | Redis caching reduces external requests |
-| Large responses | Limit HTML fetch to first 100KB |
+| Risk                | Mitigation                                       |
+| ------------------- | ------------------------------------------------ |
+| SSRF attacks        | Block localhost, private IPs, non-HTTP protocols |
+| Slow external sites | 3-second timeout per URL                         |
+| Malicious content   | Only parse HTML, never execute JavaScript        |
+| Rate limiting       | Redis caching reduces external requests          |
+| Large responses     | Limit HTML fetch to first 100KB                  |
 
 ## Performance
 
-| Metric | Target | Actual |
-|--------|--------|--------|
-| Preview fetch timeout | 3s max | 3000ms |
-| Cache TTL | 1 hour | 3600s |
-| Max URLs per message | 5 | Configured |
-| Max HTML size | 100KB | Truncated |
+| Metric                | Target | Actual     |
+| --------------------- | ------ | ---------- |
+| Preview fetch timeout | 3s max | 3000ms     |
+| Cache TTL             | 1 hour | 3600s      |
+| Max URLs per message  | 5      | Configured |
+| Max HTML size         | 100KB  | Truncated  |

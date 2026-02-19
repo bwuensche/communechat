@@ -34,11 +34,11 @@ Authentication is the foundation for all user-specific features. Users need secu
 
 ### Components Affected
 
-| Component | Change | Details |
-|-----------|--------|---------|
-| packages/db | New | User schema, migration |
-| apps/gateway | New | Auth routes, middleware |
-| apps/web | New | Login/register forms, token storage |
+| Component    | Change | Details                             |
+| ------------ | ------ | ----------------------------------- |
+| packages/db  | New    | User schema, migration              |
+| apps/gateway | New    | Auth routes, middleware             |
+| apps/web     | New    | Login/register forms, token storage |
 
 ### Interface Contract
 
@@ -96,8 +96,13 @@ interface LogoutResponse {
 
 // Error responses
 interface AuthError {
-  code: 'INVALID_CREDENTIALS' | 'EMAIL_EXISTS' | 'USERNAME_EXISTS'
-        | 'RATE_LIMITED' | 'EMAIL_NOT_VERIFIED' | 'VERIFICATION_TOKEN_INVALID';
+  code:
+    | "INVALID_CREDENTIALS"
+    | "EMAIL_EXISTS"
+    | "USERNAME_EXISTS"
+    | "RATE_LIMITED"
+    | "EMAIL_NOT_VERIFIED"
+    | "VERIFICATION_TOKEN_INVALID";
   message: string;
 }
 ```
@@ -126,6 +131,7 @@ The authentication system implements defense-in-depth password protection using 
 #### Implementation Details
 
 **Client-side** (apps/web/src/lib/crypto.ts):
+
 ```typescript
 // Hash password with SHA-256 before sending
 const passwordHash = await hashPassword(password); // Returns 64 hex chars
@@ -133,6 +139,7 @@ const passwordHash = await hashPassword(password); // Returns 64 hex chars
 ```
 
 **Server-side** (apps/gateway/src/lib/password.ts):
+
 ```typescript
 // Receive SHA-256 hash (64 hex chars)
 // Hash again with Argon2id before storage
@@ -146,6 +153,7 @@ const finalHash = await argon2.hash(clientHash, {
 ```
 
 **Validation**:
+
 - Client validates plaintext: minimum 8 characters
 - Server validates hash format: exactly 64 hex characters matching `/^[a-f0-9]{64}$/`
 
@@ -179,6 +187,7 @@ CREATE INDEX idx_users_verification_token ON users(verification_token);
 ```
 
 Redis keys:
+
 ```
 session:{refreshToken} → { userId, deviceId, createdAt } (TTL: 7 days)
 ratelimit:{ip}:login → counter (TTL: 15 min)
@@ -186,26 +195,26 @@ ratelimit:{ip}:login → counter (TTL: 15 min)
 
 ## Test Cases
 
-| Scenario | Given | When | Then |
-|----------|-------|------|------|
-| Register success | Valid email/username/password | POST /auth/register | 201, message |
-| Register duplicate email | Email exists | POST /auth/register | 400, EMAIL_EXISTS |
-| Register duplicate username | Username exists | POST /auth/register | 400, USERNAME_EXISTS |
-| Register weak password | Password < 8 chars | POST /auth/register | 400, validation error |
-| Verify email success | Valid token | POST /auth/verify-email | 200, user + tokens |
-| Verify email invalid | Invalid/expired token | POST /auth/verify-email | 400, VERIFICATION_TOKEN_INVALID |
-| Resend verification | Valid email | POST /auth/resend-verification | 200, message |
-| Login unverified email | Email not verified | POST /auth/login | 403, EMAIL_NOT_VERIFIED |
-| Login success | Valid credentials, verified | POST /auth/login | 200, user + tokens |
-| Login invalid password | Wrong password | POST /auth/login | 401, INVALID_CREDENTIALS |
-| Login unknown email | Email not found | POST /auth/login | 401, INVALID_CREDENTIALS |
-| Login rate limited | 5 failed attempts | POST /auth/login | 429, RATE_LIMITED |
-| Refresh success | Valid refresh token | POST /auth/refresh | 200, new tokens |
-| Refresh expired | Expired refresh token | POST /auth/refresh | 401, token expired |
-| Logout success | Valid access token | POST /auth/logout | 200, refresh invalidated |
-| Protected route | No token | GET /api/servers | 401 |
-| Protected route | Invalid token | GET /api/servers | 401 |
-| Protected route | Valid token | GET /api/servers | 200 |
+| Scenario                    | Given                         | When                           | Then                            |
+| --------------------------- | ----------------------------- | ------------------------------ | ------------------------------- |
+| Register success            | Valid email/username/password | POST /auth/register            | 201, message                    |
+| Register duplicate email    | Email exists                  | POST /auth/register            | 400, EMAIL_EXISTS               |
+| Register duplicate username | Username exists               | POST /auth/register            | 400, USERNAME_EXISTS            |
+| Register weak password      | Password < 8 chars            | POST /auth/register            | 400, validation error           |
+| Verify email success        | Valid token                   | POST /auth/verify-email        | 200, user + tokens              |
+| Verify email invalid        | Invalid/expired token         | POST /auth/verify-email        | 400, VERIFICATION_TOKEN_INVALID |
+| Resend verification         | Valid email                   | POST /auth/resend-verification | 200, message                    |
+| Login unverified email      | Email not verified            | POST /auth/login               | 403, EMAIL_NOT_VERIFIED         |
+| Login success               | Valid credentials, verified   | POST /auth/login               | 200, user + tokens              |
+| Login invalid password      | Wrong password                | POST /auth/login               | 401, INVALID_CREDENTIALS        |
+| Login unknown email         | Email not found               | POST /auth/login               | 401, INVALID_CREDENTIALS        |
+| Login rate limited          | 5 failed attempts             | POST /auth/login               | 429, RATE_LIMITED               |
+| Refresh success             | Valid refresh token           | POST /auth/refresh             | 200, new tokens                 |
+| Refresh expired             | Expired refresh token         | POST /auth/refresh             | 401, token expired              |
+| Logout success              | Valid access token            | POST /auth/logout              | 200, refresh invalidated        |
+| Protected route             | No token                      | GET /api/servers               | 401                             |
+| Protected route             | Invalid token                 | GET /api/servers               | 401                             |
+| Protected route             | Valid token                   | GET /api/servers               | 200                             |
 
 ## Dependencies
 
@@ -222,6 +231,7 @@ ratelimit:{ip}:login → counter (TTL: 15 min)
 **Email Verification**: Implemented - users must verify email before login. Verification emails are sent on registration with a 64-character token. In development, emails are logged to console.
 
 **Frontend Routes**:
+
 - `/register` - Registration form
 - `/login` - Login form
 - `/verify-email?token=...` - Email verification page (auto-logs in on success)

@@ -27,6 +27,7 @@
     "db:studio": "pnpm --filter @commune/db studio",
     "db:admin": "tsx scripts/create-admin.ts",
     "db:test:setup": "tsx scripts/setup-test-db.ts",
+    "db:schema-report": "node --import tsx scripts/generate-db-schema-report.ts --schema packages/db/src/schema.ts --output scripts/db-schema-report.html",
     "prepare": "husky",
     "audit": "pnpm audit --audit-level=moderate",
     "audit:fix": "pnpm audit --fix",

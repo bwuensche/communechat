@@ -201,10 +201,6 @@ pub async fn leave_handler(
     // Clean up screen share if user was sharing (F007)
     let _ = crate::screen::force_stop_screen_share(&state, &channel_id, &req.user_id).await;
 
-    // Clean up stream state if user was streaming or viewing (F014)
-    let _ = crate::stream::force_end_stream(&state, &channel_id, &req.user_id).await;
-    let _ = crate::stream::force_leave_stream(&state, &channel_id, &req.user_id).await;
-
     let removed = remove_participant(&state, &channel_id, &req.user_id).await?;
 
     Ok(Json(LeaveResponse { success: removed }))

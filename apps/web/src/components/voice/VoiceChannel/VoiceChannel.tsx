@@ -119,7 +119,6 @@ export function VoiceChannel({
               key={participant.userId}
               participant={participant}
               isCurrentUser={participant.userId === user?.id}
-              channelId={channel.id}
             />
           ))}
         </div>

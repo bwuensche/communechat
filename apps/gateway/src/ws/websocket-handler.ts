@@ -98,18 +98,6 @@ import {
 } from "./dm-handlers";
 import { removeUserFromAllDMTyping } from "./dm-typing-service";
 import {
-  handleStreamStart,
-  handleStreamEnd,
-  handleStreamJoin,
-  handleStreamLeave,
-  handleStreamChat,
-  type StreamStartPayload,
-  type StreamEndPayload,
-  type StreamJoinPayload,
-  type StreamLeavePayload,
-  type StreamChatPayload,
-} from "./stream-handlers";
-import {
   handleEffectTrigger,
   type EffectTriggerPayload,
 } from "./effect-handlers";
@@ -204,7 +192,7 @@ export const websocketHandler = {
    *
    * For most events (messages, reactions, threads), success results are broadcast
    * via Redis pub/sub and only errors are sent back directly on the WebSocket.
-   * For some events (voice, presence, streams), the response is always sent directly.
+   * For some events (voice, presence), the response is always sent directly.
    *
    * The switch statement is exhaustive over the ValidatedWSMessage discriminated union;
    * the default case should never be reached due to Zod validation.
@@ -486,38 +474,6 @@ export const websocketHandler = {
             userId,
             data as DMReactionRemovePayload,
           );
-          ws.send(JSON.stringify(response));
-          break;
-
-        // Stream events (F014)
-        case "stream:start":
-          response = await handleStreamStart(
-            userId,
-            data as StreamStartPayload,
-          );
-          ws.send(JSON.stringify(response));
-          break;
-
-        case "stream:end":
-          response = await handleStreamEnd(userId, data as StreamEndPayload);
-          ws.send(JSON.stringify(response));
-          break;
-
-        case "stream:join":
-          response = await handleStreamJoin(userId, data as StreamJoinPayload);
-          ws.send(JSON.stringify(response));
-          break;
-
-        case "stream:leave":
-          response = await handleStreamLeave(
-            userId,
-            data as StreamLeavePayload,
-          );
-          ws.send(JSON.stringify(response));
-          break;
-
-        case "stream:chat":
-          response = await handleStreamChat(userId, data as StreamChatPayload);
           ws.send(JSON.stringify(response));
           break;
 

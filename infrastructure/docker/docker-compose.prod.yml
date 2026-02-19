@@ -59,7 +59,7 @@ services:
       resources:
         limits:
           memory: 256M
-          cpus: '0.25'
+          cpus: "0.25"
 
   # ===========================================================================
   # CERTIFICATE DUMPER - Extract PEM files from Traefik's acme.json
@@ -71,13 +71,13 @@ services:
     entrypoint: sh -c '
       apk add --no-cache inotify-tools;
       traefik-certs-dumper file
-        --version v2
-        --source /letsencrypt/acme.json
-        --dest /certs
-        --domain-subdir
-        --crt-name certificate
-        --key-name privatekey
-        --watch'
+      --version v2
+      --source /letsencrypt/acme.json
+      --dest /certs
+      --domain-subdir
+      --crt-name certificate
+      --key-name privatekey
+      --watch'
     volumes:
       - traefik_certs:/letsencrypt:ro
       - livekit_certs:/certs
@@ -93,7 +93,7 @@ services:
       resources:
         limits:
           memory: 128M
-          cpus: '0.10'
+          cpus: "0.10"
 
   # ===========================================================================
   # DATABASE - PostgreSQL 16
@@ -149,7 +149,7 @@ services:
       resources:
         limits:
           memory: 4G
-          cpus: '2.0'
+          cpus: "2.0"
 
   # ===========================================================================
   # CACHE - Redis 7
@@ -178,7 +178,7 @@ services:
       resources:
         limits:
           memory: 1536M
-          cpus: '0.50'
+          cpus: "0.50"
 
   # ===========================================================================
   # MEDIA - LiveKit Server
@@ -212,7 +212,7 @@ services:
       resources:
         limits:
           memory: 2G
-          cpus: '2.0'
+          cpus: "2.0"
 
   # ===========================================================================
   # OBJECT STORAGE - MinIO
@@ -258,7 +258,7 @@ services:
       resources:
         limits:
           memory: 1G
-          cpus: '0.50'
+          cpus: "0.50"
 
   # ===========================================================================
   # DATABASE MIGRATIONS
@@ -360,7 +360,7 @@ services:
       resources:
         limits:
           memory: 1G
-          cpus: '1.0'
+          cpus: "1.0"
 
   # ===========================================================================
   # APPLICATION - Bots Service
@@ -383,7 +383,7 @@ services:
       - "127.0.0.1:3004:3004"
     networks:
       - internal
-      - host-bridge   # enables 127.0.0.1 port binding for host-based bots (OpenClaw)
+      - host-bridge # enables 127.0.0.1 port binding for host-based bots (OpenClaw)
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
@@ -402,7 +402,7 @@ services:
       resources:
         limits:
           memory: 512M
-          cpus: '0.50'
+          cpus: "0.50"
 
   # ===========================================================================
   # APPLICATION - Chat Service
@@ -439,7 +439,7 @@ services:
       resources:
         limits:
           memory: 512M
-          cpus: '1'
+          cpus: "1"
 
   # ===========================================================================
   # APPLICATION - Media Service (LiveKit Token Generation)
@@ -474,7 +474,7 @@ services:
       resources:
         limits:
           memory: 4G
-          cpus: '4'
+          cpus: "4"
 
   # ===========================================================================
   # FRONTEND - Static Web App
@@ -509,7 +509,7 @@ services:
       resources:
         limits:
           memory: 256M
-          cpus: '0.25'
+          cpus: "0.25"
 
 # =============================================================================
 # NETWORKS

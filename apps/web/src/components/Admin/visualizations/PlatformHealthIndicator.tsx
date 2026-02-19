@@ -10,18 +10,18 @@
  * />
  */
 
-import { useState, memo } from 'react';
-import styles from './Visualizations.module.css';
+import { useState, memo } from "react";
+import styles from "./Visualizations.module.css";
 
 // ============================================================================
 // Types
 // ============================================================================
 
-type HealthStatus = 'healthy' | 'degraded' | 'critical';
+type HealthStatus = "healthy" | "degraded" | "critical";
 
 interface ServiceHealth {
   name: string;
-  status: 'up' | 'slow' | 'down';
+  status: "up" | "slow" | "down";
   latency: number;
 }
 
@@ -48,26 +48,26 @@ interface PlatformHealthIndicatorProps {
 
 const STATUS_CONFIG = {
   healthy: {
-    color: 'var(--color-success-500)',
-    bgColor: 'rgba(var(--color-success-500-rgb), 0.15)',
-    label: 'All Systems Operational',
+    color: "var(--color-success-500)",
+    bgColor: "rgba(var(--color-success-500-rgb), 0.15)",
+    label: "All Systems Operational",
   },
   degraded: {
-    color: 'var(--color-warning-500)',
-    bgColor: 'rgba(var(--color-warning-500-rgb), 0.15)',
-    label: 'Degraded Performance',
+    color: "var(--color-warning-500)",
+    bgColor: "rgba(var(--color-warning-500-rgb), 0.15)",
+    label: "Degraded Performance",
   },
   critical: {
-    color: 'var(--color-error-500)',
-    bgColor: 'rgba(var(--color-error-500-rgb), 0.15)',
-    label: 'System Issues',
+    color: "var(--color-error-500)",
+    bgColor: "rgba(var(--color-error-500-rgb), 0.15)",
+    label: "System Issues",
   },
 };
 
 const SERVICE_STATUS_CONFIG = {
-  up: { color: 'var(--color-success-500)', label: 'Operational' },
-  slow: { color: 'var(--color-warning-500)', label: 'Slow' },
-  down: { color: 'var(--color-error-500)', label: 'Down' },
+  up: { color: "var(--color-success-500)", label: "Operational" },
+  slow: { color: "var(--color-warning-500)", label: "Slow" },
+  down: { color: "var(--color-error-500)", label: "Down" },
 };
 
 // ============================================================================
@@ -81,17 +81,22 @@ export const PlatformHealthIndicator = memo(function PlatformHealthIndicator({
   errorRate = 0,
   lastChecked,
   services = [],
-  className = '',
+  className = "",
 }: PlatformHealthIndicatorProps) {
   const [expanded, setExpanded] = useState(false);
   const config = STATUS_CONFIG[status];
 
   const formatTime = (date: string | Date) => {
-    return new Date(date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    return new Date(date).toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
   };
 
   return (
-    <div className={`${styles.healthIndicator} ${styles[`health${status.charAt(0).toUpperCase()}${status.slice(1)}`]} ${className}`}>
+    <div
+      className={`${styles.healthIndicator} ${styles[`health${status.charAt(0).toUpperCase()}${status.slice(1)}`]} ${className}`}
+    >
       {/* Main status bar */}
       <button
         className={styles.healthHeader}
@@ -102,10 +107,21 @@ export const PlatformHealthIndicator = memo(function PlatformHealthIndicator({
         {/* Animated status dot */}
         <div className={styles.healthDotContainer}>
           {/* Pulse ring (only for healthy) */}
-          {status === 'healthy' && <div className={styles.healthPulseRing} style={{ borderColor: config.color }} />}
+          {status === "healthy" && (
+            <div
+              className={styles.healthPulseRing}
+              style={{ borderColor: config.color }}
+            />
+          )}
 
           {/* Main dot */}
-          <div className={styles.healthDot} style={{ backgroundColor: config.color, boxShadow: `0 0 8px ${config.color}` }} />
+          <div
+            className={styles.healthDot}
+            style={{
+              backgroundColor: config.color,
+              boxShadow: `0 0 8px ${config.color}`,
+            }}
+          />
         </div>
 
         {/* Status text */}
@@ -117,7 +133,11 @@ export const PlatformHealthIndicator = memo(function PlatformHealthIndicator({
         </div>
 
         {/* Expand indicator */}
-        <span className={`${styles.healthExpandIcon} ${expanded ? styles.healthExpandIconOpen : ''}`}>▼</span>
+        <span
+          className={`${styles.healthExpandIcon} ${expanded ? styles.healthExpandIconOpen : ""}`}
+        >
+          ▼
+        </span>
       </button>
 
       {/* Expanded metrics */}
@@ -133,7 +153,9 @@ export const PlatformHealthIndicator = memo(function PlatformHealthIndicator({
               <div className={styles.healthMetricLabel}>Error Rate</div>
               <div
                 className={styles.healthMetricValue}
-                style={{ color: errorRate > 1 ? 'var(--color-error-500)' : undefined }}
+                style={{
+                  color: errorRate > 1 ? "var(--color-error-500)" : undefined,
+                }}
               >
                 {errorRate.toFixed(2)}%
               </div>
@@ -141,7 +163,9 @@ export const PlatformHealthIndicator = memo(function PlatformHealthIndicator({
             {lastChecked && (
               <div className={styles.healthMetric}>
                 <div className={styles.healthMetricLabel}>Last Check</div>
-                <div className={styles.healthMetricValue}>{formatTime(lastChecked)}</div>
+                <div className={styles.healthMetricValue}>
+                  {formatTime(lastChecked)}
+                </div>
               </div>
             )}
           </div>
@@ -159,9 +183,13 @@ export const PlatformHealthIndicator = memo(function PlatformHealthIndicator({
                         className={styles.healthServiceDot}
                         style={{ backgroundColor: serviceConfig.color }}
                       />
-                      <span className={styles.healthServiceName}>{service.name}</span>
+                      <span className={styles.healthServiceName}>
+                        {service.name}
+                      </span>
                     </div>
-                    <span className={styles.healthServiceLatency}>{service.latency}ms</span>
+                    <span className={styles.healthServiceLatency}>
+                      {service.latency}ms
+                    </span>
                   </div>
                 );
               })}

@@ -79,7 +79,11 @@
 }
 
 .themePreviewSystem {
-  background: linear-gradient(135deg, var(--color-neutral-900) 50%, var(--color-neutral-100) 50%);
+  background: linear-gradient(
+    135deg,
+    var(--color-neutral-900) 50%,
+    var(--color-neutral-100) 50%
+  );
 }
 
 .themePreviewSidebar {

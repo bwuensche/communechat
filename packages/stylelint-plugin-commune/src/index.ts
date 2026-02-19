@@ -5,7 +5,7 @@
  * Prevents usage of undefined CSS custom properties.
  */
 
-import noUndefinedTokens from './rules/no-undefined-tokens.js';
+import noUndefinedTokens from "./rules/no-undefined-tokens.js";
 
 const plugin = noUndefinedTokens;
 

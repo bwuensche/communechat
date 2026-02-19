@@ -1,8 +1,8 @@
 // Link preview service (F015)
 // Extracts URLs from message content and fetches OpenGraph metadata
 
-import { getRedis } from '@commune/utils/redis';
-import type { LinkPreview } from '@commune/types';
+import { getRedis } from "@commune/utils/redis";
+import type { LinkPreview } from "@commune/types";
 
 // Configuration
 const PREVIEW_CACHE_TTL = 3600; // 1 hour cache
@@ -56,11 +56,11 @@ function parseOpenGraph(html: string, url: string): LinkPreview {
     // Match meta tags with property or name attribute
     const propertyRegex = new RegExp(
       `<meta[^>]*(?:property|name)=["']${nameOrProperty}["'][^>]*content=["']([^"']+)["']`,
-      'i'
+      "i",
     );
     const contentFirstRegex = new RegExp(
       `<meta[^>]*content=["']([^"']+)["'][^>]*(?:property|name)=["']${nameOrProperty}["']`,
-      'i'
+      "i",
     );
 
     let match = html.match(propertyRegex);
@@ -75,19 +75,19 @@ function parseOpenGraph(html: string, url: string): LinkPreview {
   // Get title: og:title > twitter:title > <title>
   const titleTagMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
   const title =
-    getMeta('og:title') ||
-    getMeta('twitter:title') ||
+    getMeta("og:title") ||
+    getMeta("twitter:title") ||
     (titleTagMatch?.[1] ? titleTagMatch[1].trim() : null);
 
   // Get description: og:description > twitter:description > meta description
   const description =
-    getMeta('og:description') ||
-    getMeta('twitter:description') ||
-    getMeta('description');
+    getMeta("og:description") ||
+    getMeta("twitter:description") ||
+    getMeta("description");
 
   // Get image: og:image > twitter:image
-  let image = getMeta('og:image') || getMeta('twitter:image');
-  if (image && !image.startsWith('http')) {
+  let image = getMeta("og:image") || getMeta("twitter:image");
+  if (image && !image.startsWith("http")) {
     try {
       const urlObj = new URL(url);
       image = new URL(image, urlObj.origin).toString();
@@ -97,18 +97,18 @@ function parseOpenGraph(html: string, url: string): LinkPreview {
   }
 
   // Get site name
-  const siteName = getMeta('og:site_name');
+  const siteName = getMeta("og:site_name");
 
   // Get favicon
   const faviconMatch = html.match(
-    /<link[^>]*rel=["'](?:icon|shortcut icon|apple-touch-icon)["'][^>]*href=["']([^"']+)["']/i
+    /<link[^>]*rel=["'](?:icon|shortcut icon|apple-touch-icon)["'][^>]*href=["']([^"']+)["']/i,
   );
   const faviconHrefFirst = html.match(
-    /<link[^>]*href=["']([^"']+)["'][^>]*rel=["'](?:icon|shortcut icon|apple-touch-icon)["']/i
+    /<link[^>]*href=["']([^"']+)["'][^>]*rel=["'](?:icon|shortcut icon|apple-touch-icon)["']/i,
   );
   let favicon = faviconMatch?.[1] || faviconHrefFirst?.[1] || null;
 
-  if (favicon && !favicon.startsWith('http')) {
+  if (favicon && !favicon.startsWith("http")) {
     try {
       const urlObj = new URL(url);
       favicon = new URL(favicon, urlObj.origin).toString();
@@ -128,12 +128,12 @@ function parseOpenGraph(html: string, url: string): LinkPreview {
   }
 
   // Determine type based on og:type
-  const ogType = getMeta('og:type');
-  let type: LinkPreview['type'] = 'link';
-  if (ogType?.includes('video')) type = 'video';
-  else if (ogType?.includes('image')) type = 'image';
-  else if (ogType?.includes('article')) type = 'article';
-  else if (title || description) type = 'rich';
+  const ogType = getMeta("og:type");
+  let type: LinkPreview["type"] = "link";
+  if (ogType?.includes("video")) type = "video";
+  else if (ogType?.includes("image")) type = "image";
+  else if (ogType?.includes("article")) type = "article";
+  else if (title || description) type = "rich";
 
   return {
     url,
@@ -158,27 +158,34 @@ async function fetchOpenGraph(url: string): Promise<LinkPreview | null> {
     const response = await fetch(url, {
       signal: controller.signal,
       headers: {
-        'User-Agent': 'CommuneBot/1.0 (+https://commune.chat)',
-        Accept: 'text/html,application/xhtml+xml',
+        "User-Agent": "CommuneBot/1.0 (+https://commune.chat)",
+        Accept: "text/html,application/xhtml+xml",
       },
-      redirect: 'follow',
+      redirect: "follow",
     });
 
     clearTimeout(timeoutId);
 
     if (!response.ok) {
-      console.warn(`Link preview fetch failed for ${url}: HTTP ${response.status}`);
+      console.warn(
+        `Link preview fetch failed for ${url}: HTTP ${response.status}`,
+      );
       return null;
     }
 
-    const contentType = response.headers.get('content-type') || '';
-    if (!contentType.includes('text/html') && !contentType.includes('application/xhtml+xml')) {
-      console.warn(`Link preview skipped for ${url}: not HTML (${contentType})`);
+    const contentType = response.headers.get("content-type") || "";
+    if (
+      !contentType.includes("text/html") &&
+      !contentType.includes("application/xhtml+xml")
+    ) {
+      console.warn(
+        `Link preview skipped for ${url}: not HTML (${contentType})`,
+      );
       return null;
     }
 
     // Limit content size
-    const contentLength = response.headers.get('content-length');
+    const contentLength = response.headers.get("content-length");
     if (contentLength && parseInt(contentLength, 10) > MAX_CONTENT_LENGTH) {
       console.warn(`Link preview skipped for ${url}: content too large`);
       return null;
@@ -192,7 +199,7 @@ async function fetchOpenGraph(url: string): Promise<LinkPreview | null> {
 
     return parseOpenGraph(html, url);
   } catch (error) {
-    if (error instanceof Error && error.name === 'AbortError') {
+    if (error instanceof Error && error.name === "AbortError") {
       console.warn(`Link preview timeout for ${url}`);
     } else {
       console.warn(`Link preview fetch error for ${url}:`, error);
@@ -213,7 +220,7 @@ async function getCachedPreview(url: string): Promise<LinkPreview | null> {
       return JSON.parse(cached) as LinkPreview;
     }
   } catch (error) {
-    console.warn('Failed to get cached preview:', error);
+    console.warn("Failed to get cached preview:", error);
   }
   return null;
 }
@@ -225,9 +232,9 @@ async function cachePreview(url: string, preview: LinkPreview): Promise<void> {
   try {
     const redis = getRedis();
     const cacheKey = `preview:${url}`;
-    await redis.set(cacheKey, JSON.stringify(preview), 'EX', PREVIEW_CACHE_TTL);
+    await redis.set(cacheKey, JSON.stringify(preview), "EX", PREVIEW_CACHE_TTL);
   } catch (error) {
-    console.warn('Failed to cache preview:', error);
+    console.warn("Failed to cache preview:", error);
   }
 }
 
@@ -269,7 +276,9 @@ export async function getLinkPreviews(urls: string[]): Promise<LinkPreview[]> {
  * Fetch link previews for a message's content
  * Returns null if no URLs found or all fetches failed
  */
-export async function fetchPreviewsForMessage(content: string): Promise<LinkPreview[] | null> {
+export async function fetchPreviewsForMessage(
+  content: string,
+): Promise<LinkPreview[] | null> {
   const urls = extractUrls(content);
   if (urls.length === 0) return null;
 

@@ -1,4 +1,4 @@
-version: '3.8'
+version: "3.8"
 
 services:
   postgres:
@@ -36,8 +36,8 @@ services:
     container_name: commune-livekit
     command: --config /etc/livekit.yaml --dev
     ports:
-      - "7880:7880"   # HTTP API
-      - "7881:7881"   # RTC (WebRTC)
+      - "7880:7880" # HTTP API
+      - "7881:7881" # RTC (WebRTC)
     volumes:
       - ./tools/docker/livekit.yaml:/etc/livekit.yaml
 
@@ -49,8 +49,8 @@ services:
       MINIO_ROOT_USER: commune
       MINIO_ROOT_PASSWORD: commune123
     ports:
-      - "9000:9000"   # S3 API
-      - "9001:9001"   # Console
+      - "9000:9000" # S3 API
+      - "9001:9001" # Console
     volumes:
       - minio_data:/data
 

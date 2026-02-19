@@ -29,13 +29,13 @@ export async function hashPassword(password: string): Promise<string> {
   const data = encoder.encode(password);
 
   // Hash with SHA-256 using Web Crypto API
-  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
 
   // Convert ArrayBuffer to hex string
   const hashArray = Array.from(new Uint8Array(hashBuffer));
   const hashHex = hashArray
-    .map((byte) => byte.toString(16).padStart(2, '0'))
-    .join('');
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
 
   return hashHex;
 }
@@ -51,8 +51,8 @@ export async function hashPassword(password: string): Promise<string> {
  */
 export function isCryptoAvailable(): boolean {
   return (
-    typeof crypto !== 'undefined' &&
-    typeof crypto.subtle !== 'undefined' &&
-    typeof crypto.subtle.digest === 'function'
+    typeof crypto !== "undefined" &&
+    typeof crypto.subtle !== "undefined" &&
+    typeof crypto.subtle.digest === "function"
   );
 }

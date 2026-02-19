@@ -13,7 +13,7 @@
 
 /* Shimmer overlay */
 .skeleton::after {
-  content: '';
+  content: "";
   position: absolute;
   inset: 0;
   background: linear-gradient(
@@ -187,7 +187,11 @@
 /* Stat card skeleton */
 .statCard {
   padding: var(--space-6);
-  background: linear-gradient(135deg, var(--color-bg-elevated) 0%, rgba(28, 173, 179, 0.02) 100%);
+  background: linear-gradient(
+    135deg,
+    var(--color-bg-elevated) 0%,
+    rgba(28, 173, 179, 0.02) 100%
+  );
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-lg);
   display: flex;
@@ -240,11 +244,21 @@
 }
 
 /* Staggered shimmer delays */
-.tableRow:nth-child(1) .skeleton::after { animation-delay: 0ms; }
-.tableRow:nth-child(2) .skeleton::after { animation-delay: 100ms; }
-.tableRow:nth-child(3) .skeleton::after { animation-delay: 200ms; }
-.tableRow:nth-child(4) .skeleton::after { animation-delay: 300ms; }
-.tableRow:nth-child(5) .skeleton::after { animation-delay: 400ms; }
+.tableRow:nth-child(1) .skeleton::after {
+  animation-delay: 0ms;
+}
+.tableRow:nth-child(2) .skeleton::after {
+  animation-delay: 100ms;
+}
+.tableRow:nth-child(3) .skeleton::after {
+  animation-delay: 200ms;
+}
+.tableRow:nth-child(4) .skeleton::after {
+  animation-delay: 300ms;
+}
+.tableRow:nth-child(5) .skeleton::after {
+  animation-delay: 400ms;
+}
 
 /* ============================================================================
  * Transition States

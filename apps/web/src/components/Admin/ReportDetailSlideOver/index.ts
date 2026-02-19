@@ -1,1 +1,1 @@
-export { ReportDetailSlideOver } from './ReportDetailSlideOver';
+export { ReportDetailSlideOver } from "./ReportDetailSlideOver";

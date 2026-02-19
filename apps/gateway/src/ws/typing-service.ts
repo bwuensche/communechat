@@ -1,7 +1,7 @@
 // Typing indicator service using Redis (F004b)
 // Uses a sorted set with timestamps to track who is typing
 
-import { getRedis } from '@commune/utils/redis';
+import { getRedis } from "@commune/utils/redis";
 
 const TYPING_TIMEOUT_MS = 10000; // 10 seconds
 
@@ -16,7 +16,7 @@ interface TypingUser {
 export async function startTyping(
   channelId: string,
   userId: string,
-  username: string
+  username: string,
 ): Promise<void> {
   const redis = getRedis();
   const key = `typing:${channelId}`;
@@ -35,7 +35,7 @@ export async function startTyping(
  */
 export async function stopTyping(
   channelId: string,
-  userId: string
+  userId: string,
 ): Promise<void> {
   const redis = getRedis();
   const key = `typing:${channelId}`;
@@ -65,7 +65,7 @@ export async function getTypingUsers(channelId: string): Promise<TypingUser[]> {
   const cutoff = Date.now() - TYPING_TIMEOUT_MS;
 
   // Remove expired entries (score < cutoff)
-  await redis.zremrangebyscore(key, '-inf', cutoff);
+  await redis.zremrangebyscore(key, "-inf", cutoff);
 
   // Get remaining users
   const members = await redis.zrange(key, 0, -1);
@@ -99,7 +99,7 @@ export async function removeUserFromAllTyping(userId: string): Promise<void> {
   const redis = getRedis();
 
   // Get all typing keys
-  const keys = await redis.keys('typing:*');
+  const keys = await redis.keys("typing:*");
 
   for (const key of keys) {
     const members = await redis.zrange(key, 0, -1);

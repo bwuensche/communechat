@@ -131,7 +131,11 @@
   padding: var(--space-1) var(--space-2);
   font-family: var(--font-body);
   font-size: var(--text-xs);
-  background-color: color-mix(in srgb, var(--color-primary-500) 15%, transparent);
+  background-color: color-mix(
+    in srgb,
+    var(--color-primary-500) 15%,
+    transparent
+  );
   border-radius: var(--radius-full);
   animation: pillEnter var(--duration-normal) var(--ease-spring) backwards;
 }
@@ -173,7 +177,11 @@
 
 .pillRemove:hover {
   color: var(--color-status-error);
-  background-color: color-mix(in srgb, var(--color-status-error) 15%, transparent);
+  background-color: color-mix(
+    in srgb,
+    var(--color-status-error) 15%,
+    transparent
+  );
 }
 
 /* ============================================================================
@@ -236,7 +244,8 @@
 .select:focus {
   outline: none;
   border-color: var(--color-interactive-default);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-interactive-default) 25%, transparent);
+  box-shadow: 0 0 0 2px
+    color-mix(in srgb, var(--color-interactive-default) 25%, transparent);
 }
 
 /* ============================================================================
@@ -280,7 +289,7 @@
 }
 
 .checkbox input:checked + .checkboxBox::after {
-  content: '';
+  content: "";
   width: 10px;
   height: 6px;
   border-left: 2px solid var(--color-bg-base);
@@ -293,7 +302,8 @@
 }
 
 .checkbox input:focus-visible + .checkboxBox {
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-interactive-default) 25%, transparent);
+  box-shadow: 0 0 0 2px
+    color-mix(in srgb, var(--color-interactive-default) 25%, transparent);
 }
 
 .checkboxLabel {
@@ -335,7 +345,8 @@
 
 .dateInput:focus-within {
   border-color: var(--color-interactive-default);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-interactive-default) 25%, transparent);
+  box-shadow: 0 0 0 2px
+    color-mix(in srgb, var(--color-interactive-default) 25%, transparent);
 }
 
 .dateInput svg {
@@ -418,7 +429,8 @@
 }
 
 .toggle input:focus-visible + .toggleTrack {
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-interactive-default) 25%, transparent);
+  box-shadow: 0 0 0 2px
+    color-mix(in srgb, var(--color-interactive-default) 25%, transparent);
 }
 
 .toggleLabel {
@@ -448,7 +460,8 @@
 
 .searchInput:focus-within {
   border-color: var(--color-interactive-default);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-interactive-default) 25%, transparent);
+  box-shadow: 0 0 0 2px
+    color-mix(in srgb, var(--color-interactive-default) 25%, transparent);
 }
 
 .searchInput svg {
@@ -612,7 +625,11 @@
 
 .presetDelete:hover {
   color: var(--color-status-error);
-  background-color: color-mix(in srgb, var(--color-status-error) 10%, transparent);
+  background-color: color-mix(
+    in srgb,
+    var(--color-status-error) 10%,
+    transparent
+  );
 }
 
 /* ============================================================================

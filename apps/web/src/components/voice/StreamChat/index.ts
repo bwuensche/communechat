@@ -1,1 +1,0 @@
-export { StreamChat } from "./StreamChat";

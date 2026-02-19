@@ -47,7 +47,8 @@
   background-color: transparent;
   color: var(--color-text-secondary);
   cursor: pointer;
-  transition: background-color var(--duration-fast) var(--ease-smooth),
+  transition:
+    background-color var(--duration-fast) var(--ease-smooth),
     color var(--duration-fast) var(--ease-smooth);
 }
 
@@ -90,7 +91,8 @@
   border-radius: var(--radius-default);
   background-color: var(--color-bg-base);
   cursor: pointer;
-  transition: border-color var(--duration-fast) var(--ease-smooth),
+  transition:
+    border-color var(--duration-fast) var(--ease-smooth),
     background-color var(--duration-fast) var(--ease-smooth);
 }
 
@@ -101,7 +103,11 @@
 .qualitySelected,
 .qualitySelected:hover {
   border-color: var(--color-primary-500);
-  background-color: color-mix(in srgb, var(--color-primary-500) 15%, transparent);
+  background-color: color-mix(
+    in srgb,
+    var(--color-primary-500) 15%,
+    transparent
+  );
 }
 
 .qualityLabel {

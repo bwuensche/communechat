@@ -443,72 +443,6 @@ export type DMEvent =
   | DMReactionRemovedEvent
   | DMConversationNewEvent;
 
-// Stream events (F014)
-export interface StreamStartedEvent {
-  type: "stream:started";
-  serverId: string;
-  channelId: string;
-  stream: {
-    channelId: string;
-    streamerId: string;
-    streamerUsername: string;
-    title: string;
-    quality: "720p30" | "1080p30" | "1080p60" | "1440p30" | "1440p60";
-    startedAt: Date;
-    viewerCount: number;
-  };
-}
-
-export interface StreamEndedEvent {
-  type: "stream:ended";
-  serverId: string;
-  channelId: string;
-  streamerId: string;
-}
-
-export interface StreamViewerJoinedEvent {
-  type: "stream:viewer_joined";
-  serverId: string;
-  channelId: string;
-  viewer: {
-    userId: string;
-    username: string;
-    avatarUrl: string | null;
-    joinedAt: Date;
-  };
-  viewerCount: number;
-}
-
-export interface StreamViewerLeftEvent {
-  type: "stream:viewer_left";
-  serverId: string;
-  channelId: string;
-  userId: string;
-  viewerCount: number;
-}
-
-export interface StreamChatEvent {
-  type: "stream:chat";
-  serverId: string;
-  channelId: string;
-  message: {
-    id: string;
-    channelId: string;
-    authorId: string;
-    authorUsername: string;
-    authorAvatarUrl: string | null;
-    content: string;
-    createdAt: Date;
-  };
-}
-
-export type StreamEvent =
-  | StreamStartedEvent
-  | StreamEndedEvent
-  | StreamViewerJoinedEvent
-  | StreamViewerLeftEvent
-  | StreamChatEvent;
-
 // Audit log events (F017)
 export interface AuditLogEntryEvent {
   type: "audit:log_entry";
@@ -565,11 +499,6 @@ export type RedisMessageEvent =
   | DMReactionAddedEvent
   | DMReactionRemovedEvent
   | DMConversationNewEvent
-  | StreamStartedEvent
-  | StreamEndedEvent
-  | StreamViewerJoinedEvent
-  | StreamViewerLeftEvent
-  | StreamChatEvent
   | AuditLogEntryEvent
   | MessageStreamingUpdateEvent
   | MessageStreamingEndEvent
@@ -738,18 +667,6 @@ export async function publishChannelCrudEvent(
 export async function publishChannelEvent(
   serverId: string,
   event: ChannelEvent,
-): Promise<void> {
-  const redis = getRedis();
-  const channel = `server:${serverId}:messages`;
-  await redis.publish(channel, JSON.stringify(event));
-}
-
-/**
- * Publish a stream event to a server's channel (F014)
- */
-export async function publishStreamEvent(
-  serverId: string,
-  event: StreamEvent,
 ): Promise<void> {
   const redis = getRedis();
   const channel = `server:${serverId}:messages`;

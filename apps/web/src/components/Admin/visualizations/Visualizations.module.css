@@ -256,7 +256,8 @@
   padding: var(--space-3) var(--space-5);
   border-left: 3px solid transparent;
   transition: all var(--duration-fast) var(--ease-smooth);
-  animation: timelineEventEnter var(--duration-normal) var(--ease-smooth) backwards;
+  animation: timelineEventEnter var(--duration-normal) var(--ease-smooth)
+    backwards;
 }
 
 .activityFeedItem:hover {

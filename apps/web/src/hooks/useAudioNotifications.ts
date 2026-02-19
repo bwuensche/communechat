@@ -3,17 +3,17 @@
 // Sets up WebSocket event handlers to trigger notification sounds.
 // Follows the setupPresenceHandlers pattern.
 
-import { useWebSocketStore } from '../stores/websocket';
-import { useAudioStore } from '../stores/audio';
-import { useAuthStore } from '../stores/auth';
-import { useChannelStore } from '../stores/channels';
-import { useDMStore } from '../stores/dms';
-import { useVoiceStore } from '../stores/voice';
-import { audioService } from '../services/audio';
+import { useWebSocketStore } from "../stores/websocket";
+import { useAudioStore } from "../stores/audio";
+import { useAuthStore } from "../stores/auth";
+import { useChannelStore } from "../stores/channels";
+import { useDMStore } from "../stores/dms";
+import { useVoiceStore } from "../stores/voice";
+import { audioService } from "../services/audio";
 
 // Message event from WebSocket
 interface MessageNewEvent {
-  type: 'message:new';
+  type: "message:new";
   message: {
     id: string;
     channelId: string;
@@ -27,7 +27,7 @@ interface MessageNewEvent {
 
 // DM message event
 interface DMMessageNewEvent {
-  type: 'dm:message:new';
+  type: "dm:message:new";
   message: {
     id: string;
     conversationId: string;
@@ -41,21 +41,21 @@ interface DMMessageNewEvent {
 
 // Voice events
 interface VoiceJoinEvent {
-  type: 'voice:join';
+  type: "voice:join";
   channelId: string;
   userId: string;
   username: string;
 }
 
 interface VoiceLeaveEvent {
-  type: 'voice:leave';
+  type: "voice:leave";
   channelId: string;
   userId: string;
 }
 
 // Reaction event
 interface ReactionAddedEvent {
-  type: 'reaction:added';
+  type: "reaction:added";
   messageId: string;
   channelId: string;
   emoji: string;
@@ -64,7 +64,7 @@ interface ReactionAddedEvent {
 
 // Thread reply event
 interface ThreadReplyEvent {
-  type: 'thread:reply';
+  type: "thread:reply";
   threadId: string;
   channelId: string;
   message: {
@@ -81,7 +81,7 @@ interface ThreadReplyEvent {
  * Check if user is mentioned in message content
  */
 function checkForMention(content: string, username: string): boolean {
-  const mentionPattern = new RegExp(`@${username}\\b|@everyone\\b`, 'i');
+  const mentionPattern = new RegExp(`@${username}\\b|@everyone\\b`, "i");
   return mentionPattern.test(content);
 }
 
@@ -89,7 +89,7 @@ function checkForMention(content: string, username: string): boolean {
  * Check if the window/tab is currently focused
  */
 function isWindowFocused(): boolean {
-  return document.visibilityState === 'visible' && document.hasFocus();
+  return document.visibilityState === "visible" && document.hasFocus();
 }
 
 /**
@@ -114,15 +114,18 @@ export function setupAudioNotifications(): () => void {
     }
 
     // Check for mentions first (higher priority)
-    if (currentUser && checkForMention(event.message.content, currentUser.username)) {
-      playSound('mention:received');
+    if (
+      currentUser &&
+      checkForMention(event.message.content, currentUser.username)
+    ) {
+      playSound("mention:received");
       return;
     }
 
     // Play receive sound if channel is not active or window is not focused
     const isActiveChannel = currentChannel?.id === event.message.channelId;
     if (!isActiveChannel || !isWindowFocused()) {
-      playSound('message:received');
+      playSound("message:received");
     }
   };
 
@@ -138,9 +141,10 @@ export function setupAudioNotifications(): () => void {
     }
 
     // Play DM sound if conversation is not active or window is not focused
-    const isActiveConversation = currentConversationId === event.message.conversationId;
+    const isActiveConversation =
+      currentConversationId === event.message.conversationId;
     if (!isActiveConversation || !isWindowFocused()) {
-      playSound('dm:received');
+      playSound("dm:received");
     }
   };
 
@@ -157,7 +161,7 @@ export function setupAudioNotifications(): () => void {
 
     // Only play if user is in the same voice channel
     if (voiceChannelId === event.channelId) {
-      playSound('voice:join');
+      playSound("voice:join");
     }
   };
 
@@ -174,7 +178,7 @@ export function setupAudioNotifications(): () => void {
 
     // Only play if user is in the same voice channel
     if (voiceChannelId === event.channelId) {
-      playSound('voice:leave');
+      playSound("voice:leave");
     }
   };
 
@@ -191,7 +195,7 @@ export function setupAudioNotifications(): () => void {
     // Note: We'd need to check if the message belongs to current user
     // This would require looking up the message in the store
     // For now, we'll play the sound for all reactions and let rate limiting handle spam
-    playSound('reaction:received');
+    playSound("reaction:received");
   };
 
   // Handler for thread replies
@@ -211,26 +215,26 @@ export function setupAudioNotifications(): () => void {
       event.creatorId === currentUser.id ||
       event.participantIds?.includes(currentUser.id)
     ) {
-      playSound('thread:reply');
+      playSound("thread:reply");
     }
   };
 
   // Register handlers
-  addHandler('message:new', onMessageNew);
-  addHandler('dm:message:new', onDMMessageNew);
-  addHandler('voice:join', onVoiceJoin);
-  addHandler('voice:leave', onVoiceLeave);
-  addHandler('reaction:added', onReactionAdded);
-  addHandler('thread:reply', onThreadReply);
+  addHandler("message:new", onMessageNew);
+  addHandler("dm:message:new", onDMMessageNew);
+  addHandler("voice:join", onVoiceJoin);
+  addHandler("voice:leave", onVoiceLeave);
+  addHandler("reaction:added", onReactionAdded);
+  addHandler("thread:reply", onThreadReply);
 
   // Return cleanup function
   return () => {
-    removeHandler('message:new', onMessageNew);
-    removeHandler('dm:message:new', onDMMessageNew);
-    removeHandler('voice:join', onVoiceJoin);
-    removeHandler('voice:leave', onVoiceLeave);
-    removeHandler('reaction:added', onReactionAdded);
-    removeHandler('thread:reply', onThreadReply);
+    removeHandler("message:new", onMessageNew);
+    removeHandler("dm:message:new", onDMMessageNew);
+    removeHandler("voice:join", onVoiceJoin);
+    removeHandler("voice:leave", onVoiceLeave);
+    removeHandler("reaction:added", onReactionAdded);
+    removeHandler("thread:reply", onThreadReply);
   };
 }
 
@@ -240,7 +244,7 @@ export function setupAudioNotifications(): () => void {
  */
 export function playMessageSentSound(): void {
   const { playSound } = useAudioStore.getState();
-  playSound('message:sent');
+  playSound("message:sent");
 }
 
 /**
@@ -249,7 +253,7 @@ export function playMessageSentSound(): void {
  */
 export function playVoiceConnectedSound(): void {
   const { playSound } = useAudioStore.getState();
-  playSound('voice:connected');
+  playSound("voice:connected");
 }
 
 /**
@@ -258,7 +262,7 @@ export function playVoiceConnectedSound(): void {
  */
 export function playUploadCompleteSound(): void {
   const { playSound } = useAudioStore.getState();
-  playSound('upload:complete');
+  playSound("upload:complete");
 }
 
 /**
@@ -267,7 +271,7 @@ export function playUploadCompleteSound(): void {
  */
 export function playErrorSound(): void {
   const { playSound } = useAudioStore.getState();
-  playSound('error');
+  playSound("error");
 }
 
 /**
@@ -279,10 +283,10 @@ export function initAudioOnInteraction(): void {
   const unlockAudio = () => {
     audioService.unlock();
     // Remove listeners after first interaction
-    document.removeEventListener('click', unlockAudio);
-    document.removeEventListener('keydown', unlockAudio);
+    document.removeEventListener("click", unlockAudio);
+    document.removeEventListener("keydown", unlockAudio);
   };
 
-  document.addEventListener('click', unlockAudio, { once: true });
-  document.addEventListener('keydown', unlockAudio, { once: true });
+  document.addEventListener("click", unlockAudio, { once: true });
+  document.addEventListener("keydown", unlockAudio, { once: true });
 }

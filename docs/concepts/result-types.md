@@ -38,11 +38,11 @@ Each service defines its own error type with error codes:
 ```typescript
 // apps/gateway/src/services/auth-service.ts
 type AuthErrorCode =
-  | 'EMAIL_EXISTS'
-  | 'USERNAME_EXISTS'
-  | 'INVALID_CREDENTIALS'
-  | 'EMAIL_NOT_VERIFIED'
-  | 'INVALID_TOKEN';
+  | "EMAIL_EXISTS"
+  | "USERNAME_EXISTS"
+  | "INVALID_CREDENTIALS"
+  | "EMAIL_NOT_VERIFIED"
+  | "INVALID_TOKEN";
 
 type AuthError = { code: AuthErrorCode; message: string };
 type AuthResult<T> = Result<T, AuthError>;
@@ -51,23 +51,40 @@ type AuthResult<T> = Result<T, AuthError>;
 ### Using in Service Functions
 
 ```typescript
-async function loginUser(email: string, password: string): Promise<AuthResult<LoginResponse>> {
-  const user = await db.query.users.findFirst({ where: eq(users.email, email) });
+async function loginUser(
+  email: string,
+  password: string,
+): Promise<AuthResult<LoginResponse>> {
+  const user = await db.query.users.findFirst({
+    where: eq(users.email, email),
+  });
 
   if (!user) {
-    return err({ code: 'INVALID_CREDENTIALS', message: 'Invalid email or password' });
+    return err({
+      code: "INVALID_CREDENTIALS",
+      message: "Invalid email or password",
+    });
   }
 
   if (!user.emailVerified) {
-    return err({ code: 'EMAIL_NOT_VERIFIED', message: 'Please verify your email' });
+    return err({
+      code: "EMAIL_NOT_VERIFIED",
+      message: "Please verify your email",
+    });
   }
 
   const valid = await argon2.verify(user.passwordHash, password);
   if (!valid) {
-    return err({ code: 'INVALID_CREDENTIALS', message: 'Invalid email or password' });
+    return err({
+      code: "INVALID_CREDENTIALS",
+      message: "Invalid email or password",
+    });
   }
 
-  return ok({ user: userToPublic(user), tokens: await generateTokenPair(user.id) });
+  return ok({
+    user: userToPublic(user),
+    tokens: await generateTokenPair(user.id),
+  });
 }
 ```
 
@@ -75,15 +92,15 @@ async function loginUser(email: string, password: string): Promise<AuthResult<Lo
 
 ```typescript
 // apps/gateway/src/routes/auth-routes.ts
-authRoutes.post('/login', async (c) => {
+authRoutes.post("/login", async (c) => {
   const result = await loginUser(email, password);
 
   if (!result.ok) {
     const { code, message } = result.error;
-    if (code === 'INVALID_CREDENTIALS') {
+    if (code === "INVALID_CREDENTIALS") {
       return c.json({ code, message }, 401);
     }
-    if (code === 'EMAIL_NOT_VERIFIED') {
+    if (code === "EMAIL_NOT_VERIFIED") {
       return c.json({ code, message }, 403);
     }
     return c.json({ code, message }, 400);
@@ -96,6 +113,7 @@ authRoutes.post('/login', async (c) => {
 ## Example Usage
 
 See these files for real implementations:
+
 - `packages/db/src/client.ts` - Core Result type and helpers
 - `apps/gateway/src/services/auth-service.ts` - AuthResult with auth error codes
 - `apps/gateway/src/services/server-service.ts` - ServerResult with server error codes

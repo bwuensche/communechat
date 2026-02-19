@@ -595,16 +595,14 @@ describe("Member Service", () => {
       const mockUpdate = vi.fn().mockReturnValue({
         set: vi.fn().mockReturnValue({
           where: vi.fn().mockReturnValue({
-            returning: vi
-              .fn()
-              .mockResolvedValue([
-                {
-                  userId: "actor1",
-                  serverId: "server1",
-                  nickname: "NewNick",
-                  joinedAt: new Date(),
-                },
-              ]),
+            returning: vi.fn().mockResolvedValue([
+              {
+                userId: "actor1",
+                serverId: "server1",
+                nickname: "NewNick",
+                joinedAt: new Date(),
+              },
+            ]),
           }),
         }),
       });
@@ -715,16 +713,14 @@ describe("Member Service", () => {
 
       const setMock = vi.fn().mockReturnValue({
         where: vi.fn().mockReturnValue({
-          returning: vi
-            .fn()
-            .mockResolvedValue([
-              {
-                userId: "actor1",
-                serverId: "server1",
-                nickname: null,
-                joinedAt: new Date(),
-              },
-            ]),
+          returning: vi.fn().mockResolvedValue([
+            {
+              userId: "actor1",
+              serverId: "server1",
+              nickname: null,
+              joinedAt: new Date(),
+            },
+          ]),
         }),
       });
 

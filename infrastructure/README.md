@@ -33,6 +33,7 @@ Domain: communechat.space
 ### Prerequisites
 
 On your local machine:
+
 ```bash
 # Install tools
 brew install wireguard-tools terraform
@@ -58,6 +59,7 @@ ssh root@49.13.157.223
 ### Step 2: Configure WireGuard Client
 
 Create `/etc/wireguard/commune.conf` on your local machine:
+
 ```ini
 [Interface]
 PrivateKey = <YOUR_PRIVATE_KEY_FROM_PREREQUISITES>
@@ -134,17 +136,18 @@ infrastructure/
 
 ## Endpoints
 
-| Service | URL |
-|---------|-----|
-| Web App | https://communechat.space |
-| API | https://api.communechat.space |
-| LiveKit | wss://livekit.communechat.space |
-| S3 (MinIO) | https://s3.communechat.space |
+| Service       | URL                             |
+| ------------- | ------------------------------- |
+| Web App       | https://communechat.space       |
+| API           | https://api.communechat.space   |
+| LiveKit       | wss://livekit.communechat.space |
+| S3 (MinIO)    | https://s3.communechat.space    |
 | MinIO Console | https://minio.communechat.space |
 
 ## Operations
 
 ### View Logs
+
 ```bash
 ssh -p 2222 commune@10.253.47.1
 cd /opt/commune
@@ -153,16 +156,19 @@ cd /opt/commune
 ```
 
 ### Restart Services
+
 ```bash
 ./scripts/deploy.sh --restart
 ```
 
 ### Database Backup
+
 ```bash
 docker exec commune-postgres /usr/local/bin/pg_backup.sh
 ```
 
 ### Update Deployment
+
 ```bash
 ./scripts/deploy.sh  # Pulls images, runs migrations, restarts
 ```
@@ -180,16 +186,19 @@ docker exec commune-postgres /usr/local/bin/pg_backup.sh
 ## Troubleshooting
 
 ### Can't connect via WireGuard
+
 1. Check your IP hasn't changed: `curl ifconfig.me`
 2. Verify WireGuard is running on server: `ssh root@49.13.157.223` via Hetzner Console
 3. Check server WireGuard status: `sudo wg show`
 
 ### SSL certificate not issued
+
 1. Check Traefik logs: `docker logs commune-traefik`
 2. Verify DNS points to server: `dig communechat.space`
 3. Check port 80 is open for ACME challenge
 
 ### Services not starting
+
 1. Check Docker logs: `docker compose -f docker-compose.prod.yml logs`
 2. Verify `.env.prod` exists and has all variables
 3. Check disk space: `df -h`
@@ -197,6 +206,7 @@ docker exec commune-postgres /usr/local/bin/pg_backup.sh
 ## Emergency Access
 
 If locked out of VPN/SSH:
+
 1. Go to https://console.hetzner.cloud
 2. Select your server
 3. Click "Console" for browser-based VNC access

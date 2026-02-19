@@ -64,10 +64,10 @@ services/
 
 ## 6. Key Files to Know
 
-| When You Need | Read This |
-|---------------|-----------|
-| Current priorities | [BACKLOG.md](BACKLOG.md) |
-| Past mistakes | [LEARNINGS.md](LEARNINGS.md) |
-| How components connect | [docs/architecture/COMPONENTS.md](docs/architecture/COMPONENTS.md) |
-| Why decisions were made | [DECISIONS_QUICK.md](DECISIONS_QUICK.md) |
-| Coding standards | [CONVENTIONS.md](CONVENTIONS.md) |
+| When You Need           | Read This                                                          |
+| ----------------------- | ------------------------------------------------------------------ |
+| Current priorities      | [BACKLOG.md](BACKLOG.md)                                           |
+| Past mistakes           | [LEARNINGS.md](LEARNINGS.md)                                       |
+| How components connect  | [docs/architecture/COMPONENTS.md](docs/architecture/COMPONENTS.md) |
+| Why decisions were made | [DECISIONS_QUICK.md](DECISIONS_QUICK.md)                           |
+| Coding standards        | [CONVENTIONS.md](CONVENTIONS.md)                                   |

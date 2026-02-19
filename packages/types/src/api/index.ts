@@ -1,6 +1,6 @@
 // API request/response types
 
-import type { User, Server, Channel, Message, Member, Role } from '../entities';
+import type { User, Server, Channel, Message, Member, Role } from "../entities";
 
 // Auth
 export interface RegisterRequest {
@@ -60,7 +60,7 @@ export interface JoinServerResponse {
 // Channels
 export interface CreateChannelRequest {
   name: string;
-  type: 'text' | 'voice';
+  type: "text" | "voice";
   categoryId?: string;
   topic?: string;
   position?: number;
@@ -114,36 +114,36 @@ export interface ApiError {
 }
 
 export type AuthErrorCode =
-  | 'INVALID_CREDENTIALS'
-  | 'EMAIL_EXISTS'
-  | 'USERNAME_EXISTS'
-  | 'EMAIL_NOT_VERIFIED'
-  | 'VERIFICATION_TOKEN_INVALID'
-  | 'RATE_LIMITED'
-  | 'TOKEN_EXPIRED'
-  | 'TOKEN_INVALID';
+  | "INVALID_CREDENTIALS"
+  | "EMAIL_EXISTS"
+  | "USERNAME_EXISTS"
+  | "EMAIL_NOT_VERIFIED"
+  | "VERIFICATION_TOKEN_INVALID"
+  | "RATE_LIMITED"
+  | "TOKEN_EXPIRED"
+  | "TOKEN_INVALID";
 
 export type ServerErrorCode =
-  | 'SERVER_NOT_FOUND'
-  | 'NOT_MEMBER'
-  | 'NOT_OWNER'
-  | 'PERMISSION_DENIED'
-  | 'INVALID_NAME'
-  | 'CANNOT_LEAVE_AS_OWNER'
-  | 'FILE_TOO_LARGE'
-  | 'INVALID_TYPE'
-  | 'UPLOAD_FAILED';
+  | "SERVER_NOT_FOUND"
+  | "NOT_MEMBER"
+  | "NOT_OWNER"
+  | "PERMISSION_DENIED"
+  | "INVALID_NAME"
+  | "CANNOT_LEAVE_AS_OWNER"
+  | "FILE_TOO_LARGE"
+  | "INVALID_TYPE"
+  | "UPLOAD_FAILED";
 
 export type ChannelErrorCode =
-  | 'CHANNEL_NOT_FOUND'
-  | 'INVALID_CHANNEL_TYPE'
-  | 'NAME_EXISTS';
+  | "CHANNEL_NOT_FOUND"
+  | "INVALID_CHANNEL_TYPE"
+  | "NAME_EXISTS";
 
 export type InviteErrorCode =
-  | 'INVITE_NOT_FOUND'
-  | 'INVITE_EXPIRED'
-  | 'INVITE_EXHAUSTED'
-  | 'ALREADY_MEMBER';
+  | "INVITE_NOT_FOUND"
+  | "INVITE_EXPIRED"
+  | "INVITE_EXHAUSTED"
+  | "ALREADY_MEMBER";
 
 // Search (F010)
 export interface SearchQuery {
@@ -190,6 +190,6 @@ export interface SearchResults {
 }
 
 export type SearchErrorCode =
-  | 'NOT_MEMBER'
-  | 'PERMISSION_DENIED'
-  | 'INVALID_INPUT';
+  | "NOT_MEMBER"
+  | "PERMISSION_DENIED"
+  | "INVALID_INPUT";

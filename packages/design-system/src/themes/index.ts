@@ -1,13 +1,13 @@
-export { darkTheme } from './dark';
-export { lightTheme } from './light';
-export type { Theme, ThemeName, ThemeConfig, ThemeColors } from './types';
+export { darkTheme } from "./dark";
+export { lightTheme } from "./light";
+export type { Theme, ThemeName, ThemeConfig, ThemeColors } from "./types";
 
-import { darkTheme } from './dark';
-import { lightTheme } from './light';
-import type { ThemeConfig, ThemeName } from './types';
+import { darkTheme } from "./dark";
+import { lightTheme } from "./light";
+import type { ThemeConfig, ThemeName } from "./types";
 
 export const themeConfig: ThemeConfig = {
-  defaultTheme: 'dark',
+  defaultTheme: "dark",
   themes: {
     dark: darkTheme,
     light: lightTheme,
@@ -19,8 +19,8 @@ export const themeConfig: ThemeConfig = {
  * This updates the CSS custom properties to match the selected theme.
  */
 export function setTheme(theme: ThemeName): void {
-  if (typeof document !== 'undefined') {
-    document.documentElement.setAttribute('data-theme', theme);
+  if (typeof document !== "undefined") {
+    document.documentElement.setAttribute("data-theme", theme);
   }
 }
 
@@ -28,13 +28,13 @@ export function setTheme(theme: ThemeName): void {
  * Get the current theme from the document root element.
  */
 export function getTheme(): ThemeName {
-  if (typeof document !== 'undefined') {
-    const theme = document.documentElement.getAttribute('data-theme');
-    if (theme === 'light' || theme === 'dark') {
+  if (typeof document !== "undefined") {
+    const theme = document.documentElement.getAttribute("data-theme");
+    if (theme === "light" || theme === "dark") {
       return theme;
     }
   }
-  return 'dark';
+  return "dark";
 }
 
 /**
@@ -42,7 +42,7 @@ export function getTheme(): ThemeName {
  */
 export function toggleTheme(): ThemeName {
   const current = getTheme();
-  const next = current === 'dark' ? 'light' : 'dark';
+  const next = current === "dark" ? "light" : "dark";
   setTheme(next);
   return next;
 }

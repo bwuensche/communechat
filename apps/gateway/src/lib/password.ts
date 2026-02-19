@@ -21,7 +21,7 @@
  * @see docs/adr/006-client-side-password-hashing.md for full security architecture
  */
 
-import argon2 from 'argon2';
+import argon2 from "argon2";
 
 /**
  * Hash a password (SHA-256 hash from client) using Argon2id
@@ -47,7 +47,7 @@ export async function hashPassword(password: string): Promise<string> {
  */
 export async function verifyPassword(
   hash: string,
-  password: string
+  password: string,
 ): Promise<boolean> {
   try {
     return await argon2.verify(hash, password);

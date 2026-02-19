@@ -20,9 +20,9 @@
 
 ### Components Affected
 
-| Component | Change | Details |
-|-----------|--------|---------|
-| [name] | New/Modify | [description] |
+| Component | Change     | Details       |
+| --------- | ---------- | ------------- |
+| [name]    | New/Modify | [description] |
 
 ### Interface Contract
 
@@ -36,10 +36,10 @@
 
 ## Test Cases
 
-| Scenario | Given | When | Then |
-|----------|-------|------|------|
+| Scenario   | Given     | When     | Then     |
+| ---------- | --------- | -------- | -------- |
 | Happy path | [context] | [action] | [result] |
-| Edge case | [context] | [action] | [result] |
+| Edge case  | [context] | [action] | [result] |
 
 ## Dependencies
 

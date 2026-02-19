@@ -1,22 +1,22 @@
 // F031: Bug Report and Feature Request System - Types and Interfaces
 
-import type { User } from '../entities';
+import type { User } from "../entities";
 
 // ============================================================================
 // Core Types
 // ============================================================================
 
-export type FeedbackType = 'bug' | 'feature';
+export type FeedbackType = "bug" | "feature";
 
 export type FeedbackStatus =
-  | 'open'
-  | 'in_review'
-  | 'planned'
-  | 'in_progress'
-  | 'resolved'
-  | 'wont_fix';
+  | "open"
+  | "in_review"
+  | "planned"
+  | "in_progress"
+  | "resolved"
+  | "wont_fix";
 
-export type BugSeverity = 'critical' | 'high' | 'medium' | 'low';
+export type BugSeverity = "critical" | "high" | "medium" | "low";
 
 // ============================================================================
 // Data Types (from database)
@@ -92,8 +92,8 @@ export interface CreateFeatureRequestRequest {
 }
 
 export type CreateFeedbackReportRequest =
-  | ({ type: 'bug' } & CreateBugReportRequest)
-  | ({ type: 'feature' } & CreateFeatureRequestRequest);
+  | ({ type: "bug" } & CreateBugReportRequest)
+  | ({ type: "feature" } & CreateFeatureRequestRequest);
 
 export interface UpdateFeedbackReportRequest {
   status?: FeedbackStatus;
@@ -111,8 +111,8 @@ export interface FeedbackReportFilter {
   search?: string;
   limit?: number;
   offset?: number;
-  sortBy?: 'created_at' | 'updated_at' | 'status';
-  sortOrder?: 'asc' | 'desc';
+  sortBy?: "created_at" | "updated_at" | "status";
+  sortOrder?: "asc" | "desc";
 }
 
 // ============================================================================
@@ -120,14 +120,14 @@ export interface FeedbackReportFilter {
 // ============================================================================
 
 export interface FeedbackReportWithDetails extends FeedbackReport {
-  reporter: Pick<User, 'id' | 'username' | 'displayName' | 'avatarUrl'>;
-  assignee: Pick<User, 'id' | 'username' | 'displayName' | 'avatarUrl'> | null;
+  reporter: Pick<User, "id" | "username" | "displayName" | "avatarUrl">;
+  assignee: Pick<User, "id" | "username" | "displayName" | "avatarUrl"> | null;
   attachments: FeedbackAttachment[];
 }
 
 export interface FeedbackReportListItem extends FeedbackReport {
-  reporter: Pick<User, 'id' | 'username' | 'displayName' | 'avatarUrl'>;
-  assignee: Pick<User, 'id' | 'username' | 'displayName' | 'avatarUrl'> | null;
+  reporter: Pick<User, "id" | "username" | "displayName" | "avatarUrl">;
+  assignee: Pick<User, "id" | "username" | "displayName" | "avatarUrl"> | null;
   attachmentCount: number;
 }
 
@@ -169,18 +169,18 @@ export interface FeedbackStats {
 // ============================================================================
 
 export type FeedbackErrorCode =
-  | 'REPORT_NOT_FOUND'
-  | 'ATTACHMENT_NOT_FOUND'
-  | 'NOT_AUTHORIZED'
-  | 'INVALID_REPORT_TYPE'
-  | 'INVALID_STATUS'
-  | 'INVALID_SEVERITY'
-  | 'RATE_LIMITED'
-  | 'FILE_TOO_LARGE'
-  | 'INVALID_FILE_TYPE'
-  | 'MAX_ATTACHMENTS_REACHED'
-  | 'PERMISSION_DENIED'
-  | 'DATABASE_ERROR';
+  | "REPORT_NOT_FOUND"
+  | "ATTACHMENT_NOT_FOUND"
+  | "NOT_AUTHORIZED"
+  | "INVALID_REPORT_TYPE"
+  | "INVALID_STATUS"
+  | "INVALID_SEVERITY"
+  | "RATE_LIMITED"
+  | "FILE_TOO_LARGE"
+  | "INVALID_FILE_TYPE"
+  | "MAX_ATTACHMENTS_REACHED"
+  | "PERMISSION_DENIED"
+  | "DATABASE_ERROR";
 
 export interface FeedbackError {
   code: FeedbackErrorCode;
@@ -188,7 +188,9 @@ export interface FeedbackError {
   details?: Record<string, unknown>;
 }
 
-export type FeedbackResult<T> = { ok: true; value: T } | { ok: false; error: FeedbackError };
+export type FeedbackResult<T> =
+  | { ok: true; value: T }
+  | { ok: false; error: FeedbackError };
 
 // ============================================================================
 // Attachment Upload Types
@@ -210,24 +212,24 @@ export interface UploadAttachmentResponse {
 // ============================================================================
 
 export const FEEDBACK_STATUS_LABELS: Record<FeedbackStatus, string> = {
-  open: 'Open',
-  in_review: 'In Review',
-  planned: 'Planned',
-  in_progress: 'In Progress',
-  resolved: 'Resolved',
+  open: "Open",
+  in_review: "In Review",
+  planned: "Planned",
+  in_progress: "In Progress",
+  resolved: "Resolved",
   wont_fix: "Won't Fix",
 };
 
 export const BUG_SEVERITY_LABELS: Record<BugSeverity, string> = {
-  critical: 'Critical',
-  high: 'High',
-  medium: 'Medium',
-  low: 'Low',
+  critical: "Critical",
+  high: "High",
+  medium: "Medium",
+  low: "Low",
 };
 
 export const FEEDBACK_TYPE_LABELS: Record<FeedbackType, string> = {
-  bug: 'Bug Report',
-  feature: 'Feature Request',
+  bug: "Bug Report",
+  feature: "Feature Request",
 };
 
 // Max attachments per report
@@ -238,11 +240,11 @@ export const MAX_ATTACHMENT_SIZE = 5 * 1024 * 1024;
 
 // Allowed attachment types
 export const ALLOWED_ATTACHMENT_TYPES = [
-  'image/png',
-  'image/jpeg',
-  'image/gif',
-  'image/webp',
-  'application/pdf',
-  'text/plain',
-  'text/markdown',
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+  "application/pdf",
+  "text/plain",
+  "text/markdown",
 ];

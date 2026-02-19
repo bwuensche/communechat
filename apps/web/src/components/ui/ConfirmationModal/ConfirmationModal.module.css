@@ -111,7 +111,9 @@
 }
 
 .confirmButton:focus-visible {
-  box-shadow: 0 0 0 2px var(--color-primary-500), 0 0 0 4px var(--color-bg-surface);
+  box-shadow:
+    0 0 0 2px var(--color-primary-500),
+    0 0 0 4px var(--color-bg-surface);
 }
 
 .confirmButton.danger {
@@ -119,5 +121,7 @@
 }
 
 .confirmButton.danger:focus-visible {
-  box-shadow: 0 0 0 2px var(--color-error-500), 0 0 0 4px var(--color-bg-surface);
+  box-shadow:
+    0 0 0 2px var(--color-error-500),
+    0 0 0 4px var(--color-bg-surface);
 }

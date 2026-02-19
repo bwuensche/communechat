@@ -10,8 +10,8 @@
  * />
  */
 
-import { useMemo, useId } from 'react';
-import styles from './Visualizations.module.css';
+import { useMemo, useId } from "react";
+import styles from "./Visualizations.module.css";
 
 // ============================================================================
 // Types
@@ -25,7 +25,7 @@ interface SparklineProps {
   /** Height of the sparkline */
   height?: number;
   /** Trend direction */
-  trend?: 'up' | 'down' | 'flat';
+  trend?: "up" | "down" | "flat";
   /** Percentage change to display */
   percentChange?: number;
   /** Whether to show the trend indicator */
@@ -44,18 +44,18 @@ export function Sparkline({
   data,
   width = 120,
   height = 40,
-  trend = 'flat',
+  trend = "flat",
   percentChange = 0,
   showTrend = true,
   animate = true,
-  className = '',
+  className = "",
 }: SparklineProps) {
   const gradientId = useId();
 
   // Calculate path and points
   const { linePath, areaPath, endPoint } = useMemo(() => {
     if (data.length === 0) {
-      return { linePath: '', areaPath: '', endPoint: { x: 0, y: height / 2 } };
+      return { linePath: "", areaPath: "", endPoint: { x: 0, y: height / 2 } };
     }
 
     const max = Math.max(...data);
@@ -65,12 +65,17 @@ export function Sparkline({
 
     const points = data.map((value, index) => {
       const x = (index / (data.length - 1)) * width;
-      const y = padding + (height - padding * 2) - ((value - min) / range) * (height - padding * 2);
+      const y =
+        padding +
+        (height - padding * 2) -
+        ((value - min) / range) * (height - padding * 2);
       return { x, y };
     });
 
     // Create SVG path
-    const linePath = points.map((p, i) => (i === 0 ? `M${p.x},${p.y}` : `L${p.x},${p.y}`)).join(' ');
+    const linePath = points
+      .map((p, i) => (i === 0 ? `M${p.x},${p.y}` : `L${p.x},${p.y}`))
+      .join(" ");
 
     // Create area path (closed shape for gradient fill)
     const areaPath = `${linePath} L${width},${height} L0,${height} Z`;
@@ -82,9 +87,9 @@ export function Sparkline({
 
   // Trend arrow and color
   const trendConfig = {
-    up: { arrow: '↑', color: 'var(--color-success-500)' },
-    down: { arrow: '↓', color: 'var(--color-error-500)' },
-    flat: { arrow: '→', color: 'var(--color-text-secondary)' },
+    up: { arrow: "↑", color: "var(--color-success-500)" },
+    down: { arrow: "↓", color: "var(--color-error-500)" },
+    flat: { arrow: "→", color: "var(--color-text-secondary)" },
   };
 
   const { arrow, color } = trendConfig[trend];
@@ -100,13 +105,25 @@ export function Sparkline({
       >
         <defs>
           <linearGradient id={gradientId} x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="var(--color-primary-500)" stopOpacity="0.3" />
-            <stop offset="100%" stopColor="var(--color-primary-500)" stopOpacity="0" />
+            <stop
+              offset="0%"
+              stopColor="var(--color-primary-500)"
+              stopOpacity="0.3"
+            />
+            <stop
+              offset="100%"
+              stopColor="var(--color-primary-500)"
+              stopOpacity="0"
+            />
           </linearGradient>
         </defs>
 
         {/* Area fill */}
-        <path d={areaPath} fill={`url(#${gradientId})`} className={animate ? styles.sparklineArea : ''} />
+        <path
+          d={areaPath}
+          fill={`url(#${gradientId})`}
+          className={animate ? styles.sparklineArea : ""}
+        />
 
         {/* Line */}
         <path
@@ -116,8 +133,12 @@ export function Sparkline({
           strokeWidth="2"
           strokeLinecap="round"
           strokeLinejoin="round"
-          className={animate ? styles.sparklineLine : ''}
-          style={animate ? { strokeDasharray: width * 2, strokeDashoffset: width * 2 } : undefined}
+          className={animate ? styles.sparklineLine : ""}
+          style={
+            animate
+              ? { strokeDasharray: width * 2, strokeDashoffset: width * 2 }
+              : undefined
+          }
         />
 
         {/* End dot */}
@@ -126,7 +147,7 @@ export function Sparkline({
           cy={endPoint.y}
           r="3"
           fill="var(--color-primary-500)"
-          className={animate ? styles.sparklineDot : ''}
+          className={animate ? styles.sparklineDot : ""}
         />
       </svg>
 
@@ -134,7 +155,9 @@ export function Sparkline({
       {showTrend && (
         <div className={styles.sparklineTrend} style={{ color }}>
           <span className={styles.sparklineTrendArrow}>{arrow}</span>
-          <span className={styles.sparklineTrendValue}>{Math.abs(percentChange).toFixed(1)}%</span>
+          <span className={styles.sparklineTrendValue}>
+            {Math.abs(percentChange).toFixed(1)}%
+          </span>
         </div>
       )}
     </div>

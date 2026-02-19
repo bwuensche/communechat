@@ -49,7 +49,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, var(--color-primary-600), var(--color-primary-800));
+  background: linear-gradient(
+    135deg,
+    var(--color-primary-600),
+    var(--color-primary-800)
+  );
   font-family: var(--font-display);
   font-size: var(--text-sm);
   font-weight: var(--font-bold);
@@ -175,13 +179,33 @@
 }
 
 /* Stagger delays applied via JS or CSS custom property would be ideal */
-.resultItem:nth-child(1) { animation-delay: 0ms; }
-.resultItem:nth-child(2) { animation-delay: 30ms; }
-.resultItem:nth-child(3) { animation-delay: 60ms; }
-.resultItem:nth-child(4) { animation-delay: 90ms; }
-.resultItem:nth-child(5) { animation-delay: 120ms; }
-.resultItem:nth-child(6) { animation-delay: 150ms; }
-.resultItem:nth-child(7) { animation-delay: 180ms; }
-.resultItem:nth-child(8) { animation-delay: 210ms; }
-.resultItem:nth-child(9) { animation-delay: 240ms; }
-.resultItem:nth-child(10) { animation-delay: 270ms; }
+.resultItem:nth-child(1) {
+  animation-delay: 0ms;
+}
+.resultItem:nth-child(2) {
+  animation-delay: 30ms;
+}
+.resultItem:nth-child(3) {
+  animation-delay: 60ms;
+}
+.resultItem:nth-child(4) {
+  animation-delay: 90ms;
+}
+.resultItem:nth-child(5) {
+  animation-delay: 120ms;
+}
+.resultItem:nth-child(6) {
+  animation-delay: 150ms;
+}
+.resultItem:nth-child(7) {
+  animation-delay: 180ms;
+}
+.resultItem:nth-child(8) {
+  animation-delay: 210ms;
+}
+.resultItem:nth-child(9) {
+  animation-delay: 240ms;
+}
+.resultItem:nth-child(10) {
+  animation-delay: 270ms;
+}

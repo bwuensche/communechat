@@ -1,20 +1,20 @@
 // Audit log business logic (F017)
 
-import { db, auditLogs, users, roles, channels, categories } from '@commune/db';
-import { eq, and, desc, lt, inArray } from 'drizzle-orm';
+import { db, auditLogs, users, roles, channels, categories } from "@commune/db";
+import { eq, and, desc, lt, inArray } from "drizzle-orm";
 import type {
   AuditActionType,
   AuditTargetType,
   AuditLogChanges,
   AuditLogMetadata,
   AuditLogEntryWithActor,
-} from '@commune/types';
+} from "@commune/types";
 import {
   checkMembership,
   getUserServerPermissions,
   hasPermission,
-} from '../lib/permissions';
-import { publishAuditEvent } from '../lib/pubsub';
+} from "../lib/permissions";
+import { publishAuditEvent } from "../lib/pubsub";
 
 // Limits
 const MAX_PAGE_SIZE = 100;
@@ -23,11 +23,11 @@ const DEFAULT_RETENTION_DAYS = 90;
 
 // Error types
 export type AuditErrorCode =
-  | 'NOT_MEMBER'
-  | 'PERMISSION_DENIED'
-  | 'SERVER_NOT_FOUND'
-  | 'INVALID_INPUT'
-  | 'AUDIT_LOG_NOT_FOUND';
+  | "NOT_MEMBER"
+  | "PERMISSION_DENIED"
+  | "SERVER_NOT_FOUND"
+  | "INVALID_INPUT"
+  | "AUDIT_LOG_NOT_FOUND";
 
 export interface AuditError {
   code: AuditErrorCode;
@@ -39,7 +39,7 @@ export type AuditResult<T> =
   | { ok: false; error: AuditError };
 
 // Import the permission constant
-import { Permissions as PermissionsConst } from '@commune/types';
+import { Permissions as PermissionsConst } from "@commune/types";
 
 /**
  * Create an audit log entry
@@ -55,7 +55,7 @@ export async function createAuditLog(
     changes?: AuditLogChanges;
     reason?: string;
     metadata?: AuditLogMetadata;
-  } = {}
+  } = {},
 ): Promise<AuditResult<{ id: string }>> {
   try {
     const [entry] = await db
@@ -75,7 +75,7 @@ export async function createAuditLog(
     if (!entry) {
       return {
         ok: false,
-        error: { code: 'INVALID_INPUT', message: 'Failed to create audit log' },
+        error: { code: "INVALID_INPUT", message: "Failed to create audit log" },
       };
     }
 
@@ -83,7 +83,7 @@ export async function createAuditLog(
     const fullEntry = await getAuditLogEntryInternal(entry.id);
     if (fullEntry) {
       await publishAuditEvent(serverId, {
-        type: 'audit:log_entry',
+        type: "audit:log_entry",
         serverId,
         entry: fullEntry,
       });
@@ -91,10 +91,10 @@ export async function createAuditLog(
 
     return { ok: true, value: { id: entry.id } };
   } catch (error) {
-    console.error('Failed to create audit log:', error);
+    console.error("Failed to create audit log:", error);
     return {
       ok: false,
-      error: { code: 'INVALID_INPUT', message: 'Failed to create audit log' },
+      error: { code: "INVALID_INPUT", message: "Failed to create audit log" },
     };
   }
 }
@@ -103,7 +103,7 @@ export async function createAuditLog(
  * Get a single audit log entry by ID (internal use, no permission check)
  */
 async function getAuditLogEntryInternal(
-  entryId: string
+  entryId: string,
 ): Promise<AuditLogEntryWithActor | null> {
   try {
     const entry = await db.query.auditLogs.findFirst({
@@ -138,15 +138,18 @@ async function getAuditLogEntryInternal(
           }
         : {
             id: entry.actorId,
-            username: '[Deleted User]',
-            displayName: 'Deleted User',
+            username: "[Deleted User]",
+            displayName: "Deleted User",
             avatarUrl: null,
           },
     };
 
     // Get target info if applicable
     if (entry.targetType && entry.targetId) {
-      const target = await resolveTarget(entry.targetType as AuditTargetType, entry.targetId);
+      const target = await resolveTarget(
+        entry.targetType as AuditTargetType,
+        entry.targetId,
+      );
       if (target) {
         result.target = target;
       }
@@ -154,7 +157,7 @@ async function getAuditLogEntryInternal(
 
     return result;
   } catch (error) {
-    console.error('Failed to get audit log entry:', error);
+    console.error("Failed to get audit log entry:", error);
     return null;
   }
 }
@@ -164,29 +167,29 @@ async function getAuditLogEntryInternal(
  */
 async function resolveTarget(
   targetType: AuditTargetType,
-  targetId: string
+  targetId: string,
 ): Promise<{ id: string; name?: string; username?: string } | null> {
   try {
     switch (targetType) {
-      case 'role': {
+      case "role": {
         const role = await db.query.roles.findFirst({
           where: eq(roles.id, targetId),
         });
         return role ? { id: role.id, name: role.name } : null;
       }
-      case 'channel': {
+      case "channel": {
         const channel = await db.query.channels.findFirst({
           where: eq(channels.id, targetId),
         });
         return channel ? { id: channel.id, name: channel.name } : null;
       }
-      case 'category': {
+      case "category": {
         const category = await db.query.categories.findFirst({
           where: eq(categories.id, targetId),
         });
         return category ? { id: category.id, name: category.name } : null;
       }
-      case 'member': {
+      case "member": {
         // targetId is the user ID for member targets
         const user = await db.query.users.findFirst({
           where: eq(users.id, targetId),
@@ -197,7 +200,7 @@ async function resolveTarget(
         return { id: targetId };
     }
   } catch (error) {
-    console.error('Failed to resolve target:', error);
+    console.error("Failed to resolve target:", error);
     return null;
   }
 }
@@ -207,9 +210,12 @@ async function resolveTarget(
  * Groups targets by type and fetches all of each type in a single query
  */
 async function resolveTargetsBatch(
-  entries: Array<{ targetType: string | null; targetId: string | null }>
+  entries: Array<{ targetType: string | null; targetId: string | null }>,
 ): Promise<Map<string, { id: string; name?: string; username?: string }>> {
-  const targetMap = new Map<string, { id: string; name?: string; username?: string }>();
+  const targetMap = new Map<
+    string,
+    { id: string; name?: string; username?: string }
+  >();
 
   // Group targets by type
   const targetsByType: Record<string, string[]> = {};
@@ -241,7 +247,10 @@ async function resolveTargetsBatch(
         where: inArray(channels.id, targetsByType.channel),
       });
       for (const channel of channelRecords) {
-        targetMap.set(`channel:${channel.id}`, { id: channel.id, name: channel.name });
+        targetMap.set(`channel:${channel.id}`, {
+          id: channel.id,
+          name: channel.name,
+        });
       }
     }
 
@@ -251,7 +260,10 @@ async function resolveTargetsBatch(
         where: inArray(categories.id, targetsByType.category),
       });
       for (const category of categoryRecords) {
-        targetMap.set(`category:${category.id}`, { id: category.id, name: category.name });
+        targetMap.set(`category:${category.id}`, {
+          id: category.id,
+          name: category.name,
+        });
       }
     }
 
@@ -261,20 +273,23 @@ async function resolveTargetsBatch(
         where: inArray(users.id, targetsByType.member),
       });
       for (const user of userRecords) {
-        targetMap.set(`member:${user.id}`, { id: user.id, username: user.username });
+        targetMap.set(`member:${user.id}`, {
+          id: user.id,
+          username: user.username,
+        });
       }
     }
 
     // For unknown types, just add the ID
     for (const [type, ids] of Object.entries(targetsByType)) {
-      if (!['role', 'channel', 'category', 'member'].includes(type)) {
+      if (!["role", "channel", "category", "member"].includes(type)) {
         for (const id of ids) {
           targetMap.set(`${type}:${id}`, { id });
         }
       }
     }
   } catch (error) {
-    console.error('Failed to batch resolve targets:', error);
+    console.error("Failed to batch resolve targets:", error);
   }
 
   return targetMap;
@@ -293,14 +308,16 @@ export async function getAuditLogs(
     actorId?: string;
     targetType?: AuditTargetType;
     targetId?: string;
-  } = {}
-): Promise<AuditResult<{ entries: AuditLogEntryWithActor[]; hasMore: boolean }>> {
+  } = {},
+): Promise<
+  AuditResult<{ entries: AuditLogEntryWithActor[]; hasMore: boolean }>
+> {
   // Check membership
   const memberCheck = await checkMembership(userId, serverId);
   if (!memberCheck.ok) {
     return {
       ok: false,
-      error: { code: 'NOT_MEMBER', message: memberCheck.error.message },
+      error: { code: "NOT_MEMBER", message: memberCheck.error.message },
     };
   }
 
@@ -309,7 +326,7 @@ export async function getAuditLogs(
   if (!permResult.ok) {
     return {
       ok: false,
-      error: { code: 'NOT_MEMBER', message: permResult.error.message },
+      error: { code: "NOT_MEMBER", message: permResult.error.message },
     };
   }
 
@@ -323,8 +340,8 @@ export async function getAuditLogs(
     return {
       ok: false,
       error: {
-        code: 'PERMISSION_DENIED',
-        message: 'You do not have permission to view audit logs',
+        code: "PERMISSION_DENIED",
+        message: "You do not have permission to view audit logs",
       },
     };
   }
@@ -377,11 +394,12 @@ export async function getAuditLogs(
 
     // Batch fetch all actors
     const actorIds = [...new Set(resultEntries.map((e) => e.actorId))];
-    const actors = actorIds.length > 0
-      ? await db.query.users.findMany({
-          where: inArray(users.id, actorIds),
-        })
-      : [];
+    const actors =
+      actorIds.length > 0
+        ? await db.query.users.findMany({
+            where: inArray(users.id, actorIds),
+          })
+        : [];
     const actorMap = new Map(actors.map((a) => [a.id, a]));
 
     // Batch fetch all targets (fixes N+1 query issue)
@@ -415,8 +433,8 @@ export async function getAuditLogs(
             }
           : {
               id: entry.actorId,
-              username: '[Deleted User]',
-              displayName: 'Deleted User',
+              username: "[Deleted User]",
+              displayName: "Deleted User",
               avatarUrl: null,
             },
       };
@@ -434,10 +452,10 @@ export async function getAuditLogs(
 
     return { ok: true, value: { entries: entriesWithActors, hasMore } };
   } catch (error) {
-    console.error('Failed to get audit logs:', error);
+    console.error("Failed to get audit logs:", error);
     return {
       ok: false,
-      error: { code: 'INVALID_INPUT', message: 'Failed to fetch audit logs' },
+      error: { code: "INVALID_INPUT", message: "Failed to fetch audit logs" },
     };
   }
 }
@@ -447,7 +465,7 @@ export async function getAuditLogs(
  */
 export async function getAuditLogEntry(
   entryId: string,
-  userId: string
+  userId: string,
 ): Promise<AuditResult<AuditLogEntryWithActor>> {
   try {
     // First get the entry to find the server
@@ -458,7 +476,10 @@ export async function getAuditLogEntry(
     if (!entry) {
       return {
         ok: false,
-        error: { code: 'AUDIT_LOG_NOT_FOUND', message: 'Audit log entry not found' },
+        error: {
+          code: "AUDIT_LOG_NOT_FOUND",
+          message: "Audit log entry not found",
+        },
       };
     }
 
@@ -467,7 +488,7 @@ export async function getAuditLogEntry(
     if (!memberCheck.ok) {
       return {
         ok: false,
-        error: { code: 'NOT_MEMBER', message: memberCheck.error.message },
+        error: { code: "NOT_MEMBER", message: memberCheck.error.message },
       };
     }
 
@@ -475,7 +496,7 @@ export async function getAuditLogEntry(
     if (!permResult.ok) {
       return {
         ok: false,
-        error: { code: 'NOT_MEMBER', message: permResult.error.message },
+        error: { code: "NOT_MEMBER", message: permResult.error.message },
       };
     }
 
@@ -488,8 +509,8 @@ export async function getAuditLogEntry(
       return {
         ok: false,
         error: {
-          code: 'PERMISSION_DENIED',
-          message: 'You do not have permission to view audit logs',
+          code: "PERMISSION_DENIED",
+          message: "You do not have permission to view audit logs",
         },
       };
     }
@@ -499,16 +520,22 @@ export async function getAuditLogEntry(
     if (!fullEntry) {
       return {
         ok: false,
-        error: { code: 'AUDIT_LOG_NOT_FOUND', message: 'Audit log entry not found' },
+        error: {
+          code: "AUDIT_LOG_NOT_FOUND",
+          message: "Audit log entry not found",
+        },
       };
     }
 
     return { ok: true, value: fullEntry };
   } catch (error) {
-    console.error('Failed to get audit log entry:', error);
+    console.error("Failed to get audit log entry:", error);
     return {
       ok: false,
-      error: { code: 'INVALID_INPUT', message: 'Failed to fetch audit log entry' },
+      error: {
+        code: "INVALID_INPUT",
+        message: "Failed to fetch audit log entry",
+      },
     };
   }
 }
@@ -519,7 +546,7 @@ export async function getAuditLogEntry(
  * Returns the count of deleted entries
  */
 export async function cleanupOldAuditLogs(
-  retentionDays: number = DEFAULT_RETENTION_DAYS
+  retentionDays: number = DEFAULT_RETENTION_DAYS,
 ): Promise<number> {
   try {
     const cutoffDate = new Date();
@@ -532,7 +559,7 @@ export async function cleanupOldAuditLogs(
 
     return result.length;
   } catch (error) {
-    console.error('Failed to cleanup old audit logs:', error);
+    console.error("Failed to cleanup old audit logs:", error);
     return 0;
   }
 }
@@ -545,8 +572,18 @@ export async function cleanupOldAuditLogs(
  * Capture role changes for audit log
  */
 export function captureRoleChanges(
-  before: { name: string; color: string | null; permissions: bigint; position: number } | null,
-  after: { name: string; color: string | null; permissions: bigint; position: number } | null
+  before: {
+    name: string;
+    color: string | null;
+    permissions: bigint;
+    position: number;
+  } | null,
+  after: {
+    name: string;
+    color: string | null;
+    permissions: bigint;
+    position: number;
+  } | null,
 ): AuditLogChanges {
   const changes: AuditLogChanges = {};
 
@@ -576,7 +613,7 @@ export function captureRoleChanges(
  */
 export function captureMemberChanges(
   before: { roleIds: string[]; nickname: string | null } | null,
-  after: { roleIds: string[]; nickname: string | null } | null
+  after: { roleIds: string[]; nickname: string | null } | null,
 ): AuditLogChanges {
   const changes: AuditLogChanges = {};
 
@@ -602,7 +639,7 @@ export function captureMemberChanges(
  */
 export function captureChannelChanges(
   before: { name: string; topic: string | null; position: number } | null,
-  after: { name: string; topic: string | null; position: number } | null
+  after: { name: string; topic: string | null; position: number } | null,
 ): AuditLogChanges {
   const changes: AuditLogChanges = {};
 
@@ -630,7 +667,11 @@ export function captureChannelChanges(
  */
 export function captureServerChanges(
   before: { name: string; description: string | null; iconUrl: string | null },
-  after: { name?: string; description?: string | null; iconUrl?: string | null }
+  after: {
+    name?: string;
+    description?: string | null;
+    iconUrl?: string | null;
+  },
 ): AuditLogChanges {
   return {
     before: {
@@ -640,7 +681,10 @@ export function captureServerChanges(
     },
     after: {
       name: after.name ?? before.name,
-      description: after.description !== undefined ? after.description : before.description,
+      description:
+        after.description !== undefined
+          ? after.description
+          : before.description,
       iconUrl: after.iconUrl !== undefined ? after.iconUrl : before.iconUrl,
     },
   };
@@ -651,7 +695,7 @@ export function captureServerChanges(
  */
 export function captureCategoryChanges(
   before: { name: string; position: number } | null,
-  after: { name: string; position: number } | null
+  after: { name: string; position: number } | null,
 ): AuditLogChanges {
   const changes: AuditLogChanges = {};
 

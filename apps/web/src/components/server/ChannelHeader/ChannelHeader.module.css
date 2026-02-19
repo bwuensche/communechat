@@ -67,7 +67,7 @@
 }
 
 .pinButton::before {
-  content: '';
+  content: "";
   position: absolute;
   inset: 0;
   background: linear-gradient(135deg, var(--color-primary-900), transparent);
@@ -130,10 +130,14 @@
 
 /* Subtle radial gradient background on hover */
 .soundboardButton::before {
-  content: '';
+  content: "";
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle at center, var(--color-primary-900), transparent 70%);
+  background: radial-gradient(
+    circle at center,
+    var(--color-primary-900),
+    transparent 70%
+  );
   opacity: 0;
   transition: opacity var(--duration-fast) var(--ease-smooth);
 }
@@ -185,7 +189,7 @@
 
 /* Subtle pulse animation when active */
 .soundboardButton.active::after {
-  content: '';
+  content: "";
   position: absolute;
   inset: -2px;
   border-radius: var(--radius-default);
@@ -196,7 +200,8 @@
 }
 
 @keyframes soundboardPulse {
-  0%, 100% {
+  0%,
+  100% {
     opacity: 0.4;
     transform: scale(1);
   }
@@ -226,10 +231,14 @@
 
 /* Subtle radial gradient background on hover */
 .effectsButton::before {
-  content: '';
+  content: "";
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle at center, var(--color-warning-900), transparent 70%);
+  background: radial-gradient(
+    circle at center,
+    var(--color-warning-900),
+    transparent 70%
+  );
   opacity: 0;
   transition: opacity var(--duration-fast) var(--ease-smooth);
 }
@@ -281,7 +290,7 @@
 
 /* Subtle pulse animation when active */
 .effectsButton.active::after {
-  content: '';
+  content: "";
   position: absolute;
   inset: -2px;
   border-radius: var(--radius-default);
@@ -292,7 +301,8 @@
 }
 
 @keyframes effectsPulse {
-  0%, 100% {
+  0%,
+  100% {
     opacity: 0.3;
     transform: scale(1);
   }
@@ -324,10 +334,14 @@
 
 /* Subtle radial gradient background on hover */
 .membersButton::before {
-  content: '';
+  content: "";
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle at center, var(--color-success-900), transparent 70%);
+  background: radial-gradient(
+    circle at center,
+    var(--color-success-900),
+    transparent 70%
+  );
   opacity: 0;
   transition: opacity var(--duration-fast) var(--ease-smooth);
 }

@@ -1,8 +1,8 @@
-import { colorPrimitives } from '../tokens/colors';
-import type { Theme } from './types';
+import { colorPrimitives } from "../tokens/colors";
+import type { Theme } from "./types";
 
 export const darkTheme: Theme = {
-  name: 'dark',
+  name: "dark",
   colors: {
     background: {
       base: colorPrimitives.neutral[950],

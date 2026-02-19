@@ -152,7 +152,11 @@
 }
 
 .statCard {
-  background: linear-gradient(135deg, var(--color-bg-elevated) 0%, rgba(28, 173, 179, 0.05) 100%);
+  background: linear-gradient(
+    135deg,
+    var(--color-bg-elevated) 0%,
+    rgba(28, 173, 179, 0.05) 100%
+  );
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-lg);
   padding: var(--space-6);

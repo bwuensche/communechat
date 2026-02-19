@@ -11,8 +11,8 @@
  *   apps/web/public/sounds/*.wav (or *.mp3 if ffmpeg available)
  */
 
-import { writeFileSync, mkdirSync, existsSync } from 'fs';
-import { join } from 'path';
+import { writeFileSync, mkdirSync, existsSync } from "fs";
+import { join } from "path";
 
 // Audio parameters
 const SAMPLE_RATE = 44100;
@@ -28,11 +28,15 @@ interface SoundConfig {
 /**
  * Generate a sine wave
  */
-function sine(frequency: number, duration: number, sampleRate = SAMPLE_RATE): Float32Array {
+function sine(
+  frequency: number,
+  duration: number,
+  sampleRate = SAMPLE_RATE,
+): Float32Array {
   const samples = Math.floor(duration * sampleRate);
   const buffer = new Float32Array(samples);
   for (let i = 0; i < samples; i++) {
-    buffer[i] = Math.sin(2 * Math.PI * frequency * i / sampleRate);
+    buffer[i] = Math.sin((2 * Math.PI * frequency * i) / sampleRate);
   }
   return buffer;
 }
@@ -40,7 +44,11 @@ function sine(frequency: number, duration: number, sampleRate = SAMPLE_RATE): Fl
 /**
  * Generate a triangle wave
  */
-function triangle(frequency: number, duration: number, sampleRate = SAMPLE_RATE): Float32Array {
+function triangle(
+  frequency: number,
+  duration: number,
+  sampleRate = SAMPLE_RATE,
+): Float32Array {
   const samples = Math.floor(duration * sampleRate);
   const buffer = new Float32Array(samples);
   const period = sampleRate / frequency;
@@ -58,7 +66,7 @@ function applyDecay(buffer: Float32Array, decayTime: number): Float32Array {
   const samples = buffer.length;
   const decaySamples = decayTime * SAMPLE_RATE;
   for (let i = 0; i < samples; i++) {
-    const envelope = Math.exp(-3 * i / decaySamples);
+    const envelope = Math.exp((-3 * i) / decaySamples);
     buffer[i] *= envelope;
   }
   return buffer;
@@ -67,7 +75,11 @@ function applyDecay(buffer: Float32Array, decayTime: number): Float32Array {
 /**
  * Apply attack-decay envelope
  */
-function applyADEnvelope(buffer: Float32Array, attack: number, decay: number): Float32Array {
+function applyADEnvelope(
+  buffer: Float32Array,
+  attack: number,
+  decay: number,
+): Float32Array {
   const samples = buffer.length;
   const attackSamples = attack * SAMPLE_RATE;
   const decaySamples = decay * SAMPLE_RATE;
@@ -89,7 +101,7 @@ function applyADEnvelope(buffer: Float32Array, attack: number, decay: number): F
  * Mix multiple buffers together
  */
 function mix(...buffers: Float32Array[]): Float32Array {
-  const maxLength = Math.max(...buffers.map(b => b.length));
+  const maxLength = Math.max(...buffers.map((b) => b.length));
   const result = new Float32Array(maxLength);
 
   for (const buffer of buffers) {
@@ -144,13 +156,17 @@ function volume(buffer: Float32Array, vol: number): Float32Array {
 /**
  * Create a frequency sweep
  */
-function sweep(startFreq: number, endFreq: number, duration: number): Float32Array {
+function sweep(
+  startFreq: number,
+  endFreq: number,
+  duration: number,
+): Float32Array {
   const samples = Math.floor(duration * SAMPLE_RATE);
   const buffer = new Float32Array(samples);
   for (let i = 0; i < samples; i++) {
     const t = i / samples;
     const freq = startFreq + (endFreq - startFreq) * t;
-    buffer[i] = Math.sin(2 * Math.PI * freq * i / SAMPLE_RATE);
+    buffer[i] = Math.sin((2 * Math.PI * freq * i) / SAMPLE_RATE);
   }
   return buffer;
 }
@@ -170,7 +186,11 @@ function noise(duration: number): Float32Array {
 /**
  * Apply bandpass filter (simple approximation)
  */
-function bandpass(buffer: Float32Array, lowFreq: number, highFreq: number): Float32Array {
+function bandpass(
+  buffer: Float32Array,
+  lowFreq: number,
+  highFreq: number,
+): Float32Array {
   const result = new Float32Array(buffer.length);
   const lowCutoff = lowFreq / SAMPLE_RATE;
   const highCutoff = highFreq / SAMPLE_RATE;
@@ -216,7 +236,11 @@ function delay(buffer: Float32Array, delayTime: number): Float32Array {
 /**
  * Create a pitched burst (short tone with envelope)
  */
-function burst(frequency: number, duration: number, attack = 0.005): Float32Array {
+function burst(
+  frequency: number,
+  duration: number,
+  attack = 0.005,
+): Float32Array {
   const tone = sine(frequency, duration);
   return applyADEnvelope(tone, attack, duration - attack);
 }
@@ -224,8 +248,8 @@ function burst(frequency: number, duration: number, attack = 0.005): Float32Arra
 // Sound generators
 const SOUNDS: SoundConfig[] = [
   {
-    name: 'Message Sent',
-    filename: 'message-send.wav',
+    name: "Message Sent",
+    filename: "message-send.wav",
     generator: () => {
       // Short ascending chime
       const tone1 = applyDecay(sine(880, 0.08), 0.08);
@@ -234,8 +258,8 @@ const SOUNDS: SoundConfig[] = [
     },
   },
   {
-    name: 'Message Received',
-    filename: 'message-receive.wav',
+    name: "Message Received",
+    filename: "message-receive.wav",
     generator: () => {
       // Soft notification ping
       const tone = applyDecay(sine(1046, 0.15), 0.15);
@@ -243,8 +267,8 @@ const SOUNDS: SoundConfig[] = [
     },
   },
   {
-    name: 'Mention',
-    filename: 'mention.wav',
+    name: "Mention",
+    filename: "mention.wav",
     generator: () => {
       // Distinct two-tone alert
       const tone1 = applyDecay(sine(784, 0.1), 0.1);
@@ -254,8 +278,8 @@ const SOUNDS: SoundConfig[] = [
     },
   },
   {
-    name: 'DM Received',
-    filename: 'dm-receive.wav',
+    name: "DM Received",
+    filename: "dm-receive.wav",
     generator: () => {
       // Friendly double-tap
       const tone1 = applyDecay(sine(659, 0.08), 0.08);
@@ -265,8 +289,8 @@ const SOUNDS: SoundConfig[] = [
     },
   },
   {
-    name: 'Voice Join',
-    filename: 'voice-join.wav',
+    name: "Voice Join",
+    filename: "voice-join.wav",
     generator: () => {
       // Welcoming ascending tone
       const tone1 = applyDecay(sine(523, 0.08), 0.1);
@@ -276,8 +300,8 @@ const SOUNDS: SoundConfig[] = [
     },
   },
   {
-    name: 'Voice Leave',
-    filename: 'voice-leave.wav',
+    name: "Voice Leave",
+    filename: "voice-leave.wav",
     generator: () => {
       // Subtle descending tone
       const tone1 = applyDecay(sine(659, 0.08), 0.1);
@@ -286,8 +310,8 @@ const SOUNDS: SoundConfig[] = [
     },
   },
   {
-    name: 'Voice Connected',
-    filename: 'voice-connected.wav',
+    name: "Voice Connected",
+    filename: "voice-connected.wav",
     generator: () => {
       // Connection confirmation chord
       const base = applyDecay(sine(523, 0.25), 0.3);
@@ -297,8 +321,8 @@ const SOUNDS: SoundConfig[] = [
     },
   },
   {
-    name: 'Reaction Added',
-    filename: 'reaction-add.wav',
+    name: "Reaction Added",
+    filename: "reaction-add.wav",
     generator: () => {
       // Quick pop
       const pop = applyDecay(sine(1318, 0.06), 0.06);
@@ -306,8 +330,8 @@ const SOUNDS: SoundConfig[] = [
     },
   },
   {
-    name: 'Thread Reply',
-    filename: 'thread-reply.wav',
+    name: "Thread Reply",
+    filename: "thread-reply.wav",
     generator: () => {
       // Soft muted ping
       const tone = applyDecay(triangle(880, 0.12), 0.12);
@@ -315,8 +339,8 @@ const SOUNDS: SoundConfig[] = [
     },
   },
   {
-    name: 'Upload Complete',
-    filename: 'upload-complete.wav',
+    name: "Upload Complete",
+    filename: "upload-complete.wav",
     generator: () => {
       // Success chime
       const tone1 = applyDecay(sine(659, 0.08), 0.1);
@@ -326,8 +350,8 @@ const SOUNDS: SoundConfig[] = [
     },
   },
   {
-    name: 'Error',
-    filename: 'error.wav',
+    name: "Error",
+    filename: "error.wav",
     generator: () => {
       // Gentle warning tone - two low notes
       const tone1 = applyDecay(sine(392, 0.1), 0.12);
@@ -342,8 +366,8 @@ const SOUNDS: SoundConfig[] = [
   // ===============================
 
   {
-    name: 'Effect: Fireworks',
-    filename: 'effect-fireworks.wav',
+    name: "Effect: Fireworks",
+    filename: "effect-fireworks.wav",
     generator: () => {
       // Launch whistle + explosion burst + crackle tail
       const whistle = applyDecay(sweep(400, 1200, 0.15), 0.15);
@@ -353,26 +377,39 @@ const SOUNDS: SoundConfig[] = [
       const explosion2 = applyDecay(bandpass(noise(0.08), 400, 3000), 0.08);
 
       // Crackle - multiple small bursts
-      const crackle1 = delay(applyDecay(bandpass(noise(0.03), 1000, 4000), 0.03), 0.02);
-      const crackle2 = delay(applyDecay(bandpass(noise(0.025), 1200, 5000), 0.025), 0.05);
-      const crackle3 = delay(applyDecay(bandpass(noise(0.02), 1500, 6000), 0.02), 0.08);
+      const crackle1 = delay(
+        applyDecay(bandpass(noise(0.03), 1000, 4000), 0.03),
+        0.02,
+      );
+      const crackle2 = delay(
+        applyDecay(bandpass(noise(0.025), 1200, 5000), 0.025),
+        0.05,
+      );
+      const crackle3 = delay(
+        applyDecay(bandpass(noise(0.02), 1500, 6000), 0.02),
+        0.08,
+      );
 
       const launchPhase = volume(whistle, 0.4);
       const explosionPhase = delay(
         mix(volume(explosion1, 0.7), volume(explosion2, 0.5)),
-        0.12
+        0.12,
       );
       const cracklePhase = delay(
-        mix(volume(crackle1, 0.3), volume(crackle2, 0.25), volume(crackle3, 0.2)),
-        0.18
+        mix(
+          volume(crackle1, 0.3),
+          volume(crackle2, 0.25),
+          volume(crackle3, 0.2),
+        ),
+        0.18,
       );
 
       return mix(launchPhase, explosionPhase, cracklePhase);
     },
   },
   {
-    name: 'Effect: Hearts',
-    filename: 'effect-hearts.wav',
+    name: "Effect: Hearts",
+    filename: "effect-hearts.wav",
     generator: () => {
       // Soft, warm ascending chime with shimmer
       const base = applyADEnvelope(sine(523, 0.3), 0.02, 0.3); // C5
@@ -386,13 +423,13 @@ const SOUNDS: SoundConfig[] = [
         volume(base, 0.35),
         volume(delay(third, 0.05), 0.3),
         volume(delay(fifth, 0.1), 0.25),
-        volume(delay(shimmer, 0.08), 0.1)
+        volume(delay(shimmer, 0.08), 0.1),
       );
     },
   },
   {
-    name: 'Effect: Thumbs Up',
-    filename: 'effect-thumbsup.wav',
+    name: "Effect: Thumbs Up",
+    filename: "effect-thumbsup.wav",
     generator: () => {
       // Satisfying click/pop with subtle confirmation tone
       const click = applyDecay(bandpass(noise(0.015), 2000, 8000), 0.015);
@@ -402,13 +439,13 @@ const SOUNDS: SoundConfig[] = [
       return mix(
         volume(click, 0.5),
         volume(pop, 0.4),
-        volume(delay(confirm, 0.03), 0.3)
+        volume(delay(confirm, 0.03), 0.3),
       );
     },
   },
   {
-    name: 'Effect: Confetti',
-    filename: 'effect-confetti.wav',
+    name: "Effect: Confetti",
+    filename: "effect-confetti.wav",
     generator: () => {
       // Party horn fanfare
       const horn1 = applyADEnvelope(triangle(392, 0.15), 0.01, 0.15); // G4
@@ -428,13 +465,13 @@ const SOUNDS: SoundConfig[] = [
         volume(delay(horn3, 0.06), 0.35),
         volume(buzz, 0.15),
         volume(sparkle1, 0.15),
-        volume(sparkle2, 0.1)
+        volume(sparkle2, 0.1),
       );
     },
   },
   {
-    name: 'Effect: Spaghetti Monster',
-    filename: 'effect-spaghetti.wav',
+    name: "Effect: Spaghetti Monster",
+    filename: "effect-spaghetti.wav",
     generator: () => {
       // Silly wobble sound - frequency modulated tones
       const samples = Math.floor(0.4 * SAMPLE_RATE);
@@ -463,13 +500,13 @@ const SOUNDS: SoundConfig[] = [
       return mix(
         volume(wobbleSound, 0.5),
         volume(delay(boingEnv, 0.1), 0.35),
-        volume(delay(splat, 0.25), 0.25)
+        volume(delay(splat, 0.25), 0.25),
       );
     },
   },
   {
-    name: 'Effect: Sparkles',
-    filename: 'effect-sparkles.wav',
+    name: "Effect: Sparkles",
+    filename: "effect-sparkles.wav",
     generator: () => {
       // Multiple twinkling chimes at different times and pitches
       const chimes: Float32Array[] = [];
@@ -480,17 +517,17 @@ const SOUNDS: SoundConfig[] = [
 
       for (let i = 0; i < frequencies.length; i++) {
         const chime = applyDecay(sine(frequencies[i], 0.1), 0.12);
-        const delayedChime = delay(volume(chime, 0.2 + Math.random() * 0.15), timings[i]);
+        const delayedChime = delay(
+          volume(chime, 0.2 + Math.random() * 0.15),
+          timings[i],
+        );
         chimes.push(delayedChime);
       }
 
       // Add soft base tone for warmth
       const warmth = applyADEnvelope(sine(1046, 0.25), 0.02, 0.25);
 
-      return mix(
-        ...chimes,
-        volume(warmth, 0.2)
-      );
+      return mix(...chimes, volume(warmth, 0.2));
     },
   },
 ];
@@ -510,23 +547,36 @@ function createWavBuffer(samples: Float32Array): Buffer {
   let offset = 0;
 
   // RIFF header
-  buffer.write('RIFF', offset); offset += 4;
-  buffer.writeUInt32LE(bufferSize - 8, offset); offset += 4;
-  buffer.write('WAVE', offset); offset += 4;
+  buffer.write("RIFF", offset);
+  offset += 4;
+  buffer.writeUInt32LE(bufferSize - 8, offset);
+  offset += 4;
+  buffer.write("WAVE", offset);
+  offset += 4;
 
   // fmt chunk
-  buffer.write('fmt ', offset); offset += 4;
-  buffer.writeUInt32LE(16, offset); offset += 4; // chunk size
-  buffer.writeUInt16LE(1, offset); offset += 2; // PCM format
-  buffer.writeUInt16LE(numChannels, offset); offset += 2;
-  buffer.writeUInt32LE(SAMPLE_RATE, offset); offset += 4;
-  buffer.writeUInt32LE(byteRate, offset); offset += 4;
-  buffer.writeUInt16LE(blockAlign, offset); offset += 2;
-  buffer.writeUInt16LE(BIT_DEPTH, offset); offset += 2;
+  buffer.write("fmt ", offset);
+  offset += 4;
+  buffer.writeUInt32LE(16, offset);
+  offset += 4; // chunk size
+  buffer.writeUInt16LE(1, offset);
+  offset += 2; // PCM format
+  buffer.writeUInt16LE(numChannels, offset);
+  offset += 2;
+  buffer.writeUInt32LE(SAMPLE_RATE, offset);
+  offset += 4;
+  buffer.writeUInt32LE(byteRate, offset);
+  offset += 4;
+  buffer.writeUInt16LE(blockAlign, offset);
+  offset += 2;
+  buffer.writeUInt16LE(BIT_DEPTH, offset);
+  offset += 2;
 
   // data chunk
-  buffer.write('data', offset); offset += 4;
-  buffer.writeUInt32LE(dataSize, offset); offset += 4;
+  buffer.write("data", offset);
+  offset += 4;
+  buffer.writeUInt32LE(dataSize, offset);
+  offset += 4;
 
   // Write samples
   for (let i = 0; i < samples.length; i++) {
@@ -543,14 +593,14 @@ function createWavBuffer(samples: Float32Array): Buffer {
  * Main function
  */
 async function main() {
-  const outputDir = join(__dirname, '..', 'apps', 'web', 'public', 'sounds');
+  const outputDir = join(__dirname, "..", "apps", "web", "public", "sounds");
 
   // Ensure output directory exists
   if (!existsSync(outputDir)) {
     mkdirSync(outputDir, { recursive: true });
   }
 
-  console.log('Generating notification sounds...\n');
+  console.log("Generating notification sounds...\n");
 
   for (const sound of SOUNDS) {
     const samples = sound.generator();
@@ -572,16 +622,22 @@ async function main() {
     const filePath = join(outputDir, sound.filename);
     writeFileSync(filePath, wavBuffer);
 
-    const duration = (samples.length / SAMPLE_RATE * 1000).toFixed(0);
+    const duration = ((samples.length / SAMPLE_RATE) * 1000).toFixed(0);
     const size = (wavBuffer.length / 1024).toFixed(1);
-    console.log(`  ${sound.name.padEnd(20)} ${sound.filename.padEnd(25)} ${duration}ms  ${size}KB`);
+    console.log(
+      `  ${sound.name.padEnd(20)} ${sound.filename.padEnd(25)} ${duration}ms  ${size}KB`,
+    );
   }
 
   console.log(`\nGenerated ${SOUNDS.length} sounds in ${outputDir}`);
-  console.log('\nNote: WAV files generated. For production, consider converting to MP3:');
-  console.log('  for f in apps/web/public/sounds/*.wav; do');
-  console.log('    ffmpeg -i "$f" -codec:a libmp3lame -qscale:a 2 "${f%.wav}.mp3"');
-  console.log('  done');
+  console.log(
+    "\nNote: WAV files generated. For production, consider converting to MP3:",
+  );
+  console.log("  for f in apps/web/public/sounds/*.wav; do");
+  console.log(
+    '    ffmpeg -i "$f" -codec:a libmp3lame -qscale:a 2 "${f%.wav}.mp3"',
+  );
+  console.log("  done");
 }
 
 main().catch(console.error);

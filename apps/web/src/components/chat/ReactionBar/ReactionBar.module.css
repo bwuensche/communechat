@@ -36,16 +36,36 @@
 }
 
 /* Staggered entrance delays - up to 10 reactions */
-.reactionBadge:nth-child(1) { animation-delay: 0ms; }
-.reactionBadge:nth-child(2) { animation-delay: 40ms; }
-.reactionBadge:nth-child(3) { animation-delay: 80ms; }
-.reactionBadge:nth-child(4) { animation-delay: 120ms; }
-.reactionBadge:nth-child(5) { animation-delay: 160ms; }
-.reactionBadge:nth-child(6) { animation-delay: 200ms; }
-.reactionBadge:nth-child(7) { animation-delay: 240ms; }
-.reactionBadge:nth-child(8) { animation-delay: 280ms; }
-.reactionBadge:nth-child(9) { animation-delay: 320ms; }
-.reactionBadge:nth-child(10) { animation-delay: 360ms; }
+.reactionBadge:nth-child(1) {
+  animation-delay: 0ms;
+}
+.reactionBadge:nth-child(2) {
+  animation-delay: 40ms;
+}
+.reactionBadge:nth-child(3) {
+  animation-delay: 80ms;
+}
+.reactionBadge:nth-child(4) {
+  animation-delay: 120ms;
+}
+.reactionBadge:nth-child(5) {
+  animation-delay: 160ms;
+}
+.reactionBadge:nth-child(6) {
+  animation-delay: 200ms;
+}
+.reactionBadge:nth-child(7) {
+  animation-delay: 240ms;
+}
+.reactionBadge:nth-child(8) {
+  animation-delay: 280ms;
+}
+.reactionBadge:nth-child(9) {
+  animation-delay: 320ms;
+}
+.reactionBadge:nth-child(10) {
+  animation-delay: 360ms;
+}
 
 .reactionBadge:hover {
   background: var(--color-bg-elevated);
@@ -61,14 +81,16 @@
   border-color: var(--color-primary-500);
   color: var(--color-primary-400);
   /* Subtle glow effect */
-  box-shadow: 0 0 12px rgba(var(--color-primary-500-rgb), 0.25),
-              inset 0 0 8px rgba(var(--color-primary-500-rgb), 0.1);
+  box-shadow:
+    0 0 12px rgba(var(--color-primary-500-rgb), 0.25),
+    inset 0 0 8px rgba(var(--color-primary-500-rgb), 0.1);
 }
 
 .reactionBadge.active:hover {
   background: rgba(var(--color-primary-500-rgb), 0.25);
-  box-shadow: 0 0 16px rgba(var(--color-primary-500-rgb), 0.35),
-              inset 0 0 12px rgba(var(--color-primary-500-rgb), 0.15);
+  box-shadow:
+    0 0 16px rgba(var(--color-primary-500-rgb), 0.35),
+    inset 0 0 12px rgba(var(--color-primary-500-rgb), 0.15);
 }
 
 /* ═══════════════════════════════════════════════════════════════
@@ -130,7 +152,8 @@
 
 /* Wiggle animation on hover */
 @keyframes wiggle {
-  0%, 100% {
+  0%,
+  100% {
     transform: rotate(0deg);
   }
   20% {
@@ -168,7 +191,8 @@
 
 /* Pulse animation for fresh reactions */
 @keyframes reactionPulse {
-  0%, 100% {
+  0%,
+  100% {
     box-shadow: 0 0 0 0 rgba(var(--color-primary-500-rgb), 0.4);
   }
   50% {
@@ -177,6 +201,7 @@
 }
 
 .reactionBadge.fresh {
-  animation: reactionPop var(--duration-normal) var(--ease-spring),
-             reactionPulse 0.6s ease-out 0.2s;
+  animation:
+    reactionPop var(--duration-normal) var(--ease-spring),
+    reactionPulse 0.6s ease-out 0.2s;
 }

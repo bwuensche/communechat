@@ -6,15 +6,19 @@ A comprehensive design system for building consistent, accessible, and distincti
 
 ```typescript
 // Import CSS in your app entry point
-import '@commune/design-system/css/tokens.css';
-import '@commune/design-system/css/reset.css';
-import '@commune/design-system/css/base.css';
+import "@commune/design-system/css/tokens.css";
+import "@commune/design-system/css/reset.css";
+import "@commune/design-system/css/base.css";
 
 // Import tokens in components
-import { colorPrimitives, spacing, fontFamilies } from '@commune/design-system/tokens';
+import {
+  colorPrimitives,
+  spacing,
+  fontFamilies,
+} from "@commune/design-system/tokens";
 
 // Theme switching
-import { setTheme, toggleTheme } from '@commune/design-system/themes';
+import { setTheme, toggleTheme } from "@commune/design-system/themes";
 ```
 
 ## Design Philosophy
@@ -211,20 +215,20 @@ The dark theme is applied by default. No additional configuration needed.
 ### Light Theme
 
 ```typescript
-import { setTheme } from '@commune/design-system/themes';
+import { setTheme } from "@commune/design-system/themes";
 
 // Set light theme
-setTheme('light');
+setTheme("light");
 
 // Or toggle between themes
-import { toggleTheme } from '@commune/design-system/themes';
+import { toggleTheme } from "@commune/design-system/themes";
 toggleTheme();
 ```
 
 Or use the data attribute directly:
 
 ```html
-<html data-theme="light">
+<html data-theme="light"></html>
 ```
 
 ## Usage Examples
@@ -232,18 +236,18 @@ Or use the data attribute directly:
 ### Button Component
 
 ```tsx
-function Button({ children, variant = 'primary' }) {
+function Button({ children, variant = "primary" }) {
   return (
     <button
       style={{
-        padding: 'var(--space-2) var(--space-4)',
-        fontSize: 'var(--text-sm)',
-        fontWeight: 'var(--font-medium)',
-        fontFamily: 'var(--font-body)',
-        backgroundColor: 'var(--color-interactive-default)',
-        color: 'var(--color-text-inverse)',
-        borderRadius: 'var(--radius-default)',
-        transition: 'background-color var(--duration-fast) var(--ease-smooth)',
+        padding: "var(--space-2) var(--space-4)",
+        fontSize: "var(--text-sm)",
+        fontWeight: "var(--font-medium)",
+        fontFamily: "var(--font-body)",
+        backgroundColor: "var(--color-interactive-default)",
+        color: "var(--color-text-inverse)",
+        borderRadius: "var(--radius-default)",
+        transition: "background-color var(--duration-fast) var(--ease-smooth)",
       }}
     >
       {children}
@@ -259,11 +263,11 @@ function Card({ children }) {
   return (
     <div
       style={{
-        padding: 'var(--space-5)',
-        backgroundColor: 'var(--color-bg-elevated)',
-        border: '1px solid var(--color-border-subtle)',
-        borderRadius: 'var(--radius-lg)',
-        boxShadow: 'var(--shadow-md)',
+        padding: "var(--space-5)",
+        backgroundColor: "var(--color-bg-elevated)",
+        border: "1px solid var(--color-border-subtle)",
+        borderRadius: "var(--radius-lg)",
+        boxShadow: "var(--shadow-md)",
       }}
     >
       {children}

@@ -1,38 +1,41 @@
 // Redis pub/sub publishing utilities for DM events (F013)
 // DM events are published to user-specific channels since DMs span across servers
 
-import { getRedis } from '@commune/utils/redis';
-import type { DMMessageWithAuthor, DMConversationPreview } from '@commune/types';
+import { getRedis } from "@commune/utils/redis";
+import type {
+  DMMessageWithAuthor,
+  DMConversationPreview,
+} from "@commune/types";
 
 // DM event types
 export interface DMMessageNewEvent {
-  type: 'dm:message:new';
+  type: "dm:message:new";
   conversationId: string;
   message: DMMessageWithAuthor;
   nonce?: string;
 }
 
 export interface DMMessageUpdatedEvent {
-  type: 'dm:message:updated';
+  type: "dm:message:updated";
   conversationId: string;
   message: DMMessageWithAuthor;
 }
 
 export interface DMMessageDeletedEvent {
-  type: 'dm:message:deleted';
+  type: "dm:message:deleted";
   conversationId: string;
   messageId: string;
 }
 
 export interface DMTypingEvent {
-  type: 'dm:typing';
+  type: "dm:typing";
   conversationId: string;
   userId: string;
   username: string;
 }
 
 export interface DMReactionAddedEvent {
-  type: 'dm:reaction:added';
+  type: "dm:reaction:added";
   conversationId: string;
   messageId: string;
   emoji: string;
@@ -41,7 +44,7 @@ export interface DMReactionAddedEvent {
 }
 
 export interface DMReactionRemovedEvent {
-  type: 'dm:reaction:removed';
+  type: "dm:reaction:removed";
   conversationId: string;
   messageId: string;
   emoji: string;
@@ -49,7 +52,7 @@ export interface DMReactionRemovedEvent {
 }
 
 export interface DMConversationNewEvent {
-  type: 'dm:conversation:new';
+  type: "dm:conversation:new";
   conversation: DMConversationPreview;
 }
 
@@ -69,7 +72,7 @@ export type DMEvent =
  */
 async function publishToDMConversation(
   conversationId: string,
-  event: DMEvent
+  event: DMEvent,
 ): Promise<void> {
   const redis = getRedis();
   const channel = `dm:${conversationId}`;
@@ -83,7 +86,7 @@ async function publishToDMConversation(
  */
 async function publishToUsers(
   userIds: string[],
-  event: DMEvent
+  event: DMEvent,
 ): Promise<void> {
   const redis = getRedis();
   // Publish to each user's personal DM channel
@@ -100,10 +103,10 @@ export async function publishDMMessageNew(
   conversationId: string,
   participantIds: string[],
   message: DMMessageWithAuthor,
-  nonce?: string
+  nonce?: string,
 ): Promise<void> {
   const event: DMMessageNewEvent = {
-    type: 'dm:message:new',
+    type: "dm:message:new",
     conversationId,
     message,
     nonce,
@@ -122,10 +125,10 @@ export async function publishDMMessageNew(
 export async function publishDMMessageUpdated(
   conversationId: string,
   participantIds: string[],
-  message: DMMessageWithAuthor
+  message: DMMessageWithAuthor,
 ): Promise<void> {
   const event: DMMessageUpdatedEvent = {
-    type: 'dm:message:updated',
+    type: "dm:message:updated",
     conversationId,
     message,
   };
@@ -139,10 +142,10 @@ export async function publishDMMessageUpdated(
 export async function publishDMMessageDeleted(
   conversationId: string,
   participantIds: string[],
-  messageId: string
+  messageId: string,
 ): Promise<void> {
   const event: DMMessageDeletedEvent = {
-    type: 'dm:message:deleted',
+    type: "dm:message:deleted",
     conversationId,
     messageId,
   };
@@ -156,10 +159,10 @@ export async function publishDMMessageDeleted(
 export async function publishDMTyping(
   conversationId: string,
   userId: string,
-  username: string
+  username: string,
 ): Promise<void> {
   const event: DMTypingEvent = {
-    type: 'dm:typing',
+    type: "dm:typing",
     conversationId,
     userId,
     username,
@@ -176,10 +179,10 @@ export async function publishDMReactionAdded(
   messageId: string,
   emoji: string,
   userId: string,
-  username: string
+  username: string,
 ): Promise<void> {
   const event: DMReactionAddedEvent = {
-    type: 'dm:reaction:added',
+    type: "dm:reaction:added",
     conversationId,
     messageId,
     emoji,
@@ -197,10 +200,10 @@ export async function publishDMReactionRemoved(
   conversationId: string,
   messageId: string,
   emoji: string,
-  userId: string
+  userId: string,
 ): Promise<void> {
   const event: DMReactionRemovedEvent = {
-    type: 'dm:reaction:removed',
+    type: "dm:reaction:removed",
     conversationId,
     messageId,
     emoji,
@@ -216,10 +219,10 @@ export async function publishDMReactionRemoved(
  */
 export async function publishDMConversationNew(
   conversation: DMConversationPreview,
-  participantIds: string[]
+  participantIds: string[],
 ): Promise<void> {
   const event: DMConversationNewEvent = {
-    type: 'dm:conversation:new',
+    type: "dm:conversation:new",
     conversation,
   };
 

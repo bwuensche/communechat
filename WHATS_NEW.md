@@ -12,6 +12,36 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-02-19: API Doc Tool Response Coverage + HTML UX Refresh
+
+**What changed**: Upgraded `scripts/api-tool.ts` to use route JSDoc `@returns` as the primary response source and resolve nested response/type structures recursively for both CLI and HTML outputs.
+
+**Fixes**:
+
+- Response bodies are no longer heuristic-only: route docs now drive response extraction
+- Nested response fields now render in CLI (`show`, `ws`, `context`) and HTML report
+- Route, WebSocket event, and type JSDoc descriptions are included in generated docs
+- Missing response coverage reduced dramatically (only routes without JSDoc remain undocumented)
+
+**CLI improvements**:
+
+- New `type` command: `bun run scripts/api-tool.ts type <TypeName>`
+- `show` now includes nested response trees
+- `ws` now includes nested payload trees
+- `context` now returns more structured route/event/type context
+
+**HTML improvements**:
+
+- Search/filter across routes, events, and types
+- Left navigation with route group anchors
+- Collapsible cards per route/event/type
+- Added dedicated **Types** section with field-level docs
+
+**Files changed**:
+
+- `scripts/api-tool.ts`
+- `docs/guides/api-tool.md`
+
 ### 2026-02-19: API Documentation Tool & Frontend Validation
 
 **What changed**: Added a CLI tool (`scripts/api-tool.ts`) that introspects the gateway codebase and produces API documentation, plus a validation script (`scripts/validate-frontend-api-calls.ts`) that detects frontend/backend API drift.
@@ -713,38 +743,6 @@ Additionally fixed a bug where `@everyone` never received the `mention-everyone`
 
 ---
 
-### 2026-01-27: F014 Stream Chat Duplicate Messages Fix
-
-**What changed**: Fixed critical bug where stream chat messages (and other WebSocket events) appeared N times, where N is the number of users connected to the server.
-
-**Root Cause**: The WebSocket connection manager was creating ONE Redis subscription handler PER USER for each server. When a message arrived via Redis, ALL N handlers fired, and each called `broadcastToServer()` which sent to ALL N users = N² total message deliveries instead of N.
-
-**Solution**: Refactored `connection-manager.ts` to manage ONE subscription per server (not per user):
-
-- Added `serverSubscriptions` and `serverGameSubscriptions` Maps at module level
-- Modified `addConnection()` to only create subscription when first user joins a server
-- Modified `removeConnection()` to only unsubscribe when last user leaves a server
-- Removed per-user `unsubscribes` from UserConnection interface
-
-**Impact**: All WebSocket events now delivered exactly once per user. This fixes:
-
-- F014 Stream chat message duplication
-- F029 Bomberman game event duplication
-- Potentially masked channel message issues
-
-**Follow-up hardening** (same day): Added race condition prevention (atomic check-and-add), error handling with rollback for subscription failures, and graceful unsubscription error handling. Test coverage expanded to 22 tests.
-
-**Files modified**:
-
-- `apps/gateway/src/ws/connection-manager.ts` - Core fix + hardening
-- `apps/gateway/src/ws/connection-manager.test.ts` - Tests (22 total)
-
-**Documentation updated**:
-
-- `LEARNINGS.md` - Added L024 entry about pub/sub subscription patterns
-
----
-
 ### 2026-01-27: F028 "Never Sleeps" Effect Enhancement
 
 **What changed**: Enhanced the "Never Sleeps" horror effect to be significantly scarier and more recognizable.
@@ -799,44 +797,6 @@ Additionally fixed a bug where `@everyone` never received the `mention-everyone`
 - `apps/web/src/stores/visualEffects.ts` - Added duration, sound, and metadata
 
 **Sound file location**: `apps/web/public/sounds/effect-sparta.mp3`
-
----
-
-### 2026-01-22: F014 Go Live Viewer UX Fix
-
-**What changed**: Fixed missing UI for viewers to join "Go Live" streams. Users could start streams but others had no way to watch them.
-
-**Problem**:
-
-- The streaming icon appeared next to participants who were broadcasting
-- But the icon was not clickable - just a visual indicator
-- The `joinStream()` function existed and worked correctly
-- Result: Only the streamer saw theater mode, viewers were stuck
-
-**Solution**:
-
-- Made streaming icon clickable for remote participants (button element with onClick handler)
-- Added hover effects (scale, pointer cursor) to indicate interactivity
-- Added proper accessibility attributes (title, disabled state for streamer)
-- Streamer's own icon remains disabled with "You are streaming" tooltip
-
-**User flow now**:
-
-1. User A starts "Go Live" in voice channel → sees theater mode
-2. User B sees streaming icon next to User A's name in participant list
-3. User B clicks icon → StreamViewer opens in theater mode for User B
-4. User B sees stream video, viewer list, and chat
-
-**Files modified**:
-
-- `apps/web/src/components/VoiceChannel/VoiceChannel.tsx` - Pass channelId to VoiceParticipant
-- `apps/web/src/components/VoiceParticipant/VoiceParticipant.tsx` - Clickable button with handler
-- `apps/web/src/components/VoiceParticipant/VoiceParticipant.module.css` - Hover/click styles
-
-**Documentation updated**:
-
-- `docs/features/f014-live-streaming.md` - Added "Viewer UX" section
-- `LEARNINGS.md` - Added L023 about missing UI affordances
 
 ---
 
@@ -1246,21 +1206,6 @@ Additionally fixed a bug where `@everyone` never received the `mention-everyone`
 
 ---
 
-### 2026-01-18: Go Live Stream Video Fix
-
-**What changed**: Fixed Go Live (F014) stream video not rendering for viewers.
-
-**Problem**: When a user clicked "Go Live", the stream metadata and chat worked, but the `StreamViewer` component only showed a placeholder instead of the actual video stream.
-
-**Solution**: Wired up the existing `livekitService.attachScreenShareTrack()` method (used by F007 Screen Share) to the `StreamViewer` component. Both features use the same underlying LiveKit screen share track.
-
-**Files changed**:
-
-- `apps/web/src/components/StreamViewer/StreamViewer.tsx` - Added video element and LiveKit track attachment
-- `apps/web/src/components/StreamViewer/StreamViewer.module.css` - Added video styling
-
----
-
 ### 2026-01-18: Voice Channel Improvements
 
 **What changed**: Fixed speaking indicator bug, added noise gate, per-member volume control, and local mute functionality.
@@ -1619,66 +1564,6 @@ When users returned after the CSRF token expired (24h+), the `/users/@me` endpoi
 **Impact**: Pre-commit hooks now block commits that fail security checks. eslint-plugin-security catches 80-95% of common vulnerabilities automatically. All HIGH severity dependency vulnerabilities resolved.
 
 **Developer Experience**: Pre-commit hooks run automatically - commits only succeed if code passes lint and prettier. Run `pnpm security` manually to check for vulnerabilities.
-
----
-
-### 2026-01-18: F014 Live Streaming Security & Bug Fixes
-
-**What changed**: Fixed critical bug and added security hardening to live streaming feature.
-
-**Critical Fix**:
-
-- WebSocket stream handlers were never registered in App.tsx, making the feature non-functional for real-time updates
-
-**Security Fixes**:
-
-- Added XSS sanitization for stream chat messages (HTML entity encoding)
-- Added rate limiting for WebSocket stream operations (start: 5/min, join: 10/min, chat: 30/min)
-- Added input validation for title (max 200 chars) and chat content (max 2000 chars)
-- Fixed viewer count race condition using atomic Lua script
-
-**Bug Fixes**:
-
-- Stream duration timer now updates every second (was frozen at render time)
-- Fixed race condition where `stream:ended` event was published even when media service call failed
-
-**Files Modified**:
-
-- `apps/web/src/App.tsx` - Register stream WebSocket handlers
-- `apps/web/src/components/StreamViewer/StreamViewer.tsx` - Fix duration timer
-- `apps/gateway/src/services/stream-service.ts` - XSS sanitization, event publish fix
-- `apps/gateway/src/ws/stream-handlers.ts` - Rate limiting
-- `services/media/src/stream/mod.rs` - Input validation, atomic viewer count
-- `docs/features/f014-live-streaming.md` - Updated error codes and security section
-
-**New Error Codes**: `TITLE_TOO_LONG`, `INVALID_CONTENT`, `RATE_LIMITED`
-
-**Impact**: Live streaming feature now works correctly with WebSocket events, and is protected against XSS attacks, rate abuse, and race conditions.
-
----
-
-### 2026-01-18: Add 1440p Resolution Support for Screen Sharing and Live Streaming
-
-**What changed**: Added 1440p (2560×1440) resolution options for screen sharing and live streaming features.
-
-**New Resolution Options**:
-
-- `1440p30` - 1440p at 30fps (higher resolution, lower bandwidth than 1440p60)
-- `1440p60` - 1440p at 60fps (best quality)
-
-**Files Modified**:
-
-- `packages/types/src/settings/index.ts` - Added 1440p options to ScreenShareQuality type and labels
-- `packages/types/src/entities/index.ts` - Added 1440p options to StreamQuality type
-- `apps/web/src/stores/voice.ts` - Updated local ScreenShareQuality type
-- `apps/web/src/services/livekit.ts` - Added 2560×1440 resolution constraints
-- `apps/web/src/components/GoLiveModal/GoLiveModal.tsx` - Added 1440p options to quality picker
-- `apps/web/src/components/UserSettings/VoiceVideoTab.tsx` - Added 1440p options to settings
-- `services/media/src/stream/mod.rs` - Added Qhd1440p30 and Qhd1440p60 enum variants
-- `services/media/src/screen/mod.rs` - Added Qhd1440p30 and Qhd1440p60 enum variants
-- `docs/features/f014-live-streaming.md` - Updated documentation
-
-**Impact**: Users can now select 1440p resolution for screen sharing and streaming, providing higher quality options for users with high-resolution displays and adequate bandwidth.
 
 ---
 
@@ -3129,49 +3014,6 @@ Commune.off("message:new", handler);
 - Custom scrollbar with themed colors
 - Gradient header underline
 - All styling uses Commune design system tokens
-
----
-
-### 2026-01-14: Live Streaming (F014)
-
-**What changed**: Discord-style "Go Live" streaming for voice channels. Users can broadcast their screen to voice channel participants with viewer tracking, quality selection, and a dedicated stream chat overlay.
-
-**Impact**:
-
-1. **Go Live Button** - New "Go Live" button in VoiceControls when in a voice channel
-2. **Stream Settings Modal** - Title input and quality selection (720p30, 1080p30, 1080p60)
-3. **Theater Mode Viewer** - Full-screen stream view with stream info bar
-4. **Viewer List** - Shows streamer and all viewers with real-time count (max 25)
-5. **Stream Chat** - Dedicated ephemeral chat overlay (200 message buffer)
-6. **Auto-Cleanup** - Stream ends when streamer leaves, viewers removed on leave
-
-**Technical Details**:
-
-- Streams are mutually exclusive with screen share (both use same LiveKit track)
-- Stream state stored in Redis (ephemeral, no database tables)
-- Only one stream allowed per voice channel at a time
-- Requires SPEAK permission to start streaming
-
-**Files created**:
-
-- `services/media/src/stream/mod.rs` - Rust stream state management
-- `apps/gateway/src/services/stream-service.ts` - Business logic
-- `apps/gateway/src/routes/stream-routes.ts` - REST endpoints
-- `apps/gateway/src/ws/stream-handlers.ts` - WebSocket handlers
-- `apps/web/src/stores/stream.ts` - Zustand store
-- `apps/web/src/components/GoLiveModal/` - Stream start modal
-- `apps/web/src/components/StreamViewer/` - Theater mode
-- `apps/web/src/components/StreamChat/` - Chat overlay
-- `apps/web/src/components/ViewerList/` - Viewer sidebar
-
-**Files modified**:
-
-- `apps/gateway/src/index.ts`, `pubsub.ts`, `ws-validation.ts`, `websocket-handler.ts`
-- `apps/web/src/components/VoiceControls/` - Added Go Live button
-- `packages/types/src/entities/index.ts`, `events/index.ts` - Stream types
-- `packages/utils/src/validation.ts` - Stream schemas
-
-**Docs**: See `docs/features/f014-live-streaming.md` for full specification.
 
 ---
 

@@ -46,18 +46,13 @@ import { setupVoiceHandlers, useVoiceStore } from "./stores/voice";
 import { setupThreadHandlers, useThreadsStore } from "./stores/threads";
 import { setupDMHandlers, useDMStore } from "./stores/dms";
 import { setupPresenceHandlers } from "./stores/presence"; // F008
-import { setupStreamHandlers, useStreamStore } from "./stores/stream";
 import { useAudioStore } from "./stores/audio";
 import {
   setupAudioNotifications,
   initAudioOnInteraction,
 } from "./hooks/useAudioNotifications";
 import { useUnreadStore, setupUnreadHandlers } from "./stores/unread";
-import {
-  VoiceStatusBar,
-  ScreenShareViewer,
-  StreamViewer,
-} from "./components/voice";
+import { VoiceStatusBar, ScreenShareViewer } from "./components/voice";
 import { SoundboardPanel } from "./components/shell";
 import {
   useSoundboardStore,
@@ -124,7 +119,6 @@ function ServerView() {
     isPanelOpen: isEffectsPanelOpen,
     closePanel: closeEffectsPanel,
   } = useVisualEffectsStore();
-  const { isStreaming, isViewing } = useStreamStore();
   // F008: Members panel state
   const {
     toggleMembersPanel,
@@ -426,11 +420,6 @@ function ServerView() {
               <ScreenShareViewer
                 onClose={() => setScreenShareDismissed(true)}
               />
-            </div>
-          )}
-          {(isStreaming || isViewing) && (
-            <div className={styles.screenShareOverlay}>
-              <StreamViewer />
             </div>
           )}
           {currentChannel && user ? (
@@ -785,7 +774,6 @@ export default function App() {
       const voiceCleanup = setupVoiceHandlers();
       const threadCleanup = setupThreadHandlers();
       const dmCleanup = setupDMHandlers();
-      const streamCleanup = setupStreamHandlers(); // F014
       const audioCleanup = setupAudioNotifications(); // F018
       const effectsCleanup = setupVisualEffectsHandlers(); // F028
       const soundboardCleanup = setupSoundboardHandlers(); // F027
@@ -800,7 +788,6 @@ export default function App() {
         voiceCleanup();
         threadCleanup();
         dmCleanup();
-        streamCleanup();
         audioCleanup();
         effectsCleanup();
         soundboardCleanup();

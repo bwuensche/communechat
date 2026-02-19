@@ -30,10 +30,10 @@ A collection of fun and useful slash commands that execute client-side for insta
 
 ### Components Affected
 
-| Component | Change | Details |
-|-----------|--------|---------|
-| apps/web/src/lib | New | slash-commands.ts utility functions |
-| apps/web/src/lib | New | slash-commands.test.ts unit tests |
+| Component                               | Change | Details                                                           |
+| --------------------------------------- | ------ | ----------------------------------------------------------------- |
+| apps/web/src/lib                        | New    | slash-commands.ts utility functions                               |
+| apps/web/src/lib                        | New    | slash-commands.test.ts unit tests                                 |
 | apps/web/src/components/MessageComposer | Modify | BUILTIN_COMMANDS array, handleCommandSelect, handleCommandExecute |
 
 ### Command Definitions
@@ -41,13 +41,47 @@ A collection of fun and useful slash commands that execute client-side for insta
 ```typescript
 // Built-in commands added to BUILTIN_COMMANDS array
 const BUILTIN_COMMANDS: PluginCommand[] = [
-  { name: 'coinflip', description: 'Flip a coin - heads or tails', options: [] },
-  { name: 'roll', description: 'Roll dice (e.g., 2d20+5)', options: [{ name: 'dice', type: 'string', required: false }] },
-  { name: 'pick', description: 'Randomly pick from a list of options', options: [{ name: 'options', type: 'string', required: true }] },
-  { name: '8ball', description: 'Ask the Magic 8-Ball a question', options: [{ name: 'question', type: 'string', required: true }] },
-  { name: 'hug', description: 'Send a virtual hug to someone with hearts', options: [{ name: 'user', type: 'user', required: true }] },
-  { name: 'shoutout', description: 'Give someone public recognition', options: [{ name: 'user', type: 'user', required: true }, { name: 'reason', type: 'string', required: false }] },
-  { name: 'countdown', description: 'Start a countdown timer', options: [{ name: 'name', type: 'string', required: true }, { name: 'duration', type: 'number', required: true }] },
+  {
+    name: "coinflip",
+    description: "Flip a coin - heads or tails",
+    options: [],
+  },
+  {
+    name: "roll",
+    description: "Roll dice (e.g., 2d20+5)",
+    options: [{ name: "dice", type: "string", required: false }],
+  },
+  {
+    name: "pick",
+    description: "Randomly pick from a list of options",
+    options: [{ name: "options", type: "string", required: true }],
+  },
+  {
+    name: "8ball",
+    description: "Ask the Magic 8-Ball a question",
+    options: [{ name: "question", type: "string", required: true }],
+  },
+  {
+    name: "hug",
+    description: "Send a virtual hug to someone with hearts",
+    options: [{ name: "user", type: "user", required: true }],
+  },
+  {
+    name: "shoutout",
+    description: "Give someone public recognition",
+    options: [
+      { name: "user", type: "user", required: true },
+      { name: "reason", type: "string", required: false },
+    ],
+  },
+  {
+    name: "countdown",
+    description: "Start a countdown timer",
+    options: [
+      { name: "name", type: "string", required: true },
+      { name: "duration", type: "number", required: true },
+    ],
+  },
 ];
 ```
 
@@ -87,17 +121,20 @@ formatCountdownComplete(name: string): string
 ### `/roll` - Dice Notation
 
 Supports standard dice notation:
+
 - `dY` - Roll 1 die with Y sides (e.g., `d20`)
 - `XdY` - Roll X dice with Y sides (e.g., `2d6`)
 - `XdY+Z` - Roll with positive modifier (e.g., `3d6+5`)
 - `XdY-Z` - Roll with negative modifier (e.g., `1d20-2`)
 
 **Limits:**
+
 - Dice count (X): 1-100
 - Sides (Y): 2-1000
 - Modifier (Z): -1000 to +1000
 
 **Output Example:**
+
 ```
 🎲 **@alice** rolled **2d20+5**
 [14, 7] +5 = **26**
@@ -107,11 +144,11 @@ Supports standard dice notation:
 
 Returns one of 20 classic responses:
 
-| Category | Responses |
-|----------|-----------|
+| Category      | Responses                                                                                                                                                                        |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Positive (10) | "It is certain", "Without a doubt", "Yes definitely", "You may rely on it", "Most likely", "Outlook good", "Yes", "Signs point to yes", "It is decidedly so", "As I see it, yes" |
-| Neutral (5) | "Reply hazy, try again", "Ask again later", "Better not tell you now", "Cannot predict now", "Concentrate and ask again" |
-| Negative (5) | "Don't count on it", "My reply is no", "My sources say no", "Outlook not so good", "Very doubtful" |
+| Neutral (5)   | "Reply hazy, try again", "Ask again later", "Better not tell you now", "Cannot predict now", "Concentrate and ask again"                                                         |
+| Negative (5)  | "Don't count on it", "My reply is no", "My sources say no", "Outlook not so good", "Very doubtful"                                                                               |
 
 ### `/countdown` - Timer
 
@@ -129,6 +166,7 @@ Returns one of 20 classic responses:
 ### `/pick` - Random Selection
 
 Supports two input formats:
+
 - Comma-separated: `apple, banana, cherry`
 - Space-separated: `red blue green`
 
@@ -136,27 +174,29 @@ Prefers comma separation when both are present (allows multi-word options).
 
 ## Test Cases
 
-| Scenario | Given | When | Then |
-|----------|-------|------|------|
-| Roll d6 | User types `/roll` | Submits with `d6` | Shows 1-6 result |
-| Roll 2d20+5 | User types `/roll` | Submits `2d20+5` | Shows 2 rolls + modifier |
-| Invalid dice | User types `/roll` | Submits `invalid` | Shows error message |
-| Coin flip | User types `/coinflip` | Submits | Shows Heads or Tails |
-| Pick random | User types `/pick` | Submits `a, b, c` | Shows one choice |
-| 8-Ball | User types `/8ball` | Asks question | Shows classic response |
-| Hug | User types `/hug` | Selects user | Shows hug message + hearts effect |
-| Shoutout with reason | User types `/shoutout` | Fills user + reason | Shows formatted shoutout |
-| Countdown | User types `/countdown` | Sets 60 seconds | Shows timer, notifies on complete |
-| Countdown too long | User types `/countdown` | Sets 4000 seconds | Shows error (max 3600) |
+| Scenario             | Given                   | When                | Then                              |
+| -------------------- | ----------------------- | ------------------- | --------------------------------- |
+| Roll d6              | User types `/roll`      | Submits with `d6`   | Shows 1-6 result                  |
+| Roll 2d20+5          | User types `/roll`      | Submits `2d20+5`    | Shows 2 rolls + modifier          |
+| Invalid dice         | User types `/roll`      | Submits `invalid`   | Shows error message               |
+| Coin flip            | User types `/coinflip`  | Submits             | Shows Heads or Tails              |
+| Pick random          | User types `/pick`      | Submits `a, b, c`   | Shows one choice                  |
+| 8-Ball               | User types `/8ball`     | Asks question       | Shows classic response            |
+| Hug                  | User types `/hug`       | Selects user        | Shows hug message + hearts effect |
+| Shoutout with reason | User types `/shoutout`  | Fills user + reason | Shows formatted shoutout          |
+| Countdown            | User types `/countdown` | Sets 60 seconds     | Shows timer, notifies on complete |
+| Countdown too long   | User types `/countdown` | Sets 4000 seconds   | Shows error (max 3600)            |
 
 ## Files Created/Modified
 
 **New Files:**
+
 - `apps/web/src/lib/slash-commands.ts` - Command utility functions
 - `apps/web/src/lib/slash-commands.test.ts` - Unit tests
 - `docs/features/f032-slash-commands.md` - This documentation
 
 **Modified Files:**
+
 - `apps/web/src/components/MessageComposer/MessageComposer.tsx` - Added imports, BUILTIN_COMMANDS, handleCommandSelect, handleCommandExecute
 
 ## Implementation Notes
@@ -170,8 +210,8 @@ All commands execute entirely on the client without backend calls, providing ins
 The `/hug` command integrates with F028 Visual Effects system to trigger a hearts animation:
 
 ```typescript
-if (command.name === 'hug' && serverId) {
-  triggerEffect('hearts', channelId, serverId);
+if (command.name === "hug" && serverId) {
+  triggerEffect("hearts", channelId, serverId);
 }
 ```
 
@@ -201,10 +241,10 @@ catch (error) {
 
 ## Future Phase 2 Commands (Not Implemented)
 
-| Command | Description | Requirements |
-|---------|-------------|--------------|
-| `/poll` | Create polls with voting | Database table, real-time vote updates |
-| `/remind` | Set reminders | Database table, scheduled job system |
-| `/quote` | Save/retrieve quotes | Database storage |
-| `/giphy` | Search and post GIFs | Giphy API integration |
-| `/rps` | Rock Paper Scissors vs user | Challenge/response WebSocket flow |
+| Command   | Description                 | Requirements                           |
+| --------- | --------------------------- | -------------------------------------- |
+| `/poll`   | Create polls with voting    | Database table, real-time vote updates |
+| `/remind` | Set reminders               | Database table, scheduled job system   |
+| `/quote`  | Save/retrieve quotes        | Database storage                       |
+| `/giphy`  | Search and post GIFs        | Giphy API integration                  |
+| `/rps`    | Rock Paper Scissors vs user | Challenge/response WebSocket flow      |

@@ -20,7 +20,8 @@
   text-decoration: none;
   max-width: 480px;
   overflow: hidden;
-  transition: background-color var(--duration-fast) var(--ease-smooth),
+  transition:
+    background-color var(--duration-fast) var(--ease-smooth),
     border-color var(--duration-fast) var(--ease-smooth);
 }
 

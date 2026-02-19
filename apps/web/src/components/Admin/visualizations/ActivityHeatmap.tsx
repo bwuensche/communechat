@@ -6,8 +6,8 @@
  * <ActivityHeatmap data={heatmapData} maxCount={100} />
  */
 
-import { useState, useMemo, memo } from 'react';
-import styles from './Visualizations.module.css';
+import { useState, useMemo, memo } from "react";
+import styles from "./Visualizations.module.css";
 
 // ============================================================================
 // Types
@@ -34,7 +34,7 @@ interface ActivityHeatmapProps {
 // Constants
 // ============================================================================
 
-const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 
 // ============================================================================
@@ -45,7 +45,7 @@ export const ActivityHeatmap = memo(function ActivityHeatmap({
   data,
   maxCount: maxCountProp,
   animate = true,
-  className = '',
+  className = "",
 }: ActivityHeatmapProps) {
   const [hoveredCell, setHoveredCell] = useState<HeatmapCell | null>(null);
   const [tooltipPos, setTooltipPos] = useState({ x: 0, y: 0 });
@@ -67,15 +67,18 @@ export const ActivityHeatmap = memo(function ActivityHeatmap({
 
   // Get intensity color based on count
   const getColor = (count: number): string => {
-    if (count === 0) return 'var(--color-neutral-800)';
+    if (count === 0) return "var(--color-neutral-800)";
     const intensity = count / maxCount;
-    if (intensity < 0.25) return 'var(--color-primary-950)';
-    if (intensity < 0.5) return 'var(--color-primary-800)';
-    if (intensity < 0.75) return 'var(--color-primary-600)';
-    return 'var(--color-primary-500)';
+    if (intensity < 0.25) return "var(--color-primary-950)";
+    if (intensity < 0.5) return "var(--color-primary-800)";
+    if (intensity < 0.75) return "var(--color-primary-600)";
+    return "var(--color-primary-500)";
   };
 
-  const handleCellHover = (cell: HeatmapCell | null, event?: React.MouseEvent) => {
+  const handleCellHover = (
+    cell: HeatmapCell | null,
+    event?: React.MouseEvent,
+  ) => {
     setHoveredCell(cell);
     if (event && cell) {
       const rect = (event.target as HTMLElement).getBoundingClientRect();
@@ -115,7 +118,7 @@ export const ActivityHeatmap = memo(function ActivityHeatmap({
                 className={styles.heatmapHourLabel}
                 style={{ gridColumn: hour + 2 }}
               >
-                {hour.toString().padStart(2, '0')}
+                {hour.toString().padStart(2, "0")}
               </div>
             ))}
           </div>
@@ -134,12 +137,16 @@ export const ActivityHeatmap = memo(function ActivityHeatmap({
                 return (
                   <div
                     key={`${dayIndex}-${hour}`}
-                    className={`${styles.heatmapCell} ${animate ? styles.heatmapCellAnimated : ''}`}
+                    className={`${styles.heatmapCell} ${animate ? styles.heatmapCellAnimated : ""}`}
                     style={{
                       backgroundColor: getColor(count),
-                      animationDelay: animate ? `${(dayIndex * 24 + hour) * 5}ms` : undefined,
+                      animationDelay: animate
+                        ? `${(dayIndex * 24 + hour) * 5}ms`
+                        : undefined,
                     }}
-                    onMouseEnter={(e) => handleCellHover({ dayOfWeek: dayIndex, hour, count }, e)}
+                    onMouseEnter={(e) =>
+                      handleCellHover({ dayOfWeek: dayIndex, hour, count }, e)
+                    }
                     onMouseLeave={() => handleCellHover(null)}
                     role="gridcell"
                     aria-label={`${day} at ${hour}:00 - ${count} actions`}
@@ -155,16 +162,19 @@ export const ActivityHeatmap = memo(function ActivityHeatmap({
           <div
             className={styles.heatmapTooltip}
             style={{
-              position: 'fixed',
+              position: "fixed",
               left: tooltipPos.x,
               top: tooltipPos.y - 50,
-              transform: 'translateX(-50%)',
+              transform: "translateX(-50%)",
             }}
           >
             <div className={styles.heatmapTooltipTime}>
-              {DAYS[hoveredCell.dayOfWeek]} at {hoveredCell.hour.toString().padStart(2, '0')}:00
+              {DAYS[hoveredCell.dayOfWeek]} at{" "}
+              {hoveredCell.hour.toString().padStart(2, "0")}:00
             </div>
-            <div className={styles.heatmapTooltipCount}>{hoveredCell.count.toLocaleString()} actions</div>
+            <div className={styles.heatmapTooltipCount}>
+              {hoveredCell.count.toLocaleString()} actions
+            </div>
           </div>
         )}
       </div>

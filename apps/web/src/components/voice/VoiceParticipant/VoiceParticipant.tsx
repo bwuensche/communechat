@@ -3,19 +3,16 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import type { VoiceParticipant as VoiceParticipantType } from "../../../stores/voice";
 import { useVoiceStore } from "../../../stores/voice";
-import { useStreamStore } from "../../../stores/stream";
 import styles from "./VoiceParticipant.module.css";
 
 interface VoiceParticipantProps {
   participant: VoiceParticipantType;
   isCurrentUser?: boolean;
-  channelId?: string;
 }
 
 export function VoiceParticipant({
   participant,
   isCurrentUser,
-  channelId,
 }: VoiceParticipantProps) {
   const { username, userId, muted, deafened, speaking, streaming } =
     participant;
@@ -23,8 +20,6 @@ export function VoiceParticipant({
 
   const { getMemberVolume, setMemberVolume, isLocallyMuted, toggleLocalMute } =
     useVoiceStore();
-
-  const { joinStream } = useStreamStore();
 
   const controlsRef = useRef<HTMLDivElement>(null);
 
@@ -75,19 +70,6 @@ export function VoiceParticipant({
     toggleLocalMute(userId);
   }, [userId, toggleLocalMute]);
 
-  const handleWatchStream = useCallback(() => {
-    if (channelId && streaming && !isCurrentUser) {
-      joinStream(channelId);
-    }
-  }, [channelId, streaming, isCurrentUser, joinStream]);
-
-  // Debug logging for streaming icon visibility
-  useEffect(() => {
-    console.log(
-      `[VoiceParticipant] Streaming icon ${streaming ? "now visible" : "hidden"} for: ${userId} (${username})`,
-    );
-  }, [streaming, userId, username]);
-
   return (
     <div
       className={`${styles.participant} ${speaking ? styles.speaking : ""} ${locallyMuted ? styles.locallyMuted : ""}`}
@@ -111,19 +93,16 @@ export function VoiceParticipant({
       <div className={styles.icons}>
         {/* Screen share indicator (F007) */}
         {streaming && (
-          <button
-            className={`${styles.streamingIcon} ${!isCurrentUser ? styles.clickable : ""}`}
-            onClick={!isCurrentUser ? handleWatchStream : undefined}
-            disabled={isCurrentUser}
+          <span
+            className={styles.streamingIcon}
             title={
-              isCurrentUser ? "You are streaming" : "Click to watch stream"
+              isCurrentUser ? "You are sharing your screen" : "Sharing screen"
             }
-            type="button"
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
               <path d="M20 18c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2H0v2h24v-2h-4zM4 6h16v10H4V6z" />
             </svg>
-          </button>
+          </span>
         )}
         {muted && (
           <span className={styles.icon} title="Muted">

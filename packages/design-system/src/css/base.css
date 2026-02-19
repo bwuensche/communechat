@@ -181,8 +181,9 @@
     background-color: var(--color-bg-elevated);
     border: 1px solid var(--color-border-default);
     border-radius: var(--radius-default);
-    transition: border-color var(--duration-fast) var(--ease-smooth),
-                box-shadow var(--duration-fast) var(--ease-smooth);
+    transition:
+      border-color var(--duration-fast) var(--ease-smooth),
+      box-shadow var(--duration-fast) var(--ease-smooth);
   }
 
   input:focus,
@@ -218,8 +219,9 @@
     color: var(--color-text-inverse);
     background-color: var(--color-interactive-default);
     border-radius: var(--radius-default);
-    transition: background-color var(--duration-fast) var(--ease-smooth),
-                transform var(--duration-fast) var(--ease-smooth);
+    transition:
+      background-color var(--duration-fast) var(--ease-smooth),
+      transform var(--duration-fast) var(--ease-smooth);
   }
 
   button:hover {

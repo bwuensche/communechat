@@ -2,7 +2,7 @@
 // Routes through Chat Service via HTTP client
 // Note: Chat Service handles Redis pub/sub for reaction events
 
-import * as chatClient from '../lib/chat-client';
+import * as chatClient from "../lib/chat-client";
 
 // Client -> Server event types
 export interface ReactionAddPayload {
@@ -18,7 +18,7 @@ export interface ReactionRemovePayload {
 
 // Server -> Client event types
 export interface ReactionAddedResponse {
-  type: 'reaction:added';
+  type: "reaction:added";
   messageId: string;
   channelId: string;
   reaction: {
@@ -29,7 +29,7 @@ export interface ReactionAddedResponse {
 }
 
 export interface ReactionRemovedResponse {
-  type: 'reaction:removed';
+  type: "reaction:removed";
   messageId: string;
   channelId: string;
   emoji: string;
@@ -38,7 +38,7 @@ export interface ReactionRemovedResponse {
 
 // Error response
 export interface ErrorResponse {
-  type: 'error';
+  type: "error";
   code: string;
   message: string;
   originalType?: string;
@@ -55,17 +55,17 @@ export type ReactionWSResponse =
 export async function handleReactionAdd(
   userId: string,
   username: string,
-  payload: ReactionAddPayload
+  payload: ReactionAddPayload,
 ): Promise<ReactionWSResponse> {
   const { messageId, emoji } = payload;
 
   // Validate payload
   if (!messageId || !emoji) {
     return {
-      type: 'error',
-      code: 'INVALID_PAYLOAD',
-      message: 'Missing messageId or emoji',
-      originalType: 'reaction:add',
+      type: "error",
+      code: "INVALID_PAYLOAD",
+      message: "Missing messageId or emoji",
+      originalType: "reaction:add",
     };
   }
 
@@ -74,15 +74,15 @@ export async function handleReactionAdd(
 
   if (!result.ok) {
     return {
-      type: 'error',
+      type: "error",
       code: result.error.code,
       message: result.error.message,
-      originalType: 'reaction:add',
+      originalType: "reaction:add",
     };
   }
 
   return {
-    type: 'reaction:added',
+    type: "reaction:added",
     messageId,
     channelId: result.value.channelId,
     reaction: {
@@ -98,34 +98,39 @@ export async function handleReactionAdd(
  */
 export async function handleReactionRemove(
   userId: string,
-  payload: ReactionRemovePayload
+  payload: ReactionRemovePayload,
 ): Promise<ReactionWSResponse> {
   const { messageId, emoji, targetUserId } = payload;
 
   // Validate payload
   if (!messageId || !emoji) {
     return {
-      type: 'error',
-      code: 'INVALID_PAYLOAD',
-      message: 'Missing messageId or emoji',
-      originalType: 'reaction:remove',
+      type: "error",
+      code: "INVALID_PAYLOAD",
+      message: "Missing messageId or emoji",
+      originalType: "reaction:remove",
     };
   }
 
   // Remove reaction via Chat Service (handles Redis pub/sub)
-  const result = await chatClient.removeReaction(messageId, userId, emoji, targetUserId);
+  const result = await chatClient.removeReaction(
+    messageId,
+    userId,
+    emoji,
+    targetUserId,
+  );
 
   if (!result.ok) {
     return {
-      type: 'error',
+      type: "error",
       code: result.error.code,
       message: result.error.message,
-      originalType: 'reaction:remove',
+      originalType: "reaction:remove",
     };
   }
 
   return {
-    type: 'reaction:removed',
+    type: "reaction:removed",
     messageId,
     channelId: result.value.channelId,
     emoji: result.value.emoji,

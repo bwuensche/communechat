@@ -1,15 +1,15 @@
 // Audio notification state management (F018)
 
-import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { create } from "zustand";
+import { persist } from "zustand/middleware";
 import type {
   SoundEvent,
   AudioPreferences,
   SoundSettings,
-} from '@commune/types';
-import { getDefaultAudioPreferences, SOUND_METADATA } from '@commune/types';
-import { audioService } from '../services/audio';
-import { usePresenceStore } from './presence';
+} from "@commune/types";
+import { getDefaultAudioPreferences, SOUND_METADATA } from "@commune/types";
+import { audioService } from "../services/audio";
+import { usePresenceStore } from "./presence";
 
 interface AudioState {
   // Preferences
@@ -40,7 +40,10 @@ interface AudioState {
  * Calculate effective volume for a sound
  * Returns value between 0 and 1
  */
-function calculateVolume(preferences: AudioPreferences, sound: SoundEvent): number {
+function calculateVolume(
+  preferences: AudioPreferences,
+  sound: SoundEvent,
+): number {
   const masterVolume = preferences.masterVolume / 100;
   const soundVolume = preferences.sounds[sound]?.volume ?? 70;
   return masterVolume * (soundVolume / 100);
@@ -49,7 +52,10 @@ function calculateVolume(preferences: AudioPreferences, sound: SoundEvent): numb
 /**
  * Check if a sound should be played based on current state
  */
-function shouldPlaySound(preferences: AudioPreferences, sound: SoundEvent): boolean {
+function shouldPlaySound(
+  preferences: AudioPreferences,
+  sound: SoundEvent,
+): boolean {
   // Check master enabled
   if (!preferences.masterEnabled) {
     return false;
@@ -58,7 +64,7 @@ function shouldPlaySound(preferences: AudioPreferences, sound: SoundEvent): bool
   // Check DND status
   if (preferences.respectDnd) {
     const { myStatus } = usePresenceStore.getState();
-    if (myStatus === 'dnd') {
+    if (myStatus === "dnd") {
       return false;
     }
   }
@@ -167,15 +173,15 @@ export const useAudioStore = create<AudioState>()(
 
         // Preload high-priority sounds
         const highPrioritySounds: SoundEvent[] = [
-          'message:sent',
-          'message:received',
-          'mention:received',
-          'dm:received',
+          "message:sent",
+          "message:received",
+          "mention:received",
+          "dm:received",
         ];
 
         // Only preload enabled sounds
         const enabledSounds = highPrioritySounds.filter(
-          (sound) => preferences.sounds[sound]?.enabled
+          (sound) => preferences.sounds[sound]?.enabled,
         );
 
         if (enabledSounds.length > 0) {
@@ -193,7 +199,7 @@ export const useAudioStore = create<AudioState>()(
       },
     }),
     {
-      name: 'commune:audioPreferences',
+      name: "commune:audioPreferences",
       partialize: (state) => ({
         preferences: state.preferences,
       }),
@@ -205,7 +211,9 @@ export const useAudioStore = create<AudioState>()(
         // Ensure all sound settings exist (handles new sounds added in updates)
         const mergedSounds = { ...defaults.sounds };
         if (persisted.preferences?.sounds) {
-          for (const [key, value] of Object.entries(persisted.preferences.sounds)) {
+          for (const [key, value] of Object.entries(
+            persisted.preferences.sounds,
+          )) {
             if (key in mergedSounds) {
               mergedSounds[key as SoundEvent] = value as SoundSettings;
             }
@@ -221,8 +229,8 @@ export const useAudioStore = create<AudioState>()(
           },
         };
       },
-    }
-  )
+    },
+  ),
 );
 
 /**

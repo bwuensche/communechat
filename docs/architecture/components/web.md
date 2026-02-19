@@ -164,13 +164,6 @@ DMState {
   sendMessage(), editMessage(), deleteMessage(), addReaction(), removeReaction()
 }
 
-// stream.ts (F014) — Live streaming
-// WS: stream:started/ended, stream:viewer_joined/left, stream:chat
-StreamState {
-  currentStream, isStreaming, isViewing, viewers, chatMessages
-  startStream(), endStream(), joinStream(), leaveStream(), sendChatMessage()
-}
-
 // voice.ts (F006/F007) — Voice channels via LiveKit
 // WS: voice:join, voice:leave, voice:state_update
 VoiceState {
@@ -298,7 +291,6 @@ All 16 handler setups in `App.tsx` (lines ~790-825):
 | `setupVoiceHandlers`         | voice:join/leave/state_update                                      | F006    |
 | `setupThreadHandlers`        | thread:created/reply/updated/archived                              | F011    |
 | `setupDMHandlers`            | dm:message:_, dm:typing:_, dm:reaction:_, dm:conversation:_        | F013    |
-| `setupStreamHandlers`        | stream:started/ended, viewer_joined/left, chat                     | F014    |
 | `setupAudioNotifications`    | message:new, dm:message:new, voice:join/leave, thread:reply        | F018    |
 | `setupVisualEffectsHandlers` | effect:triggered                                                   | F028    |
 | `setupSoundboardHandlers`    | sound:played                                                       | F027    |
@@ -394,14 +386,13 @@ Located in `src/lib/`.
 - **SearchModal** — Full-screen search with filters
 - **SearchResultItem**, **FilterPanel**, **FilterPills**
 
-### Voice & Media (F006, F007, F014)
+### Voice & Media (F006, F007)
 
 - **VoiceChannel** — Voice channel participant list
 - **VoiceControls** — Mute, deafen, screen share buttons
 - **VoiceParticipant** — Participant tile with audio/video
 - **VoiceStatusBar** — Bottom-of-sidebar connection bar
 - **ScreenShareViewer**, **ScreenShareModal** — Screen sharing
-- **StreamViewer**, **StreamChat**, **ViewerList**, **GoLiveModal** — Streaming (F014)
 
 ### Presence & Members (F008)
 

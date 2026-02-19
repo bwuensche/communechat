@@ -1,6 +1,6 @@
 // Pure permission utility functions (no DB dependency)
 
-import { Permissions } from '@commune/types';
+import { Permissions } from "@commune/types";
 
 /**
  * Compute combined permissions from multiple role permission values (bitwise OR)
@@ -22,7 +22,10 @@ export function hasPermission(userPerms: bigint, required: bigint): boolean {
  * Check if user permissions include ANY of the given permissions
  * ADMINISTRATOR bypasses all permission checks
  */
-export function hasAnyPermission(userPerms: bigint, ...required: bigint[]): boolean {
+export function hasAnyPermission(
+  userPerms: bigint,
+  ...required: bigint[]
+): boolean {
   if ((userPerms & Permissions.ADMINISTRATOR) !== 0n) return true;
   return required.some((perm) => (userPerms & perm) === perm);
 }
@@ -31,7 +34,10 @@ export function hasAnyPermission(userPerms: bigint, ...required: bigint[]): bool
  * Check if user permissions include ALL of the given permissions
  * ADMINISTRATOR bypasses all permission checks
  */
-export function hasAllPermissions(userPerms: bigint, ...required: bigint[]): boolean {
+export function hasAllPermissions(
+  userPerms: bigint,
+  ...required: bigint[]
+): boolean {
   if ((userPerms & Permissions.ADMINISTRATOR) !== 0n) return true;
   return required.every((perm) => (userPerms & perm) === perm);
 }
@@ -41,7 +47,7 @@ export function hasAllPermissions(userPerms: bigint, ...required: bigint[]): boo
  * Higher position = more authority
  */
 export function getHighestRolePosition(
-  rolesData: Array<{ position: number }>
+  rolesData: Array<{ position: number }>,
 ): number {
   if (rolesData.length === 0) return 0;
   return Math.max(...rolesData.map((r) => r.position));
@@ -53,7 +59,7 @@ export function getHighestRolePosition(
  */
 export function canManageRole(
   actorHighestPosition: number,
-  targetRolePosition: number
+  targetRolePosition: number,
 ): boolean {
   return actorHighestPosition > targetRolePosition;
 }

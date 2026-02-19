@@ -30,12 +30,12 @@ Servers are the core organizational unit. Users need to create and manage their 
 
 ### Components Affected
 
-| Component | Change | Details |
-|-----------|--------|---------|
-| packages/db | New | Server, member, invite schemas |
-| apps/gateway | New | Server routes |
-| apps/web | New | Server list, create modal, settings |
-| packages/utils | New | S3 upload for icons |
+| Component      | Change | Details                             |
+| -------------- | ------ | ----------------------------------- |
+| packages/db    | New    | Server, member, invite schemas      |
+| apps/gateway   | New    | Server routes                       |
+| apps/web       | New    | Server list, create modal, settings |
+| packages/utils | New    | S3 upload for icons                 |
 
 ### Interface Contract
 
@@ -79,8 +79,8 @@ interface DeleteServerResponse {
 
 // POST /api/v1/servers/:id/invites
 interface CreateInviteRequest {
-  maxUses?: number;      // null = unlimited
-  expiresIn?: number;    // seconds, null = never
+  maxUses?: number; // null = unlimited
+  expiresIn?: number; // seconds, null = never
 }
 interface CreateInviteResponse {
   code: string;
@@ -162,23 +162,23 @@ CREATE INDEX idx_invites_code ON invites(code);
 
 ## Test Cases
 
-| Scenario | Given | When | Then |
-|----------|-------|------|------|
-| Create server | Authenticated user | POST /servers | 201, server + default channel |
-| Create server no auth | No token | POST /servers | 401 |
-| Create server invalid name | Empty name | POST /servers | 400 |
-| Get user's servers | User in 3 servers | GET /servers | 200, 3 servers |
-| Get server details | Member of server | GET /servers/:id | 200, full server data |
-| Get server not member | Not a member | GET /servers/:id | 403 |
-| Update server owner | Owner | PATCH /servers/:id | 200, updated |
-| Update server non-owner | Member, not owner | PATCH /servers/:id | 403 |
-| Delete server | Owner | DELETE /servers/:id | 200, soft deleted |
-| Create invite | Member with permission | POST /servers/:id/invites | 201, invite code |
-| Join via invite | Valid code | POST /invites/:code/join | 200, now member |
-| Join expired invite | Expired code | POST /invites/:code/join | 400, invite expired |
-| Join used up invite | Max uses reached | POST /invites/:code/join | 400, invite exhausted |
-| Leave server | Member | DELETE /servers/:id/members/@me | 200 |
-| Leave server owner | Owner | DELETE /servers/:id/members/@me | 400, cannot leave |
+| Scenario                   | Given                  | When                            | Then                          |
+| -------------------------- | ---------------------- | ------------------------------- | ----------------------------- |
+| Create server              | Authenticated user     | POST /servers                   | 201, server + default channel |
+| Create server no auth      | No token               | POST /servers                   | 401                           |
+| Create server invalid name | Empty name             | POST /servers                   | 400                           |
+| Get user's servers         | User in 3 servers      | GET /servers                    | 200, 3 servers                |
+| Get server details         | Member of server       | GET /servers/:id                | 200, full server data         |
+| Get server not member      | Not a member           | GET /servers/:id                | 403                           |
+| Update server owner        | Owner                  | PATCH /servers/:id              | 200, updated                  |
+| Update server non-owner    | Member, not owner      | PATCH /servers/:id              | 403                           |
+| Delete server              | Owner                  | DELETE /servers/:id             | 200, soft deleted             |
+| Create invite              | Member with permission | POST /servers/:id/invites       | 201, invite code              |
+| Join via invite            | Valid code             | POST /invites/:code/join        | 200, now member               |
+| Join expired invite        | Expired code           | POST /invites/:code/join        | 400, invite expired           |
+| Join used up invite        | Max uses reached       | POST /invites/:code/join        | 400, invite exhausted         |
+| Leave server               | Member                 | DELETE /servers/:id/members/@me | 200                           |
+| Leave server owner         | Owner                  | DELETE /servers/:id/members/@me | 400, cannot leave             |
 
 ## Dependencies
 

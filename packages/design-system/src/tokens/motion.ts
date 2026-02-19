@@ -9,28 +9,28 @@
  */
 
 export const durations = {
-  instant: '0ms',
-  fast: '100ms',
-  normal: '200ms',
-  slow: '300ms',
-  slower: '500ms',
-  slowest: '700ms',
+  instant: "0ms",
+  fast: "100ms",
+  normal: "200ms",
+  slow: "300ms",
+  slower: "500ms",
+  slowest: "700ms",
 } as const;
 
 export const easings = {
   // Standard easings
-  linear: 'linear',
-  ease: 'ease',
-  easeIn: 'ease-in',
-  easeOut: 'ease-out',
-  easeInOut: 'ease-in-out',
+  linear: "linear",
+  ease: "ease",
+  easeIn: "ease-in",
+  easeOut: "ease-out",
+  easeInOut: "ease-in-out",
 
   // Custom curves for distinctive feel
-  smooth: 'cubic-bezier(0.4, 0, 0.2, 1)',
-  snappy: 'cubic-bezier(0.2, 0, 0, 1)',
-  spring: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
-  bounce: 'cubic-bezier(0.68, -0.55, 0.265, 1.55)',
-  dramatic: 'cubic-bezier(0.7, 0, 0.3, 1)',
+  smooth: "cubic-bezier(0.4, 0, 0.2, 1)",
+  snappy: "cubic-bezier(0.2, 0, 0, 1)",
+  spring: "cubic-bezier(0.34, 1.56, 0.64, 1)",
+  bounce: "cubic-bezier(0.68, -0.55, 0.265, 1.55)",
+  dramatic: "cubic-bezier(0.7, 0, 0.3, 1)",
 } as const;
 
 // Pre-composed transitions for common patterns

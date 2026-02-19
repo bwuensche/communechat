@@ -1,7 +1,7 @@
 // Media device enumeration hook (F019)
 
-import { useState, useEffect, useCallback, useRef } from 'react';
-import type { MediaDeviceOption } from '@commune/types';
+import { useState, useEffect, useCallback, useRef } from "react";
+import type { MediaDeviceOption } from "@commune/types";
 
 interface MediaDevices {
   audioInputs: MediaDeviceOption[];
@@ -14,7 +14,7 @@ interface UseMediaDevicesResult {
   isLoading: boolean;
   error: string | null;
   hasPermission: boolean;
-  requestPermission: (type: 'audio' | 'video' | 'both') => Promise<boolean>;
+  requestPermission: (type: "audio" | "video" | "both") => Promise<boolean>;
   refresh: () => Promise<void>;
 }
 
@@ -38,7 +38,7 @@ function toMediaDeviceOption(device: MediaDeviceInfo): MediaDeviceOption {
   return {
     deviceId: device.deviceId,
     label: device.label || getDefaultLabel(device.kind, device.deviceId),
-    kind: device.kind as MediaDeviceOption['kind'],
+    kind: device.kind as MediaDeviceOption["kind"],
   };
 }
 
@@ -48,11 +48,11 @@ function toMediaDeviceOption(device: MediaDeviceInfo): MediaDeviceOption {
 function getDefaultLabel(kind: string, deviceId: string): string {
   const shortId = deviceId.slice(0, 8);
   switch (kind) {
-    case 'audioinput':
+    case "audioinput":
       return `Microphone (${shortId})`;
-    case 'audiooutput':
+    case "audiooutput":
       return `Speaker (${shortId})`;
-    case 'videoinput':
+    case "videoinput":
       return `Camera (${shortId})`;
     default:
       return `Device (${shortId})`;
@@ -74,7 +74,7 @@ export function useMediaDevices(): UseMediaDevicesResult {
    */
   const enumerateDevices = useCallback(async () => {
     if (!isMediaDevicesSupported()) {
-      setError('Media devices not supported in this browser');
+      setError("Media devices not supported in this browser");
       setIsLoading(false);
       return;
     }
@@ -97,13 +97,13 @@ export function useMediaDevices(): UseMediaDevicesResult {
         const option = toMediaDeviceOption(device);
 
         switch (device.kind) {
-          case 'audioinput':
+          case "audioinput":
             audioInputs.push(option);
             break;
-          case 'audiooutput':
+          case "audiooutput":
             audioOutputs.push(option);
             break;
-          case 'videoinput':
+          case "videoinput":
             videoInputs.push(option);
             break;
         }
@@ -115,7 +115,8 @@ export function useMediaDevices(): UseMediaDevicesResult {
     } catch (err) {
       if (!mountedRef.current) return;
 
-      const message = err instanceof Error ? err.message : 'Failed to enumerate devices';
+      const message =
+        err instanceof Error ? err.message : "Failed to enumerate devices";
       setError(message);
     } finally {
       if (mountedRef.current) {
@@ -127,36 +128,40 @@ export function useMediaDevices(): UseMediaDevicesResult {
   /**
    * Request permission to access media devices
    */
-  const requestPermission = useCallback(async (type: 'audio' | 'video' | 'both'): Promise<boolean> => {
-    if (!isMediaDevicesSupported()) {
-      setError('Media devices not supported in this browser');
-      return false;
-    }
+  const requestPermission = useCallback(
+    async (type: "audio" | "video" | "both"): Promise<boolean> => {
+      if (!isMediaDevicesSupported()) {
+        setError("Media devices not supported in this browser");
+        return false;
+      }
 
-    try {
-      const constraints: MediaStreamConstraints = {
-        audio: type === 'audio' || type === 'both',
-        video: type === 'video' || type === 'both',
-      };
+      try {
+        const constraints: MediaStreamConstraints = {
+          audio: type === "audio" || type === "both",
+          video: type === "video" || type === "both",
+        };
 
-      // Request permission by getting user media
-      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        // Request permission by getting user media
+        const stream = await navigator.mediaDevices.getUserMedia(constraints);
 
-      // Immediately stop all tracks - we just needed permission
-      stream.getTracks().forEach((track) => track.stop());
+        // Immediately stop all tracks - we just needed permission
+        stream.getTracks().forEach((track) => track.stop());
 
-      // Re-enumerate devices now that we have permission
-      await enumerateDevices();
+        // Re-enumerate devices now that we have permission
+        await enumerateDevices();
 
-      return true;
-    } catch (err) {
-      if (!mountedRef.current) return false;
+        return true;
+      } catch (err) {
+        if (!mountedRef.current) return false;
 
-      const message = err instanceof Error ? err.message : 'Permission denied';
-      setError(message);
-      return false;
-    }
-  }, [enumerateDevices]);
+        const message =
+          err instanceof Error ? err.message : "Permission denied";
+        setError(message);
+        return false;
+      }
+    },
+    [enumerateDevices],
+  );
 
   /**
    * Refresh device list
@@ -184,10 +189,13 @@ export function useMediaDevices(): UseMediaDevicesResult {
       enumerateDevices();
     };
 
-    navigator.mediaDevices.addEventListener('devicechange', handleDeviceChange);
+    navigator.mediaDevices.addEventListener("devicechange", handleDeviceChange);
 
     return () => {
-      navigator.mediaDevices.removeEventListener('devicechange', handleDeviceChange);
+      navigator.mediaDevices.removeEventListener(
+        "devicechange",
+        handleDeviceChange,
+      );
     };
   }, [enumerateDevices]);
 
@@ -204,14 +212,19 @@ export function useMediaDevices(): UseMediaDevicesResult {
 /**
  * Check if a specific device ID is still valid
  */
-export function isDeviceAvailable(devices: MediaDevices, deviceId: string | null, kind: 'audioinput' | 'audiooutput' | 'videoinput'): boolean {
+export function isDeviceAvailable(
+  devices: MediaDevices,
+  deviceId: string | null,
+  kind: "audioinput" | "audiooutput" | "videoinput",
+): boolean {
   if (!deviceId) return true; // null means default device
 
-  const deviceList = kind === 'audioinput'
-    ? devices.audioInputs
-    : kind === 'audiooutput'
-      ? devices.audioOutputs
-      : devices.videoInputs;
+  const deviceList =
+    kind === "audioinput"
+      ? devices.audioInputs
+      : kind === "audiooutput"
+        ? devices.audioOutputs
+        : devices.videoInputs;
 
   return deviceList.some((d) => d.deviceId === deviceId);
 }
@@ -219,16 +232,18 @@ export function isDeviceAvailable(devices: MediaDevices, deviceId: string | null
 /**
  * Get the default device option
  */
-export function getDefaultDeviceOption(kind: 'audioinput' | 'audiooutput' | 'videoinput'): MediaDeviceOption {
+export function getDefaultDeviceOption(
+  kind: "audioinput" | "audiooutput" | "videoinput",
+): MediaDeviceOption {
   const labels: Record<string, string> = {
-    audioinput: 'Default Microphone',
-    audiooutput: 'Default Speaker',
-    videoinput: 'Default Camera',
+    audioinput: "Default Microphone",
+    audiooutput: "Default Speaker",
+    videoinput: "Default Camera",
   };
 
   return {
-    deviceId: '',
-    label: labels[kind] ?? 'Default Device',
+    deviceId: "",
+    label: labels[kind] ?? "Default Device",
     kind,
   };
 }

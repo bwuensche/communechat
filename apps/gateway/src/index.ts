@@ -12,7 +12,6 @@ import { channelRoutes } from "./routes/channel-routes";
 import { messageRoutes } from "./routes/message-routes";
 import { roleRoutes } from "./routes/role-routes";
 import { voiceRoutes } from "./routes/voice-routes";
-import { streamRoutes } from "./routes/stream-routes";
 import { presenceRoutes } from "./routes/presence-routes";
 import { fileRoutes } from "./routes/file-routes";
 import { searchRoutes } from "./routes/search-routes";
@@ -129,9 +128,6 @@ app.route("/api/v1", roleRoutes);
 
 // Voice routes (F006)
 app.route("/api/v1", voiceRoutes);
-
-// Stream routes (F014)
-app.route("/api/v1", streamRoutes);
 
 // Presence routes (F008)
 app.route("/api/v1", presenceRoutes);

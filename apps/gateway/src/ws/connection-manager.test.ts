@@ -1,4 +1,4 @@
-// Connection manager tests (F014 bug fix)
+// Connection manager tests
 // Verifies that server subscriptions are created once per server, not per user
 
 import {

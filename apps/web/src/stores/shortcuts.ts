@@ -3,7 +3,7 @@
  * Zustand store for managing global keyboard shortcuts
  */
 
-import { create } from 'zustand';
+import { create } from "zustand";
 
 // ============================================================================
 // Types
@@ -48,7 +48,11 @@ export const useShortcutsStore = create<ShortcutsState>((set, get) => ({
   registerShortcut: (shortcut) => {
     set((state) => {
       const newShortcuts = new Map(state.shortcuts);
-      newShortcuts.set(shortcut.key, { enabled: true, preventDefault: true, ...shortcut });
+      newShortcuts.set(shortcut.key, {
+        enabled: true,
+        preventDefault: true,
+        ...shortcut,
+      });
       return { shortcuts: newShortcuts };
     });
   },
@@ -63,14 +67,15 @@ export const useShortcutsStore = create<ShortcutsState>((set, get) => ({
 
   openHelpModal: () => set({ helpModalOpen: true }),
   closeHelpModal: () => set({ helpModalOpen: false }),
-  toggleHelpModal: () => set((state) => ({ helpModalOpen: !state.helpModalOpen })),
+  toggleHelpModal: () =>
+    set((state) => ({ helpModalOpen: !state.helpModalOpen })),
 
   getShortcutsByCategory: () => {
     const shortcuts = get().shortcuts;
     const categories: Record<string, ShortcutDefinition[]> = {};
 
     shortcuts.forEach((shortcut) => {
-      const category = shortcut.category || 'General';
+      const category = shortcut.category || "General";
       if (!categories[category]) {
         categories[category] = [];
       }
@@ -85,5 +90,6 @@ export const useShortcutsStore = create<ShortcutsState>((set, get) => ({
 // Selectors
 // ============================================================================
 
-export const selectHelpModalOpen = (state: ShortcutsState) => state.helpModalOpen;
+export const selectHelpModalOpen = (state: ShortcutsState) =>
+  state.helpModalOpen;
 export const selectShortcuts = (state: ShortcutsState) => state.shortcuts;

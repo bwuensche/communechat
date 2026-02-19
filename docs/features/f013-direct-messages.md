@@ -31,13 +31,13 @@ Users can send private messages to other users outside of servers. Supports both
 
 ### Components Affected
 
-| Component | Change | Details |
-|-----------|--------|---------|
-| packages/types | Modify | DM types (DMConversation, DMMessage, etc.) |
-| packages/db | Modify | dm_conversations, dm_participants, dm_messages, dm_message_reactions tables |
-| packages/utils | Modify | DM validation schemas |
-| services/chat | New | dm-service.ts, dm-reaction-service.ts, dm-routes.ts, dm-pubsub.ts |
-| apps/gateway | New | dm-routes.ts, dm-handlers.ts, dm-typing-service.ts, user-routes.ts |
+| Component      | Change | Details                                                                     |
+| -------------- | ------ | --------------------------------------------------------------------------- |
+| packages/types | Modify | DM types (DMConversation, DMMessage, etc.)                                  |
+| packages/db    | Modify | dm_conversations, dm_participants, dm_messages, dm_message_reactions tables |
+| packages/utils | Modify | DM validation schemas                                                       |
+| services/chat  | New    | dm-service.ts, dm-reaction-service.ts, dm-routes.ts, dm-pubsub.ts           |
+| apps/gateway   | New    | dm-routes.ts, dm-handlers.ts, dm-typing-service.ts, user-routes.ts          |
 
 ### Interface Contract
 
@@ -182,22 +182,22 @@ CREATE INDEX idx_files_dm_message ON files(dm_message_id);
 
 ## Test Cases
 
-| Scenario | Given | When | Then |
-|----------|-------|------|------|
-| Create 1:1 DM | User A and User B exist | User A creates DM with B | Conversation created, both are participants |
-| Find existing DM | 1:1 DM exists between A and B | User A calls findOrCreate with B | Returns existing conversation |
-| Create group DM | 3 users exist | User creates group DM | Conversation with isGroup=true created |
-| Send DM | User is participant | Sends message | Message created, broadcast to participants |
-| Edit own DM | User authored message | Edits message | Content updated, editedAt set |
-| Edit other's DM | User did not author message | Tries to edit | Error: PERMISSION_DENIED |
-| Delete own DM | User authored message | Deletes message | Soft deleted, broadcast to participants |
-| Add participant | Group DM, user is creator | Adds new participant | Participant added |
-| Remove participant | Group DM, user is creator | Removes participant | Participant removed |
-| Leave group DM | User is participant | Leaves conversation | User removed from participants |
-| Non-participant access | User not in conversation | Tries to access | Error: NOT_PARTICIPANT |
-| DM typing | User starts typing | Sends dm:typing | Other participants see typing indicator |
-| DM reaction | User is participant | Adds reaction | Reaction saved, broadcast to participants |
-| User search | Users exist | Search with 3+ chars | Matching users returned (excludes self) |
+| Scenario               | Given                         | When                             | Then                                        |
+| ---------------------- | ----------------------------- | -------------------------------- | ------------------------------------------- |
+| Create 1:1 DM          | User A and User B exist       | User A creates DM with B         | Conversation created, both are participants |
+| Find existing DM       | 1:1 DM exists between A and B | User A calls findOrCreate with B | Returns existing conversation               |
+| Create group DM        | 3 users exist                 | User creates group DM            | Conversation with isGroup=true created      |
+| Send DM                | User is participant           | Sends message                    | Message created, broadcast to participants  |
+| Edit own DM            | User authored message         | Edits message                    | Content updated, editedAt set               |
+| Edit other's DM        | User did not author message   | Tries to edit                    | Error: PERMISSION_DENIED                    |
+| Delete own DM          | User authored message         | Deletes message                  | Soft deleted, broadcast to participants     |
+| Add participant        | Group DM, user is creator     | Adds new participant             | Participant added                           |
+| Remove participant     | Group DM, user is creator     | Removes participant              | Participant removed                         |
+| Leave group DM         | User is participant           | Leaves conversation              | User removed from participants              |
+| Non-participant access | User not in conversation      | Tries to access                  | Error: NOT_PARTICIPANT                      |
+| DM typing              | User starts typing            | Sends dm:typing                  | Other participants see typing indicator     |
+| DM reaction            | User is participant           | Adds reaction                    | Reaction saved, broadcast to participants   |
+| User search            | Users exist                   | Search with 3+ chars             | Matching users returned (excludes self)     |
 
 ## Implementation Notes
 
@@ -208,17 +208,20 @@ Unlike server channels with role-based permissions, DM permissions are simpler:
 ```typescript
 export async function checkParticipant(
   userId: string,
-  conversationId: string
+  conversationId: string,
 ): Promise<DMPermissionResult> {
   const participant = await db.query.dmParticipants.findFirst({
     where: and(
       eq(dmParticipants.conversationId, conversationId),
-      eq(dmParticipants.userId, userId)
+      eq(dmParticipants.userId, userId),
     ),
   });
 
   if (!participant) {
-    return { ok: false, error: { code: 'NOT_PARTICIPANT', message: 'Not a participant' } };
+    return {
+      ok: false,
+      error: { code: "NOT_PARTICIPANT", message: "Not a participant" },
+    };
   }
   return { ok: true, value: participant };
 }
@@ -231,7 +234,7 @@ Prevents duplicate 1:1 conversations by finding existing ones:
 ```typescript
 export async function findOrCreateDM(
   userId: string,
-  targetUserId: string
+  targetUserId: string,
 ): Promise<DMResult<DMConversation>> {
   // Find existing 1:1 conversation with exact 2 participants
   const existing = await db.execute(sql`
@@ -292,6 +295,7 @@ export const userSearchQuerySchema = z.object({
 ## Files Created/Modified
 
 **New Files:**
+
 - `services/chat/src/services/dm-service.ts`
 - `services/chat/src/services/dm-service.test.ts`
 - `services/chat/src/services/dm-reaction-service.ts`
@@ -305,6 +309,7 @@ export const userSearchQuerySchema = z.object({
 - `packages/db/drizzle/0003_add_direct_messages.sql`
 
 **Modified Files:**
+
 - `packages/types/src/entities/index.ts`
 - `packages/db/src/schema.ts`
 - `packages/utils/src/validation.ts`
@@ -315,6 +320,7 @@ export const userSearchQuerySchema = z.object({
 - `apps/gateway/src/lib/pubsub.ts`
 
 **Frontend Files (Added):**
+
 - `apps/web/src/stores/dms.ts` - Zustand store for DM state management
 - `apps/web/src/components/DMSidebar/` - 380px sidebar with conversation list
 - `apps/web/src/components/DMConversationItem/` - Single conversation preview row

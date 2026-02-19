@@ -5,9 +5,9 @@
  * of all valid CSS custom properties that can be used in the application.
  */
 
-import * as fs from 'fs';
-import * as path from 'path';
-import { fileURLToPath } from 'url';
+import * as fs from "fs";
+import * as path from "path";
+import { fileURLToPath } from "url";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -47,15 +47,15 @@ export function loadValidTokens(): Set<string> {
   // Path to Design System tokens.css relative to this plugin
   const tokensPath = path.join(
     __dirname,
-    '../../../design-system/src/css/tokens.css'
+    "../../../design-system/src/css/tokens.css",
   );
 
   try {
-    const cssContent = fs.readFileSync(tokensPath, 'utf-8');
+    const cssContent = fs.readFileSync(tokensPath, "utf-8");
     return extractTokensFromCSS(cssContent);
   } catch (error) {
     throw new Error(
-      `Failed to load Design System tokens from ${tokensPath}: ${error}`
+      `Failed to load Design System tokens from ${tokensPath}: ${error}`,
     );
   }
 }
@@ -73,17 +73,17 @@ export function loadValidTokens(): Set<string> {
 export function findSimilarTokens(
   invalidToken: string,
   validTokens: Set<string>,
-  maxSuggestions = 3
+  maxSuggestions = 3,
 ): string[] {
   // Simple pattern matching for now - can be enhanced with Levenshtein distance
   const suggestions: string[] = [];
 
   // Extract the base pattern (e.g., "danger" from "--color-danger-400")
-  const parts = invalidToken.split('-');
+  const parts = invalidToken.split("-");
 
   for (const validToken of validTokens) {
     // Check if tokens share common parts
-    const validParts = validToken.split('-');
+    const validParts = validToken.split("-");
 
     // If they share the same prefix and suffix, suggest it
     // E.g., --color-danger-400 -> --color-error-400

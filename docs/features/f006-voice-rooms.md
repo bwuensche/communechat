@@ -10,7 +10,7 @@ Users can join voice channels for real-time audio communication. Voice state (mu
 
 - Enables real-time audio communication for gaming, work, and social groups
 - Core differentiator from text-only platforms
-- Foundation for screen sharing (F007) and live streaming (F014)
+- Foundation for screen sharing (F007)
 
 ## Acceptance Criteria
 
@@ -102,7 +102,7 @@ TTL: 1 hour (refreshed on every write; safety net for failed cleanup)
 ## Dependencies
 
 - **Requires**: F002 (Servers), F005 (Roles & Permissions)
-- **Blocks**: F007 (Screen Share), F014 (Live Streaming)
+- **Blocks**: F007 (Screen Share)
 
 ## Open Questions (Resolved)
 

@@ -18,7 +18,7 @@
  */
 
 // Re-export all tokens
-export * from './tokens';
+export * from "./tokens";
 
 // Re-export all themes
-export * from './themes';
+export * from "./themes";

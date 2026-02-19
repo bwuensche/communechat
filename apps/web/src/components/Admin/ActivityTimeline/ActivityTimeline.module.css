@@ -71,7 +71,8 @@
   display: flex;
   gap: var(--space-3);
   position: relative;
-  animation: timelineEventEnter var(--duration-normal) var(--ease-spring) backwards;
+  animation: timelineEventEnter var(--duration-normal) var(--ease-spring)
+    backwards;
 }
 
 .event:last-child .line {

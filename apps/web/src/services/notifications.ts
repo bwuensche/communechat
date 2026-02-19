@@ -3,7 +3,7 @@
 /**
  * Notification permission states
  */
-export type NotificationPermission = 'default' | 'granted' | 'denied';
+export type NotificationPermission = "default" | "granted" | "denied";
 
 /**
  * Options for showing a notification
@@ -20,20 +20,20 @@ export interface NotificationOptions {
  * Desktop notification service
  */
 class NotificationService {
-  private defaultIcon = '/favicon.ico';
+  private defaultIcon = "/favicon.ico";
 
   /**
    * Check if notifications are supported
    */
   isSupported(): boolean {
-    return 'Notification' in window;
+    return "Notification" in window;
   }
 
   /**
    * Get current permission state
    */
   getPermission(): NotificationPermission {
-    if (!this.isSupported()) return 'denied';
+    if (!this.isSupported()) return "denied";
     return Notification.permission as NotificationPermission;
   }
 
@@ -41,13 +41,13 @@ class NotificationService {
    * Request notification permission
    */
   async requestPermission(): Promise<NotificationPermission> {
-    if (!this.isSupported()) return 'denied';
+    if (!this.isSupported()) return "denied";
 
     try {
       const result = await Notification.requestPermission();
       return result as NotificationPermission;
     } catch {
-      return 'denied';
+      return "denied";
     }
   }
 
@@ -56,7 +56,7 @@ class NotificationService {
    */
   show(options: NotificationOptions): Notification | null {
     if (!this.isSupported()) return null;
-    if (this.getPermission() !== 'granted') return null;
+    if (this.getPermission() !== "granted") return null;
 
     try {
       const notification = new Notification(options.title, {
@@ -81,7 +81,7 @@ class NotificationService {
 
       return notification;
     } catch (error) {
-      console.error('Failed to show notification:', error);
+      console.error("Failed to show notification:", error);
       return null;
     }
   }
@@ -91,8 +91,8 @@ class NotificationService {
    */
   showPreview(): Notification | null {
     return this.show({
-      title: 'Notification Test',
-      body: 'This is a preview notification from Commune',
+      title: "Notification Test",
+      body: "This is a preview notification from Commune",
     });
   }
 }

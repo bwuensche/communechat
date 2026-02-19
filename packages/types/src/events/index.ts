@@ -15,10 +15,6 @@ import type {
   ThreadWithPreview,
   DMConversationPreview,
   DMMessageWithAuthor,
-  LiveStream,
-  StreamViewer,
-  StreamChatMessage,
-  StreamQuality,
   AuditLogEntryWithActor,
 } from "../entities";
 import type { VisualEffectType, VisualEffect } from "../effects";
@@ -57,16 +53,6 @@ export interface ClientToServerEvents {
   "dm:reaction:add": DMReactionPayload;
   /** Removes an emoji reaction from a DM message. (F013) */
   "dm:reaction:remove": DMReactionPayload;
-  /** Starts a live stream in a voice channel. Rate-limited. (F014) */
-  "stream:start": StreamStartPayload;
-  /** Ends the user's active live stream. Only the streamer can end their own stream. (F014) */
-  "stream:end": StreamEndPayload;
-  /** Joins an active live stream as a viewer. Rate-limited. (F014) */
-  "stream:join": StreamJoinPayload;
-  /** Leaves a live stream the user is currently viewing. (F014) */
-  "stream:leave": StreamLeavePayload;
-  /** Sends a chat message in a live stream's chat overlay. Rate-limited. (F014) */
-  "stream:chat": StreamChatPayload;
   /** Triggers a visual effect in a channel. Rate-limited (5s cooldown). Requires USE_VISUAL_EFFECTS permission. (F028) */
   "effect:trigger": EffectTriggerPayload;
   /** Sends a UI component interaction (button click, select, modal submit) to a bot. Rate-limited. Proxied to Chat Service. (GenUI) */
@@ -186,16 +172,6 @@ export interface ServerToClientEvents {
   "dm:reaction:removed": DMReactionRemovedEvent;
   /** A new DM conversation was created (e.g., first message to a new user). (F013) */
   "dm:conversation:new": DMConversationNewEvent;
-  /** A live stream started in a voice channel. (F014) */
-  "stream:started": StreamStartedEvent;
-  /** A live stream ended. (F014) */
-  "stream:ended": StreamEndedEvent;
-  /** A viewer joined an active live stream. Includes updated viewer count. (F014) */
-  "stream:viewer_joined": StreamViewerJoinedEvent;
-  /** A viewer left an active live stream. Includes updated viewer count. (F014) */
-  "stream:viewer_left": StreamViewerLeftEvent;
-  /** A chat message was sent in a live stream's chat overlay. (F014) */
-  "stream:chat": StreamChatEvent;
   /** A new audit log entry was created for a server action. Sent to server admins. (F017) */
   "audit:log_entry": AuditLogEvent;
   /** A visual effect was triggered in a channel. Broadcast to all channel members. (F028) */
@@ -695,171 +671,6 @@ export type RedisDMEvent =
       type: "dm:conversation:new";
       conversation: DMConversationPreview;
       participantIds: string[];
-    };
-
-// =============================================================================
-// F014: Live Streaming Events
-// =============================================================================
-
-/**
- * Payload for starting a live stream in a voice channel.
- * Rate-limited at the gateway. Validated by streamStartSchema.
- * @property channelId - UUID of the voice channel to stream in
- * @property title - Optional stream title (max 100 characters)
- * @property quality - Stream quality preset; defaults to "1080p30"
- */
-export interface StreamStartPayload {
-  channelId: string;
-  title?: string;
-  quality?: StreamQuality;
-}
-
-/**
- * Payload for ending the user's active live stream.
- * @property channelId - UUID of the voice channel where the stream is active
- */
-export interface StreamEndPayload {
-  channelId: string;
-}
-
-/**
- * Payload for joining an active live stream as a viewer.
- * Rate-limited at the gateway. Returns stream info and LiveKit token on success.
- * @property channelId - UUID of the voice channel with an active stream
- */
-export interface StreamJoinPayload {
-  channelId: string;
-}
-
-/**
- * Payload for leaving a live stream the user is currently viewing.
- * @property channelId - UUID of the voice channel with the stream
- */
-export interface StreamLeavePayload {
-  channelId: string;
-}
-
-/**
- * Payload for sending a chat message in a live stream's chat overlay.
- * Rate-limited at the gateway. Validated by streamChatWsSchema (content 1-500 chars).
- * @property channelId - UUID of the voice channel with the stream
- * @property content - Chat message text (1-500 characters)
- */
-export interface StreamChatPayload {
-  channelId: string;
-  content: string;
-}
-
-/**
- * Event broadcast when a live stream starts in a voice channel.
- * @property serverId - UUID of the server
- * @property channelId - UUID of the voice channel
- * @property stream - Full stream metadata including streamer info
- */
-export interface StreamStartedEvent {
-  type: "stream:started";
-  serverId: string;
-  channelId: string;
-  stream: LiveStream;
-}
-
-/**
- * Event broadcast when a live stream ends.
- * @property serverId - UUID of the server
- * @property channelId - UUID of the voice channel
- * @property streamerId - UUID of the user who was streaming
- */
-export interface StreamEndedEvent {
-  type: "stream:ended";
-  serverId: string;
-  channelId: string;
-  streamerId: string;
-}
-
-/**
- * Event broadcast when a viewer joins an active live stream.
- * @property serverId - UUID of the server
- * @property channelId - UUID of the voice channel
- * @property viewer - Info about the new viewer (userId, username, avatar)
- * @property viewerCount - Updated total viewer count
- */
-export interface StreamViewerJoinedEvent {
-  type: "stream:viewer_joined";
-  serverId: string;
-  channelId: string;
-  viewer: StreamViewer;
-  viewerCount: number;
-}
-
-/**
- * Event broadcast when a viewer leaves an active live stream.
- * @property serverId - UUID of the server
- * @property channelId - UUID of the voice channel
- * @property userId - UUID of the departing viewer
- * @property viewerCount - Updated total viewer count
- */
-export interface StreamViewerLeftEvent {
-  type: "stream:viewer_left";
-  serverId: string;
-  channelId: string;
-  userId: string;
-  viewerCount: number;
-}
-
-/**
- * Event broadcast when a chat message is sent in a live stream's overlay.
- * @property serverId - UUID of the server
- * @property channelId - UUID of the voice channel
- * @property message - The stream chat message with sender info
- */
-export interface StreamChatEvent {
-  type: "stream:chat";
-  serverId: string;
-  channelId: string;
-  message: StreamChatMessage;
-}
-
-/** Discriminated union of all stream event types for type-safe handling. */
-export type StreamEvent =
-  | StreamStartedEvent
-  | StreamEndedEvent
-  | StreamViewerJoinedEvent
-  | StreamViewerLeftEvent
-  | StreamChatEvent;
-
-/** Discriminated union of stream events published to Redis pub/sub on channel `server:{serverId}:messages`. */
-export type RedisStreamEvent =
-  | {
-      type: "stream:started";
-      serverId: string;
-      channelId: string;
-      stream: LiveStream;
-    }
-  | {
-      type: "stream:ended";
-      serverId: string;
-      channelId: string;
-      streamerId: string;
-    }
-  | {
-      type: "stream:viewer_joined";
-      serverId: string;
-      channelId: string;
-      viewer: StreamViewer;
-      viewerCount: number;
-    }
-  | {
-      type: "stream:viewer_left";
-      serverId: string;
-      channelId: string;
-      userId: string;
-      viewerCount: number;
-    }
-  | {
-      type: "stream:chat";
-      serverId: string;
-      channelId: string;
-      message: StreamChatMessage;
     };
 
 // =============================================================================

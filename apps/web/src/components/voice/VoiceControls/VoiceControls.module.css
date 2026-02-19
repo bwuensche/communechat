@@ -20,7 +20,8 @@
   background-color: transparent;
   color: var(--color-text-secondary);
   cursor: pointer;
-  transition: background-color var(--duration-fast) var(--ease-smooth),
+  transition:
+    background-color var(--duration-fast) var(--ease-smooth),
     color var(--duration-fast) var(--ease-smooth);
 }
 
@@ -65,37 +66,4 @@
 .button.disabled:hover {
   background-color: transparent;
   color: var(--color-text-secondary);
-}
-
-/* Go Live button styles (F014) */
-.button.goLive {
-  background-color: var(--color-bg-tertiary);
-}
-
-.button.goLive:hover {
-  background-color: var(--color-error-500);
-  color: var(--color-text-inverse);
-}
-
-.button.goLiveActive {
-  background-color: var(--color-error-500);
-  color: var(--color-text-inverse);
-  position: relative;
-}
-
-.button.goLiveActive::after {
-  content: 'LIVE';
-  position: absolute;
-  top: -4px;
-  right: -4px;
-  font-size: 8px;
-  font-weight: 700;
-  padding: 1px 3px;
-  background-color: var(--color-error-500);
-  border-radius: 2px;
-  line-height: 1;
-}
-
-.button.goLiveActive:hover {
-  background-color: var(--color-error-600);
 }

@@ -1,7 +1,7 @@
 // DM Typing indicator service (F013)
 // Tracks who is typing in DM conversations
 
-import { getRedis } from '@commune/utils/redis';
+import { getRedis } from "@commune/utils/redis";
 
 // Redis key format: dm:typing:{conversationId}
 // Value: Hash of { [userId]: JSON.stringify({ username, timestamp }) }
@@ -19,13 +19,17 @@ interface TypingUser {
 export async function startDMTyping(
   conversationId: string,
   userId: string,
-  username: string
+  username: string,
 ): Promise<void> {
   const redis = getRedis();
   const key = `dm:typing:${conversationId}`;
 
   // Store typing info with timestamp
-  await redis.hset(key, userId, JSON.stringify({ username, timestamp: Date.now() }));
+  await redis.hset(
+    key,
+    userId,
+    JSON.stringify({ username, timestamp: Date.now() }),
+  );
 
   // Set TTL on the key (resets on each update)
   await redis.expire(key, TYPING_TTL_SECONDS);
@@ -36,7 +40,7 @@ export async function startDMTyping(
  */
 export async function stopDMTyping(
   conversationId: string,
-  userId: string
+  userId: string,
 ): Promise<void> {
   const redis = getRedis();
   const key = `dm:typing:${conversationId}`;
@@ -47,7 +51,9 @@ export async function stopDMTyping(
 /**
  * Get all users currently typing in a DM conversation
  */
-export async function getDMTypingUsers(conversationId: string): Promise<TypingUser[]> {
+export async function getDMTypingUsers(
+  conversationId: string,
+): Promise<TypingUser[]> {
   const redis = getRedis();
   const key = `dm:typing:${conversationId}`;
 
@@ -59,7 +65,10 @@ export async function getDMTypingUsers(conversationId: string): Promise<TypingUs
 
   for (const [userId, value] of Object.entries(data)) {
     try {
-      const parsed = JSON.parse(value as string) as { username: string; timestamp: number };
+      const parsed = JSON.parse(value as string) as {
+        username: string;
+        timestamp: number;
+      };
 
       // Only include if not expired (within TTL)
       if (now - parsed.timestamp < TYPING_TTL_SECONDS * 1000) {
@@ -70,7 +79,7 @@ export async function getDMTypingUsers(conversationId: string): Promise<TypingUs
       }
     } catch (err) {
       // Skip invalid entries
-      console.error('Error parsing DM typing data:', err);
+      console.error("Error parsing DM typing data:", err);
     }
   }
 
@@ -85,7 +94,7 @@ export async function removeUserFromAllDMTyping(userId: string): Promise<void> {
   const redis = getRedis();
 
   // Get all DM typing keys
-  const keys = await redis.keys('dm:typing:*');
+  const keys = await redis.keys("dm:typing:*");
 
   // Remove user from each
   for (const key of keys) {

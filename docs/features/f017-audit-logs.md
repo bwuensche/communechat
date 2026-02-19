@@ -16,16 +16,16 @@ Server audit logs track all administrative actions performed within a server, in
 
 ### Action Types (27 total)
 
-| Category | Actions |
-|----------|---------|
-| Server | `SERVER_UPDATE`, `SERVER_DELETE` |
-| Roles | `ROLE_CREATE`, `ROLE_UPDATE`, `ROLE_DELETE`, `ROLES_REORDER` |
-| Members | `MEMBER_JOIN`, `MEMBER_LEAVE`, `MEMBER_KICK`, `MEMBER_BAN`, `MEMBER_UNBAN`, `MEMBER_ROLES_UPDATE`, `MEMBER_NICKNAME_UPDATE` |
-| Channels | `CHANNEL_CREATE`, `CHANNEL_UPDATE`, `CHANNEL_DELETE` |
-| Categories | `CATEGORY_CREATE`, `CATEGORY_UPDATE`, `CATEGORY_DELETE` |
-| Messages | `MESSAGE_DELETE_MOD`, `MESSAGES_BULK_DELETE`, `MESSAGE_PIN`, `MESSAGE_UNPIN` |
-| Invites | `INVITE_CREATE`, `INVITE_DELETE` |
-| Permissions | `PERMISSION_OVERRIDE_CREATE`, `PERMISSION_OVERRIDE_UPDATE`, `PERMISSION_OVERRIDE_DELETE` |
+| Category    | Actions                                                                                                                     |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Server      | `SERVER_UPDATE`, `SERVER_DELETE`                                                                                            |
+| Roles       | `ROLE_CREATE`, `ROLE_UPDATE`, `ROLE_DELETE`, `ROLES_REORDER`                                                                |
+| Members     | `MEMBER_JOIN`, `MEMBER_LEAVE`, `MEMBER_KICK`, `MEMBER_BAN`, `MEMBER_UNBAN`, `MEMBER_ROLES_UPDATE`, `MEMBER_NICKNAME_UPDATE` |
+| Channels    | `CHANNEL_CREATE`, `CHANNEL_UPDATE`, `CHANNEL_DELETE`                                                                        |
+| Categories  | `CATEGORY_CREATE`, `CATEGORY_UPDATE`, `CATEGORY_DELETE`                                                                     |
+| Messages    | `MESSAGE_DELETE_MOD`, `MESSAGES_BULK_DELETE`, `MESSAGE_PIN`, `MESSAGE_UNPIN`                                                |
+| Invites     | `INVITE_CREATE`, `INVITE_DELETE`                                                                                            |
+| Permissions | `PERMISSION_OVERRIDE_CREATE`, `PERMISSION_OVERRIDE_UPDATE`, `PERMISSION_OVERRIDE_DELETE`                                    |
 
 ### Target Types
 
@@ -82,6 +82,7 @@ CREATE INDEX idx_audit_logs_action ON audit_logs(server_id, action_type);
 List audit logs for a server with filtering and pagination.
 
 **Query Parameters**:
+
 - `limit` (optional): 1-100, default 50
 - `before` (optional): Cursor UUID for pagination
 - `actionType` (optional): Filter by action type
@@ -90,6 +91,7 @@ List audit logs for a server with filtering and pagination.
 - `targetId` (optional): Filter by target UUID
 
 **Response**:
+
 ```json
 {
   "entries": [
@@ -101,7 +103,11 @@ List audit logs for a server with filtering and pagination.
       "targetType": "role",
       "targetId": "uuid",
       "changes": {
-        "after": { "name": "Moderator", "color": "#3498db", "permissions": "123456" }
+        "after": {
+          "name": "Moderator",
+          "color": "#3498db",
+          "permissions": "123456"
+        }
       },
       "reason": null,
       "createdAt": "2026-01-15T10:00:00.000Z",
@@ -126,6 +132,7 @@ List audit logs for a server with filtering and pagination.
 Get a single audit log entry.
 
 **Response**:
+
 ```json
 {
   "entry": { ... }
@@ -153,6 +160,7 @@ Broadcast when a new audit log entry is created.
 ## Files
 
 ### Created
+
 - `packages/db/migrations/0006_add_audit_logs.sql` - Database migration
 - `apps/gateway/src/services/audit-service.ts` - Business logic
 - `apps/gateway/src/routes/audit-routes.ts` - REST endpoints
@@ -161,6 +169,7 @@ Broadcast when a new audit log entry is created.
 - `apps/web/src/components/AuditLogPanel/AuditLogPanel.module.css` - Styles
 
 ### Modified
+
 - `packages/db/src/schema.ts` - Added auditLogs table
 - `packages/types/src/entities/index.ts` - Added types and permission
 - `packages/types/src/events/index.ts` - Added event type
@@ -176,11 +185,11 @@ Broadcast when a new audit log entry is created.
 To add audit logging to a service:
 
 ```typescript
-import { createAuditLog, captureRoleChanges } from './audit-service';
+import { createAuditLog, captureRoleChanges } from "./audit-service";
 
 // After successful action:
-await createAuditLog(serverId, userId, 'ROLE_CREATE', {
-  targetType: 'role',
+await createAuditLog(serverId, userId, "ROLE_CREATE", {
+  targetType: "role",
   targetId: newRole.id,
   changes: captureRoleChanges(null, {
     name: newRole.name,
@@ -195,11 +204,11 @@ await createAuditLog(serverId, userId, 'ROLE_CREATE', {
 
 ## Design Decisions
 
-| Decision | Choice | Rationale |
-|----------|--------|-----------|
-| Service location | Gateway | Most auditable actions happen here |
-| Logging approach | Sync in transaction | Atomic with action; no lost entries |
-| Data storage | JSONB changes | Flexible before/after state capture |
-| Permission | VIEW_AUDIT_LOG | Granular access; ADMINISTRATOR bypasses |
-| Retention | 90 days | Balance storage vs history needs |
-| Real-time | WebSocket broadcast | Live moderation dashboard support |
+| Decision         | Choice              | Rationale                               |
+| ---------------- | ------------------- | --------------------------------------- |
+| Service location | Gateway             | Most auditable actions happen here      |
+| Logging approach | Sync in transaction | Atomic with action; no lost entries     |
+| Data storage     | JSONB changes       | Flexible before/after state capture     |
+| Permission       | VIEW_AUDIT_LOG      | Granular access; ADMINISTRATOR bypasses |
+| Retention        | 90 days             | Balance storage vs history needs        |
+| Real-time        | WebSocket broadcast | Live moderation dashboard support       |

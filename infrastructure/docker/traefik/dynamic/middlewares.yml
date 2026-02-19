@@ -78,7 +78,7 @@ http:
     admin-whitelist:
       ipAllowList:
         sourceRange:
-          - "10.253.47.0/24"  # WireGuard VPN only
+          - "10.253.47.0/24" # WireGuard VPN only
 
   # ===========================================================================
   # Routers for LiveKit (since it uses host networking)

@@ -27,6 +27,7 @@ cat publickey   # Use this in bootstrap.sh
 ### 2. Edit Bootstrap Script
 
 Edit `scripts/bootstrap.sh` and set:
+
 - `ADMIN_SSH_KEY` - Your SSH public key
 - `WG_CLIENT_PUBLIC_KEY` - Your WireGuard public key from step 1
 
@@ -99,14 +100,17 @@ This prevents accidental lockout if VPN configuration has issues.
 ## Troubleshooting
 
 ### Can't connect to WireGuard
+
 - Check your public IP hasn't changed
 - Verify firewall allows UDP 51820
 - Check server WireGuard status: `sudo wg show`
 
 ### SSH connection refused (after lockdown)
+
 - Ensure WireGuard VPN is connected: `sudo wg show`
 - SSH only works via VPN IP: `ssh -p 2222 commune@10.253.47.1`
 
 ### Emergency access
+
 - Use Hetzner Console (browser-based VNC) at console.hetzner.cloud
 - This bypasses network and allows direct console access

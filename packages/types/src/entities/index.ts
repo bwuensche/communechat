@@ -367,48 +367,6 @@ export interface LinkPreview {
 }
 
 // =============================================================================
-// F014: Live Streaming
-// =============================================================================
-
-// Stream quality options (same as screen share)
-export type StreamQuality =
-  | "720p30"
-  | "1080p30"
-  | "1080p60"
-  | "1440p30"
-  | "1440p60";
-
-// Live stream metadata
-export interface LiveStream {
-  channelId: string;
-  streamerId: string;
-  streamerUsername: string;
-  title: string;
-  quality: StreamQuality;
-  startedAt: Date;
-  viewerCount: number;
-}
-
-// Viewer in a live stream
-export interface StreamViewer {
-  userId: string;
-  username: string;
-  avatarUrl: string | null;
-  joinedAt: Date;
-}
-
-// Stream chat message (ephemeral - stored in Redis only)
-export interface StreamChatMessage {
-  id: string;
-  channelId: string; // Stream is identified by channel
-  authorId: string;
-  authorUsername: string;
-  authorAvatarUrl: string | null;
-  content: string;
-  createdAt: Date;
-}
-
-// =============================================================================
 // F017: Audit Logs
 // =============================================================================
 

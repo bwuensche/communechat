@@ -1,7 +1,7 @@
 // Result types for permission operations
 
 export interface PermissionError {
-  code: 'NOT_MEMBER' | 'PERMISSION_DENIED';
+  code: "NOT_MEMBER" | "PERMISSION_DENIED";
   message: string;
 }
 

@@ -10,6 +10,7 @@
 The current authentication system sends passwords in plaintext JSON from frontend to backend, relying solely on HTTPS for transport security. While this is industry-standard practice for direct client-to-server connections, several factors motivated a more defense-in-depth approach:
 
 ### Current Implementation
+
 - Frontend sends passwords as plain JSON to backend
 - Backend immediately hashes with Argon2id upon receipt
 - Database stores only Argon2id hashes (never plaintext)
@@ -57,17 +58,20 @@ Implement **double-hash password security** using a two-layer hashing approach:
 ### Implementation Details
 
 **Client-Side (Frontend)**
+
 - Hash password using SHA-256 via Web Crypto API
 - Send 64-character hex hash to server
 - Implementation: `apps/web/src/lib/crypto.ts`
 
 **Server-Side (Backend)**
+
 - Receive SHA-256 hash (64 hex characters)
 - Hash the client hash using Argon2id
 - Store double-hashed result in database
 - Implementation: `apps/gateway/src/lib/password.ts`
 
 **Database**
+
 - Schema remains unchanged (`password_hash VARCHAR(255)`)
 - Stores: `Argon2id(SHA256(plaintext_password))`
 - Previously stored: `Argon2id(plaintext_password)`
@@ -125,11 +129,13 @@ Implement **double-hash password security** using a two-layer hashing approach:
 **Approach**: Keep current implementation, rely solely on HTTPS for transport security
 
 **Pros**:
+
 - Simple, standard practice used by most web applications
 - No code changes required
 - Industry-standard approach (GitHub, Google, AWS all use this)
 
 **Cons**:
+
 - Fails at SSL termination (Nginx offloading exposes plaintext to gateway)
 - No defense-in-depth (single point of failure)
 - Plaintext in server logs if request logging enabled
@@ -142,11 +148,13 @@ Implement **double-hash password security** using a two-layer hashing approach:
 **Approach**: Implement zero-knowledge password protocol where server never sees password
 
 **Pros**:
+
 - True zero-knowledge authentication
 - Strongest theoretical security
 - Server compromise doesn't expose password hashes
 
 **Cons**:
+
 - Complex implementation (challenge-response flow)
 - Breaks standard REST/JSON API patterns
 - Requires significant frontend/backend changes
@@ -160,10 +168,12 @@ Implement **double-hash password security** using a two-layer hashing approach:
 **Approach**: Use slow hashing algorithm (bcrypt/scrypt) on client-side instead of SHA-256
 
 **Pros**:
+
 - Slow hashing makes brute-force attacks harder
 - Industry-proven password hashing algorithms
 
 **Cons**:
+
 - Requires JavaScript library (bundle size increase)
 - Slow client-side execution (UX impact: 100-500ms delay)
 - Redundant with server-side Argon2id (no additional security)
@@ -176,10 +186,12 @@ Implement **double-hash password security** using a two-layer hashing approach:
 **Approach**: Encrypt passwords with AES before transmission instead of hashing
 
 **Pros**:
+
 - Reversible if needed for password recovery
 - Strong encryption (AES-256)
 
 **Cons**:
+
 - Key management complexity (where to store encryption key?)
 - If key is client-side, no security benefit (attacker has same key)
 - If key is server-side, server can decrypt (same as current)
@@ -196,6 +208,7 @@ Implement **double-hash password security** using a two-layer hashing approach:
 **Migration File**: `packages/db/migrations/0001_add_client_side_hashing.sql`
 
 **Steps**:
+
 1. Drop tables with foreign keys to users (CASCADE)
 2. Drop users table
 3. Recreate users table with same schema (password format changes internally)
@@ -208,6 +221,7 @@ Implement **double-hash password security** using a two-layer hashing approach:
 **Server-Side**: Backend expects 64-character hex strings (SHA-256 format)
 
 **Updated Files**:
+
 - `packages/utils/src/validation.ts` - server schemas expect hash format
 - `apps/web/src/components/LoginForm/LoginForm.tsx` - client validation
 - `apps/web/src/components/RegisterForm/RegisterForm.tsx` - client validation
@@ -236,12 +250,14 @@ Any future password-related features **MUST** implement the same double-hash flo
 ## Testing Requirements
 
 ### Unit Tests
+
 - ✅ SHA-256 hash consistency (same input = same output)
 - ✅ Hash format validation (64 hex characters)
 - ✅ Different passwords produce different hashes
 - ✅ Web Crypto API availability detection
 
 ### Integration Tests
+
 - ✅ Registration with SHA-256 hash succeeds
 - ✅ Login with SHA-256 hash succeeds
 - ✅ Plaintext passwords rejected by server
@@ -249,6 +265,7 @@ Any future password-related features **MUST** implement the same double-hash flo
 - ✅ Old password hashes cannot authenticate
 
 ### Manual Testing
+
 - ✅ Cross-browser compatibility (Chrome, Firefox, Safari)
 - ✅ Network inspection shows hash, not plaintext
 - ✅ Database stores Argon2id hash (starts with `$argon2id$`)
@@ -259,14 +276,14 @@ Any future password-related features **MUST** implement the same double-hash flo
 
 ### Threat Model
 
-| Threat | Mitigation |
-|--------|-----------|
-| **MITM Attack** | HTTPS + client-side hashing (defense-in-depth) |
-| **Server Log Exposure** | Logs contain SHA-256 hashes, not plaintext |
-| **SSL Misconfiguration** | Client-side hashing protects even without HTTPS |
-| **Database Breach** | Argon2id protects against rainbow tables |
-| **Client Hash Interception** | Server-side Argon2id prevents replay attacks |
-| **Replay Attacks** | Hash alone cannot authenticate (requires server Argon2id) |
+| Threat                       | Mitigation                                                |
+| ---------------------------- | --------------------------------------------------------- |
+| **MITM Attack**              | HTTPS + client-side hashing (defense-in-depth)            |
+| **Server Log Exposure**      | Logs contain SHA-256 hashes, not plaintext                |
+| **SSL Misconfiguration**     | Client-side hashing protects even without HTTPS           |
+| **Database Breach**          | Argon2id protects against rainbow tables                  |
+| **Client Hash Interception** | Server-side Argon2id prevents replay attacks              |
+| **Replay Attacks**           | Hash alone cannot authenticate (requires server Argon2id) |
 
 ### Known Limitations
 

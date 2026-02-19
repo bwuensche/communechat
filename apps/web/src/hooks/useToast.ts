@@ -8,8 +8,8 @@
  * toast.error('Error', 'Something went wrong.');
  */
 
-import { useCallback } from 'react';
-import { useToastStore, ToastType } from '../stores/toast';
+import { useCallback } from "react";
+import { useToastStore, ToastType } from "../stores/toast";
 
 interface ToastOptions {
   duration?: number;
@@ -25,7 +25,12 @@ export function useToast() {
   const clearAll = useToastStore((state) => state.clearAll);
 
   const createToast = useCallback(
-    (type: ToastType, title: string, message?: string, options?: ToastOptions) => {
+    (
+      type: ToastType,
+      title: string,
+      message?: string,
+      options?: ToastOptions,
+    ) => {
       return addToast({
         type,
         title,
@@ -33,7 +38,7 @@ export function useToast() {
         ...options,
       });
     },
-    [addToast]
+    [addToast],
   );
 
   return {
@@ -42,8 +47,8 @@ export function useToast() {
      */
     success: useCallback(
       (title: string, message?: string, options?: ToastOptions) =>
-        createToast('success', title, message, options),
-      [createToast]
+        createToast("success", title, message, options),
+      [createToast],
     ),
 
     /**
@@ -51,8 +56,8 @@ export function useToast() {
      */
     error: useCallback(
       (title: string, message?: string, options?: ToastOptions) =>
-        createToast('error', title, message, options),
-      [createToast]
+        createToast("error", title, message, options),
+      [createToast],
     ),
 
     /**
@@ -60,8 +65,8 @@ export function useToast() {
      */
     warning: useCallback(
       (title: string, message?: string, options?: ToastOptions) =>
-        createToast('warning', title, message, options),
-      [createToast]
+        createToast("warning", title, message, options),
+      [createToast],
     ),
 
     /**
@@ -69,8 +74,8 @@ export function useToast() {
      */
     info: useCallback(
       (title: string, message?: string, options?: ToastOptions) =>
-        createToast('info', title, message, options),
-      [createToast]
+        createToast("info", title, message, options),
+      [createToast],
     ),
 
     /**
@@ -89,24 +94,24 @@ export function useToast() {
     withUndo: useCallback(
       (title: string, message: string | undefined, onUndo: () => void) => {
         return addToast({
-          type: 'info',
+          type: "info",
           title,
           message,
           duration: 8000,
           action: {
-            label: 'Undo',
+            label: "Undo",
             onClick: onUndo,
           },
         });
       },
-      [addToast]
+      [addToast],
     ),
 
     /**
      * Show a promise-based toast (loading → success/error)
      */
     promise: useCallback(
-      async <T,>(
+      async <T>(
         promise: Promise<T>,
         {
           loading,
@@ -116,10 +121,10 @@ export function useToast() {
           loading: string;
           success: string | ((data: T) => string);
           error: string | ((err: Error) => string);
-        }
+        },
       ): Promise<T> => {
         const loadingId = addToast({
-          type: 'info',
+          type: "info",
           title: loading,
           duration: 0, // Don't auto-dismiss
         });
@@ -128,20 +133,20 @@ export function useToast() {
           const result = await promise;
           removeToast(loadingId);
           addToast({
-            type: 'success',
-            title: typeof success === 'function' ? success(result) : success,
+            type: "success",
+            title: typeof success === "function" ? success(result) : success,
           });
           return result;
         } catch (err) {
           removeToast(loadingId);
           addToast({
-            type: 'error',
-            title: typeof error === 'function' ? error(err as Error) : error,
+            type: "error",
+            title: typeof error === "function" ? error(err as Error) : error,
           });
           throw err;
         }
       },
-      [addToast, removeToast]
+      [addToast, removeToast],
     ),
   };
 }

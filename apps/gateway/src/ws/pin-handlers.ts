@@ -2,7 +2,7 @@
 // Routes through Chat Service via HTTP client
 // Note: Chat Service handles Redis pub/sub for pin events
 
-import * as chatClient from '../lib/chat-client';
+import * as chatClient from "../lib/chat-client";
 
 // Client -> Server event types
 export interface MessagePinPayload {
@@ -15,7 +15,7 @@ export interface MessageUnpinPayload {
 
 // Server -> Client event types
 export interface MessagePinnedResponse {
-  type: 'message:pinned';
+  type: "message:pinned";
   messageId: string;
   channelId: string;
   pinnedBy: {
@@ -26,14 +26,14 @@ export interface MessagePinnedResponse {
 }
 
 export interface MessageUnpinnedResponse {
-  type: 'message:unpinned';
+  type: "message:unpinned";
   messageId: string;
   channelId: string;
 }
 
 // Error response
 export interface ErrorResponse {
-  type: 'error';
+  type: "error";
   code: string;
   message: string;
   originalType?: string;
@@ -50,17 +50,17 @@ export type PinWSResponse =
 export async function handleMessagePin(
   userId: string,
   username: string,
-  payload: MessagePinPayload
+  payload: MessagePinPayload,
 ): Promise<PinWSResponse> {
   const { messageId } = payload;
 
   // Validate payload
   if (!messageId) {
     return {
-      type: 'error',
-      code: 'INVALID_PAYLOAD',
-      message: 'Missing messageId',
-      originalType: 'message:pin',
+      type: "error",
+      code: "INVALID_PAYLOAD",
+      message: "Missing messageId",
+      originalType: "message:pin",
     };
   }
 
@@ -69,15 +69,15 @@ export async function handleMessagePin(
 
   if (!result.ok) {
     return {
-      type: 'error',
+      type: "error",
       code: result.error.code,
       message: result.error.message,
-      originalType: 'message:pin',
+      originalType: "message:pin",
     };
   }
 
   return {
-    type: 'message:pinned',
+    type: "message:pinned",
     messageId,
     channelId: result.value.channelId,
     pinnedBy: {
@@ -93,17 +93,17 @@ export async function handleMessagePin(
  */
 export async function handleMessageUnpin(
   userId: string,
-  payload: MessageUnpinPayload
+  payload: MessageUnpinPayload,
 ): Promise<PinWSResponse> {
   const { messageId } = payload;
 
   // Validate payload
   if (!messageId) {
     return {
-      type: 'error',
-      code: 'INVALID_PAYLOAD',
-      message: 'Missing messageId',
-      originalType: 'message:unpin',
+      type: "error",
+      code: "INVALID_PAYLOAD",
+      message: "Missing messageId",
+      originalType: "message:unpin",
     };
   }
 
@@ -112,15 +112,15 @@ export async function handleMessageUnpin(
 
   if (!result.ok) {
     return {
-      type: 'error',
+      type: "error",
       code: result.error.code,
       message: result.error.message,
-      originalType: 'message:unpin',
+      originalType: "message:unpin",
     };
   }
 
   return {
-    type: 'message:unpinned',
+    type: "message:unpinned",
     messageId,
     channelId: result.value.channelId,
   };

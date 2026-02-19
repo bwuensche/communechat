@@ -25,6 +25,7 @@ The Global Admin System provides platform administrators with comprehensive tool
 4 new tables track admin operations:
 
 **global_admins** - Tracks global admin privileges
+
 - `user_id` (PK): User with admin privileges
 - `granted_by`: Who granted admin
 - `granted_at`: When privileges were granted
@@ -32,6 +33,7 @@ The Global Admin System provides platform administrators with comprehensive tool
 - `reason`: Why granted/revoked
 
 **user_suspensions** - Tracks user bans/suspensions
+
 - `id` (PK): Unique suspension record
 - `user_id`: User being suspended
 - `suspended_by`: Admin who suspended them
@@ -41,6 +43,7 @@ The Global Admin System provides platform administrators with comprehensive tool
 - `lifted_by`: Who lifted suspension
 
 **global_activity_logs** - Audit trail of admin actions
+
 - `id` (PK): Unique log entry
 - `actor_id`: Admin who performed action
 - `action_type`: Type of action (USER_SUSPENDED, ADMIN_GRANTED, etc.)
@@ -53,6 +56,7 @@ The Global Admin System provides platform administrators with comprehensive tool
 - `created_at`: When action occurred
 
 **user_login_history** - Tracks all login attempts
+
 - `id` (PK): Unique login record
 - `user_id`: User attempting login
 - `ip_address`: Origin IP address
@@ -62,6 +66,7 @@ The Global Admin System provides platform administrators with comprehensive tool
 - `created_at`: When attempt occurred
 
 **users table modifications**:
+
 - `suspended_at`: When user was suspended (null = not suspended)
 - `suspended_until`: When suspension expires (null = permanent)
 - `email_verified_manually`: Set by admin to skip verification
@@ -85,6 +90,7 @@ if (await isGlobalAdmin(userId)) {
 ### JWT Token Enhancement
 
 Access tokens cache the admin flag for performance:
+
 ```typescript
 {
   userId: string,
@@ -100,6 +106,7 @@ When admin status is revoked, Redis revocation list invalidates the claim immedi
 All protected with `globalAdminMiddleware` and rate-limited:
 
 **User Management**:
+
 - `GET /api/v1/admin/users` - List users (searchable, filterable)
 - `POST /api/v1/admin/users` - Create user with verification
 - `GET /api/v1/admin/users/:id` - Get user details
@@ -108,10 +115,12 @@ All protected with `globalAdminMiddleware` and rate-limited:
 - `POST /api/v1/admin/users/:id/force-reset` - Force password reset
 
 **Admin Management**:
+
 - `POST /api/v1/admin/users/:id/grant-admin` - Promote to global admin
 - `DELETE /api/v1/admin/users/:id/revoke-admin` - Demote from admin
 
 **Monitoring**:
+
 - `GET /api/v1/admin/servers` - List all servers with stats
 - `GET /api/v1/admin/stats` - Platform statistics
 - `GET /api/v1/admin/activity` - Global activity log
@@ -119,6 +128,7 @@ All protected with `globalAdminMiddleware` and rate-limited:
 ### Frontend Components
 
 **Admin Button in ServerList** - Primary entry point to admin dashboard
+
 - Visible only when `user?.isGlobalAdmin === true`
 - Shield icon with teal accent color (design system compliant)
 - Positioned between "Create Server" and "Settings" buttons in sidebar
@@ -126,38 +136,45 @@ All protected with `globalAdminMiddleware` and rate-limited:
 - Auto-appears/disappears when admin status changes (within 12min token refresh)
 
 **AdminLayout** - Main layout with sidebar navigation
+
 - Sidebar with 5 main sections: Dashboard, Users, Servers, Activity, Admins
 - Header with breadcrumbs and current time
 - Protected by `requireGlobalAdmin` prop on ProtectedRoute
 
 **AdminDashboard** - Platform statistics and quick actions
+
 - 6 stat cards: Total users, active users, servers, admins, verified %, weekly active
 - Weekly activity breakdown table
 - Quick action buttons
 
 **AdminUsers** - User management interface
+
 - Search by email/username
 - Filter by: verified, suspended, admin status
 - User table with actions: Suspend/Unsuspend, Force Reset, Grant/Revoke Admin
 - Pagination
 
 **AdminServers** - Server overview
+
 - Grid view of all servers with member/channel counts
 - Creation date, owner info
 
 **AdminActivity** - Activity log timeline
+
 - Timeline of all admin actions
 - Action icons and descriptions
 - Expandable details showing metadata
 - Pagination
 
 **AdminAdmins** - Manage global admins
+
 - List of all global admin users
 - Instructions to promote new admins
 
 ### Styling
 
 CSS using design system tokens exclusively:
+
 - Dark theme with teal (`var(--color-interactive-default)`) accent color
 - Command center aesthetic with layered cards and shadows
 - Responsive grid layouts
@@ -169,20 +186,24 @@ CSS using design system tokens exclusively:
 ## Security Features
 
 ✅ **Privilege Escalation Prevention**
+
 - All admin routes protected by globalAdminMiddleware
 - Checks JWT flag AND revocation list
 - Fallback DB verification
 
 ✅ **Session Invalidation**
+
 - Revoking admin: deletes all user sessions + revocation list
 - Suspending user: deletes all sessions
 - Force password reset: deletes sessions + sets flag
 
 ✅ **Last Admin Protection**
+
 - Cannot revoke if only admin remaining
 - Enforced in service layer
 
 ✅ **Comprehensive Audit Logging**
+
 - Every admin action logged with:
   - Actor ID (who did it)
   - Action type (what they did)
@@ -191,12 +212,14 @@ CSS using design system tokens exclusively:
   - Timestamp (when)
 
 ✅ **Rate Limiting**
+
 - User list: 20 req/min
 - User actions: 10 req/min
 - Grant/revoke admin: 5 req/5min (strictest)
 - Stats: 30 req/min
 
 ✅ **GDPR Compliance**
+
 - IP addresses stored securely
 - Login history: 90-day retention
 - Activity logs: 1-year retention
@@ -205,6 +228,7 @@ CSS using design system tokens exclusively:
 ## State Management
 
 **useAdminStore** (Zustand):
+
 - Manages all admin UI state
 - Fetch functions for: stats, users, servers, activity logs
 - Actions for: suspend, unsuspend, create user, grant/revoke admin
@@ -224,6 +248,7 @@ CSS using design system tokens exclusively:
 6. Admin button appears in sidebar, admin can access `/admin` dashboard
 
 **Token Refresh Behavior** (2026-01-17 fix):
+
 - Admin status is cached in JWT tokens (15min expiry)
 - When promoted to admin while logged in: Admin button appears within ~12min (next proactive token refresh)
 - When demoted from admin while logged in: Admin button disappears within ~12min
@@ -261,6 +286,7 @@ CSS using design system tokens exclusively:
 ## Acceptance Criteria
 
 ### Backend
+
 - [x] Migration creates 4 new tables and modifies users table
 - [x] Global admins can be granted/revoked with audit trail
 - [x] Global admins automatically have ADMINISTRATOR in all servers
@@ -273,6 +299,7 @@ CSS using design system tokens exclusively:
 - [x] JWT tokens include isGlobalAdmin flag with revocation list
 
 ### API
+
 - [x] 15+ endpoints implemented and protected
 - [x] Non-admins receive 403 FORBIDDEN
 - [x] Rate limiting applied
@@ -282,6 +309,7 @@ CSS using design system tokens exclusively:
 - [x] Activity logs pagination
 
 ### Frontend
+
 - [x] /admin route only accessible to global admins
 - [x] Admin dashboard displays stats
 - [x] User management with search/filter/sort
@@ -298,6 +326,7 @@ CSS using design system tokens exclusively:
 ### Key Files Created
 
 **Backend**:
+
 - Migration: `0008_add_global_admin_system.sql`
 - Service: `apps/gateway/src/services/admin-service.ts`
 - Middleware: `apps/gateway/src/middleware/global-admin-middleware.ts`
@@ -305,6 +334,7 @@ CSS using design system tokens exclusively:
 - Types: `packages/types/src/admin/index.ts`
 
 **Frontend**:
+
 - Store: `apps/web/src/stores/admin.ts`
 - Layout: `apps/web/src/components/Admin/AdminLayout.tsx`
 - Styles: `apps/web/src/components/Admin/Admin.css`
@@ -313,6 +343,7 @@ CSS using design system tokens exclusively:
 ### Key Modifications
 
 **Backend**:
+
 - `apps/gateway/src/lib/permissions.ts` - Added global admin check
 - `apps/gateway/src/services/auth-service.ts` - Added login tracking, suspension checks, token refresh admin flag (2026-01-17)
 - `apps/gateway/src/routes/user-routes.ts` - Added GET /@me endpoint to support token refresh fetching latest admin status (2026-01-18)
@@ -321,6 +352,7 @@ CSS using design system tokens exclusively:
 - `packages/db/src/schema.ts` - Added admin system tables
 
 **Frontend**:
+
 - `apps/web/src/components/ProtectedRoute/ProtectedRoute.tsx` - Added requireGlobalAdmin prop
 - `apps/web/src/App.tsx` - Added 5 admin routes
 - `apps/web/src/components/ServerList/ServerList.tsx` - Added admin button with shield icon (2026-01-17)
@@ -334,12 +366,14 @@ CSS using design system tokens exclusively:
 Post-implementation code review identified and fixed several issues to ensure production readiness:
 
 **Performance Optimizations**:
+
 - Fixed N+1 query problem in user list endpoint (reduced from 40+ queries to 3 queries per page)
   - Now uses batch queries with `GROUP BY` for login counts and server counts
   - Changed from individual `Promise.all()` queries to aggregated queries with `inArray()` + `groupBy()`
 - Login count now correctly queries `userLoginHistory` table instead of `users` table
 
 **Security Enhancements**:
+
 - Added self-promotion prevention in `grantGlobalAdmin()` function
   - Prevents admin from granting privileges to themselves
   - Returns `PERMISSION_DENIED` error with clear message
@@ -348,6 +382,7 @@ Post-implementation code review identified and fixed several issues to ensure pr
   - Handles both Cloudflare (`CF-Connecting-IP`) and standard reverse proxy headers
 
 **Accessibility Improvements**:
+
 - Replaced browser `prompt()` and `alert()` with accessible modal dialogs
   - Full ARIA support: `role="dialog"`, `aria-modal`, `aria-labelledby`, `aria-describedby`
   - Keyboard navigation: Escape to close, Tab for focus management, autoFocus on primary actions
@@ -360,6 +395,7 @@ Post-implementation code review identified and fixed several issues to ensure pr
   - Loading states use `role="status"` and `aria-live="polite"`
 
 **Bug Fixes**:
+
 - Implemented missing admin filter functionality in user list endpoint
   - Filter now correctly joins with `globalAdmins` table to show/hide admins
 - Added body validation to force password reset endpoint
@@ -368,6 +404,7 @@ Post-implementation code review identified and fixed several issues to ensure pr
 - Improved type safety by replacing `any[]` with `SQL[]` for Drizzle ORM conditions
 
 **Design System Compliance**:
+
 - Replaced 8 hardcoded color values with design system CSS variables
   - Badge colors: `#10b981` → `var(--color-success-500)`, etc.
   - Error states: `#ef4444` → `var(--color-error-500)`
@@ -379,23 +416,27 @@ Post-implementation code review identified and fixed several issues to ensure pr
 Post-deployment testing revealed multiple runtime errors preventing admin dashboard usage:
 
 **Dashboard Stats Error**:
+
 - Missing fields in `getPlatformStats()`: `totalServers`, `totalChannels`, `totalMessages`, `newServersToday`
 - Caused `Cannot read properties of undefined (reading 'toLocaleString')` in Dashboard.tsx
 - Fixed by adding queries for server/channel/message counts
 
 **Activity & Users Infinite Loop**:
+
 - Keyboard shortcuts array defined inline without memoization
 - Caused `Maximum update depth exceeded` error
 - Fixed by wrapping shortcuts in `useMemo()` (documented in LEARNINGS.md L010)
 - Applied to Activity.tsx and Users.tsx
 
 **Admin Feedback 403 Errors** (F031 integration):
+
 - Redundant `authMiddleware` on admin feedback routes (already has `globalAdminMiddleware`)
 - Routes mounted in wrong order (general `/admin` before specific `/admin/feedback`)
 - SQL template syntax errors in feedback-service.ts (4 occurrences)
 - Fixed by removing redundant middleware, reordering routes, and using Drizzle operators (`gte()`, `inArray()`)
 
 **Users Page Type Mismatch**:
+
 - API returned flat structure but TypeScript interface expected nested structure
 - Caused `Cannot read properties of undefined (reading 'id')` in Users.tsx:455
 - Fixed by restructuring response to match `UserWithActivity` interface
@@ -403,6 +444,7 @@ Post-deployment testing revealed multiple runtime errors preventing admin dashbo
 - Documented in LEARNINGS.md L011
 
 **Files Modified**:
+
 - `apps/gateway/src/services/admin-service.ts` - Added missing stats
 - `apps/web/src/pages/Admin/Activity.tsx` - Memoized shortcuts
 - `apps/web/src/pages/Admin/Users.tsx` - Memoized shortcuts
@@ -418,6 +460,7 @@ Post-deployment testing revealed multiple runtime errors preventing admin dashbo
 Post-deployment discovered and resolved critical accessibility and stability issues:
 
 **Accessibility Fixes**:
+
 - Added visible "Admin" button in ServerList sidebar with shield icon and teal accent
   - Only visible to global admins (`user?.isGlobalAdmin === true`)
   - Positioned between "Create Server" and "Settings" buttons
@@ -425,18 +468,21 @@ Post-deployment discovered and resolved critical accessibility and stability iss
 - Fixed dashboard previously requiring manual URL entry
 
 **Token Refresh Improvements**:
+
 - Backend `refreshTokens()` now includes `isGlobalAdmin` flag in new JWT tokens
 - Frontend auth store fetches updated user data (`/api/v1/users/@me`) after token refresh
 - Admin promotions/demotions now detected within ~12 minutes (next token refresh cycle)
 - Prevents loss of admin status during 15-minute token rotation
 
 **Stability Fixes**:
+
 - Fixed infinite loop in `useKeyboardShortcuts` hook causing AdminDashboard to crash
   - Changed from destructuring store functions to using `getState()` pattern
   - Removed store functions from dependency array to prevent re-render loops
 - Memoized keyboard shortcuts array in AdminDashboard component
 
 **Test Coverage** (20 new tests added):
+
 - `apps/gateway/src/services/auth-service.test.ts` - Token refresh with admin flag (5 tests)
   - Validates admin flag inclusion/exclusion based on status
   - Verifies revoked admins don't receive flag
@@ -453,11 +499,13 @@ Post-deployment discovered and resolved critical accessibility and stability iss
 ## Testing Strategy
 
 **Unit Tests**:
+
 - `admin-service.test.ts` - All service functions
 - `global-admin-middleware.test.ts` - Middleware auth
 - `permissions.test.ts` - Global admin permission inheritance
 
 **Integration Tests**:
+
 - Suspend → sessions invalidated → login blocked ✓
 - Grant admin → can access admin routes ✓
 - Revoke admin → access lost ✓
@@ -465,6 +513,7 @@ Post-deployment discovered and resolved critical accessibility and stability iss
 - Create user → emailVerified=true ✓
 
 **Security Tests**:
+
 - Non-admin → 403 FORBIDDEN ✓
 - Rate limiting → 429 on excess ✓
 - Revoked token → 403 FORBIDDEN ✓
@@ -496,12 +545,15 @@ Post-deployment discovered and resolved critical accessibility and stability iss
 2. Bootstrap first admin:
 
    **Option A: Using script (recommended for local development):**
+
    ```bash
    pnpm tsx scripts/create-admin.ts
    ```
+
    Creates user "admin" with password "admin" (customize via env vars).
 
    **Option B: Manual SQL (production):**
+
    ```sql
    -- First, create a user account through normal registration
    -- Then grant admin privileges:

@@ -1,7 +1,7 @@
 // Focus trap hook for modal accessibility
 // Traps keyboard focus within a container and restores focus on unmount
 
-import { useEffect, useRef, useCallback } from 'react';
+import { useEffect, useRef, useCallback } from "react";
 
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]):not([disabled])';
@@ -46,14 +46,14 @@ export function useFocusTrap<T extends HTMLElement = HTMLDivElement>({
   const getFocusableElements = useCallback(() => {
     if (!containerRef.current) return [];
     return Array.from(
-      containerRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
+      containerRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
     ).filter((el) => el.offsetParent !== null); // Filter out hidden elements
   }, []);
 
   // Handle tab key to trap focus
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
-      if (e.key !== 'Tab' || !containerRef.current) return;
+      if (e.key !== "Tab" || !containerRef.current) return;
 
       const focusableElements = getFocusableElements();
       if (focusableElements.length === 0) return;
@@ -74,7 +74,7 @@ export function useFocusTrap<T extends HTMLElement = HTMLDivElement>({
         firstElement.focus();
       }
     },
-    [getFocusableElements]
+    [getFocusableElements],
   );
 
   useEffect(() => {
@@ -95,7 +95,7 @@ export function useFocusTrap<T extends HTMLElement = HTMLDivElement>({
           firstFocusable.focus();
         } else if (containerRef.current) {
           // If no focusable elements, focus the container itself
-          containerRef.current.setAttribute('tabindex', '-1');
+          containerRef.current.setAttribute("tabindex", "-1");
           containerRef.current.focus();
         }
       });
@@ -104,13 +104,13 @@ export function useFocusTrap<T extends HTMLElement = HTMLDivElement>({
     // Add event listener for tab key
     const container = containerRef.current;
     if (container) {
-      container.addEventListener('keydown', handleKeyDown);
+      container.addEventListener("keydown", handleKeyDown);
     }
 
     return () => {
       // Remove event listener
       if (container) {
-        container.removeEventListener('keydown', handleKeyDown);
+        container.removeEventListener("keydown", handleKeyDown);
       }
 
       // Restore focus to the previously focused element

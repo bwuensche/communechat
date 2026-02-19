@@ -7,6 +7,7 @@ Accepted
 ## Context
 
 We need data storage for:
+
 1. **Persistent data**: Users, servers, messages, roles (ACID required)
 2. **Real-time data**: Presence, typing indicators, voice state (ephemeral)
 3. **Pub/sub**: Message delivery, event distribution (low latency)
@@ -16,19 +17,20 @@ We need data storage for:
 
 Use **PostgreSQL** for persistent data and **Redis** for real-time operations.
 
-| Use Case | Technology | Rationale |
-|----------|------------|-----------|
-| Users, servers, roles | PostgreSQL | Relational data, ACID |
-| Messages | PostgreSQL | Need joins, full-text search |
-| Presence | Redis (HASH + TTL) | Ephemeral, auto-expire |
-| Typing indicators | Redis (SORTED SET) | Short-lived, ordered |
-| Voice state | Redis (HASH) | Real-time, ephemeral |
-| Pub/sub | Redis | Built-in, low latency |
-| Session cache | Redis | Fast lookup, TTL |
+| Use Case              | Technology         | Rationale                    |
+| --------------------- | ------------------ | ---------------------------- |
+| Users, servers, roles | PostgreSQL         | Relational data, ACID        |
+| Messages              | PostgreSQL         | Need joins, full-text search |
+| Presence              | Redis (HASH + TTL) | Ephemeral, auto-expire       |
+| Typing indicators     | Redis (SORTED SET) | Short-lived, ordered         |
+| Voice state           | Redis (HASH)       | Real-time, ephemeral         |
+| Pub/sub               | Redis              | Built-in, low latency        |
+| Session cache         | Redis              | Fast lookup, TTL             |
 
 ## Consequences
 
 ### Positive
+
 - **PostgreSQL reliability**: ACID transactions for critical data
 - **PostgreSQL features**: JSONB for flexible data, full-text search built-in
 - **Redis speed**: Sub-millisecond operations for real-time features
@@ -36,11 +38,13 @@ Use **PostgreSQL** for persistent data and **Redis** for real-time operations.
 - **Mature ecosystem**: Both have excellent tooling and documentation
 
 ### Negative
+
 - **Two systems**: Need to manage both PostgreSQL and Redis
 - **Data consistency**: Real-time Redis data and PostgreSQL can diverge
 - **Redis persistence**: Not suitable for data that must survive restarts
 
 ### Neutral
+
 - Standard stack, easy to find developers with experience
 - Clear separation of concerns (persistent vs ephemeral)
 
@@ -63,21 +67,25 @@ Use **PostgreSQL** for persistent data and **Redis** for real-time operations.
 ## Alternatives Considered
 
 ### MongoDB
+
 - Pros: Flexible schema, built-in pub/sub (Change Streams)
 - Cons: Weaker consistency guarantees, no real joins
 - Why rejected: Need relational queries for roles/permissions
 
 ### ScyllaDB (Cassandra-compatible)
+
 - Pros: High write throughput, designed for time-series data
 - Cons: Complex operations, eventual consistency
 - Why rejected: Overkill for MVP scale, PostgreSQL sufficient
 
 ### CockroachDB
+
 - Pros: Distributed PostgreSQL, multi-region native
 - Cons: Higher operational complexity, cost
 - Why rejected: Single-region sufficient for MVP
 
 ### Kafka instead of Redis Pub/Sub
+
 - Pros: Persistent message log, replay capability
 - Cons: Higher complexity, latency
 - Why rejected: Don't need persistence for real-time events

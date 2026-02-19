@@ -28,19 +28,19 @@
  *   - Database schema: packages/db/src/schema.ts (globalAdmins table)
  */
 
-import { db } from '../packages/db';
-import { users, globalAdmins } from '../packages/db/src/schema';
-import { hashPassword } from '../apps/gateway/src/lib/password';
-import { eq } from 'drizzle-orm';
-import crypto from 'crypto';
+import { db } from "../packages/db";
+import { users, globalAdmins } from "../packages/db/src/schema";
+import { hashPassword } from "../apps/gateway/src/lib/password";
+import { eq } from "drizzle-orm";
+import crypto from "crypto";
 
 // Configuration from environment or defaults
-const USERNAME = process.env.ADMIN_USERNAME || 'admin';
-const EMAIL = process.env.ADMIN_EMAIL || 'admin@localhost.de';
-const PLAINTEXT_PASSWORD = process.env.ADMIN_PASSWORD || 'admin';
+const USERNAME = process.env.ADMIN_USERNAME || "admin";
+const EMAIL = process.env.ADMIN_EMAIL || "admin@localhost.de";
+const PLAINTEXT_PASSWORD = process.env.ADMIN_PASSWORD || "admin";
 
 async function createAdminUser() {
-  console.log('🔧 Creating global admin user...\n');
+  console.log("🔧 Creating global admin user...\n");
 
   try {
     // Check if user already exists
@@ -51,27 +51,29 @@ async function createAdminUser() {
     let userId: string;
 
     if (existingUser) {
-      console.log(`✓ User "${USERNAME}" already exists (ID: ${existingUser.id})`);
+      console.log(
+        `✓ User "${USERNAME}" already exists (ID: ${existingUser.id})`,
+      );
       userId = existingUser.id;
     } else {
       // Step 1: Hash password with SHA-256 (simulating client-side hash)
       const clientHash = crypto
-        .createHash('sha256')
+        .createHash("sha256")
         .update(PLAINTEXT_PASSWORD)
-        .digest('hex');
+        .digest("hex");
 
       // Step 2: Hash the client hash with Argon2id (server-side hash)
-      console.log('🔐 Hashing password with Argon2id...');
+      console.log("🔐 Hashing password with Argon2id...");
       const passwordHash = await hashPassword(clientHash);
 
       // Step 3: Create user account
-      console.log('👤 Creating user account...');
+      console.log("👤 Creating user account...");
       const [newUser] = await db
         .insert(users)
         .values({
           email: EMAIL,
           username: USERNAME,
-          displayName: 'Administrator',
+          displayName: "Administrator",
           passwordHash,
           emailVerified: true,
           emailVerifiedManually: true, // Skip email verification
@@ -88,16 +90,16 @@ async function createAdminUser() {
     });
 
     if (existingAdmin && !existingAdmin.revokedAt) {
-      console.log('✓ User is already a global admin');
+      console.log("✓ User is already a global admin");
     } else {
       // Grant global admin privileges
-      console.log('⚡ Granting global admin privileges...');
+      console.log("⚡ Granting global admin privileges...");
       await db
         .insert(globalAdmins)
         .values({
           userId,
           grantedBy: userId, // Self-granted for bootstrap
-          reason: 'Initial bootstrap admin created via script',
+          reason: "Initial bootstrap admin created via script",
           revokedAt: null,
         })
         .onConflictDoUpdate({
@@ -107,23 +109,25 @@ async function createAdminUser() {
             grantedAt: new Date(),
           },
         });
-      console.log('✓ Granted global admin privileges');
+      console.log("✓ Granted global admin privileges");
     }
 
-    console.log('\n✅ Success! Global admin user is ready.\n');
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-    console.log('Credentials:');
+    console.log("\n✅ Success! Global admin user is ready.\n");
+    console.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+    console.log("Credentials:");
     console.log(`  Username: ${USERNAME}`);
     console.log(`  Email:    ${EMAIL}`);
     console.log(`  Password: ${PLAINTEXT_PASSWORD}`);
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-    console.log('\n📌 Next steps:');
-    console.log('  1. Start the gateway: pnpm dev');
-    console.log('  2. Login with the credentials above');
-    console.log('  3. Access the admin dashboard at: /admin');
-    console.log('\n💡 Tip: This user has ADMINISTRATOR permissions in all servers automatically.\n');
+    console.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+    console.log("\n📌 Next steps:");
+    console.log("  1. Start the gateway: pnpm dev");
+    console.log("  2. Login with the credentials above");
+    console.log("  3. Access the admin dashboard at: /admin");
+    console.log(
+      "\n💡 Tip: This user has ADMINISTRATOR permissions in all servers automatically.\n",
+    );
   } catch (error) {
-    console.error('\n❌ Error creating admin user:');
+    console.error("\n❌ Error creating admin user:");
     console.error(error);
     process.exit(1);
   } finally {

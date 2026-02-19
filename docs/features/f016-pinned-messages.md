@@ -58,16 +58,19 @@ Pinned messages allow users with MANAGE_MESSAGES permission to pin up to 50 mess
 ### Backend Implementation
 
 **Database Schema** (`packages/db/migrations/0005_add_pinned_messages.sql`):
+
 - Migration adds `pinned_at` timestamp column (nullable)
 - Migration adds `pinned_by` uuid column (foreign key to users)
 - Creates composite index on (channel_id, pinned_at)
 - Creates partial index for counting pins (channel_id WHERE pinned_at IS NOT NULL AND deleted_at IS NULL)
 
 **Schema Update** (`packages/db/src/schema.ts`):
+
 - Added pinnedAt and pinnedBy columns to messages table
 - Added channelPinnedIdx composite index
 
 **Pin Service** (`services/chat/src/services/pin-service.ts`):
+
 - `pinMessage(messageId, userId)` - Pin a message with MANAGE_MESSAGES check and 50-message limit
 - `unpinMessage(messageId, userId)` - Unpin a message with MANAGE_MESSAGES check
 - `getPinnedMessages(channelId, userId)` - Fetch all pinned messages for a channel (with permission check)
@@ -77,11 +80,13 @@ Pinned messages allow users with MANAGE_MESSAGES permission to pin up to 50 mess
 - Atomic count queries to prevent race conditions on 50-message limit
 
 **REST API** (`services/chat/src/routes/pin-routes.ts`):
+
 - `POST /pins` - Pin a message (calls service, publishes Redis event)
 - `DELETE /pins` - Unpin a message (calls service, publishes Redis event)
 - `GET /pins/channel/:channelId` - Get all pinned messages for a channel (permission checked)
 
 **Redis Pub/Sub** (`services/chat/src/lib/pubsub.ts`):
+
 - `MessagePinnedEvent` - Includes channelId, messageId, pinnedBy user info, pinnedAt timestamp
 - `MessageUnpinnedEvent` - Includes channelId, messageId
 - `publishMessagePinned()` - Publishes to server:{serverId}:messages channel
@@ -90,16 +95,19 @@ Pinned messages allow users with MANAGE_MESSAGES permission to pin up to 50 mess
 ### Gateway Implementation
 
 **WebSocket Handlers** (`apps/gateway/src/ws/pin-handlers.ts`):
+
 - `handleMessagePin(userId, username, payload)` - Validates payload, calls Chat Service, returns response
 - `handleMessageUnpin(userId, payload)` - Validates payload, calls Chat Service, returns response
 - Proper error handling and payload validation
 
 **Chat Client** (`apps/gateway/src/lib/chat-client.ts`):
+
 - `pinMessage(messageId, userId)` - HTTP POST to Chat Service /pins
 - `unpinMessage(messageId, userId)` - HTTP DELETE to Chat Service /pins
 - `getPinnedMessages(channelId, userId)` - HTTP GET to Chat Service /pins/channel/:channelId
 
 **WebSocket Handler Registration** (`apps/gateway/src/ws/websocket-handler.ts`):
+
 - Imported pin-handlers module
 - Registered `message:pin` and `message:unpin` event cases in switch statement
 - Proper response handling and error logging
@@ -107,6 +115,7 @@ Pinned messages allow users with MANAGE_MESSAGES permission to pin up to 50 mess
 ### Frontend Implementation
 
 **Messages Store** (`apps/web/src/stores/messages.ts`):
+
 - Add `isPinned`, `pinnedAt`, `pinnedBy` fields to Message interface
 - Add `pinnedMessages` Map<channelId, Message[]> for storing pinned messages per channel
 - Add `pinnedMessagesLoading` Map<channelId, boolean> for loading states
@@ -118,11 +127,13 @@ Pinned messages allow users with MANAGE_MESSAGES permission to pin up to 50 mess
 - Register handlers in `setupMessageHandlers()`
 
 **MessageItem Component** (`apps/web/src/components/MessageItem/MessageItem.tsx`):
+
 - Add pin badge in message header showing "Pinned" indicator
 - Add pin/unpin button in message action bar (between thread and edit buttons)
 - Permission check before showing pin button (users with MANAGE_MESSAGES)
 
 **PinnedMessagesPanel Component** (NEW):
+
 - Side panel (420px width) showing all pinned messages
 - Header with "Pinned Messages" title, count "(X/50)", close button
 - Loading state while fetching
@@ -136,6 +147,7 @@ Pinned messages allow users with MANAGE_MESSAGES permission to pin up to 50 mess
 - Use design system tokens for all styling
 
 **PinnedMessageBanner Component** (NEW):
+
 - Banner at top of chat area showing most recently pinned message
 - Displays: pin icon, author avatar, truncated message content, timestamp
 - "+X more" badge when multiple messages are pinned (clickable to open panel)
@@ -145,6 +157,7 @@ Pinned messages allow users with MANAGE_MESSAGES permission to pin up to 50 mess
 - Uses design system tokens for styling
 
 **ChannelHeader Component** (`apps/web/src/components/ChannelHeader/`):
+
 - Add pin icon button showing pinned message count badge
 - Toggle pinned messages panel on click
 
@@ -186,6 +199,7 @@ Pinned messages allow users with MANAGE_MESSAGES permission to pin up to 50 mess
 ## Testing Strategy
 
 ### Backend Tests (pin-service.test.ts)
+
 - Pin message with MANAGE_MESSAGES permission ✓
 - Reject pinning without permission
 - Reject pinning already pinned message
@@ -199,6 +213,7 @@ Pinned messages allow users with MANAGE_MESSAGES permission to pin up to 50 mess
 - Batch check pinned status
 
 ### Frontend Tests (Planned)
+
 - Store: Pin/unpin actions update state correctly
 - Store: Optimistic updates work
 - Store: WebSocket event handlers sync state
@@ -228,12 +243,14 @@ Pinned messages allow users with MANAGE_MESSAGES permission to pin up to 50 mess
 ## File Summary
 
 ### Created Files
+
 1. `packages/db/migrations/0005_add_pinned_messages.sql` - Database migration
 2. `services/chat/src/services/pin-service.ts` - Pin business logic
 3. `services/chat/src/routes/pin-routes.ts` - REST API endpoints
 4. `apps/gateway/src/ws/pin-handlers.ts` - WebSocket event handlers
 
 ### Modified Files
+
 1. `packages/db/src/schema.ts` - Added pinned message columns to messages table
 2. `services/chat/src/lib/pubsub.ts` - Added MessagePinnedEvent and MessageUnpinnedEvent types and publishers
 3. `services/chat/src/index.ts` - Registered pin routes
@@ -242,6 +259,7 @@ Pinned messages allow users with MANAGE_MESSAGES permission to pin up to 50 mess
 6. `BACKLOG.md` - Updated F016 status to "In Progress"
 
 ### Created (Frontend)
+
 1. Updated `apps/web/src/stores/messages.ts` - Pin state, actions, handlers
 2. Updated `apps/web/src/components/MessageItem/MessageItem.tsx` - Pin badge and button
 3. Updated `apps/web/src/components/MessageItem/MessageItem.module.css` - Pin styles with animations
@@ -258,20 +276,24 @@ Pinned messages allow users with MANAGE_MESSAGES permission to pin up to 50 mess
 ## Implementation Progress
 
 **Phase 1: Database Schema** - ✅ COMPLETE
+
 - Migration created
 - Schema.ts updated
 
 **Phase 2: Backend Core** - ✅ COMPLETE
+
 - Pin service implemented
 - REST API routes created
 - Redis pub/sub events implemented
 
 **Phase 3: Gateway Integration** - ✅ COMPLETE
+
 - WebSocket handlers created
 - Chat client functions added
 - Handler registration in websocket-handler.ts
 
 **Phase 4: Frontend** - ✅ COMPLETE
+
 - Messages store with pin state, actions, WebSocket handlers
 - MessageItem with pin badge and button
 - PinnedMessagesPanel side drawer component
@@ -279,6 +301,7 @@ Pinned messages allow users with MANAGE_MESSAGES permission to pin up to 50 mess
 - Full App.tsx integration with permission checks
 
 **Phase 5: Testing & Documentation** - ✅ COMPLETE
+
 - Backend tests (pin-service.test.ts)
 - Frontend tests (deferred to future)
 - Documentation updated

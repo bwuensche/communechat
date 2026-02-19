@@ -6,19 +6,19 @@ This directory contains procedurally generated sound files for audio notificatio
 
 All sounds are WAV format, normalized to -3dB peak.
 
-| File | Purpose | Duration |
-|------|---------|----------|
-| `message-send.wav` | Message sent confirmation | 180ms |
-| `message-receive.wav` | New message notification | 150ms |
-| `mention.wav` | @mention alert | 280ms |
-| `dm-receive.wav` | Direct message | 250ms |
-| `voice-join.wav` | User joined voice | 310ms |
-| `voice-leave.wav` | User left voice | 200ms |
-| `voice-connected.wav` | You joined voice | 250ms |
-| `reaction-add.wav` | Reaction received | 60ms |
-| `thread-reply.wav` | Thread reply | 120ms |
-| `upload-complete.wav` | Upload finished | 310ms |
-| `error.wav` | Error notification | 300ms |
+| File                  | Purpose                   | Duration |
+| --------------------- | ------------------------- | -------- |
+| `message-send.wav`    | Message sent confirmation | 180ms    |
+| `message-receive.wav` | New message notification  | 150ms    |
+| `mention.wav`         | @mention alert            | 280ms    |
+| `dm-receive.wav`      | Direct message            | 250ms    |
+| `voice-join.wav`      | User joined voice         | 310ms    |
+| `voice-leave.wav`     | User left voice           | 200ms    |
+| `voice-connected.wav` | You joined voice          | 250ms    |
+| `reaction-add.wav`    | Reaction received         | 60ms     |
+| `thread-reply.wav`    | Thread reply              | 120ms    |
+| `upload-complete.wav` | Upload finished           | 310ms    |
+| `error.wav`           | Error notification        | 300ms    |
 
 ## Regenerating Sounds
 

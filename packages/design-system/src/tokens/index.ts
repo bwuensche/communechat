@@ -4,7 +4,7 @@ export {
   semanticColors,
   type ColorPrimitives,
   type SemanticColors,
-} from './colors';
+} from "./colors";
 
 // Typography
 export {
@@ -20,7 +20,7 @@ export {
   type LineHeights,
   type LetterSpacing,
   type TextStyles,
-} from './typography';
+} from "./typography";
 
 // Spacing
 export {
@@ -34,7 +34,7 @@ export {
   type Radii,
   type ZIndex,
   type Shadows,
-} from './spacing';
+} from "./spacing";
 
 // Motion
 export {
@@ -46,4 +46,4 @@ export {
   type Easings,
   type Transitions,
   type Keyframes,
-} from './motion';
+} from "./motion";

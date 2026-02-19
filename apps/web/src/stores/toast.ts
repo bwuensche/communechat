@@ -3,13 +3,13 @@
  * Zustand store for managing toast notifications
  */
 
-import { create } from 'zustand';
+import { create } from "zustand";
 
 // ============================================================================
 // Types
 // ============================================================================
 
-export type ToastType = 'success' | 'error' | 'warning' | 'info';
+export type ToastType = "success" | "error" | "warning" | "info";
 
 export interface Toast {
   id: string;
@@ -26,7 +26,7 @@ export interface Toast {
 
 interface ToastState {
   toasts: Toast[];
-  addToast: (toast: Omit<Toast, 'id' | 'createdAt'>) => string;
+  addToast: (toast: Omit<Toast, "id" | "createdAt">) => string;
   removeToast: (id: string) => void;
   clearAll: () => void;
   pauseToast: (id: string) => void;

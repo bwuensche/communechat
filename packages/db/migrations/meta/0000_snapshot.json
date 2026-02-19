@@ -61,13 +61,9 @@
         "categories_server_id_servers_id_fk": {
           "name": "categories_server_id_servers_id_fk",
           "tableFrom": "categories",
-          "columnsFrom": [
-            "server_id"
-          ],
+          "columnsFrom": ["server_id"],
           "tableTo": "servers",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
@@ -130,26 +126,18 @@
         "channel_permission_overrides_channel_id_channels_id_fk": {
           "name": "channel_permission_overrides_channel_id_channels_id_fk",
           "tableFrom": "channel_permission_overrides",
-          "columnsFrom": [
-            "channel_id"
-          ],
+          "columnsFrom": ["channel_id"],
           "tableTo": "channels",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         },
         "channel_permission_overrides_role_id_roles_id_fk": {
           "name": "channel_permission_overrides_role_id_roles_id_fk",
           "tableFrom": "channel_permission_overrides",
-          "columnsFrom": [
-            "role_id"
-          ],
+          "columnsFrom": ["role_id"],
           "tableTo": "roles",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
@@ -157,10 +145,7 @@
       "compositePrimaryKeys": {
         "channel_permission_overrides_channel_id_role_id_pk": {
           "name": "channel_permission_overrides_channel_id_role_id_pk",
-          "columns": [
-            "channel_id",
-            "role_id"
-          ]
+          "columns": ["channel_id", "role_id"]
         }
       },
       "uniqueConstraints": {},
@@ -260,26 +245,18 @@
         "channels_server_id_servers_id_fk": {
           "name": "channels_server_id_servers_id_fk",
           "tableFrom": "channels",
-          "columnsFrom": [
-            "server_id"
-          ],
+          "columnsFrom": ["server_id"],
           "tableTo": "servers",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         },
         "channels_category_id_categories_id_fk": {
           "name": "channels_category_id_categories_id_fk",
           "tableFrom": "channels",
-          "columnsFrom": [
-            "category_id"
-          ],
+          "columnsFrom": ["category_id"],
           "tableTo": "categories",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "set null"
         }
@@ -420,39 +397,27 @@
         "files_uploader_id_users_id_fk": {
           "name": "files_uploader_id_users_id_fk",
           "tableFrom": "files",
-          "columnsFrom": [
-            "uploader_id"
-          ],
+          "columnsFrom": ["uploader_id"],
           "tableTo": "users",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "no action"
         },
         "files_channel_id_channels_id_fk": {
           "name": "files_channel_id_channels_id_fk",
           "tableFrom": "files",
-          "columnsFrom": [
-            "channel_id"
-          ],
+          "columnsFrom": ["channel_id"],
           "tableTo": "channels",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "set null"
         },
         "files_message_id_messages_id_fk": {
           "name": "files_message_id_messages_id_fk",
           "tableFrom": "files",
-          "columnsFrom": [
-            "message_id"
-          ],
+          "columnsFrom": ["message_id"],
           "tableTo": "messages",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "set null"
         }
@@ -555,26 +520,18 @@
         "invites_server_id_servers_id_fk": {
           "name": "invites_server_id_servers_id_fk",
           "tableFrom": "invites",
-          "columnsFrom": [
-            "server_id"
-          ],
+          "columnsFrom": ["server_id"],
           "tableTo": "servers",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         },
         "invites_created_by_users_id_fk": {
           "name": "invites_created_by_users_id_fk",
           "tableFrom": "invites",
-          "columnsFrom": [
-            "created_by"
-          ],
+          "columnsFrom": ["created_by"],
           "tableTo": "users",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "no action"
         }
@@ -583,9 +540,7 @@
       "uniqueConstraints": {
         "invites_code_unique": {
           "name": "invites_code_unique",
-          "columns": [
-            "code"
-          ],
+          "columns": ["code"],
           "nullsNotDistinct": false
         }
       },
@@ -621,28 +576,18 @@
         "member_roles_role_id_roles_id_fk": {
           "name": "member_roles_role_id_roles_id_fk",
           "tableFrom": "member_roles",
-          "columnsFrom": [
-            "role_id"
-          ],
+          "columnsFrom": ["role_id"],
           "tableTo": "roles",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         },
         "member_roles_user_id_server_id_members_user_id_server_id_fk": {
           "name": "member_roles_user_id_server_id_members_user_id_server_id_fk",
           "tableFrom": "member_roles",
-          "columnsFrom": [
-            "user_id",
-            "server_id"
-          ],
+          "columnsFrom": ["user_id", "server_id"],
           "tableTo": "members",
-          "columnsTo": [
-            "user_id",
-            "server_id"
-          ],
+          "columnsTo": ["user_id", "server_id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
@@ -650,11 +595,7 @@
       "compositePrimaryKeys": {
         "member_roles_user_id_server_id_role_id_pk": {
           "name": "member_roles_user_id_server_id_role_id_pk",
-          "columns": [
-            "user_id",
-            "server_id",
-            "role_id"
-          ]
+          "columns": ["user_id", "server_id", "role_id"]
         }
       },
       "uniqueConstraints": {},
@@ -713,26 +654,18 @@
         "members_user_id_users_id_fk": {
           "name": "members_user_id_users_id_fk",
           "tableFrom": "members",
-          "columnsFrom": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
           "tableTo": "users",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         },
         "members_server_id_servers_id_fk": {
           "name": "members_server_id_servers_id_fk",
           "tableFrom": "members",
-          "columnsFrom": [
-            "server_id"
-          ],
+          "columnsFrom": ["server_id"],
           "tableTo": "servers",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
@@ -740,10 +673,7 @@
       "compositePrimaryKeys": {
         "members_user_id_server_id_pk": {
           "name": "members_user_id_server_id_pk",
-          "columns": [
-            "user_id",
-            "server_id"
-          ]
+          "columns": ["user_id", "server_id"]
         }
       },
       "uniqueConstraints": {},
@@ -857,26 +787,18 @@
         "messages_channel_id_channels_id_fk": {
           "name": "messages_channel_id_channels_id_fk",
           "tableFrom": "messages",
-          "columnsFrom": [
-            "channel_id"
-          ],
+          "columnsFrom": ["channel_id"],
           "tableTo": "channels",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         },
         "messages_author_id_users_id_fk": {
           "name": "messages_author_id_users_id_fk",
           "tableFrom": "messages",
-          "columnsFrom": [
-            "author_id"
-          ],
+          "columnsFrom": ["author_id"],
           "tableTo": "users",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "no action"
         }
@@ -966,13 +888,9 @@
         "roles_server_id_servers_id_fk": {
           "name": "roles_server_id_servers_id_fk",
           "tableFrom": "roles",
-          "columnsFrom": [
-            "server_id"
-          ],
+          "columnsFrom": ["server_id"],
           "tableTo": "servers",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
@@ -1075,13 +993,9 @@
         "servers_owner_id_users_id_fk": {
           "name": "servers_owner_id_users_id_fk",
           "tableFrom": "servers",
-          "columnsFrom": [
-            "owner_id"
-          ],
+          "columnsFrom": ["owner_id"],
           "tableTo": "users",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "no action"
         }
@@ -1226,16 +1140,12 @@
       "uniqueConstraints": {
         "users_email_unique": {
           "name": "users_email_unique",
-          "columns": [
-            "email"
-          ],
+          "columns": ["email"],
           "nullsNotDistinct": false
         },
         "users_username_unique": {
           "name": "users_username_unique",
-          "columns": [
-            "username"
-          ],
+          "columns": ["username"],
           "nullsNotDistinct": false
         }
       },

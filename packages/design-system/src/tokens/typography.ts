@@ -16,41 +16,41 @@ export const fontFamilies = {
 } as const;
 
 export const fontSizes = {
-  xs: '0.75rem',
-  sm: '0.875rem',
-  base: '1rem',
-  lg: '1.125rem',
-  xl: '1.25rem',
-  '2xl': '1.5rem',
-  '3xl': '1.875rem',
-  '4xl': '2.25rem',
-  '5xl': '3rem',
+  xs: "0.75rem",
+  sm: "0.875rem",
+  base: "1rem",
+  lg: "1.125rem",
+  xl: "1.25rem",
+  "2xl": "1.5rem",
+  "3xl": "1.875rem",
+  "4xl": "2.25rem",
+  "5xl": "3rem",
 } as const;
 
 export const fontWeights = {
-  regular: '400',
-  medium: '500',
-  semibold: '600',
-  bold: '700',
-  black: '900',
+  regular: "400",
+  medium: "500",
+  semibold: "600",
+  bold: "700",
+  black: "900",
 } as const;
 
 export const lineHeights = {
-  none: '1',
-  tight: '1.25',
-  snug: '1.375',
-  normal: '1.5',
-  relaxed: '1.625',
-  loose: '2',
+  none: "1",
+  tight: "1.25",
+  snug: "1.375",
+  normal: "1.5",
+  relaxed: "1.625",
+  loose: "2",
 } as const;
 
 export const letterSpacing = {
-  tighter: '-0.05em',
-  tight: '-0.025em',
-  normal: '0',
-  wide: '0.025em',
-  wider: '0.05em',
-  widest: '0.1em',
+  tighter: "-0.05em",
+  tight: "-0.025em",
+  normal: "0",
+  wide: "0.025em",
+  wider: "0.05em",
+  widest: "0.1em",
 } as const;
 
 // Pre-composed text styles for consistent usage
@@ -58,21 +58,21 @@ export const textStyles = {
   // Headings
   h1: {
     fontFamily: fontFamilies.display,
-    fontSize: fontSizes['4xl'],
+    fontSize: fontSizes["4xl"],
     fontWeight: fontWeights.bold,
     lineHeight: lineHeights.tight,
     letterSpacing: letterSpacing.tight,
   },
   h2: {
     fontFamily: fontFamilies.display,
-    fontSize: fontSizes['3xl'],
+    fontSize: fontSizes["3xl"],
     fontWeight: fontWeights.bold,
     lineHeight: lineHeights.tight,
     letterSpacing: letterSpacing.tight,
   },
   h3: {
     fontFamily: fontFamilies.display,
-    fontSize: fontSizes['2xl'],
+    fontSize: fontSizes["2xl"],
     fontWeight: fontWeights.semibold,
     lineHeight: lineHeights.snug,
     letterSpacing: letterSpacing.normal,

@@ -42,7 +42,7 @@
 }
 
 .serverItem.active::before {
-  content: '';
+  content: "";
   position: absolute;
   left: calc(-1 * var(--space-3));
   top: 50%;
@@ -54,7 +54,7 @@
 }
 
 .serverItem:hover::before {
-  content: '';
+  content: "";
   position: absolute;
   left: calc(-1 * var(--space-3));
   top: 50%;
@@ -160,7 +160,7 @@
 }
 
 .dmButton.active::before {
-  content: '';
+  content: "";
   position: absolute;
   left: calc(-1 * var(--space-3));
   top: 50%;

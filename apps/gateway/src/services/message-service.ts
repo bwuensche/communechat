@@ -1,29 +1,29 @@
 // Message business logic (F004a)
 
-import { db, messages, channels, users } from '@commune/db';
-import type { MessageRecord } from '@commune/db';
-import type { Attachment } from '@commune/types';
-import { eq, and, lt, gt, desc } from 'drizzle-orm';
+import { db, messages, channels, users } from "@commune/db";
+import type { MessageRecord } from "@commune/db";
+import type { Attachment } from "@commune/types";
+import { eq, and, lt, gt, desc } from "drizzle-orm";
 import {
   getMessageAttachments,
   getAttachmentsForMessages,
   linkFilesToMessage,
-} from './file-service';
+} from "./file-service";
 import {
   checkMembership as checkMembershipPerm,
   checkSendMessagesPermission as checkSendPerm,
   checkManageMessagesPermission as checkManagePerm,
-} from '../lib/permissions';
+} from "../lib/permissions";
 
 // Error types
 export type MessageErrorCode =
-  | 'NOT_MEMBER'
-  | 'PERMISSION_DENIED'
-  | 'CHANNEL_NOT_FOUND'
-  | 'MESSAGE_NOT_FOUND'
-  | 'NOT_AUTHOR'
-  | 'MESSAGE_DELETED'
-  | 'INVALID_INPUT';
+  | "NOT_MEMBER"
+  | "PERMISSION_DENIED"
+  | "CHANNEL_NOT_FOUND"
+  | "MESSAGE_NOT_FOUND"
+  | "NOT_AUTHOR"
+  | "MESSAGE_DELETED"
+  | "INVALID_INPUT";
 
 export interface MessageError {
   code: MessageErrorCode;
@@ -54,7 +54,7 @@ export interface MessageWithAuthor {
  * Get channel with server info
  */
 async function getChannelWithServer(
-  channelId: string
+  channelId: string,
 ): Promise<MessageResult<{ channelId: string; serverId: string }>> {
   const channel = await db.query.channels.findFirst({
     where: eq(channels.id, channelId),
@@ -63,11 +63,14 @@ async function getChannelWithServer(
   if (!channel) {
     return {
       ok: false,
-      error: { code: 'CHANNEL_NOT_FOUND', message: 'Channel not found' },
+      error: { code: "CHANNEL_NOT_FOUND", message: "Channel not found" },
     };
   }
 
-  return { ok: true, value: { channelId: channel.id, serverId: channel.serverId } };
+  return {
+    ok: true,
+    value: { channelId: channel.id, serverId: channel.serverId },
+  };
 }
 
 /**
@@ -75,7 +78,7 @@ async function getChannelWithServer(
  */
 async function checkSendPermission(
   userId: string,
-  serverId: string
+  serverId: string,
 ): Promise<MessageResult<true>> {
   const result = await checkSendPerm(userId, serverId);
   if (!result.ok) {
@@ -92,7 +95,7 @@ async function checkSendPermission(
  */
 async function checkManageMessagesPermission(
   userId: string,
-  serverId: string
+  serverId: string,
 ): Promise<MessageResult<true>> {
   const result = await checkManagePerm(userId, serverId);
   if (!result.ok) {
@@ -109,7 +112,7 @@ async function checkManageMessagesPermission(
  */
 async function checkMembership(
   userId: string,
-  serverId: string
+  serverId: string,
 ): Promise<MessageResult<true>> {
   const result = await checkMembershipPerm(userId, serverId);
   if (!result.ok) {
@@ -126,13 +129,18 @@ async function checkMembership(
  */
 function messageToPublic(
   record: MessageRecord,
-  author: { id: string; username: string; displayName: string | null; avatarUrl: string | null },
-  attachments: Attachment[] = []
+  author: {
+    id: string;
+    username: string;
+    displayName: string | null;
+    avatarUrl: string | null;
+  },
+  attachments: Attachment[] = [],
 ): MessageWithAuthor {
   return {
     id: record.id,
     channelId: record.channelId,
-    content: record.deletedAt ? '[deleted]' : record.content,
+    content: record.deletedAt ? "[deleted]" : record.content,
     editedAt: record.editedAt,
     createdAt: record.createdAt,
     author: {
@@ -154,7 +162,7 @@ export async function createMessage(
   channelId: string,
   authorId: string,
   content: string,
-  fileIds?: string[]
+  fileIds?: string[],
 ): Promise<MessageResult<MessageWithAuthor>> {
   try {
     // Get channel info
@@ -175,7 +183,7 @@ export async function createMessage(
     if (!author) {
       return {
         ok: false,
-        error: { code: 'INVALID_INPUT', message: 'Author not found' },
+        error: { code: "INVALID_INPUT", message: "Author not found" },
       };
     }
 
@@ -192,7 +200,7 @@ export async function createMessage(
     if (!newMessage) {
       return {
         ok: false,
-        error: { code: 'INVALID_INPUT', message: 'Failed to create message' },
+        error: { code: "INVALID_INPUT", message: "Failed to create message" },
       };
     }
 
@@ -205,12 +213,15 @@ export async function createMessage(
       }
     }
 
-    return { ok: true, value: messageToPublic(newMessage, author, attachments) };
+    return {
+      ok: true,
+      value: messageToPublic(newMessage, author, attachments),
+    };
   } catch (error) {
-    console.error('Failed to create message:', error);
+    console.error("Failed to create message:", error);
     return {
       ok: false,
-      error: { code: 'INVALID_INPUT', message: 'Failed to create message' },
+      error: { code: "INVALID_INPUT", message: "Failed to create message" },
     };
   }
 }
@@ -221,7 +232,7 @@ export async function createMessage(
 export async function getMessages(
   channelId: string,
   userId: string,
-  options: { limit?: number; before?: string; after?: string } = {}
+  options: { limit?: number; before?: string; after?: string } = {},
 ): Promise<MessageResult<{ messages: MessageWithAuthor[]; hasMore: boolean }>> {
   const { limit = 50, before, after } = options;
 
@@ -278,7 +289,9 @@ export async function getMessages(
 
     // Check if there are more messages
     const hasMore = messageRecords.length > limit;
-    const resultMessages = hasMore ? messageRecords.slice(0, limit) : messageRecords;
+    const resultMessages = hasMore
+      ? messageRecords.slice(0, limit)
+      : messageRecords;
 
     // Batch load attachments for all messages
     const messageIds = resultMessages.map((r) => r.message.id);
@@ -290,8 +303,8 @@ export async function getMessages(
         messageToPublic(
           record.message,
           record.author,
-          attachmentsMap.get(record.message.id) || []
-        )
+          attachmentsMap.get(record.message.id) || [],
+        ),
       )
       .reverse();
 
@@ -300,10 +313,10 @@ export async function getMessages(
       value: { messages: publicMessages, hasMore },
     };
   } catch (error) {
-    console.error('Failed to get messages:', error);
+    console.error("Failed to get messages:", error);
     return {
       ok: false,
-      error: { code: 'INVALID_INPUT', message: 'Failed to fetch messages' },
+      error: { code: "INVALID_INPUT", message: "Failed to fetch messages" },
     };
   }
 }
@@ -314,7 +327,7 @@ export async function getMessages(
 export async function updateMessage(
   messageId: string,
   userId: string,
-  content: string
+  content: string,
 ): Promise<MessageResult<MessageWithAuthor>> {
   try {
     // Find message with author
@@ -337,7 +350,7 @@ export async function updateMessage(
     if (!record) {
       return {
         ok: false,
-        error: { code: 'MESSAGE_NOT_FOUND', message: 'Message not found' },
+        error: { code: "MESSAGE_NOT_FOUND", message: "Message not found" },
       };
     }
 
@@ -347,7 +360,10 @@ export async function updateMessage(
     if (message.deletedAt) {
       return {
         ok: false,
-        error: { code: 'MESSAGE_DELETED', message: 'Cannot edit a deleted message' },
+        error: {
+          code: "MESSAGE_DELETED",
+          message: "Cannot edit a deleted message",
+        },
       };
     }
 
@@ -355,7 +371,10 @@ export async function updateMessage(
     if (message.authorId !== userId) {
       return {
         ok: false,
-        error: { code: 'NOT_AUTHOR', message: 'You can only edit your own messages' },
+        error: {
+          code: "NOT_AUTHOR",
+          message: "You can only edit your own messages",
+        },
       };
     }
 
@@ -372,7 +391,7 @@ export async function updateMessage(
     if (!updated) {
       return {
         ok: false,
-        error: { code: 'MESSAGE_NOT_FOUND', message: 'Message not found' },
+        error: { code: "MESSAGE_NOT_FOUND", message: "Message not found" },
       };
     }
 
@@ -381,10 +400,10 @@ export async function updateMessage(
 
     return { ok: true, value: messageToPublic(updated, author, attachments) };
   } catch (error) {
-    console.error('Failed to update message:', error);
+    console.error("Failed to update message:", error);
     return {
       ok: false,
-      error: { code: 'INVALID_INPUT', message: 'Failed to update message' },
+      error: { code: "INVALID_INPUT", message: "Failed to update message" },
     };
   }
 }
@@ -394,7 +413,7 @@ export async function updateMessage(
  */
 export async function deleteMessage(
   messageId: string,
-  userId: string
+  userId: string,
 ): Promise<MessageResult<{ channelId: string; serverId: string }>> {
   try {
     // Find message
@@ -405,7 +424,7 @@ export async function deleteMessage(
     if (!message) {
       return {
         ok: false,
-        error: { code: 'MESSAGE_NOT_FOUND', message: 'Message not found' },
+        error: { code: "MESSAGE_NOT_FOUND", message: "Message not found" },
       };
     }
 
@@ -413,7 +432,10 @@ export async function deleteMessage(
     if (message.deletedAt) {
       return {
         ok: false,
-        error: { code: 'MESSAGE_DELETED', message: 'Message is already deleted' },
+        error: {
+          code: "MESSAGE_DELETED",
+          message: "Message is already deleted",
+        },
       };
     }
 
@@ -432,8 +454,9 @@ export async function deleteMessage(
         return {
           ok: false,
           error: {
-            code: 'PERMISSION_DENIED',
-            message: 'You can only delete your own messages or need MANAGE_MESSAGES permission',
+            code: "PERMISSION_DENIED",
+            message:
+              "You can only delete your own messages or need MANAGE_MESSAGES permission",
           },
         };
       }
@@ -450,10 +473,10 @@ export async function deleteMessage(
       value: { channelId: message.channelId, serverId },
     };
   } catch (error) {
-    console.error('Failed to delete message:', error);
+    console.error("Failed to delete message:", error);
     return {
       ok: false,
-      error: { code: 'INVALID_INPUT', message: 'Failed to delete message' },
+      error: { code: "INVALID_INPUT", message: "Failed to delete message" },
     };
   }
 }
@@ -463,7 +486,7 @@ export async function deleteMessage(
  */
 export async function getMessage(
   messageId: string,
-  userId: string
+  userId: string,
 ): Promise<MessageResult<MessageWithAuthor>> {
   try {
     // Find message with author
@@ -486,7 +509,7 @@ export async function getMessage(
     if (!record) {
       return {
         ok: false,
-        error: { code: 'MESSAGE_NOT_FOUND', message: 'Message not found' },
+        error: { code: "MESSAGE_NOT_FOUND", message: "Message not found" },
       };
     }
 
@@ -507,10 +530,10 @@ export async function getMessage(
 
     return { ok: true, value: messageToPublic(message, author, attachments) };
   } catch (error) {
-    console.error('Failed to get message:', error);
+    console.error("Failed to get message:", error);
     return {
       ok: false,
-      error: { code: 'INVALID_INPUT', message: 'Failed to fetch message' },
+      error: { code: "INVALID_INPUT", message: "Failed to fetch message" },
     };
   }
 }
@@ -519,7 +542,7 @@ export async function getMessage(
  * Get channel info including serverId (for WebSocket handlers)
  */
 export async function getChannelInfo(
-  channelId: string
+  channelId: string,
 ): Promise<MessageResult<{ channelId: string; serverId: string }>> {
   return getChannelWithServer(channelId);
 }

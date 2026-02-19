@@ -1,9 +1,9 @@
 // Invite code generation utilities
 
-import { nanoid } from 'nanoid';
-import { db } from '@commune/db';
-import { invites } from '@commune/db';
-import { eq } from 'drizzle-orm';
+import { nanoid } from "nanoid";
+import { db } from "@commune/db";
+import { invites } from "@commune/db";
+import { eq } from "drizzle-orm";
 
 const INVITE_CODE_LENGTH = 8;
 const MAX_RETRIES = 5;
@@ -26,5 +26,5 @@ export async function generateUniqueInviteCode(): Promise<string> {
     }
   }
 
-  throw new Error('Failed to generate unique invite code after retries');
+  throw new Error("Failed to generate unique invite code after retries");
 }

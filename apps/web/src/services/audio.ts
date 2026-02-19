@@ -1,6 +1,6 @@
 // Audio service for notification sounds (F018)
 
-import { SoundEvent, SOUND_FILES } from '@commune/types';
+import { SoundEvent, SOUND_FILES } from "@commune/types";
 
 export interface AudioServiceOptions {
   onError?: (error: Error, sound: SoundEvent) => void;
@@ -29,17 +29,17 @@ class AudioService {
 
   // Sound categories for rate limiting
   private soundCategories: Record<SoundEvent, string> = {
-    'message:sent': 'messages',
-    'message:received': 'messages',
-    'mention:received': 'messages',
-    'dm:received': 'messages',
-    'voice:join': 'voice',
-    'voice:leave': 'voice',
-    'voice:connected': 'voice',
-    'reaction:received': 'interactions',
-    'thread:reply': 'interactions',
-    'upload:complete': 'interactions',
-    'error': 'system',
+    "message:sent": "messages",
+    "message:received": "messages",
+    "mention:received": "messages",
+    "dm:received": "messages",
+    "voice:join": "voice",
+    "voice:leave": "voice",
+    "voice:connected": "voice",
+    "reaction:received": "interactions",
+    "thread:reply": "interactions",
+    "upload:complete": "interactions",
+    error: "system",
   };
 
   constructor() {
@@ -60,7 +60,7 @@ class AudioService {
   private initPool(): void {
     for (let i = 0; i < this.poolSize; i++) {
       const audio = new Audio();
-      audio.preload = 'auto';
+      audio.preload = "auto";
       this.audioPool.push(audio);
     }
   }
@@ -95,11 +95,17 @@ class AudioService {
 
       try {
         const audio = new Audio(this.getSoundPath(sound));
-        audio.preload = 'auto';
+        audio.preload = "auto";
 
         await new Promise<void>((resolve, reject) => {
-          audio.addEventListener('canplaythrough', () => resolve(), { once: true });
-          audio.addEventListener('error', () => reject(new Error(`Failed to load: ${sound}`)), { once: true });
+          audio.addEventListener("canplaythrough", () => resolve(), {
+            once: true,
+          });
+          audio.addEventListener(
+            "error",
+            () => reject(new Error(`Failed to load: ${sound}`)),
+            { once: true },
+          );
           audio.load();
         });
 
@@ -143,12 +149,14 @@ class AudioService {
 
       if (this.preloadedSounds.has(sound)) {
         // Clone the preloaded audio for concurrent playback
-        audio = this.preloadedSounds.get(sound)!.cloneNode(true) as HTMLAudioElement;
+        audio = this.preloadedSounds
+          .get(sound)!
+          .cloneNode(true) as HTMLAudioElement;
       } else {
         // Fall back to pool
         const pooledAudio = this.getAvailableAudio();
         if (!pooledAudio) {
-          console.warn('No audio elements available');
+          console.warn("No audio elements available");
           return;
         }
         audio = pooledAudio;
@@ -164,15 +172,18 @@ class AudioService {
       await audio.play();
 
       // Handle playback end
-      audio.addEventListener('ended', () => {
-        this.options.onPlaybackEnd?.(sound);
-      }, { once: true });
-
+      audio.addEventListener(
+        "ended",
+        () => {
+          this.options.onPlaybackEnd?.(sound);
+        },
+        { once: true },
+      );
     } catch (error) {
       if (error instanceof Error) {
         // NotAllowedError means autoplay was blocked
-        if (error.name === 'NotAllowedError') {
-          console.debug('Audio playback blocked by browser policy');
+        if (error.name === "NotAllowedError") {
+          console.debug("Audio playback blocked by browser policy");
           this.audioContextUnlocked = false;
         } else {
           this.options.onError?.(error, sound);
@@ -218,16 +229,16 @@ class AudioService {
 
       // Return a promise that resolves when playback ends
       return new Promise((resolve) => {
-        audio.addEventListener('ended', () => resolve(), { once: true });
-        audio.addEventListener('error', () => resolve(), { once: true });
+        audio.addEventListener("ended", () => resolve(), { once: true });
+        audio.addEventListener("error", () => resolve(), { once: true });
       });
     } catch (error) {
       if (error instanceof Error) {
-        if (error.name === 'NotAllowedError') {
-          console.debug('Audio playback blocked by browser policy');
+        if (error.name === "NotAllowedError") {
+          console.debug("Audio playback blocked by browser policy");
           this.audioContextUnlocked = false;
         } else {
-          console.error('Soundboard playback error:', error);
+          console.error("Soundboard playback error:", error);
         }
       }
     }
@@ -237,7 +248,7 @@ class AudioService {
    * Check if browser supports audio playback
    */
   isSupported(): boolean {
-    return typeof Audio !== 'undefined';
+    return typeof Audio !== "undefined";
   }
 
   /**
@@ -262,15 +273,16 @@ class AudioService {
       audio.volume = 0;
 
       // Create a short silent audio using a data URL
-      audio.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=';
+      audio.src =
+        "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=";
 
       await audio.play();
       audio.pause();
 
       this.audioContextUnlocked = true;
-      console.debug('Audio context unlocked');
+      console.debug("Audio context unlocked");
     } catch (error) {
-      console.debug('Failed to unlock audio context:', error);
+      console.debug("Failed to unlock audio context:", error);
     }
   }
 

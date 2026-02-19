@@ -26,13 +26,13 @@ Users can search through message history within a server using full-text search.
 
 ### Components Affected
 
-| Component | Change | Details |
-|-----------|--------|---------|
-| services/chat | New | Search service with PostgreSQL FTS |
-| apps/gateway/routes | New | search-routes.ts proxy |
-| packages/db/schema | Modify | GIN index on messages.content |
-| apps/web/components | New | SearchModal, SearchResults |
-| apps/web/stores | New | search.ts |
+| Component           | Change | Details                            |
+| ------------------- | ------ | ---------------------------------- |
+| services/chat       | New    | Search service with PostgreSQL FTS |
+| apps/gateway/routes | New    | search-routes.ts proxy             |
+| packages/db/schema  | Modify | GIN index on messages.content      |
+| apps/web/components | New    | SearchModal, SearchResults         |
+| apps/web/stores     | New    | search.ts                          |
 
 ### Interface Contract
 
@@ -97,14 +97,14 @@ LIMIT $3 OFFSET $4;
 
 ## Test Cases
 
-| Scenario | Given | When | Then |
-|----------|-------|------|------|
-| Simple search | Messages exist | Search "hello" | Returns messages containing "hello" |
-| No results | Search term not in any message | Search "xyzabc123" | Empty results |
-| Permission filter | User can't view #staff | Search | #staff messages excluded |
-| Author filter | Filter by @alice | Search | Only alice's messages |
-| Date range | Filter last 7 days | Search | Only recent messages |
-| Jump to message | Click search result | Navigation | Scrolls to message in channel |
+| Scenario          | Given                          | When               | Then                                |
+| ----------------- | ------------------------------ | ------------------ | ----------------------------------- |
+| Simple search     | Messages exist                 | Search "hello"     | Returns messages containing "hello" |
+| No results        | Search term not in any message | Search "xyzabc123" | Empty results                       |
+| Permission filter | User can't view #staff         | Search             | #staff messages excluded            |
+| Author filter     | Filter by @alice               | Search             | Only alice's messages               |
+| Date range        | Filter last 7 days             | Search             | Only recent messages                |
+| Jump to message   | Click search result            | Navigation         | Scrolls to message in channel       |
 
 ## Dependencies
 

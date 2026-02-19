@@ -97,14 +97,6 @@ vi.mock("./dm-typing-service", () => ({
   removeUserFromAllDMTyping: vi.fn(),
 }));
 
-vi.mock("./stream-handlers", () => ({
-  handleStreamStart: vi.fn(),
-  handleStreamEnd: vi.fn(),
-  handleStreamJoin: vi.fn(),
-  handleStreamLeave: vi.fn(),
-  handleStreamChat: vi.fn(),
-}));
-
 vi.mock("./effect-handlers", () => ({
   handleEffectTrigger: vi.fn(),
 }));

@@ -34,42 +34,42 @@ Users hear warm, playful sound effects for key actions (sending messages, receiv
 
 ### Components Affected
 
-| Component | Change | Details |
-|-----------|--------|---------|
-| packages/types | New | SoundEvent type, AudioPreferences interface |
-| apps/web/services | New | AudioService class for playback |
-| apps/web/stores | New | audio.ts Zustand store |
-| apps/web/hooks | New | useAudioNotifications.ts |
-| apps/web/components | New | UserSettings modal, AudioTab, VolumeSlider |
-| apps/web/public | New | Sound files (MP3) |
-| apps/web/App.tsx | Modify | Initialize audio, setup handlers |
+| Component           | Change | Details                                     |
+| ------------------- | ------ | ------------------------------------------- |
+| packages/types      | New    | SoundEvent type, AudioPreferences interface |
+| apps/web/services   | New    | AudioService class for playback             |
+| apps/web/stores     | New    | audio.ts Zustand store                      |
+| apps/web/hooks      | New    | useAudioNotifications.ts                    |
+| apps/web/components | New    | UserSettings modal, AudioTab, VolumeSlider  |
+| apps/web/public     | New    | Sound files (MP3)                           |
+| apps/web/App.tsx    | Modify | Initialize audio, setup handlers            |
 
 ### Interface Contract
 
 ```typescript
 // Sound Events
 type SoundEvent =
-  | 'message:sent'
-  | 'message:received'
-  | 'mention:received'
-  | 'dm:received'
-  | 'voice:join'
-  | 'voice:leave'
-  | 'voice:connected'
-  | 'reaction:received'
-  | 'thread:reply'
-  | 'upload:complete'
-  | 'error';
+  | "message:sent"
+  | "message:received"
+  | "mention:received"
+  | "dm:received"
+  | "voice:join"
+  | "voice:leave"
+  | "voice:connected"
+  | "reaction:received"
+  | "thread:reply"
+  | "upload:complete"
+  | "error";
 
 // Audio Preferences
 interface SoundSettings {
   enabled: boolean;
-  volume: number;  // 0-100
+  volume: number; // 0-100
 }
 
 interface AudioPreferences {
   masterEnabled: boolean;
-  masterVolume: number;  // 0-100
+  masterVolume: number; // 0-100
   respectDnd: boolean;
   sounds: Record<SoundEvent, SoundSettings>;
 }
@@ -94,16 +94,16 @@ No database changes. Preferences stored in localStorage (`commune:audioPreferenc
 
 ## Test Cases
 
-| Scenario | Given | When | Then |
-|----------|-------|------|------|
-| Send message | Master enabled | User sends message | Hear sent sound |
-| Receive message | Channel not active | New message arrives | Hear receive sound |
-| Receive mention | User is mentioned | New message with @username | Hear mention sound |
-| DND blocks sounds | Status is DND, respectDnd=true | Any sound event | No sound plays |
-| Individual toggle | message:sent disabled | User sends message | No sound plays |
-| Volume control | Master at 50%, sound at 50% | Sound plays | Volume is 25% (0.5 * 0.5) |
-| Preview sound | In settings | Click preview button | Sound plays at configured volume |
-| Persist settings | Change settings | Refresh page | Settings preserved |
+| Scenario          | Given                          | When                       | Then                             |
+| ----------------- | ------------------------------ | -------------------------- | -------------------------------- |
+| Send message      | Master enabled                 | User sends message         | Hear sent sound                  |
+| Receive message   | Channel not active             | New message arrives        | Hear receive sound               |
+| Receive mention   | User is mentioned              | New message with @username | Hear mention sound               |
+| DND blocks sounds | Status is DND, respectDnd=true | Any sound event            | No sound plays                   |
+| Individual toggle | message:sent disabled          | User sends message         | No sound plays                   |
+| Volume control    | Master at 50%, sound at 50%    | Sound plays                | Volume is 25% (0.5 \* 0.5)       |
+| Preview sound     | In settings                    | Click preview button       | Sound plays at configured volume |
+| Persist settings  | Change settings                | Refresh page               | Settings preserved               |
 
 ## Dependencies
 
@@ -115,15 +115,15 @@ No database changes. Preferences stored in localStorage (`commune:audioPreferenc
 
 ### WebSocket Event Mapping
 
-| Event | Sound | Conditions |
-|-------|-------|------------|
-| `message:new` | `message:received` | Not own message, channel inactive OR window blurred |
-| `message:new` | `mention:received` | Contains @username or @everyone |
-| `dm:message:new` | `dm:received` | Not own message, DM not active |
-| `voice:join` | `voice:join` | User in same voice channel |
-| `voice:leave` | `voice:leave` | User in same voice channel |
-| `reaction:added` | `reaction:received` | Reaction on own message |
-| `thread:reply` | `thread:reply` | Reply in thread user created/participated |
+| Event            | Sound               | Conditions                                          |
+| ---------------- | ------------------- | --------------------------------------------------- |
+| `message:new`    | `message:received`  | Not own message, channel inactive OR window blurred |
+| `message:new`    | `mention:received`  | Contains @username or @everyone                     |
+| `dm:message:new` | `dm:received`       | Not own message, DM not active                      |
+| `voice:join`     | `voice:join`        | User in same voice channel                          |
+| `voice:leave`    | `voice:leave`       | User in same voice channel                          |
+| `reaction:added` | `reaction:received` | Reaction on own message                             |
+| `thread:reply`   | `thread:reply`      | Reply in thread user created/participated           |
 
 ### Browser Autoplay Policy
 

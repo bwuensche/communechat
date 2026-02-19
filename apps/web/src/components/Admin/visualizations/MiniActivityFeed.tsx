@@ -6,8 +6,8 @@
  * <MiniActivityFeed logs={activityLogs} />
  */
 
-import { memo } from 'react';
-import styles from './Visualizations.module.css';
+import { memo } from "react";
+import styles from "./Visualizations.module.css";
 
 // ============================================================================
 // Types
@@ -41,20 +41,20 @@ interface MiniActivityFeedProps {
 // ============================================================================
 
 const ACTION_STYLES: Record<string, { icon: string; color: string }> = {
-  USER_CREATED: { icon: '✨', color: 'var(--color-success-500)' },
-  USER_SUSPENDED: { icon: '🚫', color: 'var(--color-error-500)' },
-  USER_UNSUSPENDED: { icon: '✅', color: 'var(--color-success-500)' },
-  USER_EMAIL_VERIFIED: { icon: '📧', color: 'var(--color-info-500)' },
-  USER_EMAIL_VERIFIED_MANUALLY: { icon: '📧', color: 'var(--color-info-500)' },
-  USER_PASSWORD_RESET_FORCED: { icon: '🔐', color: 'var(--color-warning-500)' },
-  USER_DELETED: { icon: '🗑️', color: 'var(--color-error-500)' },
-  ADMIN_GRANTED: { icon: '👑', color: 'var(--color-primary-500)' },
-  ADMIN_REVOKED: { icon: '👤', color: 'var(--color-warning-500)' },
-  SERVER_DELETED: { icon: '🖥️', color: 'var(--color-error-500)' },
-  SYSTEM_SETTING_CHANGED: { icon: '⚙️', color: 'var(--color-text-secondary)' },
+  USER_CREATED: { icon: "✨", color: "var(--color-success-500)" },
+  USER_SUSPENDED: { icon: "🚫", color: "var(--color-error-500)" },
+  USER_UNSUSPENDED: { icon: "✅", color: "var(--color-success-500)" },
+  USER_EMAIL_VERIFIED: { icon: "📧", color: "var(--color-info-500)" },
+  USER_EMAIL_VERIFIED_MANUALLY: { icon: "📧", color: "var(--color-info-500)" },
+  USER_PASSWORD_RESET_FORCED: { icon: "🔐", color: "var(--color-warning-500)" },
+  USER_DELETED: { icon: "🗑️", color: "var(--color-error-500)" },
+  ADMIN_GRANTED: { icon: "👑", color: "var(--color-primary-500)" },
+  ADMIN_REVOKED: { icon: "👤", color: "var(--color-warning-500)" },
+  SERVER_DELETED: { icon: "🖥️", color: "var(--color-error-500)" },
+  SYSTEM_SETTING_CHANGED: { icon: "⚙️", color: "var(--color-text-secondary)" },
 };
 
-const DEFAULT_STYLE = { icon: '📋', color: 'var(--color-text-secondary)' };
+const DEFAULT_STYLE = { icon: "📋", color: "var(--color-text-secondary)" };
 
 // ============================================================================
 // Helper Functions
@@ -69,7 +69,7 @@ function formatRelativeTime(date: Date | string): string {
   const diffHour = Math.floor(diffMin / 60);
   const diffDay = Math.floor(diffHour / 24);
 
-  if (diffSec < 60) return 'just now';
+  if (diffSec < 60) return "just now";
   if (diffMin < 60) return `${diffMin}m ago`;
   if (diffHour < 24) return `${diffHour}h ago`;
   if (diffDay < 7) return `${diffDay}d ago`;
@@ -78,7 +78,7 @@ function formatRelativeTime(date: Date | string): string {
 
 function formatActionType(type: string): string {
   return type
-    .replace(/_/g, ' ')
+    .replace(/_/g, " ")
     .toLowerCase()
     .replace(/^\w/, (c) => c.toUpperCase());
 }
@@ -90,8 +90,8 @@ function formatActionType(type: string): string {
 export const MiniActivityFeed = memo(function MiniActivityFeed({
   logs,
   maxItems = 5,
-  viewAllHref = '/admin/activity',
-  className = '',
+  viewAllHref = "/admin/activity",
+  className = "",
 }: MiniActivityFeedProps) {
   const visibleLogs = logs.slice(0, maxItems);
 
@@ -100,7 +100,9 @@ export const MiniActivityFeed = memo(function MiniActivityFeed({
       {/* Header */}
       <div className={styles.activityFeedHeader}>
         <h3 className={styles.activityFeedTitle}>Recent Activity</h3>
-        <span className={styles.activityFeedSubtitle}>Last {maxItems} actions</span>
+        <span className={styles.activityFeedSubtitle}>
+          Last {maxItems} actions
+        </span>
       </div>
 
       {/* Activity items */}
@@ -125,7 +127,9 @@ export const MiniActivityFeed = memo(function MiniActivityFeed({
 
                 {/* Content */}
                 <div className={styles.activityFeedContent}>
-                  <div className={styles.activityFeedAction}>{formatActionType(log.actionType)}</div>
+                  <div className={styles.activityFeedAction}>
+                    {formatActionType(log.actionType)}
+                  </div>
                   {log.targetType && (
                     <div className={styles.activityFeedTarget}>
                       {log.targetType}: {log.targetId?.slice(0, 8)}...
@@ -134,7 +138,9 @@ export const MiniActivityFeed = memo(function MiniActivityFeed({
                 </div>
 
                 {/* Timestamp */}
-                <div className={styles.activityFeedTime}>{formatRelativeTime(log.createdAt)}</div>
+                <div className={styles.activityFeedTime}>
+                  {formatRelativeTime(log.createdAt)}
+                </div>
               </div>
             );
           })
