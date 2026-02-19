@@ -37,6 +37,7 @@ import { internalRoutes } from "./routes/internal-routes";
 import { livekitWebhookRoutes } from "./routes/livekit-webhook-routes";
 import { cleanupDeletedServers } from "./jobs/cleanup-deleted-servers";
 import { cleanupOrphanedFiles } from "./jobs/cleanup-orphaned-files";
+import { startPermissionProjectionMonitor } from "./jobs/permission-projection-monitor";
 import { cleanupOldAuditLogs } from "./services/audit-service";
 import { startIdleDetection } from "./jobs/idle-detection";
 import { websocketHandler, upgradeToWebSocket } from "./ws/websocket-handler";
@@ -258,6 +259,9 @@ cleanupOldActivityEvents(30).then((deleted) => {
     console.log(`Initial activity event cleanup: deleted ${deleted} entries`);
   }
 });
+
+// Start projection freshness monitor (F047)
+startPermissionProjectionMonitor();
 
 // Export Bun server configuration with WebSocket support
 export default {

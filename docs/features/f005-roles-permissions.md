@@ -248,6 +248,26 @@ The validator enforces:
 
 Current baseline requires explicit route contracts with either concrete permission bits, ownership-based authorization, or service-level authorization. The gateway manifest does not use placeholder permission markers.
 
+### Projection Freshness Monitoring (F047, 2026-02-19)
+
+Gateway now runs a background monitor (`apps/gateway/src/jobs/permission-projection-monitor.ts`) to detect projection drift:
+
+- missing `member_server_permissions` rows for existing members
+- missing `member_channel_permissions` rows for channels that have overrides
+- stale projection rows based on `computed_at` age
+
+Alert behavior:
+
+- missing rows -> `console.error`
+- stale rows -> `console.warn`
+
+Configuration:
+
+- `PERMISSION_PROJECTION_MONITOR_ENABLED` (`false` to disable)
+- `PERMISSION_PROJECTION_MONITOR_INTERVAL_MS` (default: `600000`)
+- `PERMISSION_PROJECTION_STALE_MINUTES` (default: `30`)
+- `PERMISSION_PROJECTION_MONITOR_LOG_HEALTHY` (`true` to log healthy checks)
+
 ### Test Coverage (2026-01-13)
 
 - `packages/permissions/src/utils.test.ts` - 17 tests for pure permission functions

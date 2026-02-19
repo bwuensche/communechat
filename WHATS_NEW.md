@@ -12,6 +12,29 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-02-19: F047 Projection Freshness Monitor
+
+**What changed**: Added a gateway background monitor to detect permission projection drift after the bitmap cutover.
+
+Checks performed:
+
+- missing `member_server_permissions` rows for active members
+- missing `member_channel_permissions` rows for channels with overrides
+- stale projection rows using `computed_at` age
+
+Operational behavior:
+
+- missing rows log as `console.error`
+- stale rows log as `console.warn`
+- starts automatically with gateway boot
+
+Config knobs:
+
+- `PERMISSION_PROJECTION_MONITOR_ENABLED`
+- `PERMISSION_PROJECTION_MONITOR_INTERVAL_MS` (default 10 minutes)
+- `PERMISSION_PROJECTION_STALE_MINUTES` (default 30)
+- `PERMISSION_PROJECTION_MONITOR_LOG_HEALTHY`
+
 ### 2026-02-19: F047 Scoped Permission Bitmap Rollout Completed (Phase 6)
 
 **What changed**: Completed the F047 cleanup/cutover phase. Gateway and chat permission checks are now projection-authoritative with legacy fallback paths removed. Permission metadata is centralized in a canonical catalog endpoint and the web permission editors render dynamically from that catalog. Route-level security contracts are validated in CI.

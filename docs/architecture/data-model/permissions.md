@@ -115,6 +115,26 @@ Rationale:
 - projection recompute is idempotent and already wired to role/member/override mutations.
 - this keeps read-path latency low without introducing a high-risk write-path hard cutover.
 
+## Operational Monitoring
+
+Gateway runs a projection monitor job that checks for:
+
+- missing `member_server_permissions` rows for active members
+- missing `member_channel_permissions` rows for channels with overrides
+- stale projection rows by `computed_at` age
+
+Default settings:
+
+- interval: 10 minutes
+- staleness threshold: 30 minutes
+
+Environment controls:
+
+- `PERMISSION_PROJECTION_MONITOR_ENABLED`
+- `PERMISSION_PROJECTION_MONITOR_INTERVAL_MS`
+- `PERMISSION_PROJECTION_STALE_MINUTES`
+- `PERMISSION_PROJECTION_MONITOR_LOG_HEALTHY`
+
 ## Lookup Order
 
 1. Global endpoint: `user_global_permissions`

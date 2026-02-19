@@ -567,6 +567,7 @@ Removed in migration 0031. Game was not working; all code, services, types, DB t
 - [x] Route security manifest + validator enforce authz contracts for mounted gateway routes
 - [x] Canonical permission catalog exposed via API and rendered dynamically in role/channel permission editors
 - [x] Source-of-truth decision documented (projections stay derived caches in v1)
+- [x] Gateway projection freshness monitor logs missing/stale projection alerts
 
 **Technical Notes**: See [docs/plans/F047-permission-bitmap-v2.md](docs/plans/F047-permission-bitmap-v2.md), [docs/features/f005-roles-permissions.md](docs/features/f005-roles-permissions.md), and [docs/architecture/data-model/permissions.md](docs/architecture/data-model/permissions.md).
 

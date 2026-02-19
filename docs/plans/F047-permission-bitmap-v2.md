@@ -111,6 +111,8 @@ Why not chosen:
 11. [x] Remove legacy fallback and dead code once coverage passes.
 12. [x] Reassess whether projection tables become source-of-truth or remain derived caches.
     - **Decision (2026-02-19)**: keep projection tables as derived caches in v1; keep `roles`/`member_roles`/`channel_permission_overrides` as write-source-of-truth.
+13. [x] Add projection freshness monitoring and alert logging in gateway runtime.
+    - **Files**: `apps/gateway/src/jobs/permission-projection-monitor.ts`, `apps/gateway/src/index.ts`
 
 ## Route-Linter Design
 
@@ -235,3 +237,15 @@ Completed:
 Next:
 
 - Monitor projection freshness and route-policy coverage as ongoing operational work.
+
+### Session 6 - 2026-02-19
+
+Completed:
+
+- Added gateway projection freshness monitor job with missing-row and staleness checks.
+- Wired monitor startup in gateway runtime with env-configurable interval/threshold.
+- Added monitor unit tests and updated feature/architecture docs.
+
+Next:
+
+- Tune monitor thresholds and alert routing based on production baseline.

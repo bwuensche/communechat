@@ -30,6 +30,9 @@
   - `apps/gateway/src/routes/route-security.ts`
   - `apps/gateway/src/routes/role-routes.ts`
   - `apps/gateway/src/__integration__/permissions.test.ts`
+  - `apps/gateway/src/jobs/permission-projection-monitor.ts`
+  - `apps/gateway/src/jobs/permission-projection-monitor.test.ts`
+  - `apps/gateway/src/index.ts`
   - `scripts/validate-route-security.ts`
   - `packages/permissions/src/catalog.ts`
   - `packages/permissions/src/catalog.test.ts`
@@ -68,6 +71,7 @@
 7. Add canonical permission catalog + API exposure + dynamic role/channel permission UI rendering.
 8. Remove legacy permission fallback code and enforce projection-authoritative reads.
 9. Finalize source-of-truth decision for projection tables and update project docs/changelog.
+10. Add projection freshness monitoring/alert logging and wire it into gateway startup.
 
 ## Acceptance Criteria
 
@@ -80,6 +84,7 @@
 - [x] Canonical permission catalog + catalog API + dynamic permission grids are implemented.
 - [x] Legacy fallback code removed; projection reads are authoritative and fail closed.
 - [x] Source-of-truth decision documented: projections remain derived caches in v1.
+- [x] Projection freshness monitor implemented with tests and startup wiring.
 
 ## Validation
 
@@ -114,6 +119,7 @@
   - canonical permission catalog + authenticated catalog endpoint + dynamic web permission grids
   - projection-authoritative permission reads with legacy fallback code removed
   - phase-6 source-of-truth decision documented across plan/feature/architecture/backlog/changelog
+  - projection freshness monitor job added for missing/stale projection alerting
 
 ## Escalation
 
@@ -131,5 +137,6 @@
   - Refactored web role/channel permission grids to render from catalog metadata instead of hardcoded permission groups.
   - Removed `PERMISSION_LEGACY_FALLBACK` fallback code paths and made gateway/chat permission reads projection-authoritative with fail-closed behavior for missing overridden-channel projections.
   - Finalized Phase 6 decision: projection tables remain derived caches in v1 while role/member-role/channel-override tables remain write-source-of-truth.
+  - Added gateway projection freshness monitor with environment-configurable interval/staleness thresholds and unit tests.
 - unresolved:
   - none
