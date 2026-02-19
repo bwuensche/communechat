@@ -261,6 +261,14 @@ export const useChannelStore = create<ChannelState>((set, get) => ({
       const newChannel: Channel = result.channel;
 
       set((state) => {
+        // Skip if already added by WebSocket event (race condition)
+        const exists =
+          state.uncategorized.some((ch) => ch.id === newChannel.id) ||
+          state.categories.some((cat) =>
+            cat.channels.some((ch) => ch.id === newChannel.id),
+          );
+        if (exists) return { loading: false };
+
         if (newChannel.categoryId) {
           // Add to category
           return {
