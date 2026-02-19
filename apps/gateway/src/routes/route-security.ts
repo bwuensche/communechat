@@ -1852,6 +1852,24 @@ export const ROUTE_SECURITY_POLICIES: RouteSecurityPolicy[] = [
     rationale:
       "Public endpoint required for authentication bootstrap or invite preview.",
   },
+  {
+    method: "GET",
+    path: "/api/v1/_meta",
+    visibility: "public",
+    auth: "none",
+    authorization: "none",
+    rationale:
+      "Dev-only API metadata endpoint; not mounted in production (NODE_ENV gate).",
+  },
+  {
+    method: "GET",
+    path: "/api/v1/_meta/docs",
+    visibility: "public",
+    auth: "none",
+    authorization: "none",
+    rationale:
+      "Dev-only HTML API docs; not mounted in production (NODE_ENV gate).",
+  },
 ];
 
 export const ROUTE_SECURITY_POLICY_MAP = new Map(

@@ -178,6 +178,7 @@ Create `docs/concepts/concept-name.md` (use TEMPLATE.md) when you:
 | Add new service         | [docs/guides/adding-a-service.md](docs/guides/adding-a-service.md)                             |
 | Add visual effects      | [docs/guides/adding-visual-effects.md](docs/guides/adding-visual-effects.md)                   |
 | Integration testing     | [docs/guides/integration-testing.md](docs/guides/integration-testing.md)                       |
+| API documentation tool  | [docs/guides/api-tool.md](docs/guides/api-tool.md)                                             |
 | **Patterns**            |                                                                                                |
 | Rate limiting           | [docs/concepts/rate-limiting.md](docs/concepts/rate-limiting.md)                               |
 | Security headers        | [docs/concepts/security-middleware.md](docs/concepts/security-middleware.md)                   |

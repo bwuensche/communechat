@@ -12,6 +12,41 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-02-19: API Documentation Tool & Frontend Validation
+
+**What changed**: Added a CLI tool (`scripts/api-tool.ts`) that introspects the gateway codebase and produces API documentation, plus a validation script (`scripts/validate-frontend-api-calls.ts`) that detects frontend/backend API drift.
+
+**New commands**:
+
+- `bun run scripts/api-tool.ts list` - compact endpoint listing (195 endpoints)
+- `bun run scripts/api-tool.ts show "METHOD /path"` - detailed endpoint view with Zod schema fields
+- `bun run scripts/api-tool.ts ws` - WebSocket events (21 C->S, 35 S->C)
+- `bun run scripts/api-tool.ts context <domain>` - context pack for a domain
+- `pnpm docs:api` - generate HTML documentation to `docs/api-reference.html`
+- `pnpm validate:api-docs` - CI check that manifest generation succeeds
+- `pnpm validate:frontend-api` - CI check that frontend fetch URLs match backend routes
+
+**Dev-only endpoints**: `GET /api/v1/_meta` (JSON) and `GET /api/v1/_meta/docs` (HTML) serve the API docs when `NODE_ENV !== 'production'`.
+
+**CI integration**: Both validation scripts are added to `pnpm lint`.
+
+**Type sharing cleanup**: Deduplicated `Attachment`, `ReactionSummary`, `LinkPreview`, and search result types from frontend stores - now imported from `@commune/types`.
+
+**Files added/changed**:
+
+- `scripts/api-tool.ts` (new) - main CLI tool
+- `scripts/validate-frontend-api-calls.ts` (new) - frontend API call validator
+- `docs/guides/api-tool.md` (new) - usage documentation
+- `apps/gateway/src/index.ts` - dev-only `_meta` routes
+- `apps/gateway/src/routes/route-security.ts` - policies for `_meta` routes
+- `apps/web/src/stores/messages.ts` - type deduplication
+- `apps/web/src/stores/search.ts` - type deduplication
+- `package.json` - new scripts (`docs:api`, `validate:api-docs`, `validate:frontend-api`)
+
+**Dependencies added**: `zod-to-json-schema` (root devDependency)
+
+**Guide**: See [docs/guides/api-tool.md](docs/guides/api-tool.md)
+
 ### 2026-02-19: Channel Action Icon Consistency
 
 **What changed**: Unified the styling of channel edit/settings icons across the channel list and voice channel rows, removing subtle sizing and hover inconsistencies that came from partial CSS cleanup.

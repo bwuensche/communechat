@@ -3,7 +3,13 @@
 import { create } from "zustand";
 import { useWebSocketStore } from "./websocket";
 import { useAuthStore } from "./auth";
-import type { User, ComponentMessage } from "@commune/types";
+import type {
+  User,
+  ComponentMessage,
+  Attachment,
+  ReactionSummary,
+  LinkPreview,
+} from "@commune/types";
 import {
   playMessageSentSound,
   playUploadCompleteSound,
@@ -16,6 +22,8 @@ import {
   RateLimitError,
 } from "../lib/api";
 
+export type { Attachment, ReactionSummary, LinkPreview };
+
 const API_BASE = "/api/v1";
 
 // Message author
@@ -24,38 +32,6 @@ export interface MessageAuthor {
   username: string;
   displayName: string;
   avatarUrl: string | null;
-}
-
-// Attachment type (F009)
-export interface Attachment {
-  id: string;
-  filename: string;
-  size: number;
-  url: string;
-  contentType: string;
-  width?: number;
-  height?: number;
-  thumbnailUrl?: string;
-}
-
-// Reaction summary type (F012)
-export interface ReactionSummary {
-  emoji: string;
-  count: number;
-  userIds: string[];
-  hasReacted: boolean;
-}
-
-// Link preview type (F015)
-export interface LinkPreview {
-  url: string;
-  title: string | null;
-  description: string | null;
-  image: string | null;
-  siteName: string | null;
-  favicon: string | null;
-  type: "article" | "video" | "image" | "rich" | "link";
-  fetchedAt: number;
 }
 
 // Message type

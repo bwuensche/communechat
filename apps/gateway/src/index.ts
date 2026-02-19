@@ -191,6 +191,37 @@ app.route("/api/v1", agentStatusRoutes);
 // Artifact routes (F045d) - Agent-produced artifacts
 app.route("/api/v1", artifactRoutes);
 
+// Dev-only API metadata endpoint — serves JSON manifest + HTML docs
+if (process.env.NODE_ENV !== "production") {
+  let cachedManifest: any = null;
+  let cachedHtml: string = "";
+
+  const loadApiMeta = async () => {
+    if (cachedManifest) return;
+    try {
+      const { generateManifest, formatHtml } =
+        await import("../../../scripts/api-tool");
+      cachedManifest = await generateManifest();
+      cachedHtml = formatHtml(cachedManifest);
+    } catch (e) {
+      console.warn("Could not load API metadata:", e);
+    }
+  };
+
+  app.get("/api/v1/_meta", async (c) => {
+    await loadApiMeta();
+    if (!cachedManifest)
+      return c.json({ error: "Manifest not available" }, 500);
+    return c.json(cachedManifest);
+  });
+
+  app.get("/api/v1/_meta/docs", async (c) => {
+    await loadApiMeta();
+    if (!cachedHtml) return c.text("Docs not available", 500);
+    return c.html(cachedHtml);
+  });
+}
+
 const port = process.env.PORT || 3000;
 
 console.log(`Gateway starting on port ${port}`);

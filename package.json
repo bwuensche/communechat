@@ -13,9 +13,12 @@
     "test": "turbo run test",
     "test:watch": "turbo run test:watch",
     "test:integration": "turbo run test:integration",
-    "lint": "turbo run lint && pnpm lint:css && pnpm validate:route-security",
+    "lint": "turbo run lint && pnpm lint:css && pnpm validate:route-security && pnpm validate:api-docs && pnpm validate:frontend-api",
     "lint:css": "stylelint '**/*.css' --ignore-path .gitignore",
     "validate:route-security": "node --import tsx scripts/validate-route-security.ts",
+    "validate:api-docs": "node --import tsx scripts/api-tool.ts json > /dev/null",
+    "validate:frontend-api": "node --import tsx scripts/validate-frontend-api-calls.ts",
+    "docs:api": "node --import tsx scripts/api-tool.ts html > docs/api-reference.html && echo 'Generated docs/api-reference.html'",
     "typecheck": "turbo run typecheck",
     "clean": "turbo run clean && rm -rf node_modules",
     "db:generate": "pnpm --filter @commune/db generate",
@@ -44,7 +47,8 @@
     "tsx": "^4.21.0",
     "turbo": "^2.0.0",
     "typescript": "^5.3.0",
-    "typescript-eslint": "^8.53.0"
+    "typescript-eslint": "^8.53.0",
+    "zod-to-json-schema": "^3.25.1"
   },
   "pnpm": {
     "overrides": {

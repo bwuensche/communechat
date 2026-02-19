@@ -1,36 +1,22 @@
 // Search store for message search (F010)
 
 import { create } from "zustand";
+import type {
+  SearchResult,
+  SearchResultAuthor,
+  SearchResultChannel,
+  SearchResultMessage,
+} from "@commune/types";
 import { handleIfRateLimited } from "../lib/api";
 
+export type {
+  SearchResult,
+  SearchResultAuthor,
+  SearchResultChannel,
+  SearchResultMessage,
+};
+
 const API_BASE = "/api/v1";
-
-// Search result types (matching backend)
-export interface SearchResultAuthor {
-  id: string;
-  username: string;
-  displayName: string;
-  avatarUrl: string | null;
-}
-
-export interface SearchResultChannel {
-  id: string;
-  name: string;
-}
-
-export interface SearchResultMessage {
-  id: string;
-  content: string;
-  editedAt: string | null;
-  createdAt: string;
-}
-
-export interface SearchResult {
-  message: SearchResultMessage;
-  highlights: string[];
-  channel: SearchResultChannel;
-  author: SearchResultAuthor;
-}
 
 // Search filters
 export interface SearchFilters {
