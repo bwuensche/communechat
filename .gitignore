@@ -35,7 +35,9 @@ pnpm-debug.log*
 coverage/
 
 # Generated docs
-docs/api-reference.html
+api-reference.html
+db-schema-report.html
+schema.sql
 
 # Change manifests (temporary planning files)
 .changes/

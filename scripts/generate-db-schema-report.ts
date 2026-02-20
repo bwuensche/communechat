@@ -1308,7 +1308,7 @@ function runAutomatedChecks(
   const snapshotFkByKey = new Map<string, MigrationForeignKey>();
   for (const table of Object.values(snapshot.tables || {})) {
     for (const fk of Object.values(table.foreignKeys || {})) {
-      const normalized = normalizeSnapshotFkReference(fk, table.name);
+      const normalized = normalizeSnapshotTableFkReference(fk, table.name);
       snapshotFkByKey.set(
         buildSnapshotFkKey(
           normalized.tableFrom,
