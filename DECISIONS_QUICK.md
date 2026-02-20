@@ -13,8 +13,8 @@ One-line summaries of architectural decisions. Full details in [docs/adr/](docs/
 | ADR-005 | Chat Service Extraction      | Separates chat logic from gateway for scalability       | Additional service to maintain          |
 | ADR-006 | Client-Side Password Hashing | Argon2id in browser before transmission                 | Requires client JS, HTTPS still needed  |
 | ADR-007 | Audit Logging System         | Tracks security-relevant actions for accountability     | Storage overhead, query complexity      |
-| ADR-008 | QuickJS Plugin Sandbox       | Bun-compatible WASM sandbox for plugins                 | Smaller ecosystem than V8 isolated-vm   |
-| ADR-009 | Separate Game Microservices  | Native performance for real-time games                  | More services to deploy/monitor         |
+| ADR-008 | QuickJS Plugin Sandbox       | REMOVED                                                 | Smaller ecosystem than V8 isolated-vm   |
+| ADR-009 | Separate Game Microservices  | REMOVED                                                 | More services to deploy/monitor         |
 | ADR-010 | JSONB Storage for Components | Single column, no joins, schema-free evolution          | No relational queries on component data |
 
 ## Pending Decisions

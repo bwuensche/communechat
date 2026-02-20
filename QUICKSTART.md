@@ -4,7 +4,7 @@
 
 ## 1. What This Is
 
-**Commune**: A real-time community platform (Discord-like) with text chat, voice rooms, screen share, and a plug-and-play extension system.
+**Commune**: A real-time community platform (Discord-like) with text chat, voice rooms and screen share.
 
 **Tech Stack**: TypeScript + Rust + PostgreSQL + Redis + LiveKit
 
@@ -51,7 +51,6 @@ apps/
 services/
 ├── chat/       → Message handling
 ├── media/      → Voice/screen (Rust)
-└── plugins/    → Plugin runtime
 ```
 
 ## 5. Before You Commit
