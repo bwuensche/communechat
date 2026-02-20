@@ -23,14 +23,14 @@ Plugins run in a **QuickJS WebAssembly sandbox** with:
 
 ### When to Build a Plugin
 
-| Use Case                   | Solution            |
-| -------------------------- | ------------------- |
-| Add commands to a server   | Plugin              |
-| React to server events     | Plugin              |
-| Add custom UI panels       | Plugin              |
-| Server-specific automation | Plugin              |
-| Cross-server functionality | Bot (services/bots) |
-| Platform-wide features     | Core service        |
+| Use Case                   | Solution              |
+| -------------------------- | --------------------- |
+| Add commands to a server   | Plugin                |
+| React to server events     | Plugin                |
+| Add custom UI panels       | Plugin                |
+| Server-specific automation | Plugin                |
+| Cross-server functionality | Agent API integration |
+| Platform-wide features     | Core service          |
 
 ## Quick Start
 
@@ -980,10 +980,10 @@ initTasks();
 Commune.log.info("Task Tracker plugin loaded");
 ```
 
-### Welcome Bot Plugin
+### Welcome Assistant Plugin
 
 ```javascript
-// welcome-bot.js
+// welcome-assistant.js
 // Welcomes new members and tracks join statistics
 
 // Track member joins
@@ -1078,7 +1078,7 @@ Commune.registerPanel({
   },
 });
 
-Commune.log.info("Welcome Bot plugin loaded");
+Commune.log.info("Welcome assistant plugin loaded");
 ```
 
 ### Moderation Plugin

@@ -108,7 +108,7 @@ const NOW = new Date("2024-01-15T10:00:00.000Z");
 function makeAgentUser(overrides: Record<string, unknown> = {}) {
   return {
     id: "agent-1",
-    username: "test-bot",
+    username: "test-agent",
     displayName: "Test Bot",
     userType: "agent",
     ownerId: "owner-1",
@@ -163,7 +163,7 @@ describe("Agent Profile Service", () => {
       const mockToken = {
         token: "cmc_test-token",
         id: "token-1",
-        name: "test-bot-auto-token",
+        name: "test-agent-auto-token",
         prefix: "test-tok",
         scopes: ["messages:send"],
         createdAt: NOW.toISOString(),
@@ -176,7 +176,7 @@ describe("Agent Profile Service", () => {
         "owner-1",
         "owner-1",
         {
-          username: "test-bot",
+          username: "test-agent",
           displayName: "Test Bot",
         },
       );
@@ -184,7 +184,7 @@ describe("Agent Profile Service", () => {
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value.agent.id).toBe("agent-1");
-        expect(result.value.agent.username).toBe("test-bot");
+        expect(result.value.agent.username).toBe("test-agent");
         expect(result.value.agent.userType).toBe("agent");
         expect(result.value.agent.ownerId).toBe("owner-1");
         expect(result.value.agent.createdAt).toBe(NOW.toISOString());
@@ -200,7 +200,7 @@ describe("Agent Profile Service", () => {
         "owner-1",
         "owner-1",
         {
-          username: "test-bot",
+          username: "test-agent",
         },
       );
 
@@ -223,7 +223,7 @@ describe("Agent Profile Service", () => {
         "owner-1",
         "owner-1",
         {
-          username: "test-bot",
+          username: "test-agent",
         },
       );
 
@@ -248,7 +248,7 @@ describe("Agent Profile Service", () => {
         "requester-1",
         "owner-1",
         {
-          username: "test-bot",
+          username: "test-agent",
         },
       );
 
@@ -276,9 +276,9 @@ describe("Agent Profile Service", () => {
       const result = await agentProfileService.createAgent(
         "server-1",
         "requester-1",
-        "bot-user",
+        "agent-user",
         {
-          username: "test-bot",
+          username: "test-agent",
         },
       );
 
@@ -314,7 +314,7 @@ describe("Agent Profile Service", () => {
         "owner-1",
         "owner-1",
         {
-          username: "test-bot",
+          username: "test-agent",
         },
       );
 
@@ -368,8 +368,8 @@ describe("Agent Profile Service", () => {
   describe("listAgents", () => {
     it("should return agents in a server", async () => {
       const agents = [
-        makeAgentUser({ id: "agent-1", username: "bot-1" }),
-        makeAgentUser({ id: "agent-2", username: "bot-2" }),
+        makeAgentUser({ id: "agent-1", username: "agent-1" }),
+        makeAgentUser({ id: "agent-2", username: "agent-2" }),
       ];
 
       const mocks = getMockChain();
@@ -381,8 +381,8 @@ describe("Agent Profile Service", () => {
       if (result.ok) {
         expect(result.value).toHaveLength(2);
         expect(result.value.map((agent) => agent.username)).toEqual([
-          "bot-1",
-          "bot-2",
+          "agent-1",
+          "agent-2",
         ]);
       }
     });
@@ -411,7 +411,7 @@ describe("Agent Profile Service", () => {
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value.id).toBe("agent-1");
-        expect(result.value.username).toBe("test-bot");
+        expect(result.value.username).toBe("test-agent");
       }
     });
 

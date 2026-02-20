@@ -141,7 +141,7 @@ describe("Agent Thread API (F043)", () => {
     // Create "agent" user (thread creator)
     agentUser = await createTestUser({
       email: "agent@test.commune.local",
-      username: "agent-bot",
+      username: "agent-author",
       emailVerified: true,
     });
 
@@ -333,7 +333,7 @@ describe("Agent Thread API (F043)", () => {
       expect(data.value.parentMessage.content).toBe(
         "How should we handle auth?",
       );
-      expect(data.value.parentMessage.author).toBe("agent-bot");
+      expect(data.value.parentMessage.author).toBe("agent-author");
 
       expect(data.value.replies).toHaveLength(2);
       // Oldest first

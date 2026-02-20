@@ -8,7 +8,7 @@ AI-powered channel digest summaries that condense conversation history into stru
 
 ## Why Deferred
 
-1. **No LLM integration exists** in the Commune codebase — the bots service handles external webhooks, not internal LLM calls
+1. **No internal LLM integration exists** in the Commune codebase today
 2. **No background job runner** beyond simple `setInterval` patterns
 3. **No summary caching infrastructure** — would need a new `channel_summaries` table or Redis cache
 4. **Agents can self-summarize** — an LLM agent receiving raw messages can summarize them itself, which is literally what it's good at. The server doesn't need to do this.

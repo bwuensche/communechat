@@ -8,8 +8,8 @@ Commune is a Discord-like communication platform featuring:
 
 - **Text Chat**: Servers, categories, channels, threads, rich messaging
 - **Voice & Video**: Low-latency voice rooms, screen sharing, live streaming
-- **Plugin System**: First-class support for games, apps, and bot integrations
-- **Bot Framework**: Native chatbot support with LLM provider connectors
+- **Plugin System**: First-class support for games and apps
+- **Native Agents**: First-class agent identities with token auth and activity
 
 ## Quick Start
 
@@ -43,12 +43,12 @@ pnpm dev
 │         REST API │ WebSocket │ Auth │ Rate Limiting         │
 └───────────────────────────┬─────────────────────────────────┘
                             │
-┌───────────┬───────────┬───┴───────┬───────────┐
-│   Chat    │   Media   │  Plugins  │   Bots    │
-│   (TS)    │  (Rust)   │   (TS)    │   (TS)    │
-└─────┬─────┴─────┬─────┴─────┬─────┴─────┬─────┘
-      │           │           │           │
-┌─────┴───────────┴───────────┴───────────┴─────┐
+┌───────────┬───────────┬───┴───────┐
+│   Chat    │   Media   │  Plugins  │
+│   (TS)    │  (Rust)   │   (TS)    │
+└─────┬─────┴─────┬─────┴─────┬─────┘
+      │           │           │
+┌─────┴───────────┴───────────┴──────────┐
 │              Data Layer                        │
 │  PostgreSQL │ Redis │ LiveKit │ S3/MinIO      │
 └───────────────────────────────────────────────┘
@@ -77,8 +77,7 @@ commune/
 ├── services/
 │   ├── chat/         # Message handling
 │   ├── media/        # Voice/video (Rust)
-│   ├── plugins/      # Plugin runtime
-│   └── bots/         # Bot framework
+│   └── plugins/      # Plugin runtime
 ├── packages/
 │   ├── types/        # Shared types
 │   ├── utils/        # Shared utilities

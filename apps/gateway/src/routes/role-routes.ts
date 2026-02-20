@@ -293,7 +293,7 @@ roleRoutes.get(
  * @param {string} serverId - Server ID (path)
  * @param {string} query.q - Search query prefix
  * @param {number} [query.limit] - Max results (default 8)
- * @param {string} [query.userType] - Filter by user type (e.g. "bot", "human")
+ * @param {string} [query.userType] - Filter by user type (e.g. "agent", "human")
  * @returns {200} { members: MemberSearchResult[] }
  * @throws {403} NOT_MEMBER
  * @throws {429} RATE_LIMITED

@@ -133,7 +133,7 @@ Reminds agents to update the relevant data model split file after creating datab
         "hooks": [
           {
             "type": "command",
-            "command": "echo '{\"message\": \"📊 Database migration detected.\\n\\nUpdate the relevant file in docs/architecture/data-model/:\\n- core.md (users, servers, members, roles, channels, invites)\\n- messaging.md (messages, threads, reactions, files, read_state)\\n- dm.md (dm_conversations, dm_participants, dm_messages)\\n- admin.md (audit_logs, suspensions)\\n- plugins.md (plugins, installed_plugins)\\n- bots-agents.md (bots, agent_memory, api_tokens)\\n- games.md (game_maps, game_sessions)\\n- redis.md (in-memory structures)\\n- permissions.md (bitfield system)\\n\\nSee docs/architecture/DATA_MODEL.md index to pick the right file.\"}'"
+            "command": "echo '{\"message\": \"📊 Database migration detected.\\n\\nUpdate the relevant file in docs/architecture/data-model/:\\n- core.md (users, servers, members, roles, channels, invites)\\n- messaging.md (messages, threads, reactions, files, read_state)\\n- dm.md (dm_conversations, dm_participants, dm_messages)\\n- admin.md (audit_logs, suspensions)\\n- plugins.md (plugins, installed_plugins)\\n- agents.md (agent_memory, api_tokens, activity_events, artifacts)\\n- games.md (game_maps, game_sessions)\\n- redis.md (in-memory structures)\\n- permissions.md (bitfield system)\\n\\nSee docs/architecture/DATA_MODEL.md index to pick the right file.\"}'"
           }
         ]
       }
@@ -230,7 +230,7 @@ Reminds to update the relevant component split file when route files are edited.
         "hooks": [
           {
             "type": "command",
-            "command": "echo '{\"message\": \"🔌 API route modified.\\n\\nIf you added/changed endpoints, update the relevant file in docs/architecture/components/:\\n- gateway.md (REST endpoints, WebSocket events, auth)\\n- chat-service.md (internal chat API)\\n- media-service.md (LiveKit integration)\\n- plugins.md (plugin sandbox)\\n- bots.md (bot framework)\\n- agent-apis.md (agent features)\\n\\nSee docs/architecture/COMPONENTS.md index to pick the right file.\"}'"
+            "command": "echo '{\"message\": \"🔌 API route modified.\\n\\nIf you added/changed endpoints, update the relevant file in docs/architecture/components/:\\n- gateway.md (REST endpoints, WebSocket events, auth)\\n- chat-service.md (internal chat API)\\n- media-service.md (LiveKit integration)\\n- plugins.md (plugin sandbox)\\n- agent-apis.md (agent features)\\n\\nSee docs/architecture/COMPONENTS.md index to pick the right file.\"}'"
           }
         ]
       }
@@ -283,7 +283,7 @@ To use all hooks together, add this to `.claude/settings.json`:
         "hooks": [
           {
             "type": "command",
-            "command": "echo '{\"message\": \"📊 Database migration detected.\\n\\nUpdate the relevant file in docs/architecture/data-model/ (see DATA_MODEL.md index).\\n- core.md, messaging.md, dm.md, admin.md, plugins.md, bots-agents.md, games.md, redis.md, permissions.md\"}'"
+            "command": "echo '{\"message\": \"📊 Database migration detected.\\n\\nUpdate the relevant file in docs/architecture/data-model/ (see DATA_MODEL.md index).\\n- core.md, messaging.md, dm.md, admin.md, plugins.md, agents.md, games.md, redis.md, permissions.md\"}'"
           }
         ]
       },
@@ -301,7 +301,7 @@ To use all hooks together, add this to `.claude/settings.json`:
         "hooks": [
           {
             "type": "command",
-            "command": "echo '{\"message\": \"🔌 API route modified.\\n\\nIf you added/changed endpoints, update the relevant file in docs/architecture/components/ (see COMPONENTS.md index).\\n- gateway.md, chat-service.md, media-service.md, plugins.md, bots.md, agent-apis.md\"}'"
+            "command": "echo '{\"message\": \"🔌 API route modified.\\n\\nIf you added/changed endpoints, update the relevant file in docs/architecture/components/ (see COMPONENTS.md index).\\n- gateway.md, chat-service.md, media-service.md, plugins.md, agent-apis.md\"}'"
           }
         ]
       }

@@ -1,4 +1,3 @@
-export { BotEditor } from "./BotEditor";
 export { AuditLogPanel } from "./AuditLogPanel";
 export { ChannelHeader } from "./ChannelHeader";
 export { ChannelList } from "./ChannelList";

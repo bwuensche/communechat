@@ -22,7 +22,6 @@ Use **TypeScript** for web, API, and most services. Use **Rust** for the media s
 | API Gateway       | TypeScript | Hono/Bun, fast development              |
 | Chat Service      | TypeScript | Business logic, DB queries              |
 | Plugin Runtime    | TypeScript | V8 isolates, JS plugin support          |
-| Bot Framework     | TypeScript | LLM SDKs are TypeScript-first           |
 | **Media Service** | **Rust**   | Low latency, memory safety, LiveKit SDK |
 
 ## Consequences

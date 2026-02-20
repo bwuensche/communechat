@@ -4,14 +4,14 @@
 
 ## What
 
-Messages can contain structured interactive UI blocks (buttons, selects, tables, code, media galleries, modals) alongside or instead of plain text. Bots and agents send rich interactive content via a `components` JSONB field on messages. Users interact with these components via WebSocket, and interactions are relayed back to the bot/agent.
+Messages can contain structured interactive UI blocks (buttons, selects, tables, code, media galleries, modals) alongside or instead of plain text. Agents send rich interactive content via a `components` JSONB field on messages. Users interact with these components via WebSocket, and interactions are relayed back to the agent.
 
 ## Why
 
-- Bots/agents currently can only send plain text — no structured data, no interactivity
-- Common bot patterns (confirmations, multi-step workflows, data tables, code output) need richer UI
+- Agents currently can only send plain text — no structured data, no interactivity
+- Common agent interaction patterns (confirmations, multi-step workflows, data tables, code output) need richer UI
 - Slack's Block Kit and Discord's message components prove this model works at scale
-- Commune's agent ecosystem (OpenClaw, custom bots) needs first-class structured output
+- Commune's agent ecosystem (OpenClaw, custom agents) needs first-class structured output
 
 ## Acceptance Criteria
 
@@ -151,7 +151,7 @@ All styles use CSS modules with design system tokens (`var(--color-*)`, `var(--s
 
 | Scenario                   | Given                                       | When                          | Then                                                     |
 | -------------------------- | ------------------------------------------- | ----------------------------- | -------------------------------------------------------- |
-| Create with components     | Bot sends message                           | POST with `components` field  | Message stored with components, rendered in UI           |
+| Create with components     | Agent sends message                         | POST with `components` field  | Message stored with components, rendered in UI           |
 | Update with components     | Existing message                            | PATCH with `components` field | Components replaced, UI updates                          |
 | Stream end with components | Active stream                               | POST end with `components`    | Final message has components                             |
 | Button click               | User sees button                            | Clicks button                 | `component:interaction` sent via WS, broadcast to all    |
@@ -159,7 +159,7 @@ All styles use CSS modules with design system tokens (`var(--color-*)`, `var(--s
 | Modal trigger              | Button action matches `modal.triggerAction` | Clicks button                 | Modal overlay opens instead of direct interaction        |
 | Modal submit               | Modal open with form                        | Fills form, clicks Submit     | Interaction with `kind: "modal-submit"` and field values |
 | Modal cancel               | Modal open                                  | Clicks Cancel or Escape       | Modal closes, no event sent                              |
-| Validation error           | Bot sends > 20 blocks                       | POST message                  | 400 error with validation details                        |
+| Validation error           | Agent sends > 20 blocks                     | POST message                  | 400 error with validation details                        |
 | No components              | Existing plain text message                 | Loaded in UI                  | Renders exactly as before                                |
 | Container styling          | Message with accentColor                    | Rendered                      | Left border in specified color                           |
 | Variant background         | Message with variant: "warning"             | Rendered                      | Warning background tint                                  |
@@ -210,8 +210,8 @@ Modal state is entirely ephemeral (React `useState`) — it's per-user, per-sess
 
 ## Dependencies
 
-- **Requires**: F004 (Real-time Messaging), F024a (Bot Framework), F037 (Message Streaming — for stream finalization with components)
-- **Enables**: Bot workflow UIs, agent tool-call result displays, interactive dashboards, form-based bot configuration
+- **Requires**: F004 (Real-time Messaging), F037 (Message Streaming — for stream finalization with components)
+- **Enables**: Agent workflow UIs, agent tool-call result displays, interactive dashboards, form-based agent configuration
 
 ## v1 Scope Boundaries
 

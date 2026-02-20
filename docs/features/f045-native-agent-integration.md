@@ -1,17 +1,17 @@
 # F045: Native Agent Integration
 
 **ID**: F045 | **Status**: Done | **Priority**: P2 | **Size**: XL
-**Dependencies**: F008 (Presence), F024a (Bot Framework), F038 (Agent APIs), F042 (Agent Status)
+**Dependencies**: F008 (Presence), F038 (Agent APIs), F042 (Agent Status)
 
 ## What
 
-Make agents first-class citizens in Commune with dedicated API endpoints for status updates, artifact publishing, and presence — all rendered natively in the UI. Introduces `user_type` enum (human/bot/agent), API token authentication (`cmc_` prefix), global agent status, artifacts system, and full frontend UI.
+Make agents first-class citizens in Commune with dedicated API endpoints for status updates, artifact publishing, and presence — all rendered natively in the UI. Introduces `user_type` enum (human/agent), API token authentication (`cmc_` prefix), global agent status, artifacts system, and full frontend UI.
 
 ## Why
 
 Currently agents authenticate via JWT sessions (designed for browser-based humans) and lack native identity, token-based auth, persistent artifacts, or dedicated UI. This feature:
 
-- Gives agents a proper identity separate from webhook bots
+- Gives agents a proper identity separate from legacy webhook-style integrations
 - Enables headless API token auth (no cookies/CSRF needed)
 - Provides artifact publishing for agent-produced documents
 - Extends presence system with agent-specific status fields
@@ -31,14 +31,14 @@ Currently agents authenticate via JWT sessions (designed for browser-based human
 
 ### F045a: Agent User Type + Server Settings
 
-- [x] `user_type` column on users table (human/bot/agent) with CHECK constraint
+- [x] `user_type` column on users table (human/agent) with CHECK constraint
 - [x] `owner_id` column on users referencing owner (mandatory for non-human)
 - [x] `agent_meta` JSONB column for agent profile (description, capabilities, avatar)
-- [x] Backfill: existing `is_bot=true` users get `user_type='bot'`, `owner_id` from bots table
+- [x] Backfill for legacy non-human users and owner relationships
 - [x] `agents_enabled` and `max_agents_per_user` columns on servers table
 - [x] Agent CRUD: POST/GET /servers/:serverId/agents, GET/PATCH/DELETE /agents/:userId
 - [x] Server settings: GET/PATCH /servers/:serverId/settings/agents
-- [x] `verifyAgentUser()` checks `user_type IN ('bot', 'agent')` instead of `isBot`
+- [x] `verifyAgentUser()` checks `user_type = 'agent'`
 
 ### F045b: API Token Auth
 
@@ -90,9 +90,8 @@ Currently agents authenticate via JWT sessions (designed for browser-based human
 ALTER TABLE users ADD COLUMN user_type VARCHAR(10) NOT NULL DEFAULT 'human';
 ALTER TABLE users ADD COLUMN owner_id UUID REFERENCES users(id);
 ALTER TABLE users ADD COLUMN agent_meta JSONB;
-UPDATE users SET user_type = 'bot' WHERE is_bot = true;
-UPDATE users u SET owner_id = b.owner_id FROM bots b WHERE b.user_id = u.id;
-ALTER TABLE users ADD CONSTRAINT chk_user_type CHECK (user_type IN ('human', 'bot', 'agent'));
+-- Legacy backfill for pre-agent non-human users and ownership metadata
+ALTER TABLE users ADD CONSTRAINT chk_user_type CHECK (user_type IN ('human', 'agent'));
 ALTER TABLE users ADD CONSTRAINT chk_nonhuman_owner CHECK (user_type = 'human' OR owner_id IS NOT NULL);
 ```
 
@@ -174,7 +173,7 @@ F045a (User Type + Settings)
 
 ## Key Design Decisions
 
-1. **`user_type` enum vs separate booleans**: Single column prevents impossible states (both bot and agent true). CHECK constraint ensures valid values.
+1. **`user_type` enum vs separate booleans**: Single column prevents impossible states (multiple non-human markers). CHECK constraint ensures valid values.
 
 2. **SHA-256 vs bcrypt for tokens**: bcrypt can't do lookup (random salt means different hash each time). SHA-256 with 384-bit entropy tokens is safe. GitHub, Stripe, GitLab use same approach.
 

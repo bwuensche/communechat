@@ -261,11 +261,6 @@ AuditState {
   fetchAuditLogs(), loadMore(), setFilters()
 }
 
-// bots.ts (F024a) — Bot management
-BotState {
-  bots, loading
-  fetchBots(), createBot(), updateBot(), toggleBotEnabled(), deleteBot()
-}
 ```
 
 ## WebSocket Event Flow
@@ -438,10 +433,6 @@ Located in `src/lib/`.
 - **PluginConfigModal** — Plugin configuration
 - **ChannelHeaderPluginButtons** — Plugin-registered header buttons
 
-### Bots (F024a)
-
-- **BotEditor** — Bot creation/editing modal
-
 ### Agent System (F045e)
 
 - **AgentSidebar** — Agent directory with live presence dots (260px panel)
@@ -462,7 +453,7 @@ Located in `src/lib/`.
 
 ### Server Settings Tabs
 
-- **RolesTab** (F005), **MembersTab** (F005/F008), **PluginsTab** (F021g), **BotsTab** (F024a), **AgentsTab** (F045e)
+- **RolesTab** (F005), **MembersTab** (F005/F008), **PluginsTab** (F021g), **AgentsTab** (F045e)
 
 ### User Settings (F019)
 

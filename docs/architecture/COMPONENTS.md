@@ -11,7 +11,6 @@ Public interfaces for each component. Click a service link for the full API cont
 | Web App       | 73     | Frontend routes, Zustand stores                            | [web.md](components/web.md)                     |
 | Chat Service  | 96     | Internal API, Redis pub/sub events                         | [chat-service.md](components/chat-service.md)   |
 | Media Service | 37     | Internal API, Redis pub/sub events                         | [media-service.md](components/media-service.md) |
-| Bot Framework | 65     | CRUD, webhook protocol, triggers                           | [bots.md](components/bots.md)                   |
 | Agent APIs    | 94     | F038+F042+F043+F045 endpoints, rate limits                 | [agent-apis.md](components/agent-apis.md)       |
 | Shared Types  | 138    | Core entity TypeScript interfaces                          | [shared-types.md](components/shared-types.md)   |
 
@@ -19,5 +18,5 @@ Public interfaces for each component. Click a service link for the full API cont
 
 - **REST endpoints**: [Gateway](components/gateway.md) (public) · [Chat](components/chat-service.md) / [Media](components/media-service.md) (internal)
 - **WebSocket events**: [Gateway § WebSocket](components/gateway.md)
-- **Extension APIs**: [Bots](components/bots.md) · [Agent APIs](components/agent-apis.md)
+- **Extension APIs**: [Agent APIs](components/agent-apis.md)
 - **TypeScript interfaces**: [Shared Types](components/shared-types.md)

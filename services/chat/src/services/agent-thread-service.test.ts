@@ -73,7 +73,7 @@ function makeThreadRow(overrides: Record<string, unknown> = {}) {
     threadCreatedAt: EARLIER,
     parentMessageId: "msg1",
     parentContent: "How should we handle auth?",
-    parentAuthorName: "agent-bot",
+    parentAuthorName: "agent-author",
     parentCreatedAt: EARLIER,
     channelName: "general",
     lastReplyAuthorName: "alice",
@@ -102,7 +102,7 @@ function makeContextThreadRow(overrides: Record<string, unknown> = {}) {
     threadCreatedAt: EARLIER,
     parentMessageId: "msg1",
     parentContent: "How should we handle auth?",
-    parentAuthorName: "agent-bot",
+    parentAuthorName: "agent-author",
     parentAuthorId: "user-agent",
     parentCreatedAt: EARLIER,
     channelName: "general",
@@ -266,7 +266,7 @@ describe("Agent Thread Service (F043)", () => {
         expect(thread.channelName).toBe("general");
         expect(thread.parentMessage.id).toBe("msg1");
         expect(thread.parentMessage.content).toBe("How should we handle auth?");
-        expect(thread.parentMessage.authorName).toBe("agent-bot");
+        expect(thread.parentMessage.authorName).toBe("agent-author");
         expect(thread.replyCount).toBe(3);
         expect(thread.lastReplyAuthor).toBe("alice");
         expect(thread.archivedAt).toBeNull();
@@ -403,7 +403,7 @@ describe("Agent Thread Service (F043)", () => {
         expect(result.value.parentMessage.content).toBe(
           "How should we handle auth?",
         );
-        expect(result.value.parentMessage.authorName).toBe("agent-bot");
+        expect(result.value.parentMessage.authorName).toBe("agent-author");
         // Replies should be reversed to oldest-first
         expect(result.value.replies).toHaveLength(2);
         expect(result.value.replies[0]!.id).toBe("r1");

@@ -8,7 +8,6 @@ export * from "./admin";
 export * from "./soundboard";
 export * from "./effects";
 export * from "./feedback";
-export * from "./bots";
 export * from "./agent";
 export * from "./components";
 export * from "./navigator";

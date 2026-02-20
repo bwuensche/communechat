@@ -50,19 +50,19 @@ describe("Agent Memory Service", () => {
   // verifyAgentUser
   // =========================================================================
   describe("verifyAgentUser", () => {
-    it("returns NOT_A_BOT when user does not exist", async () => {
+    it("returns NOT_AN_AGENT when user does not exist", async () => {
       (db.query.users.findFirst as any).mockResolvedValue(null);
 
       const result = await verifyAgentUser("regular-user-id");
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe("NOT_A_BOT");
+        expect(result.error.code).toBe("NOT_AN_AGENT");
         expect(result.error.message).toBe("User is not an agent");
       }
     });
 
-    it("returns NOT_A_BOT when user exists but userType is human", async () => {
+    it("returns NOT_AN_AGENT when user exists but userType is human", async () => {
       (db.query.users.findFirst as any).mockResolvedValue({
         id: "regular-user-id",
         userType: "human",
@@ -72,14 +72,14 @@ describe("Agent Memory Service", () => {
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe("NOT_A_BOT");
+        expect(result.error.code).toBe("NOT_AN_AGENT");
       }
     });
 
-    it("returns userId when user is a bot (userType = 'bot')", async () => {
+    it("returns userId when user is an agent (userType = 'agent')", async () => {
       (db.query.users.findFirst as any).mockResolvedValue({
         id: "agent-user-id",
-        userType: "bot",
+        userType: "agent",
       });
 
       const result = await verifyAgentUser("agent-user-id");

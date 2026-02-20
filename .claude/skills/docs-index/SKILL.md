@@ -42,9 +42,9 @@ Generated: [date]
 
 - [OVERVIEW.md](docs/architecture/OVERVIEW.md) - System architecture (~[lines] lines)
 - [COMPONENTS.md](docs/architecture/COMPONENTS.md) - Component index → 10 per-service files in `components/`
-  - gateway.md, chat-service.md, media-service.md, web.md, plugins.md, bots.md, agent-apis.md, bomberman.md, settlers.md, shared-types.md
+  - gateway.md, chat-service.md, media-service.md, web.md, plugins.md, agent-apis.md, bomberman.md, settlers.md, shared-types.md
 - [DATA_MODEL.md](docs/architecture/DATA_MODEL.md) - Data model index → 9 per-domain files in `data-model/`
-  - core.md, messaging.md, dm.md, admin.md, plugins.md, bots-agents.md, games.md, redis.md, permissions.md
+  - core.md, messaging.md, dm.md, admin.md, plugins.md, agents.md, games.md, redis.md, permissions.md
 - [INTEGRATIONS.md](docs/architecture/INTEGRATIONS.md) - External services
 - [DEPENDENCIES.md](docs/architecture/DEPENDENCIES.md) - Module dependencies
 

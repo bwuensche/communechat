@@ -101,7 +101,7 @@ export interface UserListResponse {
 export interface UserWithActivity {
   user: User;
   isGlobalAdmin: boolean;
-  userType: "human" | "bot" | "agent";
+  userType: "human" | "agent";
   suspendedAt: Date | null;
   suspendedUntil: Date | null;
   lastLoginAt: Date | null;
@@ -189,9 +189,6 @@ export enum AdminActionType {
   USER_EMAIL_VERIFIED = "USER_EMAIL_VERIFIED",
   USER_PASSWORD_RESET_FORCED = "USER_PASSWORD_RESET_FORCED",
   USER_DELETED = "USER_DELETED",
-
-  // Bot status management
-  USER_BOT_STATUS_CHANGED = "USER_BOT_STATUS_CHANGED",
 
   // Admin management
   ADMIN_GRANTED = "ADMIN_GRANTED",

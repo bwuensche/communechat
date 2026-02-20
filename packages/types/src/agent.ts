@@ -143,7 +143,7 @@ export interface AgentMemoryListResponse {
 // ============ F045: Native Agent Integration ============
 
 /** User type discriminator */
-export type UserType = "human" | "bot" | "agent";
+export type UserType = "human" | "agent";
 
 /** Agent metadata stored as JSONB on users table */
 export interface AgentMeta {

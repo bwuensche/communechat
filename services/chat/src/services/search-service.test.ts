@@ -226,7 +226,11 @@ describe("Chat Service - Search Service", () => {
         offset: 0,
       });
 
-      expect(getViewableChannelIds).toHaveBeenCalledWith("user1", "server1");
+      expect(getViewableChannelIds).toHaveBeenCalledWith(
+        "user1",
+        "server1",
+        "text",
+      );
     });
 
     it("should filter by author when authorId provided", async () => {
@@ -510,7 +514,11 @@ describe("Chat Service - Search Service", () => {
       if (result.ok) {
         expect(result.value.total).toBe(0);
       }
-      expect(getViewableChannelIds).toHaveBeenCalledWith("user1", "server1");
+      expect(getViewableChannelIds).toHaveBeenCalledWith(
+        "user1",
+        "server1",
+        "text",
+      );
     });
 
     it("returns empty results when all requested channels are restricted", async () => {

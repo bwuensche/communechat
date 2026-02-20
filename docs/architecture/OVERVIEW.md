@@ -4,7 +4,7 @@
 
 - **Monorepo** with TypeScript (web/API) + Rust (media)
 - **Gateway** handles all client connections (REST + WebSocket)
-- **Services** are coarse-grained (chat, media, plugins, bots)
+- **Services** are coarse-grained (chat, media, plugins)
 - **PostgreSQL** for persistence, **Redis** for real-time
 - **LiveKit** for WebRTC (voice/video/screen share)
 
@@ -37,18 +37,18 @@
             │             │
 ┌───────────┼─────────────┼───────────────────────────────────────────────────┐
 │           ▼             ▼       SERVICES                                     │
-│   ┌─────────────┐  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐       │
-│   │    Chat     │  │   Media     │  │   Plugin    │  │     Bot     │       │
-│   │  Service    │  │  Service    │  │   Runtime   │  │  Framework  │       │
-│   │ (TypeScript)│  │   (Rust)    │  │ (TypeScript)│  │ (TypeScript)│       │
-│   │             │  │             │  │             │  │             │       │
-│   │ - Messages  │  │ - LiveKit   │  │ - Sandbox   │  │ - LLM APIs  │       │
-│   │ - Channels  │  │ - Voice     │  │ - Registry  │  │ - Tools     │       │
-│   │ - Search    │  │ - Screen    │  │ - Perms     │  │ - Events    │       │
-│   └──────┬──────┘  └──────┬──────┘  └──────┬──────┘  └──────┬──────┘       │
-└──────────┼────────────────┼────────────────┼────────────────┼───────────────┘
-           │                │                │                │
-           ▼                ▼                ▼                ▼
+│   ┌─────────────┐  ┌─────────────┐  ┌─────────────┐                         │
+│   │    Chat     │  │   Media     │  │   Plugin    │                         │
+│   │  Service    │  │  Service    │  │   Runtime   │                         │
+│   │ (TypeScript)│  │   (Rust)    │  │ (TypeScript)│                         │
+│   │             │  │             │  │             │                         │
+│   │ - Messages  │  │ - LiveKit   │  │ - Sandbox   │                         │
+│   │ - Channels  │  │ - Voice     │  │ - Registry  │                         │
+│   │ - Search    │  │ - Screen    │  │ - Perms     │                         │
+│   └──────┬──────┘  └──────┬──────┘  └──────┬──────┘                         │
+└──────────┼────────────────┼────────────────┼─────────────────────────────────┘
+           │                │                │
+           ▼                ▼                ▼
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │                           DATA LAYER                                         │
 │   ┌─────────────┐  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐       │
@@ -66,12 +66,11 @@
 
 ### 1. Coarse-Grained Services
 
-We avoid microservices sprawl. Four main services:
+We avoid microservices sprawl. Three main services:
 
 - **Chat**: All text communication (messages, channels, search)
 - **Media**: All real-time media (voice, video, screen share)
 - **Plugins**: Extension sandbox and lifecycle
-- **Bots**: Chatbot runtime and LLM integration
 
 ### 2. Gateway as Single Entry Point
 

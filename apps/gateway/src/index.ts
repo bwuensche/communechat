@@ -23,7 +23,6 @@ import { auditRoutes } from "./routes/audit-routes";
 import { default as adminRoutes } from "./routes/admin-routes"; // F020: Global Admin System
 import { soundboardRoutes } from "./routes/soundboard-routes";
 import { messageStreamRoutes } from "./routes/message-stream-routes"; // Message streaming API
-import { botRoutes } from "./routes/bot-routes"; // F024a: Bot Framework
 import { feedbackRoutes, adminFeedbackRoutes } from "./routes/feedback-routes"; // F031: Bug Reports & Feature Requests
 import { readStateRoutes } from "./routes/read-state-routes"; // F035: Unread Messages Separator
 import { agentRoutes } from "./routes/agent-routes"; // F038: Agent-Tailored APIs
@@ -165,9 +164,6 @@ app.route("/api/v1", soundboardRoutes);
 
 // Read state routes (F035) - Unread messages separator
 app.route("/api/v1", readStateRoutes);
-
-// Bot routes (F024a) - Bot framework
-app.route("/api/v1", botRoutes);
 
 // Feedback routes (F031) - User routes for submitting reports
 app.route("/api/v1/feedback", feedbackRoutes);

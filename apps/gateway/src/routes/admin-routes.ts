@@ -35,7 +35,6 @@ import {
   forcePasswordReset,
   grantGlobalAdmin,
   revokeGlobalAdmin,
-  toggleBotStatus,
   getUserActivity,
   getPlatformStats,
   getGlobalActivityLogs,
@@ -509,58 +508,6 @@ router.post(
       adminId,
       userId,
       body.reason,
-      ipAddress,
-    );
-
-    if (!result.ok) {
-      return c.json(
-        {
-          code: result.error.code,
-          message: result.error.message,
-        },
-        400,
-      );
-    }
-
-    return c.json({ success: true });
-  },
-);
-
-/** @internal Schema for PATCH /admin/users/:id/toggle-bot body */
-const toggleBotSchema = z.object({
-  isBot: z.boolean(),
-});
-
-/**
- * Toggle a user's account type between "human" and "bot". Bot accounts
- * gain access to agent memory endpoints. Rate-limited to 10 per minute.
- * @param {string} id - User ID (path)
- * @param {boolean} json.isBot - true to set as bot, false to set as human
- * @returns {200} { success: true }
- * @throws {400} USER_NOT_FOUND | INVALID_REQUEST
- * @throws {429} RATE_LIMITED
- */
-router.patch(
-  "/users/:id/toggle-bot",
-  zValidator("json", toggleBotSchema),
-  async (c) => {
-    const { id: userId } = c.req.param();
-    const body = c.req.valid("json") as z.infer<typeof toggleBotSchema>;
-    const adminId = c.get("userId") as string;
-    const ipAddress = getIpAddress(c);
-
-    const limited = await rateLimit(`admin:user_action:${adminId}`, 10, 60);
-    if (limited) {
-      return c.json(
-        { code: "RATE_LIMITED", message: "Too many requests" },
-        429,
-      );
-    }
-
-    const result = await toggleBotStatus(
-      adminId,
-      userId,
-      body.isBot,
       ipAddress,
     );
 

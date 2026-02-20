@@ -216,7 +216,6 @@ Create `docs/concepts/concept-name.md` (use TEMPLATE.md) when you:
 | apps/gateway           | TypeScript     | API gateway, WebSocket            |
 | services/chat          | TypeScript     | Message handling, channels        |
 | services/media         | Rust           | LiveKit integration, voice/screen |
-| services/bots          | TypeScript     | Bot framework, LLM connectors     |
 | packages/design-system | TypeScript/CSS | Design tokens, themes, styles     |
 
 ## Frontend Development Rules (MANDATORY)

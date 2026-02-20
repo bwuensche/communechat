@@ -460,7 +460,7 @@ Removed in migration 0031. Game was not working; all code, services, types, DB t
 
 ---
 
-## P2 - Plugin System & Bots
+## P2 - Plugin System & Agents
 
 ### Plugin Runtime
 
@@ -489,44 +489,15 @@ Removed in migration 0031. Game was not working; all code, services, types, DB t
 | F023b | Marketplace UI      | ⏸️ Blocked | M    | F023a |
 | F023c | Plugin Publishing   | 💡 Draft   | L    | F023a |
 
-### Bot Framework
-
-| ID    | Feature                     | Status     | Size | Deps  |
-| ----- | --------------------------- | ---------- | ---- | ----- |
-| F024a | MVP Bot Framework (Webhook) | ✅ Done    | M    | F021a |
-| F024b | Bot CRUD Backend            | ✅ Done    | M    | F024a |
-| F024c | Bot Trigger Detection       | ✅ Done    | M    | F024b |
-| F024d | Context Window Management   | ⏸️ Blocked | M    | F024c |
-| F024e | Bot Management UI           | 📋 Ready   | M    | F024a |
-
 ### Agent APIs
 
-| ID   | Feature                  | Status         | Size | Deps                    |
-| ---- | ------------------------ | -------------- | ---- | ----------------------- |
-| F038 | Agent-Tailored APIs      | ✅ Done        | L    | F004, F010, F024a       |
-| F042 | Agent Status Updates     | ✅ Done        | M    | F004, F024a, F037, F038 |
-| F043 | Agent Thread API         | ✅ Done        | L    | F011, F038              |
-| F044 | GenUI Components         | ✅ Done        | L    | F004, F024a, F037       |
-| F045 | Native Agent Integration | 🚧 In Progress | XL   | F008, F024a, F038, F042 |
-
-### LLM Connectors
-
-| ID    | Feature                 | Status     | Size | Deps  |
-| ----- | ----------------------- | ---------- | ---- | ----- |
-| F025a | LLM Connector Interface | ⏸️ Blocked | S    | F024c |
-| F025b | OpenAI Connector        | ⏸️ Blocked | S    | F025a |
-| F025c | Anthropic Connector     | ⏸️ Blocked | S    | F025a |
-
-### Bot Tools
-
-| ID    | Feature                | Status     | Size | Deps    |
-| ----- | ---------------------- | ---------- | ---- | ------- |
-| F026a | Tool Definition System | ⏸️ Blocked | S    | F025b/c |
-| F026b | Tool Execution Engine  | ⏸️ Blocked | M    | F026a   |
-| F026c | Messaging & Info Tools | ⏸️ Blocked | M    | F026b   |
-| F026d | Moderation Tools       | ⏸️ Blocked | M    | F026b   |
-
-**Detailed specifications**: See [Plan: Plugin System & Bots](docs/plans/plugin-system-bots.md)
+| ID   | Feature                  | Status         | Size | Deps             |
+| ---- | ------------------------ | -------------- | ---- | ---------------- |
+| F038 | Agent-Tailored APIs      | ✅ Done        | L    | F004, F010       |
+| F042 | Agent Status Updates     | ✅ Done        | M    | F004, F037, F038 |
+| F043 | Agent Thread API         | ✅ Done        | L    | F011, F038       |
+| F044 | GenUI Components         | ✅ Done        | L    | F004, F037       |
+| F045 | Native Agent Integration | 🚧 In Progress | XL   | F008, F038, F042 |
 
 ---
 
@@ -575,9 +546,9 @@ Removed in migration 0031. Game was not working; all code, services, types, DB t
 
 ## F038: Agent-Tailored APIs
 
-**Status**: ✅ Done | **Size**: L | **Dependencies**: F004, F010, F024a
+**Status**: ✅ Done | **Size**: L | **Dependencies**: F004, F010
 
-**What**: Dedicated REST API endpoints optimized for AI agents and bots. Provides compact, LLM-friendly response formats for channel context retrieval, cross-channel search, persistent memory storage, and channel activity polling. Includes FTS GIN index migration and bot_memory table.
+**What**: Dedicated REST API endpoints optimized for AI agents. Provides compact, LLM-friendly response formats for channel context retrieval, cross-channel search, persistent memory storage, and channel activity polling. Includes FTS GIN index migration and memory table migrations.
 
 **Acceptance Criteria**:
 
@@ -585,8 +556,8 @@ Removed in migration 0031. Game was not working; all code, services, types, DB t
 - [x] Agent Context API returns compact messages, pins, participants, files for a channel
 - [x] Cross-channel search supports multiple channel IDs, channel name resolution, username filtering
 - [x] Agent search returns compact results with plain-text highlights and optional facets
-- [x] Bot memory CRUD endpoints work with JWT auth (userId → botId resolution)
-- [x] Bot memory supports prefix-based key listing
+- [x] Agent memory CRUD endpoints work with JWT auth
+- [x] Agent memory supports prefix-based key listing
 - [x] Channel activity endpoint returns message count, participants, mention flag since timestamp
 - [x] All agent endpoints use authMiddleware and return compact formats
 
@@ -596,7 +567,7 @@ Removed in migration 0031. Game was not working; all code, services, types, DB t
 
 ## F042: Agent Status Updates
 
-**Status**: ✅ Done | **Size**: M | **Dependencies**: F004, F024a, F037, F038
+**Status**: ✅ Done | **Size**: M | **Dependencies**: F004, F037, F038
 
 Real-time agent status updates (e.g. "thinking...", "searching knowledge base...") with configurable colors. Displayed in typing indicator area with pulsing colored dot. Overrides streaming badge text during active message streaming. Auto-clears on stream start, message send, and 120s TTL expiry.
 
@@ -614,7 +585,7 @@ Real-time agent status updates (e.g. "thinking...", "searching knowledge base...
 
 ## F045: Native Agent Integration
 
-**Status**: 🚧 In Progress | **Size**: XL | **Dependencies**: F008, F024a, F038, F042
+**Status**: 🚧 In Progress | **Size**: XL | **Dependencies**: F008, F038, F042
 
 **What**: First-class native agent support. Agents are real user accounts with `user_type = 'agent'`, authenticated via hashed API tokens. Includes agent profile management, server-level agent governance, activity tracking, and a structured artifact system.
 
@@ -678,9 +649,9 @@ Agent-optimized endpoints for thread discovery, context retrieval, and delta syn
 
 ## F044: GenUI Component Messages
 
-**Status**: ✅ Done | **Size**: L | **Dependencies**: F004, F024a, F037
+**Status**: ✅ Done | **Size**: L | **Dependencies**: F004, F037
 
-Structured interactive UI blocks for chat messages. Bots/agents can send messages with buttons, selects, tables, code blocks, media galleries, and modals. User interactions are relayed via WebSocket.
+Structured interactive UI blocks for chat messages. Agents can send messages with buttons, selects, tables, code blocks, media galleries, and modals. User interactions are relayed via WebSocket.
 
 **Acceptance Criteria**:
 
@@ -777,7 +748,7 @@ Structured interactive UI blocks for chat messages. Bots/agents can send message
   - All chat service operations now use `checkChannelPermission` (channel-level) instead of server-level checks
   - Channel overrides enforced for: messages, threads, reactions, pins, read state
   - ATTACH_FILES and MENTION_EVERYONE now checked per-channel
-  - Gateway agent/bot routes now require server membership
+- Gateway agent routes now require server membership
 - **Scoped bitmap rollout (2026-02-19, F047)**:
   - Added global/server/channel permission projection tables with backfill + recompute hooks
   - Permission reads are projection-authoritative with fail-closed behavior for missing required projection rows

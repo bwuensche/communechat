@@ -298,69 +298,6 @@ S3_BUCKET_FILES=commune-files
 S3_BUCKET_AVATARS=commune-avatars
 ```
 
----
-
-## LLM Providers (Bot Framework) 🚧 Planned
-
-**Current Status:** Types defined in `packages/types/src/plugins/`. Service implementation not started.
-
-### OpenAI (🚧 Planned)
-
-```typescript
-// services/bots/src/connectors/openai.ts
-import OpenAI from "openai";
-
-export class OpenAIConnector implements LLMConnector {
-  private client: OpenAI;
-
-  constructor() {
-    this.client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-  }
-
-  async chat(params: ChatParams): Promise<ChatResponse> {
-    const response = await this.client.chat.completions.create({
-      model: "gpt-4o",
-      messages: params.messages,
-      tools: params.tools,
-    });
-    return this.transformResponse(response);
-  }
-}
-```
-
-### Anthropic (🚧 Planned)
-
-```typescript
-// services/bots/src/connectors/anthropic.ts
-import Anthropic from "@anthropic-ai/sdk";
-
-export class AnthropicConnector implements LLMConnector {
-  private client: Anthropic;
-
-  constructor() {
-    this.client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
-  }
-
-  async chat(params: ChatParams): Promise<ChatResponse> {
-    const response = await this.client.messages.create({
-      model: "claude-sonnet-4-20250514",
-      messages: params.messages,
-      tools: params.tools,
-    });
-    return this.transformResponse(response);
-  }
-}
-```
-
-### Environment Variables
-
-```bash
-OPENAI_API_KEY=sk-...
-ANTHROPIC_API_KEY=sk-ant-...
-```
-
----
-
 ## Complete docker-compose.yml
 
 ```yaml

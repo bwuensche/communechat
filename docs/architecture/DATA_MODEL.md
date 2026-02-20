@@ -57,6 +57,6 @@ Entity definitions and relationships for Commune.
 | Messaging       | messages, threads, reactions, read_state, files                                       | Chat messages, threads, reactions, file attachments | [messaging.md](data-model/messaging.md)     |
 | Direct Messages | dm_conversations, dm_participants, dm_messages, dm_message_reactions                  | Private 1:1 and group DMs                           | [dm.md](data-model/dm.md)                   |
 | Admin           | audit_logs, global_admins, user_suspensions, global_activity_logs, user_login_history | Platform administration and auditing                | [admin.md](data-model/admin.md)             |
-| Bots & Agents   | bots, bot_invocations, agent_memory, api_tokens, activity_events, artifacts           | Bot framework and native agent integration          | [bots-agents.md](data-model/bots-agents.md) |
+| Agents          | agent_memory, api_tokens, activity_events, artifacts                                  | Native agent integration                            | [agents.md](data-model/agents.md)           |
 | Redis           | presence, voice state, typing, rate limits, sessions                                  | In-memory data structures                           | [redis.md](data-model/redis.md)             |
 | Permissions     | role permissions, channel overrides, global/server/channel bitmap projections         | Bitfield permission system and fast authz lookups   | [permissions.md](data-model/permissions.md) |

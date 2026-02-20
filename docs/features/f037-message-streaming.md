@@ -4,7 +4,7 @@
 
 ## What
 
-Bots and agents can stream message content progressively using a multi-request REST API (start → append → end). Text appears word-by-word as the LLM generates it, rather than waiting for the full response. The frontend renders a blinking cursor and "Streaming..." badge during active streams.
+Agents can stream message content progressively using a multi-request REST API (start → append → end). Text appears word-by-word as the LLM generates it, rather than waiting for the full response. The frontend renders a blinking cursor and "Streaming..." badge during active streams.
 
 ## Why
 
@@ -148,7 +148,7 @@ The initial message is created with empty content (`""`). On end, if content is 
 
 ## Dependencies
 
-- **Requires**: F004 (Real-time Messaging), F024a (Bot Framework)
+- **Requires**: F004 (Real-time Messaging)
 - **Enables**: Future structured streaming (reasoning/tool calls), DM streaming, thread streaming
 
 ## Open Questions
@@ -163,4 +163,4 @@ None — all design decisions resolved during implementation:
 ## v1 Scope Boundaries
 
 **Included:** Text-only streaming in server channels with JWT auth
-**Not included (v2):** Structured chunks (reasoning/tool calls), DM streaming, thread streaming, HMAC bot auth variant, file attachments during streaming
+**Not included (v2):** Structured chunks (reasoning/tool calls), DM streaming, thread streaming, file attachments during streaming

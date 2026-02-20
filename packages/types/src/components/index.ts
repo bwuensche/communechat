@@ -1,5 +1,5 @@
 // GenUI Component Message Types
-// Structured interactive UI blocks for bot/agent messages
+// Structured interactive UI blocks for agent messages
 
 // =============================================================================
 // Block Types (B3)

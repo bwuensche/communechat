@@ -55,7 +55,7 @@ export interface ClientToServerEvents {
   "dm:reaction:remove": DMReactionPayload;
   /** Triggers a visual effect in a channel. Rate-limited (5s cooldown). Requires USE_VISUAL_EFFECTS permission. (F028) */
   "effect:trigger": EffectTriggerPayload;
-  /** Sends a UI component interaction (button click, select, modal submit) to a bot. Rate-limited. Proxied to Chat Service. (GenUI) */
+  /** Sends a UI component interaction (button click, select, modal submit) to an agent. Rate-limited. Proxied to Chat Service. (GenUI) */
   "component:interaction": ComponentInteractionPayload;
 }
 
@@ -176,7 +176,7 @@ export interface ServerToClientEvents {
   "audit:log_entry": AuditLogEvent;
   /** A visual effect was triggered in a channel. Broadcast to all channel members. (F028) */
   "effect:triggered": EffectTriggeredEvent;
-  /** An agent (bot) status update for display in the channel. */
+  /** An agent status update for display in the channel. */
   "agent:status:update": AgentStatusUpdateEvent;
   /** A UI component interaction was processed (button click, select change, modal submit). (GenUI) */
   "component:interaction": ComponentInteractionEvent;
@@ -736,11 +736,11 @@ export type RedisEffectEvent = {
 // =============================================================================
 
 /**
- * Event broadcast when an agent (bot) wants to display a status indicator in a channel.
- * Used by LLM-based bots to show "thinking", "generating", etc. states.
+ * Event broadcast when an agent wants to display a status indicator in a channel.
+ * Used by LLM-based agents to show "thinking", "generating", etc. states.
  * @property channelId - UUID of the channel to display the status in
- * @property userId - UUID of the agent/bot user
- * @property username - Display name of the agent/bot
+ * @property userId - UUID of the agent user
+ * @property username - Display name of the agent user
  * @property text - Status text to display (e.g., "Thinking...", "Generating response...")
  * @property color - CSS color string for the status indicator
  */
@@ -759,10 +759,10 @@ export interface AgentStatusUpdateEvent {
 /**
  * Payload for a UI component interaction sent from the client.
  * Validated by componentInteractionSchema. Rate-limited at the gateway.
- * Proxied to the Chat Service which forwards to the appropriate bot via webhook.
+ * Proxied to the Chat Service which forwards to the appropriate agent handler.
  * @property messageId - UUID of the message containing the interactive component
  * @property channelId - UUID of the channel the message is in
- * @property action - Action identifier defined by the bot (max 100 chars)
+ * @property action - Action identifier defined by the agent (max 100 chars)
  * @property kind - Type of interaction: button click, select menu change, or modal form submission
  * @property values - Selected values for "select" interactions (max 25 items, each max 500 chars)
  * @property fields - Form field values for "modal-submit" interactions (each value max 4000 chars)
@@ -778,7 +778,7 @@ export interface ComponentInteractionPayload {
 
 /**
  * Event broadcast when a UI component interaction is processed.
- * Includes the interacting user's info so bots can respond contextually.
+ * Includes the interacting user's info so agents can respond contextually.
  * @property type - Event discriminator
  * @property messageId - UUID of the message containing the interactive component
  * @property channelId - UUID of the channel

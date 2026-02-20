@@ -953,7 +953,6 @@ const GROUP_PATTERNS: Array<[RegExp, string]> = [
   [/^\/api\/v1\/files/, "Files"],
   [/^\/api\/v1\/users/, "Users"],
   [/^\/api\/v1\/feedback/, "Feedback"],
-  [/^\/api\/v1\/bots/, "Bots"],
   [/^\/api\/v1\/agents/, "Agents"],
   [/^\/api\/v1\/tokens/, "Tokens"],
   [/^\/api\/v1\/artifacts/, "Artifacts"],

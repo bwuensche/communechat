@@ -10,7 +10,7 @@ Commune consists of multiple components:
 
 - Web frontend (React)
 - API Gateway (TypeScript)
-- Multiple services (Chat, Media, Plugins, Bots)
+- Multiple services (Chat, Media, Plugins)
 - Shared packages (types, utils, db)
 
 We need to decide how to organize the codebase: monorepo vs multi-repo.
@@ -31,8 +31,7 @@ commune/
 └── services/        # Backend services
     ├── chat/
     ├── media/
-    ├── plugins/
-    └── bots/
+    └── plugins/
 ```
 
 ## Consequences

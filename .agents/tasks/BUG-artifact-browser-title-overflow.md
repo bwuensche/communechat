@@ -46,7 +46,7 @@
 - `acceptance_checks`:
   - [x] `pnpm lint` (passes; warnings only)
   - [x] `pnpm test` (passes)
-  - [ ] `pnpm typecheck` (fails due pre-existing unrelated errors in `services/bots/*`)
+  - [ ] `pnpm typecheck` (fails due pre-existing unrelated errors in a legacy service package)
   - [x] migration validation (if applicable) (not applicable; no migration changes)
 - `additional_checks`:
   - [x] `pnpm -C apps/web typecheck`
@@ -68,7 +68,7 @@
   - Updated artifact card layout to override global button alignment so card content stretches to full width.
   - Added width shrink guard on title to keep ellipsis/truncation inside card bounds.
   - Validation run: `pnpm lint`, `pnpm test`, `pnpm typecheck`, and scoped web checks.
-  - `pnpm typecheck` failures are pre-existing in `services/bots/*` and unrelated to this CSS-only change.
+  - `pnpm typecheck` failures are pre-existing in a legacy service package and unrelated to this CSS-only change.
 
 ## Escalation
 
@@ -80,4 +80,4 @@
 - outcome:
   - Artifact titles in artifact list cards no longer overflow/clip due centered flex alignment from global button styles.
 - unresolved:
-  - Full monorepo `pnpm typecheck` still fails from existing `services/bots` type errors outside this task scope.
+  - Full monorepo `pnpm typecheck` still fails from existing legacy package type errors outside this task scope.

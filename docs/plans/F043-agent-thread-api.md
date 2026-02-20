@@ -203,7 +203,7 @@ List threads where the authenticated user authored the parent message.
       "parentMessage": {
         "id": "msg-uuid",
         "content": "How should we handle auth?",
-        "authorName": "agent-bot",
+        "authorName": "agent-author",
         "createdAt": "2026-02-10T14:00:00Z"
       },
       "replyCount": 5,
@@ -250,7 +250,7 @@ Get compact thread context for agent consumption.
   "parentMessage": {
     "id": "msg-uuid",
     "content": "How should we handle auth?",
-    "authorName": "agent-bot",
+    "authorName": "agent-author",
     "authorId": "u-agent",
     "createdAt": "2026-02-10T14:00:00Z"
   },
@@ -859,7 +859,7 @@ All functions return compact types (`CompactMessage`-style), not full `ThreadWit
 **Files:**
 
 - `docs/architecture/components/agent-apis.md` (edit — add new endpoints)
-- `docs/architecture/data-model/bots-agents.md` (edit — add indexes, `updated_at`)
+- `docs/architecture/data-model/agents.md` (edit — add indexes, `updated_at`)
 - `docs/features/f011-threads-replies.md` (edit — reference F043)
 - `BACKLOG.md` (edit — add F043 entry, update next ID to F044)
 - `WHATS_NEW.md` (edit — add entry)

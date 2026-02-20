@@ -1,5 +1,5 @@
 // Agent Memory Service (F038)
-// Persistent key-value storage per agent/bot user (users.user_type IN ('bot','agent')).
+// Persistent key-value storage per agent user (users.user_type = 'agent').
 // Resolution: userId → user_type check → CRUD on agent_memory table.
 
 import { db, agentMemory, users } from "@commune/db";
@@ -7,7 +7,10 @@ import { eq, and, sql } from "drizzle-orm";
 import type { AgentMemoryEntry } from "@commune/types";
 
 // Error types
-export type MemoryErrorCode = "NOT_A_BOT" | "KEY_NOT_FOUND" | "INVALID_INPUT";
+export type MemoryErrorCode =
+  | "NOT_AN_AGENT"
+  | "KEY_NOT_FOUND"
+  | "INVALID_INPUT";
 
 export interface MemoryError {
   code: MemoryErrorCode;
@@ -19,7 +22,7 @@ export type MemoryResult<T> =
   | { ok: false; error: MemoryError };
 
 /**
- * Verify that a user ID belongs to an agent/bot user (user_type IN ('bot','agent')).
+ * Verify that a user ID belongs to an agent user (user_type = 'agent').
  * Returns the userId on success for convenient chaining.
  */
 export async function verifyAgentUser(
@@ -30,12 +33,12 @@ export async function verifyAgentUser(
     columns: { id: true, userType: true },
   });
 
-  const isAgent = user?.userType === "bot" || user?.userType === "agent";
+  const isAgent = user?.userType === "agent";
 
   if (!user || !isAgent) {
     return {
       ok: false,
-      error: { code: "NOT_A_BOT", message: "User is not an agent" },
+      error: { code: "NOT_AN_AGENT", message: "User is not an agent" },
     };
   }
 

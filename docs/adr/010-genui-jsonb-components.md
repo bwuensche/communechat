@@ -6,7 +6,7 @@ Accepted
 
 ## Context
 
-We need to store structured interactive UI components (buttons, selects, tables, modals, etc.) on chat messages for bot/agent output. The component structure is a tree of typed blocks with nested elements — similar in shape to Slack's Block Kit or Discord's message components.
+We need to store structured interactive UI components (buttons, selects, tables, modals, etc.) on chat messages for agent output. The component structure is a tree of typed blocks with nested elements — similar in shape to Slack's Block Kit or Discord's message components.
 
 The key question: how should this component data be stored?
 

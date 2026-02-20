@@ -312,7 +312,6 @@ services:
       - BASE_URL=https://${DOMAIN}
       - INTERNAL_API_KEY=${INTERNAL_API_KEY}
       - MEDIA_SERVICE_URL=http://media:3002
-      - BOTS_SERVICE_URL=http://bots:3004
     networks:
       - web
       - internal
@@ -361,48 +360,6 @@ services:
         limits:
           memory: 1G
           cpus: "1.0"
-
-  # ===========================================================================
-  # APPLICATION - Bots Service
-  # ===========================================================================
-  bots:
-    image: commune-bots:${IMAGE_TAG:-latest}
-    build:
-      context: ../..
-      dockerfile: services/bots/Dockerfile
-    container_name: commune-bots
-    restart: unless-stopped
-    environment:
-      - PORT=3004
-      - NODE_ENV=production
-      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
-      - REDIS_URL=redis://:${REDIS_PASSWORD}@redis:6379
-      - CHAT_SERVICE_URL=http://chat:3001
-      - ALLOWED_WEBHOOK_HOSTS=localhost,127.0.0.1,host.docker.internal
-    ports:
-      - "127.0.0.1:3004:3004"
-    networks:
-      - internal
-      - host-bridge # enables 127.0.0.1 port binding for host-based bots (OpenClaw)
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3004/health"]
-      interval: 10s
-      timeout: 5s
-      retries: 3
-      start_period: 30s
-    logging: *default-logging
-    deploy:
-      resources:
-        limits:
-          memory: 512M
-          cpus: "0.50"
 
   # ===========================================================================
   # APPLICATION - Chat Service
@@ -523,12 +480,6 @@ networks:
   internal:
     driver: bridge
     internal: true
-
-  # Non-internal bridge for services that need host port bindings.
-  # Docker does not create port proxies on internal-only networks.
-  # No Traefik routing — purely for localhost access from the host machine.
-  host-bridge:
-    driver: bridge
 
 # =============================================================================
 # VOLUMES

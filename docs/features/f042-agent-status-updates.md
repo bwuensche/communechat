@@ -1,10 +1,10 @@
 # F042: Agent Status Updates
 
-**Status**: ✅ Done | **Size**: M | **Dependencies**: F004, F024a, F037, F038
+**Status**: ✅ Done | **Size**: M | **Dependencies**: F004, F037, F038
 
 ## Summary
 
-Agents (bots) can broadcast real-time status updates (e.g. "thinking...", "searching knowledge base...") with configurable colors. Statuses appear in the typing indicator area with a pulsing colored dot, and override the streaming badge text during active message streaming. Statuses are stored in Redis with a 120s TTL and auto-clear when the agent starts streaming or sends a message.
+Agents can broadcast real-time status updates (e.g. "thinking...", "searching knowledge base...") with configurable colors. Statuses appear in the typing indicator area with a pulsing colored dot, and override the streaming badge text during active message streaming. Statuses are stored in Redis with a 120s TTL and auto-clear when the agent starts streaming or sends a message.
 
 ## Why
 
@@ -21,7 +21,7 @@ Agents (bots) can broadcast real-time status updates (e.g. "thinking...", "searc
 - [x] Frontend displays status in TypingIndicator area with colored pulsing dot
 - [x] Agents with active status filtered from "X is typing..." display
 - [x] Streaming badge shows status text + colored dot instead of "Streaming..." when status is active
-- [x] Auto-clear: status cleared server-side on stream start and message send (bot only)
+- [x] Auto-clear: status cleared server-side on stream start and message send
 - [x] Client-side staleness cleanup removes statuses older than 120s
 - [x] Rate limited: 30 status updates per minute
 - [x] Status text max 200 characters
@@ -116,7 +116,7 @@ Value: { text, color, updatedAt }
 - Chat service validates color against allowlist and text length (200 char max)
 - TypingIndicator container changed from flex-row to flex-column to stack agent statuses above typing text
 - MessageItem reads `agentStatuses` from the messages store to conditionally override the streaming badge
-- Bot detection in message-service uses `author.isBot` from the existing users query (no extra DB call)
+- Agent detection in message-service uses `author.userType` from the existing users query (no extra DB call)
 
 ## Files Created/Modified
 
@@ -131,7 +131,7 @@ Value: { text, color, updatedAt }
 - `services/chat/src/lib/pubsub.ts` — Event type + publish function
 - `services/chat/src/routes/agent-routes.ts` — PUT/DELETE status endpoints
 - `services/chat/src/services/stream-service.ts` — Auto-clear on stream start
-- `services/chat/src/services/message-service.ts` — Auto-clear on bot message send
+- `services/chat/src/services/message-service.ts` — Auto-clear on agent message send
 - `apps/gateway/src/lib/pubsub.ts` — Event in RedisMessageEvent union
 - `apps/gateway/src/lib/chat-client.ts` — Proxy functions
 - `apps/gateway/src/routes/agent-routes.ts` — Gateway routes with rate limiting
@@ -143,7 +143,7 @@ Value: { text, color, updatedAt }
 
 ## Dependencies
 
-- **Requires**: F004 (Real-time Messaging), F024a (Bot Framework), F037 (Message Streaming), F038 (Agent APIs)
+- **Requires**: F004 (Real-time Messaging), F037 (Message Streaming), F038 (Agent APIs)
 - **Enhances**: F037 (streaming badge now shows contextual status)
 
 ## Related

@@ -259,7 +259,7 @@ function extractCallsFromFile(filePath: string): ExtractedCall[] {
         }
       }
 
-      // Pattern 2: apiGet(`/servers/${serverId}/bots`), apiPost(...), etc.
+      // Pattern 2: apiGet(`/servers/${serverId}/agents`), apiPost(...), etc.
       if (ts.isIdentifier(expr) && expr.text in API_HELPER_METHODS) {
         const helperName = expr.text;
         const defaultMethod = API_HELPER_METHODS[helperName]!;

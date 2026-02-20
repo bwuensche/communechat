@@ -49,7 +49,7 @@
 - `acceptance_checks`:
   - [x] `pnpm lint`
   - [ ] `pnpm test` (fails in existing `@commune/gateway` tests, unrelated to this change)
-  - [ ] `pnpm typecheck` (fails in existing `@commune/bots` type errors, unrelated to this change)
+  - [ ] `pnpm typecheck` (fails in existing legacy package type errors, unrelated to this change)
   - [x] migration validation (not applicable)
 - `additional_checks`:
   - [x] `pnpm --filter web build`
@@ -83,4 +83,4 @@
 - outcome:
   - Component organization phase 1 completed with DM domain extraction and barrel normalization.
 - unresolved:
-  - Monorepo-level `pnpm test` and `pnpm typecheck` are not green due to pre-existing failures in gateway/bots packages.
+  - Monorepo-level `pnpm test` and `pnpm typecheck` are not green due to pre-existing failures in gateway/legacy packages.

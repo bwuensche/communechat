@@ -232,6 +232,13 @@
       "when": 1770979200000,
       "tag": "0032_add_permission_bitmaps",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1771065600000,
+      "tag": "0033_remove_bots_feature",
+      "breakpoints": true
     }
   ]
 }

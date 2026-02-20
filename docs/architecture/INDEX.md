@@ -39,7 +39,6 @@ Use these skills to navigate and maintain docs efficiently:
 | Web App       | React frontend  | `apps/web/`       | [web.md](components/web.md)                     | -                                           |
 | Chat Service  | Messaging       | `services/chat/`  | [chat-service.md](components/chat-service.md)   | [MODULE.md](../../services/chat/MODULE.md)  |
 | Media Service | Voice/Video     | `services/media/` | [media-service.md](components/media-service.md) | [MODULE.md](../../services/media/MODULE.md) |
-| Bot Framework | Chatbots        | `services/bots/`  | [bots.md](components/bots.md)                   | [MODULE.md](../../services/bots/MODULE.md)  |
 | Agent APIs    | Native agents   | `apps/gateway/`   | [agent-apis.md](components/agent-apis.md)       | -                                           |
 
 ## Concept Dependencies

@@ -249,15 +249,6 @@ export const ROUTE_SECURITY_POLICIES: RouteSecurityPolicy[] = [
   },
   {
     method: "PATCH",
-    path: "/api/v1/admin/users/:id/toggle-bot",
-    visibility: "authenticated",
-    auth: "global-admin",
-    authorization: "permission",
-    requiredScopes: ["global"],
-    requiredPermissions: ["GLOBAL_ADMIN"],
-  },
-  {
-    method: "PATCH",
     path: "/api/v1/admin/users/:id/unsuspend",
     visibility: "authenticated",
     auth: "global-admin",
@@ -517,54 +508,6 @@ export const ROUTE_SECURITY_POLICIES: RouteSecurityPolicy[] = [
     authorization: "none",
     rationale:
       "Public endpoint required for authentication bootstrap or invite preview.",
-  },
-  {
-    method: "DELETE",
-    path: "/api/v1/bots/:botId",
-    visibility: "authenticated",
-    auth: "jwt",
-    authorization: "ownership",
-    requiredScopes: ["server"],
-    rationale:
-      "Enforced in service layer via self/owner or session-bound checks (with membership checks where applicable).",
-  },
-  {
-    method: "GET",
-    path: "/api/v1/bots/:botId",
-    visibility: "authenticated",
-    auth: "jwt",
-    authorization: "membership",
-    requiredScopes: ["server"],
-    rationale: "Access requires authentication and scoped membership checks.",
-  },
-  {
-    method: "PATCH",
-    path: "/api/v1/bots/:botId",
-    visibility: "authenticated",
-    auth: "jwt",
-    authorization: "ownership",
-    requiredScopes: ["server"],
-    rationale:
-      "Enforced in service layer via self/owner or session-bound checks (with membership checks where applicable).",
-  },
-  {
-    method: "GET",
-    path: "/api/v1/bots/:botId/invocations",
-    visibility: "authenticated",
-    auth: "jwt",
-    authorization: "membership",
-    requiredScopes: ["server"],
-    rationale: "Access requires authentication and scoped membership checks.",
-  },
-  {
-    method: "POST",
-    path: "/api/v1/bots/:botId/regenerate-secret",
-    visibility: "authenticated",
-    auth: "jwt",
-    authorization: "ownership",
-    requiredScopes: ["server"],
-    rationale:
-      "Enforced in service layer via self/owner or session-bound checks (with membership checks where applicable).",
   },
   {
     method: "DELETE",
@@ -1272,25 +1215,6 @@ export const ROUTE_SECURITY_POLICIES: RouteSecurityPolicy[] = [
     authorization: "membership",
     requiredScopes: ["server"],
     rationale: "Access requires authentication and scoped membership checks.",
-  },
-  {
-    method: "GET",
-    path: "/api/v1/servers/:serverId/bots",
-    visibility: "authenticated",
-    auth: "jwt",
-    authorization: "membership",
-    requiredScopes: ["server"],
-    rationale: "Access requires authentication and scoped membership checks.",
-  },
-  {
-    method: "POST",
-    path: "/api/v1/servers/:serverId/bots",
-    visibility: "authenticated",
-    auth: "jwt",
-    authorization: "ownership",
-    requiredScopes: ["server"],
-    rationale:
-      "Enforced in service layer via self/owner or session-bound checks (with membership checks where applicable).",
   },
   {
     method: "POST",

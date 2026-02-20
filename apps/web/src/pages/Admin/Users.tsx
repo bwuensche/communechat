@@ -18,8 +18,6 @@ interface ModalState {
     | "forceReset"
     | "grantAdmin"
     | "revokeAdmin"
-    | "markBot"
-    | "revokeBot"
     | "success"
     | "error"
     | null;
@@ -47,7 +45,6 @@ export function AdminUsers() {
     forcePasswordReset,
     grantAdmin,
     revokeAdmin,
-    toggleBotStatus,
     createUser,
   } = useAdminStore();
 
@@ -159,13 +156,7 @@ export function AdminUsers() {
   };
 
   const openConfirmModal = (
-    type:
-      | "unsuspend"
-      | "forceReset"
-      | "grantAdmin"
-      | "revokeAdmin"
-      | "markBot"
-      | "revokeBot",
+    type: "unsuspend" | "forceReset" | "grantAdmin" | "revokeAdmin",
     userId: string,
     username: string,
   ) => {
@@ -273,46 +264,6 @@ export function AdminUsers() {
     }
   };
 
-  const handleMarkBotConfirm = async () => {
-    if (!modal.userId) return;
-
-    setActionLoading(true);
-    try {
-      await toggleBotStatus(modal.userId, true);
-      setModal({
-        type: "success",
-        message: `${modal.username} has been marked as a bot/agent.`,
-      });
-    } catch {
-      setModal({
-        type: "error",
-        message: "Failed to mark user as bot. Please try again.",
-      });
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const handleRevokeBotConfirm = async () => {
-    if (!modal.userId) return;
-
-    setActionLoading(true);
-    try {
-      await toggleBotStatus(modal.userId, false);
-      setModal({
-        type: "success",
-        message: `${modal.username} is no longer marked as a bot/agent.`,
-      });
-    } catch {
-      setModal({
-        type: "error",
-        message: "Failed to revoke bot status. Please try again.",
-      });
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
   const handleCreateUser = async () => {
     // Validate inputs
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -368,10 +319,6 @@ export function AdminUsers() {
         return "Grant Admin Privileges";
       case "revokeAdmin":
         return "Revoke Admin Privileges";
-      case "markBot":
-        return "Mark as Bot";
-      case "revokeBot":
-        return "Revoke Bot Status";
       case "success":
         return "Success";
       case "error":
@@ -393,10 +340,6 @@ export function AdminUsers() {
         return `Are you sure you want to grant global admin privileges to ${modal.username}? They will have full platform access.`;
       case "revokeAdmin":
         return `Are you sure you want to revoke admin privileges from ${modal.username}? They will lose all admin access.`;
-      case "markBot":
-        return `Are you sure you want to mark ${modal.username} as a bot/agent? This grants access to agent memory endpoints.`;
-      case "revokeBot":
-        return `Are you sure you want to revoke bot status from ${modal.username}? They will lose access to agent memory endpoints.`;
       default:
         return modal.message || "";
     }
@@ -410,8 +353,6 @@ export function AdminUsers() {
       "forceReset",
       "grantAdmin",
       "revokeAdmin",
-      "markBot",
-      "revokeBot",
     ].includes(modal.type);
     const isResult = ["success", "error"].includes(modal.type);
 
@@ -476,7 +417,7 @@ export function AdminUsers() {
                   Cancel
                 </button>
                 <button
-                  className={`${styles.button} ${modal.type === "revokeAdmin" || modal.type === "revokeBot" ? styles.danger : styles.primary}`}
+                  className={`${styles.button} ${modal.type === "revokeAdmin" ? styles.danger : styles.primary}`}
                   onClick={() => {
                     switch (modal.type) {
                       case "suspend":
@@ -493,12 +434,6 @@ export function AdminUsers() {
                         break;
                       case "revokeAdmin":
                         handleRevokeAdminConfirm();
-                        break;
-                      case "markBot":
-                        handleMarkBotConfirm();
-                        break;
-                      case "revokeBot":
-                        handleRevokeBotConfirm();
                         break;
                     }
                   }}
@@ -775,11 +710,9 @@ export function AdminUsers() {
                         Admin
                       </span>
                     )}
-                    {userWithActivity.userType !== "human" && (
+                    {userWithActivity.userType === "agent" && (
                       <span className={styles.badge + " " + styles.warning}>
-                        {userWithActivity.userType === "agent"
-                          ? "Agent"
-                          : "Bot"}
+                        Agent
                       </span>
                     )}
                   </div>
@@ -879,45 +812,6 @@ export function AdminUsers() {
                         aria-label={`Revoke admin privileges from ${userWithActivity.user.username}`}
                       >
                         Revoke Admin
-                      </button>
-                    )}
-                    {userWithActivity.userType === "human" ? (
-                      <button
-                        className={styles.button + " " + styles.secondary}
-                        disabled={actionLoading}
-                        onClick={() =>
-                          openConfirmModal(
-                            "markBot",
-                            userWithActivity.user.id,
-                            userWithActivity.user.username,
-                          )
-                        }
-                        style={{
-                          fontSize: "var(--text-xs)",
-                          padding: "var(--space-2) var(--space-3)",
-                        }}
-                        aria-label={`Mark ${userWithActivity.user.username} as bot`}
-                      >
-                        Mark Bot
-                      </button>
-                    ) : (
-                      <button
-                        className={styles.button + " " + styles.danger}
-                        disabled={actionLoading}
-                        onClick={() =>
-                          openConfirmModal(
-                            "revokeBot",
-                            userWithActivity.user.id,
-                            userWithActivity.user.username,
-                          )
-                        }
-                        style={{
-                          fontSize: "var(--text-xs)",
-                          padding: "var(--space-2) var(--space-3)",
-                        }}
-                        aria-label={`Revoke bot status from ${userWithActivity.user.username}`}
-                      >
-                        Revoke Bot
                       </button>
                     )}
                   </div>

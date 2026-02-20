@@ -23,10 +23,10 @@ Dependency graph showing how modules relate to each other.
               ┌───────────┼───────────┐
               │           │           │
               ▼           ▼           ▼
-      ┌─────────────┐ ┌─────────────┐ ┌─────────────┐
-      │apps/gateway │ │services/chat│ │services/bots│
-      │             │ │             │ │             │
-      └──────┬──────┘ └─────────────┘ └─────────────┘
+      ┌─────────────┐ ┌─────────────┐
+      │apps/gateway │ │services/chat│
+      │             │ │             │
+      └──────┬──────┘ └─────────────┘
              │
              ▼
       ┌─────────────┐
@@ -52,7 +52,6 @@ Dependency graph showing how modules relate to each other.
 | `apps/gateway`           | `packages/types`, `packages/utils`, `packages/db`                         | ✅                        |
 | `services/chat`          | `packages/types`, `packages/utils`, `packages/db`                         | ✅                        |
 | `services/plugins`       | `packages/types`, `packages/utils`, `packages/db`, `@commune/permissions` | ✅ Partial (F021a-d done) |
-| `services/bots`          | `packages/types`, `packages/utils`, `packages/db`                         | 🚧 Stub                   |
 | `services/media`         | (Rust - standalone, communicates via HTTP/Redis)                          | ✅                        |
 
 ## Package Relationships

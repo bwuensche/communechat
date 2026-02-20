@@ -122,7 +122,7 @@ Backfill: `UPDATE threads SET updated_at = COALESCE(last_reply_at, created_at)`
 
 - [BACKLOG.md](../../BACKLOG.md) - F043
 - [Agent APIs](../architecture/components/agent-apis.md) - API reference
-- [Agent Data Model](../architecture/data-model/bots-agents.md) - Table schemas
+- [Agent Data Model](../architecture/data-model/agents.md) - Table schemas
 - [f011-threads-replies.md](f011-threads-replies.md) - Threads feature (dependency)
 - [f038-agent-apis.md](f038-agent-apis.md) - Agent APIs (dependency)
 - [F043 Plan](../plans/F043-agent-thread-api.md) - Design document

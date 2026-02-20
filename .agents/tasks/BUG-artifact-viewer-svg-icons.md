@@ -46,7 +46,7 @@
 - `acceptance_checks`:
   - [x] `pnpm lint` (passes; pre-existing warnings in other packages, no errors)
   - [x] `pnpm test` (passes)
-  - [ ] `pnpm typecheck` (fails due pre-existing unrelated errors in `services/bots/*`)
+  - [ ] `pnpm typecheck` (fails due pre-existing unrelated errors in a legacy service package)
   - [x] migration validation (if applicable) (not applicable; no migration changes)
 - `additional_checks`:
   - [x] `pnpm -C apps/web typecheck`
@@ -67,7 +67,7 @@
 - `handoff_artifacts`:
   - Added `padding: 0` to `.actionBtn` and `.closeBtn` in `ArtifactViewer` styles so icon buttons do not collapse SVG width to `0` under global button padding and `svg { max-width: 100% }`.
   - Validation run: `pnpm lint`, `pnpm test`, `pnpm typecheck`, `pnpm -C apps/web typecheck`, and targeted web tests for artifacts/browser.
-  - `pnpm typecheck` failure is unrelated and pre-existing in `services/bots` (nullable/type mismatches).
+  - `pnpm typecheck` failure is unrelated and pre-existing in a legacy service package (nullable/type mismatches).
 
 ## Escalation
 
@@ -79,4 +79,4 @@
 - outcome:
   - ArtifactViewer icon button styles now explicitly zero out inherited button padding, preventing SVG width collapse and restoring visible header action icons.
 - unresolved:
-  - Full monorepo `pnpm typecheck` still fails from existing `services/bots` issues outside this task scope.
+  - Full monorepo `pnpm typecheck` still fails from existing legacy package issues outside this task scope.

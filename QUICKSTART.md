@@ -51,8 +51,7 @@ apps/
 services/
 ├── chat/       → Message handling
 ├── media/      → Voice/screen (Rust)
-├── plugins/    → Plugin runtime
-└── bots/       → Bot framework
+└── plugins/    → Plugin runtime
 ```
 
 ## 5. Before You Commit

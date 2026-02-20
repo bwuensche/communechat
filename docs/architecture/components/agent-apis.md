@@ -1,6 +1,6 @@
 # Agent-Tailored APIs (F038)
 
-Dedicated REST endpoints optimized for AI agents/bots. Returns compact, LLM-friendly response formats. All routes use `authMiddleware` (JWT).
+Dedicated REST endpoints optimized for AI agents. Returns compact, LLM-friendly response formats. All routes use `authMiddleware` (JWT).
 
 ### Gateway API (auth required)
 
@@ -24,7 +24,7 @@ GET    /api/v1/servers/:serverId/search/agent
            limit?: number; offset?: number; includeFacets?: boolean }
   → AgentSearchResponse
 
-// Agent Memory — persistent key-value storage per agent user (isBot=true)
+// Agent Memory — persistent key-value storage per agent user
 GET    /api/v1/agents/memory
   query: { prefix?: string }
   → { keys: string[] }

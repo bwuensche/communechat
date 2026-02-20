@@ -12,7 +12,7 @@ Implement native agent integration in Commune: `user_type` enum, API token auth,
 - [x] Read BACKLOG.md for feature ID reservation
 - [x] Read existing schema.ts, auth-middleware.ts, csrf-middleware.ts, websocket-handler.ts
 - [x] Read presence-service.ts, agent-memory-service.ts, agent-routes.ts
-- [x] Understand existing bot framework (F024a), agent APIs (F038), agent status (F042)
+- [x] Understand existing agent APIs (F038) and agent status (F042)
 
 ## Implementation Steps
 
@@ -23,9 +23,8 @@ Implement native agent integration in Commune: `user_type` enum, API token auth,
 - Add `user_type VARCHAR(10) NOT NULL DEFAULT 'human'` to users
 - Add `owner_id UUID REFERENCES users(id)` to users
 - Add `agent_meta JSONB` to users
-- Backfill: `SET user_type = 'bot' WHERE is_bot = true`
-- Backfill: `SET owner_id = bots.owner_id` from bots table
-- Add CHECK constraint: `user_type IN ('human', 'bot', 'agent')`
+- Backfill legacy non-human users and owner relationships
+- Add CHECK constraint: `user_type IN ('human', 'agent')`
 - Add CHECK constraint: `user_type = 'human' OR owner_id IS NOT NULL`
 - Add index on `user_type` and `owner_id`
 
@@ -45,11 +44,11 @@ Implement native agent integration in Commune: `user_type` enum, API token auth,
 - Add `AgentProfile` interface (id, username, displayName, userType, ownerId, agentMeta, createdAt)
 - Add `AgentMeta` interface (description?, capabilities?, avatarUrl?)
 - Add `AgentServerSettings` interface (agentsEnabled, maxAgentsPerUser)
-- Add `UserType` union type: 'human' | 'bot' | 'agent'
+- Add `UserType` union type: 'human' | 'agent'
 
 **Service** (`services/chat/src/services/agent-memory-service.ts`):
 
-- Update `verifyAgentUser()`: check `user_type IN ('bot', 'agent')` instead of `isBot`
+- Update `verifyAgentUser()`: check `user_type = 'agent'`
 
 **Agent Profile Service** (`apps/gateway/src/services/agent-profile-service.ts`):
 
@@ -256,7 +255,7 @@ Implement native agent integration in Commune: `user_type` enum, API token auth,
 
 After implementation:
 
-- [ ] Update docs/architecture/data-model/bots-agents.md (new tables)
+- [ ] Update docs/architecture/data-model/agents.md (new tables)
 - [ ] Update docs/architecture/components/agent-apis.md (new endpoints)
 - [ ] Update BACKLOG.md (F045 status)
 - [ ] Add to WHATS_NEW.md

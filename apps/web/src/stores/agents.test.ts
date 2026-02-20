@@ -162,11 +162,11 @@ describe("agent store", () => {
       map.set("server-1", existing);
       useAgentStore.setState({ agentsByServer: map });
 
-      const created = makeAgent({ id: "new-agent", username: "new-bot" });
+      const created = makeAgent({ id: "new-agent", username: "new-agent" });
       const tokenResponse = {
         token: "tok_abc123",
         id: "token-1",
-        name: "new-bot-token",
+        name: "new-agent-token",
         prefix: "tok_abc",
         scopes: ["messages:send"],
         createdAt: "2025-01-01T00:00:00Z",
@@ -178,7 +178,7 @@ describe("agent store", () => {
 
       const result = await useAgentStore
         .getState()
-        .createAgent("server-1", { username: "new-bot", ownerId: "owner-1" });
+        .createAgent("server-1", { username: "new-agent", ownerId: "owner-1" });
 
       expect(result.agent).toEqual(created);
       expect(result.token).toEqual(tokenResponse);
@@ -216,7 +216,7 @@ describe("agent store", () => {
 
       await useAgentStore
         .getState()
-        .createAgent("server-1", { username: "bot", ownerId: "owner-1" });
+        .createAgent("server-1", { username: "agent", ownerId: "owner-1" });
 
       const agents = useAgentStore.getState().agentsByServer.get("server-1");
       expect(agents).toEqual([created]);

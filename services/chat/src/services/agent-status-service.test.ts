@@ -99,7 +99,7 @@ describe("Agent Status Service", () => {
 
     it("should forward channel error when channel is invalid", async () => {
       (db.query.users.findFirst as any).mockResolvedValue({
-        username: "bot-agent",
+        username: "agent-status",
       });
       (getChannelInfo as any).mockResolvedValue({
         ok: false,
@@ -120,7 +120,7 @@ describe("Agent Status Service", () => {
 
     it("should return NOT_MEMBER when user is not a server member", async () => {
       (db.query.users.findFirst as any).mockResolvedValue({
-        username: "bot-agent",
+        username: "agent-status",
       });
       (getChannelInfo as any).mockResolvedValue({
         ok: true,
@@ -145,7 +145,7 @@ describe("Agent Status Service", () => {
 
     it("should store status in Redis with TTL and publish event", async () => {
       (db.query.users.findFirst as any).mockResolvedValue({
-        username: "bot-agent",
+        username: "agent-status",
       });
       (getChannelInfo as any).mockResolvedValue({
         ok: true,
@@ -181,7 +181,7 @@ describe("Agent Status Service", () => {
         "server1",
         "channel1",
         "user1",
-        "bot-agent",
+        "agent-status",
         "Thinking...",
         "info",
       );
@@ -189,7 +189,7 @@ describe("Agent Status Service", () => {
 
     it("should delete from Redis and publish clear event when text is empty", async () => {
       (db.query.users.findFirst as any).mockResolvedValue({
-        username: "bot-agent",
+        username: "agent-status",
       });
       (getChannelInfo as any).mockResolvedValue({
         ok: true,
@@ -216,7 +216,7 @@ describe("Agent Status Service", () => {
         "server1",
         "channel1",
         "user1",
-        "bot-agent",
+        "agent-status",
         "",
         "primary",
       );
@@ -226,7 +226,7 @@ describe("Agent Status Service", () => {
   describe("clearStatus", () => {
     it("should delegate to setStatus with empty text", async () => {
       (db.query.users.findFirst as any).mockResolvedValue({
-        username: "bot-agent",
+        username: "agent-status",
       });
       (getChannelInfo as any).mockResolvedValue({
         ok: true,

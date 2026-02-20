@@ -46,10 +46,6 @@ vi.mock("@commune/db", () => ({
     size: "size",
     createdAt: "createdAt",
   },
-  bots: {
-    id: "id",
-    userId: "userId",
-  },
   agentMemory: {
     id: "id",
     userId: "userId",
@@ -190,7 +186,11 @@ describe("Agent Context Service", () => {
       if (!result.ok) {
         expect(result.error.code).toBe("NOT_MEMBER");
       }
-      expect(getViewableChannelIds).toHaveBeenCalledWith("stranger", "srv1");
+      expect(getViewableChannelIds).toHaveBeenCalledWith(
+        "stranger",
+        "srv1",
+        "text",
+      );
     });
 
     it("returns PERMISSION_DENIED for restricted channels", async () => {

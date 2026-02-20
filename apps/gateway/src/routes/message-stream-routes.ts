@@ -16,7 +16,7 @@ messageStreamRoutes.use("*", authMiddleware);
 /**
  * Start a new progressive message stream in a channel.
  * Creates a placeholder message that content can be appended to incrementally.
- * Used by bots/agents for streaming LLM responses. Rate-limited.
+ * Used by agents for streaming LLM responses. Rate-limited.
  * @param {string} param.channelId - Channel ID to stream in
  * @returns {201} { streamId: string, messageId: string }
  * @throws {403} NOT_MEMBER | PERMISSION_DENIED

@@ -50,7 +50,7 @@ For most tasks an agent reads 1-2 split files (~150-300 lines) instead of the fu
 
 **No sub-file targeting.** When an agent needs one table definition from `data-model/core.md` (221 lines), it must load the entire file. The split helps, but further granularity (anchored sections, collapsible details) is not available.
 
-**Cross-cutting features require multi-file reads.** Features like F045 (agents) touch `components/agent-apis.md`, `data-model/bots-agents.md`, `components/gateway.md`, and `components/bots.md`. The `/docs-context` skill helps prioritize but cannot eliminate the multi-file overhead.
+**Cross-cutting features require multi-file reads.** Features like F045 (agents) touch `components/agent-apis.md`, `data-model/agents.md`, and `components/gateway.md`. The `/docs-context` skill helps prioritize but cannot eliminate the multi-file overhead.
 
 ---
 
@@ -104,7 +104,7 @@ Can agents find and follow past decisions consistently?
 
 **No explicit decision-to-feature mapping.** When implementing F045 (agents), there is no quick way to find which ADRs apply. The agent must read DECISIONS_QUICK.md and mentally map decisions to the feature.
 
-**`/docs-context` does not always surface relevant ADRs.** The skill's relevance mapping table only covers 6 focus areas (messaging, auth, voice, frontend, permissions, search). Newer features (games, bots, agents) are not mapped, so the skill relies on heuristic guessing.
+**`/docs-context` does not always surface relevant ADRs.** The skill's relevance mapping table only covers 6 focus areas (messaging, auth, voice, frontend, permissions, search). Newer features (games, agents) are not mapped, so the skill relies on heuristic guessing.
 
 ---
 
@@ -270,14 +270,14 @@ interface ValidationIssue {
 
 - [gateway.md](gateway.md) - REST endpoints that proxy to this service
 - [data-model/messaging.md](../data-model/messaging.md) - Schema for messages, threads, reactions
-- [bots.md](bots.md) - Bot integration with chat events
+- [agent-apis.md](agent-apis.md) - Agent integration endpoints
 ```
 
 ### Priority 6: Add a `/docs-search` Skill (Effort: Medium, Impact: Medium)
 
 **What**: Create a skill that helps agents find the right split file by keyword or table name, without reading the full index.
 
-**Why**: After the split, agents sometimes read the wrong file (e.g., looking for `api_tokens` in `data-model/admin.md` when it is in `data-model/bots-agents.md`). A search skill that maps keywords to files would reduce misdirected reads.
+**Why**: After the split, agents sometimes read the wrong file (e.g., looking for `api_tokens` in `data-model/admin.md` when it is in `data-model/agents.md`). A search skill that maps keywords to files would reduce misdirected reads.
 
 ---
 

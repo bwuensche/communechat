@@ -2,13 +2,13 @@
 
 ## Overview
 
-GenUI is the structured UI block system for chat messages. Bots and agents attach a `ComponentMessage` to messages containing typed blocks (text, actions, tables, code, etc.) that the frontend renders as interactive UI. User interactions (button clicks, select changes, modal submissions) are relayed back via WebSocket.
+GenUI is the structured UI block system for chat messages. Agents attach a `ComponentMessage` to messages containing typed blocks (text, actions, tables, code, etc.) that the frontend renders as interactive UI. User interactions (button clicks, select changes, modal submissions) are relayed back via WebSocket.
 
 ## When to Use
 
-- When a bot/agent needs to display structured data (tables, code blocks, form inputs)
-- When a bot/agent needs interactive controls (buttons for confirmations, selects for choices)
-- When a bot/agent needs multi-step workflows (modal forms triggered by buttons)
+- When an agent needs to display structured data (tables, code blocks, form inputs)
+- When an agent needs interactive controls (buttons for confirmations, selects for choices)
+- When an agent needs multi-step workflows (modal forms triggered by buttons)
 - When message content needs visual emphasis (container variants: info, warning, success, error)
 - When stream finalization should attach rich output (e.g., tool call results after LLM streaming)
 
@@ -17,7 +17,7 @@ GenUI is the structured UI block system for chat messages. Bots and agents attac
 ### Data Flow
 
 ```
-Bot/Agent                     Chat Service                   Frontend
+Agent                         Chat Service                   Frontend
     │                              │                            │
     ├── POST /messages ──────────► │                            │
     │   { content, components }    │                            │
@@ -38,7 +38,7 @@ Bot/Agent                     Chat Service                   Frontend
 Every `ComponentMessage` has a `blocks` array (max 20) and optional `container` styling and `modal` definition:
 
 ```typescript
-// Sent by bot in message body
+// Sent by agent in message body
 {
   components: {
     container: { accentColor: "#1cadb3", variant: "info" },
@@ -84,7 +84,7 @@ When a user clicks a button or changes a select, a `component:interaction` WebSo
   fields: { env: "staging", notes: "hotfix" } }
 ```
 
-The interaction flows through: **Gateway WS handler → Chat Service → Redis pub/sub → all connected clients**. The bot receives the interaction via its WebSocket connection or webhook and can respond (e.g., update the message with new components).
+The interaction flows through: **Gateway WS handler → Chat Service → Redis pub/sub → all connected clients**. The agent receives the interaction via its WebSocket connection and can respond (e.g., update the message with new components).
 
 ### Modal System
 
@@ -125,7 +125,7 @@ MessageItem
 
 ## Example Usage
 
-### Bot Sending a Component Message (REST)
+### Agent Sending a Component Message (REST)
 
 ```typescript
 await fetch("/api/v1/channels/{channelId}/messages", {
@@ -192,5 +192,4 @@ await fetch(`/api/v1/messages/stream/${streamId}/end`, {
 - [ADR-010: JSONB Storage for Component Messages](../adr/010-genui-jsonb-components.md)
 - [F044: GenUI Component Messages](../features/f044-genui-component-messages.md)
 - [F037: Message Streaming API](../features/f037-message-streaming.md) — stream finalization with components
-- [F024a: Bot Framework](../features/f024a-bot-framework.md) — primary consumer of component messages
 - [Concept: WebSocket Lifecycle](websocket-lifecycle.md) — interaction event routing

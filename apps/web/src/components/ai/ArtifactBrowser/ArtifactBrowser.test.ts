@@ -110,10 +110,10 @@ describe("ArtifactBrowser Logic", () => {
       const authorMap = new Map<string, AgentProfile>();
       authorMap.set(
         "agent-1",
-        makeAgent({ displayName: "", username: "bot-worker" }),
+        makeAgent({ displayName: "", username: "agent-worker" }),
       );
 
-      expect(resolveAuthorName("agent-1", authorMap)).toBe("bot-worker");
+      expect(resolveAuthorName("agent-1", authorMap)).toBe("agent-worker");
     });
 
     it("should return undefined for unknown author", () => {

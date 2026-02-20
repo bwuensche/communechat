@@ -405,60 +405,6 @@ export async function forcePasswordReset(
 }
 
 // ============================================================================
-// Bot Status Management Functions
-// ============================================================================
-
-/**
- * Toggle the bot/agent user type on a user account.
- * This controls whether a user can access agent memory endpoints.
- */
-export async function toggleBotStatus(
-  adminId: string,
-  targetUserId: string,
-  makeBotOrAgent: boolean,
-  ipAddress: string | null = null,
-): Promise<AdminResult<true>> {
-  // Verify user exists
-  const user = await db.query.users.findFirst({
-    where: eq(users.id, targetUserId),
-  });
-  if (!user) {
-    return {
-      ok: false,
-      error: adminError("USER_NOT_FOUND", `User ${targetUserId} not found`),
-    };
-  }
-
-  try {
-    const userType = makeBotOrAgent ? "bot" : "human";
-    await db.update(users).set({ userType }).where(eq(users.id, targetUserId));
-
-    // Log activity
-    await logActivity(
-      adminId,
-      "USER_BOT_STATUS_CHANGED" as AdminActionType,
-      "user",
-      targetUserId,
-      { userType },
-      {
-        before: { userType: user.userType },
-        after: { userType },
-      },
-      ipAddress,
-    );
-
-    return { ok: true, value: true };
-  } catch (error) {
-    return {
-      ok: false,
-      error: adminError("INVALID_REQUEST", "Failed to update bot status", {
-        error: String(error),
-      }),
-    };
-  }
-}
-
-// ============================================================================
 // Global Admin Management Functions
 // ============================================================================
 

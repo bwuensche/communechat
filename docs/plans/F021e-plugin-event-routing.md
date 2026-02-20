@@ -10,7 +10,7 @@ Route events (messages, members, voice) to plugins based on their declared permi
 
 Before implementing, complete these steps:
 
-- [x] Read feature spec: [docs/plans/plugin-system-bots.md](../plans/plugin-system-bots.md)
+- [x] Read feature spec: [docs/features/f021-plugin-system.md](../features/f021-plugin-system.md)
 - [x] Read relevant architecture: [Plugin API](../architecture/components/plugins.md)
 - [x] Check [LEARNINGS.md](../../LEARNINGS.md) for related issues
 - [x] Verify dependencies are complete: F021d (V8 Isolate Sandbox) ✅

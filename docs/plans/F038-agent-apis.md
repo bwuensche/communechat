@@ -4,7 +4,7 @@
 
 ## Overview
 
-Implement dedicated REST API endpoints optimized for AI agents and bots interacting with Commune. This includes channel context retrieval, cross-channel search with compact results, persistent bot memory storage, and channel activity polling. Two database migrations add a FTS GIN index and a bot_memory table.
+Implement dedicated REST API endpoints optimized for AI agents interacting with Commune. This includes channel context retrieval, cross-channel search with compact results, persistent agent memory storage, and channel activity polling. Two database migrations add a FTS GIN index and a memory table.
 
 ## Prerequisites
 
@@ -13,13 +13,13 @@ Before implementing, complete these steps:
 - [ ] Read feature spec: [docs/features/f038-agent-apis.md](../features/f038-agent-apis.md)
 - [ ] Read relevant architecture: [Agent APIs](../architecture/components/agent-apis.md)
 - [ ] Check [LEARNINGS.md](../../LEARNINGS.md) for related issues
-- [ ] Verify dependencies are complete: F004 (Real-time Messaging) ✅, F010 (Message Search) ✅, F024a (Bot Framework) ✅
+- [ ] Verify dependencies are complete: F004 (Real-time Messaging) ✅, F010 (Message Search) ✅
 
 ## Approach
 
 ### Option A: Separate Agent Route Files with Shared Query Logic (Recommended)
 
-**Description**: Create new route files for agent endpoints that import and reuse existing service-layer query functions (getMessages, searchMessages, getChannel, etc.) but format responses into compact, LLM-friendly shapes. Bot memory gets its own service and routes.
+**Description**: Create new route files for agent endpoints that import and reuse existing service-layer query functions (getMessages, searchMessages, getChannel, etc.) but format responses into compact, LLM-friendly shapes. Agent memory gets its own service and routes.
 
 **Pros**:
 
@@ -62,15 +62,15 @@ Before implementing, complete these steps:
 
 2. [ ] Create migration 0019_add_bot_memory.sql
    - **Files**: `packages/db/migrations/0019_add_bot_memory.sql`, `packages/db/migrations/meta/_journal.json`
-   - **Details**: bot_memory table with id, bot_id (FK), key, value (JSONB), timestamps. Unique constraint on (bot_id, key). Prefix index with varchar_pattern_ops.
+   - **Details**: Initial bot_memory table; superseded by migration 0020 decoupling to agent_memory.
 
-3. [ ] Add bot_memory to Drizzle schema
+3. [ ] Add agent_memory to Drizzle schema
    - **Files**: `packages/db/src/schema.ts`
-   - **Details**: Define botMemory table matching migration
+   - **Details**: Define agentMemory table matching migrations
 
 4. [ ] Add agent API types to shared types package
    - **Files**: `packages/types/src/index.ts`
-   - **Details**: CompactMessage, CompactSearchResult, AgentContextResponse, ChannelActivity, BotMemoryEntry types
+   - **Details**: CompactMessage, CompactSearchResult, AgentContextResponse, ChannelActivity, AgentMemoryEntry types
 
 ### Phase 2: Backend Services (Chat Service)
 
@@ -90,15 +90,15 @@ Before implementing, complete these steps:
    - **Files**: `services/chat/src/routes/agent-routes.ts`
    - **Details**: GET /channels/:channelId/context, GET /servers/:serverId/search/agent, GET /channels/:channelId/activity
 
-### Phase 3: Backend Services (Bots Service)
+### Phase 3: Backend Services (Agent Memory)
 
-9. [ ] Create bot-memory service
-   - **Files**: `services/bots/src/services/bot-memory-service.ts`
-   - **Details**: CRUD operations on bot_memory table. userId → bots lookup → botId resolution. Prefix-based key listing with LIKE query.
+9. [ ] Create agent-memory service
+   - **Files**: `services/chat/src/services/agent-memory-service.ts`
+   - **Details**: CRUD operations on agent_memory table. userId -> agent validation -> direct CRUD. Prefix-based key listing with LIKE query.
 
-10. [ ] Create bot-memory routes
-    - **Files**: `services/bots/src/routes/bot-memory-routes.ts`
-    - **Details**: GET/PUT/DELETE /bots/memory/:key, GET /bots/memory (with prefix query param)
+10. [ ] Create agent-memory routes
+    - **Files**: `services/chat/src/routes/agent-routes.ts`
+    - **Details**: GET/PUT/DELETE /agents/memory/:key, GET /agents/memory (with prefix query param)
 
 ### Phase 4: Gateway Integration
 
@@ -106,9 +106,9 @@ Before implementing, complete these steps:
     - **Files**: `apps/gateway/src/lib/agent-client.ts`
     - **Details**: HTTP proxy functions for agent context, search, and activity endpoints on Chat Service
 
-12. [ ] Create bot-memory proxy functions
-    - **Files**: `apps/gateway/src/lib/bots-client.ts` (extend existing)
-    - **Details**: HTTP proxy functions for bot memory CRUD on Bots Service
+12. [ ] Create agent-memory proxy functions
+    - **Files**: `apps/gateway/src/lib/chat-client.ts` (extend existing)
+    - **Details**: HTTP proxy functions for agent memory CRUD on Chat Service
 
 13. [ ] Create agent gateway routes
     - **Files**: `apps/gateway/src/routes/agent-routes.ts`
@@ -129,23 +129,23 @@ Before implementing, complete these steps:
 17. [ ] Write channel-activity service tests
     - **Files**: `services/chat/src/services/channel-activity-service.test.ts`
 
-18. [ ] Write bot-memory service tests
-    - **Files**: `services/bots/src/services/bot-memory-service.test.ts`
+18. [ ] Write agent-memory service tests
+    - **Files**: `services/chat/src/services/agent-memory-service.test.ts`
 
 ## Test Strategy
 
-| Test Type   | Coverage                              | Location                                                |
-| ----------- | ------------------------------------- | ------------------------------------------------------- |
-| Unit        | Service functions, compact formatters | `services/chat/src/services/agent-*.test.ts`            |
-| Unit        | Bot memory CRUD, userId resolution    | `services/bots/src/services/bot-memory-service.test.ts` |
-| Integration | Gateway routes with auth              | Manual testing via curl/httpie                          |
+| Test Type   | Coverage                              | Location                                                  |
+| ----------- | ------------------------------------- | --------------------------------------------------------- |
+| Unit        | Service functions, compact formatters | `services/chat/src/services/agent-*.test.ts`              |
+| Unit        | Agent memory CRUD, userId validation  | `services/chat/src/services/agent-memory-service.test.ts` |
+| Integration | Gateway routes with auth              | Manual testing via curl/httpie                            |
 
 **Key test cases**:
 
 - [ ] Happy path: Agent context returns compact messages, pins, participants, files
 - [ ] Happy path: Agent search returns plain-text highlights without HTML
-- [ ] Happy path: Bot memory CRUD with prefix listing
-- [ ] Error handling: Non-bot user cannot access bot memory (403)
+- [ ] Happy path: Agent memory CRUD with prefix listing
+- [ ] Error handling: Non-agent user cannot access agent memory (403)
 - [ ] Error handling: Invalid channel/server returns 404
 - [ ] Edge cases: Empty channel context, search with no results, activity with no messages since timestamp
 
@@ -155,23 +155,23 @@ After implementation, update these docs (run `/docs-touched` to verify):
 
 - [ ] `docs/features/f038-agent-apis.md` - Update status to Done, add implementation notes
 - [ ] `docs/architecture/components/agent-apis.md` - Add agent API endpoints
-- [ ] `docs/architecture/data-model/bots-agents.md` - Add bot_memory table schema
+- [ ] `docs/architecture/data-model/agents.md` - Add agent_memory table schema
 - [ ] `BACKLOG.md` - Mark F038 complete, check acceptance criteria
 - [ ] `WHATS_NEW.md` - Add entry for Agent-Tailored APIs
 
 ## Risks & Mitigations
 
-| Risk                                        | Impact | Likelihood | Mitigation                                       |
-| ------------------------------------------- | ------ | ---------- | ------------------------------------------------ |
-| FTS GIN index creation locks messages table | H      | M          | Use CREATE INDEX CONCURRENTLY in migration       |
-| Bot memory unbounded growth                 | M      | L          | Add configurable max keys per bot (default 1000) |
-| Agent search performance on large servers   | M      | L          | GIN index + pagination + query timeout           |
-| userId → botId resolution adds latency      | L      | M          | Cache bot lookup in Redis with short TTL         |
+| Risk                                        | Impact | Likelihood | Mitigation                                         |
+| ------------------------------------------- | ------ | ---------- | -------------------------------------------------- |
+| FTS GIN index creation locks messages table | H      | M          | Use CREATE INDEX CONCURRENTLY in migration         |
+| Agent memory unbounded growth               | M      | L          | Add configurable max keys per agent (default 1000) |
+| Agent search performance on large servers   | M      | L          | GIN index + pagination + query timeout             |
+| userId validation adds latency              | L      | M          | Cache user-type lookup in Redis with short TTL     |
 
 ## Open Questions
 
 - [ ] Should agent context include thread summaries or just top-level messages?
-- [ ] Should bot memory have a max value size limit? (Suggested: 64KB per value)
+- [ ] Should agent memory have a max value size limit? (Suggested: 64KB per value)
 - [ ] Should agent search support sorting by date in addition to relevance?
 
 ## Review Checklist

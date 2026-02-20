@@ -165,7 +165,7 @@ Config knobs:
 
 ### 2026-02-18: Harden Endpoint Permission Checks (Channel-Level Enforcement)
 
-**What changed**: All chat service operations now use **channel-level** permission checks (`checkChannelPermission`) instead of server-level checks. This means channel permission overrides (allow/deny per role per channel) are now respected for messages, threads, reactions, pins, and read state. Gateway routes for agent profiles and bots now enforce server membership.
+**What changed**: All chat service operations now use **channel-level** permission checks (`checkChannelPermission`) instead of server-level checks. This means channel permission overrides (allow/deny per role per channel) are now respected for messages, threads, reactions, pins, and read state. Gateway routes for agent profiles now enforce server membership.
 
 **Files changed**:
 
@@ -176,7 +176,6 @@ Config knobs:
 - `services/chat/src/services/pin-service.ts` — MANAGE_MESSAGES, VIEW_CHANNELS now channel-level
 - `services/chat/src/services/agent-status-service.ts` — Added `checkMembership` (was missing entirely)
 - `apps/gateway/src/routes/agent-profile-routes.ts` — Added membership check on GET agents/settings
-- `apps/gateway/src/routes/bot-routes.ts` — Added membership check on POST/GET bots
 - All corresponding `.test.ts` files updated + 2 new gateway test files
 
 **Behavioral changes**:
@@ -184,7 +183,7 @@ Config knobs:
 - Channel overrides now enforced: a role denied SEND_MESSAGES in a specific channel is now blocked
 - MENTION_EVERYONE silently stripped if user lacks permission (matches Discord behavior)
 - ATTACH_FILES checked per-channel when file attachments are present
-- Non-members get 403 on `/servers/:id/agents` and `/servers/:id/bots`
+- Non-members get 403 on `/servers/:id/agents`
 
 ### 2026-02-18: Frontend HTTP 429 Rate Limit Handling
 
@@ -278,7 +277,7 @@ Key additions:
 
 ### 2026-02-16: F044 — GenUI Component Messages
 
-**What changed**: Messages can now contain structured interactive UI blocks (buttons, selects, tables, code, media galleries, modals) via an optional `components` JSONB field. Bots/agents send rich content; user interactions are relayed via WebSocket `component:interaction` events.
+**What changed**: Messages can now contain structured interactive UI blocks (buttons, selects, tables, code, media galleries, modals) via an optional `components` JSONB field. Agents send rich content; user interactions are relayed via WebSocket `component:interaction` events.
 
 - New `components jsonb` column on messages table (migration 0023)
 - 7 block types: text, section, actions, media-gallery, separator, code, table
@@ -333,7 +332,7 @@ Key additions:
 
 ### 2026-02-11: REST endpoint for external panel broadcast
 
-**What changed**: Added a REST endpoint that allows bots, agents, and other external consumers to broadcast a `plugin:show_panel` event to all connected users — the same event that `Commune.showPanel()` fires from inside the sandbox.
+**What changed**: Added a REST endpoint that allows agents and other external consumers to broadcast a `plugin:show_panel` event to all connected users — the same event that `Commune.showPanel()` fires from inside the sandbox.
 
 - `POST /api/v1/servers/:serverId/plugins/panels/:panelId/show` with optional `{ data }` body
 - Auth: JWT + server membership required
@@ -500,46 +499,40 @@ Key additions:
 
 ---
 
-### 2026-02-07: Decouple Agent Memory from Bots Table
+### 2026-02-07: Refine Agent Memory Storage
 
-**What changed**: Agent memory (`bot_memory` table) was decoupled from the `bots` table and renamed to `agent_memory`. The table now keys on `user_id` (FK to `users`) instead of `bot_id` (FK to `bots`), so any user with `users.isBot = true` can use memory — not just webhook bots registered in the bots table. This fixes 403 errors for AI agent users like "bloom" who are regular user accounts.
+**What changed**: Agent memory storage moved to the dedicated `agent_memory` model keyed by `user_id` and aligned with agent identities. This resolved 403s for agent users that existed as regular user accounts.
 
 **Breaking changes**:
 
-- Gateway route paths changed: `/api/v1/bots/memory` → `/api/v1/agents/memory`
-- Type names changed: `BotMemoryEntry` → `AgentMemoryEntry`, validation schemas renamed similarly
+- Agent memory endpoints were standardized under `/api/v1/agents/memory`
+- Type names were standardized to `AgentMemoryEntry` and `agentMemory*Schema`
 
 **Files changed**:
 
-- `packages/db/migrations/0020_decouple_agent_memory.sql` — **New**: Backfills user_id, drops bot_id, renames table
-- `packages/db/src/schema.ts` — `botMemory` → `agentMemory` table (userId FK to users)
-- `packages/types/src/agent.ts` — `BotMemoryEntry` → `AgentMemoryEntry`
-- `packages/types/src/entities/index.ts` — Added `isBot` to User interface
-- `packages/types/src/admin/index.ts` — Added `USER_BOT_STATUS_CHANGED`, `isBot` to `UserWithActivity`
-- `packages/utils/src/validation.ts` — Renamed `botMemory*Schema` → `agentMemory*Schema`
-- `services/chat/src/services/agent-memory-service.ts` — **New**: Replaces bot-memory-service, uses `verifyAgentUser()` (checks `users.isBot`)
-- `services/chat/src/routes/agent-routes.ts` — Updated to use agent-memory-service
+- `packages/db/migrations/0020_decouple_agent_memory.sql` — **New**: Backfills `user_id` and renames table to `agent_memory`
+- `packages/db/src/schema.ts` — `agentMemory` table keyed by `userId`
+- `packages/types/src/agent.ts` — `AgentMemoryEntry` types
+- `packages/utils/src/validation.ts` — `agentMemory*Schema` types
+- `services/chat/src/services/agent-memory-service.ts` — **New**: Agent memory CRUD service
+- `services/chat/src/routes/agent-routes.ts` — Updated agent memory routes
 - `apps/gateway/src/lib/chat-client.ts` — Renamed proxy functions
-- `apps/gateway/src/routes/agent-routes.ts` — Route paths `/bots/memory` → `/agents/memory`
-- `apps/gateway/src/services/admin-service.ts` — Added `toggleBotStatus()`
-- `apps/gateway/src/routes/admin-routes.ts` — Added `PATCH /users/:id/toggle-bot`
-- `apps/web/src/stores/admin.ts` — Added `toggleBotStatus` action
-- `apps/web/src/pages/Admin/Users.tsx` — Added Bot badge and Mark Bot / Revoke Bot buttons
+- `apps/gateway/src/routes/agent-routes.ts` — Agent memory route wiring
 
 ### 2026-02-07: F038 Agent-Tailored APIs — Context, Search, Memory, Activity
 
-**What changed**: Dedicated REST API endpoints optimized for AI agents and bots. Four new API groups: Agent Context API (channel catch-up for session startup), Cross-Channel Search (multi-channel FTS with channel name resolution and facets), Bot Memory Store (persistent key-value storage per bot), and Channel Activity (REST polling for message counts, participants, mentions). Includes two database migrations: FTS GIN index on `messages.content` (prerequisite for performant search) and `bot_memory` table. All agent endpoints return compact, LLM-friendly formats (no HTML, truncated content, minimal author objects). Three deferred features documented: F039 (channel summary digest), F040 (WS activity digest), F041 (semantic search).
+**What changed**: Dedicated REST API endpoints optimized for AI agents. Four API groups were added: Agent Context API (channel catch-up for session startup), Cross-Channel Search (multi-channel FTS with channel name resolution and facets), Agent Memory Store (persistent key-value storage per agent), and Channel Activity (REST polling for message counts, participants, mentions). Includes two database migrations: FTS GIN index on `messages.content` (prerequisite for performant search) and initial memory persistence. All agent endpoints return compact, LLM-friendly formats (no HTML, truncated content, minimal author objects). Three deferred features documented: F039 (channel summary digest), F040 (WS activity digest), F041 (semantic search).
 
 **Files changed**:
 
 - `packages/db/migrations/0018_add_fts_gin_index.sql` — **New**: GIN index for full-text search
-- `packages/db/migrations/0019_add_bot_memory.sql` — **New**: Bot memory table
+- `packages/db/migrations/0019_add_bot_memory.sql` — **New**: Initial memory table
 - `packages/db/migrations/meta/_journal.json` — Two new entries
-- `packages/db/src/schema.ts` — `botMemory` table definition
+- `packages/db/src/schema.ts` — Memory table definition
 - `packages/types/src/agent.ts` — **New**: Agent API types (CompactMessage, AgentContextResponse, AgentSearchResponse, etc.)
 - `packages/types/src/index.ts` — Export agent types
 - `services/chat/src/services/agent-context-service.ts` — **New**: Channel context + activity
-- `services/chat/src/services/bot-memory-service.ts` — **New**: Bot memory CRUD
+- `services/chat/src/services/agent-memory-service.ts` — **New**: Agent memory CRUD
 - `services/chat/src/services/search-service.ts` — `searchMessagesForAgent` function, channel name resolution, plain-text highlights, facets
 - `services/chat/src/routes/agent-routes.ts` — **New**: Chat service agent routes
 - `services/chat/src/index.ts` — Mount agent routes
@@ -553,7 +546,7 @@ Key additions:
 - `docs/plans/F038-agent-apis.md` — **New**: Implementation plan
 - `BACKLOG.md` — F038-F041 entries, next ID → F042
 
-**Impact**: 7 new REST endpoints for agent/bot consumption. Two new migrations. No changes to existing human-facing APIs. Bot memory requires bot to authenticate via JWT (same as streaming API).
+**Impact**: 7 new REST endpoints for agent consumption. Two new migrations. No changes to existing human-facing APIs.
 
 ---
 
@@ -573,9 +566,9 @@ Key additions:
 
 **Impact**: No API contract changes. Security and reliability improvements only. No migration needed.
 
-### 2026-02-07: Message Streaming API for Agents/Bots (F037)
+### 2026-02-07: Message Streaming API for Agents (F037)
 
-**What changed**: Bots and agents can now stream message content progressively using a multi-request REST API (`start` → `append` → `end`). Text appears word-by-word as the LLM generates it. Three new Gateway endpoints with JWT cookie auth, Redis-based stream state with 120s TTL, and server-side throttled pub/sub (max one update per 150ms). Frontend renders a blinking cursor and green "Streaming..." badge during active streams, with action buttons disabled until streaming completes.
+**What changed**: Agents can now stream message content progressively using a multi-request REST API (`start` → `append` → `end`). Text appears word-by-word as the LLM generates it. Three new Gateway endpoints with JWT cookie auth, Redis-based stream state with 120s TTL, and server-side throttled pub/sub (max one update per 150ms). Frontend renders a blinking cursor and green "Streaming..." badge during active streams, with action buttons disabled until streaming completes.
 
 **Files changed**:
 
@@ -634,79 +627,6 @@ Additionally fixed a bug where `@everyone` never received the `mention-everyone`
 - `services/chat/src/routes/thread-routes.ts` — passes `nonce` to `createThread()`
 
 **Impact**: All message events now have exactly ONE delivery path via Redis pub/sub → WebSocket broadcast. API consumers will receive each event exactly once.
-
-### 2026-02-05: Bot reply endpoint moved to internal-only
-
-**What changed**: The `POST /api/v1/bots/:botId/reply` route has been removed from the gateway. The reply endpoint is now only accessible directly on the bots service (`http://localhost:3004/bots/:botId/reply`), not through the public API.
-
-**Why**: The reply endpoint uses HMAC signature auth (not user JWT), and was the only publicly-exposed route that bypassed normal auth. Since the bots service already runs on the `internal` Docker network, removing the gateway proxy closes this surface. The host-based agent can still reach it via the localhost port binding.
-
-**What was removed from the gateway**:
-
-- `botPublicRoutes` (the proxy route in `bot-routes.ts`)
-- `botReply()` proxy function in `bots-client.ts`
-- CSRF exemption pattern for `/bots/:botId/reply`
-- `X-Commune-Signature` from CORS allowed headers
-- Auth middleware skip for `/reply` paths
-
-**Docker change**: The bots service now exposes `127.0.0.1:3004:3004` in `docker-compose.prod.yml`, making it reachable from the host but not from the external network.
-
-**If you're calling the reply endpoint**: Use `http://localhost:3004/bots/:botId/reply` directly instead of going through the gateway. The request format and HMAC signature verification are unchanged.
-
-### 2026-02-05: F024a - MVP Bot Framework (Webhook-Based)
-
-**What changed**: Implemented a webhook-based bot framework that allows external bots to receive messages from Commune and respond. Bots register a webhook URL; Commune pushes message events to it and posts the bot's response back into chat.
-
-**Features**:
-
-- Bot CRUD API (create, list, get, update, delete bots per server)
-- Bot identity system: bots get real user accounts with `isBot: true`
-- Mention-based triggers: @mention a bot to invoke it
-- Keyword-based triggers: configure word-boundary keyword matching
-- HMAC-SHA256 webhook signature verification
-- Bot invocation logging for debugging
-- Loop prevention: bot-authored messages are skipped
-- 10-second webhook timeout with async dispatch
-
-**Architecture**:
-
-- Bots Service (`services/bots`) subscribes to Redis `server:{id}:messages` channels
-- Trigger service detects mentions/keywords and dispatches to webhook URLs
-- Bot responses are posted back via Chat Service REST API
-- Gateway proxies all bot CRUD routes with auth middleware
-
-**Database changes**:
-
-- Added `is_bot` column to `users` table
-- Created `bots` table (bot config, webhook URL, server association)
-- Created `bot_invocations` table (webhook call logs)
-- Migration: `0017_add_bots.sql`
-
-**Files created**:
-
-- `packages/types/src/bots.ts` - Bot type definitions
-- `packages/db/migrations/0017_add_bots.sql` - Migration
-- `services/bots/src/lib/chat-client.ts` - Chat Service HTTP client
-- `services/bots/src/lib/pubsub.ts` - Redis subscriber
-- `services/bots/src/services/bot-service.ts` - Bot CRUD
-- `services/bots/src/services/trigger-service.ts` - Trigger detection
-- `services/bots/src/services/webhook-service.ts` - Webhook dispatch
-- `services/bots/src/routes/bot-routes.ts` - Bot HTTP routes
-- `apps/gateway/src/lib/bots-client.ts` - Gateway proxy client
-- `apps/gateway/src/routes/bot-routes.ts` - Gateway bot routes
-
-**Files modified**:
-
-- `packages/db/src/schema.ts` - Added isBot, bots, bot_invocations tables
-- `packages/types/src/plugins/index.ts` - Removed old LLM-centric bot types
-- `packages/types/src/index.ts` - Added bots export
-- `apps/gateway/src/index.ts` - Mounted bot routes
-- `services/bots/src/index.ts` - Replaced stub with full implementation
-- `services/bots/package.json` - Removed unused LLM SDK dependencies
-
-**Testing**: 19 unit tests passing (trigger matching, webhook signatures, loop prevention). All existing tests unaffected.
-
----
 
 ### 2026-01-28: Category Edit and Delete UI
 

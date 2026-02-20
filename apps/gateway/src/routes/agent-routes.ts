@@ -166,11 +166,11 @@ agentRoutes.get(
 // ============ Agent Memory API ============
 
 /**
- * List agent memory keys. Only accessible by bot/agent users.
+ * List agent memory keys. Only accessible by agent users.
  * Optionally filter keys by a prefix string.
  * @param {string} query.prefix - Optional key prefix filter
  * @returns {200} List of memory keys
- * @throws {403} NOT_A_BOT - Caller is not a bot/agent user
+ * @throws {403} NOT_AN_AGENT - Caller is not an agent user
  * @throws {400} Invalid request
  */
 agentRoutes.get(
@@ -183,7 +183,7 @@ agentRoutes.get(
     const result = await chatClient.getAgentMemoryKeys(userId, prefix);
 
     if (!result.ok) {
-      return c.json(result, result.error.code === "NOT_A_BOT" ? 403 : 400);
+      return c.json(result, result.error.code === "NOT_AN_AGENT" ? 403 : 400);
     }
 
     return c.json(result);
@@ -191,10 +191,10 @@ agentRoutes.get(
 );
 
 /**
- * Get a single agent memory value by key. Only accessible by bot/agent users.
+ * Get a single agent memory value by key. Only accessible by agent users.
  * @param {string} params.key - The memory key to retrieve
  * @returns {200} The stored value for the key
- * @throws {403} NOT_A_BOT - Caller is not a bot/agent user
+ * @throws {403} NOT_AN_AGENT - Caller is not an agent user
  * @throws {404} KEY_NOT_FOUND - The key does not exist
  * @throws {400} Invalid request
  */
@@ -209,7 +209,7 @@ agentRoutes.get(
 
     if (!result.ok) {
       const status =
-        result.error.code === "NOT_A_BOT"
+        result.error.code === "NOT_AN_AGENT"
           ? 403
           : result.error.code === "KEY_NOT_FOUND"
             ? 404
@@ -223,11 +223,11 @@ agentRoutes.get(
 
 /**
  * Set an agent memory key-value pair. Rate limited to 60 writes per minute.
- * Only accessible by bot/agent users.
+ * Only accessible by agent users.
  * @param {string} params.key - The memory key to set
  * @param {unknown} body.value - The value to store
  * @returns {200} Confirmation of the stored value
- * @throws {403} NOT_A_BOT - Caller is not a bot/agent user
+ * @throws {403} NOT_AN_AGENT - Caller is not an agent user
  * @throws {429} RATE_LIMITED - Too many memory write requests
  * @throws {400} Invalid request
  */
@@ -263,7 +263,7 @@ agentRoutes.put(
     const result = await chatClient.setAgentMemoryValue(userId, key, value);
 
     if (!result.ok) {
-      return c.json(result, result.error.code === "NOT_A_BOT" ? 403 : 400);
+      return c.json(result, result.error.code === "NOT_AN_AGENT" ? 403 : 400);
     }
 
     return c.json(result);
@@ -271,10 +271,10 @@ agentRoutes.put(
 );
 
 /**
- * Delete an agent memory key. Only accessible by bot/agent users.
+ * Delete an agent memory key. Only accessible by agent users.
  * @param {string} params.key - The memory key to delete
  * @returns {200} Confirmation of deletion
- * @throws {403} NOT_A_BOT - Caller is not a bot/agent user
+ * @throws {403} NOT_AN_AGENT - Caller is not an agent user
  * @throws {404} KEY_NOT_FOUND - The key does not exist
  * @throws {400} Invalid request
  */
@@ -289,7 +289,7 @@ agentRoutes.delete(
 
     if (!result.ok) {
       const status =
-        result.error.code === "NOT_A_BOT"
+        result.error.code === "NOT_AN_AGENT"
           ? 403
           : result.error.code === "KEY_NOT_FOUND"
             ? 404

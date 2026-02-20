@@ -200,7 +200,7 @@ All chat service operations now use `checkChannelPermission(userId, channelId, p
 
 **MENTION_EVERYONE behavior**: If a user lacks the MENTION_EVERYONE permission in a channel, the flag is silently stripped rather than returning an error (matches Discord behavior).
 
-Gateway routes for agent profiles (`GET /servers/:id/agents`, `GET /servers/:id/settings/agents`) and bots (`POST/GET /servers/:id/bots`) now require server membership (403 if not member).
+Gateway routes for agent profiles (`GET /servers/:id/agents`, `GET /servers/:id/settings/agents`) now require server membership (403 if not member).
 
 ### Scoped Bitmap Redesign (F047, 2026-02-18)
 
