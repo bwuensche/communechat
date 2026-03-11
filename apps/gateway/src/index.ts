@@ -5,42 +5,42 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 
-import { authRoutes } from "./routes/auth-routes";
-import { serverRoutes } from "./routes/server-routes";
-import { inviteRoutes } from "./routes/invite-routes";
-import { channelRoutes } from "./routes/channel-routes";
-import { messageRoutes } from "./routes/message-routes";
-import { roleRoutes } from "./routes/role-routes";
-import { voiceRoutes } from "./routes/voice-routes";
-import { presenceRoutes } from "./routes/presence-routes";
-import { fileRoutes } from "./routes/file-routes";
-import { searchRoutes } from "./routes/search-routes";
-import { threadRoutes } from "./routes/thread-routes";
-import { pinRoutes } from "./routes/pin-routes";
-import { dmRoutes } from "./routes/dm-routes";
-import { userRoutes } from "./routes/user-routes";
-import { auditRoutes } from "./routes/audit-routes";
-import { default as adminRoutes } from "./routes/admin-routes"; // F020: Global Admin System
-import { soundboardRoutes } from "./routes/soundboard-routes";
-import { messageStreamRoutes } from "./routes/message-stream-routes"; // Message streaming API
-import { feedbackRoutes, adminFeedbackRoutes } from "./routes/feedback-routes"; // F031: Bug Reports & Feature Requests
-import { readStateRoutes } from "./routes/read-state-routes"; // F035: Unread Messages Separator
-import { agentRoutes } from "./routes/agent-routes"; // F038: Agent-Tailored APIs
-import { agentProfileRoutes } from "./routes/agent-profile-routes"; // F045a: Agent Profile CRUD
-import { tokenRoutes } from "./routes/token-routes"; // F045b: API Token Management
-import { agentStatusRoutes } from "./routes/agent-status-routes"; // F045c: Agent Status + Activity
-import { artifactRoutes } from "./routes/artifact-routes"; // F045d: Artifacts System
-import { cleanupOldEvents as cleanupOldActivityEvents } from "./services/activity-service";
-import { internalRoutes } from "./routes/internal-routes";
-import { livekitWebhookRoutes } from "./routes/livekit-webhook-routes";
+import { authRoutes } from "./modules/auth/routes";
+import { serverRoutes } from "./modules/servers/routes";
+import { inviteRoutes } from "./modules/invites/routes";
+import { channelRoutes } from "./modules/channels/routes";
+import { messageRoutes } from "./modules/messages/routes";
+import { roleRoutes } from "./modules/roles/routes";
+import { voiceRoutes } from "./modules/voice/routes";
+import { presenceRoutes } from "./modules/presence/routes";
+import { fileRoutes } from "./modules/files/routes";
+import { searchRoutes } from "./modules/search/routes";
+import { threadRoutes } from "./modules/threads/routes";
+import { pinRoutes } from "./modules/pins/routes";
+import { dmRoutes } from "./modules/dms/routes";
+import { userRoutes } from "./modules/users/routes";
+import { auditRoutes } from "./modules/admin/audit-routes";
+import { default as adminRoutes } from "./modules/admin/routes"; // F020: Global Admin System
+import { soundboardRoutes } from "./modules/soundboard/routes";
+import { messageStreamRoutes } from "./modules/messages/stream-routes"; // Message streaming API
+import { feedbackRoutes, adminFeedbackRoutes } from "./modules/feedback/routes"; // F031: Bug Reports & Feature Requests
+import { readStateRoutes } from "./modules/read-state/routes"; // F035: Unread Messages Separator
+import { agentRoutes } from "./modules/agents/routes"; // F038: Agent-Tailored APIs
+import { agentProfileRoutes } from "./modules/agents/profile-routes"; // F045a: Agent Profile CRUD
+import { tokenRoutes } from "./modules/tokens/routes"; // F045b: API Token Management
+import { agentStatusRoutes } from "./modules/agents/status-routes"; // F045c: Agent Status + Activity
+import { artifactRoutes } from "./modules/agents/artifact-routes"; // F045d: Artifacts System
+import { cleanupOldEvents as cleanupOldActivityEvents } from "./modules/agents/activity-service";
+import { livekitWebhookRoutes } from "./modules/voice/webhook-routes";
 import { cleanupDeletedServers } from "./jobs/cleanup-deleted-servers";
 import { cleanupOrphanedFiles } from "./jobs/cleanup-orphaned-files";
 import { startPermissionProjectionMonitor } from "./jobs/permission-projection-monitor";
-import { cleanupOldAuditLogs } from "./services/audit-service";
+import { cleanupOldAuditLogs } from "./modules/admin/audit-service";
 import { startIdleDetection } from "./jobs/idle-detection";
 import { websocketHandler, upgradeToWebSocket } from "./ws/websocket-handler";
-import { securityHeaders } from "./middleware/security-middleware";
-import { csrfMiddleware } from "./middleware/csrf-middleware";
+import { securityHeaders } from "./platform/security-headers";
+import { csrfMiddleware } from "./platform/csrf";
+import { authGate, markPublic } from "./platform/auth-gate";
 
 const app = new Hono();
 
@@ -76,6 +76,7 @@ app.use(
 );
 app.use("*", securityHeaders);
 app.use("*", csrfMiddleware);
+app.use("*", authGate);
 
 // Global error handler - must be before routes
 app.onError((err, c) => {
@@ -92,14 +93,11 @@ app.onError((err, c) => {
   );
 });
 
-// Health check
-app.get("/health", (c) => c.json({ status: "ok" }));
+// Health check (public)
+app.get("/health", markPublic(), (c) => c.json({ status: "ok" }));
 
-// API routes
-app.get("/api/v1", (c) => c.json({ message: "Commune API v1" }));
-
-// Internal routes (no auth - for service-to-service communication)
-app.route("/api/v1/internal", internalRoutes);
+// API routes (public)
+app.get("/api/v1", markPublic(), (c) => c.json({ message: "Commune API v1" }));
 
 // Webhook routes (authenticated via signature, not user auth)
 app.route("/api/v1/webhooks", livekitWebhookRoutes);

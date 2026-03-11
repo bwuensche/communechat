@@ -1,0 +1,342 @@
+// Soundboard API routes (F027)
+
+import { Hono } from "hono";
+import { zValidator } from "@hono/zod-validator";
+import { z } from "@commune/utils";
+import { SOUNDBOARD_LIMITS } from "@commune/types";
+
+import {
+  uploadSound,
+  getSounds,
+  getSound,
+  deleteSound,
+  updateSound,
+  recordPlayback,
+  addFavorite,
+  removeFavorite,
+  getFavorites,
+} from "./service";
+import { authMiddleware } from "../../platform/auth-middleware";
+
+const soundboardRoutes = new Hono();
+
+// All soundboard endpoints require authentication
+soundboardRoutes.use("/*", authMiddleware);
+
+// Schema validators
+const serverParamsSchema = z.object({
+  serverId: z.string().uuid(),
+});
+
+const soundParamsSchema = z.object({
+  soundId: z.string().uuid(),
+});
+
+const uploadBodySchema = z.object({
+  name: z.string().min(1).max(SOUNDBOARD_LIMITS.MAX_NAME_LENGTH),
+});
+
+const updateBodySchema = z.object({
+  name: z.string().min(1).max(SOUNDBOARD_LIMITS.MAX_NAME_LENGTH).optional(),
+  volume: z.number().min(0).max(100).optional(),
+});
+
+/**
+ * Map error codes to HTTP status codes
+ */
+function getErrorStatus(code: string): 400 | 403 | 404 | 413 | 500 {
+  switch (code) {
+    case "NOT_MEMBER":
+    case "PERMISSION_DENIED":
+      return 403;
+    case "SERVER_NOT_FOUND":
+    case "SOUND_NOT_FOUND":
+      return 404;
+    case "FILE_TOO_LARGE":
+      return 413;
+    case "INVALID_TYPE":
+    case "INVALID_AUDIO":
+    case "DURATION_TOO_LONG":
+    case "NAME_EXISTS":
+      return 400;
+    default:
+      return 500;
+  }
+}
+
+// ============ Sound Management Routes ============
+
+/**
+ * Upload a new sound to a server's soundboard.
+ * Accepts multipart form data with an audio file and name.
+ * Requires MANAGE_SOUNDBOARD permission. Validates audio format and duration.
+ * @param {string} param.serverId - Server ID
+ * @param {File} formData.file - Audio file (mp3, ogg, wav, etc.)
+ * @param {string} formData.name - Display name for the sound
+ * @returns {201} { sound: ServerSoundWithUrl }
+ * @throws {403} NOT_MEMBER | PERMISSION_DENIED
+ * @throws {404} SERVER_NOT_FOUND
+ * @throws {400} INVALID_INPUT | INVALID_AUDIO | DURATION_TOO_LONG | INVALID_TYPE | NAME_EXISTS
+ * @throws {413} FILE_TOO_LARGE
+ */
+soundboardRoutes.post(
+  "/servers/:serverId/sounds",
+  zValidator("param", serverParamsSchema),
+  async (c) => {
+    const userId = c.get("userId");
+    const { serverId } = c.req.valid("param");
+
+    // Parse multipart form data
+    const formData = await c.req.formData();
+    const file = formData.get("file");
+    const name = formData.get("name");
+
+    if (!file || !(file instanceof File)) {
+      return c.json(
+        { code: "INVALID_INPUT", message: "No audio file provided" },
+        400,
+      );
+    }
+
+    if (!name || typeof name !== "string") {
+      return c.json(
+        { code: "INVALID_INPUT", message: "Sound name is required" },
+        400,
+      );
+    }
+
+    // Validate name length
+    if (name.length > SOUNDBOARD_LIMITS.MAX_NAME_LENGTH) {
+      return c.json(
+        {
+          code: "INVALID_INPUT",
+          message: `Sound name must be at most ${SOUNDBOARD_LIMITS.MAX_NAME_LENGTH} characters`,
+        },
+        400,
+      );
+    }
+
+    const result = await uploadSound(serverId, userId, file, name);
+
+    if (!result.ok) {
+      const { code, message } = result.error;
+      return c.json({ code, message }, getErrorStatus(code));
+    }
+
+    return c.json({ sound: result.value }, 201);
+  },
+);
+
+/**
+ * List all sounds in a server's soundboard, ordered by play count then creation date.
+ * Requires USE_SOUNDBOARD permission.
+ * @param {string} param.serverId - Server ID
+ * @returns {200} { sounds: ServerSoundWithUrl[] }
+ * @throws {403} NOT_MEMBER | PERMISSION_DENIED
+ */
+soundboardRoutes.get(
+  "/servers/:serverId/sounds",
+  zValidator("param", serverParamsSchema),
+  async (c) => {
+    const userId = c.get("userId");
+    const { serverId } = c.req.valid("param");
+
+    const result = await getSounds(serverId, userId);
+
+    if (!result.ok) {
+      const { code, message } = result.error;
+      return c.json({ code, message }, getErrorStatus(code));
+    }
+
+    return c.json({ sounds: result.value });
+  },
+);
+
+/**
+ * Get a single sound by ID, including its playback URL.
+ * Requires USE_SOUNDBOARD permission on the sound's server.
+ * @param {string} param.soundId - Sound ID
+ * @returns {200} { sound: ServerSoundWithUrl }
+ * @throws {403} NOT_MEMBER | PERMISSION_DENIED
+ * @throws {404} SOUND_NOT_FOUND
+ */
+soundboardRoutes.get(
+  "/sounds/:soundId",
+  zValidator("param", soundParamsSchema),
+  async (c) => {
+    const userId = c.get("userId");
+    const { soundId } = c.req.valid("param");
+
+    const result = await getSound(soundId, userId);
+
+    if (!result.ok) {
+      const { code, message } = result.error;
+      return c.json({ code, message }, getErrorStatus(code));
+    }
+
+    return c.json({ sound: result.value });
+  },
+);
+
+/**
+ * Update sound metadata (name and/or volume).
+ * Requires MANAGE_SOUNDBOARD permission. Name must be unique within the server.
+ * @param {string} param.soundId - Sound ID
+ * @param {string} [body.name] - New display name
+ * @param {number} [body.volume] - Playback volume (0-100)
+ * @returns {200} { sound: ServerSoundWithUrl }
+ * @throws {403} NOT_MEMBER | PERMISSION_DENIED
+ * @throws {404} SOUND_NOT_FOUND
+ * @throws {400} NAME_EXISTS | INVALID_AUDIO (invalid volume)
+ */
+soundboardRoutes.patch(
+  "/sounds/:soundId",
+  zValidator("param", soundParamsSchema),
+  zValidator("json", updateBodySchema),
+  async (c) => {
+    const userId = c.get("userId");
+    const { soundId } = c.req.valid("param");
+    const updates = c.req.valid("json");
+
+    const result = await updateSound(soundId, userId, updates);
+
+    if (!result.ok) {
+      const { code, message } = result.error;
+      return c.json({ code, message }, getErrorStatus(code));
+    }
+
+    return c.json({ sound: result.value });
+  },
+);
+
+/**
+ * Delete a sound from the soundboard. Removes from S3 and database.
+ * The uploader can delete their own sounds; otherwise MANAGE_SOUNDBOARD is required.
+ * @param {string} param.soundId - Sound ID
+ * @returns {200} { success: true }
+ * @throws {403} NOT_MEMBER | PERMISSION_DENIED
+ * @throws {404} SOUND_NOT_FOUND
+ */
+soundboardRoutes.delete(
+  "/sounds/:soundId",
+  zValidator("param", soundParamsSchema),
+  async (c) => {
+    const userId = c.get("userId");
+    const { soundId } = c.req.valid("param");
+
+    const result = await deleteSound(soundId, userId);
+
+    if (!result.ok) {
+      const { code, message } = result.error;
+      return c.json({ code, message }, getErrorStatus(code));
+    }
+
+    return c.json({ success: true });
+  },
+);
+
+/**
+ * Record a sound playback, incrementing its play count.
+ * Call this when the client plays a sound. Requires USE_SOUNDBOARD permission.
+ * @param {string} param.soundId - Sound ID
+ * @returns {200} { success: true }
+ * @throws {403} NOT_MEMBER | PERMISSION_DENIED
+ * @throws {404} SOUND_NOT_FOUND
+ */
+soundboardRoutes.post(
+  "/sounds/:soundId/play",
+  zValidator("param", soundParamsSchema),
+  async (c) => {
+    const userId = c.get("userId");
+    const { soundId } = c.req.valid("param");
+
+    const result = await recordPlayback(soundId, userId);
+
+    if (!result.ok) {
+      const { code, message } = result.error;
+      return c.json({ code, message }, getErrorStatus(code));
+    }
+
+    return c.json({ success: true });
+  },
+);
+
+// ============ Favorites Routes ============
+
+/**
+ * Get the authenticated user's favorite sound IDs for a server.
+ * Requires USE_SOUNDBOARD permission.
+ * @param {string} param.serverId - Server ID
+ * @returns {200} { favoriteIds: string[] }
+ * @throws {403} NOT_MEMBER | PERMISSION_DENIED
+ */
+soundboardRoutes.get(
+  "/servers/:serverId/sounds/favorites",
+  zValidator("param", serverParamsSchema),
+  async (c) => {
+    const userId = c.get("userId");
+    const { serverId } = c.req.valid("param");
+
+    const result = await getFavorites(serverId, userId);
+
+    if (!result.ok) {
+      const { code, message } = result.error;
+      return c.json({ code, message }, getErrorStatus(code));
+    }
+
+    return c.json({ favoriteIds: result.value });
+  },
+);
+
+/**
+ * Add a sound to the authenticated user's favorites.
+ * Idempotent -- adding the same sound twice is a no-op.
+ * Requires USE_SOUNDBOARD permission on the sound's server.
+ * @param {string} param.soundId - Sound ID
+ * @returns {200} { success: true }
+ * @throws {403} NOT_MEMBER | PERMISSION_DENIED
+ * @throws {404} SOUND_NOT_FOUND
+ */
+soundboardRoutes.post(
+  "/sounds/:soundId/favorite",
+  zValidator("param", soundParamsSchema),
+  async (c) => {
+    const userId = c.get("userId");
+    const { soundId } = c.req.valid("param");
+
+    const result = await addFavorite(soundId, userId);
+
+    if (!result.ok) {
+      const { code, message } = result.error;
+      return c.json({ code, message }, getErrorStatus(code));
+    }
+
+    return c.json({ success: true });
+  },
+);
+
+/**
+ * Remove a sound from the authenticated user's favorites.
+ * Idempotent -- removing a non-favorited sound is a no-op.
+ * @param {string} param.soundId - Sound ID
+ * @returns {200} { success: true }
+ */
+soundboardRoutes.delete(
+  "/sounds/:soundId/favorite",
+  zValidator("param", soundParamsSchema),
+  async (c) => {
+    const userId = c.get("userId");
+    const { soundId } = c.req.valid("param");
+
+    const result = await removeFavorite(soundId, userId);
+
+    if (!result.ok) {
+      const { code, message } = result.error;
+      return c.json({ code, message }, getErrorStatus(code));
+    }
+
+    return c.json({ success: true });
+  },
+);
+
+export { soundboardRoutes };

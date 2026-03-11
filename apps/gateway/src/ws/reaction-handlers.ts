@@ -1,8 +1,12 @@
 // WebSocket reaction event handlers (F012)
-// Routes through Chat Service via HTTP client
-// Note: Chat Service handles Redis pub/sub for reaction events
+// Phase 2.3: Direct service calls (no longer proxied to Chat Service)
 
-import * as chatClient from "../lib/chat-client";
+import * as reactionService from "../modules/reactions/service";
+import { publishMessageEvent } from "../platform/pubsub";
+import type {
+  ReactionAddedEvent,
+  ReactionRemovedEvent,
+} from "../platform/pubsub";
 
 // Client -> Server event types
 export interface ReactionAddPayload {
@@ -69,8 +73,8 @@ export async function handleReactionAdd(
     };
   }
 
-  // Add reaction via Chat Service (handles Redis pub/sub)
-  const result = await chatClient.addReaction(messageId, userId, emoji);
+  // Add reaction directly via service
+  const result = await reactionService.addReaction(messageId, userId, emoji);
 
   if (!result.ok) {
     return {
@@ -80,6 +84,35 @@ export async function handleReactionAdd(
       originalType: "reaction:add",
     };
   }
+
+  // If this replaced an existing reaction, emit removal event first
+  if (result.value.replacedEmoji) {
+    const removeEvent: ReactionRemovedEvent = {
+      type: "reaction:removed",
+      channelId: result.value.channelId,
+      messageId,
+      emoji: result.value.replacedEmoji,
+      userId: result.value.userId,
+    };
+    publishMessageEvent(result.value.serverId, removeEvent).catch((err) =>
+      console.error("Failed to publish reaction removal event:", err),
+    );
+  }
+
+  // Publish reaction:added event to Redis for other connected clients
+  const addEvent: ReactionAddedEvent = {
+    type: "reaction:added",
+    channelId: result.value.channelId,
+    messageId,
+    reaction: {
+      emoji: result.value.emoji,
+      userId: result.value.userId,
+      username: result.value.username,
+    },
+  };
+  publishMessageEvent(result.value.serverId, addEvent).catch((err) =>
+    console.error("Failed to publish reaction added event:", err),
+  );
 
   return {
     type: "reaction:added",
@@ -112,8 +145,8 @@ export async function handleReactionRemove(
     };
   }
 
-  // Remove reaction via Chat Service (handles Redis pub/sub)
-  const result = await chatClient.removeReaction(
+  // Remove reaction directly via service
+  const result = await reactionService.removeReaction(
     messageId,
     userId,
     emoji,
@@ -128,6 +161,18 @@ export async function handleReactionRemove(
       originalType: "reaction:remove",
     };
   }
+
+  // Publish reaction:removed event to Redis for other connected clients
+  const removeEvent: ReactionRemovedEvent = {
+    type: "reaction:removed",
+    channelId: result.value.channelId,
+    messageId,
+    emoji: result.value.emoji,
+    userId: result.value.userId,
+  };
+  publishMessageEvent(result.value.serverId, removeEvent).catch((err) =>
+    console.error("Failed to publish reaction removal event:", err),
+  );
 
   return {
     type: "reaction:removed",

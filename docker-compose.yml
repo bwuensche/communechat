@@ -68,7 +68,6 @@ services:
   #     - PORT=3000
   #     - DATABASE_URL=postgresql://commune:commune@postgres:5432/commune
   #     - REDIS_URL=redis://redis:6379
-  #     - CHAT_SERVICE_URL=http://chat:3001
   #     - JWT_SECRET=your-secret-key
   #     - LIVEKIT_URL=ws://livekit:7880
   #     - S3_ENDPOINT=http://minio:9000
@@ -79,29 +78,6 @@ services:
   #       condition: service_healthy
   #   healthcheck:
   #     test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
-  #     interval: 5s
-  #     timeout: 3s
-  #     retries: 3
-
-  # chat:
-  #   build:
-  #     context: .
-  #     dockerfile: services/chat/Dockerfile
-  #   container_name: commune-chat
-  #   ports:
-  #     - "3001:3001"
-  #   environment:
-  #     - PORT=3001
-  #     - DATABASE_URL=postgresql://commune:commune@postgres:5432/commune
-  #     - REDIS_URL=redis://redis:6379
-  #     - GATEWAY_URL=http://gateway:3000
-  #   depends_on:
-  #     postgres:
-  #       condition: service_healthy
-  #     redis:
-  #       condition: service_healthy
-  #   healthcheck:
-  #     test: ["CMD", "curl", "-f", "http://localhost:3001/health"]
   #     interval: 5s
   #     timeout: 3s
   #     retries: 3

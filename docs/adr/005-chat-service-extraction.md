@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Superseded — Chat Service was re-merged into the Gateway as part of the modular monolith simplification (March 2026). All chat functionality now lives in `apps/gateway/src/modules/`.
 
 ## Context
 

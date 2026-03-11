@@ -8,8 +8,11 @@ import {
   recordActivity,
   getUserServerIds,
   getAllowedPresenceViewerIds,
-} from "../services/presence-service";
-import { publishPresenceEvent, type PresenceUpdateEvent } from "../lib/pubsub";
+} from "../modules/presence/service";
+import {
+  publishPresenceEvent,
+  type PresenceUpdateEvent,
+} from "../platform/pubsub";
 
 // Payload types
 export interface PresenceUpdatePayload {

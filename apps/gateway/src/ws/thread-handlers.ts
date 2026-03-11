@@ -1,6 +1,7 @@
 // WebSocket thread event handlers (F011)
+// Phase 2.5: Uses direct service calls instead of chat-client proxy
 
-import * as chatClient from "../lib/chat-client";
+import * as threadService from "../modules/threads/service";
 
 // Payload types
 export interface ThreadCreatePayload {
@@ -40,7 +41,7 @@ export async function handleThreadCreate(
     };
   }
 
-  const result = await chatClient.createThread(
+  const result = await threadService.createThread(
     messageId,
     userId,
     content,
@@ -58,7 +59,7 @@ export async function handleThreadCreate(
     };
   }
 
-  // Event is published via Redis pub/sub by chat service
+  // Event is published via Redis pub/sub by thread service
   // Return success to sender
   return {
     type: "thread:created",
@@ -86,7 +87,7 @@ export async function handleThreadReply(
     };
   }
 
-  const result = await chatClient.replyToThread(
+  const result = await threadService.replyToThread(
     threadId,
     userId,
     content,
@@ -103,7 +104,7 @@ export async function handleThreadReply(
     };
   }
 
-  // Event is published via Redis pub/sub by chat service
+  // Event is published via Redis pub/sub by thread service
   // Return success to sender
   return {
     type: "thread:reply",

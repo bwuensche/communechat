@@ -17,12 +17,12 @@ vi.mock("@commune/db", () => ({
 }));
 
 // Mock permissions
-vi.mock("../lib/permissions", () => ({
+vi.mock("../platform/permissions", () => ({
   checkUseVisualEffectsPermission: vi.fn(),
 }));
 
 // Mock Redis
-vi.mock("../lib/redis", () => ({
+vi.mock("../platform/redis", () => ({
   redis: {
     exists: vi.fn(),
     set: vi.fn(),
@@ -35,8 +35,8 @@ vi.mock("./connection-manager", () => ({
 }));
 
 import { db } from "@commune/db";
-import { checkUseVisualEffectsPermission } from "../lib/permissions";
-import { redis } from "../lib/redis";
+import { checkUseVisualEffectsPermission } from "../platform/permissions";
+import { redis } from "../platform/redis";
 import { broadcastToChannel } from "./connection-manager";
 
 describe("handleEffectTrigger", () => {

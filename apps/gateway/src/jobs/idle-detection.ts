@@ -6,8 +6,8 @@ import {
   transitionToIdle,
   getUserServerIds,
   getAllowedPresenceViewerIds,
-} from "../services/presence-service";
-import { publishPresenceEvent } from "../lib/pubsub";
+} from "../modules/presence/service";
+import { publishPresenceEvent } from "../platform/pubsub";
 
 const IDLE_CHECK_INTERVAL_MS = 60 * 1000; // Check every 60 seconds
 

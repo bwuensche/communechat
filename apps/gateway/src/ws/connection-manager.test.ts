@@ -12,7 +12,7 @@ import {
 } from "vitest";
 
 // Mock the pubsub module BEFORE importing connection-manager
-vi.mock("../lib/pubsub", () => ({
+vi.mock("../platform/pubsub", () => ({
   subscribeToServer: vi.fn(),
   subscribeToUserDM: vi.fn(),
 }));
@@ -32,7 +32,7 @@ import {
   getChannelUsers,
 } from "./connection-manager";
 import type { WSData } from "./connection-manager";
-import { subscribeToServer, subscribeToUserDM } from "../lib/pubsub";
+import { subscribeToServer, subscribeToUserDM } from "../platform/pubsub";
 import type { ServerWebSocket } from "bun";
 
 // Create a mock WebSocket

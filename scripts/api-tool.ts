@@ -24,7 +24,7 @@ import {
   ROUTE_SECURITY_POLICY_MAP,
   routePolicyKey,
   type RouteSecurityPolicy,
-} from "../apps/gateway/src/routes/route-security";
+} from "../apps/gateway/src/platform/route-security";
 
 // ---------------------------------------------------------------------------
 // Types

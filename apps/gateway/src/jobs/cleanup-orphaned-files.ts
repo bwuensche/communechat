@@ -1,7 +1,7 @@
 // Periodic cleanup of file attachments on soft-deleted messages
 
 import { db, files, messages, isNotNull, eq, inArray } from "@commune/db";
-import { deleteFile as deleteFromS3 } from "../lib/s3";
+import { deleteFile as deleteFromS3 } from "../platform/s3";
 
 const BATCH_SIZE = 100;
 

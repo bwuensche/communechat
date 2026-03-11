@@ -3,10 +3,10 @@
 
 import { db, channels, serverSounds } from "@commune/db";
 import { eq, sql } from "drizzle-orm";
-import { checkUseSoundboardPermission } from "../lib/permissions";
+import { checkUseSoundboardPermission } from "../platform/permissions";
 import { broadcastToChannel } from "./connection-manager";
-import { redis } from "../lib/redis";
-import { getFileUrl } from "../lib/s3";
+import { redis } from "../platform/redis";
+import { getFileUrl } from "../platform/s3";
 import type { SoundPlayPayload, SoundPlayedEvent } from "@commune/types";
 
 // Re-export for use in websocket-handler.ts

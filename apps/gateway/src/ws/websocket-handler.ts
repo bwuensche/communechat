@@ -16,8 +16,8 @@
  */
 
 import type { ServerWebSocket } from "bun";
-import { verifyToken } from "../lib/jwt";
-import { verifyToken as verifyApiToken } from "../services/token-service";
+import { verifyToken } from "../platform/jwt";
+import { verifyToken as verifyApiToken } from "../modules/tokens/service";
 import { db, members } from "@commune/db";
 import { eq } from "drizzle-orm";
 import {

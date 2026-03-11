@@ -7,8 +7,11 @@ import {
   subscribeToUserDM,
   type RedisMessageEvent,
   type DMEvent,
-} from "../lib/pubsub";
-import { getViewableChannelIds, checkPermission } from "../lib/permissions";
+} from "../platform/pubsub";
+import {
+  getViewableChannelIds,
+  checkPermission,
+} from "../platform/permissions";
 import { Permissions } from "@commune/types";
 
 // WebSocket data attached to each connection

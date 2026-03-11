@@ -72,73 +72,63 @@ Before implementing, complete these steps:
    - **Files**: `packages/types/src/index.ts`
    - **Details**: CompactMessage, CompactSearchResult, AgentContextResponse, ChannelActivity, AgentMemoryEntry types
 
-### Phase 2: Backend Services (Chat Service)
+### Phase 2: Backend Services (Gateway Modules)
+
+> Note: Chat service was merged into gateway modules (March 2026).
 
 5. [ ] Create agent-context service
-   - **Files**: `services/chat/src/services/agent-context-service.ts`
+   - **Files**: `apps/gateway/src/modules/agents/context-service.ts`
    - **Details**: Orchestrates getMessages, getPinnedMessages, getChannel with participant aggregation and recent files. Returns compact format.
 
 6. [ ] Create agent-search service
-   - **Files**: `services/chat/src/services/agent-search-service.ts`
+   - **Files**: `apps/gateway/src/modules/search/service.ts`
    - **Details**: Wraps existing searchMessages with compact formatter. Strips HTML highlights, adds channel name resolution, supports multi-channel IDs.
 
 7. [ ] Create channel-activity service
-   - **Files**: `services/chat/src/services/channel-activity-service.ts`
+   - **Files**: `apps/gateway/src/modules/agents/activity-service.ts`
    - **Details**: Queries message count, unique participants, and mention flag since a given timestamp.
 
-8. [ ] Create agent routes in Chat Service
-   - **Files**: `services/chat/src/routes/agent-routes.ts`
+8. [ ] Create agent routes
+   - **Files**: `apps/gateway/src/modules/agents/routes.ts`
    - **Details**: GET /channels/:channelId/context, GET /servers/:serverId/search/agent, GET /channels/:channelId/activity
 
-### Phase 3: Backend Services (Agent Memory)
+### Phase 3: Agent Memory
 
 9. [ ] Create agent-memory service
-   - **Files**: `services/chat/src/services/agent-memory-service.ts`
+   - **Files**: `apps/gateway/src/modules/agents/memory-service.ts`
    - **Details**: CRUD operations on agent_memory table. userId -> agent validation -> direct CRUD. Prefix-based key listing with LIKE query.
 
 10. [ ] Create agent-memory routes
-    - **Files**: `services/chat/src/routes/agent-routes.ts`
+    - **Files**: `apps/gateway/src/modules/agents/routes.ts`
     - **Details**: GET/PUT/DELETE /agents/memory/:key, GET /agents/memory (with prefix query param)
 
-### Phase 4: Gateway Integration
+### Phase 4: Route Wiring
 
-11. [ ] Create agent-client proxy functions
-    - **Files**: `apps/gateway/src/lib/agent-client.ts`
-    - **Details**: HTTP proxy functions for agent context, search, and activity endpoints on Chat Service
-
-12. [ ] Create agent-memory proxy functions
-    - **Files**: `apps/gateway/src/lib/chat-client.ts` (extend existing)
-    - **Details**: HTTP proxy functions for agent memory CRUD on Chat Service
-
-13. [ ] Create agent gateway routes
-    - **Files**: `apps/gateway/src/routes/agent-routes.ts`
-    - **Details**: Mount all agent endpoints with authMiddleware
-
-14. [ ] Mount routes in gateway index
+11. [ ] Mount routes in gateway index
     - **Files**: `apps/gateway/src/index.ts`
     - **Details**: app.route("/api/v1", agentRoutes)
 
 ### Phase 5: Testing
 
-15. [ ] Write agent-context service tests
-    - **Files**: `services/chat/src/services/agent-context-service.test.ts`
+12. [ ] Write agent-context service tests
+    - **Files**: `apps/gateway/src/modules/agents/context-service.test.ts`
 
-16. [ ] Write agent-search service tests
-    - **Files**: `services/chat/src/services/agent-search-service.test.ts`
+13. [ ] Write agent-search service tests
+    - **Files**: `apps/gateway/src/modules/search/service.test.ts`
 
-17. [ ] Write channel-activity service tests
-    - **Files**: `services/chat/src/services/channel-activity-service.test.ts`
+14. [ ] Write channel-activity service tests
+    - **Files**: `apps/gateway/src/modules/agents/activity-service.test.ts`
 
-18. [ ] Write agent-memory service tests
-    - **Files**: `services/chat/src/services/agent-memory-service.test.ts`
+15. [ ] Write agent-memory service tests
+    - **Files**: `apps/gateway/src/modules/agents/memory-service.test.ts`
 
 ## Test Strategy
 
-| Test Type   | Coverage                              | Location                                                  |
-| ----------- | ------------------------------------- | --------------------------------------------------------- |
-| Unit        | Service functions, compact formatters | `services/chat/src/services/agent-*.test.ts`              |
-| Unit        | Agent memory CRUD, userId validation  | `services/chat/src/services/agent-memory-service.test.ts` |
-| Integration | Gateway routes with auth              | Manual testing via curl/httpie                            |
+| Test Type   | Coverage                              | Location                                                 |
+| ----------- | ------------------------------------- | -------------------------------------------------------- |
+| Unit        | Service functions, compact formatters | `apps/gateway/src/modules/agents/*.test.ts`              |
+| Unit        | Agent memory CRUD, userId validation  | `apps/gateway/src/modules/agents/memory-service.test.ts` |
+| Integration | Gateway routes with auth              | Manual testing via curl/httpie                           |
 
 **Key test cases**:
 

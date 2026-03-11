@@ -9,23 +9,23 @@
 
 ### A.1 Existing Thread/Reply Endpoints
 
-| Method | Path                    | Purpose                                             | File                                           |
-| ------ | ----------------------- | --------------------------------------------------- | ---------------------------------------------- |
-| POST   | `/messages/:id/thread`  | Create thread from message (requires initial reply) | `apps/gateway/src/routes/thread-routes.ts:54`  |
-| GET    | `/threads/:id`          | Get thread with preview (parent message + metadata) | `apps/gateway/src/routes/thread-routes.ts:93`  |
-| GET    | `/threads/:id/messages` | Get thread replies (cursor pagination)              | `apps/gateway/src/routes/thread-routes.ts:110` |
-| POST   | `/threads/:id/messages` | Reply to thread                                     | `apps/gateway/src/routes/thread-routes.ts:136` |
-| GET    | `/channels/:id/threads` | List channel threads (by lastReplyAt)               | `apps/gateway/src/routes/thread-routes.ts:172` |
-| POST   | `/threads/summaries`    | Batch-load thread summaries for message IDs         | `apps/gateway/src/routes/thread-routes.ts:197` |
-| POST   | `/threads/:id/archive`  | Archive a thread (read-only)                        | `apps/gateway/src/routes/thread-routes.ts:220` |
+| Method | Path                    | Purpose                                             | File                                             |
+| ------ | ----------------------- | --------------------------------------------------- | ------------------------------------------------ |
+| POST   | `/messages/:id/thread`  | Create thread from message (requires initial reply) | `apps/gateway/src/modules/threads/routes.ts:54`  |
+| GET    | `/threads/:id`          | Get thread with preview (parent message + metadata) | `apps/gateway/src/modules/threads/routes.ts:93`  |
+| GET    | `/threads/:id/messages` | Get thread replies (cursor pagination)              | `apps/gateway/src/modules/threads/routes.ts:110` |
+| POST   | `/threads/:id/messages` | Reply to thread                                     | `apps/gateway/src/modules/threads/routes.ts:136` |
+| GET    | `/channels/:id/threads` | List channel threads (by lastReplyAt)               | `apps/gateway/src/modules/threads/routes.ts:172` |
+| POST   | `/threads/summaries`    | Batch-load thread summaries for message IDs         | `apps/gateway/src/modules/threads/routes.ts:197` |
+| POST   | `/threads/:id/archive`  | Archive a thread (read-only)                        | `apps/gateway/src/modules/threads/routes.ts:220` |
 
 **Agent-specific endpoints (F038)** — no thread support today:
 
-| Method | Path                        | Purpose                                                         | File                                         |
-| ------ | --------------------------- | --------------------------------------------------------------- | -------------------------------------------- |
-| GET    | `/channels/:id/context`     | Compact channel catch-up (messages, pins, files, thread counts) | `apps/gateway/src/routes/agent-routes.ts:27` |
-| GET    | `/channels/:id/activity`    | Message count + participants since timestamp                    | `apps/gateway/src/routes/agent-routes.ts:52` |
-| GET    | `/servers/:id/search/agent` | Cross-channel FTS with compact results                          | `apps/gateway/src/routes/agent-routes.ts:77` |
+| Method | Path                        | Purpose                                                         | File                                           |
+| ------ | --------------------------- | --------------------------------------------------------------- | ---------------------------------------------- |
+| GET    | `/channels/:id/context`     | Compact channel catch-up (messages, pins, files, thread counts) | `apps/gateway/src/modules/agents/routes.ts:27` |
+| GET    | `/channels/:id/activity`    | Message count + participants since timestamp                    | `apps/gateway/src/modules/agents/routes.ts:52` |
+| GET    | `/servers/:id/search/agent` | Cross-channel FTS with compact results                          | `apps/gateway/src/modules/agents/routes.ts:77` |
 
 **WebSocket events:**
 
@@ -86,7 +86,7 @@
 ### A.4 Current Pagination
 
 - **Type**: Cursor-based using `before`/`after` message UUIDs
-- **Implementation**: Looks up cursor message's `created_at`, then filters `< createdAt` or `> createdAt` (`services/chat/src/services/thread-service.ts:541-557`)
+- **Implementation**: Looks up cursor message's `created_at`, then filters `< createdAt` or `> createdAt` (`apps/gateway/src/modules/threads/service.ts:541-557`)
 - **Default limit**: 50, max 100
 - **Ordering**: `DESC created_at` (reversed to oldest-first on output)
 - **hasMore**: Fetches `limit+1`, slices to `limit`
@@ -661,7 +661,7 @@ All within a single TCP segment (< 16KB). Compared to existing `ThreadWithPrevie
 | Agent thread activity | 30/min | Per user | Polling endpoint           |
 | Batch messages        | 30/min | Per user | One-shot queries           |
 
-Reuse existing `checkRateLimitGeneric` from `apps/gateway/src/lib/redis.ts`.
+Reuse existing `checkRateLimitGeneric` from `apps/gateway/src/platform/redis.ts`.
 
 ### E.5 Migration & Rollout Plan
 
@@ -719,7 +719,7 @@ Reuse existing `checkRateLimitGeneric` from `apps/gateway/src/lib/redis.ts`.
 
 **Files:**
 
-- `services/chat/src/services/thread-service.ts` (edit)
+- `apps/gateway/src/modules/threads/service.ts` (edit)
 
 **Work:**
 
@@ -727,7 +727,7 @@ Reuse existing `checkRateLimitGeneric` from `apps/gateway/src/lib/redis.ts`.
 2. In `archiveThread()` (line 918): add `updatedAt: new Date()` to the `.set()` call
 3. In `createThread()` (line 283): `updatedAt` uses default from schema
 
-**Tests:** Update `services/chat/src/services/thread-service.test.ts` — verify `updatedAt` is set after reply/archive.
+**Tests:** Update `apps/gateway/src/modules/threads/service.test.ts` — verify `updatedAt` is set after reply/archive.
 
 **Acceptance:** `updatedAt` column is maintained on all thread mutations.
 
@@ -737,7 +737,7 @@ Reuse existing `checkRateLimitGeneric` from `apps/gateway/src/lib/redis.ts`.
 
 **Files:**
 
-- `services/chat/src/services/agent-thread-service.ts` (new)
+- `apps/gateway/src/modules/agents/thread-service.ts` (new)
 
 **Work:**
 
@@ -748,7 +748,7 @@ Reuse existing `checkRateLimitGeneric` from `apps/gateway/src/lib/redis.ts`.
 
 All functions return compact types (`CompactMessage`-style), not full `ThreadWithPreview`.
 
-**Tests:** `services/chat/src/services/agent-thread-service.test.ts` — unit tests with mock DB.
+**Tests:** `apps/gateway/src/modules/agents/thread-service.test.ts` — unit tests with mock DB.
 
 **Acceptance:** All 4 functions work correctly with proper permission checks.
 
@@ -758,8 +758,8 @@ All functions return compact types (`CompactMessage`-style), not full `ThreadWit
 
 **Files:**
 
-- `services/chat/src/routes/agent-thread-routes.ts` (new)
-- `services/chat/src/index.ts` (mount routes)
+- `apps/gateway/src/modules/agents/routes.ts` (new)
+- `apps/gateway/src/index.ts` (mount routes)
 
 **Work:**
 
@@ -778,8 +778,8 @@ All functions return compact types (`CompactMessage`-style), not full `ThreadWit
 
 **Files:**
 
-- `apps/gateway/src/routes/agent-routes.ts` (edit — add new routes)
-- `apps/gateway/src/lib/chat-client.ts` (edit — add proxy functions)
+- `apps/gateway/src/modules/agents/routes.ts` (edit — add new routes)
+- `apps/gateway/src/modules/agents/routes.ts` (edit — add proxy functions)
 
 **Work:**
 
@@ -816,10 +816,10 @@ All functions return compact types (`CompactMessage`-style), not full `ThreadWit
 
 **Files:**
 
-- `services/chat/src/services/thread-service.ts` (edit `getChannelThreads`)
-- `services/chat/src/routes/thread-routes.ts` (edit route handler)
-- `apps/gateway/src/routes/thread-routes.ts` (edit route handler)
-- `apps/gateway/src/lib/chat-client.ts` (edit proxy function)
+- `apps/gateway/src/modules/threads/service.ts` (edit `getChannelThreads`)
+- `apps/gateway/src/modules/threads/routes.ts` (edit route handler)
+- `apps/gateway/src/modules/threads/routes.ts` (edit route handler)
+- `apps/gateway/src/modules/agents/routes.ts` (edit proxy function)
 
 **Work:**
 
@@ -838,9 +838,9 @@ All functions return compact types (`CompactMessage`-style), not full `ThreadWit
 
 **Files:**
 
-- `services/chat/src/services/agent-search-service.ts` (edit)
+- `apps/gateway/src/modules/search/service.ts` (edit)
 - `packages/utils/src/validation.ts` (edit — add `inThread` to schema)
-- `apps/gateway/src/routes/agent-routes.ts` (edit — pass `inThread`)
+- `apps/gateway/src/modules/agents/routes.ts` (edit — pass `inThread`)
 
 **Work:**
 

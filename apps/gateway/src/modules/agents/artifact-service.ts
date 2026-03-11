@@ -1,0 +1,483 @@
+// F045d: Artifact Service
+// CRUD operations for agent-produced artifacts (HTML, markdown, JSON, image, text)
+
+import {
+  db,
+  artifacts,
+  members,
+  users,
+  servers,
+  eq,
+  and,
+  desc,
+  lt,
+} from "@commune/db";
+import type { ArtifactRecord } from "@commune/db";
+import type { Artifact, ArtifactType } from "@commune/types";
+import { broadcastToServer } from "../../ws/connection-manager";
+import sanitizeHtmlLib from "sanitize-html";
+
+type Result<T> =
+  | { ok: true; value: T }
+  | { ok: false; error: { code: string; message: string } };
+
+const MAX_CONTENT_SIZE = 5 * 1024 * 1024; // 5MB
+const MAX_TITLE_LENGTH = 255;
+const MAX_SUMMARY_LENGTH = 500;
+const VALID_TYPES: ArtifactType[] = [
+  "html",
+  "markdown",
+  "json",
+  "image",
+  "text",
+];
+
+/**
+ * Convert a DB artifact record to the public Artifact type with ISO dates.
+ */
+function formatArtifact(record: ArtifactRecord): Artifact {
+  return {
+    id: record.id,
+    authorId: record.authorId,
+    serverId: record.serverId,
+    channelId: record.channelId,
+    type: record.type as ArtifactType,
+    title: record.title,
+    summary: record.summary,
+    content: record.content,
+    metadata: record.metadata,
+    pinned: record.pinned,
+    createdAt: record.createdAt.toISOString(),
+    updatedAt: record.updatedAt.toISOString(),
+  };
+}
+
+/**
+ * HTML sanitization using sanitize-html library.
+ */
+function sanitizeHtml(html: string): string {
+  return sanitizeHtmlLib(html, {
+    allowedTags: [
+      "div",
+      "span",
+      "p",
+      "h1",
+      "h2",
+      "h3",
+      "h4",
+      "h5",
+      "h6",
+      "a",
+      "img",
+      "ul",
+      "ol",
+      "li",
+      "table",
+      "tr",
+      "td",
+      "th",
+      "pre",
+      "code",
+      "blockquote",
+      "br",
+      "hr",
+      "em",
+      "strong",
+      "b",
+      "i",
+      "u",
+      "s",
+      "sub",
+      "sup",
+      "dl",
+      "dt",
+      "dd",
+      "figure",
+      "figcaption",
+      "details",
+      "summary",
+    ],
+    allowedAttributes: {
+      "*": ["class", "id"],
+      a: ["href", "title"],
+      img: ["src", "alt", "title", "width", "height"],
+      td: ["colspan", "rowspan"],
+      th: ["colspan", "rowspan"],
+    },
+    allowedSchemes: ["http", "https"],
+    allowedSchemesByTag: {
+      img: ["http", "https", "data"],
+    },
+  });
+}
+
+/**
+ * Create a new artifact.
+ */
+export async function createArtifact(
+  authorId: string,
+  data: {
+    serverId: string;
+    channelId?: string;
+    type: ArtifactType;
+    title: string;
+    summary?: string;
+    content: string;
+    metadata?: Record<string, unknown>;
+  },
+): Promise<Result<Artifact>> {
+  // Validate type
+  if (!VALID_TYPES.includes(data.type)) {
+    return {
+      ok: false,
+      error: {
+        code: "INVALID_TYPE",
+        message: `Invalid artifact type: ${data.type}`,
+      },
+    };
+  }
+
+  // Validate content size
+  if (Buffer.byteLength(data.content, "utf8") > MAX_CONTENT_SIZE) {
+    return {
+      ok: false,
+      error: {
+        code: "CONTENT_TOO_LARGE",
+        message: "Content exceeds 5MB limit",
+      },
+    };
+  }
+
+  // Validate title length
+  if (data.title.length > MAX_TITLE_LENGTH) {
+    return {
+      ok: false,
+      error: {
+        code: "TITLE_TOO_LONG",
+        message: `Title exceeds ${MAX_TITLE_LENGTH} characters`,
+      },
+    };
+  }
+
+  // Validate summary length
+  if (data.summary && data.summary.length > MAX_SUMMARY_LENGTH) {
+    return {
+      ok: false,
+      error: {
+        code: "SUMMARY_TOO_LONG",
+        message: `Summary exceeds ${MAX_SUMMARY_LENGTH} characters`,
+      },
+    };
+  }
+
+  // Verify author is a member of the server
+  const membership = await db.query.members.findFirst({
+    where: and(
+      eq(members.userId, authorId),
+      eq(members.serverId, data.serverId),
+    ),
+  });
+
+  if (!membership) {
+    return {
+      ok: false,
+      error: {
+        code: "NOT_MEMBER",
+        message: "You must be a member of this server to create artifacts",
+      },
+    };
+  }
+
+  // Insert artifact
+  const [record] = await db
+    .insert(artifacts)
+    .values({
+      authorId,
+      serverId: data.serverId,
+      channelId: data.channelId ?? null,
+      type: data.type,
+      title: data.title,
+      summary: data.summary ?? null,
+      content: data.content,
+      metadata: data.metadata ?? null,
+    })
+    .returning();
+
+  if (!record) {
+    return {
+      ok: false,
+      error: { code: "CREATE_FAILED", message: "Failed to create artifact" },
+    };
+  }
+
+  const artifact = formatArtifact(record);
+
+  // Broadcast artifact:created event to server
+  broadcastToServer(data.serverId, {
+    type: "artifact:created",
+    artifact,
+  });
+
+  return { ok: true, value: artifact };
+}
+
+/**
+ * Get a single artifact by ID.
+ */
+export async function getArtifact(id: string): Promise<Result<Artifact>> {
+  const record = await db.query.artifacts.findFirst({
+    where: eq(artifacts.id, id),
+  });
+
+  if (!record) {
+    return {
+      ok: false,
+      error: { code: "NOT_FOUND", message: "Artifact not found" },
+    };
+  }
+
+  return { ok: true, value: formatArtifact(record) };
+}
+
+/**
+ * List artifacts with filters and cursor-based pagination.
+ */
+export async function listArtifacts(options: {
+  serverId: string;
+  authorId?: string;
+  channelId?: string;
+  type?: ArtifactType;
+  limit?: number;
+  before?: string;
+}): Promise<Result<{ artifacts: Artifact[]; hasMore: boolean }>> {
+  const limit = Math.min(Math.max(options.limit ?? 20, 1), 100);
+
+  // Build conditions
+  const conditions = [eq(artifacts.serverId, options.serverId)];
+
+  if (options.authorId) {
+    conditions.push(eq(artifacts.authorId, options.authorId));
+  }
+  if (options.channelId) {
+    conditions.push(eq(artifacts.channelId, options.channelId));
+  }
+  if (options.type) {
+    conditions.push(eq(artifacts.type, options.type));
+  }
+  if (options.before) {
+    conditions.push(lt(artifacts.createdAt, new Date(options.before)));
+  }
+
+  // Fetch one extra to determine hasMore
+  const records = await db
+    .select()
+    .from(artifacts)
+    .where(and(...conditions))
+    .orderBy(desc(artifacts.createdAt))
+    .limit(limit + 1);
+
+  const hasMore = records.length > limit;
+  const page = hasMore ? records.slice(0, limit) : records;
+
+  return {
+    ok: true,
+    value: {
+      artifacts: page.map(formatArtifact),
+      hasMore,
+    },
+  };
+}
+
+/**
+ * Update an artifact (only the author can update).
+ */
+export async function updateArtifact(
+  id: string,
+  requesterId: string,
+  data: {
+    title?: string;
+    summary?: string;
+    content?: string;
+    metadata?: Record<string, unknown>;
+    pinned?: boolean;
+  },
+): Promise<Result<Artifact>> {
+  // Find the artifact
+  const existing = await db.query.artifacts.findFirst({
+    where: eq(artifacts.id, id),
+  });
+
+  if (!existing) {
+    return {
+      ok: false,
+      error: { code: "NOT_FOUND", message: "Artifact not found" },
+    };
+  }
+
+  // Only the author can update
+  if (existing.authorId !== requesterId) {
+    return {
+      ok: false,
+      error: {
+        code: "FORBIDDEN",
+        message: "Only the artifact author can update it",
+      },
+    };
+  }
+
+  // Validate content size if provided
+  if (
+    data.content &&
+    Buffer.byteLength(data.content, "utf8") > MAX_CONTENT_SIZE
+  ) {
+    return {
+      ok: false,
+      error: {
+        code: "CONTENT_TOO_LARGE",
+        message: "Content exceeds 5MB limit",
+      },
+    };
+  }
+
+  // Validate title length if provided
+  if (data.title && data.title.length > MAX_TITLE_LENGTH) {
+    return {
+      ok: false,
+      error: {
+        code: "TITLE_TOO_LONG",
+        message: `Title exceeds ${MAX_TITLE_LENGTH} characters`,
+      },
+    };
+  }
+
+  // Validate summary length if provided
+  if (data.summary && data.summary.length > MAX_SUMMARY_LENGTH) {
+    return {
+      ok: false,
+      error: {
+        code: "SUMMARY_TOO_LONG",
+        message: `Summary exceeds ${MAX_SUMMARY_LENGTH} characters`,
+      },
+    };
+  }
+
+  // Build update set
+  const updates: Record<string, unknown> = { updatedAt: new Date() };
+  if (data.title !== undefined) updates.title = data.title;
+  if (data.summary !== undefined) updates.summary = data.summary;
+  if (data.content !== undefined) updates.content = data.content;
+  if (data.metadata !== undefined) updates.metadata = data.metadata;
+  if (data.pinned !== undefined) updates.pinned = data.pinned;
+
+  const [updated] = await db
+    .update(artifacts)
+    .set(updates)
+    .where(eq(artifacts.id, id))
+    .returning();
+
+  if (!updated) {
+    return {
+      ok: false,
+      error: { code: "UPDATE_FAILED", message: "Failed to update artifact" },
+    };
+  }
+
+  const artifact = formatArtifact(updated);
+
+  // Broadcast artifact:updated event to server
+  broadcastToServer(existing.serverId, {
+    type: "artifact:updated",
+    artifact,
+  });
+
+  return { ok: true, value: artifact };
+}
+
+/**
+ * Delete an artifact (only the author can delete).
+ */
+export async function deleteArtifact(
+  id: string,
+  requesterId: string,
+): Promise<Result<{ deleted: true }>> {
+  const existing = await db.query.artifacts.findFirst({
+    where: eq(artifacts.id, id),
+    columns: { id: true, authorId: true, serverId: true },
+  });
+
+  if (!existing) {
+    return {
+      ok: false,
+      error: { code: "NOT_FOUND", message: "Artifact not found" },
+    };
+  }
+
+  // Allow deletion by: artifact author, agent owner, or server owner
+  if (existing.authorId !== requesterId) {
+    const [author, server] = await Promise.all([
+      db.query.users.findFirst({
+        where: eq(users.id, existing.authorId),
+        columns: { ownerId: true },
+      }),
+      db.query.servers.findFirst({
+        where: eq(servers.id, existing.serverId),
+        columns: { ownerId: true },
+      }),
+    ]);
+
+    const isAgentOwner = author?.ownerId === requesterId;
+    const isServerOwner = server?.ownerId === requesterId;
+
+    if (!isAgentOwner && !isServerOwner) {
+      return {
+        ok: false,
+        error: {
+          code: "FORBIDDEN",
+          message:
+            "Only the artifact author, agent owner, or server owner can delete it",
+        },
+      };
+    }
+  }
+
+  await db.delete(artifacts).where(eq(artifacts.id, id));
+
+  // Broadcast artifact:deleted event to server
+  broadcastToServer(existing.serverId, {
+    type: "artifact:deleted",
+    artifactId: id,
+    serverId: existing.serverId,
+  });
+
+  return { ok: true, value: { deleted: true } };
+}
+
+/**
+ * Render an artifact for sandboxed display.
+ * For HTML artifacts, sanitizes content and returns raw HTML.
+ * For other types, returns the content with type metadata.
+ */
+export async function renderArtifact(
+  id: string,
+): Promise<Result<{ content: string; type: ArtifactType; title: string }>> {
+  const record = await db.query.artifacts.findFirst({
+    where: eq(artifacts.id, id),
+    columns: { content: true, type: true, title: true },
+  });
+
+  if (!record) {
+    return {
+      ok: false,
+      error: { code: "NOT_FOUND", message: "Artifact not found" },
+    };
+  }
+
+  const type = record.type as ArtifactType;
+  const content =
+    type === "html" ? sanitizeHtml(record.content) : record.content;
+
+  return {
+    ok: true,
+    value: { content, type, title: record.title },
+  };
+}

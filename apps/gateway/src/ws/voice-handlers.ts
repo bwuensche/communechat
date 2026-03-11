@@ -8,8 +8,8 @@ import {
   startScreenShare,
   stopScreenShare,
   type ScreenShareQuality,
-} from "../services/voice-service";
-import { updateActivity } from "../services/presence-service";
+} from "../modules/voice/service";
+import { updateActivity } from "../modules/presence/service";
 import { db, users, channels } from "@commune/db";
 import { eq } from "drizzle-orm";
 

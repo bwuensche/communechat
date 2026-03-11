@@ -3,9 +3,9 @@
 
 import { db, channels } from "@commune/db";
 import { eq } from "drizzle-orm";
-import { checkUseVisualEffectsPermission } from "../lib/permissions";
+import { checkUseVisualEffectsPermission } from "../platform/permissions";
 import { broadcastToChannel } from "./connection-manager";
-import { redis } from "../lib/redis";
+import { redis } from "../platform/redis";
 import type { VisualEffectType, VisualEffect } from "@commune/types";
 
 // Client -> Server event types

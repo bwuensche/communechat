@@ -1,12 +1,13 @@
 // WebSocket message event handlers (F004b)
-// Routes through Chat Service via HTTP client
-// Note: Chat Service handles Redis pub/sub for message events
+// Direct service calls (no HTTP proxy)
+// Note: Redis pub/sub events are published from routes/service layer
 
-import * as chatClient from "../lib/chat-client";
+import * as messageService from "../modules/messages/service";
+import { publishMessageEvent } from "../platform/pubsub";
 import { broadcastToChannel } from "./connection-manager";
 import { startTyping, stopTyping, getTypingUsers } from "./typing-service";
-import { deleteMessageAttachments } from "../services/file-service";
-import { checkMembership } from "../lib/permissions";
+import { deleteMessageAttachments } from "../modules/files/service";
+import { checkMembership } from "../platform/permissions";
 
 // Re-export message type for compatibility
 export interface MessageWithAuthor {
@@ -111,14 +112,8 @@ export async function handleMessageSend(
     };
   }
 
-  // Create message via Chat Service (handles Redis pub/sub)
-  const result = await chatClient.createMessage(
-    channelId,
-    userId,
-    content,
-    undefined,
-    nonce,
-  );
+  // Create message via direct service call
+  const result = await messageService.createMessage(channelId, userId, content);
 
   if (!result.ok) {
     return {
@@ -130,6 +125,19 @@ export async function handleMessageSend(
   }
 
   const message = result.value;
+
+  // Publish event to Redis
+  const channelInfo = await messageService.getChannelInfo(channelId);
+  if (channelInfo.ok) {
+    publishMessageEvent(channelInfo.value.serverId, {
+      type: "message:new",
+      channelId,
+      message,
+      nonce,
+    }).catch((err) =>
+      console.error("Failed to publish message:new event:", err),
+    );
+  }
 
   // Stop typing for this user
   await stopTyping(channelId, userId);
@@ -160,8 +168,8 @@ export async function handleMessageEdit(
     };
   }
 
-  // Update message via Chat Service (handles Redis pub/sub)
-  const result = await chatClient.updateMessage(messageId, userId, content);
+  // Update message via direct service call
+  const result = await messageService.updateMessage(messageId, userId, content);
 
   if (!result.ok) {
     return {
@@ -170,6 +178,20 @@ export async function handleMessageEdit(
       message: result.error.message,
       originalType: "message:edit",
     };
+  }
+
+  // Publish event to Redis
+  const channelInfo = await messageService.getChannelInfo(
+    result.value.channelId,
+  );
+  if (channelInfo.ok) {
+    publishMessageEvent(channelInfo.value.serverId, {
+      type: "message:updated",
+      channelId: result.value.channelId,
+      message: result.value,
+    }).catch((err) =>
+      console.error("Failed to publish message:updated event:", err),
+    );
   }
 
   return {
@@ -197,8 +219,8 @@ export async function handleMessageDelete(
     };
   }
 
-  // Delete message via Chat Service (handles Redis pub/sub)
-  const result = await chatClient.deleteMessage(messageId, userId);
+  // Delete message via direct service call
+  const result = await messageService.deleteMessage(messageId, userId);
 
   if (!result.ok) {
     return {
@@ -208,6 +230,15 @@ export async function handleMessageDelete(
       originalType: "message:delete",
     };
   }
+
+  // Publish event to Redis
+  publishMessageEvent(result.value.serverId, {
+    type: "message:deleted",
+    channelId: result.value.channelId,
+    messageId,
+  }).catch((err) =>
+    console.error("Failed to publish message:deleted event:", err),
+  );
 
   // Fire-and-forget: clean up file attachments
   deleteMessageAttachments(messageId);
@@ -232,7 +263,7 @@ export async function handleTypingStart(
   if (!channelId) return;
 
   // Get server ID for broadcasting
-  const channelResult = await chatClient.getChannelInfo(channelId);
+  const channelResult = await messageService.getChannelInfo(channelId);
   if (!channelResult.ok) return;
 
   const { serverId } = channelResult.value;
@@ -266,7 +297,7 @@ export async function handleTypingStop(
   if (!channelId) return;
 
   // Get server ID for broadcasting
-  const channelResult = await chatClient.getChannelInfo(channelId);
+  const channelResult = await messageService.getChannelInfo(channelId);
   if (!channelResult.ok) return;
 
   const { serverId } = channelResult.value;

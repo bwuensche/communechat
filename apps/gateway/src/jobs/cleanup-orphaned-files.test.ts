@@ -21,13 +21,13 @@ vi.mock("@commune/db", () => ({
   ),
 }));
 
-vi.mock("../lib/s3", () => ({
+vi.mock("../platform/s3", () => ({
   deleteFile: vi.fn().mockResolvedValue(undefined),
 }));
 
 import { cleanupOrphanedFiles } from "./cleanup-orphaned-files";
 import { db } from "@commune/db";
-import { deleteFile as deleteFromS3 } from "../lib/s3";
+import { deleteFile as deleteFromS3 } from "../platform/s3";
 
 function setupSelectChain(result: unknown[]) {
   const mockLimit = vi.fn().mockResolvedValue(result);

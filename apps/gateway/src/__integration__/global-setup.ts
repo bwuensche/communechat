@@ -1,5 +1,5 @@
 // Global setup for integration tests
-// Verifies test database and services are ready
+// Verifies test database and gateway are ready
 
 import {
   createTestDatabase,
@@ -8,7 +8,6 @@ import {
 } from "@commune/test-utils";
 
 const GATEWAY_PORT = 3333;
-const CHAT_PORT = 3334;
 
 /**
  * Wait for a server to be ready by polling a health endpoint
@@ -47,20 +46,7 @@ export async function setup(): Promise<void> {
     console.log("Cleaning test database...");
     await truncateAllTables();
 
-    // 3. Check if chat service is running
-    console.log("Checking chat service...");
-    const chatReady = await waitForServer(
-      `http://localhost:${CHAT_PORT}/health`,
-      "Chat service",
-    );
-    if (!chatReady) {
-      throw new Error(
-        `Chat service not running on port ${CHAT_PORT}.\n` +
-          "Please start it with: DATABASE_URL=postgresql://commune:commune@127.0.0.1:5433/commune_test PORT=3334 pnpm --filter @commune/chat start",
-      );
-    }
-
-    // 4. Check if gateway is running
+    // 3. Check if gateway is running
     console.log("Checking gateway...");
     const gatewayReady = await waitForServer(
       `http://localhost:${GATEWAY_PORT}/health`,
@@ -69,7 +55,7 @@ export async function setup(): Promise<void> {
     if (!gatewayReady) {
       throw new Error(
         `Gateway not running on port ${GATEWAY_PORT}.\n` +
-          "Please start it with: DATABASE_URL=postgresql://commune:commune@127.0.0.1:5433/commune_test PORT=3333 CHAT_SERVICE_URL=http://localhost:3334 pnpm --filter @commune/gateway start",
+          "Please start it with: DATABASE_URL=postgresql://commune:commune@127.0.0.1:5433/commune_test PORT=3333 pnpm --filter @commune/gateway start",
       );
     }
 

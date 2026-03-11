@@ -1,8 +1,12 @@
 // WebSocket pin event handlers (F016)
-// Routes through Chat Service via HTTP client
-// Note: Chat Service handles Redis pub/sub for pin events
+// Phase 2.1: Direct service calls (no longer proxied to Chat Service)
 
-import * as chatClient from "../lib/chat-client";
+import * as pinService from "../modules/pins/service";
+import { publishMessageEvent } from "../platform/pubsub";
+import type {
+  MessagePinnedEvent,
+  MessageUnpinnedEvent,
+} from "../platform/pubsub";
 
 // Client -> Server event types
 export interface MessagePinPayload {
@@ -64,8 +68,8 @@ export async function handleMessagePin(
     };
   }
 
-  // Pin message via Chat Service (handles Redis pub/sub)
-  const result = await chatClient.pinMessage(messageId, userId);
+  // Pin message directly via service
+  const result = await pinService.pinMessage(messageId, userId);
 
   if (!result.ok) {
     return {
@@ -75,6 +79,21 @@ export async function handleMessagePin(
       originalType: "message:pin",
     };
   }
+
+  // Publish pin event to Redis for other connected clients
+  const pinEvent: MessagePinnedEvent = {
+    type: "message:pinned",
+    channelId: result.value.channelId,
+    messageId,
+    pinnedBy: {
+      id: userId,
+      username,
+    },
+    pinnedAt: result.value.pinnedAt,
+  };
+  publishMessageEvent(result.value.serverId, pinEvent).catch((err) =>
+    console.error("Failed to publish pin event:", err),
+  );
 
   return {
     type: "message:pinned",
@@ -107,8 +126,8 @@ export async function handleMessageUnpin(
     };
   }
 
-  // Unpin message via Chat Service (handles Redis pub/sub)
-  const result = await chatClient.unpinMessage(messageId, userId);
+  // Unpin message directly via service
+  const result = await pinService.unpinMessage(messageId, userId);
 
   if (!result.ok) {
     return {
@@ -118,6 +137,16 @@ export async function handleMessageUnpin(
       originalType: "message:unpin",
     };
   }
+
+  // Publish unpin event to Redis for other connected clients
+  const unpinEvent: MessageUnpinnedEvent = {
+    type: "message:unpinned",
+    channelId: result.value.channelId,
+    messageId,
+  };
+  publishMessageEvent(result.value.serverId, unpinEvent).catch((err) =>
+    console.error("Failed to publish unpin event:", err),
+  );
 
   return {
     type: "message:unpinned",

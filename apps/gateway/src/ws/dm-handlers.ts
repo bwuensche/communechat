@@ -1,7 +1,9 @@
 // WebSocket DM event handlers (F013)
-// Routes through Chat Service via HTTP client
+// Phase 2.8: Direct service calls (no longer proxied via dm-client)
+// DM reactions: Phase 2.3 direct service calls
 
-import * as dmClient from "../lib/dm-client";
+import * as dmService from "../modules/dms/service";
+import * as dmReactionService from "../modules/reactions/dm-service";
 import { sendToUser } from "./connection-manager";
 import {
   startDMTyping,
@@ -125,7 +127,7 @@ export async function handleDMSend(
     };
   }
 
-  const result = await dmClient.sendMessage(
+  const result = await dmService.sendDMMessage(
     conversationId,
     userId,
     content,
@@ -174,7 +176,7 @@ export async function handleDMEdit(
     };
   }
 
-  const result = await dmClient.editMessage(messageId, userId, content);
+  const result = await dmService.editDMMessage(messageId, userId, content);
 
   if (!result.ok) {
     return {
@@ -209,7 +211,7 @@ export async function handleDMDelete(
     };
   }
 
-  const result = await dmClient.deleteMessage(messageId, userId);
+  const result = await dmService.deleteDMMessage(messageId, userId);
 
   if (!result.ok) {
     return {
@@ -240,7 +242,7 @@ export async function handleDMTyping(
   if (!conversationId) return;
 
   // Verify the user is a participant in this conversation BEFORE setting typing state
-  const convResult = await dmClient.getConversation(conversationId, userId);
+  const convResult = await dmService.getConversation(conversationId, userId);
   if (!convResult.ok) return;
 
   // Mark user as typing (only after conversation check passes)
@@ -279,7 +281,12 @@ export async function handleDMReactionAdd(
     };
   }
 
-  const result = await dmClient.addReaction(messageId, userId, emoji);
+  // Add reaction directly via service (handles Redis pub/sub internally)
+  const result = await dmReactionService.addDMReaction(
+    messageId,
+    userId,
+    emoji,
+  );
 
   if (!result.ok) {
     return {
@@ -316,7 +323,12 @@ export async function handleDMReactionRemove(
     };
   }
 
-  const result = await dmClient.removeReaction(messageId, userId, emoji);
+  // Remove reaction directly via service (handles Redis pub/sub internally)
+  const result = await dmReactionService.removeDMReaction(
+    messageId,
+    userId,
+    emoji,
+  );
 
   if (!result.ok) {
     return {
