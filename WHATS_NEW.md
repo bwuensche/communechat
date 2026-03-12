@@ -12,6 +12,14 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-03-12: Extract Composer Autocomplete into Shared Hook
+
+**What changed**: Extracted ~130 lines of duplicated emoji/mention autocomplete logic from `MessageComposer.tsx` and `DMComposer.tsx` into a shared `useComposerAutocomplete` hook (`apps/web/src/hooks/useComposerAutocomplete.ts`).
+
+**Impact**: Both composers now use the hook for pattern detection, text replacement, and state management. Autocomplete bugs only need to be fixed in one place. `MessageComposer` dropped from 1,255 to 1,068 lines; `DMComposer` from 420 to 254 lines.
+
+**Hook API**: `useComposerAutocomplete({ textareaRef, content, setContent, calculatePosition, mentionEnabled, onTextInserted? })` returns `{ emoji, mention, detectPatterns, isAnyOpen, closeAll }`.
+
 ### 2026-03-12: Store Async Boilerplate Extraction (`api-helpers.ts`)
 
 **What changed**: Extracted repeated async action patterns from 16 Zustand stores into three composable utilities in `apps/web/src/lib/api-helpers.ts`. Eliminated ~800 lines of duplicated loading/error/response handling code.

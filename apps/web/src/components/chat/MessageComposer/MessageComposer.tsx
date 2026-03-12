@@ -16,6 +16,7 @@ import type { FileUploaderHandle } from "../FileUploader/FileUploader";
 import { EmojiPicker } from "../EmojiPicker";
 import { EmojiAutocomplete } from "../EmojiAutocomplete";
 import { MentionAutocomplete } from "../MentionAutocomplete";
+import { useComposerAutocomplete } from "../../../hooks/useComposerAutocomplete";
 import { MessageNavigator } from "../MessageNavigator";
 import { CommandAutocomplete, CommandInputForm } from "../../ui";
 import { convertShortcodes } from "../../../lib/emoji-data";
@@ -36,30 +37,12 @@ import {
 } from "../../../lib/slash-commands";
 import styles from "./MessageComposer.module.css";
 
-// State for emoji autocomplete
-interface AutocompleteState {
-  isOpen: boolean;
-  query: string;
-  position: { top: number; left: number };
-  selectedIndex: number;
-  colonPosition: number; // Position of the : that started the query
-}
-
 // State for command autocomplete (F021f)
 interface CommandAutocompleteState {
   isOpen: boolean;
   query: string;
   position: { top: number; left: number };
   selectedIndex: number;
-}
-
-// State for mention autocomplete (F036)
-interface MentionAutocompleteState {
-  isOpen: boolean;
-  query: string;
-  position: { top: number; left: number };
-  selectedIndex: number;
-  atPosition: number; // Position of the @ that started the query
 }
 
 interface MessageComposerProps {
@@ -190,18 +173,12 @@ export function MessageComposer({
   const [isDragging, setIsDragging] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
-  const [autocomplete, setAutocomplete] = useState<AutocompleteState | null>(
-    null,
-  );
   // Command autocomplete state (F021f)
   const [commandAutocomplete, setCommandAutocomplete] =
     useState<CommandAutocompleteState | null>(null);
   const [selectedCommand, setSelectedCommand] = useState<SlashCommand | null>(
     null,
   );
-  // Mention autocomplete state (F036)
-  const [mentionAutocomplete, setMentionAutocomplete] =
-    useState<MentionAutocompleteState | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const emojiButtonRef = useRef<HTMLButtonElement>(null);
   const fileUploaderRef = useRef<FileUploaderHandle>(null);
@@ -237,9 +214,8 @@ export function MessageComposer({
     const user = useAuthStore.getState().user;
     if (!user) return;
     // Close any open autocompletes
-    setAutocomplete(null);
+    autocompletes.closeAll();
     setCommandAutocomplete(null);
-    setMentionAutocomplete(null);
     setShowEmojiPicker(false);
     openNavigatorPanel(channelId, user.id, user.displayName || user.username);
     setNavigatorInput("");
@@ -352,37 +328,14 @@ export function MessageComposer({
     };
   }, []);
 
-  // Detect :emoji pattern for autocomplete
-  const detectEmojiPattern = useCallback(
-    (text: string, cursorPos: number) => {
-      // Look backwards from cursor for a colon
-      const beforeCursor = text.substring(0, cursorPos);
-
-      // Match :word pattern at the end (after a space, start of line, or other non-word char)
-      const match = beforeCursor.match(/(?:^|[\s\n])(:([a-z0-9_+-]*))$/i);
-
-      if (match && match[2] !== undefined) {
-        const query = match[2];
-        const colonPosition = beforeCursor.lastIndexOf(":");
-
-        // Only show autocomplete if query has at least 2 characters
-        if (query.length >= 2) {
-          setAutocomplete({
-            isOpen: true,
-            query,
-            position: calculateAutocompletePosition(),
-            selectedIndex: 0,
-            colonPosition,
-          });
-          return;
-        }
-      }
-
-      // Close autocomplete if pattern doesn't match
-      setAutocomplete(null);
-    },
-    [calculateAutocompletePosition],
-  );
+  const autocompletes = useComposerAutocomplete({
+    textareaRef,
+    content,
+    setContent,
+    calculatePosition: calculateAutocompletePosition,
+    mentionEnabled: !!serverId,
+    onTextInserted: adjustTextareaHeight,
+  });
 
   // Detect /command pattern for autocomplete (F021f)
   const detectCommandPattern = useCallback(
@@ -410,38 +363,6 @@ export function MessageComposer({
     [commands.length, calculateAutocompletePosition],
   );
 
-  // Detect @mention pattern for autocomplete (F036)
-  const detectMentionPattern = useCallback(
-    (text: string, cursorPos: number) => {
-      // Only detect if we have a serverId
-      if (!serverId) return;
-
-      // Look backwards from cursor for @username pattern
-      const beforeCursor = text.substring(0, cursorPos);
-
-      // Match @ after whitespace/start, followed by partial username (0-32 chars)
-      const match = beforeCursor.match(/(?:^|[\s\n])@([a-zA-Z0-9_]{0,32})$/);
-
-      if (match && match[1] !== undefined) {
-        const query = match[1];
-        const atPosition = beforeCursor.lastIndexOf("@");
-
-        setMentionAutocomplete({
-          isOpen: true,
-          query,
-          position: calculateAutocompletePosition(),
-          selectedIndex: 0,
-          atPosition,
-        });
-        return;
-      }
-
-      // Close mention autocomplete if pattern doesn't match
-      setMentionAutocomplete(null);
-    },
-    [serverId, calculateAutocompletePosition],
-  );
-
   // Handle input change
   const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     // F046: When navigator is open, route input to navigator
@@ -462,29 +383,12 @@ export function MessageComposer({
 
       // Check for command autocomplete pattern (F021f)
       // Only if text starts with / and no other autocomplete is open
-      if (
-        newContent.startsWith("/") &&
-        !autocomplete?.isOpen &&
-        !mentionAutocomplete?.isOpen
-      ) {
+      if (newContent.startsWith("/") && !autocompletes.isAnyOpen) {
         detectCommandPattern(newContent);
-        setMentionAutocomplete(null);
+        autocompletes.closeAll();
       } else {
         setCommandAutocomplete(null);
-
-        // Check for @mention autocomplete pattern (F036)
-        // Only if no emoji autocomplete is open
-        if (!autocomplete?.isOpen) {
-          detectMentionPattern(newContent, cursorPos);
-        } else {
-          setMentionAutocomplete(null);
-        }
-
-        // Check for emoji autocomplete pattern
-        // Only if no mention autocomplete is open
-        if (!mentionAutocomplete?.isOpen) {
-          detectEmojiPattern(newContent, cursorPos);
-        }
+        autocompletes.detectPatterns(newContent, cursorPos);
       }
     }
   };
@@ -512,11 +416,7 @@ export function MessageComposer({
     }
 
     // If autocomplete is open, let it handle navigation keys
-    if (
-      autocomplete?.isOpen ||
-      commandAutocomplete?.isOpen ||
-      mentionAutocomplete?.isOpen
-    ) {
+    if (autocompletes.isAnyOpen || commandAutocomplete?.isOpen) {
       if (["ArrowUp", "ArrowDown", "Enter", "Tab", "Escape"].includes(e.key)) {
         // These keys are handled by the autocomplete components
         return;
@@ -527,9 +427,8 @@ export function MessageComposer({
     if (
       e.key === "ArrowUp" &&
       content === "" &&
-      !autocomplete?.isOpen &&
-      !commandAutocomplete?.isOpen &&
-      !mentionAutocomplete?.isOpen
+      !autocompletes.isAnyOpen &&
+      !commandAutocomplete?.isOpen
     ) {
       e.preventDefault();
       openNavigator();
@@ -633,92 +532,6 @@ export function MessageComposer({
   // Close emoji picker
   const closeEmojiPicker = useCallback(() => {
     setShowEmojiPicker(false);
-  }, []);
-
-  // Handle emoji selection from autocomplete (replaces :query with emoji)
-  const handleAutocompleteSelect = useCallback(
-    (emoji: string) => {
-      if (!autocomplete) return;
-
-      const textarea = textareaRef.current;
-      const colonPos = autocomplete.colonPosition;
-
-      // Replace :query with emoji
-      const beforeColon = content.substring(0, colonPos);
-      const afterCursor = content.substring(
-        colonPos + autocomplete.query.length + 1,
-      ); // +1 for the colon
-      const newContent = beforeColon + emoji + afterCursor;
-
-      setContent(newContent);
-      setAutocomplete(null);
-
-      // Restore focus and set cursor position after emoji
-      if (textarea) {
-        requestAnimationFrame(() => {
-          textarea.focus();
-          const newCursorPos = colonPos + emoji.length;
-          textarea.setSelectionRange(newCursorPos, newCursorPos);
-          adjustTextareaHeight();
-        });
-      }
-    },
-    [autocomplete, content, adjustTextareaHeight],
-  );
-
-  // Close autocomplete
-  const closeAutocomplete = useCallback(() => {
-    setAutocomplete(null);
-  }, []);
-
-  // Update autocomplete selected index
-  const updateAutocompleteIndex = useCallback((index: number) => {
-    setAutocomplete((prev) =>
-      prev ? { ...prev, selectedIndex: index } : null,
-    );
-  }, []);
-
-  // Handle mention selection from autocomplete (F036)
-  const handleMentionSelect = useCallback(
-    (username: string) => {
-      if (!mentionAutocomplete) return;
-
-      const textarea = textareaRef.current;
-      const atPos = mentionAutocomplete.atPosition;
-
-      // Replace @query with @username (add trailing space)
-      const beforeAt = content.substring(0, atPos);
-      const afterCursor = content.substring(
-        atPos + mentionAutocomplete.query.length + 1, // +1 for the @
-      );
-      const newContent = `${beforeAt}@${username} ${afterCursor}`;
-
-      setContent(newContent);
-      setMentionAutocomplete(null);
-
-      // Restore focus and set cursor position after mention
-      if (textarea) {
-        requestAnimationFrame(() => {
-          textarea.focus();
-          const newCursorPos = atPos + username.length + 2; // @username + space
-          textarea.setSelectionRange(newCursorPos, newCursorPos);
-          adjustTextareaHeight();
-        });
-      }
-    },
-    [mentionAutocomplete, content, adjustTextareaHeight],
-  );
-
-  // Close mention autocomplete
-  const closeMentionAutocomplete = useCallback(() => {
-    setMentionAutocomplete(null);
-  }, []);
-
-  // Update mention autocomplete selected index
-  const updateMentionAutocompleteIndex = useCallback((index: number) => {
-    setMentionAutocomplete((prev) =>
-      prev ? { ...prev, selectedIndex: index } : null,
-    );
   }, []);
 
   // Visual effects store (F032)
@@ -1054,26 +867,26 @@ export function MessageComposer({
           />
         )}
         {/* Mention autocomplete popup (F036) */}
-        {mentionAutocomplete?.isOpen && serverId && (
+        {autocompletes.mention.state?.isOpen && serverId && (
           <MentionAutocomplete
-            query={mentionAutocomplete.query}
-            position={mentionAutocomplete.position}
-            selectedIndex={mentionAutocomplete.selectedIndex}
+            query={autocompletes.mention.state.query}
+            position={autocompletes.mention.state.position}
+            selectedIndex={autocompletes.mention.state.selectedIndex}
             serverId={serverId}
-            onSelect={handleMentionSelect}
-            onClose={closeMentionAutocomplete}
-            onSelectedIndexChange={updateMentionAutocompleteIndex}
+            onSelect={autocompletes.mention.handleSelect}
+            onClose={autocompletes.mention.close}
+            onSelectedIndexChange={autocompletes.mention.updateIndex}
           />
         )}
         {/* Emoji autocomplete popup */}
-        {autocomplete?.isOpen && (
+        {autocompletes.emoji.state?.isOpen && (
           <EmojiAutocomplete
-            query={autocomplete.query}
-            position={autocomplete.position}
-            selectedIndex={autocomplete.selectedIndex}
-            onSelect={handleAutocompleteSelect}
-            onClose={closeAutocomplete}
-            onSelectedIndexChange={updateAutocompleteIndex}
+            query={autocompletes.emoji.state.query}
+            position={autocompletes.emoji.state.position}
+            selectedIndex={autocompletes.emoji.state.selectedIndex}
+            onSelect={autocompletes.emoji.handleSelect}
+            onClose={autocompletes.emoji.close}
+            onSelectedIndexChange={autocompletes.emoji.updateIndex}
           />
         )}
         <textarea
