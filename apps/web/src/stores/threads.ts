@@ -3,15 +3,9 @@
 import { create } from "zustand";
 import { useWebSocketStore } from "./websocket";
 import { useAuthStore } from "./auth";
-import {
-  getCsrfToken,
-  CSRF_HEADER_NAME,
-  handleIfRateLimited,
-} from "../lib/api";
+import { api } from "../lib/rpc";
 import type { User } from "@commune/types";
 import type { MessageAuthor, Attachment, ReactionSummary } from "./messages";
-
-const API_BASE = "/api/v1";
 
 // Thread summary for display on parent messages
 export interface ThreadSummary {
@@ -157,8 +151,8 @@ export const useThreadsStore = create<ThreadsState>((set, get) => ({
 
     // Fetch thread details
     try {
-      const response = await fetch(`${API_BASE}/threads/${threadId}`, {
-        credentials: "include",
+      const response = await api.api.v1.threads[":threadId"].$get({
+        param: { threadId },
       });
 
       if (!response.ok) {
@@ -247,16 +241,15 @@ export const useThreadsStore = create<ThreadsState>((set, get) => ({
     });
 
     try {
-      const params = new URLSearchParams({ limit: "50" });
-      if (before) params.set("before", before);
+      const query: Record<string, string> = { limit: "50" };
+      if (before) query.before = before;
 
-      const response = await fetch(
-        `${API_BASE}/threads/${threadId}/messages?${params}`,
-        { credentials: "include" },
-      );
+      const response = await api.api.v1.threads[":threadId"].messages.$get({
+        param: { threadId },
+        query,
+      });
 
       if (!response.ok) {
-        await handleIfRateLimited(response);
         throw new Error("Failed to fetch thread messages");
       }
 
@@ -474,20 +467,13 @@ export const useThreadsStore = create<ThreadsState>((set, get) => ({
     }
 
     try {
-      const csrfToken = getCsrfToken();
-      const headers: Record<string, string> = {
-        "Content-Type": "application/json",
-        ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
-      };
-
       const results = await Promise.all(
         batches.map((batch) =>
-          fetch(`${API_BASE}/threads/summaries`, {
-            method: "POST",
-            headers,
-            credentials: "include",
-            body: JSON.stringify({ messageIds: batch }),
-          }).then((res) => (res.ok ? res.json() : null)),
+          api.api.v1.threads.summaries
+            .$post({
+              json: { messageIds: batch },
+            })
+            .then((res) => (res.ok ? res.json() : null)),
         ),
       );
 

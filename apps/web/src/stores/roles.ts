@@ -3,9 +3,7 @@
 import { create } from "zustand";
 import type { Role } from "@commune/types";
 import { useWebSocketStore } from "./websocket";
-import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
-
-const API_BASE = "/api/v1";
+import { api } from "../lib/rpc";
 
 // Role with permissions as string for JSON serialization
 export interface SerializedRole extends Omit<Role, "permissions"> {
@@ -133,14 +131,15 @@ export const useRolesStore = create<RolesState>((set, get) => ({
     set({ catalogError: null });
 
     try {
-      const response = await fetch(`${API_BASE}/permissions/catalog`, {
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-      });
+      const response = await api.api.v1.permissions.catalog.$get();
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || "Failed to fetch permission catalog");
+        throw new Error(
+          "message" in error
+            ? String(error.message)
+            : "Failed to fetch permission catalog",
+        );
       }
 
       const data = (await response.json()) as PermissionCatalogResponse;
@@ -159,18 +158,21 @@ export const useRolesStore = create<RolesState>((set, get) => ({
     set({ loading: true, error: null });
     try {
       const catalogPromise = get().fetchPermissionCatalog();
-      const response = await fetch(`${API_BASE}/servers/${serverId}/roles`, {
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
+      const response = await api.api.v1.servers[":serverId"].roles.$get({
+        param: { serverId },
       });
       await catalogPromise;
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || "Failed to fetch roles");
+        throw new Error(
+          "message" in error ? String(error.message) : "Failed to fetch roles",
+        );
       }
 
-      const data = await response.json();
+      const data = (await response.json()) as unknown as {
+        roles: SerializedRole[];
+      };
       set({ roles: data.roles, loading: false });
     } catch (error) {
       set({ error: (error as Error).message, loading: false });
@@ -180,23 +182,21 @@ export const useRolesStore = create<RolesState>((set, get) => ({
   createRole: async (serverId, data) => {
     set({ loading: true, error: null });
     try {
-      const csrfToken = getCsrfToken();
-      const response = await fetch(`${API_BASE}/servers/${serverId}/roles`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
-        },
-        credentials: "include",
-        body: JSON.stringify(data),
+      const response = await api.api.v1.servers[":serverId"].roles.$post({
+        param: { serverId },
+        json: data,
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || "Failed to create role");
+        throw new Error(
+          "message" in error ? String(error.message) : "Failed to create role",
+        );
       }
 
-      const result = await response.json();
+      const result = (await response.json()) as unknown as {
+        role: SerializedRole;
+      };
       set((state) => ({
         roles: [...state.roles, result.role].sort(
           (a, b) => b.position - a.position,
@@ -214,23 +214,21 @@ export const useRolesStore = create<RolesState>((set, get) => ({
   updateRole: async (roleId, updates) => {
     set({ loading: true, error: null });
     try {
-      const csrfToken = getCsrfToken();
-      const response = await fetch(`${API_BASE}/roles/${roleId}`, {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
-        },
-        credentials: "include",
-        body: JSON.stringify(updates),
+      const response = await api.api.v1.roles[":roleId"].$patch({
+        param: { roleId },
+        json: updates,
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || "Failed to update role");
+        throw new Error(
+          "message" in error ? String(error.message) : "Failed to update role",
+        );
       }
 
-      const result = await response.json();
+      const result = (await response.json()) as unknown as {
+        role: SerializedRole;
+      };
       set((state) => ({
         roles: state.roles.map((r) => (r.id === roleId ? result.role : r)),
         loading: false,
@@ -244,16 +242,15 @@ export const useRolesStore = create<RolesState>((set, get) => ({
   deleteRole: async (roleId) => {
     set({ loading: true, error: null });
     try {
-      const csrfToken = getCsrfToken();
-      const response = await fetch(`${API_BASE}/roles/${roleId}`, {
-        method: "DELETE",
-        headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
-        credentials: "include",
+      const response = await api.api.v1.roles[":roleId"].$delete({
+        param: { roleId },
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || "Failed to delete role");
+        throw new Error(
+          "message" in error ? String(error.message) : "Failed to delete role",
+        );
       }
 
       set((state) => ({
@@ -274,23 +271,20 @@ export const useRolesStore = create<RolesState>((set, get) => ({
   reorderRoles: async (serverId, positions) => {
     set({ loading: true, error: null });
     try {
-      const csrfToken = getCsrfToken();
-      const response = await fetch(
-        `${API_BASE}/servers/${serverId}/roles/positions`,
-        {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-            ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
-          },
-          credentials: "include",
-          body: JSON.stringify({ roles: positions }),
-        },
-      );
+      const response = await api.api.v1.servers[
+        ":serverId"
+      ].roles.positions.$patch({
+        param: { serverId },
+        json: { roles: positions },
+      });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || "Failed to reorder roles");
+        throw new Error(
+          "message" in error
+            ? String(error.message)
+            : "Failed to reorder roles",
+        );
       }
 
       // Update local positions
@@ -315,25 +309,28 @@ export const useRolesStore = create<RolesState>((set, get) => ({
   fetchMembers: async (serverId, options = {}) => {
     set({ loading: true, error: null });
     try {
-      const params = new URLSearchParams();
-      if (options.limit) params.set("limit", options.limit.toString());
-      if (options.after) params.set("after", options.after);
+      const query: Record<string, string> = {};
+      if (options.limit) query.limit = options.limit.toString();
+      if (options.after) query.after = options.after;
 
-      const url = `${API_BASE}/servers/${serverId}/members${
-        params.toString() ? `?${params.toString()}` : ""
-      }`;
-
-      const response = await fetch(url, {
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
+      const response = await api.api.v1.servers[":serverId"].members.$get({
+        param: { serverId },
+        query,
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || "Failed to fetch members");
+        throw new Error(
+          "message" in error
+            ? String(error.message)
+            : "Failed to fetch members",
+        );
       }
 
-      const data = await response.json();
+      const data = (await response.json()) as unknown as {
+        members: MemberWithUser[];
+        hasMore: boolean;
+      };
 
       // If loading more (after cursor), append; otherwise replace
       if (options.after) {
@@ -352,26 +349,25 @@ export const useRolesStore = create<RolesState>((set, get) => ({
   updateMemberRoles: async (serverId, userId, roleIds) => {
     set({ loading: true, error: null });
     try {
-      const csrfToken = getCsrfToken();
-      const response = await fetch(
-        `${API_BASE}/servers/${serverId}/members/${userId}/roles`,
-        {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-            ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
-          },
-          credentials: "include",
-          body: JSON.stringify({ roleIds }),
-        },
-      );
+      const response = await api.api.v1.servers[":serverId"].members[
+        ":targetUserId"
+      ].roles.$patch({
+        param: { serverId, targetUserId: userId },
+        json: { roleIds },
+      });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || "Failed to update member roles");
+        throw new Error(
+          "message" in error
+            ? String(error.message)
+            : "Failed to update member roles",
+        );
       }
 
-      const result = await response.json();
+      const result = (await response.json()) as unknown as {
+        member: MemberWithUser;
+      };
       set((state) => ({
         members: state.members.map((m) =>
           m.userId === userId ? result.member : m,
@@ -387,26 +383,25 @@ export const useRolesStore = create<RolesState>((set, get) => ({
   updateMemberNickname: async (serverId, userId, nickname) => {
     set({ loading: true, error: null });
     try {
-      const csrfToken = getCsrfToken();
-      const response = await fetch(
-        `${API_BASE}/servers/${serverId}/members/${userId}/nickname`,
-        {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-            ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
-          },
-          credentials: "include",
-          body: JSON.stringify({ nickname }),
-        },
-      );
+      const response = await api.api.v1.servers[":serverId"].members[
+        ":targetUserId"
+      ].nickname.$patch({
+        param: { serverId, targetUserId: userId },
+        json: { nickname },
+      });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || "Failed to update nickname");
+        throw new Error(
+          "message" in error
+            ? String(error.message)
+            : "Failed to update nickname",
+        );
       }
 
-      const result = await response.json();
+      const result = (await response.json()) as unknown as {
+        member: MemberWithUser;
+      };
       set((state) => ({
         members: state.members.map((m) =>
           m.userId === userId ? result.member : m,

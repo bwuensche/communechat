@@ -8,7 +8,7 @@ import type {
   ServerSummary,
   GlobalActivityLog,
 } from "@commune/types/admin";
-import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
+import { api } from "../lib/rpc";
 
 interface AdminState {
   // Platform stats
@@ -78,8 +78,6 @@ interface AdminState {
   setActivityPage: (page: number) => void;
 }
 
-const API_BASE = "/api/v1/admin";
-
 export const useAdminStore = create<AdminState>((set, get) => ({
   // Initial state
   stats: null,
@@ -112,7 +110,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
   fetchStats: async () => {
     set({ statsLoading: true, statsError: null });
     try {
-      const res = await fetch(`${API_BASE}/stats`, { credentials: "include" });
+      const res = await api.api.v1.admin.stats.$get();
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       set({ stats: data, statsLoading: false });
@@ -124,25 +122,25 @@ export const useAdminStore = create<AdminState>((set, get) => ({
   searchUsers: async (query = "", filters = {}, page = 0) => {
     set({ usersLoading: true, usersError: null, userPage: page });
     try {
-      const params = new URLSearchParams({
+      const queryParams: Record<string, string> = {
         limit: String(get().userPageSize),
         offset: String(page * get().userPageSize),
-        ...(query && { search: query }),
-        ...(filters.verified !== undefined && {
-          verified: String(filters.verified),
-        }),
-        ...(filters.suspended !== undefined && {
-          suspended: String(filters.suspended),
-        }),
-        ...(filters.admin !== undefined && { admin: String(filters.admin) }),
-      });
+      };
+      if (query) queryParams.search = query;
+      if (filters.verified !== undefined)
+        queryParams.verified = String(filters.verified);
+      if (filters.suspended !== undefined)
+        queryParams.suspended = String(filters.suspended);
+      if (filters.admin !== undefined)
+        queryParams.admin = String(filters.admin);
 
-      const res = await fetch(`${API_BASE}/users?${params}`, {
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-      });
+      const res = await api.api.v1.admin.users.$get({ query: queryParams });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
+      const data = (await res.json()) as unknown as {
+        users: UserWithActivity[];
+        total: number;
+        hasMore: boolean;
+      };
       set({
         users: data.users,
         usersTotal: data.total,
@@ -155,18 +153,12 @@ export const useAdminStore = create<AdminState>((set, get) => ({
 
   suspendUser: async (userId: string, reason: string, expiresAt?: Date) => {
     try {
-      const csrfToken = getCsrfToken();
-      const res = await fetch(`${API_BASE}/users/${userId}/suspend`, {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
-        },
-        credentials: "include",
-        body: JSON.stringify({
+      const res = await api.api.v1.admin.users[":id"].suspend.$patch({
+        param: { id: userId },
+        json: {
           reason,
           ...(expiresAt && { expiresAt: expiresAt.toISOString() }),
-        }),
+        },
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       // Refresh user list
@@ -184,14 +176,8 @@ export const useAdminStore = create<AdminState>((set, get) => ({
 
   unsuspendUser: async (userId: string) => {
     try {
-      const csrfToken = getCsrfToken();
-      const res = await fetch(`${API_BASE}/users/${userId}/unsuspend`, {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
-        },
-        credentials: "include",
+      const res = await api.api.v1.admin.users[":id"].unsuspend.$patch({
+        param: { id: userId },
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       // Refresh user list
@@ -209,15 +195,9 @@ export const useAdminStore = create<AdminState>((set, get) => ({
 
   forcePasswordReset: async (userId: string) => {
     try {
-      const csrfToken = getCsrfToken();
-      const res = await fetch(`${API_BASE}/users/${userId}/force-reset`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
-        },
-        credentials: "include",
-        body: JSON.stringify({}),
+      const res = await api.api.v1.admin.users[":id"]["force-reset"].$post({
+        param: { id: userId },
+        json: {},
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       // Refresh user list
@@ -240,20 +220,13 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     grantAdmin = false,
   ) => {
     try {
-      const csrfToken = getCsrfToken();
-      const res = await fetch(`${API_BASE}/users`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
-        },
-        credentials: "include",
-        body: JSON.stringify({
+      const res = await api.api.v1.admin.users.$post({
+        json: {
           email,
           username,
           password,
           grantGlobalAdmin: grantAdmin,
-        }),
+        },
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       // Refresh user list
@@ -267,14 +240,8 @@ export const useAdminStore = create<AdminState>((set, get) => ({
 
   grantAdmin: async (userId: string) => {
     try {
-      const csrfToken = getCsrfToken();
-      const res = await fetch(`${API_BASE}/users/${userId}/grant-admin`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
-        },
-        credentials: "include",
+      const res = await api.api.v1.admin.users[":id"]["grant-admin"].$post({
+        param: { id: userId },
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       // Refresh user list
@@ -292,14 +259,8 @@ export const useAdminStore = create<AdminState>((set, get) => ({
 
   revokeAdmin: async (userId: string) => {
     try {
-      const csrfToken = getCsrfToken();
-      const res = await fetch(`${API_BASE}/users/${userId}/revoke-admin`, {
-        method: "DELETE",
-        headers: {
-          "Content-Type": "application/json",
-          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
-        },
-        credentials: "include",
+      const res = await api.api.v1.admin.users[":id"]["revoke-admin"].$delete({
+        param: { id: userId },
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       // Refresh user list
@@ -318,16 +279,18 @@ export const useAdminStore = create<AdminState>((set, get) => ({
   fetchServers: async (page = 0) => {
     set({ serversLoading: true, serversError: null });
     try {
-      const params = new URLSearchParams({
-        limit: "50",
-        offset: String(page * 50),
-      });
-      const res = await fetch(`${API_BASE}/servers?${params}`, {
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
+      const res = await api.api.v1.admin.servers.$get({
+        query: {
+          limit: "50",
+          offset: String(page * 50),
+        },
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
+      const data = (await res.json()) as unknown as {
+        servers: ServerSummary[];
+        total: number;
+        hasMore: boolean;
+      };
       set({
         servers: data.servers,
         serversTotal: data.total,
@@ -341,17 +304,19 @@ export const useAdminStore = create<AdminState>((set, get) => ({
   fetchActivityLogs: async (page = 0, actionType?: string) => {
     set({ activityLoading: true, activityError: null, activityPage: page });
     try {
-      const params = new URLSearchParams({
+      const queryParams: Record<string, string> = {
         limit: String(get().activityPageSize),
         offset: String(page * get().activityPageSize),
-        ...(actionType && { actionType }),
-      });
-      const res = await fetch(`${API_BASE}/activity?${params}`, {
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-      });
+      };
+      if (actionType) queryParams.actionType = actionType;
+
+      const res = await api.api.v1.admin.activity.$get({ query: queryParams });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
+      const data = (await res.json()) as unknown as {
+        logs: GlobalActivityLog[];
+        total: number;
+        hasMore: boolean;
+      };
       set({
         activityLogs: data.logs,
         activityTotal: data.total,

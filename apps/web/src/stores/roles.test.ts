@@ -6,14 +6,57 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
 import { useRolesStore } from "./roles";
 
-// Mock fetch
-const mockFetch = vi.fn();
-global.fetch = mockFetch;
+// Mock RPC client
+const mockPermissionsCatalogGet = vi.fn();
+const mockServerRolesGet = vi.fn();
+const mockServerRolesPost = vi.fn();
+const mockRoleByIdPatch = vi.fn();
+const mockRoleByIdDelete = vi.fn();
+const mockServerRolesPositionsPatch = vi.fn();
+const mockServerMembersGet = vi.fn();
+const mockMemberRolesPatch = vi.fn();
+const mockMemberNicknamePatch = vi.fn();
 
-// Mock CSRF token
-vi.mock("../lib/api", () => ({
-  getCsrfToken: () => "mock-csrf-token",
-  CSRF_HEADER_NAME: "x-csrf-token",
+vi.mock("../lib/rpc", () => ({
+  api: {
+    api: {
+      v1: {
+        permissions: {
+          catalog: {
+            $get: (args?: unknown) => mockPermissionsCatalogGet(args),
+          },
+        },
+        servers: {
+          [":serverId"]: {
+            roles: {
+              $get: (args: unknown) => mockServerRolesGet(args),
+              $post: (args: unknown) => mockServerRolesPost(args),
+              positions: {
+                $patch: (args: unknown) => mockServerRolesPositionsPatch(args),
+              },
+            },
+            members: {
+              $get: (args: unknown) => mockServerMembersGet(args),
+              [":targetUserId"]: {
+                roles: {
+                  $patch: (args: unknown) => mockMemberRolesPatch(args),
+                },
+                nickname: {
+                  $patch: (args: unknown) => mockMemberNicknamePatch(args),
+                },
+              },
+            },
+          },
+        },
+        roles: {
+          [":roleId"]: {
+            $patch: (args: unknown) => mockRoleByIdPatch(args),
+            $delete: (args: unknown) => mockRoleByIdDelete(args),
+          },
+        },
+      },
+    },
+  },
 }));
 
 // Mock WebSocket store
@@ -28,6 +71,23 @@ vi.mock("./websocket", () => ({
   },
 }));
 
+// ---------- Helpers ----------
+
+function mockOkResponse(body: unknown) {
+  return {
+    ok: true,
+    json: () => Promise.resolve(body),
+  };
+}
+
+function mockErrorResponse(message: string, status = 400) {
+  return {
+    ok: false,
+    status,
+    json: () => Promise.resolve({ message }),
+  };
+}
+
 describe("Roles Store", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -36,6 +96,9 @@ describe("Roles Store", () => {
     useRolesStore.setState({
       roles: [],
       members: [],
+      permissionCatalog: [],
+      permissionCatalogLoaded: false,
+      catalogError: null,
       loading: false,
       error: null,
       showMembersPanel: new Map(),
@@ -232,19 +295,14 @@ describe("Roles Store", () => {
         },
       ];
 
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: () => Promise.resolve({ members: mockMembers }),
-      });
+      mockServerMembersGet.mockResolvedValueOnce(
+        mockOkResponse({ members: mockMembers }),
+      );
 
       await useRolesStore.getState().fetchMembers("server-1");
 
-      expect(mockFetch).toHaveBeenCalledWith(
-        "/api/v1/servers/server-1/members",
-        {
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-        },
+      expect(mockServerMembersGet).toHaveBeenCalledWith(
+        expect.objectContaining({ param: { serverId: "server-1" } }),
       );
 
       expect(useRolesStore.getState().members).toEqual(mockMembers);
@@ -252,10 +310,9 @@ describe("Roles Store", () => {
     });
 
     it("should handle fetch error", async () => {
-      mockFetch.mockResolvedValueOnce({
-        ok: false,
-        json: () => Promise.resolve({ message: "Failed to fetch members" }),
-      });
+      mockServerMembersGet.mockResolvedValueOnce(
+        mockErrorResponse("Failed to fetch members"),
+      );
 
       await useRolesStore.getState().fetchMembers("server-1");
 

@@ -135,11 +135,8 @@ if (typeof window !== "undefined" && "BroadcastChannel" in window) {
 logout: async () => {
   stopTokenRefresh();
 
-  // Call backend logout (clears httpOnly cookies)
-  await fetch(`${API_BASE}/auth/logout`, {
-    method: "POST",
-    credentials: "include",
-  });
+  // Call backend logout (clears httpOnly cookies) via typed RPC client
+  await api.api.v1.auth.logout.$post();
 
   // Broadcast to other tabs
   if (logoutChannel) {
@@ -167,16 +164,10 @@ Handle transient failures with retry logic:
 ```typescript
 refresh: async (retryCount = 0) => {
   const MAX_RETRIES = 3;
-  const refreshToken = get().refreshToken;
-
-  if (!refreshToken) return;
 
   try {
-    const response = await fetch(`${API_BASE}/auth/refresh`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ refreshToken }),
-    });
+    // Uses typed Hono RPC client (credentials/CSRF handled automatically)
+    const response = await api.api.v1.auth.refresh.$post();
 
     if (!response.ok) {
       throw new Error("Refresh failed");

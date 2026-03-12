@@ -2,8 +2,7 @@
 
 import { create } from "zustand";
 import { useWebSocketStore } from "./websocket";
-
-const API_BASE = "/api/v1";
+import { api } from "../lib/rpc";
 
 // Actor info
 export interface AuditActor {
@@ -87,25 +86,25 @@ export const useAuditStore = create<AuditState>((set, get) => ({
     });
 
     try {
-      // Build query params
-      const params = new URLSearchParams();
-      if (filters?.actionType) params.set("actionType", filters.actionType);
-      if (filters?.actorId) params.set("actorId", filters.actorId);
-      if (filters?.targetType) params.set("targetType", filters.targetType);
-      if (filters?.targetId) params.set("targetId", filters.targetId);
-
-      const queryString = params.toString();
-      const url = `${API_BASE}/servers/${serverId}/audit-logs${queryString ? `?${queryString}` : ""}`;
-
-      const response = await fetch(url, {
-        headers: {
-          "X-Auth-Token": localStorage.getItem("accessToken") || "",
+      const response = await api.api.v1.servers[":serverId"]["audit-logs"].$get(
+        {
+          param: { serverId },
+          query: {
+            ...(filters?.actionType && { actionType: filters.actionType }),
+            ...(filters?.actorId && { actorId: filters.actorId }),
+            ...(filters?.targetType && { targetType: filters.targetType }),
+            ...(filters?.targetId && { targetId: filters.targetId }),
+          },
         },
-      });
+      );
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || "Failed to fetch audit logs");
+        throw new Error(
+          "message" in error
+            ? String(error.message)
+            : "Failed to fetch audit logs",
+        );
       }
 
       const data = await response.json();
@@ -168,21 +167,18 @@ export const useAuditStore = create<AuditState>((set, get) => ({
 
       const filters = state.filters.get(serverId);
 
-      // Build query params
-      const params = new URLSearchParams();
-      params.set("before", lastEntry.id);
-      if (filters?.actionType) params.set("actionType", filters.actionType);
-      if (filters?.actorId) params.set("actorId", filters.actorId);
-      if (filters?.targetType) params.set("targetType", filters.targetType);
-      if (filters?.targetId) params.set("targetId", filters.targetId);
-
-      const url = `${API_BASE}/servers/${serverId}/audit-logs?${params.toString()}`;
-
-      const response = await fetch(url, {
-        headers: {
-          "X-Auth-Token": localStorage.getItem("accessToken") || "",
+      const response = await api.api.v1.servers[":serverId"]["audit-logs"].$get(
+        {
+          param: { serverId },
+          query: {
+            before: lastEntry.id,
+            ...(filters?.actionType && { actionType: filters.actionType }),
+            ...(filters?.actorId && { actorId: filters.actorId }),
+            ...(filters?.targetType && { targetType: filters.targetType }),
+            ...(filters?.targetId && { targetId: filters.targetId }),
+          },
         },
-      });
+      );
 
       if (!response.ok) {
         throw new Error("Failed to load more audit logs");

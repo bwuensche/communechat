@@ -5,8 +5,7 @@ import { create } from "zustand";
 import { useWebSocketStore } from "./websocket";
 import { useAuthStore } from "./auth";
 import { useChannelStore } from "./channels";
-
-const API_BASE = "/api/v1";
+import { api } from "../lib/rpc";
 
 // Unread info for a channel
 export interface UnreadInfo {
@@ -66,10 +65,11 @@ export const useUnreadStore = create<UnreadState>((set, get) => ({
     });
 
     try {
-      const response = await fetch(
-        `${API_BASE}/servers/${serverId}/unread-counts`,
-        { credentials: "include" },
-      );
+      const response = await api.api.v1.servers[":serverId"][
+        "unread-counts"
+      ].$get({
+        param: { serverId },
+      });
 
       if (!response.ok) {
         const error = await response.json().catch(() => ({}));

@@ -4,6 +4,7 @@ import { create } from "zustand";
 import type { ServerSoundWithUrl, SoundPlayedEvent } from "@commune/types";
 import { audioService } from "../services/audio";
 import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
+import { api } from "../lib/rpc";
 import { useWebSocketStore } from "./websocket";
 
 interface SoundboardState {
@@ -75,20 +76,22 @@ export const useSoundboardStore = create<SoundboardState>((set, get) => ({
     }));
 
     try {
-      const response = await fetch(`/api/v1/servers/${serverId}/sounds`, {
-        credentials: "include",
+      const response = await api.api.v1.servers[":serverId"].sounds.$get({
+        param: { serverId },
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || "Failed to fetch sounds");
+        throw new Error(
+          "message" in error ? String(error.message) : "Failed to fetch sounds",
+        );
       }
 
       const data = await response.json();
 
       set((state) => {
         const newSounds = new Map(state.sounds);
-        newSounds.set(serverId, data.sounds);
+        newSounds.set(serverId, data.sounds as unknown as ServerSoundWithUrl[]);
         const newLoading = new Map(state.loading);
         newLoading.set(serverId, false);
         return { sounds: newSounds, loading: newLoading };
@@ -107,16 +110,19 @@ export const useSoundboardStore = create<SoundboardState>((set, get) => ({
 
   fetchFavorites: async (serverId: string) => {
     try {
-      const response = await fetch(
-        `/api/v1/servers/${serverId}/sounds/favorites`,
-        {
-          credentials: "include",
-        },
-      );
+      const response = await api.api.v1.servers[
+        ":serverId"
+      ].sounds.favorites.$get({
+        param: { serverId },
+      });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || "Failed to fetch favorites");
+        throw new Error(
+          "message" in error
+            ? String(error.message)
+            : "Failed to fetch favorites",
+        );
       }
 
       const data = await response.json();
@@ -174,16 +180,15 @@ export const useSoundboardStore = create<SoundboardState>((set, get) => ({
     set({ error: null });
 
     try {
-      const csrfToken = getCsrfToken();
-      const response = await fetch(`/api/v1/sounds/${soundId}`, {
-        method: "DELETE",
-        credentials: "include",
-        headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
+      const response = await api.api.v1.sounds[":soundId"].$delete({
+        param: { soundId },
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || "Failed to delete sound");
+        throw new Error(
+          "message" in error ? String(error.message) : "Failed to delete sound",
+        );
       }
 
       // Remove the sound from the store
@@ -212,20 +217,16 @@ export const useSoundboardStore = create<SoundboardState>((set, get) => ({
     set({ error: null });
 
     try {
-      const csrfToken = getCsrfToken();
-      const response = await fetch(`/api/v1/sounds/${soundId}`, {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
-        },
-        credentials: "include",
-        body: JSON.stringify(updates),
+      const response = await api.api.v1.sounds[":soundId"].$patch({
+        param: { soundId },
+        json: updates,
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || "Failed to update sound");
+        throw new Error(
+          "message" in error ? String(error.message) : "Failed to update sound",
+        );
       }
 
       const data = await response.json();
@@ -237,7 +238,7 @@ export const useSoundboardStore = create<SoundboardState>((set, get) => ({
           const index = serverSounds.findIndex((s) => s.id === soundId);
           if (index !== -1) {
             const updated = [...serverSounds];
-            updated[index] = data.sound;
+            updated[index] = data.sound as unknown as ServerSoundWithUrl;
             newSounds.set(serverId, updated);
           }
         }
@@ -318,12 +319,13 @@ export const useSoundboardStore = create<SoundboardState>((set, get) => ({
     });
 
     try {
-      const csrfToken = getCsrfToken();
-      const response = await fetch(`/api/v1/sounds/${soundId}/favorite`, {
-        method: isFavorite ? "DELETE" : "POST",
-        credentials: "include",
-        headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
-      });
+      const response = isFavorite
+        ? await api.api.v1.sounds[":soundId"].favorite.$delete({
+            param: { soundId },
+          })
+        : await api.api.v1.sounds[":soundId"].favorite.$post({
+            param: { soundId },
+          });
 
       if (!response.ok) {
         // Revert on failure
@@ -334,7 +336,11 @@ export const useSoundboardStore = create<SoundboardState>((set, get) => ({
         });
 
         const error = await response.json();
-        throw new Error(error.message || "Failed to update favorite");
+        throw new Error(
+          "message" in error
+            ? String(error.message)
+            : "Failed to update favorite",
+        );
       }
     } catch (err) {
       console.error("Failed to toggle favorite:", err);

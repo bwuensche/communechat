@@ -11,6 +11,43 @@ import type { ServerSoundWithUrl, SoundPlayedEvent } from "@commune/types";
 // Mock WebSocket send function
 const mockSend = vi.fn();
 
+// Mock RPC client
+const mockServerSoundsGet = vi.fn();
+const mockServerSoundsFavoritesGet = vi.fn();
+const mockSoundDelete = vi.fn();
+const mockSoundPatch = vi.fn();
+const mockSoundFavoritePost = vi.fn();
+const mockSoundFavoriteDelete = vi.fn();
+
+vi.mock("../lib/rpc", () => ({
+  api: {
+    api: {
+      v1: {
+        servers: {
+          [":serverId"]: {
+            sounds: {
+              $get: (args: unknown) => mockServerSoundsGet(args),
+              favorites: {
+                $get: (args: unknown) => mockServerSoundsFavoritesGet(args),
+              },
+            },
+          },
+        },
+        sounds: {
+          [":soundId"]: {
+            $delete: (args: unknown) => mockSoundDelete(args),
+            $patch: (args: unknown) => mockSoundPatch(args),
+            favorite: {
+              $post: (args: unknown) => mockSoundFavoritePost(args),
+              $delete: (args: unknown) => mockSoundFavoriteDelete(args),
+            },
+          },
+        },
+      },
+    },
+  },
+}));
+
 // Mock auth store
 vi.mock("./auth", () => ({
   useAuthStore: {
@@ -40,9 +77,20 @@ vi.mock("../services/audio", () => ({
   },
 }));
 
-// Mock fetch
-const mockFetch = vi.fn();
-global.fetch = mockFetch;
+// Helper response factories
+function mockOkResponse(body: unknown) {
+  return {
+    ok: true,
+    json: () => Promise.resolve(body),
+  };
+}
+
+function mockErrorResponse(message: string) {
+  return {
+    ok: false,
+    json: () => Promise.resolve({ message }),
+  };
+}
 
 // Sample test data
 const mockSounds: ServerSoundWithUrl[] = [
@@ -113,7 +161,6 @@ describe("Soundboard Store", () => {
 
     // Reset all mocks
     vi.clearAllMocks();
-    mockFetch.mockReset();
     mockSend.mockReset();
   });
 
@@ -150,10 +197,9 @@ describe("Soundboard Store", () => {
 
   describe("fetchSounds", () => {
     it("should fetch sounds for a server", async () => {
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: () => Promise.resolve({ sounds: mockSounds }),
-      });
+      mockServerSoundsGet.mockResolvedValueOnce(
+        mockOkResponse({ sounds: mockSounds }),
+      );
 
       const { fetchSounds, getSoundsForServer } = useSoundboardStore.getState();
       await fetchSounds("server-1");
@@ -164,7 +210,7 @@ describe("Soundboard Store", () => {
     });
 
     it("should set loading state during fetch", async () => {
-      mockFetch.mockImplementation(
+      mockServerSoundsGet.mockImplementation(
         () => new Promise((resolve) => setTimeout(resolve, 100)),
       );
 
@@ -179,10 +225,9 @@ describe("Soundboard Store", () => {
     });
 
     it("should handle fetch error", async () => {
-      mockFetch.mockResolvedValueOnce({
-        ok: false,
-        json: () => Promise.resolve({ message: "Server error" }),
-      });
+      mockServerSoundsGet.mockResolvedValueOnce(
+        mockErrorResponse("Server error"),
+      );
 
       const { fetchSounds } = useSoundboardStore.getState();
       await fetchSounds("server-1");
@@ -194,10 +239,9 @@ describe("Soundboard Store", () => {
 
   describe("fetchFavorites", () => {
     it("should fetch favorites for a server", async () => {
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: () => Promise.resolve({ favoriteIds: ["sound-1", "sound-3"] }),
-      });
+      mockServerSoundsFavoritesGet.mockResolvedValueOnce(
+        mockOkResponse({ favoriteIds: ["sound-1", "sound-3"] }),
+      );
 
       const { fetchFavorites, getFavoritesForServer } =
         useSoundboardStore.getState();
@@ -249,15 +293,12 @@ describe("Soundboard Store", () => {
     });
 
     it("should fetch sounds when opening panel for first time", async () => {
-      mockFetch
-        .mockResolvedValueOnce({
-          ok: true,
-          json: () => Promise.resolve({ sounds: mockSounds }),
-        })
-        .mockResolvedValueOnce({
-          ok: true,
-          json: () => Promise.resolve({ favoriteIds: [] }),
-        });
+      mockServerSoundsGet.mockResolvedValueOnce(
+        mockOkResponse({ sounds: mockSounds }),
+      );
+      mockServerSoundsFavoritesGet.mockResolvedValueOnce(
+        mockOkResponse({ favoriteIds: [] }),
+      );
 
       const { togglePanel } = useSoundboardStore.getState();
       togglePanel("server-1");
@@ -265,7 +306,8 @@ describe("Soundboard Store", () => {
       // Wait for async operations
       await new Promise((r) => setTimeout(r, 10));
 
-      expect(mockFetch).toHaveBeenCalledTimes(2);
+      expect(mockServerSoundsGet).toHaveBeenCalledTimes(1);
+      expect(mockServerSoundsFavoritesGet).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -444,7 +486,7 @@ describe("Soundboard Store", () => {
 
   describe("toggleFavorite", () => {
     it("should add sound to favorites (optimistic update)", async () => {
-      mockFetch.mockResolvedValueOnce({ ok: true });
+      mockSoundFavoritePost.mockResolvedValueOnce({ ok: true });
 
       const { toggleFavorite } = useSoundboardStore.getState();
       await toggleFavorite("sound-1", "server-1");
@@ -461,7 +503,7 @@ describe("Soundboard Store", () => {
         favorites: new Map([["server-1", new Set(["sound-1"])]]),
       });
 
-      mockFetch.mockResolvedValueOnce({ ok: true });
+      mockSoundFavoriteDelete.mockResolvedValueOnce({ ok: true });
 
       const { toggleFavorite } = useSoundboardStore.getState();
       await toggleFavorite("sound-1", "server-1");
@@ -473,10 +515,7 @@ describe("Soundboard Store", () => {
     });
 
     it("should revert on API failure", async () => {
-      mockFetch.mockResolvedValueOnce({
-        ok: false,
-        json: () => Promise.resolve({ message: "Failed" }),
-      });
+      mockSoundFavoritePost.mockResolvedValueOnce(mockErrorResponse("Failed"));
 
       const { toggleFavorite } = useSoundboardStore.getState();
 
@@ -497,7 +536,7 @@ describe("Soundboard Store", () => {
         sounds: new Map([["server-1", [...mockSounds]]]),
       });
 
-      mockFetch.mockResolvedValueOnce({ ok: true });
+      mockSoundDelete.mockResolvedValueOnce({ ok: true });
 
       const { deleteSound } = useSoundboardStore.getState();
       await deleteSound("sound-1");
@@ -514,10 +553,7 @@ describe("Soundboard Store", () => {
         sounds: new Map([["server-1", [...mockSounds]]]),
       });
 
-      mockFetch.mockResolvedValueOnce({
-        ok: false,
-        json: () => Promise.resolve({ message: "Delete failed" }),
-      });
+      mockSoundDelete.mockResolvedValueOnce(mockErrorResponse("Delete failed"));
 
       const { deleteSound } = useSoundboardStore.getState();
 

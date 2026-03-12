@@ -9,8 +9,6 @@ import {
   handleRoomFinished,
 } from "./webhook-service";
 
-const livekitWebhookRoutes = new Hono();
-
 /**
  * Receive and process webhook events from the LiveKit server.
  * Authentication is via JWT signature in the Authorization header, not user auth.
@@ -21,7 +19,7 @@ const livekitWebhookRoutes = new Hono();
  * @returns {200} { ok: true } on success, or { ok: true, warning: string } on handler error
  * @throws {401} Webhook signature verification failed
  */
-livekitWebhookRoutes.post("/livekit", async (c) => {
+const livekitWebhookRoutes = new Hono().post("/livekit", async (c) => {
   // Get raw body for signature verification
   const body = await c.req.text();
   const authHeader = c.req.header("Authorization") ?? null;

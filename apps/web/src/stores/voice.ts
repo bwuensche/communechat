@@ -5,7 +5,7 @@ import { useWebSocketStore } from "./websocket";
 import { useAuthStore } from "./auth";
 import { livekitService } from "../services/livekit";
 import { playVoiceConnectedSound } from "../hooks/useAudioNotifications";
-import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
+import { api } from "../lib/rpc";
 
 // Local volume preferences storage key
 const VOLUME_STORAGE_KEY = "commune:memberVolumes";
@@ -213,16 +213,17 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
         throw new Error("Not authenticated");
       }
 
-      const csrfToken = getCsrfToken();
-      const response = await fetch(`/api/v1/voice/${channelId}/join`, {
-        method: "POST",
-        credentials: "include",
-        headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
+      const response = await api.api.v1.voice[":channelId"].join.$post({
+        param: { channelId },
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || "Failed to join voice channel");
+        throw new Error(
+          "message" in error
+            ? String(error.message)
+            : "Failed to join voice channel",
+        );
       }
 
       const data = await response.json();
@@ -370,11 +371,8 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
     }
 
     try {
-      const csrfToken = getCsrfToken();
-      await fetch(`/api/v1/voice/${currentChannelId}/leave`, {
-        method: "POST",
-        credentials: "include",
-        headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
+      await api.api.v1.voice[":channelId"].leave.$post({
+        param: { channelId: currentChannelId },
       });
     } catch (error) {
       console.error("Error leaving voice channel:", error);
@@ -478,23 +476,18 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
         throw new Error("Not authenticated");
       }
 
-      const csrfToken = getCsrfToken();
-      const response = await fetch(
-        `/api/v1/voice/${currentChannelId}/screen/start`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
-          },
-          credentials: "include",
-          body: JSON.stringify({ quality }),
-        },
-      );
+      const response = await api.api.v1.voice[":channelId"].screen.start.$post({
+        param: { channelId: currentChannelId },
+        json: { quality },
+      });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || "Failed to start screen share");
+        throw new Error(
+          "message" in error
+            ? String(error.message)
+            : "Failed to start screen share",
+        );
       }
 
       set({ isScreenSharing: true, screenShareError: null });
@@ -519,11 +512,8 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
     }
 
     try {
-      const csrfToken = getCsrfToken();
-      await fetch(`/api/v1/voice/${currentChannelId}/screen/stop`, {
-        method: "POST",
-        credentials: "include",
-        headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
+      await api.api.v1.voice[":channelId"].screen.stop.$post({
+        param: { channelId: currentChannelId },
       });
 
       // Call LiveKit to disable screen share
@@ -584,8 +574,8 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
 
   fetchChannelState: async (channelId: string) => {
     try {
-      const response = await fetch(`/api/v1/voice/${channelId}/state`, {
-        credentials: "include",
+      const response = await api.api.v1.voice[":channelId"].state.$get({
+        param: { channelId },
       });
       if (!response.ok) return;
       const data = await response.json();

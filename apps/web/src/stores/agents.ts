@@ -10,11 +10,9 @@ import type {
   SubagentInfo,
 } from "@commune/types";
 import type { PresenceData } from "@commune/types";
-import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
+import { api } from "../lib/rpc";
 import { useWebSocketStore } from "./websocket";
 import { usePresenceStore } from "./presence";
-
-const API_BASE = "/api/v1";
 
 interface AgentState {
   // State - keyed by serverId
@@ -75,12 +73,14 @@ export const useAgentStore = create<AgentState>((set, get) => ({
   fetchAgents: async (serverId: string) => {
     set({ loading: true, error: null });
     try {
-      const response = await fetch(`${API_BASE}/servers/${serverId}/agents`, {
-        credentials: "include",
+      const response = await api.api.v1.servers[":serverId"].agents.$get({
+        param: { serverId },
       });
       if (!response.ok) {
         const err = await response.json();
-        throw new Error(err.message || "Failed to fetch agents");
+        throw new Error(
+          "message" in err ? String(err.message) : "Failed to fetch agents",
+        );
       }
       const agents: AgentProfile[] = await response.json();
       const { agentsByServer } = get();
@@ -98,19 +98,15 @@ export const useAgentStore = create<AgentState>((set, get) => ({
   createAgent: async (serverId, data) => {
     set({ loading: true, error: null });
     try {
-      const csrfToken = getCsrfToken();
-      const response = await fetch(`${API_BASE}/servers/${serverId}/agents`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
-        },
-        credentials: "include",
-        body: JSON.stringify(data),
+      const response = await api.api.v1.servers[":serverId"].agents.$post({
+        param: { serverId },
+        json: data,
       });
       if (!response.ok) {
         const err = await response.json();
-        throw new Error(err.message || "Failed to create agent");
+        throw new Error(
+          "message" in err ? String(err.message) : "Failed to create agent",
+        );
       }
       const result: AgentCreateResponse = await response.json();
       const { agentsByServer } = get();
@@ -131,19 +127,15 @@ export const useAgentStore = create<AgentState>((set, get) => ({
   updateAgent: async (userId, data) => {
     set({ loading: true, error: null });
     try {
-      const csrfToken = getCsrfToken();
-      const response = await fetch(`${API_BASE}/agents/${userId}`, {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
-        },
-        credentials: "include",
-        body: JSON.stringify(data),
+      const response = await api.api.v1.agents[":userId"].$patch({
+        param: { userId },
+        json: data,
       });
       if (!response.ok) {
         const err = await response.json();
-        throw new Error(err.message || "Failed to update agent");
+        throw new Error(
+          "message" in err ? String(err.message) : "Failed to update agent",
+        );
       }
       const updated: AgentProfile = await response.json();
       // Update in all server maps
@@ -170,17 +162,14 @@ export const useAgentStore = create<AgentState>((set, get) => ({
   deleteAgent: async (userId) => {
     set({ loading: true, error: null });
     try {
-      const csrfToken = getCsrfToken();
-      const response = await fetch(`${API_BASE}/agents/${userId}`, {
-        method: "DELETE",
-        headers: {
-          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
-        },
-        credentials: "include",
+      const response = await api.api.v1.agents[":userId"].$delete({
+        param: { userId },
       });
       if (!response.ok) {
         const err = await response.json();
-        throw new Error(err.message || "Failed to delete agent");
+        throw new Error(
+          "message" in err ? String(err.message) : "Failed to delete agent",
+        );
       }
       // Remove from all server maps
       const { agentsByServer, selectedAgentId } = get();
@@ -207,10 +196,11 @@ export const useAgentStore = create<AgentState>((set, get) => ({
 
   fetchAgentSettings: async (serverId) => {
     try {
-      const response = await fetch(
-        `${API_BASE}/servers/${serverId}/settings/agents`,
-        { credentials: "include" },
-      );
+      const response = await api.api.v1.servers[
+        ":serverId"
+      ].settings.agents.$get({
+        param: { serverId },
+      });
       if (!response.ok) return;
       const settings: AgentServerSettings = await response.json();
       const { settingsByServer } = get();
@@ -225,22 +215,17 @@ export const useAgentStore = create<AgentState>((set, get) => ({
   updateAgentSettings: async (serverId, settings) => {
     set({ loading: true, error: null });
     try {
-      const csrfToken = getCsrfToken();
-      const response = await fetch(
-        `${API_BASE}/servers/${serverId}/settings/agents`,
-        {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-            ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
-          },
-          credentials: "include",
-          body: JSON.stringify(settings),
-        },
-      );
+      const response = await api.api.v1.servers[
+        ":serverId"
+      ].settings.agents.$patch({
+        param: { serverId },
+        json: settings,
+      });
       if (!response.ok) {
         const err = await response.json();
-        throw new Error(err.message || "Failed to update settings");
+        throw new Error(
+          "message" in err ? String(err.message) : "Failed to update settings",
+        );
       }
       const updated: AgentServerSettings = await response.json();
       const { settingsByServer } = get();

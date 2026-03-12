@@ -8,14 +8,41 @@ import { useAgentStore } from "./agents";
 import { usePresenceStore } from "./presence";
 import type { AgentProfile, AgentServerSettings } from "@commune/types";
 
-// Mock fetch
-const mockFetch = vi.fn();
-global.fetch = mockFetch;
+// Mock RPC client
+const mockServerAgentsGet = vi.fn();
+const mockServerAgentsPost = vi.fn();
+const mockAgentByUserIdPatch = vi.fn();
+const mockAgentByUserIdDelete = vi.fn();
+const mockServerSettingsAgentsGet = vi.fn();
+const mockServerSettingsAgentsPatch = vi.fn();
 
-// Mock getCsrfToken
-vi.mock("../lib/api", () => ({
-  getCsrfToken: () => "mock-csrf-token",
-  CSRF_HEADER_NAME: "X-CSRF-Token",
+vi.mock("../lib/rpc", () => ({
+  api: {
+    api: {
+      v1: {
+        servers: {
+          [":serverId"]: {
+            agents: {
+              $get: (args: unknown) => mockServerAgentsGet(args),
+              $post: (args: unknown) => mockServerAgentsPost(args),
+            },
+            settings: {
+              agents: {
+                $get: (args: unknown) => mockServerSettingsAgentsGet(args),
+                $patch: (args: unknown) => mockServerSettingsAgentsPatch(args),
+              },
+            },
+          },
+        },
+        agents: {
+          [":userId"]: {
+            $patch: (args: unknown) => mockAgentByUserIdPatch(args),
+            $delete: (args: unknown) => mockAgentByUserIdDelete(args),
+          },
+        },
+      },
+    },
+  },
 }));
 
 // Mock websocket store (not exercised in unit tests)
@@ -55,17 +82,16 @@ function makeSettings(
   };
 }
 
-function mockOk(body: unknown) {
+function mockOkResponse(body: unknown) {
   return {
     ok: true,
     json: () => Promise.resolve(body),
   };
 }
 
-function mockError(message: string, status = 400) {
+function mockErrorResponse(message: string) {
   return {
     ok: false,
-    status,
     json: () => Promise.resolve({ message }),
   };
 }
@@ -100,13 +126,12 @@ describe("agent store", () => {
   describe("fetchAgents", () => {
     it("should fetch agents for a server and store them", async () => {
       const agents = [makeAgent({ id: "a1" }), makeAgent({ id: "a2" })];
-      mockFetch.mockResolvedValueOnce(mockOk(agents));
+      mockServerAgentsGet.mockResolvedValueOnce(mockOkResponse(agents));
 
       await useAgentStore.getState().fetchAgents("server-1");
 
-      expect(mockFetch).toHaveBeenCalledWith(
-        "/api/v1/servers/server-1/agents",
-        { credentials: "include" },
+      expect(mockServerAgentsGet).toHaveBeenCalledWith(
+        expect.objectContaining({ param: { serverId: "server-1" } }),
       );
 
       const state = useAgentStore.getState();
@@ -117,9 +142,9 @@ describe("agent store", () => {
 
     it("should set loading true during request", async () => {
       let capturedLoading = false;
-      mockFetch.mockImplementation(() => {
+      mockServerAgentsGet.mockImplementation(() => {
         capturedLoading = useAgentStore.getState().loading;
-        return Promise.resolve(mockOk([]));
+        return Promise.resolve(mockOkResponse([]));
       });
 
       await useAgentStore.getState().fetchAgents("server-1");
@@ -127,7 +152,7 @@ describe("agent store", () => {
     });
 
     it("should set error on non-ok response", async () => {
-      mockFetch.mockResolvedValueOnce(mockError("Forbidden"));
+      mockServerAgentsGet.mockResolvedValueOnce(mockErrorResponse("Forbidden"));
 
       await useAgentStore.getState().fetchAgents("server-1");
 
@@ -143,7 +168,7 @@ describe("agent store", () => {
       useAgentStore.setState({ agentsByServer: map });
 
       const newAgents = [makeAgent({ id: "new-1" })];
-      mockFetch.mockResolvedValueOnce(mockOk(newAgents));
+      mockServerAgentsGet.mockResolvedValueOnce(mockOkResponse(newAgents));
 
       await useAgentStore.getState().fetchAgents("server-1");
 
@@ -172,8 +197,8 @@ describe("agent store", () => {
         createdAt: "2025-01-01T00:00:00Z",
         expiresAt: null,
       };
-      mockFetch.mockResolvedValueOnce(
-        mockOk({ agent: created, token: tokenResponse }),
+      mockServerAgentsPost.mockResolvedValueOnce(
+        mockOkResponse({ agent: created, token: tokenResponse }),
       );
 
       const result = await useAgentStore
@@ -182,14 +207,12 @@ describe("agent store", () => {
 
       expect(result.agent).toEqual(created);
       expect(result.token).toEqual(tokenResponse);
-      expect(mockFetch).toHaveBeenCalledWith(
-        "/api/v1/servers/server-1/agents",
+      expect(mockServerAgentsPost).toHaveBeenCalledWith(
         expect.objectContaining({
-          method: "POST",
-          credentials: "include",
-          headers: expect.objectContaining({
-            "Content-Type": "application/json",
-            "X-CSRF-Token": "mock-csrf-token",
+          param: { serverId: "server-1" },
+          json: expect.objectContaining({
+            username: "new-agent",
+            ownerId: "owner-1",
           }),
         }),
       );
@@ -210,8 +233,8 @@ describe("agent store", () => {
         createdAt: "2025-01-01T00:00:00Z",
         expiresAt: null,
       };
-      mockFetch.mockResolvedValueOnce(
-        mockOk({ agent: created, token: tokenResponse }),
+      mockServerAgentsPost.mockResolvedValueOnce(
+        mockOkResponse({ agent: created, token: tokenResponse }),
       );
 
       await useAgentStore
@@ -223,7 +246,9 @@ describe("agent store", () => {
     });
 
     it("should set error and throw on failure", async () => {
-      mockFetch.mockResolvedValueOnce(mockError("Username taken"));
+      mockServerAgentsPost.mockResolvedValueOnce(
+        mockErrorResponse("Username taken"),
+      );
 
       await expect(
         useAgentStore
@@ -248,19 +273,16 @@ describe("agent store", () => {
       useAgentStore.setState({ agentsByServer: map });
 
       const updated = makeAgent({ id: "a1", displayName: "New Name" });
-      mockFetch.mockResolvedValueOnce(mockOk(updated));
+      mockAgentByUserIdPatch.mockResolvedValueOnce(mockOkResponse(updated));
 
       await useAgentStore
         .getState()
         .updateAgent("a1", { displayName: "New Name" });
 
-      expect(mockFetch).toHaveBeenCalledWith(
-        "/api/v1/agents/a1",
+      expect(mockAgentByUserIdPatch).toHaveBeenCalledWith(
         expect.objectContaining({
-          method: "PATCH",
-          headers: expect.objectContaining({
-            "X-CSRF-Token": "mock-csrf-token",
-          }),
+          param: { userId: "a1" },
+          json: expect.objectContaining({ displayName: "New Name" }),
         }),
       );
 
@@ -276,7 +298,9 @@ describe("agent store", () => {
     });
 
     it("should set error and throw on failure", async () => {
-      mockFetch.mockResolvedValueOnce(mockError("Not found"));
+      mockAgentByUserIdPatch.mockResolvedValueOnce(
+        mockErrorResponse("Not found"),
+      );
 
       await expect(
         useAgentStore.getState().updateAgent("a1", { displayName: "X" }),
@@ -296,21 +320,12 @@ describe("agent store", () => {
       map.set("server-2", [{ ...agent }]);
       useAgentStore.setState({ agentsByServer: map });
 
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: () => Promise.resolve({}),
-      });
+      mockAgentByUserIdDelete.mockResolvedValueOnce(mockOkResponse({}));
 
       await useAgentStore.getState().deleteAgent("a1");
 
-      expect(mockFetch).toHaveBeenCalledWith(
-        "/api/v1/agents/a1",
-        expect.objectContaining({
-          method: "DELETE",
-          headers: expect.objectContaining({
-            "X-CSRF-Token": "mock-csrf-token",
-          }),
-        }),
+      expect(mockAgentByUserIdDelete).toHaveBeenCalledWith(
+        expect.objectContaining({ param: { userId: "a1" } }),
       );
 
       const state = useAgentStore.getState();
@@ -321,10 +336,7 @@ describe("agent store", () => {
 
     it("should clear selectedAgentId if it matches deleted agent", async () => {
       useAgentStore.setState({ selectedAgentId: "a1" });
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: () => Promise.resolve({}),
-      });
+      mockAgentByUserIdDelete.mockResolvedValueOnce(mockOkResponse({}));
 
       await useAgentStore.getState().deleteAgent("a1");
 
@@ -333,10 +345,7 @@ describe("agent store", () => {
 
     it("should preserve selectedAgentId if it does not match", async () => {
       useAgentStore.setState({ selectedAgentId: "a2" });
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: () => Promise.resolve({}),
-      });
+      mockAgentByUserIdDelete.mockResolvedValueOnce(mockOkResponse({}));
 
       await useAgentStore.getState().deleteAgent("a1");
 
@@ -344,7 +353,9 @@ describe("agent store", () => {
     });
 
     it("should set error and throw on failure", async () => {
-      mockFetch.mockResolvedValueOnce(mockError("Cannot delete"));
+      mockAgentByUserIdDelete.mockResolvedValueOnce(
+        mockErrorResponse("Cannot delete"),
+      );
 
       await expect(useAgentStore.getState().deleteAgent("a1")).rejects.toThrow(
         "Cannot delete",
@@ -360,13 +371,14 @@ describe("agent store", () => {
   describe("fetchAgentSettings", () => {
     it("should fetch settings and store by server", async () => {
       const settings = makeSettings();
-      mockFetch.mockResolvedValueOnce(mockOk(settings));
+      mockServerSettingsAgentsGet.mockResolvedValueOnce(
+        mockOkResponse(settings),
+      );
 
       await useAgentStore.getState().fetchAgentSettings("server-1");
 
-      expect(mockFetch).toHaveBeenCalledWith(
-        "/api/v1/servers/server-1/settings/agents",
-        { credentials: "include" },
+      expect(mockServerSettingsAgentsGet).toHaveBeenCalledWith(
+        expect.objectContaining({ param: { serverId: "server-1" } }),
       );
 
       expect(useAgentStore.getState().settingsByServer.get("server-1")).toEqual(
@@ -375,7 +387,7 @@ describe("agent store", () => {
     });
 
     it("should silently fail on non-ok response", async () => {
-      mockFetch.mockResolvedValueOnce({ ok: false });
+      mockServerSettingsAgentsGet.mockResolvedValueOnce({ ok: false });
 
       await useAgentStore.getState().fetchAgentSettings("server-1");
 
@@ -386,7 +398,9 @@ describe("agent store", () => {
     });
 
     it("should silently fail on network error", async () => {
-      mockFetch.mockRejectedValueOnce(new Error("Network error"));
+      mockServerSettingsAgentsGet.mockRejectedValueOnce(
+        new Error("Network error"),
+      );
 
       await useAgentStore.getState().fetchAgentSettings("server-1");
 
@@ -399,20 +413,18 @@ describe("agent store", () => {
   describe("updateAgentSettings", () => {
     it("should update settings for a server", async () => {
       const updated = makeSettings({ maxAgentsPerUser: 5 });
-      mockFetch.mockResolvedValueOnce(mockOk(updated));
+      mockServerSettingsAgentsPatch.mockResolvedValueOnce(
+        mockOkResponse(updated),
+      );
 
       await useAgentStore
         .getState()
         .updateAgentSettings("server-1", { maxAgentsPerUser: 5 });
 
-      expect(mockFetch).toHaveBeenCalledWith(
-        "/api/v1/servers/server-1/settings/agents",
+      expect(mockServerSettingsAgentsPatch).toHaveBeenCalledWith(
         expect.objectContaining({
-          method: "PATCH",
-          headers: expect.objectContaining({
-            "Content-Type": "application/json",
-            "X-CSRF-Token": "mock-csrf-token",
-          }),
+          param: { serverId: "server-1" },
+          json: expect.objectContaining({ maxAgentsPerUser: 5 }),
         }),
       );
 
@@ -423,7 +435,9 @@ describe("agent store", () => {
     });
 
     it("should set error and throw on failure", async () => {
-      mockFetch.mockResolvedValueOnce(mockError("Permission denied"));
+      mockServerSettingsAgentsPatch.mockResolvedValueOnce(
+        mockErrorResponse("Permission denied"),
+      );
 
       await expect(
         useAgentStore

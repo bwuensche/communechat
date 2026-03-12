@@ -12,6 +12,40 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-03-12: Hono RPC Client — End-to-End Type Safety
+
+**What changed**: Migrated the entire frontend API layer from raw `fetch()` calls to a typed Hono RPC client (`hono/client`). Backend route changes now cause TypeScript compile errors in the frontend — no more silent API drift.
+
+**Backend (apps/gateway)**:
+
+- All 23+ route modules converted from imperative style to chained style (preserves type info for `hono/client`)
+- `apps/gateway/src/index.ts` chains all `.route()` calls and exports `AppType`
+
+**Frontend (apps/web)**:
+
+- New `apps/web/src/lib/rpc.ts` — typed RPC client wrapping `hc<AppType>()` with CSRF, credentials, and rate-limit handling
+- All 17+ Zustand stores + `useMentionSearch` hook migrated from raw `fetch()` to typed `api.api.v1...` calls
+- FormData uploads (avatar, server icon, file attachments, sound upload) remain as raw fetch (hono/client limitation)
+- All 10 test files updated from `global.fetch` mocks to `vi.mock("../lib/rpc", ...)` pattern
+- Type smoke tests in `apps/web/src/__type-tests__/rpc-smoke.ts`
+
+**How to use in new stores**:
+
+```typescript
+import { api } from "../lib/rpc";
+
+// Typed — TS catches wrong paths, params, or response shapes
+const res = await api.api.v1.servers[":serverId"].channels.$get({
+  param: { serverId },
+});
+if (!res.ok) throw new Error("Failed");
+const data = await res.json(); // type inferred from route definition
+```
+
+**Files changed**: ~60 files across gateway routes, web stores, tests, and config.
+
+---
+
 ### 2026-02-19: API Doc Tool Response Coverage + HTML UX Refresh
 
 **What changed**: Upgraded `scripts/api-tool.ts` to use route JSDoc `@returns` as the primary response source and resolve nested response/type structures recursively for both CLI and HTML outputs.

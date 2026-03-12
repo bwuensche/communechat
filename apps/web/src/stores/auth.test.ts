@@ -7,9 +7,55 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
 import { useAuthStore } from "./auth";
 
-// Mock fetch
-const mockFetch = vi.fn();
-global.fetch = mockFetch;
+// Mock RPC client
+const mockAuthRefreshPost = vi.fn();
+const mockUsersAtMeGet = vi.fn();
+
+vi.mock("../lib/rpc", () => ({
+  api: {
+    api: {
+      v1: {
+        auth: {
+          login: {
+            $post: (args: unknown) => mockAuthRefreshPost(args),
+          },
+          register: {
+            $post: (args: unknown) => mockAuthRefreshPost(args),
+          },
+          logout: {
+            $post: (args: unknown) => mockAuthRefreshPost(args),
+          },
+          refresh: {
+            $post: (args: unknown) => mockAuthRefreshPost(args),
+          },
+        },
+        users: {
+          "@me": {
+            $get: (args?: unknown) => mockUsersAtMeGet(args),
+            $patch: vi.fn(),
+            avatar: {
+              $delete: vi.fn(),
+            },
+            presence: {
+              $get: vi.fn(),
+              $patch: vi.fn(),
+            },
+          },
+          me: {
+            password: {
+              $post: vi.fn(),
+            },
+          },
+          presence: {
+            batch: {
+              $post: vi.fn(),
+            },
+          },
+        },
+      },
+    },
+  },
+}));
 
 // Mock BroadcastChannel
 global.BroadcastChannel = vi.fn().mockImplementation(() => ({
@@ -17,6 +63,10 @@ global.BroadcastChannel = vi.fn().mockImplementation(() => ({
   onmessage: null,
   close: vi.fn(),
 }));
+
+// global.fetch is still used by uploadAvatar (FormData/multipart) — keep mock available
+const mockFetch = vi.fn() as unknown as typeof fetch;
+global.fetch = mockFetch;
 
 describe("auth store", () => {
   beforeEach(() => {
@@ -66,28 +116,23 @@ describe("auth store", () => {
         isGlobalAdmin: true, // User was promoted to admin
       };
 
-      mockFetch
-        .mockResolvedValueOnce({
-          ok: true,
-          json: () => Promise.resolve(refreshResponse),
-        })
-        .mockResolvedValueOnce({
-          ok: true,
-          json: () => Promise.resolve({ data: updatedUser }),
-        });
+      mockAuthRefreshPost.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve(refreshResponse),
+      });
+
+      mockUsersAtMeGet.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ data: updatedUser }),
+      });
 
       await useAuthStore.getState().refresh();
 
-      // Verify token refresh was called with credentials for cookies
-      expect(mockFetch).toHaveBeenCalledWith("/api/v1/auth/refresh", {
-        method: "POST",
-        credentials: "include",
-      });
+      // Verify refresh was called
+      expect(mockAuthRefreshPost).toHaveBeenCalledTimes(1);
 
-      // Verify user data was fetched with credentials
-      expect(mockFetch).toHaveBeenCalledWith("/api/v1/users/@me", {
-        credentials: "include",
-      });
+      // Verify user data was fetched
+      expect(mockUsersAtMeGet).toHaveBeenCalledTimes(1);
 
       // Verify state was updated correctly
       const state = useAuthStore.getState();
@@ -110,15 +155,15 @@ describe("auth store", () => {
         expiresIn: 900,
       };
 
-      mockFetch
-        .mockResolvedValueOnce({
-          ok: true,
-          json: () => Promise.resolve(refreshResponse),
-        })
-        .mockResolvedValueOnce({
-          ok: false,
-          status: 500,
-        });
+      mockAuthRefreshPost.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve(refreshResponse),
+      });
+
+      mockUsersAtMeGet.mockResolvedValueOnce({
+        ok: false,
+        status: 500,
+      });
 
       await useAuthStore.getState().refresh();
 
@@ -135,7 +180,7 @@ describe("auth store", () => {
         user: { id: "user-123" } as any,
       });
 
-      mockFetch.mockResolvedValueOnce({
+      mockAuthRefreshPost.mockResolvedValueOnce({
         ok: false,
         status: 401,
       });
@@ -172,15 +217,15 @@ describe("auth store", () => {
         isGlobalAdmin: true,
       };
 
-      mockFetch
-        .mockResolvedValueOnce({
-          ok: true,
-          json: () => Promise.resolve(refreshResponse),
-        })
-        .mockResolvedValueOnce({
-          ok: true,
-          json: () => Promise.resolve({ data: promotedUser }),
-        });
+      mockAuthRefreshPost.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve(refreshResponse),
+      });
+
+      mockUsersAtMeGet.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ data: promotedUser }),
+      });
 
       // Before refresh - not admin
       expect(useAuthStore.getState().user?.isGlobalAdmin).toBe(false);
@@ -213,15 +258,15 @@ describe("auth store", () => {
         isGlobalAdmin: false,
       };
 
-      mockFetch
-        .mockResolvedValueOnce({
-          ok: true,
-          json: () => Promise.resolve(refreshResponse),
-        })
-        .mockResolvedValueOnce({
-          ok: true,
-          json: () => Promise.resolve({ data: demotedUser }),
-        });
+      mockAuthRefreshPost.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve(refreshResponse),
+      });
+
+      mockUsersAtMeGet.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ data: demotedUser }),
+      });
 
       // Before refresh - admin
       expect(useAuthStore.getState().user?.isGlobalAdmin).toBe(true);
@@ -232,7 +277,7 @@ describe("auth store", () => {
       expect(useAuthStore.getState().user?.isGlobalAdmin).toBe(false);
     });
 
-    it("should use credentials include for cookie auth", async () => {
+    it("should call refresh and user endpoints via the RPC client", async () => {
       useAuthStore.setState({
         isAuthenticated: true,
         user: { id: "user-123" } as any,
@@ -241,25 +286,21 @@ describe("auth store", () => {
       const refreshResponse = { expiresIn: 900 };
       const updatedUser = { id: "user-123", username: "test" };
 
-      mockFetch
-        .mockResolvedValueOnce({
-          ok: true,
-          json: () => Promise.resolve(refreshResponse),
-        })
-        .mockResolvedValueOnce({
-          ok: true,
-          json: () => Promise.resolve({ data: updatedUser }),
-        });
+      mockAuthRefreshPost.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve(refreshResponse),
+      });
+
+      mockUsersAtMeGet.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ data: updatedUser }),
+      });
 
       await useAuthStore.getState().refresh();
 
-      // Both calls should include credentials for cookie auth
-      expect(mockFetch.mock.calls[0][1]).toMatchObject({
-        credentials: "include",
-      });
-      expect(mockFetch.mock.calls[1][1]).toMatchObject({
-        credentials: "include",
-      });
+      // Both RPC calls should have been made
+      expect(mockAuthRefreshPost).toHaveBeenCalledTimes(1);
+      expect(mockUsersAtMeGet).toHaveBeenCalledTimes(1);
     });
   });
 });

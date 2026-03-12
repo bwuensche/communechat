@@ -2,7 +2,7 @@
 // Fetches server members for @mention autocomplete
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import { apiGet } from "../lib/api";
+import { api } from "../lib/rpc";
 
 export interface MemberSearchResult {
   userId: string;
@@ -59,14 +59,14 @@ export function useMentionSearch({
       setError(null);
 
       try {
-        const params = new URLSearchParams({
-          q: searchQuery,
-          limit: "8",
-        });
-
-        const response = await apiGet(
-          `/servers/${serverId}/members/search?${params}`,
-          { signal: abortControllerRef.current.signal },
+        const response = await api.api.v1.servers[
+          ":serverId"
+        ].members.search.$get(
+          {
+            param: { serverId },
+            query: { q: searchQuery, limit: "8" },
+          },
+          { init: { signal: abortControllerRef.current.signal } },
         );
 
         if (!response.ok) {

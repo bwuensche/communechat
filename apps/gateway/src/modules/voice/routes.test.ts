@@ -299,7 +299,20 @@ describe("Voice Routes", () => {
       }
     });
 
-    it("should ignore invalid quality and use default", async () => {
+    it("should reject invalid quality with 400", async () => {
+      const response = await app.request(
+        "/api/v1/voice/channel1/screen/start",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ quality: "invalid-quality" }),
+        },
+      );
+
+      expect(response.status).toBe(400);
+    });
+
+    it("should use default quality when not specified", async () => {
       vi.mocked(voiceService.startScreenShare).mockResolvedValue({
         ok: true,
         value: undefined,
@@ -310,7 +323,7 @@ describe("Voice Routes", () => {
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ quality: "invalid-quality" }),
+          body: JSON.stringify({}),
         },
       );
 

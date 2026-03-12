@@ -16,14 +16,59 @@ vi.stubGlobal(
   })),
 );
 
-// Mock fetch
-const mockFetch = vi.fn();
-vi.stubGlobal("fetch", mockFetch);
+// Mock RPC client
+const mockCategoryPatch = vi.fn();
+const mockCategoryDelete = vi.fn();
 
-// Mock CSRF token getter
-vi.mock("../../lib/csrf", () => ({
-  getCsrfToken: vi.fn(() => "mock-csrf-token"),
-  CSRF_HEADER_NAME: "X-CSRF-Token",
+vi.mock("../../../lib/rpc", () => ({
+  api: {
+    api: {
+      v1: {
+        categories: {
+          [":categoryId"]: {
+            $patch: (args: unknown) => mockCategoryPatch(args),
+            $delete: (args: unknown) => mockCategoryDelete(args),
+          },
+        },
+        servers: {
+          [":serverId"]: {
+            channels: {
+              $get: vi.fn(),
+            },
+            categories: {
+              $post: vi.fn(),
+            },
+          },
+        },
+        channels: {
+          [":channelId"]: {
+            $patch: vi.fn(),
+            $delete: vi.fn(),
+            overrides: {
+              $get: vi.fn(),
+              [":roleId"]: {
+                $put: vi.fn(),
+                $delete: vi.fn(),
+              },
+            },
+          },
+          positions: {
+            $patch: vi.fn(),
+          },
+        },
+      },
+    },
+  },
+}));
+
+// Mock websocket store
+vi.mock("../../../stores/websocket", () => ({
+  useWebSocketStore: {
+    getState: () => ({
+      addHandler: vi.fn(),
+      removeHandler: vi.fn(),
+    }),
+  },
 }));
 
 import { useChannelStore } from "../../../stores/channels";
@@ -44,7 +89,6 @@ describe("EditCategoryModal - Category Store Integration", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    mockFetch.mockClear();
 
     // Reset store state
     useChannelStore.setState({
@@ -64,7 +108,7 @@ describe("EditCategoryModal - Category Store Integration", () => {
         name: "Updated Category",
       };
 
-      mockFetch.mockResolvedValueOnce({
+      mockCategoryPatch.mockResolvedValueOnce({
         ok: true,
         json: async () => ({ category: updatedCategory }),
       });
@@ -80,7 +124,7 @@ describe("EditCategoryModal - Category Store Integration", () => {
     });
 
     it("should send PATCH request with correct parameters", async () => {
-      mockFetch.mockResolvedValueOnce({
+      mockCategoryPatch.mockResolvedValueOnce({
         ok: true,
         json: async () => ({ category: mockCategory }),
       });
@@ -89,15 +133,10 @@ describe("EditCategoryModal - Category Store Integration", () => {
         name: "New Name",
       });
 
-      expect(mockFetch).toHaveBeenCalledWith(
-        expect.stringContaining("/api/v1/categories/cat-1"),
+      expect(mockCategoryPatch).toHaveBeenCalledWith(
         expect.objectContaining({
-          method: "PATCH",
-          headers: expect.objectContaining({
-            "Content-Type": "application/json",
-          }),
-          credentials: "include",
-          body: JSON.stringify({ name: "New Name" }),
+          param: { categoryId: "cat-1" },
+          json: expect.objectContaining({ name: "New Name" }),
         }),
       );
     });
@@ -108,7 +147,7 @@ describe("EditCategoryModal - Category Store Integration", () => {
         resolvePromise = resolve;
       });
 
-      mockFetch.mockReturnValueOnce(promise);
+      mockCategoryPatch.mockReturnValueOnce(promise);
 
       const updatePromise = useChannelStore.getState().updateCategory("cat-1", {
         name: "New Name",
@@ -130,7 +169,7 @@ describe("EditCategoryModal - Category Store Integration", () => {
     });
 
     it("should handle update errors gracefully", async () => {
-      mockFetch.mockResolvedValueOnce({
+      mockCategoryPatch.mockResolvedValueOnce({
         ok: false,
         json: async () => ({ message: "Failed to update category" }),
       });
@@ -149,7 +188,7 @@ describe("EditCategoryModal - Category Store Integration", () => {
     it("should not modify categories on error", async () => {
       const originalName = mockCategory.name;
 
-      mockFetch.mockResolvedValueOnce({
+      mockCategoryPatch.mockResolvedValueOnce({
         ok: false,
         json: async () => ({ message: "Update failed" }),
       });
@@ -185,7 +224,7 @@ describe("EditCategoryModal - Category Store Integration", () => {
         name: "Updated Category",
       };
 
-      mockFetch.mockResolvedValueOnce({
+      mockCategoryPatch.mockResolvedValueOnce({
         ok: true,
         json: async () => ({ category: updatedCategory }),
       });
@@ -202,7 +241,7 @@ describe("EditCategoryModal - Category Store Integration", () => {
     it("should clear error before update", async () => {
       useChannelStore.setState({ error: "Previous error" });
 
-      mockFetch.mockResolvedValueOnce({
+      mockCategoryPatch.mockResolvedValueOnce({
         ok: true,
         json: async () => ({ category: mockCategory }),
       });
@@ -217,7 +256,7 @@ describe("EditCategoryModal - Category Store Integration", () => {
 
   describe("deleteCategory", () => {
     it("should delete category successfully", async () => {
-      mockFetch.mockResolvedValueOnce({
+      mockCategoryDelete.mockResolvedValueOnce({
         ok: true,
         json: async () => ({}),
       });
@@ -231,18 +270,16 @@ describe("EditCategoryModal - Category Store Integration", () => {
     });
 
     it("should send DELETE request with correct parameters", async () => {
-      mockFetch.mockResolvedValueOnce({
+      mockCategoryDelete.mockResolvedValueOnce({
         ok: true,
         json: async () => ({}),
       });
 
       await useChannelStore.getState().deleteCategory("cat-1");
 
-      expect(mockFetch).toHaveBeenCalledWith(
-        expect.stringContaining("/api/v1/categories/cat-1"),
+      expect(mockCategoryDelete).toHaveBeenCalledWith(
         expect.objectContaining({
-          method: "DELETE",
-          credentials: "include",
+          param: { categoryId: "cat-1" },
         }),
       );
     });
@@ -280,7 +317,7 @@ describe("EditCategoryModal - Category Store Integration", () => {
         uncategorized: [],
       });
 
-      mockFetch.mockResolvedValueOnce({
+      mockCategoryDelete.mockResolvedValueOnce({
         ok: true,
         json: async () => ({}),
       });
@@ -295,7 +332,7 @@ describe("EditCategoryModal - Category Store Integration", () => {
     });
 
     it("should handle delete errors gracefully", async () => {
-      mockFetch.mockResolvedValueOnce({
+      mockCategoryDelete.mockResolvedValueOnce({
         ok: false,
         json: async () => ({ message: "Failed to delete category" }),
       });
@@ -310,7 +347,7 @@ describe("EditCategoryModal - Category Store Integration", () => {
     });
 
     it("should not modify categories on delete error", async () => {
-      mockFetch.mockResolvedValueOnce({
+      mockCategoryDelete.mockResolvedValueOnce({
         ok: false,
         json: async () => ({ message: "Delete failed" }),
       });
@@ -340,7 +377,7 @@ describe("EditCategoryModal - Category Store Integration", () => {
         categories: [mockCategoryWithChannels, category2],
       });
 
-      mockFetch.mockResolvedValueOnce({
+      mockCategoryDelete.mockResolvedValueOnce({
         ok: true,
         json: async () => ({}),
       });
@@ -358,7 +395,7 @@ describe("EditCategoryModal - Category Store Integration", () => {
         resolvePromise = resolve;
       });
 
-      mockFetch.mockReturnValueOnce(promise);
+      mockCategoryDelete.mockReturnValueOnce(promise);
 
       const deletePromise = useChannelStore.getState().deleteCategory("cat-1");
 
@@ -380,7 +417,7 @@ describe("EditCategoryModal - Category Store Integration", () => {
     it("should clear error before delete", async () => {
       useChannelStore.setState({ error: "Previous error" });
 
-      mockFetch.mockResolvedValueOnce({
+      mockCategoryDelete.mockResolvedValueOnce({
         ok: true,
         json: async () => ({}),
       });
@@ -429,7 +466,7 @@ describe("EditCategoryModal - Category Store Integration", () => {
       );
 
       // 2. User submits update
-      mockFetch.mockResolvedValueOnce({
+      mockCategoryPatch.mockResolvedValueOnce({
         ok: true,
         json: async () => ({
           category: { ...mockCategory, name: "Updated Name" },
@@ -450,7 +487,7 @@ describe("EditCategoryModal - Category Store Integration", () => {
     it("should handle delete confirmation flow", async () => {
       // 1. First click enters confirmation state (handled by component)
       // 2. Second click executes delete
-      mockFetch.mockResolvedValueOnce({
+      mockCategoryDelete.mockResolvedValueOnce({
         ok: true,
         json: async () => ({}),
       });

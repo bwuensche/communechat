@@ -328,17 +328,18 @@ Located in `src/services/`.
 
 Located in `src/lib/`.
 
-| File                  | Purpose                                                                                         |
-| --------------------- | ----------------------------------------------------------------------------------------------- |
-| `api.ts`              | Authenticated fetch with `credentials: 'include'`, CSRF token from cookie, `API_BASE="/api/v1"` |
-| `crypto.ts`           | Client-side SHA-256 password hashing (client SHA-256 → server Argon2id)                         |
-| `markdown.ts`         | `stripMarkdown()`, `hasMentions()`, `mentionsEveryone()`, `extractMentions()`                   |
-| `sanitize.ts`         | DOMPurify config for plugin HTML (safe tag whitelist)                                           |
-| `slash-commands.ts`   | `/dice` roller (XdY+Z notation), `/countdown` timer (max 3600s)                                 |
-| `command-search.ts`   | Fuzzy search for plugin commands (prefix: 1.0, contains: 0.7, sequential: 0.3-0.6)              |
-| `emoji-data.ts`       | Emoji database for reaction picker                                                              |
-| `syntax-highlight.ts` | Code block syntax highlighting                                                                  |
-| `iframe-bridge.ts`    | Injected script for plugin iframes (action delegation + ResizeObserver height reporting)        |
+| File                  | Purpose                                                                                                                                              |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rpc.ts`              | **Primary API client** — Hono RPC client (`hc<AppType>`) with CSRF, credentials, rate-limit handling. All stores use this.                           |
+| `api.ts`              | Utilities for RPC client: `getCsrfToken()`, `CSRF_HEADER_NAME`, `handleIfRateLimited()`, `RateLimitError`. Legacy `apiFetch()` functions deprecated. |
+| `crypto.ts`           | Client-side SHA-256 password hashing (client SHA-256 → server Argon2id)                                                                              |
+| `markdown.ts`         | `stripMarkdown()`, `hasMentions()`, `mentionsEveryone()`, `extractMentions()`                                                                        |
+| `sanitize.ts`         | DOMPurify config for plugin HTML (safe tag whitelist)                                                                                                |
+| `slash-commands.ts`   | `/dice` roller (XdY+Z notation), `/countdown` timer (max 3600s)                                                                                      |
+| `command-search.ts`   | Fuzzy search for plugin commands (prefix: 1.0, contains: 0.7, sequential: 0.3-0.6)                                                                   |
+| `emoji-data.ts`       | Emoji database for reaction picker                                                                                                                   |
+| `syntax-highlight.ts` | Code block syntax highlighting                                                                                                                       |
+| `iframe-bridge.ts`    | Injected script for plugin iframes (action delegation + ResizeObserver height reporting)                                                             |
 
 ## Components by Feature
 

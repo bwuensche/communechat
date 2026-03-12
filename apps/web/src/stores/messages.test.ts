@@ -31,8 +31,43 @@ vi.mock("../hooks/useAudioNotifications", () => ({
   playErrorSound: vi.fn(),
 }));
 
-// Mock fetch
-global.fetch = vi.fn();
+// Mock RPC client
+const mockChannelMessagesGet = vi.fn();
+
+vi.mock("../lib/rpc", () => ({
+  api: {
+    api: {
+      v1: {
+        channels: {
+          [":channelId"]: {
+            messages: {
+              $get: (args: unknown) => mockChannelMessagesGet(args),
+              $post: vi.fn(),
+            },
+            "read-state": {
+              $put: vi.fn(),
+            },
+          },
+        },
+        pins: {
+          channel: {
+            [":channelId"]: {
+              $get: vi.fn(),
+            },
+          },
+        },
+      },
+    },
+  },
+}));
+
+// Mock the legacy api lib (used for CSRF and rate limiting)
+vi.mock("../lib/api", () => ({
+  getCsrfToken: vi.fn(() => null),
+  CSRF_HEADER_NAME: "X-CSRF-Token",
+  handleIfRateLimited: vi.fn(),
+  RateLimitError: class RateLimitError extends Error {},
+}));
 
 describe("messages store", () => {
   beforeEach(() => {
@@ -234,8 +269,8 @@ describe("messages store", () => {
         firstUnreadMessageId: new Map([["channel1", null]]),
       });
 
-      // Mock API response that includes firstUnreadMessageId
-      (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      // Mock RPC response that includes firstUnreadMessageId
+      mockChannelMessagesGet.mockResolvedValueOnce({
         ok: true,
         json: async () => ({
           messages: [],
@@ -268,8 +303,8 @@ describe("messages store", () => {
         useMessagesStore.getState().firstUnreadMessageId.has("channel1"),
       ).toBe(false);
 
-      // Mock API response with firstUnreadMessageId
-      (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      // Mock RPC response with firstUnreadMessageId
+      mockChannelMessagesGet.mockResolvedValueOnce({
         ok: true,
         json: async () => ({
           messages: [],
@@ -294,8 +329,8 @@ describe("messages store", () => {
         messages: new Map([["channel1", [{ id: "msg-1" }] as Message[]]]),
       });
 
-      // Mock pagination API response
-      (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      // Mock pagination RPC response
+      mockChannelMessagesGet.mockResolvedValueOnce({
         ok: true,
         json: async () => ({
           messages: [{ id: "older-msg" }],
@@ -327,7 +362,7 @@ describe("messages store", () => {
         useMessagesStore.getState().firstUnreadMessageId.has("channel1"),
       ).toBe(false);
 
-      (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      mockChannelMessagesGet.mockResolvedValueOnce({
         ok: true,
         json: async () => ({
           messages: [],
@@ -348,7 +383,7 @@ describe("messages store", () => {
       ).toBeNull();
 
       // Step 3: Another fetch should NOT overwrite the cleared state
-      (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      mockChannelMessagesGet.mockResolvedValueOnce({
         ok: true,
         json: async () => ({
           messages: [],
@@ -369,7 +404,7 @@ describe("messages store", () => {
       ).toBe(false);
 
       // Step 5: Return to channel - should get fresh state
-      (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      mockChannelMessagesGet.mockResolvedValueOnce({
         ok: true,
         json: async () => ({
           messages: [],

@@ -15,12 +15,8 @@ import {
   MAX_ATTACHMENT_SIZE,
   ALLOWED_ATTACHMENT_TYPES,
 } from "@commune/types/feedback";
-import {
-  getCsrfToken,
-  CSRF_HEADER_NAME,
-  handleIfRateLimited,
-  RateLimitError,
-} from "../lib/api";
+import { getCsrfToken, CSRF_HEADER_NAME, RateLimitError } from "../lib/api";
+import { api } from "../lib/rpc";
 
 interface FeedbackState {
   // Modal state
@@ -75,8 +71,6 @@ interface FeatureRequestData {
   useCase?: string;
   prioritySuggestion?: BugSeverity;
 }
-
-const API_BASE = "/api/v1/feedback";
 
 // Capture system info automatically
 function captureSystemInfo(): FeedbackSystemInfo {
@@ -204,7 +198,7 @@ export const useFeedbackStore = create<FeedbackState>((set, get) => ({
         const formData = new FormData();
         formData.append("file", file);
 
-        const res = await fetch(`${API_BASE}/${reportId}/attachments`, {
+        const res = await fetch(`/api/v1/feedback/${reportId}/attachments`, {
           method: "POST",
           headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {},
           credentials: "include",
@@ -231,30 +225,26 @@ export const useFeedbackStore = create<FeedbackState>((set, get) => ({
     set({ submitting: true, submitError: null, submitSuccess: false });
     try {
       const systemInfo = captureSystemInfo();
-      const csrfToken = getCsrfToken();
-      const res = await fetch(API_BASE, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
-        },
-        credentials: "include",
-        body: JSON.stringify({
+      const res = await api.api.v1.feedback.$post({
+        json: {
           type: "bug",
           title: data.title,
           description: data.description,
-          severity: data.severity,
+          severity: data.severity as "critical" | "high" | "medium" | "low",
           stepsToReproduce: data.stepsToReproduce,
           expectedBehavior: data.expectedBehavior,
           actualBehavior: data.actualBehavior,
           systemInfo,
-        }),
+        },
       });
 
       if (!res.ok) {
-        await handleIfRateLimited(res);
         const error = await res.json();
-        throw new Error(error.message || "Failed to submit bug report");
+        throw new Error(
+          "message" in error
+            ? String(error.message)
+            : "Failed to submit bug report",
+        );
       }
 
       const report = await res.json();
@@ -291,28 +281,29 @@ export const useFeedbackStore = create<FeedbackState>((set, get) => ({
     set({ submitting: true, submitError: null, submitSuccess: false });
     try {
       const systemInfo = captureSystemInfo();
-      const csrfToken = getCsrfToken();
-      const res = await fetch(API_BASE, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
-        },
-        credentials: "include",
-        body: JSON.stringify({
+      const res = await api.api.v1.feedback.$post({
+        json: {
           type: "feature",
           title: data.title,
           description: data.description,
           useCase: data.useCase,
-          prioritySuggestion: data.prioritySuggestion,
+          prioritySuggestion: data.prioritySuggestion as
+            | "critical"
+            | "high"
+            | "medium"
+            | "low"
+            | undefined,
           systemInfo,
-        }),
+        },
       });
 
       if (!res.ok) {
-        await handleIfRateLimited(res);
         const error = await res.json();
-        throw new Error(error.message || "Failed to submit feature request");
+        throw new Error(
+          "message" in error
+            ? String(error.message)
+            : "Failed to submit feature request",
+        );
       }
 
       const report = await res.json();
@@ -348,13 +339,11 @@ export const useFeedbackStore = create<FeedbackState>((set, get) => ({
   fetchMyReports: async (limit = 20, offset = 0) => {
     set({ myReportsLoading: true, myReportsError: null });
     try {
-      const params = new URLSearchParams({
-        limit: String(limit),
-        offset: String(offset),
-      });
-      const res = await fetch(`${API_BASE}/mine?${params}`, {
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
+      const res = await api.api.v1.feedback.mine.$get({
+        query: {
+          limit: String(limit),
+          offset: String(offset),
+        },
       });
 
       if (!res.ok) {
@@ -363,7 +352,7 @@ export const useFeedbackStore = create<FeedbackState>((set, get) => ({
 
       const data = await res.json();
       set({
-        myReports: data.reports,
+        myReports: data.reports as unknown as FeedbackReportListItem[],
         myReportsTotal: data.total,
         myReportsLoading: false,
       });

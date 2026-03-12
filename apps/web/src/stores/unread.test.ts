@@ -31,8 +31,24 @@ vi.mock("./websocket", () => ({
   },
 }));
 
-// Mock fetch
-global.fetch = vi.fn();
+// Mock RPC client
+const mockUnreadCountsGet = vi.fn();
+
+vi.mock("../lib/rpc", () => ({
+  api: {
+    api: {
+      v1: {
+        servers: {
+          [":serverId"]: {
+            "unread-counts": {
+              $get: (args: unknown) => mockUnreadCountsGet(args),
+            },
+          },
+        },
+      },
+    },
+  },
+}));
 
 describe("unread store", () => {
   beforeEach(() => {
@@ -281,36 +297,32 @@ describe("unread store", () => {
 
   describe("fetchUnreadCounts", () => {
     it("should fetch and populate unread counts", async () => {
-      const mockResponse = {
-        ok: true,
-        value: [
-          {
-            channelId: "channel1",
-            unreadCount: 5,
-            hasUnread: true,
-            mentionCount: 2,
-            hasMention: true,
-          },
-          {
-            channelId: "channel2",
-            unreadCount: 0,
-            hasUnread: false,
-            mentionCount: 0,
-            hasMention: false,
-          },
-        ],
-      };
+      const mockCounts = [
+        {
+          channelId: "channel1",
+          unreadCount: 5,
+          hasUnread: true,
+          mentionCount: 2,
+          hasMention: true,
+        },
+        {
+          channelId: "channel2",
+          unreadCount: 0,
+          hasUnread: false,
+          mentionCount: 0,
+          hasMention: false,
+        },
+      ];
 
-      (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
+      mockUnreadCountsGet.mockResolvedValueOnce({
         ok: true,
-        json: () => Promise.resolve(mockResponse),
+        json: () => Promise.resolve({ value: mockCounts }),
       });
 
       await useUnreadStore.getState().fetchUnreadCounts("server1");
 
-      expect(global.fetch).toHaveBeenCalledWith(
-        "/api/v1/servers/server1/unread-counts",
-        { credentials: "include" },
+      expect(mockUnreadCountsGet).toHaveBeenCalledWith(
+        expect.objectContaining({ param: { serverId: "server1" } }),
       );
 
       const channel1 = useUnreadStore.getState().unreadCounts.get("channel1");
@@ -322,10 +334,10 @@ describe("unread store", () => {
     });
 
     it("should handle fetch errors gracefully", async () => {
-      (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
+      mockUnreadCountsGet.mockResolvedValueOnce({
         ok: false,
         status: 500,
-        json: () => Promise.resolve({ error: "Server error" }),
+        json: () => Promise.resolve({ message: "Server error" }),
       });
 
       // Should not throw
@@ -340,7 +352,7 @@ describe("unread store", () => {
         resolvePromise = resolve;
       });
 
-      (global.fetch as ReturnType<typeof vi.fn>).mockImplementation(() =>
+      mockUnreadCountsGet.mockImplementation(() =>
         delayedPromise.then(() => ({
           ok: true,
           json: () => Promise.resolve({ value: [] }),

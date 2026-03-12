@@ -42,144 +42,117 @@ import { securityHeaders } from "./platform/security-headers";
 import { csrfMiddleware } from "./platform/csrf";
 import { authGate, markPublic } from "./platform/auth-gate";
 
-const app = new Hono();
-
 // Security: Parse allowed origins from environment
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "http://localhost:5173")
   .split(",")
   .map((o) => o.trim());
 
-// Middleware
-app.use("*", logger());
-app.use(
-  "*",
-  cors({
-    origin: (origin) => {
-      // Allow requests with no origin (like mobile apps, curl, etc.)
-      if (!origin) return null;
-      // Check if origin is in allowed list
-      if (ALLOWED_ORIGINS.includes(origin)) return origin;
-      return null;
-    },
-    credentials: true,
-    allowMethods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
-    allowHeaders: [
-      "Content-Type",
-      "Authorization",
-      "X-Auth-Token",
-      "X-Refresh-Token",
-      "X-CSRF-Token",
-    ],
-    exposeHeaders: ["Content-Length", "X-Request-Id"],
-    maxAge: 86400, // 24 hours
-  }),
-);
-app.use("*", securityHeaders);
-app.use("*", csrfMiddleware);
-app.use("*", authGate);
+// Build the app with chained route definitions to preserve types for hono/client RPC
+const app = new Hono()
+  // Middleware
+  .use("*", logger())
+  .use(
+    "*",
+    cors({
+      origin: (origin) => {
+        // Allow requests with no origin (like mobile apps, curl, etc.)
+        if (!origin) return null;
+        // Check if origin is in allowed list
+        if (ALLOWED_ORIGINS.includes(origin)) return origin;
+        return null;
+      },
+      credentials: true,
+      allowMethods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
+      allowHeaders: [
+        "Content-Type",
+        "Authorization",
+        "X-Auth-Token",
+        "X-Refresh-Token",
+        "X-CSRF-Token",
+      ],
+      exposeHeaders: ["Content-Length", "X-Request-Id"],
+      maxAge: 86400, // 24 hours
+    }),
+  )
+  .use("*", securityHeaders)
+  .use("*", csrfMiddleware)
+  .use("*", authGate)
+  // Global error handler
+  .onError((err, c) => {
+    console.error("Unhandled error:", err);
+    return c.json(
+      {
+        code: "INTERNAL_ERROR",
+        message:
+          process.env.NODE_ENV === "production"
+            ? "An internal error occurred"
+            : err.message,
+      },
+      500,
+    );
+  })
+  // Health check (public)
+  .get("/health", markPublic(), (c) => c.json({ status: "ok" }))
+  // API routes (public)
+  .get("/api/v1", markPublic(), (c) => c.json({ message: "Commune API v1" }))
+  // Webhook routes (authenticated via signature, not user auth)
+  .route("/api/v1/webhooks", livekitWebhookRoutes)
+  // Auth routes
+  .route("/api/v1/auth", authRoutes)
+  // Server routes
+  .route("/api/v1/servers", serverRoutes)
+  // Invite routes
+  .route("/api/v1/invites", inviteRoutes)
+  // Channel routes (mounted at root to support mixed paths)
+  .route("/api/v1", channelRoutes)
+  // Message routes (mounted at root to support mixed paths)
+  .route("/api/v1", messageRoutes)
+  // Message streaming routes
+  .route("/api/v1", messageStreamRoutes)
+  // Role and member routes (mounted at root to support mixed paths)
+  .route("/api/v1", roleRoutes)
+  // Voice routes (F006)
+  .route("/api/v1", voiceRoutes)
+  // Presence routes (F008)
+  .route("/api/v1", presenceRoutes)
+  // File routes (F009)
+  .route("/api/v1", fileRoutes)
+  // Search routes (F010)
+  .route("/api/v1", searchRoutes)
+  // Thread routes (F011)
+  .route("/api/v1", threadRoutes)
+  // Pin routes (F016)
+  .route("/api/v1", pinRoutes)
+  // DM routes (F013)
+  .route("/api/v1/dm", dmRoutes)
+  // User routes (F013 - for DM discovery)
+  .route("/api/v1/users", userRoutes)
+  // Audit log routes (F017)
+  .route("/api/v1", auditRoutes)
+  // Admin feedback routes (F031) - Admin management of reports
+  // NOTE: Must be mounted BEFORE general admin routes (more specific path first)
+  .route("/api/v1/admin/feedback", adminFeedbackRoutes)
+  // Admin routes (F020) - Protected by globalAdminMiddleware
+  .route("/api/v1/admin", adminRoutes)
+  // Soundboard routes (F027)
+  .route("/api/v1", soundboardRoutes)
+  // Read state routes (F035) - Unread messages separator
+  .route("/api/v1", readStateRoutes)
+  // Feedback routes (F031) - User routes for submitting reports
+  .route("/api/v1/feedback", feedbackRoutes)
+  // Agent API routes (F038) - Agent-tailored endpoints
+  .route("/api/v1", agentRoutes)
+  // Agent profile routes (F045a) - Agent CRUD and server settings
+  .route("/api/v1", agentProfileRoutes)
+  // Token routes (F045b) - API token management
+  .route("/api/v1", tokenRoutes)
+  // Agent status + activity routes (F045c)
+  .route("/api/v1", agentStatusRoutes)
+  // Artifact routes (F045d) - Agent-produced artifacts
+  .route("/api/v1", artifactRoutes);
 
-// Global error handler - must be before routes
-app.onError((err, c) => {
-  console.error("Unhandled error:", err);
-  return c.json(
-    {
-      code: "INTERNAL_ERROR",
-      message:
-        process.env.NODE_ENV === "production"
-          ? "An internal error occurred"
-          : err.message,
-    },
-    500,
-  );
-});
-
-// Health check (public)
-app.get("/health", markPublic(), (c) => c.json({ status: "ok" }));
-
-// API routes (public)
-app.get("/api/v1", markPublic(), (c) => c.json({ message: "Commune API v1" }));
-
-// Webhook routes (authenticated via signature, not user auth)
-app.route("/api/v1/webhooks", livekitWebhookRoutes);
-
-// Auth routes
-app.route("/api/v1/auth", authRoutes);
-
-// Server routes
-app.route("/api/v1/servers", serverRoutes);
-
-// Invite routes
-app.route("/api/v1/invites", inviteRoutes);
-
-// Channel routes (mounted at root to support mixed paths)
-app.route("/api/v1", channelRoutes);
-
-// Message routes (mounted at root to support mixed paths)
-app.route("/api/v1", messageRoutes);
-
-// Message streaming routes
-app.route("/api/v1", messageStreamRoutes);
-
-// Role and member routes (mounted at root to support mixed paths)
-app.route("/api/v1", roleRoutes);
-
-// Voice routes (F006)
-app.route("/api/v1", voiceRoutes);
-
-// Presence routes (F008)
-app.route("/api/v1", presenceRoutes);
-
-// File routes (F009)
-app.route("/api/v1", fileRoutes);
-
-// Search routes (F010)
-app.route("/api/v1", searchRoutes);
-
-// Thread routes (F011)
-app.route("/api/v1", threadRoutes);
-
-// Pin routes (F016)
-app.route("/api/v1", pinRoutes);
-
-// DM routes (F013)
-app.route("/api/v1/dm", dmRoutes);
-
-// User routes (F013 - for DM discovery)
-app.route("/api/v1/users", userRoutes);
-
-// Audit log routes (F017)
-app.route("/api/v1", auditRoutes);
-
-// Admin feedback routes (F031) - Admin management of reports
-// NOTE: Must be mounted BEFORE general admin routes (more specific path first)
-app.route("/api/v1/admin/feedback", adminFeedbackRoutes);
-
-// Admin routes (F020) - Protected by globalAdminMiddleware
-app.route("/api/v1/admin", adminRoutes);
-
-// Soundboard routes (F027)
-app.route("/api/v1", soundboardRoutes);
-
-// Read state routes (F035) - Unread messages separator
-app.route("/api/v1", readStateRoutes);
-
-// Feedback routes (F031) - User routes for submitting reports
-app.route("/api/v1/feedback", feedbackRoutes);
-
-// Agent API routes (F038) - Agent-tailored endpoints
-app.route("/api/v1", agentRoutes);
-
-// Agent profile routes (F045a) - Agent CRUD and server settings
-app.route("/api/v1", agentProfileRoutes);
-
-// Token routes (F045b) - API token management
-app.route("/api/v1", tokenRoutes);
-
-// Agent status + activity routes (F045c)
-app.route("/api/v1", agentStatusRoutes);
-
-// Artifact routes (F045d) - Agent-produced artifacts
-app.route("/api/v1", artifactRoutes);
+// Export the app type for hono/client RPC (type-only, never bundled into frontend)
+export type AppType = typeof app;
 
 // Dev-only API metadata endpoint — serves JSON manifest + HTML docs
 if (process.env.NODE_ENV !== "production") {

@@ -10,7 +10,7 @@ import type {
   FeedbackReportWithDetails,
   FeedbackStats,
 } from "@commune/types/feedback";
-import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
+import { api } from "../lib/rpc";
 
 interface Assignee {
   id: string;
@@ -87,8 +87,6 @@ interface UpdateReportData {
   resolution?: string;
 }
 
-const API_BASE = "/api/v1/admin/feedback";
-
 export const useAdminFeedbackStore = create<AdminFeedbackState>((set, get) => ({
   // Initial state
   reports: [],
@@ -127,28 +125,30 @@ export const useAdminFeedbackStore = create<AdminFeedbackState>((set, get) => ({
     set({ reportsLoading: true, reportsError: null });
 
     try {
-      const params = new URLSearchParams({
+      const query: Record<string, string> = {
         limit: String(state.pageSize),
         offset: String(state.page * state.pageSize),
         sortBy: state.sortBy,
         sortOrder: state.sortOrder,
-      });
+      };
 
-      if (state.typeFilter) params.set("type", state.typeFilter);
-      if (state.statusFilter) params.set("status", state.statusFilter);
-      if (state.severityFilter) params.set("severity", state.severityFilter);
-      if (state.assigneeFilter) params.set("assigneeId", state.assigneeFilter);
-      if (state.searchQuery) params.set("search", state.searchQuery);
+      if (state.typeFilter) query.type = state.typeFilter;
+      if (state.statusFilter) query.status = state.statusFilter;
+      if (state.severityFilter) query.severity = state.severityFilter;
+      if (state.assigneeFilter) query.assigneeId = state.assigneeFilter;
+      if (state.searchQuery) query.search = state.searchQuery;
 
-      const res = await fetch(`${API_BASE}?${params}`, {
-        credentials: "include",
-      });
+      const res = await api.api.v1.admin.feedback.$get({ query });
 
       if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
       }
 
-      const data = await res.json();
+      const data = (await res.json()) as unknown as {
+        reports: FeedbackReportListItem[];
+        total: number;
+        hasMore: boolean;
+      };
       set({
         reports: data.reports,
         reportsTotal: data.total,
@@ -167,15 +167,15 @@ export const useAdminFeedbackStore = create<AdminFeedbackState>((set, get) => ({
     set({ selectedReportLoading: true, selectedReportError: null });
 
     try {
-      const res = await fetch(`${API_BASE}/${id}`, {
-        credentials: "include",
+      const res = await api.api.v1.admin.feedback[":id"].$get({
+        param: { id },
       });
 
       if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
       }
 
-      const data = await res.json();
+      const data = (await res.json()) as unknown as FeedbackReportWithDetails;
       set({
         selectedReport: data,
         selectedReportLoading: false,
@@ -193,9 +193,7 @@ export const useAdminFeedbackStore = create<AdminFeedbackState>((set, get) => ({
     set({ statsLoading: true, statsError: null });
 
     try {
-      const res = await fetch(`${API_BASE}/stats`, {
-        credentials: "include",
-      });
+      const res = await api.api.v1.admin.feedback.stats.$get();
 
       if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
@@ -219,9 +217,7 @@ export const useAdminFeedbackStore = create<AdminFeedbackState>((set, get) => ({
     set({ assigneesLoading: true });
 
     try {
-      const res = await fetch(`${API_BASE}/assignees`, {
-        credentials: "include",
-      });
+      const res = await api.api.v1.admin.feedback.assignees.$get();
 
       if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
@@ -241,23 +237,23 @@ export const useAdminFeedbackStore = create<AdminFeedbackState>((set, get) => ({
     set({ updating: true, updateError: null });
 
     try {
-      const csrfToken = getCsrfToken();
-      const res = await fetch(`${API_BASE}/${id}`, {
-        method: "PATCH",
-        credentials: "include",
-        headers: {
-          "Content-Type": "application/json",
-          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
-        },
-        body: JSON.stringify(data),
+      const res = await api.api.v1.admin.feedback[":id"].$patch({
+        param: { id },
+        json: data,
       });
 
       if (!res.ok) {
         const error = await res.json();
-        throw new Error(error.message || "Failed to update report");
+        throw new Error(
+          "message" in error
+            ? String(error.message)
+            : "Failed to update report",
+        );
       }
 
-      const updated = await res.json();
+      const updated = (await res.json()) as unknown as Partial<
+        FeedbackReportListItem & FeedbackReportWithDetails
+      >;
 
       // Update in the reports list
       set((state) => ({
@@ -287,16 +283,17 @@ export const useAdminFeedbackStore = create<AdminFeedbackState>((set, get) => ({
     set({ updating: true, updateError: null });
 
     try {
-      const csrfToken = getCsrfToken();
-      const res = await fetch(`${API_BASE}/${id}`, {
-        method: "DELETE",
-        credentials: "include",
-        headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
+      const res = await api.api.v1.admin.feedback[":id"].$delete({
+        param: { id },
       });
 
       if (!res.ok) {
         const error = await res.json();
-        throw new Error(error.message || "Failed to delete report");
+        throw new Error(
+          "message" in error
+            ? String(error.message)
+            : "Failed to delete report",
+        );
       }
 
       // Remove from the reports list

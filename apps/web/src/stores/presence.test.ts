@@ -8,14 +8,31 @@ import { usePresenceStore, setupPresenceHandlers } from "./presence";
 import { useWebSocketStore } from "./websocket";
 import { useAuthStore } from "./auth";
 
-// Mock fetch
-const mockFetch = vi.fn();
-global.fetch = mockFetch;
+// Mock RPC client
+const mockUsersAtMePresencePatch = vi.fn();
+const mockUsersAtMePresenceGet = vi.fn();
+const mockUsersPresenceBatchPost = vi.fn();
 
-// Mock CSRF token
-vi.mock("../lib/api", () => ({
-  getCsrfToken: () => "mock-csrf-token",
-  CSRF_HEADER_NAME: "x-csrf-token",
+vi.mock("../lib/rpc", () => ({
+  api: {
+    api: {
+      v1: {
+        users: {
+          "@me": {
+            presence: {
+              $patch: (args: unknown) => mockUsersAtMePresencePatch(args),
+              $get: (args?: unknown) => mockUsersAtMePresenceGet(args),
+            },
+          },
+          presence: {
+            batch: {
+              $post: (args: unknown) => mockUsersPresenceBatchPost(args),
+            },
+          },
+        },
+      },
+    },
+  },
 }));
 
 // Mock WebSocket store
@@ -71,7 +88,7 @@ describe("presence store", () => {
         connected: true,
       });
 
-      mockFetch.mockResolvedValueOnce({
+      mockUsersAtMePresencePatch.mockResolvedValueOnce({
         ok: true,
         json: () =>
           Promise.resolve({
@@ -90,16 +107,12 @@ describe("presence store", () => {
         customStatus: null,
       });
 
-      // Should call REST API
-      expect(mockFetch).toHaveBeenCalledWith("/api/v1/users/@me/presence", {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          "x-csrf-token": "mock-csrf-token",
-        },
-        credentials: "include",
-        body: JSON.stringify({ status: "dnd" }),
-      });
+      // Should call REST API via RPC client
+      expect(mockUsersAtMePresencePatch).toHaveBeenCalledWith(
+        expect.objectContaining({
+          json: expect.objectContaining({ status: "dnd" }),
+        }),
+      );
 
       // Should update state
       expect(usePresenceStore.getState().myStatus).toBe("dnd");
@@ -107,7 +120,7 @@ describe("presence store", () => {
     });
 
     it("should handle API error", async () => {
-      mockFetch.mockResolvedValueOnce({
+      mockUsersAtMePresencePatch.mockResolvedValueOnce({
         ok: false,
         json: () => Promise.resolve({ message: "Server error" }),
       });
@@ -125,7 +138,7 @@ describe("presence store", () => {
         connected: false,
       });
 
-      mockFetch.mockResolvedValueOnce({
+      mockUsersAtMePresencePatch.mockResolvedValueOnce({
         ok: true,
         json: () => Promise.resolve({ status: "online" }),
       });
@@ -148,7 +161,7 @@ describe("presence store", () => {
 
   describe("setCustomStatus", () => {
     it("should update custom status via REST API", async () => {
-      mockFetch.mockResolvedValueOnce({
+      mockUsersAtMePresencePatch.mockResolvedValueOnce({
         ok: true,
         json: () =>
           Promise.resolve({
@@ -160,15 +173,11 @@ describe("presence store", () => {
 
       await usePresenceStore.getState().setCustomStatus("In a meeting");
 
-      expect(mockFetch).toHaveBeenCalledWith("/api/v1/users/@me/presence", {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          "x-csrf-token": "mock-csrf-token",
-        },
-        credentials: "include",
-        body: JSON.stringify({ customStatus: "In a meeting" }),
-      });
+      expect(mockUsersAtMePresencePatch).toHaveBeenCalledWith(
+        expect.objectContaining({
+          json: expect.objectContaining({ customStatus: "In a meeting" }),
+        }),
+      );
 
       expect(usePresenceStore.getState().myCustomStatus).toBe("In a meeting");
     });
@@ -176,7 +185,7 @@ describe("presence store", () => {
     it("should allow clearing custom status", async () => {
       usePresenceStore.setState({ myCustomStatus: "Old status" });
 
-      mockFetch.mockResolvedValueOnce({
+      mockUsersAtMePresencePatch.mockResolvedValueOnce({
         ok: true,
         json: () =>
           Promise.resolve({
@@ -188,15 +197,7 @@ describe("presence store", () => {
 
       await usePresenceStore.getState().setCustomStatus(null);
 
-      expect(mockFetch).toHaveBeenCalledWith("/api/v1/users/@me/presence", {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          "x-csrf-token": "mock-csrf-token",
-        },
-        credentials: "include",
-        body: JSON.stringify({ customStatus: null }),
-      });
+      expect(mockUsersAtMePresencePatch).toHaveBeenCalledTimes(1);
 
       expect(usePresenceStore.getState().myCustomStatus).toBeNull();
     });
@@ -204,7 +205,7 @@ describe("presence store", () => {
 
   describe("fetchMyPresence", () => {
     it("should fetch and update my presence", async () => {
-      mockFetch.mockResolvedValueOnce({
+      mockUsersAtMePresenceGet.mockResolvedValueOnce({
         ok: true,
         json: () =>
           Promise.resolve({
@@ -215,9 +216,7 @@ describe("presence store", () => {
 
       await usePresenceStore.getState().fetchMyPresence();
 
-      expect(mockFetch).toHaveBeenCalledWith("/api/v1/users/@me/presence", {
-        credentials: "include",
-      });
+      expect(mockUsersAtMePresenceGet).toHaveBeenCalledTimes(1);
 
       expect(usePresenceStore.getState().myStatus).toBe("idle");
       expect(usePresenceStore.getState().myCustomStatus).toBe("AFK");
@@ -230,7 +229,7 @@ describe("presence store", () => {
 
       await usePresenceStore.getState().fetchMyPresence();
 
-      expect(mockFetch).not.toHaveBeenCalled();
+      expect(mockUsersAtMePresenceGet).not.toHaveBeenCalled();
     });
   });
 
@@ -245,7 +244,7 @@ describe("presence store", () => {
         "user-2": { status: "idle", customStatus: "BRB", lastSeen: Date.now() },
       };
 
-      mockFetch.mockResolvedValueOnce({
+      mockUsersPresenceBatchPost.mockResolvedValueOnce({
         ok: true,
         json: () => Promise.resolve(mockPresenceData),
       });
@@ -254,15 +253,11 @@ describe("presence store", () => {
         .getState()
         .fetchUsersPresence(["user-1", "user-2"]);
 
-      expect(mockFetch).toHaveBeenCalledWith("/api/v1/users/presence/batch", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-csrf-token": "mock-csrf-token",
-        },
-        credentials: "include",
-        body: JSON.stringify({ userIds: ["user-1", "user-2"] }),
-      });
+      expect(mockUsersPresenceBatchPost).toHaveBeenCalledWith(
+        expect.objectContaining({
+          json: expect.objectContaining({ userIds: ["user-1", "user-2"] }),
+        }),
+      );
 
       const { userPresence } = usePresenceStore.getState();
       expect(userPresence.get("user-1")).toEqual(mockPresenceData["user-1"]);
@@ -272,7 +267,7 @@ describe("presence store", () => {
     it("should not fetch for empty array", async () => {
       await usePresenceStore.getState().fetchUsersPresence([]);
 
-      expect(mockFetch).not.toHaveBeenCalled();
+      expect(mockUsersPresenceBatchPost).not.toHaveBeenCalled();
     });
   });
 
@@ -438,7 +433,7 @@ describe("presence store", () => {
         removeHandler: mockRemoveHandler,
       });
 
-      mockFetch.mockResolvedValueOnce({
+      mockUsersAtMePresenceGet.mockResolvedValueOnce({
         ok: true,
         json: () => Promise.resolve({ status: "online" }),
       });

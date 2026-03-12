@@ -8,7 +8,7 @@ import type {
   PresenceData,
   PresenceActivity,
 } from "@commune/types";
-import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
+import { api } from "../lib/rpc";
 
 // Presence event from WebSocket
 interface PresenceUpdateEvent {
@@ -75,20 +75,17 @@ export const usePresenceStore = create<PresenceState>((set, get) => ({
         throw new Error("Not authenticated");
       }
 
-      const csrfToken = getCsrfToken();
-      const response = await fetch("/api/v1/users/@me/presence", {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
-        },
-        credentials: "include",
-        body: JSON.stringify({ status }),
+      const response = await api.api.v1.users["@me"].presence.$patch({
+        json: { status: status as "online" | "idle" | "dnd" | "offline" },
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || "Failed to update status");
+        throw new Error(
+          "message" in error
+            ? String(error.message)
+            : "Failed to update status",
+        );
       }
 
       set({ myStatus: status, loading: false });
@@ -109,20 +106,17 @@ export const usePresenceStore = create<PresenceState>((set, get) => ({
         throw new Error("Not authenticated");
       }
 
-      const csrfToken = getCsrfToken();
-      const response = await fetch("/api/v1/users/@me/presence", {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
-        },
-        credentials: "include",
-        body: JSON.stringify({ customStatus: text }),
+      const response = await api.api.v1.users["@me"].presence.$patch({
+        json: { customStatus: text ?? undefined },
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || "Failed to update custom status");
+        throw new Error(
+          "message" in error
+            ? String(error.message)
+            : "Failed to update custom status",
+        );
       }
 
       set({ myCustomStatus: text, loading: false });
@@ -150,9 +144,7 @@ export const usePresenceStore = create<PresenceState>((set, get) => ({
       const user = useAuthStore.getState().user;
       if (!user) return;
 
-      const response = await fetch("/api/v1/users/@me/presence", {
-        credentials: "include",
-      });
+      const response = await api.api.v1.users["@me"].presence.$get();
 
       if (response.ok) {
         const data = await response.json();
@@ -173,15 +165,8 @@ export const usePresenceStore = create<PresenceState>((set, get) => ({
       const user = useAuthStore.getState().user;
       if (!user) return;
 
-      const csrfToken = getCsrfToken();
-      const response = await fetch("/api/v1/users/presence/batch", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
-        },
-        credentials: "include",
-        body: JSON.stringify({ userIds }),
+      const response = await api.api.v1.users.presence.batch.$post({
+        json: { userIds },
       });
 
       if (response.ok) {
@@ -189,8 +174,10 @@ export const usePresenceStore = create<PresenceState>((set, get) => ({
         const { userPresence } = get();
         const newPresence = new Map(userPresence);
 
-        for (const [userId, presence] of Object.entries(data)) {
-          newPresence.set(userId, presence as PresenceData);
+        for (const [userId, presence] of Object.entries(
+          data as unknown as Record<string, PresenceData>,
+        )) {
+          newPresence.set(userId, presence);
         }
 
         set({ userPresence: newPresence });

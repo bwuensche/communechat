@@ -1,12 +1,10 @@
 import { create } from "zustand";
 import type { User, VisibilityOption } from "@commune/types";
 import { hashPassword } from "../lib/crypto";
-import {
-  getCsrfToken,
-  CSRF_HEADER_NAME,
-  handleIfRateLimited,
-} from "../lib/api";
+import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
+import { api } from "../lib/rpc";
 
+// Used only for FormData (multipart) requests that can't use the RPC client
 const API_BASE = "/api/v1";
 
 interface AuthState {
@@ -126,28 +124,27 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       // Hash password client-side before sending (SHA-256)
       const passwordHash = await hashPassword(password);
 
-      const response = await fetch(`${API_BASE}/auth/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include", // Send and receive httpOnly cookies
-        body: JSON.stringify({ email, password: passwordHash }),
+      const response = await api.api.v1.auth.login.$post({
+        json: { email, password: passwordHash },
       });
 
       if (!response.ok) {
         const error = await response.json();
 
         // Handle specific error codes
-        if (error.code === "EMAIL_NOT_VERIFIED") {
+        if ("code" in error && error.code === "EMAIL_NOT_VERIFIED") {
           throw new Error("Please verify your email before logging in.");
         }
-        if (error.code === "RATE_LIMITED") {
+        if ("code" in error && error.code === "RATE_LIMITED") {
           throw new Error("Too many login attempts. Please try again later.");
         }
-        if (error.code === "INVALID_CREDENTIALS") {
+        if ("code" in error && error.code === "INVALID_CREDENTIALS") {
           throw new Error("Invalid email or password.");
         }
 
-        throw new Error(error.message || "Login failed");
+        throw new Error(
+          "message" in error ? String(error.message) : "Login failed",
+        );
       }
 
       const data = await response.json();
@@ -157,7 +154,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
       // Update state (tokens are in httpOnly cookies, not stored in JS)
       set({
-        user: data.user,
+        user: data.user as unknown as User,
         tokenExpiresAt: expiresAt,
         isAuthenticated: true,
         loading: false,
@@ -180,26 +177,24 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       // Hash password client-side before sending (SHA-256)
       const passwordHash = await hashPassword(password);
 
-      const response = await fetch(`${API_BASE}/auth/register`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ email, username, password: passwordHash }),
+      const response = await api.api.v1.auth.register.$post({
+        json: { email, username, password: passwordHash },
       });
 
       if (!response.ok) {
-        await handleIfRateLimited(response);
         const error = await response.json();
 
         // Handle specific error codes
-        if (error.code === "EMAIL_EXISTS") {
+        if ("code" in error && error.code === "EMAIL_EXISTS") {
           throw new Error("An account with this email already exists.");
         }
-        if (error.code === "USERNAME_EXISTS") {
+        if ("code" in error && error.code === "USERNAME_EXISTS") {
           throw new Error("This username is already taken.");
         }
 
-        throw new Error(error.message || "Registration failed");
+        throw new Error(
+          "message" in error ? String(error.message) : "Registration failed",
+        );
       }
 
       // Backend returns { message: "Verification email sent..." }
@@ -220,12 +215,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     // Call backend logout (best effort - don't block on failure)
     // Server will clear httpOnly cookies
     try {
-      const csrfToken = getCsrfToken();
-      await fetch(`${API_BASE}/auth/logout`, {
-        method: "POST",
-        credentials: "include", // Send cookies for server to invalidate
-        headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
-      });
+      await api.api.v1.auth.logout.$post();
     } catch (error) {
       console.error("Logout request failed:", error);
     }
@@ -251,10 +241,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
     try {
       // Server reads refresh token from httpOnly cookie
-      const response = await fetch(`${API_BASE}/auth/refresh`, {
-        method: "POST",
-        credentials: "include", // Send cookies
-      });
+      const response = await api.api.v1.auth.refresh.$post();
 
       if (!response.ok) {
         // Token expired or invalid - force logout
@@ -273,18 +260,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
       // Fetch updated user data to get latest admin status (F020)
       try {
-        const userResponse = await fetch(`${API_BASE}/users/@me`, {
-          credentials: "include",
-        });
+        const userResponse = await api.api.v1.users["@me"].$get();
 
         if (userResponse.ok) {
           const userData = await userResponse.json();
-          const updatedUser = userData.data || userData;
+          const updatedUser = "data" in userData ? userData.data : userData;
 
           // Update state with new expiry and user data
           set({
             tokenExpiresAt: expiresAt,
-            user: updatedUser,
+            user: updatedUser as unknown as User,
           });
         } else {
           // Fallback: just update expiry if user fetch fails
@@ -322,9 +307,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     try {
       // Check if we're authenticated by calling the /me endpoint
       // The server will read the httpOnly cookie and verify the token
-      const response = await fetch(`${API_BASE}/users/@me`, {
-        credentials: "include",
-      });
+      const response = await api.api.v1.users["@me"].$get();
 
       if (!response.ok) {
         // Not authenticated or token expired
@@ -333,14 +316,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           try {
             await get().refresh();
             // Refresh succeeded, try getting user again
-            const retryResponse = await fetch(`${API_BASE}/users/@me`, {
-              credentials: "include",
-            });
+            const retryResponse = await api.api.v1.users["@me"].$get();
             if (retryResponse.ok) {
               const userData = await retryResponse.json();
-              const user = userData.data || userData;
+              const user = "data" in userData ? userData.data : userData;
               set({
-                user,
+                user: user as unknown as User,
                 isAuthenticated: true,
                 initializing: false,
               });
@@ -358,11 +339,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
 
       const userData = await response.json();
-      const user = userData.data || userData;
+      const user = "data" in userData ? userData.data : userData;
 
       // Set authenticated state
       set({
-        user,
+        user: user as unknown as User,
         isAuthenticated: true,
         initializing: false,
       });
@@ -408,31 +389,30 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const currentPasswordHash = await hashPassword(currentPassword);
       const newPasswordHash = await hashPassword(newPassword);
 
-      const csrfToken = getCsrfToken();
-      const response = await fetch(`${API_BASE}/users/me/password`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
-        },
-        credentials: "include",
-        body: JSON.stringify({
+      const response = await api.api.v1.users.me.password.$post({
+        json: {
           currentPassword: currentPasswordHash,
           newPassword: newPasswordHash,
-        }),
+        },
       });
 
       if (!response.ok) {
         const error = await response.json();
-        if (error.code === "INVALID_CREDENTIALS") {
+        if ("code" in error && error.code === "INVALID_CREDENTIALS") {
           throw new Error("Current password is incorrect");
         }
-        if (error.code === "RATE_LIMITED") {
+        if ("code" in error && error.code === "RATE_LIMITED") {
           throw new Error(
-            error.message || "Too many attempts. Please try again later.",
+            "message" in error
+              ? String(error.message)
+              : "Too many attempts. Please try again later.",
           );
         }
-        throw new Error(error.message || "Failed to change password");
+        throw new Error(
+          "message" in error
+            ? String(error.message)
+            : "Failed to change password",
+        );
       }
 
       set({ passwordChangeLoading: false });
@@ -457,24 +437,23 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ profileUpdateLoading: true, profileUpdateError: null });
 
     try {
-      const csrfToken = getCsrfToken();
-      const response = await fetch(`${API_BASE}/users/@me`, {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
-        },
-        credentials: "include",
-        body: JSON.stringify(updates),
+      const response = await api.api.v1.users["@me"].$patch({
+        json: updates,
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || "Failed to update profile");
+        throw new Error(
+          "message" in error
+            ? String(error.message)
+            : "Failed to update profile",
+        );
       }
 
       const data = await response.json();
-      const updatedUser = data.data;
+      const updatedUser = ("data" in data
+        ? data.data
+        : data) as unknown as User;
 
       // Update user in state
       set((state) => ({
@@ -535,16 +514,15 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ avatarUploadLoading: true, avatarUploadError: null });
 
     try {
-      const csrfToken = getCsrfToken();
-      const response = await fetch(`${API_BASE}/users/@me/avatar`, {
-        method: "DELETE",
-        headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
-        credentials: "include",
-      });
+      const response = await api.api.v1.users["@me"].avatar.$delete();
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || "Failed to remove avatar");
+        throw new Error(
+          "message" in error
+            ? String(error.message)
+            : "Failed to remove avatar",
+        );
       }
 
       // Update user in state

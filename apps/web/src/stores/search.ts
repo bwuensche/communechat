@@ -7,7 +7,7 @@ import type {
   SearchResultChannel,
   SearchResultMessage,
 } from "@commune/types";
-import { handleIfRateLimited } from "../lib/api";
+import { api } from "../lib/rpc";
 
 export type {
   SearchResult,
@@ -15,8 +15,6 @@ export type {
   SearchResultChannel,
   SearchResultMessage,
 };
-
-const API_BASE = "/api/v1";
 
 // Search filters
 export interface SearchFilters {
@@ -111,32 +109,30 @@ export const useSearchStore = create<SearchState>((set, get) => ({
     set({ loading: true, error: null });
 
     try {
-      // Build query parameters
-      const params = new URLSearchParams({
-        q: query,
-        limit: "25",
-        offset: "0",
+      const response = await api.api.v1.servers[":serverId"].search.$get({
+        param: { serverId: currentServerId },
+        query: {
+          q: query,
+          limit: "25",
+          offset: "0",
+          ...(filters.channelId && { channelId: filters.channelId }),
+          ...(filters.authorId && { authorId: filters.authorId }),
+          ...(filters.before && { before: filters.before }),
+          ...(filters.after && { after: filters.after }),
+          ...(filters.hasFile !== undefined && {
+            hasFile: String(filters.hasFile),
+          }),
+          ...(filters.hasLink !== undefined && {
+            hasLink: String(filters.hasLink),
+          }),
+        },
       });
 
-      // Add filters
-      if (filters.channelId) params.set("channelId", filters.channelId);
-      if (filters.authorId) params.set("authorId", filters.authorId);
-      if (filters.before) params.set("before", filters.before);
-      if (filters.after) params.set("after", filters.after);
-      if (filters.hasFile !== undefined)
-        params.set("hasFile", String(filters.hasFile));
-      if (filters.hasLink !== undefined)
-        params.set("hasLink", String(filters.hasLink));
-
-      const response = await fetch(
-        `${API_BASE}/servers/${currentServerId}/search?${params}`,
-        { credentials: "include" },
-      );
-
       if (!response.ok) {
-        await handleIfRateLimited(response);
         const errorData = await response.json();
-        throw new Error(errorData.message || "Search failed");
+        throw new Error(
+          ("message" in errorData && errorData.message) || "Search failed",
+        );
       }
 
       const data = await response.json();
@@ -167,29 +163,26 @@ export const useSearchStore = create<SearchState>((set, get) => ({
     set({ loading: true });
 
     try {
-      const params = new URLSearchParams({
-        q: query,
-        limit: "25",
-        offset: String(results.length),
+      const response = await api.api.v1.servers[":serverId"].search.$get({
+        param: { serverId: currentServerId },
+        query: {
+          q: query,
+          limit: "25",
+          offset: String(results.length),
+          ...(filters.channelId && { channelId: filters.channelId }),
+          ...(filters.authorId && { authorId: filters.authorId }),
+          ...(filters.before && { before: filters.before }),
+          ...(filters.after && { after: filters.after }),
+          ...(filters.hasFile !== undefined && {
+            hasFile: String(filters.hasFile),
+          }),
+          ...(filters.hasLink !== undefined && {
+            hasLink: String(filters.hasLink),
+          }),
+        },
       });
 
-      // Add filters
-      if (filters.channelId) params.set("channelId", filters.channelId);
-      if (filters.authorId) params.set("authorId", filters.authorId);
-      if (filters.before) params.set("before", filters.before);
-      if (filters.after) params.set("after", filters.after);
-      if (filters.hasFile !== undefined)
-        params.set("hasFile", String(filters.hasFile));
-      if (filters.hasLink !== undefined)
-        params.set("hasLink", String(filters.hasLink));
-
-      const response = await fetch(
-        `${API_BASE}/servers/${currentServerId}/search?${params}`,
-        { credentials: "include" },
-      );
-
       if (!response.ok) {
-        await handleIfRateLimited(response);
         throw new Error("Failed to load more results");
       }
 

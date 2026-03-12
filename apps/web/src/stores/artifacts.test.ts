@@ -7,14 +7,29 @@ import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
 import { useArtifactStore } from "./artifacts";
 import type { Artifact, ArtifactType } from "@commune/types";
 
-// Mock fetch
-const mockFetch = vi.fn();
-global.fetch = mockFetch;
+// Mock RPC client
+const mockArtifactsGet = vi.fn();
+const mockArtifactsPost = vi.fn();
+const mockArtifactByIdGet = vi.fn();
+const mockArtifactByIdPut = vi.fn();
+const mockArtifactByIdDelete = vi.fn();
 
-// Mock getCsrfToken
-vi.mock("../lib/api", () => ({
-  getCsrfToken: () => "mock-csrf-token",
-  CSRF_HEADER_NAME: "X-CSRF-Token",
+vi.mock("../lib/rpc", () => ({
+  api: {
+    api: {
+      v1: {
+        artifacts: {
+          $get: (args: unknown) => mockArtifactsGet(args),
+          $post: (args: unknown) => mockArtifactsPost(args),
+          [":id"]: {
+            $get: (args: unknown) => mockArtifactByIdGet(args),
+            $put: (args: unknown) => mockArtifactByIdPut(args),
+            $delete: (args: unknown) => mockArtifactByIdDelete(args),
+          },
+        },
+      },
+    },
+  },
 }));
 
 // Mock websocket store
@@ -47,7 +62,7 @@ function makeArtifact(overrides: Partial<Artifact> = {}): Artifact {
   };
 }
 
-function mockOk(body: unknown) {
+function mockOkResponse(body: unknown) {
   return {
     ok: true,
     json: () => Promise.resolve(body),
@@ -55,14 +70,13 @@ function mockOk(body: unknown) {
 }
 
 /** Mock a successful Result-wrapped response: { ok: true, value: body } */
-function mockResult(body: unknown) {
-  return mockOk({ ok: true, value: body });
+function mockResultResponse(body: unknown) {
+  return mockOkResponse({ ok: true, value: body });
 }
 
-function mockError(message: string, status = 400) {
+function mockErrorResponse(message: string) {
   return {
     ok: false,
-    status,
     json: () => Promise.resolve({ message }),
   };
 }
@@ -98,19 +112,17 @@ describe("artifact store", () => {
         makeArtifact({ id: "a1" }),
         makeArtifact({ id: "a2" }),
       ];
-      mockFetch.mockResolvedValueOnce(
-        mockResult({ artifacts, hasMore: false }),
+      mockArtifactsGet.mockResolvedValueOnce(
+        mockResultResponse({ artifacts, hasMore: false }),
       );
 
       await useArtifactStore.getState().fetchArtifacts("server-1");
 
-      expect(mockFetch).toHaveBeenCalledWith(
-        expect.stringContaining("/api/v1/artifacts?"),
-        { credentials: "include" },
+      expect(mockArtifactsGet).toHaveBeenCalledWith(
+        expect.objectContaining({
+          query: expect.objectContaining({ serverId: "server-1" }),
+        }),
       );
-      // Verify serverId is in query params
-      const url = mockFetch.mock.calls[0][0] as string;
-      expect(url).toContain("serverId=server-1");
 
       const state = useArtifactStore.getState();
       expect(state.artifacts).toEqual(artifacts);
@@ -120,9 +132,9 @@ describe("artifact store", () => {
       expect(state.currentServerId).toBe("server-1");
     });
 
-    it("should pass query options to URL params", async () => {
-      mockFetch.mockResolvedValueOnce(
-        mockResult({ artifacts: [], hasMore: false }),
+    it("should pass query options to RPC call", async () => {
+      mockArtifactsGet.mockResolvedValueOnce(
+        mockResultResponse({ artifacts: [], hasMore: false }),
       );
 
       await useArtifactStore.getState().fetchArtifacts("server-1", {
@@ -133,12 +145,18 @@ describe("artifact store", () => {
         before: "2025-06-01T00:00:00Z",
       });
 
-      const url = mockFetch.mock.calls[0][0] as string;
-      expect(url).toContain("authorId=user-1");
-      expect(url).toContain("channelId=ch-1");
-      expect(url).toContain("type=html");
-      expect(url).toContain("limit=25");
-      expect(url).toContain("before=");
+      expect(mockArtifactsGet).toHaveBeenCalledWith(
+        expect.objectContaining({
+          query: expect.objectContaining({
+            serverId: "server-1",
+            authorId: "user-1",
+            channelId: "ch-1",
+            type: "html",
+            limit: "25",
+            before: "2025-06-01T00:00:00Z",
+          }),
+        }),
+      );
     });
 
     it("should replace artifacts when append is not set", async () => {
@@ -147,8 +165,8 @@ describe("artifact store", () => {
       });
 
       const newArtifacts = [makeArtifact({ id: "new" })];
-      mockFetch.mockResolvedValueOnce(
-        mockResult({ artifacts: newArtifacts, hasMore: false }),
+      mockArtifactsGet.mockResolvedValueOnce(
+        mockResultResponse({ artifacts: newArtifacts, hasMore: false }),
       );
 
       await useArtifactStore.getState().fetchArtifacts("server-1");
@@ -163,8 +181,8 @@ describe("artifact store", () => {
       useArtifactStore.setState({ artifacts: existing });
 
       const moreArtifacts = [makeArtifact({ id: "appended" })];
-      mockFetch.mockResolvedValueOnce(
-        mockResult({ artifacts: moreArtifacts, hasMore: true }),
+      mockArtifactsGet.mockResolvedValueOnce(
+        mockResultResponse({ artifacts: moreArtifacts, hasMore: true }),
       );
 
       await useArtifactStore
@@ -180,9 +198,11 @@ describe("artifact store", () => {
 
     it("should set loading true during request", async () => {
       let capturedLoading = false;
-      mockFetch.mockImplementation(() => {
+      mockArtifactsGet.mockImplementation(() => {
         capturedLoading = useArtifactStore.getState().loading;
-        return Promise.resolve(mockResult({ artifacts: [], hasMore: false }));
+        return Promise.resolve(
+          mockResultResponse({ artifacts: [], hasMore: false }),
+        );
       });
 
       await useArtifactStore.getState().fetchArtifacts("server-1");
@@ -190,7 +210,7 @@ describe("artifact store", () => {
     });
 
     it("should set error on non-ok response", async () => {
-      mockFetch.mockResolvedValueOnce(mockError("Server error"));
+      mockArtifactsGet.mockResolvedValueOnce(mockErrorResponse("Server error"));
 
       await useArtifactStore.getState().fetchArtifacts("server-1");
 
@@ -205,18 +225,18 @@ describe("artifact store", () => {
   describe("getArtifact", () => {
     it("should fetch a single artifact by id", async () => {
       const artifact = makeArtifact({ id: "art-99" });
-      mockFetch.mockResolvedValueOnce(mockResult(artifact));
+      mockArtifactByIdGet.mockResolvedValueOnce(mockResultResponse(artifact));
 
       const result = await useArtifactStore.getState().getArtifact("art-99");
 
-      expect(mockFetch).toHaveBeenCalledWith("/api/v1/artifacts/art-99", {
-        credentials: "include",
-      });
+      expect(mockArtifactByIdGet).toHaveBeenCalledWith(
+        expect.objectContaining({ param: { id: "art-99" } }),
+      );
       expect(result).toEqual(artifact);
     });
 
     it("should throw on non-ok response", async () => {
-      mockFetch.mockResolvedValueOnce(mockError("Not found", 404));
+      mockArtifactByIdGet.mockResolvedValueOnce(mockErrorResponse("Not found"));
 
       await expect(
         useArtifactStore.getState().getArtifact("missing"),
@@ -229,7 +249,7 @@ describe("artifact store", () => {
   describe("createArtifact", () => {
     it("should create an artifact and return it", async () => {
       const created = makeArtifact({ id: "created-1" });
-      mockFetch.mockResolvedValueOnce(mockResult(created));
+      mockArtifactsPost.mockResolvedValueOnce(mockResultResponse(created));
 
       const result = await useArtifactStore.getState().createArtifact({
         serverId: "server-1",
@@ -239,14 +259,13 @@ describe("artifact store", () => {
       });
 
       expect(result).toEqual(created);
-      expect(mockFetch).toHaveBeenCalledWith(
-        "/api/v1/artifacts",
+      expect(mockArtifactsPost).toHaveBeenCalledWith(
         expect.objectContaining({
-          method: "POST",
-          credentials: "include",
-          headers: expect.objectContaining({
-            "Content-Type": "application/json",
-            "X-CSRF-Token": "mock-csrf-token",
+          json: expect.objectContaining({
+            serverId: "server-1",
+            type: "markdown",
+            title: "New Doc",
+            content: "# Content",
           }),
         }),
       );
@@ -255,7 +274,9 @@ describe("artifact store", () => {
     });
 
     it("should set error and throw on failure", async () => {
-      mockFetch.mockResolvedValueOnce(mockError("Validation error"));
+      mockArtifactsPost.mockResolvedValueOnce(
+        mockErrorResponse("Validation error"),
+      );
 
       await expect(
         useArtifactStore.getState().createArtifact({
@@ -275,21 +296,16 @@ describe("artifact store", () => {
 
   describe("updateArtifact", () => {
     it("should update an artifact", async () => {
-      mockFetch.mockResolvedValueOnce(mockOk({}));
+      mockArtifactByIdPut.mockResolvedValueOnce(mockOkResponse({}));
 
       await useArtifactStore
         .getState()
         .updateArtifact("art-1", { title: "Updated Title" });
 
-      expect(mockFetch).toHaveBeenCalledWith(
-        "/api/v1/artifacts/art-1",
+      expect(mockArtifactByIdPut).toHaveBeenCalledWith(
         expect.objectContaining({
-          method: "PUT",
-          credentials: "include",
-          headers: expect.objectContaining({
-            "Content-Type": "application/json",
-            "X-CSRF-Token": "mock-csrf-token",
-          }),
+          param: { id: "art-1" },
+          json: expect.objectContaining({ title: "Updated Title" }),
         }),
       );
 
@@ -297,7 +313,7 @@ describe("artifact store", () => {
     });
 
     it("should set error and throw on failure", async () => {
-      mockFetch.mockResolvedValueOnce(mockError("Forbidden"));
+      mockArtifactByIdPut.mockResolvedValueOnce(mockErrorResponse("Forbidden"));
 
       await expect(
         useArtifactStore.getState().updateArtifact("art-1", { title: "X" }),
@@ -312,26 +328,21 @@ describe("artifact store", () => {
 
   describe("deleteArtifact", () => {
     it("should delete an artifact", async () => {
-      mockFetch.mockResolvedValueOnce(mockOk({}));
+      mockArtifactByIdDelete.mockResolvedValueOnce(mockOkResponse({}));
 
       await useArtifactStore.getState().deleteArtifact("art-1");
 
-      expect(mockFetch).toHaveBeenCalledWith(
-        "/api/v1/artifacts/art-1",
-        expect.objectContaining({
-          method: "DELETE",
-          headers: expect.objectContaining({
-            "X-CSRF-Token": "mock-csrf-token",
-          }),
-          credentials: "include",
-        }),
+      expect(mockArtifactByIdDelete).toHaveBeenCalledWith(
+        expect.objectContaining({ param: { id: "art-1" } }),
       );
 
       expect(useArtifactStore.getState().loading).toBe(false);
     });
 
     it("should set error and throw on failure", async () => {
-      mockFetch.mockResolvedValueOnce(mockError("Not found", 404));
+      mockArtifactByIdDelete.mockResolvedValueOnce(
+        mockErrorResponse("Not found"),
+      );
 
       await expect(
         useArtifactStore.getState().deleteArtifact("missing"),

@@ -3,10 +3,8 @@
 
 import { create } from "zustand";
 import type { Artifact, ArtifactType, AgentProfile } from "@commune/types";
-import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
+import { api } from "../lib/rpc";
 import { useWebSocketStore } from "./websocket";
-
-const API_BASE = "/api/v1";
 
 interface ArtifactState {
   // State
@@ -81,21 +79,27 @@ export const useArtifactStore = create<ArtifactState>((set, get) => ({
   fetchArtifacts: async (serverId, options = {}) => {
     set({ loading: true, error: null });
     try {
-      const params = new URLSearchParams({ serverId });
-      if (options.authorId) params.set("authorId", options.authorId);
-      if (options.channelId) params.set("channelId", options.channelId);
-      if (options.type) params.set("type", options.type);
-      if (options.limit) params.set("limit", String(options.limit));
-      if (options.before) params.set("before", options.before);
-
-      const response = await fetch(
-        `${API_BASE}/artifacts?${params.toString()}`,
-        { credentials: "include" },
-      );
+      const response = await api.api.v1.artifacts.$get({
+        query: {
+          serverId,
+          ...(options.authorId && { authorId: options.authorId }),
+          ...(options.channelId && { channelId: options.channelId }),
+          ...(options.type && { type: options.type }),
+          ...(options.limit && { limit: String(options.limit) }),
+          ...(options.before && { before: options.before }),
+        },
+      });
       if (!response.ok) {
         const err = await response.json();
         throw new Error(
-          err.error?.message || err.message || "Failed to fetch artifacts",
+          "error" in err &&
+            err.error &&
+            typeof err.error === "object" &&
+            "message" in err.error
+            ? String(err.error.message)
+            : "message" in err
+              ? String(err.message)
+              : "Failed to fetch artifacts",
         );
       }
       const result: {
@@ -129,13 +133,20 @@ export const useArtifactStore = create<ArtifactState>((set, get) => ({
   },
 
   getArtifact: async (id) => {
-    const response = await fetch(`${API_BASE}/artifacts/${id}`, {
-      credentials: "include",
+    const response = await api.api.v1.artifacts[":id"].$get({
+      param: { id },
     });
     if (!response.ok) {
       const err = await response.json();
       throw new Error(
-        err.message || err.error?.message || "Failed to fetch artifact",
+        "message" in err
+          ? String(err.message)
+          : "error" in err &&
+              err.error &&
+              typeof err.error === "object" &&
+              "message" in err.error
+            ? String(err.error.message)
+            : "Failed to fetch artifact",
       );
     }
     const result: { ok: boolean; value: Artifact } = await response.json();
@@ -145,20 +156,18 @@ export const useArtifactStore = create<ArtifactState>((set, get) => ({
   createArtifact: async (data) => {
     set({ loading: true, error: null });
     try {
-      const csrfToken = getCsrfToken();
-      const response = await fetch(`${API_BASE}/artifacts`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
-        },
-        credentials: "include",
-        body: JSON.stringify(data),
-      });
+      const response = await api.api.v1.artifacts.$post({ json: data });
       if (!response.ok) {
         const err = await response.json();
         throw new Error(
-          err.error?.message || err.message || "Failed to create artifact",
+          "error" in err &&
+            err.error &&
+            typeof err.error === "object" &&
+            "message" in err.error
+            ? String(err.error.message)
+            : "message" in err
+              ? String(err.message)
+              : "Failed to create artifact",
         );
       }
       const result: { ok: boolean; value: Artifact } = await response.json();
@@ -177,20 +186,21 @@ export const useArtifactStore = create<ArtifactState>((set, get) => ({
   updateArtifact: async (id, data) => {
     set({ loading: true, error: null });
     try {
-      const csrfToken = getCsrfToken();
-      const response = await fetch(`${API_BASE}/artifacts/${id}`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
-        },
-        credentials: "include",
-        body: JSON.stringify(data),
+      const response = await api.api.v1.artifacts[":id"].$put({
+        param: { id },
+        json: data,
       });
       if (!response.ok) {
         const err = await response.json();
         throw new Error(
-          err.error?.message || err.message || "Failed to update artifact",
+          "error" in err &&
+            err.error &&
+            typeof err.error === "object" &&
+            "message" in err.error
+            ? String(err.error.message)
+            : "message" in err
+              ? String(err.message)
+              : "Failed to update artifact",
         );
       }
       // WS broadcast will update the list
@@ -207,18 +217,20 @@ export const useArtifactStore = create<ArtifactState>((set, get) => ({
   deleteArtifact: async (id) => {
     set({ loading: true, error: null });
     try {
-      const csrfToken = getCsrfToken();
-      const response = await fetch(`${API_BASE}/artifacts/${id}`, {
-        method: "DELETE",
-        headers: {
-          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
-        },
-        credentials: "include",
+      const response = await api.api.v1.artifacts[":id"].$delete({
+        param: { id },
       });
       if (!response.ok) {
         const err = await response.json();
         throw new Error(
-          err.error?.message || err.message || "Failed to delete artifact",
+          "error" in err &&
+            err.error &&
+            typeof err.error === "object" &&
+            "message" in err.error
+            ? String(err.error.message)
+            : "message" in err
+              ? String(err.message)
+              : "Failed to delete artifact",
         );
       }
       // WS broadcast will remove it from the list

@@ -21,9 +21,11 @@ import {
   handleIfRateLimited,
   RateLimitError,
 } from "../lib/api";
+import { api } from "../lib/rpc";
 
 export type { Attachment, ReactionSummary, LinkPreview };
 
+// Used only for FormData (multipart) requests that can't use the RPC client
 const API_BASE = "/api/v1";
 
 // Message author
@@ -282,22 +284,26 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
     });
 
     try {
-      const params = new URLSearchParams({ limit: "50" });
-      if (before) params.set("before", before);
-
-      const response = await fetch(
-        `${API_BASE}/channels/${channelId}/messages?${params}`,
-        { credentials: "include" },
-      );
+      const response = await api.api.v1.channels[":channelId"].messages.$get({
+        param: { channelId },
+        query: { limit: "50", ...(before ? { before } : {}) },
+      });
 
       if (!response.ok) {
-        await handleIfRateLimited(response);
         const errorData = await response.json().catch(() => ({}));
         console.error("Fetch messages error:", response.status, errorData);
-        throw new Error(errorData.message || "Failed to fetch messages");
+        throw new Error(
+          "message" in errorData
+            ? String(errorData.message)
+            : "Failed to fetch messages",
+        );
       }
 
-      const data = await response.json();
+      const data = (await response.json()) as unknown as {
+        messages: Message[];
+        hasMore: boolean;
+        firstUnreadMessageId?: string | null;
+      };
 
       // Transform messages to derive isPinned from pinnedAt (F016)
       const transformedMessages = data.messages.map((msg: Message) => ({
@@ -384,16 +390,11 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
       // Include nonce so the Redis broadcast can reconcile with the optimistic message.
       // Do NOT call handleMessageNew from the REST response — the event arrives
       // via the single Redis pub/sub → WebSocket broadcast path to avoid duplicates.
-      const csrfToken = getCsrfToken();
-      fetch(`${API_BASE}/channels/${channelId}/messages`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
-        },
-        credentials: "include",
-        body: JSON.stringify({ content, fileIds, nonce }),
-      })
+      api.api.v1.channels[":channelId"].messages
+        .$post({
+          param: { channelId },
+          json: { content, fileIds, nonce },
+        })
         .then(async (response) => {
           await handleIfRateLimited(response);
           if (!response.ok) throw new Error("Failed to send message");
@@ -941,11 +942,9 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
     });
 
     try {
-      const user = getCurrentUser();
-      const response = await fetch(
-        `${API_BASE}/pins/channel/${channelId}?userId=${user?.id || ""}`,
-        { credentials: "include" },
-      );
+      const response = await api.api.v1.pins.channel[":channelId"].$get({
+        param: { channelId },
+      });
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
@@ -954,10 +953,17 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
           response.status,
           errorData,
         );
-        throw new Error(errorData.message || "Failed to fetch pinned messages");
+        throw new Error(
+          "message" in errorData
+            ? String(errorData.message)
+            : "Failed to fetch pinned messages",
+        );
       }
 
-      const data = await response.json();
+      const data = (await response.json()) as unknown as {
+        ok: boolean;
+        value: PinnedMessageWithAuthor[];
+      };
 
       set((state) => {
         const pinnedMessages = new Map(state.pinnedMessages);
@@ -1097,15 +1103,10 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
     });
 
     try {
-      const params = new URLSearchParams({
-        around: messageId,
-        limit: "50",
+      const response = await api.api.v1.channels[":channelId"].messages.$get({
+        param: { channelId },
+        query: { around: messageId, limit: "50" },
       });
-
-      const response = await fetch(
-        `${API_BASE}/channels/${channelId}/messages?${params}`,
-        { credentials: "include" },
-      );
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
@@ -1114,10 +1115,17 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
           response.status,
           errorData,
         );
-        throw new Error(errorData.message || "Failed to fetch messages");
+        throw new Error(
+          "message" in errorData
+            ? String(errorData.message)
+            : "Failed to fetch messages",
+        );
       }
 
-      const data = await response.json();
+      const data = (await response.json()) as unknown as {
+        messages: Message[];
+        hasMore: boolean;
+      };
 
       const transformedMessages = data.messages.map((msg: Message) => ({
         ...msg,
@@ -1221,19 +1229,11 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
   // F035: Read state actions
   markChannelAsRead: async (channelId: string) => {
     try {
-      const csrfToken = getCsrfToken();
-      const response = await fetch(
-        `${API_BASE}/channels/${channelId}/read-state`,
-        {
-          method: "PUT",
-          headers: {
-            "Content-Type": "application/json",
-            ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
-          },
-          credentials: "include",
-          body: JSON.stringify({}),
-        },
-      );
+      const response = await api.api.v1.channels[":channelId"][
+        "read-state"
+      ].$put({
+        param: { channelId },
+      });
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));

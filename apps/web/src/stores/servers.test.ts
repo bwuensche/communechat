@@ -141,9 +141,10 @@ describe("server store", () => {
 
       await useServerStore.getState().getInviteDetails("testcode");
 
-      expect(mockFetch).toHaveBeenCalledWith("/api/v1/invites/testcode", {
-        credentials: "include",
-      });
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.stringContaining("/invites/testcode"),
+        expect.objectContaining({ credentials: "include" }),
+      );
     });
   });
 

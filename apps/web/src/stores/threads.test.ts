@@ -1,39 +1,66 @@
 /**
  * Threads Store Tests
- * Tests for threads store with focus on CSRF token handling
+ * Tests for threads store with focus on RPC client usage
  */
 
 import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
 import { useThreadsStore } from "./threads";
 
-// Mock fetch
-const mockFetch = vi.fn();
-global.fetch = mockFetch;
+// Mock RPC client
+const mockThreadsSummariesPost = vi.fn();
+const mockThreadByIdGet = vi.fn();
+const mockThreadByIdMessagesGet = vi.fn();
 
-// Mock document.cookie for CSRF token
-let mockCookie = "";
-Object.defineProperty(document, "cookie", {
-  get: () => mockCookie,
-  set: (value: string) => {
-    mockCookie = value;
+vi.mock("../lib/rpc", () => ({
+  api: {
+    api: {
+      v1: {
+        threads: {
+          summaries: {
+            $post: (args: unknown) => mockThreadsSummariesPost(args),
+          },
+          [":threadId"]: {
+            $get: (args: unknown) => mockThreadByIdGet(args),
+            messages: {
+              $get: (args: unknown) => mockThreadByIdMessagesGet(args),
+            },
+          },
+        },
+      },
+    },
   },
-  configurable: true,
-});
+}));
 
-// Helper to set CSRF token cookie
-function setCsrfToken(token: string) {
-  mockCookie = `csrf_token=${encodeURIComponent(token)}`;
-}
+// Mock websocket store (not exercised in unit tests)
+vi.mock("./websocket", () => ({
+  useWebSocketStore: {
+    getState: () => ({
+      addHandler: vi.fn(),
+      removeHandler: vi.fn(),
+      send: vi.fn(),
+    }),
+  },
+}));
 
-// Helper to clear CSRF token cookie
-function clearCsrfToken() {
-  mockCookie = "";
+// Mock auth store
+vi.mock("./auth", () => ({
+  useAuthStore: {
+    getState: () => ({ user: { id: "user-1", username: "testuser" } }),
+  },
+}));
+
+// ---------- Helpers ----------
+
+function mockOkResponse(body: unknown) {
+  return {
+    ok: true,
+    json: () => Promise.resolve(body),
+  };
 }
 
 describe("threads store", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    clearCsrfToken();
 
     // Reset store state
     useThreadsStore.setState({
@@ -52,56 +79,32 @@ describe("threads store", () => {
   });
 
   describe("fetchThreadSummaries", () => {
-    it("should include CSRF token in POST request header", async () => {
-      const csrfToken = "test-csrf-token-12345";
-      setCsrfToken(csrfToken);
-
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: () => Promise.resolve({ summaries: {} }),
-      });
+    it("should call the RPC client with the correct message IDs", async () => {
+      mockThreadsSummariesPost.mockResolvedValueOnce(
+        mockOkResponse({ summaries: {} }),
+      );
 
       await useThreadsStore.getState().fetchThreadSummaries(["msg-1", "msg-2"]);
 
-      expect(mockFetch).toHaveBeenCalledTimes(1);
-      expect(mockFetch).toHaveBeenCalledWith(
-        "/api/v1/threads/summaries",
+      expect(mockThreadsSummariesPost).toHaveBeenCalledTimes(1);
+      expect(mockThreadsSummariesPost).toHaveBeenCalledWith(
         expect.objectContaining({
-          method: "POST",
-          headers: expect.objectContaining({
-            "Content-Type": "application/json",
-            "X-CSRF-Token": csrfToken,
-          }),
-          credentials: "include",
-          body: JSON.stringify({ messageIds: ["msg-1", "msg-2"] }),
+          json: { messageIds: ["msg-1", "msg-2"] },
         }),
       );
     });
 
-    it("should work without CSRF token (graceful degradation)", async () => {
-      // No CSRF token set
-      clearCsrfToken();
-
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: () => Promise.resolve({ summaries: {} }),
-      });
+    it("should work when RPC call succeeds", async () => {
+      mockThreadsSummariesPost.mockResolvedValueOnce(
+        mockOkResponse({ summaries: {} }),
+      );
 
       await useThreadsStore.getState().fetchThreadSummaries(["msg-1"]);
 
-      expect(mockFetch).toHaveBeenCalledTimes(1);
-      // Should still make the request, just without CSRF header
-      const callArgs = mockFetch.mock.calls[0];
-      expect(callArgs[0]).toBe("/api/v1/threads/summaries");
-      expect(callArgs[1].method).toBe("POST");
-      expect(callArgs[1].headers["Content-Type"]).toBe("application/json");
-      // X-CSRF-Token should not be present when no token available
-      expect(callArgs[1].headers["X-CSRF-Token"]).toBeUndefined();
+      expect(mockThreadsSummariesPost).toHaveBeenCalledTimes(1);
     });
 
     it("should update thread summaries on successful response", async () => {
-      setCsrfToken("test-token");
-
       const mockSummaries = {
         "msg-1": {
           id: "thread-1",
@@ -120,10 +123,9 @@ describe("threads store", () => {
         },
       };
 
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: () => Promise.resolve({ summaries: mockSummaries }),
-      });
+      mockThreadsSummariesPost.mockResolvedValueOnce(
+        mockOkResponse({ summaries: mockSummaries }),
+      );
 
       await useThreadsStore.getState().fetchThreadSummaries(["msg-1", "msg-2"]);
 
@@ -137,17 +139,15 @@ describe("threads store", () => {
     });
 
     it("should not make request for empty messageIds array", async () => {
-      setCsrfToken("test-token");
-
       await useThreadsStore.getState().fetchThreadSummaries([]);
 
-      expect(mockFetch).not.toHaveBeenCalled();
+      expect(mockThreadsSummariesPost).not.toHaveBeenCalled();
     });
 
-    it("should handle fetch errors gracefully", async () => {
-      setCsrfToken("test-token");
-
-      mockFetch.mockRejectedValueOnce(new Error("Network error"));
+    it("should handle RPC errors gracefully", async () => {
+      mockThreadsSummariesPost.mockRejectedValueOnce(
+        new Error("Network error"),
+      );
 
       // Should not throw
       await expect(
@@ -156,12 +156,9 @@ describe("threads store", () => {
     });
 
     it("should handle non-ok response gracefully", async () => {
-      setCsrfToken("test-token");
-
-      mockFetch.mockResolvedValueOnce({
+      mockThreadsSummariesPost.mockResolvedValueOnce({
         ok: false,
         status: 403,
-        statusText: "Forbidden",
       });
 
       // Should not throw and should not update summaries
@@ -171,77 +168,52 @@ describe("threads store", () => {
       expect(state.threadSummaries.size).toBe(0);
     });
 
-    it("should use credentials include for cookie auth", async () => {
-      setCsrfToken("test-token");
-
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: () => Promise.resolve({ summaries: {} }),
-      });
-
-      await useThreadsStore.getState().fetchThreadSummaries(["msg-1"]);
-
-      expect(mockFetch.mock.calls[0][1]).toMatchObject({
-        credentials: "include",
-      });
-    });
-
     it("should skip already-fetched IDs on second call", async () => {
-      setCsrfToken("test-token");
-
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: () => Promise.resolve({ summaries: {} }),
-      });
+      mockThreadsSummariesPost.mockResolvedValueOnce(
+        mockOkResponse({ summaries: {} }),
+      );
 
       await useThreadsStore.getState().fetchThreadSummaries(["msg-1", "msg-2"]);
-      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(mockThreadsSummariesPost).toHaveBeenCalledTimes(1);
 
-      // Second call with the same IDs should make zero fetch calls
+      // Second call with the same IDs should make zero RPC calls
       await useThreadsStore.getState().fetchThreadSummaries(["msg-1", "msg-2"]);
-      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(mockThreadsSummariesPost).toHaveBeenCalledTimes(1);
     });
 
     it("should only fetch new IDs on incremental calls", async () => {
-      setCsrfToken("test-token");
-
-      mockFetch.mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve({ summaries: {} }),
-      });
+      mockThreadsSummariesPost.mockResolvedValue(
+        mockOkResponse({ summaries: {} }),
+      );
 
       await useThreadsStore.getState().fetchThreadSummaries(["msg-1", "msg-2"]);
-      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(mockThreadsSummariesPost).toHaveBeenCalledTimes(1);
 
       // Call with a mix of old + new IDs
       await useThreadsStore
         .getState()
         .fetchThreadSummaries(["msg-1", "msg-2", "msg-3"]);
-      expect(mockFetch).toHaveBeenCalledTimes(2);
+      expect(mockThreadsSummariesPost).toHaveBeenCalledTimes(2);
 
       // Only the new ID should be in the second request
-      const secondCall = mockFetch.mock.calls[1];
-      expect(JSON.parse(secondCall[1].body)).toEqual({
+      const secondCallArgs = mockThreadsSummariesPost.mock.calls[1][0];
+      expect(secondCallArgs.json).toEqual({
         messageIds: ["msg-3"],
       });
     });
 
     it("should chunk >100 IDs into parallel batch requests", async () => {
-      setCsrfToken("test-token");
-
-      mockFetch.mockResolvedValue({
-        ok: true,
-        json: () =>
-          Promise.resolve({
-            summaries: {
-              "msg-0": {
-                id: "thread-0",
-                replyCount: 1,
-                lastReplyAt: null,
-              },
+      mockThreadsSummariesPost.mockResolvedValue(
+        mockOkResponse({
+          summaries: {
+            "msg-0": {
+              id: "thread-0",
+              replyCount: 1,
+              lastReplyAt: null,
             },
-          }),
-      });
+          },
+        }),
+      );
 
       // Generate 150 message IDs
       const ids = Array.from({ length: 150 }, (_, i) => `msg-${i}`);
@@ -249,12 +221,12 @@ describe("threads store", () => {
       await useThreadsStore.getState().fetchThreadSummaries(ids);
 
       // Should produce 2 requests: batch of 100 + batch of 50
-      expect(mockFetch).toHaveBeenCalledTimes(2);
+      expect(mockThreadsSummariesPost).toHaveBeenCalledTimes(2);
 
-      const firstBatch = JSON.parse(mockFetch.mock.calls[0][1].body).messageIds;
-      const secondBatch = JSON.parse(
-        mockFetch.mock.calls[1][1].body,
-      ).messageIds;
+      const firstBatch =
+        mockThreadsSummariesPost.mock.calls[0][0].json.messageIds;
+      const secondBatch =
+        mockThreadsSummariesPost.mock.calls[1][0].json.messageIds;
       expect(firstBatch).toHaveLength(100);
       expect(secondBatch).toHaveLength(50);
 
