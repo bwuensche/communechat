@@ -11,6 +11,7 @@ import type {
   User,
 } from "@commune/types";
 import { api } from "../lib/rpc";
+import { apiCall } from "../lib/api-helpers";
 
 // Typing user for DMs
 export interface DMTypingUser {
@@ -173,16 +174,13 @@ export const useDMStore = create<DMState>((set, get) => ({
     set({ conversationsLoading: true });
 
     try {
-      const response = await api.api.v1.dm.conversations.$get({ query: {} });
-
-      if (!response.ok) {
-        throw new Error("Failed to fetch DM conversations");
-      }
-
-      const data = (await response.json()) as unknown as {
+      const data = await apiCall<{
         conversations: DMConversationPreview[];
         hasMore: boolean;
-      };
+      }>(
+        api.api.v1.dm.conversations.$get({ query: {} }),
+        "Failed to fetch DM conversations",
+      );
       set({ conversations: data.conversations, conversationsLoading: false });
     } catch (error) {
       console.error("Failed to fetch DM conversations:", error);
@@ -195,19 +193,14 @@ export const useDMStore = create<DMState>((set, get) => ({
     set({ currentConversationId: conversationId });
 
     try {
-      const response = await api.api.v1.dm.conversations[
-        ":conversationId"
-      ].$get({
-        param: { conversationId },
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to fetch conversation");
-      }
-
-      const data = (await response.json()) as unknown as {
+      const data = await apiCall<{
         conversation: DMConversationWithParticipants;
-      };
+      }>(
+        api.api.v1.dm.conversations[":conversationId"].$get({
+          param: { conversationId },
+        }),
+        "Failed to fetch conversation",
+      );
       set({ currentConversation: data.conversation });
 
       // Fetch messages if not already loaded
@@ -227,19 +220,14 @@ export const useDMStore = create<DMState>((set, get) => ({
   // Find or create 1:1 DM
   findOrCreateDM: async (userId: string) => {
     try {
-      const response = await api.api.v1.dm.conversations[
-        "find-or-create"
-      ].$post({
-        json: { targetUserId: userId },
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to find or create DM");
-      }
-
-      const data = (await response.json()) as unknown as {
+      const data = await apiCall<{
         conversation: DMConversationWithParticipants;
-      };
+      }>(
+        api.api.v1.dm.conversations["find-or-create"].$post({
+          json: { targetUserId: userId },
+        }),
+        "Failed to find or create DM",
+      );
       const conversation = data.conversation;
 
       // Refresh conversations list
@@ -255,17 +243,14 @@ export const useDMStore = create<DMState>((set, get) => ({
   // Create group DM
   createGroupDM: async (userIds: string[], name?: string) => {
     try {
-      const response = await api.api.v1.dm.conversations.$post({
-        json: { participantIds: userIds, name },
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to create group DM");
-      }
-
-      const data = (await response.json()) as unknown as {
+      const data = await apiCall<{
         conversation: DMConversationWithParticipants;
-      };
+      }>(
+        api.api.v1.dm.conversations.$post({
+          json: { participantIds: userIds, name },
+        }),
+        "Failed to create group DM",
+      );
       const conversation = data.conversation;
 
       // Refresh conversations list
@@ -287,21 +272,16 @@ export const useDMStore = create<DMState>((set, get) => ({
     });
 
     try {
-      const response = await api.api.v1.dm.conversations[
-        ":conversationId"
-      ].messages.$get({
-        param: { conversationId },
-        query: { limit: "50", ...(before ? { before } : {}) },
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to fetch DM messages");
-      }
-
-      const data = (await response.json()) as unknown as {
+      const data = await apiCall<{
         messages: DMMessageOptimistic[];
         hasMore: boolean;
-      };
+      }>(
+        api.api.v1.dm.conversations[":conversationId"].messages.$get({
+          param: { conversationId },
+          query: { limit: "50", ...(before ? { before } : {}) },
+        }),
+        "Failed to fetch DM messages",
+      );
 
       set((state) => {
         const messages = new Map(state.messages);
@@ -558,15 +538,10 @@ export const useDMStore = create<DMState>((set, get) => ({
     set({ searchLoading: true, searchQuery: query });
 
     try {
-      const response = await api.api.v1.users.search.$get({
-        query: { q: query },
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to search users");
-      }
-
-      const data = await response.json();
+      const data = await apiCall<{ users: UserSearchResult[] }>(
+        api.api.v1.users.search.$get({ query: { q: query } }),
+        "Failed to search users",
+      );
       set({ searchResults: data.users, searchLoading: false });
     } catch (error) {
       console.error("Failed to search users:", error);

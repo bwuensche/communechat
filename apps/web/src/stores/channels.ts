@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import type { Channel, Category } from "@commune/types";
 import { api } from "../lib/rpc";
+import { apiCall, withLoading } from "../lib/api-helpers";
 import { useWebSocketStore } from "./websocket";
 
 interface CategoryWithChannels extends Category {
@@ -99,300 +100,220 @@ export const useChannelStore = create<ChannelState>((set, get) => ({
   error: null,
 
   fetchChannels: async (serverId) => {
-    set({ loading: true, error: null });
-    try {
-      const response = await api.api.v1.servers[":serverId"].channels.$get({
-        param: { serverId },
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(
-          "message" in error
-            ? String(error.message)
-            : "Failed to fetch channels",
-        );
-      }
-
-      const data = (await response.json()) as unknown as ChannelsResponse;
-      set({
-        categories: data.categories,
-        uncategorized: data.uncategorized,
-        loading: false,
-      });
-    } catch (error) {
-      set({ error: (error as Error).message, loading: false });
-    }
+    return withLoading(set, async () => {
+      const data = await apiCall<ChannelsResponse>(
+        api.api.v1.servers[":serverId"].channels.$get({ param: { serverId } }),
+        "Failed to fetch channels",
+      );
+      set({ categories: data.categories, uncategorized: data.uncategorized });
+    });
   },
 
   createCategory: async (serverId, name) => {
-    set({ loading: true, error: null });
-    try {
-      const response = await api.api.v1.servers[":serverId"].categories.$post({
-        param: { serverId },
-        json: { name },
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(
-          "message" in error
-            ? String(error.message)
-            : "Failed to create category",
+    return withLoading(
+      set,
+      async () => {
+        const data = await apiCall<{ category: Category }>(
+          api.api.v1.servers[":serverId"].categories.$post({
+            param: { serverId },
+            json: { name },
+          }),
+          "Failed to create category",
         );
-      }
-
-      const data = (await response.json()) as unknown as { category: Category };
-      const newCategory: CategoryWithChannels = {
-        ...data.category,
-        channels: [],
-      };
-
-      set((state) => ({
-        categories: [...state.categories, newCategory],
-        loading: false,
-      }));
-
-      return data.category;
-    } catch (error) {
-      set({ error: (error as Error).message, loading: false });
-      throw error;
-    }
+        const newCategory: CategoryWithChannels = {
+          ...data.category,
+          channels: [],
+        };
+        set((state) => ({ categories: [...state.categories, newCategory] }));
+        return data.category;
+      },
+      { rethrow: true },
+    ) as Promise<Category>;
   },
 
   updateCategory: async (categoryId, updates) => {
-    set({ loading: true, error: null });
-    try {
-      const response = await api.api.v1.categories[":categoryId"].$patch({
-        param: { categoryId },
-        json: updates,
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(
-          "message" in error
-            ? String(error.message)
-            : "Failed to update category",
+    return withLoading(
+      set,
+      async () => {
+        const data = await apiCall<{ category: Category }>(
+          api.api.v1.categories[":categoryId"].$patch({
+            param: { categoryId },
+            json: updates,
+          }),
+          "Failed to update category",
         );
-      }
-
-      const data = (await response.json()) as unknown as { category: Category };
-
-      set((state) => ({
-        categories: state.categories.map((cat) =>
-          cat.id === categoryId ? { ...cat, ...data.category } : cat,
-        ),
-        loading: false,
-      }));
-    } catch (error) {
-      set({ error: (error as Error).message, loading: false });
-      throw error;
-    }
+        set((state) => ({
+          categories: state.categories.map((cat) =>
+            cat.id === categoryId ? { ...cat, ...data.category } : cat,
+          ),
+        }));
+      },
+      { rethrow: true },
+    );
   },
 
   deleteCategory: async (categoryId) => {
-    set({ loading: true, error: null });
-    try {
-      const response = await api.api.v1.categories[":categoryId"].$delete({
-        param: { categoryId },
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(
-          "message" in error
-            ? String(error.message)
-            : "Failed to delete category",
+    return withLoading(
+      set,
+      async () => {
+        await apiCall<unknown>(
+          api.api.v1.categories[":categoryId"].$delete({
+            param: { categoryId },
+          }),
+          "Failed to delete category",
         );
-      }
-
-      // Move channels to uncategorized
-      const state = get();
-      const deletedCategory = state.categories.find((c) => c.id === categoryId);
-      const channelsToMove = deletedCategory?.channels || [];
-
-      set((state) => ({
-        categories: state.categories.filter((c) => c.id !== categoryId),
-        uncategorized: [
-          ...state.uncategorized,
-          ...channelsToMove.map((ch) => ({ ...ch, categoryId: null })),
-        ],
-        loading: false,
-      }));
-    } catch (error) {
-      set({ error: (error as Error).message, loading: false });
-      throw error;
-    }
+        // Move channels to uncategorized
+        const state = get();
+        const deletedCategory = state.categories.find(
+          (c) => c.id === categoryId,
+        );
+        const channelsToMove = deletedCategory?.channels || [];
+        set((state) => ({
+          categories: state.categories.filter((c) => c.id !== categoryId),
+          uncategorized: [
+            ...state.uncategorized,
+            ...channelsToMove.map((ch) => ({ ...ch, categoryId: null })),
+          ],
+        }));
+      },
+      { rethrow: true },
+    );
   },
 
   createChannel: async (serverId, data) => {
-    set({ loading: true, error: null });
-    try {
-      const response = await api.api.v1.servers[":serverId"].channels.$post({
-        param: { serverId },
-        json: data,
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(
-          "message" in error
-            ? String(error.message)
-            : "Failed to create channel",
+    return withLoading(
+      set,
+      async () => {
+        const result = await apiCall<{ channel: Channel }>(
+          api.api.v1.servers[":serverId"].channels.$post({
+            param: { serverId },
+            json: data,
+          }),
+          "Failed to create channel",
         );
-      }
+        const newChannel: Channel = result.channel;
+        set((state) => {
+          // Skip if already added by WebSocket event (race condition)
+          const exists =
+            state.uncategorized.some((ch) => ch.id === newChannel.id) ||
+            state.categories.some((cat) =>
+              cat.channels.some((ch) => ch.id === newChannel.id),
+            );
+          if (exists) return {};
 
-      const result = (await response.json()) as unknown as { channel: Channel };
-      const newChannel: Channel = result.channel;
-
-      set((state) => {
-        // Skip if already added by WebSocket event (race condition)
-        const exists =
-          state.uncategorized.some((ch) => ch.id === newChannel.id) ||
-          state.categories.some((cat) =>
-            cat.channels.some((ch) => ch.id === newChannel.id),
-          );
-        if (exists) return { loading: false };
-
-        if (newChannel.categoryId) {
-          // Add to category
-          return {
-            categories: state.categories.map((cat) =>
-              cat.id === newChannel.categoryId
-                ? { ...cat, channels: [...cat.channels, newChannel] }
-                : cat,
-            ),
-            loading: false,
-          };
-        } else {
-          // Add to uncategorized
-          return {
-            uncategorized: [...state.uncategorized, newChannel],
-            loading: false,
-          };
-        }
-      });
-
-      return newChannel;
-    } catch (error) {
-      set({ error: (error as Error).message, loading: false });
-      throw error;
-    }
+          if (newChannel.categoryId) {
+            return {
+              categories: state.categories.map((cat) =>
+                cat.id === newChannel.categoryId
+                  ? { ...cat, channels: [...cat.channels, newChannel] }
+                  : cat,
+              ),
+            };
+          } else {
+            return { uncategorized: [...state.uncategorized, newChannel] };
+          }
+        });
+        return newChannel;
+      },
+      { rethrow: true },
+    ) as Promise<Channel>;
   },
 
   updateChannel: async (channelId, updates) => {
-    set({ loading: true, error: null });
-    try {
-      const response = await api.api.v1.channels[":channelId"].$patch({
-        param: { channelId },
-        json: updates,
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(
-          "message" in error
-            ? String(error.message)
-            : "Failed to update channel",
+    return withLoading(
+      set,
+      async () => {
+        const data = await apiCall<{ channel: Channel }>(
+          api.api.v1.channels[":channelId"].$patch({
+            param: { channelId },
+            json: updates,
+          }),
+          "Failed to update channel",
         );
-      }
+        const updatedChannel: Channel = data.channel;
+        set((state) => {
+          // Find and remove channel from its current location
+          let channelToMove: Channel | undefined;
 
-      const data = (await response.json()) as unknown as { channel: Channel };
-      const updatedChannel: Channel = data.channel;
+          const newCategories = state.categories.map((cat) => {
+            const idx = cat.channels.findIndex((ch) => ch.id === channelId);
+            if (idx !== -1) {
+              channelToMove = cat.channels[idx];
+              return {
+                ...cat,
+                channels: cat.channels.filter((ch) => ch.id !== channelId),
+              };
+            }
+            return cat;
+          });
 
-      set((state) => {
-        // Find and remove channel from its current location
-        let channelToMove: Channel | undefined;
+          let newUncategorized = state.uncategorized;
+          if (!channelToMove) {
+            const idx = state.uncategorized.findIndex(
+              (ch) => ch.id === channelId,
+            );
+            if (idx !== -1) {
+              channelToMove = state.uncategorized[idx];
+              newUncategorized = state.uncategorized.filter(
+                (ch) => ch.id !== channelId,
+              );
+            }
+          }
 
-        const newCategories = state.categories.map((cat) => {
-          const idx = cat.channels.findIndex((ch) => ch.id === channelId);
-          if (idx !== -1) {
-            channelToMove = cat.channels[idx];
+          // Add updated channel to new location
+          if (updatedChannel.categoryId) {
             return {
-              ...cat,
-              channels: cat.channels.filter((ch) => ch.id !== channelId),
+              categories: newCategories.map((cat) =>
+                cat.id === updatedChannel.categoryId
+                  ? { ...cat, channels: [...cat.channels, updatedChannel] }
+                  : cat,
+              ),
+              uncategorized: newUncategorized,
+              currentChannel:
+                state.currentChannel?.id === channelId
+                  ? updatedChannel
+                  : state.currentChannel,
+            };
+          } else {
+            return {
+              categories: newCategories,
+              uncategorized: [...newUncategorized, updatedChannel],
+              currentChannel:
+                state.currentChannel?.id === channelId
+                  ? updatedChannel
+                  : state.currentChannel,
             };
           }
-          return cat;
         });
-
-        let newUncategorized = state.uncategorized;
-        if (!channelToMove) {
-          const idx = state.uncategorized.findIndex(
-            (ch) => ch.id === channelId,
-          );
-          if (idx !== -1) {
-            channelToMove = state.uncategorized[idx];
-            newUncategorized = state.uncategorized.filter(
-              (ch) => ch.id !== channelId,
-            );
-          }
-        }
-
-        // Add updated channel to new location
-        if (updatedChannel.categoryId) {
-          return {
-            categories: newCategories.map((cat) =>
-              cat.id === updatedChannel.categoryId
-                ? { ...cat, channels: [...cat.channels, updatedChannel] }
-                : cat,
-            ),
-            uncategorized: newUncategorized,
-            currentChannel:
-              state.currentChannel?.id === channelId
-                ? updatedChannel
-                : state.currentChannel,
-            loading: false,
-          };
-        } else {
-          return {
-            categories: newCategories,
-            uncategorized: [...newUncategorized, updatedChannel],
-            currentChannel:
-              state.currentChannel?.id === channelId
-                ? updatedChannel
-                : state.currentChannel,
-            loading: false,
-          };
-        }
-      });
-    } catch (error) {
-      set({ error: (error as Error).message, loading: false });
-      throw error;
-    }
+      },
+      { rethrow: true },
+    );
   },
 
   deleteChannel: async (channelId) => {
-    set({ loading: true, error: null });
-    try {
-      const response = await api.api.v1.channels[":channelId"].$delete({
-        param: { channelId },
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(
-          "message" in error
-            ? String(error.message)
-            : "Failed to delete channel",
+    return withLoading(
+      set,
+      async () => {
+        await apiCall<unknown>(
+          api.api.v1.channels[":channelId"].$delete({ param: { channelId } }),
+          "Failed to delete channel",
         );
-      }
-
-      set((state) => ({
-        categories: state.categories.map((cat) => ({
-          ...cat,
-          channels: cat.channels.filter((ch) => ch.id !== channelId),
-        })),
-        uncategorized: state.uncategorized.filter((ch) => ch.id !== channelId),
-        currentChannel:
-          state.currentChannel?.id === channelId ? null : state.currentChannel,
-        loading: false,
-      }));
-    } catch (error) {
-      set({ error: (error as Error).message, loading: false });
-      throw error;
-    }
+        set((state) => ({
+          categories: state.categories.map((cat) => ({
+            ...cat,
+            channels: cat.channels.filter((ch) => ch.id !== channelId),
+          })),
+          uncategorized: state.uncategorized.filter(
+            (ch) => ch.id !== channelId,
+          ),
+          currentChannel:
+            state.currentChannel?.id === channelId
+              ? null
+              : state.currentChannel,
+        }));
+      },
+      { rethrow: true },
+    );
   },
 
   selectChannel: (channelId) => {
@@ -424,59 +345,38 @@ export const useChannelStore = create<ChannelState>((set, get) => ({
   setCurrentChannel: (channel) => set({ currentChannel: channel }),
 
   reorderChannels: async (serverId, positions) => {
-    set({ loading: true, error: null });
-    try {
-      const response = await api.api.v1.servers[
-        ":serverId"
-      ].channels.positions.$patch({
-        param: { serverId },
-        json: { channels: positions },
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(
-          "message" in error
-            ? String(error.message)
-            : "Failed to reorder channels",
+    return withLoading(
+      set,
+      async () => {
+        await apiCall<unknown>(
+          api.api.v1.servers[":serverId"].channels.positions.$patch({
+            param: { serverId },
+            json: { channels: positions },
+          }),
+          "Failed to reorder channels",
         );
-      }
-
-      // Refetch to get updated order
-      await get().fetchChannels(serverId);
-    } catch (error) {
-      set({ error: (error as Error).message, loading: false });
-      throw error;
-    }
+        // Refetch to get updated order
+        await get().fetchChannels(serverId);
+      },
+      { rethrow: true },
+    );
   },
 
   // Channel override actions (F005)
   fetchChannelOverrides: async (channelId) => {
     try {
-      const response = await api.api.v1.channels[":channelId"].overrides.$get({
-        param: { channelId },
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(
-          "message" in error
-            ? String(error.message)
-            : "Failed to fetch channel overrides",
-        );
-      }
-
-      const data = (await response.json()) as unknown as {
-        overrides: ChannelOverride[];
-      };
+      const data = await apiCall<{ overrides: ChannelOverride[] }>(
+        api.api.v1.channels[":channelId"].overrides.$get({
+          param: { channelId },
+        }),
+        "Failed to fetch channel overrides",
+      );
       const overrides: ChannelOverride[] = data.overrides;
-
       set((state) => {
         const newOverrides = new Map(state.channelOverrides);
         newOverrides.set(channelId, overrides);
         return { channelOverrides: newOverrides };
       });
-
       return overrides;
     } catch (error) {
       set({ error: (error as Error).message });
@@ -486,27 +386,14 @@ export const useChannelStore = create<ChannelState>((set, get) => ({
 
   setChannelOverride: async (channelId, roleId, allow, deny) => {
     try {
-      const response = await api.api.v1.channels[":channelId"].overrides[
-        ":roleId"
-      ].$put({
-        param: { channelId, roleId },
-        json: { allow, deny },
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(
-          "message" in error
-            ? String(error.message)
-            : "Failed to set channel override",
-        );
-      }
-
-      const data = (await response.json()) as unknown as {
-        override: ChannelOverride;
-      };
+      const data = await apiCall<{ override: ChannelOverride }>(
+        api.api.v1.channels[":channelId"].overrides[":roleId"].$put({
+          param: { channelId, roleId },
+          json: { allow, deny },
+        }),
+        "Failed to set channel override",
+      );
       const override: ChannelOverride = data.override;
-
       set((state) => {
         const newOverrides = new Map(state.channelOverrides);
         const existing = newOverrides.get(channelId) || [];
@@ -519,7 +406,6 @@ export const useChannelStore = create<ChannelState>((set, get) => ({
         newOverrides.set(channelId, [...existing]);
         return { channelOverrides: newOverrides };
       });
-
       return override;
     } catch (error) {
       set({ error: (error as Error).message });
@@ -529,21 +415,12 @@ export const useChannelStore = create<ChannelState>((set, get) => ({
 
   deleteChannelOverride: async (channelId, roleId) => {
     try {
-      const response = await api.api.v1.channels[":channelId"].overrides[
-        ":roleId"
-      ].$delete({
-        param: { channelId, roleId },
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(
-          "message" in error
-            ? String(error.message)
-            : "Failed to delete channel override",
-        );
-      }
-
+      await apiCall<unknown>(
+        api.api.v1.channels[":channelId"].overrides[":roleId"].$delete({
+          param: { channelId, roleId },
+        }),
+        "Failed to delete channel override",
+      );
       set((state) => {
         const newOverrides = new Map(state.channelOverrides);
         const existing = newOverrides.get(channelId) || [];

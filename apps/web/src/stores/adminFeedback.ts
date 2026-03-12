@@ -11,6 +11,7 @@ import type {
   FeedbackStats,
 } from "@commune/types/feedback";
 import { api } from "../lib/rpc";
+import { apiCall, withLoading } from "../lib/api-helpers";
 
 interface Assignee {
   id: string;
@@ -122,199 +123,133 @@ export const useAdminFeedbackStore = create<AdminFeedbackState>((set, get) => ({
   // Actions
   fetchReports: async () => {
     const state = get();
-    set({ reportsLoading: true, reportsError: null });
+    const query: Record<string, string> = {
+      limit: String(state.pageSize),
+      offset: String(state.page * state.pageSize),
+      sortBy: state.sortBy,
+      sortOrder: state.sortOrder,
+    };
 
-    try {
-      const query: Record<string, string> = {
-        limit: String(state.pageSize),
-        offset: String(state.page * state.pageSize),
-        sortBy: state.sortBy,
-        sortOrder: state.sortOrder,
-      };
+    if (state.typeFilter) query.type = state.typeFilter;
+    if (state.statusFilter) query.status = state.statusFilter;
+    if (state.severityFilter) query.severity = state.severityFilter;
+    if (state.assigneeFilter) query.assigneeId = state.assigneeFilter;
+    if (state.searchQuery) query.search = state.searchQuery;
 
-      if (state.typeFilter) query.type = state.typeFilter;
-      if (state.statusFilter) query.status = state.statusFilter;
-      if (state.severityFilter) query.severity = state.severityFilter;
-      if (state.assigneeFilter) query.assigneeId = state.assigneeFilter;
-      if (state.searchQuery) query.search = state.searchQuery;
-
-      const res = await api.api.v1.admin.feedback.$get({ query });
-
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
-      }
-
-      const data = (await res.json()) as unknown as {
-        reports: FeedbackReportListItem[];
-        total: number;
-        hasMore: boolean;
-      };
-      set({
-        reports: data.reports,
-        reportsTotal: data.total,
-        reportsLoading: false,
-      });
-    } catch (error) {
-      set({
-        reportsError:
-          error instanceof Error ? error.message : "Failed to fetch reports",
-        reportsLoading: false,
-      });
-    }
+    await withLoading(
+      set,
+      async () => {
+        const data = await apiCall<{
+          reports: FeedbackReportListItem[];
+          total: number;
+          hasMore: boolean;
+        }>(
+          api.api.v1.admin.feedback.$get({ query }),
+          "Failed to fetch reports",
+        );
+        set({ reports: data.reports, reportsTotal: data.total });
+      },
+      { loadingKey: "reportsLoading", errorKey: "reportsError" },
+    );
   },
 
   fetchReport: async (id: string) => {
-    set({ selectedReportLoading: true, selectedReportError: null });
-
-    try {
-      const res = await api.api.v1.admin.feedback[":id"].$get({
-        param: { id },
-      });
-
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
-      }
-
-      const data = (await res.json()) as unknown as FeedbackReportWithDetails;
-      set({
-        selectedReport: data,
-        selectedReportLoading: false,
-      });
-    } catch (error) {
-      set({
-        selectedReportError:
-          error instanceof Error ? error.message : "Failed to fetch report",
-        selectedReportLoading: false,
-      });
-    }
+    await withLoading(
+      set,
+      async () => {
+        const data = await apiCall<FeedbackReportWithDetails>(
+          api.api.v1.admin.feedback[":id"].$get({ param: { id } }),
+          "Failed to fetch report",
+        );
+        set({ selectedReport: data });
+      },
+      { loadingKey: "selectedReportLoading", errorKey: "selectedReportError" },
+    );
   },
 
   fetchStats: async () => {
-    set({ statsLoading: true, statsError: null });
-
-    try {
-      const res = await api.api.v1.admin.feedback.stats.$get();
-
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
-      }
-
-      const data = await res.json();
-      set({
-        stats: data,
-        statsLoading: false,
-      });
-    } catch (error) {
-      set({
-        statsError:
-          error instanceof Error ? error.message : "Failed to fetch stats",
-        statsLoading: false,
-      });
-    }
+    await withLoading(
+      set,
+      async () => {
+        const data = await apiCall<FeedbackStats>(
+          api.api.v1.admin.feedback.stats.$get(),
+          "Failed to fetch stats",
+        );
+        set({ stats: data });
+      },
+      { loadingKey: "statsLoading", errorKey: "statsError" },
+    );
   },
 
   fetchAssignees: async () => {
     set({ assigneesLoading: true });
-
     try {
-      const res = await api.api.v1.admin.feedback.assignees.$get();
-
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
-      }
-
-      const data = await res.json();
-      set({
-        assignees: data.assignees,
-        assigneesLoading: false,
-      });
-    } catch (error) {
+      const data = await apiCall<{ assignees: Assignee[] }>(
+        api.api.v1.admin.feedback.assignees.$get(),
+        "Failed to fetch assignees",
+      );
+      set({ assignees: data.assignees, assigneesLoading: false });
+    } catch {
       set({ assigneesLoading: false });
     }
   },
 
   updateReport: async (id: string, data: UpdateReportData) => {
-    set({ updating: true, updateError: null });
-
-    try {
-      const res = await api.api.v1.admin.feedback[":id"].$patch({
-        param: { id },
-        json: data,
-      });
-
-      if (!res.ok) {
-        const error = await res.json();
-        throw new Error(
-          "message" in error
-            ? String(error.message)
-            : "Failed to update report",
+    await withLoading(
+      set,
+      async () => {
+        const updated = await apiCall<
+          Partial<FeedbackReportListItem & FeedbackReportWithDetails>
+        >(
+          api.api.v1.admin.feedback[":id"].$patch({
+            param: { id },
+            json: data,
+          }) as unknown as Promise<Response>,
+          "Failed to update report",
         );
-      }
 
-      const updated = (await res.json()) as unknown as Partial<
-        FeedbackReportListItem & FeedbackReportWithDetails
-      >;
+        // Update in the reports list
+        set((state) => ({
+          reports: state.reports.map((r) =>
+            r.id === id ? { ...r, ...updated } : r,
+          ),
+          selectedReport:
+            state.selectedReport?.id === id
+              ? { ...state.selectedReport, ...updated }
+              : state.selectedReport,
+        }));
 
-      // Update in the reports list
-      set((state) => ({
-        reports: state.reports.map((r) =>
-          r.id === id ? { ...r, ...updated } : r,
-        ),
-        selectedReport:
-          state.selectedReport?.id === id
-            ? { ...state.selectedReport, ...updated }
-            : state.selectedReport,
-        updating: false,
-      }));
-
-      // Refresh stats
-      get().fetchStats();
-    } catch (error) {
-      set({
-        updateError:
-          error instanceof Error ? error.message : "Failed to update",
-        updating: false,
-      });
-      throw error;
-    }
+        // Refresh stats
+        get().fetchStats();
+      },
+      { loadingKey: "updating", errorKey: "updateError", rethrow: true },
+    );
   },
 
   deleteReport: async (id: string) => {
-    set({ updating: true, updateError: null });
-
-    try {
-      const res = await api.api.v1.admin.feedback[":id"].$delete({
-        param: { id },
-      });
-
-      if (!res.ok) {
-        const error = await res.json();
-        throw new Error(
-          "message" in error
-            ? String(error.message)
-            : "Failed to delete report",
+    await withLoading(
+      set,
+      async () => {
+        await apiCall<unknown>(
+          api.api.v1.admin.feedback[":id"].$delete({
+            param: { id },
+          }) as unknown as Promise<Response>,
+          "Failed to delete report",
         );
-      }
 
-      // Remove from the reports list
-      set((state) => ({
-        reports: state.reports.filter((r) => r.id !== id),
-        reportsTotal: state.reportsTotal - 1,
-        selectedReport:
-          state.selectedReport?.id === id ? null : state.selectedReport,
-        updating: false,
-      }));
+        // Remove from the reports list
+        set((state) => ({
+          reports: state.reports.filter((r) => r.id !== id),
+          reportsTotal: state.reportsTotal - 1,
+          selectedReport:
+            state.selectedReport?.id === id ? null : state.selectedReport,
+        }));
 
-      // Refresh stats
-      get().fetchStats();
-    } catch (error) {
-      set({
-        updateError:
-          error instanceof Error ? error.message : "Failed to delete",
-        updating: false,
-      });
-      throw error;
-    }
+        // Refresh stats
+        get().fetchStats();
+      },
+      { loadingKey: "updating", errorKey: "updateError", rethrow: true },
+    );
   },
 
   // Filter setters - each resets to page 0 and re-fetches

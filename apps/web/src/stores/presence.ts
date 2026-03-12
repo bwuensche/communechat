@@ -9,6 +9,7 @@ import type {
   PresenceActivity,
 } from "@commune/types";
 import { api } from "../lib/rpc";
+import { apiCall, withLoading } from "../lib/api-helpers";
 
 // Presence event from WebSocket
 interface PresenceUpdateEvent {
@@ -55,12 +56,9 @@ export const usePresenceStore = create<PresenceState>((set, get) => ({
   error: null,
 
   setStatus: async (status: PresenceStatus) => {
-    set({ loading: true, error: null });
-
-    try {
+    await withLoading(set, async () => {
       // Send via WebSocket for immediate effect
       const { send, connected } = useWebSocketStore.getState();
-
       if (connected) {
         send({
           type: "presence:update",
@@ -75,53 +73,34 @@ export const usePresenceStore = create<PresenceState>((set, get) => ({
         throw new Error("Not authenticated");
       }
 
-      const response = await api.api.v1.users["@me"].presence.$patch({
-        json: { status: status as "online" | "idle" | "dnd" | "offline" },
-      });
+      await apiCall<unknown>(
+        api.api.v1.users["@me"].presence.$patch({
+          json: { status: status as "online" | "idle" | "dnd" | "offline" },
+        }),
+        "Failed to update status",
+      );
 
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(
-          "message" in error
-            ? String(error.message)
-            : "Failed to update status",
-        );
-      }
-
-      set({ myStatus: status, loading: false });
-    } catch (err) {
-      set({
-        error: err instanceof Error ? err.message : "Failed to update status",
-        loading: false,
-      });
-    }
+      set({ myStatus: status });
+    });
   },
 
   setCustomStatus: async (text: string | null) => {
-    set({ loading: true, error: null });
-
-    try {
+    await withLoading(set, async () => {
       const user = useAuthStore.getState().user;
       if (!user) {
         throw new Error("Not authenticated");
       }
 
-      const response = await api.api.v1.users["@me"].presence.$patch({
-        json: { customStatus: text ?? undefined },
-      });
+      await apiCall<unknown>(
+        api.api.v1.users["@me"].presence.$patch({
+          json: { customStatus: text ?? undefined },
+        }),
+        "Failed to update custom status",
+      );
 
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(
-          "message" in error
-            ? String(error.message)
-            : "Failed to update custom status",
-        );
-      }
+      set({ myCustomStatus: text });
 
-      set({ myCustomStatus: text, loading: false });
-
-      // Broadcast via WebSocket
+      // Broadcast via WebSocket after successful API call
       const { send, connected } = useWebSocketStore.getState();
       if (connected) {
         send({
@@ -130,13 +109,7 @@ export const usePresenceStore = create<PresenceState>((set, get) => ({
           customStatus: text,
         });
       }
-    } catch (err) {
-      set({
-        error:
-          err instanceof Error ? err.message : "Failed to update custom status",
-        loading: false,
-      });
-    }
+    });
   },
 
   fetchMyPresence: async () => {

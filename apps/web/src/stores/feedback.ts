@@ -15,7 +15,8 @@ import {
   MAX_ATTACHMENT_SIZE,
   ALLOWED_ATTACHMENT_TYPES,
 } from "@commune/types/feedback";
-import { getCsrfToken, CSRF_HEADER_NAME, RateLimitError } from "../lib/api";
+import { RateLimitError } from "../lib/api";
+import { apiCall, formDataFetch } from "../lib/api-helpers";
 import { api } from "../lib/rpc";
 
 interface FeedbackState {
@@ -191,26 +192,22 @@ export const useFeedbackStore = create<FeedbackState>((set, get) => ({
 
     set({ uploadingFiles: true, uploadErrors: [] });
     const errors: string[] = [];
-    const csrfToken = getCsrfToken();
 
     for (const file of stagedFiles) {
       try {
         const formData = new FormData();
         formData.append("file", file);
 
-        const res = await fetch(`/api/v1/feedback/${reportId}/attachments`, {
-          method: "POST",
-          headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {},
-          credentials: "include",
-          body: formData,
-        });
-
-        if (!res.ok) {
-          const error = await res.json();
-          errors.push(`${file.name}: ${error.message || "Upload failed"}`);
-        }
-      } catch {
-        errors.push(`${file.name}: Upload failed`);
+        await formDataFetch<unknown>(
+          `/api/v1/feedback/${reportId}/attachments`,
+          "POST",
+          formData,
+          "Upload failed",
+        );
+      } catch (error) {
+        errors.push(
+          `${file.name}: ${error instanceof Error ? error.message : "Upload failed"}`,
+        );
       }
     }
 
@@ -225,29 +222,21 @@ export const useFeedbackStore = create<FeedbackState>((set, get) => ({
     set({ submitting: true, submitError: null, submitSuccess: false });
     try {
       const systemInfo = captureSystemInfo();
-      const res = await api.api.v1.feedback.$post({
-        json: {
-          type: "bug",
-          title: data.title,
-          description: data.description,
-          severity: data.severity as "critical" | "high" | "medium" | "low",
-          stepsToReproduce: data.stepsToReproduce,
-          expectedBehavior: data.expectedBehavior,
-          actualBehavior: data.actualBehavior,
-          systemInfo,
-        },
-      });
-
-      if (!res.ok) {
-        const error = await res.json();
-        throw new Error(
-          "message" in error
-            ? String(error.message)
-            : "Failed to submit bug report",
-        );
-      }
-
-      const report = await res.json();
+      const report = await apiCall<FeedbackReport>(
+        api.api.v1.feedback.$post({
+          json: {
+            type: "bug",
+            title: data.title,
+            description: data.description,
+            severity: data.severity as "critical" | "high" | "medium" | "low",
+            stepsToReproduce: data.stepsToReproduce,
+            expectedBehavior: data.expectedBehavior,
+            actualBehavior: data.actualBehavior,
+            systemInfo,
+          },
+        }),
+        "Failed to submit bug report",
+      );
       const reportId = report.id;
 
       // Upload any staged files
@@ -281,32 +270,24 @@ export const useFeedbackStore = create<FeedbackState>((set, get) => ({
     set({ submitting: true, submitError: null, submitSuccess: false });
     try {
       const systemInfo = captureSystemInfo();
-      const res = await api.api.v1.feedback.$post({
-        json: {
-          type: "feature",
-          title: data.title,
-          description: data.description,
-          useCase: data.useCase,
-          prioritySuggestion: data.prioritySuggestion as
-            | "critical"
-            | "high"
-            | "medium"
-            | "low"
-            | undefined,
-          systemInfo,
-        },
-      });
-
-      if (!res.ok) {
-        const error = await res.json();
-        throw new Error(
-          "message" in error
-            ? String(error.message)
-            : "Failed to submit feature request",
-        );
-      }
-
-      const report = await res.json();
+      const report = await apiCall<FeedbackReport>(
+        api.api.v1.feedback.$post({
+          json: {
+            type: "feature",
+            title: data.title,
+            description: data.description,
+            useCase: data.useCase,
+            prioritySuggestion: data.prioritySuggestion as
+              | "critical"
+              | "high"
+              | "medium"
+              | "low"
+              | undefined,
+            systemInfo,
+          },
+        }),
+        "Failed to submit feature request",
+      );
       const reportId = report.id;
 
       // Upload any staged files
@@ -339,18 +320,15 @@ export const useFeedbackStore = create<FeedbackState>((set, get) => ({
   fetchMyReports: async (limit = 20, offset = 0) => {
     set({ myReportsLoading: true, myReportsError: null });
     try {
-      const res = await api.api.v1.feedback.mine.$get({
-        query: {
-          limit: String(limit),
-          offset: String(offset),
-        },
-      });
-
-      if (!res.ok) {
-        throw new Error("Failed to fetch reports");
-      }
-
-      const data = await res.json();
+      const data = await apiCall<{ reports: unknown[]; total: number }>(
+        api.api.v1.feedback.mine.$get({
+          query: {
+            limit: String(limit),
+            offset: String(offset),
+          },
+        }),
+        "Failed to fetch reports",
+      );
       set({
         myReports: data.reports as unknown as FeedbackReportListItem[],
         myReportsTotal: data.total,

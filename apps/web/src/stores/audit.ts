@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import { useWebSocketStore } from "./websocket";
 import { api } from "../lib/rpc";
+import { apiCall } from "../lib/api-helpers";
 
 // Actor info
 export interface AuditActor {
@@ -86,8 +87,11 @@ export const useAuditStore = create<AuditState>((set, get) => ({
     });
 
     try {
-      const response = await api.api.v1.servers[":serverId"]["audit-logs"].$get(
-        {
+      const data = await apiCall<{
+        entries: AuditLogEntry[];
+        hasMore: boolean;
+      }>(
+        api.api.v1.servers[":serverId"]["audit-logs"].$get({
           param: { serverId },
           query: {
             ...(filters?.actionType && { actionType: filters.actionType }),
@@ -95,19 +99,9 @@ export const useAuditStore = create<AuditState>((set, get) => ({
             ...(filters?.targetType && { targetType: filters.targetType }),
             ...(filters?.targetId && { targetId: filters.targetId }),
           },
-        },
+        }),
+        "Failed to fetch audit logs",
       );
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(
-          "message" in error
-            ? String(error.message)
-            : "Failed to fetch audit logs",
-        );
-      }
-
-      const data = await response.json();
 
       set((state) => {
         const newEntries = new Map(state.entries);
@@ -167,8 +161,11 @@ export const useAuditStore = create<AuditState>((set, get) => ({
 
       const filters = state.filters.get(serverId);
 
-      const response = await api.api.v1.servers[":serverId"]["audit-logs"].$get(
-        {
+      const data = await apiCall<{
+        entries: AuditLogEntry[];
+        hasMore: boolean;
+      }>(
+        api.api.v1.servers[":serverId"]["audit-logs"].$get({
           param: { serverId },
           query: {
             before: lastEntry.id,
@@ -177,14 +174,9 @@ export const useAuditStore = create<AuditState>((set, get) => ({
             ...(filters?.targetType && { targetType: filters.targetType }),
             ...(filters?.targetId && { targetId: filters.targetId }),
           },
-        },
+        }),
+        "Failed to load more audit logs",
       );
-
-      if (!response.ok) {
-        throw new Error("Failed to load more audit logs");
-      }
-
-      const data = await response.json();
 
       set((state) => {
         const newEntries = new Map(state.entries);

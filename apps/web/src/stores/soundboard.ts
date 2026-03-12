@@ -3,8 +3,8 @@
 import { create } from "zustand";
 import type { ServerSoundWithUrl, SoundPlayedEvent } from "@commune/types";
 import { audioService } from "../services/audio";
-import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
 import { api } from "../lib/rpc";
+import { apiCall, formDataFetch } from "../lib/api-helpers";
 import { useWebSocketStore } from "./websocket";
 
 interface SoundboardState {
@@ -76,18 +76,10 @@ export const useSoundboardStore = create<SoundboardState>((set, get) => ({
     }));
 
     try {
-      const response = await api.api.v1.servers[":serverId"].sounds.$get({
-        param: { serverId },
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(
-          "message" in error ? String(error.message) : "Failed to fetch sounds",
-        );
-      }
-
-      const data = await response.json();
+      const data = await apiCall<{ sounds: ServerSoundWithUrl[] }>(
+        api.api.v1.servers[":serverId"].sounds.$get({ param: { serverId } }),
+        "Failed to fetch sounds",
+      );
 
       set((state) => {
         const newSounds = new Map(state.sounds);
@@ -110,22 +102,12 @@ export const useSoundboardStore = create<SoundboardState>((set, get) => ({
 
   fetchFavorites: async (serverId: string) => {
     try {
-      const response = await api.api.v1.servers[
-        ":serverId"
-      ].sounds.favorites.$get({
-        param: { serverId },
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(
-          "message" in error
-            ? String(error.message)
-            : "Failed to fetch favorites",
-        );
-      }
-
-      const data = await response.json();
+      const data = await apiCall<{ favoriteIds: string[] }>(
+        api.api.v1.servers[":serverId"].sounds.favorites.$get({
+          param: { serverId },
+        }),
+        "Failed to fetch favorites",
+      );
 
       set((state) => {
         const newFavorites = new Map(state.favorites);
@@ -145,20 +127,12 @@ export const useSoundboardStore = create<SoundboardState>((set, get) => ({
       formData.append("file", file);
       formData.append("name", name);
 
-      const csrfToken = getCsrfToken();
-      const response = await fetch(`/api/v1/servers/${serverId}/sounds`, {
-        method: "POST",
-        credentials: "include",
-        headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
-        body: formData,
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.message || "Failed to upload sound");
-      }
-
-      const data = await response.json();
+      const data = await formDataFetch<{ sound: ServerSoundWithUrl }>(
+        `/api/v1/servers/${serverId}/sounds`,
+        "POST",
+        formData,
+        "Failed to upload sound",
+      );
 
       // Add the new sound to the store
       set((state) => {
@@ -183,7 +157,6 @@ export const useSoundboardStore = create<SoundboardState>((set, get) => ({
       const response = await api.api.v1.sounds[":soundId"].$delete({
         param: { soundId },
       });
-
       if (!response.ok) {
         const error = await response.json();
         throw new Error(
@@ -217,19 +190,13 @@ export const useSoundboardStore = create<SoundboardState>((set, get) => ({
     set({ error: null });
 
     try {
-      const response = await api.api.v1.sounds[":soundId"].$patch({
-        param: { soundId },
-        json: updates,
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(
-          "message" in error ? String(error.message) : "Failed to update sound",
-        );
-      }
-
-      const data = await response.json();
+      const data = await apiCall<{ sound: ServerSoundWithUrl }>(
+        api.api.v1.sounds[":soundId"].$patch({
+          param: { soundId },
+          json: updates,
+        }),
+        "Failed to update sound",
+      );
 
       // Update the sound in the store
       set((state) => {

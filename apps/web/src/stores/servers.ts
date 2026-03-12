@@ -3,11 +3,7 @@
 import { create } from "zustand";
 import type { Server, Member, Channel } from "@commune/types";
 import type { SerializedRole } from "./roles";
-import {
-  getCsrfToken,
-  CSRF_HEADER_NAME,
-  handleIfRateLimited,
-} from "../lib/api";
+import { apiCall, withLoading, formDataFetch } from "../lib/api-helpers";
 import { api } from "../lib/rpc";
 
 // Used only for FormData (multipart) requests that can't use the RPC client
@@ -88,79 +84,51 @@ export const useServerStore = create<ServerState>((set) => ({
   inviteLoading: false,
   inviteError: null,
 
-  fetchServers: async () => {
-    set({ loading: true, error: null });
-    try {
-      const response = await api.api.v1.servers.$get();
+  fetchServers: () =>
+    withLoading(set as any, async () => {
+      const data = await apiCall<{ servers: Server[] }>(
+        api.api.v1.servers.$get(),
+        "Failed to fetch servers",
+      );
+      set({ servers: (data as any).servers });
+    }),
 
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(
-          "message" in error
-            ? String(error.message)
-            : "Failed to fetch servers",
+  createServer: async (name, description, iconFile) =>
+    withLoading(
+      set as any,
+      async () => {
+        const formData = new FormData();
+        formData.append("name", name);
+        if (description) formData.append("description", description);
+        if (iconFile) formData.append("icon", iconFile);
+
+        const data = await formDataFetch<{ server: Server }>(
+          `${API_BASE}/servers`,
+          "POST",
+          formData,
+          "Failed to create server",
         );
-      }
 
-      const data = await response.json();
-      set({ servers: (data as any).servers, loading: false });
-    } catch (error) {
-      set({ error: (error as Error).message, loading: false });
-    }
-  },
+        set((state) => ({
+          servers: [...(state as ServerState).servers, data.server],
+        }));
 
-  createServer: async (name, description, iconFile) => {
-    set({ loading: true, error: null });
-    try {
-      const formData = new FormData();
-      formData.append("name", name);
-      if (description) formData.append("description", description);
-      if (iconFile) formData.append("icon", iconFile);
+        return data.server;
+      },
+      { rethrow: true },
+    ) as Promise<Server>,
 
-      const csrfToken = getCsrfToken();
-      const response = await fetch(`${API_BASE}/servers`, {
-        method: "POST",
-        credentials: "include",
-        headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
-        body: formData,
-      });
-
-      if (!response.ok) {
-        await handleIfRateLimited(response);
-        const error = await response.json();
-        throw new Error(error.message || "Failed to create server");
-      }
-
-      const data = await response.json();
-      set((state) => ({
-        servers: [...state.servers, data.server],
-        loading: false,
-      }));
-
-      return data.server;
-    } catch (error) {
-      set({ error: (error as Error).message, loading: false });
-      throw error;
-    }
-  },
-
-  selectServer: async (serverId) => {
-    set({ loading: true, error: null });
-    try {
-      const response = await api.api.v1.servers[":id"].$get({
-        param: { id: serverId },
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(
-          "message" in error
-            ? String(error.message)
-            : "Failed to fetch server details",
-        );
-      }
-
-      const data = (await response.json()) as unknown as {
+  selectServer: (serverId) =>
+    withLoading(set as any, async () => {
+      const data = (await apiCall<{
+        server: Server;
+        member: Member;
+        channels: Channel[];
+        roles: SerializedRole[];
+      }>(
+        api.api.v1.servers[":id"].$get({ param: { id: serverId } }),
+        "Failed to fetch server details",
+      )) as unknown as {
         server: Server;
         member: Member;
         channels: Channel[];
@@ -177,7 +145,6 @@ export const useServerStore = create<ServerState>((set) => ({
           channels: data.channels,
           roles: data.roles,
         },
-        loading: false,
       });
 
       // Auto-select first text channel via channels store
@@ -188,189 +155,142 @@ export const useServerStore = create<ServerState>((set) => ({
         const { setCurrentChannel } = useChannelStore.getState();
         setCurrentChannel(firstTextChannel);
       }
-    } catch (error) {
-      set({ error: (error as Error).message, loading: false });
-    }
-  },
+    }) as Promise<void>,
 
-  updateServer: async (serverId, updates) => {
-    set({ loading: true, error: null });
-    try {
-      const formData = new FormData();
-      if (updates.name) formData.append("name", updates.name);
-      if (updates.description !== undefined)
-        formData.append("description", updates.description);
-      if (updates.iconFile) formData.append("icon", updates.iconFile);
+  updateServer: async (serverId, updates) =>
+    withLoading(
+      set as any,
+      async () => {
+        const formData = new FormData();
+        if (updates.name) formData.append("name", updates.name);
+        if (updates.description !== undefined)
+          formData.append("description", updates.description);
+        if (updates.iconFile) formData.append("icon", updates.iconFile);
 
-      const csrfToken = getCsrfToken();
-      const response = await fetch(`${API_BASE}/servers/${serverId}`, {
-        method: "PATCH",
-        credentials: "include",
-        headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
-        body: formData,
-      });
-
-      if (!response.ok) {
-        await handleIfRateLimited(response);
-        const error = await response.json();
-        throw new Error(error.message || "Failed to update server");
-      }
-
-      const data = await response.json();
-      set((state) => ({
-        servers: state.servers.map((s) =>
-          s.id === serverId ? data.server : s,
-        ),
-        currentServer:
-          state.currentServer?.id === serverId
-            ? data.server
-            : state.currentServer,
-        loading: false,
-      }));
-    } catch (error) {
-      set({ error: (error as Error).message, loading: false });
-      throw error;
-    }
-  },
-
-  deleteServer: async (serverId) => {
-    set({ loading: true, error: null });
-    try {
-      const response = await api.api.v1.servers[":id"].$delete({
-        param: { id: serverId },
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(
-          "message" in error
-            ? String(error.message)
-            : "Failed to delete server",
+        const data = await formDataFetch<{ server: Server }>(
+          `${API_BASE}/servers/${serverId}`,
+          "PATCH",
+          formData,
+          "Failed to update server",
         );
-      }
 
-      set((state) => ({
-        servers: state.servers.filter((s) => s.id !== serverId),
-        currentServer:
-          state.currentServer?.id === serverId ? null : state.currentServer,
-        currentServerDetails:
-          state.currentServer?.id === serverId
-            ? null
-            : state.currentServerDetails,
-        loading: false,
-      }));
-    } catch (error) {
-      set({ error: (error as Error).message, loading: false });
-      throw error;
-    }
-  },
+        set((state) => ({
+          servers: (state as ServerState).servers.map((s) =>
+            s.id === serverId ? data.server : s,
+          ),
+          currentServer:
+            (state as ServerState).currentServer?.id === serverId
+              ? data.server
+              : (state as ServerState).currentServer,
+        }));
+      },
+      { rethrow: true },
+    ) as Promise<void>,
 
-  leaveServer: async (serverId) => {
-    set({ loading: true, error: null });
-    try {
-      const response = await api.api.v1.servers[":id"]["members"][
-        "@me"
-      ].$delete({ param: { id: serverId } });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(
-          "message" in error ? String(error.message) : "Failed to leave server",
+  deleteServer: (serverId) =>
+    withLoading(
+      set as any,
+      async () => {
+        await apiCall<Record<string, never>>(
+          api.api.v1.servers[":id"].$delete({ param: { id: serverId } }),
+          "Failed to delete server",
         );
-      }
 
-      set((state) => ({
-        servers: state.servers.filter((s) => s.id !== serverId),
-        currentServer:
-          state.currentServer?.id === serverId ? null : state.currentServer,
-        currentServerDetails:
-          state.currentServer?.id === serverId
-            ? null
-            : state.currentServerDetails,
-        loading: false,
-      }));
-    } catch (error) {
-      set({ error: (error as Error).message, loading: false });
-      throw error;
-    }
-  },
+        set((state) => ({
+          servers: (state as ServerState).servers.filter(
+            (s) => s.id !== serverId,
+          ),
+          currentServer:
+            (state as ServerState).currentServer?.id === serverId
+              ? null
+              : (state as ServerState).currentServer,
+          currentServerDetails:
+            (state as ServerState).currentServer?.id === serverId
+              ? null
+              : (state as ServerState).currentServerDetails,
+        }));
+      },
+      { rethrow: true },
+    ) as Promise<void>,
 
-  createInvite: async (serverId, maxUses, expiresIn) => {
-    set({ loading: true, error: null });
-    try {
-      const response = await api.api.v1.servers[":id"].invites.$post({
-        param: { id: serverId },
-        json: { maxUses, expiresIn },
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(
-          "message" in error
-            ? String(error.message)
-            : "Failed to create invite",
+  leaveServer: (serverId) =>
+    withLoading(
+      set as any,
+      async () => {
+        await apiCall<Record<string, never>>(
+          api.api.v1.servers[":id"]["members"]["@me"].$delete({
+            param: { id: serverId },
+          }),
+          "Failed to leave server",
         );
-      }
 
-      const data = await response.json();
-      set({ loading: false });
-      return data;
-    } catch (error) {
-      set({ error: (error as Error).message, loading: false });
-      throw error;
-    }
-  },
+        set((state) => ({
+          servers: (state as ServerState).servers.filter(
+            (s) => s.id !== serverId,
+          ),
+          currentServer:
+            (state as ServerState).currentServer?.id === serverId
+              ? null
+              : (state as ServerState).currentServer,
+          currentServerDetails:
+            (state as ServerState).currentServer?.id === serverId
+              ? null
+              : (state as ServerState).currentServerDetails,
+        }));
+      },
+      { rethrow: true },
+    ) as Promise<void>,
 
-  joinViaInvite: async (code) => {
-    set({ loading: true, error: null });
-    try {
-      const response = await api.api.v1.invites[":code"].join.$post({
-        param: { code },
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(
-          "message" in error ? String(error.message) : "Failed to join server",
+  createInvite: (serverId, maxUses, expiresIn) =>
+    withLoading(
+      set as any,
+      async () => {
+        const data = await apiCall<{
+          code: string;
+          url: string;
+          expiresAt: string | null;
+        }>(
+          api.api.v1.servers[":id"].invites.$post({
+            param: { id: serverId },
+            json: { maxUses, expiresIn },
+          }),
+          "Failed to create invite",
         );
-      }
+        return data;
+      },
+      { rethrow: true },
+    ) as Promise<{ code: string; url: string; expiresAt: string | null }>,
 
-      const data = (await response.json()) as unknown as {
-        server: Server;
-        member: Member;
-      };
-      set((state) => ({
-        servers: [...state.servers, data.server],
-        loading: false,
-      }));
+  joinViaInvite: (code) =>
+    withLoading(
+      set as any,
+      async () => {
+        const data = (await apiCall<{ server: Server; member: Member }>(
+          api.api.v1.invites[":code"].join.$post({ param: { code } }),
+          "Failed to join server",
+        )) as unknown as { server: Server; member: Member };
 
-      return data.server;
-    } catch (error) {
-      set({ error: (error as Error).message, loading: false });
-      throw error;
-    }
-  },
+        set((state) => ({
+          servers: [...(state as ServerState).servers, data.server],
+        }));
 
-  getInviteDetails: async (code) => {
-    set({ inviteLoading: true, inviteError: null });
-    try {
-      const response = await api.api.v1.invites[":code"].$get({
-        param: { code },
-      });
+        return data.server;
+      },
+      { rethrow: true },
+    ) as Promise<Server>,
 
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(
-          "message" in error ? String(error.message) : "Invalid invite",
+  getInviteDetails: (code) =>
+    withLoading(
+      set as any,
+      async () => {
+        const data = await apiCall<InviteDetails>(
+          api.api.v1.invites[":code"].$get({ param: { code } }),
+          "Invalid invite",
         );
-      }
-
-      const data = await response.json();
-      set({ inviteDetails: data, inviteLoading: false });
-    } catch (error) {
-      set({ inviteError: (error as Error).message, inviteLoading: false });
-    }
-  },
+        set({ inviteDetails: data });
+      },
+      { loadingKey: "inviteLoading", errorKey: "inviteError" },
+    ) as Promise<void>,
 
   clearInviteDetails: () =>
     set({ inviteDetails: null, inviteError: null, inviteLoading: false }),

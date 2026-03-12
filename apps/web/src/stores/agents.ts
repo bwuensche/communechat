@@ -11,6 +11,7 @@ import type {
 } from "@commune/types";
 import type { PresenceData } from "@commune/types";
 import { api } from "../lib/rpc";
+import { apiCall, withLoading } from "../lib/api-helpers";
 import { useWebSocketStore } from "./websocket";
 import { usePresenceStore } from "./presence";
 
@@ -71,127 +72,92 @@ export const useAgentStore = create<AgentState>((set, get) => ({
   error: null,
 
   fetchAgents: async (serverId: string) => {
-    set({ loading: true, error: null });
-    try {
-      const response = await api.api.v1.servers[":serverId"].agents.$get({
-        param: { serverId },
-      });
-      if (!response.ok) {
-        const err = await response.json();
-        throw new Error(
-          "message" in err ? String(err.message) : "Failed to fetch agents",
-        );
-      }
-      const agents: AgentProfile[] = await response.json();
+    return withLoading(set, async () => {
+      const agents = await apiCall<AgentProfile[]>(
+        api.api.v1.servers[":serverId"].agents.$get({ param: { serverId } }),
+        "Failed to fetch agents",
+      );
       const { agentsByServer } = get();
       const newMap = new Map(agentsByServer);
       newMap.set(serverId, agents);
-      set({ agentsByServer: newMap, loading: false });
-    } catch (err) {
-      set({
-        error: err instanceof Error ? err.message : "Failed to fetch agents",
-        loading: false,
-      });
-    }
+      set({ agentsByServer: newMap });
+    });
   },
 
   createAgent: async (serverId, data) => {
-    set({ loading: true, error: null });
-    try {
-      const response = await api.api.v1.servers[":serverId"].agents.$post({
-        param: { serverId },
-        json: data,
-      });
-      if (!response.ok) {
-        const err = await response.json();
-        throw new Error(
-          "message" in err ? String(err.message) : "Failed to create agent",
+    return withLoading(
+      set,
+      async () => {
+        const result = await apiCall<AgentCreateResponse>(
+          api.api.v1.servers[":serverId"].agents.$post({
+            param: { serverId },
+            json: data,
+          }),
+          "Failed to create agent",
         );
-      }
-      const result: AgentCreateResponse = await response.json();
-      const { agentsByServer } = get();
-      const newMap = new Map(agentsByServer);
-      const existing = newMap.get(serverId) || [];
-      newMap.set(serverId, [...existing, result.agent]);
-      set({ agentsByServer: newMap, loading: false });
-      return result;
-    } catch (err) {
-      set({
-        error: err instanceof Error ? err.message : "Failed to create agent",
-        loading: false,
-      });
-      throw err;
-    }
+        const { agentsByServer } = get();
+        const newMap = new Map(agentsByServer);
+        const existing = newMap.get(serverId) || [];
+        newMap.set(serverId, [...existing, result.agent]);
+        set({ agentsByServer: newMap });
+        return result;
+      },
+      { rethrow: true },
+    ) as Promise<AgentCreateResponse>;
   },
 
   updateAgent: async (userId, data) => {
-    set({ loading: true, error: null });
-    try {
-      const response = await api.api.v1.agents[":userId"].$patch({
-        param: { userId },
-        json: data,
-      });
-      if (!response.ok) {
-        const err = await response.json();
-        throw new Error(
-          "message" in err ? String(err.message) : "Failed to update agent",
+    return withLoading(
+      set,
+      async () => {
+        const updated = await apiCall<AgentProfile>(
+          api.api.v1.agents[":userId"].$patch({
+            param: { userId },
+            json: data,
+          }),
+          "Failed to update agent",
         );
-      }
-      const updated: AgentProfile = await response.json();
-      // Update in all server maps
-      const { agentsByServer } = get();
-      const newMap = new Map(agentsByServer);
-      for (const [serverId, agents] of newMap) {
-        const idx = agents.findIndex((a) => a.id === userId);
-        if (idx !== -1) {
-          const updatedList = [...agents];
-          updatedList[idx] = updated;
-          newMap.set(serverId, updatedList);
+        // Update in all server maps
+        const { agentsByServer } = get();
+        const newMap = new Map(agentsByServer);
+        for (const [serverId, agents] of newMap) {
+          const idx = agents.findIndex((a) => a.id === userId);
+          if (idx !== -1) {
+            const updatedList = [...agents];
+            updatedList[idx] = updated;
+            newMap.set(serverId, updatedList);
+          }
         }
-      }
-      set({ agentsByServer: newMap, loading: false });
-    } catch (err) {
-      set({
-        error: err instanceof Error ? err.message : "Failed to update agent",
-        loading: false,
-      });
-      throw err;
-    }
+        set({ agentsByServer: newMap });
+      },
+      { rethrow: true },
+    );
   },
 
   deleteAgent: async (userId) => {
-    set({ loading: true, error: null });
-    try {
-      const response = await api.api.v1.agents[":userId"].$delete({
-        param: { userId },
-      });
-      if (!response.ok) {
-        const err = await response.json();
-        throw new Error(
-          "message" in err ? String(err.message) : "Failed to delete agent",
+    return withLoading(
+      set,
+      async () => {
+        await apiCall<unknown>(
+          api.api.v1.agents[":userId"].$delete({ param: { userId } }),
+          "Failed to delete agent",
         );
-      }
-      // Remove from all server maps
-      const { agentsByServer, selectedAgentId } = get();
-      const newMap = new Map(agentsByServer);
-      for (const [serverId, agents] of newMap) {
-        newMap.set(
-          serverId,
-          agents.filter((a) => a.id !== userId),
-        );
-      }
-      set({
-        agentsByServer: newMap,
-        loading: false,
-        selectedAgentId: selectedAgentId === userId ? null : selectedAgentId,
-      });
-    } catch (err) {
-      set({
-        error: err instanceof Error ? err.message : "Failed to delete agent",
-        loading: false,
-      });
-      throw err;
-    }
+        // Remove from all server maps
+        const { agentsByServer, selectedAgentId } = get();
+        const newMap = new Map(agentsByServer);
+        for (const [serverId, agents] of newMap) {
+          newMap.set(
+            serverId,
+            agents.filter((a) => a.id !== userId),
+          );
+        }
+        set({
+          agentsByServer: newMap,
+          selectedAgentId: selectedAgentId === userId ? null : selectedAgentId,
+        });
+      },
+      { rethrow: true },
+    );
   },
 
   fetchAgentSettings: async (serverId) => {
@@ -213,32 +179,23 @@ export const useAgentStore = create<AgentState>((set, get) => ({
   },
 
   updateAgentSettings: async (serverId, settings) => {
-    set({ loading: true, error: null });
-    try {
-      const response = await api.api.v1.servers[
-        ":serverId"
-      ].settings.agents.$patch({
-        param: { serverId },
-        json: settings,
-      });
-      if (!response.ok) {
-        const err = await response.json();
-        throw new Error(
-          "message" in err ? String(err.message) : "Failed to update settings",
+    return withLoading(
+      set,
+      async () => {
+        const updated = await apiCall<AgentServerSettings>(
+          api.api.v1.servers[":serverId"].settings.agents.$patch({
+            param: { serverId },
+            json: settings,
+          }),
+          "Failed to update settings",
         );
-      }
-      const updated: AgentServerSettings = await response.json();
-      const { settingsByServer } = get();
-      const newMap = new Map(settingsByServer);
-      newMap.set(serverId, updated);
-      set({ settingsByServer: newMap, loading: false });
-    } catch (err) {
-      set({
-        error: err instanceof Error ? err.message : "Failed to update settings",
-        loading: false,
-      });
-      throw err;
-    }
+        const { settingsByServer } = get();
+        const newMap = new Map(settingsByServer);
+        newMap.set(serverId, updated);
+        set({ settingsByServer: newMap });
+      },
+      { rethrow: true },
+    );
   },
 
   selectAgent: (agentId) => set({ selectedAgentId: agentId }),

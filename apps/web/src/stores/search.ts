@@ -8,6 +8,7 @@ import type {
   SearchResultMessage,
 } from "@commune/types";
 import { api } from "../lib/rpc";
+import { apiCall } from "../lib/api-helpers";
 
 export type {
   SearchResult,
@@ -109,40 +110,33 @@ export const useSearchStore = create<SearchState>((set, get) => ({
     set({ loading: true, error: null });
 
     try {
-      const response = await api.api.v1.servers[":serverId"].search.$get({
-        param: { serverId: currentServerId },
-        query: {
-          q: query,
-          limit: "25",
-          offset: "0",
-          ...(filters.channelId && { channelId: filters.channelId }),
-          ...(filters.authorId && { authorId: filters.authorId }),
-          ...(filters.before && { before: filters.before }),
-          ...(filters.after && { after: filters.after }),
-          ...(filters.hasFile !== undefined && {
-            hasFile: String(filters.hasFile),
-          }),
-          ...(filters.hasLink !== undefined && {
-            hasLink: String(filters.hasLink),
-          }),
-        },
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(
-          ("message" in errorData && errorData.message) || "Search failed",
-        );
-      }
-
-      const data = await response.json();
+      const data = await apiCall<{ results: SearchResult[]; total: number }>(
+        api.api.v1.servers[":serverId"].search.$get({
+          param: { serverId: currentServerId },
+          query: {
+            q: query,
+            limit: "25",
+            offset: "0",
+            ...(filters.channelId && { channelId: filters.channelId }),
+            ...(filters.authorId && { authorId: filters.authorId }),
+            ...(filters.before && { before: filters.before }),
+            ...(filters.after && { after: filters.after }),
+            ...(filters.hasFile !== undefined && {
+              hasFile: String(filters.hasFile),
+            }),
+            ...(filters.hasLink !== undefined && {
+              hasLink: String(filters.hasLink),
+            }),
+          },
+        }),
+        "Search failed",
+      );
       set({
         results: data.results,
         total: data.total,
         loading: false,
       });
     } catch (error) {
-      console.error("Search failed:", error);
       set({
         error: error instanceof Error ? error.message : "Search failed",
         loading: false,
@@ -163,36 +157,32 @@ export const useSearchStore = create<SearchState>((set, get) => ({
     set({ loading: true });
 
     try {
-      const response = await api.api.v1.servers[":serverId"].search.$get({
-        param: { serverId: currentServerId },
-        query: {
-          q: query,
-          limit: "25",
-          offset: String(results.length),
-          ...(filters.channelId && { channelId: filters.channelId }),
-          ...(filters.authorId && { authorId: filters.authorId }),
-          ...(filters.before && { before: filters.before }),
-          ...(filters.after && { after: filters.after }),
-          ...(filters.hasFile !== undefined && {
-            hasFile: String(filters.hasFile),
-          }),
-          ...(filters.hasLink !== undefined && {
-            hasLink: String(filters.hasLink),
-          }),
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to load more results");
-      }
-
-      const data = await response.json();
+      const data = await apiCall<{ results: SearchResult[]; total: number }>(
+        api.api.v1.servers[":serverId"].search.$get({
+          param: { serverId: currentServerId },
+          query: {
+            q: query,
+            limit: "25",
+            offset: String(results.length),
+            ...(filters.channelId && { channelId: filters.channelId }),
+            ...(filters.authorId && { authorId: filters.authorId }),
+            ...(filters.before && { before: filters.before }),
+            ...(filters.after && { after: filters.after }),
+            ...(filters.hasFile !== undefined && {
+              hasFile: String(filters.hasFile),
+            }),
+            ...(filters.hasLink !== undefined && {
+              hasLink: String(filters.hasLink),
+            }),
+          },
+        }),
+        "Failed to load more results",
+      );
       set((state) => ({
         results: [...state.results, ...data.results],
         loading: false,
       }));
-    } catch (error) {
-      console.error("Load more failed:", error);
+    } catch {
       set({ loading: false });
     }
   },

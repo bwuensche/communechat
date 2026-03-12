@@ -45,10 +45,38 @@ Solutions to problems encountered during development. **Read this before debuggi
 | BigInt("-1") sets all permission bits including ADMIN     | Validate bitmaps as non-negative and within 64-bit range                       | L029 |
 | Stale over-permissive bitmaps after mutation error        | Propagate projection recompute errors, don't swallow them                      | L030 |
 | Voice channels disappear on reload/server switch          | `getViewableChannelIds` was text-only; add channelType param                   | L031 |
+| `apiCall` throws on void-response endpoints (DELETE, etc) | Use manual `response.ok` check for endpoints that return no JSON body          | L032 |
 
 ---
 
 ## Active Learnings
+
+### L032: `apiCall` cannot be used for void-response endpoints
+
+**Date**: 2026-03-12
+**Category**: Frontend/API
+**Severity**: Medium (tests fail, runtime error)
+**Symptoms**: `TypeError: response.json is not a function` or empty body parse error when using `apiCall` with DELETE endpoints or toggle operations that return no JSON body.
+
+**Root Cause**: `apiCall` always calls `response.json()` on success to extract typed data. Endpoints that return 200/204 with no body (e.g., `DELETE /sounds/:id`, `POST /sounds/:id/favorite`) have no JSON to parse.
+
+**Fix**: For void-response endpoints, use manual `response.ok` checks:
+
+```typescript
+const response = await api.api.v1.sounds[":soundId"].$delete({
+  param: { soundId },
+});
+if (!response.ok) {
+  const error = await response.json();
+  throw new Error(
+    "message" in error ? String(error.message) : "Failed to delete",
+  );
+}
+```
+
+**Prevention**: Before using `apiCall`, check if the endpoint returns a JSON body. If it returns void/empty, use the manual pattern.
+
+---
 
 ### L024: Per-user Redis subscriptions cause N² message broadcasts
 

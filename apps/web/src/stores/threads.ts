@@ -4,6 +4,7 @@ import { create } from "zustand";
 import { useWebSocketStore } from "./websocket";
 import { useAuthStore } from "./auth";
 import { api } from "../lib/rpc";
+import { apiCall } from "../lib/api-helpers";
 import type { User } from "@commune/types";
 import type { MessageAuthor, Attachment, ReactionSummary } from "./messages";
 
@@ -151,15 +152,10 @@ export const useThreadsStore = create<ThreadsState>((set, get) => ({
 
     // Fetch thread details
     try {
-      const response = await api.api.v1.threads[":threadId"].$get({
-        param: { threadId },
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to fetch thread");
-      }
-
-      const data = await response.json();
+      const data = await apiCall<{ thread: ThreadWithPreview }>(
+        api.api.v1.threads[":threadId"].$get({ param: { threadId } }),
+        "Failed to fetch thread",
+      );
       set({ activeThread: data.thread });
 
       // Fetch thread messages
@@ -244,16 +240,16 @@ export const useThreadsStore = create<ThreadsState>((set, get) => ({
       const query: Record<string, string> = { limit: "50" };
       if (before) query.before = before;
 
-      const response = await api.api.v1.threads[":threadId"].messages.$get({
-        param: { threadId },
-        query,
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to fetch thread messages");
-      }
-
-      const data = await response.json();
+      const data = await apiCall<{
+        messages: ThreadMessage[];
+        hasMore: boolean;
+      }>(
+        api.api.v1.threads[":threadId"].messages.$get({
+          param: { threadId },
+          query,
+        }),
+        "Failed to fetch thread messages",
+      );
 
       set((state) => {
         const threadMessages = new Map(state.threadMessages);

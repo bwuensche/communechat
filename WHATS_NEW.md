@@ -12,6 +12,62 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-03-12: Store Async Boilerplate Extraction (`api-helpers.ts`)
+
+**What changed**: Extracted repeated async action patterns from 16 Zustand stores into three composable utilities in `apps/web/src/lib/api-helpers.ts`. Eliminated ~800 lines of duplicated loading/error/response handling code.
+
+**New utilities**:
+
+- `apiCall<T>(responsePromise, fallbackMessage)` — extracts typed JSON from Hono RPC responses, throws standardized errors on failure
+- `withLoading(set, action, options?)` — wraps async actions with loading/error state management. Supports custom key names (`{ loadingKey: "statsLoading", errorKey: "statsError" }`)
+- `formDataFetch<T>(url, method, formData, fallbackMessage)` — CSRF-aware FormData upload for file endpoints
+
+**How to use in stores**:
+
+```typescript
+import { api } from "../lib/rpc";
+import { apiCall, withLoading, formDataFetch } from "../lib/api-helpers";
+
+// Simple API call with typed response
+const data = await apiCall<{ channels: Channel[] }>(
+  api.api.v1.servers[":serverId"].channels.$get({ param: { serverId } }),
+  "Failed to fetch channels",
+);
+
+// With loading/error state management
+await withLoading(
+  set,
+  async () => {
+    const data = await apiCall<{ role: Role }>(
+      api.api.v1.servers[":serverId"].roles.$post({
+        param: { serverId },
+        json: roleData,
+      }),
+      "Failed to create role",
+    );
+    set((state) => ({ roles: [...state.roles, data.role] }));
+    return data.role;
+  },
+  { rethrow: true },
+);
+
+// File upload
+const data = await formDataFetch<{ sound: Sound }>(
+  `/api/v1/servers/${serverId}/sounds`,
+  "POST",
+  formData,
+  "Failed to upload",
+);
+```
+
+**Important**: Do NOT use `apiCall` for void-response endpoints (DELETE, toggle operations that return no JSON body). Use manual `response.ok` checks instead. See L032.
+
+**Stores migrated**: roles, servers, channels, agents, artifacts, search, admin, adminFeedback, soundboard, feedback, auth (selective), presence, dms, threads, messages, audit.
+
+**Files changed**: 17 files, net -819 lines.
+
+---
+
 ### 2026-03-12: Hono RPC Client — End-to-End Type Safety
 
 **What changed**: Migrated the entire frontend API layer from raw `fetch()` calls to a typed Hono RPC client (`hono/client`). Backend route changes now cause TypeScript compile errors in the frontend — no more silent API drift.
@@ -33,13 +89,13 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ```typescript
 import { api } from "../lib/rpc";
+import { apiCall, withLoading } from "../lib/api-helpers";
 
-// Typed — TS catches wrong paths, params, or response shapes
-const res = await api.api.v1.servers[":serverId"].channels.$get({
-  param: { serverId },
-});
-if (!res.ok) throw new Error("Failed");
-const data = await res.json(); // type inferred from route definition
+// Preferred pattern — use apiCall + withLoading
+const data = await apiCall<{ channels: Channel[] }>(
+  api.api.v1.servers[":serverId"].channels.$get({ param: { serverId } }),
+  "Failed to fetch channels",
+);
 ```
 
 **Files changed**: ~60 files across gateway routes, web stores, tests, and config.

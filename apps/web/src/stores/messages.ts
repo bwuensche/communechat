@@ -15,18 +15,11 @@ import {
   playUploadCompleteSound,
   playErrorSound,
 } from "../hooks/useAudioNotifications";
-import {
-  getCsrfToken,
-  CSRF_HEADER_NAME,
-  handleIfRateLimited,
-  RateLimitError,
-} from "../lib/api";
+import { handleIfRateLimited, RateLimitError } from "../lib/api";
 import { api } from "../lib/rpc";
+import { apiCall, formDataFetch } from "../lib/api-helpers";
 
 export type { Attachment, ReactionSummary, LinkPreview };
-
-// Used only for FormData (multipart) requests that can't use the RPC client
-const API_BASE = "/api/v1";
 
 // Message author
 export interface MessageAuthor {
@@ -284,26 +277,17 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
     });
 
     try {
-      const response = await api.api.v1.channels[":channelId"].messages.$get({
-        param: { channelId },
-        query: { limit: "50", ...(before ? { before } : {}) },
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        console.error("Fetch messages error:", response.status, errorData);
-        throw new Error(
-          "message" in errorData
-            ? String(errorData.message)
-            : "Failed to fetch messages",
-        );
-      }
-
-      const data = (await response.json()) as unknown as {
+      const data = await apiCall<{
         messages: Message[];
         hasMore: boolean;
         firstUnreadMessageId?: string | null;
-      };
+      }>(
+        api.api.v1.channels[":channelId"].messages.$get({
+          param: { channelId },
+          query: { limit: "50", ...(before ? { before } : {}) },
+        }),
+        "Failed to fetch messages",
+      );
 
       // Transform messages to derive isPinned from pinnedAt (F016)
       const transformedMessages = data.messages.map((msg: Message) => ({
@@ -467,21 +451,12 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
       const formData = new FormData();
       formData.append("file", file);
 
-      const csrfToken = getCsrfToken();
-      const response = await fetch(`${API_BASE}/channels/${channelId}/files`, {
-        method: "POST",
-        credentials: "include",
-        headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
-        body: formData,
-      });
-
-      if (!response.ok) {
-        await handleIfRateLimited(response);
-        const error = await response.json();
-        throw new Error(error.message || "Upload failed");
-      }
-
-      const data = await response.json();
+      const data = await formDataFetch<{ file: Attachment }>(
+        `/api/v1/channels/${channelId}/files`,
+        "POST",
+        formData,
+        "Upload failed",
+      );
 
       // Update progress to complete
       set((state) => ({
@@ -493,7 +468,7 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
       // F018: Play upload complete sound
       playUploadCompleteSound();
 
-      return data.file as Attachment;
+      return data.file;
     } catch (error) {
       console.error("File upload failed:", error);
 
@@ -942,28 +917,15 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
     });
 
     try {
-      const response = await api.api.v1.pins.channel[":channelId"].$get({
-        param: { channelId },
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        console.error(
-          "Fetch pinned messages error:",
-          response.status,
-          errorData,
-        );
-        throw new Error(
-          "message" in errorData
-            ? String(errorData.message)
-            : "Failed to fetch pinned messages",
-        );
-      }
-
-      const data = (await response.json()) as unknown as {
+      const data = await apiCall<{
         ok: boolean;
         value: PinnedMessageWithAuthor[];
-      };
+      }>(
+        api.api.v1.pins.channel[":channelId"].$get({
+          param: { channelId },
+        }),
+        "Failed to fetch pinned messages",
+      );
 
       set((state) => {
         const pinnedMessages = new Map(state.pinnedMessages);
@@ -1103,29 +1065,16 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
     });
 
     try {
-      const response = await api.api.v1.channels[":channelId"].messages.$get({
-        param: { channelId },
-        query: { around: messageId, limit: "50" },
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        console.error(
-          "Fetch messages around error:",
-          response.status,
-          errorData,
-        );
-        throw new Error(
-          "message" in errorData
-            ? String(errorData.message)
-            : "Failed to fetch messages",
-        );
-      }
-
-      const data = (await response.json()) as unknown as {
+      const data = await apiCall<{
         messages: Message[];
         hasMore: boolean;
-      };
+      }>(
+        api.api.v1.channels[":channelId"].messages.$get({
+          param: { channelId },
+          query: { around: messageId, limit: "50" },
+        }),
+        "Failed to fetch messages",
+      );
 
       const transformedMessages = data.messages.map((msg: Message) => ({
         ...msg,
@@ -1229,21 +1178,12 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
   // F035: Read state actions
   markChannelAsRead: async (channelId: string) => {
     try {
-      const response = await api.api.v1.channels[":channelId"][
-        "read-state"
-      ].$put({
-        param: { channelId },
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        console.error(
-          "Mark channel as read error:",
-          response.status,
-          errorData,
-        );
-        return;
-      }
+      await apiCall<{ ok: boolean }>(
+        api.api.v1.channels[":channelId"]["read-state"].$put({
+          param: { channelId },
+        }),
+        "Failed to mark channel as read",
+      );
 
       // Clear the first unread message ID since channel is now read
       set((state) => {

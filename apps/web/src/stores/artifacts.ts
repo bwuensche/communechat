@@ -4,6 +4,7 @@
 import { create } from "zustand";
 import type { Artifact, ArtifactType, AgentProfile } from "@commune/types";
 import { api } from "../lib/rpc";
+import { apiCall, withLoading } from "../lib/api-helpers";
 import { useWebSocketStore } from "./websocket";
 
 interface ArtifactState {
@@ -77,171 +78,94 @@ export const useArtifactStore = create<ArtifactState>((set, get) => ({
   filterAuthorId: null,
 
   fetchArtifacts: async (serverId, options = {}) => {
-    set({ loading: true, error: null });
-    try {
-      const response = await api.api.v1.artifacts.$get({
-        query: {
-          serverId,
-          ...(options.authorId && { authorId: options.authorId }),
-          ...(options.channelId && { channelId: options.channelId }),
-          ...(options.type && { type: options.type }),
-          ...(options.limit && { limit: String(options.limit) }),
-          ...(options.before && { before: options.before }),
-        },
-      });
-      if (!response.ok) {
-        const err = await response.json();
-        throw new Error(
-          "error" in err &&
-            err.error &&
-            typeof err.error === "object" &&
-            "message" in err.error
-            ? String(err.error.message)
-            : "message" in err
-              ? String(err.message)
-              : "Failed to fetch artifacts",
+    await withLoading(
+      set as (partial: Record<string, unknown>) => void,
+      async () => {
+        const result = await apiCall<{
+          ok: boolean;
+          value: { artifacts: Artifact[]; hasMore: boolean };
+        }>(
+          api.api.v1.artifacts.$get({
+            query: {
+              serverId,
+              ...(options.authorId && { authorId: options.authorId }),
+              ...(options.channelId && { channelId: options.channelId }),
+              ...(options.type && { type: options.type }),
+              ...(options.limit && { limit: String(options.limit) }),
+              ...(options.before && { before: options.before }),
+            },
+          }),
+          "Failed to fetch artifacts",
         );
-      }
-      const result: {
-        ok: boolean;
-        value: { artifacts: Artifact[]; hasMore: boolean };
-      } = await response.json();
-      const data = result.value;
+        const data = result.value;
 
-      if (options.append) {
-        const { artifacts: existing } = get();
-        set({
-          artifacts: [...existing, ...data.artifacts],
-          hasMore: data.hasMore,
-          loading: false,
-          currentServerId: serverId,
-        });
-      } else {
-        set({
-          artifacts: data.artifacts,
-          hasMore: data.hasMore,
-          loading: false,
-          currentServerId: serverId,
-        });
-      }
-    } catch (err) {
-      set({
-        error: err instanceof Error ? err.message : "Failed to fetch artifacts",
-        loading: false,
-      });
-    }
+        if (options.append) {
+          const { artifacts: existing } = get();
+          set({
+            artifacts: [...existing, ...data.artifacts],
+            hasMore: data.hasMore,
+            currentServerId: serverId,
+          });
+        } else {
+          set({
+            artifacts: data.artifacts,
+            hasMore: data.hasMore,
+            currentServerId: serverId,
+          });
+        }
+      },
+    );
   },
 
   getArtifact: async (id) => {
-    const response = await api.api.v1.artifacts[":id"].$get({
-      param: { id },
-    });
-    if (!response.ok) {
-      const err = await response.json();
-      throw new Error(
-        "message" in err
-          ? String(err.message)
-          : "error" in err &&
-              err.error &&
-              typeof err.error === "object" &&
-              "message" in err.error
-            ? String(err.error.message)
-            : "Failed to fetch artifact",
-      );
-    }
-    const result: { ok: boolean; value: Artifact } = await response.json();
+    const result = await apiCall<{ ok: boolean; value: Artifact }>(
+      api.api.v1.artifacts[":id"].$get({ param: { id } }),
+      "Failed to fetch artifact",
+    );
     return result.value;
   },
 
   createArtifact: async (data) => {
-    set({ loading: true, error: null });
-    try {
-      const response = await api.api.v1.artifacts.$post({ json: data });
-      if (!response.ok) {
-        const err = await response.json();
-        throw new Error(
-          "error" in err &&
-            err.error &&
-            typeof err.error === "object" &&
-            "message" in err.error
-            ? String(err.error.message)
-            : "message" in err
-              ? String(err.message)
-              : "Failed to create artifact",
+    return withLoading(
+      set as (partial: Record<string, unknown>) => void,
+      async () => {
+        const result = await apiCall<{ ok: boolean; value: Artifact }>(
+          api.api.v1.artifacts.$post({ json: data }),
+          "Failed to create artifact",
         );
-      }
-      const result: { ok: boolean; value: Artifact } = await response.json();
-      // WS broadcast will add it to the list
-      set({ loading: false });
-      return result.value;
-    } catch (err) {
-      set({
-        error: err instanceof Error ? err.message : "Failed to create artifact",
-        loading: false,
-      });
-      throw err;
-    }
+        // WS broadcast will add it to the list
+        return result.value;
+      },
+      { rethrow: true },
+    ) as Promise<Artifact>;
   },
 
   updateArtifact: async (id, data) => {
-    set({ loading: true, error: null });
-    try {
-      const response = await api.api.v1.artifacts[":id"].$put({
-        param: { id },
-        json: data,
-      });
-      if (!response.ok) {
-        const err = await response.json();
-        throw new Error(
-          "error" in err &&
-            err.error &&
-            typeof err.error === "object" &&
-            "message" in err.error
-            ? String(err.error.message)
-            : "message" in err
-              ? String(err.message)
-              : "Failed to update artifact",
+    await withLoading(
+      set as (partial: Record<string, unknown>) => void,
+      async () => {
+        await apiCall<{ ok: boolean; value: Artifact }>(
+          api.api.v1.artifacts[":id"].$put({ param: { id }, json: data }),
+          "Failed to update artifact",
         );
-      }
-      // WS broadcast will update the list
-      set({ loading: false });
-    } catch (err) {
-      set({
-        error: err instanceof Error ? err.message : "Failed to update artifact",
-        loading: false,
-      });
-      throw err;
-    }
+        // WS broadcast will update the list
+      },
+      { rethrow: true },
+    );
   },
 
   deleteArtifact: async (id) => {
-    set({ loading: true, error: null });
-    try {
-      const response = await api.api.v1.artifacts[":id"].$delete({
-        param: { id },
-      });
-      if (!response.ok) {
-        const err = await response.json();
-        throw new Error(
-          "error" in err &&
-            err.error &&
-            typeof err.error === "object" &&
-            "message" in err.error
-            ? String(err.error.message)
-            : "message" in err
-              ? String(err.message)
-              : "Failed to delete artifact",
+    await withLoading(
+      set as (partial: Record<string, unknown>) => void,
+      async () => {
+        await apiCall<{ ok: boolean; value: unknown }>(
+          api.api.v1.artifacts[":id"].$delete({ param: { id } }),
+          "Failed to delete artifact",
         );
-      }
-      // WS broadcast will remove it from the list
-      set({ loading: false });
-    } catch (err) {
-      set({
-        error: err instanceof Error ? err.message : "Failed to delete artifact",
-        loading: false,
-      });
-      throw err;
-    }
+        // WS broadcast will remove it from the list
+      },
+      { rethrow: true },
+    );
   },
 
   selectArtifact: (artifact) => set({ selectedArtifact: artifact }),

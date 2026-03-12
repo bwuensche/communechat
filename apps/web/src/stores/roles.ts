@@ -4,6 +4,7 @@ import { create } from "zustand";
 import type { Role } from "@commune/types";
 import { useWebSocketStore } from "./websocket";
 import { api } from "../lib/rpc";
+import { apiCall, withLoading } from "../lib/api-helpers";
 
 // Role with permissions as string for JSON serialization
 export interface SerializedRole extends Omit<Role, "permissions"> {
@@ -131,18 +132,10 @@ export const useRolesStore = create<RolesState>((set, get) => ({
     set({ catalogError: null });
 
     try {
-      const response = await api.api.v1.permissions.catalog.$get();
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(
-          "message" in error
-            ? String(error.message)
-            : "Failed to fetch permission catalog",
-        );
-      }
-
-      const data = (await response.json()) as PermissionCatalogResponse;
+      const data = await apiCall<PermissionCatalogResponse>(
+        api.api.v1.permissions.catalog.$get(),
+        "Failed to fetch permission catalog",
+      );
       set({
         permissionCatalog: normalizePermissionCatalog(data.permissions),
         permissionCatalogLoaded: true,
@@ -155,263 +148,177 @@ export const useRolesStore = create<RolesState>((set, get) => ({
   },
 
   fetchRoles: async (serverId) => {
-    set({ loading: true, error: null });
-    try {
+    return withLoading(set, async () => {
       const catalogPromise = get().fetchPermissionCatalog();
-      const response = await api.api.v1.servers[":serverId"].roles.$get({
-        param: { serverId },
-      });
+      const data = await apiCall<{ roles: SerializedRole[] }>(
+        api.api.v1.servers[":serverId"].roles.$get({ param: { serverId } }),
+        "Failed to fetch roles",
+      );
       await catalogPromise;
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(
-          "message" in error ? String(error.message) : "Failed to fetch roles",
-        );
-      }
-
-      const data = (await response.json()) as unknown as {
-        roles: SerializedRole[];
-      };
-      set({ roles: data.roles, loading: false });
-    } catch (error) {
-      set({ error: (error as Error).message, loading: false });
-    }
+      set({ roles: data.roles });
+    });
   },
 
   createRole: async (serverId, data) => {
-    set({ loading: true, error: null });
-    try {
-      const response = await api.api.v1.servers[":serverId"].roles.$post({
-        param: { serverId },
-        json: data,
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(
-          "message" in error ? String(error.message) : "Failed to create role",
+    return withLoading(
+      set,
+      async () => {
+        const result = await apiCall<{ role: SerializedRole }>(
+          api.api.v1.servers[":serverId"].roles.$post({
+            param: { serverId },
+            json: data,
+          }),
+          "Failed to create role",
         );
-      }
-
-      const result = (await response.json()) as unknown as {
-        role: SerializedRole;
-      };
-      set((state) => ({
-        roles: [...state.roles, result.role].sort(
-          (a, b) => b.position - a.position,
-        ),
-        loading: false,
-      }));
-
-      return result.role;
-    } catch (error) {
-      set({ error: (error as Error).message, loading: false });
-      throw error;
-    }
+        set((state) => ({
+          roles: [...state.roles, result.role].sort(
+            (a, b) => b.position - a.position,
+          ),
+        }));
+        return result.role;
+      },
+      { rethrow: true },
+    ) as Promise<SerializedRole>;
   },
 
   updateRole: async (roleId, updates) => {
-    set({ loading: true, error: null });
-    try {
-      const response = await api.api.v1.roles[":roleId"].$patch({
-        param: { roleId },
-        json: updates,
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(
-          "message" in error ? String(error.message) : "Failed to update role",
+    return withLoading(
+      set,
+      async () => {
+        const result = await apiCall<{ role: SerializedRole }>(
+          api.api.v1.roles[":roleId"].$patch({
+            param: { roleId },
+            json: updates,
+          }),
+          "Failed to update role",
         );
-      }
-
-      const result = (await response.json()) as unknown as {
-        role: SerializedRole;
-      };
-      set((state) => ({
-        roles: state.roles.map((r) => (r.id === roleId ? result.role : r)),
-        loading: false,
-      }));
-    } catch (error) {
-      set({ error: (error as Error).message, loading: false });
-      throw error;
-    }
+        set((state) => ({
+          roles: state.roles.map((r) => (r.id === roleId ? result.role : r)),
+        }));
+      },
+      { rethrow: true },
+    );
   },
 
   deleteRole: async (roleId) => {
-    set({ loading: true, error: null });
-    try {
-      const response = await api.api.v1.roles[":roleId"].$delete({
-        param: { roleId },
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(
-          "message" in error ? String(error.message) : "Failed to delete role",
+    return withLoading(
+      set,
+      async () => {
+        await apiCall<unknown>(
+          api.api.v1.roles[":roleId"].$delete({ param: { roleId } }),
+          "Failed to delete role",
         );
-      }
-
-      set((state) => ({
-        roles: state.roles.filter((r) => r.id !== roleId),
-        // Remove role from members
-        members: state.members.map((m) => ({
-          ...m,
-          roleIds: m.roleIds.filter((id) => id !== roleId),
-        })),
-        loading: false,
-      }));
-    } catch (error) {
-      set({ error: (error as Error).message, loading: false });
-      throw error;
-    }
+        set((state) => ({
+          roles: state.roles.filter((r) => r.id !== roleId),
+          // Remove role from members
+          members: state.members.map((m) => ({
+            ...m,
+            roleIds: m.roleIds.filter((id) => id !== roleId),
+          })),
+        }));
+      },
+      { rethrow: true },
+    );
   },
 
   reorderRoles: async (serverId, positions) => {
-    set({ loading: true, error: null });
-    try {
-      const response = await api.api.v1.servers[
-        ":serverId"
-      ].roles.positions.$patch({
-        param: { serverId },
-        json: { roles: positions },
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(
-          "message" in error
-            ? String(error.message)
-            : "Failed to reorder roles",
+    return withLoading(
+      set,
+      async () => {
+        await apiCall<unknown>(
+          api.api.v1.servers[":serverId"].roles.positions.$patch({
+            param: { serverId },
+            json: { roles: positions },
+          }),
+          "Failed to reorder roles",
         );
-      }
-
-      // Update local positions
-      set((state) => {
-        const positionMap = new Map(positions.map((p) => [p.id, p.position]));
-        return {
-          roles: state.roles
-            .map((r) => ({
-              ...r,
-              position: positionMap.get(r.id) ?? r.position,
-            }))
-            .sort((a, b) => b.position - a.position),
-          loading: false,
-        };
-      });
-    } catch (error) {
-      set({ error: (error as Error).message, loading: false });
-      throw error;
-    }
+        // Update local positions
+        set((state) => {
+          const positionMap = new Map(positions.map((p) => [p.id, p.position]));
+          return {
+            roles: state.roles
+              .map((r) => ({
+                ...r,
+                position: positionMap.get(r.id) ?? r.position,
+              }))
+              .sort((a, b) => b.position - a.position),
+          };
+        });
+      },
+      { rethrow: true },
+    );
   },
 
   fetchMembers: async (serverId, options = {}) => {
-    set({ loading: true, error: null });
-    try {
+    return withLoading(set, async () => {
       const query: Record<string, string> = {};
       if (options.limit) query.limit = options.limit.toString();
       if (options.after) query.after = options.after;
 
-      const response = await api.api.v1.servers[":serverId"].members.$get({
-        param: { serverId },
-        query,
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(
-          "message" in error
-            ? String(error.message)
-            : "Failed to fetch members",
-        );
-      }
-
-      const data = (await response.json()) as unknown as {
+      const data = await apiCall<{
         members: MemberWithUser[];
         hasMore: boolean;
-      };
+      }>(
+        api.api.v1.servers[":serverId"].members.$get({
+          param: { serverId },
+          query,
+        }),
+        "Failed to fetch members",
+      );
 
       // If loading more (after cursor), append; otherwise replace
       if (options.after) {
-        set((state) => ({
-          members: [...state.members, ...data.members],
-          loading: false,
-        }));
+        set((state) => ({ members: [...state.members, ...data.members] }));
       } else {
-        set({ members: data.members, loading: false });
+        set({ members: data.members });
       }
-    } catch (error) {
-      set({ error: (error as Error).message, loading: false });
-    }
+    });
   },
 
   updateMemberRoles: async (serverId, userId, roleIds) => {
-    set({ loading: true, error: null });
-    try {
-      const response = await api.api.v1.servers[":serverId"].members[
-        ":targetUserId"
-      ].roles.$patch({
-        param: { serverId, targetUserId: userId },
-        json: { roleIds },
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(
-          "message" in error
-            ? String(error.message)
-            : "Failed to update member roles",
+    return withLoading(
+      set,
+      async () => {
+        const result = await apiCall<{ member: MemberWithUser }>(
+          api.api.v1.servers[":serverId"].members[":targetUserId"].roles.$patch(
+            {
+              param: { serverId, targetUserId: userId },
+              json: { roleIds },
+            },
+          ),
+          "Failed to update member roles",
         );
-      }
-
-      const result = (await response.json()) as unknown as {
-        member: MemberWithUser;
-      };
-      set((state) => ({
-        members: state.members.map((m) =>
-          m.userId === userId ? result.member : m,
-        ),
-        loading: false,
-      }));
-    } catch (error) {
-      set({ error: (error as Error).message, loading: false });
-      throw error;
-    }
+        set((state) => ({
+          members: state.members.map((m) =>
+            m.userId === userId ? result.member : m,
+          ),
+        }));
+      },
+      { rethrow: true },
+    );
   },
 
   updateMemberNickname: async (serverId, userId, nickname) => {
-    set({ loading: true, error: null });
-    try {
-      const response = await api.api.v1.servers[":serverId"].members[
-        ":targetUserId"
-      ].nickname.$patch({
-        param: { serverId, targetUserId: userId },
-        json: { nickname },
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(
-          "message" in error
-            ? String(error.message)
-            : "Failed to update nickname",
+    return withLoading(
+      set,
+      async () => {
+        const result = await apiCall<{ member: MemberWithUser }>(
+          api.api.v1.servers[":serverId"].members[
+            ":targetUserId"
+          ].nickname.$patch({
+            param: { serverId, targetUserId: userId },
+            json: { nickname },
+          }),
+          "Failed to update nickname",
         );
-      }
-
-      const result = (await response.json()) as unknown as {
-        member: MemberWithUser;
-      };
-      set((state) => ({
-        members: state.members.map((m) =>
-          m.userId === userId ? result.member : m,
-        ),
-        loading: false,
-      }));
-    } catch (error) {
-      set({ error: (error as Error).message, loading: false });
-      throw error;
-    }
+        set((state) => ({
+          members: state.members.map((m) =>
+            m.userId === userId ? result.member : m,
+          ),
+        }));
+      },
+      { rethrow: true },
+    );
   },
 
   getRoleById: (roleId) => {

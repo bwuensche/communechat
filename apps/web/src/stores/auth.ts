@@ -2,6 +2,7 @@ import { create } from "zustand";
 import type { User, VisibilityOption } from "@commune/types";
 import { hashPassword } from "../lib/crypto";
 import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
+import { apiCall, withLoading } from "../lib/api-helpers";
 import { api } from "../lib/rpc";
 
 // Used only for FormData (multipart) requests that can't use the RPC client
@@ -382,45 +383,45 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   // Change password
   changePassword: async (currentPassword: string, newPassword: string) => {
-    set({ passwordChangeLoading: true, passwordChangeError: null });
+    return withLoading(
+      set as (partial: Record<string, unknown>) => void,
+      async () => {
+        // Hash both passwords client-side (SHA-256)
+        const currentPasswordHash = await hashPassword(currentPassword);
+        const newPasswordHash = await hashPassword(newPassword);
 
-    try {
-      // Hash both passwords client-side (SHA-256)
-      const currentPasswordHash = await hashPassword(currentPassword);
-      const newPasswordHash = await hashPassword(newPassword);
+        const response = await api.api.v1.users.me.password.$post({
+          json: {
+            currentPassword: currentPasswordHash,
+            newPassword: newPasswordHash,
+          },
+        });
 
-      const response = await api.api.v1.users.me.password.$post({
-        json: {
-          currentPassword: currentPasswordHash,
-          newPassword: newPasswordHash,
-        },
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        if ("code" in error && error.code === "INVALID_CREDENTIALS") {
-          throw new Error("Current password is incorrect");
-        }
-        if ("code" in error && error.code === "RATE_LIMITED") {
+        if (!response.ok) {
+          const error = await response.json();
+          if ("code" in error && error.code === "INVALID_CREDENTIALS") {
+            throw new Error("Current password is incorrect");
+          }
+          if ("code" in error && error.code === "RATE_LIMITED") {
+            throw new Error(
+              "message" in error
+                ? String(error.message)
+                : "Too many attempts. Please try again later.",
+            );
+          }
           throw new Error(
             "message" in error
               ? String(error.message)
-              : "Too many attempts. Please try again later.",
+              : "Failed to change password",
           );
         }
-        throw new Error(
-          "message" in error
-            ? String(error.message)
-            : "Failed to change password",
-        );
-      }
-
-      set({ passwordChangeLoading: false });
-    } catch (error) {
-      const errorMessage = (error as Error).message;
-      set({ passwordChangeError: errorMessage, passwordChangeLoading: false });
-      throw error;
-    }
+      },
+      {
+        loadingKey: "passwordChangeLoading",
+        errorKey: "passwordChangeError",
+        rethrow: true,
+      },
+    );
   },
 
   // Clear password change error
@@ -434,107 +435,94 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     customStatus?: string | null;
     showActivityStatus?: VisibilityOption;
   }) => {
-    set({ profileUpdateLoading: true, profileUpdateError: null });
-
-    try {
-      const response = await api.api.v1.users["@me"].$patch({
-        json: updates,
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(
-          "message" in error
-            ? String(error.message)
-            : "Failed to update profile",
+    return withLoading(
+      set as (partial: Record<string, unknown>) => void,
+      async () => {
+        const data = await apiCall<{ data: User }>(
+          api.api.v1.users["@me"].$patch({ json: updates }),
+          "Failed to update profile",
         );
-      }
+        const updatedUser = ("data" in data
+          ? data.data
+          : data) as unknown as User;
 
-      const data = await response.json();
-      const updatedUser = ("data" in data
-        ? data.data
-        : data) as unknown as User;
-
-      // Update user in state
-      set((state) => ({
-        user: state.user ? { ...state.user, ...updatedUser } : updatedUser,
-        profileUpdateLoading: false,
-      }));
-    } catch (error) {
-      const errorMessage = (error as Error).message;
-      set({ profileUpdateError: errorMessage, profileUpdateLoading: false });
-      throw error;
-    }
+        // Update user in state
+        set((state) => ({
+          user: state.user ? { ...state.user, ...updatedUser } : updatedUser,
+        }));
+      },
+      {
+        loadingKey: "profileUpdateLoading",
+        errorKey: "profileUpdateError",
+        rethrow: true,
+      },
+    );
   },
 
   // F034: Upload avatar
   uploadAvatar: async (file: File) => {
-    set({ avatarUploadLoading: true, avatarUploadError: null });
+    return withLoading(
+      set as (partial: Record<string, unknown>) => void,
+      async () => {
+        const formData = new FormData();
+        formData.append("avatar", file);
 
-    try {
-      const formData = new FormData();
-      formData.append("avatar", file);
+        const csrfToken = getCsrfToken();
+        const response = await fetch(`${API_BASE}/users/@me/avatar`, {
+          method: "POST",
+          headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
+          credentials: "include",
+          body: formData,
+        });
 
-      const csrfToken = getCsrfToken();
-      const response = await fetch(`${API_BASE}/users/@me/avatar`, {
-        method: "POST",
-        headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
-        credentials: "include",
-        body: formData,
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        if (error.code === "FILE_TOO_LARGE") {
-          throw new Error("Avatar must be under 8MB");
+        if (!response.ok) {
+          const error = await response.json();
+          if (error.code === "FILE_TOO_LARGE") {
+            throw new Error("Avatar must be under 8MB");
+          }
+          if (error.code === "INVALID_TYPE") {
+            throw new Error("Avatar must be PNG, JPG, or GIF");
+          }
+          throw new Error(error.message || "Failed to upload avatar");
         }
-        if (error.code === "INVALID_TYPE") {
-          throw new Error("Avatar must be PNG, JPG, or GIF");
-        }
-        throw new Error(error.message || "Failed to upload avatar");
-      }
 
-      const data = await response.json();
-      const { avatarUrl } = data.data;
+        const data = await response.json();
+        const { avatarUrl } = data.data;
 
-      // Update user in state
-      set((state) => ({
-        user: state.user ? { ...state.user, avatarUrl } : null,
-        avatarUploadLoading: false,
-      }));
-    } catch (error) {
-      const errorMessage = (error as Error).message;
-      set({ avatarUploadError: errorMessage, avatarUploadLoading: false });
-      throw error;
-    }
+        // Update user in state
+        set((state) => ({
+          user: state.user ? { ...state.user, avatarUrl } : null,
+        }));
+      },
+      {
+        loadingKey: "avatarUploadLoading",
+        errorKey: "avatarUploadError",
+        rethrow: true,
+      },
+    );
   },
 
   // F034: Remove avatar
   removeAvatar: async () => {
-    set({ avatarUploadLoading: true, avatarUploadError: null });
-
-    try {
-      const response = await api.api.v1.users["@me"].avatar.$delete();
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(
-          "message" in error
-            ? String(error.message)
-            : "Failed to remove avatar",
+    return withLoading(
+      set as (partial: Record<string, unknown>) => void,
+      async () => {
+        await apiCall(
+          api.api.v1.users["@me"].avatar.$delete(),
+          "Failed to remove avatar",
         );
-      }
 
-      // Update user in state
-      set((state) => ({
-        user: state.user ? { ...state.user, avatarUrl: null } : null,
-        avatarUploadLoading: false,
-      }));
-    } catch (error) {
-      const errorMessage = (error as Error).message;
-      set({ avatarUploadError: errorMessage, avatarUploadLoading: false });
-      throw error;
-    }
+        // Update user in state
+        set((state) => ({
+          user: state.user ? { ...state.user, avatarUrl: null } : null,
+        }));
+      },
+      {
+        loadingKey: "avatarUploadLoading",
+        errorKey: "avatarUploadError",
+        rethrow: true,
+      },
+    );
   },
 
   // F034: Clear profile update error
