@@ -387,7 +387,7 @@ export async function searchServerMembers(
   actorId: string,
   query: string,
   limit: number = 8,
-  options?: { userTypeFilter?: string },
+  options?: { actorTypeFilter?: string },
 ): Promise<MemberResult<MemberSearchResult[]>> {
   // Check membership
   const memberCheck = await checkMembership(actorId, serverId);
@@ -410,8 +410,8 @@ export async function searchServerMembers(
       );
     }
 
-    if (options?.userTypeFilter) {
-      conditions.push(eq(actors.actorType, options.userTypeFilter));
+    if (options?.actorTypeFilter) {
+      conditions.push(eq(actors.actorType, options.actorTypeFilter));
     }
 
     const results = await db

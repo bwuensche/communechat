@@ -225,7 +225,7 @@ const roleRoutes = new Hono()
    * @param {string} serverId - Server ID (path)
    * @param {string} query.q - Search query prefix
    * @param {number} [query.limit] - Max results (default 8)
-   * @param {string} [query.userType] - Filter by user type (e.g. "agent", "human")
+   * @param {string} [query.actorType] - Filter by actor type (e.g. "agent", "human")
    * @returns {200} { members: MemberSearchResult[] }
    * @throws {403} NOT_MEMBER
    * @throws {429} RATE_LIMITED
@@ -236,7 +236,7 @@ const roleRoutes = new Hono()
     async (c) => {
       const userId = c.get("userId");
       const serverId = c.req.param("serverId");
-      const { q, limit, userType } = c.req.valid("query");
+      const { q, limit, actorType } = c.req.valid("query");
 
       // Rate limit: 30 searches per minute per user per server (F036)
       const rateLimitResult = await checkRateLimitGeneric(
@@ -255,7 +255,7 @@ const roleRoutes = new Hono()
       }
 
       const result = await searchServerMembers(serverId, userId, q, limit, {
-        userTypeFilter: userType,
+        actorTypeFilter: actorType,
       });
 
       if (!result.ok) return serviceError(c, result.error);

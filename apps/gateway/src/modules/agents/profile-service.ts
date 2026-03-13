@@ -39,7 +39,7 @@ function toAgentProfile(row: {
     id: row.id,
     username: row.username,
     displayName: row.displayName,
-    userType: row.actorType as "agent",
+    actorType: row.actorType as "agent",
     ownerId: row.ownerId,
     ownerUsername: row.ownerUsername ?? null,
     ownerDisplayName: row.ownerDisplayName ?? null,

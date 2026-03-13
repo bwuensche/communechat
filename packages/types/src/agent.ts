@@ -142,10 +142,13 @@ export interface AgentMemoryListResponse {
 
 // ============ F045: Native Agent Integration ============
 
-/** User type discriminator */
-export type UserType = "human" | "agent";
+/** Actor type discriminator */
+export type ActorType = "human" | "agent";
 
-/** Agent metadata stored as JSONB on users table */
+/** @deprecated Use `ActorType` instead */
+export type UserType = ActorType;
+
+/** Agent metadata stored as JSONB in agents table */
 export interface AgentMeta {
   description?: string;
   capabilities?: string[];
@@ -157,7 +160,7 @@ export interface AgentProfile {
   id: string;
   username: string;
   displayName: string | null;
-  userType: UserType;
+  actorType: ActorType;
   ownerId: string;
   ownerUsername: string | null;
   ownerDisplayName: string | null;

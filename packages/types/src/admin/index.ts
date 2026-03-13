@@ -101,7 +101,7 @@ export interface UserListResponse {
 export interface UserWithActivity {
   user: User;
   isGlobalAdmin: boolean;
-  userType: "human" | "agent";
+  actorType: "human" | "agent";
   suspendedAt: Date | null;
   suspendedUntil: Date | null;
   lastLoginAt: Date | null;

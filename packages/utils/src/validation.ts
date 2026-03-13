@@ -266,7 +266,7 @@ export const searchMembersQuerySchema = z.object({
     .max(32, "Search query must be at most 32 characters")
     .default(""),
   limit: z.coerce.number().int().min(1).max(20).default(8),
-  userType: z.enum(["human", "agent"]).optional(),
+  actorType: z.enum(["human", "agent"]).optional(),
 });
 
 // Voice schemas (F006)

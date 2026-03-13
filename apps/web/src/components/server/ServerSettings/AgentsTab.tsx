@@ -91,7 +91,7 @@ export function AgentsTab({ serverId }: AgentsTabProps) {
         const params = new URLSearchParams({
           q: query,
           limit: "8",
-          userType: "human",
+          actorType: "human",
         });
         const response = await fetch(
           `/api/v1/servers/${serverId}/members/search?${params}`,

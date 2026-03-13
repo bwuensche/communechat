@@ -16,7 +16,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ## Feature ID Registry
 
-**Next Available Feature ID: F049**
+**Next Available Feature ID: F050**
 
 > **IMPORTANT**: Before creating a new feature:
 >
@@ -895,6 +895,26 @@ Removed in migration 0031. Game was not working; all code, services, types, DB t
 - [x] Agent CRUD uses `agents` table
 
 **Plan**: [docs/plans/F048-actors-schema-redesign.md](docs/plans/F048-actors-schema-redesign.md)
+
+### F049: Rename `userType` → `actorType` in API Responses
+
+**Status**: ✅ Done | **Size**: S | **Dependencies**: F048
+
+**What**: Complete the F048 terminology migration by renaming the `userType` field to `actorType` in all API responses, shared types, and frontend consumers. Aligns the API layer with the database column name (`actor_type`) and Drizzle property (`actorType`).
+
+**Acceptance Criteria**:
+
+- [ ] `UserType` type alias renamed to `ActorType` (with deprecated alias)
+- [ ] `User.userType` → `User.actorType` in shared types
+- [ ] `AgentProfile.userType` → `AgentProfile.actorType`
+- [ ] `UserWithActivity.userType` → `UserWithActivity.actorType`
+- [ ] Admin routes return `actorType` instead of `userType`
+- [ ] Agent profile API returns `actorType` instead of `userType`
+- [ ] Member search query param renamed to `actorType`
+- [ ] Frontend admin page and agent settings updated
+- [ ] All tests pass
+
+**Plan**: [docs/plans/F049-usertype-to-actortype-api-rename.md](docs/plans/F049-usertype-to-actortype-api-rename.md)
 
 ---
 

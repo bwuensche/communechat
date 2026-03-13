@@ -11,7 +11,7 @@ export interface User {
   showActivityStatus?: "everyone" | "friends" | "nobody";
   // F020: Global admin fields
   isGlobalAdmin?: boolean;
-  userType?: "human" | "agent";
+  actorType?: "human" | "agent";
   suspendedAt?: Date | null;
   suspendedUntil?: Date | null;
   emailVerified?: boolean;

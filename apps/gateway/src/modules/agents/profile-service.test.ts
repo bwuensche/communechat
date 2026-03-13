@@ -214,7 +214,7 @@ describe("Agent Profile Service", () => {
       if (result.ok) {
         expect(result.value.agent.id).toBe("agent-1");
         expect(result.value.agent.username).toBe("test-agent");
-        expect(result.value.agent.userType).toBe("agent");
+        expect(result.value.agent.actorType).toBe("agent");
         expect(result.value.agent.ownerId).toBe("owner-1");
         expect(result.value.agent.createdAt).toBe(NOW.toISOString());
         expect(result.value.token.token).toBe("cmc_test-token");

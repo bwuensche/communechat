@@ -62,7 +62,7 @@ function makeAgent(overrides: Partial<AgentProfile> = {}): AgentProfile {
     id: "agent-1",
     username: "test-agent",
     displayName: "Test Agent",
-    userType: "agent",
+    actorType: "agent",
     ownerId: "owner-1",
     ownerUsername: "owner-user",
     ownerDisplayName: "Owner User",

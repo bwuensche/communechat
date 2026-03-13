@@ -710,7 +710,7 @@ export function AdminUsers() {
                         Admin
                       </span>
                     )}
-                    {userWithActivity.userType === "agent" && (
+                    {userWithActivity.actorType === "agent" && (
                       <span className={styles.badge + " " + styles.warning}>
                         Agent
                       </span>
