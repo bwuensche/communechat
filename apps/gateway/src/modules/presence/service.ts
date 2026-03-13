@@ -15,6 +15,7 @@ import type {
   PresenceActivity,
   SubagentInfo,
 } from "@commune/types";
+import { type Result, ok, err } from "../../platform/result";
 
 // Constants
 const PRESENCE_TTL_SECONDS = 60 * 60; // 60 minutes
@@ -30,14 +31,7 @@ export type PresenceErrorCode =
   | "INVALID_STATUS"
   | "CUSTOM_STATUS_TOO_LONG";
 
-export interface PresenceError {
-  code: PresenceErrorCode;
-  message: string;
-}
-
-export type PresenceResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; error: PresenceError };
+export type PresenceResult<T> = Result<T, PresenceErrorCode>;
 
 function normalizeVisibility(
   value: string | null | undefined,
@@ -124,13 +118,10 @@ export async function updateStatus(
 ): Promise<PresenceResult<PresenceData>> {
   // Validate custom status length
   if (customStatus && customStatus.length > 128) {
-    return {
-      ok: false,
-      error: {
-        code: "CUSTOM_STATUS_TOO_LONG",
-        message: "Custom status must be at most 128 characters",
-      },
-    };
+    return err(
+      "CUSTOM_STATUS_TOO_LONG",
+      "Custom status must be at most 128 characters",
+    );
   }
 
   const redis = getRedis();
@@ -176,14 +167,13 @@ export async function updateStatus(
     );
   }
 
-  return {
-    ok: true,
-    value: (await getPresenceInternal(userId, key)) ?? {
+  return ok(
+    (await getPresenceInternal(userId, key)) ?? {
       status,
       customStatus: customStatus ?? undefined,
       lastSeen: now,
     },
-  };
+  );
 }
 
 /**

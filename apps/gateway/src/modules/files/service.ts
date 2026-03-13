@@ -1,10 +1,12 @@
 // File upload business logic (F009)
 
-import { db, files, channels, messages, isNotNull } from "@commune/db";
+import { db, files } from "@commune/db";
 import type { FileRecord } from "@commune/db";
 import type { Attachment } from "@commune/types";
-import { eq, and, inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { nanoid } from "nanoid";
+import { type Result, ok, err } from "../../platform/result";
+import { getChannelWithServer } from "../../platform/data-helpers";
 import {
   checkAttachFilesPermission,
   checkMembership,
@@ -72,37 +74,7 @@ export type FileErrorCode =
   | "UPLOAD_FAILED"
   | "NOT_OWNER";
 
-export interface FileError {
-  code: FileErrorCode;
-  message: string;
-}
-
-export type FileResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; error: FileError };
-
-/**
- * Get channel with server info
- */
-async function getChannelWithServer(
-  channelId: string,
-): Promise<FileResult<{ channelId: string; serverId: string }>> {
-  const channel = await db.query.channels.findFirst({
-    where: eq(channels.id, channelId),
-  });
-
-  if (!channel) {
-    return {
-      ok: false,
-      error: { code: "CHANNEL_NOT_FOUND", message: "Channel not found" },
-    };
-  }
-
-  return {
-    ok: true,
-    value: { channelId: channel.id, serverId: channel.serverId },
-  };
-}
+export type FileResult<T> = Result<T, FileErrorCode>;
 
 /**
  * Convert file record to public attachment type
@@ -126,29 +98,22 @@ function fileToAttachment(file: FileRecord): Attachment {
 function validateFile(file: File): FileResult<true> {
   // Check file size
   if (file.size > MAX_FILE_SIZE) {
-    return {
-      ok: false,
-      error: {
-        code: "FILE_TOO_LARGE",
-        message: `File must be under ${MAX_FILE_SIZE / (1024 * 1024)}MB`,
-      },
-    };
+    return err(
+      "FILE_TOO_LARGE",
+      `File must be under ${MAX_FILE_SIZE / (1024 * 1024)}MB`,
+    );
   }
 
   // Check file type (fall back to extension for parser-reported generic/unsupported types)
   const mimeType = getEffectiveMimeType(file);
   if (!ALLOWED_FILE_TYPES.includes(mimeType)) {
-    return {
-      ok: false,
-      error: {
-        code: "INVALID_TYPE",
-        message:
-          "Unsupported file type. Allowed: images (png, jpg, gif, webp), documents (pdf, txt, md, json, jsonl, yaml, xml), archives (zip)",
-      },
-    };
+    return err(
+      "INVALID_TYPE",
+      "Unsupported file type. Allowed: images (png, jpg, gif, webp), documents (pdf, txt, md, json, jsonl, yaml, xml), archives (zip)",
+    );
   }
 
-  return { ok: true, value: true };
+  return ok(true);
 }
 
 /**
@@ -201,10 +166,10 @@ export async function uploadFileToChannel(
     // Check ATTACH_FILES permission
     const permCheck = await checkAttachFilesPermission(uploaderId, serverId);
     if (!permCheck.ok) {
-      return {
-        ok: false,
-        error: { code: permCheck.error.code, message: permCheck.error.message },
-      };
+      return err(
+        permCheck.error.code as FileErrorCode,
+        permCheck.error.message,
+      );
     }
 
     // Validate file
@@ -263,28 +228,16 @@ export async function uploadFileToChannel(
       .returning();
 
     if (!fileRecord) {
-      return {
-        ok: false,
-        error: {
-          code: "UPLOAD_FAILED",
-          message: "Failed to create file record",
-        },
-      };
+      return err("UPLOAD_FAILED", "Failed to create file record");
     }
 
-    return { ok: true, value: fileToAttachment(fileRecord) };
+    return ok(fileToAttachment(fileRecord));
   } catch (error) {
     console.error("Failed to upload file:", error);
     if (error instanceof UploadError) {
-      return {
-        ok: false,
-        error: { code: error.code as FileErrorCode, message: error.message },
-      };
+      return err(error.code as FileErrorCode, error.message);
     }
-    return {
-      ok: false,
-      error: { code: "UPLOAD_FAILED", message: "Failed to upload file" },
-    };
+    return err("UPLOAD_FAILED", "Failed to upload file");
   }
 }
 
@@ -302,10 +255,7 @@ export async function getFile(
     });
 
     if (!file) {
-      return {
-        ok: false,
-        error: { code: "FILE_NOT_FOUND", message: "File not found" },
-      };
+      return err("FILE_NOT_FOUND", "File not found");
     }
 
     // If file has a channel, check membership
@@ -318,23 +268,17 @@ export async function getFile(
         channelResult.value.serverId,
       );
       if (!memberCheck.ok) {
-        return {
-          ok: false,
-          error: {
-            code: memberCheck.error.code,
-            message: memberCheck.error.message,
-          },
-        };
+        return err(
+          memberCheck.error.code as FileErrorCode,
+          memberCheck.error.message,
+        );
       }
     }
 
-    return { ok: true, value: fileToAttachment(file) };
+    return ok(fileToAttachment(file));
   } catch (error) {
     console.error("Failed to get file:", error);
-    return {
-      ok: false,
-      error: { code: "FILE_NOT_FOUND", message: "Failed to fetch file" },
-    };
+    return err("FILE_NOT_FOUND", "Failed to fetch file");
   }
 }
 
@@ -352,10 +296,7 @@ export async function deleteFileRecord(
     });
 
     if (!file) {
-      return {
-        ok: false,
-        error: { code: "FILE_NOT_FOUND", message: "File not found" },
-      };
+      return err("FILE_NOT_FOUND", "File not found");
     }
 
     // Check if user is owner
@@ -372,23 +313,13 @@ export async function deleteFileRecord(
           channelResult.value.serverId,
         );
         if (!permCheck.ok) {
-          return {
-            ok: false,
-            error: {
-              code: "PERMISSION_DENIED",
-              message:
-                "You can only delete your own files or need MANAGE_MESSAGES permission",
-            },
-          };
+          return err(
+            "PERMISSION_DENIED",
+            "You can only delete your own files or need MANAGE_MESSAGES permission",
+          );
         }
       } else {
-        return {
-          ok: false,
-          error: {
-            code: "NOT_OWNER",
-            message: "You can only delete your own files",
-          },
-        };
+        return err("NOT_OWNER", "You can only delete your own files");
       }
     }
 
@@ -401,13 +332,10 @@ export async function deleteFileRecord(
     // Delete database record
     await db.delete(files).where(eq(files.id, fileId));
 
-    return { ok: true, value: true };
+    return ok(true);
   } catch (error) {
     console.error("Failed to delete file:", error);
-    return {
-      ok: false,
-      error: { code: "FILE_NOT_FOUND", message: "Failed to delete file" },
-    };
+    return err("FILE_NOT_FOUND", "Failed to delete file");
   }
 }
 
@@ -419,7 +347,7 @@ export async function linkFilesToMessage(
   messageId: string,
 ): Promise<FileResult<Attachment[]>> {
   if (fileIds.length === 0) {
-    return { ok: true, value: [] };
+    return ok([]);
   }
 
   try {
@@ -431,19 +359,10 @@ export async function linkFilesToMessage(
       where: inArray(files.id, fileIds),
     });
 
-    return {
-      ok: true,
-      value: updatedFiles.map(fileToAttachment),
-    };
+    return ok(updatedFiles.map(fileToAttachment));
   } catch (error) {
     console.error("Failed to link files to message:", error);
-    return {
-      ok: false,
-      error: {
-        code: "UPLOAD_FAILED",
-        message: "Failed to link files to message",
-      },
-    };
+    return err("UPLOAD_FAILED", "Failed to link files to message");
   }
 }
 

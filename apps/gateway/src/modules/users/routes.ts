@@ -8,6 +8,7 @@ import { db, users, globalAdmins } from "@commune/db";
 import { like, and, ne, eq, isNull } from "drizzle-orm";
 import type { User, PresenceStatus, VisibilityOption } from "@commune/types";
 import { authMiddleware } from "../../platform/auth-middleware";
+import { serviceError } from "../../platform/route-helpers";
 import { changePassword, updateProfile } from "../auth/service";
 import { checkRateLimitGeneric, RATE_LIMITS } from "../../platform/redis";
 import {
@@ -131,12 +132,7 @@ const userRoutes = new Hono()
 
     const result = await changePassword(userId, currentPassword, newPassword);
 
-    if (!result.ok) {
-      return c.json(
-        { code: result.error.code, message: result.error.message },
-        400,
-      );
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json({ success: true });
   })
@@ -235,12 +231,7 @@ const userRoutes = new Hono()
 
     const result = await updateProfile(userId, updates);
 
-    if (!result.ok) {
-      return c.json(
-        { code: result.error.code, message: result.error.message },
-        400,
-      );
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json({ data: result.value });
   })
@@ -303,12 +294,7 @@ const userRoutes = new Hono()
       // Update user profile with new avatar URL
       const result = await updateProfile(userId, { avatarUrl: url });
 
-      if (!result.ok) {
-        return c.json(
-          { code: result.error.code, message: result.error.message },
-          500,
-        );
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json({ data: { avatarUrl: url } });
     } catch (error) {
@@ -339,12 +325,7 @@ const userRoutes = new Hono()
       // Update user profile to remove avatar URL
       const result = await updateProfile(userId, { avatarUrl: null });
 
-      if (!result.ok) {
-        return c.json(
-          { code: result.error.code, message: result.error.message },
-          500,
-        );
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json({ data: { avatarUrl: null } });
     } catch (error) {

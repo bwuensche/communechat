@@ -15,6 +15,7 @@ import {
   updateAgentServerSettings,
 } from "./profile-service";
 import { checkMembership } from "../../platform/permissions";
+import { serviceError } from "../../platform/route-helpers";
 
 // ============================================================================
 // Validation Schemas
@@ -42,26 +43,6 @@ const updateSettingsSchema = z.object({
   agentsEnabled: z.boolean().optional(),
   maxAgentsPerUser: z.number().int().min(0).max(50).optional(),
 });
-
-// ============================================================================
-// Helper: map error codes to HTTP status
-// ============================================================================
-
-function errorStatus(code: string): 400 | 403 | 404 | 422 {
-  switch (code) {
-    case "NOT_FOUND":
-      return 404;
-    case "FORBIDDEN":
-    case "NOT_MEMBER":
-      return 403;
-    case "INVALID_OWNER":
-      return 422;
-    case "TOKEN_FAILED":
-      return 400;
-    default:
-      return 400;
-  }
-}
 
 // ============================================================================
 // Routes
@@ -105,9 +86,7 @@ export const agentProfileRoutes = new Hono()
         body,
       );
 
-      if (!result.ok) {
-        return c.json(result.error, errorStatus(result.error.code));
-      }
+      if (!result.ok) return serviceError(c, result.error);
       return c.json(result.value, 201);
     },
   )
@@ -124,15 +103,11 @@ export const agentProfileRoutes = new Hono()
     const serverId = c.req.param("serverId");
 
     const memberCheck = await checkMembership(userId, serverId);
-    if (!memberCheck.ok) {
-      return c.json({ error: memberCheck.error.message }, 403);
-    }
+    if (!memberCheck.ok) return serviceError(c, memberCheck.error);
 
     const result = await listAgents(serverId);
 
-    if (!result.ok) {
-      return c.json(result.error, errorStatus(result.error.code));
-    }
+    if (!result.ok) return serviceError(c, result.error);
     return c.json(result.value);
   })
 
@@ -147,9 +122,7 @@ export const agentProfileRoutes = new Hono()
 
     const result = await getAgent(userId);
 
-    if (!result.ok) {
-      return c.json(result.error, errorStatus(result.error.code));
-    }
+    if (!result.ok) return serviceError(c, result.error);
     return c.json(result.value);
   })
 
@@ -174,9 +147,7 @@ export const agentProfileRoutes = new Hono()
 
       const result = await updateAgent(userId, requesterId, body);
 
-      if (!result.ok) {
-        return c.json(result.error, errorStatus(result.error.code));
-      }
+      if (!result.ok) return serviceError(c, result.error);
       return c.json(result.value);
     },
   )
@@ -195,9 +166,7 @@ export const agentProfileRoutes = new Hono()
 
     const result = await deleteAgent(userId, requesterId);
 
-    if (!result.ok) {
-      return c.json(result.error, errorStatus(result.error.code));
-    }
+    if (!result.ok) return serviceError(c, result.error);
     return c.json({ ok: true });
   })
 
@@ -214,15 +183,11 @@ export const agentProfileRoutes = new Hono()
     const serverId = c.req.param("serverId");
 
     const memberCheck = await checkMembership(userId, serverId);
-    if (!memberCheck.ok) {
-      return c.json({ error: memberCheck.error.message }, 403);
-    }
+    if (!memberCheck.ok) return serviceError(c, memberCheck.error);
 
     const result = await getAgentServerSettings(serverId);
 
-    if (!result.ok) {
-      return c.json(result.error, errorStatus(result.error.code));
-    }
+    if (!result.ok) return serviceError(c, result.error);
     return c.json(result.value);
   })
 
@@ -249,9 +214,7 @@ export const agentProfileRoutes = new Hono()
         body,
       );
 
-      if (!result.ok) {
-        return c.json(result.error, errorStatus(result.error.code));
-      }
+      if (!result.ok) return serviceError(c, result.error);
       return c.json(result.value);
     },
   );

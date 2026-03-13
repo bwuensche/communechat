@@ -31,6 +31,7 @@ import {
 import { authMiddleware } from "../../platform/auth-middleware";
 import { checkRateLimitGeneric, RATE_LIMITS } from "../../platform/redis";
 import { serializeRole } from "../../platform/serializers";
+import { serviceError } from "../../platform/route-helpers";
 
 const roleRoutes = new Hono()
   // All role routes require authentication
@@ -60,11 +61,7 @@ const roleRoutes = new Hono()
 
     const result = await getServerRoles(serverId, userId);
 
-    if (!result.ok) {
-      const { code, message } = result.error;
-      const status = code === "NOT_MEMBER" ? 403 : 400;
-      return c.json({ code, message }, status);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json({ roles: result.value.map(serializeRole) });
   })
@@ -94,18 +91,7 @@ const roleRoutes = new Hono()
         permissions: data.permissions,
       });
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        const status =
-          code === "NOT_MEMBER"
-            ? 403
-            : code === "PERMISSION_DENIED"
-              ? 403
-              : code === "ROLE_NOT_FOUND"
-                ? 404
-                : 400;
-        return c.json({ code, message }, status);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json({ role: serializeRole(result.value) }, 201);
     },
@@ -131,18 +117,7 @@ const roleRoutes = new Hono()
 
       const result = await reorderRoles(serverId, userId, roles);
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        const status =
-          code === "NOT_MEMBER"
-            ? 403
-            : code === "PERMISSION_DENIED"
-              ? 403
-              : code === "ROLE_NOT_FOUND"
-                ? 404
-                : 400;
-        return c.json({ code, message }, status);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json({ success: true });
     },
@@ -164,12 +139,7 @@ const roleRoutes = new Hono()
 
     const result = await getRole(roleId, userId);
 
-    if (!result.ok) {
-      const { code, message } = result.error;
-      const status =
-        code === "NOT_MEMBER" ? 403 : code === "ROLE_NOT_FOUND" ? 404 : 400;
-      return c.json({ code, message }, status);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json({ role: serializeRole(result.value) });
   })
@@ -197,18 +167,7 @@ const roleRoutes = new Hono()
       permissions: updates.permissions,
     });
 
-    if (!result.ok) {
-      const { code, message } = result.error;
-      const status =
-        code === "NOT_MEMBER"
-          ? 403
-          : code === "PERMISSION_DENIED"
-            ? 403
-            : code === "ROLE_NOT_FOUND"
-              ? 404
-              : 400;
-      return c.json({ code, message }, status);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json({ role: serializeRole(result.value) });
   })
@@ -228,20 +187,7 @@ const roleRoutes = new Hono()
 
     const result = await deleteRole(roleId, userId);
 
-    if (!result.ok) {
-      const { code, message } = result.error;
-      const status =
-        code === "NOT_MEMBER"
-          ? 403
-          : code === "PERMISSION_DENIED"
-            ? 403
-            : code === "ROLE_NOT_FOUND"
-              ? 404
-              : code === "CANNOT_DELETE_DEFAULT"
-                ? 400
-                : 400;
-      return c.json({ code, message }, status);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json({ success: true });
   })
@@ -267,11 +213,7 @@ const roleRoutes = new Hono()
 
       const result = await getServerMembers(serverId, userId, { limit, after });
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        const status = code === "NOT_MEMBER" ? 403 : 400;
-        return c.json({ code, message }, status);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json(result.value);
     },
@@ -316,11 +258,7 @@ const roleRoutes = new Hono()
         userTypeFilter: userType,
       });
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        const status = code === "NOT_MEMBER" ? 403 : 400;
-        return c.json({ code, message }, status);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json({ members: result.value });
     },
@@ -341,12 +279,7 @@ const roleRoutes = new Hono()
 
     const result = await getMember(serverId, targetUserId, userId);
 
-    if (!result.ok) {
-      const { code, message } = result.error;
-      const status =
-        code === "NOT_MEMBER" ? 403 : code === "MEMBER_NOT_FOUND" ? 404 : 400;
-      return c.json({ code, message }, status);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json({ member: result.value });
   })
@@ -377,20 +310,7 @@ const roleRoutes = new Hono()
         roleIds,
       );
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        const status =
-          code === "NOT_MEMBER"
-            ? 403
-            : code === "PERMISSION_DENIED"
-              ? 403
-              : code === "MEMBER_NOT_FOUND"
-                ? 404
-                : code === "ROLE_NOT_FOUND"
-                  ? 404
-                  : 400;
-        return c.json({ code, message }, status);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json({ member: result.value });
     },
@@ -421,18 +341,7 @@ const roleRoutes = new Hono()
         nickname,
       );
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        const status =
-          code === "NOT_MEMBER"
-            ? 403
-            : code === "PERMISSION_DENIED"
-              ? 403
-              : code === "MEMBER_NOT_FOUND"
-                ? 404
-                : 400;
-        return c.json({ code, message }, status);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json({ member: result.value });
     },

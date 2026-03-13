@@ -14,26 +14,21 @@ Business logic services that wrap database operations with transactions, permiss
 
 ### Service Structure
 
-Each service follows this pattern:
+Each service imports the shared `Result` type and constructors from the platform layer, then defines a module-specific error code union:
 
 ```typescript
-// 1. Define domain-specific error codes
-export type ServerErrorCode =
+// 1. Import shared Result type and constructors
+import { type Result, ok, err } from "../platform/result";
+
+// 2. Define domain-specific error codes
+type ServerErrorCode =
   | "SERVER_NOT_FOUND"
   | "NOT_MEMBER"
   | "NOT_OWNER"
   | "PERMISSION_DENIED";
 
-// 2. Define error type with code + message
-export interface ServerError {
-  code: ServerErrorCode;
-  message: string;
-}
-
-// 3. Create Result type alias
-export type ServerResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; error: ServerError };
+// 3. Create module-specific Result alias
+type ServerResult<T> = Result<T, ServerErrorCode>;
 
 // 4. Define transform functions (DB record → public type)
 function serverToPublic(record: ServerRecord): Server {
@@ -44,7 +39,7 @@ function serverToPublic(record: ServerRecord): Server {
   };
 }
 
-// 5. Implement service functions
+// 5. Implement service functions using ok()/err()
 export async function createServer(
   userId: string,
   name: string,
@@ -201,12 +196,31 @@ function userToPublic(record: UserRecord): PublicUser {
 }
 ```
 
+### Route Error Handling
+
+Routes use `serviceError()` from the platform layer instead of inline status mapping:
+
+```typescript
+import { serviceError } from "../platform/route-helpers";
+
+routes.put("/:serverId", async (c) => {
+  const result = await updateServer(userId, serverId, updates);
+  if (!result.ok) return serviceError(c, result.error);
+  return c.json(result.value);
+});
+```
+
+`serviceError()` maps error codes to HTTP status codes via a centralized `ERROR_STATUS_MAP` in `apps/gateway/src/platform/route-helpers.ts`.
+
 ## Example Usage
 
 See these files for real implementations:
 
-- `apps/gateway/src/services/auth-service.ts` - User registration, login, token refresh
-- `apps/gateway/src/services/server-service.ts` - Server CRUD, invites, membership
+- `apps/gateway/src/platform/result.ts` - Shared Result type, `ok()`, `err()` constructors
+- `apps/gateway/src/platform/route-helpers.ts` - `serviceError()`, `ERROR_STATUS_MAP`
+- `apps/gateway/src/platform/data-helpers.ts` - Shared lookups (`getMessageWithChannel`, `checkChannelPerm`)
+- `apps/gateway/src/services/auth-service.ts` - AuthResult with auth error codes
+- `apps/gateway/src/services/server-service.ts` - ServerResult with server error codes
 
 ## Related
 

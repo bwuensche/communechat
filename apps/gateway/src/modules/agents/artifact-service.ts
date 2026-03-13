@@ -16,10 +16,7 @@ import type { ArtifactRecord } from "@commune/db";
 import type { Artifact, ArtifactType } from "@commune/types";
 import { broadcastToServer } from "../../ws/connection-manager";
 import sanitizeHtmlLib from "sanitize-html";
-
-type Result<T> =
-  | { ok: true; value: T }
-  | { ok: false; error: { code: string; message: string } };
+import { type Result, ok, err } from "../../platform/result";
 
 const MAX_CONTENT_SIZE = 5 * 1024 * 1024; // 5MB
 const MAX_TITLE_LENGTH = 255;
@@ -128,46 +125,28 @@ export async function createArtifact(
 ): Promise<Result<Artifact>> {
   // Validate type
   if (!VALID_TYPES.includes(data.type)) {
-    return {
-      ok: false,
-      error: {
-        code: "INVALID_TYPE",
-        message: `Invalid artifact type: ${data.type}`,
-      },
-    };
+    return err("INVALID_TYPE", `Invalid artifact type: ${data.type}`);
   }
 
   // Validate content size
   if (Buffer.byteLength(data.content, "utf8") > MAX_CONTENT_SIZE) {
-    return {
-      ok: false,
-      error: {
-        code: "CONTENT_TOO_LARGE",
-        message: "Content exceeds 5MB limit",
-      },
-    };
+    return err("CONTENT_TOO_LARGE", "Content exceeds 5MB limit");
   }
 
   // Validate title length
   if (data.title.length > MAX_TITLE_LENGTH) {
-    return {
-      ok: false,
-      error: {
-        code: "TITLE_TOO_LONG",
-        message: `Title exceeds ${MAX_TITLE_LENGTH} characters`,
-      },
-    };
+    return err(
+      "TITLE_TOO_LONG",
+      `Title exceeds ${MAX_TITLE_LENGTH} characters`,
+    );
   }
 
   // Validate summary length
   if (data.summary && data.summary.length > MAX_SUMMARY_LENGTH) {
-    return {
-      ok: false,
-      error: {
-        code: "SUMMARY_TOO_LONG",
-        message: `Summary exceeds ${MAX_SUMMARY_LENGTH} characters`,
-      },
-    };
+    return err(
+      "SUMMARY_TOO_LONG",
+      `Summary exceeds ${MAX_SUMMARY_LENGTH} characters`,
+    );
   }
 
   // Verify author is a member of the server
@@ -179,13 +158,10 @@ export async function createArtifact(
   });
 
   if (!membership) {
-    return {
-      ok: false,
-      error: {
-        code: "NOT_MEMBER",
-        message: "You must be a member of this server to create artifacts",
-      },
-    };
+    return err(
+      "NOT_MEMBER",
+      "You must be a member of this server to create artifacts",
+    );
   }
 
   // Insert artifact
@@ -204,10 +180,7 @@ export async function createArtifact(
     .returning();
 
   if (!record) {
-    return {
-      ok: false,
-      error: { code: "CREATE_FAILED", message: "Failed to create artifact" },
-    };
+    return err("CREATE_FAILED", "Failed to create artifact");
   }
 
   const artifact = formatArtifact(record);
@@ -218,7 +191,7 @@ export async function createArtifact(
     artifact,
   });
 
-  return { ok: true, value: artifact };
+  return ok(artifact);
 }
 
 /**
@@ -230,13 +203,10 @@ export async function getArtifact(id: string): Promise<Result<Artifact>> {
   });
 
   if (!record) {
-    return {
-      ok: false,
-      error: { code: "NOT_FOUND", message: "Artifact not found" },
-    };
+    return err("NOT_FOUND", "Artifact not found");
   }
 
-  return { ok: true, value: formatArtifact(record) };
+  return ok(formatArtifact(record));
 }
 
 /**
@@ -279,13 +249,10 @@ export async function listArtifacts(options: {
   const hasMore = records.length > limit;
   const page = hasMore ? records.slice(0, limit) : records;
 
-  return {
-    ok: true,
-    value: {
-      artifacts: page.map(formatArtifact),
-      hasMore,
-    },
-  };
+  return ok({
+    artifacts: page.map(formatArtifact),
+    hasMore,
+  });
 }
 
 /**
@@ -308,21 +275,12 @@ export async function updateArtifact(
   });
 
   if (!existing) {
-    return {
-      ok: false,
-      error: { code: "NOT_FOUND", message: "Artifact not found" },
-    };
+    return err("NOT_FOUND", "Artifact not found");
   }
 
   // Only the author can update
   if (existing.authorId !== requesterId) {
-    return {
-      ok: false,
-      error: {
-        code: "FORBIDDEN",
-        message: "Only the artifact author can update it",
-      },
-    };
+    return err("FORBIDDEN", "Only the artifact author can update it");
   }
 
   // Validate content size if provided
@@ -330,35 +288,23 @@ export async function updateArtifact(
     data.content &&
     Buffer.byteLength(data.content, "utf8") > MAX_CONTENT_SIZE
   ) {
-    return {
-      ok: false,
-      error: {
-        code: "CONTENT_TOO_LARGE",
-        message: "Content exceeds 5MB limit",
-      },
-    };
+    return err("CONTENT_TOO_LARGE", "Content exceeds 5MB limit");
   }
 
   // Validate title length if provided
   if (data.title && data.title.length > MAX_TITLE_LENGTH) {
-    return {
-      ok: false,
-      error: {
-        code: "TITLE_TOO_LONG",
-        message: `Title exceeds ${MAX_TITLE_LENGTH} characters`,
-      },
-    };
+    return err(
+      "TITLE_TOO_LONG",
+      `Title exceeds ${MAX_TITLE_LENGTH} characters`,
+    );
   }
 
   // Validate summary length if provided
   if (data.summary && data.summary.length > MAX_SUMMARY_LENGTH) {
-    return {
-      ok: false,
-      error: {
-        code: "SUMMARY_TOO_LONG",
-        message: `Summary exceeds ${MAX_SUMMARY_LENGTH} characters`,
-      },
-    };
+    return err(
+      "SUMMARY_TOO_LONG",
+      `Summary exceeds ${MAX_SUMMARY_LENGTH} characters`,
+    );
   }
 
   // Build update set
@@ -376,10 +322,7 @@ export async function updateArtifact(
     .returning();
 
   if (!updated) {
-    return {
-      ok: false,
-      error: { code: "UPDATE_FAILED", message: "Failed to update artifact" },
-    };
+    return err("UPDATE_FAILED", "Failed to update artifact");
   }
 
   const artifact = formatArtifact(updated);
@@ -390,7 +333,7 @@ export async function updateArtifact(
     artifact,
   });
 
-  return { ok: true, value: artifact };
+  return ok(artifact);
 }
 
 /**
@@ -406,10 +349,7 @@ export async function deleteArtifact(
   });
 
   if (!existing) {
-    return {
-      ok: false,
-      error: { code: "NOT_FOUND", message: "Artifact not found" },
-    };
+    return err("NOT_FOUND", "Artifact not found");
   }
 
   // Allow deletion by: artifact author, agent owner, or server owner
@@ -429,14 +369,10 @@ export async function deleteArtifact(
     const isServerOwner = server?.ownerId === requesterId;
 
     if (!isAgentOwner && !isServerOwner) {
-      return {
-        ok: false,
-        error: {
-          code: "FORBIDDEN",
-          message:
-            "Only the artifact author, agent owner, or server owner can delete it",
-        },
-      };
+      return err(
+        "FORBIDDEN",
+        "Only the artifact author, agent owner, or server owner can delete it",
+      );
     }
   }
 
@@ -449,7 +385,7 @@ export async function deleteArtifact(
     serverId: existing.serverId,
   });
 
-  return { ok: true, value: { deleted: true } };
+  return ok({ deleted: true as const });
 }
 
 /**
@@ -466,18 +402,12 @@ export async function renderArtifact(
   });
 
   if (!record) {
-    return {
-      ok: false,
-      error: { code: "NOT_FOUND", message: "Artifact not found" },
-    };
+    return err("NOT_FOUND", "Artifact not found");
   }
 
   const type = record.type as ArtifactType;
   const content =
     type === "html" ? sanitizeHtml(record.content) : record.content;
 
-  return {
-    ok: true,
-    value: { content, type, title: record.title },
-  };
+  return ok({ content, type, title: record.title });
 }

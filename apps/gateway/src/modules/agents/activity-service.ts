@@ -3,10 +3,7 @@
 import { db, activityEvents } from "@commune/db";
 import { eq, and, lt, desc, sql } from "drizzle-orm";
 import type { ActivityEvent } from "@commune/types";
-
-type Result<T> =
-  | { ok: true; value: T }
-  | { ok: false; error: { code: string; message: string } };
+import { type Result, ok, err } from "../../platform/result";
 
 /**
  * Record an activity event for an agent in a server.
@@ -30,27 +27,18 @@ export async function recordActivity(
     .returning();
 
   if (!row) {
-    return {
-      ok: false,
-      error: {
-        code: "INSERT_FAILED",
-        message: "Failed to insert activity event",
-      },
-    };
+    return err("INSERT_FAILED", "Failed to insert activity event");
   }
 
-  return {
-    ok: true,
-    value: {
-      id: row.id,
-      userId: row.userId,
-      serverId: row.serverId,
-      eventType: row.eventType,
-      description: row.description,
-      metadata: row.metadata,
-      createdAt: row.createdAt.toISOString(),
-    },
-  };
+  return ok({
+    id: row.id,
+    userId: row.userId,
+    serverId: row.serverId,
+    eventType: row.eventType,
+    description: row.description,
+    metadata: row.metadata,
+    createdAt: row.createdAt.toISOString(),
+  });
 }
 
 /**

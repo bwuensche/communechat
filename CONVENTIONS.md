@@ -110,38 +110,37 @@ describe("ChannelService", () => {
 
 ## Error Handling
 
-### API Errors
+### Shared Result Types
+
+All service functions use the shared `Result` type from `apps/gateway/src/platform/result.ts`:
 
 ```typescript
-// Use typed error responses
-interface ApiError {
-  code: string; // Machine-readable: 'CHANNEL_NOT_FOUND'
-  message: string; // Human-readable
-  details?: unknown; // Additional context
-}
+import { type Result, ok, err } from "../platform/result";
 
-// HTTP status mapping
-const ERROR_STATUS: Record<string, number> = {
-  NOT_FOUND: 404,
-  UNAUTHORIZED: 401,
-  FORBIDDEN: 403,
-  VALIDATION_ERROR: 400,
-  INTERNAL_ERROR: 500,
-};
+// Per-module error code union + alias
+type ChannelErrorCode =
+  | "CHANNEL_NOT_FOUND"
+  | "NOT_MEMBER"
+  | "PERMISSION_DENIED";
+type ChannelResult<T> = Result<T, ChannelErrorCode>;
+
+// Service functions return Result
+async function getChannel(id: string): Promise<ChannelResult<Channel>> {
+  const ch = await db.query.channels.findFirst({ where: eq(channels.id, id) });
+  if (!ch) return err("CHANNEL_NOT_FOUND", "Channel not found");
+  return ok(channelToPublic(ch));
+}
 ```
 
-### Service Errors
+### Route Error Handling
+
+Routes use `serviceError()` from `apps/gateway/src/platform/route-helpers.ts` for centralized error-to-HTTP mapping:
 
 ```typescript
-// Define error types per service
-class ChannelError extends Error {
-  constructor(
-    public code: "NOT_FOUND" | "ACCESS_DENIED" | "INVALID_TYPE",
-    message: string,
-  ) {
-    super(message);
-  }
-}
+import { serviceError } from "../platform/route-helpers";
+
+// Maps error codes to HTTP status (404, 403, 409, etc.) via ERROR_STATUS_MAP
+if (!result.ok) return serviceError(c, result.error);
 ```
 
 ## Database Patterns

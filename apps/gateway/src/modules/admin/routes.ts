@@ -27,6 +27,7 @@ import {
   SQL,
 } from "drizzle-orm";
 import { globalAdminMiddleware } from "../../platform/global-admin-middleware";
+import { serviceError } from "../../platform/route-helpers";
 import { rateLimit } from "../../platform/redis";
 import {
   createUserWithVerification,
@@ -354,16 +355,7 @@ const router = new Hono()
       ipAddress,
     );
 
-    if (!result.ok) {
-      return c.json(
-        {
-          code: result.error.code,
-          message: result.error.message,
-          details: result.error.details,
-        },
-        400,
-      );
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json(result.value, 201);
   })
@@ -455,15 +447,7 @@ const router = new Hono()
       ipAddress,
     );
 
-    if (!result.ok) {
-      return c.json(
-        {
-          code: result.error.code,
-          message: result.error.message,
-        },
-        400,
-      );
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json(result.value);
   })
@@ -496,15 +480,7 @@ const router = new Hono()
       ipAddress,
     );
 
-    if (!result.ok) {
-      return c.json(
-        {
-          code: result.error.code,
-          message: result.error.message,
-        },
-        400,
-      );
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json({ success: true });
   })
@@ -542,15 +518,7 @@ const router = new Hono()
         ipAddress,
       );
 
-      if (!result.ok) {
-        return c.json(
-          {
-            code: result.error.code,
-            message: result.error.message,
-          },
-          400,
-        );
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json({ success: true });
     },
@@ -588,15 +556,7 @@ const router = new Hono()
       ipAddress,
     );
 
-    if (!result.ok) {
-      return c.json(
-        {
-          code: result.error.code,
-          message: result.error.message,
-        },
-        400,
-      );
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json(result.value, 201);
   })
@@ -629,15 +589,7 @@ const router = new Hono()
       ipAddress,
     );
 
-    if (!result.ok) {
-      return c.json(
-        {
-          code: result.error.code,
-          message: result.error.message,
-        },
-        400,
-      );
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json({ success: true });
   })

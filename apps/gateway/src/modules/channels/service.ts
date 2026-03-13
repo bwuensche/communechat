@@ -5,10 +5,11 @@ import type { CategoryRecord, ChannelRecord } from "@commune/db";
 import { eq, and, isNull, sql, asc } from "drizzle-orm";
 import type { Category, Channel } from "@commune/types";
 import {
-  checkManageChannelsPermission as checkManageChannelsPerm,
-  checkMembership as checkMembershipPerm,
+  checkManageChannelsPermission,
   getViewableChannelIds,
 } from "../../platform/permissions";
+import { type Result, ok, err } from "../../platform/result";
+import { checkMemberAccess } from "../../platform/data-helpers";
 
 // Limits
 const MAX_CATEGORIES_PER_SERVER = 50;
@@ -26,14 +27,7 @@ export type ChannelErrorCode =
   | "CHANNEL_LIMIT_EXCEEDED"
   | "INVALID_INPUT";
 
-export interface ChannelError {
-  code: ChannelErrorCode;
-  message: string;
-}
-
-export type ChannelResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; error: ChannelError };
+export type ChannelResult<T> = Result<T, ChannelErrorCode>;
 
 // Transform database records to public types
 function categoryToPublic(record: CategoryRecord): Category {
@@ -59,40 +53,6 @@ function channelToPublic(record: ChannelRecord): Channel {
   };
 }
 
-/**
- * Wrapper for permission check that converts to ChannelResult type
- */
-async function checkManageChannelsPermission(
-  userId: string,
-  serverId: string,
-): Promise<ChannelResult<true>> {
-  const result = await checkManageChannelsPerm(userId, serverId);
-  if (!result.ok) {
-    return {
-      ok: false,
-      error: { code: result.error.code, message: result.error.message },
-    };
-  }
-  return { ok: true, value: true };
-}
-
-/**
- * Wrapper for membership check that converts to ChannelResult type
- */
-async function checkMembership(
-  userId: string,
-  serverId: string,
-): Promise<ChannelResult<true>> {
-  const result = await checkMembershipPerm(userId, serverId);
-  if (!result.ok) {
-    return {
-      ok: false,
-      error: { code: result.error.code, message: result.error.message },
-    };
-  }
-  return { ok: true, value: true };
-}
-
 // ============ Category Operations ============
 
 /**
@@ -116,13 +76,10 @@ export async function createCategory(
       .where(eq(categories.serverId, serverId));
 
     if (Number(categoryCount[0]?.count ?? 0) >= MAX_CATEGORIES_PER_SERVER) {
-      return {
-        ok: false,
-        error: {
-          code: "CATEGORY_LIMIT_EXCEEDED",
-          message: `Maximum of ${MAX_CATEGORIES_PER_SERVER} categories per server`,
-        },
-      };
+      return err(
+        "CATEGORY_LIMIT_EXCEEDED",
+        `Maximum of ${MAX_CATEGORIES_PER_SERVER} categories per server`,
+      );
     }
 
     // Check for duplicate name
@@ -134,13 +91,10 @@ export async function createCategory(
     });
 
     if (existing) {
-      return {
-        ok: false,
-        error: {
-          code: "DUPLICATE_CATEGORY_NAME",
-          message: "A category with this name already exists",
-        },
-      };
+      return err(
+        "DUPLICATE_CATEGORY_NAME",
+        "A category with this name already exists",
+      );
     }
 
     // Get max position if not provided
@@ -164,19 +118,13 @@ export async function createCategory(
       .returning();
 
     if (!newCategory) {
-      return {
-        ok: false,
-        error: { code: "INVALID_INPUT", message: "Failed to create category" },
-      };
+      return err("INVALID_INPUT", "Failed to create category");
     }
 
-    return { ok: true, value: categoryToPublic(newCategory) };
+    return ok(categoryToPublic(newCategory));
   } catch (error) {
     console.error("Failed to create category:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to create category" },
-    };
+    return err("INVALID_INPUT", "Failed to create category");
   }
 }
 
@@ -195,10 +143,7 @@ export async function updateCategory(
     });
 
     if (!category) {
-      return {
-        ok: false,
-        error: { code: "CATEGORY_NOT_FOUND", message: "Category not found" },
-      };
+      return err("CATEGORY_NOT_FOUND", "Category not found");
     }
 
     // Check permission
@@ -218,13 +163,10 @@ export async function updateCategory(
       });
 
       if (existing) {
-        return {
-          ok: false,
-          error: {
-            code: "DUPLICATE_CATEGORY_NAME",
-            message: "A category with this name already exists",
-          },
-        };
+        return err(
+          "DUPLICATE_CATEGORY_NAME",
+          "A category with this name already exists",
+        );
       }
     }
 
@@ -239,19 +181,13 @@ export async function updateCategory(
       .returning();
 
     if (!updated) {
-      return {
-        ok: false,
-        error: { code: "CATEGORY_NOT_FOUND", message: "Category not found" },
-      };
+      return err("CATEGORY_NOT_FOUND", "Category not found");
     }
 
-    return { ok: true, value: categoryToPublic(updated) };
+    return ok(categoryToPublic(updated));
   } catch (error) {
     console.error("Failed to update category:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to update category" },
-    };
+    return err("INVALID_INPUT", "Failed to update category");
   }
 }
 
@@ -269,10 +205,7 @@ export async function deleteCategory(
     });
 
     if (!category) {
-      return {
-        ok: false,
-        error: { code: "CATEGORY_NOT_FOUND", message: "Category not found" },
-      };
+      return err("CATEGORY_NOT_FOUND", "Category not found");
     }
 
     // Check permission
@@ -285,13 +218,10 @@ export async function deleteCategory(
     // Delete category (channels will have categoryId set to NULL due to ON DELETE SET NULL)
     await db.delete(categories).where(eq(categories.id, categoryId));
 
-    return { ok: true, value: { serverId: category.serverId } };
+    return ok({ serverId: category.serverId });
   } catch (error) {
     console.error("Failed to delete category:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to delete category" },
-    };
+    return err("INVALID_INPUT", "Failed to delete category");
   }
 }
 
@@ -323,13 +253,10 @@ export async function createChannel(
       .where(eq(channels.serverId, serverId));
 
     if (Number(channelCount[0]?.count ?? 0) >= MAX_CHANNELS_PER_SERVER) {
-      return {
-        ok: false,
-        error: {
-          code: "CHANNEL_LIMIT_EXCEEDED",
-          message: `Maximum of ${MAX_CHANNELS_PER_SERVER} channels per server`,
-        },
-      };
+      return err(
+        "CHANNEL_LIMIT_EXCEEDED",
+        `Maximum of ${MAX_CHANNELS_PER_SERVER} channels per server`,
+      );
     }
 
     // Verify category exists if provided
@@ -342,10 +269,7 @@ export async function createChannel(
       });
 
       if (!category) {
-        return {
-          ok: false,
-          error: { code: "CATEGORY_NOT_FOUND", message: "Category not found" },
-        };
+        return err("CATEGORY_NOT_FOUND", "Category not found");
       }
     }
 
@@ -361,13 +285,10 @@ export async function createChannel(
     });
 
     if (existingChannel) {
-      return {
-        ok: false,
-        error: {
-          code: "DUPLICATE_CHANNEL_NAME",
-          message: "A channel with this name already exists in this category",
-        },
-      };
+      return err(
+        "DUPLICATE_CHANNEL_NAME",
+        "A channel with this name already exists in this category",
+      );
     }
 
     // Get max position if not provided
@@ -401,19 +322,13 @@ export async function createChannel(
       .returning();
 
     if (!newChannel) {
-      return {
-        ok: false,
-        error: { code: "INVALID_INPUT", message: "Failed to create channel" },
-      };
+      return err("INVALID_INPUT", "Failed to create channel");
     }
 
-    return { ok: true, value: channelToPublic(newChannel) };
+    return ok(channelToPublic(newChannel));
   } catch (error) {
     console.error("Failed to create channel:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to create channel" },
-    };
+    return err("INVALID_INPUT", "Failed to create channel");
   }
 }
 
@@ -437,10 +352,7 @@ export async function updateChannel(
     });
 
     if (!channel) {
-      return {
-        ok: false,
-        error: { code: "CHANNEL_NOT_FOUND", message: "Channel not found" },
-      };
+      return err("CHANNEL_NOT_FOUND", "Channel not found");
     }
 
     // Check permission
@@ -466,10 +378,7 @@ export async function updateChannel(
       });
 
       if (!category) {
-        return {
-          ok: false,
-          error: { code: "CATEGORY_NOT_FOUND", message: "Category not found" },
-        };
+        return err("CATEGORY_NOT_FOUND", "Category not found");
       }
     }
 
@@ -487,13 +396,10 @@ export async function updateChannel(
       });
 
       if (existingChannel && existingChannel.id !== channelId) {
-        return {
-          ok: false,
-          error: {
-            code: "DUPLICATE_CHANNEL_NAME",
-            message: "A channel with this name already exists in this category",
-          },
-        };
+        return err(
+          "DUPLICATE_CHANNEL_NAME",
+          "A channel with this name already exists in this category",
+        );
       }
     }
 
@@ -513,19 +419,13 @@ export async function updateChannel(
       .returning();
 
     if (!updated) {
-      return {
-        ok: false,
-        error: { code: "CHANNEL_NOT_FOUND", message: "Channel not found" },
-      };
+      return err("CHANNEL_NOT_FOUND", "Channel not found");
     }
 
-    return { ok: true, value: channelToPublic(updated) };
+    return ok(channelToPublic(updated));
   } catch (error) {
     console.error("Failed to update channel:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to update channel" },
-    };
+    return err("INVALID_INPUT", "Failed to update channel");
   }
 }
 
@@ -543,10 +443,7 @@ export async function deleteChannel(
     });
 
     if (!channel) {
-      return {
-        ok: false,
-        error: { code: "CHANNEL_NOT_FOUND", message: "Channel not found" },
-      };
+      return err("CHANNEL_NOT_FOUND", "Channel not found");
     }
 
     // Check permission
@@ -559,13 +456,10 @@ export async function deleteChannel(
     // Delete channel (messages will need to be handled when F004 is implemented)
     await db.delete(channels).where(eq(channels.id, channelId));
 
-    return { ok: true, value: { serverId: channel.serverId } };
+    return ok({ serverId: channel.serverId });
   } catch (error) {
     console.error("Failed to delete channel:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to delete channel" },
-    };
+    return err("INVALID_INPUT", "Failed to delete channel");
   }
 }
 
@@ -603,13 +497,10 @@ export async function reorderChannels(
       }
     });
 
-    return { ok: true, value: undefined };
+    return ok(undefined);
   } catch (error) {
     console.error("Failed to reorder channels:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to reorder channels" },
-    };
+    return err("INVALID_INPUT", "Failed to reorder channels");
   }
 }
 
@@ -628,7 +519,7 @@ export async function getServerChannels(
   }>
 > {
   // Check membership
-  const memberCheck = await checkMembership(userId, serverId);
+  const memberCheck = await checkMemberAccess(userId, serverId);
   if (!memberCheck.ok) return memberCheck;
 
   try {
@@ -671,19 +562,10 @@ export async function getServerChannels(
 
     const uncategorized = channelsByCategory.get(null) || [];
 
-    return {
-      ok: true,
-      value: {
-        categories: categoriesWithChannels,
-        uncategorized,
-      },
-    };
+    return ok({ categories: categoriesWithChannels, uncategorized });
   } catch (error) {
     console.error("Failed to get server channels:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to fetch channels" },
-    };
+    return err("INVALID_INPUT", "Failed to fetch channels");
   }
 }
 
@@ -700,23 +582,17 @@ export async function getChannel(
     });
 
     if (!channel) {
-      return {
-        ok: false,
-        error: { code: "CHANNEL_NOT_FOUND", message: "Channel not found" },
-      };
+      return err("CHANNEL_NOT_FOUND", "Channel not found");
     }
 
     // Check membership
-    const memberCheck = await checkMembership(userId, channel.serverId);
+    const memberCheck = await checkMemberAccess(userId, channel.serverId);
     if (!memberCheck.ok) return memberCheck;
 
-    return { ok: true, value: channelToPublic(channel) };
+    return ok(channelToPublic(channel));
   } catch (error) {
     console.error("Failed to get channel:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to fetch channel" },
-    };
+    return err("INVALID_INPUT", "Failed to fetch channel");
   }
 }
 
@@ -733,21 +609,12 @@ export async function getChannelInfo(
     });
 
     if (!channel) {
-      return {
-        ok: false,
-        error: { code: "CHANNEL_NOT_FOUND", message: "Channel not found" },
-      };
+      return err("CHANNEL_NOT_FOUND", "Channel not found");
     }
 
-    return {
-      ok: true,
-      value: { channelId: channel.id, serverId: channel.serverId },
-    };
+    return ok({ channelId: channel.id, serverId: channel.serverId });
   } catch (error) {
     console.error("Failed to get channel info:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to fetch channel info" },
-    };
+    return err("INVALID_INPUT", "Failed to fetch channel info");
   }
 }

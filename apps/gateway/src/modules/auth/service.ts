@@ -17,6 +17,7 @@ import type {
 } from "@commune/types";
 import { nanoid } from "nanoid";
 
+import { type Result, ok, err } from "../../platform/result";
 import { hashPassword, verifyPassword } from "../../platform/password";
 import { generateTokenPair } from "../../platform/jwt";
 import { storeSession, deleteSession, getSession } from "../../platform/redis";
@@ -34,14 +35,7 @@ export type AuthErrorCode =
   | "ACCOUNT_SUSPENDED" // F020: User is suspended
   | "PASSWORD_RESET_REQUIRED"; // F020: Admin forced password reset
 
-export interface AuthError {
-  code: AuthErrorCode;
-  message: string;
-}
-
-export type AuthResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; error: AuthError };
+export type AuthResult<T> = Result<T, AuthErrorCode>;
 
 // Convert database record to public User type (without passwordHash)
 function userToPublic(record: UserRecord): User {
@@ -79,10 +73,7 @@ export async function registerUser(
     where: eq(users.email, normalizedEmail),
   });
   if (existingEmail) {
-    return {
-      ok: false,
-      error: { code: "EMAIL_EXISTS", message: "Email already registered" },
-    };
+    return err("EMAIL_EXISTS", "Email already registered");
   }
 
   // Check username uniqueness
@@ -90,10 +81,7 @@ export async function registerUser(
     where: eq(users.username, normalizedUsername),
   });
   if (existingUsername) {
-    return {
-      ok: false,
-      error: { code: "USERNAME_EXISTS", message: "Username already taken" },
-    };
+    return err("USERNAME_EXISTS", "Username already taken");
   }
 
   // Hash password and generate verification token
@@ -113,10 +101,7 @@ export async function registerUser(
   // Send verification email
   await sendVerificationEmail(normalizedEmail, verificationToken);
 
-  return {
-    ok: true,
-    value: { message: "Verification email sent. Please check your inbox." },
-  };
+  return ok({ message: "Verification email sent. Please check your inbox." });
 }
 
 // Verify email with token
@@ -129,13 +114,10 @@ export async function verifyEmail(
   });
 
   if (!user) {
-    return {
-      ok: false,
-      error: {
-        code: "VERIFICATION_TOKEN_INVALID",
-        message: "Invalid or expired verification token",
-      },
-    };
+    return err(
+      "VERIFICATION_TOKEN_INVALID",
+      "Invalid or expired verification token",
+    );
   }
 
   // Mark email as verified and clear token
@@ -151,13 +133,7 @@ export async function verifyEmail(
 
   const updatedUser = result[0];
   if (!updatedUser) {
-    return {
-      ok: false,
-      error: {
-        code: "VERIFICATION_TOKEN_INVALID",
-        message: "Failed to verify email",
-      },
-    };
+    return err("VERIFICATION_TOKEN_INVALID", "Failed to verify email");
   }
 
   // Generate tokens and create session
@@ -168,13 +144,7 @@ export async function verifyEmail(
     createdAt: new Date().toISOString(),
   });
 
-  return {
-    ok: true,
-    value: {
-      user: userToPublic(updatedUser),
-      tokens,
-    },
-  };
+  return ok({ user: userToPublic(updatedUser), tokens });
 }
 
 // Resend verification email
@@ -190,19 +160,13 @@ export async function resendVerification(
 
   if (!user) {
     // Don't reveal if email exists - return success anyway
-    return {
-      ok: true,
-      value: {
-        message: "If that email exists, a verification email has been sent.",
-      },
-    };
+    return ok({
+      message: "If that email exists, a verification email has been sent.",
+    });
   }
 
   if (user.emailVerified) {
-    return {
-      ok: true,
-      value: { message: "Email is already verified. You can log in." },
-    };
+    return ok({ message: "Email is already verified. You can log in." });
   }
 
   // Generate new verification token
@@ -219,10 +183,7 @@ export async function resendVerification(
   // Send new verification email
   await sendVerificationEmail(normalizedEmail, verificationToken);
 
-  return {
-    ok: true,
-    value: { message: "Verification email sent. Please check your inbox." },
-  };
+  return ok({ message: "Verification email sent. Please check your inbox." });
 }
 
 // F020: Helper function to track login attempt
@@ -279,13 +240,7 @@ export async function loginUser(
       ipAddress,
       userAgent,
     );
-    return {
-      ok: false,
-      error: {
-        code: "INVALID_CREDENTIALS",
-        message: "Invalid email or password",
-      },
-    };
+    return err("INVALID_CREDENTIALS", "Invalid email or password");
   }
 
   // F020: Check if user is suspended
@@ -297,13 +252,7 @@ export async function loginUser(
       ipAddress,
       userAgent,
     );
-    return {
-      ok: false,
-      error: {
-        code: "ACCOUNT_SUSPENDED",
-        message: "Your account has been suspended",
-      },
-    };
+    return err("ACCOUNT_SUSPENDED", "Your account has been suspended");
   }
 
   // Verify password
@@ -316,13 +265,7 @@ export async function loginUser(
       ipAddress,
       userAgent,
     );
-    return {
-      ok: false,
-      error: {
-        code: "INVALID_CREDENTIALS",
-        message: "Invalid email or password",
-      },
-    };
+    return err("INVALID_CREDENTIALS", "Invalid email or password");
   }
 
   // Check if email is verified
@@ -334,13 +277,10 @@ export async function loginUser(
       ipAddress,
       userAgent,
     );
-    return {
-      ok: false,
-      error: {
-        code: "EMAIL_NOT_VERIFIED",
-        message: "Please verify your email before logging in",
-      },
-    };
+    return err(
+      "EMAIL_NOT_VERIFIED",
+      "Please verify your email before logging in",
+    );
   }
 
   // F020: Check if password reset is required
@@ -352,13 +292,10 @@ export async function loginUser(
       ipAddress,
       userAgent,
     );
-    return {
-      ok: false,
-      error: {
-        code: "PASSWORD_RESET_REQUIRED",
-        message: "You must reset your password before logging in",
-      },
-    };
+    return err(
+      "PASSWORD_RESET_REQUIRED",
+      "You must reset your password before logging in",
+    );
   }
 
   // F020: Check if user is global admin (for JWT claim)
@@ -381,13 +318,7 @@ export async function loginUser(
     isGlobalAdmin: isAdmin,
   };
 
-  return {
-    ok: true,
-    value: {
-      user: userWithAdmin,
-      tokens,
-    },
-  };
+  return ok({ user: userWithAdmin, tokens });
 }
 
 // Refresh tokens
@@ -397,10 +328,7 @@ export async function refreshTokens(
   // Get session from Redis
   const session = await getSession(refreshToken);
   if (!session) {
-    return {
-      ok: false,
-      error: { code: "TOKEN_INVALID", message: "Invalid refresh token" },
-    };
+    return err("TOKEN_INVALID", "Invalid refresh token");
   }
 
   // Delete old session (token rotation)
@@ -419,7 +347,7 @@ export async function refreshTokens(
     createdAt: new Date().toISOString(),
   });
 
-  return { ok: true, value: tokens };
+  return ok(tokens);
 }
 
 // Logout user
@@ -480,22 +408,13 @@ export async function updateProfile(
 
     const updatedUser = result[0];
     if (!updatedUser) {
-      return {
-        ok: false,
-        error: { code: "INVALID_CREDENTIALS", message: "User not found" },
-      };
+      return err("INVALID_CREDENTIALS", "User not found");
     }
 
-    return { ok: true, value: userToPublic(updatedUser) };
+    return ok(userToPublic(updatedUser));
   } catch (error) {
     console.error("Failed to update profile:", error);
-    return {
-      ok: false,
-      error: {
-        code: "INVALID_CREDENTIALS",
-        message: "Failed to update profile",
-      },
-    };
+    return err("INVALID_CREDENTIALS", "Failed to update profile");
   }
 }
 
@@ -511,10 +430,7 @@ export async function changePassword(
   });
 
   if (!user) {
-    return {
-      ok: false,
-      error: { code: "INVALID_CREDENTIALS", message: "User not found" },
-    };
+    return err("INVALID_CREDENTIALS", "User not found");
   }
 
   // Verify current password (client sends SHA-256 hash, we verify against Argon2id)
@@ -523,13 +439,7 @@ export async function changePassword(
     currentPasswordHash,
   );
   if (!validPassword) {
-    return {
-      ok: false,
-      error: {
-        code: "INVALID_CREDENTIALS",
-        message: "Current password is incorrect",
-      },
-    };
+    return err("INVALID_CREDENTIALS", "Current password is incorrect");
   }
 
   // Hash new password (server-side Argon2id)
@@ -545,5 +455,5 @@ export async function changePassword(
     })
     .where(eq(users.id, userId));
 
-  return { ok: true, value: { success: true } };
+  return ok({ success: true });
 }

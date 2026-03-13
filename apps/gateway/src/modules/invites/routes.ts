@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import { joinServerViaInvite, getInviteDetails } from "../servers/service";
 import { authMiddleware } from "../../platform/auth-middleware";
 import { addUserToServer } from "../../ws/connection-manager";
+import { serviceError } from "../../platform/route-helpers";
 
 const inviteRoutes = new Hono()
   /**
@@ -20,16 +21,7 @@ const inviteRoutes = new Hono()
 
     const result = await getInviteDetails(code);
 
-    if (!result.ok) {
-      const { code: errorCode, message } = result.error;
-      const status =
-        errorCode === "INVITE_NOT_FOUND"
-          ? 404
-          : errorCode === "INVITE_EXPIRED" || errorCode === "INVITE_EXHAUSTED"
-            ? 400
-            : 500;
-      return c.json({ code: errorCode, message }, status);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json(result.value);
   })
@@ -51,16 +43,7 @@ const inviteRoutes = new Hono()
 
     const result = await joinServerViaInvite(code, userId);
 
-    if (!result.ok) {
-      const { code: errorCode, message } = result.error;
-      const status =
-        errorCode === "INVITE_NOT_FOUND"
-          ? 404
-          : errorCode === "ALREADY_MEMBER"
-            ? 409
-            : 400;
-      return c.json({ code: errorCode, message }, status);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     // If the user is currently connected via WebSocket, add live subscription
     // for the newly joined server so real-time events arrive without reload.

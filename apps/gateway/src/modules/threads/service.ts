@@ -11,8 +11,12 @@ import type {
   ReactionSummary,
   Attachment,
 } from "@commune/types";
-import { checkChannelPermission } from "../../platform/permissions";
 import { Permissions } from "@commune/types";
+import { type Result, ok, err } from "../../platform/result";
+import {
+  checkChannelPerm,
+  getMessageWithChannel,
+} from "../../platform/data-helpers";
 import {
   linkFilesToMessage,
   getAttachmentsForMessages,
@@ -37,14 +41,7 @@ export type ThreadErrorCode =
   | "MESSAGE_DELETED"
   | "INVALID_INPUT";
 
-export interface ThreadError {
-  code: ThreadErrorCode;
-  message: string;
-}
-
-export type ThreadResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; error: ThreadError };
+export type ThreadResult<T> = Result<T, ThreadErrorCode>;
 
 // Public thread message type
 export interface ThreadMessageWithAuthor {
@@ -64,63 +61,7 @@ export interface ThreadMessageWithAuthor {
   reactions: ReactionSummary[];
 }
 
-// ============ Permission Helpers ============
-
-async function checkChannelPerm(
-  userId: string,
-  channelId: string,
-  required: bigint,
-  errorMessage: string,
-): Promise<ThreadResult<true>> {
-  const result = await checkChannelPermission(
-    userId,
-    channelId,
-    required,
-    errorMessage,
-  );
-  if (!result.ok) {
-    return {
-      ok: false,
-      error: { code: result.error.code, message: result.error.message },
-    };
-  }
-  return { ok: true, value: true };
-}
-
 // ============ Data Access Helpers ============
-
-async function getMessageWithChannel(
-  messageId: string,
-): Promise<
-  ThreadResult<{ message: MessageRecord; channelId: string; serverId: string }>
-> {
-  const messageRecord = await db
-    .select({
-      message: messages,
-      channel: channels,
-    })
-    .from(messages)
-    .innerJoin(channels, eq(messages.channelId, channels.id))
-    .where(eq(messages.id, messageId))
-    .limit(1);
-
-  const record = messageRecord[0];
-  if (!record) {
-    return {
-      ok: false,
-      error: { code: "MESSAGE_NOT_FOUND", message: "Message not found" },
-    };
-  }
-
-  return {
-    ok: true,
-    value: {
-      message: record.message,
-      channelId: record.channel.id,
-      serverId: record.channel.serverId,
-    },
-  };
-}
 
 async function getThreadWithChannel(
   threadId: string,
@@ -139,20 +80,14 @@ async function getThreadWithChannel(
 
   const record = threadRecord[0];
   if (!record) {
-    return {
-      ok: false,
-      error: { code: "THREAD_NOT_FOUND", message: "Thread not found" },
-    };
+    return err("THREAD_NOT_FOUND", "Thread not found");
   }
 
-  return {
-    ok: true,
-    value: {
-      thread: record.thread,
-      channelId: record.channel.id,
-      serverId: record.channel.serverId,
-    },
-  };
+  return ok({
+    thread: record.thread,
+    channelId: record.channel.id,
+    serverId: record.channel.serverId,
+  });
 }
 
 function threadMessageToPublic(
@@ -266,13 +201,10 @@ export async function createThread(
 
     // Check if parent message is deleted
     if (parentMessage.deletedAt) {
-      return {
-        ok: false,
-        error: {
-          code: "MESSAGE_DELETED",
-          message: "Cannot create thread on a deleted message",
-        },
-      };
+      return err(
+        "MESSAGE_DELETED",
+        "Cannot create thread on a deleted message",
+      );
     }
 
     // Check if thread already exists for this message
@@ -281,13 +213,7 @@ export async function createThread(
     });
 
     if (existingThread) {
-      return {
-        ok: false,
-        error: {
-          code: "THREAD_EXISTS",
-          message: "This message already has a thread",
-        },
-      };
+      return err("THREAD_EXISTS", "This message already has a thread");
     }
 
     // Check SEND_MESSAGES permission (channel-level)
@@ -305,10 +231,7 @@ export async function createThread(
     });
 
     if (!user) {
-      return {
-        ok: false,
-        error: { code: "INVALID_INPUT", message: "User not found" },
-      };
+      return err("INVALID_INPUT", "User not found");
     }
 
     // Get parent message author info
@@ -331,10 +254,7 @@ export async function createThread(
       .returning();
 
     if (!newThread) {
-      return {
-        ok: false,
-        error: { code: "INVALID_INPUT", message: "Failed to create thread" },
-      };
+      return err("INVALID_INPUT", "Failed to create thread");
     }
 
     // Create first reply message
@@ -349,13 +269,7 @@ export async function createThread(
       .returning();
 
     if (!firstReplyMessage) {
-      return {
-        ok: false,
-        error: {
-          code: "INVALID_INPUT",
-          message: "Failed to create first reply",
-        },
-      };
+      return err("INVALID_INPUT", "Failed to create first reply");
     }
 
     // Link files to message if provided
@@ -411,16 +325,10 @@ export async function createThread(
     // Publish thread:created event
     await publishThreadCreated(serverId, threadWithPreview, firstReply, nonce);
 
-    return {
-      ok: true,
-      value: { thread: threadWithPreview, firstReply, serverId },
-    };
+    return ok({ thread: threadWithPreview, firstReply, serverId });
   } catch (error) {
     console.error("Failed to create thread:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to create thread" },
-    };
+    return err("INVALID_INPUT", "Failed to create thread");
   }
 }
 
@@ -451,13 +359,7 @@ export async function replyToThread(
 
     // Check if thread is archived
     if (thread.archivedAt) {
-      return {
-        ok: false,
-        error: {
-          code: "THREAD_ARCHIVED",
-          message: "Cannot reply to an archived thread",
-        },
-      };
+      return err("THREAD_ARCHIVED", "Cannot reply to an archived thread");
     }
 
     // Check SEND_MESSAGES permission (channel-level)
@@ -475,10 +377,7 @@ export async function replyToThread(
     });
 
     if (!user) {
-      return {
-        ok: false,
-        error: { code: "INVALID_INPUT", message: "User not found" },
-      };
+      return err("INVALID_INPUT", "User not found");
     }
 
     // Create reply message
@@ -493,10 +392,7 @@ export async function replyToThread(
       .returning();
 
     if (!newMessage) {
-      return {
-        ok: false,
-        error: { code: "INVALID_INPUT", message: "Failed to create reply" },
-      };
+      return err("INVALID_INPUT", "Failed to create reply");
     }
 
     // Update thread metadata atomically
@@ -535,22 +431,16 @@ export async function replyToThread(
       nonce,
     );
 
-    return {
-      ok: true,
-      value: {
-        message: reply,
-        replyCount,
-        serverId,
-        channelId,
-        parentMessageId: thread.parentMessageId,
-      },
-    };
+    return ok({
+      message: reply,
+      replyCount,
+      serverId,
+      channelId,
+      parentMessageId: thread.parentMessageId,
+    });
   } catch (error) {
     console.error("Failed to reply to thread:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to reply to thread" },
-    };
+    return err("INVALID_INPUT", "Failed to reply to thread");
   }
 }
 
@@ -647,19 +537,10 @@ export async function getThreadReplies(
       )
       .reverse();
 
-    return {
-      ok: true,
-      value: { messages: publicMessages, hasMore },
-    };
+    return ok({ messages: publicMessages, hasMore });
   } catch (error) {
     console.error("Failed to get thread replies:", error);
-    return {
-      ok: false,
-      error: {
-        code: "INVALID_INPUT",
-        message: "Failed to fetch thread replies",
-      },
-    };
+    return err("INVALID_INPUT", "Failed to fetch thread replies");
   }
 }
 
@@ -704,13 +585,7 @@ export async function getThread(
 
     const parentRecord = parentMessageRecord[0];
     if (!parentRecord) {
-      return {
-        ok: false,
-        error: {
-          code: "MESSAGE_NOT_FOUND",
-          message: "Parent message not found",
-        },
-      };
+      return err("MESSAGE_NOT_FOUND", "Parent message not found");
     }
 
     // Get last reply author if exists
@@ -756,13 +631,10 @@ export async function getThread(
       lastReplyAuthor,
     };
 
-    return { ok: true, value: threadWithPreview };
+    return ok(threadWithPreview);
   } catch (error) {
     console.error("Failed to get thread:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to fetch thread" },
-    };
+    return err("INVALID_INPUT", "Failed to fetch thread");
   }
 }
 
@@ -909,16 +781,10 @@ export async function getChannelThreads(
       },
     );
 
-    return { ok: true, value: threadsWithPreview };
+    return ok(threadsWithPreview);
   } catch (error) {
     console.error("Failed to get channel threads:", error);
-    return {
-      ok: false,
-      error: {
-        code: "INVALID_INPUT",
-        message: "Failed to fetch channel threads",
-      },
-    };
+    return err("INVALID_INPUT", "Failed to fetch channel threads");
   }
 }
 
@@ -945,13 +811,7 @@ export async function archiveThread(
 
     // Check if already archived
     if (thread.archivedAt) {
-      return {
-        ok: false,
-        error: {
-          code: "THREAD_ARCHIVED",
-          message: "Thread is already archived",
-        },
-      };
+      return err("THREAD_ARCHIVED", "Thread is already archived");
     }
 
     // Check MANAGE_MESSAGES permission (channel-level)
@@ -977,21 +837,15 @@ export async function archiveThread(
       thread.parentMessageId,
     );
 
-    return {
-      ok: true,
-      value: {
-        threadId,
-        channelId,
-        parentMessageId: thread.parentMessageId,
-        serverId,
-      },
-    };
+    return ok({
+      threadId,
+      channelId,
+      parentMessageId: thread.parentMessageId,
+      serverId,
+    });
   } catch (error) {
     console.error("Failed to archive thread:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to archive thread" },
-    };
+    return err("INVALID_INPUT", "Failed to archive thread");
   }
 }
 

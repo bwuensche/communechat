@@ -12,6 +12,16 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-03-13: Shared Result Types and Route Helpers
+
+Extracted common service-layer boilerplate into shared platform files:
+
+- **`apps/gateway/src/platform/result.ts`** — Generic `Result<T, TCode>`, `ServiceError<TCode>`, `ok()`, `err()` constructors
+- **`apps/gateway/src/platform/route-helpers.ts`** — Centralized `ERROR_STATUS_MAP`, `serviceError()`, `serviceResponse()`, `getErrorStatus()`
+- **`apps/gateway/src/platform/data-helpers.ts`** — Shared `getMessageWithChannel()`, `getChannelWithServer()`, `checkChannelPerm()`, `checkMemberAccess()`
+
+All 21 gateway modules now use shared types instead of per-module `XxxError`/`XxxResult` definitions. Net reduction: ~3,600 lines across 54 files.
+
 ### 2026-03-12: Extract Composer Autocomplete into Shared Hook
 
 **What changed**: Extracted ~130 lines of duplicated emoji/mention autocomplete logic from `MessageComposer.tsx` and `DMComposer.tsx` into a shared `useComposerAutocomplete` hook (`apps/web/src/hooks/useComposerAutocomplete.ts`).

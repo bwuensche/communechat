@@ -17,6 +17,7 @@ import {
 } from "./service";
 import { publishPresenceEvent } from "../../platform/pubsub";
 import { authMiddleware } from "../../platform/auth-middleware";
+import { serviceError } from "../../platform/route-helpers";
 
 function offlinePresenceResponse() {
   return {
@@ -85,8 +86,7 @@ const presenceRoutes = new Hono()
       );
 
       if (!result.ok) {
-        const { code, message } = result.error;
-        return c.json({ code, message }, 400);
+        return serviceError(c, result.error);
       }
 
       // Broadcast presence update to all servers user belongs to

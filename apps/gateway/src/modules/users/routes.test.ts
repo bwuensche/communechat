@@ -125,7 +125,7 @@ describe("User Routes", () => {
         }),
       });
 
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(401);
       const body = (await response.json()) as { code: string; message: string };
       expect(body.code).toBe("INVALID_CREDENTIALS");
       expect(body.message).toBe("Current password is incorrect");
@@ -400,7 +400,7 @@ describe("User Routes", () => {
         method: "DELETE",
       });
 
-      expect(response.status).toBe(500);
+      expect(response.status).toBe(401);
     });
   });
 });

@@ -33,6 +33,7 @@ import {
 } from "./dm-pubsub";
 import { getDMReactionsForMessages } from "../reactions/dm-service";
 import { fetchPreviewsForMessage } from "../messages/link-preview-service";
+import { type Result, ok, err } from "../../platform/result";
 
 // Error types
 export type DMErrorCode =
@@ -46,14 +47,7 @@ export type DMErrorCode =
   | "CANNOT_REMOVE_SELF"
   | "NOT_GROUP_DM";
 
-export interface DMError {
-  code: DMErrorCode;
-  message: string;
-}
-
-export type DMResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; error: DMError };
+export type DMResult<T> = Result<T, DMErrorCode>;
 
 // Constants
 const MAX_PARTICIPANTS = 10;
@@ -79,16 +73,13 @@ export async function checkParticipant(
   });
 
   if (!participant) {
-    return {
-      ok: false,
-      error: {
-        code: "NOT_PARTICIPANT",
-        message: "You are not a participant in this conversation",
-      },
-    };
+    return err(
+      "NOT_PARTICIPANT",
+      "You are not a participant in this conversation",
+    );
   }
 
-  return { ok: true, value: true };
+  return ok(true);
 }
 
 /**
@@ -266,23 +257,14 @@ export async function createConversation(
     const allParticipantIds = [...new Set([creatorId, ...participantIds])];
 
     if (allParticipantIds.length < MIN_PARTICIPANTS) {
-      return {
-        ok: false,
-        error: {
-          code: "INVALID_INPUT",
-          message: "DM requires at least 2 participants",
-        },
-      };
+      return err("INVALID_INPUT", "DM requires at least 2 participants");
     }
 
     if (allParticipantIds.length > MAX_PARTICIPANTS) {
-      return {
-        ok: false,
-        error: {
-          code: "MAX_PARTICIPANTS",
-          message: `Maximum ${MAX_PARTICIPANTS} participants allowed`,
-        },
-      };
+      return err(
+        "MAX_PARTICIPANTS",
+        `Maximum ${MAX_PARTICIPANTS} participants allowed`,
+      );
     }
 
     // Verify all users exist
@@ -292,13 +274,7 @@ export async function createConversation(
       .where(inArray(users.id, allParticipantIds));
 
     if (existingUsers.length !== allParticipantIds.length) {
-      return {
-        ok: false,
-        error: {
-          code: "USER_NOT_FOUND",
-          message: "One or more users not found",
-        },
-      };
+      return err("USER_NOT_FOUND", "One or more users not found");
     }
 
     const isGroup = allParticipantIds.length > 2;
@@ -314,13 +290,7 @@ export async function createConversation(
       .returning();
 
     if (!newConversation) {
-      return {
-        ok: false,
-        error: {
-          code: "INVALID_INPUT",
-          message: "Failed to create conversation",
-        },
-      };
+      return err("INVALID_INPUT", "Failed to create conversation");
     }
 
     // Add all participants
@@ -338,16 +308,10 @@ export async function createConversation(
     const preview = await buildConversationPreview(newConversation, creatorId);
     await publishDMConversationNew(preview, allParticipantIds);
 
-    return { ok: true, value: conversationWithParticipants };
+    return ok(conversationWithParticipants);
   } catch (error) {
     console.error("Failed to create DM conversation:", error);
-    return {
-      ok: false,
-      error: {
-        code: "INVALID_INPUT",
-        message: "Failed to create conversation",
-      },
-    };
+    return err("INVALID_INPUT", "Failed to create conversation");
   }
 }
 
@@ -360,13 +324,7 @@ export async function findOrCreateDM(
 ): Promise<DMResult<DMConversationWithParticipants>> {
   try {
     if (userId === targetUserId) {
-      return {
-        ok: false,
-        error: {
-          code: "INVALID_INPUT",
-          message: "Cannot create DM with yourself",
-        },
-      };
+      return err("INVALID_INPUT", "Cannot create DM with yourself");
     }
 
     // Check if target user exists
@@ -375,10 +333,7 @@ export async function findOrCreateDM(
     });
 
     if (!targetUser) {
-      return {
-        ok: false,
-        error: { code: "USER_NOT_FOUND", message: "User not found" },
-      };
+      return err("USER_NOT_FOUND", "User not found");
     }
 
     // Find existing 1:1 conversation between these two users
@@ -415,10 +370,7 @@ export async function findOrCreateDM(
 
         if (targetParticipant) {
           // Found existing DM
-          return {
-            ok: true,
-            value: await buildConversationWithParticipants(conversation),
-          };
+          return ok(await buildConversationWithParticipants(conversation));
         }
       }
     }
@@ -427,10 +379,7 @@ export async function findOrCreateDM(
     return createConversation(userId, [targetUserId]);
   } catch (error) {
     console.error("Failed to find or create DM:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to find or create DM" },
-    };
+    return err("INVALID_INPUT", "Failed to find or create DM");
   }
 }
 
@@ -451,25 +400,13 @@ export async function getConversation(
     });
 
     if (!conversation) {
-      return {
-        ok: false,
-        error: {
-          code: "CONVERSATION_NOT_FOUND",
-          message: "Conversation not found",
-        },
-      };
+      return err("CONVERSATION_NOT_FOUND", "Conversation not found");
     }
 
-    return {
-      ok: true,
-      value: await buildConversationWithParticipants(conversation),
-    };
+    return ok(await buildConversationWithParticipants(conversation));
   } catch (error) {
     console.error("Failed to get conversation:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to get conversation" },
-    };
+    return err("INVALID_INPUT", "Failed to get conversation");
   }
 }
 
@@ -492,7 +429,7 @@ export async function getUserConversations(
       .where(eq(dmParticipants.userId, userId));
 
     if (userParticipations.length === 0) {
-      return { ok: true, value: { conversations: [], hasMore: false } };
+      return ok({ conversations: [], hasMore: false });
     }
 
     const conversationIds = userParticipations.map((p) => p.conversationId);
@@ -531,16 +468,10 @@ export async function getUserConversations(
       resultConversations.map((c) => buildConversationPreview(c, userId)),
     );
 
-    return {
-      ok: true,
-      value: { conversations: previews, hasMore },
-    };
+    return ok({ conversations: previews, hasMore });
   } catch (error) {
     console.error("Failed to get user conversations:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to get conversations" },
-    };
+    return err("INVALID_INPUT", "Failed to get conversations");
   }
 }
 
@@ -562,20 +493,11 @@ export async function updateGroupName(
     });
 
     if (!conversation) {
-      return {
-        ok: false,
-        error: {
-          code: "CONVERSATION_NOT_FOUND",
-          message: "Conversation not found",
-        },
-      };
+      return err("CONVERSATION_NOT_FOUND", "Conversation not found");
     }
 
     if (!conversation.isGroup) {
-      return {
-        ok: false,
-        error: { code: "NOT_GROUP_DM", message: "Cannot rename 1:1 DM" },
-      };
+      return err("NOT_GROUP_DM", "Cannot rename 1:1 DM");
     }
 
     // Update name
@@ -586,22 +508,13 @@ export async function updateGroupName(
       .returning();
 
     if (!updated) {
-      return {
-        ok: false,
-        error: { code: "INVALID_INPUT", message: "Failed to update name" },
-      };
+      return err("INVALID_INPUT", "Failed to update name");
     }
 
-    return {
-      ok: true,
-      value: await buildConversationWithParticipants(updated),
-    };
+    return ok(await buildConversationWithParticipants(updated));
   } catch (error) {
     console.error("Failed to update group name:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to update group name" },
-    };
+    return err("INVALID_INPUT", "Failed to update group name");
   }
 }
 
@@ -622,23 +535,14 @@ export async function sendDMMessage(
   try {
     // Validate content
     if (!content || content.trim().length === 0) {
-      return {
-        ok: false,
-        error: {
-          code: "INVALID_INPUT",
-          message: "Message content cannot be empty",
-        },
-      };
+      return err("INVALID_INPUT", "Message content cannot be empty");
     }
 
     if (content.length > MAX_MESSAGE_LENGTH) {
-      return {
-        ok: false,
-        error: {
-          code: "INVALID_INPUT",
-          message: `Message cannot exceed ${MAX_MESSAGE_LENGTH} characters`,
-        },
-      };
+      return err(
+        "INVALID_INPUT",
+        `Message cannot exceed ${MAX_MESSAGE_LENGTH} characters`,
+      );
     }
 
     // Check if user is participant
@@ -651,10 +555,7 @@ export async function sendDMMessage(
     });
 
     if (!author) {
-      return {
-        ok: false,
-        error: { code: "USER_NOT_FOUND", message: "Author not found" },
-      };
+      return err("USER_NOT_FOUND", "Author not found");
     }
 
     // F015: Fetch link previews (with timeout protection)
@@ -678,10 +579,7 @@ export async function sendDMMessage(
       .returning();
 
     if (!newMessage) {
-      return {
-        ok: false,
-        error: { code: "INVALID_INPUT", message: "Failed to create message" },
-      };
+      return err("INVALID_INPUT", "Failed to create message");
     }
 
     // Update conversation last message
@@ -717,16 +615,10 @@ export async function sendDMMessage(
       nonce,
     );
 
-    return {
-      ok: true,
-      value: { message: messageWithAuthor, participantIds },
-    };
+    return ok({ message: messageWithAuthor, participantIds });
   } catch (error) {
     console.error("Failed to send DM message:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to send message" },
-    };
+    return err("INVALID_INPUT", "Failed to send message");
   }
 }
 
@@ -811,16 +703,10 @@ export async function getDMMessages(
         ),
       );
 
-    return {
-      ok: true,
-      value: { messages: publicMessages, hasMore },
-    };
+    return ok({ messages: publicMessages, hasMore });
   } catch (error) {
     console.error("Failed to get DM messages:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to get messages" },
-    };
+    return err("INVALID_INPUT", "Failed to get messages");
   }
 }
 
@@ -837,23 +723,14 @@ export async function editDMMessage(
   try {
     // Validate content
     if (!content || content.trim().length === 0) {
-      return {
-        ok: false,
-        error: {
-          code: "INVALID_INPUT",
-          message: "Message content cannot be empty",
-        },
-      };
+      return err("INVALID_INPUT", "Message content cannot be empty");
     }
 
     if (content.length > MAX_MESSAGE_LENGTH) {
-      return {
-        ok: false,
-        error: {
-          code: "INVALID_INPUT",
-          message: `Message cannot exceed ${MAX_MESSAGE_LENGTH} characters`,
-        },
-      };
+      return err(
+        "INVALID_INPUT",
+        `Message cannot exceed ${MAX_MESSAGE_LENGTH} characters`,
+      );
     }
 
     // Get message
@@ -862,32 +739,17 @@ export async function editDMMessage(
     });
 
     if (!message) {
-      return {
-        ok: false,
-        error: { code: "MESSAGE_NOT_FOUND", message: "Message not found" },
-      };
+      return err("MESSAGE_NOT_FOUND", "Message not found");
     }
 
     // Check if user is the author
     if (message.authorId !== userId) {
-      return {
-        ok: false,
-        error: {
-          code: "NOT_PARTICIPANT",
-          message: "You can only edit your own messages",
-        },
-      };
+      return err("NOT_PARTICIPANT", "You can only edit your own messages");
     }
 
     // Check if message is deleted
     if (message.deletedAt) {
-      return {
-        ok: false,
-        error: {
-          code: "INVALID_INPUT",
-          message: "Cannot edit a deleted message",
-        },
-      };
+      return err("INVALID_INPUT", "Cannot edit a deleted message");
     }
 
     // Get author info
@@ -896,10 +758,7 @@ export async function editDMMessage(
     });
 
     if (!author) {
-      return {
-        ok: false,
-        error: { code: "USER_NOT_FOUND", message: "Author not found" },
-      };
+      return err("USER_NOT_FOUND", "Author not found");
     }
 
     // Update message
@@ -913,10 +772,7 @@ export async function editDMMessage(
       .returning();
 
     if (!updated) {
-      return {
-        ok: false,
-        error: { code: "INVALID_INPUT", message: "Failed to update message" },
-      };
+      return err("INVALID_INPUT", "Failed to update message");
     }
 
     const messageWithAuthor = messageToPublic(updated, author, [], []);
@@ -931,16 +787,10 @@ export async function editDMMessage(
       messageWithAuthor,
     );
 
-    return {
-      ok: true,
-      value: { message: messageWithAuthor, participantIds },
-    };
+    return ok({ message: messageWithAuthor, participantIds });
   } catch (error) {
     console.error("Failed to edit DM message:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to edit message" },
-    };
+    return err("INVALID_INPUT", "Failed to edit message");
   }
 }
 
@@ -958,21 +808,12 @@ export async function deleteDMMessage(
     });
 
     if (!message) {
-      return {
-        ok: false,
-        error: { code: "MESSAGE_NOT_FOUND", message: "Message not found" },
-      };
+      return err("MESSAGE_NOT_FOUND", "Message not found");
     }
 
     // Check if user is the author
     if (message.authorId !== userId) {
-      return {
-        ok: false,
-        error: {
-          code: "NOT_PARTICIPANT",
-          message: "You can only delete your own messages",
-        },
-      };
+      return err("NOT_PARTICIPANT", "You can only delete your own messages");
     }
 
     // Soft delete
@@ -991,16 +832,10 @@ export async function deleteDMMessage(
       messageId,
     );
 
-    return {
-      ok: true,
-      value: { conversationId: message.conversationId, participantIds },
-    };
+    return ok({ conversationId: message.conversationId, participantIds });
   } catch (error) {
     console.error("Failed to delete DM message:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to delete message" },
-    };
+    return err("INVALID_INPUT", "Failed to delete message");
   }
 }
 
@@ -1025,23 +860,11 @@ export async function addParticipant(
     });
 
     if (!conversation) {
-      return {
-        ok: false,
-        error: {
-          code: "CONVERSATION_NOT_FOUND",
-          message: "Conversation not found",
-        },
-      };
+      return err("CONVERSATION_NOT_FOUND", "Conversation not found");
     }
 
     if (!conversation.isGroup) {
-      return {
-        ok: false,
-        error: {
-          code: "NOT_GROUP_DM",
-          message: "Cannot add participants to 1:1 DM",
-        },
-      };
+      return err("NOT_GROUP_DM", "Cannot add participants to 1:1 DM");
     }
 
     // Check if user exists
@@ -1050,10 +873,7 @@ export async function addParticipant(
     });
 
     if (!userToAdd) {
-      return {
-        ok: false,
-        error: { code: "USER_NOT_FOUND", message: "User not found" },
-      };
+      return err("USER_NOT_FOUND", "User not found");
     }
 
     // Check if already a participant
@@ -1065,13 +885,7 @@ export async function addParticipant(
     });
 
     if (existingParticipant) {
-      return {
-        ok: false,
-        error: {
-          code: "ALREADY_EXISTS",
-          message: "User is already a participant",
-        },
-      };
+      return err("ALREADY_EXISTS", "User is already a participant");
     }
 
     // Check max participants
@@ -1081,13 +895,10 @@ export async function addParticipant(
       .where(eq(dmParticipants.conversationId, conversationId));
 
     if ((currentParticipants[0]?.count || 0) >= MAX_PARTICIPANTS) {
-      return {
-        ok: false,
-        error: {
-          code: "MAX_PARTICIPANTS",
-          message: `Maximum ${MAX_PARTICIPANTS} participants allowed`,
-        },
-      };
+      return err(
+        "MAX_PARTICIPANTS",
+        `Maximum ${MAX_PARTICIPANTS} participants allowed`,
+      );
     }
 
     // Add participant
@@ -1096,16 +907,10 @@ export async function addParticipant(
       userId: userIdToAdd,
     });
 
-    return {
-      ok: true,
-      value: await buildConversationWithParticipants(conversation),
-    };
+    return ok(await buildConversationWithParticipants(conversation));
   } catch (error) {
     console.error("Failed to add participant:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to add participant" },
-    };
+    return err("INVALID_INPUT", "Failed to add participant");
   }
 }
 
@@ -1128,31 +933,16 @@ export async function removeParticipant(
     });
 
     if (!conversation) {
-      return {
-        ok: false,
-        error: {
-          code: "CONVERSATION_NOT_FOUND",
-          message: "Conversation not found",
-        },
-      };
+      return err("CONVERSATION_NOT_FOUND", "Conversation not found");
     }
 
     if (!conversation.isGroup) {
-      return {
-        ok: false,
-        error: { code: "NOT_GROUP_DM", message: "Cannot leave 1:1 DM" },
-      };
+      return err("NOT_GROUP_DM", "Cannot leave 1:1 DM");
     }
 
     // Can only remove yourself (leave) or if you're the creator
     if (removerId !== userIdToRemove && removerId !== conversation.creatorId) {
-      return {
-        ok: false,
-        error: {
-          code: "NOT_PARTICIPANT",
-          message: "Only the group creator can remove others",
-        },
-      };
+      return err("NOT_PARTICIPANT", "Only the group creator can remove others");
     }
 
     // Remove participant
@@ -1165,15 +955,9 @@ export async function removeParticipant(
         ),
       );
 
-    return {
-      ok: true,
-      value: { left: removerId === userIdToRemove },
-    };
+    return ok({ left: removerId === userIdToRemove });
   } catch (error) {
     console.error("Failed to remove participant:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to remove participant" },
-    };
+    return err("INVALID_INPUT", "Failed to remove participant");
   }
 }

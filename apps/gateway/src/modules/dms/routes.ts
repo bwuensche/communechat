@@ -17,6 +17,7 @@ import {
 import * as dmService from "./service";
 import * as dmReactionService from "../reactions/dm-service";
 import { authMiddleware } from "../../platform/auth-middleware";
+import { serviceError } from "../../platform/route-helpers";
 
 // All DM routes require authentication
 const dmRoutes = new Hono()
@@ -43,10 +44,7 @@ const dmRoutes = new Hono()
         before,
       });
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        return c.json({ code, message }, 400);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json(result.value);
     },
@@ -74,16 +72,7 @@ const dmRoutes = new Hono()
         name,
       );
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        const status =
-          code === "USER_NOT_FOUND"
-            ? 404
-            : code === "MAX_PARTICIPANTS"
-              ? 400
-              : 400;
-        return c.json({ code, message }, status);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json({ conversation: result.value }, 201);
     },
@@ -106,16 +95,7 @@ const dmRoutes = new Hono()
 
       const result = await dmService.findOrCreateDM(userId, targetUserId);
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        const status =
-          code === "USER_NOT_FOUND"
-            ? 404
-            : code === "INVALID_INPUT"
-              ? 400
-              : 400;
-        return c.json({ code, message }, status);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json({ conversation: result.value });
     },
@@ -135,16 +115,7 @@ const dmRoutes = new Hono()
 
     const result = await dmService.getConversation(conversationId, userId);
 
-    if (!result.ok) {
-      const { code, message } = result.error;
-      const status =
-        code === "NOT_PARTICIPANT"
-          ? 403
-          : code === "CONVERSATION_NOT_FOUND"
-            ? 404
-            : 400;
-      return c.json({ code, message }, status);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json({ conversation: result.value });
   })
@@ -173,18 +144,7 @@ const dmRoutes = new Hono()
         name,
       );
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        const status =
-          code === "NOT_PARTICIPANT"
-            ? 403
-            : code === "CONVERSATION_NOT_FOUND"
-              ? 404
-              : code === "NOT_GROUP_DM"
-                ? 400
-                : 400;
-        return c.json({ code, message }, status);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json({ conversation: result.value });
     },
@@ -217,16 +177,7 @@ const dmRoutes = new Hono()
         after,
       });
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        const status =
-          code === "NOT_PARTICIPANT"
-            ? 403
-            : code === "CONVERSATION_NOT_FOUND"
-              ? 404
-              : 400;
-        return c.json({ code, message }, status);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json(result.value);
     },
@@ -259,16 +210,7 @@ const dmRoutes = new Hono()
         fileIds,
       );
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        const status =
-          code === "NOT_PARTICIPANT"
-            ? 403
-            : code === "USER_NOT_FOUND"
-              ? 404
-              : 400;
-        return c.json({ code, message }, status);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json({ message: result.value.message }, 201);
     },
@@ -292,16 +234,7 @@ const dmRoutes = new Hono()
 
       const result = await dmService.editDMMessage(messageId, userId, content);
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        const status =
-          code === "NOT_PARTICIPANT"
-            ? 403
-            : code === "MESSAGE_NOT_FOUND"
-              ? 404
-              : 400;
-        return c.json({ code, message }, status);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json({ message: result.value.message });
     },
@@ -320,16 +253,7 @@ const dmRoutes = new Hono()
 
     const result = await dmService.deleteDMMessage(messageId, userId);
 
-    if (!result.ok) {
-      const { code, message } = result.error;
-      const status =
-        code === "NOT_PARTICIPANT"
-          ? 403
-          : code === "MESSAGE_NOT_FOUND"
-            ? 404
-            : 400;
-      return c.json({ code, message }, status);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json({ success: true });
   })
@@ -359,16 +283,7 @@ const dmRoutes = new Hono()
     );
 
     if (!result.ok) {
-      const { code, message } = result.error;
-      const status =
-        code === "NOT_PARTICIPANT"
-          ? 403
-          : code === "MESSAGE_NOT_FOUND"
-            ? 404
-            : code === "INVALID_EMOJI"
-              ? 400
-              : 400;
-      return c.json({ code, message }, status);
+      return serviceError(c, result.error);
     }
 
     return c.json({ success: true }, 201);
@@ -396,16 +311,7 @@ const dmRoutes = new Hono()
     );
 
     if (!result.ok) {
-      const { code, message } = result.error;
-      const status =
-        code === "NOT_PARTICIPANT"
-          ? 403
-          : code === "MESSAGE_NOT_FOUND"
-            ? 404
-            : code === "INVALID_EMOJI"
-              ? 400
-              : 400;
-      return c.json({ code, message }, status);
+      return serviceError(c, result.error);
     }
 
     return c.json({ success: true });
@@ -425,14 +331,7 @@ const dmRoutes = new Hono()
     const result = await dmReactionService.getDMReactions(messageId, userId);
 
     if (!result.ok) {
-      const { code, message } = result.error;
-      const status =
-        code === "NOT_PARTICIPANT"
-          ? 403
-          : code === "MESSAGE_NOT_FOUND"
-            ? 404
-            : 400;
-      return c.json({ code, message }, status);
+      return serviceError(c, result.error);
     }
 
     return c.json({ reactions: result.value });
@@ -467,24 +366,7 @@ const dmRoutes = new Hono()
         userIdToAdd,
       );
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        const status =
-          code === "NOT_PARTICIPANT"
-            ? 403
-            : code === "CONVERSATION_NOT_FOUND"
-              ? 404
-              : code === "USER_NOT_FOUND"
-                ? 404
-                : code === "NOT_GROUP_DM"
-                  ? 400
-                  : code === "ALREADY_EXISTS"
-                    ? 400
-                    : code === "MAX_PARTICIPANTS"
-                      ? 400
-                      : 400;
-        return c.json({ code, message }, status);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json({ conversation: result.value });
     },
@@ -511,18 +393,7 @@ const dmRoutes = new Hono()
       userIdToRemove,
     );
 
-    if (!result.ok) {
-      const { code, message } = result.error;
-      const status =
-        code === "NOT_PARTICIPANT"
-          ? 403
-          : code === "CONVERSATION_NOT_FOUND"
-            ? 404
-            : code === "NOT_GROUP_DM"
-              ? 400
-              : 400;
-      return c.json({ code, message }, status);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json({ left: result.value.left });
   })
@@ -545,18 +416,7 @@ const dmRoutes = new Hono()
       userId,
     );
 
-    if (!result.ok) {
-      const { code, message } = result.error;
-      const status =
-        code === "NOT_PARTICIPANT"
-          ? 403
-          : code === "CONVERSATION_NOT_FOUND"
-            ? 404
-            : code === "NOT_GROUP_DM"
-              ? 400
-              : 400;
-      return c.json({ code, message }, status);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json({ success: true });
   });

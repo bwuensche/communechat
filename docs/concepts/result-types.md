@@ -14,110 +14,104 @@ A discriminated union pattern for representing operations that can fail, using `
 
 ### Core Type Definition
 
-```typescript
-// packages/db/src/client.ts
-export type Result<T, E = Error> =
-  | { ok: true; value: T }
-  | { ok: false; error: E };
+The shared Result type and constructors live in `apps/gateway/src/platform/result.ts`:
 
-// Helper to create success result
+```typescript
+// apps/gateway/src/platform/result.ts
+
+export interface ServiceError<TCode extends string = string> {
+  code: TCode;
+  message: string;
+}
+
+export type Result<T, TCode extends string = string> =
+  | { ok: true; value: T }
+  | { ok: false; error: ServiceError<TCode> };
+
 export function ok<T>(value: T): Result<T, never> {
   return { ok: true, value };
 }
 
-// Helper to create error result
-export function err<E>(error: E): Result<never, E> {
-  return { ok: false, error };
+export function err<TCode extends string>(
+  code: TCode,
+  message: string,
+): Result<never, TCode> {
+  return { ok: false, error: { code, message } };
 }
 ```
 
-### Domain-Specific Error Types
+### Per-Module Error Code Pattern
 
-Each service defines its own error type with error codes:
+Each module defines its own error code union type and a Result alias:
 
 ```typescript
-// apps/gateway/src/services/auth-service.ts
-type AuthErrorCode =
-  | "EMAIL_EXISTS"
-  | "USERNAME_EXISTS"
-  | "INVALID_CREDENTIALS"
-  | "EMAIL_NOT_VERIFIED"
-  | "INVALID_TOKEN";
+// apps/gateway/src/services/pin-service.ts
+import { type Result, ok, err } from "../platform/result";
 
-type AuthError = { code: AuthErrorCode; message: string };
-type AuthResult<T> = Result<T, AuthError>;
+type PinErrorCode =
+  | "CHANNEL_NOT_FOUND"
+  | "MESSAGE_NOT_FOUND"
+  | "NOT_MEMBER"
+  | "PERMISSION_DENIED"
+  | "ALREADY_PINNED";
+
+type PinResult<T> = Result<T, PinErrorCode>;
 ```
+
+This gives you module-specific type narrowing on error codes while sharing the `Result` structure and `ok`/`err` constructors.
 
 ### Using in Service Functions
 
 ```typescript
-async function loginUser(
-  email: string,
-  password: string,
-): Promise<AuthResult<LoginResponse>> {
-  const user = await db.query.users.findFirst({
-    where: eq(users.email, email),
-  });
+async function pinMessage(
+  channelId: string,
+  messageId: string,
+  userId: string,
+): Promise<PinResult<PinnedMessage>> {
+  const channel = await getChannelWithServer(channelId);
+  if (!channel.ok) return channel;
 
-  if (!user) {
-    return err({
-      code: "INVALID_CREDENTIALS",
-      message: "Invalid email or password",
-    });
+  const permCheck = await checkChannelPerm(
+    userId,
+    channelId,
+    MANAGE_MESSAGES,
+    "Cannot pin",
+  );
+  if (!permCheck.ok) return permCheck;
+
+  const [record] = await db
+    .insert(pins)
+    .values({ channelId, messageId })
+    .returning();
+  if (!record) {
+    return err("MESSAGE_NOT_FOUND", "Failed to pin message");
   }
 
-  if (!user.emailVerified) {
-    return err({
-      code: "EMAIL_NOT_VERIFIED",
-      message: "Please verify your email",
-    });
-  }
-
-  const valid = await argon2.verify(user.passwordHash, password);
-  if (!valid) {
-    return err({
-      code: "INVALID_CREDENTIALS",
-      message: "Invalid email or password",
-    });
-  }
-
-  return ok({
-    user: userToPublic(user),
-    tokens: await generateTokenPair(user.id),
-  });
+  return ok(pinToPublic(record));
 }
 ```
 
 ### Handling in Route Handlers
 
+Use `serviceError()` from `apps/gateway/src/platform/route-helpers.ts` instead of inline status mapping:
+
 ```typescript
-// apps/gateway/src/routes/auth-routes.ts
-authRoutes.post("/login", async (c) => {
-  const result = await loginUser(email, password);
+import { serviceError } from "../platform/route-helpers";
 
-  if (!result.ok) {
-    const { code, message } = result.error;
-    if (code === "INVALID_CREDENTIALS") {
-      return c.json({ code, message }, 401);
-    }
-    if (code === "EMAIL_NOT_VERIFIED") {
-      return c.json({ code, message }, 403);
-    }
-    return c.json({ code, message }, 400);
-  }
-
-  return c.json(result.value);
+routes.post("/pins", async (c) => {
+  const result = await pinMessage(channelId, messageId, userId);
+  if (!result.ok) return serviceError(c, result.error);
+  return c.json(result.value, 201);
 });
 ```
 
-## Example Usage
+`serviceError()` looks up the error code in a centralized `ERROR_STATUS_MAP` and returns the correct HTTP status (404 for `*_NOT_FOUND`, 403 for `PERMISSION_DENIED`, etc.).
 
-See these files for real implementations:
+## Source of Truth
 
-- `packages/db/src/client.ts` - Core Result type and helpers
-- `apps/gateway/src/services/auth-service.ts` - AuthResult with auth error codes
-- `apps/gateway/src/services/server-service.ts` - ServerResult with server error codes
-- `apps/gateway/src/lib/jwt.ts` - TokenResult for JWT operations
+- **Result type + constructors**: `apps/gateway/src/platform/result.ts`
+- **Error-to-HTTP mapping**: `apps/gateway/src/platform/route-helpers.ts`
+- **Shared data helpers**: `apps/gateway/src/platform/data-helpers.ts` (common lookups like `getMessageWithChannel`, `getChannelWithServer`, `checkChannelPerm`)
 
 ## Related
 

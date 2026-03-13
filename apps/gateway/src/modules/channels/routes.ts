@@ -14,6 +14,7 @@ import {
 import * as channelService from "./service";
 import * as channelOverrideService from "./override-service";
 import { authMiddleware } from "../../platform/auth-middleware";
+import { serviceError } from "../../platform/route-helpers";
 import { publishChannelCrudEvent } from "../../platform/pubsub";
 
 // 64-bit unsigned max — matches PostgreSQL BIGINT storage
@@ -53,11 +54,7 @@ const channelRoutes = new Hono()
 
     const result = await channelService.getServerChannels(serverId, userId);
 
-    if (!result.ok) {
-      const { code, message } = result.error;
-      const status = code === "NOT_MEMBER" ? 403 : 400;
-      return c.json({ code, message }, status);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json(result.value);
   })
@@ -85,16 +82,7 @@ const channelRoutes = new Hono()
         position,
       );
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        const status =
-          code === "NOT_MEMBER"
-            ? 403
-            : code === "PERMISSION_DENIED"
-              ? 403
-              : 400;
-        return c.json({ code, message }, status);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       // Publish category:create event for real-time sync
       publishChannelCrudEvent(serverId, {
@@ -134,18 +122,7 @@ const channelRoutes = new Hono()
 
       const result = await channelService.createChannel(serverId, userId, data);
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        const status =
-          code === "NOT_MEMBER"
-            ? 403
-            : code === "PERMISSION_DENIED"
-              ? 403
-              : code === "CATEGORY_NOT_FOUND"
-                ? 404
-                : 400;
-        return c.json({ code, message }, status);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       // Publish channel:create event for real-time sync
       publishChannelCrudEvent(serverId, {
@@ -187,16 +164,7 @@ const channelRoutes = new Hono()
         channels,
       );
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        const status =
-          code === "NOT_MEMBER"
-            ? 403
-            : code === "PERMISSION_DENIED"
-              ? 403
-              : 400;
-        return c.json({ code, message }, status);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       // Publish channels:reorder event for real-time sync
       publishChannelCrudEvent(serverId, {
@@ -237,18 +205,7 @@ const channelRoutes = new Hono()
         updates,
       );
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        const status =
-          code === "NOT_MEMBER"
-            ? 403
-            : code === "PERMISSION_DENIED"
-              ? 403
-              : code === "CATEGORY_NOT_FOUND"
-                ? 404
-                : 400;
-        return c.json({ code, message }, status);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       // Publish category:update event for real-time sync
       publishChannelCrudEvent(result.value.serverId, {
@@ -279,18 +236,7 @@ const channelRoutes = new Hono()
 
     const result = await channelService.deleteCategory(categoryId, userId);
 
-    if (!result.ok) {
-      const { code, message } = result.error;
-      const status =
-        code === "NOT_MEMBER"
-          ? 403
-          : code === "PERMISSION_DENIED"
-            ? 403
-            : code === "CATEGORY_NOT_FOUND"
-              ? 404
-              : 400;
-      return c.json({ code, message }, status);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     // Publish category:delete event for real-time sync
     publishChannelCrudEvent(result.value.serverId, {
@@ -319,12 +265,7 @@ const channelRoutes = new Hono()
 
     const result = await channelService.getChannel(channelId, userId);
 
-    if (!result.ok) {
-      const { code, message } = result.error;
-      const status =
-        code === "NOT_MEMBER" ? 403 : code === "CHANNEL_NOT_FOUND" ? 404 : 400;
-      return c.json({ code, message }, status);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json({ channel: result.value });
   })
@@ -354,20 +295,7 @@ const channelRoutes = new Hono()
         updates,
       );
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        const status =
-          code === "NOT_MEMBER"
-            ? 403
-            : code === "PERMISSION_DENIED"
-              ? 403
-              : code === "CHANNEL_NOT_FOUND"
-                ? 404
-                : code === "CATEGORY_NOT_FOUND"
-                  ? 404
-                  : 400;
-        return c.json({ code, message }, status);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       // Publish channel:update event for real-time sync
       publishChannelCrudEvent(result.value.serverId, {
@@ -400,18 +328,7 @@ const channelRoutes = new Hono()
 
     const result = await channelService.deleteChannel(channelId, userId);
 
-    if (!result.ok) {
-      const { code, message } = result.error;
-      const status =
-        code === "NOT_MEMBER"
-          ? 403
-          : code === "PERMISSION_DENIED"
-            ? 403
-            : code === "CHANNEL_NOT_FOUND"
-              ? 404
-              : 400;
-      return c.json({ code, message }, status);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     // Publish channel:delete event for real-time sync
     publishChannelCrudEvent(result.value.serverId, {
@@ -444,18 +361,7 @@ const channelRoutes = new Hono()
       userId,
     );
 
-    if (!result.ok) {
-      const { code, message } = result.error;
-      const status =
-        code === "NOT_MEMBER"
-          ? 403
-          : code === "PERMISSION_DENIED"
-            ? 403
-            : code === "CHANNEL_NOT_FOUND"
-              ? 404
-              : 400;
-      return c.json({ code, message }, status);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json({ overrides: result.value });
   })
@@ -502,20 +408,7 @@ const channelRoutes = new Hono()
         userId,
       );
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        const status =
-          code === "NOT_MEMBER"
-            ? 403
-            : code === "PERMISSION_DENIED"
-              ? 403
-              : code === "CHANNEL_NOT_FOUND"
-                ? 404
-                : code === "ROLE_NOT_FOUND"
-                  ? 404
-                  : 400;
-        return c.json({ code, message }, status);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json({ override: result.value });
     },
@@ -541,20 +434,7 @@ const channelRoutes = new Hono()
       userId,
     );
 
-    if (!result.ok) {
-      const { code, message } = result.error;
-      const status =
-        code === "NOT_MEMBER"
-          ? 403
-          : code === "PERMISSION_DENIED"
-            ? 403
-            : code === "CHANNEL_NOT_FOUND"
-              ? 404
-              : code === "OVERRIDE_NOT_FOUND"
-                ? 404
-                : 400;
-      return c.json({ code, message }, status);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json({ success: true });
   });

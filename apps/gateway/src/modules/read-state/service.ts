@@ -3,11 +3,12 @@
 
 import { db, channelReadState, channels, messages } from "@commune/db";
 import { eq, and, isNull, sql } from "drizzle-orm";
-import {
-  checkMembership,
-  checkChannelPermission,
-} from "../../platform/permissions";
 import { Permissions } from "@commune/types";
+import { type Result, ok, err } from "../../platform/result";
+import {
+  checkChannelPerm,
+  checkMemberAccess,
+} from "../../platform/data-helpers";
 
 // Error types
 export type ReadStateErrorCode =
@@ -16,14 +17,7 @@ export type ReadStateErrorCode =
   | "CHANNEL_NOT_FOUND"
   | "INVALID_INPUT";
 
-export interface ReadStateError {
-  code: ReadStateErrorCode;
-  message: string;
-}
-
-export type ReadStateResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; error: ReadStateError };
+export type ReadStateResult<T> = Result<T, ReadStateErrorCode>;
 
 // Public read state type
 export interface ChannelReadStateInfo {
@@ -41,47 +35,6 @@ export interface UnreadCount {
   // F036: Mention counts
   mentionCount: number;
   hasMention: boolean;
-}
-
-/**
- * Wrapper for membership check (used for server-level operations like getUnreadCountsForServer)
- */
-async function checkMemberAccess(
-  userId: string,
-  serverId: string,
-): Promise<ReadStateResult<true>> {
-  const result = await checkMembership(userId, serverId);
-  if (!result.ok) {
-    return {
-      ok: false,
-      error: { code: result.error.code, message: result.error.message },
-    };
-  }
-  return { ok: true, value: true };
-}
-
-/**
- * Wrapper for channel permission check
- */
-async function checkChannelPerm(
-  userId: string,
-  channelId: string,
-  required: bigint,
-  errorMessage: string,
-): Promise<ReadStateResult<true>> {
-  const result = await checkChannelPermission(
-    userId,
-    channelId,
-    required,
-    errorMessage,
-  );
-  if (!result.ok) {
-    return {
-      ok: false,
-      error: { code: result.error.code, message: result.error.message },
-    };
-  }
-  return { ok: true, value: true };
 }
 
 // ============ Read State Operations ============
@@ -112,27 +65,18 @@ export async function getChannelReadState(
     });
 
     if (!readState) {
-      return { ok: true, value: null };
+      return ok(null);
     }
 
-    return {
-      ok: true,
-      value: {
-        channelId: readState.channelId,
-        userId: readState.userId,
-        lastReadAt: readState.lastReadAt,
-        lastReadMessageId: readState.lastReadMessageId,
-      },
-    };
+    return ok({
+      channelId: readState.channelId,
+      userId: readState.userId,
+      lastReadAt: readState.lastReadAt,
+      lastReadMessageId: readState.lastReadMessageId,
+    });
   } catch (error) {
     console.error("Failed to get channel read state:", error);
-    return {
-      ok: false,
-      error: {
-        code: "INVALID_INPUT",
-        message: "Failed to get read state",
-      },
-    };
+    return err("INVALID_INPUT", "Failed to get read state");
   }
 }
 
@@ -200,15 +144,12 @@ export async function markChannelAsRead(
     }
 
     if (rows.length > 0 && rows[0]) {
-      return {
-        ok: true,
-        value: {
-          channelId: rows[0].channel_id,
-          userId: rows[0].user_id,
-          lastReadAt: rows[0].last_read_at,
-          lastReadMessageId: rows[0].last_read_message_id,
-        },
-      };
+      return ok({
+        channelId: rows[0].channel_id,
+        userId: rows[0].user_id,
+        lastReadAt: rows[0].last_read_at,
+        lastReadMessageId: rows[0].last_read_message_id,
+      });
     }
 
     // No messages found (empty channel or invalid messageId) — use current time
@@ -231,33 +172,18 @@ export async function markChannelAsRead(
       .returning();
 
     if (!readState) {
-      return {
-        ok: false,
-        error: {
-          code: "INVALID_INPUT",
-          message: "Failed to update read state",
-        },
-      };
+      return err("INVALID_INPUT", "Failed to update read state");
     }
 
-    return {
-      ok: true,
-      value: {
-        channelId: readState.channelId,
-        userId: readState.userId,
-        lastReadAt: readState.lastReadAt,
-        lastReadMessageId: readState.lastReadMessageId,
-      },
-    };
+    return ok({
+      channelId: readState.channelId,
+      userId: readState.userId,
+      lastReadAt: readState.lastReadAt,
+      lastReadMessageId: readState.lastReadMessageId,
+    });
   } catch (error) {
     console.error("Failed to mark channel as read:", error);
-    return {
-      ok: false,
-      error: {
-        code: "INVALID_INPUT",
-        message: "Failed to mark channel as read",
-      },
-    };
+    return err("INVALID_INPUT", "Failed to mark channel as read");
   }
 }
 
@@ -289,7 +215,7 @@ export async function getFirstUnreadMessageId(
 
     // No read state = first visit, no separator needed
     if (!readState) {
-      return { ok: true, value: null };
+      return ok(null);
     }
 
     // Use raw SQL JOIN to compare timestamps within Postgres, avoiding
@@ -311,19 +237,13 @@ export async function getFirstUnreadMessageId(
     const rows = firstUnread as unknown as IdRow[];
     if (rows.length === 0 || !rows[0]) {
       // All messages are read
-      return { ok: true, value: null };
+      return ok(null);
     }
 
-    return { ok: true, value: rows[0].id };
+    return ok(rows[0].id);
   } catch (error) {
     console.error("Failed to get first unread message:", error);
-    return {
-      ok: false,
-      error: {
-        code: "INVALID_INPUT",
-        message: "Failed to get first unread message",
-      },
-    };
+    return err("INVALID_INPUT", "Failed to get first unread message");
   }
 }
 
@@ -349,7 +269,7 @@ export async function getUnreadCountsForServer(
     });
 
     if (serverChannels.length === 0) {
-      return { ok: true, value: [] };
+      return ok([]);
     }
 
     const channelIds = serverChannels.map((c) => c.id);
@@ -508,16 +428,10 @@ export async function getUnreadCountsForServer(
       };
     });
 
-    return { ok: true, value: unreadCounts };
+    return ok(unreadCounts);
   } catch (error) {
     console.error("Failed to get unread counts:", error);
-    return {
-      ok: false,
-      error: {
-        code: "INVALID_INPUT",
-        message: "Failed to get unread counts",
-      },
-    };
+    return err("INVALID_INPUT", "Failed to get unread counts");
   }
 }
 
@@ -554,35 +468,23 @@ export async function initializeReadState(
       });
 
       if (existing) {
-        return {
-          ok: true,
-          value: {
-            channelId: existing.channelId,
-            userId: existing.userId,
-            lastReadAt: existing.lastReadAt,
-            lastReadMessageId: existing.lastReadMessageId,
-          },
-        };
+        return ok({
+          channelId: existing.channelId,
+          userId: existing.userId,
+          lastReadAt: existing.lastReadAt,
+          lastReadMessageId: existing.lastReadMessageId,
+        });
       }
     }
 
-    return {
-      ok: true,
-      value: {
-        channelId,
-        userId,
-        lastReadAt: now,
-        lastReadMessageId: null,
-      },
-    };
+    return ok({
+      channelId,
+      userId,
+      lastReadAt: now,
+      lastReadMessageId: null,
+    });
   } catch (error) {
     console.error("Failed to initialize read state:", error);
-    return {
-      ok: false,
-      error: {
-        code: "INVALID_INPUT",
-        message: "Failed to initialize read state",
-      },
-    };
+    return err("INVALID_INPUT", "Failed to initialize read state");
   }
 }

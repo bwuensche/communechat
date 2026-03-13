@@ -10,11 +10,7 @@ import type {
   AgentCreateResponse,
 } from "@commune/types";
 import { generateToken } from "../tokens/service";
-
-// Result type (matches codebase pattern)
-type Result<T> =
-  | { ok: true; value: T }
-  | { ok: false; error: { code: string; message: string } };
+import { type Result, ok, err } from "../../platform/result";
 
 /**
  * Map a user row to an AgentProfile
@@ -76,20 +72,11 @@ export async function createAgent(
   });
 
   if (!server || server.deletedAt) {
-    return {
-      ok: false,
-      error: { code: "NOT_FOUND", message: "Server not found" },
-    };
+    return err("NOT_FOUND", "Server not found");
   }
 
   if (!server.agentsEnabled) {
-    return {
-      ok: false,
-      error: {
-        code: "AGENTS_DISABLED",
-        message: "Agents are not enabled on this server",
-      },
-    };
+    return err("AGENTS_DISABLED", "Agents are not enabled on this server");
   }
 
   // 2. Verify requester is a member of the server
@@ -98,13 +85,10 @@ export async function createAgent(
   });
 
   if (!requesterMember) {
-    return {
-      ok: false,
-      error: {
-        code: "NOT_MEMBER",
-        message: "You must be a member of this server to create agents",
-      },
-    };
+    return err(
+      "NOT_MEMBER",
+      "You must be a member of this server to create agents",
+    );
   }
 
   // 3. Validate ownerId is a human user and a member of the server
@@ -114,13 +98,7 @@ export async function createAgent(
   });
 
   if (!ownerUser || ownerUser.userType !== "human") {
-    return {
-      ok: false,
-      error: {
-        code: "INVALID_OWNER",
-        message: "Owner must be a human user",
-      },
-    };
+    return err("INVALID_OWNER", "Owner must be a human user");
   }
 
   const ownerMember = await db.query.members.findFirst({
@@ -128,13 +106,7 @@ export async function createAgent(
   });
 
   if (!ownerMember) {
-    return {
-      ok: false,
-      error: {
-        code: "INVALID_OWNER",
-        message: "Owner must be a member of this server",
-      },
-    };
+    return err("INVALID_OWNER", "Owner must be a member of this server");
   }
 
   // 4. Count owner's existing agents in this server
@@ -151,13 +123,10 @@ export async function createAgent(
     );
 
   if ((agentCount?.count ?? 0) >= server.maxAgentsPerUser) {
-    return {
-      ok: false,
-      error: {
-        code: "AGENT_LIMIT_REACHED",
-        message: `You can have at most ${server.maxAgentsPerUser} agents in this server`,
-      },
-    };
+    return err(
+      "AGENT_LIMIT_REACHED",
+      `You can have at most ${server.maxAgentsPerUser} agents in this server`,
+    );
   }
 
   // 5. Create the agent user + member in a transaction for atomicity
@@ -197,22 +166,13 @@ export async function createAgent(
     const message = error instanceof Error ? error.message : String(error);
     // Handle unique constraint violation on username or email
     if (message.includes("unique") || message.includes("duplicate")) {
-      return {
-        ok: false,
-        error: {
-          code: "USERNAME_TAKEN",
-          message: `Username "${data.username}" is already taken`,
-        },
-      };
+      return err(
+        "USERNAME_TAKEN",
+        `Username "${data.username}" is already taken`,
+      );
     }
     if (message === "CREATE_FAILED") {
-      return {
-        ok: false,
-        error: {
-          code: "CREATE_FAILED",
-          message: "Failed to create agent user",
-        },
-      };
+      return err("CREATE_FAILED", "Failed to create agent user");
     }
     throw error;
   }
@@ -236,26 +196,17 @@ export async function createAgent(
   if (!tokenResult.ok) {
     // Clean up: delete the agent user we just created
     await db.delete(users).where(eq(users.id, agentUser.id));
-    return {
-      ok: false,
-      error: {
-        code: "TOKEN_FAILED",
-        message: "Failed to generate API token for agent",
-      },
-    };
+    return err("TOKEN_FAILED", "Failed to generate API token for agent");
   }
 
-  return {
-    ok: true,
-    value: {
-      agent: toAgentProfile({
-        ...agentUser,
-        ownerUsername: ownerUser.username,
-        ownerDisplayName: ownerUser.displayName,
-      }),
-      token: tokenResult.value,
-    },
-  };
+  return ok({
+    agent: toAgentProfile({
+      ...agentUser,
+      ownerUsername: ownerUser.username,
+      ownerDisplayName: ownerUser.displayName,
+    }),
+    token: tokenResult.value,
+  });
 }
 
 /**
@@ -282,7 +233,7 @@ export async function listAgents(
     .leftJoin(owners, eq(users.ownerId, owners.id))
     .where(and(eq(members.serverId, serverId), eq(users.userType, "agent")));
 
-  return { ok: true, value: agentRows.map(toAgentProfile) };
+  return ok(agentRows.map(toAgentProfile));
 }
 
 /**
@@ -308,13 +259,10 @@ export async function getAgent(userId: string): Promise<Result<AgentProfile>> {
     .limit(1);
 
   if (!row) {
-    return {
-      ok: false,
-      error: { code: "NOT_FOUND", message: "Agent not found" },
-    };
+    return err("NOT_FOUND", "Agent not found");
   }
 
-  return { ok: true, value: toAgentProfile(row) };
+  return ok(toAgentProfile(row));
 }
 
 /**
@@ -334,20 +282,11 @@ export async function updateAgent(
   });
 
   if (!user) {
-    return {
-      ok: false,
-      error: { code: "NOT_FOUND", message: "Agent not found" },
-    };
+    return err("NOT_FOUND", "Agent not found");
   }
 
   if (user.ownerId !== requesterId) {
-    return {
-      ok: false,
-      error: {
-        code: "FORBIDDEN",
-        message: "Only the agent owner can update this agent",
-      },
-    };
+    return err("FORBIDDEN", "Only the agent owner can update this agent");
   }
 
   // Merge agentMeta updates
@@ -397,25 +336,16 @@ export async function deleteAgent(
   });
 
   if (!user) {
-    return {
-      ok: false,
-      error: { code: "NOT_FOUND", message: "Agent not found" },
-    };
+    return err("NOT_FOUND", "Agent not found");
   }
 
   if (user.ownerId !== requesterId) {
-    return {
-      ok: false,
-      error: {
-        code: "FORBIDDEN",
-        message: "Only the agent owner can delete this agent",
-      },
-    };
+    return err("FORBIDDEN", "Only the agent owner can delete this agent");
   }
 
   await db.delete(users).where(eq(users.id, userId));
 
-  return { ok: true, value: { deleted: true } };
+  return ok({ deleted: true as const });
 }
 
 /**
@@ -430,19 +360,13 @@ export async function getAgentServerSettings(
   });
 
   if (!server || server.deletedAt) {
-    return {
-      ok: false,
-      error: { code: "NOT_FOUND", message: "Server not found" },
-    };
+    return err("NOT_FOUND", "Server not found");
   }
 
-  return {
-    ok: true,
-    value: {
-      agentsEnabled: server.agentsEnabled,
-      maxAgentsPerUser: server.maxAgentsPerUser,
-    },
-  };
+  return ok({
+    agentsEnabled: server.agentsEnabled,
+    maxAgentsPerUser: server.maxAgentsPerUser,
+  });
 }
 
 /**
@@ -465,20 +389,11 @@ export async function updateAgentServerSettings(
   });
 
   if (!server || server.deletedAt) {
-    return {
-      ok: false,
-      error: { code: "NOT_FOUND", message: "Server not found" },
-    };
+    return err("NOT_FOUND", "Server not found");
   }
 
   if (server.ownerId !== requesterId) {
-    return {
-      ok: false,
-      error: {
-        code: "FORBIDDEN",
-        message: "Only the server owner can update agent settings",
-      },
-    };
+    return err("FORBIDDEN", "Only the server owner can update agent settings");
   }
 
   const [updated] = await db
@@ -496,17 +411,11 @@ export async function updateAgentServerSettings(
     .returning();
 
   if (!updated) {
-    return {
-      ok: false,
-      error: { code: "UPDATE_FAILED", message: "Failed to update settings" },
-    };
+    return err("UPDATE_FAILED", "Failed to update settings");
   }
 
-  return {
-    ok: true,
-    value: {
-      agentsEnabled: updated.agentsEnabled,
-      maxAgentsPerUser: updated.maxAgentsPerUser,
-    },
-  };
+  return ok({
+    agentsEnabled: updated.agentsEnabled,
+    maxAgentsPerUser: updated.maxAgentsPerUser,
+  });
 }

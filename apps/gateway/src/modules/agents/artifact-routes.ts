@@ -6,23 +6,8 @@ import { z } from "zod";
 import { zValidator } from "@hono/zod-validator";
 import { authMiddleware, requireScope } from "../../platform/auth-middleware";
 import { checkMembership } from "../../platform/permissions";
+import { serviceError } from "../../platform/route-helpers";
 import * as artifactService from "./artifact-service";
-
-// ============================================================================
-// Helper: map error codes to HTTP status
-// ============================================================================
-
-function errorStatus(code: string): 400 | 403 | 404 {
-  switch (code) {
-    case "NOT_FOUND":
-      return 404;
-    case "FORBIDDEN":
-    case "NOT_MEMBER":
-      return 403;
-    default:
-      return 400;
-  }
-}
 
 // ============================================================================
 // Validation Schemas
@@ -84,9 +69,7 @@ export const artifactRoutes = new Hono()
       const userId = c.get("userId");
       const body = c.req.valid("json");
       const result = await artifactService.createArtifact(userId, body);
-      if (!result.ok) {
-        return c.json(result, errorStatus(result.error.code));
-      }
+      if (!result.ok) return serviceError(c, result.error);
       return c.json(result, 201);
     },
   )
@@ -123,9 +106,7 @@ export const artifactRoutes = new Hono()
       }
 
       const result = await artifactService.listArtifacts(query);
-      if (!result.ok) {
-        return c.json(result, 400);
-      }
+      if (!result.ok) return serviceError(c, result.error);
       return c.json(result);
     },
   )
@@ -140,9 +121,7 @@ export const artifactRoutes = new Hono()
     const userId = c.get("userId");
     const id = c.req.param("id");
     const result = await artifactService.getArtifact(id);
-    if (!result.ok) {
-      return c.json(result, 404);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     // Check membership in the artifact's server
     const memberCheck = await checkMembership(userId, result.value.serverId);
@@ -182,9 +161,7 @@ export const artifactRoutes = new Hono()
       const id = c.req.param("id");
       const body = c.req.valid("json");
       const result = await artifactService.updateArtifact(id, userId, body);
-      if (!result.ok) {
-        return c.json(result, errorStatus(result.error.code));
-      }
+      if (!result.ok) return serviceError(c, result.error);
       return c.json(result);
     },
   )
@@ -200,9 +177,7 @@ export const artifactRoutes = new Hono()
     const userId = c.get("userId");
     const id = c.req.param("id");
     const result = await artifactService.deleteArtifact(id, userId);
-    if (!result.ok) {
-      return c.json(result, errorStatus(result.error.code));
-    }
+    if (!result.ok) return serviceError(c, result.error);
     return c.json({ ok: true });
   })
   /**
@@ -220,9 +195,7 @@ export const artifactRoutes = new Hono()
 
     // Get artifact first for membership check (renderArtifact doesn't return serverId)
     const artifactResult = await artifactService.getArtifact(id);
-    if (!artifactResult.ok) {
-      return c.json(artifactResult, 404);
-    }
+    if (!artifactResult.ok) return serviceError(c, artifactResult.error);
 
     // Check membership in the artifact's server
     const memberCheck = await checkMembership(
@@ -240,9 +213,7 @@ export const artifactRoutes = new Hono()
     }
 
     const result = await artifactService.renderArtifact(id);
-    if (!result.ok) {
-      return c.json(result, 404);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     // Set strict CSP headers for sandboxed rendering
     // frame-ancestors 'self' allows embedding in iframes from the same origin

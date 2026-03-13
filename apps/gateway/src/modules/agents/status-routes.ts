@@ -5,6 +5,7 @@ import { z } from "zod";
 import { zValidator } from "@hono/zod-validator";
 import { authMiddleware, requireScope } from "../../platform/auth-middleware";
 import { checkMembership } from "../../platform/permissions";
+import { serviceError } from "../../platform/route-helpers";
 import * as presenceService from "../presence/service";
 import * as activityService from "./activity-service";
 import { broadcastToServer } from "../../ws/connection-manager";
@@ -115,9 +116,7 @@ const agentStatusRoutes = new Hono()
       const query = c.req.valid("query");
 
       const memberCheck = await checkMembership(userId, query.serverId);
-      if (!memberCheck.ok) {
-        return c.json({ error: memberCheck.error.message }, 403);
-      }
+      if (!memberCheck.ok) return serviceError(c, memberCheck.error);
 
       const result = await activityService.getActivityFeed({
         serverId: query.serverId,

@@ -15,6 +15,7 @@ import {
   hasPermission,
 } from "../../platform/permissions";
 import { publishAuditEvent } from "../../platform/pubsub";
+import { type Result, ok, err } from "../../platform/result";
 
 // Limits
 const MAX_PAGE_SIZE = 100;
@@ -29,14 +30,7 @@ export type AuditErrorCode =
   | "INVALID_INPUT"
   | "AUDIT_LOG_NOT_FOUND";
 
-export interface AuditError {
-  code: AuditErrorCode;
-  message: string;
-}
-
-export type AuditResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; error: AuditError };
+export type AuditResult<T> = Result<T, AuditErrorCode>;
 
 // Import the permission constant
 import { Permissions as PermissionsConst } from "@commune/types";
@@ -73,10 +67,7 @@ export async function createAuditLog(
       .returning({ id: auditLogs.id });
 
     if (!entry) {
-      return {
-        ok: false,
-        error: { code: "INVALID_INPUT", message: "Failed to create audit log" },
-      };
+      return err("INVALID_INPUT", "Failed to create audit log");
     }
 
     // Fetch full entry for WebSocket broadcast
@@ -89,13 +80,10 @@ export async function createAuditLog(
       });
     }
 
-    return { ok: true, value: { id: entry.id } };
+    return ok({ id: entry.id });
   } catch (error) {
     console.error("Failed to create audit log:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to create audit log" },
-    };
+    return err("INVALID_INPUT", "Failed to create audit log");
   }
 }
 
@@ -315,19 +303,13 @@ export async function getAuditLogs(
   // Check membership
   const memberCheck = await checkMembership(userId, serverId);
   if (!memberCheck.ok) {
-    return {
-      ok: false,
-      error: { code: "NOT_MEMBER", message: memberCheck.error.message },
-    };
+    return err("NOT_MEMBER", memberCheck.error.message);
   }
 
   // Check VIEW_AUDIT_LOG permission
   const permResult = await getUserServerPermissions(userId, serverId);
   if (!permResult.ok) {
-    return {
-      ok: false,
-      error: { code: "NOT_MEMBER", message: permResult.error.message },
-    };
+    return err("NOT_MEMBER", permResult.error.message);
   }
 
   const { permissions } = permResult.value;
@@ -337,13 +319,10 @@ export async function getAuditLogs(
     !hasPermission(permissions, PermissionsConst.VIEW_AUDIT_LOG) &&
     !hasPermission(permissions, PermissionsConst.ADMINISTRATOR)
   ) {
-    return {
-      ok: false,
-      error: {
-        code: "PERMISSION_DENIED",
-        message: "You do not have permission to view audit logs",
-      },
-    };
+    return err(
+      "PERMISSION_DENIED",
+      "You do not have permission to view audit logs",
+    );
   }
 
   try {
@@ -450,13 +429,10 @@ export async function getAuditLogs(
       entriesWithActors.push(result);
     }
 
-    return { ok: true, value: { entries: entriesWithActors, hasMore } };
+    return ok({ entries: entriesWithActors, hasMore });
   } catch (error) {
     console.error("Failed to get audit logs:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to fetch audit logs" },
-    };
+    return err("INVALID_INPUT", "Failed to fetch audit logs");
   }
 }
 
@@ -474,30 +450,18 @@ export async function getAuditLogEntry(
     });
 
     if (!entry) {
-      return {
-        ok: false,
-        error: {
-          code: "AUDIT_LOG_NOT_FOUND",
-          message: "Audit log entry not found",
-        },
-      };
+      return err("AUDIT_LOG_NOT_FOUND", "Audit log entry not found");
     }
 
     // Check membership and permissions
     const memberCheck = await checkMembership(userId, entry.serverId);
     if (!memberCheck.ok) {
-      return {
-        ok: false,
-        error: { code: "NOT_MEMBER", message: memberCheck.error.message },
-      };
+      return err("NOT_MEMBER", memberCheck.error.message);
     }
 
     const permResult = await getUserServerPermissions(userId, entry.serverId);
     if (!permResult.ok) {
-      return {
-        ok: false,
-        error: { code: "NOT_MEMBER", message: permResult.error.message },
-      };
+      return err("NOT_MEMBER", permResult.error.message);
     }
 
     const { permissions } = permResult.value;
@@ -506,37 +470,22 @@ export async function getAuditLogEntry(
       !hasPermission(permissions, PermissionsConst.VIEW_AUDIT_LOG) &&
       !hasPermission(permissions, PermissionsConst.ADMINISTRATOR)
     ) {
-      return {
-        ok: false,
-        error: {
-          code: "PERMISSION_DENIED",
-          message: "You do not have permission to view audit logs",
-        },
-      };
+      return err(
+        "PERMISSION_DENIED",
+        "You do not have permission to view audit logs",
+      );
     }
 
     // Get full entry
     const fullEntry = await getAuditLogEntryInternal(entryId);
     if (!fullEntry) {
-      return {
-        ok: false,
-        error: {
-          code: "AUDIT_LOG_NOT_FOUND",
-          message: "Audit log entry not found",
-        },
-      };
+      return err("AUDIT_LOG_NOT_FOUND", "Audit log entry not found");
     }
 
-    return { ok: true, value: fullEntry };
+    return ok(fullEntry);
   } catch (error) {
     console.error("Failed to get audit log entry:", error);
-    return {
-      ok: false,
-      error: {
-        code: "INVALID_INPUT",
-        message: "Failed to fetch audit log entry",
-      },
-    };
+    return err("INVALID_INPUT", "Failed to fetch audit log entry");
   }
 }
 

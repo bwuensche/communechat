@@ -21,10 +21,9 @@ import {
   gte,
   inArray,
 } from "drizzle-orm";
+import { ok, err } from "../../platform/result";
 import type {
   FeedbackResult,
-  FeedbackError,
-  FeedbackErrorCode,
   FeedbackReport,
   FeedbackAttachment,
   FeedbackReportWithDetails,
@@ -44,17 +43,6 @@ import type {
 // ============================================================================
 // Helper Functions
 // ============================================================================
-
-/**
- * Create a feedback error
- */
-function feedbackError(
-  code: FeedbackErrorCode,
-  message: string,
-  details?: Record<string, unknown>,
-): FeedbackError {
-  return { code, message, details };
-}
 
 /**
  * Check if a user is a global admin
@@ -96,16 +84,13 @@ export async function createBugReport(
       })
       .returning();
 
-    return { ok: true, value: report as FeedbackReport };
+    return ok(report as FeedbackReport);
   } catch (error) {
     console.error("[feedback-service] Failed to create bug report:", error);
-    return {
-      ok: false,
-      error: feedbackError(
-        "DATABASE_ERROR",
-        `Failed to create bug report: ${String(error)}`,
-      ),
-    };
+    return err(
+      "DATABASE_ERROR",
+      `Failed to create bug report: ${String(error)}`,
+    );
   }
 }
 
@@ -133,19 +118,16 @@ export async function createFeatureRequest(
       })
       .returning();
 
-    return { ok: true, value: report as FeedbackReport };
+    return ok(report as FeedbackReport);
   } catch (error) {
     console.error(
       "[feedback-service] Failed to create feature request:",
       error,
     );
-    return {
-      ok: false,
-      error: feedbackError(
-        "DATABASE_ERROR",
-        `Failed to create feature request: ${String(error)}`,
-      ),
-    };
+    return err(
+      "DATABASE_ERROR",
+      `Failed to create feature request: ${String(error)}`,
+    );
   }
 }
 
@@ -193,25 +175,13 @@ export async function getUserReports(
       attachmentCount: attachmentCounts.get(r.report.id) ?? 0,
     }));
 
-    return {
-      ok: true,
-      value: {
-        reports: reportItems,
-        total,
-        hasMore: offset + limit < total,
-      },
-    };
-  } catch (error) {
-    return {
-      ok: false,
-      error: feedbackError(
-        "PERMISSION_DENIED",
-        "Failed to fetch user reports",
-        {
-          error: String(error),
-        },
-      ),
-    };
+    return ok({
+      reports: reportItems,
+      total,
+      hasMore: offset + limit < total,
+    });
+  } catch {
+    return err("PERMISSION_DENIED", "Failed to fetch user reports");
   }
 }
 
@@ -238,22 +208,13 @@ export async function getReport(
       .where(eq(feedbackReports.id, reportId));
 
     if (!result) {
-      return {
-        ok: false,
-        error: feedbackError("REPORT_NOT_FOUND", "Report not found"),
-      };
+      return err("REPORT_NOT_FOUND", "Report not found");
     }
 
     // Check permission: reporter or admin
     const isAdmin = await isGlobalAdmin(userId);
     if (result.report.reporterId !== userId && !isAdmin) {
-      return {
-        ok: false,
-        error: feedbackError(
-          "NOT_AUTHORIZED",
-          "Not authorized to view this report",
-        ),
-      };
+      return err("NOT_AUTHORIZED", "Not authorized to view this report");
     }
 
     // Get assignee if set
@@ -285,14 +246,9 @@ export async function getReport(
       attachments: attachments as FeedbackAttachment[],
     };
 
-    return { ok: true, value: reportWithDetails };
-  } catch (error) {
-    return {
-      ok: false,
-      error: feedbackError("REPORT_NOT_FOUND", "Failed to fetch report", {
-        error: String(error),
-      }),
-    };
+    return ok(reportWithDetails);
+  } catch {
+    return err("REPORT_NOT_FOUND", "Failed to fetch report");
   }
 }
 
@@ -309,13 +265,7 @@ export async function listReports(
 ): Promise<FeedbackResult<FeedbackReportListResponse>> {
   const isAdmin = await isGlobalAdmin(adminId);
   if (!isAdmin) {
-    return {
-      ok: false,
-      error: feedbackError(
-        "NOT_AUTHORIZED",
-        "Not authorized to list all reports",
-      ),
-    };
+    return err("NOT_AUTHORIZED", "Not authorized to list all reports");
   }
 
   try {
@@ -428,21 +378,13 @@ export async function listReports(
       attachmentCount: attachmentCounts.get(r.report.id) ?? 0,
     }));
 
-    return {
-      ok: true,
-      value: {
-        reports: reportItems,
-        total,
-        hasMore: offset + limit < total,
-      },
-    };
-  } catch (error) {
-    return {
-      ok: false,
-      error: feedbackError("PERMISSION_DENIED", "Failed to list reports", {
-        error: String(error),
-      }),
-    };
+    return ok({
+      reports: reportItems,
+      total,
+      hasMore: offset + limit < total,
+    });
+  } catch {
+    return err("PERMISSION_DENIED", "Failed to list reports");
   }
 }
 
@@ -456,13 +398,7 @@ export async function updateReport(
 ): Promise<FeedbackResult<FeedbackReport>> {
   const isAdmin = await isGlobalAdmin(adminId);
   if (!isAdmin) {
-    return {
-      ok: false,
-      error: feedbackError(
-        "NOT_AUTHORIZED",
-        "Not authorized to update reports",
-      ),
-    };
+    return err("NOT_AUTHORIZED", "Not authorized to update reports");
   }
 
   try {
@@ -472,10 +408,7 @@ export async function updateReport(
     });
 
     if (!existing) {
-      return {
-        ok: false,
-        error: feedbackError("REPORT_NOT_FOUND", "Report not found"),
-      };
+      return err("REPORT_NOT_FOUND", "Report not found");
     }
 
     // Build update values
@@ -506,14 +439,9 @@ export async function updateReport(
       .where(eq(feedbackReports.id, reportId))
       .returning();
 
-    return { ok: true, value: updated as FeedbackReport };
-  } catch (error) {
-    return {
-      ok: false,
-      error: feedbackError("PERMISSION_DENIED", "Failed to update report", {
-        error: String(error),
-      }),
-    };
+    return ok(updated as FeedbackReport);
+  } catch {
+    return err("PERMISSION_DENIED", "Failed to update report");
   }
 }
 
@@ -526,13 +454,7 @@ export async function deleteReport(
 ): Promise<FeedbackResult<void>> {
   const isAdmin = await isGlobalAdmin(adminId);
   if (!isAdmin) {
-    return {
-      ok: false,
-      error: feedbackError(
-        "NOT_AUTHORIZED",
-        "Not authorized to delete reports",
-      ),
-    };
+    return err("NOT_AUTHORIZED", "Not authorized to delete reports");
   }
 
   try {
@@ -542,23 +464,15 @@ export async function deleteReport(
     });
 
     if (!existing) {
-      return {
-        ok: false,
-        error: feedbackError("REPORT_NOT_FOUND", "Report not found"),
-      };
+      return err("REPORT_NOT_FOUND", "Report not found");
     }
 
     // Delete report (attachments will cascade)
     await db.delete(feedbackReports).where(eq(feedbackReports.id, reportId));
 
-    return { ok: true, value: undefined };
-  } catch (error) {
-    return {
-      ok: false,
-      error: feedbackError("PERMISSION_DENIED", "Failed to delete report", {
-        error: String(error),
-      }),
-    };
+    return ok(undefined);
+  } catch {
+    return err("PERMISSION_DENIED", "Failed to delete report");
   }
 }
 
@@ -570,10 +484,7 @@ export async function getStats(
 ): Promise<FeedbackResult<FeedbackStats>> {
   const isAdmin = await isGlobalAdmin(adminId);
   if (!isAdmin) {
-    return {
-      ok: false,
-      error: feedbackError("NOT_AUTHORIZED", "Not authorized to view stats"),
-    };
+    return err("NOT_AUTHORIZED", "Not authorized to view stats");
   }
 
   try {
@@ -707,14 +618,9 @@ export async function getStats(
       },
     };
 
-    return { ok: true, value: stats };
-  } catch (error) {
-    return {
-      ok: false,
-      error: feedbackError("PERMISSION_DENIED", "Failed to get stats", {
-        error: String(error),
-      }),
-    };
+    return ok(stats);
+  } catch {
+    return err("PERMISSION_DENIED", "Failed to get stats");
   }
 }
 
@@ -740,21 +646,15 @@ export async function addAttachment(
     });
 
     if (!report) {
-      return {
-        ok: false,
-        error: feedbackError("REPORT_NOT_FOUND", "Report not found"),
-      };
+      return err("REPORT_NOT_FOUND", "Report not found");
     }
 
     const isAdmin = await isGlobalAdmin(userId);
     if (report.reporterId !== userId && !isAdmin) {
-      return {
-        ok: false,
-        error: feedbackError(
-          "NOT_AUTHORIZED",
-          "Not authorized to add attachments to this report",
-        ),
-      };
+      return err(
+        "NOT_AUTHORIZED",
+        "Not authorized to add attachments to this report",
+      );
     }
 
     // Check attachment count limit
@@ -764,13 +664,10 @@ export async function addAttachment(
       .where(eq(feedbackAttachments.reportId, reportId));
 
     if ((existingCount?.count ?? 0) >= 5) {
-      return {
-        ok: false,
-        error: feedbackError(
-          "MAX_ATTACHMENTS_REACHED",
-          "Maximum of 5 attachments per report",
-        ),
-      };
+      return err(
+        "MAX_ATTACHMENTS_REACHED",
+        "Maximum of 5 attachments per report",
+      );
     }
 
     const [attachment] = await db
@@ -786,14 +683,9 @@ export async function addAttachment(
       })
       .returning();
 
-    return { ok: true, value: attachment as FeedbackAttachment };
-  } catch (error) {
-    return {
-      ok: false,
-      error: feedbackError("PERMISSION_DENIED", "Failed to add attachment", {
-        error: String(error),
-      }),
-    };
+    return ok(attachment as FeedbackAttachment);
+  } catch {
+    return err("PERMISSION_DENIED", "Failed to add attachment");
   }
 }
 
@@ -810,22 +702,13 @@ export async function deleteAttachment(
     });
 
     if (!attachment) {
-      return {
-        ok: false,
-        error: feedbackError("ATTACHMENT_NOT_FOUND", "Attachment not found"),
-      };
+      return err("ATTACHMENT_NOT_FOUND", "Attachment not found");
     }
 
     // Check permission: uploader or admin
     const isAdmin = await isGlobalAdmin(userId);
     if (attachment.uploaderId !== userId && !isAdmin) {
-      return {
-        ok: false,
-        error: feedbackError(
-          "NOT_AUTHORIZED",
-          "Not authorized to delete this attachment",
-        ),
-      };
+      return err("NOT_AUTHORIZED", "Not authorized to delete this attachment");
     }
 
     // Delete from database
@@ -834,14 +717,9 @@ export async function deleteAttachment(
       .where(eq(feedbackAttachments.id, attachmentId));
 
     // Return s3Key for caller to delete from S3
-    return { ok: true, value: { s3Key: attachment.s3Key } };
-  } catch (error) {
-    return {
-      ok: false,
-      error: feedbackError("PERMISSION_DENIED", "Failed to delete attachment", {
-        error: String(error),
-      }),
-    };
+    return ok({ s3Key: attachment.s3Key });
+  } catch {
+    return err("PERMISSION_DENIED", "Failed to delete attachment");
   }
 }
 
@@ -917,13 +795,7 @@ export async function exportReports(
 ): Promise<FeedbackResult<string>> {
   const isAdmin = await isGlobalAdmin(adminId);
   if (!isAdmin) {
-    return {
-      ok: false,
-      error: feedbackError(
-        "NOT_AUTHORIZED",
-        "Not authorized to export reports",
-      ),
-    };
+    return err("NOT_AUTHORIZED", "Not authorized to export reports");
   }
 
   try {
@@ -982,9 +854,8 @@ export async function exportReports(
 
     // Generate output
     if (filters.format === "json") {
-      return {
-        ok: true,
-        value: JSON.stringify(
+      return ok(
+        JSON.stringify(
           {
             exportedAt: new Date().toISOString(),
             totalReports: reports.length,
@@ -1004,7 +875,7 @@ export async function exportReports(
           null,
           2,
         ),
-      };
+      );
     }
 
     // Markdown format (Claude Code optimized)
@@ -1119,13 +990,8 @@ export async function exportReports(
       lines.push("");
     }
 
-    return { ok: true, value: lines.join("\n") };
-  } catch (error) {
-    return {
-      ok: false,
-      error: feedbackError("DATABASE_ERROR", "Failed to export reports", {
-        error: String(error),
-      }),
-    };
+    return ok(lines.join("\n"));
+  } catch {
+    return err("DATABASE_ERROR", "Failed to export reports");
   }
 }

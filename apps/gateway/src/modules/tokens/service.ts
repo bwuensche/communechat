@@ -9,10 +9,7 @@ import type {
   ApiTokenCreateResponse,
   ApiTokenScope,
 } from "@commune/types";
-
-type Result<T> =
-  | { ok: true; value: T }
-  | { ok: false; error: { code: string; message: string } };
+import { type Result, ok, err } from "../../platform/result";
 
 const TOKEN_PREFIX = "cmc_";
 const VALID_SCOPES: ApiTokenScope[] = [
@@ -38,43 +35,28 @@ export async function generateToken(
   // Validate scopes
   for (const scope of scopes) {
     if (!VALID_SCOPES.includes(scope as ApiTokenScope)) {
-      return {
-        ok: false,
-        error: { code: "INVALID_SCOPE", message: `Invalid scope: ${scope}` },
-      };
+      return err("INVALID_SCOPE", `Invalid scope: ${scope}`);
     }
   }
 
   if (scopes.length === 0) {
-    return {
-      ok: false,
-      error: { code: "INVALID_SCOPE", message: "At least one scope required" },
-    };
+    return err("INVALID_SCOPE", "At least one scope required");
   }
 
   // Validate expiry
   if (expiresAt) {
     const now = new Date();
     if (expiresAt <= now) {
-      return {
-        ok: false,
-        error: {
-          code: "INVALID_EXPIRY",
-          message: "Expiry must be in the future",
-        },
-      };
+      return err("INVALID_EXPIRY", "Expiry must be in the future");
     }
     const maxExpiry = new Date(
       now.getTime() + MAX_EXPIRY_DAYS * 24 * 60 * 60 * 1000,
     );
     if (expiresAt > maxExpiry) {
-      return {
-        ok: false,
-        error: {
-          code: "INVALID_EXPIRY",
-          message: `Expiry cannot exceed ${MAX_EXPIRY_DAYS} days`,
-        },
-      };
+      return err(
+        "INVALID_EXPIRY",
+        `Expiry cannot exceed ${MAX_EXPIRY_DAYS} days`,
+      );
     }
   }
 
@@ -99,18 +81,15 @@ export async function generateToken(
 
   const row = rows[0]!;
 
-  return {
-    ok: true,
-    value: {
-      token: fullToken,
-      id: row.id,
-      name: row.name,
-      prefix: row.tokenPrefix,
-      scopes: row.scopes as ApiTokenScope[],
-      createdAt: row.createdAt!.toISOString(),
-      expiresAt: row.expiresAt ? row.expiresAt.toISOString() : null,
-    },
-  };
+  return ok({
+    token: fullToken,
+    id: row.id,
+    name: row.name,
+    prefix: row.tokenPrefix,
+    scopes: row.scopes as ApiTokenScope[],
+    createdAt: row.createdAt!.toISOString(),
+    expiresAt: row.expiresAt ? row.expiresAt.toISOString() : null,
+  });
 }
 
 export interface VerifyTokenResult {
@@ -123,10 +102,7 @@ export async function verifyToken(
   rawToken: string,
 ): Promise<Result<VerifyTokenResult>> {
   if (!rawToken.startsWith(TOKEN_PREFIX)) {
-    return {
-      ok: false,
-      error: { code: "TOKEN_INVALID", message: "Invalid token format" },
-    };
+    return err("TOKEN_INVALID", "Invalid token format");
   }
 
   const body = rawToken.slice(TOKEN_PREFIX.length);
@@ -148,18 +124,12 @@ export async function verifyToken(
     );
   });
   if (!match) {
-    return {
-      ok: false,
-      error: { code: "TOKEN_INVALID", message: "Invalid token" },
-    };
+    return err("TOKEN_INVALID", "Invalid token");
   }
 
   // Check expiry
   if (match.expiresAt && match.expiresAt < new Date()) {
-    return {
-      ok: false,
-      error: { code: "TOKEN_EXPIRED", message: "Token has expired" },
-    };
+    return err("TOKEN_EXPIRED", "Token has expired");
   }
 
   // Fire-and-forget: update last_used_at
@@ -168,14 +138,11 @@ export async function verifyToken(
     .where(eq(apiTokens.id, match.id))
     .catch((err) => console.error("Error updating token last_used_at:", err));
 
-  return {
-    ok: true,
-    value: {
-      userId: match.userId,
-      scopes: match.scopes,
-      tokenId: match.id,
-    },
-  };
+  return ok({
+    userId: match.userId,
+    scopes: match.scopes,
+    tokenId: match.id,
+  });
 }
 
 export async function listTokens(userId: string): Promise<Result<ApiToken[]>> {
@@ -194,7 +161,7 @@ export async function listTokens(userId: string): Promise<Result<ApiToken[]>> {
     expiresAt: row.expiresAt ? row.expiresAt.toISOString() : null,
   }));
 
-  return { ok: true, value: tokens };
+  return ok(tokens);
 }
 
 export async function revokeToken(
@@ -207,20 +174,11 @@ export async function revokeToken(
     .where(and(eq(apiTokens.id, tokenId), eq(apiTokens.userId, userId)));
 
   if (!row) {
-    return {
-      ok: false,
-      error: { code: "TOKEN_NOT_FOUND", message: "Token not found" },
-    };
+    return err("TOKEN_NOT_FOUND", "Token not found");
   }
 
   if (row.revokedAt) {
-    return {
-      ok: false,
-      error: {
-        code: "TOKEN_ALREADY_REVOKED",
-        message: "Token already revoked",
-      },
-    };
+    return err("TOKEN_ALREADY_REVOKED", "Token already revoked");
   }
 
   await db
@@ -228,5 +186,5 @@ export async function revokeToken(
     .set({ revokedAt: new Date() })
     .where(eq(apiTokens.id, tokenId));
 
-  return { ok: true, value: { ok: true } };
+  return ok({ ok: true });
 }

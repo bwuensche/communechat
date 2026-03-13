@@ -9,6 +9,7 @@ import { eq } from "drizzle-orm";
 import * as pinService from "./service";
 import { authMiddleware } from "../../platform/auth-middleware";
 import { publishMessageEvent } from "../../platform/pubsub";
+import { serviceError } from "../../platform/route-helpers";
 import type {
   MessagePinnedEvent,
   MessageUnpinnedEvent,
@@ -39,12 +40,7 @@ const pinRoutes = new Hono()
 
     const result = await pinService.getPinnedMessages(channelId, userId);
 
-    if (!result.ok) {
-      const { code, message } = result.error;
-      const status =
-        code === "NOT_MEMBER" ? 403 : code === "PERMISSION_DENIED" ? 403 : 400;
-      return c.json({ code, message }, status);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json({ ok: true, value: result.value });
   })
@@ -64,18 +60,7 @@ const pinRoutes = new Hono()
 
     const result = await pinService.pinMessage(messageId, userId);
 
-    if (!result.ok) {
-      const { code, message } = result.error;
-      const status =
-        code === "NOT_MEMBER"
-          ? 403
-          : code === "PERMISSION_DENIED"
-            ? 403
-            : code === "MESSAGE_NOT_FOUND"
-              ? 404
-              : 400;
-      return c.json({ code, message }, status);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     // Get user info for event
     const user = await db.query.users.findFirst({
@@ -114,18 +99,7 @@ const pinRoutes = new Hono()
 
     const result = await pinService.unpinMessage(messageId, userId);
 
-    if (!result.ok) {
-      const { code, message } = result.error;
-      const status =
-        code === "NOT_MEMBER"
-          ? 403
-          : code === "PERMISSION_DENIED"
-            ? 403
-            : code === "MESSAGE_NOT_FOUND"
-              ? 404
-              : 400;
-      return c.json({ code, message }, status);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     // Fire-and-forget: publish unpin event to Redis
     const unpinEvent: MessageUnpinnedEvent = {

@@ -5,6 +5,7 @@
 import { db, agentMemory, users } from "@commune/db";
 import { eq, and, sql } from "drizzle-orm";
 import type { AgentMemoryEntry } from "@commune/types";
+import { type Result, ok, err } from "../../platform/result";
 
 // Error types
 export type MemoryErrorCode =
@@ -12,14 +13,7 @@ export type MemoryErrorCode =
   | "KEY_NOT_FOUND"
   | "INVALID_INPUT";
 
-export interface MemoryError {
-  code: MemoryErrorCode;
-  message: string;
-}
-
-export type MemoryResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; error: MemoryError };
+export type MemoryResult<T> = Result<T, MemoryErrorCode>;
 
 /**
  * Verify that a user ID belongs to an agent user (user_type = 'agent').
@@ -36,13 +30,10 @@ export async function verifyAgentUser(
   const isAgent = user?.userType === "agent";
 
   if (!user || !isAgent) {
-    return {
-      ok: false,
-      error: { code: "NOT_AN_AGENT", message: "User is not an agent" },
-    };
+    return err("NOT_AN_AGENT", "User is not an agent");
   }
 
-  return { ok: true, value: user.id };
+  return ok(user.id);
 }
 
 /**
@@ -58,27 +49,18 @@ export async function getMemoryValue(
     });
 
     if (!entry) {
-      return {
-        ok: false,
-        error: { code: "KEY_NOT_FOUND", message: `Key "${key}" not found` },
-      };
+      return err("KEY_NOT_FOUND", `Key "${key}" not found`);
     }
 
-    return {
-      ok: true,
-      value: {
-        key: entry.key,
-        value: entry.value,
-        createdAt: entry.createdAt?.toISOString() ?? new Date().toISOString(),
-        updatedAt: entry.updatedAt?.toISOString() ?? new Date().toISOString(),
-      },
-    };
+    return ok({
+      key: entry.key,
+      value: entry.value,
+      createdAt: entry.createdAt?.toISOString() ?? new Date().toISOString(),
+      updatedAt: entry.updatedAt?.toISOString() ?? new Date().toISOString(),
+    });
   } catch (error) {
     console.error("Failed to get memory value:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to get memory value" },
-    };
+    return err("INVALID_INPUT", "Failed to get memory value");
   }
 }
 
@@ -108,27 +90,18 @@ export async function setMemoryValue(
       .returning();
 
     if (!entry) {
-      return {
-        ok: false,
-        error: { code: "INVALID_INPUT", message: "Failed to set memory value" },
-      };
+      return err("INVALID_INPUT", "Failed to set memory value");
     }
 
-    return {
-      ok: true,
-      value: {
-        key: entry.key,
-        value: entry.value,
-        createdAt: entry.createdAt?.toISOString() ?? new Date().toISOString(),
-        updatedAt: entry.updatedAt?.toISOString() ?? new Date().toISOString(),
-      },
-    };
+    return ok({
+      key: entry.key,
+      value: entry.value,
+      createdAt: entry.createdAt?.toISOString() ?? new Date().toISOString(),
+      updatedAt: entry.updatedAt?.toISOString() ?? new Date().toISOString(),
+    });
   } catch (error) {
     console.error("Failed to set memory value:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to set memory value" },
-    };
+    return err("INVALID_INPUT", "Failed to set memory value");
   }
 }
 
@@ -146,22 +119,13 @@ export async function deleteMemoryValue(
       .returning({ id: agentMemory.id });
 
     if (result.length === 0) {
-      return {
-        ok: false,
-        error: { code: "KEY_NOT_FOUND", message: `Key "${key}" not found` },
-      };
+      return err("KEY_NOT_FOUND", `Key "${key}" not found`);
     }
 
-    return { ok: true, value: true };
+    return ok(true);
   } catch (error) {
     console.error("Failed to delete memory value:", error);
-    return {
-      ok: false,
-      error: {
-        code: "INVALID_INPUT",
-        message: "Failed to delete memory value",
-      },
-    };
+    return err("INVALID_INPUT", "Failed to delete memory value");
   }
 }
 
@@ -191,13 +155,10 @@ export async function listMemoryKeys(
         .orderBy(agentMemory.key);
     }
 
-    return { ok: true, value: results.map((r) => r.key) };
+    return ok(results.map((r) => r.key));
   } catch (error) {
     console.error("Failed to list memory keys:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to list memory keys" },
-    };
+    return err("INVALID_INPUT", "Failed to list memory keys");
   }
 }
 
@@ -214,23 +175,16 @@ export async function getAllMemoryEntries(
       .where(eq(agentMemory.userId, userId))
       .orderBy(agentMemory.key);
 
-    return {
-      ok: true,
-      value: entries.map((e) => ({
+    return ok(
+      entries.map((e) => ({
         key: e.key,
         value: e.value,
         createdAt: e.createdAt?.toISOString() ?? new Date().toISOString(),
         updatedAt: e.updatedAt?.toISOString() ?? new Date().toISOString(),
       })),
-    };
+    );
   } catch (error) {
     console.error("Failed to get all memory entries:", error);
-    return {
-      ok: false,
-      error: {
-        code: "INVALID_INPUT",
-        message: "Failed to get all memory entries",
-      },
-    };
+    return err("INVALID_INPUT", "Failed to get all memory entries");
   }
 }

@@ -5,6 +5,7 @@ import { zValidator } from "@hono/zod-validator";
 import { searchMessagesQuerySchema, serverIdParamSchema } from "@commune/utils";
 import * as searchService from "./service";
 import { authMiddleware } from "../../platform/auth-middleware";
+import { serviceError } from "../../platform/route-helpers";
 import { checkRateLimitGeneric, RATE_LIMITS } from "../../platform/redis";
 
 const searchRoutes = new Hono()
@@ -60,14 +61,7 @@ const searchRoutes = new Hono()
       );
 
       if (!result.ok) {
-        const { code, message } = result.error;
-        const status =
-          code === "NOT_MEMBER"
-            ? 403
-            : code === "PERMISSION_DENIED"
-              ? 403
-              : 400;
-        return c.json({ code, message }, status);
+        return serviceError(c, result.error);
       }
 
       return c.json(result.value);

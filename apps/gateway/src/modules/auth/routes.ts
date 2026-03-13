@@ -17,6 +17,7 @@ import {
   verifyEmail,
   resendVerification,
 } from "./service";
+import { serviceError } from "../../platform/route-helpers";
 import {
   checkRateLimit,
   resetRateLimit,
@@ -102,13 +103,7 @@ const authRoutes = new Hono()
 
       const result = await registerUser(email, username, password);
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        if (code === "EMAIL_EXISTS" || code === "USERNAME_EXISTS") {
-          return c.json({ code, message }, 400);
-        }
-        return c.json({ code, message }, 400);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json(result.value, 201);
     } catch (error) {
@@ -135,12 +130,7 @@ const authRoutes = new Hono()
 
     const result = await verifyEmail(token);
 
-    if (!result.ok) {
-      return c.json(
-        { code: result.error.code, message: result.error.message },
-        400,
-      );
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     // Set httpOnly cookies for tokens
     const { tokens, user } = result.value;
@@ -192,12 +182,7 @@ const authRoutes = new Hono()
 
       const result = await resendVerification(email);
 
-      if (!result.ok) {
-        return c.json(
-          { code: result.error.code, message: result.error.message },
-          400,
-        );
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json(result.value);
     },
@@ -233,16 +218,7 @@ const authRoutes = new Hono()
     const { email, password } = c.req.valid("json");
     const result = await loginUser(email, password);
 
-    if (!result.ok) {
-      const { code, message } = result.error;
-      if (code === "INVALID_CREDENTIALS") {
-        return c.json({ code, message }, 401);
-      }
-      if (code === "EMAIL_NOT_VERIFIED") {
-        return c.json({ code, message }, 403);
-      }
-      return c.json({ code, message }, 401);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     // Reset rate limit on successful login
     await resetRateLimit(ip);
@@ -301,10 +277,7 @@ const authRoutes = new Hono()
     if (!result.ok) {
       // Clear cookies on invalid token
       clearAuthCookies(c);
-      return c.json(
-        { code: result.error.code, message: result.error.message },
-        401,
-      );
+      return serviceError(c, result.error);
     }
 
     // Set new cookies

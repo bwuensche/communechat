@@ -1,14 +1,18 @@
 // Message business logic (F004a)
 // Merged from Chat Service (authoritative implementation)
 
-import { db, messages, channels, users, members } from "@commune/db";
+import { db, messages, users, members } from "@commune/db";
 import type { MessageRecord } from "@commune/db";
 import { eq, and, lt, gt, desc, asc, isNull, inArray } from "drizzle-orm";
 import {
-  checkChannelPermission,
   getChannelPermissions,
   hasPermission,
 } from "../../platform/permissions";
+import { type Result, ok, err } from "../../platform/result";
+import {
+  getChannelWithServer as getChannelWithServerShared,
+  checkChannelPerm as checkChannelPermShared,
+} from "../../platform/data-helpers";
 import { Permissions } from "@commune/types";
 import type { Attachment } from "@commune/types";
 import {
@@ -36,14 +40,7 @@ export type MessageErrorCode =
   | "MESSAGE_DELETED"
   | "INVALID_INPUT";
 
-export interface MessageError {
-  code: MessageErrorCode;
-  message: string;
-}
-
-export type MessageResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; error: MessageError };
+export type MessageResult<T> = Result<T, MessageErrorCode>;
 
 // Public message type with author info
 export interface MessageWithAuthor {
@@ -72,51 +69,14 @@ export interface MessageWithAuthor {
 }
 
 /**
- * Get channel with server info
+ * Get channel with server info (delegates to shared helper)
  */
-async function getChannelWithServer(
-  channelId: string,
-): Promise<MessageResult<{ channelId: string; serverId: string }>> {
-  const channel = await db.query.channels.findFirst({
-    where: eq(channels.id, channelId),
-  });
-
-  if (!channel) {
-    return {
-      ok: false,
-      error: { code: "CHANNEL_NOT_FOUND", message: "Channel not found" },
-    };
-  }
-
-  return {
-    ok: true,
-    value: { channelId: channel.id, serverId: channel.serverId },
-  };
-}
+const getChannelWithServer = getChannelWithServerShared;
 
 /**
- * Wrapper for channel permission check that converts to MessageResult type
+ * Channel permission check (delegates to shared helper)
  */
-async function checkChannelPerm(
-  userId: string,
-  channelId: string,
-  required: bigint,
-  errorMessage: string,
-): Promise<MessageResult<true>> {
-  const result = await checkChannelPermission(
-    userId,
-    channelId,
-    required,
-    errorMessage,
-  );
-  if (!result.ok) {
-    return {
-      ok: false,
-      error: { code: result.error.code, message: result.error.message },
-    };
-  }
-  return { ok: true, value: true };
-}
+const checkChannelPerm = checkChannelPermShared;
 
 /**
  * Transform database record to public type with author
@@ -281,10 +241,7 @@ export async function createMessage(
     });
 
     if (!author) {
-      return {
-        ok: false,
-        error: { code: "INVALID_INPUT", message: "Author not found" },
-      };
+      return err("INVALID_INPUT", "Author not found");
     }
 
     // F015: Fetch link previews (with timeout protection)
@@ -320,13 +277,10 @@ export async function createMessage(
     if (components) {
       const validation = validateComponents(components);
       if (!validation.ok) {
-        return {
-          ok: false,
-          error: {
-            code: "INVALID_INPUT",
-            message: `Invalid components: ${validation.errors[0]?.message}`,
-          },
-        };
+        return err(
+          "INVALID_INPUT",
+          `Invalid components: ${validation.errors[0]?.message}`,
+        );
       }
     }
 
@@ -345,10 +299,7 @@ export async function createMessage(
       .returning();
 
     if (!newMessage) {
-      return {
-        ok: false,
-        error: { code: "INVALID_INPUT", message: "Failed to create message" },
-      };
+      return err("INVALID_INPUT", "Failed to create message");
     }
 
     // Link files to message if provided
@@ -368,16 +319,12 @@ export async function createMessage(
     }
 
     // New messages have no reactions yet
-    return {
-      ok: true,
-      value: messageToPublic(newMessage, author, attachments, [], linkPreviews),
-    };
+    return ok(
+      messageToPublic(newMessage, author, attachments, [], linkPreviews),
+    );
   } catch (error) {
     console.error("Failed to create message:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to create message" },
-    };
+    return err("INVALID_INPUT", "Failed to create message");
   }
 }
 
@@ -504,18 +451,12 @@ export async function getMessages(
       }
     }
 
-    return {
-      ok: true,
-      value: { messages: publicMessages, hasMore, firstUnreadMessageId },
-    };
+    return ok({ messages: publicMessages, hasMore, firstUnreadMessageId });
   } catch (error) {
     console.error("Failed to get messages:", error);
     const errorMessage =
       error instanceof Error ? error.message : "Failed to fetch messages";
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: errorMessage },
-    };
+    return err("INVALID_INPUT", errorMessage);
   }
 }
 
@@ -544,13 +485,7 @@ async function getMessagesAround(
     });
 
     if (!targetMessage) {
-      return {
-        ok: false,
-        error: {
-          code: "MESSAGE_NOT_FOUND",
-          message: "Target message not found",
-        },
-      };
+      return err("MESSAGE_NOT_FOUND", "Target message not found");
     }
 
     const half = Math.floor(limit / 2);
@@ -656,18 +591,12 @@ async function getMessagesAround(
       ),
     );
 
-    return {
-      ok: true,
-      value: { messages: publicMessages, hasMore, hasPrevious },
-    };
+    return ok({ messages: publicMessages, hasMore, hasPrevious });
   } catch (error) {
     console.error("Failed to get messages around:", error);
     const errorMessage =
       error instanceof Error ? error.message : "Failed to fetch messages";
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: errorMessage },
-    };
+    return err("INVALID_INPUT", errorMessage);
   }
 }
 
@@ -699,47 +628,29 @@ export async function updateMessage(
 
     const record = messageRecord[0];
     if (!record) {
-      return {
-        ok: false,
-        error: { code: "MESSAGE_NOT_FOUND", message: "Message not found" },
-      };
+      return err("MESSAGE_NOT_FOUND", "Message not found");
     }
 
     const { message, author } = record;
 
     // Check if message is deleted
     if (message.deletedAt) {
-      return {
-        ok: false,
-        error: {
-          code: "MESSAGE_DELETED",
-          message: "Cannot edit a deleted message",
-        },
-      };
+      return err("MESSAGE_DELETED", "Cannot edit a deleted message");
     }
 
     // Check if user is the author
     if (message.authorId !== userId) {
-      return {
-        ok: false,
-        error: {
-          code: "NOT_AUTHOR",
-          message: "You can only edit your own messages",
-        },
-      };
+      return err("NOT_AUTHOR", "You can only edit your own messages");
     }
 
     // GenUI: Validate components if present
     if (components) {
       const validation = validateComponents(components);
       if (!validation.ok) {
-        return {
-          ok: false,
-          error: {
-            code: "INVALID_INPUT",
-            message: `Invalid components: ${validation.errors[0]?.message}`,
-          },
-        };
+        return err(
+          "INVALID_INPUT",
+          `Invalid components: ${validation.errors[0]?.message}`,
+        );
       }
     }
 
@@ -755,10 +666,7 @@ export async function updateMessage(
       .returning();
 
     if (!updated) {
-      return {
-        ok: false,
-        error: { code: "MESSAGE_NOT_FOUND", message: "Message not found" },
-      };
+      return err("MESSAGE_NOT_FOUND", "Message not found");
     }
 
     // Get attachments and reactions for the message
@@ -769,16 +677,10 @@ export async function updateMessage(
     const attachments = attachmentsMap.get(messageId) || [];
     const reactions = reactionsMap.get(messageId) || [];
 
-    return {
-      ok: true,
-      value: messageToPublic(updated, author, attachments, reactions),
-    };
+    return ok(messageToPublic(updated, author, attachments, reactions));
   } catch (error) {
     console.error("Failed to update message:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to update message" },
-    };
+    return err("INVALID_INPUT", "Failed to update message");
   }
 }
 
@@ -796,21 +698,12 @@ export async function deleteMessage(
     });
 
     if (!message) {
-      return {
-        ok: false,
-        error: { code: "MESSAGE_NOT_FOUND", message: "Message not found" },
-      };
+      return err("MESSAGE_NOT_FOUND", "Message not found");
     }
 
     // Check if already deleted
     if (message.deletedAt) {
-      return {
-        ok: false,
-        error: {
-          code: "MESSAGE_DELETED",
-          message: "Message is already deleted",
-        },
-      };
+      return err("MESSAGE_DELETED", "Message is already deleted");
     }
 
     // Get channel info
@@ -830,14 +723,10 @@ export async function deleteMessage(
         "You do not have permission to manage messages",
       );
       if (!permCheck.ok) {
-        return {
-          ok: false,
-          error: {
-            code: "PERMISSION_DENIED",
-            message:
-              "You can only delete your own messages or need MANAGE_MESSAGES permission",
-          },
-        };
+        return err(
+          "PERMISSION_DENIED",
+          "You can only delete your own messages or need MANAGE_MESSAGES permission",
+        );
       }
     }
 
@@ -847,16 +736,10 @@ export async function deleteMessage(
       .set({ deletedAt: new Date() })
       .where(eq(messages.id, messageId));
 
-    return {
-      ok: true,
-      value: { channelId: message.channelId, serverId },
-    };
+    return ok({ channelId: message.channelId, serverId });
   } catch (error) {
     console.error("Failed to delete message:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to delete message" },
-    };
+    return err("INVALID_INPUT", "Failed to delete message");
   }
 }
 
@@ -886,10 +769,7 @@ export async function getMessage(
 
     const record = messageRecord[0];
     if (!record) {
-      return {
-        ok: false,
-        error: { code: "MESSAGE_NOT_FOUND", message: "Message not found" },
-      };
+      return err("MESSAGE_NOT_FOUND", "Message not found");
     }
 
     const { message, author } = record;
@@ -911,16 +791,10 @@ export async function getMessage(
     const attachments = attachmentsMap.get(messageId) || [];
     const reactions = reactionsMap.get(messageId) || [];
 
-    return {
-      ok: true,
-      value: messageToPublic(message, author, attachments, reactions),
-    };
+    return ok(messageToPublic(message, author, attachments, reactions));
   } catch (error) {
     console.error("Failed to get message:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to fetch message" },
-    };
+    return err("INVALID_INPUT", "Failed to fetch message");
   }
 }
 

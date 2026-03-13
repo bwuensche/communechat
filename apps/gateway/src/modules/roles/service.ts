@@ -13,6 +13,7 @@ import {
 import { recomputePermissionProjectionsForServer } from "../../platform/permissions-projection";
 import { publishRoleEvent } from "../../platform/pubsub";
 import { createAuditLog, captureRoleChanges } from "../admin/audit-service";
+import { type Result, ok, err } from "../../platform/result";
 
 // Limits
 const MAX_ROLES_PER_SERVER = 50;
@@ -36,14 +37,7 @@ export type RoleErrorCode =
   | "INVALID_INPUT"
   | "DUPLICATE_NAME";
 
-export interface RoleError {
-  code: RoleErrorCode;
-  message: string;
-}
-
-export type RoleResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; error: RoleError };
+export type RoleResult<T> = Result<T, RoleErrorCode>;
 
 // Transform database record to public type
 function roleToPublic(record: RoleRecord): Role {
@@ -68,15 +62,7 @@ export async function getServerRoles(
 ): Promise<RoleResult<Role[]>> {
   // Check membership
   const memberCheck = await checkMembership(userId, serverId);
-  if (!memberCheck.ok) {
-    return {
-      ok: false,
-      error: {
-        code: memberCheck.error.code,
-        message: memberCheck.error.message,
-      },
-    };
-  }
+  if (!memberCheck.ok) return memberCheck;
 
   try {
     const serverRoles = await db.query.roles.findMany({
@@ -84,13 +70,10 @@ export async function getServerRoles(
       orderBy: [desc(roles.position)],
     });
 
-    return { ok: true, value: serverRoles.map(roleToPublic) };
+    return ok(serverRoles.map(roleToPublic));
   } catch (error) {
     console.error("Failed to get server roles:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to fetch roles" },
-    };
+    return err("INVALID_INPUT", "Failed to fetch roles");
   }
 }
 
@@ -107,31 +90,17 @@ export async function getRole(
     });
 
     if (!role) {
-      return {
-        ok: false,
-        error: { code: "ROLE_NOT_FOUND", message: "Role not found" },
-      };
+      return err("ROLE_NOT_FOUND", "Role not found");
     }
 
     // Check membership
     const memberCheck = await checkMembership(userId, role.serverId);
-    if (!memberCheck.ok) {
-      return {
-        ok: false,
-        error: {
-          code: memberCheck.error.code,
-          message: memberCheck.error.message,
-        },
-      };
-    }
+    if (!memberCheck.ok) return memberCheck;
 
-    return { ok: true, value: roleToPublic(role) };
+    return ok(roleToPublic(role));
   } catch (error) {
     console.error("Failed to get role:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to fetch role" },
-    };
+    return err("INVALID_INPUT", "Failed to fetch role");
   }
 }
 
@@ -149,12 +118,7 @@ export async function createRole(
 ): Promise<RoleResult<Role>> {
   // Check MANAGE_ROLES permission and get user's permissions
   const permCheck = await checkManageRolesPermission(userId, serverId);
-  if (!permCheck.ok) {
-    return {
-      ok: false,
-      error: { code: permCheck.error.code, message: permCheck.error.message },
-    };
-  }
+  if (!permCheck.ok) return permCheck;
 
   const { permissions: userPerms, highestPosition } = permCheck.value;
 
@@ -166,13 +130,10 @@ export async function createRole(
       .where(eq(roles.serverId, serverId));
 
     if (Number(roleCount[0]?.count ?? 0) >= MAX_ROLES_PER_SERVER) {
-      return {
-        ok: false,
-        error: {
-          code: "ROLE_LIMIT_EXCEEDED",
-          message: `Maximum of ${MAX_ROLES_PER_SERVER} roles per server`,
-        },
-      };
+      return err(
+        "ROLE_LIMIT_EXCEEDED",
+        `Maximum of ${MAX_ROLES_PER_SERVER} roles per server`,
+      );
     }
 
     // Check for duplicate name
@@ -184,26 +145,17 @@ export async function createRole(
     });
 
     if (existingRole) {
-      return {
-        ok: false,
-        error: {
-          code: "DUPLICATE_NAME",
-          message: "A role with this name already exists",
-        },
-      };
+      return err("DUPLICATE_NAME", "A role with this name already exists");
     }
 
     // Check if user can grant the requested permissions
     // User cannot grant permissions they don't have (unless ADMINISTRATOR)
     const requestedPerms = data.permissions ?? 0n;
     if (!hasPermission(userPerms, requestedPerms)) {
-      return {
-        ok: false,
-        error: {
-          code: "CANNOT_GRANT_PERMISSIONS",
-          message: "You cannot grant permissions you do not have",
-        },
-      };
+      return err(
+        "CANNOT_GRANT_PERMISSIONS",
+        "You cannot grant permissions you do not have",
+      );
     }
 
     // New role position is one below the creator's highest role
@@ -236,10 +188,7 @@ export async function createRole(
       .returning();
 
     if (!newRole) {
-      return {
-        ok: false,
-        error: { code: "INVALID_INPUT", message: "Failed to create role" },
-      };
+      return err("INVALID_INPUT", "Failed to create role");
     }
 
     // Role creation with non-zero permissions affects projections for consistency.
@@ -275,13 +224,10 @@ export async function createRole(
       }),
     });
 
-    return { ok: true, value: roleToPublic(newRole) };
+    return ok(roleToPublic(newRole));
   } catch (error) {
     console.error("Failed to create role:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to create role" },
-    };
+    return err("INVALID_INPUT", "Failed to create role");
   }
 }
 
@@ -304,33 +250,21 @@ export async function updateRole(
     });
 
     if (!role) {
-      return {
-        ok: false,
-        error: { code: "ROLE_NOT_FOUND", message: "Role not found" },
-      };
+      return err("ROLE_NOT_FOUND", "Role not found");
     }
 
     // Check MANAGE_ROLES permission
     const permCheck = await checkManageRolesPermission(userId, role.serverId);
-    if (!permCheck.ok) {
-      return {
-        ok: false,
-        error: { code: permCheck.error.code, message: permCheck.error.message },
-      };
-    }
+    if (!permCheck.ok) return permCheck;
 
     const { permissions: userPerms, highestPosition } = permCheck.value;
 
     // Cannot modify roles with position >= user's highest position
     if (!canManageRole(highestPosition, role.position)) {
-      return {
-        ok: false,
-        error: {
-          code: "CANNOT_MODIFY_HIGHER_ROLE",
-          message:
-            "You cannot modify roles with equal or higher position than your highest role",
-        },
-      };
+      return err(
+        "CANNOT_MODIFY_HIGHER_ROLE",
+        "You cannot modify roles with equal or higher position than your highest role",
+      );
     }
 
     // Cannot modify @everyone's name
@@ -339,13 +273,10 @@ export async function updateRole(
       updates.name !== undefined &&
       updates.name !== role.name
     ) {
-      return {
-        ok: false,
-        error: {
-          code: "CANNOT_MODIFY_DEFAULT_NAME",
-          message: "Cannot change the name of the @everyone role",
-        },
-      };
+      return err(
+        "CANNOT_MODIFY_DEFAULT_NAME",
+        "Cannot change the name of the @everyone role",
+      );
     }
 
     // Check for duplicate name
@@ -358,26 +289,17 @@ export async function updateRole(
       });
 
       if (existingRole) {
-        return {
-          ok: false,
-          error: {
-            code: "DUPLICATE_NAME",
-            message: "A role with this name already exists",
-          },
-        };
+        return err("DUPLICATE_NAME", "A role with this name already exists");
       }
     }
 
     // Check if user can grant the requested permissions
     if (updates.permissions !== undefined) {
       if (!hasPermission(userPerms, updates.permissions)) {
-        return {
-          ok: false,
-          error: {
-            code: "CANNOT_GRANT_PERMISSIONS",
-            message: "You cannot grant permissions you do not have",
-          },
-        };
+        return err(
+          "CANNOT_GRANT_PERMISSIONS",
+          "You cannot grant permissions you do not have",
+        );
       }
     }
 
@@ -396,10 +318,7 @@ export async function updateRole(
       .returning();
 
     if (!updated) {
-      return {
-        ok: false,
-        error: { code: "ROLE_NOT_FOUND", message: "Role not found" },
-      };
+      return err("ROLE_NOT_FOUND", "Role not found");
     }
 
     // Role permission changes affect all members in the server.
@@ -441,13 +360,10 @@ export async function updateRole(
       ),
     });
 
-    return { ok: true, value: roleToPublic(updated) };
+    return ok(roleToPublic(updated));
   } catch (error) {
     console.error("Failed to update role:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to update role" },
-    };
+    return err("INVALID_INPUT", "Failed to update role");
   }
 }
 
@@ -465,44 +381,26 @@ export async function deleteRole(
     });
 
     if (!role) {
-      return {
-        ok: false,
-        error: { code: "ROLE_NOT_FOUND", message: "Role not found" },
-      };
+      return err("ROLE_NOT_FOUND", "Role not found");
     }
 
     // Cannot delete @everyone role
     if (role.isDefault) {
-      return {
-        ok: false,
-        error: {
-          code: "CANNOT_DELETE_DEFAULT",
-          message: "Cannot delete the @everyone role",
-        },
-      };
+      return err("CANNOT_DELETE_DEFAULT", "Cannot delete the @everyone role");
     }
 
     // Check MANAGE_ROLES permission
     const permCheck = await checkManageRolesPermission(userId, role.serverId);
-    if (!permCheck.ok) {
-      return {
-        ok: false,
-        error: { code: permCheck.error.code, message: permCheck.error.message },
-      };
-    }
+    if (!permCheck.ok) return permCheck;
 
     const { highestPosition } = permCheck.value;
 
     // Cannot delete roles with position >= user's highest position
     if (!canManageRole(highestPosition, role.position)) {
-      return {
-        ok: false,
-        error: {
-          code: "CANNOT_MODIFY_HIGHER_ROLE",
-          message:
-            "You cannot delete roles with equal or higher position than your highest role",
-        },
-      };
+      return err(
+        "CANNOT_MODIFY_HIGHER_ROLE",
+        "You cannot delete roles with equal or higher position than your highest role",
+      );
     }
 
     // Delete the role (member_roles entries are cascade deleted)
@@ -533,13 +431,10 @@ export async function deleteRole(
       ),
     });
 
-    return { ok: true, value: { serverId: role.serverId } };
+    return ok({ serverId: role.serverId });
   } catch (error) {
     console.error("Failed to delete role:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to delete role" },
-    };
+    return err("INVALID_INPUT", "Failed to delete role");
   }
 }
 
@@ -553,12 +448,7 @@ export async function reorderRoles(
 ): Promise<RoleResult<void>> {
   // Check MANAGE_ROLES permission
   const permCheck = await checkManageRolesPermission(userId, serverId);
-  if (!permCheck.ok) {
-    return {
-      ok: false,
-      error: { code: permCheck.error.code, message: permCheck.error.message },
-    };
-  }
+  if (!permCheck.ok) return permCheck;
 
   const { highestPosition } = permCheck.value;
 
@@ -575,36 +465,23 @@ export async function reorderRoles(
       const role = roleMap.get(pos.id);
 
       if (!role) {
-        return {
-          ok: false,
-          error: {
-            code: "ROLE_NOT_FOUND",
-            message: `Role ${pos.id} not found`,
-          },
-        };
+        return err("ROLE_NOT_FOUND", `Role ${pos.id} not found`);
       }
 
       // Cannot move @everyone from position 0
       if (role.isDefault && pos.position !== 0) {
-        return {
-          ok: false,
-          error: {
-            code: "CANNOT_MODIFY_DEFAULT_NAME",
-            message: "@everyone role must stay at position 0",
-          },
-        };
+        return err(
+          "CANNOT_MODIFY_DEFAULT_NAME",
+          "@everyone role must stay at position 0",
+        );
       }
 
       // Cannot move role to position >= user's highest position
       if (!canManageRole(highestPosition, pos.position) && !role.isDefault) {
-        return {
-          ok: false,
-          error: {
-            code: "CANNOT_MODIFY_HIGHER_ROLE",
-            message:
-              "You cannot move roles to a position equal or higher than your highest role",
-          },
-        };
+        return err(
+          "CANNOT_MODIFY_HIGHER_ROLE",
+          "You cannot move roles to a position equal or higher than your highest role",
+        );
       }
     }
 
@@ -625,12 +502,9 @@ export async function reorderRoles(
       positions,
     });
 
-    return { ok: true, value: undefined };
+    return ok(undefined);
   } catch (error) {
     console.error("Failed to reorder roles:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to reorder roles" },
-    };
+    return err("INVALID_INPUT", "Failed to reorder roles");
   }
 }

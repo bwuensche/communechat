@@ -16,6 +16,7 @@ import type {
   CompactFile,
   ChannelActivityResponse,
 } from "@commune/types";
+import { type Result, ok, err } from "../../platform/result";
 
 // Error types
 export type AgentErrorCode =
@@ -24,14 +25,7 @@ export type AgentErrorCode =
   | "CHANNEL_NOT_FOUND"
   | "INVALID_INPUT";
 
-export interface AgentError {
-  code: AgentErrorCode;
-  message: string;
-}
-
-export type AgentResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; error: AgentError };
+export type AgentResult<T> = Result<T, AgentErrorCode>;
 
 /**
  * Get channel context for agent session startup.
@@ -51,10 +45,7 @@ export async function getChannelContext(
     });
 
     if (!channel) {
-      return {
-        ok: false,
-        error: { code: "CHANNEL_NOT_FOUND", message: "Channel not found" },
-      };
+      return err("CHANNEL_NOT_FOUND", "Channel not found");
     }
 
     // Check membership and channel-level permissions
@@ -64,23 +55,14 @@ export async function getChannelContext(
       "text",
     );
     if (!viewableResult.ok) {
-      return {
-        ok: false,
-        error: {
-          code: viewableResult.error.code as AgentErrorCode,
-          message: viewableResult.error.message,
-        },
-      };
+      return err(
+        viewableResult.error.code as AgentErrorCode,
+        viewableResult.error.message,
+      );
     }
 
     if (!viewableResult.value.includes(channelId)) {
-      return {
-        ok: false,
-        error: {
-          code: "PERMISSION_DENIED",
-          message: "You do not have access to this channel",
-        },
-      };
+      return err("PERMISSION_DENIED", "You do not have access to this channel");
     }
 
     // Build time filter
@@ -234,16 +216,10 @@ export async function getChannelContext(
       );
     }
 
-    return { ok: true, value: response };
+    return ok(response);
   } catch (error) {
     console.error("Failed to get channel context:", error);
-    return {
-      ok: false,
-      error: {
-        code: "INVALID_INPUT",
-        message: "Failed to get channel context",
-      },
-    };
+    return err("INVALID_INPUT", "Failed to get channel context");
   }
 }
 
@@ -263,10 +239,7 @@ export async function getChannelActivity(
     });
 
     if (!channel) {
-      return {
-        ok: false,
-        error: { code: "CHANNEL_NOT_FOUND", message: "Channel not found" },
-      };
+      return err("CHANNEL_NOT_FOUND", "Channel not found");
     }
 
     // Check membership and channel-level permissions
@@ -276,23 +249,14 @@ export async function getChannelActivity(
       "text",
     );
     if (!viewableResult.ok) {
-      return {
-        ok: false,
-        error: {
-          code: viewableResult.error.code as AgentErrorCode,
-          message: viewableResult.error.message,
-        },
-      };
+      return err(
+        viewableResult.error.code as AgentErrorCode,
+        viewableResult.error.message,
+      );
     }
 
     if (!viewableResult.value.includes(channelId)) {
-      return {
-        ok: false,
-        error: {
-          code: "PERMISSION_DENIED",
-          message: "You do not have access to this channel",
-        },
-      };
+      return err("PERMISSION_DENIED", "You do not have access to this channel");
     }
 
     const sinceDate = new Date(since);
@@ -340,22 +304,13 @@ export async function getChannelActivity(
       );
     const hasMentions = (mentionResult[0]?.count ?? 0) > 0;
 
-    return {
-      ok: true,
-      value: {
-        messageCount,
-        participants: participantRows.map((p) => ({ name: p.name, id: p.id })),
-        hasMentions,
-      },
-    };
+    return ok({
+      messageCount,
+      participants: participantRows.map((p) => ({ name: p.name, id: p.id })),
+      hasMentions,
+    });
   } catch (error) {
     console.error("Failed to get channel activity:", error);
-    return {
-      ok: false,
-      error: {
-        code: "INVALID_INPUT",
-        message: "Failed to get channel activity",
-      },
-    };
+    return err("INVALID_INPUT", "Failed to get channel activity");
   }
 }

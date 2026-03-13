@@ -17,6 +17,7 @@ import type {
   ReactionRemovedEvent,
 } from "../../platform/pubsub";
 import { deleteMessageAttachments } from "../files/service";
+import { serviceError } from "../../platform/route-helpers";
 
 const messageRoutes = new Hono()
   // All message routes require authentication
@@ -53,18 +54,7 @@ const messageRoutes = new Hono()
         around,
       });
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        const status =
-          code === "NOT_MEMBER"
-            ? 403
-            : code === "PERMISSION_DENIED"
-              ? 403
-              : code === "CHANNEL_NOT_FOUND"
-                ? 404
-                : 400;
-        return c.json({ code, message }, status);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json(result.value);
     },
@@ -100,18 +90,7 @@ const messageRoutes = new Hono()
         components,
       );
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        const status =
-          code === "NOT_MEMBER"
-            ? 403
-            : code === "PERMISSION_DENIED"
-              ? 403
-              : code === "CHANNEL_NOT_FOUND"
-                ? 404
-                : 400;
-        return c.json({ code, message }, status);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       // Publish event to Redis
       const channelInfo = await messageService.getChannelInfo(channelId);
@@ -145,18 +124,7 @@ const messageRoutes = new Hono()
 
     const result = await messageService.getMessage(messageId, userId);
 
-    if (!result.ok) {
-      const { code, message } = result.error;
-      const status =
-        code === "NOT_MEMBER"
-          ? 403
-          : code === "PERMISSION_DENIED"
-            ? 403
-            : code === "MESSAGE_NOT_FOUND"
-              ? 404
-              : 400;
-      return c.json({ code, message }, status);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json({ message: result.value });
   })
@@ -190,22 +158,7 @@ const messageRoutes = new Hono()
         components,
       );
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        const status =
-          code === "NOT_MEMBER"
-            ? 403
-            : code === "NOT_AUTHOR"
-              ? 403
-              : code === "PERMISSION_DENIED"
-                ? 403
-                : code === "MESSAGE_NOT_FOUND"
-                  ? 404
-                  : code === "MESSAGE_DELETED"
-                    ? 400
-                    : 400;
-        return c.json({ code, message }, status);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       // Publish event to Redis
       const channelInfo = await messageService.getChannelInfo(
@@ -241,22 +194,7 @@ const messageRoutes = new Hono()
 
     const result = await messageService.deleteMessage(messageId, userId);
 
-    if (!result.ok) {
-      const { code, message } = result.error;
-      const status =
-        code === "NOT_MEMBER"
-          ? 403
-          : code === "PERMISSION_DENIED"
-            ? 403
-            : code === "NOT_AUTHOR"
-              ? 403
-              : code === "MESSAGE_NOT_FOUND"
-                ? 404
-                : code === "MESSAGE_DELETED"
-                  ? 400
-                  : 400;
-      return c.json({ code, message }, status);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     // Publish event to Redis
     publishMessageEvent(result.value.serverId, {
@@ -294,18 +232,7 @@ const messageRoutes = new Hono()
     const result = await reactionService.addReaction(messageId, userId, emoji);
 
     if (!result.ok) {
-      const { code, message } = result.error;
-      const status =
-        code === "NOT_MEMBER"
-          ? 403
-          : code === "PERMISSION_DENIED"
-            ? 403
-            : code === "MESSAGE_NOT_FOUND"
-              ? 404
-              : code === "INVALID_EMOJI"
-                ? 400
-                : 400;
-      return c.json({ code, message }, status);
+      return serviceError(c, result.error);
     }
 
     // If this replaced an existing reaction, emit removal event first
@@ -364,16 +291,7 @@ const messageRoutes = new Hono()
     );
 
     if (!result.ok) {
-      const { code, message } = result.error;
-      const status =
-        code === "NOT_MEMBER"
-          ? 403
-          : code === "PERMISSION_DENIED"
-            ? 403
-            : code === "REACTION_NOT_FOUND"
-              ? 404
-              : 400;
-      return c.json({ code, message }, status);
+      return serviceError(c, result.error);
     }
 
     // Publish reaction:removed event to Redis
@@ -405,10 +323,7 @@ const messageRoutes = new Hono()
     const result = await reactionService.getMessageReactions(messageId, userId);
 
     if (!result.ok) {
-      const { code, message } = result.error;
-      const status =
-        code === "NOT_MEMBER" ? 403 : code === "MESSAGE_NOT_FOUND" ? 404 : 400;
-      return c.json({ code, message }, status);
+      return serviceError(c, result.error);
     }
 
     return c.json({ reactions: result.value });

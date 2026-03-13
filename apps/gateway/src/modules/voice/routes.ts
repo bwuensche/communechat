@@ -15,6 +15,7 @@ import {
   type ScreenShareQuality,
 } from "./service";
 import { authMiddleware } from "../../platform/auth-middleware";
+import { serviceError } from "../../platform/route-helpers";
 import { db, users } from "@commune/db";
 import { eq } from "drizzle-orm";
 
@@ -51,18 +52,7 @@ const voiceRoutes = new Hono()
       user.displayName || user.username,
     );
 
-    if (!result.ok) {
-      const { code, message } = result.error;
-      const status =
-        code === "NOT_MEMBER" || code === "PERMISSION_DENIED"
-          ? 403
-          : code === "CHANNEL_NOT_FOUND"
-            ? 404
-            : code === "MEDIA_SERVICE_ERROR"
-              ? 502
-              : 400;
-      return c.json({ code, message }, status);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json(result.value);
   })
@@ -79,10 +69,7 @@ const voiceRoutes = new Hono()
 
     const result = await leaveVoiceChannel(channelId, userId);
 
-    if (!result.ok) {
-      const { code, message } = result.error;
-      return c.json({ code, message }, 400);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json({ success: true });
   })
@@ -101,16 +88,7 @@ const voiceRoutes = new Hono()
 
     const result = await getVoiceChannelState(channelId, userId);
 
-    if (!result.ok) {
-      const { code, message } = result.error;
-      const status =
-        code === "NOT_MEMBER" || code === "PERMISSION_DENIED"
-          ? 403
-          : code === "CHANNEL_NOT_FOUND"
-            ? 404
-            : 400;
-      return c.json({ code, message }, status);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json(result.value);
   })
@@ -137,16 +115,7 @@ const voiceRoutes = new Hono()
 
       const result = await updateVoiceState(channelId, userId, state);
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        const status =
-          code === "NOT_IN_CHANNEL"
-            ? 400
-            : code === "CHANNEL_NOT_FOUND"
-              ? 404
-              : 400;
-        return c.json({ code, message }, status);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json({ success: true });
     },
@@ -184,20 +153,7 @@ const voiceRoutes = new Hono()
 
       const result = await startScreenShare(channelId, userId, quality);
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        const status =
-          code === "PERMISSION_DENIED" || code === "NOT_MEMBER"
-            ? 403
-            : code === "CHANNEL_NOT_FOUND"
-              ? 404
-              : code === "ALREADY_SHARING"
-                ? 409
-                : code === "NOT_IN_CHANNEL"
-                  ? 400
-                  : 500;
-        return c.json({ code, message }, status);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json({ success: true });
     },
@@ -217,16 +173,7 @@ const voiceRoutes = new Hono()
 
     const result = await stopScreenShare(channelId, userId);
 
-    if (!result.ok) {
-      const { code, message } = result.error;
-      const status =
-        code === "CHANNEL_NOT_FOUND"
-          ? 404
-          : code === "NOT_SHARING" || code === "NOT_IN_CHANNEL"
-            ? 400
-            : 500;
-      return c.json({ code, message }, status);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json({ success: true });
   });

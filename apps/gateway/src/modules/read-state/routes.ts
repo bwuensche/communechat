@@ -3,6 +3,7 @@
 import { Hono } from "hono";
 import * as readStateService from "./service";
 import { authMiddleware } from "../../platform/auth-middleware";
+import { serviceError } from "../../platform/route-helpers";
 
 const readStateRoutes = new Hono()
   .use("*", authMiddleware)
@@ -24,12 +25,7 @@ const readStateRoutes = new Hono()
       userId,
     );
 
-    if (!result.ok) {
-      const { code, message } = result.error;
-      const status =
-        code === "NOT_MEMBER" ? 403 : code === "CHANNEL_NOT_FOUND" ? 404 : 400;
-      return c.json({ code, message }, status);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json({ ok: true, value: result.value });
   })
@@ -55,12 +51,7 @@ const readStateRoutes = new Hono()
       upToMessageId,
     );
 
-    if (!result.ok) {
-      const { code, message } = result.error;
-      const status =
-        code === "NOT_MEMBER" ? 403 : code === "CHANNEL_NOT_FOUND" ? 404 : 400;
-      return c.json({ code, message }, status);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json({ ok: true, value: result.value });
   })
@@ -81,11 +72,7 @@ const readStateRoutes = new Hono()
       userId,
     );
 
-    if (!result.ok) {
-      const { code, message } = result.error;
-      const status = code === "NOT_MEMBER" ? 403 : 400;
-      return c.json({ code, message }, status);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json({ ok: true, value: result.value });
   });

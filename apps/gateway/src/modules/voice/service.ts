@@ -9,6 +9,7 @@ import {
   hasPermission,
 } from "../../platform/permissions";
 import { publishVoiceEvent } from "../../platform/pubsub";
+import { type Result, ok, err } from "../../platform/result";
 
 // Media service URL (use 127.0.0.1 instead of localhost to avoid IPv6 resolution issues)
 const MEDIA_SERVICE_URL =
@@ -40,14 +41,7 @@ export type ScreenShareQuality =
   | "1440p30"
   | "1440p60";
 
-export interface VoiceError {
-  code: VoiceErrorCode;
-  message: string;
-}
-
-export type VoiceResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; error: VoiceError };
+export type VoiceResult<T> = Result<T, VoiceErrorCode>;
 
 // Voice participant type
 export interface VoiceParticipant {
@@ -126,42 +120,27 @@ export async function joinVoiceChannel(
   });
 
   if (!channel) {
-    return {
-      ok: false,
-      error: { code: "CHANNEL_NOT_FOUND", message: "Channel not found" },
-    };
+    return err("CHANNEL_NOT_FOUND", "Channel not found");
   }
 
   if (channel.type !== "voice") {
-    return {
-      ok: false,
-      error: {
-        code: "NOT_VOICE_CHANNEL",
-        message: "This is not a voice channel",
-      },
-    };
+    return err("NOT_VOICE_CHANNEL", "This is not a voice channel");
   }
 
   // Check CONNECT permission
   const permResult = await getChannelPermissions(userId, channelId);
   if (!permResult.ok) {
-    return {
-      ok: false,
-      error: {
-        code: permResult.error.code as VoiceErrorCode,
-        message: permResult.error.message,
-      },
-    };
+    return err(
+      permResult.error.code as VoiceErrorCode,
+      permResult.error.message,
+    );
   }
 
   if (!hasPermission(permResult.value, Permissions.CONNECT)) {
-    return {
-      ok: false,
-      error: {
-        code: "PERMISSION_DENIED",
-        message: "You do not have permission to connect to this voice channel",
-      },
-    };
+    return err(
+      "PERMISSION_DENIED",
+      "You do not have permission to connect to this voice channel",
+    );
   }
 
   // Check if already in another voice channel
@@ -192,13 +171,7 @@ export async function joinVoiceChannel(
     if (!response.ok) {
       const error = await response.text();
       console.error("Media service error:", error);
-      return {
-        ok: false,
-        error: {
-          code: "MEDIA_SERVICE_ERROR",
-          message: "Failed to connect to voice server",
-        },
-      };
+      return err("MEDIA_SERVICE_ERROR", "Failed to connect to voice server");
     }
 
     const data = (await response.json()) as {
@@ -226,23 +199,14 @@ export async function joinVoiceChannel(
       },
     });
 
-    return {
-      ok: true,
-      value: {
-        token: data.token,
-        url: data.url,
-        participants: data.participants,
-      },
-    };
+    return ok({
+      token: data.token,
+      url: data.url,
+      participants: data.participants,
+    });
   } catch (error) {
     console.error("Failed to call media service:", error);
-    return {
-      ok: false,
-      error: {
-        code: "MEDIA_SERVICE_ERROR",
-        message: "Failed to connect to voice server",
-      },
-    };
+    return err("MEDIA_SERVICE_ERROR", "Failed to connect to voice server");
   }
 }
 
@@ -285,7 +249,7 @@ export async function leaveVoiceChannel(
     });
   }
 
-  return { ok: true, value: undefined };
+  return ok(undefined);
 }
 
 /**
@@ -301,32 +265,20 @@ export async function getVoiceChannelState(
   });
 
   if (!channel) {
-    return {
-      ok: false,
-      error: { code: "CHANNEL_NOT_FOUND", message: "Channel not found" },
-    };
+    return err("CHANNEL_NOT_FOUND", "Channel not found");
   }
 
   if (channel.type !== "voice") {
-    return {
-      ok: false,
-      error: {
-        code: "NOT_VOICE_CHANNEL",
-        message: "This is not a voice channel",
-      },
-    };
+    return err("NOT_VOICE_CHANNEL", "This is not a voice channel");
   }
 
   // Check VIEW_CHANNELS permission
   const permResult = await getChannelPermissions(userId, channelId);
   if (!permResult.ok) {
-    return {
-      ok: false,
-      error: {
-        code: permResult.error.code as VoiceErrorCode,
-        message: permResult.error.message,
-      },
-    };
+    return err(
+      permResult.error.code as VoiceErrorCode,
+      permResult.error.message,
+    );
   }
 
   // Get participants from media service
@@ -335,28 +287,19 @@ export async function getVoiceChannelState(
       `${MEDIA_SERVICE_URL}/rooms/${channelId}/participants`,
     );
     if (!response.ok) {
-      return {
-        ok: true,
-        value: { channelId, participants: [] },
-      };
+      return ok({ channelId, participants: [] });
     }
 
     const data = (await response.json()) as {
       participants: VoiceParticipant[];
     };
-    return {
-      ok: true,
-      value: {
-        channelId,
-        participants: data.participants || [],
-      },
-    };
+    return ok({
+      channelId,
+      participants: data.participants || [],
+    });
   } catch {
     // If media service is unavailable, return empty participants
-    return {
-      ok: true,
-      value: { channelId, participants: [] },
-    };
+    return ok({ channelId, participants: [] });
   }
 }
 
@@ -373,13 +316,7 @@ export async function updateVoiceState(
   // Verify user is in this channel
   const currentChannel = await getUserCurrentChannel(userId);
   if (currentChannel !== channelId) {
-    return {
-      ok: false,
-      error: {
-        code: "NOT_IN_CHANNEL",
-        message: "You are not in this voice channel",
-      },
-    };
+    return err("NOT_IN_CHANNEL", "You are not in this voice channel");
   }
 
   // Get channel info for broadcasting
@@ -388,10 +325,7 @@ export async function updateVoiceState(
   });
 
   if (!channel) {
-    return {
-      ok: false,
-      error: { code: "CHANNEL_NOT_FOUND", message: "Channel not found" },
-    };
+    return err("CHANNEL_NOT_FOUND", "Channel not found");
   }
 
   // Update state in Redis (media service handles this)
@@ -424,7 +358,7 @@ export async function updateVoiceState(
     },
   });
 
-  return { ok: true, value: undefined };
+  return ok(undefined);
 }
 
 /**
@@ -454,13 +388,7 @@ export async function startScreenShare(
   // Verify user is in this channel
   const currentChannel = await getUserCurrentChannel(userId);
   if (currentChannel !== channelId) {
-    return {
-      ok: false,
-      error: {
-        code: "NOT_IN_CHANNEL",
-        message: "You are not in this voice channel",
-      },
-    };
+    return err("NOT_IN_CHANNEL", "You are not in this voice channel");
   }
 
   // Get channel info for permission check and broadcasting
@@ -469,32 +397,23 @@ export async function startScreenShare(
   });
 
   if (!channel) {
-    return {
-      ok: false,
-      error: { code: "CHANNEL_NOT_FOUND", message: "Channel not found" },
-    };
+    return err("CHANNEL_NOT_FOUND", "Channel not found");
   }
 
   // Check SPEAK permission (required for screen share)
   const permResult = await getChannelPermissions(userId, channelId);
   if (!permResult.ok) {
-    return {
-      ok: false,
-      error: {
-        code: permResult.error.code as VoiceErrorCode,
-        message: permResult.error.message,
-      },
-    };
+    return err(
+      permResult.error.code as VoiceErrorCode,
+      permResult.error.message,
+    );
   }
 
   if (!hasPermission(permResult.value, Permissions.SPEAK)) {
-    return {
-      ok: false,
-      error: {
-        code: "PERMISSION_DENIED",
-        message: "You need SPEAK permission to share your screen",
-      },
-    };
+    return err(
+      "PERMISSION_DENIED",
+      "You need SPEAK permission to share your screen",
+    );
   }
 
   // Call media service
@@ -511,40 +430,25 @@ export async function startScreenShare(
     if (!response.ok) {
       const errorText = await response.text();
       if (response.status === 409) {
-        return {
-          ok: false,
-          error: {
-            code: "ALREADY_SHARING",
-            message: "Another user is already sharing in this channel",
-          },
-        };
+        return err(
+          "ALREADY_SHARING",
+          "Another user is already sharing in this channel",
+        );
       }
       if (response.status === 400) {
-        return {
-          ok: false,
-          error: {
-            code: "NOT_IN_CHANNEL",
-            message: errorText || "You are not in this voice channel",
-          },
-        };
+        return err(
+          "NOT_IN_CHANNEL",
+          errorText || "You are not in this voice channel",
+        );
       }
-      return {
-        ok: false,
-        error: {
-          code: "MEDIA_SERVICE_ERROR",
-          message: errorText || "Failed to start screen share",
-        },
-      };
+      return err(
+        "MEDIA_SERVICE_ERROR",
+        errorText || "Failed to start screen share",
+      );
     }
   } catch (error) {
     console.error("Failed to call media service for screen share:", error);
-    return {
-      ok: false,
-      error: {
-        code: "MEDIA_SERVICE_ERROR",
-        message: "Failed to start screen share",
-      },
-    };
+    return err("MEDIA_SERVICE_ERROR", "Failed to start screen share");
   }
 
   // Publish voice:state_update event with streaming: true
@@ -556,7 +460,7 @@ export async function startScreenShare(
     state: { streaming: true },
   });
 
-  return { ok: true, value: undefined };
+  return ok(undefined);
 }
 
 /**
@@ -569,13 +473,7 @@ export async function stopScreenShare(
   // Verify user is in this channel
   const currentChannel = await getUserCurrentChannel(userId);
   if (currentChannel !== channelId) {
-    return {
-      ok: false,
-      error: {
-        code: "NOT_IN_CHANNEL",
-        message: "You are not in this voice channel",
-      },
-    };
+    return err("NOT_IN_CHANNEL", "You are not in this voice channel");
   }
 
   // Get channel info for broadcasting
@@ -584,10 +482,7 @@ export async function stopScreenShare(
   });
 
   if (!channel) {
-    return {
-      ok: false,
-      error: { code: "CHANNEL_NOT_FOUND", message: "Channel not found" },
-    };
+    return err("CHANNEL_NOT_FOUND", "Channel not found");
   }
 
   // Call media service
@@ -604,21 +499,12 @@ export async function stopScreenShare(
     if (!response.ok) {
       const errorText = await response.text();
       if (response.status === 404) {
-        return {
-          ok: false,
-          error: {
-            code: "NOT_SHARING",
-            message: "You are not sharing your screen",
-          },
-        };
+        return err("NOT_SHARING", "You are not sharing your screen");
       }
-      return {
-        ok: false,
-        error: {
-          code: "MEDIA_SERVICE_ERROR",
-          message: errorText || "Failed to stop screen share",
-        },
-      };
+      return err(
+        "MEDIA_SERVICE_ERROR",
+        errorText || "Failed to stop screen share",
+      );
     }
   } catch (error) {
     console.error("Failed to call media service for screen stop:", error);
@@ -634,5 +520,5 @@ export async function stopScreenShare(
     state: { streaming: false },
   });
 
-  return { ok: true, value: undefined };
+  return ok(undefined);
 }

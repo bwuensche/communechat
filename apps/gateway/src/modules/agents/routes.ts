@@ -17,6 +17,7 @@ import {
   batchMessagesBodySchema,
 } from "@commune/utils";
 import { authMiddleware } from "../../platform/auth-middleware";
+import { serviceError } from "../../platform/route-helpers";
 import * as contextService from "./context-service";
 import * as memoryService from "./memory-service";
 import * as agentStatusService from "./agent-status-service";
@@ -56,9 +57,7 @@ const agentRoutes = new Hono()
         since,
       });
 
-      if (!result.ok) {
-        return c.json(result, result.error.code === "NOT_MEMBER" ? 403 : 400);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json(result);
     },
@@ -89,9 +88,7 @@ const agentRoutes = new Hono()
         since,
       );
 
-      if (!result.ok) {
-        return c.json(result, result.error.code === "NOT_MEMBER" ? 403 : 400);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json(result);
     },
@@ -163,16 +160,7 @@ const agentRoutes = new Hono()
         },
       );
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        const status =
-          code === "NOT_MEMBER"
-            ? 403
-            : code === "PERMISSION_DENIED"
-              ? 403
-              : 400;
-        return c.json({ code, message }, status);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json(result.value);
     },
@@ -197,15 +185,11 @@ const agentRoutes = new Hono()
 
       // Verify the user is an agent (users.user_type = 'agent')
       const agentResult = await memoryService.verifyAgentUser(userId);
-      if (!agentResult.ok) {
-        return c.json(agentResult, 403);
-      }
+      if (!agentResult.ok) return serviceError(c, agentResult.error);
 
       const result = await memoryService.listMemoryKeys(userId, prefix);
 
-      if (!result.ok) {
-        return c.json(result, 400);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json({ ok: true, value: { keys: result.value } });
     },
@@ -227,21 +211,11 @@ const agentRoutes = new Hono()
       const { key } = c.req.valid("param");
 
       const agentResult = await memoryService.verifyAgentUser(userId);
-      if (!agentResult.ok) {
-        return c.json(agentResult, 403);
-      }
+      if (!agentResult.ok) return serviceError(c, agentResult.error);
 
       const result = await memoryService.getMemoryValue(userId, key);
 
-      if (!result.ok) {
-        const status =
-          result.error.code === "NOT_AN_AGENT"
-            ? 403
-            : result.error.code === "KEY_NOT_FOUND"
-              ? 404
-              : 400;
-        return c.json(result, status);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json(result);
     },
@@ -285,17 +259,13 @@ const agentRoutes = new Hono()
       }
 
       const agentResult = await memoryService.verifyAgentUser(userId);
-      if (!agentResult.ok) {
-        return c.json(agentResult, 403);
-      }
+      if (!agentResult.ok) return serviceError(c, agentResult.error);
 
       const { value } = c.req.valid("json");
 
       const result = await memoryService.setMemoryValue(userId, key, value);
 
-      if (!result.ok) {
-        return c.json(result, 400);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json(result);
     },
@@ -317,21 +287,11 @@ const agentRoutes = new Hono()
       const { key } = c.req.valid("param");
 
       const agentResult = await memoryService.verifyAgentUser(userId);
-      if (!agentResult.ok) {
-        return c.json(agentResult, 403);
-      }
+      if (!agentResult.ok) return serviceError(c, agentResult.error);
 
       const result = await memoryService.deleteMemoryValue(userId, key);
 
-      if (!result.ok) {
-        const status =
-          result.error.code === "NOT_AN_AGENT"
-            ? 403
-            : result.error.code === "KEY_NOT_FOUND"
-              ? 404
-              : 400;
-        return c.json(result, status);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json(result);
     },
@@ -393,10 +353,7 @@ const agentRoutes = new Hono()
         color,
       );
 
-      if (!result.ok) {
-        const status = result.error.code === "CHANNEL_NOT_FOUND" ? 404 : 400;
-        return c.json(result, status);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json(result);
     },
@@ -415,10 +372,7 @@ const agentRoutes = new Hono()
 
     const result = await agentStatusService.clearStatus(channelId, userId);
 
-    if (!result.ok) {
-      const status = result.error.code === "CHANNEL_NOT_FOUND" ? 404 : 400;
-      return c.json(result, status);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json(result);
   })
@@ -471,9 +425,7 @@ const agentRoutes = new Hono()
         channelId: query.channelId,
       });
 
-      if (!result.ok) {
-        return c.json(result, 400);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json(result);
     },
@@ -529,15 +481,7 @@ const agentRoutes = new Hono()
         },
       );
 
-      if (!result.ok) {
-        const status =
-          result.error.code === "NOT_MEMBER"
-            ? 403
-            : result.error.code === "CHANNEL_NOT_FOUND"
-              ? 404
-              : 400;
-        return c.json(result, status);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json(result);
     },
@@ -585,9 +529,7 @@ const agentRoutes = new Hono()
         limit: query.limit,
       });
 
-      if (!result.ok) {
-        return c.json(result, 400);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json(result);
     },
@@ -629,9 +571,7 @@ const agentRoutes = new Hono()
 
       const result = await threadService.batchGetMessages(messageIds, userId);
 
-      if (!result.ok) {
-        return c.json(result, 400);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json(result);
     },

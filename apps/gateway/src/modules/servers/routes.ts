@@ -16,6 +16,7 @@ import {
 import { authMiddleware } from "../../platform/auth-middleware";
 import { uploadServerIcon, UploadError } from "../../platform/s3";
 import { serializeRole } from "../../platform/serializers";
+import { serviceError } from "../../platform/route-helpers";
 import {
   addUserToServer,
   removeUserFromServer,
@@ -37,10 +38,7 @@ const serverRoutes = new Hono()
     const result = await getUserServers(userId);
 
     if (!result.ok) {
-      return c.json(
-        { code: result.error.code, message: result.error.message },
-        500,
-      );
+      return serviceError(c, result.error);
     }
 
     return c.json({ servers: result.value });
@@ -111,10 +109,7 @@ const serverRoutes = new Hono()
     );
 
     if (!result.ok) {
-      return c.json(
-        { code: result.error.code, message: result.error.message },
-        400,
-      );
+      return serviceError(c, result.error);
     }
 
     addUserToServer(userId, result.value.server.id).catch((err) => {
@@ -148,10 +143,7 @@ const serverRoutes = new Hono()
     const result = await getServerDetails(serverId, userId);
 
     if (!result.ok) {
-      const { code, message } = result.error;
-      const status =
-        code === "NOT_MEMBER" ? 403 : code === "SERVER_NOT_FOUND" ? 404 : 400;
-      return c.json({ code, message }, status);
+      return serviceError(c, result.error);
     }
 
     return c.json({
@@ -209,10 +201,7 @@ const serverRoutes = new Hono()
     const result = await updateServer(serverId, userId, updates);
 
     if (!result.ok) {
-      const { code, message } = result.error;
-      const status =
-        code === "NOT_OWNER" ? 403 : code === "SERVER_NOT_FOUND" ? 404 : 400;
-      return c.json({ code, message }, status);
+      return serviceError(c, result.error);
     }
 
     return c.json({ server: result.value });
@@ -232,10 +221,7 @@ const serverRoutes = new Hono()
     const result = await deleteServer(serverId, userId);
 
     if (!result.ok) {
-      const { code, message } = result.error;
-      const status =
-        code === "NOT_OWNER" ? 403 : code === "SERVER_NOT_FOUND" ? 404 : 400;
-      return c.json({ code, message }, status);
+      return serviceError(c, result.error);
     }
 
     removeUserFromServer(userId, serverId);
@@ -264,9 +250,7 @@ const serverRoutes = new Hono()
     );
 
     if (!result.ok) {
-      const { code, message } = result.error;
-      const status = code === "NOT_MEMBER" ? 403 : 400;
-      return c.json({ code, message }, status);
+      return serviceError(c, result.error);
     }
 
     return c.json(result.value, 201);
@@ -286,14 +270,7 @@ const serverRoutes = new Hono()
     const result = await leaveServer(serverId, userId);
 
     if (!result.ok) {
-      const { code, message } = result.error;
-      const status =
-        code === "CANNOT_LEAVE_AS_OWNER"
-          ? 400
-          : code === "SERVER_NOT_FOUND"
-            ? 404
-            : 400;
-      return c.json({ code, message }, status);
+      return serviceError(c, result.error);
     }
 
     removeUserFromServer(userId, serverId);

@@ -8,6 +8,7 @@ import { eq, and, inArray } from "drizzle-orm";
 import type { ReactionSummary } from "@commune/types";
 import { getRedis } from "@commune/utils/redis";
 import { checkParticipant, getParticipantIds } from "../dms/service";
+import { type Result, ok, err } from "../../platform/result";
 
 // Error types
 export type DMReactionErrorCode =
@@ -16,14 +17,7 @@ export type DMReactionErrorCode =
   | "INVALID_EMOJI"
   | "INVALID_INPUT";
 
-export interface DMReactionError {
-  code: DMReactionErrorCode;
-  message: string;
-}
-
-export type DMReactionResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; error: DMReactionError };
+export type DMReactionResult<T> = Result<T, DMReactionErrorCode>;
 
 // Constants
 const MAX_EMOJI_LENGTH = 32;
@@ -94,10 +88,7 @@ export async function addDMReaction(
   try {
     // Validate emoji
     if (!isValidEmoji(emoji)) {
-      return {
-        ok: false,
-        error: { code: "INVALID_EMOJI", message: "Invalid emoji" },
-      };
+      return err("INVALID_EMOJI", "Invalid emoji");
     }
 
     // Get message and verify it exists
@@ -106,10 +97,7 @@ export async function addDMReaction(
     });
 
     if (!message) {
-      return {
-        ok: false,
-        error: { code: "MESSAGE_NOT_FOUND", message: "Message not found" },
-      };
+      return err("MESSAGE_NOT_FOUND", "Message not found");
     }
 
     // Check if user is participant in the conversation
@@ -118,13 +106,7 @@ export async function addDMReaction(
       message.conversationId,
     );
     if (!participantCheck.ok) {
-      return {
-        ok: false,
-        error: {
-          code: "NOT_PARTICIPANT",
-          message: participantCheck.error.message,
-        },
-      };
+      return err("NOT_PARTICIPANT", participantCheck.error.message);
     }
 
     // Get user for username
@@ -133,10 +115,7 @@ export async function addDMReaction(
     });
 
     if (!user) {
-      return {
-        ok: false,
-        error: { code: "INVALID_INPUT", message: "User not found" },
-      };
+      return err("INVALID_INPUT", "User not found");
     }
 
     // Check if user already has a reaction on this message
@@ -154,10 +133,7 @@ export async function addDMReaction(
       // User already has a reaction
       if (existingReaction.emoji === emoji) {
         // Same emoji - return success (idempotent)
-        return {
-          ok: true,
-          value: { conversationId: message.conversationId, participantIds },
-        };
+        return ok({ conversationId: message.conversationId, participantIds });
       }
 
       // Different emoji - publish removal event for old emoji
@@ -191,16 +167,10 @@ export async function addDMReaction(
       user.username,
     );
 
-    return {
-      ok: true,
-      value: { conversationId: message.conversationId, participantIds },
-    };
+    return ok({ conversationId: message.conversationId, participantIds });
   } catch (error) {
     console.error("Failed to add DM reaction:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to add reaction" },
-    };
+    return err("INVALID_INPUT", "Failed to add reaction");
   }
 }
 
@@ -217,10 +187,7 @@ export async function removeDMReaction(
   try {
     // Validate emoji
     if (!isValidEmoji(emoji)) {
-      return {
-        ok: false,
-        error: { code: "INVALID_EMOJI", message: "Invalid emoji" },
-      };
+      return err("INVALID_EMOJI", "Invalid emoji");
     }
 
     // Get message and verify it exists
@@ -229,10 +196,7 @@ export async function removeDMReaction(
     });
 
     if (!message) {
-      return {
-        ok: false,
-        error: { code: "MESSAGE_NOT_FOUND", message: "Message not found" },
-      };
+      return err("MESSAGE_NOT_FOUND", "Message not found");
     }
 
     // Check if user is participant in the conversation
@@ -241,13 +205,7 @@ export async function removeDMReaction(
       message.conversationId,
     );
     if (!participantCheck.ok) {
-      return {
-        ok: false,
-        error: {
-          code: "NOT_PARTICIPANT",
-          message: participantCheck.error.message,
-        },
-      };
+      return err("NOT_PARTICIPANT", participantCheck.error.message);
     }
 
     // Delete the reaction
@@ -272,16 +230,10 @@ export async function removeDMReaction(
       userId,
     );
 
-    return {
-      ok: true,
-      value: { conversationId: message.conversationId, participantIds },
-    };
+    return ok({ conversationId: message.conversationId, participantIds });
   } catch (error) {
     console.error("Failed to remove DM reaction:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to remove reaction" },
-    };
+    return err("INVALID_INPUT", "Failed to remove reaction");
   }
 }
 
@@ -299,10 +251,7 @@ export async function getDMReactions(
     });
 
     if (!message) {
-      return {
-        ok: false,
-        error: { code: "MESSAGE_NOT_FOUND", message: "Message not found" },
-      };
+      return err("MESSAGE_NOT_FOUND", "Message not found");
     }
 
     // Check if user is participant
@@ -311,13 +260,7 @@ export async function getDMReactions(
       message.conversationId,
     );
     if (!participantCheck.ok) {
-      return {
-        ok: false,
-        error: {
-          code: "NOT_PARTICIPANT",
-          message: participantCheck.error.message,
-        },
-      };
+      return err("NOT_PARTICIPANT", participantCheck.error.message);
     }
 
     // Get all reactions for this message
@@ -360,13 +303,10 @@ export async function getDMReactions(
       });
     }
 
-    return { ok: true, value: summaries };
+    return ok(summaries);
   } catch (error) {
     console.error("Failed to get DM reactions:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to get reactions" },
-    };
+    return err("INVALID_INPUT", "Failed to get reactions");
   }
 }
 

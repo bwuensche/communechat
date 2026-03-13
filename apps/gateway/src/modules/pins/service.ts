@@ -1,11 +1,14 @@
 // Pin business logic (F016)
 // Allows users with MANAGE_MESSAGES permission to pin up to 50 messages per channel
 
-import { db, messages, channels } from "@commune/db";
-import type { MessageRecord } from "@commune/db";
-import { eq, and, isNotNull, isNull, sql } from "drizzle-orm";
-import { checkChannelPermission } from "../../platform/permissions";
+import { db, messages } from "@commune/db";
+import { and, isNotNull, isNull, sql, eq } from "drizzle-orm";
 import { Permissions } from "@commune/types";
+import { type Result, ok, err } from "../../platform/result";
+import {
+  checkChannelPerm,
+  getMessageWithChannel,
+} from "../../platform/data-helpers";
 
 // Error types
 export type PinErrorCode =
@@ -18,14 +21,7 @@ export type PinErrorCode =
   | "PIN_LIMIT_REACHED"
   | "INVALID_INPUT";
 
-export interface PinError {
-  code: PinErrorCode;
-  message: string;
-}
-
-export type PinResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; error: PinError };
+export type PinResult<T> = Result<T, PinErrorCode>;
 
 // Public pinned message type
 export interface PinnedMessageWithAuthor {
@@ -47,69 +43,6 @@ export interface PinnedMessageWithAuthor {
 }
 
 const PIN_LIMIT_PER_CHANNEL = 50;
-
-/**
- * Wrapper for channel permission check that converts to PinResult type
- */
-async function checkChannelPerm(
-  userId: string,
-  channelId: string,
-  required: bigint,
-  errorMessage: string,
-): Promise<PinResult<true>> {
-  const result = await checkChannelPermission(
-    userId,
-    channelId,
-    required,
-    errorMessage,
-  );
-  if (!result.ok) {
-    return {
-      ok: false,
-      error: {
-        code: result.error.code as PinErrorCode,
-        message: result.error.message,
-      },
-    };
-  }
-  return { ok: true, value: true };
-}
-
-/**
- * Get message with channel/server info
- */
-async function getMessageWithChannel(
-  messageId: string,
-): Promise<
-  PinResult<{ message: MessageRecord; channelId: string; serverId: string }>
-> {
-  const messageRecord = await db
-    .select({
-      message: messages,
-      channel: channels,
-    })
-    .from(messages)
-    .innerJoin(channels, eq(messages.channelId, channels.id))
-    .where(eq(messages.id, messageId))
-    .limit(1);
-
-  const record = messageRecord[0];
-  if (!record) {
-    return {
-      ok: false,
-      error: { code: "MESSAGE_NOT_FOUND", message: "Message not found" },
-    };
-  }
-
-  return {
-    ok: true,
-    value: {
-      message: record.message,
-      channelId: record.channel.id,
-      serverId: record.channel.serverId,
-    },
-  };
-}
 
 /**
  * Pin a message (requires MANAGE_MESSAGES permission)
@@ -135,24 +68,12 @@ export async function pinMessage(
 
     // Check if message is deleted
     if (message.deletedAt) {
-      return {
-        ok: false,
-        error: {
-          code: "MESSAGE_DELETED",
-          message: "Cannot pin a deleted message",
-        },
-      };
+      return err("MESSAGE_DELETED", "Cannot pin a deleted message");
     }
 
     // Check if already pinned
     if (message.pinnedAt) {
-      return {
-        ok: false,
-        error: {
-          code: "MESSAGE_ALREADY_PINNED",
-          message: "Message is already pinned",
-        },
-      };
+      return err("MESSAGE_ALREADY_PINNED", "Message is already pinned");
     }
 
     // Check MANAGE_MESSAGES permission (channel-level, includes membership check)
@@ -177,13 +98,10 @@ export async function pinMessage(
       );
 
     if (pinCount && pinCount.count >= PIN_LIMIT_PER_CHANNEL) {
-      return {
-        ok: false,
-        error: {
-          code: "PIN_LIMIT_REACHED",
-          message: `Cannot pin more than ${PIN_LIMIT_PER_CHANNEL} messages per channel`,
-        },
-      };
+      return err(
+        "PIN_LIMIT_REACHED",
+        `Cannot pin more than ${PIN_LIMIT_PER_CHANNEL} messages per channel`,
+      );
     }
 
     // Pin the message
@@ -196,16 +114,10 @@ export async function pinMessage(
       })
       .where(eq(messages.id, messageId));
 
-    return {
-      ok: true,
-      value: { messageId, channelId, serverId, pinnedAt },
-    };
+    return ok({ messageId, channelId, serverId, pinnedAt });
   } catch (error) {
     console.error("Failed to pin message:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to pin message" },
-    };
+    return err("INVALID_INPUT", "Failed to pin message");
   }
 }
 
@@ -227,10 +139,7 @@ export async function unpinMessage(
 
     // Check if message is pinned
     if (!message.pinnedAt) {
-      return {
-        ok: false,
-        error: { code: "MESSAGE_NOT_PINNED", message: "Message is not pinned" },
-      };
+      return err("MESSAGE_NOT_PINNED", "Message is not pinned");
     }
 
     // Check MANAGE_MESSAGES permission (channel-level, includes membership check)
@@ -251,16 +160,10 @@ export async function unpinMessage(
       })
       .where(eq(messages.id, messageId));
 
-    return {
-      ok: true,
-      value: { messageId, channelId, serverId },
-    };
+    return ok({ messageId, channelId, serverId });
   } catch (error) {
     console.error("Failed to unpin message:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to unpin message" },
-    };
+    return err("INVALID_INPUT", "Failed to unpin message");
   }
 }
 
@@ -346,16 +249,10 @@ export async function getPinnedMessages(
       createdAt: row.message_created_at,
     }));
 
-    return { ok: true, value: result };
+    return ok(result);
   } catch (error) {
     console.error("Failed to get pinned messages:", error);
-    return {
-      ok: false,
-      error: {
-        code: "INVALID_INPUT",
-        message: "Failed to fetch pinned messages",
-      },
-    };
+    return err("INVALID_INPUT", "Failed to fetch pinned messages");
   }
 }
 

@@ -5,6 +5,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { zValidator } from "@hono/zod-validator";
 import { authMiddleware } from "../../platform/auth-middleware";
+import { serviceError } from "../../platform/route-helpers";
 import { generateToken, listTokens, revokeToken } from "./service";
 import { checkRateLimitGeneric, RATE_LIMITS } from "../../platform/redis";
 
@@ -58,9 +59,7 @@ const tokenRoutes = new Hono()
 
     const result = await generateToken(userId, name, scopes, expiresAt);
 
-    if (!result.ok) {
-      return c.json(result, 400);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json(result, 201);
   })
@@ -75,9 +74,7 @@ const tokenRoutes = new Hono()
 
     const result = await listTokens(userId);
 
-    if (!result.ok) {
-      return c.json(result, 400);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json(result);
   })
@@ -96,10 +93,7 @@ const tokenRoutes = new Hono()
 
     const result = await revokeToken(tokenId, userId);
 
-    if (!result.ok) {
-      const status = result.error.code === "TOKEN_NOT_FOUND" ? 404 : 400;
-      return c.json(result, status);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json(result);
   });

@@ -24,6 +24,7 @@ import type {
   SearchFacets,
   CompactMessage,
 } from "@commune/types";
+import { type Result, ok, err } from "../../platform/result";
 
 /** Normalize a date-only string (YYYY-MM-DD) to a full datetime, or pass through ISO datetime. */
 export function normalizeDateParam(
@@ -44,14 +45,7 @@ export type SearchErrorCode =
   | "PERMISSION_DENIED"
   | "INVALID_INPUT";
 
-export interface SearchError {
-  code: SearchErrorCode;
-  message: string;
-}
-
-export type SearchServiceResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; error: SearchError };
+export type SearchServiceResult<T> = Result<T, SearchErrorCode>;
 
 // Search options from query parameters
 export interface SearchOptions {
@@ -90,13 +84,10 @@ export async function searchMessages(
     // 1. Get viewable text channels for user (voice channels don't have searchable messages)
     const channelResult = await getViewableChannelIds(userId, serverId, "text");
     if (!channelResult.ok) {
-      return {
-        ok: false,
-        error: {
-          code: channelResult.error.code,
-          message: channelResult.error.message,
-        },
-      };
+      return err(
+        channelResult.error.code as SearchErrorCode,
+        channelResult.error.message,
+      );
     }
 
     let allowedChannelIds = channelResult.value;
@@ -111,13 +102,7 @@ export async function searchMessages(
           channelId,
         );
         if (!directCheck.ok) {
-          return {
-            ok: false,
-            error: {
-              code: "PERMISSION_DENIED",
-              message: "Cannot search in this channel",
-            },
-          };
+          return err("PERMISSION_DENIED", "Cannot search in this channel");
         }
         console.warn(
           `[search] channelId ${channelId} passed direct permission check but was missing from getViewableChannelIds for user ${userId} in server ${serverId} — getViewableChannelIds may have a bug`,
@@ -128,7 +113,7 @@ export async function searchMessages(
 
     // No accessible channels
     if (allowedChannelIds.length === 0) {
-      return { ok: true, value: { total: 0, results: [] } };
+      return ok({ total: 0, results: [] });
     }
 
     // 2. Build base conditions for search
@@ -276,13 +261,10 @@ export async function searchMessages(
       },
     }));
 
-    return { ok: true, value: { total, results: searchResults } };
+    return ok({ total, results: searchResults });
   } catch (error) {
     console.error("Search failed:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Search failed" },
-    };
+    return err("INVALID_INPUT", "Search failed");
   }
 }
 
@@ -458,13 +440,10 @@ export async function searchMessagesForAgent(
     // 1. Get viewable text channels (voice channels don't have searchable messages)
     const channelResult = await getViewableChannelIds(userId, serverId, "text");
     if (!channelResult.ok) {
-      return {
-        ok: false,
-        error: {
-          code: channelResult.error.code as SearchErrorCode,
-          message: channelResult.error.message,
-        },
-      };
+      return err(
+        channelResult.error.code as SearchErrorCode,
+        channelResult.error.message,
+      );
     }
 
     let allowedChannelIds = channelResult.value;
@@ -509,12 +488,12 @@ export async function searchMessagesForAgent(
 
       allowedChannelIds = filtered;
       if (allowedChannelIds.length === 0) {
-        return { ok: true, value: { total: 0, results: [] } };
+        return ok({ total: 0, results: [] });
       }
     }
 
     if (allowedChannelIds.length === 0) {
-      return { ok: true, value: { total: 0, results: [] } };
+      return ok({ total: 0, results: [] });
     }
 
     // 2. Build conditions
@@ -532,7 +511,7 @@ export async function searchMessagesForAgent(
         conditions.push(eq(messages.authorId, authorId));
       } else {
         // Username not found — return empty results
-        return { ok: true, value: { total: 0, results: [] } };
+        return ok({ total: 0, results: [] });
       }
     }
 
@@ -649,12 +628,9 @@ export async function searchMessagesForAgent(
       };
     }
 
-    return { ok: true, value: response };
+    return ok(response);
   } catch (error) {
     console.error("Agent search failed:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Search failed" },
-    };
+    return err("INVALID_INPUT", "Search failed");
   }
 }

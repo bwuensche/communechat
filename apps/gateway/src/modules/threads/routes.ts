@@ -6,6 +6,7 @@ import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
 import * as threadService from "./service";
 import { authMiddleware } from "../../platform/auth-middleware";
+import { serviceError } from "../../platform/route-helpers";
 import { db, threads } from "@commune/db";
 import { sql } from "drizzle-orm";
 import { checkChannelPermission } from "../../platform/permissions";
@@ -82,20 +83,7 @@ const threadRoutes = new Hono()
         fileIds,
       );
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        const status =
-          code === "NOT_MEMBER" || code === "PERMISSION_DENIED"
-            ? 403
-            : code === "MESSAGE_NOT_FOUND"
-              ? 404
-              : code === "THREAD_EXISTS"
-                ? 409
-                : code === "MESSAGE_DELETED"
-                  ? 400
-                  : 400;
-        return c.json({ code, message }, status);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json(
         { thread: result.value.thread, firstReply: result.value.firstReply },
@@ -117,12 +105,7 @@ const threadRoutes = new Hono()
 
     const result = await threadService.getThread(threadId, userId);
 
-    if (!result.ok) {
-      const { code, message } = result.error;
-      const status =
-        code === "NOT_MEMBER" ? 403 : code === "THREAD_NOT_FOUND" ? 404 : 400;
-      return c.json({ code, message }, status);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json({ thread: result.value });
   })
@@ -151,12 +134,7 @@ const threadRoutes = new Hono()
         after,
       });
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        const status =
-          code === "NOT_MEMBER" ? 403 : code === "THREAD_NOT_FOUND" ? 404 : 400;
-        return c.json({ code, message }, status);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json(result.value);
     },
@@ -187,18 +165,7 @@ const threadRoutes = new Hono()
         fileIds,
       );
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        const status =
-          code === "NOT_MEMBER" || code === "PERMISSION_DENIED"
-            ? 403
-            : code === "THREAD_NOT_FOUND"
-              ? 404
-              : code === "THREAD_ARCHIVED"
-                ? 403
-                : 400;
-        return c.json({ code, message }, status);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json(
         { message: result.value.message, replyCount: result.value.replyCount },
@@ -230,16 +197,7 @@ const threadRoutes = new Hono()
         includeArchived,
       });
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        const status =
-          code === "NOT_MEMBER"
-            ? 403
-            : code === "CHANNEL_NOT_FOUND"
-              ? 404
-              : 400;
-        return c.json({ code, message }, status);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json({ threads: result.value });
     },
@@ -343,18 +301,7 @@ const threadRoutes = new Hono()
 
     const result = await threadService.archiveThread(threadId, userId);
 
-    if (!result.ok) {
-      const { code, message } = result.error;
-      const status =
-        code === "NOT_MEMBER" || code === "PERMISSION_DENIED"
-          ? 403
-          : code === "THREAD_NOT_FOUND"
-            ? 404
-            : code === "THREAD_ARCHIVED"
-              ? 409
-              : 400;
-      return c.json({ code, message }, status);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json({ success: true });
   });

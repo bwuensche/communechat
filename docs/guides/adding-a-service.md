@@ -301,6 +301,19 @@ Before considering your service complete:
 
 ## Common Patterns
 
+### Shared Result Types
+
+Import the shared `Result` type and constructors from the platform layer instead of defining per-module error types:
+
+```typescript
+import { type Result, ok, err } from "../platform/result";
+
+type MyErrorCode = "THING_NOT_FOUND" | "PERMISSION_DENIED";
+type MyResult<T> = Result<T, MyErrorCode>;
+```
+
+In route handlers, use `serviceError()` from `../platform/route-helpers` for centralized HTTP status mapping. See [Result Types](../concepts/result-types.md) for details.
+
 ### Internal API Authentication
 
 Services called by Gateway don't need to re-authenticate users. Gateway passes `userId` in request body:

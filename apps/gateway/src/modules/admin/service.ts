@@ -25,8 +25,8 @@ import {
 } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import type {
-  AdminResult,
-  AdminError,
+  AdminResult as _AdminResultType,
+  AdminError as _AdminErrorType,
   AdminErrorCode,
   AdminActionType,
   GlobalAdmin,
@@ -34,23 +34,12 @@ import type {
   GlobalActivityLog,
   UserLoginHistory as UserLoginHistoryType,
 } from "@commune/types/admin";
+import { type Result, ok, err } from "../../platform/result";
 import { hashPassword } from "../../platform/password";
 import { redis } from "../../platform/redis";
 
-// ============================================================================
-// Helper Functions
-// ============================================================================
-
-/**
- * Create an admin error
- */
-function adminError(
-  code: AdminErrorCode,
-  message: string,
-  details?: Record<string, unknown>,
-): AdminError {
-  return { code, message, details };
-}
+// Re-export AdminResult as alias over shared Result, preserving AdminErrorCode
+export type AdminResult<T> = Result<T, AdminErrorCode>;
 
 /**
  * Invalidate all sessions for a user (used for suspension/revocation)
@@ -116,10 +105,7 @@ export async function createUserWithVerification(
     where: eq(users.email, normalizedEmail),
   });
   if (existingEmail) {
-    return {
-      ok: false,
-      error: adminError("EMAIL_EXISTS", "Email already registered"),
-    };
+    return err("EMAIL_EXISTS", "Email already registered");
   }
 
   // Check username uniqueness
@@ -127,10 +113,7 @@ export async function createUserWithVerification(
     where: eq(users.username, normalizedUsername),
   });
   if (existingUsername) {
-    return {
-      ok: false,
-      error: adminError("USERNAME_EXISTS", "Username already taken"),
-    };
+    return err("USERNAME_EXISTS", "Username already taken");
   }
 
   try {
@@ -181,17 +164,9 @@ export async function createUserWithVerification(
       ipAddress,
     );
 
-    return {
-      ok: true,
-      value: { userId, email: normalizedEmail, username: normalizedUsername },
-    };
-  } catch (error) {
-    return {
-      ok: false,
-      error: adminError("INVALID_REQUEST", "Failed to create user", {
-        error: String(error),
-      }),
-    };
+    return ok({ userId, email: normalizedEmail, username: normalizedUsername });
+  } catch {
+    return err("INVALID_REQUEST", "Failed to create user");
   }
 }
 
@@ -207,10 +182,7 @@ export async function suspendUser(
 ): Promise<AdminResult<UserSuspension>> {
   // Cannot suspend self
   if (adminId === targetUserId) {
-    return {
-      ok: false,
-      error: adminError("INVALID_REQUEST", "Cannot suspend yourself"),
-    };
+    return err("INVALID_REQUEST", "Cannot suspend yourself");
   }
 
   // Verify user exists
@@ -218,10 +190,7 @@ export async function suspendUser(
     where: eq(users.id, targetUserId),
   });
   if (!user) {
-    return {
-      ok: false,
-      error: adminError("USER_NOT_FOUND", `User ${targetUserId} not found`),
-    };
+    return err("USER_NOT_FOUND", `User ${targetUserId} not found`);
   }
 
   // Check if already suspended
@@ -232,10 +201,7 @@ export async function suspendUser(
     ),
   });
   if (existing) {
-    return {
-      ok: false,
-      error: adminError("USER_ALREADY_SUSPENDED", "User is already suspended"),
-    };
+    return err("USER_ALREADY_SUSPENDED", "User is already suspended");
   }
 
   try {
@@ -274,14 +240,9 @@ export async function suspendUser(
       ipAddress,
     );
 
-    return { ok: true, value: suspension[0]! };
-  } catch (error) {
-    return {
-      ok: false,
-      error: adminError("INVALID_REQUEST", "Failed to suspend user", {
-        error: String(error),
-      }),
-    };
+    return ok(suspension[0]!);
+  } catch {
+    return err("INVALID_REQUEST", "Failed to suspend user");
   }
 }
 
@@ -302,13 +263,7 @@ export async function unsuspendUser(
     ),
   });
   if (!suspension) {
-    return {
-      ok: false,
-      error: adminError(
-        "USER_NOT_SUSPENDED",
-        "User is not currently suspended",
-      ),
-    };
+    return err("USER_NOT_SUSPENDED", "User is not currently suspended");
   }
 
   try {
@@ -341,14 +296,9 @@ export async function unsuspendUser(
       ipAddress,
     );
 
-    return { ok: true, value: true };
-  } catch (error) {
-    return {
-      ok: false,
-      error: adminError("INVALID_REQUEST", "Failed to unsuspend user", {
-        error: String(error),
-      }),
-    };
+    return ok(true as const);
+  } catch {
+    return err("INVALID_REQUEST", "Failed to unsuspend user");
   }
 }
 
@@ -366,10 +316,7 @@ export async function forcePasswordReset(
     where: eq(users.id, targetUserId),
   });
   if (!user) {
-    return {
-      ok: false,
-      error: adminError("USER_NOT_FOUND", `User ${targetUserId} not found`),
-    };
+    return err("USER_NOT_FOUND", `User ${targetUserId} not found`);
   }
 
   try {
@@ -393,14 +340,9 @@ export async function forcePasswordReset(
       ipAddress,
     );
 
-    return { ok: true, value: true };
-  } catch (error) {
-    return {
-      ok: false,
-      error: adminError("INVALID_REQUEST", "Failed to force password reset", {
-        error: String(error),
-      }),
-    };
+    return ok(true as const);
+  } catch {
+    return err("INVALID_REQUEST", "Failed to force password reset");
   }
 }
 
@@ -419,13 +361,10 @@ export async function grantGlobalAdmin(
 ): Promise<AdminResult<GlobalAdmin>> {
   // Prevent self-promotion
   if (adminId === targetUserId) {
-    return {
-      ok: false,
-      error: adminError(
-        "PERMISSION_DENIED",
-        "Cannot grant admin privileges to yourself",
-      ),
-    };
+    return err(
+      "PERMISSION_DENIED",
+      "Cannot grant admin privileges to yourself",
+    );
   }
 
   // Verify user exists
@@ -433,10 +372,7 @@ export async function grantGlobalAdmin(
     where: eq(users.id, targetUserId),
   });
   if (!user) {
-    return {
-      ok: false,
-      error: adminError("USER_NOT_FOUND", `User ${targetUserId} not found`),
-    };
+    return err("USER_NOT_FOUND", `User ${targetUserId} not found`);
   }
 
   // Check if already admin
@@ -447,10 +383,7 @@ export async function grantGlobalAdmin(
     ),
   });
   if (existing) {
-    return {
-      ok: false,
-      error: adminError("USER_ALREADY_ADMIN", "User is already a global admin"),
-    };
+    return err("USER_ALREADY_ADMIN", "User is already a global admin");
   }
 
   try {
@@ -477,14 +410,9 @@ export async function grantGlobalAdmin(
       ipAddress,
     );
 
-    return { ok: true, value: admin[0]! };
-  } catch (error) {
-    return {
-      ok: false,
-      error: adminError("INVALID_REQUEST", "Failed to grant admin", {
-        error: String(error),
-      }),
-    };
+    return ok(admin[0]!);
+  } catch {
+    return err("INVALID_REQUEST", "Failed to grant admin");
   }
 }
 
@@ -505,10 +433,7 @@ export async function revokeGlobalAdmin(
     ),
   });
   if (!admin) {
-    return {
-      ok: false,
-      error: adminError("USER_NOT_FOUND", "User is not a global admin"),
-    };
+    return err("USER_NOT_FOUND", "User is not a global admin");
   }
 
   // Last admin protection: prevent revoking if this is the only admin
@@ -518,13 +443,10 @@ export async function revokeGlobalAdmin(
     .where(isNull(globalAdmins.revokedAt));
 
   if (adminCount[0] && adminCount[0].count <= 1) {
-    return {
-      ok: false,
-      error: adminError(
-        "LAST_ADMIN_CANNOT_BE_REVOKED",
-        "Cannot revoke the last global admin",
-      ),
-    };
+    return err(
+      "LAST_ADMIN_CANNOT_BE_REVOKED",
+      "Cannot revoke the last global admin",
+    );
   }
 
   try {
@@ -548,14 +470,9 @@ export async function revokeGlobalAdmin(
       ipAddress,
     );
 
-    return { ok: true, value: true };
-  } catch (error) {
-    return {
-      ok: false,
-      error: adminError("INVALID_REQUEST", "Failed to revoke admin", {
-        error: String(error),
-      }),
-    };
+    return ok(true as const);
+  } catch {
+    return err("INVALID_REQUEST", "Failed to revoke admin");
   }
 }
 

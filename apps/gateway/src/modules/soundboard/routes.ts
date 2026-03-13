@@ -17,6 +17,7 @@ import {
   getFavorites,
 } from "./service";
 import { authMiddleware } from "../../platform/auth-middleware";
+import { serviceError } from "../../platform/route-helpers";
 
 // Schema validators
 const serverParamsSchema = z.object({
@@ -35,29 +36,6 @@ const updateBodySchema = z.object({
   name: z.string().min(1).max(SOUNDBOARD_LIMITS.MAX_NAME_LENGTH).optional(),
   volume: z.number().min(0).max(100).optional(),
 });
-
-/**
- * Map error codes to HTTP status codes
- */
-function getErrorStatus(code: string): 400 | 403 | 404 | 413 | 500 {
-  switch (code) {
-    case "NOT_MEMBER":
-    case "PERMISSION_DENIED":
-      return 403;
-    case "SERVER_NOT_FOUND":
-    case "SOUND_NOT_FOUND":
-      return 404;
-    case "FILE_TOO_LARGE":
-      return 413;
-    case "INVALID_TYPE":
-    case "INVALID_AUDIO":
-    case "DURATION_TOO_LONG":
-    case "NAME_EXISTS":
-      return 400;
-    default:
-      return 500;
-  }
-}
 
 const soundboardRoutes = new Hono()
   // All soundboard endpoints require authentication
@@ -117,10 +95,7 @@ const soundboardRoutes = new Hono()
 
       const result = await uploadSound(serverId, userId, file, name);
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        return c.json({ code, message }, getErrorStatus(code));
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json({ sound: result.value }, 201);
     },
@@ -142,10 +117,7 @@ const soundboardRoutes = new Hono()
 
       const result = await getSounds(serverId, userId);
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        return c.json({ code, message }, getErrorStatus(code));
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json({ sounds: result.value });
     },
@@ -168,10 +140,7 @@ const soundboardRoutes = new Hono()
 
       const result = await getSound(soundId, userId);
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        return c.json({ code, message }, getErrorStatus(code));
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json({ sound: result.value });
     },
@@ -199,10 +168,7 @@ const soundboardRoutes = new Hono()
 
       const result = await updateSound(soundId, userId, updates);
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        return c.json({ code, message }, getErrorStatus(code));
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json({ sound: result.value });
     },
@@ -225,10 +191,7 @@ const soundboardRoutes = new Hono()
 
       const result = await deleteSound(soundId, userId);
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        return c.json({ code, message }, getErrorStatus(code));
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json({ success: true });
     },
@@ -251,10 +214,7 @@ const soundboardRoutes = new Hono()
 
       const result = await recordPlayback(soundId, userId);
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        return c.json({ code, message }, getErrorStatus(code));
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json({ success: true });
     },
@@ -278,10 +238,7 @@ const soundboardRoutes = new Hono()
 
       const result = await getFavorites(serverId, userId);
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        return c.json({ code, message }, getErrorStatus(code));
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json({ favoriteIds: result.value });
     },
@@ -305,10 +262,7 @@ const soundboardRoutes = new Hono()
 
       const result = await addFavorite(soundId, userId);
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        return c.json({ code, message }, getErrorStatus(code));
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json({ success: true });
     },
@@ -329,10 +283,7 @@ const soundboardRoutes = new Hono()
 
       const result = await removeFavorite(soundId, userId);
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        return c.json({ code, message }, getErrorStatus(code));
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json({ success: true });
     },

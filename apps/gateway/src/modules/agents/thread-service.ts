@@ -27,6 +27,7 @@ import type {
   BatchMessageEntry,
   CompactMessage,
 } from "@commune/types";
+import { ok, err } from "../../platform/result";
 import type { AgentResult, AgentErrorCode } from "./context-service";
 
 // ============ Cursor Utilities ============
@@ -163,16 +164,10 @@ export async function getAgentThreads(
           )
         : null;
 
-    return {
-      ok: true,
-      value: { threads: agentThreads, cursor: nextCursor, hasMore },
-    };
+    return ok({ threads: agentThreads, cursor: nextCursor, hasMore });
   } catch (error) {
     console.error("Failed to get agent threads:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to get agent threads" },
-    };
+    return err("INVALID_INPUT", "Failed to get agent threads");
   }
 }
 
@@ -214,13 +209,7 @@ export async function getAgentThreadContext(
       .limit(1);
 
     if (threadRow.length === 0) {
-      return {
-        ok: false,
-        error: {
-          code: "CHANNEL_NOT_FOUND" as AgentErrorCode,
-          message: "Thread not found",
-        },
-      };
+      return err("THREAD_NOT_FOUND" as AgentErrorCode, "Thread not found");
     }
 
     const t = threadRow[0]!;
@@ -233,13 +222,7 @@ export async function getAgentThreadContext(
       ),
     });
     if (!memberCheck) {
-      return {
-        ok: false,
-        error: {
-          code: "NOT_MEMBER",
-          message: "You are not a member of this server",
-        },
-      };
+      return err("NOT_MEMBER", "You are not a member of this server");
     }
 
     // Query 2: Replies (oldest-first, optionally filtered by since)
@@ -321,13 +304,10 @@ export async function getAgentThreadContext(
       }));
     }
 
-    return { ok: true, value: context };
+    return ok(context);
   } catch (error) {
     console.error("Failed to get agent thread context:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to get thread context" },
-    };
+    return err("INVALID_INPUT", "Failed to get thread context");
   }
 }
 
@@ -460,23 +440,14 @@ export async function getAgentThreadActivity(
         ? resultRows[0]!.threadLastReplyAt.toISOString()
         : since;
 
-    return {
-      ok: true,
-      value: {
-        threads: activityThreads,
-        syncCursor,
-        hasMore,
-      },
-    };
+    return ok({
+      threads: activityThreads,
+      syncCursor,
+      hasMore,
+    });
   } catch (error) {
     console.error("Failed to get agent thread activity:", error);
-    return {
-      ok: false,
-      error: {
-        code: "INVALID_INPUT",
-        message: "Failed to get thread activity",
-      },
-    };
+    return err("INVALID_INPUT", "Failed to get thread activity");
   }
 }
 
@@ -492,17 +463,14 @@ export async function batchGetMessages(
 ): Promise<AgentResult<BatchMessageResponse>> {
   try {
     if (messageIds.length === 0) {
-      return { ok: true, value: { messages: {}, missing: [] } };
+      return ok({ messages: {}, missing: [] });
     }
 
     // Get user's server memberships for permission filtering
     const serverIds = await getUserServerIds(userId);
 
     if (serverIds.length === 0) {
-      return {
-        ok: true,
-        value: { messages: {}, missing: messageIds },
-      };
+      return ok({ messages: {}, missing: messageIds });
     }
 
     // Single query: messages + authors + channels, filtered by server membership
@@ -550,12 +518,9 @@ export async function batchGetMessages(
 
     const missing = messageIds.filter((id) => !foundIds.has(id));
 
-    return { ok: true, value: { messages: found, missing } };
+    return ok({ messages: found, missing });
   } catch (error) {
     console.error("Failed to batch get messages:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to batch get messages" },
-    };
+    return err("INVALID_INPUT", "Failed to batch get messages");
   }
 }

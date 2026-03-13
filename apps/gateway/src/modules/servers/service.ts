@@ -22,6 +22,7 @@ import type { Server, Member, Role, Invite, Channel } from "@commune/types";
 import { Permissions, DEFAULT_PERMISSIONS } from "@commune/types";
 import { generateUniqueInviteCode } from "../../platform/invite-codes";
 import { recomputePermissionProjectionsForMember } from "../../platform/permissions-projection";
+import { type Result, ok, err } from "../../platform/result";
 
 // Error types
 export type ServerErrorCode =
@@ -36,14 +37,7 @@ export type ServerErrorCode =
   | "ALREADY_MEMBER"
   | "CANNOT_LEAVE_AS_OWNER";
 
-export interface ServerError {
-  code: ServerErrorCode;
-  message: string;
-}
-
-export type ServerResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; error: ServerError };
+export type ServerResult<T> = Result<T, ServerErrorCode>;
 
 async function refreshMemberPermissionProjections(
   serverId: string,
@@ -109,10 +103,7 @@ export async function createServer(
 > {
   // Validate name
   if (!name || name.trim().length === 0) {
-    return {
-      ok: false,
-      error: { code: "INVALID_NAME", message: "Server name is required" },
-    };
+    return err("INVALID_NAME", "Server name is required");
   }
 
   try {
@@ -210,16 +201,10 @@ export async function createServer(
     // Seed projections for the owner member.
     await refreshMemberPermissionProjections(result.server.id, userId);
 
-    return { ok: true, value: result };
+    return ok(result);
   } catch (error) {
     console.error("Failed to create server:", error);
-    return {
-      ok: false,
-      error: {
-        code: "SERVER_NOT_FOUND",
-        message: "Failed to create server",
-      },
-    };
+    return err("SERVER_NOT_FOUND", "Failed to create server");
   }
 }
 
@@ -238,19 +223,10 @@ export async function getUserServers(
       .innerJoin(servers, eq(members.serverId, servers.id))
       .where(and(eq(members.userId, userId), isNull(servers.deletedAt)));
 
-    return {
-      ok: true,
-      value: userServers.map((row) => serverToPublic(row.server)),
-    };
+    return ok(userServers.map((row) => serverToPublic(row.server)));
   } catch (error) {
     console.error("Failed to get user servers:", error);
-    return {
-      ok: false,
-      error: {
-        code: "SERVER_NOT_FOUND",
-        message: "Failed to fetch servers",
-      },
-    };
+    return err("SERVER_NOT_FOUND", "Failed to fetch servers");
   }
 }
 
@@ -267,25 +243,13 @@ export async function checkServerMembership(
     });
 
     if (!membership) {
-      return {
-        ok: false,
-        error: {
-          code: "NOT_MEMBER",
-          message: "You are not a member of this server",
-        },
-      };
+      return err("NOT_MEMBER", "You are not a member of this server");
     }
 
-    return { ok: true, value: undefined };
+    return ok(undefined);
   } catch (error) {
     console.error("Failed to check server membership:", error);
-    return {
-      ok: false,
-      error: {
-        code: "SERVER_NOT_FOUND",
-        message: "Failed to verify membership",
-      },
-    };
+    return err("SERVER_NOT_FOUND", "Failed to verify membership");
   }
 }
 
@@ -310,13 +274,7 @@ export async function getServerDetails(
     });
 
     if (!membership) {
-      return {
-        ok: false,
-        error: {
-          code: "NOT_MEMBER",
-          message: "You are not a member of this server",
-        },
-      };
+      return err("NOT_MEMBER", "You are not a member of this server");
     }
 
     // Get server (check not deleted)
@@ -325,10 +283,7 @@ export async function getServerDetails(
     });
 
     if (!server) {
-      return {
-        ok: false,
-        error: { code: "SERVER_NOT_FOUND", message: "Server not found" },
-      };
+      return err("SERVER_NOT_FOUND", "Server not found");
     }
 
     // Get channels and roles in parallel
@@ -359,24 +314,15 @@ export async function getServerDetails(
       joinedAt: membership.joinedAt,
     };
 
-    return {
-      ok: true,
-      value: {
-        server: serverToPublic(server),
-        member,
-        channels: serverChannels.map(channelToPublic),
-        roles: serverRoles.map(roleToPublic),
-      },
-    };
+    return ok({
+      server: serverToPublic(server),
+      member,
+      channels: serverChannels.map(channelToPublic),
+      roles: serverRoles.map(roleToPublic),
+    });
   } catch (error) {
     console.error("Failed to get server details:", error);
-    return {
-      ok: false,
-      error: {
-        code: "SERVER_NOT_FOUND",
-        message: "Failed to fetch server details",
-      },
-    };
+    return err("SERVER_NOT_FOUND", "Failed to fetch server details");
   }
 }
 
@@ -399,20 +345,11 @@ export async function updateServer(
     });
 
     if (!server) {
-      return {
-        ok: false,
-        error: { code: "SERVER_NOT_FOUND", message: "Server not found" },
-      };
+      return err("SERVER_NOT_FOUND", "Server not found");
     }
 
     if (server.ownerId !== userId) {
-      return {
-        ok: false,
-        error: {
-          code: "NOT_OWNER",
-          message: "Only the owner can update the server",
-        },
-      };
+      return err("NOT_OWNER", "Only the owner can update the server");
     }
 
     // Perform update
@@ -426,22 +363,13 @@ export async function updateServer(
       .returning();
 
     if (!updated) {
-      return {
-        ok: false,
-        error: { code: "SERVER_NOT_FOUND", message: "Server not found" },
-      };
+      return err("SERVER_NOT_FOUND", "Server not found");
     }
 
-    return { ok: true, value: serverToPublic(updated) };
+    return ok(serverToPublic(updated));
   } catch (error) {
     console.error("Failed to update server:", error);
-    return {
-      ok: false,
-      error: {
-        code: "SERVER_NOT_FOUND",
-        message: "Failed to update server",
-      },
-    };
+    return err("SERVER_NOT_FOUND", "Failed to update server");
   }
 }
 
@@ -458,20 +386,11 @@ export async function deleteServer(
     });
 
     if (!server) {
-      return {
-        ok: false,
-        error: { code: "SERVER_NOT_FOUND", message: "Server not found" },
-      };
+      return err("SERVER_NOT_FOUND", "Server not found");
     }
 
     if (server.ownerId !== userId) {
-      return {
-        ok: false,
-        error: {
-          code: "NOT_OWNER",
-          message: "Only the owner can delete the server",
-        },
-      };
+      return err("NOT_OWNER", "Only the owner can delete the server");
     }
 
     // Soft delete
@@ -480,16 +399,10 @@ export async function deleteServer(
       .set({ deletedAt: new Date() })
       .where(eq(servers.id, serverId));
 
-    return { ok: true, value: undefined };
+    return ok(undefined);
   } catch (error) {
     console.error("Failed to delete server:", error);
-    return {
-      ok: false,
-      error: {
-        code: "SERVER_NOT_FOUND",
-        message: "Failed to delete server",
-      },
-    };
+    return err("SERVER_NOT_FOUND", "Failed to delete server");
   }
 }
 
@@ -516,13 +429,7 @@ export async function createInvite(
     });
 
     if (!membership) {
-      return {
-        ok: false,
-        error: {
-          code: "NOT_MEMBER",
-          message: "You are not a member of this server",
-        },
-      };
+      return err("NOT_MEMBER", "You are not a member of this server");
     }
 
     // Generate unique code
@@ -546,19 +453,10 @@ export async function createInvite(
     const BASE_URL = process.env.BASE_URL || "http://localhost:5173";
     const url = `${BASE_URL}/invite/${code}`;
 
-    return {
-      ok: true,
-      value: { code, url, expiresAt, maxUses },
-    };
+    return ok({ code, url, expiresAt, maxUses });
   } catch (error) {
     console.error("Failed to create invite:", error);
-    return {
-      ok: false,
-      error: {
-        code: "SERVER_NOT_FOUND",
-        message: "Failed to create invite",
-      },
-    };
+    return err("SERVER_NOT_FOUND", "Failed to create invite");
   }
 }
 
@@ -576,29 +474,17 @@ export async function joinServerViaInvite(
     });
 
     if (!invite) {
-      return {
-        ok: false,
-        error: { code: "INVITE_NOT_FOUND", message: "Invalid invite code" },
-      };
+      return err("INVITE_NOT_FOUND", "Invalid invite code");
     }
 
     // Check expiration
     if (invite.expiresAt && invite.expiresAt < new Date()) {
-      return {
-        ok: false,
-        error: { code: "INVITE_EXPIRED", message: "This invite has expired" },
-      };
+      return err("INVITE_EXPIRED", "This invite has expired");
     }
 
     // Check max uses
     if (invite.maxUses && invite.uses >= invite.maxUses) {
-      return {
-        ok: false,
-        error: {
-          code: "INVITE_EXHAUSTED",
-          message: "This invite has been used up",
-        },
-      };
+      return err("INVITE_EXHAUSTED", "This invite has been used up");
     }
 
     // Check if already member
@@ -610,10 +496,7 @@ export async function joinServerViaInvite(
     });
 
     if (existingMember) {
-      return {
-        ok: false,
-        error: { code: "ALREADY_MEMBER", message: "You are already a member" },
-      };
+      return err("ALREADY_MEMBER", "You are already a member");
     }
 
     // Join server and increment uses
@@ -640,10 +523,7 @@ export async function joinServerViaInvite(
     });
 
     if (!server) {
-      return {
-        ok: false,
-        error: { code: "SERVER_NOT_FOUND", message: "Server not found" },
-      };
+      return err("SERVER_NOT_FOUND", "Server not found");
     }
 
     const member: Member = {
@@ -654,22 +534,13 @@ export async function joinServerViaInvite(
       joinedAt: new Date(),
     };
 
-    return {
-      ok: true,
-      value: {
-        server: serverToPublic(server),
-        member,
-      },
-    };
+    return ok({
+      server: serverToPublic(server),
+      member,
+    });
   } catch (error) {
     console.error("Failed to join server:", error);
-    return {
-      ok: false,
-      error: {
-        code: "SERVER_NOT_FOUND",
-        message: "Failed to join server",
-      },
-    };
+    return err("SERVER_NOT_FOUND", "Failed to join server");
   }
 }
 
@@ -695,29 +566,17 @@ export async function getInviteDetails(code: string): Promise<
     });
 
     if (!invite) {
-      return {
-        ok: false,
-        error: { code: "INVITE_NOT_FOUND", message: "Invalid invite code" },
-      };
+      return err("INVITE_NOT_FOUND", "Invalid invite code");
     }
 
     // Check expiration
     if (invite.expiresAt && invite.expiresAt < new Date()) {
-      return {
-        ok: false,
-        error: { code: "INVITE_EXPIRED", message: "This invite has expired" },
-      };
+      return err("INVITE_EXPIRED", "This invite has expired");
     }
 
     // Check max uses
     if (invite.maxUses && invite.uses >= invite.maxUses) {
-      return {
-        ok: false,
-        error: {
-          code: "INVITE_EXHAUSTED",
-          message: "This invite has been used up",
-        },
-      };
+      return err("INVITE_EXHAUSTED", "This invite has been used up");
     }
 
     // Get server (check not deleted)
@@ -726,10 +585,7 @@ export async function getInviteDetails(code: string): Promise<
     });
 
     if (!server) {
-      return {
-        ok: false,
-        error: { code: "SERVER_NOT_FOUND", message: "Server not found" },
-      };
+      return err("SERVER_NOT_FOUND", "Server not found");
     }
 
     // Get member count
@@ -739,31 +595,22 @@ export async function getInviteDetails(code: string): Promise<
       .where(eq(members.serverId, server.id));
     const memberCount = memberCountResult[0]?.count ?? 0;
 
-    return {
-      ok: true,
-      value: {
-        server: {
-          id: server.id,
-          name: server.name,
-          iconUrl: server.iconUrl,
-          description: server.description,
-          memberCount,
-        },
-        invite: {
-          code: invite.code,
-          expiresAt: invite.expiresAt,
-        },
+    return ok({
+      server: {
+        id: server.id,
+        name: server.name,
+        iconUrl: server.iconUrl,
+        description: server.description,
+        memberCount,
       },
-    };
+      invite: {
+        code: invite.code,
+        expiresAt: invite.expiresAt,
+      },
+    });
   } catch (error) {
     console.error("Failed to get invite details:", error);
-    return {
-      ok: false,
-      error: {
-        code: "SERVER_NOT_FOUND",
-        message: "Failed to get invite details",
-      },
-    };
+    return err("SERVER_NOT_FOUND", "Failed to get invite details");
   }
 }
 
@@ -781,21 +628,14 @@ export async function leaveServer(
     });
 
     if (!server) {
-      return {
-        ok: false,
-        error: { code: "SERVER_NOT_FOUND", message: "Server not found" },
-      };
+      return err("SERVER_NOT_FOUND", "Server not found");
     }
 
     if (server.ownerId === userId) {
-      return {
-        ok: false,
-        error: {
-          code: "CANNOT_LEAVE_AS_OWNER",
-          message:
-            "Owners cannot leave. Transfer ownership or delete the server.",
-        },
-      };
+      return err(
+        "CANNOT_LEAVE_AS_OWNER",
+        "Owners cannot leave. Transfer ownership or delete the server.",
+      );
     }
 
     // Delete membership (CASCADE will delete member_roles)
@@ -803,15 +643,9 @@ export async function leaveServer(
       .delete(members)
       .where(and(eq(members.serverId, serverId), eq(members.userId, userId)));
 
-    return { ok: true, value: undefined };
+    return ok(undefined);
   } catch (error) {
     console.error("Failed to leave server:", error);
-    return {
-      ok: false,
-      error: {
-        code: "SERVER_NOT_FOUND",
-        message: "Failed to leave server",
-      },
-    };
+    return err("SERVER_NOT_FOUND", "Failed to leave server");
   }
 }

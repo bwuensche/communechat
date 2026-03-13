@@ -7,6 +7,7 @@ import { z } from "zod";
 import { getAuditLogs, getAuditLogEntry } from "./audit-service";
 import { authMiddleware } from "../../platform/auth-middleware";
 import { checkRateLimitGeneric, RATE_LIMITS } from "../../platform/redis";
+import { serviceError } from "../../platform/route-helpers";
 import type { AuditActionType, AuditTargetType } from "@commune/types";
 
 /** @internal Query params schema for listing audit logs */
@@ -83,16 +84,7 @@ const auditRoutes = new Hono()
 
       const result = await getAuditLogs(serverId, userId, options);
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        const status =
-          code === "NOT_MEMBER"
-            ? 403
-            : code === "PERMISSION_DENIED"
-              ? 403
-              : 400;
-        return c.json({ code, message }, status);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       // Serialize entries (convert Date to ISO string, etc.)
       const serializedEntries = result.value.entries.map((entry) => ({
@@ -139,18 +131,7 @@ const auditRoutes = new Hono()
 
     const result = await getAuditLogEntry(entryId, userId);
 
-    if (!result.ok) {
-      const { code, message } = result.error;
-      const status =
-        code === "AUDIT_LOG_NOT_FOUND"
-          ? 404
-          : code === "NOT_MEMBER"
-            ? 403
-            : code === "PERMISSION_DENIED"
-              ? 403
-              : 400;
-      return c.json({ code, message }, status);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json({
       entry: {

@@ -7,6 +7,7 @@ import { z } from "zod";
 import { authMiddleware } from "../../platform/auth-middleware";
 import { globalAdminMiddleware } from "../../platform/global-admin-middleware";
 import { rateLimit } from "../../platform/redis";
+import { serviceError } from "../../platform/route-helpers";
 import {
   createBugReport,
   createFeatureRequest,
@@ -189,12 +190,7 @@ const feedbackRoutes = new Hono()
       });
     }
 
-    if (!result.ok) {
-      return c.json(
-        { code: result.error.code, message: result.error.message },
-        400,
-      );
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json(result.value, 201);
   })
@@ -212,12 +208,7 @@ const feedbackRoutes = new Hono()
 
     const result = await getUserReports(userId, limit, offset);
 
-    if (!result.ok) {
-      return c.json(
-        { code: result.error.code, message: result.error.message },
-        400,
-      );
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json(result.value);
   })
@@ -236,13 +227,7 @@ const feedbackRoutes = new Hono()
 
     const result = await getReport(userId, reportId);
 
-    if (!result.ok) {
-      const status = result.error.code === "REPORT_NOT_FOUND" ? 404 : 403;
-      return c.json(
-        { code: result.error.code, message: result.error.message },
-        status,
-      );
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json(result.value);
   })
@@ -333,16 +318,7 @@ const feedbackRoutes = new Hono()
       if (!result.ok) {
         // Clean up S3 if database insert fails
         await deleteFile(s3Key);
-        const status =
-          result.error.code === "REPORT_NOT_FOUND"
-            ? 404
-            : result.error.code === "MAX_ATTACHMENTS_REACHED"
-              ? 400
-              : 403;
-        return c.json(
-          { code: result.error.code, message: result.error.message },
-          status,
-        );
+        return serviceError(c, result.error);
       }
 
       return c.json({ ...result.value, url }, 201);
@@ -369,13 +345,7 @@ const feedbackRoutes = new Hono()
 
     const result = await deleteAttachment(userId, attachmentId);
 
-    if (!result.ok) {
-      const status = result.error.code === "ATTACHMENT_NOT_FOUND" ? 404 : 403;
-      return c.json(
-        { code: result.error.code, message: result.error.message },
-        status,
-      );
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     // Delete from S3
     await deleteFile(result.value.s3Key);
@@ -434,12 +404,7 @@ const adminFeedbackRoutes = new Hono()
       sortOrder: filters.sortOrder,
     });
 
-    if (!result.ok) {
-      return c.json(
-        { code: result.error.code, message: result.error.message },
-        403,
-      );
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json(result.value);
   })
@@ -465,12 +430,7 @@ const adminFeedbackRoutes = new Hono()
 
     const result = await getStats(userId);
 
-    if (!result.ok) {
-      return c.json(
-        { code: result.error.code, message: result.error.message },
-        403,
-      );
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json(result.value);
   })
@@ -543,12 +503,7 @@ const adminFeedbackRoutes = new Hono()
       dateTo: filters.dateTo,
     });
 
-    if (!result.ok) {
-      return c.json(
-        { code: result.error.code, message: result.error.message },
-        403,
-      );
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     // Set content type and disposition based on format
     const isMarkdown = filters.format === "markdown";
@@ -577,13 +532,7 @@ const adminFeedbackRoutes = new Hono()
 
     const result = await getReport(userId, reportId);
 
-    if (!result.ok) {
-      const status = result.error.code === "REPORT_NOT_FOUND" ? 404 : 403;
-      return c.json(
-        { code: result.error.code, message: result.error.message },
-        status,
-      );
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json(result.value);
   })
@@ -622,13 +571,7 @@ const adminFeedbackRoutes = new Hono()
       resolution: body.resolution,
     });
 
-    if (!result.ok) {
-      const status = result.error.code === "REPORT_NOT_FOUND" ? 404 : 403;
-      return c.json(
-        { code: result.error.code, message: result.error.message },
-        status,
-      );
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json(result.value);
   })
@@ -656,13 +599,7 @@ const adminFeedbackRoutes = new Hono()
 
     const result = await deleteReport(userId, reportId);
 
-    if (!result.ok) {
-      const status = result.error.code === "REPORT_NOT_FOUND" ? 404 : 403;
-      return c.json(
-        { code: result.error.code, message: result.error.message },
-        status,
-      );
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json({ success: true });
   });

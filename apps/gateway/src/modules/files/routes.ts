@@ -6,6 +6,7 @@ import { z } from "@commune/utils";
 
 import { uploadFileToChannel, getFile, deleteFileRecord } from "./service";
 import { authMiddleware } from "../../platform/auth-middleware";
+import { serviceError } from "../../platform/route-helpers";
 
 // Schema for upload request params
 const uploadParamsSchema = z.object({
@@ -54,22 +55,7 @@ const fileRoutes = new Hono()
 
       const result = await uploadFileToChannel(channelId, userId, file);
 
-      if (!result.ok) {
-        const { code, message } = result.error;
-        const status =
-          code === "NOT_MEMBER"
-            ? 403
-            : code === "PERMISSION_DENIED"
-              ? 403
-              : code === "CHANNEL_NOT_FOUND"
-                ? 404
-                : code === "FILE_TOO_LARGE"
-                  ? 413
-                  : code === "INVALID_TYPE"
-                    ? 400
-                    : 500;
-        return c.json({ code, message }, status);
-      }
+      if (!result.ok) return serviceError(c, result.error);
 
       return c.json({ file: result.value }, 201);
     },
@@ -88,12 +74,7 @@ const fileRoutes = new Hono()
 
     const result = await getFile(fileId, userId);
 
-    if (!result.ok) {
-      const { code, message } = result.error;
-      const status =
-        code === "NOT_MEMBER" ? 403 : code === "FILE_NOT_FOUND" ? 404 : 400;
-      return c.json({ code, message }, status);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json({ file: result.value });
   })
@@ -112,20 +93,7 @@ const fileRoutes = new Hono()
 
     const result = await deleteFileRecord(fileId, userId);
 
-    if (!result.ok) {
-      const { code, message } = result.error;
-      const status =
-        code === "NOT_MEMBER"
-          ? 403
-          : code === "PERMISSION_DENIED"
-            ? 403
-            : code === "NOT_OWNER"
-              ? 403
-              : code === "FILE_NOT_FOUND"
-                ? 404
-                : 400;
-      return c.json({ code, message }, status);
-    }
+    if (!result.ok) return serviceError(c, result.error);
 
     return c.json({ success: true });
   });

@@ -12,6 +12,7 @@ import {
 import { recomputePermissionProjectionsForMember } from "../../platform/permissions-projection";
 import { publishRoleEvent } from "../../platform/pubsub";
 import { createAuditLog, captureMemberChanges } from "../admin/audit-service";
+import { type Result, ok, err } from "../../platform/result";
 
 // Error types
 export type MemberErrorCode =
@@ -23,14 +24,7 @@ export type MemberErrorCode =
   | "CANNOT_ASSIGN_HIGHER_ROLE"
   | "INVALID_INPUT";
 
-export interface MemberError {
-  code: MemberErrorCode;
-  message: string;
-}
-
-export type MemberResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; error: MemberError };
+export type MemberResult<T> = Result<T, MemberErrorCode>;
 
 // Public member type with user info
 export interface MemberWithUser {
@@ -66,15 +60,7 @@ export async function getServerMembers(
 
   // Check membership
   const memberCheck = await checkMembership(userId, serverId);
-  if (!memberCheck.ok) {
-    return {
-      ok: false,
-      error: {
-        code: memberCheck.error.code,
-        message: memberCheck.error.message,
-      },
-    };
-  }
+  if (!memberCheck.ok) return memberCheck;
 
   try {
     // Build query conditions
@@ -161,16 +147,10 @@ export async function getServerMembers(
       },
     }));
 
-    return {
-      ok: true,
-      value: { members: membersWithRoles, hasMore },
-    };
+    return ok({ members: membersWithRoles, hasMore });
   } catch (error) {
     console.error("Failed to get server members:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to fetch members" },
-    };
+    return err("INVALID_INPUT", "Failed to fetch members");
   }
 }
 
@@ -184,15 +164,7 @@ export async function getMember(
 ): Promise<MemberResult<MemberWithUser>> {
   // Check actor membership
   const memberCheck = await checkMembership(actorUserId, serverId);
-  if (!memberCheck.ok) {
-    return {
-      ok: false,
-      error: {
-        code: memberCheck.error.code,
-        message: memberCheck.error.message,
-      },
-    };
-  }
+  if (!memberCheck.ok) return memberCheck;
 
   try {
     // Get target member with user info
@@ -215,10 +187,7 @@ export async function getMember(
 
     const record = memberRecord[0];
     if (!record) {
-      return {
-        ok: false,
-        error: { code: "MEMBER_NOT_FOUND", message: "Member not found" },
-      };
+      return err("MEMBER_NOT_FOUND", "Member not found");
     }
 
     // Get member's role IDs
@@ -232,28 +201,22 @@ export async function getMember(
         ),
       );
 
-    return {
-      ok: true,
-      value: {
-        userId: record.member.userId,
-        serverId: record.member.serverId,
-        nickname: record.member.nickname,
-        roleIds: memberRoleRecords.map((r) => r.roleId),
-        joinedAt: record.member.joinedAt,
-        user: {
-          id: record.user.id,
-          username: record.user.username,
-          displayName: record.user.displayName || record.user.username,
-          avatarUrl: record.user.avatarUrl,
-        },
+    return ok({
+      userId: record.member.userId,
+      serverId: record.member.serverId,
+      nickname: record.member.nickname,
+      roleIds: memberRoleRecords.map((r) => r.roleId),
+      joinedAt: record.member.joinedAt,
+      user: {
+        id: record.user.id,
+        username: record.user.username,
+        displayName: record.user.displayName || record.user.username,
+        avatarUrl: record.user.avatarUrl,
       },
-    };
+    });
   } catch (error) {
     console.error("Failed to get member:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to fetch member" },
-    };
+    return err("INVALID_INPUT", "Failed to fetch member");
   }
 }
 
@@ -268,12 +231,7 @@ export async function updateMemberRoles(
 ): Promise<MemberResult<MemberWithUser>> {
   // Check MANAGE_ROLES permission
   const permCheck = await checkManageRolesPermission(actorUserId, serverId);
-  if (!permCheck.ok) {
-    return {
-      ok: false,
-      error: { code: permCheck.error.code, message: permCheck.error.message },
-    };
-  }
+  if (!permCheck.ok) return permCheck;
 
   const actorHighestPosition = permCheck.value.highestPosition;
 
@@ -287,10 +245,7 @@ export async function updateMemberRoles(
     });
 
     if (!targetMember) {
-      return {
-        ok: false,
-        error: { code: "MEMBER_NOT_FOUND", message: "Member not found" },
-      };
+      return err("MEMBER_NOT_FOUND", "Member not found");
     }
 
     // Get target's current roles to check hierarchy
@@ -313,14 +268,10 @@ export async function updateMemberRoles(
       targetUserId !== actorUserId &&
       !canManageRole(actorHighestPosition, targetHighestPosition)
     ) {
-      return {
-        ok: false,
-        error: {
-          code: "CANNOT_MODIFY_HIGHER_MEMBER",
-          message:
-            "You cannot modify roles of members with equal or higher position",
-        },
-      };
+      return err(
+        "CANNOT_MODIFY_HIGHER_MEMBER",
+        "You cannot modify roles of members with equal or higher position",
+      );
     }
 
     // Validate all requested roles exist and belong to this server
@@ -335,13 +286,7 @@ export async function updateMemberRoles(
       const role = roleMap.get(roleId);
 
       if (!role) {
-        return {
-          ok: false,
-          error: {
-            code: "ROLE_NOT_FOUND",
-            message: `Role ${roleId} not found`,
-          },
-        };
+        return err("ROLE_NOT_FOUND", `Role ${roleId} not found`);
       }
 
       // Cannot assign @everyone role (it's implicit)
@@ -351,14 +296,10 @@ export async function updateMemberRoles(
 
       // Cannot assign roles with position >= actor's highest position
       if (!canManageRole(actorHighestPosition, role.position)) {
-        return {
-          ok: false,
-          error: {
-            code: "CANNOT_ASSIGN_HIGHER_ROLE",
-            message:
-              "You cannot assign roles with equal or higher position than your highest role",
-          },
-        };
+        return err(
+          "CANNOT_ASSIGN_HIGHER_ROLE",
+          "You cannot assign roles with equal or higher position than your highest role",
+        );
       }
 
       validRoleIds.push(roleId);
@@ -424,13 +365,7 @@ export async function updateMemberRoles(
     return result;
   } catch (error) {
     console.error("Failed to update member roles:", error);
-    return {
-      ok: false,
-      error: {
-        code: "INVALID_INPUT",
-        message: "Failed to update member roles",
-      },
-    };
+    return err("INVALID_INPUT", "Failed to update member roles");
   }
 }
 
@@ -456,15 +391,7 @@ export async function searchServerMembers(
 ): Promise<MemberResult<MemberSearchResult[]>> {
   // Check membership
   const memberCheck = await checkMembership(actorId, serverId);
-  if (!memberCheck.ok) {
-    return {
-      ok: false,
-      error: {
-        code: memberCheck.error.code,
-        message: memberCheck.error.message,
-      },
-    };
-  }
+  if (!memberCheck.ok) return memberCheck;
 
   try {
     // If no query, return first N members (recent joiners)
@@ -509,13 +436,10 @@ export async function searchServerMembers(
       nickname: r.nickname,
     }));
 
-    return { ok: true, value: searchResults };
+    return ok(searchResults);
   } catch (error) {
     console.error("Failed to search server members:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to search members" },
-    };
+    return err("INVALID_INPUT", "Failed to search members");
   }
 }
 
@@ -530,25 +454,12 @@ export async function updateMemberNickname(
 ): Promise<MemberResult<MemberWithUser>> {
   // Check membership
   const memberCheck = await checkMembership(actorUserId, serverId);
-  if (!memberCheck.ok) {
-    return {
-      ok: false,
-      error: {
-        code: memberCheck.error.code,
-        message: memberCheck.error.message,
-      },
-    };
-  }
+  if (!memberCheck.ok) return memberCheck;
 
   // If changing someone else's nickname, need MANAGE_ROLES permission
   if (targetUserId !== actorUserId) {
     const permCheck = await checkManageRolesPermission(actorUserId, serverId);
-    if (!permCheck.ok) {
-      return {
-        ok: false,
-        error: { code: permCheck.error.code, message: permCheck.error.message },
-      };
-    }
+    if (!permCheck.ok) return permCheck;
   }
 
   try {
@@ -573,10 +484,7 @@ export async function updateMemberNickname(
       .returning();
 
     if (!updated) {
-      return {
-        ok: false,
-        error: { code: "MEMBER_NOT_FOUND", message: "Member not found" },
-      };
+      return err("MEMBER_NOT_FOUND", "Member not found");
     }
 
     // Create audit log entry (F017) - only if nickname actually changed
@@ -596,9 +504,6 @@ export async function updateMemberNickname(
     return getMember(serverId, targetUserId, actorUserId);
   } catch (error) {
     console.error("Failed to update member nickname:", error);
-    return {
-      ok: false,
-      error: { code: "INVALID_INPUT", message: "Failed to update nickname" },
-    };
+    return err("INVALID_INPUT", "Failed to update nickname");
   }
 }
