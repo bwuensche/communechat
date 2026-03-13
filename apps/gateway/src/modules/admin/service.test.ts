@@ -10,55 +10,68 @@ vi.mock("@commune/db", () => {
     }),
   };
 
-  return {
-    db: {
-      select: vi.fn().mockReturnValue(mockChainableSelect),
-      insert: vi.fn().mockReturnValue({
-        values: vi.fn().mockReturnValue({
-          returning: vi.fn().mockResolvedValue([
-            {
-              id: "mock-id",
-              userId: "user-id",
-              reason: "mock-reason",
-              createdAt: new Date(),
-            },
+  const mockInsert = vi.fn().mockReturnValue({
+    values: vi.fn().mockReturnValue({
+      returning: vi.fn().mockResolvedValue([
+        {
+          id: "mock-id",
+          userId: "user-id",
+          reason: "mock-reason",
+          createdAt: new Date(),
+        },
+      ]),
+    }),
+  });
+
+  const mockUpdate = vi.fn().mockReturnValue({
+    set: vi.fn().mockReturnValue({
+      where: vi.fn().mockResolvedValue(undefined),
+    }),
+  });
+
+  const mockDb = {
+    select: vi.fn().mockReturnValue(mockChainableSelect),
+    insert: mockInsert,
+    update: mockUpdate,
+    delete: vi.fn().mockReturnValue({
+      where: vi.fn().mockResolvedValue(undefined),
+    }),
+    // F048: transaction executes callback with the mock db as tx
+    transaction: vi.fn().mockImplementation(async (fn: (tx: any) => any) => {
+      return fn(mockDb);
+    }),
+    query: {
+      users: {
+        findFirst: vi.fn().mockResolvedValue({
+          id: "user-id",
+          username: "testuser",
+        }),
+      },
+      userCredentials: {
+        findFirst: vi.fn().mockResolvedValue(null),
+      },
+      globalAdmins: {
+        findFirst: vi.fn().mockResolvedValue(null),
+        findMany: vi
+          .fn()
+          .mockResolvedValue([
+            { userId: "admin-id" },
+            { userId: "other-admin-id" },
           ]),
-        }),
-      }),
-      update: vi.fn().mockReturnValue({
-        set: vi.fn().mockReturnValue({
-          where: vi.fn().mockResolvedValue(undefined),
-        }),
-      }),
-      delete: vi.fn().mockReturnValue({
-        where: vi.fn().mockResolvedValue(undefined),
-      }),
-      query: {
-        users: {
-          findFirst: vi.fn().mockResolvedValue({
-            id: "user-id",
-            email: "user@example.com",
-            username: "testuser",
-          }),
-        },
-        globalAdmins: {
-          findFirst: vi.fn().mockResolvedValue(null),
-          findMany: vi
-            .fn()
-            .mockResolvedValue([
-              { userId: "admin-id" },
-              { userId: "other-admin-id" },
-            ]),
-        },
-        globalActivityLogs: {
-          findMany: vi.fn().mockResolvedValue([]),
-        },
-        userSuspensions: {
-          findFirst: vi.fn().mockResolvedValue(null),
-        },
+      },
+      globalActivityLogs: {
+        findMany: vi.fn().mockResolvedValue([]),
+      },
+      userSuspensions: {
+        findFirst: vi.fn().mockResolvedValue(null),
       },
     },
+  };
+
+  return {
+    db: mockDb,
     users: {},
+    userCredentials: { actorId: "actorId" },
     globalAdmins: {},
     userSuspensions: {},
     globalActivityLogs: {},
@@ -93,9 +106,14 @@ describe("admin-service", () => {
       if (userId === "nonexistent-id") return null;
       return Promise.resolve({
         id: userId || "user-id",
-        email: "user@example.com",
         username: "testuser",
       });
+    });
+
+    // Default: userCredentials email check finds an existing email
+    (db.query.userCredentials.findFirst as any).mockResolvedValue({
+      actorId: "user-id",
+      email: "user@example.com",
     });
 
     (db.query.globalAdmins.findFirst as any).mockImplementation((args: any) => {
@@ -264,7 +282,7 @@ describe("admin-service", () => {
   describe("createUserWithVerification", () => {
     it("should create user with verified email", async () => {
       // Override mock: email and username don't exist yet
-      (db.query.users.findFirst as any).mockResolvedValueOnce(null); // email check
+      (db.query.userCredentials.findFirst as any).mockResolvedValueOnce(null); // email check
       (db.query.users.findFirst as any).mockResolvedValueOnce(null); // username check
 
       const result = await adminService.createUserWithVerification(
@@ -281,7 +299,7 @@ describe("admin-service", () => {
 
     it("should support granting admin on creation", async () => {
       // Override mock: email and username don't exist yet
-      (db.query.users.findFirst as any).mockResolvedValueOnce(null); // email check
+      (db.query.userCredentials.findFirst as any).mockResolvedValueOnce(null); // email check
       (db.query.users.findFirst as any).mockResolvedValueOnce(null); // username check
 
       const result = await adminService.createUserWithVerification(
@@ -310,6 +328,10 @@ describe("admin-service", () => {
     });
 
     it("should prevent duplicate username", async () => {
+      // Email doesn't exist yet
+      (db.query.userCredentials.findFirst as any).mockResolvedValueOnce(null);
+      // But username already exists (default users.findFirst mock returns a user)
+
       const result = await adminService.createUserWithVerification(
         "admin-id",
         "unique@example.com",

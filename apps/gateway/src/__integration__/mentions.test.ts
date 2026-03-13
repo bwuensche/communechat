@@ -48,8 +48,8 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe("Mention Counting (F036)", () => {
   let client: TestAuthClient;
-  let testUser: { user: UserRecord; password: string };
-  let otherUser: { user: UserRecord; password: string };
+  let testUser: { user: UserRecord; email: string; password: string };
+  let otherUser: { user: UserRecord; email: string; password: string };
   let testServer: { server: ServerRecord; defaultChannel?: ChannelRecord };
 
   beforeAll(async () => {
@@ -90,7 +90,7 @@ describe("Mention Counting (F036)", () => {
 
   describe("Mention count in unread-counts endpoint", () => {
     it("should return mentionCount=0 when no mentions", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       // Create messages without mentions (from other user)
       await createTestMessages(3, {
@@ -117,7 +117,7 @@ describe("Mention Counting (F036)", () => {
     });
 
     it("should count direct @username mentions", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       // Create a message that mentions the test user
       await createTestMessage({
@@ -142,7 +142,7 @@ describe("Mention Counting (F036)", () => {
     });
 
     it("should count @everyone mentions", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       // Create a message with @everyone
       await createTestMessage({
@@ -166,7 +166,7 @@ describe("Mention Counting (F036)", () => {
     });
 
     it("should count multiple mentions in different messages", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       // Create multiple messages with mentions
       await createTestMessage({
@@ -204,7 +204,7 @@ describe("Mention Counting (F036)", () => {
     });
 
     it("should not count self-mentions", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       // User mentions themselves (shouldn't happen in practice, but test anyway)
       await createTestMessage({
@@ -230,7 +230,7 @@ describe("Mention Counting (F036)", () => {
     });
 
     it("should not count mentions in own messages for @everyone", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       // User sends @everyone (shouldn't trigger their own mention count)
       await createTestMessage({
@@ -256,7 +256,7 @@ describe("Mention Counting (F036)", () => {
 
   describe("Mention count reset on mark as read", () => {
     it("should reset mention count when marking channel as read", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
       const channelId = testServer.defaultChannel!.id;
 
       // Create messages with mentions
@@ -304,7 +304,7 @@ describe("Mention Counting (F036)", () => {
     });
 
     it("should only count new mentions after mark as read", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
       const channelId = testServer.defaultChannel!.id;
 
       // Create initial mention
@@ -343,7 +343,7 @@ describe("Mention Counting (F036)", () => {
 
   describe("Unread indicator clearing on channel switch", () => {
     it("should persist cleared state after fetching unread counts again", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
       const channelId = testServer.defaultChannel!.id;
 
       // Create unread messages
@@ -377,7 +377,7 @@ describe("Mention Counting (F036)", () => {
     });
 
     it("should correctly handle rapid channel switching", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
       const channelId = testServer.defaultChannel!.id;
 
       // Create initial unread
@@ -411,7 +411,7 @@ describe("Mention Counting (F036)", () => {
     });
 
     it("should show new messages as unread after switching back", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
       const channelId = testServer.defaultChannel!.id;
 
       // Open channel (mark as read)
@@ -442,7 +442,7 @@ describe("Mention Counting (F036)", () => {
 
   describe("Member search rate limiting", () => {
     it("should allow normal search requests", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       const response = await client.get(
         `/api/v1/servers/${testServer.server.id}/members/search?q=test&limit=8`,
@@ -452,7 +452,7 @@ describe("Mention Counting (F036)", () => {
     });
 
     it("should return 429 after exceeding rate limit", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
       const serverId = testServer.server.id;
 
       // Make many rapid requests (rate limit is 30 per minute)

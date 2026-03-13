@@ -54,6 +54,12 @@ vi.mock("@commune/db", () => ({
     displayName: "displayName",
     avatarUrl: "avatarUrl",
   },
+  actors: {
+    id: "id",
+    username: "username",
+    displayName: "displayName",
+    avatarUrl: "avatarUrl",
+  },
   roles: {
     id: "id",
     name: "name",

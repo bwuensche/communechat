@@ -45,6 +45,12 @@ vi.mock("@commune/db", () => ({
     displayName: "displayName",
     avatarUrl: "avatarUrl",
   },
+  actors: {
+    id: "id",
+    username: "username",
+    displayName: "displayName",
+    avatarUrl: "avatarUrl",
+  },
   files: {
     messageId: "messageId",
   },

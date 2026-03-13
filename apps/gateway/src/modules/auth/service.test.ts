@@ -7,6 +7,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 // Mock dependencies before importing the service
 vi.mock("@commune/db", () => {
+  const selectMock = vi.fn();
   return {
     db: {
       query: {
@@ -17,6 +18,7 @@ vi.mock("@commune/db", () => {
           findFirst: vi.fn(),
         },
       },
+      select: selectMock,
       insert: vi.fn().mockReturnValue({
         values: vi.fn().mockReturnValue({
           returning: vi.fn().mockResolvedValue([{ id: "new-user-id" }]),
@@ -24,13 +26,17 @@ vi.mock("@commune/db", () => {
       }),
       update: vi.fn().mockReturnValue({
         set: vi.fn().mockReturnValue({
-          where: vi.fn().mockResolvedValue(undefined),
+          where: vi.fn().mockReturnValue({
+            returning: vi.fn().mockResolvedValue([]),
+          }),
         }),
       }),
     },
     users: {},
+    userCredentials: { actorId: "actorId", email: "email" },
     globalAdmins: {},
     userLoginHistory: {},
+    eq: vi.fn(),
   };
 });
 
@@ -199,18 +205,26 @@ describe("auth-service", () => {
   });
 
   describe("changePassword", () => {
-    const mockUser = {
-      id: "user-123",
+    const mockCredential = {
+      actorId: "user-123",
       email: "test@example.com",
-      username: "testuser",
       passwordHash: "existing-argon2-hash",
       emailVerified: true,
+      passwordResetRequired: false,
       createdAt: new Date(),
       updatedAt: new Date(),
     };
 
+    function mockSelectCredential(result: any[] | null) {
+      (db.select as any).mockReturnValue({
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockResolvedValue(result ?? []),
+        }),
+      });
+    }
+
     it("should return error when user is not found", async () => {
-      (db.query.users.findFirst as any).mockResolvedValue(null);
+      mockSelectCredential([]);
 
       const result = await changePassword(
         "nonexistent-user",
@@ -226,7 +240,7 @@ describe("auth-service", () => {
     });
 
     it("should return error when current password is incorrect", async () => {
-      (db.query.users.findFirst as any).mockResolvedValue(mockUser);
+      mockSelectCredential([mockCredential]);
       (verifyPassword as any).mockResolvedValue(false);
 
       const result = await changePassword("user-123", "wrong-hash", "new-hash");
@@ -243,7 +257,7 @@ describe("auth-service", () => {
     });
 
     it("should successfully change password when current password is correct", async () => {
-      (db.query.users.findFirst as any).mockResolvedValue(mockUser);
+      mockSelectCredential([mockCredential]);
       (verifyPassword as any).mockResolvedValue(true);
       (hashPassword as any).mockResolvedValue("new-argon2-hash");
 
@@ -272,14 +286,12 @@ describe("auth-service", () => {
     });
 
     it("should clear passwordResetRequired flag when changing password", async () => {
-      const userWithResetRequired = {
-        ...mockUser,
+      const credWithResetRequired = {
+        ...mockCredential,
         passwordResetRequired: true,
       };
 
-      (db.query.users.findFirst as any).mockResolvedValue(
-        userWithResetRequired,
-      );
+      mockSelectCredential([credWithResetRequired]);
       (verifyPassword as any).mockResolvedValue(true);
       (hashPassword as any).mockResolvedValue("new-argon2-hash");
 
@@ -299,29 +311,18 @@ describe("auth-service", () => {
   describe("updateProfile", () => {
     const mockUser = {
       id: "user-123",
-      email: "test@example.com",
       username: "testuser",
       displayName: "Test User",
       avatarUrl: null,
       status: "online",
       customStatus: null,
+      actorType: "human",
       createdAt: new Date(),
       updatedAt: new Date(),
     };
 
-    beforeEach(() => {
-      // Setup mock for update chain
-      (db.update as any).mockReturnValue({
-        set: vi.fn().mockReturnValue({
-          where: vi.fn().mockReturnValue({
-            returning: vi.fn().mockResolvedValue([mockUser]),
-          }),
-        }),
-      });
-    });
-
-    it("should update displayName successfully", async () => {
-      const updatedUser = { ...mockUser, displayName: "New Display Name" };
+    function setupUpdateAndSelect(updatedUser: any) {
+      // Mock db.update().set().where().returning() for profile update
       (db.update as any).mockReturnValue({
         set: vi.fn().mockReturnValue({
           where: vi.fn().mockReturnValue({
@@ -329,6 +330,21 @@ describe("auth-service", () => {
           }),
         }),
       });
+      // Mock db.select().from(userCredentials).where() for email fetch
+      (db.select as any).mockReturnValue({
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockResolvedValue([{ email: "test@example.com" }]),
+        }),
+      });
+    }
+
+    beforeEach(() => {
+      setupUpdateAndSelect(mockUser);
+    });
+
+    it("should update displayName successfully", async () => {
+      const updatedUser = { ...mockUser, displayName: "New Display Name" };
+      setupUpdateAndSelect(updatedUser);
 
       const result = await updateProfile("user-123", {
         displayName: "New Display Name",
@@ -346,13 +362,7 @@ describe("auth-service", () => {
         ...mockUser,
         avatarUrl: "https://example.com/avatar.jpg",
       };
-      (db.update as any).mockReturnValue({
-        set: vi.fn().mockReturnValue({
-          where: vi.fn().mockReturnValue({
-            returning: vi.fn().mockResolvedValue([updatedUser]),
-          }),
-        }),
-      });
+      setupUpdateAndSelect(updatedUser);
 
       const result = await updateProfile("user-123", {
         avatarUrl: "https://example.com/avatar.jpg",
@@ -366,13 +376,7 @@ describe("auth-service", () => {
 
     it("should update customStatus successfully", async () => {
       const updatedUser = { ...mockUser, customStatus: "Away for lunch" };
-      (db.update as any).mockReturnValue({
-        set: vi.fn().mockReturnValue({
-          where: vi.fn().mockReturnValue({
-            returning: vi.fn().mockResolvedValue([updatedUser]),
-          }),
-        }),
-      });
+      setupUpdateAndSelect(updatedUser);
 
       const result = await updateProfile("user-123", {
         customStatus: "Away for lunch",
@@ -386,13 +390,7 @@ describe("auth-service", () => {
 
     it("should allow clearing avatarUrl with null", async () => {
       const updatedUser = { ...mockUser, avatarUrl: null };
-      (db.update as any).mockReturnValue({
-        set: vi.fn().mockReturnValue({
-          where: vi.fn().mockReturnValue({
-            returning: vi.fn().mockResolvedValue([updatedUser]),
-          }),
-        }),
-      });
+      setupUpdateAndSelect(updatedUser);
 
       const result = await updateProfile("user-123", { avatarUrl: null });
 

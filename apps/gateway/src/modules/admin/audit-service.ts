@@ -1,6 +1,13 @@
 // Audit log business logic (F017)
 
-import { db, auditLogs, users, roles, channels, categories } from "@commune/db";
+import {
+  db,
+  auditLogs,
+  actors,
+  roles,
+  channels,
+  categories,
+} from "@commune/db";
 import { eq, and, desc, lt, inArray } from "drizzle-orm";
 import type {
   AuditActionType,
@@ -102,7 +109,7 @@ async function getAuditLogEntryInternal(
 
     // Get actor info
     const actor = await db.query.users.findFirst({
-      where: eq(users.id, entry.actorId),
+      where: eq(actors.id, entry.actorId),
     });
 
     // Build base entry with actor (handle deleted actors gracefully)
@@ -180,7 +187,7 @@ async function resolveTarget(
       case "member": {
         // targetId is the user ID for member targets
         const user = await db.query.users.findFirst({
-          where: eq(users.id, targetId),
+          where: eq(actors.id, targetId),
         });
         return user ? { id: user.id, username: user.username } : null;
       }
@@ -258,7 +265,7 @@ async function resolveTargetsBatch(
     // Batch fetch members (users)
     if (targetsByType.member?.length) {
       const userRecords = await db.query.users.findMany({
-        where: inArray(users.id, targetsByType.member),
+        where: inArray(actors.id, targetsByType.member),
       });
       for (const user of userRecords) {
         targetMap.set(`member:${user.id}`, {
@@ -373,13 +380,13 @@ export async function getAuditLogs(
 
     // Batch fetch all actors
     const actorIds = [...new Set(resultEntries.map((e) => e.actorId))];
-    const actors =
+    const actorRecords =
       actorIds.length > 0
         ? await db.query.users.findMany({
-            where: inArray(users.id, actorIds),
+            where: inArray(actors.id, actorIds),
           })
         : [];
-    const actorMap = new Map(actors.map((a) => [a.id, a]));
+    const actorMap = new Map(actorRecords.map((a) => [a.id, a]));
 
     // Batch fetch all targets (fixes N+1 query issue)
     const targetMap = await resolveTargetsBatch(resultEntries);

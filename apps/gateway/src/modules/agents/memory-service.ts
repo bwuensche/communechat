@@ -1,8 +1,8 @@
 // Agent Memory Service (F038)
-// Persistent key-value storage per agent user (users.user_type = 'agent').
+// Persistent key-value storage per agent user (actors.actor_type = 'agent').
 // Resolution: userId -> user_type check -> CRUD on agent_memory table.
 
-import { db, agentMemory, users } from "@commune/db";
+import { db, agentMemory, actors } from "@commune/db";
 import { eq, and, sql } from "drizzle-orm";
 import type { AgentMemoryEntry } from "@commune/types";
 import { type Result, ok, err } from "../../platform/result";
@@ -23,11 +23,11 @@ export async function verifyAgentUser(
   userId: string,
 ): Promise<MemoryResult<string>> {
   const user = await db.query.users.findFirst({
-    where: eq(users.id, userId),
-    columns: { id: true, userType: true },
+    where: eq(actors.id, userId),
+    columns: { id: true, actorType: true },
   });
 
-  const isAgent = user?.userType === "agent";
+  const isAgent = user?.actorType === "agent";
 
   if (!user || !isAgent) {
     return err("NOT_AN_AGENT", "User is not an agent");

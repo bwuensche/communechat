@@ -239,6 +239,27 @@
       "when": 1771065600000,
       "tag": "0033_remove_bots_feature",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1771152000000,
+      "tag": "0034_actors_schema_phase1",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1771238400000,
+      "tag": "0035_actors_schema_phase3",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1771324800000,
+      "tag": "0036_actors_schema_phase4_cleanup",
+      "breakpoints": true
     }
   ]
 }

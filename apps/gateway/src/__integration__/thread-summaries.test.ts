@@ -41,7 +41,7 @@ interface ErrorResponse {
 
 describe("Thread Summaries After Relogin", () => {
   let client: TestAuthClient;
-  let testUser: { user: UserRecord; password: string };
+  let testUser: { user: UserRecord; email: string; password: string };
   let testServer: { server: ServerRecord; defaultChannel?: ChannelRecord };
   let testMessageId: string;
 
@@ -86,10 +86,7 @@ describe("Thread Summaries After Relogin", () => {
 
   it("should load thread summaries after initial login", async () => {
     // 1. Login
-    const loginResponse = await client.login(
-      testUser.user.email,
-      testUser.password,
-    );
+    const loginResponse = await client.login(testUser.email, testUser.password);
     expect(loginResponse.status).toBe(200);
     expect(client.isLoggedIn()).toBe(true);
     expect(client.getCsrfToken()).not.toBeNull();
@@ -113,7 +110,7 @@ describe("Thread Summaries After Relogin", () => {
   it("should load thread summaries after logout and relogin", async () => {
     // 1. Initial login
     const loginResponse1 = await client.login(
-      testUser.user.email,
+      testUser.email,
       testUser.password,
     );
     expect(loginResponse1.status).toBe(200);
@@ -141,7 +138,7 @@ describe("Thread Summaries After Relogin", () => {
 
     // 3. Relogin (fresh cookies + CSRF)
     const loginResponse2 = await client.login(
-      testUser.user.email,
+      testUser.email,
       testUser.password,
     );
     expect(loginResponse2.status).toBe(200);
@@ -164,10 +161,7 @@ describe("Thread Summaries After Relogin", () => {
 
   it("should fail without CSRF token", async () => {
     // 1. Login
-    const loginResponse = await client.login(
-      testUser.user.email,
-      testUser.password,
-    );
+    const loginResponse = await client.login(testUser.email, testUser.password);
     expect(loginResponse.status).toBe(200);
     expect(client.getCsrfToken()).not.toBeNull();
 
@@ -190,10 +184,7 @@ describe("Thread Summaries After Relogin", () => {
 
   it("should handle empty message IDs array", async () => {
     // Login
-    const loginResponse = await client.login(
-      testUser.user.email,
-      testUser.password,
-    );
+    const loginResponse = await client.login(testUser.email, testUser.password);
     expect(loginResponse.status).toBe(200);
 
     // Request with empty array - should fail validation
@@ -206,10 +197,7 @@ describe("Thread Summaries After Relogin", () => {
 
   it("should return empty summaries for messages without threads", async () => {
     // Login
-    const loginResponse = await client.login(
-      testUser.user.email,
-      testUser.password,
-    );
+    const loginResponse = await client.login(testUser.email, testUser.password);
     expect(loginResponse.status).toBe(200);
 
     // Use a random UUID that won't have a thread

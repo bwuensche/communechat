@@ -16,7 +16,7 @@ import {
 } from "./service";
 import { authMiddleware } from "../../platform/auth-middleware";
 import { serviceError } from "../../platform/route-helpers";
-import { db, users } from "@commune/db";
+import { db, actors } from "@commune/db";
 import { eq } from "drizzle-orm";
 
 // All voice routes require authentication
@@ -39,7 +39,7 @@ const voiceRoutes = new Hono()
 
     // Get user info for username
     const user = await db.query.users.findFirst({
-      where: eq(users.id, userId),
+      where: eq(actors.id, userId),
     });
 
     if (!user) {

@@ -35,8 +35,8 @@ interface ReactionsResponse {
 
 describe("Reaction System - One Reaction Per User", () => {
   let client: TestAuthClient;
-  let testUser: { user: UserRecord; password: string };
-  let testUser2: { user: UserRecord; password: string };
+  let testUser: { user: UserRecord; email: string; password: string };
+  let testUser2: { user: UserRecord; email: string; password: string };
   let testServer: { server: ServerRecord; defaultChannel?: ChannelRecord };
   let testMessage: MessageRecord;
 
@@ -91,10 +91,7 @@ describe("Reaction System - One Reaction Per User", () => {
 
   it("should add a reaction to a message", async () => {
     // Login
-    const loginResponse = await client.login(
-      testUser.user.email,
-      testUser.password,
-    );
+    const loginResponse = await client.login(testUser.email, testUser.password);
     expect(loginResponse.status).toBe(200);
 
     // Add reaction
@@ -118,7 +115,7 @@ describe("Reaction System - One Reaction Per User", () => {
 
   it("should be idempotent - adding same reaction twice has no effect", async () => {
     // Login
-    await client.login(testUser.user.email, testUser.password);
+    await client.login(testUser.email, testUser.password);
 
     // Add reaction twice
     await client.put(`/api/v1/messages/${testMessage.id}/reactions/👍`);
@@ -138,7 +135,7 @@ describe("Reaction System - One Reaction Per User", () => {
 
   it("should replace existing reaction when user reacts with different emoji", async () => {
     // Login
-    await client.login(testUser.user.email, testUser.password);
+    await client.login(testUser.email, testUser.password);
 
     // Add first reaction
     await client.put(`/api/v1/messages/${testMessage.id}/reactions/👍`);
@@ -167,12 +164,12 @@ describe("Reaction System - One Reaction Per User", () => {
 
   it("should allow multiple users to react with different emojis", async () => {
     // User 1 adds thumbs up
-    await client.login(testUser.user.email, testUser.password);
+    await client.login(testUser.email, testUser.password);
     await client.put(`/api/v1/messages/${testMessage.id}/reactions/👍`);
 
     // User 2 adds heart
     client.clearAllCookies();
-    await client.login(testUser2.user.email, testUser2.password);
+    await client.login(testUser2.email, testUser2.password);
     await client.put(`/api/v1/messages/${testMessage.id}/reactions/❤️`);
 
     // Get reactions
@@ -197,12 +194,12 @@ describe("Reaction System - One Reaction Per User", () => {
 
   it("should allow multiple users to react with same emoji", async () => {
     // User 1 adds thumbs up
-    await client.login(testUser.user.email, testUser.password);
+    await client.login(testUser.email, testUser.password);
     await client.put(`/api/v1/messages/${testMessage.id}/reactions/👍`);
 
     // User 2 also adds thumbs up
     client.clearAllCookies();
-    await client.login(testUser2.user.email, testUser2.password);
+    await client.login(testUser2.email, testUser2.password);
     await client.put(`/api/v1/messages/${testMessage.id}/reactions/👍`);
 
     // Get reactions
@@ -220,7 +217,7 @@ describe("Reaction System - One Reaction Per User", () => {
 
   it("should remove reaction when user clicks same emoji they have", async () => {
     // Login and add reaction
-    await client.login(testUser.user.email, testUser.password);
+    await client.login(testUser.email, testUser.password);
     await client.put(`/api/v1/messages/${testMessage.id}/reactions/👍`);
 
     // Remove reaction
@@ -239,11 +236,11 @@ describe("Reaction System - One Reaction Per User", () => {
 
   it("should handle reaction replacement maintaining other users reactions", async () => {
     // User 1 and User 2 both add thumbs up
-    await client.login(testUser.user.email, testUser.password);
+    await client.login(testUser.email, testUser.password);
     await client.put(`/api/v1/messages/${testMessage.id}/reactions/👍`);
 
     client.clearAllCookies();
-    await client.login(testUser2.user.email, testUser2.password);
+    await client.login(testUser2.email, testUser2.password);
     await client.put(`/api/v1/messages/${testMessage.id}/reactions/👍`);
 
     // Verify both have thumbs up

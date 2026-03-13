@@ -1,7 +1,7 @@
 // Agent Thread Service (F043)
 // Provides compact, LLM-optimized thread discovery and context for agents.
 
-import { db, threads, messages, users, channels, members } from "@commune/db";
+import { db, threads, messages, actors, channels, members } from "@commune/db";
 import {
   sql,
   and,
@@ -120,14 +120,14 @@ export async function getAgentThreads(
         threadCreatedAt: threads.createdAt,
         parentMessageId: messages.id,
         parentContent: messages.content,
-        parentAuthorName: users.username,
+        parentAuthorName: actors.username,
         parentCreatedAt: messages.createdAt,
         channelName: channels.name,
         lastReplyAuthorName: sql<string | null>`u2.username`,
       })
       .from(threads)
       .innerJoin(messages, eq(threads.parentMessageId, messages.id))
-      .innerJoin(users, eq(messages.authorId, users.id))
+      .innerJoin(actors, eq(messages.authorId, actors.id))
       .innerJoin(channels, eq(threads.channelId, channels.id))
       .leftJoin(sql`users u2`, sql`${threads.lastReplyAuthorId} = u2.id`)
       .where(and(...conditions))
@@ -195,7 +195,7 @@ export async function getAgentThreadContext(
         threadCreatedAt: threads.createdAt,
         parentMessageId: messages.id,
         parentContent: messages.content,
-        parentAuthorName: users.username,
+        parentAuthorName: actors.username,
         parentAuthorId: messages.authorId,
         parentCreatedAt: messages.createdAt,
         channelName: channels.name,
@@ -203,7 +203,7 @@ export async function getAgentThreadContext(
       })
       .from(threads)
       .innerJoin(messages, eq(threads.parentMessageId, messages.id))
-      .innerJoin(users, eq(messages.authorId, users.id))
+      .innerJoin(actors, eq(messages.authorId, actors.id))
       .innerJoin(channels, eq(threads.channelId, channels.id))
       .where(eq(threads.id, threadId))
       .limit(1);
@@ -241,10 +241,10 @@ export async function getAgentThreadContext(
         createdAt: messages.createdAt,
         editedAt: messages.editedAt,
         authorId: messages.authorId,
-        authorName: users.username,
+        authorName: actors.username,
       })
       .from(messages)
-      .innerJoin(users, eq(messages.authorId, users.id))
+      .innerJoin(actors, eq(messages.authorId, actors.id))
       .where(and(...replyConditions))
       .orderBy(desc(messages.createdAt))
       .limit(limit + 1);
@@ -289,13 +289,13 @@ export async function getAgentThreadContext(
       const participantRows = await db
         .select({
           authorId: messages.authorId,
-          authorName: users.username,
+          authorName: actors.username,
           replyCount: sql<number>`count(*)::int`,
         })
         .from(messages)
-        .innerJoin(users, eq(messages.authorId, users.id))
+        .innerJoin(actors, eq(messages.authorId, actors.id))
         .where(and(eq(messages.threadId, threadId), isNull(messages.deletedAt)))
-        .groupBy(messages.authorId, users.username);
+        .groupBy(messages.authorId, actors.username);
 
       context.participants = participantRows.map((p) => ({
         name: p.authorName,
@@ -395,11 +395,11 @@ export async function getAgentThreadActivity(
           .select({
             id: messages.id,
             content: messages.content,
-            authorName: users.username,
+            authorName: actors.username,
             createdAt: messages.createdAt,
           })
           .from(messages)
-          .innerJoin(users, eq(messages.authorId, users.id))
+          .innerJoin(actors, eq(messages.authorId, actors.id))
           .where(and(eq(messages.threadId, tid), isNull(messages.deletedAt)))
           .orderBy(desc(messages.createdAt))
           .limit(1);
@@ -483,13 +483,13 @@ export async function batchGetMessages(
         channelId: messages.channelId,
         threadId: messages.threadId,
         deletedAt: messages.deletedAt,
-        authorName: users.username,
+        authorName: actors.username,
         authorId: messages.authorId,
         channelName: channels.name,
         serverId: channels.serverId,
       })
       .from(messages)
-      .innerJoin(users, eq(messages.authorId, users.id))
+      .innerJoin(actors, eq(messages.authorId, actors.id))
       .innerJoin(channels, eq(messages.channelId, channels.id))
       .where(
         and(

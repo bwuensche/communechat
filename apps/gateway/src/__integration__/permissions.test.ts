@@ -113,8 +113,8 @@ interface ErrorResponse {
 
 describe("Permission System (F005)", () => {
   let client: TestAuthClient;
-  let owner: { user: UserRecord; password: string };
-  let member: { user: UserRecord; password: string };
+  let owner: { user: UserRecord; email: string; password: string };
+  let member: { user: UserRecord; email: string; password: string };
   let testServer: {
     server: ServerRecord;
     defaultChannel?: ChannelRecord;
@@ -159,7 +159,7 @@ describe("Permission System (F005)", () => {
   describe("Role Management", () => {
     describe("GET /api/v1/permissions/catalog", () => {
       it("should return canonical permission metadata for authenticated users", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.get("/api/v1/permissions/catalog");
         expect(response.status).toBe(200);
@@ -182,7 +182,7 @@ describe("Permission System (F005)", () => {
 
     describe("GET /api/v1/servers/:serverId/roles", () => {
       it("should list all roles for server", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.get(
           `/api/v1/servers/${testServer.server.id}/roles`,
@@ -207,7 +207,7 @@ describe("Permission System (F005)", () => {
           emailVerified: true,
         });
 
-        await client.login(nonMember.user.email, nonMember.password);
+        await client.login(nonMember.email, nonMember.password);
 
         const response = await client.get(
           `/api/v1/servers/${testServer.server.id}/roles`,
@@ -219,7 +219,7 @@ describe("Permission System (F005)", () => {
 
     describe("POST /api/v1/servers/:serverId/roles", () => {
       it("should create a new role (owner)", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.post(
           `/api/v1/servers/${testServer.server.id}/roles`,
@@ -241,7 +241,7 @@ describe("Permission System (F005)", () => {
       });
 
       it("should not allow regular member to create role", async () => {
-        await client.login(member.user.email, member.password);
+        await client.login(member.email, member.password);
 
         const response = await client.post(
           `/api/v1/servers/${testServer.server.id}/roles`,
@@ -257,7 +257,7 @@ describe("Permission System (F005)", () => {
 
     describe("PATCH /api/v1/roles/:roleId", () => {
       it("should update role permissions", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         // Create a role first
         const createResponse = await client.post(
@@ -286,7 +286,7 @@ describe("Permission System (F005)", () => {
       });
 
       it("should not allow editing @everyone role name", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         // Get @everyone role
         const listResponse = await client.get(
@@ -316,7 +316,7 @@ describe("Permission System (F005)", () => {
 
     describe("DELETE /api/v1/roles/:roleId", () => {
       it("should delete a role", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         // Create a role
         const createResponse = await client.post(
@@ -341,7 +341,7 @@ describe("Permission System (F005)", () => {
       });
 
       it("should not delete @everyone role", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         // Get @everyone role
         const listResponse = await client.get(
@@ -370,7 +370,7 @@ describe("Permission System (F005)", () => {
 
     beforeEach(async () => {
       // Create a custom role for assignment tests
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       const response = await client.post(
         `/api/v1/servers/${testServer.server.id}/roles`,
@@ -385,7 +385,7 @@ describe("Permission System (F005)", () => {
     });
 
     it("should assign role to member", async () => {
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       // Get current roles
       const memberResponse1 = await client.get(
@@ -411,7 +411,7 @@ describe("Permission System (F005)", () => {
     });
 
     it("should remove role from member", async () => {
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       // First assign the role
       const memberResponse1 = await client.get(
@@ -444,7 +444,7 @@ describe("Permission System (F005)", () => {
     });
 
     it("should not allow regular member to assign roles", async () => {
-      await client.login(member.user.email, member.password);
+      await client.login(member.email, member.password);
 
       const response = await client.patch(
         `/api/v1/servers/${testServer.server.id}/members/${member.user.id}/roles`,
@@ -465,7 +465,7 @@ describe("Permission System (F005)", () => {
       channelId = testServer.defaultChannel!.id;
 
       // Create a custom role
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       const response = await client.post(
         `/api/v1/servers/${testServer.server.id}/roles`,
@@ -482,7 +482,7 @@ describe("Permission System (F005)", () => {
     });
 
     it("should set channel permission override", async () => {
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       // Deny SEND_MESSAGES in this channel for the role
       const response = await client.put(
@@ -502,7 +502,7 @@ describe("Permission System (F005)", () => {
     });
 
     it("should get channel permission overrides", async () => {
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       // Set an override first
       await client.put(
@@ -528,7 +528,7 @@ describe("Permission System (F005)", () => {
     });
 
     it("should update existing override", async () => {
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       // Set initial override
       await client.put(
@@ -556,7 +556,7 @@ describe("Permission System (F005)", () => {
     });
 
     it("should delete channel permission override", async () => {
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       // Set an override first
       await client.put(
@@ -585,7 +585,7 @@ describe("Permission System (F005)", () => {
     });
 
     it("should not allow non-admin to set overrides", async () => {
-      await client.login(member.user.email, member.password);
+      await client.login(member.email, member.password);
 
       const response = await client.put(
         `/api/v1/channels/${channelId}/overrides/${customRoleId}`,
@@ -604,7 +604,7 @@ describe("Permission System (F005)", () => {
     let role2Id: string;
 
     beforeEach(async () => {
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       // Create two roles
       const response1 = await client.post(
@@ -631,7 +631,7 @@ describe("Permission System (F005)", () => {
     });
 
     it("should reorder roles", async () => {
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       // Reorder roles
       const response = await client.patch(
@@ -662,7 +662,7 @@ describe("Permission System (F005)", () => {
 
   describe("Server Owner Permissions", () => {
     it("server owner should have full permissions regardless of roles", async () => {
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       // Owner should be able to manage roles even without explicit MANAGE_ROLES
       const response = await client.post(
@@ -677,7 +677,7 @@ describe("Permission System (F005)", () => {
     });
 
     it("server owner should be able to delete any role", async () => {
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       // Create a role
       const createResponse = await client.post(
@@ -703,7 +703,7 @@ describe("Permission System (F005)", () => {
     let adminRoleId: string;
 
     beforeEach(async () => {
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       // Create an admin role
       const response = await client.post(
@@ -719,7 +719,7 @@ describe("Permission System (F005)", () => {
     });
 
     it("admin role should allow managing channels", async () => {
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       // Assign admin role to member
       const memberResponse = await client.get(
@@ -738,7 +738,7 @@ describe("Permission System (F005)", () => {
 
       // Now member should be able to create channels
       client.clearAllCookies();
-      await client.login(member.user.email, member.password);
+      await client.login(member.email, member.password);
 
       const channelResponse = await client.post(
         `/api/v1/servers/${testServer.server.id}/channels`,
@@ -755,7 +755,7 @@ describe("Permission System (F005)", () => {
   describe("Member Management", () => {
     describe("GET /api/v1/servers/:serverId/members", () => {
       it("should list server members", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.get(
           `/api/v1/servers/${testServer.server.id}/members?limit=50`,
@@ -772,7 +772,7 @@ describe("Permission System (F005)", () => {
       });
 
       it("should paginate members", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.get(
           `/api/v1/servers/${testServer.server.id}/members?limit=1`,
@@ -790,7 +790,7 @@ describe("Permission System (F005)", () => {
 
     describe("PATCH /api/v1/servers/:serverId/members/:userId/nickname", () => {
       it("should update own nickname", async () => {
-        await client.login(member.user.email, member.password);
+        await client.login(member.email, member.password);
 
         const response = await client.patch(
           `/api/v1/servers/${testServer.server.id}/members/${member.user.id}/nickname`,
@@ -806,7 +806,7 @@ describe("Permission System (F005)", () => {
       });
 
       it("should allow admin to change other's nickname", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.patch(
           `/api/v1/servers/${testServer.server.id}/members/${member.user.id}/nickname`,
@@ -819,7 +819,7 @@ describe("Permission System (F005)", () => {
       });
 
       it("should clear nickname with null", async () => {
-        await client.login(member.user.email, member.password);
+        await client.login(member.email, member.password);
 
         // Set nickname first
         await client.patch(

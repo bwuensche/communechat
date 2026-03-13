@@ -126,8 +126,8 @@ interface ErrorResult {
 
 describe("Agent Thread API (F043)", () => {
   let client: TestAuthClient;
-  let agentUser: { user: UserRecord; password: string };
-  let otherUser: { user: UserRecord; password: string };
+  let agentUser: { user: UserRecord; email: string; password: string };
+  let otherUser: { user: UserRecord; email: string; password: string };
   let testServer: { server: ServerRecord; defaultChannel?: ChannelRecord };
 
   beforeAll(async () => {
@@ -178,9 +178,9 @@ describe("Agent Thread API (F043)", () => {
   async function createThreadViaApi(
     parentMessageId: string,
     replyContent: string,
-    loginAs: { user: UserRecord; password: string } = otherUser,
+    loginAs: { user: UserRecord; email: string; password: string } = otherUser,
   ): Promise<{ threadId: string; replyId: string }> {
-    await client.login(loginAs.user.email, loginAs.password);
+    await client.login(loginAs.email, loginAs.password);
     const res = await client.post(
       `/api/v1/messages/${parentMessageId}/thread`,
       { content: replyContent },
@@ -197,9 +197,9 @@ describe("Agent Thread API (F043)", () => {
   async function replyToThreadViaApi(
     threadId: string,
     content: string,
-    loginAs: { user: UserRecord; password: string } = otherUser,
+    loginAs: { user: UserRecord; email: string; password: string } = otherUser,
   ): Promise<string> {
-    await client.login(loginAs.user.email, loginAs.password);
+    await client.login(loginAs.email, loginAs.password);
     const res = await client.post(`/api/v1/threads/${threadId}/messages`, {
       content,
     });
@@ -213,7 +213,7 @@ describe("Agent Thread API (F043)", () => {
   // =========================================================================
   describe("GET /agents/threads — Thread Discovery", () => {
     it("should return empty list when user has no threads", async () => {
-      await client.login(agentUser.user.email, agentUser.password);
+      await client.login(agentUser.email, agentUser.password);
 
       const res = await client.get("/api/v1/agents/threads");
       expect(res.status).toBe(200);
@@ -233,7 +233,7 @@ describe("Agent Thread API (F043)", () => {
       await createThreadViaApi(parentMsg.id, "I think REST is the way to go");
 
       // Now query as agent
-      await client.login(agentUser.user.email, agentUser.password);
+      await client.login(agentUser.email, agentUser.password);
       const res = await client.get("/api/v1/agents/threads");
       expect(res.status).toBe(200);
 
@@ -260,7 +260,7 @@ describe("Agent Thread API (F043)", () => {
 
       // Query as OTHER user — they should see threads where they are the creator
       // (thread creator = parent message author = otherUser)
-      await client.login(otherUser.user.email, otherUser.password);
+      await client.login(otherUser.email, otherUser.password);
       const res = await client.get("/api/v1/agents/threads");
       expect(res.status).toBe(200);
 
@@ -274,7 +274,7 @@ describe("Agent Thread API (F043)", () => {
       const parentMsg = await createParentMessage("Thread in default channel");
       await createThreadViaApi(parentMsg.id, "Reply here");
 
-      await client.login(agentUser.user.email, agentUser.password);
+      await client.login(agentUser.email, agentUser.password);
       const channelId = testServer.defaultChannel!.id;
 
       // With matching channelId
@@ -317,7 +317,7 @@ describe("Agent Thread API (F043)", () => {
       // Add another reply
       await replyToThreadViaApi(threadId, "I agree with JWT");
 
-      await client.login(agentUser.user.email, agentUser.password);
+      await client.login(agentUser.email, agentUser.password);
       const res = await client.get(
         `/api/v1/agents/threads/${threadId}/context`,
       );
@@ -349,7 +349,7 @@ describe("Agent Thread API (F043)", () => {
       );
       await replyToThreadViaApi(threadId, "Docker Compose is simpler");
 
-      await client.login(agentUser.user.email, agentUser.password);
+      await client.login(agentUser.email, agentUser.password);
       const res = await client.get(
         `/api/v1/agents/threads/${threadId}/context?include=participants`,
       );
@@ -362,7 +362,7 @@ describe("Agent Thread API (F043)", () => {
     });
 
     it("should return 404 for nonexistent thread", async () => {
-      await client.login(agentUser.user.email, agentUser.password);
+      await client.login(agentUser.email, agentUser.password);
       const res = await client.get(
         "/api/v1/agents/threads/00000000-0000-0000-0000-000000000000/context",
       );
@@ -386,7 +386,7 @@ describe("Agent Thread API (F043)", () => {
         emailVerified: true,
       });
 
-      await client.login(outsider.user.email, outsider.password);
+      await client.login(outsider.email, outsider.password);
       const res = await client.get(
         `/api/v1/agents/threads/${threadId}/context`,
       );
@@ -408,7 +408,7 @@ describe("Agent Thread API (F043)", () => {
       );
       await replyToThreadViaApi(threadId, "Memcached is an option too");
 
-      await client.login(agentUser.user.email, agentUser.password);
+      await client.login(agentUser.email, agentUser.password);
       const res = await client.get(
         `/api/v1/agents/threads/activity?since=${encodeURIComponent(since)}`,
       );
@@ -429,7 +429,7 @@ describe("Agent Thread API (F043)", () => {
       // Use a future timestamp so nothing qualifies
       const since = new Date(Date.now() + 60_000).toISOString();
 
-      await client.login(agentUser.user.email, agentUser.password);
+      await client.login(agentUser.email, agentUser.password);
       const res = await client.get(
         `/api/v1/agents/threads/activity?since=${encodeURIComponent(since)}`,
       );
@@ -441,7 +441,7 @@ describe("Agent Thread API (F043)", () => {
     });
 
     it("should require the since parameter", async () => {
-      await client.login(agentUser.user.email, agentUser.password);
+      await client.login(agentUser.email, agentUser.password);
       const res = await client.get("/api/v1/agents/threads/activity");
       // Zod validation should reject missing required param
       expect(res.status).toBe(400);
@@ -456,7 +456,7 @@ describe("Agent Thread API (F043)", () => {
       const msg1 = await createParentMessage("First message");
       const msg2 = await createParentMessage("Second message");
 
-      await client.login(agentUser.user.email, agentUser.password);
+      await client.login(agentUser.email, agentUser.password);
       const res = await client.post("/api/v1/agents/messages/batch", {
         messageIds: [msg1.id, msg2.id],
       });
@@ -474,7 +474,7 @@ describe("Agent Thread API (F043)", () => {
       const msg = await createParentMessage("Real message");
       const fakeId = "00000000-0000-0000-0000-000000000099";
 
-      await client.login(agentUser.user.email, agentUser.password);
+      await client.login(agentUser.email, agentUser.password);
       const res = await client.post("/api/v1/agents/messages/batch", {
         messageIds: [msg.id, fakeId],
       });
@@ -487,7 +487,7 @@ describe("Agent Thread API (F043)", () => {
     });
 
     it("should return empty for empty input", async () => {
-      await client.login(agentUser.user.email, agentUser.password);
+      await client.login(agentUser.email, agentUser.password);
       const res = await client.post("/api/v1/agents/messages/batch", {
         messageIds: [],
       });
@@ -517,7 +517,7 @@ describe("Agent Thread API (F043)", () => {
       });
 
       // Agent is NOT a member of privateServer
-      await client.login(agentUser.user.email, agentUser.password);
+      await client.login(agentUser.email, agentUser.password);
       const res = await client.post("/api/v1/agents/messages/batch", {
         messageIds: [privateMsg.id],
       });

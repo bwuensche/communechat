@@ -10,7 +10,7 @@ import {
   type ScreenShareQuality,
 } from "../modules/voice/service";
 import { updateActivity } from "../modules/presence/service";
-import { db, users, channels } from "@commune/db";
+import { db, actors, channels } from "@commune/db";
 import { eq } from "drizzle-orm";
 
 // Payload types for voice events
@@ -64,7 +64,7 @@ export async function handleVoiceJoin(
 
   // Get user info for username
   const user = await db.query.users.findFirst({
-    where: eq(users.id, userId),
+    where: eq(actors.id, userId),
   });
 
   if (!user) {

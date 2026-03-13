@@ -2,7 +2,7 @@
 // Provides compact, LLM-optimized channel context for agent session startup
 // and channel activity polling for agents.
 
-import { db, messages, channels, users, files } from "@commune/db";
+import { db, messages, channels, actors, files } from "@commune/db";
 import { sql, and, eq, gt, desc, isNull, inArray } from "drizzle-orm";
 import { getViewableChannelIds } from "../../platform/permissions";
 import { getPinnedMessages } from "../pins/service";
@@ -85,10 +85,10 @@ export async function getChannelContext(
         createdAt: messages.createdAt,
         editedAt: messages.editedAt,
         authorId: messages.authorId,
-        authorName: users.username,
+        authorName: actors.username,
       })
       .from(messages)
-      .innerJoin(users, eq(messages.authorId, users.id))
+      .innerJoin(actors, eq(messages.authorId, actors.id))
       .where(and(...messageConditions))
       .orderBy(desc(messages.createdAt))
       .limit(Math.min(limit, 100));
@@ -163,14 +163,14 @@ export async function getChannelContext(
       const participantRows = await db
         .select({
           authorId: messages.authorId,
-          authorName: users.username,
+          authorName: actors.username,
           messageCount: sql<number>`count(*)::int`,
           lastMessageAt: sql<string>`max(${messages.createdAt})`,
         })
         .from(messages)
-        .innerJoin(users, eq(messages.authorId, users.id))
+        .innerJoin(actors, eq(messages.authorId, actors.id))
         .where(and(...participantConditions))
-        .groupBy(messages.authorId, users.username);
+        .groupBy(messages.authorId, actors.username);
 
       response.participants = participantRows.map(
         (p): CompactParticipant => ({
@@ -196,10 +196,10 @@ export async function getChannelContext(
           contentType: files.contentType,
           size: files.size,
           createdAt: files.createdAt,
-          uploaderName: users.username,
+          uploaderName: actors.username,
         })
         .from(files)
-        .innerJoin(users, eq(files.uploaderId, users.id))
+        .innerJoin(actors, eq(files.uploaderId, actors.id))
         .where(and(...fileConditions))
         .orderBy(desc(files.createdAt))
         .limit(5);
@@ -278,10 +278,10 @@ export async function getChannelActivity(
     const participantRows = await db
       .selectDistinct({
         id: messages.authorId,
-        name: users.username,
+        name: actors.username,
       })
       .from(messages)
-      .innerJoin(users, eq(messages.authorId, users.id))
+      .innerJoin(actors, eq(messages.authorId, actors.id))
       .where(
         and(
           eq(messages.channelId, channelId),

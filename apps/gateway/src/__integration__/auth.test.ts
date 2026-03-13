@@ -52,7 +52,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe("Authentication Workflows (F001)", () => {
   let client: TestAuthClient;
-  let testUser: { user: UserRecord; password: string };
+  let testUser: { user: UserRecord; email: string; password: string };
 
   beforeAll(async () => {
     client = createTestAuthClient(SERVER_URL);
@@ -72,15 +72,12 @@ describe("Authentication Workflows (F001)", () => {
 
   describe("POST /api/v1/auth/login", () => {
     it("should login with valid credentials", async () => {
-      const response = await client.login(
-        testUser.user.email,
-        testUser.password,
-      );
+      const response = await client.login(testUser.email, testUser.password);
 
       expect(response.status).toBe(200);
 
       const data = (await response.json()) as LoginResponse;
-      expect(data.user.email).toBe(testUser.user.email);
+      expect(data.user.email).toBe(testUser.email);
       expect(data.user.username).toBe(testUser.user.username);
       expect(data.expiresIn).toBeGreaterThan(0);
 
@@ -102,7 +99,7 @@ describe("Authentication Workflows (F001)", () => {
     });
 
     it("should fail with wrong password", async () => {
-      const response = await client.login(testUser.user.email, "wrongpassword");
+      const response = await client.login(testUser.email, "wrongpassword");
 
       expect(response.status).toBe(401);
 
@@ -119,7 +116,7 @@ describe("Authentication Workflows (F001)", () => {
       });
 
       const response = await client.login(
-        unverifiedUser.user.email,
+        unverifiedUser.email,
         unverifiedUser.password,
       );
 
@@ -131,7 +128,7 @@ describe("Authentication Workflows (F001)", () => {
 
     it("should be case-insensitive for email", async () => {
       const response = await client.login(
-        testUser.user.email.toUpperCase(),
+        testUser.email.toUpperCase(),
         testUser.password,
       );
 
@@ -142,7 +139,7 @@ describe("Authentication Workflows (F001)", () => {
   describe("POST /api/v1/auth/refresh", () => {
     it("should refresh tokens after login", async () => {
       // Login first
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
       expect(client.isLoggedIn()).toBe(true);
 
       const originalAccessToken = client.getAccessToken();
@@ -178,7 +175,7 @@ describe("Authentication Workflows (F001)", () => {
 
     it("should fail with invalid refresh token", async () => {
       // Login to get cookies set up
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       // Logout to invalidate the refresh token
       await client.logout();
@@ -200,7 +197,7 @@ describe("Authentication Workflows (F001)", () => {
   describe("POST /api/v1/auth/logout", () => {
     it("should logout successfully", async () => {
       // Login first
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
       expect(client.isLoggedIn()).toBe(true);
 
       // Logout
@@ -225,7 +222,7 @@ describe("Authentication Workflows (F001)", () => {
 
     it("should invalidate the session after logout", async () => {
       // Login first
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
       expect(client.isLoggedIn()).toBe(true);
 
       // Logout
@@ -241,7 +238,7 @@ describe("Authentication Workflows (F001)", () => {
   describe("Session Persistence", () => {
     it("should maintain session across requests", async () => {
       // Login
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       // Make multiple authenticated requests
       const response1 = await client.get("/api/v1/users/@me");
@@ -256,7 +253,7 @@ describe("Authentication Workflows (F001)", () => {
 
     it("should require re-login after clearing cookies", async () => {
       // Login
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
       expect(client.isLoggedIn()).toBe(true);
 
       // Clear cookies (simulates browser closing)
@@ -270,7 +267,7 @@ describe("Authentication Workflows (F001)", () => {
 
       // Should be able to login again
       const loginResponse = await client.login(
-        testUser.user.email,
+        testUser.email,
         testUser.password,
       );
       expect(loginResponse.status).toBe(200);
@@ -280,13 +277,13 @@ describe("Authentication Workflows (F001)", () => {
 
   describe("CSRF Token Handling", () => {
     it("should set CSRF cookie on login", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       expect(client.getCsrfToken()).not.toBeNull();
     });
 
     it("should include CSRF token in state-changing requests", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       // Make a POST request - client should automatically include CSRF token
       const response = await client.post("/api/v1/threads/summaries", {
@@ -298,7 +295,7 @@ describe("Authentication Workflows (F001)", () => {
     });
 
     it("should fail POST without CSRF token", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       // Clear CSRF token
       client.clearCsrfToken();
@@ -315,7 +312,7 @@ describe("Authentication Workflows (F001)", () => {
     });
 
     it("should refresh CSRF token on token refresh", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
       const originalCsrf = client.getCsrfToken();
 
       await sleep(100);
@@ -346,7 +343,7 @@ describe("Authentication Workflows (F001)", () => {
 
     it("should fail for duplicate email", async () => {
       const response = await client.post("/api/v1/auth/register", {
-        email: testUser.user.email,
+        email: testUser.email,
         username: "different",
         password:
           "afe3c1fc4c0aa8d3e0a5f3c3e2e7f6d5c4b3a2918d7e6f5e4d3c2b1a09f8e7d6",
@@ -378,7 +375,7 @@ describe("Authentication Workflows (F001)", () => {
       // Make many failed login attempts
       const attempts = [];
       for (let i = 0; i < 10; i++) {
-        attempts.push(client.login(testUser.user.email, "wrongpassword"));
+        attempts.push(client.login(testUser.email, "wrongpassword"));
       }
 
       const responses = await Promise.all(attempts);

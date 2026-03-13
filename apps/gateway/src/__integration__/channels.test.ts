@@ -59,8 +59,8 @@ interface ErrorResponse {
 
 describe("Channel Management (F003)", () => {
   let client: TestAuthClient;
-  let owner: { user: UserRecord; password: string };
-  let member: { user: UserRecord; password: string };
+  let owner: { user: UserRecord; email: string; password: string };
+  let member: { user: UserRecord; email: string; password: string };
   let testServer: { server: ServerRecord; defaultChannel?: ChannelRecord };
 
   beforeAll(async () => {
@@ -101,7 +101,7 @@ describe("Channel Management (F003)", () => {
   describe("Channel CRUD", () => {
     describe("GET /api/v1/servers/:serverId/channels", () => {
       it("should list all channels for server", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.get(
           `/api/v1/servers/${testServer.server.id}/channels`,
@@ -120,7 +120,7 @@ describe("Channel Management (F003)", () => {
       });
 
       it("should include categories in response", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         // Create a category first
         await client.post(
@@ -148,7 +148,7 @@ describe("Channel Management (F003)", () => {
           emailVerified: true,
         });
 
-        await client.login(nonMember.user.email, nonMember.password);
+        await client.login(nonMember.email, nonMember.password);
 
         const response = await client.get(
           `/api/v1/servers/${testServer.server.id}/channels`,
@@ -160,7 +160,7 @@ describe("Channel Management (F003)", () => {
 
     describe("POST /api/v1/servers/:serverId/channels", () => {
       it("should create a text channel", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.post(
           `/api/v1/servers/${testServer.server.id}/channels`,
@@ -180,7 +180,7 @@ describe("Channel Management (F003)", () => {
       });
 
       it("should create a voice channel", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.post(
           `/api/v1/servers/${testServer.server.id}/channels`,
@@ -198,7 +198,7 @@ describe("Channel Management (F003)", () => {
       });
 
       it("should create channel in a category", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         // Create category first
         const categoryResponse = await client.post(
@@ -226,7 +226,7 @@ describe("Channel Management (F003)", () => {
       });
 
       it("should not allow regular member to create channel", async () => {
-        await client.login(member.user.email, member.password);
+        await client.login(member.email, member.password);
 
         const response = await client.post(
           `/api/v1/servers/${testServer.server.id}/channels`,
@@ -242,7 +242,7 @@ describe("Channel Management (F003)", () => {
 
     describe("GET /api/v1/channels/:channelId", () => {
       it("should get a single channel", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const channelId = testServer.defaultChannel!.id;
 
@@ -255,7 +255,7 @@ describe("Channel Management (F003)", () => {
       });
 
       it("should return 404 for non-existent channel", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.get(
           "/api/v1/channels/00000000-0000-0000-0000-000000000000",
@@ -267,7 +267,7 @@ describe("Channel Management (F003)", () => {
 
     describe("PATCH /api/v1/channels/:channelId", () => {
       it("should update channel name", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const channelId = testServer.defaultChannel!.id;
 
@@ -282,7 +282,7 @@ describe("Channel Management (F003)", () => {
       });
 
       it("should update channel topic", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const channelId = testServer.defaultChannel!.id;
 
@@ -297,7 +297,7 @@ describe("Channel Management (F003)", () => {
       });
 
       it("should move channel to different category", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         // Create a category
         const categoryResponse = await client.post(
@@ -322,7 +322,7 @@ describe("Channel Management (F003)", () => {
       });
 
       it("should remove channel from category", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         // Create category and channel in it
         const categoryResponse = await client.post(
@@ -361,7 +361,7 @@ describe("Channel Management (F003)", () => {
 
     describe("DELETE /api/v1/channels/:channelId", () => {
       it("should delete a channel", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         // Create a channel to delete
         const createResponse = await client.post(
@@ -390,7 +390,7 @@ describe("Channel Management (F003)", () => {
       });
 
       it("should not allow regular member to delete channel", async () => {
-        await client.login(member.user.email, member.password);
+        await client.login(member.email, member.password);
 
         const response = await client.delete(
           `/api/v1/channels/${testServer.defaultChannel!.id}`,
@@ -404,7 +404,7 @@ describe("Channel Management (F003)", () => {
   describe("Category Management", () => {
     describe("POST /api/v1/servers/:serverId/categories", () => {
       it("should create a category", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.post(
           `/api/v1/servers/${testServer.server.id}/categories`,
@@ -421,7 +421,7 @@ describe("Channel Management (F003)", () => {
       });
 
       it("should create category with position", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.post(
           `/api/v1/servers/${testServer.server.id}/categories`,
@@ -440,7 +440,7 @@ describe("Channel Management (F003)", () => {
 
     describe("PATCH /api/v1/categories/:categoryId", () => {
       it("should update category name", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         // Create a category
         const createResponse = await client.post(
@@ -465,7 +465,7 @@ describe("Channel Management (F003)", () => {
       });
 
       it("should update category position", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         // Create a category
         const createResponse = await client.post(
@@ -492,7 +492,7 @@ describe("Channel Management (F003)", () => {
 
     describe("DELETE /api/v1/categories/:categoryId", () => {
       it("should delete a category", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         // Create a category
         const createResponse = await client.post(
@@ -511,7 +511,7 @@ describe("Channel Management (F003)", () => {
       });
 
       it("should handle deleting category with channels (set categoryId to null)", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         // Create category
         const categoryResponse = await client.post(
@@ -556,7 +556,7 @@ describe("Channel Management (F003)", () => {
 
   describe("Channel Reordering", () => {
     it("should reorder channels", async () => {
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       // Create multiple channels
       const channel1Response = await client.post(
@@ -609,7 +609,7 @@ describe("Channel Management (F003)", () => {
     });
 
     it("should move channel to category during reorder", async () => {
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       // Create category
       const categoryResponse = await client.post(
@@ -653,7 +653,7 @@ describe("Channel Management (F003)", () => {
     });
 
     it("should not allow regular member to reorder", async () => {
-      await client.login(member.user.email, member.password);
+      await client.login(member.email, member.password);
 
       const response = await client.patch(
         `/api/v1/servers/${testServer.server.id}/channels/positions`,
@@ -675,7 +675,7 @@ describe("Channel Management (F003)", () => {
 
   describe("Channel Limits", () => {
     it("should enforce channel name format (lowercase, no spaces)", async () => {
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       // Create a channel - names should be normalized
       const response = await client.post(
@@ -695,7 +695,7 @@ describe("Channel Management (F003)", () => {
     });
 
     it("should handle special characters in channel name", async () => {
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       const response = await client.post(
         `/api/v1/servers/${testServer.server.id}/channels`,
@@ -716,7 +716,7 @@ describe("Channel Management (F003)", () => {
     it("should only show channels user has VIEW_CHANNELS permission for", async () => {
       // This would require setting up channel overrides
       // For now, verify basic member access
-      await client.login(member.user.email, member.password);
+      await client.login(member.email, member.password);
 
       const response = await client.get(
         `/api/v1/servers/${testServer.server.id}/channels`,

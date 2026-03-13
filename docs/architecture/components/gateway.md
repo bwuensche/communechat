@@ -5,7 +5,9 @@
 ```typescript
 // Base URL: /api/v1
 
-// Auth
+// Auth (F048: credentials in `user_credentials` table, identity in `actors`)
+// Login/register queries: actors JOIN user_credentials ON actor_id
+// Agents have no user_credentials row and cannot authenticate via password.
 // SECURITY NOTE: Password fields must be SHA-256 hash (64 hex chars), NOT plaintext.
 // Client hashes password with SHA-256 before transmission. See ADR-006.
 POST   /auth/register             → { message: string }

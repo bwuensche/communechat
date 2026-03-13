@@ -79,8 +79,8 @@ interface ErrorResponse {
 
 describe("Message Lifecycle (F004, F012)", () => {
   let client: TestAuthClient;
-  let owner: { user: UserRecord; password: string };
-  let member: { user: UserRecord; password: string };
+  let owner: { user: UserRecord; email: string; password: string };
+  let member: { user: UserRecord; email: string; password: string };
   let testServer: { server: ServerRecord; defaultChannel?: ChannelRecord };
 
   beforeAll(async () => {
@@ -121,7 +121,7 @@ describe("Message Lifecycle (F004, F012)", () => {
   describe("Message Creation (F004)", () => {
     describe("POST /api/v1/channels/:channelId/messages", () => {
       it("should create a message", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.post(
           `/api/v1/channels/${testServer.defaultChannel!.id}/messages`,
@@ -139,7 +139,7 @@ describe("Message Lifecycle (F004, F012)", () => {
       });
 
       it("should allow member to create message", async () => {
-        await client.login(member.user.email, member.password);
+        await client.login(member.email, member.password);
 
         const response = await client.post(
           `/api/v1/channels/${testServer.defaultChannel!.id}/messages`,
@@ -152,7 +152,7 @@ describe("Message Lifecycle (F004, F012)", () => {
       });
 
       it("should reject empty message", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.post(
           `/api/v1/channels/${testServer.defaultChannel!.id}/messages`,
@@ -165,7 +165,7 @@ describe("Message Lifecycle (F004, F012)", () => {
       });
 
       it("should reject message over 2000 characters", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.post(
           `/api/v1/channels/${testServer.defaultChannel!.id}/messages`,
@@ -184,7 +184,7 @@ describe("Message Lifecycle (F004, F012)", () => {
           emailVerified: true,
         });
 
-        await client.login(nonMember.user.email, nonMember.password);
+        await client.login(nonMember.email, nonMember.password);
 
         const response = await client.post(
           `/api/v1/channels/${testServer.defaultChannel!.id}/messages`,
@@ -207,7 +207,7 @@ describe("Message Lifecycle (F004, F012)", () => {
           authorId: owner.user.id,
         });
 
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.get(
           `/api/v1/channels/${testServer.defaultChannel!.id}/messages?limit=50`,
@@ -227,7 +227,7 @@ describe("Message Lifecycle (F004, F012)", () => {
           authorId: owner.user.id,
         });
 
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.get(
           `/api/v1/channels/${testServer.defaultChannel!.id}/messages?limit=10`,
@@ -239,7 +239,7 @@ describe("Message Lifecycle (F004, F012)", () => {
       });
 
       it("should support before cursor pagination", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         // Create messages
         const messages = await createTestMessages(10, {
@@ -273,7 +273,7 @@ describe("Message Lifecycle (F004, F012)", () => {
           content: "Test message",
         });
 
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.get(
           `/api/v1/channels/${testServer.defaultChannel!.id}/messages?limit=1`,
@@ -293,7 +293,7 @@ describe("Message Lifecycle (F004, F012)", () => {
           content: "Single message",
         });
 
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.get(`/api/v1/messages/${message.id}`);
 
@@ -305,7 +305,7 @@ describe("Message Lifecycle (F004, F012)", () => {
       });
 
       it("should return 404 for non-existent message", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.get(
           "/api/v1/messages/00000000-0000-0000-0000-000000000000",
@@ -319,7 +319,7 @@ describe("Message Lifecycle (F004, F012)", () => {
   describe("Message Editing (F004)", () => {
     describe("PATCH /api/v1/messages/:messageId", () => {
       it("should allow author to edit message", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         // Create a message
         const createResponse = await client.post(
@@ -356,7 +356,7 @@ describe("Message Lifecycle (F004, F012)", () => {
         });
 
         // Login as member and try to edit
-        await client.login(member.user.email, member.password);
+        await client.login(member.email, member.password);
 
         const response = await client.patch(`/api/v1/messages/${message.id}`, {
           content: "Hacked content",
@@ -369,7 +369,7 @@ describe("Message Lifecycle (F004, F012)", () => {
       });
 
       it("should not edit deleted message", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         // Create and delete a message
         const createResponse = await client.post(
@@ -401,7 +401,7 @@ describe("Message Lifecycle (F004, F012)", () => {
   describe("Message Deletion (F004)", () => {
     describe("DELETE /api/v1/messages/:messageId", () => {
       it("should allow author to delete message (soft delete)", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         // Create a message
         const createResponse = await client.post(
@@ -430,7 +430,7 @@ describe("Message Lifecycle (F004, F012)", () => {
         });
 
         // Login as member and try to delete
-        await client.login(member.user.email, member.password);
+        await client.login(member.email, member.password);
 
         const response = await client.delete(`/api/v1/messages/${message.id}`);
 
@@ -452,7 +452,7 @@ describe("Message Lifecycle (F004, F012)", () => {
 
     describe("PUT /api/v1/messages/:messageId/reactions/:emoji", () => {
       it("should add a reaction", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.put(
           `/api/v1/messages/${testMessage.id}/reactions/👍`,
@@ -462,7 +462,7 @@ describe("Message Lifecycle (F004, F012)", () => {
       });
 
       it("should be idempotent (adding same reaction twice)", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         // Add reaction twice
         await client.put(`/api/v1/messages/${testMessage.id}/reactions/👍`);
@@ -483,7 +483,7 @@ describe("Message Lifecycle (F004, F012)", () => {
       });
 
       it("should replace existing reaction with different emoji (one per user)", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         // Add thumbs up
         await client.put(`/api/v1/messages/${testMessage.id}/reactions/👍`);
@@ -506,7 +506,7 @@ describe("Message Lifecycle (F004, F012)", () => {
 
     describe("DELETE /api/v1/messages/:messageId/reactions/:emoji", () => {
       it("should remove own reaction", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         // Add reaction
         await client.put(`/api/v1/messages/${testMessage.id}/reactions/👍`);
@@ -530,14 +530,14 @@ describe("Message Lifecycle (F004, F012)", () => {
 
     describe("GET /api/v1/messages/:messageId/reactions", () => {
       it("should get reactions for message", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         // Add reactions
         await client.put(`/api/v1/messages/${testMessage.id}/reactions/👍`);
 
         // Add reaction from different user
         client.clearAllCookies();
-        await client.login(member.user.email, member.password);
+        await client.login(member.email, member.password);
         await client.put(`/api/v1/messages/${testMessage.id}/reactions/❤️`);
 
         // Get reactions
@@ -552,7 +552,7 @@ describe("Message Lifecycle (F004, F012)", () => {
       });
 
       it("should include hasReacted flag for current user", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         // Add reaction
         await client.put(`/api/v1/messages/${testMessage.id}/reactions/👍`);
@@ -569,12 +569,12 @@ describe("Message Lifecycle (F004, F012)", () => {
 
       it("should show aggregated count for same emoji from multiple users", async () => {
         // Owner adds thumbs up
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
         await client.put(`/api/v1/messages/${testMessage.id}/reactions/👍`);
 
         // Member also adds thumbs up
         client.clearAllCookies();
-        await client.login(member.user.email, member.password);
+        await client.login(member.email, member.password);
         await client.put(`/api/v1/messages/${testMessage.id}/reactions/👍`);
 
         // Get reactions
@@ -593,7 +593,7 @@ describe("Message Lifecycle (F004, F012)", () => {
 
   describe("Message with Mentions (F036 integration)", () => {
     it("should create message with user mention", async () => {
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       const response = await client.post(
         `/api/v1/channels/${testServer.defaultChannel!.id}/messages`,
@@ -606,7 +606,7 @@ describe("Message Lifecycle (F004, F012)", () => {
     });
 
     it("should create message with @everyone mention", async () => {
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       const response = await client.post(
         `/api/v1/channels/${testServer.defaultChannel!.id}/messages`,
@@ -635,7 +635,7 @@ describe("Message Lifecycle (F004, F012)", () => {
         emailVerified: true,
       });
 
-      await client.login(nonMember.user.email, nonMember.password);
+      await client.login(nonMember.email, nonMember.password);
 
       const response = await client.get(
         `/api/v1/channels/${testServer.defaultChannel!.id}/messages?limit=50`,

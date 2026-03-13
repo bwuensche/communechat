@@ -67,8 +67,8 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe("Read State - Unread Separator (F035)", () => {
   let client: TestAuthClient;
-  let testUser: { user: UserRecord; password: string };
-  let otherUser: { user: UserRecord; password: string };
+  let testUser: { user: UserRecord; email: string; password: string };
+  let otherUser: { user: UserRecord; email: string; password: string };
   let testServer: { server: ServerRecord; defaultChannel?: ChannelRecord };
 
   beforeAll(async () => {
@@ -110,7 +110,7 @@ describe("Read State - Unread Separator (F035)", () => {
 
   describe("GET /api/v1/channels/:channelId/read-state", () => {
     it("should return null for first-time channel visit", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       const response = await client.get(
         `/api/v1/channels/${testServer.defaultChannel!.id}/read-state`,
@@ -134,7 +134,7 @@ describe("Read State - Unread Separator (F035)", () => {
 
   describe("PUT /api/v1/channels/:channelId/read-state", () => {
     it("should mark channel as read", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       // Create some messages first
       await createTestMessages(3, {
@@ -158,7 +158,7 @@ describe("Read State - Unread Separator (F035)", () => {
     });
 
     it("should require CSRF token", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
       client.clearCsrfToken();
 
       const response = await client.put(
@@ -172,7 +172,7 @@ describe("Read State - Unread Separator (F035)", () => {
 
   describe("GET /api/v1/servers/:serverId/unread-counts", () => {
     it("should return unread counts for all channels", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       // Create some messages
       await createTestMessages(5, {
@@ -200,7 +200,7 @@ describe("Read State - Unread Separator (F035)", () => {
     });
 
     it("should return zero after marking as read", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       // Create messages
       await createTestMessages(3, {
@@ -231,7 +231,7 @@ describe("Read State - Unread Separator (F035)", () => {
 
   describe("Unread Separator Movement", () => {
     it("should move separator when new messages are added after reading", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
       const channelId = testServer.defaultChannel!.id;
 
       // Step 1: Create initial messages
@@ -314,7 +314,7 @@ describe("Read State - Unread Separator (F035)", () => {
     });
 
     it("should not show separator when all messages are read", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
       const channelId = testServer.defaultChannel!.id;
 
       // Create messages
@@ -341,7 +341,7 @@ describe("Read State - Unread Separator (F035)", () => {
       const channelId = testServer.defaultChannel!.id;
 
       // Session 1: Login, create messages, mark as read
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       await createTestMessages(3, {
         channelId,
@@ -365,7 +365,7 @@ describe("Read State - Unread Separator (F035)", () => {
       });
 
       // Session 2: Login again
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       // Fetch messages - should show the new message as unread
       const messagesRes = await client.get(
@@ -388,7 +388,7 @@ describe("Read State - Unread Separator (F035)", () => {
         emailVerified: true,
       });
 
-      await client.login(nonMember.user.email, nonMember.password);
+      await client.login(nonMember.email, nonMember.password);
 
       const response = await client.get(
         `/api/v1/channels/${testServer.defaultChannel!.id}/read-state`,
@@ -398,7 +398,7 @@ describe("Read State - Unread Separator (F035)", () => {
     });
 
     it("should return 404 for non-existent channel", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       const fakeChannelId = "00000000-0000-0000-0000-000000000000";
       const response = await client.get(
@@ -411,7 +411,7 @@ describe("Read State - Unread Separator (F035)", () => {
 
   describe("lastReadMessageId Tracking", () => {
     it("should track lastReadMessageId when marking as read", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
       const channelId = testServer.defaultChannel!.id;
 
       // Create messages
@@ -436,7 +436,7 @@ describe("Read State - Unread Separator (F035)", () => {
     });
 
     it("should support marking up to specific message", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
       const channelId = testServer.defaultChannel!.id;
 
       // Create messages with delays to ensure ordering
@@ -480,7 +480,7 @@ describe("Read State - Unread Separator (F035)", () => {
     });
 
     it("should update lastReadAt timestamp", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
       const channelId = testServer.defaultChannel!.id;
 
       // Create a message
@@ -526,7 +526,7 @@ describe("Read State - Unread Separator (F035)", () => {
 
   describe("Multiple Channel Read States", () => {
     it("should track read state independently per channel", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       // Create a second channel
       const createChannelRes = await client.post(
@@ -599,11 +599,11 @@ describe("Read State - Unread Separator (F035)", () => {
       });
 
       // First user marks channel as read
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
       await client.put(`/api/v1/channels/${channelId}/read-state`, {});
 
       // Second user checks unread counts - should still have unread
-      await client.login(secondUser.user.email, secondUser.password);
+      await client.login(secondUser.email, secondUser.password);
       const unreadRes = await client.get(
         `/api/v1/servers/${testServer.server.id}/unread-counts`,
       );
@@ -620,7 +620,7 @@ describe("Read State - Unread Separator (F035)", () => {
 
   describe("Empty Channel Handling", () => {
     it("should handle marking empty channel as read", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
       const channelId = testServer.defaultChannel!.id;
 
       // Mark empty channel as read (no messages)

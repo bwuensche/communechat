@@ -39,6 +39,7 @@ Solutions to problems encountered during development. **Read this before debuggi
 | Feature has backend but no UI to trigger it               | Always implement complete user flow, not just backend logic                    | L023 |
 | WebSocket messages appear N times (N = connected users)   | Use ONE Redis subscription per server, not per user                            | L024 |
 | Unread indicators reappear after server switch            | Timestamp round-trip through JS Date loses microseconds — use INSERT...SELECT  | L025 |
+| Renaming a table with many FK references                  | `ALTER TABLE RENAME` preserves all FKs — no need to retarget                   | L033 |
 | Redis hgetall+hset loses data under concurrent writes     | Use Lua script for atomic read-modify-write on Redis hashes                    | L026 |
 | Thread summaries fail with >100 messages loaded           | Deduplicate + chunk arrays to stay within gateway validation limits            | L027 |
 | Permission denied after role update (stale projection)    | Wrap projection recompute DELETE+INSERT in a transaction                       | L028 |
@@ -1084,6 +1085,17 @@ Callers that need text-only (search, agent context) now pass `"text"` explicitly
 - `services/chat/src/services/search-service.ts`
 - `apps/gateway/src/services/search-service.ts`
 - `services/chat/src/services/agent-context-service.ts`
+
+---
+
+### L033: ALTER TABLE RENAME preserves FK references — use it for zero-migration table renames
+
+**Date**: 2026-03-13
+**Symptoms**: Need to rename `users` table to `actors` with 34 FK references across the schema
+**Root Cause**: N/A (design decision, not a bug)
+**Solution**: `ALTER TABLE users RENAME TO actors` preserves all FK references automatically — no need to drop and recreate constraints. Split credentials into `user_credentials` (humans) and metadata into `agents` (agents) to eliminate sentinel values. Use a phased approach: (1) additive tables + dual-write, (2) rename + drop columns, (3) drop backward-compat view.
+**Prevention**: When designing multi-actor-type systems, separate identity from authentication from the start. Avoid sentinel values (fake emails, `AGENT_NO_LOGIN` passwords) — use separate detail tables per actor type instead.
+**Files**: `packages/db/migrations/0034_*.sql`, `0035_*.sql`, `0036_*.sql`, `packages/db/src/schema.ts`
 
 ---
 

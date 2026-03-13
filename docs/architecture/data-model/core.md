@@ -6,14 +6,25 @@ Entity definitions and relationships for Commune.
 
 ```
 ┌─────────────┐       ┌─────────────┐       ┌─────────────┐
-│    User     │───────│   Member    │───────│   Server    │
+│    Actor    │───────│   Member    │───────│   Server    │
 │             │  1:N  │ (join table)│  N:1  │             │
 │ - id        │       │ - joinedAt  │       │ - id        │
-│ - email     │       │ - nickname  │       │ - name      │
-│ - username  │       │             │       │ - ownerId   │
-│ - password  │       └──────┬──────┘       └──────┬──────┘
-│ - avatar    │              │                     │
-└─────────────┘              │ N:M                 │ 1:N
+│ - username  │       │ - nickname  │       │ - name      │
+│ - actorType │       │             │       │ - ownerId   │
+│ - avatar    │       └──────┬──────┘       └──────┬──────┘
+│             │              │                     │
+└──────┬──────┘              │ N:M                 │ 1:N
+       │
+       │ 1:0..1 (per actor_type)
+       ├───────────────────┐
+       ▼                   ▼
+┌─────────────┐     ┌─────────────┐
+│  UserCreds  │     │   Agent     │
+│ (human only)│     │ (agent only)│
+│ - email     │     │ - ownerId   │
+│ - password  │     │ - agentMeta │
+│ - suspended │     └─────────────┘
+└─────────────┘
                              ▼                     ▼
                       ┌─────────────┐       ┌─────────────┐
                       │    Role     │       │  Category   │
@@ -46,44 +57,79 @@ Entity definitions and relationships for Commune.
                     └─────────────┘
 ```
 
-## users
+## actors (formerly `users`)
+
+Shared identity table for all actor types (human, agent). Renamed from `users` in F048.
+All 34 FK references throughout the schema point to `actors.id`.
 
 ```sql
-CREATE TABLE users (
-  id                      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  email                   VARCHAR(255) UNIQUE NOT NULL,
-  username                VARCHAR(32) UNIQUE NOT NULL,
-  display_name            VARCHAR(64),
-  password_hash           VARCHAR(255) NOT NULL,
-  avatar_url              TEXT,
-  status                  VARCHAR(20) DEFAULT 'offline',
-  email_verified          BOOLEAN DEFAULT FALSE NOT NULL,
-  verification_token      VARCHAR(64),
-  suspended_at            TIMESTAMP,                       -- F020: When user was suspended
-  suspended_until         TIMESTAMP,                       -- F020: When suspension expires (null = permanent)
-  email_verified_manually BOOLEAN DEFAULT FALSE NOT NULL,  -- F020: Admin verified email
-  password_reset_required BOOLEAN DEFAULT FALSE NOT NULL,  -- F020: User must reset password at login
-  user_type               VARCHAR(10) DEFAULT 'human',             -- F045: 'human' | 'agent'
-  owner_id                UUID REFERENCES users(id),               -- F045: Human who created this agent (null for humans)
-  agent_meta              JSONB,                                   -- F045: Agent metadata (model, description, capabilities)
-  created_at              TIMESTAMP DEFAULT NOW(),
-  updated_at              TIMESTAMP DEFAULT NOW(),
-  CONSTRAINT chk_user_type CHECK (user_type IN ('human', 'agent'))  -- F045
+CREATE TABLE actors (
+  id                   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  username             VARCHAR(32) UNIQUE NOT NULL,
+  display_name         VARCHAR(64),
+  avatar_url           TEXT,
+  status               VARCHAR(20) DEFAULT 'offline',
+  custom_status        VARCHAR(128),
+  show_activity_status VARCHAR(10) NOT NULL DEFAULT 'everyone',
+  actor_type           VARCHAR(10) NOT NULL DEFAULT 'human',
+  created_at           TIMESTAMP NOT NULL DEFAULT NOW(),
+  updated_at           TIMESTAMP NOT NULL DEFAULT NOW(),
+  CONSTRAINT chk_actor_type CHECK (actor_type IN ('human', 'agent'))
 );
 
-CREATE INDEX idx_users_email ON users(email);
-CREATE INDEX idx_users_username ON users(username);
-CREATE INDEX idx_users_verification_token ON users(verification_token);
-CREATE INDEX idx_users_suspended_at ON users(suspended_at) WHERE suspended_at IS NOT NULL;  -- F020
-CREATE INDEX idx_users_user_type ON users(user_type);              -- F045
-CREATE INDEX idx_users_owner_id ON users(owner_id);                -- F045
+CREATE INDEX idx_users_username ON actors(username);
+CREATE INDEX idx_users_user_type ON actors(actor_type);
 ```
 
-**F045 additions**: The `users` table gains three columns for native agent support:
+## user_credentials
 
-- `user_type` — `VARCHAR(10) DEFAULT 'human'` with `CHECK (user_type IN ('human', 'agent'))`. Replaces the boolean `is_bot` flag with a more extensible enum-style column.
-- `owner_id` — `UUID REFERENCES users(id)` (nullable). The human user who created this agent. NULL for human users.
-- `agent_meta` — `JSONB` (nullable). Stores agent-specific metadata (model, description, capabilities, avatar configuration, etc.).
+Auth-specific data for human users only. One row per human actor. Created in F048.
+
+```sql
+CREATE TABLE user_credentials (
+  actor_id                UUID PRIMARY KEY REFERENCES actors(id) ON DELETE CASCADE,
+  email                   VARCHAR(255) NOT NULL UNIQUE,
+  password_hash           VARCHAR(255) NOT NULL,
+  email_verified          BOOLEAN NOT NULL DEFAULT FALSE,
+  email_verified_manually BOOLEAN DEFAULT FALSE,
+  verification_token      VARCHAR(64),
+  suspended_at            TIMESTAMP,
+  suspended_until         TIMESTAMP,
+  password_reset_required BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at              TIMESTAMP NOT NULL DEFAULT NOW(),
+  updated_at              TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_user_credentials_email ON user_credentials(email);
+CREATE INDEX idx_user_credentials_verification_token ON user_credentials(verification_token)
+  WHERE verification_token IS NOT NULL;
+CREATE INDEX idx_user_credentials_suspended ON user_credentials(suspended_at)
+  WHERE suspended_at IS NOT NULL;
+```
+
+## agents
+
+Agent-specific data. One row per agent actor. Created in F048.
+
+```sql
+CREATE TABLE agents (
+  actor_id    UUID PRIMARY KEY REFERENCES actors(id) ON DELETE CASCADE,
+  owner_id    UUID NOT NULL REFERENCES actors(id) ON DELETE CASCADE,
+  agent_meta  JSONB,
+  created_at  TIMESTAMP NOT NULL DEFAULT NOW(),
+  updated_at  TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_agents_owner ON agents(owner_id);
+```
+
+**F048 design**: The original `users` table was split into three tables:
+
+- `actors` — shared identity (username, display name, avatar, status) for all actor types
+- `user_credentials` — email, password, suspension, verification for humans only
+- `agents` — owner_id (NOT NULL), agent_meta for agents only
+
+This eliminates sentinel values (fake emails, `AGENT_NO_LOGIN` passwords) and isolates credentials from agent metadata.
 
 ## servers
 
@@ -92,7 +138,7 @@ CREATE TABLE servers (
   id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   name        VARCHAR(100) NOT NULL,
   icon_url    TEXT,
-  owner_id    UUID NOT NULL REFERENCES users(id),
+  owner_id    UUID NOT NULL REFERENCES actors(id),
   description TEXT,
   agents_enabled      BOOLEAN DEFAULT FALSE,       -- F045: Server-level toggle for agents
   max_agents_per_user INTEGER DEFAULT 3,           -- F045: Per-user cap on agents in this server
@@ -114,7 +160,7 @@ CREATE INDEX idx_servers_deleted ON servers(deleted_at);
 
 ```sql
 CREATE TABLE members (
-  user_id    UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_id    UUID NOT NULL REFERENCES actors(id) ON DELETE CASCADE,
   server_id  UUID NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
   nickname   VARCHAR(64),
   joined_at  TIMESTAMP DEFAULT NOW(),
@@ -178,7 +224,7 @@ CREATE TABLE invites (
   id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   server_id  UUID NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
   code       VARCHAR(10) UNIQUE NOT NULL,
-  created_by UUID NOT NULL REFERENCES users(id),
+  created_by UUID NOT NULL REFERENCES actors(id),
   max_uses   INTEGER,
   uses       INTEGER DEFAULT 0 NOT NULL,
   expires_at TIMESTAMP,

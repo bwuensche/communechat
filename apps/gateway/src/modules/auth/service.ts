@@ -3,7 +3,9 @@
 import {
   db,
   users,
+  userCredentials,
   type UserRecord,
+  type UserCredentialRecord,
   globalAdmins,
   userLoginHistory,
 } from "@commune/db";
@@ -37,11 +39,12 @@ export type AuthErrorCode =
 
 export type AuthResult<T> = Result<T, AuthErrorCode>;
 
-// Convert database record to public User type (without passwordHash)
-function userToPublic(record: UserRecord): User {
+// Convert database record to public User type
+// Email now lives in userCredentials, so it must be passed separately
+function userToPublic(record: UserRecord, email?: string): User {
   return {
     id: record.id,
-    email: record.email,
+    email: email || "",
     username: record.username,
     displayName: record.displayName || record.username,
     avatarUrl: record.avatarUrl,
@@ -68,10 +71,11 @@ export async function registerUser(
   const normalizedEmail = email.toLowerCase();
   const normalizedUsername = username.toLowerCase();
 
-  // Check email uniqueness
-  const existingEmail = await db.query.users.findFirst({
-    where: eq(users.email, normalizedEmail),
-  });
+  // Check email uniqueness (email now lives in userCredentials)
+  const [existingEmail] = await db
+    .select({ actorId: userCredentials.actorId })
+    .from(userCredentials)
+    .where(eq(userCredentials.email, normalizedEmail));
   if (existingEmail) {
     return err("EMAIL_EXISTS", "Email already registered");
   }
@@ -88,14 +92,23 @@ export async function registerUser(
   const passwordHash = await hashPassword(password);
   const verificationToken = generateVerificationToken();
 
-  // Create user (not verified yet)
-  await db.insert(users).values({
-    email: normalizedEmail,
-    username: normalizedUsername,
-    displayName: username, // Preserve original casing for display
-    passwordHash,
-    verificationToken,
-    emailVerified: false,
+  // Create actor + credentials in transaction
+  await db.transaction(async (tx) => {
+    const [newUser] = await tx
+      .insert(users)
+      .values({
+        username: normalizedUsername,
+        displayName: username, // Preserve original casing for display
+      })
+      .returning();
+
+    await tx.insert(userCredentials).values({
+      actorId: newUser!.id,
+      email: normalizedEmail,
+      passwordHash,
+      verificationToken,
+      emailVerified: false,
+    });
   });
 
   // Send verification email
@@ -108,43 +121,44 @@ export async function registerUser(
 export async function verifyEmail(
   token: string,
 ): Promise<AuthResult<AuthResponse>> {
-  // Find user by verification token
-  const user = await db.query.users.findFirst({
-    where: eq(users.verificationToken, token),
-  });
+  // Find credential by verification token, JOIN actors for user info
+  const rows = await db
+    .select({
+      user: users,
+      credential: userCredentials,
+    })
+    .from(userCredentials)
+    .innerJoin(users, eq(users.id, userCredentials.actorId))
+    .where(eq(userCredentials.verificationToken, token));
 
-  if (!user) {
+  const row = rows[0];
+  if (!row) {
     return err(
       "VERIFICATION_TOKEN_INVALID",
       "Invalid or expired verification token",
     );
   }
 
-  // Mark email as verified and clear token
-  const result = await db
-    .update(users)
+  // Mark email as verified and clear token in userCredentials
+  const now = new Date();
+  await db
+    .update(userCredentials)
     .set({
       emailVerified: true,
       verificationToken: null,
-      updatedAt: new Date(),
+      updatedAt: now,
     })
-    .where(eq(users.id, user.id))
-    .returning();
-
-  const updatedUser = result[0];
-  if (!updatedUser) {
-    return err("VERIFICATION_TOKEN_INVALID", "Failed to verify email");
-  }
+    .where(eq(userCredentials.actorId, row.user.id));
 
   // Generate tokens and create session
-  const tokens = await generateTokenPair(updatedUser.id);
+  const tokens = await generateTokenPair(row.user.id);
   await storeSession(tokens.refreshToken, {
-    userId: updatedUser.id,
+    userId: row.user.id,
     deviceId: nanoid(),
     createdAt: new Date().toISOString(),
   });
 
-  return ok({ user: userToPublic(updatedUser), tokens });
+  return ok({ user: userToPublic(row.user, row.credential.email), tokens });
 }
 
 // Resend verification email
@@ -153,32 +167,34 @@ export async function resendVerification(
 ): Promise<AuthResult<{ message: string }>> {
   const normalizedEmail = email.toLowerCase();
 
-  // Find user by email
-  const user = await db.query.users.findFirst({
-    where: eq(users.email, normalizedEmail),
-  });
+  // Find credential by email
+  const [credential] = await db
+    .select()
+    .from(userCredentials)
+    .where(eq(userCredentials.email, normalizedEmail));
 
-  if (!user) {
+  if (!credential) {
     // Don't reveal if email exists - return success anyway
     return ok({
       message: "If that email exists, a verification email has been sent.",
     });
   }
 
-  if (user.emailVerified) {
+  if (credential.emailVerified) {
     return ok({ message: "Email is already verified. You can log in." });
   }
 
-  // Generate new verification token
+  // Generate new verification token and update userCredentials
   const verificationToken = generateVerificationToken();
+  const now = new Date();
 
   await db
-    .update(users)
+    .update(userCredentials)
     .set({
       verificationToken,
-      updatedAt: new Date(),
+      updatedAt: now,
     })
-    .where(eq(users.id, user.id));
+    .where(eq(userCredentials.actorId, credential.actorId));
 
   // Send new verification email
   await sendVerificationEmail(normalizedEmail, verificationToken);
@@ -226,12 +242,19 @@ export async function loginUser(
 ): Promise<AuthResult<AuthResponse>> {
   const normalizedEmail = email.toLowerCase();
 
-  // Find user by email
-  const user = await db.query.users.findFirst({
-    where: eq(users.email, normalizedEmail),
-  });
+  // Find credential by email, JOIN actors for user info
+  const rows = await db
+    .select({
+      user: users,
+      credential: userCredentials,
+    })
+    .from(userCredentials)
+    .innerJoin(users, eq(users.id, userCredentials.actorId))
+    .where(eq(userCredentials.email, normalizedEmail));
 
-  if (!user) {
+  const row = rows[0];
+
+  if (!row) {
     // Record failed login attempt
     await recordLoginAttempt(
       null as any,
@@ -243,8 +266,10 @@ export async function loginUser(
     return err("INVALID_CREDENTIALS", "Invalid email or password");
   }
 
-  // F020: Check if user is suspended
-  if (user.suspendedAt) {
+  const { user, credential } = row;
+
+  // F020: Check if user is suspended (now in userCredentials)
+  if (credential.suspendedAt) {
     await recordLoginAttempt(
       user.id,
       false,
@@ -255,8 +280,8 @@ export async function loginUser(
     return err("ACCOUNT_SUSPENDED", "Your account has been suspended");
   }
 
-  // Verify password
-  const validPassword = await verifyPassword(user.passwordHash, password);
+  // Verify password (now from userCredentials)
+  const validPassword = await verifyPassword(credential.passwordHash, password);
   if (!validPassword) {
     await recordLoginAttempt(
       user.id,
@@ -268,8 +293,8 @@ export async function loginUser(
     return err("INVALID_CREDENTIALS", "Invalid email or password");
   }
 
-  // Check if email is verified
-  if (!user.emailVerified) {
+  // Check if email is verified (now from userCredentials)
+  if (!credential.emailVerified) {
     await recordLoginAttempt(
       user.id,
       false,
@@ -283,8 +308,8 @@ export async function loginUser(
     );
   }
 
-  // F020: Check if password reset is required
-  if (user.passwordResetRequired) {
+  // F020: Check if password reset is required (now from userCredentials)
+  if (credential.passwordResetRequired) {
     await recordLoginAttempt(
       user.id,
       false,
@@ -314,7 +339,7 @@ export async function loginUser(
 
   // Enrich user object with admin flag
   const userWithAdmin: User & { isGlobalAdmin?: boolean } = {
-    ...userToPublic(user),
+    ...userToPublic(user, credential.email),
     isGlobalAdmin: isAdmin,
   };
 
@@ -357,11 +382,18 @@ export async function logoutUser(refreshToken: string): Promise<void> {
 
 // Get user by ID (for middleware)
 export async function getUserById(userId: string): Promise<User | null> {
-  const user = await db.query.users.findFirst({
-    where: eq(users.id, userId),
-  });
+  // JOIN userCredentials to get email
+  const rows = await db
+    .select({
+      user: users,
+      email: userCredentials.email,
+    })
+    .from(users)
+    .leftJoin(userCredentials, eq(users.id, userCredentials.actorId))
+    .where(eq(users.id, userId));
 
-  return user ? userToPublic(user) : null;
+  const row = rows[0];
+  return row ? userToPublic(row.user, row.email ?? undefined) : null;
 }
 
 // F034: Profile update types
@@ -399,7 +431,7 @@ export async function updateProfile(
       updateData.showActivityStatus = updates.showActivityStatus;
     }
 
-    // Update user in database
+    // Update actor in database
     const result = await db
       .update(users)
       .set(updateData)
@@ -411,7 +443,13 @@ export async function updateProfile(
       return err("INVALID_CREDENTIALS", "User not found");
     }
 
-    return ok(userToPublic(updatedUser));
+    // Fetch email from credentials for the response
+    const [credential] = await db
+      .select({ email: userCredentials.email })
+      .from(userCredentials)
+      .where(eq(userCredentials.actorId, userId));
+
+    return ok(userToPublic(updatedUser, credential?.email));
   } catch (error) {
     console.error("Failed to update profile:", error);
     return err("INVALID_CREDENTIALS", "Failed to update profile");
@@ -424,18 +462,19 @@ export async function changePassword(
   currentPasswordHash: string,
   newPasswordHash: string,
 ): Promise<AuthResult<{ success: boolean }>> {
-  // Find user
-  const user = await db.query.users.findFirst({
-    where: eq(users.id, userId),
-  });
+  // Find credential for user
+  const [credential] = await db
+    .select()
+    .from(userCredentials)
+    .where(eq(userCredentials.actorId, userId));
 
-  if (!user) {
+  if (!credential) {
     return err("INVALID_CREDENTIALS", "User not found");
   }
 
   // Verify current password (client sends SHA-256 hash, we verify against Argon2id)
   const validPassword = await verifyPassword(
-    user.passwordHash,
+    credential.passwordHash,
     currentPasswordHash,
   );
   if (!validPassword) {
@@ -445,15 +484,16 @@ export async function changePassword(
   // Hash new password (server-side Argon2id)
   const newPasswordHashArgon = await hashPassword(newPasswordHash);
 
-  // Update password in database
+  // Update password in userCredentials only
+  const now = new Date();
   await db
-    .update(users)
+    .update(userCredentials)
     .set({
       passwordHash: newPasswordHashArgon,
       passwordResetRequired: false, // Clear any forced reset flag
-      updatedAt: new Date(),
+      updatedAt: now,
     })
-    .where(eq(users.id, userId));
+    .where(eq(userCredentials.actorId, userId));
 
   return ok({ success: true });
 }

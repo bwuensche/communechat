@@ -4,7 +4,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { zValidator } from "@hono/zod-validator";
 import { userSearchQuerySchema } from "@commune/utils";
-import { db, users, globalAdmins } from "@commune/db";
+import { db, actors, userCredentials, globalAdmins } from "@commune/db";
 import { like, and, ne, eq, isNull } from "drizzle-orm";
 import type { User, PresenceStatus, VisibilityOption } from "@commune/types";
 import { authMiddleware } from "../../platform/auth-middleware";
@@ -66,17 +66,17 @@ const userRoutes = new Hono()
       // Search for users by username (case-insensitive)
       const results = await db
         .select({
-          id: users.id,
-          username: users.username,
-          displayName: users.displayName,
-          avatarUrl: users.avatarUrl,
-          status: users.status,
+          id: actors.id,
+          username: actors.username,
+          displayName: actors.displayName,
+          avatarUrl: actors.avatarUrl,
+          status: actors.status,
         })
-        .from(users)
+        .from(actors)
         .where(
           and(
-            like(users.username, `%${q}%`),
-            ne(users.id, userId), // Exclude the current user
+            like(actors.username, `%${q}%`),
+            ne(actors.id, userId), // Exclude the current user
           ),
         )
         .limit(limit);
@@ -149,17 +149,22 @@ const userRoutes = new Hono()
     const userId = c.get("userId");
 
     try {
-      // Fetch user from database
-      const user = await db.query.users.findFirst({
-        where: eq(users.id, userId),
-      });
+      // Fetch actor + credentials from database
+      const rows = await db
+        .select({ user: actors, credential: userCredentials })
+        .from(actors)
+        .leftJoin(userCredentials, eq(actors.id, userCredentials.actorId))
+        .where(eq(actors.id, userId));
 
-      if (!user) {
+      const row = rows[0];
+      if (!row) {
         return c.json(
           { code: "USER_NOT_FOUND", message: "User not found" },
           404,
         );
       }
+
+      const { user, credential } = row;
 
       // Check if user is global admin (fresh from DB, not from JWT)
       const adminRecord = await db.query.globalAdmins.findFirst({
@@ -173,7 +178,7 @@ const userRoutes = new Hono()
       // Build response with all User fields
       const userData: User = {
         id: user.id,
-        email: user.email,
+        email: credential?.email || "",
         username: user.username,
         displayName: user.displayName || user.username,
         avatarUrl: user.avatarUrl,
@@ -182,10 +187,10 @@ const userRoutes = new Hono()
         showActivityStatus: (user.showActivityStatus ||
           "everyone") as VisibilityOption,
         isGlobalAdmin,
-        emailVerified: user.emailVerified,
-        passwordResetRequired: user.passwordResetRequired || false,
-        suspendedAt: user.suspendedAt || null,
-        suspendedUntil: user.suspendedUntil || null,
+        emailVerified: credential?.emailVerified || false,
+        passwordResetRequired: credential?.passwordResetRequired || false,
+        suspendedAt: credential?.suspendedAt || null,
+        suspendedUntil: credential?.suspendedUntil || null,
         createdAt: user.createdAt,
         updatedAt: user.updatedAt,
       };

@@ -75,9 +75,9 @@ interface ErrorResponse {
 
 describe("Direct Messages (F013)", () => {
   let client: TestAuthClient;
-  let userA: { user: UserRecord; password: string };
-  let userB: { user: UserRecord; password: string };
-  let userC: { user: UserRecord; password: string };
+  let userA: { user: UserRecord; email: string; password: string };
+  let userB: { user: UserRecord; email: string; password: string };
+  let userC: { user: UserRecord; email: string; password: string };
 
   beforeAll(async () => {
     client = createTestAuthClient(SERVER_URL);
@@ -109,7 +109,7 @@ describe("Direct Messages (F013)", () => {
 
   describe("Find or Create 1:1 DM", () => {
     it("should create a new 1:1 DM conversation", async () => {
-      await client.login(userA.user.email, userA.password);
+      await client.login(userA.email, userA.password);
 
       const response = await client.post(
         "/api/v1/dm/conversations/find-or-create",
@@ -133,7 +133,7 @@ describe("Direct Messages (F013)", () => {
     });
 
     it("should return existing DM if one already exists (idempotency)", async () => {
-      await client.login(userA.user.email, userA.password);
+      await client.login(userA.email, userA.password);
 
       // Create first DM
       const response1 = await client.post(
@@ -162,7 +162,7 @@ describe("Direct Messages (F013)", () => {
 
     it("should return same DM regardless of who initiates", async () => {
       // User A creates DM with User B
-      await client.login(userA.user.email, userA.password);
+      await client.login(userA.email, userA.password);
 
       const response1 = await client.post(
         "/api/v1/dm/conversations/find-or-create",
@@ -176,7 +176,7 @@ describe("Direct Messages (F013)", () => {
 
       // User B tries to create DM with User A
       client.clearAllCookies();
-      await client.login(userB.user.email, userB.password);
+      await client.login(userB.email, userB.password);
 
       const response2 = await client.post(
         "/api/v1/dm/conversations/find-or-create",
@@ -192,7 +192,7 @@ describe("Direct Messages (F013)", () => {
     });
 
     it("should fail when trying to DM yourself", async () => {
-      await client.login(userA.user.email, userA.password);
+      await client.login(userA.email, userA.password);
 
       const response = await client.post(
         "/api/v1/dm/conversations/find-or-create",
@@ -208,7 +208,7 @@ describe("Direct Messages (F013)", () => {
     });
 
     it("should fail for non-existent user", async () => {
-      await client.login(userA.user.email, userA.password);
+      await client.login(userA.email, userA.password);
 
       const response = await client.post(
         "/api/v1/dm/conversations/find-or-create",
@@ -226,7 +226,7 @@ describe("Direct Messages (F013)", () => {
 
   describe("Group DM Conversations", () => {
     it("should create a group DM with multiple participants", async () => {
-      await client.login(userA.user.email, userA.password);
+      await client.login(userA.email, userA.password);
 
       const response = await client.post("/api/v1/dm/conversations", {
         participantIds: [userB.user.id, userC.user.id],
@@ -242,7 +242,7 @@ describe("Direct Messages (F013)", () => {
     });
 
     it("should allow creating group DM without a name", async () => {
-      await client.login(userA.user.email, userA.password);
+      await client.login(userA.email, userA.password);
 
       const response = await client.post("/api/v1/dm/conversations", {
         participantIds: [userB.user.id, userC.user.id],
@@ -256,7 +256,7 @@ describe("Direct Messages (F013)", () => {
     });
 
     it("should enforce minimum participants (2 for group DM, excluding creator)", async () => {
-      await client.login(userA.user.email, userA.password);
+      await client.login(userA.email, userA.password);
 
       // Try to create group DM with only 1 other participant
       // This should create a regular DM, not a group DM
@@ -275,7 +275,7 @@ describe("Direct Messages (F013)", () => {
       // Create 10 additional users
       const extraUsers = await createTestUsers(10, { emailVerified: true });
 
-      await client.login(userA.user.email, userA.password);
+      await client.login(userA.email, userA.password);
 
       // Try to add all 10 users + userB + userC = 12 participants (plus creator = 13)
       const response = await client.post("/api/v1/dm/conversations", {
@@ -291,7 +291,7 @@ describe("Direct Messages (F013)", () => {
     });
 
     it("should update group DM name", async () => {
-      await client.login(userA.user.email, userA.password);
+      await client.login(userA.email, userA.password);
 
       // Create group DM
       const createResponse = await client.post("/api/v1/dm/conversations", {
@@ -315,7 +315,7 @@ describe("Direct Messages (F013)", () => {
     });
 
     it("should not allow updating name of 1:1 DM", async () => {
-      await client.login(userA.user.email, userA.password);
+      await client.login(userA.email, userA.password);
 
       // Create 1:1 DM
       const createResponse = await client.post(
@@ -343,7 +343,7 @@ describe("Direct Messages (F013)", () => {
 
   describe("Participant Management", () => {
     let groupDMId: string;
-    let userD: { user: UserRecord; password: string };
+    let userD: { user: UserRecord; email: string; password: string };
 
     beforeEach(async () => {
       // Create a 4th user for participant-add tests
@@ -355,7 +355,7 @@ describe("Direct Messages (F013)", () => {
 
       // Create a group DM for participant management tests
       // Need at least 2 other participants for isGroup=true
-      await client.login(userA.user.email, userA.password);
+      await client.login(userA.email, userA.password);
 
       const response = await client.post("/api/v1/dm/conversations", {
         participantIds: [userB.user.id, userC.user.id],
@@ -369,7 +369,7 @@ describe("Direct Messages (F013)", () => {
     });
 
     it("should add a participant to group DM", async () => {
-      await client.login(userA.user.email, userA.password);
+      await client.login(userA.email, userA.password);
 
       const response = await client.post(
         `/api/v1/dm/conversations/${groupDMId}/participants`,
@@ -388,7 +388,7 @@ describe("Direct Messages (F013)", () => {
     });
 
     it("should not add duplicate participant", async () => {
-      await client.login(userA.user.email, userA.password);
+      await client.login(userA.email, userA.password);
 
       const response = await client.post(
         `/api/v1/dm/conversations/${groupDMId}/participants`,
@@ -402,7 +402,7 @@ describe("Direct Messages (F013)", () => {
     });
 
     it("should allow participant to leave group DM", async () => {
-      await client.login(userB.user.email, userB.password);
+      await client.login(userB.email, userB.password);
 
       const response = await client.delete(
         `/api/v1/dm/conversations/${groupDMId}/leave`,
@@ -413,7 +413,7 @@ describe("Direct Messages (F013)", () => {
 
     it("should not allow leaving 1:1 DM", async () => {
       // Create a 1:1 DM first
-      await client.login(userA.user.email, userA.password);
+      await client.login(userA.email, userA.password);
 
       const createResponse = await client.post(
         "/api/v1/dm/conversations/find-or-create",
@@ -442,7 +442,7 @@ describe("Direct Messages (F013)", () => {
 
     beforeEach(async () => {
       // Create a DM conversation
-      await client.login(userA.user.email, userA.password);
+      await client.login(userA.email, userA.password);
 
       const response = await client.post(
         "/api/v1/dm/conversations/find-or-create",
@@ -456,7 +456,7 @@ describe("Direct Messages (F013)", () => {
     });
 
     it("should send a message to DM conversation", async () => {
-      await client.login(userA.user.email, userA.password);
+      await client.login(userA.email, userA.password);
 
       const response = await client.post(
         `/api/v1/dm/conversations/${dmId}/messages`,
@@ -475,7 +475,7 @@ describe("Direct Messages (F013)", () => {
     });
 
     it("should fetch messages from DM conversation", async () => {
-      await client.login(userA.user.email, userA.password);
+      await client.login(userA.email, userA.password);
 
       // Send some messages
       await client.post(`/api/v1/dm/conversations/${dmId}/messages`, {
@@ -501,7 +501,7 @@ describe("Direct Messages (F013)", () => {
 
     it("should allow other participant to send messages", async () => {
       client.clearAllCookies();
-      await client.login(userB.user.email, userB.password);
+      await client.login(userB.email, userB.password);
 
       const response = await client.post(
         `/api/v1/dm/conversations/${dmId}/messages`,
@@ -519,7 +519,7 @@ describe("Direct Messages (F013)", () => {
 
     it("should not allow non-participant to send messages", async () => {
       client.clearAllCookies();
-      await client.login(userC.user.email, userC.password);
+      await client.login(userC.email, userC.password);
 
       const response = await client.post(
         `/api/v1/dm/conversations/${dmId}/messages`,
@@ -536,7 +536,7 @@ describe("Direct Messages (F013)", () => {
     });
 
     it("should edit own message", async () => {
-      await client.login(userA.user.email, userA.password);
+      await client.login(userA.email, userA.password);
 
       // Send a message
       const sendResponse = await client.post(
@@ -566,7 +566,7 @@ describe("Direct Messages (F013)", () => {
     });
 
     it("should delete own message", async () => {
-      await client.login(userA.user.email, userA.password);
+      await client.login(userA.email, userA.password);
 
       // Send a message
       const sendResponse = await client.post(
@@ -595,7 +595,7 @@ describe("Direct Messages (F013)", () => {
 
     beforeEach(async () => {
       // Create a DM and send a message
-      await client.login(userA.user.email, userA.password);
+      await client.login(userA.email, userA.password);
 
       const dmResponse = await client.post(
         "/api/v1/dm/conversations/find-or-create",
@@ -620,7 +620,7 @@ describe("Direct Messages (F013)", () => {
     });
 
     it("should add a reaction to DM message", async () => {
-      await client.login(userA.user.email, userA.password);
+      await client.login(userA.email, userA.password);
 
       const response = await client.put(
         `/api/v1/dm/messages/${messageId}/reactions/👍`,
@@ -630,7 +630,7 @@ describe("Direct Messages (F013)", () => {
     });
 
     it("should remove a reaction from DM message", async () => {
-      await client.login(userA.user.email, userA.password);
+      await client.login(userA.email, userA.password);
 
       // Add reaction first
       await client.put(`/api/v1/dm/messages/${messageId}/reactions/👍`);
@@ -644,7 +644,7 @@ describe("Direct Messages (F013)", () => {
     });
 
     it("should get reactions for DM message", async () => {
-      await client.login(userA.user.email, userA.password);
+      await client.login(userA.email, userA.password);
 
       // Add reaction
       await client.put(`/api/v1/dm/messages/${messageId}/reactions/👍`);
@@ -663,7 +663,7 @@ describe("Direct Messages (F013)", () => {
 
   describe("Conversation Listing", () => {
     it("should list user's DM conversations", async () => {
-      await client.login(userA.user.email, userA.password);
+      await client.login(userA.email, userA.password);
 
       // Create multiple DMs
       await client.post("/api/v1/dm/conversations/find-or-create", {
@@ -684,7 +684,7 @@ describe("Direct Messages (F013)", () => {
     });
 
     it("should paginate conversations", async () => {
-      await client.login(userA.user.email, userA.password);
+      await client.login(userA.email, userA.password);
 
       // Create a DM
       const dmResponse = await client.post(
@@ -706,7 +706,7 @@ describe("Direct Messages (F013)", () => {
 
     it("should not show conversations user is not part of", async () => {
       // User A creates DM with User B
-      await client.login(userA.user.email, userA.password);
+      await client.login(userA.email, userA.password);
 
       await client.post("/api/v1/dm/conversations/find-or-create", {
         targetUserId: userB.user.id,
@@ -714,7 +714,7 @@ describe("Direct Messages (F013)", () => {
 
       // User C should not see this DM
       client.clearAllCookies();
-      await client.login(userC.user.email, userC.password);
+      await client.login(userC.email, userC.password);
 
       const response = await client.get("/api/v1/dm/conversations?limit=50");
 
@@ -736,7 +736,7 @@ describe("Direct Messages (F013)", () => {
   describe("Access Control", () => {
     it("should not allow non-participant to view conversation details", async () => {
       // Create DM between A and B
-      await client.login(userA.user.email, userA.password);
+      await client.login(userA.email, userA.password);
 
       const dmResponse = await client.post(
         "/api/v1/dm/conversations/find-or-create",
@@ -750,7 +750,7 @@ describe("Direct Messages (F013)", () => {
 
       // User C tries to view the conversation
       client.clearAllCookies();
-      await client.login(userC.user.email, userC.password);
+      await client.login(userC.email, userC.password);
 
       const response = await client.get(`/api/v1/dm/conversations/${dmId}`);
 
@@ -762,7 +762,7 @@ describe("Direct Messages (F013)", () => {
 
     it("should not allow non-participant to view messages", async () => {
       // Create DM between A and B
-      await client.login(userA.user.email, userA.password);
+      await client.login(userA.email, userA.password);
 
       const dmResponse = await client.post(
         "/api/v1/dm/conversations/find-or-create",
@@ -776,7 +776,7 @@ describe("Direct Messages (F013)", () => {
 
       // User C tries to view messages
       client.clearAllCookies();
-      await client.login(userC.user.email, userC.password);
+      await client.login(userC.email, userC.password);
 
       const response = await client.get(
         `/api/v1/dm/conversations/${dmId}/messages?limit=50`,

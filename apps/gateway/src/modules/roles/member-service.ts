@@ -1,6 +1,6 @@
 // Member business logic (F005)
 
-import { db, members, memberRoles, roles, users } from "@commune/db";
+import { db, members, memberRoles, roles, actors } from "@commune/db";
 import { eq, and, desc, gt, sql, ilike, or } from "drizzle-orm";
 import type { Member } from "@commune/types";
 import {
@@ -82,14 +82,14 @@ export async function getServerMembers(
       .select({
         member: members,
         user: {
-          id: users.id,
-          username: users.username,
-          displayName: users.displayName,
-          avatarUrl: users.avatarUrl,
+          id: actors.id,
+          username: actors.username,
+          displayName: actors.displayName,
+          avatarUrl: actors.avatarUrl,
         },
       })
       .from(members)
-      .innerJoin(users, eq(members.userId, users.id))
+      .innerJoin(actors, eq(members.userId, actors.id))
       .where(and(...conditions))
       .orderBy(desc(members.joinedAt))
       .limit(fetchLimit);
@@ -172,14 +172,14 @@ export async function getMember(
       .select({
         member: members,
         user: {
-          id: users.id,
-          username: users.username,
-          displayName: users.displayName,
-          avatarUrl: users.avatarUrl,
+          id: actors.id,
+          username: actors.username,
+          displayName: actors.displayName,
+          avatarUrl: actors.avatarUrl,
         },
       })
       .from(members)
-      .innerJoin(users, eq(members.userId, users.id))
+      .innerJoin(actors, eq(members.userId, actors.id))
       .where(
         and(eq(members.serverId, serverId), eq(members.userId, targetUserId)),
       )
@@ -403,27 +403,27 @@ export async function searchServerMembers(
     if (query) {
       conditions.push(
         or(
-          ilike(users.username, searchPattern),
-          ilike(users.displayName, searchPattern),
+          ilike(actors.username, searchPattern),
+          ilike(actors.displayName, searchPattern),
           ilike(members.nickname, searchPattern),
         )!,
       );
     }
 
     if (options?.userTypeFilter) {
-      conditions.push(eq(users.userType, options.userTypeFilter));
+      conditions.push(eq(actors.actorType, options.userTypeFilter));
     }
 
     const results = await db
       .select({
         userId: members.userId,
-        username: users.username,
-        displayName: users.displayName,
-        avatarUrl: users.avatarUrl,
+        username: actors.username,
+        displayName: actors.displayName,
+        avatarUrl: actors.avatarUrl,
         nickname: members.nickname,
       })
       .from(members)
-      .innerJoin(users, eq(members.userId, users.id))
+      .innerJoin(actors, eq(members.userId, actors.id))
       .where(and(...conditions))
       .orderBy(desc(members.joinedAt))
       .limit(limit);

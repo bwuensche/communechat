@@ -2,7 +2,7 @@
 // Phase 2.5: Merged from services/chat/src/services/thread-service.ts
 // Threaded conversations from messages
 
-import { db, messages, threads, channels, users } from "@commune/db";
+import { db, messages, threads, channels, actors } from "@commune/db";
 import type { ThreadRecord, MessageRecord } from "@commune/db";
 import { eq, and, lt, gt, desc, isNull, sql } from "drizzle-orm";
 import type {
@@ -227,7 +227,7 @@ export async function createThread(
 
     // Get user info
     const user = await db.query.users.findFirst({
-      where: eq(users.id, userId),
+      where: eq(actors.id, userId),
     });
 
     if (!user) {
@@ -236,7 +236,7 @@ export async function createThread(
 
     // Get parent message author info
     const parentAuthor = await db.query.users.findFirst({
-      where: eq(users.id, parentMessage.authorId),
+      where: eq(actors.id, parentMessage.authorId),
     });
 
     // Create thread
@@ -373,7 +373,7 @@ export async function replyToThread(
 
     // Get user info
     const user = await db.query.users.findFirst({
-      where: eq(users.id, userId),
+      where: eq(actors.id, userId),
     });
 
     if (!user) {
@@ -500,14 +500,14 @@ export async function getThreadReplies(
       .select({
         message: messages,
         author: {
-          id: users.id,
-          username: users.username,
-          displayName: users.displayName,
-          avatarUrl: users.avatarUrl,
+          id: actors.id,
+          username: actors.username,
+          displayName: actors.displayName,
+          avatarUrl: actors.avatarUrl,
         },
       })
       .from(messages)
-      .innerJoin(users, eq(messages.authorId, users.id))
+      .innerJoin(actors, eq(messages.authorId, actors.id))
       .where(and(...conditions))
       .orderBy(desc(messages.createdAt))
       .limit(fetchLimit);
@@ -572,14 +572,14 @@ export async function getThread(
       .select({
         message: messages,
         author: {
-          id: users.id,
-          username: users.username,
-          displayName: users.displayName,
-          avatarUrl: users.avatarUrl,
+          id: actors.id,
+          username: actors.username,
+          displayName: actors.displayName,
+          avatarUrl: actors.avatarUrl,
         },
       })
       .from(messages)
-      .innerJoin(users, eq(messages.authorId, users.id))
+      .innerJoin(actors, eq(messages.authorId, actors.id))
       .where(eq(messages.id, thread.parentMessageId))
       .limit(1);
 
@@ -592,7 +592,7 @@ export async function getThread(
     let lastReplyAuthor: ThreadWithPreview["lastReplyAuthor"] | undefined;
     if (thread.lastReplyAuthorId) {
       const lastAuthor = await db.query.users.findFirst({
-        where: eq(users.id, thread.lastReplyAuthorId),
+        where: eq(actors.id, thread.lastReplyAuthorId),
       });
       if (lastAuthor) {
         lastReplyAuthor = {
@@ -685,14 +685,14 @@ export async function getChannelThreads(
             .select({
               message: messages,
               author: {
-                id: users.id,
-                username: users.username,
-                displayName: users.displayName,
-                avatarUrl: users.avatarUrl,
+                id: actors.id,
+                username: actors.username,
+                displayName: actors.displayName,
+                avatarUrl: actors.avatarUrl,
               },
             })
             .from(messages)
-            .innerJoin(users, eq(messages.authorId, users.id))
+            .innerJoin(actors, eq(messages.authorId, actors.id))
             .where(
               sql`${messages.id} IN (${sql.join(
                 parentMessageIds.map((id) => sql`${id}`),
@@ -713,9 +713,9 @@ export async function getChannelThreads(
       lastReplyAuthorIds.length > 0
         ? await db
             .select()
-            .from(users)
+            .from(actors)
             .where(
-              sql`${users.id} IN (${sql.join(
+              sql`${actors.id} IN (${sql.join(
                 lastReplyAuthorIds.map((id) => sql`${id}`),
                 sql`, `,
               )})`,
@@ -874,7 +874,7 @@ export async function getThreadSummary(
     let lastReplyAuthor: ThreadSummary["lastReplyAuthor"] | undefined;
     if (record.lastReplyAuthorId) {
       const author = await db.query.users.findFirst({
-        where: eq(users.id, record.lastReplyAuthorId),
+        where: eq(actors.id, record.lastReplyAuthorId),
       });
       if (author) {
         lastReplyAuthor = {
@@ -940,13 +940,13 @@ export async function getThreadSummariesForMessages(
     if (authorIds.length > 0) {
       const authors = await db
         .select({
-          id: users.id,
-          username: users.username,
-          avatarUrl: users.avatarUrl,
+          id: actors.id,
+          username: actors.username,
+          avatarUrl: actors.avatarUrl,
         })
-        .from(users)
+        .from(actors)
         .where(
-          sql`${users.id} IN (${sql.join(
+          sql`${actors.id} IN (${sql.join(
             authorIds.map((id) => sql`${id}`),
             sql`, `,
           )})`,

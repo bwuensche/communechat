@@ -45,8 +45,8 @@ interface ErrorResponse {
 
 describe("Voice Channel (F006)", () => {
   let client: TestAuthClient;
-  let owner: { user: UserRecord; password: string };
-  let member: { user: UserRecord; password: string };
+  let owner: { user: UserRecord; email: string; password: string };
+  let member: { user: UserRecord; email: string; password: string };
   let testServer: { server: ServerRecord; defaultChannel?: ChannelRecord };
   let voiceChannel: ChannelRecord;
 
@@ -95,7 +95,7 @@ describe("Voice Channel (F006)", () => {
   describe("Voice State", () => {
     describe("GET /api/v1/voice/:channelId/state", () => {
       it("should return empty participants for idle voice channel", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.get(
           `/api/v1/voice/${voiceChannel.id}/state`,
@@ -115,7 +115,7 @@ describe("Voice Channel (F006)", () => {
           emailVerified: true,
         });
 
-        await client.login(nonMember.user.email, nonMember.password);
+        await client.login(nonMember.email, nonMember.password);
 
         const response = await client.get(
           `/api/v1/voice/${voiceChannel.id}/state`,
@@ -125,7 +125,7 @@ describe("Voice Channel (F006)", () => {
       });
 
       it("should return 404 for non-existent channel", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.get(
           "/api/v1/voice/00000000-0000-0000-0000-000000000000/state",
@@ -154,7 +154,7 @@ describe("Voice Channel (F006)", () => {
           emailVerified: true,
         });
 
-        await client.login(nonMember.user.email, nonMember.password);
+        await client.login(nonMember.email, nonMember.password);
 
         const response = await client.post(
           `/api/v1/voice/${voiceChannel.id}/join`,
@@ -165,7 +165,7 @@ describe("Voice Channel (F006)", () => {
       });
 
       it("should return 404 for non-existent channel", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.post(
           "/api/v1/voice/00000000-0000-0000-0000-000000000000/join",
@@ -177,7 +177,7 @@ describe("Voice Channel (F006)", () => {
 
       // Note: Successful join requires LiveKit service running
       it("should attempt to join voice channel (requires LiveKit)", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.post(
           `/api/v1/voice/${voiceChannel.id}/join`,
@@ -212,7 +212,7 @@ describe("Voice Channel (F006)", () => {
   describe("Voice State Updates", () => {
     describe("PATCH /api/v1/voice/:channelId/state", () => {
       it("should require being in the channel", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.patch(
           `/api/v1/voice/${voiceChannel.id}/state`,
@@ -233,7 +233,7 @@ describe("Voice Channel (F006)", () => {
 
 describe("Screen Share (F007)", () => {
   let client: TestAuthClient;
-  let owner: { user: UserRecord; password: string };
+  let owner: { user: UserRecord; email: string; password: string };
   let testServer: { server: ServerRecord; defaultChannel?: ChannelRecord };
   let voiceChannel: ChannelRecord;
 
@@ -265,7 +265,7 @@ describe("Screen Share (F007)", () => {
 
   describe("POST /api/v1/voice/:channelId/screen/start", () => {
     it("should require being in voice channel", async () => {
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       const response = await client.post(
         `/api/v1/voice/${voiceChannel.id}/screen/start`,
@@ -281,7 +281,7 @@ describe("Screen Share (F007)", () => {
     });
 
     it("should support quality options", async () => {
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       const response = await client.post(
         `/api/v1/voice/${voiceChannel.id}/screen/start`,
@@ -297,7 +297,7 @@ describe("Screen Share (F007)", () => {
 
   describe("POST /api/v1/voice/:channelId/screen/stop", () => {
     it("should require active screen share", async () => {
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       const response = await client.post(
         `/api/v1/voice/${voiceChannel.id}/screen/stop`,

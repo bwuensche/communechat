@@ -1,7 +1,7 @@
 // Message business logic (F004a)
 // Merged from Chat Service (authoritative implementation)
 
-import { db, messages, users, members } from "@commune/db";
+import { db, messages, actors, members } from "@commune/db";
 import type { MessageRecord } from "@commune/db";
 import { eq, and, lt, gt, desc, asc, isNull, inArray } from "drizzle-orm";
 import {
@@ -173,11 +173,11 @@ async function resolveUsernamesToIds(
 
   // Find users by username who are also members of the server
   const resolvedUsers = await db
-    .select({ id: users.id })
-    .from(users)
-    .innerJoin(members, eq(users.id, members.userId))
+    .select({ id: actors.id })
+    .from(actors)
+    .innerJoin(members, eq(actors.id, members.userId))
     .where(
-      and(eq(members.serverId, serverId), inArray(users.username, usernames)),
+      and(eq(members.serverId, serverId), inArray(actors.username, usernames)),
     );
 
   return resolvedUsers.map((u) => u.id);
@@ -237,7 +237,7 @@ export async function createMessage(
 
     // Get author info
     const author = await db.query.users.findFirst({
-      where: eq(users.id, authorId),
+      where: eq(actors.id, authorId),
     });
 
     if (!author) {
@@ -314,7 +314,7 @@ export async function createMessage(
     }
 
     // Auto-clear agent status when an agent sends a message (fire-and-forget)
-    if (author.userType === "agent") {
+    if (author.actorType === "agent") {
       agentStatusService.clearStatus(channelId, authorId).catch(() => {});
     }
 
@@ -405,14 +405,14 @@ export async function getMessages(
       .select({
         message: messages,
         author: {
-          id: users.id,
-          username: users.username,
-          displayName: users.displayName,
-          avatarUrl: users.avatarUrl,
+          id: actors.id,
+          username: actors.username,
+          displayName: actors.displayName,
+          avatarUrl: actors.avatarUrl,
         },
       })
       .from(messages)
-      .innerJoin(users, eq(messages.authorId, users.id))
+      .innerJoin(actors, eq(messages.authorId, actors.id))
       .where(and(...conditions))
       .orderBy(desc(messages.createdAt))
       .limit(fetchLimit);
@@ -508,14 +508,14 @@ async function getMessagesAround(
       .select({
         message: messages,
         author: {
-          id: users.id,
-          username: users.username,
-          displayName: users.displayName,
-          avatarUrl: users.avatarUrl,
+          id: actors.id,
+          username: actors.username,
+          displayName: actors.displayName,
+          avatarUrl: actors.avatarUrl,
         },
       })
       .from(messages)
-      .innerJoin(users, eq(messages.authorId, users.id))
+      .innerJoin(actors, eq(messages.authorId, actors.id))
       .where(and(...beforeConditions))
       .orderBy(desc(messages.createdAt))
       .limit(half + 1); // +1 to check hasPrevious
@@ -529,14 +529,14 @@ async function getMessagesAround(
       .select({
         message: messages,
         author: {
-          id: users.id,
-          username: users.username,
-          displayName: users.displayName,
-          avatarUrl: users.avatarUrl,
+          id: actors.id,
+          username: actors.username,
+          displayName: actors.displayName,
+          avatarUrl: actors.avatarUrl,
         },
       })
       .from(messages)
-      .innerJoin(users, eq(messages.authorId, users.id))
+      .innerJoin(actors, eq(messages.authorId, actors.id))
       .where(and(...afterConditions))
       .orderBy(asc(messages.createdAt))
       .limit(half + 1); // +1 to check hasMore
@@ -546,14 +546,14 @@ async function getMessagesAround(
       .select({
         message: messages,
         author: {
-          id: users.id,
-          username: users.username,
-          displayName: users.displayName,
-          avatarUrl: users.avatarUrl,
+          id: actors.id,
+          username: actors.username,
+          displayName: actors.displayName,
+          avatarUrl: actors.avatarUrl,
         },
       })
       .from(messages)
-      .innerJoin(users, eq(messages.authorId, users.id))
+      .innerJoin(actors, eq(messages.authorId, actors.id))
       .where(eq(messages.id, aroundMessageId))
       .limit(1);
 
@@ -615,14 +615,14 @@ export async function updateMessage(
       .select({
         message: messages,
         author: {
-          id: users.id,
-          username: users.username,
-          displayName: users.displayName,
-          avatarUrl: users.avatarUrl,
+          id: actors.id,
+          username: actors.username,
+          displayName: actors.displayName,
+          avatarUrl: actors.avatarUrl,
         },
       })
       .from(messages)
-      .innerJoin(users, eq(messages.authorId, users.id))
+      .innerJoin(actors, eq(messages.authorId, actors.id))
       .where(eq(messages.id, messageId))
       .limit(1);
 
@@ -756,14 +756,14 @@ export async function getMessage(
       .select({
         message: messages,
         author: {
-          id: users.id,
-          username: users.username,
-          displayName: users.displayName,
-          avatarUrl: users.avatarUrl,
+          id: actors.id,
+          username: actors.username,
+          displayName: actors.displayName,
+          avatarUrl: actors.avatarUrl,
         },
       })
       .from(messages)
-      .innerJoin(users, eq(messages.authorId, users.id))
+      .innerJoin(actors, eq(messages.authorId, actors.id))
       .where(eq(messages.id, messageId))
       .limit(1);
 

@@ -4,6 +4,7 @@
 import {
   db,
   artifacts,
+  agents,
   members,
   users,
   servers,
@@ -354,9 +355,9 @@ export async function deleteArtifact(
 
   // Allow deletion by: artifact author, agent owner, or server owner
   if (existing.authorId !== requesterId) {
-    const [author, server] = await Promise.all([
-      db.query.users.findFirst({
-        where: eq(users.id, existing.authorId),
+    const [agentRecord, server] = await Promise.all([
+      db.query.agents.findFirst({
+        where: eq(agents.actorId, existing.authorId),
         columns: { ownerId: true },
       }),
       db.query.servers.findFirst({
@@ -365,7 +366,7 @@ export async function deleteArtifact(
       }),
     ]);
 
-    const isAgentOwner = author?.ownerId === requesterId;
+    const isAgentOwner = agentRecord?.ownerId === requesterId;
     const isServerOwner = server?.ownerId === requesterId;
 
     if (!isAgentOwner && !isServerOwner) {

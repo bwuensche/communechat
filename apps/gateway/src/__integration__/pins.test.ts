@@ -85,8 +85,8 @@ async function unpinMessageDirectly(messageId: string): Promise<void> {
 
 describe("Pinned Messages (F016)", () => {
   let client: TestAuthClient;
-  let owner: { user: UserRecord; password: string };
-  let member: { user: UserRecord; password: string };
+  let owner: { user: UserRecord; email: string; password: string };
+  let member: { user: UserRecord; email: string; password: string };
   let testServer: { server: ServerRecord; defaultChannel?: ChannelRecord };
   let testMessage: MessageRecord;
 
@@ -138,7 +138,7 @@ describe("Pinned Messages (F016)", () => {
 
   describe("GET /api/v1/pins/channel/:channelId", () => {
     it("should return empty array when no pinned messages", async () => {
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       const response = await client.get(
         `/api/v1/pins/channel/${testServer.defaultChannel!.id}`,
@@ -155,7 +155,7 @@ describe("Pinned Messages (F016)", () => {
       // Pin a message directly in DB for testing
       await pinMessageDirectly(testMessage.id, owner.user.id);
 
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       const response = await client.get(
         `/api/v1/pins/channel/${testServer.defaultChannel!.id}`,
@@ -180,7 +180,7 @@ describe("Pinned Messages (F016)", () => {
 
       await pinMessageDirectly(memberMessage.id, owner.user.id);
 
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       const response = await client.get(
         `/api/v1/pins/channel/${testServer.defaultChannel!.id}`,
@@ -211,7 +211,7 @@ describe("Pinned Messages (F016)", () => {
         await new Promise((resolve) => setTimeout(resolve, 10));
       }
 
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       const response = await client.get(
         `/api/v1/pins/channel/${testServer.defaultChannel!.id}`,
@@ -232,7 +232,7 @@ describe("Pinned Messages (F016)", () => {
         .set({ deletedAt: new Date() })
         .where(eq(messages.id, testMessage.id));
 
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       const response = await client.get(
         `/api/v1/pins/channel/${testServer.defaultChannel!.id}`,
@@ -261,7 +261,7 @@ describe("Pinned Messages (F016)", () => {
         emailVerified: true,
       });
 
-      await client.login(nonMember.user.email, nonMember.password);
+      await client.login(nonMember.email, nonMember.password);
 
       const response = await client.get(
         `/api/v1/pins/channel/${testServer.defaultChannel!.id}`,
@@ -274,7 +274,7 @@ describe("Pinned Messages (F016)", () => {
     });
 
     it("should return 404 for non-existent channel", async () => {
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       const response = await client.get(
         "/api/v1/pins/channel/00000000-0000-0000-0000-000000000000",
@@ -296,7 +296,7 @@ describe("Pinned Messages (F016)", () => {
         await pinMessageDirectly(msg.id, owner.user.id);
       }
 
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       const response = await client.get(
         `/api/v1/pins/channel/${testServer.defaultChannel!.id}`,
@@ -314,7 +314,7 @@ describe("Pinned Messages (F016)", () => {
       await pinMessageDirectly(testMessage.id, owner.user.id);
 
       // Login as regular member
-      await client.login(member.user.email, member.password);
+      await client.login(member.email, member.password);
 
       const response = await client.get(
         `/api/v1/pins/channel/${testServer.defaultChannel!.id}`,
@@ -330,7 +330,7 @@ describe("Pinned Messages (F016)", () => {
 
   describe("Cross-Channel Isolation", () => {
     it("should only return pinned messages from specified channel", async () => {
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       // Create a second channel
       const createChannelResponse = await client.post(

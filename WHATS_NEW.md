@@ -12,6 +12,23 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-03-13: F048 — Actors Schema Redesign (Users + Agents Separation)
+
+Major database schema redesign separating human users and AI agents:
+
+- **Table rename**: `users` → `actors` (all 34 FK references preserved automatically via `ALTER TABLE RENAME`)
+- **New `user_credentials` table**: Holds email, password_hash, email_verified, suspended_at, etc. Only human users have rows here.
+- **New `agents` table**: Holds owner_id (NOT NULL), agent_meta. Only agent users have rows here.
+- **Column rename**: `user_type` → `actor_type` with CHECK constraint
+- **Eliminated sentinel values**: Agents no longer have fake emails or `AGENT_NO_LOGIN` passwords
+- **3 migrations**: 0034 (additive), 0035 (rename + drop), 0036 (cleanup)
+- **Breaking change for imports**: `users` is now a deprecated alias for `actors` in `@commune/db`. Use `actors` in new code.
+- Auth login/register now JOINs `user_credentials`. Agent CRUD uses `agents` table directly.
+
+See [F048 plan](docs/plans/F048-actors-schema-redesign.md) for full details.
+
+---
+
 ### 2026-03-13: Shared Result Types and Route Helpers
 
 Extracted common service-layer boilerplate into shared platform files:

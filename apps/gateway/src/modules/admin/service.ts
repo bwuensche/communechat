@@ -4,6 +4,7 @@
 import {
   db,
   users,
+  userCredentials,
   globalAdmins,
   userSuspensions,
   globalActivityLogs,
@@ -100,9 +101,9 @@ export async function createUserWithVerification(
   const normalizedEmail = email.toLowerCase();
   const normalizedUsername = username.toLowerCase();
 
-  // Check email uniqueness
-  const existingEmail = await db.query.users.findFirst({
-    where: eq(users.email, normalizedEmail),
+  // Check email uniqueness (email lives in userCredentials)
+  const existingEmail = await db.query.userCredentials.findFirst({
+    where: eq(userCredentials.email, normalizedEmail),
   });
   if (existingEmail) {
     return err("EMAIL_EXISTS", "Email already registered");
@@ -120,25 +121,38 @@ export async function createUserWithVerification(
     // Hash password (double-hash: SHA-256 from client would come as input here in real scenario)
     const passwordHash = await hashPassword(password);
 
-    // Create user with emailVerified=true (skip verification flow)
-    const newUser = await db
-      .insert(users)
-      .values({
+    // Create actor + credentials in transaction
+    const now = new Date();
+    const newUser = await db.transaction(async (tx) => {
+      // Insert into actors table (shared fields only)
+      const result = await tx
+        .insert(users)
+        .values({
+          username: normalizedUsername,
+          displayName: username,
+          actorType: "human",
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning({
+          id: users.id,
+          username: users.username,
+        });
+
+      // Insert auth fields into user_credentials
+      await tx.insert(userCredentials).values({
+        actorId: result[0]!.id,
         email: normalizedEmail,
-        username: normalizedUsername,
-        displayName: username,
         passwordHash,
         emailVerified: true,
-        emailVerifiedManually: true, // Mark as manually verified by admin
+        emailVerifiedManually: true,
         verificationToken: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      })
-      .returning({
-        id: users.id,
-        email: users.email,
-        username: users.username,
+        createdAt: now,
+        updatedAt: now,
       });
+
+      return result;
+    });
 
     const userId = newUser[0]!.id;
 
@@ -217,14 +231,15 @@ export async function suspendUser(
       })
       .returning();
 
-    // Update users table with suspension timestamp
+    // Update suspension in user_credentials
+    const now = new Date();
     await db
-      .update(users)
+      .update(userCredentials)
       .set({
-        suspendedAt: new Date(),
+        suspendedAt: now,
         suspendedUntil: expiresAt,
       })
-      .where(eq(users.id, targetUserId));
+      .where(eq(userCredentials.actorId, targetUserId));
 
     // Invalidate all sessions
     await invalidateUserSessions(targetUserId);
@@ -276,14 +291,14 @@ export async function unsuspendUser(
       })
       .where(eq(userSuspensions.id, suspension.id));
 
-    // Clear suspension from users table
+    // Clear suspension from user_credentials
     await db
-      .update(users)
+      .update(userCredentials)
       .set({
         suspendedAt: null,
         suspendedUntil: null,
       })
-      .where(eq(users.id, targetUserId));
+      .where(eq(userCredentials.actorId, targetUserId));
 
     // Log activity
     await logActivity(
@@ -320,11 +335,11 @@ export async function forcePasswordReset(
   }
 
   try {
-    // Set password_reset_required flag
+    // Set password_reset_required flag in user_credentials
     await db
-      .update(users)
+      .update(userCredentials)
       .set({ passwordResetRequired: true })
-      .where(eq(users.id, targetUserId));
+      .where(eq(userCredentials.actorId, targetUserId));
 
     // Invalidate all sessions so user must login again and then reset
     await invalidateUserSessions(targetUserId);
@@ -598,12 +613,12 @@ export async function getPlatformStats(): Promise<{
       .where(isNull(globalAdmins.revokedAt)),
     db
       .select({ count: count() })
-      .from(users)
-      .where(isNotNull(users.suspendedAt)),
+      .from(userCredentials)
+      .where(isNotNull(userCredentials.suspendedAt)),
     db
       .select({ count: count() })
-      .from(users)
-      .where(eq(users.emailVerified, true)),
+      .from(userCredentials)
+      .where(eq(userCredentials.emailVerified, true)),
     db.select({ count: count() }).from(users).where(gt(users.createdAt, today)),
     db
       .select({ count: count() })

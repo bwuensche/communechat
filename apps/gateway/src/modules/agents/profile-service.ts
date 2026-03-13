@@ -1,7 +1,16 @@
 // F045a: Agent Profile Service
 // CRUD operations for agent user profiles and server agent settings
 
-import { db, users, members, servers, eq, and, sql } from "@commune/db";
+import {
+  db,
+  actors,
+  members,
+  servers,
+  agents,
+  eq,
+  and,
+  sql,
+} from "@commune/db";
 import { alias } from "drizzle-orm/pg-core";
 import type {
   AgentProfile,
@@ -13,29 +22,29 @@ import { generateToken } from "../tokens/service";
 import { type Result, ok, err } from "../../platform/result";
 
 /**
- * Map a user row to an AgentProfile
+ * Map actor + agent rows to an AgentProfile
  */
-function toAgentProfile(user: {
+function toAgentProfile(row: {
   id: string;
   username: string;
   displayName: string | null;
-  userType: string;
-  ownerId: string | null;
+  actorType: string;
+  ownerId: string;
   agentMeta: AgentMeta | null;
   createdAt: Date;
   ownerUsername?: string | null;
   ownerDisplayName?: string | null;
 }): AgentProfile {
   return {
-    id: user.id,
-    username: user.username,
-    displayName: user.displayName,
-    userType: user.userType as "agent",
-    ownerId: user.ownerId!,
-    ownerUsername: user.ownerUsername ?? null,
-    ownerDisplayName: user.ownerDisplayName ?? null,
-    agentMeta: user.agentMeta,
-    createdAt: user.createdAt.toISOString(),
+    id: row.id,
+    username: row.username,
+    displayName: row.displayName,
+    userType: row.actorType as "agent",
+    ownerId: row.ownerId,
+    ownerUsername: row.ownerUsername ?? null,
+    ownerDisplayName: row.ownerDisplayName ?? null,
+    agentMeta: row.agentMeta,
+    createdAt: row.createdAt.toISOString(),
   };
 }
 
@@ -45,7 +54,7 @@ function toAgentProfile(user: {
  * - Validates ownerId refers to a human member of the server
  * - Checks server exists and agentsEnabled is true
  * - Checks owner's agent count < maxAgentsPerUser
- * - Creates user row with userType='agent'
+ * - Creates actor row with actorType='agent' and agents table entry
  * - Adds to members table
  * - Auto-generates an API token for the agent
  */
@@ -93,11 +102,11 @@ export async function createAgent(
 
   // 3. Validate ownerId is a human user and a member of the server
   const ownerUser = await db.query.users.findFirst({
-    where: eq(users.id, ownerId),
-    columns: { id: true, userType: true, username: true, displayName: true },
+    where: eq(actors.id, ownerId),
+    columns: { id: true, actorType: true, username: true, displayName: true },
   });
 
-  if (!ownerUser || ownerUser.userType !== "human") {
+  if (!ownerUser || ownerUser.actorType !== "human") {
     return err("INVALID_OWNER", "Owner must be a human user");
   }
 
@@ -112,15 +121,9 @@ export async function createAgent(
   // 4. Count owner's existing agents in this server
   const [agentCount] = await db
     .select({ count: sql<number>`count(*)::int` })
-    .from(users)
-    .innerJoin(members, eq(users.id, members.userId))
-    .where(
-      and(
-        eq(users.userType, "agent"),
-        eq(users.ownerId, ownerId),
-        eq(members.serverId, serverId),
-      ),
-    );
+    .from(agents)
+    .innerJoin(members, eq(agents.actorId, members.userId))
+    .where(and(eq(agents.ownerId, ownerId), eq(members.serverId, serverId)));
 
   if ((agentCount?.count ?? 0) >= server.maxAgentsPerUser) {
     return err(
@@ -137,34 +140,38 @@ export async function createAgent(
   let agentUser;
   try {
     agentUser = await db.transaction(async (tx) => {
-      const [newAgent] = await tx
-        .insert(users)
+      // Insert actor record (shared fields only)
+      const [newActor] = await tx
+        .insert(actors)
         .values({
           username: data.username,
           displayName: data.displayName ?? null,
-          email: `${data.username}@agents.commune.local`,
-          passwordHash: "AGENT_NO_LOGIN",
-          userType: "agent",
-          ownerId,
-          agentMeta: Object.keys(agentMeta).length > 0 ? agentMeta : null,
+          actorType: "agent",
         })
         .returning();
 
-      if (!newAgent) {
+      if (!newActor) {
         throw new Error("CREATE_FAILED");
       }
 
+      // Insert agent-specific data
+      await tx.insert(agents).values({
+        actorId: newActor.id,
+        ownerId,
+        agentMeta: Object.keys(agentMeta).length > 0 ? agentMeta : null,
+      });
+
       // 6. Add to members
       await tx.insert(members).values({
-        userId: newAgent.id,
+        userId: newActor.id,
         serverId,
       });
 
-      return newAgent;
+      return newActor;
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
-    // Handle unique constraint violation on username or email
+    // Handle unique constraint violation on username
     if (message.includes("unique") || message.includes("duplicate")) {
       return err(
         "USERNAME_TAKEN",
@@ -195,13 +202,19 @@ export async function createAgent(
 
   if (!tokenResult.ok) {
     // Clean up: delete the agent user we just created
-    await db.delete(users).where(eq(users.id, agentUser.id));
+    await db.delete(actors).where(eq(actors.id, agentUser.id));
     return err("TOKEN_FAILED", "Failed to generate API token for agent");
   }
 
   return ok({
     agent: toAgentProfile({
-      ...agentUser,
+      id: agentUser.id,
+      username: agentUser.username,
+      displayName: agentUser.displayName,
+      actorType: agentUser.actorType,
+      createdAt: agentUser.createdAt,
+      ownerId,
+      agentMeta: Object.keys(agentMeta).length > 0 ? agentMeta : null,
       ownerUsername: ownerUser.username,
       ownerDisplayName: ownerUser.displayName,
     }),
@@ -215,23 +228,24 @@ export async function createAgent(
 export async function listAgents(
   serverId: string,
 ): Promise<Result<AgentProfile[]>> {
-  const owners = alias(users, "owners");
+  const owners = alias(actors, "owners");
   const agentRows = await db
     .select({
-      id: users.id,
-      username: users.username,
-      displayName: users.displayName,
-      userType: users.userType,
-      ownerId: users.ownerId,
-      agentMeta: users.agentMeta,
-      createdAt: users.createdAt,
+      id: actors.id,
+      username: actors.username,
+      displayName: actors.displayName,
+      actorType: actors.actorType,
+      ownerId: agents.ownerId,
+      agentMeta: agents.agentMeta,
+      createdAt: actors.createdAt,
       ownerUsername: owners.username,
       ownerDisplayName: owners.displayName,
     })
-    .from(users)
-    .innerJoin(members, eq(users.id, members.userId))
-    .leftJoin(owners, eq(users.ownerId, owners.id))
-    .where(and(eq(members.serverId, serverId), eq(users.userType, "agent")));
+    .from(actors)
+    .innerJoin(agents, eq(actors.id, agents.actorId))
+    .innerJoin(members, eq(actors.id, members.userId))
+    .leftJoin(owners, eq(agents.ownerId, owners.id))
+    .where(eq(members.serverId, serverId));
 
   return ok(agentRows.map(toAgentProfile));
 }
@@ -240,22 +254,23 @@ export async function listAgents(
  * Get a single agent by user ID.
  */
 export async function getAgent(userId: string): Promise<Result<AgentProfile>> {
-  const owners = alias(users, "owners");
+  const owners = alias(actors, "owners");
   const [row] = await db
     .select({
-      id: users.id,
-      username: users.username,
-      displayName: users.displayName,
-      userType: users.userType,
-      ownerId: users.ownerId,
-      agentMeta: users.agentMeta,
-      createdAt: users.createdAt,
+      id: actors.id,
+      username: actors.username,
+      displayName: actors.displayName,
+      actorType: actors.actorType,
+      ownerId: agents.ownerId,
+      agentMeta: agents.agentMeta,
+      createdAt: actors.createdAt,
       ownerUsername: owners.username,
       ownerDisplayName: owners.displayName,
     })
-    .from(users)
-    .leftJoin(owners, eq(users.ownerId, owners.id))
-    .where(and(eq(users.id, userId), eq(users.userType, "agent")))
+    .from(actors)
+    .innerJoin(agents, eq(actors.id, agents.actorId))
+    .leftJoin(owners, eq(agents.ownerId, owners.id))
+    .where(eq(actors.id, userId))
     .limit(1);
 
   if (!row) {
@@ -277,20 +292,21 @@ export async function updateAgent(
     capabilities?: string[];
   },
 ): Promise<Result<AgentProfile>> {
-  const user = await db.query.users.findFirst({
-    where: and(eq(users.id, userId), eq(users.userType, "agent")),
+  // Look up agent in agents table
+  const agentRecord = await db.query.agents.findFirst({
+    where: eq(agents.actorId, userId),
   });
 
-  if (!user) {
+  if (!agentRecord) {
     return err("NOT_FOUND", "Agent not found");
   }
 
-  if (user.ownerId !== requesterId) {
+  if (agentRecord.ownerId !== requesterId) {
     return err("FORBIDDEN", "Only the agent owner can update this agent");
   }
 
   // Merge agentMeta updates
-  const existingMeta: AgentMeta = (user.agentMeta as AgentMeta) ?? {};
+  const existingMeta: AgentMeta = (agentRecord.agentMeta as AgentMeta) ?? {};
   let metaChanged = false;
 
   if (data.description !== undefined) {
@@ -302,21 +318,29 @@ export async function updateAgent(
     metaChanged = true;
   }
 
-  await db
-    .update(users)
-    .set({
-      updatedAt: new Date(),
-      ...(data.displayName !== undefined
-        ? { displayName: data.displayName || null }
-        : {}),
-      ...(metaChanged
-        ? {
-            agentMeta:
-              Object.keys(existingMeta).length > 0 ? existingMeta : null,
-          }
-        : {}),
-    })
-    .where(eq(users.id, userId));
+  const now = new Date();
+
+  // Update displayName on actors table
+  if (data.displayName !== undefined) {
+    await db
+      .update(actors)
+      .set({
+        displayName: data.displayName || null,
+        updatedAt: now,
+      })
+      .where(eq(actors.id, userId));
+  }
+
+  // Update agentMeta on agents table
+  if (metaChanged) {
+    await db
+      .update(agents)
+      .set({
+        agentMeta: Object.keys(existingMeta).length > 0 ? existingMeta : null,
+        updatedAt: now,
+      })
+      .where(eq(agents.actorId, userId));
+  }
 
   // Re-fetch to get properly typed result
   return getAgent(userId);
@@ -330,20 +354,22 @@ export async function deleteAgent(
   userId: string,
   requesterId: string,
 ): Promise<Result<{ deleted: true }>> {
-  const user = await db.query.users.findFirst({
-    where: and(eq(users.id, userId), eq(users.userType, "agent")),
-    columns: { id: true, ownerId: true, userType: true },
+  // Look up agent in agents table
+  const agentRecord = await db.query.agents.findFirst({
+    where: eq(agents.actorId, userId),
+    columns: { actorId: true, ownerId: true },
   });
 
-  if (!user) {
+  if (!agentRecord) {
     return err("NOT_FOUND", "Agent not found");
   }
 
-  if (user.ownerId !== requesterId) {
+  if (agentRecord.ownerId !== requesterId) {
     return err("FORBIDDEN", "Only the agent owner can delete this agent");
   }
 
-  await db.delete(users).where(eq(users.id, userId));
+  // Delete from actors — cascade deletes the agents row too
+  await db.delete(actors).where(eq(actors.id, userId));
 
   return ok({ deleted: true as const });
 }

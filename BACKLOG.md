@@ -16,7 +16,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ## Feature ID Registry
 
-**Next Available Feature ID: F048**
+**Next Available Feature ID: F049**
 
 > **IMPORTANT**: Before creating a new feature:
 >
@@ -875,6 +875,26 @@ Removed in migration 0031. Game was not working; all code, services, types, DB t
 - `apps/web/src/components/CommandAutocomplete/CommandPreviewPanel.tsx`: Preview panel component
 - Enhanced `CommandAutocomplete.tsx` with integrated fuzzy search and recent commands
 - 37 unit tests covering fuzzy search and recent commands functionality
+
+---
+
+### F048: Actors Schema Redesign (Users + Agents Separation)
+
+**Status**: ✅ Done | **Size**: M | **Dependencies**: None
+
+**What**: Redesign the database schema to separate human users and AI agents. Rename `users` to `actors` (shared identity table), extract auth data to `user_credentials`, and agent data to proper `agents` table. Eliminates sentinel values, adds DB-level constraints, isolates credentials.
+
+**Acceptance Criteria**:
+
+- [x] `user_credentials` table holds email, password, suspension for humans only
+- [x] `agents` table holds owner_id (NOT NULL), agent_meta for agents only
+- [x] No sentinel values (no fake emails, no `AGENT_NO_LOGIN` passwords)
+- [x] All 30+ FK references preserved via table rename
+- [x] Zero-downtime migration with rollback at each phase
+- [x] Auth login/register uses `user_credentials`
+- [x] Agent CRUD uses `agents` table
+
+**Plan**: [docs/plans/F048-actors-schema-redesign.md](docs/plans/F048-actors-schema-redesign.md)
 
 ---
 

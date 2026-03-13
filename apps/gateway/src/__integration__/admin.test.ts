@@ -20,12 +20,12 @@ const SERVER_URL = "http://localhost:3333";
 interface UserWithActivity {
   user: {
     id: string;
-    email: string;
     username: string;
     displayName: string;
     avatarUrl: string | null;
-    createdAt: string;
+    email: string;
     emailVerified: boolean;
+    createdAt: string;
   };
   isGlobalAdmin: boolean;
   suspendedAt: string | null;
@@ -98,8 +98,8 @@ async function makeGlobalAdmin(userId: string): Promise<void> {
 
 describe("Global Admin Operations (F020)", () => {
   let client: TestAuthClient;
-  let admin: { user: UserRecord; password: string };
-  let regularUser: { user: UserRecord; password: string };
+  let admin: { user: UserRecord; email: string; password: string };
+  let regularUser: { user: UserRecord; email: string; password: string };
   let testServer: { server: ServerRecord; defaultChannel?: ChannelRecord };
 
   beforeAll(async () => {
@@ -137,7 +137,7 @@ describe("Global Admin Operations (F020)", () => {
   describe("User Management", () => {
     describe("GET /api/v1/admin/users", () => {
       it("should list users for global admin", async () => {
-        await client.login(admin.user.email, admin.password);
+        await client.login(admin.email, admin.password);
 
         const response = await client.get("/api/v1/admin/users");
 
@@ -149,7 +149,7 @@ describe("Global Admin Operations (F020)", () => {
       });
 
       it("should search users by username", async () => {
-        await client.login(admin.user.email, admin.password);
+        await client.login(admin.email, admin.password);
 
         const response = await client.get("/api/v1/admin/users?search=regular");
 
@@ -170,7 +170,7 @@ describe("Global Admin Operations (F020)", () => {
           emailVerified: false,
         });
 
-        await client.login(admin.user.email, admin.password);
+        await client.login(admin.email, admin.password);
 
         const response = await client.get("/api/v1/admin/users?verified=false");
 
@@ -184,7 +184,7 @@ describe("Global Admin Operations (F020)", () => {
       });
 
       it("should filter by admin status", async () => {
-        await client.login(admin.user.email, admin.password);
+        await client.login(admin.email, admin.password);
 
         const response = await client.get("/api/v1/admin/users?admin=true");
 
@@ -198,7 +198,7 @@ describe("Global Admin Operations (F020)", () => {
       });
 
       it("should paginate results", async () => {
-        await client.login(admin.user.email, admin.password);
+        await client.login(admin.email, admin.password);
 
         const response = await client.get(
           "/api/v1/admin/users?limit=1&offset=0",
@@ -212,7 +212,7 @@ describe("Global Admin Operations (F020)", () => {
       });
 
       it("should not allow non-admin to access", async () => {
-        await client.login(regularUser.user.email, regularUser.password);
+        await client.login(regularUser.email, regularUser.password);
 
         const response = await client.get("/api/v1/admin/users");
 
@@ -229,7 +229,7 @@ describe("Global Admin Operations (F020)", () => {
 
     describe("GET /api/v1/admin/users/:id", () => {
       it("should return user details with activity", async () => {
-        await client.login(admin.user.email, admin.password);
+        await client.login(admin.email, admin.password);
 
         const response = await client.get(
           `/api/v1/admin/users/${regularUser.user.id}`,
@@ -247,7 +247,7 @@ describe("Global Admin Operations (F020)", () => {
       });
 
       it("should return 404 for non-existent user", async () => {
-        await client.login(admin.user.email, admin.password);
+        await client.login(admin.email, admin.password);
 
         const response = await client.get(
           "/api/v1/admin/users/00000000-0000-0000-0000-000000000000",
@@ -259,7 +259,7 @@ describe("Global Admin Operations (F020)", () => {
 
     describe("POST /api/v1/admin/users", () => {
       it("should create a new user", async () => {
-        await client.login(admin.user.email, admin.password);
+        await client.login(admin.email, admin.password);
 
         const response = await client.post("/api/v1/admin/users", {
           email: "newuser@test.commune.local",
@@ -271,10 +271,10 @@ describe("Global Admin Operations (F020)", () => {
       });
 
       it("should reject duplicate email", async () => {
-        await client.login(admin.user.email, admin.password);
+        await client.login(admin.email, admin.password);
 
         const response = await client.post("/api/v1/admin/users", {
-          email: regularUser.user.email, // Already exists
+          email: regularUser.email, // Already exists
           username: "differentuser",
           password: "Password123!",
         });
@@ -283,7 +283,7 @@ describe("Global Admin Operations (F020)", () => {
       });
 
       it("should reject short password", async () => {
-        await client.login(admin.user.email, admin.password);
+        await client.login(admin.email, admin.password);
 
         const response = await client.post("/api/v1/admin/users", {
           email: "newuser@test.commune.local",
@@ -299,7 +299,7 @@ describe("Global Admin Operations (F020)", () => {
   describe("User Suspension", () => {
     describe("PATCH /api/v1/admin/users/:id/suspend", () => {
       it("should suspend a user", async () => {
-        await client.login(admin.user.email, admin.password);
+        await client.login(admin.email, admin.password);
 
         const response = await client.patch(
           `/api/v1/admin/users/${regularUser.user.id}/suspend`,
@@ -312,7 +312,7 @@ describe("Global Admin Operations (F020)", () => {
       });
 
       it("should suspend with expiration", async () => {
-        await client.login(admin.user.email, admin.password);
+        await client.login(admin.email, admin.password);
 
         const expiresAt = new Date(
           Date.now() + 24 * 60 * 60 * 1000,
@@ -330,7 +330,7 @@ describe("Global Admin Operations (F020)", () => {
       });
 
       it("should not allow suspending self", async () => {
-        await client.login(admin.user.email, admin.password);
+        await client.login(admin.email, admin.password);
 
         const response = await client.patch(
           `/api/v1/admin/users/${admin.user.id}/suspend`,
@@ -343,7 +343,7 @@ describe("Global Admin Operations (F020)", () => {
       });
 
       it("should require reason", async () => {
-        await client.login(admin.user.email, admin.password);
+        await client.login(admin.email, admin.password);
 
         const response = await client.patch(
           `/api/v1/admin/users/${regularUser.user.id}/suspend`,
@@ -356,7 +356,7 @@ describe("Global Admin Operations (F020)", () => {
 
     describe("PATCH /api/v1/admin/users/:id/unsuspend", () => {
       it("should unsuspend a suspended user", async () => {
-        await client.login(admin.user.email, admin.password);
+        await client.login(admin.email, admin.password);
 
         // First suspend
         await client.patch(
@@ -380,7 +380,7 @@ describe("Global Admin Operations (F020)", () => {
   describe("Password Reset", () => {
     describe("POST /api/v1/admin/users/:id/force-reset", () => {
       it("should force password reset", async () => {
-        await client.login(admin.user.email, admin.password);
+        await client.login(admin.email, admin.password);
 
         const response = await client.post(
           `/api/v1/admin/users/${regularUser.user.id}/force-reset`,
@@ -393,7 +393,7 @@ describe("Global Admin Operations (F020)", () => {
       });
 
       it("should work without reason (uses default)", async () => {
-        await client.login(admin.user.email, admin.password);
+        await client.login(admin.email, admin.password);
 
         const response = await client.post(
           `/api/v1/admin/users/${regularUser.user.id}/force-reset`,
@@ -408,7 +408,7 @@ describe("Global Admin Operations (F020)", () => {
   describe("Admin Privileges", () => {
     describe("POST /api/v1/admin/users/:id/grant-admin", () => {
       it("should grant admin privileges", async () => {
-        await client.login(admin.user.email, admin.password);
+        await client.login(admin.email, admin.password);
 
         const response = await client.post(
           `/api/v1/admin/users/${regularUser.user.id}/grant-admin`,
@@ -419,7 +419,7 @@ describe("Global Admin Operations (F020)", () => {
       });
 
       it("should not grant to already admin user", async () => {
-        await client.login(admin.user.email, admin.password);
+        await client.login(admin.email, admin.password);
 
         // Grant admin first
         await client.post(
@@ -439,7 +439,7 @@ describe("Global Admin Operations (F020)", () => {
 
     describe("DELETE /api/v1/admin/users/:id/revoke-admin", () => {
       it("should revoke admin privileges", async () => {
-        await client.login(admin.user.email, admin.password);
+        await client.login(admin.email, admin.password);
 
         // First grant admin
         await client.post(
@@ -456,7 +456,7 @@ describe("Global Admin Operations (F020)", () => {
       });
 
       it("should not allow revoking last admin", async () => {
-        await client.login(admin.user.email, admin.password);
+        await client.login(admin.email, admin.password);
 
         // Try to revoke own admin (if only admin)
         const response = await client.delete(
@@ -472,7 +472,7 @@ describe("Global Admin Operations (F020)", () => {
   describe("Server Management", () => {
     describe("GET /api/v1/admin/servers", () => {
       it("should list all servers", async () => {
-        await client.login(admin.user.email, admin.password);
+        await client.login(admin.email, admin.password);
 
         const response = await client.get("/api/v1/admin/servers");
 
@@ -485,7 +485,7 @@ describe("Global Admin Operations (F020)", () => {
       });
 
       it("should search servers by name", async () => {
-        await client.login(admin.user.email, admin.password);
+        await client.login(admin.email, admin.password);
 
         const response = await client.get("/api/v1/admin/servers?search=Admin");
 
@@ -497,7 +497,7 @@ describe("Global Admin Operations (F020)", () => {
       });
 
       it("should paginate results", async () => {
-        await client.login(admin.user.email, admin.password);
+        await client.login(admin.email, admin.password);
 
         const response = await client.get(
           "/api/v1/admin/servers?limit=1&offset=0",
@@ -514,7 +514,7 @@ describe("Global Admin Operations (F020)", () => {
   describe("Platform Stats", () => {
     describe("GET /api/v1/admin/stats", () => {
       it("should return platform statistics", async () => {
-        await client.login(admin.user.email, admin.password);
+        await client.login(admin.email, admin.password);
 
         const response = await client.get("/api/v1/admin/stats");
 
@@ -530,8 +530,8 @@ describe("Global Admin Operations (F020)", () => {
 
 describe("Audit Logging (F017)", () => {
   let client: TestAuthClient;
-  let admin: { user: UserRecord; password: string };
-  let regularUser: { user: UserRecord; password: string };
+  let admin: { user: UserRecord; email: string; password: string };
+  let regularUser: { user: UserRecord; email: string; password: string };
 
   beforeAll(async () => {
     client = createTestAuthClient(SERVER_URL);
@@ -558,7 +558,7 @@ describe("Audit Logging (F017)", () => {
 
   describe("GET /api/v1/admin/activity", () => {
     it("should return activity logs", async () => {
-      await client.login(admin.user.email, admin.password);
+      await client.login(admin.email, admin.password);
 
       // Perform an action that creates an audit log
       await client.post(
@@ -576,7 +576,7 @@ describe("Audit Logging (F017)", () => {
     });
 
     it("should filter by action type", async () => {
-      await client.login(admin.user.email, admin.password);
+      await client.login(admin.email, admin.password);
 
       const response = await client.get(
         "/api/v1/admin/activity?actionType=USER_SUSPENDED",
@@ -586,7 +586,7 @@ describe("Audit Logging (F017)", () => {
     });
 
     it("should paginate results", async () => {
-      await client.login(admin.user.email, admin.password);
+      await client.login(admin.email, admin.password);
 
       const response = await client.get(
         "/api/v1/admin/activity?limit=10&offset=0",
@@ -599,7 +599,7 @@ describe("Audit Logging (F017)", () => {
     });
 
     it("should not allow non-admin access", async () => {
-      await client.login(regularUser.user.email, regularUser.password);
+      await client.login(regularUser.email, regularUser.password);
 
       const response = await client.get("/api/v1/admin/activity");
 
@@ -609,7 +609,7 @@ describe("Audit Logging (F017)", () => {
 
   describe("Audit Log Creation", () => {
     it("should log user suspension", async () => {
-      await client.login(admin.user.email, admin.password);
+      await client.login(admin.email, admin.password);
 
       // Suspend user
       await client.patch(`/api/v1/admin/users/${regularUser.user.id}/suspend`, {
@@ -625,7 +625,7 @@ describe("Audit Logging (F017)", () => {
     });
 
     it("should log admin grant", async () => {
-      await client.login(admin.user.email, admin.password);
+      await client.login(admin.email, admin.password);
 
       // Grant admin
       await client.post(

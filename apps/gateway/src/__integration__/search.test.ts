@@ -51,8 +51,8 @@ interface ErrorResponse {
 
 describe("Message Search (F010)", () => {
   let client: TestAuthClient;
-  let owner: { user: UserRecord; password: string };
-  let member: { user: UserRecord; password: string };
+  let owner: { user: UserRecord; email: string; password: string };
+  let member: { user: UserRecord; email: string; password: string };
   let testServer: { server: ServerRecord; defaultChannel?: ChannelRecord };
   let secondChannel: ChannelRecord;
 
@@ -100,7 +100,7 @@ describe("Message Search (F010)", () => {
 
   describe("GET /api/v1/servers/:serverId/search", () => {
     it("should return empty results when no messages match", async () => {
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       const response = await client.get(
         `/api/v1/servers/${testServer.server.id}/search?q=nonexistent`,
@@ -127,7 +127,7 @@ describe("Message Search (F010)", () => {
         content: "Another message without the term",
       });
 
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       const response = await client.get(
         `/api/v1/servers/${testServer.server.id}/search?q=unique%20search`,
@@ -154,7 +154,7 @@ describe("Message Search (F010)", () => {
         content: "searchable in second channel",
       });
 
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       const response = await client.get(
         `/api/v1/servers/${testServer.server.id}/search?q=searchable`,
@@ -181,7 +181,7 @@ describe("Message Search (F010)", () => {
         content: "message from member about testing",
       });
 
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       const response = await client.get(
         `/api/v1/servers/${testServer.server.id}/search?q=testing&authorId=${member.user.id}`,
@@ -210,7 +210,7 @@ describe("Message Search (F010)", () => {
         content: "filterable content in second",
       });
 
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       const response = await client.get(
         `/api/v1/servers/${testServer.server.id}/search?q=filterable&channelId=${secondChannel.id}`,
@@ -236,7 +236,7 @@ describe("Message Search (F010)", () => {
         });
       }
 
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       // First page
       const response1 = await client.get(
@@ -272,7 +272,7 @@ describe("Message Search (F010)", () => {
         content: "message with full context info",
       });
 
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       const response = await client.get(
         `/api/v1/servers/${testServer.server.id}/search?q=context%20info`,
@@ -298,7 +298,7 @@ describe("Message Search (F010)", () => {
         content: "this message will be deleted for search test",
       });
 
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       // Delete the message
       const deleteResponse = await client.delete(`/api/v1/messages/${msg.id}`);
@@ -332,7 +332,7 @@ describe("Message Search (F010)", () => {
         emailVerified: true,
       });
 
-      await client.login(nonMember.user.email, nonMember.password);
+      await client.login(nonMember.email, nonMember.password);
 
       const response = await client.get(
         `/api/v1/servers/${testServer.server.id}/search?q=test`,
@@ -342,7 +342,7 @@ describe("Message Search (F010)", () => {
     });
 
     it("should return 403 or 404 for non-existent server", async () => {
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       const response = await client.get(
         "/api/v1/servers/00000000-0000-0000-0000-000000000000/search?q=test",
@@ -353,7 +353,7 @@ describe("Message Search (F010)", () => {
     });
 
     it("should require query parameter", async () => {
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       const response = await client.get(
         `/api/v1/servers/${testServer.server.id}/search`,
@@ -369,7 +369,7 @@ describe("Message Search (F010)", () => {
         content: "message with special chars: @user #tag $money",
       });
 
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       const response = await client.get(
         `/api/v1/servers/${testServer.server.id}/search?q=%40user`,
@@ -391,7 +391,7 @@ describe("Message Search (F010)", () => {
         content: "visible channel content for permission test",
       });
 
-      await client.login(member.user.email, member.password);
+      await client.login(member.email, member.password);
 
       const response = await client.get(
         `/api/v1/servers/${testServer.server.id}/search?q=permission%20test`,
@@ -414,7 +414,7 @@ describe("Message Search (F010)", () => {
         authorId: owner.user.id,
       });
 
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       const startTime = Date.now();
       // Search for "message" which appears in all default test message content

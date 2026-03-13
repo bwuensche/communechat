@@ -3,7 +3,7 @@
 // Phase 2.8: Import shared helpers from DM service module
 // Emoji reactions on DM messages
 
-import { db, users, dmMessages, dmMessageReactions } from "@commune/db";
+import { db, actors, dmMessages, dmMessageReactions } from "@commune/db";
 import { eq, and, inArray } from "drizzle-orm";
 import type { ReactionSummary } from "@commune/types";
 import { getRedis } from "@commune/utils/redis";
@@ -111,7 +111,7 @@ export async function addDMReaction(
 
     // Get user for username
     const user = await db.query.users.findFirst({
-      where: eq(users.id, userId),
+      where: eq(actors.id, userId),
     });
 
     if (!user) {

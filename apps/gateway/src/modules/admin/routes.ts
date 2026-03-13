@@ -8,6 +8,7 @@ import { z } from "zod";
 import {
   db,
   users,
+  userCredentials,
   servers,
   channels,
   members,
@@ -148,29 +149,22 @@ const router = new Hono()
     try {
       const whereConditions: SQL[] = [];
 
-      // Search by username or email
-      if (query.search) {
-        const searchPattern = `%${query.search.toLowerCase()}%`;
-        const searchCondition = or(
-          like(users.username, searchPattern),
-          like(users.email, searchPattern),
-        );
-        if (searchCondition) {
-          whereConditions.push(searchCondition);
-        }
-      }
+      // Credentials conditions for filters on userCredentials fields
+      const credentialsConditions: SQL[] = [];
 
-      // Filter by verification status
+      // Filter by verification status (emailVerified is on userCredentials)
       if (query.verified !== undefined) {
-        whereConditions.push(eq(users.emailVerified, query.verified));
+        credentialsConditions.push(
+          eq(userCredentials.emailVerified, query.verified),
+        );
       }
 
-      // Filter by suspension status
+      // Filter by suspension status (suspendedAt is on userCredentials)
       if (query.suspended !== undefined) {
         if (query.suspended) {
-          whereConditions.push(not(isNull(users.suspendedAt)));
+          credentialsConditions.push(not(isNull(userCredentials.suspendedAt)));
         } else {
-          whereConditions.push(isNull(users.suspendedAt));
+          credentialsConditions.push(isNull(userCredentials.suspendedAt));
         }
       }
 
@@ -201,20 +195,51 @@ const router = new Hono()
         }
       }
 
-      // Get users with activity stats
-      const userList = await db.query.users.findMany({
-        where: whereConditions.length > 0 ? and(...whereConditions) : undefined,
-        limit: query.limit,
-        offset: query.offset,
-        orderBy: desc(users.createdAt),
-      });
+      // Always join with userCredentials to get email, verified, suspended fields
+      // Build combined where clause
+      const allConditions = [...whereConditions, ...credentialsConditions];
+      if (query.search) {
+        const searchPattern = `%${query.search.toLowerCase()}%`;
+        const searchCondition = or(
+          like(users.username, searchPattern),
+          like(userCredentials.email, searchPattern),
+        );
+        if (searchCondition) {
+          allConditions.push(searchCondition);
+        }
+      }
+      const combinedWhere =
+        allConditions.length > 0 ? and(...allConditions) : undefined;
+
+      // Get users with credentials via left join
+      const userList = await db
+        .select({
+          id: users.id,
+          username: users.username,
+          displayName: users.displayName,
+          avatarUrl: users.avatarUrl,
+          status: users.status,
+          customStatus: users.customStatus,
+          actorType: users.actorType,
+          createdAt: users.createdAt,
+          updatedAt: users.updatedAt,
+          email: userCredentials.email,
+          emailVerified: userCredentials.emailVerified,
+          suspendedAt: userCredentials.suspendedAt,
+          suspendedUntil: userCredentials.suspendedUntil,
+        })
+        .from(users)
+        .leftJoin(userCredentials, eq(users.id, userCredentials.actorId))
+        .where(combinedWhere)
+        .orderBy(desc(users.createdAt))
+        .limit(query.limit)
+        .offset(query.offset);
 
       const [countResult] = await db
         .select({ count: count() })
         .from(users)
-        .where(
-          whereConditions.length > 0 ? and(...whereConditions) : undefined,
-        );
+        .leftJoin(userCredentials, eq(users.id, userCredentials.actorId))
+        .where(combinedWhere);
 
       // Batch fetch login counts and server counts to avoid N+1 queries
       const userIds = userList.map((u) => u.id);
@@ -296,10 +321,10 @@ const router = new Hono()
           createdAt: u.createdAt,
           updatedAt: u.updatedAt,
           emailVerified: u.emailVerified,
-          userType: u.userType,
+          userType: u.actorType,
         },
         isGlobalAdmin: adminSet.has(u.id),
-        userType: u.userType,
+        userType: u.actorType,
         suspendedAt: u.suspendedAt,
         suspendedUntil: u.suspendedUntil,
         lastLoginAt: lastLoginMap.get(u.id) || null,
@@ -383,6 +408,11 @@ const router = new Hono()
         );
       }
 
+      // Fetch credentials for auth-related fields
+      const credentials = await db.query.userCredentials.findFirst({
+        where: eq(userCredentials.actorId, userId),
+      });
+
       const activity = await getUserActivity(userId, 20, 0);
 
       const [serverCount] = await db
@@ -393,14 +423,14 @@ const router = new Hono()
       return c.json({
         user: {
           id: user.id,
-          email: user.email,
+          email: credentials?.email ?? null,
           username: user.username,
           displayName: user.displayName,
           createdAt: user.createdAt,
           updatedAt: user.updatedAt,
-          emailVerified: user.emailVerified,
-          suspendedAt: user.suspendedAt,
-          suspendedUntil: user.suspendedUntil,
+          emailVerified: credentials?.emailVerified ?? false,
+          suspendedAt: credentials?.suspendedAt ?? null,
+          suspendedUntil: credentials?.suspendedUntil ?? null,
         },
         activity,
         serverCount: serverCount?.count ?? 0,

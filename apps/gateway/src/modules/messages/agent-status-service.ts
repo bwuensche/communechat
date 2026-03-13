@@ -2,7 +2,7 @@
 // Stores agent status in Redis with TTL, publishes via pub/sub
 
 import { getRedis } from "@commune/utils/redis";
-import { db, users } from "@commune/db";
+import { db, actors } from "@commune/db";
 import { eq } from "drizzle-orm";
 import type { AgentStatusColor } from "@commune/types";
 import * as messageService from "./service";
@@ -57,7 +57,7 @@ export async function setStatus(
 
   // Look up username
   const user = await db.query.users.findFirst({
-    where: eq(users.id, userId),
+    where: eq(actors.id, userId),
     columns: { username: true },
   });
   if (!user) {

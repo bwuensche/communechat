@@ -2,7 +2,7 @@
 // Creates users with properly hashed passwords for authentication testing
 
 import { testDb } from "../db";
-import { users, type UserRecord } from "@commune/db";
+import { actors, userCredentials, type UserRecord } from "@commune/db";
 import argon2 from "argon2";
 import { createHash } from "crypto";
 
@@ -46,34 +46,37 @@ export interface CreateTestUserOptions {
   avatarUrl?: string | null;
   status?: string;
   customStatus?: string | null;
+  actorType?: string;
 }
 
 /**
- * Create a test user in the database
- * Returns the created user record and the plaintext password for login testing
+ * Create a test user in the database.
+ * Inserts into `actors` and `userCredentials` separately.
+ * Returns the created user record, email, and the plaintext password for login testing.
  */
 export async function createTestUser(
   options: CreateTestUserOptions = {},
-): Promise<{ user: UserRecord; password: string }> {
+): Promise<{ user: UserRecord; email: string; password: string }> {
   userCounter++;
 
   const password = options.password ?? DEFAULT_TEST_PASSWORD;
   const passwordHash = await hashTestPassword(password);
 
-  const email = options.email ?? `testuser${userCounter}@test.commune.local`;
-  const username = options.username ?? `testuser${userCounter}`;
+  const email = (
+    options.email ?? `testuser${userCounter}@test.commune.local`
+  ).toLowerCase();
+  const username = (options.username ?? `testuser${userCounter}`).toLowerCase();
 
+  // 1. Insert actor record
   const [user] = await testDb
-    .insert(users)
+    .insert(actors)
     .values({
-      email: email.toLowerCase(),
-      username: username.toLowerCase(),
+      username,
       displayName: options.displayName ?? username,
-      passwordHash,
-      emailVerified: options.emailVerified ?? true, // Default to verified for easier testing
       avatarUrl: options.avatarUrl ?? null,
       status: options.status ?? "offline",
       customStatus: options.customStatus ?? null,
+      actorType: options.actorType ?? "human",
     })
     .returning();
 
@@ -81,7 +84,15 @@ export async function createTestUser(
     throw new Error("Failed to create test user");
   }
 
-  return { user, password };
+  // 2. Insert credentials record
+  await testDb.insert(userCredentials).values({
+    actorId: user.id,
+    email,
+    passwordHash,
+    emailVerified: options.emailVerified ?? true, // Default to verified for easier testing
+  });
+
+  return { user, email, password };
 }
 
 /**
@@ -90,8 +101,9 @@ export async function createTestUser(
 export async function createTestUsers(
   count: number,
   options: Omit<CreateTestUserOptions, "email" | "username"> = {},
-): Promise<Array<{ user: UserRecord; password: string }>> {
-  const results: Array<{ user: UserRecord; password: string }> = [];
+): Promise<Array<{ user: UserRecord; email: string; password: string }>> {
+  const results: Array<{ user: UserRecord; email: string; password: string }> =
+    [];
 
   for (let i = 0; i < count; i++) {
     const result = await createTestUser(options);

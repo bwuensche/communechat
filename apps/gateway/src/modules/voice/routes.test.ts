@@ -15,6 +15,7 @@ vi.mock("@commune/db", () => ({
     },
   },
   users: {},
+  actors: {},
   eq: vi.fn(),
 }));
 

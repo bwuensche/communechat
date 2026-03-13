@@ -99,8 +99,8 @@ interface ErrorResponse {
 
 describe("Threads and Replies (F011)", () => {
   let client: TestAuthClient;
-  let testUser: { user: UserRecord; password: string };
-  let testUser2: { user: UserRecord; password: string };
+  let testUser: { user: UserRecord; email: string; password: string };
+  let testUser2: { user: UserRecord; email: string; password: string };
   let testServer: { server: ServerRecord; defaultChannel?: ChannelRecord };
   let testMessage: MessageRecord;
 
@@ -151,7 +151,7 @@ describe("Threads and Replies (F011)", () => {
 
   describe("Thread Creation", () => {
     it("should create a thread from a message with initial reply", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       const response = await client.post(
         `/api/v1/messages/${testMessage.id}/thread`,
@@ -176,7 +176,7 @@ describe("Threads and Replies (F011)", () => {
     });
 
     it("should create a thread without a name", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       const response = await client.post(
         `/api/v1/messages/${testMessage.id}/thread`,
@@ -192,7 +192,7 @@ describe("Threads and Replies (F011)", () => {
     });
 
     it("should enforce one thread per message", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       // Create first thread
       const response1 = await client.post(
@@ -219,7 +219,7 @@ describe("Threads and Replies (F011)", () => {
     });
 
     it("should not create thread from deleted message", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       // Delete the message first
       await client.delete(`/api/v1/messages/${testMessage.id}`);
@@ -239,7 +239,7 @@ describe("Threads and Replies (F011)", () => {
     });
 
     it("should not create thread for non-existent message", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       const fakeMessageId = "00000000-0000-0000-0000-000000000000";
 
@@ -264,7 +264,7 @@ describe("Threads and Replies (F011)", () => {
         emailVerified: true,
       });
 
-      await client.login(nonMember.user.email, nonMember.password);
+      await client.login(nonMember.email, nonMember.password);
 
       const response = await client.post(
         `/api/v1/messages/${testMessage.id}/thread`,
@@ -282,7 +282,7 @@ describe("Threads and Replies (F011)", () => {
 
     beforeEach(async () => {
       // Create a thread for reply tests
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       const response = await client.post(
         `/api/v1/messages/${testMessage.id}/thread`,
@@ -296,7 +296,7 @@ describe("Threads and Replies (F011)", () => {
     });
 
     it("should add a reply to thread", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       const response = await client.post(
         `/api/v1/threads/${threadId}/messages`,
@@ -315,7 +315,7 @@ describe("Threads and Replies (F011)", () => {
 
     it("should allow other members to reply", async () => {
       client.clearAllCookies();
-      await client.login(testUser2.user.email, testUser2.password);
+      await client.login(testUser2.email, testUser2.password);
 
       const response = await client.post(
         `/api/v1/threads/${threadId}/messages`,
@@ -331,7 +331,7 @@ describe("Threads and Replies (F011)", () => {
     });
 
     it("should get thread replies with pagination", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       // Add more replies
       for (let i = 0; i < 5; i++) {
@@ -352,7 +352,7 @@ describe("Threads and Replies (F011)", () => {
     });
 
     it("should support cursor-based pagination (before/after)", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       // Add more replies
       for (let i = 0; i < 5; i++) {
@@ -381,7 +381,7 @@ describe("Threads and Replies (F011)", () => {
     });
 
     it("should not allow reply to non-existent thread", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       const fakeThreadId = "00000000-0000-0000-0000-000000000000";
 
@@ -403,7 +403,7 @@ describe("Threads and Replies (F011)", () => {
     let threadId: string;
 
     beforeEach(async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       const response = await client.post(
         `/api/v1/messages/${testMessage.id}/thread`,
@@ -418,7 +418,7 @@ describe("Threads and Replies (F011)", () => {
     });
 
     it("should get thread details", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       const response = await client.get(`/api/v1/threads/${threadId}`);
 
@@ -438,7 +438,7 @@ describe("Threads and Replies (F011)", () => {
         emailVerified: true,
       });
 
-      await client.login(nonMember.user.email, nonMember.password);
+      await client.login(nonMember.email, nonMember.password);
 
       const response = await client.get(`/api/v1/threads/${threadId}`);
 
@@ -453,7 +453,7 @@ describe("Threads and Replies (F011)", () => {
     let threadId: string;
 
     beforeEach(async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       const response = await client.post(
         `/api/v1/messages/${testMessage.id}/thread`,
@@ -467,7 +467,7 @@ describe("Threads and Replies (F011)", () => {
     });
 
     it("should archive a thread", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       const response = await client.post(
         `/api/v1/threads/${threadId}/archive`,
@@ -484,7 +484,7 @@ describe("Threads and Replies (F011)", () => {
     });
 
     it("should prevent replies to archived thread", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       // Archive the thread
       await client.post(`/api/v1/threads/${threadId}/archive`, {});
@@ -504,7 +504,7 @@ describe("Threads and Replies (F011)", () => {
     });
 
     it("should not archive already archived thread", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       // Archive the thread
       await client.post(`/api/v1/threads/${threadId}/archive`, {});
@@ -524,7 +524,7 @@ describe("Threads and Replies (F011)", () => {
 
   describe("Channel Threads", () => {
     it("should list threads for a channel", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       const channelId = testServer.defaultChannel!.id;
 
@@ -553,7 +553,7 @@ describe("Threads and Replies (F011)", () => {
     });
 
     it("should exclude archived threads by default", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       const channelId = testServer.defaultChannel!.id;
 
@@ -582,7 +582,7 @@ describe("Threads and Replies (F011)", () => {
     });
 
     it("should include archived threads when requested", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       const channelId = testServer.defaultChannel!.id;
 
@@ -614,7 +614,7 @@ describe("Threads and Replies (F011)", () => {
 
   describe("Thread Summaries Batch Loading", () => {
     it("should batch load thread summaries for multiple messages", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       const channelId = testServer.defaultChannel!.id;
 
@@ -663,7 +663,7 @@ describe("Threads and Replies (F011)", () => {
     });
 
     it("should return empty summaries for non-existent messages", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       const response = await client.post("/api/v1/threads/summaries", {
         messageIds: ["00000000-0000-0000-0000-000000000000"],
@@ -676,7 +676,7 @@ describe("Threads and Replies (F011)", () => {
     });
 
     it("should include last reply author info in summary", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       // Create thread
       const response1 = await client.post(
@@ -691,7 +691,7 @@ describe("Threads and Replies (F011)", () => {
 
       // Add another reply from different user
       client.clearAllCookies();
-      await client.login(testUser2.user.email, testUser2.password);
+      await client.login(testUser2.email, testUser2.password);
 
       await client.post(`/api/v1/threads/${threadId}/messages`, {
         content: "Second user reply",
@@ -713,7 +713,7 @@ describe("Threads and Replies (F011)", () => {
     });
 
     it("should validate messageIds array is not empty", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       const response = await client.post("/api/v1/threads/summaries", {
         messageIds: [],
@@ -723,7 +723,7 @@ describe("Threads and Replies (F011)", () => {
     });
 
     it("should validate messageIds array max size", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       // Create array with 101 IDs
       const tooManyIds = Array.from(
@@ -741,7 +741,7 @@ describe("Threads and Replies (F011)", () => {
 
   describe("Thread Reply Count Tracking", () => {
     it("should track reply count accurately", async () => {
-      await client.login(testUser.user.email, testUser.password);
+      await client.login(testUser.email, testUser.password);
 
       // Create thread (reply count = 1)
       const response1 = await client.post(

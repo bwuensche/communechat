@@ -1,7 +1,7 @@
 // Reaction business logic (F012)
 // Phase 2.3: Merged from services/chat/src/services/reaction-service.ts
 
-import { db, messageReactions, users } from "@commune/db";
+import { db, messageReactions, actors } from "@commune/db";
 import { eq, and, sql } from "drizzle-orm";
 import type { ReactionSummary } from "@commune/types";
 import { Permissions } from "@commune/types";
@@ -104,7 +104,7 @@ export async function addReaction(
 
     // Get user info
     const user = await db.query.users.findFirst({
-      where: eq(users.id, userId),
+      where: eq(actors.id, userId),
     });
 
     if (!user) {

@@ -1,6 +1,6 @@
 // Search service with PostgreSQL full-text search (F010)
 
-import { db, messages, channels, users, files, members } from "@commune/db";
+import { db, messages, channels, actors, files, members } from "@commune/db";
 import {
   sql,
   and,
@@ -160,10 +160,10 @@ export async function searchMessages(
         .select({
           message: messages,
           author: {
-            id: users.id,
-            username: users.username,
-            displayName: users.displayName,
-            avatarUrl: users.avatarUrl,
+            id: actors.id,
+            username: actors.username,
+            displayName: actors.displayName,
+            avatarUrl: actors.avatarUrl,
           },
           channel: {
             id: channels.id,
@@ -171,7 +171,7 @@ export async function searchMessages(
           },
         })
         .from(messages)
-        .innerJoin(users, eq(messages.authorId, users.id))
+        .innerJoin(actors, eq(messages.authorId, actors.id))
         .innerJoin(channels, eq(messages.channelId, channels.id))
         .where(
           and(
@@ -194,10 +194,10 @@ export async function searchMessages(
         .select({
           message: messages,
           author: {
-            id: users.id,
-            username: users.username,
-            displayName: users.displayName,
-            avatarUrl: users.avatarUrl,
+            id: actors.id,
+            username: actors.username,
+            displayName: actors.displayName,
+            avatarUrl: actors.avatarUrl,
           },
           channel: {
             id: channels.id,
@@ -205,7 +205,7 @@ export async function searchMessages(
           },
         })
         .from(messages)
-        .innerJoin(users, eq(messages.authorId, users.id))
+        .innerJoin(actors, eq(messages.authorId, actors.id))
         .innerJoin(channels, eq(messages.channelId, channels.id))
         .where(and(...conditions, searchCondition))
         .orderBy(
@@ -370,10 +370,10 @@ async function resolveUsernameToId(
   serverId: string,
 ): Promise<string | null> {
   const result = await db
-    .select({ id: users.id })
-    .from(users)
-    .innerJoin(members, eq(users.id, members.userId))
-    .where(and(eq(members.serverId, serverId), eq(users.username, username)))
+    .select({ id: actors.id })
+    .from(actors)
+    .innerJoin(members, eq(actors.id, members.userId))
+    .where(and(eq(members.serverId, serverId), eq(actors.username, username)))
     .limit(1);
 
   return result[0]?.id ?? null;
@@ -551,8 +551,8 @@ export async function searchMessagesForAgent(
       .select({
         message: messages,
         author: {
-          id: users.id,
-          username: users.username,
+          id: actors.id,
+          username: actors.username,
         },
         channel: {
           id: channels.id,
@@ -560,7 +560,7 @@ export async function searchMessagesForAgent(
         },
       })
       .from(messages)
-      .innerJoin(users, eq(messages.authorId, users.id))
+      .innerJoin(actors, eq(messages.authorId, actors.id))
       .innerJoin(channels, eq(messages.channelId, channels.id))
       .where(baseCondition)
       .orderBy(
@@ -611,13 +611,13 @@ export async function searchMessagesForAgent(
           .limit(10),
         db
           .select({
-            name: users.username,
+            name: actors.username,
             count: sql<number>`count(*)::int`,
           })
           .from(messages)
-          .innerJoin(users, eq(messages.authorId, users.id))
+          .innerJoin(actors, eq(messages.authorId, actors.id))
           .where(baseCondition)
-          .groupBy(users.username)
+          .groupBy(actors.username)
           .orderBy(desc(sql`count(*)`))
           .limit(10),
       ]);

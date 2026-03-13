@@ -37,8 +37,8 @@ interface ErrorResponse {
 
 describe("Presence and Status (F008)", () => {
   let client: TestAuthClient;
-  let owner: { user: UserRecord; password: string };
-  let member: { user: UserRecord; password: string };
+  let owner: { user: UserRecord; email: string; password: string };
+  let member: { user: UserRecord; email: string; password: string };
   let testServer: { server: ServerRecord; defaultChannel?: ChannelRecord };
 
   beforeAll(async () => {
@@ -78,7 +78,7 @@ describe("Presence and Status (F008)", () => {
   describe("Own Presence", () => {
     describe("GET /api/v1/users/@me/presence", () => {
       it("should return current user presence", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.get("/api/v1/users/@me/presence");
 
@@ -98,7 +98,7 @@ describe("Presence and Status (F008)", () => {
 
     describe("PATCH /api/v1/users/@me/presence", () => {
       it("should update status to online", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.patch("/api/v1/users/@me/presence", {
           status: "online",
@@ -111,7 +111,7 @@ describe("Presence and Status (F008)", () => {
       });
 
       it("should update status to idle", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.patch("/api/v1/users/@me/presence", {
           status: "idle",
@@ -124,7 +124,7 @@ describe("Presence and Status (F008)", () => {
       });
 
       it("should update status to dnd (do not disturb)", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.patch("/api/v1/users/@me/presence", {
           status: "dnd",
@@ -137,7 +137,7 @@ describe("Presence and Status (F008)", () => {
       });
 
       it("should set custom status text", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.patch("/api/v1/users/@me/presence", {
           customStatus: "Working on a project",
@@ -150,7 +150,7 @@ describe("Presence and Status (F008)", () => {
       });
 
       it("should clear custom status", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         // First set a custom status
         await client.patch("/api/v1/users/@me/presence", {
@@ -170,7 +170,7 @@ describe("Presence and Status (F008)", () => {
       });
 
       it("should update status and custom status together", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.patch("/api/v1/users/@me/presence", {
           status: "dnd",
@@ -185,7 +185,7 @@ describe("Presence and Status (F008)", () => {
       });
 
       it("should validate custom status length (max 128 chars)", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const longStatus = "x".repeat(200); // Exceeds 128 char limit
 
@@ -197,7 +197,7 @@ describe("Presence and Status (F008)", () => {
       });
 
       it("should reject invalid status values", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.patch("/api/v1/users/@me/presence", {
           status: "invalid_status",
@@ -221,14 +221,14 @@ describe("Presence and Status (F008)", () => {
     describe("GET /api/v1/users/:userId/presence", () => {
       it("should return other user presence", async () => {
         // Set member's presence first
-        await client.login(member.user.email, member.password);
+        await client.login(member.email, member.password);
         await client.patch("/api/v1/users/@me/presence", {
           status: "online",
           customStatus: "Available",
         });
 
         // Now check from owner's perspective
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.get(
           `/api/v1/users/${member.user.id}/presence`,
@@ -241,7 +241,7 @@ describe("Presence and Status (F008)", () => {
       });
 
       it("should return 404 for non-existent user", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.get(
           "/api/v1/users/00000000-0000-0000-0000-000000000000/presence",
@@ -265,14 +265,14 @@ describe("Presence and Status (F008)", () => {
     describe("POST /api/v1/users/presence/batch", () => {
       it("should return presence for multiple users", async () => {
         // Set presence for both users
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
         await client.patch("/api/v1/users/@me/presence", { status: "online" });
 
-        await client.login(member.user.email, member.password);
+        await client.login(member.email, member.password);
         await client.patch("/api/v1/users/@me/presence", { status: "idle" });
 
         // Batch request
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.post("/api/v1/users/presence/batch", {
           userIds: [owner.user.id, member.user.id],
@@ -287,7 +287,7 @@ describe("Presence and Status (F008)", () => {
       });
 
       it("should handle non-existent users in batch gracefully", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.post("/api/v1/users/presence/batch", {
           userIds: [
@@ -304,7 +304,7 @@ describe("Presence and Status (F008)", () => {
       });
 
       it("should reject empty user list", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.post("/api/v1/users/presence/batch", {
           userIds: [],
@@ -315,7 +315,7 @@ describe("Presence and Status (F008)", () => {
       });
 
       it("should enforce batch size limits", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         // Create a large batch request (if there's a limit)
         const manyUserIds = Array.from(
@@ -345,7 +345,7 @@ describe("Presence and Status (F008)", () => {
   describe("Presence Persistence", () => {
     it("should persist status across sessions", async () => {
       // Set status
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
       await client.patch("/api/v1/users/@me/presence", {
         status: "dnd",
         customStatus: "Persistent status",
@@ -353,7 +353,7 @@ describe("Presence and Status (F008)", () => {
 
       // Logout and login again
       await client.logout();
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       // Check status is persisted
       const response = await client.get("/api/v1/users/@me/presence");
@@ -370,14 +370,14 @@ describe("Presence and Status (F008)", () => {
   describe("Status Visibility", () => {
     it("should allow server members to see each other's presence", async () => {
       // Set owner's presence
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
       await client.patch("/api/v1/users/@me/presence", {
         status: "online",
         customStatus: "Gaming",
       });
 
       // Member should be able to see owner's presence
-      await client.login(member.user.email, member.password);
+      await client.login(member.email, member.password);
 
       const response = await client.get(
         `/api/v1/users/${owner.user.id}/presence`,

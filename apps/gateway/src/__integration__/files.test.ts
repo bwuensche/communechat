@@ -53,8 +53,8 @@ function createMockFile(
 
 describe("File Upload and Management (F009)", () => {
   let client: TestAuthClient;
-  let owner: { user: UserRecord; password: string };
-  let member: { user: UserRecord; password: string };
+  let owner: { user: UserRecord; email: string; password: string };
+  let member: { user: UserRecord; email: string; password: string };
   let testServer: { server: ServerRecord; defaultChannel?: ChannelRecord };
 
   beforeAll(async () => {
@@ -95,7 +95,7 @@ describe("File Upload and Management (F009)", () => {
   describe("File Upload", () => {
     describe("POST /api/v1/channels/:channelId/files", () => {
       it("should upload a text file", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const file = createMockFile("test.txt", "Hello, World!", "text/plain");
         const formData = new FormData();
@@ -148,7 +148,7 @@ describe("File Upload and Management (F009)", () => {
           emailVerified: true,
         });
 
-        await client.login(nonMember.user.email, nonMember.password);
+        await client.login(nonMember.email, nonMember.password);
 
         const file = createMockFile("test.txt", "Hello", "text/plain");
         const formData = new FormData();
@@ -170,7 +170,7 @@ describe("File Upload and Management (F009)", () => {
       });
 
       it("should return 404 for non-existent channel", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const file = createMockFile("test.txt", "Hello", "text/plain");
         const formData = new FormData();
@@ -192,7 +192,7 @@ describe("File Upload and Management (F009)", () => {
       });
 
       it("should reject request without file", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const formData = new FormData();
         // Don't add file
@@ -216,7 +216,7 @@ describe("File Upload and Management (F009)", () => {
       });
 
       it("should reject files exceeding size limit", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         // Create a large file (> 25MB limit)
         const largeContent = "x".repeat(26 * 1024 * 1024); // 26MB
@@ -241,7 +241,7 @@ describe("File Upload and Management (F009)", () => {
       });
 
       it("should support image files", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         // Create a minimal PNG (1x1 transparent pixel)
         const pngData = new Uint8Array([
@@ -293,7 +293,7 @@ describe("File Upload and Management (F009)", () => {
       });
 
       it("should return 404 for non-existent file", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.get(
           "/api/v1/files/00000000-0000-0000-0000-000000000000",
@@ -322,7 +322,7 @@ describe("File Upload and Management (F009)", () => {
       });
 
       it("should return 404 for non-existent file", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.delete(
           "/api/v1/files/00000000-0000-0000-0000-000000000000",
@@ -348,7 +348,7 @@ describe("File Upload and Management (F009)", () => {
         emailVerified: true,
       });
 
-      await client.login(nonMember.user.email, nonMember.password);
+      await client.login(nonMember.email, nonMember.password);
 
       // Try to get a file (even if it doesn't exist, should fail permission check first)
       const response = await client.get(
@@ -362,7 +362,7 @@ describe("File Upload and Management (F009)", () => {
 
   describe("File Type Validation", () => {
     it("should accept common document types", async () => {
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       // Test PDF-like content
       const file = createMockFile(
@@ -390,7 +390,7 @@ describe("File Upload and Management (F009)", () => {
     });
 
     it("should accept JSON files", async () => {
-      await client.login(owner.user.email, owner.password);
+      await client.login(owner.email, owner.password);
 
       const file = createMockFile(
         "data.json",

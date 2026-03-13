@@ -17,6 +17,7 @@ vi.mock("@commune/db", () => ({
     }),
   },
   users: {},
+  actors: {},
 }));
 
 vi.mock("../../platform/redis", () => ({

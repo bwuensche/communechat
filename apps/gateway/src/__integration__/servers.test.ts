@@ -103,8 +103,8 @@ interface ErrorResponse {
 
 describe("Server Creation and Membership (F002)", () => {
   let client: TestAuthClient;
-  let owner: { user: UserRecord; password: string };
-  let member: { user: UserRecord; password: string };
+  let owner: { user: UserRecord; email: string; password: string };
+  let member: { user: UserRecord; email: string; password: string };
   let testServer: { server: ServerRecord; defaultChannel?: ChannelRecord };
 
   beforeAll(async () => {
@@ -145,7 +145,7 @@ describe("Server Creation and Membership (F002)", () => {
   describe("Server Creation", () => {
     describe("POST /api/v1/servers", () => {
       it("should create a server with name only", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const formData = new FormData();
         formData.append("name", "My New Server");
@@ -170,7 +170,7 @@ describe("Server Creation and Membership (F002)", () => {
       });
 
       it("should create a server with description", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const formData = new FormData();
         formData.append("name", "Server With Description");
@@ -192,7 +192,7 @@ describe("Server Creation and Membership (F002)", () => {
       });
 
       it("should reject empty server name", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const formData = new FormData();
         formData.append("name", "");
@@ -213,7 +213,7 @@ describe("Server Creation and Membership (F002)", () => {
       });
 
       it("should reject server name over 100 characters", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const formData = new FormData();
         formData.append("name", "a".repeat(101));
@@ -234,7 +234,7 @@ describe("Server Creation and Membership (F002)", () => {
       });
 
       it("should auto-create default channel and role", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const formData = new FormData();
         formData.append("name", "Auto Create Test");
@@ -266,7 +266,7 @@ describe("Server Creation and Membership (F002)", () => {
   describe("Server Listing", () => {
     describe("GET /api/v1/servers", () => {
       it("should list user's servers", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.get("/api/v1/servers");
 
@@ -285,7 +285,7 @@ describe("Server Creation and Membership (F002)", () => {
           emailVerified: true,
         });
 
-        await client.login(newUser.user.email, newUser.password);
+        await client.login(newUser.email, newUser.password);
 
         const response = await client.get("/api/v1/servers");
 
@@ -300,7 +300,7 @@ describe("Server Creation and Membership (F002)", () => {
   describe("Server Details", () => {
     describe("GET /api/v1/servers/:id", () => {
       it("should return server details for member", async () => {
-        await client.login(member.user.email, member.password);
+        await client.login(member.email, member.password);
 
         const response = await client.get(
           `/api/v1/servers/${testServer.server.id}`,
@@ -316,7 +316,7 @@ describe("Server Creation and Membership (F002)", () => {
       });
 
       it("should include channels list", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.get(
           `/api/v1/servers/${testServer.server.id}`,
@@ -333,7 +333,7 @@ describe("Server Creation and Membership (F002)", () => {
           emailVerified: true,
         });
 
-        await client.login(nonMember.user.email, nonMember.password);
+        await client.login(nonMember.email, nonMember.password);
 
         const response = await client.get(
           `/api/v1/servers/${testServer.server.id}`,
@@ -346,7 +346,7 @@ describe("Server Creation and Membership (F002)", () => {
       });
 
       it("should return 403 or 404 for non-existent server", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.get(
           "/api/v1/servers/00000000-0000-0000-0000-000000000000",
@@ -361,7 +361,7 @@ describe("Server Creation and Membership (F002)", () => {
   describe("Server Updates", () => {
     describe("PATCH /api/v1/servers/:id", () => {
       it("should allow owner to update server name", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const formData = new FormData();
         formData.append("name", "Updated Server Name");
@@ -385,7 +385,7 @@ describe("Server Creation and Membership (F002)", () => {
       });
 
       it("should allow owner to update description", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const formData = new FormData();
         formData.append("description", "New description");
@@ -409,7 +409,7 @@ describe("Server Creation and Membership (F002)", () => {
       });
 
       it("should not allow non-owner to update server", async () => {
-        await client.login(member.user.email, member.password);
+        await client.login(member.email, member.password);
 
         const formData = new FormData();
         formData.append("name", "Hacked Name");
@@ -437,7 +437,7 @@ describe("Server Creation and Membership (F002)", () => {
   describe("Server Deletion", () => {
     describe("DELETE /api/v1/servers/:id", () => {
       it("should allow owner to delete server", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.delete(
           `/api/v1/servers/${testServer.server.id}`,
@@ -453,7 +453,7 @@ describe("Server Creation and Membership (F002)", () => {
       });
 
       it("should not allow non-owner to delete server", async () => {
-        await client.login(member.user.email, member.password);
+        await client.login(member.email, member.password);
 
         const response = await client.delete(
           `/api/v1/servers/${testServer.server.id}`,
@@ -470,7 +470,7 @@ describe("Server Creation and Membership (F002)", () => {
   describe("Server Invites", () => {
     describe("POST /api/v1/servers/:id/invites", () => {
       it("should create an invite", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.post(
           `/api/v1/servers/${testServer.server.id}/invites`,
@@ -485,7 +485,7 @@ describe("Server Creation and Membership (F002)", () => {
       });
 
       it("should create invite with max uses", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.post(
           `/api/v1/servers/${testServer.server.id}/invites`,
@@ -499,7 +499,7 @@ describe("Server Creation and Membership (F002)", () => {
       });
 
       it("should create invite with expiration", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.post(
           `/api/v1/servers/${testServer.server.id}/invites`,
@@ -519,7 +519,7 @@ describe("Server Creation and Membership (F002)", () => {
           emailVerified: true,
         });
 
-        await client.login(nonMember.user.email, nonMember.password);
+        await client.login(nonMember.email, nonMember.password);
 
         const response = await client.post(
           `/api/v1/servers/${testServer.server.id}/invites`,
@@ -530,7 +530,7 @@ describe("Server Creation and Membership (F002)", () => {
       });
 
       it("should allow regular member to create invite", async () => {
-        await client.login(member.user.email, member.password);
+        await client.login(member.email, member.password);
 
         const response = await client.post(
           `/api/v1/servers/${testServer.server.id}/invites`,
@@ -544,7 +544,7 @@ describe("Server Creation and Membership (F002)", () => {
     describe("GET /api/v1/invites/:code", () => {
       it("should get invite details without auth", async () => {
         // Create an invite first
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const createResponse = await client.post(
           `/api/v1/servers/${testServer.server.id}/invites`,
@@ -580,7 +580,7 @@ describe("Server Creation and Membership (F002)", () => {
     describe("POST /api/v1/invites/:code/join", () => {
       it("should join server via invite", async () => {
         // Create an invite
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const createResponse = await client.post(
           `/api/v1/servers/${testServer.server.id}/invites`,
@@ -598,7 +598,7 @@ describe("Server Creation and Membership (F002)", () => {
         });
 
         client.clearAllCookies();
-        await client.login(newUser.user.email, newUser.password);
+        await client.login(newUser.email, newUser.password);
 
         // Join via invite
         const joinResponse = await client.post(
@@ -615,7 +615,7 @@ describe("Server Creation and Membership (F002)", () => {
 
       it("should reject if already a member", async () => {
         // Create an invite
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const createResponse = await client.post(
           `/api/v1/servers/${testServer.server.id}/invites`,
@@ -627,7 +627,7 @@ describe("Server Creation and Membership (F002)", () => {
 
         // Try to join as existing member
         client.clearAllCookies();
-        await client.login(member.user.email, member.password);
+        await client.login(member.email, member.password);
 
         const joinResponse = await client.post(
           `/api/v1/invites/${inviteCode}/join`,
@@ -645,7 +645,7 @@ describe("Server Creation and Membership (F002)", () => {
   describe("Leave Server", () => {
     describe("DELETE /api/v1/servers/:id/members/@me", () => {
       it("should allow member to leave server", async () => {
-        await client.login(member.user.email, member.password);
+        await client.login(member.email, member.password);
 
         const response = await client.delete(
           `/api/v1/servers/${testServer.server.id}/members/@me`,
@@ -661,7 +661,7 @@ describe("Server Creation and Membership (F002)", () => {
       });
 
       it("should not allow owner to leave their server", async () => {
-        await client.login(owner.user.email, owner.password);
+        await client.login(owner.email, owner.password);
 
         const response = await client.delete(
           `/api/v1/servers/${testServer.server.id}/members/@me`,

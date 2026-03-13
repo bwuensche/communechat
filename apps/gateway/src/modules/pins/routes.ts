@@ -4,7 +4,7 @@
 import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
-import { db, users } from "@commune/db";
+import { db, actors } from "@commune/db";
 import { eq } from "drizzle-orm";
 import * as pinService from "./service";
 import { authMiddleware } from "../../platform/auth-middleware";
@@ -64,7 +64,7 @@ const pinRoutes = new Hono()
 
     // Get user info for event
     const user = await db.query.users.findFirst({
-      where: eq(users.id, userId),
+      where: eq(actors.id, userId),
     });
 
     // Fire-and-forget: publish pin event to Redis

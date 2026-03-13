@@ -22,7 +22,7 @@ vi.mock("@commune/db", () => {
       query: {
         artifacts: { findFirst: vi.fn() },
         members: { findFirst: vi.fn() },
-        users: { findFirst: vi.fn() },
+        agents: { findFirst: vi.fn() },
         servers: { findFirst: vi.fn() },
       },
       select: vi.fn().mockReturnValue({ from: mockFrom }),
@@ -39,7 +39,8 @@ vi.mock("@commune/db", () => {
       createdAt: "createdAt",
     },
     members: { userId: "userId", serverId: "serverId" },
-    users: { id: "id", ownerId: "ownerId", userType: "userType" },
+    agents: { actorId: "actorId", ownerId: "ownerId" },
+    users: { id: "id", actorType: "actorType" },
     servers: { id: "id", ownerId: "ownerId" },
     eq: vi.fn((...args: unknown[]) => ({ type: "eq", args })),
     and: vi.fn((...args: unknown[]) => ({ type: "and", args })),
@@ -372,7 +373,7 @@ describe("Artifact Service", () => {
         authorId: "agent-user",
         serverId: "server-1",
       });
-      (db.query.users.findFirst as any).mockResolvedValue({
+      (db.query.agents.findFirst as any).mockResolvedValue({
         ownerId: "human-owner",
       });
       (db.query.servers.findFirst as any).mockResolvedValue({
@@ -393,7 +394,7 @@ describe("Artifact Service", () => {
         authorId: "agent-user",
         serverId: "server-1",
       });
-      (db.query.users.findFirst as any).mockResolvedValue({
+      (db.query.agents.findFirst as any).mockResolvedValue({
         ownerId: "someone-else",
       });
       (db.query.servers.findFirst as any).mockResolvedValue({
@@ -414,7 +415,7 @@ describe("Artifact Service", () => {
         authorId: "other-author",
         serverId: "server-1",
       });
-      (db.query.users.findFirst as any).mockResolvedValue({
+      (db.query.agents.findFirst as any).mockResolvedValue({
         ownerId: "someone-else",
       });
       (db.query.servers.findFirst as any).mockResolvedValue({

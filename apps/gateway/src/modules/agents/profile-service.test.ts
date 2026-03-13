@@ -22,14 +22,26 @@ vi.mock("@commune/db", () => {
     where: mockFromLeftJoinWhere,
   });
   const mockInnerJoinWhere = vi.fn();
-  const mockInnerJoinLeftJoinWhere = vi.fn();
+  const mockInnerJoinLeftJoinWhereLimit = vi.fn();
+  // where() returns an object with .limit() for getAgent chain
+  // listAgents tests override this with mockResolvedValueOnce
+  const mockInnerJoinLeftJoinWhereResult = {
+    limit: mockInnerJoinLeftJoinWhereLimit,
+  };
+  const mockInnerJoinLeftJoinWhere = vi
+    .fn()
+    .mockReturnValue(mockInnerJoinLeftJoinWhereResult);
   const mockInnerJoinLeftJoin = vi.fn().mockReturnValue({
     where: mockInnerJoinLeftJoinWhere,
   });
-  const mockInnerJoin = vi.fn().mockReturnValue({
+  // innerJoin returns an object that supports chaining another innerJoin, leftJoin, or where
+  const innerJoinResult: Record<string, any> = {
     where: mockInnerJoinWhere,
     leftJoin: mockInnerJoinLeftJoin,
-  });
+  };
+  const mockInnerJoin = vi.fn().mockReturnValue(innerJoinResult);
+  // Support chained innerJoin calls (e.g., .innerJoin(agents).innerJoin(members))
+  innerJoinResult.innerJoin = mockInnerJoin;
   const mockFrom = vi.fn().mockReturnValue({
     innerJoin: mockInnerJoin,
     leftJoin: mockFromLeftJoin,
@@ -41,6 +53,7 @@ vi.mock("@commune/db", () => {
         servers: { findFirst: vi.fn() },
         members: { findFirst: vi.fn() },
         users: { findFirst: vi.fn() },
+        agents: { findFirst: vi.fn() },
       },
       select: vi.fn().mockReturnValue({ from: mockFrom }),
       insert: vi.fn().mockReturnValue({ values: mockValues }),
@@ -51,11 +64,22 @@ vi.mock("@commune/db", () => {
     users: {
       id: "id",
       username: "username",
-      userType: "userType",
-      ownerId: "ownerId",
+      actorType: "actorType",
+      displayName: "displayName",
+      createdAt: "createdAt",
+      updatedAt: "updatedAt",
+    },
+    actors: {
+      id: "id",
+      username: "username",
+      actorType: "actorType",
+      displayName: "displayName",
+      createdAt: "createdAt",
+      updatedAt: "updatedAt",
     },
     members: { userId: "userId", serverId: "serverId" },
     servers: { id: "id" },
+    agents: { actorId: "actorId", ownerId: "ownerId" },
     eq: vi.fn((...args: unknown[]) => ({ type: "eq", args })),
     and: vi.fn((...args: unknown[]) => ({ type: "and", args })),
     sql: Object.assign(vi.fn(), { raw: vi.fn() }),
@@ -71,6 +95,8 @@ function getMockChain() {
   const selectFromInnerJoinWhere = selectFromInnerJoinResult.where;
   const selectFromInnerJoinLeftJoin = selectFromInnerJoinResult.leftJoin;
   const selectFromInnerJoinLeftJoinWhere = selectFromInnerJoinLeftJoin().where;
+  const selectFromInnerJoinLeftJoinWhereLimit =
+    selectFromInnerJoinLeftJoinWhere().limit;
   const selectFromLeftJoin = selectFromResult.leftJoin;
   const selectFromLeftJoinWhere = selectFromLeftJoin().where;
   const selectFromLeftJoinWhereLimit = selectFromLeftJoinWhere().limit;
@@ -87,6 +113,7 @@ function getMockChain() {
     selectFromInnerJoinWhere,
     selectFromInnerJoinLeftJoin,
     selectFromInnerJoinLeftJoinWhere,
+    selectFromInnerJoinLeftJoinWhereLimit,
     selectFromLeftJoin,
     selectFromLeftJoinWhere,
     selectFromLeftJoinWhereLimit,
@@ -110,7 +137,7 @@ function makeAgentUser(overrides: Record<string, unknown> = {}) {
     id: "agent-1",
     username: "test-agent",
     displayName: "Test Bot",
-    userType: "agent",
+    actorType: "agent",
     ownerId: "owner-1",
     agentMeta: null,
     createdAt: NOW,
@@ -143,11 +170,13 @@ describe("Agent Profile Service", () => {
       // users.findFirst for human check on owner
       (db.query.users.findFirst as any).mockResolvedValue({
         id: "owner-1",
-        userType: "human",
+        actorType: "human",
+        username: "owner-user",
+        displayName: "Owner User",
       });
 
       const mocks = getMockChain();
-      mocks.selectFromInnerJoinWhere.mockResolvedValue([{ count: 0 }]);
+      mocks.selectFromInnerJoinWhere.mockResolvedValueOnce([{ count: 0 }]);
 
       (db.transaction as any).mockImplementation(async (fn: any) => {
         const tx = {
@@ -303,11 +332,13 @@ describe("Agent Profile Service", () => {
 
       (db.query.users.findFirst as any).mockResolvedValue({
         id: "owner-1",
-        userType: "human",
+        actorType: "human",
+        username: "owner-user",
+        displayName: "Owner User",
       });
 
       const mocks = getMockChain();
-      mocks.selectFromInnerJoinWhere.mockResolvedValue([{ count: 2 }]);
+      mocks.selectFromInnerJoinWhere.mockResolvedValueOnce([{ count: 2 }]);
 
       const result = await agentProfileService.createAgent(
         "server-1",
@@ -339,11 +370,13 @@ describe("Agent Profile Service", () => {
 
       (db.query.users.findFirst as any).mockResolvedValue({
         id: "owner-1",
-        userType: "human",
+        actorType: "human",
+        username: "owner-user",
+        displayName: "Owner User",
       });
 
       const mocks = getMockChain();
-      mocks.selectFromInnerJoinWhere.mockResolvedValue([{ count: 0 }]);
+      mocks.selectFromInnerJoinWhere.mockResolvedValueOnce([{ count: 0 }]);
 
       (db.transaction as any).mockRejectedValue(
         new Error("unique constraint violation"),
@@ -373,7 +406,7 @@ describe("Agent Profile Service", () => {
       ];
 
       const mocks = getMockChain();
-      mocks.selectFromInnerJoinLeftJoinWhere.mockResolvedValue(agents);
+      mocks.selectFromInnerJoinLeftJoinWhere.mockResolvedValueOnce(agents);
 
       const result = await agentProfileService.listAgents("server-1");
 
@@ -389,7 +422,7 @@ describe("Agent Profile Service", () => {
 
     it("should return empty list when no agents exist", async () => {
       const mocks = getMockChain();
-      mocks.selectFromInnerJoinLeftJoinWhere.mockResolvedValue([]);
+      mocks.selectFromInnerJoinLeftJoinWhere.mockResolvedValueOnce([]);
 
       const result = await agentProfileService.listAgents("server-1");
 
@@ -404,7 +437,9 @@ describe("Agent Profile Service", () => {
     it("should return an agent when found", async () => {
       const agentUser = makeAgentUser();
       const mocks = getMockChain();
-      mocks.selectFromLeftJoinWhereLimit.mockResolvedValue([agentUser]);
+      mocks.selectFromInnerJoinLeftJoinWhereLimit.mockResolvedValueOnce([
+        agentUser,
+      ]);
 
       const result = await agentProfileService.getAgent("agent-1");
 
@@ -417,7 +452,7 @@ describe("Agent Profile Service", () => {
 
     it("should return NOT_FOUND when agent does not exist", async () => {
       const mocks = getMockChain();
-      mocks.selectFromLeftJoinWhereLimit.mockResolvedValue([]);
+      mocks.selectFromInnerJoinLeftJoinWhereLimit.mockResolvedValueOnce([]);
 
       const result = await agentProfileService.getAgent("nonexistent");
 
@@ -431,10 +466,14 @@ describe("Agent Profile Service", () => {
   describe("updateAgent", () => {
     it("should update agent when requester is the owner", async () => {
       const agentUser = makeAgentUser();
-      // findFirst is only used for ownership check
-      (db.query.users.findFirst as any).mockResolvedValueOnce(agentUser);
+      // agents.findFirst is used for ownership check
+      (db.query.agents.findFirst as any).mockResolvedValueOnce({
+        actorId: agentUser.id,
+        ownerId: agentUser.ownerId,
+        agentMeta: agentUser.agentMeta,
+      });
       const mocks = getMockChain();
-      mocks.selectFromLeftJoinWhereLimit.mockResolvedValue([
+      mocks.selectFromInnerJoinLeftJoinWhereLimit.mockResolvedValueOnce([
         {
           ...agentUser,
           displayName: "Updated Name",
@@ -454,8 +493,11 @@ describe("Agent Profile Service", () => {
     });
 
     it("should return FORBIDDEN when requester is not the owner", async () => {
-      const agentUser = makeAgentUser({ ownerId: "other-owner" });
-      (db.query.users.findFirst as any).mockResolvedValue(agentUser);
+      (db.query.agents.findFirst as any).mockResolvedValueOnce({
+        actorId: "agent-1",
+        ownerId: "other-owner",
+        agentMeta: null,
+      });
 
       const result = await agentProfileService.updateAgent(
         "agent-1",
@@ -472,10 +514,9 @@ describe("Agent Profile Service", () => {
 
   describe("deleteAgent", () => {
     it("should delete agent when requester is the owner", async () => {
-      (db.query.users.findFirst as any).mockResolvedValue({
-        id: "agent-1",
+      (db.query.agents.findFirst as any).mockResolvedValueOnce({
+        actorId: "agent-1",
         ownerId: "owner-1",
-        userType: "agent",
       });
 
       const result = await agentProfileService.deleteAgent(
@@ -490,10 +531,9 @@ describe("Agent Profile Service", () => {
     });
 
     it("should return FORBIDDEN when requester is not the owner", async () => {
-      (db.query.users.findFirst as any).mockResolvedValue({
-        id: "agent-1",
+      (db.query.agents.findFirst as any).mockResolvedValueOnce({
+        actorId: "agent-1",
         ownerId: "other-owner",
-        userType: "agent",
       });
 
       const result = await agentProfileService.deleteAgent(
@@ -554,7 +594,7 @@ describe("Agent Profile Service", () => {
       });
 
       const mocks = getMockChain();
-      mocks.updateReturning.mockResolvedValue([
+      mocks.updateReturning.mockResolvedValueOnce([
         { agentsEnabled: true, maxAgentsPerUser: 10 },
       ]);
 
