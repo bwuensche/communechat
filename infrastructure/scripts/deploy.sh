@@ -225,7 +225,7 @@ deploy_stack() {
 
     # Then start application services
     docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" up -d \
-        gateway chat media web
+        gateway media web
 
     log_info "Stack deployed"
 }
