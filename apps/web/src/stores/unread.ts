@@ -77,14 +77,16 @@ export const useUnreadStore = create<UnreadState>((set, get) => ({
         return;
       }
 
-      const data = await response.json();
-      const counts: Array<{
-        channelId: string;
-        unreadCount: number;
-        hasUnread: boolean;
-        mentionCount: number;
-        hasMention: boolean;
-      }> = data.value || [];
+      const data = (await response.json()) as {
+        value?: Array<{
+          channelId: string;
+          unreadCount: number;
+          hasUnread: boolean;
+          mentionCount: number;
+          hasMention: boolean;
+        }>;
+      };
+      const counts = data.value || [];
 
       set((state) => {
         const unreadCounts = new Map(state.unreadCounts);

@@ -306,7 +306,7 @@ export async function createMessage(
     let attachments: Attachment[] = [];
     if (fileIds && fileIds.length > 0) {
       const linkResult = await linkFilesToMessage(fileIds, newMessage.id);
-      if (linkResult.ok && linkResult.value) {
+      if (linkResult.ok) {
         attachments = linkResult.value;
       } else {
         console.error("Failed to link files to message:", linkResult.error);

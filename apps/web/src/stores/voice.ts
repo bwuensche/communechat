@@ -218,19 +218,19 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
       });
 
       if (!response.ok) {
-        const error = await response.json();
-        throw new Error(
-          "message" in error
-            ? String(error.message)
-            : "Failed to join voice channel",
-        );
+        const error = (await response.json()) as { message?: string };
+        throw new Error(error.message ?? "Failed to join voice channel");
       }
 
-      const data = await response.json();
+      const data = (await response.json()) as {
+        participants: VoiceParticipant[];
+        token: string;
+        url: string;
+      };
 
       // Initialize participants for this channel
       const participantsMap = new Map<string, VoiceParticipant>();
-      for (const p of data.participants as VoiceParticipant[]) {
+      for (const p of data.participants) {
         participantsMap.set(p.userId, p);
       }
 
@@ -482,12 +482,8 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
       });
 
       if (!response.ok) {
-        const error = await response.json();
-        throw new Error(
-          "message" in error
-            ? String(error.message)
-            : "Failed to start screen share",
-        );
+        const error = (await response.json()) as { message?: string };
+        throw new Error(error.message ?? "Failed to start screen share");
       }
 
       set({ isScreenSharing: true, screenShareError: null });
@@ -578,9 +574,11 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
         param: { channelId },
       });
       if (!response.ok) return;
-      const data = await response.json();
+      const data = (await response.json()) as {
+        participants: VoiceParticipant[];
+      };
       const participantsMap = new Map<string, VoiceParticipant>();
-      for (const p of data.participants as VoiceParticipant[]) {
+      for (const p of data.participants) {
         participantsMap.set(p.userId, p);
       }
       if (participantsMap.size > 0) {

@@ -3,6 +3,7 @@
 // Note: Redis pub/sub events are published from routes/service layer
 
 import * as messageService from "../modules/messages/service";
+import type { MessageWithAuthor } from "../modules/messages/service";
 import { publishMessageEvent } from "../platform/pubsub";
 import { broadcastToChannel } from "./connection-manager";
 import { startTyping, stopTyping, getTypingUsers } from "./typing-service";
@@ -10,28 +11,7 @@ import { deleteMessageAttachments } from "../modules/files/service";
 import { checkMembership } from "../platform/permissions";
 
 // Re-export message type for compatibility
-export interface MessageWithAuthor {
-  id: string;
-  channelId: string;
-  authorId: string;
-  content: string;
-  createdAt: Date;
-  editedAt: Date | null;
-  author: {
-    id: string;
-    username: string;
-    displayName: string | null;
-    avatarUrl: string | null;
-  };
-  attachments?: Array<{
-    id: string;
-    filename: string;
-    contentType: string;
-    size: number;
-    url: string;
-    thumbnailUrl?: string | null;
-  }>;
-}
+export type { MessageWithAuthor };
 
 // Client -> Server event types
 export interface MessageSendPayload {

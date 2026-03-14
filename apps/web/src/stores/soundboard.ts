@@ -158,10 +158,8 @@ export const useSoundboardStore = create<SoundboardState>((set, get) => ({
         param: { soundId },
       });
       if (!response.ok) {
-        const error = await response.json();
-        throw new Error(
-          "message" in error ? String(error.message) : "Failed to delete sound",
-        );
+        const error = (await response.json()) as { message?: string };
+        throw new Error(error.message ?? "Failed to delete sound");
       }
 
       // Remove the sound from the store
@@ -302,12 +300,8 @@ export const useSoundboardStore = create<SoundboardState>((set, get) => ({
           return { favorites: newFavorites };
         });
 
-        const error = await response.json();
-        throw new Error(
-          "message" in error
-            ? String(error.message)
-            : "Failed to update favorite",
-        );
+        const error = (await response.json()) as { message?: string };
+        throw new Error(error.message ?? "Failed to update favorite");
       }
     } catch (err) {
       console.error("Failed to toggle favorite:", err);

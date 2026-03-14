@@ -73,7 +73,9 @@ export function useMentionSearch({
           throw new Error("Failed to search members");
         }
 
-        const data = await response.json();
+        const data = (await response.json()) as {
+          members?: MemberSearchResult[];
+        };
         setResults(data.members || []);
       } catch (err) {
         if (err instanceof Error && err.name === "AbortError") {

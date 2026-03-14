@@ -378,13 +378,13 @@ function extractZValidatorInfo(
     const validatorArgs = arg.arguments;
     if (validatorArgs.length < 2) continue;
 
-    const locationArg = validatorArgs[0];
+    const locationArg = validatorArgs[0]!;
     if (!ts.isStringLiteral(locationArg)) continue;
     const location = locationArg.text;
     if (location !== "json" && location !== "query" && location !== "param")
       continue;
 
-    const schemaArg = validatorArgs[1];
+    const schemaArg = validatorArgs[1]!;
     let schemaName: string;
     if (ts.isIdentifier(schemaArg)) {
       schemaName = schemaArg.text;
@@ -582,7 +582,7 @@ function extractJsDoc(
   if (!commentRanges) return undefined;
 
   for (let idx = commentRanges.length - 1; idx >= 0; idx -= 1) {
-    const range = commentRanges[idx];
+    const range = commentRanges[idx]!;
     if (range.kind !== ts.SyntaxKind.MultiLineCommentTrivia) continue;
     const text = sourceText.slice(range.pos, range.end);
     if (!text.startsWith("/**")) continue;
@@ -639,17 +639,17 @@ function normalizeResponseTypeText(input: string): string {
 
   const arrayOfMatch = /^Array of (.+?) objects?$/i.exec(text);
   if (arrayOfMatch) {
-    return `${normalizeResponseTypeText(arrayOfMatch[1])}[]`;
+    return `${normalizeResponseTypeText(arrayOfMatch[1]!)}[]`;
   }
 
   const simpleArrayMatch = /^Array of ([A-Z][A-Za-z0-9_]+)$/i.exec(text);
   if (simpleArrayMatch) {
-    return `${simpleArrayMatch[1]}[]`;
+    return `${simpleArrayMatch[1]!}[]`;
   }
 
   const updatedTypeMatch = /^Updated\s+([A-Z][A-Za-z0-9_]+)$/i.exec(text);
   if (updatedTypeMatch) {
-    return updatedTypeMatch[1];
+    return updatedTypeMatch[1]!;
   }
 
   const objectMatch =
@@ -657,7 +657,7 @@ function normalizeResponseTypeText(input: string): string {
       text,
     ) || /^([A-Z][A-Za-z0-9_]+)\s+record$/i.exec(text);
   if (objectMatch) {
-    return objectMatch[1];
+    return objectMatch[1]!;
   }
 
   const leadingTypeWord = /^([A-Z][A-Za-z0-9_]+)/.exec(text)?.[1];
@@ -694,7 +694,7 @@ function normalizeResponseTypeText(input: string): string {
     text,
   );
   if (leadingTypeMatch) {
-    return normalizeWhitespace(leadingTypeMatch[1]);
+    return normalizeWhitespace(leadingTypeMatch[1]!);
   }
 
   if (text.startsWith("{") && text.endsWith("}")) {
@@ -856,28 +856,38 @@ function discoverGatewayRoutes(): DiscoveredRoute[] {
         if (methodName === "route") {
           if (
             args.length >= 2 &&
-            (ts.isStringLiteral(args[0]) ||
-              ts.isNoSubstitutionTemplateLiteral(args[0])) &&
-            ts.isIdentifier(args[1])
+            (ts.isStringLiteral(args[0]!) ||
+              ts.isNoSubstitutionTemplateLiteral(args[0]!)) &&
+            ts.isIdentifier(args[1]!)
           ) {
             mountPoints.push({
-              basePath: args[0].text,
-              routerName: args[1].text,
+              basePath: (
+                args[0] as ts.StringLiteral | ts.NoSubstitutionTemplateLiteral
+              ).text,
+              routerName: (args[1] as ts.Identifier).text,
             });
           }
         } else if (
           HTTP_METHODS.has(methodName) &&
           args.length >= 1 &&
-          (ts.isStringLiteral(args[0]) ||
-            ts.isNoSubstitutionTemplateLiteral(args[0]))
+          (ts.isStringLiteral(args[0]!) ||
+            ts.isNoSubstitutionTemplateLiteral(args[0]!))
         ) {
           appDirectRoutes.push({
             method: methodName.toUpperCase() as DiscoveredRoute["method"],
-            path: normalizePath(args[0].text),
+            path: normalizePath(
+              (args[0] as ts.StringLiteral | ts.NoSubstitutionTemplateLiteral)
+                .text,
+            ),
             source: path.relative(ROOT, GATEWAY_INDEX),
             schemas: [],
             responses: [],
-            group: inferGroup(normalizePath(args[0].text)),
+            group: inferGroup(
+              normalizePath(
+                (args[0] as ts.StringLiteral | ts.NoSubstitutionTemplateLiteral)
+                  .text,
+              ),
+            ),
           });
         }
       }
@@ -1023,7 +1033,7 @@ function extractWSEvents(): WSEvent[] {
       );
       if (commentRanges) {
         for (let i = commentRanges.length - 1; i >= 0; i--) {
-          const range = commentRanges[i];
+          const range = commentRanges[i]!;
           const commentText = sourceText.slice(range.pos, range.end);
           if (commentText.startsWith("/**")) {
             description =
@@ -1308,7 +1318,7 @@ function parseTypeExpressionNode(
   );
   const alias = source.statements.find(ts.isTypeAliasDeclaration);
   if (!alias) return undefined;
-  if (source.parseDiagnostics.length > 0) return undefined;
+  if ((source as any).parseDiagnostics?.length > 0) return undefined;
   return alias.type;
 }
 

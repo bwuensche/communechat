@@ -4,6 +4,7 @@
 import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { appendStreamContentSchema } from "@commune/utils";
+import type { ComponentMessage } from "@commune/types";
 import * as streamService from "./stream-service";
 import { authMiddleware } from "../../platform/auth-middleware";
 import { checkRateLimitGeneric, RATE_LIMITS } from "../../platform/redis";
@@ -159,7 +160,11 @@ const messageStreamRoutes = new Hono()
       // Body may be empty, that's fine
     }
 
-    const result = await streamService.endStream(streamId, userId, components);
+    const result = await streamService.endStream(
+      streamId,
+      userId,
+      components as ComponentMessage | undefined,
+    );
 
     if (!result.ok) {
       const { code, message } = result.error;

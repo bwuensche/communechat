@@ -279,7 +279,7 @@ export async function createThread(
         fileIds,
         firstReplyMessage.id,
       );
-      if (linkResult.ok && linkResult.value) {
+      if (linkResult.ok) {
         attachments = linkResult.value;
       }
     }
@@ -413,7 +413,7 @@ export async function replyToThread(
     let attachments: Attachment[] = [];
     if (fileIds && fileIds.length > 0) {
       const linkResult = await linkFilesToMessage(fileIds, newMessage.id);
-      if (linkResult.ok && linkResult.value) {
+      if (linkResult.ok) {
         attachments = linkResult.value;
       }
     }

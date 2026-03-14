@@ -168,7 +168,7 @@ export const useAgentStore = create<AgentState>((set, get) => ({
         param: { serverId },
       });
       if (!response.ok) return;
-      const settings: AgentServerSettings = await response.json();
+      const settings = (await response.json()) as AgentServerSettings;
       const { settingsByServer } = get();
       const newMap = new Map(settingsByServer);
       newMap.set(serverId, settings);

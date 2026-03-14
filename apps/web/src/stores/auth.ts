@@ -130,32 +130,33 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       });
 
       if (!response.ok) {
-        const error = await response.json();
+        const error = (await response.json()) as {
+          code?: string;
+          message?: string;
+        };
 
         // Handle specific error codes
-        if ("code" in error && error.code === "EMAIL_NOT_VERIFIED") {
+        if (error.code === "EMAIL_NOT_VERIFIED") {
           throw new Error("Please verify your email before logging in.");
         }
-        if ("code" in error && error.code === "RATE_LIMITED") {
+        if (error.code === "RATE_LIMITED") {
           throw new Error("Too many login attempts. Please try again later.");
         }
-        if ("code" in error && error.code === "INVALID_CREDENTIALS") {
+        if (error.code === "INVALID_CREDENTIALS") {
           throw new Error("Invalid email or password.");
         }
 
-        throw new Error(
-          "message" in error ? String(error.message) : "Login failed",
-        );
+        throw new Error(error.message ?? "Login failed");
       }
 
-      const data = await response.json();
+      const data = (await response.json()) as { expiresIn: number; user: User };
 
       // Calculate token expiry from server response
       const expiresAt = Date.now() + data.expiresIn * 1000;
 
       // Update state (tokens are in httpOnly cookies, not stored in JS)
       set({
-        user: data.user as unknown as User,
+        user: data.user,
         tokenExpiresAt: expiresAt,
         isAuthenticated: true,
         loading: false,
@@ -163,8 +164,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
       // Start proactive refresh
       startTokenRefresh(get().refresh);
-    } catch (error) {
-      const errorMessage = (error as Error).message;
+    } catch (error: unknown) {
+      const errorMessage =
+        error instanceof Error ? error.message : String(error);
       set({ error: errorMessage, loading: false });
       throw error;
     }
@@ -183,26 +185,28 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       });
 
       if (!response.ok) {
-        const error = await response.json();
+        const error = (await response.json()) as {
+          code?: string;
+          message?: string;
+        };
 
         // Handle specific error codes
-        if ("code" in error && error.code === "EMAIL_EXISTS") {
+        if (error.code === "EMAIL_EXISTS") {
           throw new Error("An account with this email already exists.");
         }
-        if ("code" in error && error.code === "USERNAME_EXISTS") {
+        if (error.code === "USERNAME_EXISTS") {
           throw new Error("This username is already taken.");
         }
 
-        throw new Error(
-          "message" in error ? String(error.message) : "Registration failed",
-        );
+        throw new Error(error.message ?? "Registration failed");
       }
 
       // Backend returns { message: "Verification email sent..." }
       // NO auto-login per user preference
       set({ loading: false });
-    } catch (error) {
-      const errorMessage = (error as Error).message;
+    } catch (error: unknown) {
+      const errorMessage =
+        error instanceof Error ? error.message : String(error);
       set({ error: errorMessage, loading: false });
       throw error;
     }
@@ -254,7 +258,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         throw new Error("Failed to refresh token");
       }
 
-      const data = await response.json();
+      const data = (await response.json()) as { expiresIn: number };
 
       // Calculate new expiry
       const expiresAt = Date.now() + data.expiresIn * 1000;
@@ -280,11 +284,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         console.warn("Failed to fetch updated user data");
         set({ tokenExpiresAt: expiresAt });
       }
-    } catch (error) {
+    } catch (error: unknown) {
+      const errorMessage =
+        error instanceof Error ? error.message : String(error);
       const isNetworkError =
         error instanceof TypeError ||
-        (error as Error).message.includes("fetch") ||
-        (error as Error).message.includes("network");
+        errorMessage.includes("fetch") ||
+        errorMessage.includes("network");
 
       // Retry on network errors with exponential backoff
       if (retryCount < MAX_RETRIES && isNetworkError) {
@@ -398,22 +404,19 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         });
 
         if (!response.ok) {
-          const error = await response.json();
-          if ("code" in error && error.code === "INVALID_CREDENTIALS") {
+          const error = (await response.json()) as {
+            code?: string;
+            message?: string;
+          };
+          if (error.code === "INVALID_CREDENTIALS") {
             throw new Error("Current password is incorrect");
           }
-          if ("code" in error && error.code === "RATE_LIMITED") {
+          if (error.code === "RATE_LIMITED") {
             throw new Error(
-              "message" in error
-                ? String(error.message)
-                : "Too many attempts. Please try again later.",
+              error.message ?? "Too many attempts. Please try again later.",
             );
           }
-          throw new Error(
-            "message" in error
-              ? String(error.message)
-              : "Failed to change password",
-          );
+          throw new Error(error.message ?? "Failed to change password");
         }
       },
       {
@@ -476,17 +479,22 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         });
 
         if (!response.ok) {
-          const error = await response.json();
+          const error = (await response.json()) as {
+            code?: string;
+            message?: string;
+          };
           if (error.code === "FILE_TOO_LARGE") {
             throw new Error("Avatar must be under 8MB");
           }
           if (error.code === "INVALID_TYPE") {
             throw new Error("Avatar must be PNG, JPG, or GIF");
           }
-          throw new Error(error.message || "Failed to upload avatar");
+          throw new Error(error.message ?? "Failed to upload avatar");
         }
 
-        const data = await response.json();
+        const data = (await response.json()) as {
+          data: { avatarUrl: string | null };
+        };
         const { avatarUrl } = data.data;
 
         // Update user in state
