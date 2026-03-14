@@ -9,7 +9,10 @@ WORKDIR /app
 COPY pnpm-workspace.yaml package.json pnpm-lock.yaml tsconfig.base.json ./
 COPY packages/types/package.json packages/types/
 COPY packages/utils/package.json packages/utils/
+COPY packages/db/package.json packages/db/
+COPY packages/permissions/package.json packages/permissions/
 COPY packages/design-system/package.json packages/design-system/
+COPY apps/gateway/package.json apps/gateway/
 COPY apps/web/package.json apps/web/
 
 RUN pnpm install --frozen-lockfile
@@ -22,10 +25,17 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=deps /app/packages ./packages
 COPY --from=deps /app/apps/web/node_modules ./apps/web/node_modules
+COPY --from=deps /app/apps/gateway/node_modules ./apps/gateway/node_modules
 
 COPY packages/types packages/types
 COPY packages/utils packages/utils
+COPY packages/db packages/db
+COPY packages/permissions packages/permissions
 COPY packages/design-system packages/design-system
+# Gateway source needed for Hono RPC type inference (AppType import)
+COPY apps/gateway apps/gateway
+# Scripts dir needed by gateway/src/index.ts import
+COPY scripts scripts
 COPY apps/web apps/web
 COPY tsconfig.base.json ./
 

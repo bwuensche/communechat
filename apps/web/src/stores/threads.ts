@@ -469,7 +469,7 @@ export const useThreadsStore = create<ThreadsState>((set, get) => ({
             .$post({
               json: { messageIds: batch },
             })
-            .then((res) => (res.ok ? res.json() : null)),
+            .then((res: Response) => (res.ok ? res.json() : null)),
         ),
       );
 

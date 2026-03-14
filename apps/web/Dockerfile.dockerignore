@@ -19,9 +19,9 @@ coverage
 services
 
 # Exclude packages not needed for web build
-packages/db
-packages/permissions
+# Note: packages/db and packages/permissions are NOT excluded — they are
+# transitive dependencies of @commune/gateway needed for type resolution.
 packages/stylelint-plugin-commune
 
-# Exclude other apps
-apps/gateway
+# Note: apps/gateway is NOT excluded — the web app imports AppType from
+# @commune/gateway for Hono RPC type inference during tsc compilation.

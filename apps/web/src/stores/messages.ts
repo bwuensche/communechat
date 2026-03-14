@@ -379,12 +379,12 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
           param: { channelId },
           json: { content, fileIds, nonce },
         })
-        .then(async (response) => {
+        .then(async (response: Response) => {
           await handleIfRateLimited(response);
           if (!response.ok) throw new Error("Failed to send message");
           // Success: event arrives via Redis pub/sub → WebSocket broadcast
         })
-        .catch((error) => {
+        .catch((error: unknown) => {
           // Rate limit errors already show a toast; mark as retryable
           if (error instanceof RateLimitError) {
             set((state) => {
