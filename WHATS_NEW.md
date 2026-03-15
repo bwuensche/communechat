@@ -12,6 +12,18 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-03-16: Backend Optimizations — Permission Caching, Error Observability, DM N+1 Fix
+
+- **Request-scoped permission caching**: `AsyncLocalStorage`-based per-request cache deduplicates DB queries for `isGlobalAdmin`, `checkMembership`, `getUserServerPermissions`, and `getChannelPermissions`. Wraps HTTP middleware and WS message dispatch. Estimated 40-60% reduction in permission DB queries.
+- **Fire-and-forget error observability**: Replaced all 7 `.catch(() => {})` silent error swallows with `logBackgroundError(taskName)` — embedding queue, agent status, artifact operations now log failures with context instead of silently degrading.
+- **createRole transaction safety**: Wrapped position-shift UPDATE + role INSERT in `db.transaction()` to prevent role position corruption on partial failure.
+- **DM findOrCreateDM N+1 fix**: Replaced O(N) loop (2 queries per conversation) with a single SQL join query. For users with 50 DM conversations, this reduces queries from ~100 to 1.
+- **DM getUserConversations batch optimization**: Replaced per-conversation participant fetch + unread count (2N queries) with 2 batch queries total regardless of conversation count.
+- **DM createConversation dedup**: Eliminated duplicate participant fetch by reusing already-loaded data for the broadcast preview.
+- New platform modules: `request-cache.ts`, `background-tasks.ts`
+- Files changed: `permissions.ts`, `index.ts`, `websocket-handler.ts`, `messages/service.ts`, `agents/artifact-service.ts`, `roles/service.ts`, `dms/service.ts`
+- Test files added: `request-cache.test.ts`, `background-tasks.test.ts`, `permissions-caching.test.ts`, `dms/service.test.ts`; updated `roles/service.test.ts`
+
 ### 2026-03-15: F041 — Semantic Search (Vector Search)
 
 - **Vector search**: Messages and artifacts are now semantically searchable using pgvector + nomic-embed-text via Ollama

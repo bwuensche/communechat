@@ -304,8 +304,26 @@ export async function createConversation(
     const conversationWithParticipants =
       await buildConversationWithParticipants(newConversation);
 
-    // Publish conversation:new event to all participants
-    const preview = await buildConversationPreview(newConversation, creatorId);
+    // Build preview from already-loaded data (avoid re-querying participants)
+    const preview: DMConversationPreview = {
+      id: newConversation.id,
+      isGroup: newConversation.isGroup,
+      name: newConversation.name,
+      iconUrl: newConversation.iconUrl,
+      creatorId: newConversation.creatorId,
+      lastMessageAt: newConversation.lastMessageAt,
+      lastMessagePreview: newConversation.lastMessagePreview,
+      createdAt: newConversation.createdAt,
+      updatedAt: newConversation.updatedAt,
+      participants: conversationWithParticipants.participants.map((p) => ({
+        id: p.user.id,
+        username: p.user.username,
+        displayName: p.user.displayName,
+        avatarUrl: p.user.avatarUrl,
+        status: p.user.status,
+      })),
+      unreadCount: 0, // New conversation has no unread messages
+    };
     await publishDMConversationNew(preview, allParticipantIds);
 
     return ok(conversationWithParticipants);
@@ -336,43 +354,29 @@ export async function findOrCreateDM(
       return err("USER_NOT_FOUND", "User not found");
     }
 
-    // Find existing 1:1 conversation between these two users
-    // A 1:1 DM is a non-group conversation where both users are participants
-    const userConversations = await db
-      .select({ conversationId: dmParticipants.conversationId })
+    // Find existing 1:1 conversation between these two users in a single query:
+    // join the user's participations → non-group conversations → target user's participations
+    const existing = await db
+      .select({ conversation: dmConversations })
       .from(dmParticipants)
-      .where(eq(dmParticipants.userId, userId));
+      .innerJoin(
+        dmConversations,
+        and(
+          eq(dmParticipants.conversationId, dmConversations.id),
+          eq(dmConversations.isGroup, false),
+        ),
+      )
+      .where(eq(dmParticipants.userId, userId))
+      .innerJoin(
+        sql`dm_participants AS dp2`,
+        sql`dp2.conversation_id = ${dmConversations.id} AND dp2.user_id = ${targetUserId}`,
+      )
+      .limit(1);
 
-    const userConversationIds = userConversations.map((c) => c.conversationId);
-
-    if (userConversationIds.length > 0) {
-      // Find conversations that are:
-      // 1. Not group DMs
-      // 2. Have exactly 2 participants
-      // 3. Include the target user
-      for (const conversationId of userConversationIds) {
-        const conversation = await db.query.dmConversations.findFirst({
-          where: and(
-            eq(dmConversations.id, conversationId),
-            eq(dmConversations.isGroup, false),
-          ),
-        });
-
-        if (!conversation) continue;
-
-        // Check if target user is also in this conversation
-        const targetParticipant = await db.query.dmParticipants.findFirst({
-          where: and(
-            eq(dmParticipants.conversationId, conversationId),
-            eq(dmParticipants.userId, targetUserId),
-          ),
-        });
-
-        if (targetParticipant) {
-          // Found existing DM
-          return ok(await buildConversationWithParticipants(conversation));
-        }
-      }
+    if (existing.length > 0 && existing[0]) {
+      return ok(
+        await buildConversationWithParticipants(existing[0].conversation),
+      );
     }
 
     // No existing DM found, create new one
@@ -463,10 +467,99 @@ export async function getUserConversations(
       ? conversations.slice(0, limit)
       : conversations;
 
-    // Build previews
-    const previews = await Promise.all(
-      resultConversations.map((c) => buildConversationPreview(c, userId)),
+    // Batch-load participants for all conversations in one query
+    const conversationIdsForPreview = resultConversations.map((c) => c.id);
+    const allParticipantsData = await db
+      .select({
+        participant: dmParticipants,
+        user: {
+          id: users.id,
+          username: users.username,
+          displayName: users.displayName,
+          avatarUrl: users.avatarUrl,
+          status: users.status,
+        },
+      })
+      .from(dmParticipants)
+      .innerJoin(users, eq(dmParticipants.userId, users.id))
+      .where(inArray(dmParticipants.conversationId, conversationIdsForPreview));
+
+    // Group participants by conversation
+    const participantsByConversation = new Map<
+      string,
+      typeof allParticipantsData
+    >();
+    for (const p of allParticipantsData) {
+      const convId = p.participant.conversationId;
+      const list = participantsByConversation.get(convId) || [];
+      list.push(p);
+      participantsByConversation.set(convId, list);
+    }
+
+    // Batch-load unread counts: one query for all conversations
+    const lastReadByConversation = new Map<string, Date | null>();
+    for (const p of allParticipantsData) {
+      if (p.participant.userId === userId) {
+        lastReadByConversation.set(
+          p.participant.conversationId,
+          p.participant.lastReadAt,
+        );
+      }
+    }
+
+    // Build unread counts in bulk using a single query with CASE WHEN
+    const conversationsWithLastRead = conversationIdsForPreview.filter((id) =>
+      lastReadByConversation.get(id),
     );
+    const unreadCountMap = new Map<string, number>();
+
+    if (conversationsWithLastRead.length > 0) {
+      const unreadRows = await db
+        .select({
+          conversationId: dmMessages.conversationId,
+          count: sql<number>`count(*)`,
+        })
+        .from(dmMessages)
+        .where(
+          and(
+            inArray(dmMessages.conversationId, conversationsWithLastRead),
+            sql`${dmMessages.createdAt} > ANY(
+              SELECT dp.last_read_at FROM dm_participants dp
+              WHERE dp.conversation_id = ${dmMessages.conversationId}
+              AND dp.user_id = ${userId}
+            )`,
+          ),
+        )
+        .groupBy(dmMessages.conversationId);
+
+      for (const row of unreadRows) {
+        unreadCountMap.set(row.conversationId, row.count);
+      }
+    }
+
+    // Build previews without extra queries
+    const previews: DMConversationPreview[] = resultConversations.map((c) => {
+      const participantsForConv = participantsByConversation.get(c.id) || [];
+      return {
+        id: c.id,
+        isGroup: c.isGroup,
+        name: c.name,
+        iconUrl: c.iconUrl,
+        creatorId: c.creatorId,
+        lastMessageAt: c.lastMessageAt,
+        lastMessagePreview: c.lastMessagePreview,
+        createdAt: c.createdAt,
+        updatedAt: c.updatedAt,
+        participants: participantsForConv.map((p) => ({
+          id: p.user.id,
+          username: p.user.username,
+          displayName: p.user.displayName,
+          avatarUrl: p.user.avatarUrl,
+          status: (p.user.status || "offline") as PresenceStatus,
+        })),
+        unreadCount: unreadCountMap.get(c.id) || 0,
+      };
+    });
 
     return ok({ conversations: previews, hasMore });
   } catch (error) {

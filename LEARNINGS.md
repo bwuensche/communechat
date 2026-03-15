@@ -48,6 +48,8 @@ Solutions to problems encountered during development. **Read this before debuggi
 | Stale over-permissive bitmaps after mutation error         | Propagate projection recompute errors, don't swallow them                      | L030 |
 | Voice channels disappear on reload/server switch           | `getViewableChannelIds` was text-only; add channelType param                   | L031 |
 | `apiCall` throws on void-response endpoints (DELETE, etc)  | Use manual `response.ok` check for endpoints that return no JSON body          | L032 |
+| DM list/lookup slow with many conversations                | Replace N+1 loop with SQL join; batch participant + unread queries             | L035 |
+| Background task errors silently swallowed                  | Use `logBackgroundError(task)` instead of `.catch(() => {})`                   | L036 |
 
 ---
 
@@ -1109,6 +1111,30 @@ Callers that need text-only (search, agent context) now pass `"text"` explicitly
 **Solution**: Replace `JSX.Element` with `React.JSX.Element`, add `undefined` as initial arg to `useRef<T>(undefined)`, use `RefObject<T | null>` for ref props.
 **Prevention**: Pin `babel-plugin-react-compiler` with exact version. When upgrading React major versions, search for `JSX.Element`, `useRef<.*>()` (no args), and `RefObject<` patterns.
 **Files**: `apps/web/src/components/` (multiple files)
+
+---
+
+### L035: DM findOrCreateDM N+1 Query Loop
+
+**Date**: 2026-03-16
+**Category**: Backend/Performance
+**Symptoms**: DM conversations page loads slowly for users with many DMs. DB query count scales linearly with conversation count (~2 queries per conversation).
+**Root Cause**: `findOrCreateDM()` fetched all user's conversation IDs, then looped through each one with 2 queries (fetch conversation + check target participant). Similarly, `getUserConversations()` called `buildConversationPreview()` per conversation (2 queries each for participants + unread count).
+**Solution**: Replace the loop in `findOrCreateDM` with a single SQL join (`dmParticipants → dmConversations → dp2`). Batch-load participants and unread counts in `getUserConversations` with 2 queries total. Reuse loaded data in `createConversation` preview.
+**Prevention**: When building "find among user's items" patterns, always use a join instead of fetching IDs then looping. For list endpoints, batch-load related data with `inArray()`.
+**Files**: `apps/gateway/src/modules/dms/service.ts`
+
+---
+
+### L036: Fire-and-Forget `.catch(() => {})` Hides Production Failures
+
+**Date**: 2026-03-16
+**Category**: Backend/Observability
+**Symptoms**: Embedding queue failures, agent status clearing failures, and artifact embedding failures went unnoticed. System appeared healthy but features silently degraded.
+**Root Cause**: 7 fire-and-forget operations used `.catch(() => {})`, swallowing all errors including network failures, permission issues, and service unavailability.
+**Solution**: Created `logBackgroundError(taskName)` utility that returns a catch handler logging `[background] {task} failed:` with the error. Replaced all 7 sites.
+**Prevention**: Never use `.catch(() => {})`. Always use `.catch(logBackgroundError("descriptive-task-name"))` from `platform/background-tasks.ts`.
+**Files**: `apps/gateway/src/platform/background-tasks.ts`, `messages/service.ts`, `agents/artifact-service.ts`
 
 ---
 
