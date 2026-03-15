@@ -2,7 +2,7 @@
 // Auto-suggest popup for :emoji: shortcodes in message composer
 
 import { useEffect, useRef, useCallback } from "react";
-import { searchEmojis, type EmojiData } from "../../../lib/emoji-data";
+import { searchEmojis } from "../../../lib/emoji-data";
 import styles from "./EmojiAutocomplete.module.css";
 
 const MAX_RESULTS = 8;
@@ -10,8 +10,6 @@ const MAX_RESULTS = 8;
 interface EmojiAutocompleteProps {
   /** The search query (text after the colon) */
   query: string;
-  /** Position for the popup */
-  position: { top: number; left: number };
   /** Currently selected index */
   selectedIndex: number;
   /** Called when an emoji is selected */
@@ -24,7 +22,6 @@ interface EmojiAutocompleteProps {
 
 export function EmojiAutocomplete({
   query,
-  position,
   selectedIndex,
   onSelect,
   onClose,
@@ -123,7 +120,6 @@ export function EmojiAutocomplete({
     <div
       ref={containerRef}
       className={styles.autocomplete}
-      style={{ top: position.top, left: position.left }}
       role="listbox"
       aria-label="Emoji suggestions"
     >

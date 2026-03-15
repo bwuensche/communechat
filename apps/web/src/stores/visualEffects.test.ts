@@ -8,6 +8,16 @@ import {
 } from "./visualEffects";
 import type { VisualEffect } from "@commune/types";
 
+// Node.js 25+ has a built-in localStorage without setItem, which breaks
+// Zustand's persist middleware. Mock persist as a passthrough.
+vi.mock("zustand/middleware", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("zustand/middleware")>();
+  return {
+    ...actual,
+    persist: (fn: (...args: never[]) => unknown) => fn,
+  };
+});
+
 // Mock the websocket store
 vi.mock("./websocket", () => ({
   useWebSocketStore: {
@@ -29,9 +39,6 @@ vi.mock("../services/audio", () => ({
 
 describe("useVisualEffectsStore", () => {
   beforeEach(() => {
-    // Clear localStorage to reset persisted state
-    localStorage.clear();
-
     // Reset store to initial state using setState
     useVisualEffectsStore.setState({
       effectsEnabled: true,

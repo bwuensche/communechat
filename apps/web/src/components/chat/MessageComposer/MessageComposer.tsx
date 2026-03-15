@@ -332,7 +332,6 @@ export function MessageComposer({
     textareaRef,
     content,
     setContent,
-    calculatePosition: calculateAutocompletePosition,
     mentionEnabled: !!serverId,
     onTextInserted: adjustTextareaHeight,
   });
@@ -870,7 +869,6 @@ export function MessageComposer({
         {autocompletes.mention.state?.isOpen && serverId && (
           <MentionAutocomplete
             query={autocompletes.mention.state.query}
-            position={autocompletes.mention.state.position}
             selectedIndex={autocompletes.mention.state.selectedIndex}
             serverId={serverId}
             onSelect={autocompletes.mention.handleSelect}
@@ -882,7 +880,6 @@ export function MessageComposer({
         {autocompletes.emoji.state?.isOpen && (
           <EmojiAutocomplete
             query={autocompletes.emoji.state.query}
-            position={autocompletes.emoji.state.position}
             selectedIndex={autocompletes.emoji.state.selectedIndex}
             onSelect={autocompletes.emoji.handleSelect}
             onClose={autocompletes.emoji.close}

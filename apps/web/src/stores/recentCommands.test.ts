@@ -7,26 +7,14 @@ import {
 } from "./recentCommands";
 import type { SlashCommand as PluginCommand } from "../lib/command-types";
 
-// Mock localStorage
-const localStorageMock = (() => {
-  let store: Record<string, string> = {};
-
+// Node.js 25+ has a built-in localStorage without setItem, which breaks
+// Zustand's persist middleware. Mock persist as a passthrough.
+vi.mock("zustand/middleware", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("zustand/middleware")>();
   return {
-    getItem: (key: string) => store[key] || null,
-    setItem: (key: string, value: string) => {
-      store[key] = value.toString();
-    },
-    removeItem: (key: string) => {
-      delete store[key];
-    },
-    clear: () => {
-      store = {};
-    },
+    ...actual,
+    persist: (fn: (...args: never[]) => unknown) => fn,
   };
-})();
-
-Object.defineProperty(window, "localStorage", {
-  value: localStorageMock,
 });
 
 // Helper to create commands
@@ -45,7 +33,6 @@ describe("useRecentCommandsStore", () => {
   beforeEach(() => {
     // Reset store state before each test
     useRecentCommandsStore.setState({ recentByServer: {} });
-    localStorageMock.clear();
   });
 
   afterEach(() => {

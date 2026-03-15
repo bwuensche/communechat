@@ -4,26 +4,14 @@ import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
 import { useAudioStore } from "./audio";
 import { getDefaultAudioPreferences } from "@commune/types";
 
-// Mock localStorage
-const localStorageMock = (() => {
-  let store: Record<string, string> = {};
-
+// Node.js 25+ has a built-in localStorage without setItem, which breaks
+// Zustand's persist middleware. Mock persist as a passthrough to avoid this.
+vi.mock("zustand/middleware", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("zustand/middleware")>();
   return {
-    getItem: (key: string) => store[key] || null,
-    setItem: (key: string, value: string) => {
-      store[key] = value.toString();
-    },
-    removeItem: (key: string) => {
-      delete store[key];
-    },
-    clear: () => {
-      store = {};
-    },
+    ...actual,
+    persist: (fn: (...args: never[]) => unknown) => fn,
   };
-})();
-
-Object.defineProperty(window, "localStorage", {
-  value: localStorageMock,
 });
 
 // Mock presence store
@@ -45,8 +33,6 @@ vi.mock("../services/audio", () => ({
 
 describe("Audio Store", () => {
   beforeEach(async () => {
-    localStorageMock.clear();
-
     // Reset store to defaults
     const defaults = getDefaultAudioPreferences();
     useAudioStore.setState({
@@ -65,7 +51,7 @@ describe("Audio Store", () => {
   });
 
   afterEach(() => {
-    localStorageMock.clear();
+    vi.clearAllMocks();
   });
 
   describe("initialization", () => {

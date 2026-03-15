@@ -3,7 +3,6 @@ import { useState, useCallback, type RefObject } from "react";
 export interface AutocompleteState {
   isOpen: boolean;
   query: string;
-  position: { top: number; left: number };
   selectedIndex: number;
   colonPosition: number;
 }
@@ -11,7 +10,6 @@ export interface AutocompleteState {
 export interface MentionAutocompleteState {
   isOpen: boolean;
   query: string;
-  position: { top: number; left: number };
   selectedIndex: number;
   atPosition: number;
 }
@@ -20,7 +18,6 @@ interface UseComposerAutocompleteOptions {
   textareaRef: RefObject<HTMLTextAreaElement | null>;
   content: string;
   setContent: (value: string) => void;
-  calculatePosition: () => { top: number; left: number };
   mentionEnabled: boolean;
   onTextInserted?: () => void;
 }
@@ -29,7 +26,6 @@ export function useComposerAutocomplete({
   textareaRef,
   content,
   setContent,
-  calculatePosition,
   mentionEnabled,
   onTextInserted,
 }: UseComposerAutocompleteOptions) {
@@ -37,30 +33,26 @@ export function useComposerAutocomplete({
   const [mentionState, setMentionState] =
     useState<MentionAutocompleteState | null>(null);
 
-  const detectEmojiPattern = useCallback(
-    (text: string, cursorPos: number) => {
-      const beforeCursor = text.substring(0, cursorPos);
-      const match = beforeCursor.match(/(?:^|[\s\n])(:([a-z0-9_+-]*))$/i);
+  const detectEmojiPattern = useCallback((text: string, cursorPos: number) => {
+    const beforeCursor = text.substring(0, cursorPos);
+    const match = beforeCursor.match(/(?:^|[\s\n])(:([a-z0-9_+-]*))$/i);
 
-      if (match && match[2] !== undefined) {
-        const query = match[2];
-        const colonPosition = beforeCursor.lastIndexOf(":");
+    if (match && match[2] !== undefined) {
+      const query = match[2];
+      const colonPosition = beforeCursor.lastIndexOf(":");
 
-        if (query.length >= 2) {
-          setEmojiState({
-            isOpen: true,
-            query,
-            position: calculatePosition(),
-            selectedIndex: 0,
-            colonPosition,
-          });
-          return;
-        }
+      if (query.length >= 2) {
+        setEmojiState({
+          isOpen: true,
+          query,
+          selectedIndex: 0,
+          colonPosition,
+        });
+        return;
       }
-      setEmojiState(null);
-    },
-    [calculatePosition],
-  );
+    }
+    setEmojiState(null);
+  }, []);
 
   const detectMentionPattern = useCallback(
     (text: string, cursorPos: number) => {
@@ -76,7 +68,6 @@ export function useComposerAutocomplete({
         setMentionState({
           isOpen: true,
           query,
-          position: calculatePosition(),
           selectedIndex: 0,
           atPosition,
         });
@@ -85,7 +76,7 @@ export function useComposerAutocomplete({
 
       setMentionState(null);
     },
-    [mentionEnabled, calculatePosition],
+    [mentionEnabled],
   );
 
   const detectPatterns = useCallback(

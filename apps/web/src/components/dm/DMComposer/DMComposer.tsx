@@ -40,15 +40,10 @@ export function DMComposer({
       avatarUrl: p.user.avatarUrl,
     })) || [];
 
-  const calculateAutocompletePosition = useCallback(() => {
-    return { top: -8, left: 0 };
-  }, []);
-
   const autocompletes = useComposerAutocomplete({
     textareaRef,
     content,
     setContent,
-    calculatePosition: calculateAutocompletePosition,
     mentionEnabled: participants.length > 0,
   });
 
@@ -163,7 +158,6 @@ export function DMComposer({
         {autocompletes.mention.state?.isOpen && participants.length > 0 && (
           <DMMentionAutocomplete
             query={autocompletes.mention.state.query}
-            position={autocompletes.mention.state.position}
             selectedIndex={autocompletes.mention.state.selectedIndex}
             participants={participants}
             currentUserId={currentUser?.id}
@@ -176,7 +170,6 @@ export function DMComposer({
         {autocompletes.emoji.state?.isOpen && (
           <EmojiAutocomplete
             query={autocompletes.emoji.state.query}
-            position={autocompletes.emoji.state.position}
             selectedIndex={autocompletes.emoji.state.selectedIndex}
             onSelect={autocompletes.emoji.handleSelect}
             onClose={autocompletes.emoji.close}

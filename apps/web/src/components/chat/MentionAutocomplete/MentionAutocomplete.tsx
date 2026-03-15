@@ -13,8 +13,6 @@ const MAX_RESULTS = 8;
 interface MentionAutocompleteProps {
   /** The search query (text after the @) */
   query: string;
-  /** Position for the popup */
-  position: { top: number; left: number };
   /** Currently selected index */
   selectedIndex: number;
   /** Server ID to search members in */
@@ -29,7 +27,6 @@ interface MentionAutocompleteProps {
 
 export function MentionAutocomplete({
   query,
-  position,
   selectedIndex,
   serverId,
   onSelect,
@@ -142,7 +139,6 @@ export function MentionAutocomplete({
       <div
         ref={containerRef}
         className={styles.autocomplete}
-        style={{ top: position.top, left: position.left }}
         role="listbox"
         aria-label="Member suggestions"
       >
@@ -160,7 +156,6 @@ export function MentionAutocomplete({
     <div
       ref={containerRef}
       className={styles.autocomplete}
-      style={{ top: position.top, left: position.left }}
       role="listbox"
       aria-label="Member suggestions"
     >

@@ -16,8 +16,6 @@ interface Participant {
 interface DMMentionAutocompleteProps {
   /** The search query (text after the @) */
   query: string;
-  /** Position for the popup */
-  position: { top: number; left: number };
   /** Currently selected index */
   selectedIndex: number;
   /** Conversation participants to search */
@@ -34,7 +32,6 @@ interface DMMentionAutocompleteProps {
 
 export function DMMentionAutocomplete({
   query,
-  position,
   selectedIndex,
   participants,
   currentUserId,
@@ -161,7 +158,6 @@ export function DMMentionAutocomplete({
     <div
       ref={containerRef}
       className={styles.autocomplete}
-      style={{ top: position.top, left: position.left }}
       role="listbox"
       aria-label="Member suggestions"
     >
