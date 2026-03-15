@@ -29,10 +29,12 @@ Recent changes for returning agents. **Read this before starting work.**
 - **React 19.2**: Upgraded `react`, `react-dom`, and types from 18.2 to 19.2
 - **forwardRef removed**: Converted `Skeleton`, `UserAvatar`, and `FileUploader` from `forwardRef` to ref-as-prop pattern
 - **React Compiler**: Enabled via `babel-plugin-react-compiler` in Vite config for automatic memoization
-- **ESLint**: Added `eslint-plugin-react-hooks` v6 with `rules-of-hooks` and `exhaustive-deps` rules
+- **ESLint**: Added `eslint-plugin-react-hooks` v6 with all 15 rules (compiler rules at `warn` level)
+- **useActionState**: Converted 5 forms (LoginForm, RegisterForm, CreateServerModal, CreateChannelModal, EditCategoryModal) from `onSubmit` + manual `loading`/`error` state to React 19 `useActionState` with `isPending` and `<form action={fn}>`
 - **Type fixes**: `JSX.Element` → `React.JSX.Element`, `useRef()` requires initial argument, `RefObject<T | null>` for nullable refs
 - **Bug fix**: Fixed conditional hooks in `ScreenShareViewer` (pre-existing violation now caught by new lint rules)
-- Files changed: `apps/web/package.json`, root `package.json`, `vite.config.ts`, `eslint.config.mjs`, Skeleton.tsx, UserAvatar.tsx, FileUploader.tsx, ScreenShareViewer.tsx, UnreadSeparator.tsx, SkeletonBlock.tsx, ToastItem.tsx, ArtifactBrowser.tsx
+- **PasswordInput**: Now supports `name` prop and optional `value` for uncontrolled usage
+- Files changed: `apps/web/package.json`, root `package.json`, `vite.config.ts`, `eslint.config.mjs`, Skeleton.tsx, UserAvatar.tsx, FileUploader.tsx, ScreenShareViewer.tsx, UnreadSeparator.tsx, SkeletonBlock.tsx, ToastItem.tsx, ArtifactBrowser.tsx, LoginForm.tsx, RegisterForm.tsx, PasswordInput.tsx, CreateServerModal.tsx, CreateChannelModal.tsx, EditCategoryModal.tsx
 
 ### 2026-03-15: Replace MinIO with SeaweedFS + Presigned URLs
 

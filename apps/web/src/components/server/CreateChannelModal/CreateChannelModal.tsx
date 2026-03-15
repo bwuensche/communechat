@@ -1,6 +1,6 @@
 // Create channel modal component
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useActionState } from "react";
 import { useChannelStore } from "../../../stores/channels";
 import { useFocusTrap } from "../../../hooks/useFocusTrap";
 import styles from "./CreateChannelModal.module.css";
@@ -11,6 +11,8 @@ interface CreateChannelModalProps {
   defaultCategoryId?: string;
   onClose: () => void;
 }
+
+type FormState = { error: string | null; success: boolean };
 
 export function CreateChannelModal({
   isOpen,
@@ -23,8 +25,31 @@ export function CreateChannelModal({
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [topic, setTopic] = useState("");
 
-  const { categories, createChannel, loading, error, clearError } =
-    useChannelStore();
+  const { categories, createChannel } = useChannelStore();
+
+  const [formState, submitAction, isPending] = useActionState(
+    async (_prev: FormState, formData: FormData): Promise<FormState> => {
+      const channelName = formData.get("name") as string;
+      const channelType = formData.get("type") as "text" | "voice";
+      const catId = formData.get("categoryId") as string;
+      const channelTopic = formData.get("topic") as string;
+      try {
+        await createChannel(serverId, {
+          name: channelName,
+          type: channelType,
+          categoryId: catId || null,
+          topic: channelTopic || undefined,
+        });
+        return { error: null, success: true };
+      } catch (err: unknown) {
+        return {
+          error: (err as Error).message || "Failed to create channel",
+          success: false,
+        };
+      }
+    },
+    { error: null, success: false },
+  );
 
   // Focus trap for accessibility
   const focusTrapRef = useFocusTrap<HTMLDivElement>({
@@ -50,6 +75,13 @@ export function CreateChannelModal({
     }
   }, [defaultCategoryId]);
 
+  // Close on success
+  useEffect(() => {
+    if (formState.success) {
+      handleClose();
+    }
+  }, [formState.success]);
+
   if (!isOpen) return null;
 
   const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -58,27 +90,11 @@ export function CreateChannelModal({
     setName(value);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      await createChannel(serverId, {
-        name,
-        type,
-        categoryId,
-        topic: topic || undefined,
-      });
-      handleClose();
-    } catch (err) {
-      // Error handled by store
-    }
-  };
-
   const handleClose = () => {
     setName("");
     setType("text");
     setCategoryId(defaultCategoryId || null);
     setTopic("");
-    clearError();
     onClose();
   };
 
@@ -115,7 +131,7 @@ export function CreateChannelModal({
           Channels are where conversations happen.
         </p>
 
-        <form onSubmit={handleSubmit}>
+        <form action={submitAction}>
           {/* Channel Type */}
           <div className={styles.typeSection}>
             <span className={styles.labelText}>Channel Type</span>
@@ -178,6 +194,7 @@ export function CreateChannelModal({
               <span className={styles.namePrefix}>#</span>
               <input
                 type="text"
+                name="name"
                 value={name}
                 onChange={handleNameChange}
                 placeholder="new-channel"
@@ -197,6 +214,7 @@ export function CreateChannelModal({
           <label className={styles.label}>
             <span className={styles.labelText}>Category</span>
             <select
+              name="categoryId"
               value={categoryId || ""}
               onChange={(e) => setCategoryId(e.target.value || null)}
               className={styles.select}
@@ -214,6 +232,7 @@ export function CreateChannelModal({
           <label className={styles.label}>
             <span className={styles.labelText}>Topic (Optional)</span>
             <textarea
+              name="topic"
               value={topic}
               onChange={(e) => setTopic(e.target.value)}
               placeholder="What's this channel about?"
@@ -223,7 +242,7 @@ export function CreateChannelModal({
             />
           </label>
 
-          {error && <p className={styles.error}>{error}</p>}
+          {formState.error && <p className={styles.error}>{formState.error}</p>}
 
           <div className={styles.actions}>
             <button
@@ -235,10 +254,10 @@ export function CreateChannelModal({
             </button>
             <button
               type="submit"
-              disabled={loading || !name.trim()}
+              disabled={isPending || !name.trim()}
               className={styles.submitButton}
             >
-              {loading ? "Creating..." : "Create Channel"}
+              {isPending ? "Creating..." : "Create Channel"}
             </button>
           </div>
         </form>

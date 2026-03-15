@@ -1,4 +1,4 @@
-import { useState, FormEvent } from "react";
+import { useState, useActionState } from "react";
 import { useNavigate } from "react-router-dom";
 import { loginSchema, z } from "@commune/utils";
 import { useAuthStore } from "../../../stores/auth";
@@ -6,18 +6,10 @@ import { PasswordInput } from "../PasswordInput/PasswordInput";
 import styles from "./LoginForm.module.css";
 
 export function LoginForm() {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
-  const {
-    login,
-    loading,
-    error,
-    clearError,
-    intendedRoute,
-    clearIntendedRoute,
-  } = useAuthStore();
+  const { login, clearError, intendedRoute, clearIntendedRoute } =
+    useAuthStore();
   const navigate = useNavigate();
 
   // Real-time validation on blur
@@ -55,63 +47,63 @@ export function LoginForm() {
     }
   };
 
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    clearError();
+  const [formState, submitAction, isPending] = useActionState(
+    async (_prev: { error: string | null }, formData: FormData) => {
+      clearError();
+      const email = formData.get("email") as string;
+      const password = formData.get("password") as string;
 
-    // Validate all fields
-    const errors: Record<string, string> = {};
+      // Validate all fields
+      const errors: Record<string, string> = {};
 
-    // Validate email with server schema
-    try {
-      loginSchema.pick({ email: true } as any).parse({ email });
-    } catch (err: unknown) {
-      if (err instanceof z.ZodError) {
-        errors.email = err.errors[0]?.message || "Invalid email";
+      try {
+        loginSchema.pick({ email: true } as any).parse({ email });
+      } catch (err: unknown) {
+        if (err instanceof z.ZodError) {
+          errors.email = err.errors[0]?.message || "Invalid email";
+        }
       }
-    }
 
-    // Validate password (client-side - just check non-empty)
-    if (!password || password.length < 1) {
-      errors.password = "Password is required";
-    }
+      if (!password || password.length < 1) {
+        errors.password = "Password is required";
+      }
 
-    if (Object.keys(errors).length > 0) {
-      setFieldErrors(errors);
-      return;
-    }
+      if (Object.keys(errors).length > 0) {
+        setFieldErrors(errors);
+        return { error: null };
+      }
 
-    try {
-      await login(email, password);
-
-      // Redirect to intended route or home
-      const redirectTo = intendedRoute || "/";
-      clearIntendedRoute();
-      navigate(redirectTo);
-    } catch (err: unknown) {
-      // Error already set in store
-    }
-  };
+      try {
+        await login(email, password);
+        const redirectTo = intendedRoute || "/";
+        clearIntendedRoute();
+        navigate(redirectTo);
+        return { error: null };
+      } catch (err: unknown) {
+        return { error: (err as Error).message || "Login failed" };
+      }
+    },
+    { error: null },
+  );
 
   return (
-    <form onSubmit={handleSubmit} className={styles.form}>
+    <form action={submitAction} className={styles.form}>
       <div className={styles.field}>
         <label htmlFor="email" className={styles.label}>
           Email
         </label>
         <input
           id="email"
+          name="email"
           type="email"
-          value={email}
           onChange={(e) => {
-            setEmail(e.target.value);
             if (fieldErrors.email) validateField("email", e.target.value);
           }}
           onBlur={(e) => validateField("email", e.target.value)}
           className={styles.input}
           placeholder="you@example.com"
           autoComplete="email"
-          disabled={loading}
+          disabled={isPending}
         />
         {fieldErrors.email && (
           <p className={styles.fieldError}>{fieldErrors.email}</p>
@@ -124,30 +116,29 @@ export function LoginForm() {
         </label>
         <PasswordInput
           id="password"
-          value={password}
+          name="password"
           onChange={(e) => {
-            setPassword(e.target.value);
             if (fieldErrors.password) validateField("password", e.target.value);
           }}
           onBlur={(e) => validateField("password", e.target.value)}
           autoComplete="current-password"
-          disabled={loading}
+          disabled={isPending}
           error={fieldErrors.password}
         />
       </div>
 
-      {error && (
+      {formState.error && (
         <div className={styles.error}>
-          <p>{error}</p>
+          <p>{formState.error}</p>
         </div>
       )}
 
       <button
         type="submit"
-        disabled={loading || Object.keys(fieldErrors).length > 0}
+        disabled={isPending || Object.keys(fieldErrors).length > 0}
         className={styles.submitButton}
       >
-        {loading ? "Logging in..." : "Log in"}
+        {isPending ? "Logging in..." : "Log in"}
       </button>
 
       <p className={styles.footer}>

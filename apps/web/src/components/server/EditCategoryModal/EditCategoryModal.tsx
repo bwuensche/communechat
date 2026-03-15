@@ -1,6 +1,6 @@
 // Edit category modal component
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useActionState } from "react";
 import type { Category } from "@commune/types";
 import { useChannelStore } from "../../../stores/channels";
 import styles from "./EditCategoryModal.module.css";
@@ -11,6 +11,8 @@ interface EditCategoryModalProps {
   onClose: () => void;
 }
 
+type FormState = { error: string | null; success: boolean };
+
 export function EditCategoryModal({
   isOpen,
   category,
@@ -19,8 +21,23 @@ export function EditCategoryModal({
   const [name, setName] = useState("");
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
-  const { updateCategory, deleteCategory, loading, error, clearError } =
-    useChannelStore();
+  const { updateCategory, deleteCategory, loading, error } = useChannelStore();
+
+  const [formState, submitAction, isPending] = useActionState(
+    async (_prev: FormState, formData: FormData): Promise<FormState> => {
+      const categoryName = formData.get("name") as string;
+      try {
+        await updateCategory(category!.id, { name: categoryName });
+        return { error: null, success: true };
+      } catch (err: unknown) {
+        return {
+          error: (err as Error).message || "Failed to update category",
+          success: false,
+        };
+      }
+    },
+    { error: null, success: false },
+  );
 
   useEffect(() => {
     if (category) {
@@ -46,17 +63,14 @@ export function EditCategoryModal({
     return () => document.removeEventListener("keydown", handleEscape);
   }, [isOpen]);
 
-  if (!isOpen || !category) return null;
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      await updateCategory(category.id, { name });
+  // Close on success
+  useEffect(() => {
+    if (formState.success) {
       handleClose();
-    } catch (err) {
-      // Error handled by store
     }
-  };
+  }, [formState.success]);
+
+  if (!isOpen || !category) return null;
 
   const handleDelete = async () => {
     if (!showDeleteConfirm) {
@@ -74,7 +88,6 @@ export function EditCategoryModal({
 
   const handleClose = () => {
     setShowDeleteConfirm(false);
-    clearError();
     onClose();
   };
 
@@ -100,12 +113,13 @@ export function EditCategoryModal({
 
         <h2 className={styles.title}>Edit Category</h2>
 
-        <form onSubmit={handleSubmit}>
+        <form action={submitAction}>
           {/* Category Name */}
           <label className={styles.label}>
             <span className={styles.labelText}>Category Name</span>
             <input
               type="text"
+              name="name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Category name"
@@ -115,7 +129,8 @@ export function EditCategoryModal({
             />
           </label>
 
-          {error && <p className={styles.error}>{error}</p>}
+          {formState.error && <p className={styles.error}>{formState.error}</p>}
+          {error && !formState.error && <p className={styles.error}>{error}</p>}
 
           <div className={styles.actionsRow}>
             <button
@@ -143,10 +158,10 @@ export function EditCategoryModal({
               </button>
               <button
                 type="submit"
-                disabled={loading || !name.trim()}
+                disabled={isPending || !name.trim()}
                 className={styles.submitButton}
               >
-                {loading && !showDeleteConfirm ? "Saving..." : "Save Changes"}
+                {isPending ? "Saving..." : "Save Changes"}
               </button>
             </div>
           </div>

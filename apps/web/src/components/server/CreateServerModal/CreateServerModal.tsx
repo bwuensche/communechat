@@ -1,6 +1,6 @@
 // Create server modal component
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useActionState } from "react";
 import { useServerStore } from "../../../stores/servers";
 import { useFocusTrap } from "../../../hooks/useFocusTrap";
 import styles from "./CreateServerModal.module.css";
@@ -10,6 +10,8 @@ interface CreateServerModalProps {
   onClose: () => void;
 }
 
+type FormState = { error: string | null; success: boolean };
+
 export function CreateServerModal({ isOpen, onClose }: CreateServerModalProps) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -17,7 +19,28 @@ export function CreateServerModal({ isOpen, onClose }: CreateServerModalProps) {
   const [iconPreview, setIconPreview] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const { createServer, loading, error, clearError } = useServerStore();
+  const { createServer } = useServerStore();
+
+  const [formState, submitAction, isPending] = useActionState(
+    async (_prev: FormState, formData: FormData): Promise<FormState> => {
+      const serverName = formData.get("name") as string;
+      const serverDescription = formData.get("description") as string;
+      try {
+        await createServer(
+          serverName,
+          serverDescription || undefined,
+          iconFile || undefined,
+        );
+        return { error: null, success: true };
+      } catch (err: unknown) {
+        return {
+          error: (err as Error).message || "Failed to create server",
+          success: false,
+        };
+      }
+    },
+    { error: null, success: false },
+  );
 
   // Focus trap for accessibility
   const focusTrapRef = useFocusTrap<HTMLDivElement>({
@@ -36,6 +59,13 @@ export function CreateServerModal({ isOpen, onClose }: CreateServerModalProps) {
     return () => document.removeEventListener("keydown", handleEscape);
   }, [isOpen]);
 
+  // Close on success
+  useEffect(() => {
+    if (formState.success) {
+      handleClose();
+    }
+  }, [formState.success]);
+
   if (!isOpen) return null;
 
   const handleIconChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -48,22 +78,11 @@ export function CreateServerModal({ isOpen, onClose }: CreateServerModalProps) {
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      await createServer(name, description || undefined, iconFile || undefined);
-      handleClose();
-    } catch (err) {
-      // Error handled by store
-    }
-  };
-
   const handleClose = () => {
     setName("");
     setDescription("");
     setIconFile(null);
     setIconPreview(null);
-    clearError();
     onClose();
   };
 
@@ -100,7 +119,7 @@ export function CreateServerModal({ isOpen, onClose }: CreateServerModalProps) {
           Your server is where you and your friends hang out.
         </p>
 
-        <form onSubmit={handleSubmit}>
+        <form action={submitAction}>
           <div className={styles.iconUpload}>
             <button
               type="button"
@@ -133,6 +152,7 @@ export function CreateServerModal({ isOpen, onClose }: CreateServerModalProps) {
             <span className={styles.labelText}>Server Name</span>
             <input
               type="text"
+              name="name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="My Awesome Server"
@@ -145,6 +165,7 @@ export function CreateServerModal({ isOpen, onClose }: CreateServerModalProps) {
           <label className={styles.label}>
             <span className={styles.labelText}>Description (Optional)</span>
             <textarea
+              name="description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="What's this server about?"
@@ -154,7 +175,7 @@ export function CreateServerModal({ isOpen, onClose }: CreateServerModalProps) {
             />
           </label>
 
-          {error && <p className={styles.error}>{error}</p>}
+          {formState.error && <p className={styles.error}>{formState.error}</p>}
 
           <div className={styles.actions}>
             <button
@@ -166,10 +187,10 @@ export function CreateServerModal({ isOpen, onClose }: CreateServerModalProps) {
             </button>
             <button
               type="submit"
-              disabled={loading || !name.trim()}
+              disabled={isPending || !name.trim()}
               className={styles.submitButton}
             >
-              {loading ? "Creating..." : "Create Server"}
+              {isPending ? "Creating..." : "Create Server"}
             </button>
           </div>
         </form>

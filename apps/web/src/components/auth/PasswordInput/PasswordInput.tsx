@@ -3,7 +3,8 @@ import styles from "./PasswordInput.module.css";
 
 interface PasswordInputProps {
   id: string;
-  value: string;
+  name?: string;
+  value?: string;
   onChange: (e: ChangeEvent<HTMLInputElement>) => void;
   onBlur?: (e: FocusEvent<HTMLInputElement>) => void;
   placeholder?: string;
@@ -15,6 +16,7 @@ interface PasswordInputProps {
 
 export function PasswordInput({
   id,
+  name,
   value,
   onChange,
   onBlur,
@@ -31,8 +33,9 @@ export function PasswordInput({
       <div className={styles.inputWrapper}>
         <input
           id={id}
+          name={name}
           type={showPassword ? "text" : "password"}
-          value={value}
+          {...(value !== undefined ? { value } : {})}
           onChange={onChange}
           onBlur={onBlur}
           className={styles.input}
