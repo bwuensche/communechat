@@ -2,6 +2,7 @@
  * Threading — create threads and reply to existing threads.
  */
 import type { CommuneRuntime } from "./runtime.js";
+import { httpError, getDefaultAccountId } from "./runtime.js";
 import type {
   CreateThreadOptions,
   ReplyToThreadOptions,
@@ -9,17 +10,8 @@ import type {
   SendResult,
 } from "./types/plugin-sdk.js";
 
-/**
- * Return the first connected account ID from the runtime WS map.
- * Throws if no accounts are connected.
- */
-export function getDefaultAccountId(runtime: CommuneRuntime): string {
-  const first = runtime.ws.keys().next();
-  if (first.done) {
-    throw new Error("No connected Commune accounts");
-  }
-  return first.value;
-}
+// Re-export for backward compatibility (voice.ts and effects.ts import from here)
+export { getDefaultAccountId } from "./runtime.js";
 
 /**
  * Create a new thread on a message.
@@ -44,7 +36,7 @@ export async function createThread(
 
   if (!res.ok) {
     const err = await res.text();
-    throw new Error(`Failed to create thread: ${res.status} ${err}`);
+    throw httpError("Failed to create thread", res.status, err);
   }
 
   const data = (await res.json()) as { threadId: string; messageId: string };
@@ -74,7 +66,7 @@ export async function replyToThread(
 
   if (!res.ok) {
     const err = await res.text();
-    throw new Error(`Failed to reply to thread: ${res.status} ${err}`);
+    throw httpError("Failed to reply to thread", res.status, err);
   }
 
   const data = (await res.json()) as SendResult;

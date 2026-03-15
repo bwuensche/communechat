@@ -78,8 +78,12 @@ function errorResponse(status: number, message: string): MockResponse {
 
 describe("REST streaming", () => {
   // We need to mock the runtime module so imports resolve
-  vi.mock("../src/runtime.js", () => ({
-    getCommuneRuntime: vi.fn(),
+  vi.mock("../src/threading.js", () => ({
+    getDefaultAccountId: vi.fn((runtime: any) => {
+      const firstWs = runtime.ws.keys().next();
+      if (!firstWs.done) return firstWs.value;
+      throw new Error("No Commune account connected");
+    }),
   }));
 
   // Import after mocks
@@ -340,8 +344,12 @@ describe("NDJSON line formatting", () => {
 // ─── Mode selection tests ───────────────────────────────────────────
 
 describe("stream mode selection", () => {
-  vi.mock("../src/runtime.js", () => ({
-    getCommuneRuntime: vi.fn(),
+  vi.mock("../src/threading.js", () => ({
+    getDefaultAccountId: vi.fn((runtime: any) => {
+      const firstWs = runtime.ws.keys().next();
+      if (!firstWs.done) return firstWs.value;
+      throw new Error("No Commune account connected");
+    }),
   }));
 
   let startStream: typeof import("../src/streaming.js").startStream;

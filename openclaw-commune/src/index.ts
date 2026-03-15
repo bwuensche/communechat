@@ -1,25 +1,38 @@
 /**
  * OpenClaw Commune Channel Plugin — Entry Point
  *
- * Called by the OpenClaw plugin runtime to register the Commune channel
- * and associated tools.
+ * Exports a plugin object with { id, name, configSchema, register(api) }
+ * following the OpenClaw plugin contract (v2026.3.13).
  */
 import type { PluginAPI } from "./types/plugin-sdk.js";
-import { createCommuneChannel } from "./channel.js";
+import { communePlugin } from "./channel.js";
 import { registerCommuneTools } from "./tools/index.js";
+import { setRuntime } from "./runtime.js";
 
-export default function register(api: PluginAPI): void {
-  const log = api.logger;
-  log.info("Registering Commune channel plugin");
+const plugin = {
+  id: "commune",
+  name: "Commune",
+  description: "Commune channel plugin — self-hosted community platform",
+  configSchema: {
+    type: "object" as const,
+    additionalProperties: false,
+    properties: {},
+  },
+  register(api: PluginAPI) {
+    setRuntime(api);
 
-  // Register the channel adapter
-  const channel = createCommuneChannel(api);
-  api.registerChannel(channel);
+    api.registerChannel({ plugin: communePlugin });
 
-  // Register agent tools (artifacts, effects, audio)
-  registerCommuneTools(api);
+    registerCommuneTools(api);
 
-  log.info("Commune channel plugin registered", {
-    capabilities: channel.capabilities,
-  });
-}
+    api.registerService({
+      id: "commune-ws",
+      start: () => api.logger.info("[commune] WebSocket service ready"),
+      stop: () => api.logger.info("[commune] WebSocket service stopped"),
+    });
+
+    api.logger.info("[commune] Plugin registered");
+  },
+};
+
+export default plugin;

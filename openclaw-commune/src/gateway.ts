@@ -4,6 +4,7 @@
 import type { CommuneRuntime } from "./runtime.js";
 import type { InboundMessage } from "./types/plugin-sdk.js";
 import { getAccountConfig } from "./config.js";
+import { normalizeWsEvent } from "./inbound.js";
 
 const MAX_RETRIES = 10;
 const BASE_DELAY_MS = 1000;
@@ -50,95 +51,105 @@ export async function connectGateway(
     runtime.ws.delete(accountId);
   }
 
-  // Reset reconnect state
+  // Initialize reconnect state (only on public entry point, not on retries)
   reconnectStates.set(accountId, {
     retries: 0,
     timer: null,
     stopped: false,
   });
 
-  function connect() {
-    const state = reconnectStates.get(accountId);
-    if (state?.stopped) return;
+  connect(runtime, accountId, account.token, wsUrl, onMessage);
+}
 
-    log.info("Connecting to Commune gateway", { accountId, url: wsUrl });
+/**
+ * Inner connect function — called both by connectGateway (initial) and
+ * scheduleReconnect (retries). Does NOT reset reconnect state.
+ */
+function connect(
+  runtime: CommuneRuntime,
+  accountId: string,
+  token: string,
+  wsUrl: string,
+  onMessage: (msg: InboundMessage) => void,
+): void {
+  const log = runtime.api.logger;
+  const state = reconnectStates.get(accountId);
+  if (state?.stopped) return;
 
-    // This runs in Node/Bun, not a browser, so we can pass headers.
-    // Commune gateway expects Authorization: Bearer cmc_xxx with ws:connect scope.
-    const ws = new WebSocket(wsUrl, {
-      headers: {
-        Authorization: `Bearer ${account.token}`,
-      },
-    } as unknown as string[]);
+  log.info("Connecting to Commune gateway", { accountId, url: wsUrl });
 
-    runtime.ws.set(accountId, ws);
+  // This runs in Node/Bun, not a browser, so we can pass headers.
+  // Commune gateway expects Authorization: Bearer cmc_xxx with ws:connect scope.
+  const ws = new WebSocket(wsUrl, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  } as unknown as string[]);
 
-    ws.addEventListener("open", () => {
-      log.info("WebSocket connected", { accountId });
-      const rState = reconnectStates.get(accountId);
-      if (rState) rState.retries = 0;
-    });
+  runtime.ws.set(accountId, ws);
 
-    ws.addEventListener("message", (event) => {
-      try {
-        const data =
-          typeof event.data === "string" ? JSON.parse(event.data) : event.data;
+  ws.addEventListener("open", () => {
+    log.info("WebSocket connected", { accountId });
+    const rState = reconnectStates.get(accountId);
+    if (rState) rState.retries = 0;
+  });
 
-        // Handle welcome/connected message
-        if (data.type === "connected") {
-          log.info("Gateway connected", {
-            accountId,
-            userId: data.userId,
-            serverCount: data.serverCount,
-          });
-          return;
-        }
+  ws.addEventListener("message", (event) => {
+    try {
+      const data =
+        typeof event.data === "string" ? JSON.parse(event.data) : event.data;
 
-        // Import and use normalizer lazily to avoid circular deps
-        import("./inbound.js").then(({ normalizeWsEvent }) => {
-          const msg = normalizeWsEvent(data, runtime.api);
-          if (msg) {
-            onMessage(msg);
-          }
-        });
-      } catch (err) {
-        log.error("Failed to parse WS message", {
+      // Handle welcome/connected message
+      if (data.type === "connected") {
+        log.info("Gateway connected", {
           accountId,
-          error: String(err),
+          userId: data.userId,
+          serverCount: data.serverCount,
         });
-      }
-    });
-
-    ws.addEventListener("close", (event) => {
-      log.warn("WebSocket closed", {
-        accountId,
-        code: event.code,
-        reason: event.reason,
-      });
-      runtime.ws.delete(accountId);
-
-      // Auth failure: do not reconnect
-      if (event.code === AUTH_FAILURE_CODE) {
-        log.error("Authentication failed — not reconnecting", { accountId });
-        const rState = reconnectStates.get(accountId);
-        if (rState) rState.stopped = true;
         return;
       }
 
-      scheduleReconnect(runtime, accountId, onMessage);
-    });
+      const msg = normalizeWsEvent(data, runtime.api);
+      if (msg) {
+        onMessage(msg);
+      }
+    } catch (err) {
+      log.error("Failed to parse WS message", {
+        accountId,
+        error: String(err),
+      });
+    }
+  });
 
-    ws.addEventListener("error", (err) => {
-      log.error("WebSocket error", { accountId, error: String(err) });
+  ws.addEventListener("close", (event) => {
+    log.warn("WebSocket closed", {
+      accountId,
+      code: event.code,
+      reason: event.reason,
     });
-  }
+    runtime.ws.delete(accountId);
 
-  connect();
+    // Auth failure: do not reconnect
+    if (event.code === AUTH_FAILURE_CODE) {
+      log.error("Authentication failed — not reconnecting", { accountId });
+      const rState = reconnectStates.get(accountId);
+      if (rState) rState.stopped = true;
+      return;
+    }
+
+    scheduleReconnect(runtime, accountId, token, wsUrl, onMessage);
+  });
+
+  ws.addEventListener("error", (err) => {
+    log.error("WebSocket error", { accountId, error: String(err) });
+  });
 }
 
 function scheduleReconnect(
   runtime: CommuneRuntime,
   accountId: string,
+  token: string,
+  wsUrl: string,
   onMessage: (msg: InboundMessage) => void,
 ): void {
   const state = reconnectStates.get(accountId);
@@ -160,7 +171,7 @@ function scheduleReconnect(
   });
 
   state.timer = setTimeout(() => {
-    connectGateway(runtime, accountId, onMessage);
+    connect(runtime, accountId, token, wsUrl, onMessage);
   }, delay);
 }
 

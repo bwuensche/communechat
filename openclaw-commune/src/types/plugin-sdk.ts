@@ -1,7 +1,15 @@
 /**
- * Local type stubs mirroring the OpenClaw Plugin SDK interfaces.
- * These allow the plugin to compile standalone without depending on the OpenClaw monorepo.
+ * Local type stubs mirroring the OpenClaw Plugin SDK interfaces (v2026.3.13).
+ *
+ * These allow the plugin to compile standalone without depending on the
+ * OpenClaw monorepo. Modeled after:
+ *   - src/channels/plugins/types.plugin.ts
+ *   - src/channels/plugins/types.adapters.ts
+ *   - src/channels/plugins/types.core.ts
+ *   - extensions/discord/src/channel.ts
  */
+
+import type { TSchema } from "@sinclair/typebox";
 
 // ─── Logger ──────────────────────────────────────────────────────────
 
@@ -14,13 +22,77 @@ export interface Logger {
 
 // ─── Plugin API (provided by OpenClaw runtime) ──────────────────────
 
-export interface PluginAPI {
-  registerChannel(plugin: ChannelPlugin): void;
-  registerTool(tool: ToolDefinition): void;
-  registerService(name: string, service: unknown): void;
-  getConfig<T = unknown>(path: string): T | undefined;
-  logger: Logger;
+export interface PluginRuntime {
+  channel: Record<string, unknown>;
+  [key: string]: unknown;
 }
+
+export interface PluginAPI {
+  id: string;
+  config: Record<string, unknown>;
+  logger: Logger;
+  runtime: PluginRuntime;
+
+  registerChannel(opts: { plugin: ChannelPlugin }): void;
+  registerTool(tool: AgentToolDefinition): void;
+  registerService(svc: ServiceDefinition): void;
+  registerGatewayRoute?(route: GatewayRouteDefinition): void;
+  registerCli?(
+    builder: (args: { program: unknown }) => void,
+    opts: { commands: string[] },
+  ): void;
+  registerCommand?(cmd: CommandDefinition): void;
+  on?(
+    event: string,
+    handler: (...args: unknown[]) => unknown,
+    opts?: { priority?: number },
+  ): void;
+}
+
+export interface ServiceDefinition {
+  id: string;
+  start: () => void | Promise<void>;
+  stop: () => void | Promise<void>;
+}
+
+export interface GatewayRouteDefinition {
+  method: string;
+  path: string;
+  auth?: "token" | "none" | "password";
+  handler: (req: unknown, res: unknown) => Promise<void>;
+}
+
+export interface CommandDefinition {
+  name: string;
+  description: string;
+  acceptsArgs?: boolean;
+  requireAuth?: boolean;
+  handler: (ctx: Record<string, unknown>) => { text: string };
+}
+
+// ─── Agent Tool (TypeBox-based) ─────────────────────────────────────
+
+export interface AgentToolDefinition {
+  name: string;
+  description: string;
+  parameters: TSchema;
+  optional?: boolean;
+  execute(
+    id: string,
+    params: Record<string, unknown>,
+  ): Promise<AgentToolResult>;
+}
+
+export interface AgentToolResult {
+  content: Array<
+    | { type: "text"; text: string }
+    | { type: "image"; data: string; mimeType: string }
+  >;
+}
+
+// ─── OpenClaw Config (generic) ──────────────────────────────────────
+
+export type OpenClawConfig = Record<string, unknown>;
 
 // ─── Account & Config ───────────────────────────────────────────────
 
@@ -28,33 +100,374 @@ export interface AccountConfig {
   token: string;
   baseUrl: string;
   enabled: boolean;
+  name?: string;
+  accountId?: string;
+  tokenSource?: string;
 }
 
-// ─── Send / Receive ─────────────────────────────────────────────────
+// ─── Channel Meta ───────────────────────────────────────────────────
 
-export interface SendOptions {
-  target: MessageTarget;
-  content: string;
-  fileIds?: string[];
-  nonce?: string;
-  components?: unknown[];
-  threadId?: string;
-}
+export type ChatType = "direct" | "channel" | "thread";
 
-export interface MessageTarget {
-  type: "channel" | "dm" | "thread";
+export interface ChannelMeta {
   id: string;
-  /** Server ID, required for channel targets */
-  serverId?: string;
-  /** For DM targets, the recipient user ID */
-  userId?: string;
+  label: string;
+  selectionLabel: string;
+  docsPath: string;
+  docsLabel?: string;
+  blurb: string;
+  order?: number;
+  aliases?: string[];
+  detailLabel?: string;
+  systemImage?: string;
+  preferOver?: string[];
 }
 
-export interface SendResult {
-  messageId: string;
-  channelId: string;
-  timestamp: string;
+// ─── Channel Capabilities ───────────────────────────────────────────
+
+export interface ChannelCapabilities {
+  chatTypes: ChatType[];
+  polls?: boolean;
+  reactions?: boolean;
+  threads?: boolean;
+  media?: boolean;
+  nativeCommands?: boolean;
+  edit?: boolean;
+  unsend?: boolean;
+  effects?: boolean;
+  blockStreaming?: boolean;
 }
+
+// ─── Channel Account Snapshot ───────────────────────────────────────
+
+export interface ChannelAccountSnapshot {
+  accountId: string;
+  name?: string;
+  enabled?: boolean;
+  configured?: boolean;
+  running?: boolean;
+  connected?: boolean;
+  reconnectAttempts?: number;
+  lastConnectedAt?: number | null;
+  lastDisconnect?:
+    | string
+    | { at: number; status?: number; error?: string }
+    | null;
+  lastEventAt?: number | null;
+  lastError?: string | null;
+  lastStartAt?: number | null;
+  lastStopAt?: number | null;
+  tokenSource?: string;
+  baseUrl?: string;
+  [key: string]: unknown;
+}
+
+// ─── Config Adapter ─────────────────────────────────────────────────
+
+export interface ChannelConfigAdapter<ResolvedAccount = unknown> {
+  listAccountIds(cfg: OpenClawConfig): string[];
+  resolveAccount(
+    cfg: OpenClawConfig,
+    accountId?: string | null,
+  ): ResolvedAccount;
+  inspectAccount?(cfg: OpenClawConfig, accountId?: string | null): unknown;
+  defaultAccountId?(cfg: OpenClawConfig): string;
+  isConfigured?(account: ResolvedAccount, cfg: OpenClawConfig): boolean;
+  describeAccount?(
+    account: ResolvedAccount,
+    cfg: OpenClawConfig,
+  ): ChannelAccountSnapshot;
+}
+
+// ─── Outbound Adapter ───────────────────────────────────────────────
+
+export interface OutboundDeliveryResult {
+  ok: boolean;
+  channel?: string;
+  messageId?: string;
+  error?: string;
+  [key: string]: unknown;
+}
+
+export interface ChannelOutboundContext {
+  cfg: OpenClawConfig;
+  to: string;
+  text: string;
+  mediaUrl?: string;
+  mediaLocalRoots?: readonly string[];
+  replyToId?: string | null;
+  threadId?: string | number | null;
+  accountId?: string | null;
+  deps?: unknown;
+  silent?: boolean;
+}
+
+export interface ChannelOutboundAdapter {
+  deliveryMode: "direct" | "gateway" | "hybrid";
+  chunker?: ((text: string, limit: number) => string[]) | null;
+  textChunkLimit?: number;
+  resolveTarget?(params: {
+    cfg?: OpenClawConfig;
+    to?: string;
+    accountId?: string | null;
+  }): { ok: true; to: string } | { ok: false; error: Error };
+  sendText?(ctx: ChannelOutboundContext): Promise<OutboundDeliveryResult>;
+  sendMedia?(ctx: ChannelOutboundContext): Promise<OutboundDeliveryResult>;
+}
+
+// ─── Gateway Adapter ────────────────────────────────────────────────
+
+export interface ChannelGatewayContext<ResolvedAccount = unknown> {
+  cfg: OpenClawConfig;
+  accountId: string;
+  account: ResolvedAccount;
+  runtime: unknown;
+  abortSignal: AbortSignal;
+  log?: ChannelLogSink;
+  getStatus: () => ChannelAccountSnapshot;
+  setStatus: (next: Partial<ChannelAccountSnapshot>) => void;
+  channelRuntime?: unknown;
+}
+
+export interface ChannelGatewayAdapter<ResolvedAccount = unknown> {
+  startAccount?(ctx: ChannelGatewayContext<ResolvedAccount>): Promise<unknown>;
+  stopAccount?(ctx: ChannelGatewayContext<ResolvedAccount>): Promise<void>;
+}
+
+export interface ChannelLogSink {
+  info(msg: string): void;
+  warn(msg: string): void;
+  error(msg: string): void;
+  debug?(msg: string): void;
+}
+
+// ─── Security Adapter ───────────────────────────────────────────────
+
+export interface ChannelSecurityDmPolicy {
+  policy: string;
+  allowFrom?: Array<string | number> | null;
+  policyPath?: string;
+  allowFromPath: string;
+  approveHint: string;
+  normalizeEntry?: (raw: string) => string;
+}
+
+export interface ChannelSecurityContext<ResolvedAccount = unknown> {
+  cfg: OpenClawConfig;
+  accountId?: string | null;
+  account: ResolvedAccount;
+}
+
+export interface ChannelSecurityAdapter<ResolvedAccount = unknown> {
+  resolveDmPolicy?(
+    ctx: ChannelSecurityContext<ResolvedAccount>,
+  ): ChannelSecurityDmPolicy | null;
+  collectWarnings?(
+    ctx: ChannelSecurityContext<ResolvedAccount>,
+  ): string[] | Promise<string[]>;
+}
+
+// ─── Streaming Adapter ──────────────────────────────────────────────
+
+export interface ChannelStreamingAdapter {
+  blockStreamingCoalesceDefaults?: {
+    minChars: number;
+    idleMs: number;
+  };
+}
+
+// ─── Threading Adapter ──────────────────────────────────────────────
+
+export interface ChannelThreadingAdapter {
+  resolveReplyToMode?(params: {
+    cfg: OpenClawConfig;
+    accountId?: string | null;
+    chatType?: string | null;
+  }): "off" | "first" | "all";
+}
+
+// ─── Directory Adapter ──────────────────────────────────────────────
+
+export interface ChannelDirectoryEntry {
+  kind: "user" | "group" | "channel";
+  id: string;
+  name?: string;
+  handle?: string;
+  avatarUrl?: string;
+  rank?: number;
+  raw?: unknown;
+}
+
+export interface ChannelDirectoryListParams {
+  cfg: OpenClawConfig;
+  accountId?: string | null;
+  query?: string | null;
+  limit?: number | null;
+  runtime: unknown;
+}
+
+export interface ChannelDirectoryAdapter {
+  self?(params: {
+    cfg: OpenClawConfig;
+    accountId?: string | null;
+    runtime: unknown;
+  }): Promise<ChannelDirectoryEntry | null>;
+  listPeers?(
+    params: ChannelDirectoryListParams,
+  ): Promise<ChannelDirectoryEntry[]>;
+  listPeersLive?(
+    params: ChannelDirectoryListParams,
+  ): Promise<ChannelDirectoryEntry[]>;
+  listGroups?(
+    params: ChannelDirectoryListParams,
+  ): Promise<ChannelDirectoryEntry[]>;
+  listGroupsLive?(
+    params: ChannelDirectoryListParams,
+  ): Promise<ChannelDirectoryEntry[]>;
+}
+
+// ─── Messaging Adapter ──────────────────────────────────────────────
+
+export interface ChannelMessagingAdapter {
+  normalizeTarget?(raw: string): string | undefined;
+  targetResolver?: {
+    looksLikeId?(raw: string, normalized?: string): boolean;
+    hint?: string;
+  };
+}
+
+// ─── Actions Adapter ────────────────────────────────────────────────
+
+export type ChannelMessageActionName =
+  | "send"
+  | "reply"
+  | "edit"
+  | "delete"
+  | "react"
+  | "unreact"
+  | "pin"
+  | "unpin";
+
+export interface ChannelMessageActionContext {
+  channel: string;
+  action: ChannelMessageActionName;
+  cfg: OpenClawConfig;
+  params: Record<string, unknown>;
+  accountId?: string | null;
+  dryRun?: boolean;
+}
+
+export interface ChannelMessageActionAdapter {
+  listActions?(params: { cfg: OpenClawConfig }): ChannelMessageActionName[];
+  handleAction?(ctx: ChannelMessageActionContext): Promise<AgentToolResult>;
+}
+
+// ─── Agent Prompt Adapter ───────────────────────────────────────────
+
+export interface ChannelAgentPromptAdapter {
+  messageToolHints?(params: {
+    cfg: OpenClawConfig;
+    accountId?: string | null;
+  }): string[];
+}
+
+// ─── Groups Adapter ─────────────────────────────────────────────────
+
+export interface ChannelGroupContext {
+  cfg: OpenClawConfig;
+  groupId?: string | null;
+  groupChannel?: string | null;
+  groupSpace?: string | null;
+  accountId?: string | null;
+  senderId?: string | null;
+}
+
+export interface ChannelGroupAdapter {
+  resolveRequireMention?(params: ChannelGroupContext): boolean | undefined;
+}
+
+// ─── Status Adapter ─────────────────────────────────────────────────
+
+export interface ChannelStatusAdapter<ResolvedAccount = unknown> {
+  defaultRuntime?: ChannelAccountSnapshot;
+  collectStatusIssues?(accounts: ChannelAccountSnapshot[]): Array<{
+    channel: string;
+    accountId: string;
+    kind: string;
+    message: string;
+    fix?: string;
+  }>;
+  buildChannelSummary?(params: {
+    account: ResolvedAccount;
+    cfg: OpenClawConfig;
+    snapshot: ChannelAccountSnapshot;
+  }): Record<string, unknown>;
+  probeAccount?(params: {
+    account: ResolvedAccount;
+    timeoutMs: number;
+    cfg: OpenClawConfig;
+  }): Promise<unknown>;
+  buildAccountSnapshot?(params: {
+    account: ResolvedAccount;
+    cfg: OpenClawConfig;
+    runtime?: ChannelAccountSnapshot;
+    probe?: unknown;
+  }): ChannelAccountSnapshot;
+}
+
+// ─── Setup Adapter ──────────────────────────────────────────────────
+
+export interface ChannelSetupAdapter {
+  applyAccountConfig(params: {
+    cfg: OpenClawConfig;
+    accountId: string;
+    input: Record<string, unknown>;
+  }): OpenClawConfig;
+  validateInput?(params: {
+    cfg: OpenClawConfig;
+    accountId: string;
+    input: Record<string, unknown>;
+  }): string | null;
+}
+
+// ─── Pairing Adapter ────────────────────────────────────────────────
+
+export interface ChannelPairingAdapter {
+  idLabel: string;
+  normalizeAllowEntry?(entry: string): string;
+  notifyApproval?(params: { cfg: OpenClawConfig; id: string }): Promise<void>;
+}
+
+// ─── Channel Plugin (the main contract) ─────────────────────────────
+
+export interface ChannelPlugin<ResolvedAccount = unknown> {
+  id: string;
+  meta: ChannelMeta;
+  capabilities: ChannelCapabilities;
+
+  // Reload trigger
+  reload?: { configPrefixes: string[] };
+
+  // Config adapter (required)
+  config: ChannelConfigAdapter<ResolvedAccount>;
+
+  // Optional adapters
+  setup?: ChannelSetupAdapter;
+  pairing?: ChannelPairingAdapter;
+  security?: ChannelSecurityAdapter<ResolvedAccount>;
+  groups?: ChannelGroupAdapter;
+  outbound?: ChannelOutboundAdapter;
+  gateway?: ChannelGatewayAdapter<ResolvedAccount>;
+  streaming?: ChannelStreamingAdapter;
+  threading?: ChannelThreadingAdapter;
+  messaging?: ChannelMessagingAdapter;
+  agentPrompt?: ChannelAgentPromptAdapter;
+  directory?: ChannelDirectoryAdapter;
+  actions?: ChannelMessageActionAdapter;
+  status?: ChannelStatusAdapter<ResolvedAccount>;
+}
+
+// ─── Commune-specific types (not part of SDK) ───────────────────────
 
 export interface InboundMessage {
   id: string;
@@ -71,6 +484,10 @@ export interface InboundMessage {
   attachments?: Attachment[];
   replyTo?: string;
   nonce?: string;
+  /** True if this message represents a reaction event. */
+  isReaction?: boolean;
+  /** True if reaction was added, false if removed. Only set when isReaction is true. */
+  reactionAdded?: boolean;
 }
 
 export interface Attachment {
@@ -81,7 +498,63 @@ export interface Attachment {
   url: string;
 }
 
-// ─── Streaming ──────────────────────────────────────────────────────
+export type ArtifactType = "html" | "markdown" | "json" | "image" | "text";
+
+export interface CreateArtifactOptions {
+  serverId: string;
+  channelId: string;
+  type: ArtifactType;
+  title: string;
+  content: string;
+  summary?: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface Artifact {
+  id: string;
+  type: ArtifactType;
+  title: string;
+  content: string;
+  summary?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type EffectType =
+  | "fireworks"
+  | "hearts"
+  | "thumbsUp"
+  | "confetti"
+  | "sparkles"
+  | "spaghettiMonster"
+  | "whaleAndPetunias"
+  | "timeToPause"
+  | "sparta"
+  | "neversleeps";
+
+// ─── Internal helpers ───────────────────────────────────────────────
+
+export interface MessageTarget {
+  type: "channel" | "dm" | "thread";
+  id: string;
+  serverId?: string;
+  userId?: string;
+}
+
+export interface SendOptions {
+  target: MessageTarget;
+  content: string;
+  fileIds?: string[];
+  nonce?: string;
+  components?: unknown[];
+  threadId?: string;
+}
+
+export interface SendResult {
+  messageId: string;
+  channelId: string;
+  timestamp: string;
+}
 
 export interface StreamHandle {
   streamId: string;
@@ -107,8 +580,6 @@ export interface StreamOptions {
   mode?: "rest" | "sse";
 }
 
-// ─── Threading ──────────────────────────────────────────────────────
-
 export interface ThreadResult {
   threadId: string;
   messageId: string;
@@ -128,32 +599,6 @@ export interface ReplyToThreadOptions {
   fileIds?: string[];
 }
 
-// ─── Directory ──────────────────────────────────────────────────────
-
-export interface Peer {
-  id: string;
-  username: string;
-  displayName?: string;
-  avatarUrl?: string;
-  status?: "online" | "offline" | "idle" | "dnd";
-}
-
-export interface Group {
-  id: string;
-  name: string;
-  type: "server" | "channel" | "dm";
-  memberCount?: number;
-  parentId?: string;
-}
-
-export interface DirectoryParams {
-  serverId?: string;
-  limit?: number;
-  cursor?: string;
-}
-
-// ─── Actions ────────────────────────────────────────────────────────
-
 export interface ReactionOptions {
   messageId: string;
   emoji: string;
@@ -165,123 +610,12 @@ export interface EditMessageOptions {
   components?: unknown[];
 }
 
-// ─── Artifacts ──────────────────────────────────────────────────────
-
-export type ArtifactType = "html" | "markdown" | "json" | "image" | "text";
-
-export interface CreateArtifactOptions {
-  serverId: string;
-  channelId: string;
-  type: ArtifactType;
-  title: string;
-  content: string;
-  summary?: string;
-  metadata?: Record<string, unknown>;
+export interface DirectoryParams {
+  serverId?: string;
+  limit?: number;
+  cursor?: string;
 }
-
-export interface Artifact {
-  id: string;
-  type: ArtifactType;
-  title: string;
-  content: string;
-  summary?: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-// ─── Effects ────────────────────────────────────────────────────────
-
-export type EffectType =
-  | "fireworks"
-  | "hearts"
-  | "thumbsUp"
-  | "confetti"
-  | "sparkles"
-  | "spaghettiMonster"
-  | "whaleAndPetunias"
-  | "timeToPause"
-  | "sparta"
-  | "neversleeps";
-
-// ─── Voice (stub) ───────────────────────────────────────────────────
 
 export interface VoiceOptions {
   channelId: string;
-}
-
-// ─── Tools ──────────────────────────────────────────────────────────
-
-export interface ToolParameter {
-  type: string;
-  description: string;
-  enum?: string[];
-  required?: boolean;
-}
-
-export interface ToolDefinition {
-  name: string;
-  description: string;
-  parameters: Record<string, ToolParameter>;
-  execute(params: Record<string, unknown>): Promise<ToolResult>;
-}
-
-export interface ToolResult {
-  success: boolean;
-  data?: unknown;
-  error?: string;
-}
-
-// ─── Channel Plugin (the main contract) ─────────────────────────────
-
-export interface ChannelPluginCapabilities {
-  text: boolean;
-  media: boolean;
-  threads: boolean;
-  reactions: boolean;
-  streaming: boolean;
-  genui: boolean;
-  voice: boolean;
-  artifacts: boolean;
-  effects: boolean;
-}
-
-export interface ChannelPlugin {
-  id: string;
-  meta: {
-    name: string;
-    description: string;
-    icon?: string;
-  };
-  capabilities: ChannelPluginCapabilities;
-
-  /** Lifecycle */
-  connect(accountId: string): Promise<void>;
-  disconnect(accountId: string): Promise<void>;
-
-  /** Outbound messaging */
-  sendText(options: SendOptions): Promise<SendResult>;
-  sendMedia(options: SendOptions & { files: File[] }): Promise<SendResult>;
-
-  /** Streaming */
-  startStream(options: StreamOptions): Promise<StreamHandle>;
-
-  /** Threading */
-  createThread(options: CreateThreadOptions): Promise<ThreadResult>;
-  replyToThread(options: ReplyToThreadOptions): Promise<SendResult>;
-
-  /** Directory */
-  self(accountId: string): Promise<Peer>;
-  listPeers(params: DirectoryParams): Promise<Peer[]>;
-  listGroups(params: DirectoryParams): Promise<Group[]>;
-
-  /** Actions */
-  addReaction(options: ReactionOptions): Promise<void>;
-  removeReaction(options: ReactionOptions): Promise<void>;
-  editMessage(options: EditMessageOptions): Promise<void>;
-  deleteMessage(messageId: string): Promise<void>;
-  pinMessage(messageId: string): Promise<void>;
-  unpinMessage(messageId: string): Promise<void>;
-
-  /** Event handler registration */
-  onMessage(handler: (msg: InboundMessage) => void): void;
 }

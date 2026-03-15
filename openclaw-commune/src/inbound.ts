@@ -9,6 +9,16 @@ import {
   type CommuneChannelConfig,
 } from "./config.js";
 
+// ─── Runtime Type Guards ─────────────────────────────────────────────
+
+function asString(val: unknown): string {
+  return typeof val === "string" ? val : String(val ?? "");
+}
+
+function asBool(val: unknown): boolean {
+  return val === true;
+}
+
 // ─── WS Event Types ─────────────────────────────────────────────────
 
 interface WsEvent {
@@ -47,6 +57,9 @@ interface WsMessageEvent extends WsEvent {
   conversationId?: string;
   userId?: string;
   mentionsAgent?: boolean;
+  // Reaction event fields
+  messageId?: string;
+  emoji?: string;
 }
 
 // ─── Normalization ──────────────────────────────────────────────────
@@ -88,18 +101,26 @@ function extractMessage(event: WsEvent): InboundMessage | null {
     case "thread:reply":
       return extractThreadMessage(event as WsMessageEvent);
 
+    case "reaction:added":
+    case "reaction:removed":
+      return extractReactionEvent(
+        event as WsMessageEvent,
+        event.type === "reaction:added",
+      );
+
     default:
       return null;
   }
 }
 
+// TODO: _isEdit should set an `isEdit` flag on InboundMessage once the type supports it
 function extractChannelMessage(
   event: WsMessageEvent,
   _isEdit: boolean,
 ): InboundMessage | null {
   const m = event.message ?? event;
-  const id = (m.id ?? "") as string;
-  const channelId = (m.channelId ?? "") as string;
+  const id = asString(m.id);
+  const channelId = asString(m.channelId);
   if (!id || !channelId) return null;
 
   const author = (event.message?.author ?? {}) as Record<string, string>;
@@ -107,37 +128,37 @@ function extractChannelMessage(
   return {
     id,
     channelId,
-    serverId: (m.serverId as string) ?? undefined,
-    authorId: (m.authorId ?? "") as string,
+    serverId: typeof m.serverId === "string" ? m.serverId : undefined,
+    authorId: asString(m.authorId),
     authorName:
-      (m.authorName as string) ??
+      (typeof m.authorName === "string" ? m.authorName : null) ??
       author.displayName ??
       author.username ??
       "unknown",
-    content: (m.content ?? "") as string,
+    content: asString(m.content),
     timestamp:
-      (m.createdAt as string) ??
-      (event.timestamp as string) ??
+      (typeof m.createdAt === "string" ? m.createdAt : null) ??
+      (typeof event.timestamp === "string" ? event.timestamp : null) ??
       new Date().toISOString(),
     isDM: false,
     isThread: false,
-    mentionsAgent: (event.mentionsAgent as boolean) ?? false,
+    mentionsAgent: asBool(event.mentionsAgent),
     attachments: normalizeAttachments(event.message?.attachments),
-    nonce: (m.nonce as string) ?? undefined,
-    replyTo: (m.replyTo as string) ?? undefined,
+    nonce: typeof m.nonce === "string" ? m.nonce : undefined,
+    replyTo: typeof m.replyTo === "string" ? m.replyTo : undefined,
   };
 }
 
 function extractDeletedMessage(event: WsMessageEvent): InboundMessage | null {
   const m = event.message ?? event;
-  const id = (m.id ?? event.id ?? "") as string;
+  const id = asString(m.id ?? event.id);
   if (!id) return null;
 
   return {
     id,
-    channelId: (m.channelId ?? event.channelId ?? "") as string,
-    serverId: (m.serverId as string) ?? undefined,
-    authorId: (m.authorId ?? "") as string,
+    channelId: asString(m.channelId ?? event.channelId),
+    serverId: typeof m.serverId === "string" ? m.serverId : undefined,
+    authorId: asString(m.authorId),
     authorName: "",
     content: "",
     timestamp: new Date().toISOString(),
@@ -149,7 +170,7 @@ function extractDeletedMessage(event: WsMessageEvent): InboundMessage | null {
 
 function extractDmMessage(event: WsMessageEvent): InboundMessage | null {
   const m = event.message ?? event;
-  const id = (m.id ?? "") as string;
+  const id = asString(m.id);
   if (!id) return null;
 
   const author = (event.message?.author ?? {}) as Record<string, string>;
@@ -157,48 +178,82 @@ function extractDmMessage(event: WsMessageEvent): InboundMessage | null {
   return {
     id,
     channelId:
-      (m.channelId as string) ?? (event.conversationId as string) ?? "",
-    authorId: (m.authorId ?? event.userId ?? "") as string,
+      (typeof m.channelId === "string" ? m.channelId : null) ??
+      (typeof event.conversationId === "string"
+        ? event.conversationId
+        : null) ??
+      "",
+    authorId: asString(m.authorId ?? event.userId),
     authorName:
-      (m.authorName as string) ??
+      (typeof m.authorName === "string" ? m.authorName : null) ??
       author.displayName ??
       author.username ??
       "unknown",
-    content: (m.content ?? "") as string,
-    timestamp: (m.createdAt as string) ?? new Date().toISOString(),
+    content: asString(m.content),
+    timestamp:
+      (typeof m.createdAt === "string" ? m.createdAt : null) ??
+      new Date().toISOString(),
     isDM: true,
     isThread: false,
     mentionsAgent: true, // DMs always mention the agent
     attachments: normalizeAttachments(event.message?.attachments),
-    nonce: (m.nonce as string) ?? undefined,
+    nonce: typeof m.nonce === "string" ? m.nonce : undefined,
   };
 }
 
 function extractThreadMessage(event: WsMessageEvent): InboundMessage | null {
   const m = event.message ?? event;
-  const id = (m.id ?? "") as string;
+  const id = asString(m.id);
   if (!id) return null;
 
   const author = (event.message?.author ?? {}) as Record<string, string>;
 
   return {
     id,
-    channelId: (m.channelId ?? "") as string,
-    serverId: (m.serverId as string) ?? undefined,
-    threadId: (m.threadId ?? event.threadId ?? "") as string,
-    authorId: (m.authorId ?? "") as string,
+    channelId: asString(m.channelId),
+    serverId: typeof m.serverId === "string" ? m.serverId : undefined,
+    threadId: asString(m.threadId ?? event.threadId),
+    authorId: asString(m.authorId),
     authorName:
-      (m.authorName as string) ??
+      (typeof m.authorName === "string" ? m.authorName : null) ??
       author.displayName ??
       author.username ??
       "unknown",
-    content: (m.content ?? "") as string,
-    timestamp: (m.createdAt as string) ?? new Date().toISOString(),
+    content: asString(m.content),
+    timestamp:
+      (typeof m.createdAt === "string" ? m.createdAt : null) ??
+      new Date().toISOString(),
     isDM: false,
     isThread: true,
-    mentionsAgent: (event.mentionsAgent as boolean) ?? false,
+    mentionsAgent: asBool(event.mentionsAgent),
     attachments: normalizeAttachments(event.message?.attachments),
-    nonce: (m.nonce as string) ?? undefined,
+    nonce: typeof m.nonce === "string" ? m.nonce : undefined,
+  };
+}
+
+function extractReactionEvent(
+  event: WsMessageEvent,
+  isAdd: boolean,
+): InboundMessage | null {
+  const messageId = asString(event.messageId ?? event.id);
+  const channelId = asString(event.channelId);
+  if (!messageId || !channelId) return null;
+
+  const emoji = asString(event.emoji);
+
+  return {
+    id: messageId,
+    channelId,
+    serverId: typeof event.serverId === "string" ? event.serverId : undefined,
+    authorId: asString(event.userId ?? event.authorId),
+    authorName: "",
+    content: emoji,
+    timestamp: new Date().toISOString(),
+    isDM: false,
+    isThread: false,
+    mentionsAgent: false,
+    isReaction: true,
+    reactionAdded: isAdd,
   };
 }
 
@@ -256,31 +311,15 @@ export function shouldProcess(api: PluginAPI, msg: InboundMessage): boolean {
 /**
  * Generate a deterministic session key for a message.
  * Used by the OpenClaw session manager to route conversations.
+ *
+ * Format: agent:{agentId}:commune:{scope}:{id}
  */
 export function sessionKeyFor(msg: InboundMessage, agentId: string): string {
   if (msg.isDM) {
-    return `commune:dm:${msg.authorId}:${agentId}`;
+    return `agent:${agentId}:commune:dm:${msg.authorId}`;
   }
   if (msg.isThread && msg.threadId) {
-    return `commune:thread:${msg.threadId}:${agentId}`;
+    return `agent:${agentId}:commune:thread:${msg.threadId}`;
   }
-  if (msg.serverId) {
-    return `commune:channel:${msg.serverId}:${msg.channelId}:${agentId}`;
-  }
-  return `commune:channel:${msg.channelId}:${agentId}`;
-}
-
-// ─── Handler Registration (used by channel.ts import) ───────────────
-
-/**
- * Register inbound event handlers. This is a no-op in the current architecture
- * since channel.ts wires the onMessage callback through connectGateway directly.
- * Exported for API compatibility.
- */
-export function registerInboundHandlers(
-  _api: PluginAPI,
-  _onMessage: (msg: InboundMessage) => void,
-): void {
-  // Handlers are registered via connectGateway's onMessage callback.
-  // This function exists for forward compatibility.
+  return `agent:${agentId}:commune:channel:${msg.channelId}`;
 }

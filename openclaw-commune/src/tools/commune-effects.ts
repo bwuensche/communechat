@@ -4,14 +4,15 @@
  * Triggers a visual effect in a Commune channel. Optionally sends a text
  * message before the effect.
  */
+import { Type } from "@sinclair/typebox";
 import type {
   PluginAPI,
-  ToolDefinition,
-  ToolResult,
+  AgentToolDefinition,
+  AgentToolResult,
+  EffectType,
 } from "../types/plugin-sdk.js";
 import { getCommuneRuntime } from "../runtime.js";
 import { triggerEffect } from "../effects.js";
-import type { EffectType } from "../types/plugin-sdk.js";
 
 const EFFECT_TYPES: EffectType[] = [
   "fireworks",
@@ -26,54 +27,77 @@ const EFFECT_TYPES: EffectType[] = [
   "neversleeps",
 ];
 
-export function communeTriggerEffect(api: PluginAPI): ToolDefinition {
+export function communeTriggerEffect(api: PluginAPI): AgentToolDefinition {
   return {
     name: "commune_trigger_effect",
     description:
-      "Trigger a visual effect in a Commune channel. " +
-      "Optionally send a text message before the effect.",
-    parameters: {
-      channelId: {
-        type: "string",
-        description: "The channel ID to trigger the effect in",
-        required: true,
-      },
-      effect: {
-        type: "string",
-        description: "The effect to trigger",
-        enum: EFFECT_TYPES as string[],
-        required: true,
-      },
-      message: {
-        type: "string",
-        description:
-          "Optional text message to send before triggering the effect",
-      },
-    },
+      "Trigger a visual effect server-wide in a Commune server. " +
+      "Optionally send a text message in a channel before the effect.",
+    parameters: Type.Object({
+      serverId: Type.String({
+        description: "The server ID to trigger the effect in",
+      }),
+      channelId: Type.Optional(
+        Type.String({
+          description:
+            "Optional channel ID to send a message in before the effect",
+        }),
+      ),
+      effect: Type.Union(
+        [
+          Type.Literal("fireworks"),
+          Type.Literal("hearts"),
+          Type.Literal("thumbsUp"),
+          Type.Literal("confetti"),
+          Type.Literal("sparkles"),
+          Type.Literal("spaghettiMonster"),
+          Type.Literal("whaleAndPetunias"),
+          Type.Literal("timeToPause"),
+          Type.Literal("sparta"),
+          Type.Literal("neversleeps"),
+        ],
+        { description: "The visual effect to trigger" },
+      ),
+      message: Type.Optional(
+        Type.String({
+          description:
+            "Optional text message to send before triggering the effect",
+        }),
+      ),
+    }),
 
-    async execute(params: Record<string, unknown>): Promise<ToolResult> {
+    async execute(
+      _id: string,
+      params: Record<string, unknown>,
+    ): Promise<AgentToolResult> {
       try {
+        const serverId = params.serverId as string;
         const channelId = params.channelId as string | undefined;
-        const effect = params.effect as string | undefined;
+        const effect = params.effect as string;
         const message = params.message as string | undefined;
 
-        if (!channelId) {
-          return { success: false, error: "channelId is required" };
+        if (!serverId) {
+          return {
+            content: [{ type: "text", text: "Error: serverId is required" }],
+          };
         }
 
         if (!effect || !EFFECT_TYPES.includes(effect as EffectType)) {
           return {
-            success: false,
-            error: `Invalid effect. Must be one of: ${EFFECT_TYPES.join(", ")}`,
+            content: [
+              {
+                type: "text",
+                text: `Error: Invalid effect. Must be one of: ${EFFECT_TYPES.join(", ")}`,
+              },
+            ],
           };
         }
 
-        const runtime = getCommuneRuntime(api);
+        const runtime = getCommuneRuntime();
 
         // If a message was provided, send it first via outbound
-        if (message) {
-          // Use the runtime HTTP client to send the message
-          const { getDefaultAccountId } = await import("../threading.js");
+        if (message && channelId) {
+          const { getDefaultAccountId } = await import("../runtime.js");
           const accountId = getDefaultAccountId(runtime);
           await runtime.http.fetch(
             accountId,
@@ -86,16 +110,24 @@ export function communeTriggerEffect(api: PluginAPI): ToolDefinition {
           );
         }
 
-        triggerEffect(runtime, channelId, effect as EffectType);
+        triggerEffect(runtime, serverId, effect as EffectType);
 
         return {
-          success: true,
-          data: { effect, channelId },
+          content: [
+            {
+              type: "text",
+              text: `Effect triggered: ${effect} in server ${serverId}`,
+            },
+          ],
         };
       } catch (err) {
         return {
-          success: false,
-          error: err instanceof Error ? err.message : String(err),
+          content: [
+            {
+              type: "text",
+              text: `Error: ${err instanceof Error ? err.message : String(err)}`,
+            },
+          ],
         };
       }
     },

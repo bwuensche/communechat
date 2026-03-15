@@ -2,6 +2,7 @@
  * Outbound message sending — channel, DM, and thread targets.
  */
 import type { CommuneRuntime } from "./runtime.js";
+import { httpError, getDefaultAccountId } from "./runtime.js";
 import type { SendOptions, SendResult } from "./types/plugin-sdk.js";
 
 /**
@@ -14,9 +15,7 @@ export async function sendText(
   const { target, content, nonce, components } = options;
   const log = runtime.api.logger;
 
-  // Determine the account — for now use the first configured account
-  // (channel.ts resolves the right accountId before calling)
-  const accountId = target.serverId ?? getDefaultAccountId(runtime);
+  const accountId = getDefaultAccountId(runtime);
 
   const body: Record<string, unknown> = { content };
   if (options.fileIds?.length) body.fileIds = options.fileIds;
@@ -58,7 +57,7 @@ export async function sendText(
 
   if (!response.ok) {
     const errorBody = await response.text();
-    throw new Error(`Failed to send message: ${response.status} ${errorBody}`);
+    throw httpError("Failed to send message", response.status, errorBody);
   }
 
   const result = await response.json();
@@ -78,7 +77,7 @@ export async function sendMedia(
   options: SendOptions & { files: File[] },
 ): Promise<SendResult> {
   const { target, files, content, nonce, components } = options;
-  const accountId = target.serverId ?? getDefaultAccountId(runtime);
+  const accountId = getDefaultAccountId(runtime);
   const log = runtime.api.logger;
 
   // Upload each file
@@ -98,8 +97,10 @@ export async function sendMedia(
 
     if (!uploadResponse.ok) {
       const errorBody = await uploadResponse.text();
-      throw new Error(
-        `Failed to upload file ${file.name}: ${uploadResponse.status} ${errorBody}`,
+      throw httpError(
+        `Failed to upload file ${file.name}`,
+        uploadResponse.status,
+        errorBody,
       );
     }
 
@@ -134,26 +135,13 @@ async function resolveConversation(
 
   if (!response.ok) {
     const errorBody = await response.text();
-    throw new Error(
-      `Failed to resolve DM conversation: ${response.status} ${errorBody}`,
+    throw httpError(
+      "Failed to resolve DM conversation",
+      response.status,
+      errorBody,
     );
   }
 
   const result = await response.json();
   return result.id ?? result.conversationId;
-}
-
-/**
- * Get the first available account ID from the runtime cache or WS map.
- */
-function getDefaultAccountId(runtime: CommuneRuntime): string {
-  // Try the first connected WS
-  const firstWs = runtime.ws.keys().next();
-  if (!firstWs.done) return firstWs.value;
-
-  // Try the first cached self
-  const firstSelf = runtime.cache.selfInfo.keys().next();
-  if (!firstSelf.done) return firstSelf.value;
-
-  throw new Error("No Commune account connected");
 }

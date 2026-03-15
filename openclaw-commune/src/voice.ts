@@ -15,11 +15,11 @@ export function joinVoice(
   pluginConfig: CommunePluginConfig,
 ): void {
   if (!pluginConfig.enableVoice) {
-    console.warn("[commune] Voice is disabled in plugin config");
+    runtime.api.logger.warn("Voice is disabled in plugin config");
     return;
   }
 
-  console.warn("[commune] Voice support is experimental and stubbed");
+  runtime.api.logger.warn("Voice support is experimental and stubbed");
 
   const accountId = getDefaultAccountId(runtime);
   const ws = runtime.ws.get(accountId);
@@ -40,11 +40,11 @@ export function leaveVoice(
   pluginConfig: CommunePluginConfig,
 ): void {
   if (!pluginConfig.enableVoice) {
-    console.warn("[commune] Voice is disabled in plugin config");
+    runtime.api.logger.warn("Voice is disabled in plugin config");
     return;
   }
 
-  console.warn("[commune] Voice support is experimental and stubbed");
+  runtime.api.logger.warn("Voice support is experimental and stubbed");
 
   const accountId = getDefaultAccountId(runtime);
   const ws = runtime.ws.get(accountId);

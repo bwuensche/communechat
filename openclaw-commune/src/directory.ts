@@ -1,12 +1,14 @@
 /**
  * Directory — self, peers, and groups lookups.
+ * Returns ChannelDirectoryEntry[] matching the OpenClaw SDK directory adapter.
  */
 import type { CommuneRuntime } from "./runtime.js";
+import { httpError, getDefaultAccountId } from "./runtime.js";
 import type {
   PluginAPI,
-  Peer,
-  Group,
+  ChannelDirectoryEntry,
   DirectoryParams,
+  OpenClawConfig,
 } from "./types/plugin-sdk.js";
 import { getChannelConfig } from "./config.js";
 
@@ -17,8 +19,7 @@ import { getChannelConfig } from "./config.js";
 export async function self(
   runtime: CommuneRuntime,
   accountId: string,
-): Promise<Peer> {
-  // Check cache first
+): Promise<ChannelDirectoryEntry> {
   const cached = runtime.cache.selfInfo.get(accountId);
   if (cached) return cached;
 
@@ -28,20 +29,20 @@ export async function self(
 
   if (!response.ok) {
     const body = await response.text();
-    throw new Error(`Failed to get self: ${response.status} ${body}`);
+    throw httpError("Failed to get self", response.status, body);
   }
 
   const data = await response.json();
-  const peer: Peer = {
+  const entry: ChannelDirectoryEntry = {
+    kind: "user",
     id: data.id,
-    username: data.username,
-    displayName: data.displayName ?? data.username,
+    name: data.displayName ?? data.username,
+    handle: data.username,
     avatarUrl: data.avatarUrl ?? undefined,
-    status: data.status ?? "online",
   };
 
-  runtime.cache.selfInfo.set(accountId, peer);
-  return peer;
+  runtime.cache.selfInfo.set(accountId, entry);
+  return entry;
 }
 
 /**
@@ -49,23 +50,22 @@ export async function self(
  */
 export async function listPeers(
   runtime: CommuneRuntime,
-  api: PluginAPI,
+  cfg: OpenClawConfig,
   params: DirectoryParams,
-): Promise<Peer[]> {
-  const config = getChannelConfig(api);
+): Promise<ChannelDirectoryEntry[]> {
+  const config = getChannelConfig(cfg);
 
-  // If a serverId is specified and we have config for it, use config-based listing
   if (params.serverId && config.servers[params.serverId]) {
     const serverEntry = config.servers[params.serverId];
     if (serverEntry.users.length > 0) {
       return serverEntry.users.map((userId) => ({
+        kind: "user" as const,
         id: userId,
-        username: userId,
+        name: userId,
       }));
     }
   }
 
-  // Fall back to live API
   if (params.serverId) {
     return listPeersLive(runtime, params);
   }
@@ -78,44 +78,38 @@ export async function listPeers(
  */
 export async function listGroups(
   runtime: CommuneRuntime,
-  api: PluginAPI,
+  cfg: OpenClawConfig,
   params: DirectoryParams,
-): Promise<Group[]> {
-  const config = getChannelConfig(api);
+): Promise<ChannelDirectoryEntry[]> {
+  const config = getChannelConfig(cfg);
 
-  // Config-based: return configured servers as groups
   if (!params.serverId) {
-    const groups: Group[] = Object.entries(config.servers).map(
-      ([serverId, _entry]) => ({
+    const groups: ChannelDirectoryEntry[] = Object.entries(config.servers).map(
+      ([serverId]) => ({
+        kind: "group" as const,
         id: serverId,
         name: serverId,
-        type: "server" as const,
       }),
     );
 
     if (groups.length > 0) return groups;
-
-    // Fall back to live API
     return listServersLive(runtime);
   }
 
-  // If serverId given, list channels for that server
   if (config.servers[params.serverId]) {
     const serverEntry = config.servers[params.serverId];
-    const groups: Group[] = Object.entries(serverEntry.channels).map(
-      ([channelId, channelEntry]) => ({
-        id: channelId,
-        name: channelId,
-        type: "channel" as const,
-        parentId: params.serverId,
-      }),
-    );
+    const groups: ChannelDirectoryEntry[] = Object.entries(
+      serverEntry.channels,
+    ).map(([channelId]) => ({
+      kind: "channel" as const,
+      id: channelId,
+      name: channelId,
+    }));
 
     if (groups.length > 0) return groups;
   }
 
-  // Fall back to live API for channels
-  return listChannelsLive(runtime, params.serverId!);
+  return listChannelsLive(runtime, params.serverId);
 }
 
 // ─── Live API Calls ─────────────────────────────────────────────────
@@ -123,7 +117,7 @@ export async function listGroups(
 async function listPeersLive(
   runtime: CommuneRuntime,
   params: DirectoryParams,
-): Promise<Peer[]> {
+): Promise<ChannelDirectoryEntry[]> {
   const accountId = getDefaultAccountId(runtime);
   const queryParams = new URLSearchParams();
   if (params.limit) queryParams.set("limit", String(params.limit));
@@ -138,22 +132,24 @@ async function listPeersLive(
 
   if (!response.ok) {
     const body = await response.text();
-    throw new Error(`Failed to list peers: ${response.status} ${body}`);
+    throw httpError("Failed to list peers", response.status, body);
   }
 
   const data = await response.json();
   const members = Array.isArray(data) ? data : (data.members ?? []);
 
   return members.map((m: Record<string, unknown>) => ({
-    id: (m.id ?? m.userId) as string,
-    username: (m.username ?? m.displayName ?? "unknown") as string,
-    displayName: (m.displayName as string) ?? undefined,
-    avatarUrl: (m.avatarUrl as string) ?? undefined,
-    status: (m.status as Peer["status"]) ?? undefined,
+    kind: "user" as const,
+    id: String(m.id ?? m.userId ?? ""),
+    name: String(m.displayName ?? m.username ?? "unknown"),
+    handle: typeof m.username === "string" ? m.username : undefined,
+    avatarUrl: typeof m.avatarUrl === "string" ? m.avatarUrl : undefined,
   }));
 }
 
-async function listServersLive(runtime: CommuneRuntime): Promise<Group[]> {
+async function listServersLive(
+  runtime: CommuneRuntime,
+): Promise<ChannelDirectoryEntry[]> {
   const accountId = getDefaultAccountId(runtime);
 
   const response = await runtime.http.fetch(accountId, "servers", {
@@ -162,24 +158,23 @@ async function listServersLive(runtime: CommuneRuntime): Promise<Group[]> {
 
   if (!response.ok) {
     const body = await response.text();
-    throw new Error(`Failed to list servers: ${response.status} ${body}`);
+    throw httpError("Failed to list servers", response.status, body);
   }
 
   const data = await response.json();
   const servers = Array.isArray(data) ? data : (data.servers ?? []);
 
   return servers.map((s: Record<string, unknown>) => ({
-    id: s.id as string,
-    name: (s.name ?? s.id) as string,
-    type: "server" as const,
-    memberCount: (s.memberCount as number) ?? undefined,
+    kind: "group" as const,
+    id: String(s.id ?? ""),
+    name: String(s.name ?? s.id ?? ""),
   }));
 }
 
 async function listChannelsLive(
   runtime: CommuneRuntime,
   serverId: string,
-): Promise<Group[]> {
+): Promise<ChannelDirectoryEntry[]> {
   const accountId = getDefaultAccountId(runtime);
 
   const response = await runtime.http.fetch(
@@ -190,28 +185,15 @@ async function listChannelsLive(
 
   if (!response.ok) {
     const body = await response.text();
-    throw new Error(`Failed to list channels: ${response.status} ${body}`);
+    throw httpError("Failed to list channels", response.status, body);
   }
 
   const data = await response.json();
   const channels = Array.isArray(data) ? data : (data.channels ?? []);
 
   return channels.map((ch: Record<string, unknown>) => ({
-    id: ch.id as string,
-    name: (ch.name ?? ch.id) as string,
-    type: "channel" as const,
-    parentId: serverId,
+    kind: "channel" as const,
+    id: String(ch.id ?? ""),
+    name: String(ch.name ?? ch.id ?? ""),
   }));
-}
-
-// ─── Helpers ────────────────────────────────────────────────────────
-
-function getDefaultAccountId(runtime: CommuneRuntime): string {
-  const firstWs = runtime.ws.keys().next();
-  if (!firstWs.done) return firstWs.value;
-
-  const firstSelf = runtime.cache.selfInfo.keys().next();
-  if (!firstSelf.done) return firstSelf.value;
-
-  throw new Error("No Commune account connected");
 }

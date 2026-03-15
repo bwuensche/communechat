@@ -1,7 +1,15 @@
 /**
  * Config resolution and validation for the Commune channel plugin.
+ *
+ * Exports the ChannelConfigAdapter and supporting policy-check utilities.
  */
-import type { PluginAPI, AccountConfig } from "./types/plugin-sdk.js";
+import type {
+  PluginAPI,
+  OpenClawConfig,
+  ChannelConfigAdapter,
+  ChannelAccountSnapshot,
+  AccountConfig,
+} from "./types/plugin-sdk.js";
 
 // ─── Channel Config (under channels.commune) ────────────────────────
 
@@ -40,30 +48,47 @@ const PLUGIN_DEFAULTS: Omit<CommunePluginConfig, "baseUrl"> = {
   enableGenui: true,
 };
 
-// ─── Exports ─────────────────────────────────────────────────────────
+// ─── Resolved Account ───────────────────────────────────────────────
 
-/**
- * Resolve the plugin-level config, applying defaults for missing fields.
- */
-export function resolveConfig(api: PluginAPI): CommunePluginConfig {
-  const raw = api.getConfig<Partial<CommunePluginConfig>>(
-    "plugins.entries.commune.config",
-  );
+export interface ResolvedCommuneAccount {
+  accountId: string;
+  name?: string;
+  token: string;
+  baseUrl: string;
+  enabled: boolean;
+  config: CommuneChannelConfig;
+}
 
-  return {
-    baseUrl: raw?.baseUrl ?? "",
-    enableArtifacts: raw?.enableArtifacts ?? PLUGIN_DEFAULTS.enableArtifacts,
-    enableEffects: raw?.enableEffects ?? PLUGIN_DEFAULTS.enableEffects,
-    enableVoice: raw?.enableVoice ?? PLUGIN_DEFAULTS.enableVoice,
-    enableGenui: raw?.enableGenui ?? PLUGIN_DEFAULTS.enableGenui,
-  };
+// ─── Helpers ─────────────────────────────────────────────────────────
+
+function getAt(obj: Record<string, unknown>, path: string): unknown {
+  const parts = path.split(".");
+  let cur: unknown = obj;
+  for (const part of parts) {
+    if (cur == null || typeof cur !== "object") return undefined;
+    cur = (cur as Record<string, unknown>)[part];
+  }
+  return cur;
 }
 
 /**
  * Read the full channel config (accounts, server policy, DM policy, etc.).
+ *
+ * Accepts either a raw OpenClawConfig or a PluginAPI (for backward compat).
+ * When a PluginAPI is passed, reads from api.config.
  */
-export function getChannelConfig(api: PluginAPI): CommuneChannelConfig {
-  const raw = api.getConfig<CommuneChannelConfig>("channels.commune");
+export function getChannelConfig(
+  cfgOrApi: OpenClawConfig | PluginAPI,
+): CommuneChannelConfig {
+  // If it looks like a PluginAPI (has .config and .logger), use .config
+  const cfg: OpenClawConfig =
+    "logger" in cfgOrApi && "config" in cfgOrApi
+      ? (cfgOrApi as PluginAPI).config
+      : (cfgOrApi as OpenClawConfig);
+
+  const raw = getAt(cfg, "channels.commune") as
+    | CommuneChannelConfig
+    | undefined;
   if (!raw) {
     return {
       accounts: {},
@@ -82,20 +107,109 @@ export function getChannelConfig(api: PluginAPI): CommuneChannelConfig {
 }
 
 /**
- * Retrieve a single account config by ID.
- * Throws if account is not found.
+ * Resolve the plugin-level config, applying defaults for missing fields.
  */
-export function getAccountConfig(
-  api: PluginAPI,
-  accountId: string,
-): AccountConfig {
-  const channelConfig = getChannelConfig(api);
-  const account = channelConfig.accounts[accountId];
-  if (!account) {
-    throw new Error(`Commune account "${accountId}" not found in config`);
-  }
-  return account;
+export function resolveConfig(cfg: OpenClawConfig): CommunePluginConfig {
+  const raw = getAt(cfg, "plugins.entries.commune.config") as
+    | Partial<CommunePluginConfig>
+    | undefined;
+
+  return {
+    baseUrl: raw?.baseUrl ?? "",
+    enableArtifacts: raw?.enableArtifacts ?? PLUGIN_DEFAULTS.enableArtifacts,
+    enableEffects: raw?.enableEffects ?? PLUGIN_DEFAULTS.enableEffects,
+    enableVoice: raw?.enableVoice ?? PLUGIN_DEFAULTS.enableVoice,
+    enableGenui: raw?.enableGenui ?? PLUGIN_DEFAULTS.enableGenui,
+  };
 }
+
+// ─── Config Adapter ──────────────────────────────────────────────────
+
+const DEFAULT_ACCOUNT_ID = "default";
+
+export const communeConfigAdapter: ChannelConfigAdapter<ResolvedCommuneAccount> =
+  {
+    listAccountIds(cfg: OpenClawConfig): string[] {
+      const channelCfg = getChannelConfig(cfg);
+      const ids = Object.keys(channelCfg.accounts);
+
+      // If no accounts configured but env var is set, expose a "default" account
+      if (ids.length === 0 && process.env.COMMUNE_BOT_TOKEN) {
+        return [DEFAULT_ACCOUNT_ID];
+      }
+
+      return ids;
+    },
+
+    resolveAccount(
+      cfg: OpenClawConfig,
+      accountId?: string | null,
+    ): ResolvedCommuneAccount {
+      const channelCfg = getChannelConfig(cfg);
+      const id = accountId ?? DEFAULT_ACCOUNT_ID;
+      const raw = channelCfg.accounts[id];
+
+      // Resolve token: explicit config > env var fallback
+      const token = raw?.token || process.env.COMMUNE_BOT_TOKEN || "";
+
+      // Resolve baseUrl: explicit config > env var > error
+      const baseUrl = raw?.baseUrl || process.env.COMMUNE_BASE_URL || "";
+
+      if (!baseUrl) {
+        throw new Error(
+          `Commune account "${id}" has no baseUrl configured. ` +
+            `Set channels.commune.accounts.${id}.baseUrl or COMMUNE_BASE_URL.`,
+        );
+      }
+
+      return {
+        accountId: id,
+        name: raw?.name,
+        token,
+        baseUrl,
+        enabled: raw?.enabled ?? true,
+        config: channelCfg,
+      };
+    },
+
+    inspectAccount(
+      cfg: OpenClawConfig,
+      accountId?: string | null,
+    ): {
+      accountId: string;
+      baseUrl?: string;
+      enabled?: boolean;
+      hasToken: boolean;
+    } {
+      const channelCfg = getChannelConfig(cfg);
+      const id = accountId ?? DEFAULT_ACCOUNT_ID;
+      const raw = channelCfg.accounts[id];
+
+      const hasToken = !!(raw?.token || process.env.COMMUNE_BOT_TOKEN);
+      return {
+        accountId: id,
+        baseUrl: raw?.baseUrl || process.env.COMMUNE_BASE_URL,
+        enabled: raw?.enabled ?? true,
+        hasToken,
+      };
+    },
+
+    isConfigured(account: ResolvedCommuneAccount): boolean {
+      return !!account.token && account.token.length > 0;
+    },
+
+    describeAccount(account: ResolvedCommuneAccount): ChannelAccountSnapshot {
+      return {
+        accountId: account.accountId,
+        name: account.name,
+        enabled: account.enabled,
+        configured: !!account.token,
+        baseUrl: account.baseUrl,
+      };
+    },
+  };
+
+// ─── Policy Checks ──────────────────────────────────────────────────
 
 /**
  * Check whether a message from a given server/channel/user should be processed
@@ -118,14 +232,26 @@ export function checkServerPolicy(
     return false;
   }
 
-  // If a channel is specified, check channel allowlist
+  // If channel-specific rules are configured for this server, enforce them strictly.
+  // When channelId is missing (e.g. message:deleted events) and the server has
+  // channel rules defined, deny by default — we cannot verify the channel is allowed.
+  const hasChannelRules = Object.keys(serverEntry.channels).length > 0;
   if (channelId) {
     const channelEntry = serverEntry.channels[channelId];
-    // If channel rules exist, respect the allow flag
+    // If a rule exists for this channel, respect the allow flag
     if (channelEntry !== undefined) {
       return channelEntry.allow;
     }
-    // No channel-specific rule: allowed by default within an allowed server
+    // No rule for this specific channel. If the server has other channel rules
+    // configured, deny (this channel is not explicitly allowed). If no channel
+    // rules exist at all, fall through to user/server-level checks.
+    if (hasChannelRules) {
+      return false;
+    }
+  } else if (hasChannelRules) {
+    // channelId is absent but the server has channel-level rules.
+    // We cannot determine which channel this applies to, so deny.
+    return false;
   }
 
   // If a user is specified, check user allowlist
@@ -160,4 +286,25 @@ export function checkDmPolicy(
     default:
       return false;
   }
+}
+
+// ─── Backward-compat: getAccountConfig ──────────────────────────────
+
+/**
+ * Retrieve a single account config by ID.
+ * Throws if account is not found.
+ *
+ * @deprecated Use communeConfigAdapter.resolveAccount() instead.
+ * Kept for backward compatibility with runtime.ts and gateway.ts.
+ */
+export function getAccountConfig(
+  api: PluginAPI,
+  accountId: string,
+): AccountConfig {
+  const channelCfg = getChannelConfig(api.config);
+  const account = channelCfg.accounts[accountId];
+  if (!account) {
+    throw new Error(`Commune account "${accountId}" not found in config`);
+  }
+  return account;
 }

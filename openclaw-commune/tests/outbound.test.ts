@@ -23,10 +23,12 @@ function createMockRuntime(): CommuneRuntime {
 
   return {
     api: {
+      id: "commune",
+      config: {},
+      runtime: { channel: {} },
       registerChannel: vi.fn(),
       registerTool: vi.fn(),
       registerService: vi.fn(),
-      getConfig: vi.fn(),
       logger: {
         debug: vi.fn(),
         info: vi.fn(),
@@ -63,7 +65,7 @@ describe("sendText", () => {
     const result = await sendText(runtime, options);
 
     expect(runtime.http.fetch).toHaveBeenCalledWith(
-      "server-1",
+      "account-1",
       "channels/chan-1/messages",
       expect.objectContaining({
         method: "POST",
@@ -153,7 +155,7 @@ describe("sendText", () => {
     await sendText(runtime, options);
 
     expect(runtime.http.fetch).toHaveBeenCalledWith(
-      "s1",
+      "account-1",
       "channels/chan-1/messages",
       expect.objectContaining({
         body: JSON.stringify({
@@ -189,14 +191,14 @@ describe("sendMedia", () => {
 
     // Upload call
     expect(runtime.http.upload).toHaveBeenCalledWith(
-      "s1",
+      "account-1",
       "files/channels/chan-1",
       expect.any(FormData),
     );
 
     // Message send call (with fileIds)
     expect(runtime.http.fetch).toHaveBeenCalledWith(
-      "s1",
+      "account-1",
       "channels/chan-1/messages",
       expect.objectContaining({
         method: "POST",

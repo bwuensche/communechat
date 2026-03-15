@@ -2,6 +2,7 @@
  * Artifacts — create, read, update, and delete rich content artifacts.
  */
 import type { CommuneRuntime } from "./runtime.js";
+import { httpError } from "./runtime.js";
 import type { CreateArtifactOptions, Artifact } from "./types/plugin-sdk.js";
 import { getDefaultAccountId } from "./threading.js";
 
@@ -49,7 +50,7 @@ export async function createArtifact(
 
   if (!res.ok) {
     const err = await res.text();
-    throw new Error(`Failed to create artifact: ${res.status} ${err}`);
+    throw httpError("Failed to create artifact", res.status, err);
   }
 
   return (await res.json()) as Artifact;
@@ -69,7 +70,7 @@ export async function getArtifact(
 
   if (!res.ok) {
     const err = await res.text();
-    throw new Error(`Failed to get artifact: ${res.status} ${err}`);
+    throw httpError("Failed to get artifact", res.status, err);
   }
 
   return (await res.json()) as Artifact;
@@ -109,7 +110,7 @@ export async function updateArtifact(
 
   if (!res.ok) {
     const err = await res.text();
-    throw new Error(`Failed to update artifact: ${res.status} ${err}`);
+    throw httpError("Failed to update artifact", res.status, err);
   }
 
   return (await res.json()) as Artifact;
@@ -131,6 +132,6 @@ export async function deleteArtifact(
 
   if (!res.ok) {
     const err = await res.text();
-    throw new Error(`Failed to delete artifact: ${res.status} ${err}`);
+    throw httpError("Failed to delete artifact", res.status, err);
   }
 }

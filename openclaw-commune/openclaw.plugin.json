@@ -1,39 +1,28 @@
 {
-  "name": "commune",
-  "version": "0.1.0",
-  "displayName": "Commune",
-  "description": "Connect OpenClaw agents to Commune community servers, channels, DMs, and threads",
-  "author": "commune",
-  "entry": "src/index.ts",
-  "provides": {
-    "channels": ["commune"],
-    "tools": [
-      "commune_upload_artifact",
-      "commune_trigger_effect",
-      "commune_play_sound"
-    ]
-  },
-  "config": {
-    "baseUrl": {
-      "type": "string",
-      "required": true,
-      "description": "Commune instance base URL"
-    },
-    "enableArtifacts": {
-      "type": "boolean",
-      "default": true
-    },
-    "enableEffects": {
-      "type": "boolean",
-      "default": true
-    },
-    "enableVoice": {
-      "type": "boolean",
-      "default": false
-    },
-    "enableGenui": {
-      "type": "boolean",
-      "default": true
+  "id": "commune",
+  "channels": ["commune"],
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "baseUrl": {
+        "type": "string",
+        "description": "Commune server base URL (e.g. https://commune.example.com)"
+      },
+      "enableArtifacts": { "type": "boolean", "default": true },
+      "enableEffects": { "type": "boolean", "default": true },
+      "enableVoice": { "type": "boolean", "default": false },
+      "enableGenui": { "type": "boolean", "default": true }
     }
+  },
+  "uiHints": {
+    "baseUrl": {
+      "label": "Commune Server URL",
+      "placeholder": "https://commune.example.com"
+    },
+    "enableArtifacts": { "label": "Enable Artifact Viewer" },
+    "enableEffects": { "label": "Enable Visual Effects" },
+    "enableVoice": { "label": "Enable Voice Channels" },
+    "enableGenui": { "label": "Enable Streaming GenUI (SSE)" }
   }
 }

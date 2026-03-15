@@ -2,6 +2,7 @@
  * Simple REST action wrappers — reactions, pins, edits, deletes.
  */
 import type { CommuneRuntime } from "./runtime.js";
+import { httpError, getDefaultAccountId } from "./runtime.js";
 import type {
   ReactionOptions,
   EditMessageOptions,
@@ -28,7 +29,7 @@ export async function addReaction(
 
   if (!response.ok) {
     const body = await response.text();
-    throw new Error(`Failed to add reaction: ${response.status} ${body}`);
+    throw httpError("Failed to add reaction", response.status, body);
   }
 }
 
@@ -50,7 +51,7 @@ export async function removeReaction(
 
   if (!response.ok) {
     const body = await response.text();
-    throw new Error(`Failed to remove reaction: ${response.status} ${body}`);
+    throw httpError("Failed to remove reaction", response.status, body);
   }
 }
 
@@ -71,7 +72,7 @@ export async function pinMessage(
 
   if (!response.ok) {
     const body = await response.text();
-    throw new Error(`Failed to pin message: ${response.status} ${body}`);
+    throw httpError("Failed to pin message", response.status, body);
   }
 }
 
@@ -92,7 +93,7 @@ export async function unpinMessage(
 
   if (!response.ok) {
     const body = await response.text();
-    throw new Error(`Failed to unpin message: ${response.status} ${body}`);
+    throw httpError("Failed to unpin message", response.status, body);
   }
 }
 
@@ -120,9 +121,7 @@ export async function editMessage(
 
   if (!response.ok) {
     const responseBody = await response.text();
-    throw new Error(
-      `Failed to edit message: ${response.status} ${responseBody}`,
-    );
+    throw httpError("Failed to edit message", response.status, responseBody);
   }
 }
 
@@ -143,18 +142,6 @@ export async function deleteMessage(
 
   if (!response.ok) {
     const body = await response.text();
-    throw new Error(`Failed to delete message: ${response.status} ${body}`);
+    throw httpError("Failed to delete message", response.status, body);
   }
-}
-
-// ─── Helpers ────────────────────────────────────────────────────────
-
-function getDefaultAccountId(runtime: CommuneRuntime): string {
-  const firstWs = runtime.ws.keys().next();
-  if (!firstWs.done) return firstWs.value;
-
-  const firstSelf = runtime.cache.selfInfo.keys().next();
-  if (!firstSelf.done) return firstSelf.value;
-
-  throw new Error("No Commune account connected");
 }

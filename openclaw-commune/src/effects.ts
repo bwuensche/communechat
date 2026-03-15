@@ -1,5 +1,5 @@
 /**
- * Effects — trigger visual effects in a channel via WebSocket.
+ * Effects — trigger visual effects in a server via WebSocket.
  */
 import type { CommuneRuntime } from "./runtime.js";
 import type { EffectType } from "./types/plugin-sdk.js";
@@ -10,14 +10,14 @@ const lastTriggerTime = new Map<string, number>();
 const COOLDOWN_MS = 5000;
 
 /**
- * Trigger a visual effect in the given channel.
- * Sends a WS message: { type: "effect:trigger", channelId, effectType }
+ * Trigger a visual effect server-wide.
+ * Sends a WS message: { type: "effect:trigger", serverId, effectType }
  *
  * Rate limited to one effect per 5 seconds (client-side; server also enforces).
  */
 export function triggerEffect(
   runtime: CommuneRuntime,
-  channelId: string,
+  serverId: string,
   effectType: EffectType,
 ): void {
   const accountId = getDefaultAccountId(runtime);
@@ -37,7 +37,7 @@ export function triggerEffect(
   ws.send(
     JSON.stringify({
       type: "effect:trigger",
-      channelId,
+      serverId,
       effectType,
     }),
   );

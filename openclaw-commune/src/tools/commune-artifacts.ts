@@ -4,75 +4,86 @@
  * Creates a rich content artifact (HTML, Markdown, JSON, text) in a channel
  * and returns a render URL.
  */
+import { Type } from "@sinclair/typebox";
 import type {
   PluginAPI,
-  ToolDefinition,
-  ToolResult,
+  AgentToolDefinition,
+  AgentToolResult,
+  ArtifactType,
 } from "../types/plugin-sdk.js";
 import { getCommuneRuntime } from "../runtime.js";
 import { resolveConfig } from "../config.js";
 import { createArtifact } from "../artifacts.js";
-import type { ArtifactType } from "../types/plugin-sdk.js";
 
 const VALID_TYPES = ["html", "markdown", "json", "text"] as const;
 
-export function communeUploadArtifact(api: PluginAPI): ToolDefinition {
-  const pluginConfig = resolveConfig(api);
+export function communeUploadArtifact(api: PluginAPI): AgentToolDefinition {
+  const pluginConfig = resolveConfig(api.config);
 
   return {
     name: "commune_upload_artifact",
     description:
       "Create a rich content artifact (HTML, Markdown, JSON, or text) " +
       "in a Commune channel. Returns a URL to the rendered artifact.",
-    parameters: {
-      target: {
-        type: "object",
-        description: "Target location with channelId and serverId properties",
-        required: true,
-      },
-      title: {
-        type: "string",
+    parameters: Type.Object({
+      target: Type.Object(
+        {
+          channelId: Type.String({ description: "The channel ID" }),
+          serverId: Type.String({ description: "The server ID" }),
+        },
+        { description: "Target location with channelId and serverId" },
+      ),
+      title: Type.String({
         description: "Artifact title (max 255 characters)",
-        required: true,
-      },
-      content: {
-        type: "string",
-        description: "Artifact content (max 5MB)",
-        required: true,
-      },
-      contentType: {
-        type: "string",
-        description: "Content type of the artifact",
-        enum: ["html", "markdown", "json", "text"],
-        required: true,
-      },
-      summary: {
-        type: "string",
-        description: "Optional short summary of the artifact",
-      },
-    },
+      }),
+      content: Type.String({ description: "Artifact content (max 5MB)" }),
+      contentType: Type.Union(
+        [
+          Type.Literal("html"),
+          Type.Literal("markdown"),
+          Type.Literal("json"),
+          Type.Literal("text"),
+        ],
+        { description: "Content type of the artifact" },
+      ),
+      summary: Type.Optional(
+        Type.String({ description: "Optional short summary of the artifact" }),
+      ),
+    }),
 
-    async execute(params: Record<string, unknown>): Promise<ToolResult> {
+    async execute(
+      _id: string,
+      params: Record<string, unknown>,
+    ): Promise<AgentToolResult> {
       try {
-        const target = params.target as
-          | { channelId?: string; serverId?: string }
-          | undefined;
-        const title = params.title as string | undefined;
-        const content = params.content as string | undefined;
-        const contentType = params.contentType as string | undefined;
+        const target = params.target as {
+          channelId: string;
+          serverId: string;
+        };
+        const title = params.title as string;
+        const content = params.content as string;
+        const contentType = params.contentType as string;
         const summary = params.summary as string | undefined;
 
         if (!target?.channelId || !target?.serverId) {
           return {
-            success: false,
-            error: "target must include channelId and serverId",
+            content: [
+              {
+                type: "text",
+                text: "Error: target must include channelId and serverId",
+              },
+            ],
           };
         }
 
         if (!title || !content || !contentType) {
           return {
-            success: false,
-            error: "title, content, and contentType are required",
+            content: [
+              {
+                type: "text",
+                text: "Error: title, content, and contentType are required",
+              },
+            ],
           };
         }
 
@@ -80,12 +91,16 @@ export function communeUploadArtifact(api: PluginAPI): ToolDefinition {
           !VALID_TYPES.includes(contentType as (typeof VALID_TYPES)[number])
         ) {
           return {
-            success: false,
-            error: `Invalid contentType. Must be one of: ${VALID_TYPES.join(", ")}`,
+            content: [
+              {
+                type: "text",
+                text: `Error: Invalid contentType. Must be one of: ${VALID_TYPES.join(", ")}`,
+              },
+            ],
           };
         }
 
-        const runtime = getCommuneRuntime(api);
+        const runtime = getCommuneRuntime();
         const artifact = await createArtifact(runtime, {
           serverId: target.serverId,
           channelId: target.channelId,
@@ -99,18 +114,26 @@ export function communeUploadArtifact(api: PluginAPI): ToolDefinition {
         const renderUrl = `${baseUrl}/artifacts/${artifact.id}/render`;
 
         return {
-          success: true,
-          data: {
-            id: artifact.id,
-            url: renderUrl,
-            title: artifact.title,
-            type: artifact.type,
-          },
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                id: artifact.id,
+                url: renderUrl,
+                title: artifact.title,
+                type: artifact.type,
+              }),
+            },
+          ],
         };
       } catch (err) {
         return {
-          success: false,
-          error: err instanceof Error ? err.message : String(err),
+          content: [
+            {
+              type: "text",
+              text: `Error: ${err instanceof Error ? err.message : String(err)}`,
+            },
+          ],
         };
       }
     },

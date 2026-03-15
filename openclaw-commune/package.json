@@ -1,14 +1,22 @@
 {
   "name": "@commune/openclaw-plugin",
   "version": "0.1.0",
+  "description": "OpenClaw Commune channel plugin — connect to Commune community servers",
   "private": true,
   "type": "module",
-  "main": "src/index.ts",
+  "openclaw": {
+    "extensions": [
+      "./src/index.ts"
+    ]
+  },
   "scripts": {
     "build": "tsc",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@sinclair/typebox": "^0.32.0"
   },
   "devDependencies": {
     "typescript": "^5.4.0",

@@ -7,14 +7,16 @@ import {
   checkDmPolicy,
   type CommuneChannelConfig,
 } from "../src/config.js";
-import type { PluginAPI } from "../src/types/plugin-sdk.js";
+import type { PluginAPI, OpenClawConfig } from "../src/types/plugin-sdk.js";
 
-function mockApi(configMap: Record<string, unknown> = {}): PluginAPI {
+function mockApi(cfg: Record<string, unknown> = {}): PluginAPI {
   return {
+    id: "commune",
+    config: cfg,
+    runtime: { channel: {} },
     registerChannel: vi.fn(),
     registerTool: vi.fn(),
     registerService: vi.fn(),
-    getConfig: (path: string) => configMap[path] as any,
     logger: {
       debug: vi.fn(),
       info: vi.fn(),
@@ -28,8 +30,8 @@ function mockApi(configMap: Record<string, unknown> = {}): PluginAPI {
 
 describe("resolveConfig", () => {
   it("should apply defaults when no config is provided", () => {
-    const api = mockApi();
-    const config = resolveConfig(api);
+    const cfg: OpenClawConfig = {};
+    const config = resolveConfig(cfg);
 
     expect(config.baseUrl).toBe("");
     expect(config.enableArtifacts).toBe(true);
@@ -39,14 +41,20 @@ describe("resolveConfig", () => {
   });
 
   it("should use provided values over defaults", () => {
-    const api = mockApi({
-      "plugins.entries.commune.config": {
-        baseUrl: "https://commune.example.com",
-        enableArtifacts: false,
-        enableVoice: true,
+    const cfg: OpenClawConfig = {
+      plugins: {
+        entries: {
+          commune: {
+            config: {
+              baseUrl: "https://commune.example.com",
+              enableArtifacts: false,
+              enableVoice: true,
+            },
+          },
+        },
       },
-    });
-    const config = resolveConfig(api);
+    };
+    const config = resolveConfig(cfg);
 
     expect(config.baseUrl).toBe("https://commune.example.com");
     expect(config.enableArtifacts).toBe(false);
@@ -60,8 +68,8 @@ describe("resolveConfig", () => {
 
 describe("getChannelConfig", () => {
   it("should return safe defaults when no config exists", () => {
-    const api = mockApi();
-    const config = getChannelConfig(api);
+    const cfg: OpenClawConfig = {};
+    const config = getChannelConfig(cfg);
 
     expect(config.serverPolicy).toBe("allowlist");
     expect(config.accounts).toEqual({});
@@ -75,17 +83,19 @@ describe("getChannelConfig", () => {
 describe("getAccountConfig", () => {
   it("should return the account config for a valid ID", () => {
     const api = mockApi({
-      "channels.commune": {
-        accounts: {
-          main: {
-            token: "cmc_test",
-            baseUrl: "https://c.example.com",
-            enabled: true,
+      channels: {
+        commune: {
+          accounts: {
+            main: {
+              token: "cmc_test",
+              baseUrl: "https://c.example.com",
+              enabled: true,
+            },
           },
+          serverPolicy: "open",
+          servers: {},
+          dm: { policy: "disabled" },
         },
-        serverPolicy: "open",
-        servers: {},
-        dm: { policy: "disabled" },
       },
     });
 
@@ -97,11 +107,13 @@ describe("getAccountConfig", () => {
 
   it("should throw for a missing account ID", () => {
     const api = mockApi({
-      "channels.commune": {
-        accounts: {},
-        serverPolicy: "open",
-        servers: {},
-        dm: { policy: "disabled" },
+      channels: {
+        commune: {
+          accounts: {},
+          serverPolicy: "open",
+          servers: {},
+          dm: { policy: "disabled" },
+        },
       },
     });
 
@@ -140,8 +152,24 @@ describe("checkServerPolicy", () => {
     expect(checkServerPolicy(baseConfig, "unknown-server")).toBe(false);
   });
 
-  it("should allow known servers in allowlist mode", () => {
-    expect(checkServerPolicy(baseConfig, "server-1")).toBe(true);
+  it("should deny known servers without channelId when channel rules exist", () => {
+    // When the server has channel-level rules and no channelId is provided,
+    // the policy cannot verify the channel is allowed, so it denies.
+    expect(checkServerPolicy(baseConfig, "server-1")).toBe(false);
+  });
+
+  it("should allow known servers without channel rules", () => {
+    const configNoChannelRules: CommuneChannelConfig = {
+      ...baseConfig,
+      servers: {
+        "server-1": {
+          requireMention: false,
+          users: ["alice", "bob"],
+          channels: {},
+        },
+      },
+    };
+    expect(checkServerPolicy(configNoChannelRules, "server-1")).toBe(true);
   });
 
   it("should respect channel allow flag", () => {
@@ -149,17 +177,28 @@ describe("checkServerPolicy", () => {
     expect(checkServerPolicy(baseConfig, "server-1", "chan-b")).toBe(false);
   });
 
-  it("should allow channels not explicitly listed (default allow within server)", () => {
-    expect(checkServerPolicy(baseConfig, "server-1", "chan-c")).toBe(true);
+  it("should deny channels not explicitly listed when channel rules exist", () => {
+    // When channel-level rules are configured for the server, unlisted channels are denied.
+    expect(checkServerPolicy(baseConfig, "server-1", "chan-c")).toBe(false);
   });
 
-  it("should check user allowlist when users are configured", () => {
-    expect(checkServerPolicy(baseConfig, "server-1", undefined, "alice")).toBe(
-      true,
-    );
-    expect(checkServerPolicy(baseConfig, "server-1", undefined, "eve")).toBe(
-      false,
-    );
+  it("should check user allowlist when users are configured and no channel rules", () => {
+    const configNoChannelRules: CommuneChannelConfig = {
+      ...baseConfig,
+      servers: {
+        "server-1": {
+          requireMention: false,
+          users: ["alice", "bob"],
+          channels: {},
+        },
+      },
+    };
+    expect(
+      checkServerPolicy(configNoChannelRules, "server-1", undefined, "alice"),
+    ).toBe(true);
+    expect(
+      checkServerPolicy(configNoChannelRules, "server-1", undefined, "eve"),
+    ).toBe(false);
   });
 });
 

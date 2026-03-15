@@ -6,12 +6,14 @@ import {
 } from "../src/inbound.js";
 import type { PluginAPI, InboundMessage } from "../src/types/plugin-sdk.js";
 
-function mockApi(configMap: Record<string, unknown> = {}): PluginAPI {
+function mockApi(cfg: Record<string, unknown> = {}): PluginAPI {
   return {
+    id: "commune",
+    config: cfg,
+    runtime: { channel: {} },
     registerChannel: vi.fn(),
     registerTool: vi.fn(),
     registerService: vi.fn(),
-    getConfig: (path: string) => configMap[path] as any,
     logger: {
       debug: vi.fn(),
       info: vi.fn(),
@@ -23,17 +25,21 @@ function mockApi(configMap: Record<string, unknown> = {}): PluginAPI {
 
 // Default open config for normalization tests (passes all policy checks)
 const openConfig = {
-  accounts: {},
-  serverPolicy: "open",
-  servers: {},
-  dm: { policy: "open" },
+  channels: {
+    commune: {
+      accounts: {},
+      serverPolicy: "open",
+      servers: {},
+      dm: { policy: "open" },
+    },
+  },
 };
 
 // ─── normalizeWsEvent ───────────────────────────────────────────────
 
 describe("normalizeWsEvent", () => {
   it("should normalize message:new events", () => {
-    const api = mockApi({ "channels.commune": openConfig });
+    const api = mockApi(openConfig);
     const event = {
       type: "message:new",
       message: {
@@ -61,7 +67,7 @@ describe("normalizeWsEvent", () => {
   });
 
   it("should normalize dm:message:new events", () => {
-    const api = mockApi({ "channels.commune": openConfig });
+    const api = mockApi(openConfig);
     const event = {
       type: "dm:message:new",
       message: {
@@ -83,7 +89,7 @@ describe("normalizeWsEvent", () => {
   });
 
   it("should normalize thread:reply events", () => {
-    const api = mockApi({ "channels.commune": openConfig });
+    const api = mockApi(openConfig);
     const event = {
       type: "thread:reply",
       threadId: "thread-1",
@@ -108,7 +114,7 @@ describe("normalizeWsEvent", () => {
   });
 
   it("should normalize message:deleted events with minimal fields", () => {
-    const api = mockApi({ "channels.commune": openConfig });
+    const api = mockApi(openConfig);
     const event = {
       type: "message:deleted",
       message: {
@@ -127,18 +133,20 @@ describe("normalizeWsEvent", () => {
   });
 
   it("should return null for unknown event types", () => {
-    const api = mockApi({ "channels.commune": openConfig });
+    const api = mockApi(openConfig);
     const msg = normalizeWsEvent({ type: "presence:update" }, api);
     expect(msg).toBeNull();
   });
 
   it("should return null when policy denies the message", () => {
     const api = mockApi({
-      "channels.commune": {
-        accounts: {},
-        serverPolicy: "allowlist",
-        servers: {},
-        dm: { policy: "disabled" },
+      channels: {
+        commune: {
+          accounts: {},
+          serverPolicy: "allowlist",
+          servers: {},
+          dm: { policy: "disabled" },
+        },
       },
     });
 
@@ -163,11 +171,13 @@ describe("normalizeWsEvent", () => {
 describe("shouldProcess", () => {
   it("should allow DM when DM policy is open", () => {
     const api = mockApi({
-      "channels.commune": {
-        accounts: {},
-        serverPolicy: "allowlist",
-        servers: {},
-        dm: { policy: "open" },
+      channels: {
+        commune: {
+          accounts: {},
+          serverPolicy: "allowlist",
+          servers: {},
+          dm: { policy: "open" },
+        },
       },
     });
 
@@ -188,11 +198,13 @@ describe("shouldProcess", () => {
 
   it("should deny DM when DM policy is disabled", () => {
     const api = mockApi({
-      "channels.commune": {
-        accounts: {},
-        serverPolicy: "allowlist",
-        servers: {},
-        dm: { policy: "disabled" },
+      channels: {
+        commune: {
+          accounts: {},
+          serverPolicy: "allowlist",
+          servers: {},
+          dm: { policy: "disabled" },
+        },
       },
     });
 
@@ -213,13 +225,15 @@ describe("shouldProcess", () => {
 
   it("should deny server messages when server not in allowlist", () => {
     const api = mockApi({
-      "channels.commune": {
-        accounts: {},
-        serverPolicy: "allowlist",
-        servers: {
-          "server-1": { requireMention: false, users: [], channels: {} },
+      channels: {
+        commune: {
+          accounts: {},
+          serverPolicy: "allowlist",
+          servers: {
+            "server-1": { requireMention: false, users: [], channels: {} },
+          },
+          dm: { policy: "disabled" },
         },
-        dm: { policy: "disabled" },
       },
     });
 
@@ -241,13 +255,15 @@ describe("shouldProcess", () => {
 
   it("should require mention when server has requireMention=true", () => {
     const api = mockApi({
-      "channels.commune": {
-        accounts: {},
-        serverPolicy: "allowlist",
-        servers: {
-          "server-1": { requireMention: true, users: [], channels: {} },
+      channels: {
+        commune: {
+          accounts: {},
+          serverPolicy: "allowlist",
+          servers: {
+            "server-1": { requireMention: true, users: [], channels: {} },
+          },
+          dm: { policy: "disabled" },
         },
-        dm: { policy: "disabled" },
       },
     });
 
@@ -292,7 +308,9 @@ describe("sessionKeyFor", () => {
       mentionsAgent: true,
     };
 
-    expect(sessionKeyFor(msg, agentId)).toBe("commune:dm:user-1:agent-42");
+    expect(sessionKeyFor(msg, agentId)).toBe(
+      "agent:agent-42:commune:dm:user-1",
+    );
   });
 
   it("should generate thread session keys", () => {
@@ -311,11 +329,11 @@ describe("sessionKeyFor", () => {
     };
 
     expect(sessionKeyFor(msg, agentId)).toBe(
-      "commune:thread:thread-1:agent-42",
+      "agent:agent-42:commune:thread:thread-1",
     );
   });
 
-  it("should generate channel session keys with serverId", () => {
+  it("should generate channel session keys", () => {
     const msg: InboundMessage = {
       id: "msg-1",
       channelId: "chan-1",
@@ -330,23 +348,7 @@ describe("sessionKeyFor", () => {
     };
 
     expect(sessionKeyFor(msg, agentId)).toBe(
-      "commune:channel:server-1:chan-1:agent-42",
+      "agent:agent-42:commune:channel:chan-1",
     );
-  });
-
-  it("should generate channel session keys without serverId", () => {
-    const msg: InboundMessage = {
-      id: "msg-1",
-      channelId: "chan-1",
-      authorId: "user-1",
-      authorName: "Alice",
-      content: "Hello",
-      timestamp: "2026-03-15T00:00:00Z",
-      isDM: false,
-      isThread: false,
-      mentionsAgent: false,
-    };
-
-    expect(sessionKeyFor(msg, agentId)).toBe("commune:channel:chan-1:agent-42");
   });
 });
