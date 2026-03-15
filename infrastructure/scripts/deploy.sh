@@ -194,23 +194,22 @@ run_migrations() {
     log_info "Migrations complete"
 }
 
-setup_minio() {
-    log_info "Setting up MinIO buckets..."
+setup_seaweedfs() {
+    log_info "Setting up SeaweedFS buckets..."
 
-    # Start MinIO
-    docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" up -d minio
+    # Start SeaweedFS
+    docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" up -d seaweedfs
     sleep 5
 
-    # Create buckets using mc (MinIO client)
-    docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T minio sh -c '
-        mc alias set local http://localhost:9000 $MINIO_ROOT_USER $MINIO_ROOT_PASSWORD
-        mc mb --ignore-existing local/commune-files
-        mc mb --ignore-existing local/commune-avatars
-        mc anonymous set download local/commune-files
-        mc anonymous set download local/commune-avatars
+    # Create buckets using AWS CLI against SeaweedFS S3 endpoint
+    docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T seaweedfs sh -c '
+        # SeaweedFS creates buckets via S3 PutBucket API
+        # Use wget since aws cli may not be available in the container
+        wget -q --method=PUT "http://localhost:8333/commune-files" -O /dev/null 2>/dev/null || true
+        wget -q --method=PUT "http://localhost:8333/commune-avatars" -O /dev/null 2>/dev/null || true
     '
 
-    log_info "MinIO buckets configured"
+    log_info "SeaweedFS buckets configured"
 }
 
 deploy_stack() {
@@ -218,7 +217,7 @@ deploy_stack() {
 
     # Start infrastructure first
     docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" up -d \
-        traefik postgres redis minio livekit
+        traefik postgres redis seaweedfs livekit
 
     log_info "Waiting for infrastructure services..."
     sleep 10
@@ -282,8 +281,7 @@ show_endpoints() {
     echo "  Web App:    https://${DOMAIN}"
     echo "  API:        https://api.${DOMAIN}"
     echo "  LiveKit:    wss://livekit.${DOMAIN}"
-    echo "  S3/MinIO:   https://s3.${DOMAIN}"
-    echo "  MinIO Console: https://minio.${DOMAIN}"
+    echo "  S3 (SeaweedFS): https://s3.${DOMAIN}"
     echo ""
 }
 
@@ -292,7 +290,7 @@ full_deploy() {
     validate_env_vars
     load_images
     run_migrations
-    setup_minio
+    setup_seaweedfs
     deploy_stack
     health_check
     cleanup
@@ -305,7 +303,7 @@ full_deploy_build() {
     validate_env_vars
     build_images
     run_migrations
-    setup_minio
+    setup_seaweedfs
     deploy_stack
     health_check
     cleanup

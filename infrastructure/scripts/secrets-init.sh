@@ -62,7 +62,7 @@ LIVEKIT_API_KEY=$(generate_api_key "API")
 LIVEKIT_API_SECRET=$(generate_secret 32)
 
 # =============================================================================
-# STORAGE - MinIO (S3-compatible)
+# STORAGE - SeaweedFS (S3-compatible)
 # =============================================================================
 S3_ACCESS_KEY=$(generate_api_key "AKIA")
 S3_SECRET_KEY=$(generate_secret 40)

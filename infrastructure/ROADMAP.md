@@ -131,42 +131,29 @@ Configure monitors for: gateway /health, chat /health, media /health, PostgreSQL
 1. Create a Hetzner Object Storage bucket via console
 2. Add credentials to `.env.prod`: `OFFSITE_S3_ENDPOINT`, `OFFSITE_S3_KEY`, `OFFSITE_S3_SECRET`
 3. Extend `pg_backup.sh` to upload to offsite S3 after local backup
-4. Add a MinIO `mc mirror` step for file uploads
+4. Add an `mc mirror` step for file uploads (mc is S3-compatible, works with SeaweedFS)
 
 **Option B — Hetzner Volume Snapshots via API**:
 
 1. Create an API-only token with snapshot permissions
 2. Add a cron job: `hcloud volume create-snapshot commune-data --description "nightly-$(date +%Y%m%d)"`
-3. This captures all Docker volumes atomically (Postgres, Redis, MinIO, certs)
+3. This captures all Docker volumes atomically (Postgres, Redis, SeaweedFS, certs)
 4. Prune snapshots older than 14 days
 
 **Option C — Backblaze B2** (free 10GB):
 
 1. Create B2 bucket and application key
-2. Use `rclone` to sync backup directory and MinIO data
+2. Use `rclone` to sync backup directory and SeaweedFS data
 
 Recommendation: Start with **Option A** since you already use Hetzner. Add Option B for atomic point-in-time recovery.
 
 ---
 
-### 5. Lock MinIO Console to VPN Only
+### 5. SeaweedFS S3 Authentication
 
-**Effort**: 15 minutes | **Impact**: Reduces attack surface on management interface
+**Effort**: N/A (already configured) | **Impact**: S3 access is authenticated
 
-In `traefik/dynamic/middlewares.yml`, uncomment and enable the `admin-whitelist` middleware:
-
-```yaml
-admin-whitelist:
-  ipWhiteList:
-    sourceRange:
-      - "10.253.47.0/24" # WireGuard VPN only
-```
-
-In `docker-compose.prod.yml`, add it to the MinIO console router labels:
-
-```
-traefik.http.routers.minio-console.middlewares=admin-whitelist@file,basic-auth@file,security-headers@file
-```
+SeaweedFS does not expose a management console. S3 access is authenticated via the `s3.json` configuration file, which defines access keys and bucket permissions. No additional lockdown is needed beyond ensuring the S3 credentials in `.env.prod` are strong.
 
 ---
 
@@ -193,7 +180,7 @@ terraform {
 
 Steps:
 
-1. Create `commune-terraform-state` bucket in MinIO (private, no anonymous access)
+1. Create `commune-terraform-state` bucket in SeaweedFS (private, no anonymous access)
 2. Run `terraform init -migrate-state` to move existing state to remote
 3. Verify with `terraform state list`
 
@@ -246,7 +233,7 @@ Each scenario should include exact commands and expected outputs.
 
 **Effort**: 2 hours | **Impact**: Atomic point-in-time recovery for all volumes
 
-Use the Hetzner Cloud API to create nightly volume snapshots. This captures Postgres, Redis, MinIO, and certs in a single consistent snapshot.
+Use the Hetzner Cloud API to create nightly volume snapshots. This captures Postgres, Redis, SeaweedFS, and certs in a single consistent snapshot.
 
 ```bash
 #!/bin/bash
@@ -315,7 +302,7 @@ Install the Renovate GitHub App on the repository.
 
 If traffic outgrows a single CX42:
 
-1. **Horizontal**: Add a second CX42, split stateful (Postgres+Redis+MinIO on host A) from stateless (app services on host B) behind Hetzner Load Balancer
+1. **Horizontal**: Add a second CX42, split stateful (Postgres+Redis+SeaweedFS on host A) from stateless (app services on host B) behind Hetzner Load Balancer
 2. **Managed services**: Migrate Postgres to Hetzner Managed Database, Redis to managed Redis
 3. **Container orchestration**: Move to Docker Swarm (minimal lift from compose) or K3s (if you need auto-scaling)
 4. **LiveKit**: Enable Redis-backed multi-node mode (config already has commented-out Redis section)

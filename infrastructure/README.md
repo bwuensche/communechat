@@ -136,13 +136,12 @@ infrastructure/
 
 ## Endpoints
 
-| Service       | URL                             |
-| ------------- | ------------------------------- |
-| Web App       | https://communechat.space       |
-| API           | https://api.communechat.space   |
-| LiveKit       | wss://livekit.communechat.space |
-| S3 (MinIO)    | https://s3.communechat.space    |
-| MinIO Console | https://minio.communechat.space |
+| Service        | URL                             |
+| -------------- | ------------------------------- |
+| Web App        | https://communechat.space       |
+| API            | https://api.communechat.space   |
+| LiveKit        | wss://livekit.communechat.space |
+| S3 (SeaweedFS) | https://s3.communechat.space    |
 
 ## Operations
 
@@ -181,7 +180,7 @@ docker exec commune-postgres /usr/local/bin/pg_backup.sh
 - [ ] All secrets generated with `secrets-init.sh`
 - [ ] SSL certificates issued (automatic via Let's Encrypt)
 - [ ] Backup encryption key generated and stored securely
-- [ ] MinIO console disabled after initial setup (optional)
+- [ ] SeaweedFS S3 auth configured via s3.json
 
 ## Troubleshooting
 

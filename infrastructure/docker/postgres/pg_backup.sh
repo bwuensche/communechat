@@ -8,7 +8,7 @@
 #   - Compressed SQL dump (gzip)
 #   - Encrypted with age (if BACKUP_AGE_RECIPIENT set)
 #   - Local retention management
-#   - Optional upload to S3/MinIO
+#   - Optional upload to S3-compatible storage
 #
 # Usage:
 #   ./pg_backup.sh                    # Run backup
@@ -87,7 +87,7 @@ upload_to_s3() {
     log_info "Uploading to S3: $bucket"
 
     if command -v mc &> /dev/null; then
-        # Configure MinIO client
+        # Configure S3-compatible client (mc)
         mc alias set backup "$S3_ENDPOINT" "$S3_ACCESS_KEY" "$S3_SECRET_KEY" --api S3v4
 
         # Create bucket if not exists
@@ -98,7 +98,7 @@ upload_to_s3() {
 
         log_info "Uploaded to S3"
     else
-        log_error "mc (MinIO client) not found, skipping S3 upload"
+        log_error "mc (S3 client) not found, skipping S3 upload"
     fi
 }
 

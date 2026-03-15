@@ -42,12 +42,13 @@ services:
   seaweedfs:
     image: chrislusf/seaweedfs:latest
     container_name: commune-seaweedfs
-    command: "server -s3 -dir=/data -master.volumeSizeLimitMB=1024"
+    command: "server -s3 -s3.config=/etc/seaweedfs/s3.json -dir=/data -master.volumeSizeLimitMB=1024"
     ports:
       - "8333:8333"  # S3 API
       - "9333:9333"  # Master UI (optional)
     volumes:
       - seaweedfs_data:/data
+      - ./infrastructure/docker/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
 
   # ============ Application Services (optional - uncomment for full deployment) ============
   # Note: For local development, use `pnpm dev` instead
