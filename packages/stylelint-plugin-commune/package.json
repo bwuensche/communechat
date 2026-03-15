@@ -18,7 +18,7 @@
     "tokens"
   ],
   "dependencies": {
-    "postcss": "^8.4.0",
+    "postcss": "^8.5.8",
     "stylelint": "^16.0.0"
   },
   "devDependencies": {
