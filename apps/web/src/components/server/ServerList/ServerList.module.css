@@ -24,7 +24,7 @@
   width: var(--space-12);
   height: var(--space-12);
   border-radius: var(--radius-lg);
-  border: none;
+  border: 2px solid transparent;
   background: none;
   cursor: pointer;
   transition: all var(--duration-fast) var(--ease-smooth);
@@ -39,6 +39,7 @@
 
 .serverItem.active {
   border-radius: var(--radius-default);
+  border-color: var(--color-primary-500);
 }
 
 .serverItem.active::before {
