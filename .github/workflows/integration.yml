@@ -1,0 +1,85 @@
+name: Integration Tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/**'
+      - 'packages/**'
+      - 'services/**'
+      - 'scripts/**'
+      - 'pnpm-lock.yaml'
+      - 'turbo.json'
+  workflow_dispatch:
+
+concurrency:
+  group: integration-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  integration-tests:
+    name: Integration Tests
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: commune
+          POSTGRES_PASSWORD: commune
+          POSTGRES_DB: commune_test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+
+      - name: Push schema to test database
+        run: pnpm db:push
+        env:
+          DATABASE_URL: postgresql://commune:commune@127.0.0.1:5433/commune_test
+
+      - name: Start gateway
+        run: |
+          bun run apps/gateway/src/index.ts &
+          # Wait for gateway to be healthy
+          for i in $(seq 1 10); do
+            if curl -sf http://localhost:3333/health > /dev/null 2>&1; then
+              echo "Gateway is healthy"
+              exit 0
+            fi
+            echo "Waiting for gateway... attempt $i/10"
+            sleep 2
+          done
+          echo "Gateway failed to start"
+          exit 1
+        env:
+          DATABASE_URL: postgresql://commune:commune@127.0.0.1:5433/commune_test
+          REDIS_URL: redis://127.0.0.1:6379
+          JWT_SECRET: test-jwt-secret-for-integration-tests
+          EMAIL_ENABLED: 'false'
+          ALLOWED_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+          PORT: '3333'
+
+      - name: Run integration tests
+        run: pnpm test:integration
+        env:
+          DATABASE_TEST_URL: postgresql://commune:commune@127.0.0.1:5433/commune_test
+          REDIS_URL: redis://127.0.0.1:6379
+          JWT_SECRET: test-jwt-secret-for-integration-tests
