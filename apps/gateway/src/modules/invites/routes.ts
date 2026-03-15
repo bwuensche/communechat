@@ -7,6 +7,9 @@ import { addUserToServer } from "../../ws/connection-manager";
 import { serviceError } from "../../platform/route-helpers";
 
 const inviteRoutes = new Hono()
+  // Auth required for join routes
+  .use("/:code/join", authMiddleware)
+
   /**
    * Get invite details for preview. No authentication required. Returns
    * server name, icon, description, and member count for the invite landing page.
@@ -37,7 +40,7 @@ const inviteRoutes = new Hono()
    * @throws {409} ALREADY_MEMBER - User is already a member of this server
    * @throws {400} INVITE_EXPIRED | INVITE_EXHAUSTED - Invite no longer valid
    */
-  .post("/:code/join", authMiddleware, async (c) => {
+  .post("/:code/join", async (c) => {
     const userId = c.get("userId");
     const code = c.req.param("code");
 

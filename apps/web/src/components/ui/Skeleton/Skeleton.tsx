@@ -15,7 +15,7 @@
  * <Skeleton.TableRows count={5} columns={4} />
  */
 
-import { forwardRef, memo } from "react";
+import { memo } from "react";
 import styles from "./Skeleton.module.css";
 
 // ============================================================================
@@ -75,48 +75,40 @@ function formatDimension(
 // Main Skeleton Component
 // ============================================================================
 
-export const Skeleton = memo(
-  forwardRef<HTMLDivElement, SkeletonProps>(
-    (
-      {
-        variant = "text",
-        size = "md",
-        width,
-        height,
-        count = 1,
-        animation = "shimmer",
-        className = "",
-        "aria-label": ariaLabel,
-      },
-      ref,
-    ) => {
-      const variantClass = getVariantClass(variant);
-      const sizeClass = getSizeClass(variant, size);
-      const animationClass = animation !== "shimmer" ? styles[animation] : "";
+export const Skeleton = memo(function Skeleton({
+  ref,
+  variant = "text",
+  size = "md",
+  width,
+  height,
+  count = 1,
+  animation = "shimmer",
+  className = "",
+  "aria-label": ariaLabel,
+}: SkeletonProps & { ref?: React.Ref<HTMLDivElement> }) {
+  const variantClass = getVariantClass(variant);
+  const sizeClass = getSizeClass(variant, size);
+  const animationClass = animation !== "shimmer" ? styles[animation] : "";
 
-      const style = {
-        ...(width && { width: formatDimension(width) }),
-        ...(height && { height: formatDimension(height) }),
-      };
+  const style = {
+    ...(width && { width: formatDimension(width) }),
+    ...(height && { height: formatDimension(height) }),
+  };
 
-      const items = Array.from({ length: count }, (_, i) => (
-        <div
-          key={i}
-          ref={i === 0 ? ref : undefined}
-          className={`${styles.skeleton} ${variantClass} ${sizeClass} ${animationClass} ${className}`}
-          style={style}
-          role="status"
-          aria-busy="true"
-          aria-label={ariaLabel || `Loading ${variant}`}
-        />
-      ));
+  const items = Array.from({ length: count }, (_, i) => (
+    <div
+      key={i}
+      ref={i === 0 ? ref : undefined}
+      className={`${styles.skeleton} ${variantClass} ${sizeClass} ${animationClass} ${className}`}
+      style={style}
+      role="status"
+      aria-busy="true"
+      aria-label={ariaLabel || `Loading ${variant}`}
+    />
+  ));
 
-      return count === 1 ? items[0] : <>{items}</>;
-    },
-  ),
-);
-
-Skeleton.displayName = "Skeleton";
+  return count === 1 ? items[0] : <>{items}</>;
+});
 
 // ============================================================================
 // Compound Components

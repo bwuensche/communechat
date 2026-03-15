@@ -57,7 +57,7 @@ export function ArtifactBrowser({
   const { currentServer } = useServerStore();
   const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState<string | undefined>();
-  const debounceRef = useRef<ReturnType<typeof setTimeout>>();
+  const debounceRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   // Initial fetch
   useEffect(() => {

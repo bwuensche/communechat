@@ -38,9 +38,44 @@
 - feedback.ts `uploadAttachmentsToReport()` — no `handleIfRateLimited()`.
 - search.ts `loadMore()` — no `handleIfRateLimited()`.
 
+### OpenClaw Commune Plugin Security Patterns (Mar 2026)
+
+Reviewed `openclaw-commune/src/` fully. Key issues and their status:
+
+- **SSRF via baseUrl** — FIXED (Task #7): `validateUrl()` exported from `runtime.ts`, called in
+  `buildUrl()` before every API call. Blocks RFC-1918, loopback, link-local, non-http/https schemes,
+  IPv6 loopback ([::1]) and mapped ([::ffff:*]) addresses.
+- **SSRF via audioUrl** — FIXED (Task #7): `commune-audio.ts` now calls `validateUrl()` from
+  `runtime.ts` (replacing the prior local `validateAudioUrl` helper) before fetching audio.
+- **Token leakage in errors** — FIXED (Task #7): `httpError(operation, status, body)` exported from
+  `runtime.ts`. Strips `Bearer \S+` from body, truncates to 200 chars. Used at all 15 throw sites
+  across `outbound.ts`, `actions.ts`, `artifacts.ts`, `threading.ts`, `directory.ts`.
+- **No request timeouts** — FIXED (Task #7): `http.fetch` and `http.upload` in `runtime.ts` both
+  use `AbortController` with 30s timeout (`FETCH_TIMEOUT_MS`).
+- **audioUrl OOM** — FIXED (Task #7): `commune-audio.ts` checks Content-Length before buffering,
+  then streams via `ReadableStream` reader with running byte counter, aborting at 25MB. Also
+  validates Content-Type must be `audio/*`.
+- **checkServerPolicy gap** — FIXED (Task #7): `config.ts checkServerPolicy()` now denies when
+  channelId is absent but the server has channel-level rules configured. Also denies when channelId
+  is present but has no explicit rule and the server has other channel rules (unknown channel in
+  allowlist-style config = deny).
+- **Singleton stale api**: `getCommuneRuntime(api)` ignores api on subsequent calls after
+  singleton creation — token rotations don't take effect. Pattern: singletons that capture
+  config/api references must refresh them on each access. NOT YET FIXED.
+- **serverId-as-accountId**: `outbound.ts` uses `target.serverId` as `accountId` lookup key —
+  conflates two different ID namespaces. Explicit accountId should flow from channel.ts. NOT YET FIXED.
+
+#### Fixed helpers to remember
+
+- `validateUrl(raw: string): void` — throws on unsafe URLs. In `runtime.ts`.
+- `httpError(operation, status, body): Error` — safe error constructor. In `runtime.ts`.
+- `FETCH_TIMEOUT_MS = 30_000` — timeout constant in `runtime.ts`.
+
 ## Architecture Notes Relevant to Security Reviews
 
 - Frontend stores use raw `fetch()` for auth endpoints (cookies/CSRF handled manually)
   and mix of raw `fetch()` and `apiFetch` helpers for other endpoints.
 - Toast messages come from server JSON `body.message` field — rendered as React text nodes.
 - Rate limit toast deduplication: 3s cooldown via module-level timestamp.
+- OpenClaw plugin uses module-level singletons (`reconnectStates`, runtime singleton) —
+  these are NOT reset between test runs unless explicitly cleared. Tests need teardown.

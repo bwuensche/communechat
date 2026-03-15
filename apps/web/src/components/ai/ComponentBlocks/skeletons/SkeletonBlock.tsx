@@ -136,7 +136,7 @@ function SkeletonGeneric() {
   );
 }
 
-const skeletonMap: Record<string, () => JSX.Element> = {
+const skeletonMap: Record<string, () => React.JSX.Element> = {
   text: SkeletonText,
   section: SkeletonSection,
   actions: SkeletonActions,

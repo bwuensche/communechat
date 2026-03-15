@@ -97,7 +97,7 @@ function CloseIcon() {
   );
 }
 
-const ICONS: Record<ToastType, () => JSX.Element> = {
+const ICONS: Record<ToastType, () => React.JSX.Element> = {
   success: CheckIcon,
   error: XCircleIcon,
   warning: AlertTriangleIcon,

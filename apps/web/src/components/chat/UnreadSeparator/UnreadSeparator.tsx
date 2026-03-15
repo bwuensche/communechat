@@ -7,7 +7,7 @@ interface UnreadSeparatorProps {
   /**
    * Optional ref to scroll to when separator is rendered
    */
-  separatorRef?: React.RefObject<HTMLDivElement>;
+  separatorRef?: React.RefObject<HTMLDivElement | null>;
 }
 
 export function UnreadSeparator({ separatorRef }: UnreadSeparatorProps) {

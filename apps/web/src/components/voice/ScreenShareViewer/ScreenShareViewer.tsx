@@ -21,10 +21,6 @@ export function ScreenShareViewer({ onClose }: ScreenShareViewerProps) {
     : [];
   const sharer = participants.find((p) => p.userId === currentScreenSharer);
 
-  if (!currentScreenSharer || !sharer) {
-    return null;
-  }
-
   // Handle fullscreen toggle on click
   const handleFullscreen = useCallback(() => {
     videoRef.current?.requestFullscreen?.();
@@ -74,6 +70,10 @@ export function ScreenShareViewer({ onClose }: ScreenShareViewerProps) {
       };
     }
   }, [currentScreenSharer]);
+
+  if (!currentScreenSharer || !sharer) {
+    return null;
+  }
 
   return (
     <div className={styles.container}>

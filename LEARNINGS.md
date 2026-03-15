@@ -10,43 +10,44 @@ Solutions to problems encountered during development. **Read this before debuggi
 
 ## Quick Reference (Most Common)
 
-| Symptom                                                   | Solution                                                                       | See  |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------ | ---- |
-| `db.execute()` result undefined on `.rows`                | Drizzle returns array directly, not `{ rows: [] }`                             | L007 |
-| Multiple queries per user in list                         | Use batch queries with `inArray()` + `groupBy()`                               | L006 |
-| Browser prompts not accessible                            | Build modal with `role="dialog"` and ARIA                                      | L006 |
-| Hardcoded colors in CSS                                   | Use design system variables `var(--color-*)`                                   | L006 |
-| JSON.stringify cannot serialize BigInt                    | Use `serializeRole()` from `lib/serializers.ts`                                | L001 |
-| File upload fails with 500 error                          | Run `bash tools/scripts/setup-minio.sh` to create S3 buckets                   | L002 |
-| Password auth fails after secret rotation                 | PostgreSQL/MinIO store credentials in volumes, not env vars                    | L013 |
-| Internal endpoints return 401                             | Use separate router for internal routes (no auth)                              | L003 |
-| Ghost users stuck in voice rooms                          | Stale Redis data without TTL - now fixed with auto-expiration                  | L004 |
-| Component import fails at runtime                         | Missing index.ts export file                                                   | L005 |
-| Feature ID conflict/duplicate                             | Check "Next Available Feature ID" in BACKLOG.md                                | L008 |
-| Constants undefined at runtime                            | Used `import type` for runtime values - use regular import                     | L009 |
-| "Maximum update depth exceeded" with useKeyboardShortcuts | Wrap shortcuts array in `useMemo()`                                            | L010 |
-| API returns flat structure, frontend expects nested       | Backend response must match TypeScript interface exactly                       | L011 |
-| Basic auth popup keeps appearing in staging               | Use `X-Auth-Token` header instead of `Authorization: Bearer`                   | L012 |
-| CSRF validation fails after session restore               | `/users/@me` must issue fresh CSRF token if cookie missing                     | L014 |
-| LiveKit "invalid API key" 401 errors                      | Use `LIVEKIT_KEYS="key: secret"` (space after colon)                           | L015 |
-| Docker build fails with "path not found"                  | Check .dockerignore isn't excluding source directories                         | L016 |
-| Cargo fails with "lock file version not understood"       | Update Rust version (v4 requires 1.77+)                                        | L017 |
-| POST request returns 403 `CSRF_HEADER_MISSING`            | Add CSRF token to fetch headers (see L018)                                     | L018 |
-| API fails with nonce ID (e.g., `1768854-abc123`)          | Filter out `pending` messages before using IDs in API calls                    | L019 |
-| Voice chat users can't hear each other                    | Use `pauseUpstream()`/`resumeUpstream()` not `mute()`                          | L020 |
-| SVG icons render at 0px or collapse in buttons            | Add `padding: 0` to button + `.btn svg { width; height }` in CSS module        | L021 |
-| Teal hover background with gray text (poor contrast)      | Use `--color-bg-subtle` for hover backgrounds, not `--color-interactive-hover` | L022 |
-| Feature has backend but no UI to trigger it               | Always implement complete user flow, not just backend logic                    | L023 |
-| WebSocket messages appear N times (N = connected users)   | Use ONE Redis subscription per server, not per user                            | L024 |
-| Unread indicators reappear after server switch            | Timestamp round-trip through JS Date loses microseconds — use INSERT...SELECT  | L025 |
-| Renaming a table with many FK references                  | `ALTER TABLE RENAME` preserves all FKs — no need to retarget                   | L033 |
-| Redis hgetall+hset loses data under concurrent writes     | Use Lua script for atomic read-modify-write on Redis hashes                    | L026 |
-| Thread summaries fail with >100 messages loaded           | Deduplicate + chunk arrays to stay within gateway validation limits            | L027 |
-| Permission denied after role update (stale projection)    | Wrap projection recompute DELETE+INSERT in a transaction                       | L028 |
-| BigInt("-1") sets all permission bits including ADMIN     | Validate bitmaps as non-negative and within 64-bit range                       | L029 |
-| Stale over-permissive bitmaps after mutation error        | Propagate projection recompute errors, don't swallow them                      | L030 |
-| Voice channels disappear on reload/server switch          | `getViewableChannelIds` was text-only; add channelType param                   | L031 |
-| `apiCall` throws on void-response endpoints (DELETE, etc) | Use manual `response.ok` check for endpoints that return no JSON body          | L032 |
+| Symptom                                                    | Solution                                                                       | See  |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------ | ---- |
+| `db.execute()` result undefined on `.rows`                 | Drizzle returns array directly, not `{ rows: [] }`                             | L007 |
+| Multiple queries per user in list                          | Use batch queries with `inArray()` + `groupBy()`                               | L006 |
+| Browser prompts not accessible                             | Build modal with `role="dialog"` and ARIA                                      | L006 |
+| Hardcoded colors in CSS                                    | Use design system variables `var(--color-*)`                                   | L006 |
+| JSON.stringify cannot serialize BigInt                     | Use `serializeRole()` from `lib/serializers.ts`                                | L001 |
+| File upload fails with 500 error                           | Run `bash tools/scripts/setup-minio.sh` to create S3 buckets                   | L002 |
+| Password auth fails after secret rotation                  | PostgreSQL/MinIO store credentials in volumes, not env vars                    | L013 |
+| Internal endpoints return 401                              | Use separate router for internal routes (no auth)                              | L003 |
+| Ghost users stuck in voice rooms                           | Stale Redis data without TTL - now fixed with auto-expiration                  | L004 |
+| Component import fails at runtime                          | Missing index.ts export file                                                   | L005 |
+| Feature ID conflict/duplicate                              | Check "Next Available Feature ID" in BACKLOG.md                                | L008 |
+| Constants undefined at runtime                             | Used `import type` for runtime values - use regular import                     | L009 |
+| "Maximum update depth exceeded" with useKeyboardShortcuts  | Wrap shortcuts array in `useMemo()`                                            | L010 |
+| API returns flat structure, frontend expects nested        | Backend response must match TypeScript interface exactly                       | L011 |
+| Basic auth popup keeps appearing in staging                | Use `X-Auth-Token` header instead of `Authorization: Bearer`                   | L012 |
+| CSRF validation fails after session restore                | `/users/@me` must issue fresh CSRF token if cookie missing                     | L014 |
+| LiveKit "invalid API key" 401 errors                       | Use `LIVEKIT_KEYS="key: secret"` (space after colon)                           | L015 |
+| Docker build fails with "path not found"                   | Check .dockerignore isn't excluding source directories                         | L016 |
+| Cargo fails with "lock file version not understood"        | Update Rust version (v4 requires 1.77+)                                        | L017 |
+| POST request returns 403 `CSRF_HEADER_MISSING`             | Add CSRF token to fetch headers (see L018)                                     | L018 |
+| API fails with nonce ID (e.g., `1768854-abc123`)           | Filter out `pending` messages before using IDs in API calls                    | L019 |
+| Voice chat users can't hear each other                     | Use `pauseUpstream()`/`resumeUpstream()` not `mute()`                          | L020 |
+| SVG icons render at 0px or collapse in buttons             | Add `padding: 0` to button + `.btn svg { width; height }` in CSS module        | L021 |
+| Teal hover background with gray text (poor contrast)       | Use `--color-bg-subtle` for hover backgrounds, not `--color-interactive-hover` | L022 |
+| Feature has backend but no UI to trigger it                | Always implement complete user flow, not just backend logic                    | L023 |
+| WebSocket messages appear N times (N = connected users)    | Use ONE Redis subscription per server, not per user                            | L024 |
+| React 19 TS errors: `JSX.Element`, `useRef()`, `RefObject` | Use `React.JSX.Element`, add initial arg, use `T \| null`                      | L034 |
+| Unread indicators reappear after server switch             | Timestamp round-trip through JS Date loses microseconds — use INSERT...SELECT  | L025 |
+| Renaming a table with many FK references                   | `ALTER TABLE RENAME` preserves all FKs — no need to retarget                   | L033 |
+| Redis hgetall+hset loses data under concurrent writes      | Use Lua script for atomic read-modify-write on Redis hashes                    | L026 |
+| Thread summaries fail with >100 messages loaded            | Deduplicate + chunk arrays to stay within gateway validation limits            | L027 |
+| Permission denied after role update (stale projection)     | Wrap projection recompute DELETE+INSERT in a transaction                       | L028 |
+| BigInt("-1") sets all permission bits including ADMIN      | Validate bitmaps as non-negative and within 64-bit range                       | L029 |
+| Stale over-permissive bitmaps after mutation error         | Propagate projection recompute errors, don't swallow them                      | L030 |
+| Voice channels disappear on reload/server switch           | `getViewableChannelIds` was text-only; add channelType param                   | L031 |
+| `apiCall` throws on void-response endpoints (DELETE, etc)  | Use manual `response.ok` check for endpoints that return no JSON body          | L032 |
 
 ---
 
@@ -1096,6 +1097,18 @@ Callers that need text-only (search, agent context) now pass `"text"` explicitly
 **Solution**: `ALTER TABLE users RENAME TO actors` preserves all FK references automatically — no need to drop and recreate constraints. Split credentials into `user_credentials` (humans) and metadata into `agents` (agents) to eliminate sentinel values. Use a phased approach: (1) additive tables + dual-write, (2) rename + drop columns, (3) drop backward-compat view.
 **Prevention**: When designing multi-actor-type systems, separate identity from authentication from the start. Avoid sentinel values (fake emails, `AGENT_NO_LOGIN` passwords) — use separate detail tables per actor type instead.
 **Files**: `packages/db/migrations/0034_*.sql`, `0035_*.sql`, `0036_*.sql`, `packages/db/src/schema.ts`
+
+---
+
+### L034: React 19 Type Changes — JSX.Element, useRef, RefObject
+
+**Date**: 2026-03-15
+**Category**: Frontend/TypeScript
+**Symptoms**: TypeScript errors after upgrading to React 19: `Cannot find namespace 'JSX'`, `Expected 1 arguments, but got 0` on `useRef()`, `RefObject<T>` not assignable to `RefObject<T | null>`
+**Root Cause**: React 19 types moved `JSX` namespace into `React.JSX`, `useRef<T>()` now requires an initial argument, and `RefObject` includes `null` in the type parameter.
+**Solution**: Replace `JSX.Element` with `React.JSX.Element`, add `undefined` as initial arg to `useRef<T>(undefined)`, use `RefObject<T | null>` for ref props.
+**Prevention**: Pin `babel-plugin-react-compiler` with exact version. When upgrading React major versions, search for `JSX.Element`, `useRef<.*>()` (no args), and `RefObject<` patterns.
+**Files**: `apps/web/src/components/` (multiple files)
 
 ---
 

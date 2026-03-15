@@ -13,7 +13,7 @@
  * <UserAvatar name="John Doe" userId="user-123" interactive onClick={handleClick} />
  */
 
-import { useState, useMemo, forwardRef, memo } from "react";
+import { useState, useMemo, memo } from "react";
 import styles from "./UserAvatar.module.css";
 
 // ============================================================================
@@ -107,96 +107,83 @@ function getPresenceDotSize(size: AvatarSize): string {
 // Component
 // ============================================================================
 
-export const UserAvatar = memo(
-  forwardRef<HTMLDivElement, UserAvatarProps>(
-    (
-      {
-        src,
-        name,
-        userId,
-        size = "md",
-        status,
-        showPresence = true,
-        pulseOnline = false,
-        interactive = false,
-        onClick,
-        className = "",
-        alt,
-      },
-      ref,
-    ) => {
-      const [imgError, setImgError] = useState(false);
+export const UserAvatar = memo(function UserAvatar({
+  ref,
+  src,
+  name,
+  userId,
+  size = "md",
+  status,
+  showPresence = true,
+  pulseOnline = false,
+  interactive = false,
+  onClick,
+  className = "",
+  alt,
+}: UserAvatarProps & { ref?: React.Ref<HTMLDivElement> }) {
+  const [imgError, setImgError] = useState(false);
 
-      // Memoize computed values
-      const backgroundColor = useMemo(
-        () => generateAvatarColor(userId),
-        [userId],
-      );
-      const initials = useMemo(() => getInitials(name), [name]);
+  // Memoize computed values
+  const backgroundColor = useMemo(() => generateAvatarColor(userId), [userId]);
+  const initials = useMemo(() => getInitials(name), [name]);
 
-      // Build class names
-      const sizeClass = styles[size];
-      const presencePositionClass =
-        styles[`presence${size.charAt(0).toUpperCase()}${size.slice(1)}`];
-      const presenceDotSizeClass = getPresenceDotSize(size);
+  // Build class names
+  const sizeClass = styles[size];
+  const presencePositionClass =
+    styles[`presence${size.charAt(0).toUpperCase()}${size.slice(1)}`];
+  const presenceDotSizeClass = getPresenceDotSize(size);
 
-      const showImage = src && !imgError;
+  const showImage = src && !imgError;
 
-      // Handle keyboard activation
-      const handleKeyDown = (e: React.KeyboardEvent) => {
-        if (interactive && (e.key === "Enter" || e.key === " ")) {
-          e.preventDefault();
-          onClick?.();
-        }
-      };
+  // Handle keyboard activation
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (interactive && (e.key === "Enter" || e.key === " ")) {
+      e.preventDefault();
+      onClick?.();
+    }
+  };
 
-      return (
-        <div ref={ref} className={`${styles.wrapper} ${className}`}>
-          <div
-            className={`${styles.avatar} ${sizeClass} ${interactive ? styles.interactive : ""}`}
-            style={!showImage ? { backgroundColor } : undefined}
-            onClick={interactive ? onClick : undefined}
-            onKeyDown={handleKeyDown}
-            role={interactive ? "button" : "img"}
-            tabIndex={interactive ? 0 : undefined}
-            aria-label={alt || name}
-          >
-            {showImage ? (
-              <img
-                src={src}
-                alt={alt || name}
-                className={styles.image}
-                onError={() => setImgError(true)}
-                loading="lazy"
-              />
-            ) : (
-              <span className={styles.initials}>{initials}</span>
-            )}
-          </div>
+  return (
+    <div ref={ref} className={`${styles.wrapper} ${className}`}>
+      <div
+        className={`${styles.avatar} ${sizeClass} ${interactive ? styles.interactive : ""}`}
+        style={!showImage ? { backgroundColor } : undefined}
+        onClick={interactive ? onClick : undefined}
+        onKeyDown={handleKeyDown}
+        role={interactive ? "button" : "img"}
+        tabIndex={interactive ? 0 : undefined}
+        aria-label={alt || name}
+      >
+        {showImage ? (
+          <img
+            src={src}
+            alt={alt || name}
+            className={styles.image}
+            onError={() => setImgError(true)}
+            loading="lazy"
+          />
+        ) : (
+          <span className={styles.initials}>{initials}</span>
+        )}
+      </div>
 
-          {showPresence && status && (
-            <div
-              className={`${styles.presenceWrapper} ${presencePositionClass}`}
-            >
-              <span
-                className={`
-                  ${styles.presenceDot}
-                  ${presenceDotSizeClass}
-                  ${styles[status]}
-                  ${status === "online" && pulseOnline ? styles.pulse : ""}
-                `}
-                role="status"
-                aria-label={`Status: ${status}`}
-              />
-            </div>
-          )}
+      {showPresence && status && (
+        <div className={`${styles.presenceWrapper} ${presencePositionClass}`}>
+          <span
+            className={`
+              ${styles.presenceDot}
+              ${presenceDotSizeClass}
+              ${styles[status]}
+              ${status === "online" && pulseOnline ? styles.pulse : ""}
+            `}
+            role="status"
+            aria-label={`Status: ${status}`}
+          />
         </div>
-      );
-    },
-  ),
-);
-
-UserAvatar.displayName = "UserAvatar";
+      )}
+    </div>
+  );
+});
 
 // ============================================================================
 // Avatar Group Component

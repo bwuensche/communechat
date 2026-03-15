@@ -1,12 +1,6 @@
 // File uploader component with drag-drop and paste support (F009)
 
-import {
-  useRef,
-  useState,
-  useCallback,
-  forwardRef,
-  useImperativeHandle,
-} from "react";
+import { useRef, useState, useCallback, useImperativeHandle } from "react";
 import styles from "./FileUploader.module.css";
 
 const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25MB
@@ -100,182 +94,178 @@ function validateFiles(files: File[]): { valid: File[]; errors: string[] } {
   return { valid, errors };
 }
 
-export const FileUploader = forwardRef<FileUploaderHandle, FileUploaderProps>(
-  function FileUploader(
-    {
-      onFilesSelected,
-      stagedFiles,
-      onRemoveFile,
-      disabled = false,
-      hideButton = false,
+export function FileUploader({
+  ref,
+  onFilesSelected,
+  stagedFiles,
+  onRemoveFile,
+  disabled = false,
+  hideButton = false,
+}: FileUploaderProps & { ref?: React.Ref<FileUploaderHandle> }) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [errors, setErrors] = useState<string[]>([]);
+
+  const handleFiles = useCallback(
+    (files: FileList | File[]) => {
+      const fileArray = Array.from(files);
+      const remainingSlots = MAX_FILES - stagedFiles.length;
+
+      if (fileArray.length > remainingSlots) {
+        setErrors([
+          `Can only add ${remainingSlots} more files (max ${MAX_FILES})`,
+        ]);
+        return;
+      }
+
+      const { valid, errors: validationErrors } = validateFiles(fileArray);
+      setErrors(validationErrors);
+
+      if (valid.length > 0) {
+        onFilesSelected(valid);
+      }
     },
-    ref,
-  ) {
-    const fileInputRef = useRef<HTMLInputElement>(null);
-    const [isDragging, setIsDragging] = useState(false);
-    const [errors, setErrors] = useState<string[]>([]);
+    [stagedFiles.length, onFilesSelected],
+  );
 
-    const handleFiles = useCallback(
-      (files: FileList | File[]) => {
-        const fileArray = Array.from(files);
-        const remainingSlots = MAX_FILES - stagedFiles.length;
+  const handleDragOver = useCallback(
+    (e: React.DragEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!disabled) {
+        setIsDragging(true);
+      }
+    },
+    [disabled],
+  );
 
-        if (fileArray.length > remainingSlots) {
-          setErrors([
-            `Can only add ${remainingSlots} more files (max ${MAX_FILES})`,
-          ]);
-          return;
-        }
+  const handleDragLeave = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+  }, []);
 
-        const { valid, errors: validationErrors } = validateFiles(fileArray);
-        setErrors(validationErrors);
-
-        if (valid.length > 0) {
-          onFilesSelected(valid);
-        }
-      },
-      [stagedFiles.length, onFilesSelected],
-    );
-
-    const handleDragOver = useCallback(
-      (e: React.DragEvent) => {
-        e.preventDefault();
-        e.stopPropagation();
-        if (!disabled) {
-          setIsDragging(true);
-        }
-      },
-      [disabled],
-    );
-
-    const handleDragLeave = useCallback((e: React.DragEvent) => {
+  const handleDrop = useCallback(
+    (e: React.DragEvent) => {
       e.preventDefault();
       e.stopPropagation();
       setIsDragging(false);
-    }, []);
 
-    const handleDrop = useCallback(
-      (e: React.DragEvent) => {
-        e.preventDefault();
-        e.stopPropagation();
-        setIsDragging(false);
+      if (disabled) return;
 
-        if (disabled) return;
+      const files = e.dataTransfer.files;
+      if (files.length > 0) {
+        handleFiles(files);
+      }
+    },
+    [disabled, handleFiles],
+  );
 
-        const files = e.dataTransfer.files;
-        if (files.length > 0) {
-          handleFiles(files);
-        }
-      },
-      [disabled, handleFiles],
-    );
+  const handleFileInputChange = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const files = e.target.files;
+      if (files && files.length > 0) {
+        handleFiles(files);
+      }
+      // Reset input so same file can be selected again
+      e.target.value = "";
+    },
+    [handleFiles],
+  );
 
-    const handleFileInputChange = useCallback(
-      (e: React.ChangeEvent<HTMLInputElement>) => {
-        const files = e.target.files;
-        if (files && files.length > 0) {
-          handleFiles(files);
-        }
-        // Reset input so same file can be selected again
-        e.target.value = "";
-      },
-      [handleFiles],
-    );
+  const openFilePicker = useCallback(() => {
+    fileInputRef.current?.click();
+  }, []);
 
-    const openFilePicker = useCallback(() => {
-      fileInputRef.current?.click();
-    }, []);
+  useImperativeHandle(ref, () => ({ openFilePicker }), [openFilePicker]);
 
-    useImperativeHandle(ref, () => ({ openFilePicker }), [openFilePicker]);
+  return (
+    <div className={styles.container}>
+      {/* Hidden file input */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        multiple
+        accept={ACCEPT_INPUT_VALUE}
+        onChange={handleFileInputChange}
+        className={styles.hiddenInput}
+        disabled={disabled}
+      />
 
-    return (
-      <div className={styles.container}>
-        {/* Hidden file input */}
-        <input
-          ref={fileInputRef}
-          type="file"
-          multiple
-          accept={ACCEPT_INPUT_VALUE}
-          onChange={handleFileInputChange}
-          className={styles.hiddenInput}
-          disabled={disabled}
-        />
+      {/* Attach button (hidden when rendered externally) */}
+      {!hideButton && (
+        <button
+          type="button"
+          className={styles.attachButton}
+          onClick={openFilePicker}
+          disabled={disabled || stagedFiles.length >= MAX_FILES}
+          title="Attach files"
+        >
+          <AttachIcon />
+        </button>
+      )}
 
-        {/* Attach button (hidden when rendered externally) */}
-        {!hideButton && (
-          <button
-            type="button"
-            className={styles.attachButton}
-            onClick={openFilePicker}
-            disabled={disabled || stagedFiles.length >= MAX_FILES}
-            title="Attach files"
-          >
-            <AttachIcon />
-          </button>
-        )}
+      {/* Drag overlay */}
+      {isDragging && (
+        <div
+          className={styles.dragOverlay}
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
+        >
+          <div className={styles.dragContent}>
+            <UploadIcon />
+            <span>Drop files to upload</span>
+          </div>
+        </div>
+      )}
 
-        {/* Drag overlay */}
-        {isDragging && (
-          <div
-            className={styles.dragOverlay}
-            onDragOver={handleDragOver}
-            onDragLeave={handleDragLeave}
-            onDrop={handleDrop}
-          >
-            <div className={styles.dragContent}>
-              <UploadIcon />
-              <span>Drop files to upload</span>
+      {/* Staged files preview */}
+      {stagedFiles.length > 0 && (
+        <div className={styles.stagedFiles}>
+          {stagedFiles.map((file, index) => (
+            <div key={`${file.name}-${index}`} className={styles.stagedFile}>
+              {isImage(file) ? (
+                <img
+                  src={URL.createObjectURL(file)}
+                  alt={file.name}
+                  className={styles.stagedImage}
+                />
+              ) : (
+                <div className={styles.stagedFileIcon}>
+                  <FileIcon />
+                </div>
+              )}
+              <span className={styles.stagedFileName}>{file.name}</span>
+              <span className={styles.stagedFileSize}>
+                {formatFileSize(file.size)}
+              </span>
+              <button
+                type="button"
+                className={styles.removeButton}
+                onClick={() => onRemoveFile(index)}
+                title="Remove file"
+              >
+                <CloseIcon />
+              </button>
             </div>
-          </div>
-        )}
+          ))}
+        </div>
+      )}
 
-        {/* Staged files preview */}
-        {stagedFiles.length > 0 && (
-          <div className={styles.stagedFiles}>
-            {stagedFiles.map((file, index) => (
-              <div key={`${file.name}-${index}`} className={styles.stagedFile}>
-                {isImage(file) ? (
-                  <img
-                    src={URL.createObjectURL(file)}
-                    alt={file.name}
-                    className={styles.stagedImage}
-                  />
-                ) : (
-                  <div className={styles.stagedFileIcon}>
-                    <FileIcon />
-                  </div>
-                )}
-                <span className={styles.stagedFileName}>{file.name}</span>
-                <span className={styles.stagedFileSize}>
-                  {formatFileSize(file.size)}
-                </span>
-                <button
-                  type="button"
-                  className={styles.removeButton}
-                  onClick={() => onRemoveFile(index)}
-                  title="Remove file"
-                >
-                  <CloseIcon />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Errors */}
-        {errors.length > 0 && (
-          <div className={styles.errors}>
-            {errors.map((error, index) => (
-              <div key={index} className={styles.error}>
-                {error}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    );
-  },
-);
+      {/* Errors */}
+      {errors.length > 0 && (
+        <div className={styles.errors}>
+          {errors.map((error, index) => (
+            <div key={index} className={styles.error}>
+              {error}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 // Export for use in MessageComposer drag/drop wrapper
 export { MAX_FILE_SIZE, MAX_FILES, ALLOWED_TYPES, validateFiles };
