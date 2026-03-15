@@ -264,9 +264,11 @@ export function MessageItem({
           )}
 
         {/* Attachments (F009) */}
-        {message.attachments && message.attachments.length > 0 && (
-          <AttachmentPreview attachments={message.attachments} />
-        )}
+        {!isDeleted &&
+          message.attachments &&
+          message.attachments.length > 0 && (
+            <AttachmentPreview attachments={message.attachments} />
+          )}
 
         {/* Reactions (F012) */}
         {!isDeleted && !message.pending && !isStreaming && (
