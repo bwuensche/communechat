@@ -1698,6 +1698,62 @@ export const ROUTE_SECURITY_POLICIES: RouteSecurityPolicy[] = [
     rationale:
       "Dev-only HTML API docs; not mounted in production (NODE_ENV gate).",
   },
+  {
+    method: "GET",
+    path: "/api/v1/avatars/:userId",
+    visibility: "public",
+    auth: "none",
+    authorization: "none",
+    rationale:
+      "Public avatar proxy endpoint; serves user avatars from S3 with aggressive caching.",
+  },
+  {
+    method: "GET",
+    path: "/api/v1/servers/:serverId/icon",
+    visibility: "public",
+    auth: "none",
+    authorization: "none",
+    rationale:
+      "Public server icon proxy endpoint; serves server icons from S3 with aggressive caching.",
+  },
+  {
+    method: "POST",
+    path: "/api/v1/channels/:channelId/messages/stream/sse",
+    visibility: "authenticated",
+    auth: "jwt",
+    authorization: "ownership",
+    requiredScopes: ["channel"],
+    rationale:
+      "SSE component streaming endpoint for agent message delivery; agent streams its own messages via token-authenticated session.",
+  },
+  {
+    method: "GET",
+    path: "/api/v1/files/:fileId/content",
+    visibility: "authenticated",
+    auth: "jwt",
+    authorization: "membership",
+    requiredScopes: ["server"],
+    rationale:
+      "File content streaming endpoint; proxies S3 objects, requires authentication and server membership.",
+  },
+  {
+    method: "DELETE",
+    path: "/api/v1/pins",
+    visibility: "authenticated",
+    auth: "jwt",
+    authorization: "permission",
+    requiredScopes: ["channel"],
+    requiredPermissions: ["MANAGE_MESSAGES"],
+  },
+  {
+    method: "POST",
+    path: "/api/v1/pins",
+    visibility: "authenticated",
+    auth: "jwt",
+    authorization: "permission",
+    requiredScopes: ["channel"],
+    requiredPermissions: ["MANAGE_MESSAGES"],
+  },
 ];
 
 export const ROUTE_SECURITY_POLICY_MAP = new Map(

@@ -18,7 +18,7 @@ import {
   ROUTE_SECURITY_POLICIES,
   routePolicyKey,
   type RouteMethod,
-} from "../apps/gateway/src/routes/route-security";
+} from "../apps/gateway/src/platform/route-security";
 
 type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 

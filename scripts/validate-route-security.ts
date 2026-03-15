@@ -19,7 +19,7 @@ import {
   ROUTE_SECURITY_POLICY_MAP,
   routePolicyKey,
   type RouteScope,
-} from "../apps/gateway/src/routes/route-security";
+} from "../apps/gateway/src/platform/route-security";
 
 type DiscoveredRoute = {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "OPTIONS";
@@ -82,14 +82,30 @@ function parseSourceFile(filePath: string): ts.SourceFile {
 function collectHonoInstances(sourceFile: ts.SourceFile): Set<string> {
   const instances = new Set<string>();
 
+  function isHonoChain(expr: ts.Expression): boolean {
+    if (
+      ts.isNewExpression(expr) &&
+      ts.isIdentifier(expr.expression) &&
+      expr.expression.text === "Hono"
+    ) {
+      return true;
+    }
+    // Chained calls: new Hono().use(...).get(...)
+    if (
+      ts.isCallExpression(expr) &&
+      ts.isPropertyAccessExpression(expr.expression)
+    ) {
+      return isHonoChain(expr.expression.expression);
+    }
+    return false;
+  }
+
   function walk(node: ts.Node): void {
     if (
       ts.isVariableDeclaration(node) &&
       ts.isIdentifier(node.name) &&
       node.initializer &&
-      ts.isNewExpression(node.initializer) &&
-      ts.isIdentifier(node.initializer.expression) &&
-      node.initializer.expression.text === "Hono"
+      isHonoChain(node.initializer)
     ) {
       instances.add(node.name.text);
     }
@@ -156,6 +172,38 @@ function patternToRegExp(pattern: string): RegExp {
   return new RegExp(regex);
 }
 
+/**
+ * Trace a chained expression (e.g., honoVar.use(...).get(...))
+ * back to the Hono instance variable name, or null if not found.
+ */
+function resolveHonoName(
+  node: ts.Expression,
+  honoInstances: Set<string>,
+): string | null {
+  if (ts.isIdentifier(node) && honoInstances.has(node.text)) {
+    return node.text;
+  }
+  // new Hono() directly (for inline chains like `const x = new Hono().get(...)`)
+  if (
+    ts.isNewExpression(node) &&
+    ts.isIdentifier(node.expression) &&
+    node.expression.text === "Hono"
+  ) {
+    // Find the variable name from the parent declaration
+    return "__anonymous__";
+  }
+  if (
+    ts.isCallExpression(node) &&
+    ts.isPropertyAccessExpression(node.expression)
+  ) {
+    return resolveHonoName(node.expression.expression, honoInstances);
+  }
+  if (ts.isPropertyAccessExpression(node)) {
+    return resolveHonoName(node.expression, honoInstances);
+  }
+  return null;
+}
+
 function discoverRoutesFromModule(routeModulePath: string): {
   routes: Array<{
     objectName: string;
@@ -184,8 +232,9 @@ function discoverRoutesFromModule(routeModulePath: string): {
       const methodName = node.expression.name.text;
       const args = node.arguments;
 
-      if (ts.isIdentifier(objectExpr) && honoInstances.has(objectExpr.text)) {
-        const objectName = objectExpr.text;
+      const honoName = resolveHonoName(objectExpr, honoInstances);
+      if (honoName) {
+        const objectName = honoName;
 
         if (methodName === "use") {
           const hasSecureMiddleware = args.some(
@@ -240,6 +289,36 @@ function discoverRoutesFromModule(routeModulePath: string): {
   return { routes, useRules };
 }
 
+/**
+ * Check if an expression traces back to the `app` identifier through
+ * chained method calls (e.g., app.route(...).route(...).get(...)).
+ */
+function isAppExpression(node: ts.Expression): boolean {
+  if (ts.isIdentifier(node) && node.text === "app") {
+    return true;
+  }
+  // The app is defined as `const app = new Hono().onError(...).route(...)...`
+  // so the chain root is `new Hono()`, not the `app` identifier.
+  if (
+    ts.isNewExpression(node) &&
+    ts.isIdentifier(node.expression) &&
+    node.expression.text === "Hono"
+  ) {
+    return true;
+  }
+  // Handle chained calls: new Hono().onError(...).route(...)
+  if (
+    ts.isCallExpression(node) &&
+    ts.isPropertyAccessExpression(node.expression)
+  ) {
+    return isAppExpression(node.expression.expression);
+  }
+  if (ts.isPropertyAccessExpression(node)) {
+    return isAppExpression(node.expression);
+  }
+  return false;
+}
+
 function discoverGatewayRoutes(): DiscoveredRoute[] {
   const sourceFile = parseSourceFile(GATEWAY_INDEX);
   const importMap = new Map<string, string>();
@@ -253,7 +332,10 @@ function discoverGatewayRoutes(): DiscoveredRoute[] {
       ts.isStringLiteral(stmt.moduleSpecifier)
     ) {
       const moduleSpecifier = stmt.moduleSpecifier.text;
-      if (!moduleSpecifier.startsWith("./routes/")) {
+      if (
+        !moduleSpecifier.startsWith("./routes/") &&
+        !moduleSpecifier.startsWith("./modules/")
+      ) {
         continue;
       }
 
@@ -284,7 +366,7 @@ function discoverGatewayRoutes(): DiscoveredRoute[] {
       const methodName = node.expression.name.text;
       const args = node.arguments;
 
-      if (ts.isIdentifier(objectExpr) && objectExpr.text === "app") {
+      if (isAppExpression(objectExpr)) {
         if (methodName === "route") {
           if (
             args.length >= 2 &&
