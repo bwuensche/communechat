@@ -25,13 +25,31 @@ export default tseslint.config(
       "@typescript-eslint/no-explicit-any": "warn",
     },
   },
-  // React hooks rules (frontend only)
+  // React hooks + compiler rules (frontend only)
+  // eslint-plugin-react-hooks v6 includes React Compiler lint rules.
+  // Compiler rules are set to "warn" to surface violations without blocking CI
+  // while we audit and fix them. Promote to "error" once clean.
   {
     files: ["apps/web/src/**/*.{ts,tsx}"],
-    plugins: { "react-hooks": reactHooks },
+    ...reactHooks.configs["recommended-latest"][0],
     rules: {
+      // Classic hooks rules — standard severities
       "react-hooks/rules-of-hooks": "error",
       "react-hooks/exhaustive-deps": "warn",
+      // Compiler rules — warn (not error) while stabilizing
+      "react-hooks/static-components": "warn",
+      "react-hooks/use-memo": "warn",
+      "react-hooks/component-hook-factories": "warn",
+      "react-hooks/preserve-manual-memoization": "warn",
+      "react-hooks/immutability": "warn",
+      "react-hooks/globals": "warn",
+      "react-hooks/refs": "warn",
+      "react-hooks/set-state-in-effect": "warn",
+      "react-hooks/error-boundaries": "warn",
+      "react-hooks/purity": "warn",
+      "react-hooks/set-state-in-render": "warn",
+      "react-hooks/config": "warn",
+      "react-hooks/gating": "warn",
     },
   },
   // Security plugin rules
