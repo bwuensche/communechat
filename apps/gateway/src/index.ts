@@ -43,6 +43,7 @@ import { websocketHandler, upgradeToWebSocket } from "./ws/websocket-handler";
 import { securityHeaders } from "./platform/security-headers";
 import { csrfMiddleware } from "./platform/csrf";
 import { authGate, markPublic } from "./platform/auth-gate";
+import { withRequestCache } from "./platform/request-cache";
 
 // Security: Parse allowed origins from environment
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "http://localhost:5173")
@@ -52,6 +53,7 @@ const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "http://localhost:5173")
 // Build the app with chained route definitions to preserve types for hono/client RPC
 const app = new Hono()
   // Middleware
+  .use("*", async (_c, next) => withRequestCache(() => next()))
   .use("*", logger())
   .use(
     "*",

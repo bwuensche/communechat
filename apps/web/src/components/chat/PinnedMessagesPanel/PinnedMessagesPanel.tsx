@@ -2,9 +2,10 @@
 
 import { useEffect } from "react";
 import {
-  useMessagesStore,
+  usePinStore,
   type PinnedMessageWithAuthor,
-} from "../../../stores/messages";
+} from "../../../stores/pins";
+import { useMessagesStore } from "../../../stores/messages";
 import { ChatMarkdown } from "../ChatMarkdown";
 import styles from "./PinnedMessagesPanel.module.css";
 
@@ -19,13 +20,9 @@ export function PinnedMessagesPanel({
   canManageMessages,
   onClose,
 }: PinnedMessagesPanelProps) {
-  const {
-    pinnedMessages,
-    pinnedMessagesLoading,
-    fetchPinnedMessages,
-    unpinMessage,
-    jumpToMessage,
-  } = useMessagesStore();
+  const { pinnedMessages, pinnedMessagesLoading, fetchPinnedMessages } =
+    usePinStore();
+  const { unpinMessage, jumpToMessage } = useMessagesStore();
 
   const pins = pinnedMessages.get(channelId) || [];
   const loading = pinnedMessagesLoading.get(channelId) || false;

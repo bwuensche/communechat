@@ -1,7 +1,8 @@
 // TypingIndicator component (F004c)
 
 import { useMessagesStore } from "../../../stores/messages";
-import type { AgentStatusEntry } from "../../../stores/messages";
+import { useAgentStatusStore } from "../../../stores/agentStatus";
+import type { AgentStatusEntry } from "../../../stores/agentStatus";
 import { AGENT_STATUS_COLOR_MAP } from "../../../lib/agent-status-colors";
 import styles from "./TypingIndicator.module.css";
 
@@ -32,7 +33,8 @@ export type TypingIndicatorProps =
   | UsersTypingIndicatorProps;
 
 export function TypingIndicator(props: TypingIndicatorProps) {
-  const { typingUsers, messages, agentStatuses } = useMessagesStore();
+  const { typingUsers, messages } = useMessagesStore();
+  const { agentStatuses } = useAgentStatusStore();
 
   let users: Array<{ username: string }>;
   let activeAgentStatuses: AgentStatusEntry[] = [];

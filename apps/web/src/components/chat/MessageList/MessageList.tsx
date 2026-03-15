@@ -3,6 +3,7 @@
 
 import { useEffect, useRef, useCallback } from "react";
 import { useMessagesStore } from "../../../stores/messages";
+import { usePinStore } from "../../../stores/pins";
 import { useThreadsStore } from "../../../stores/threads";
 import { MessageItem } from "../MessageItem/MessageItem";
 import { PinnedMessageBanner } from "../PinnedMessageBanner/PinnedMessageBanner";
@@ -52,7 +53,6 @@ export function MessageList({
   const {
     getChannelMessages,
     fetchMessages,
-    fetchPinnedMessages,
     hasMore,
     loading,
     editingMessageId,
@@ -60,6 +60,8 @@ export function MessageList({
     markChannelAsRead,
     clearFirstUnreadMessage,
   } = useMessagesStore();
+
+  const { fetchPinnedMessages } = usePinStore();
 
   const messages = getChannelMessages(channelId);
   const isLoading = loading.get(channelId) || false;

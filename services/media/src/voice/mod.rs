@@ -92,7 +92,7 @@ pub async fn get_participants(
     state: &AppState,
     channel_id: &str,
 ) -> Result<Vec<VoiceParticipant>, VoiceError> {
-    let mut conn = state.redis.get_multiplexed_async_connection().await?;
+    let mut conn = state.redis.clone();
     let key = participants_key(channel_id);
 
     let entries: Vec<(String, String)> = conn.hgetall(&key).await?;
@@ -115,7 +115,7 @@ pub async fn add_participant(
     channel_id: &str,
     participant: &VoiceParticipant,
 ) -> Result<(), VoiceError> {
-    let mut conn = state.redis.get_multiplexed_async_connection().await?;
+    let mut conn = state.redis.clone();
     let key = participants_key(channel_id);
     let json = serde_json::to_string(participant)?;
 
@@ -135,7 +135,7 @@ pub async fn remove_participant(
     channel_id: &str,
     user_id: &str,
 ) -> Result<bool, VoiceError> {
-    let mut conn = state.redis.get_multiplexed_async_connection().await?;
+    let mut conn = state.redis.clone();
     let key = participants_key(channel_id);
 
     let removed: i32 = conn.hdel(&key, user_id).await?;

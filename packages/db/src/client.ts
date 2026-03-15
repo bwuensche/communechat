@@ -28,8 +28,12 @@ const connectionString =
   process.env.DATABASE_URL ||
   "postgresql://commune:commune@127.0.0.1:5433/commune";
 
-// Create postgres.js client
-const queryClient = postgres(connectionString);
+// Create postgres.js client with connection pool configuration
+const queryClient = postgres(connectionString, {
+  max: 20,
+  idle_timeout: 30,
+  connect_timeout: 10,
+});
 
 // Create Drizzle client with schema
 export const db = drizzle(queryClient, { schema });

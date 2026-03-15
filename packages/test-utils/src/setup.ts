@@ -11,44 +11,17 @@ const ADMIN_DATABASE_URL =
   process.env.DATABASE_ADMIN_URL ||
   "postgresql://commune:commune@127.0.0.1:5433/postgres";
 
-// List of all tables in order for truncation (respects foreign key dependencies)
-// Tables are listed in reverse dependency order so truncation works correctly
-const ALL_TABLES = [
-  // Feedback system (F031)
-  "feedback_attachments",
-  "feedback_reports",
-  // Admin system (F020)
-  "global_activity_logs",
-  "user_login_history",
-  "user_suspensions",
-  "global_admins",
-  // Audit logs (F017)
-  "audit_logs",
-  // DM system (F013)
-  "dm_message_reactions",
-  "dm_messages",
-  "dm_participants",
-  "dm_conversations",
-  // Soundboard (F027)
-  "user_sound_favorites",
-  "server_sounds",
-  // Message-related tables
-  "message_reactions",
-  "files",
-  "messages",
-  "threads",
-  // Channel and role tables
-  "channel_permission_overrides",
-  "channels",
-  "categories",
-  "member_roles",
-  "roles",
-  "invites",
-  "members",
-  // Top-level tables
-  "servers",
-  "users",
-] as const;
+/**
+ * Query all public tables dynamically so new migrations don't require updating
+ * a hardcoded list. Since we disable FK checks via session_replication_role,
+ * ordering doesn't matter.
+ */
+async function getAllTableNames(): Promise<string[]> {
+  const result = await testDb.execute(
+    sql`SELECT tablename FROM pg_tables WHERE schemaname = 'public'`,
+  );
+  return (result as Array<{ tablename: string }>).map((r) => r.tablename);
+}
 
 /**
  * Create the test database if it doesn't exist
@@ -106,15 +79,12 @@ export async function truncateAllTables(): Promise<void> {
     // Redis might not be available, continue with database truncation
   }
 
-  // Disable foreign key checks, truncate all tables, re-enable
+  // Disable foreign key checks, truncate all tables dynamically, re-enable
   await testDb.execute(sql`SET session_replication_role = 'replica'`);
 
-  for (const tableName of ALL_TABLES) {
-    try {
-      await testDb.execute(sql.raw(`TRUNCATE TABLE "${tableName}" CASCADE`));
-    } catch {
-      // Table might not exist yet, ignore
-    }
+  const tables = await getAllTableNames();
+  for (const tableName of tables) {
+    await testDb.execute(sql.raw(`TRUNCATE TABLE "${tableName}" CASCADE`));
   }
 
   await testDb.execute(sql`SET session_replication_role = 'origin'`);

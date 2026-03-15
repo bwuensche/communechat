@@ -360,7 +360,7 @@ VECTOR_SEARCH_ENABLED=false           # Enable after pulling model
 
 ### pgvector Extension
 
-The PostgreSQL image was changed from `postgres:18-alpine` to `pgvector/pgvector:0.8.0-pg18` to include the pgvector extension. Migration 0039 creates the extension and `embeddings` table with an HNSW index for cosine similarity search.
+The PostgreSQL image was changed from `postgres:18-alpine` to `pgvector/pgvector:0.8.2-pg18` to include the pgvector extension. Migration 0039 creates the extension and `embeddings` table with an HNSW index for cosine similarity search.
 
 ---
 
@@ -371,7 +371,7 @@ version: "3.8"
 
 services:
   postgres:
-    image: pgvector/pgvector:0.8.0-pg18
+    image: pgvector/pgvector:0.8.2-pg18
     environment:
       POSTGRES_USER: commune
       POSTGRES_PASSWORD: commune

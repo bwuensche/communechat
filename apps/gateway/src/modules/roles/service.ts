@@ -162,30 +162,35 @@ export async function createRole(
     // This ensures the creator can always manage the new role
     const newPosition = Math.max(1, highestPosition - 1);
 
-    // Shift existing roles down to make room (if needed)
-    await db
-      .update(roles)
-      .set({ position: sql`${roles.position} + 1` })
-      .where(
-        and(
-          eq(roles.serverId, serverId),
-          sql`${roles.position} >= ${newPosition}`,
-          ne(roles.isDefault, true), // Don't shift @everyone
-        ),
-      );
+    // Shift existing roles + insert new role atomically to avoid position corruption
+    const newRole = await db.transaction(async (tx) => {
+      // Shift existing roles down to make room (if needed)
+      await tx
+        .update(roles)
+        .set({ position: sql`${roles.position} + 1` })
+        .where(
+          and(
+            eq(roles.serverId, serverId),
+            sql`${roles.position} >= ${newPosition}`,
+            ne(roles.isDefault, true), // Don't shift @everyone
+          ),
+        );
 
-    // Create the role
-    const [newRole] = await db
-      .insert(roles)
-      .values({
-        serverId,
-        name: data.name.trim(),
-        color: data.color ?? null,
-        permissions: requestedPerms,
-        position: newPosition,
-        isDefault: false,
-      })
-      .returning();
+      // Create the role
+      const [created] = await tx
+        .insert(roles)
+        .values({
+          serverId,
+          name: data.name.trim(),
+          color: data.color ?? null,
+          permissions: requestedPerms,
+          position: newPosition,
+          isDefault: false,
+        })
+        .returning();
+
+      return created;
+    });
 
     if (!newRole) {
       return err("INVALID_INPUT", "Failed to create role");

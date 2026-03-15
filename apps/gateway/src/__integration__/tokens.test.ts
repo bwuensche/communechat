@@ -6,11 +6,9 @@ import {
   createTestAuthClient,
   createTestUser,
   truncateAllTables,
-  testDb,
   type TestAuthClient,
 } from "@commune/test-utils";
 import type { UserRecord } from "@commune/db";
-import { sql } from "drizzle-orm";
 
 const SERVER_URL = "http://localhost:3333";
 
@@ -60,10 +58,6 @@ describe("API Token Management (F045b)", () => {
 
   beforeEach(async () => {
     await truncateAllTables();
-    await testDb.execute(sql`SET session_replication_role = 'replica'`);
-    await testDb.execute(sql.raw(`TRUNCATE TABLE "user_credentials" CASCADE`));
-    await testDb.execute(sql.raw(`TRUNCATE TABLE "actors" CASCADE`));
-    await testDb.execute(sql`SET session_replication_role = 'origin'`);
     client.clearAllCookies();
 
     owner = await createTestUser({

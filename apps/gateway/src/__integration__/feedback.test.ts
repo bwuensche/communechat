@@ -11,7 +11,6 @@ import {
 } from "@commune/test-utils";
 import { globalAdmins } from "@commune/db";
 import type { UserRecord } from "@commune/db";
-import { sql } from "drizzle-orm";
 
 const SERVER_URL = "http://localhost:3333";
 
@@ -76,12 +75,6 @@ describe("Feedback / Bug Reports (F031)", () => {
 
   beforeEach(async () => {
     await truncateAllTables();
-    // truncateAllTables references "users" but table was renamed to "actors" (migration 0035)
-    await testDb.execute(sql`SET session_replication_role = 'replica'`);
-    await testDb.execute(sql.raw(`TRUNCATE TABLE "feedback_reports" CASCADE`));
-    await testDb.execute(sql.raw(`TRUNCATE TABLE "user_credentials" CASCADE`));
-    await testDb.execute(sql.raw(`TRUNCATE TABLE "actors" CASCADE`));
-    await testDb.execute(sql`SET session_replication_role = 'origin'`);
     client.clearAllCookies();
 
     // Create test users

@@ -4,6 +4,7 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { useMessagesStore } from "./messages";
+import { useAgentStatusStore } from "./agentStatus";
 import type { Message } from "./messages";
 
 // Mock the auth store
@@ -71,18 +72,18 @@ vi.mock("../lib/api", () => ({
 
 describe("messages store", () => {
   beforeEach(() => {
-    // Reset store state before each test
+    // Reset messages store state before each test
     useMessagesStore.setState({
       messages: new Map(),
       hasMore: new Map(),
       loading: new Map(),
       typingUsers: new Map(),
       editingMessageId: null,
-      uploadingFiles: [],
-      pinnedMessages: new Map(),
-      pinnedMessagesLoading: new Map(),
       showPinnedPanel: new Map(),
       firstUnreadMessageId: new Map(),
+    });
+    // Reset agent status store
+    useAgentStatusStore.setState({
       agentStatuses: new Map(),
     });
     vi.clearAllMocks();
@@ -462,7 +463,7 @@ describe("messages store", () => {
         color: "primary",
       });
 
-      const statuses = useMessagesStore.getState().agentStatuses;
+      const statuses = useAgentStatusStore.getState().agentStatuses;
       const entry = statuses.get("ch1")?.get("agent1");
       expect(entry).toBeDefined();
       expect(entry!.text).toBe("Thinking...");
@@ -494,7 +495,7 @@ describe("messages store", () => {
         color: "primary",
       });
 
-      const statuses = useMessagesStore.getState().agentStatuses;
+      const statuses = useAgentStatusStore.getState().agentStatuses;
       expect(statuses.get("ch1")?.get("agent1")).toBeUndefined();
     });
 
@@ -519,7 +520,7 @@ describe("messages store", () => {
         color: "info",
       });
 
-      const entry = useMessagesStore
+      const entry = useAgentStatusStore
         .getState()
         .agentStatuses.get("ch1")
         ?.get("agent1");
@@ -547,7 +548,9 @@ describe("messages store", () => {
         color: "primary",
       });
 
-      expect(useMessagesStore.getState().agentStatuses.has("ch1")).toBe(false);
+      expect(useAgentStatusStore.getState().agentStatuses.has("ch1")).toBe(
+        false,
+      );
     });
 
     it("should track multiple users in the same channel independently", () => {
@@ -567,7 +570,7 @@ describe("messages store", () => {
         color: "info",
       });
 
-      const channelStatuses = useMessagesStore
+      const channelStatuses = useAgentStatusStore
         .getState()
         .agentStatuses.get("ch1");
       expect(channelStatuses?.size).toBe(2);
@@ -597,7 +600,7 @@ describe("messages store", () => {
 
       // Status should still be visible (delayed clear)
       expect(
-        useMessagesStore.getState().agentStatuses.get("ch1")?.get("agent1")
+        useAgentStatusStore.getState().agentStatuses.get("ch1")?.get("agent1")
           ?.text,
       ).toBe("Thinking...");
 
@@ -606,7 +609,7 @@ describe("messages store", () => {
 
       // Now the status should be cleared
       expect(
-        useMessagesStore.getState().agentStatuses.get("ch1")?.get("agent1"),
+        useAgentStatusStore.getState().agentStatuses.get("ch1")?.get("agent1"),
       ).toBeUndefined();
     });
 
@@ -644,7 +647,7 @@ describe("messages store", () => {
       vi.advanceTimersByTime(600);
 
       // The new status should be present (clear was cancelled)
-      const entry = useMessagesStore
+      const entry = useAgentStatusStore
         .getState()
         .agentStatuses.get("ch1")
         ?.get("agent1");

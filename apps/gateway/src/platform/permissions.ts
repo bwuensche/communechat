@@ -27,6 +27,7 @@ import type {
   PermissionResult,
   UserPermissions,
 } from "@commune/permissions";
+import { getCachedOrFetch } from "./request-cache";
 
 // Re-export pure utilities and types from shared package
 export {
@@ -44,35 +45,42 @@ export type { PermissionError, PermissionResult, UserPermissions };
  * F020: Check if user is a global admin
  * Global admins automatically have ADMINISTRATOR permission in all servers
  */
-export async function isGlobalAdmin(userId: string): Promise<boolean> {
-  const admin = await db.query.globalAdmins.findFirst({
-    where: and(eq(globalAdmins.userId, userId), isNull(globalAdmins.revokedAt)),
+export function isGlobalAdmin(userId: string): Promise<boolean> {
+  return getCachedOrFetch(`admin:${userId}`, async () => {
+    const admin = await db.query.globalAdmins.findFirst({
+      where: and(
+        eq(globalAdmins.userId, userId),
+        isNull(globalAdmins.revokedAt),
+      ),
+    });
+    return !!admin;
   });
-  return !!admin;
 }
 
 /**
  * Check if user is a member of a server
  */
-export async function checkMembership(
+export function checkMembership(
   userId: string,
   serverId: string,
 ): Promise<PermissionResult<true>> {
-  const membership = await db.query.members.findFirst({
-    where: and(eq(members.serverId, serverId), eq(members.userId, userId)),
+  return getCachedOrFetch(`member:${userId}:${serverId}`, async () => {
+    const membership = await db.query.members.findFirst({
+      where: and(eq(members.serverId, serverId), eq(members.userId, userId)),
+    });
+
+    if (!membership) {
+      return {
+        ok: false,
+        error: {
+          code: "NOT_MEMBER",
+          message: "You are not a member of this server",
+        },
+      };
+    }
+
+    return { ok: true, value: true };
   });
-
-  if (!membership) {
-    return {
-      ok: false,
-      error: {
-        code: "NOT_MEMBER",
-        message: "You are not a member of this server",
-      },
-    };
-  }
-
-  return { ok: true, value: true };
 }
 
 type MemberRoleContext = {
@@ -115,85 +123,87 @@ async function getMemberRoleContext(
  * This is the main function to use for permission checking
  * F020: Global admins automatically have ADMINISTRATOR permission in all servers
  */
-export async function getUserServerPermissions(
+export function getUserServerPermissions(
   userId: string,
   serverId: string,
 ): Promise<PermissionResult<UserPermissions>> {
-  // F020: Check if user is a global admin first (has ADMINISTRATOR in all servers)
-  if (await isGlobalAdmin(userId)) {
+  return getCachedOrFetch(`perms:${userId}:${serverId}`, async () => {
+    // F020: Check if user is a global admin first (has ADMINISTRATOR in all servers)
+    if (await isGlobalAdmin(userId)) {
+      return {
+        ok: true,
+        value: {
+          isMember: true,
+          permissions: Permissions.ADMINISTRATOR, // All permission bits set
+          roleIds: [],
+          highestPosition: 999999, // Higher than any role position
+        },
+      };
+    }
+
+    // Check membership
+    const membership = await db.query.members.findFirst({
+      where: and(eq(members.serverId, serverId), eq(members.userId, userId)),
+    });
+
+    if (!membership) {
+      return {
+        ok: false,
+        error: {
+          code: "NOT_MEMBER",
+          message: "You are not a member of this server",
+        },
+      };
+    }
+
+    // Projection-first read: use precomputed member_server_permissions if present.
+    const projectedPerms = await db.query.memberServerPermissions.findFirst({
+      where: and(
+        eq(memberServerPermissions.userId, userId),
+        eq(memberServerPermissions.serverId, serverId),
+      ),
+      columns: {
+        permissions: true,
+      },
+    });
+
+    if (!projectedPerms) {
+      return {
+        ok: false,
+        error: {
+          code: "PERMISSION_DENIED",
+          message: "Permission projection data is unavailable",
+        },
+      };
+    }
+
+    const { userRoles, everyoneRole } = await getMemberRoleContext(
+      userId,
+      serverId,
+    );
+
+    // Get role IDs (including @everyone)
+    const roleIds = userRoles.map((r) => r.roleId);
+    if (everyoneRole) {
+      roleIds.push(everyoneRole.id);
+    }
+
+    // Get highest position (from assigned roles, not @everyone)
+    const highestPosition =
+      userRoles.length > 0
+        ? getHighestRolePosition(userRoles)
+        : (everyoneRole?.position ?? 0);
+
     return {
       ok: true,
       value: {
         isMember: true,
-        permissions: Permissions.ADMINISTRATOR, // All permission bits set
-        roleIds: [],
-        highestPosition: 999999, // Higher than any role position
+        permissions: projectedPerms.permissions,
+        roleIds,
+        highestPosition,
       },
     };
-  }
-
-  // Check membership
-  const membership = await db.query.members.findFirst({
-    where: and(eq(members.serverId, serverId), eq(members.userId, userId)),
   });
-
-  if (!membership) {
-    return {
-      ok: false,
-      error: {
-        code: "NOT_MEMBER",
-        message: "You are not a member of this server",
-      },
-    };
-  }
-
-  // Projection-first read: use precomputed member_server_permissions if present.
-  const projectedPerms = await db.query.memberServerPermissions.findFirst({
-    where: and(
-      eq(memberServerPermissions.userId, userId),
-      eq(memberServerPermissions.serverId, serverId),
-    ),
-    columns: {
-      permissions: true,
-    },
-  });
-
-  if (!projectedPerms) {
-    return {
-      ok: false,
-      error: {
-        code: "PERMISSION_DENIED",
-        message: "Permission projection data is unavailable",
-      },
-    };
-  }
-
-  const { userRoles, everyoneRole } = await getMemberRoleContext(
-    userId,
-    serverId,
-  );
-
-  // Get role IDs (including @everyone)
-  const roleIds = userRoles.map((r) => r.roleId);
-  if (everyoneRole) {
-    roleIds.push(everyoneRole.id);
-  }
-
-  // Get highest position (from assigned roles, not @everyone)
-  const highestPosition =
-    userRoles.length > 0
-      ? getHighestRolePosition(userRoles)
-      : (everyoneRole?.position ?? 0);
-
-  return {
-    ok: true,
-    value: {
-      isMember: true,
-      permissions: projectedPerms.permissions,
-      roleIds,
-      highestPosition,
-    },
-  };
 }
 
 /**
@@ -323,67 +333,71 @@ export async function checkManageMessagesPermission(
  * 2) member_server_permissions row when channel has no overrides
  * 3) fail closed if channel has overrides but channel projection is missing
  */
-export async function getChannelPermissions(
+export function getChannelPermissions(
   userId: string,
   channelId: string,
 ): Promise<PermissionResult<bigint>> {
-  // Get channel info to find serverId
-  const channel = await db.query.channels.findFirst({
-    where: eq(channels.id, channelId),
-  });
+  return getCachedOrFetch(`chanPerms:${userId}:${channelId}`, async () => {
+    // Get channel info to find serverId
+    const channel = await db.query.channels.findFirst({
+      where: eq(channels.id, channelId),
+    });
 
-  if (!channel) {
+    if (!channel) {
+      return {
+        ok: false,
+        error: { code: "PERMISSION_DENIED", message: "Channel not found" },
+      };
+    }
+
+    // Get user's base server permissions
+    const permResult = await getUserServerPermissions(userId, channel.serverId);
+    if (!permResult.ok) return permResult;
+
+    const { permissions: basePermissions } = permResult.value;
+
+    // ADMINISTRATOR bypasses all channel overrides
+    if ((basePermissions & Permissions.ADMINISTRATOR) !== 0n) {
+      return { ok: true, value: basePermissions };
+    }
+
+    // Projection-first read for channel permissions.
+    const projectedPerms = await db.query.memberChannelPermissions.findFirst({
+      where: and(
+        eq(memberChannelPermissions.userId, userId),
+        eq(memberChannelPermissions.serverId, channel.serverId),
+        eq(memberChannelPermissions.channelId, channelId),
+      ),
+      columns: {
+        permissions: true,
+      },
+    });
+
+    if (projectedPerms) {
+      return { ok: true, value: projectedPerms.permissions };
+    }
+
+    // Fast path for channels without overrides.
+    const hasAnyOverrides = await db.query.channelPermissionOverrides.findFirst(
+      {
+        where: eq(channelPermissionOverrides.channelId, channelId),
+        columns: {
+          roleId: true,
+        },
+      },
+    );
+    if (!hasAnyOverrides) {
+      return { ok: true, value: basePermissions };
+    }
+
     return {
       ok: false,
-      error: { code: "PERMISSION_DENIED", message: "Channel not found" },
+      error: {
+        code: "PERMISSION_DENIED",
+        message: "Channel permission projection data is unavailable",
+      },
     };
-  }
-
-  // Get user's base server permissions
-  const permResult = await getUserServerPermissions(userId, channel.serverId);
-  if (!permResult.ok) return permResult;
-
-  const { permissions: basePermissions } = permResult.value;
-
-  // ADMINISTRATOR bypasses all channel overrides
-  if ((basePermissions & Permissions.ADMINISTRATOR) !== 0n) {
-    return { ok: true, value: basePermissions };
-  }
-
-  // Projection-first read for channel permissions.
-  const projectedPerms = await db.query.memberChannelPermissions.findFirst({
-    where: and(
-      eq(memberChannelPermissions.userId, userId),
-      eq(memberChannelPermissions.serverId, channel.serverId),
-      eq(memberChannelPermissions.channelId, channelId),
-    ),
-    columns: {
-      permissions: true,
-    },
   });
-
-  if (projectedPerms) {
-    return { ok: true, value: projectedPerms.permissions };
-  }
-
-  // Fast path for channels without overrides.
-  const hasAnyOverrides = await db.query.channelPermissionOverrides.findFirst({
-    where: eq(channelPermissionOverrides.channelId, channelId),
-    columns: {
-      roleId: true,
-    },
-  });
-  if (!hasAnyOverrides) {
-    return { ok: true, value: basePermissions };
-  }
-
-  return {
-    ok: false,
-    error: {
-      code: "PERMISSION_DENIED",
-      message: "Channel permission projection data is unavailable",
-    },
-  };
 }
 
 /**

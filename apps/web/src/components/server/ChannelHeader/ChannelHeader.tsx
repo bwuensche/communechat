@@ -1,5 +1,6 @@
 // Channel Header component with pin, soundboard, effects, and members buttons (F016, F027, F028, F008)
 
+import { usePinStore } from "../../../stores/pins";
 import { useMessagesStore } from "../../../stores/messages";
 import styles from "./ChannelHeader.module.css";
 
@@ -32,7 +33,8 @@ export function ChannelHeader({
   membersOpen,
   onlineMemberCount,
 }: ChannelHeaderProps) {
-  const { pinnedMessages, togglePinnedPanel } = useMessagesStore();
+  const { pinnedMessages } = usePinStore();
+  const { togglePinnedPanel } = useMessagesStore();
 
   const pins = pinnedMessages.get(channel.id) || [];
   const pinCount = pins.length;

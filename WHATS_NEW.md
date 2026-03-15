@@ -18,7 +18,7 @@ Recent changes for returning agents. **Read this before starting work.**
 - **Hybrid search**: Default search mode combines keyword (tsvector) and semantic (pgvector) results via Reciprocal Rank Fusion (RRF) for ~84% retrieval precision
 - **Search modes**: New `mode` query parameter on search endpoints (`keyword`, `semantic`, `hybrid`)
 - **Embedding pipeline**: Async Redis queue worker embeds messages on create/edit, removes on delete. Same for artifacts.
-- **Infrastructure**: PostgreSQL image changed to `pgvector/pgvector:0.8.0-pg18`, Ollama added as Docker service
+- **Infrastructure**: PostgreSQL image changed to `pgvector/pgvector:0.8.2-pg18`, Ollama added as Docker service
 - **Graceful degradation**: Falls back to keyword-only when `VECTOR_SEARCH_ENABLED=false` or Ollama is unavailable
 - **Backfill script**: `infrastructure/scripts/backfill-embeddings.ts` for existing messages/artifacts
 - **DB migration 0039**: Creates pgvector extension, `embeddings` table with HNSW index

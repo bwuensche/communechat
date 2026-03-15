@@ -8,52 +8,15 @@ import {
   createTestServer,
   createTestMember,
   truncateAllTables,
-  testDb,
   type TestAuthClient,
 } from "@commune/test-utils";
 import type { UserRecord, ServerRecord, ChannelRecord } from "@commune/db";
-import { memberServerPermissions, roles, memberRoles } from "@commune/db";
-import { and, eq, sql } from "drizzle-orm";
 
 const SERVER_URL = "http://localhost:3333";
 
 /** Accept 403 or 404 — some endpoints return 404 to avoid leaking resource existence. */
 function expectDenied(status: number) {
   expect([403, 404]).toContain(status);
-}
-
-/**
- * Populate the member_server_permissions projection table for a user.
- * Integration tests create members via factories (bypassing the gateway),
- * so we need to manually compute this row.
- */
-async function computeServerPermissions(
-  userId: string,
-  serverId: string,
-): Promise<void> {
-  const userRoles = await testDb
-    .select({ permissions: roles.permissions })
-    .from(memberRoles)
-    .innerJoin(roles, eq(memberRoles.roleId, roles.id))
-    .where(
-      and(eq(memberRoles.userId, userId), eq(memberRoles.serverId, serverId)),
-    );
-
-  let combined = 0n;
-  for (const r of userRoles) {
-    combined |= r.permissions;
-  }
-
-  await testDb
-    .insert(memberServerPermissions)
-    .values({ userId, serverId, permissions: combined })
-    .onConflictDoUpdate({
-      target: [
-        memberServerPermissions.userId,
-        memberServerPermissions.serverId,
-      ],
-      set: { permissions: combined, computedAt: new Date() },
-    });
 }
 
 describe("Non-Member Access Denial", () => {
@@ -79,14 +42,6 @@ describe("Non-Member Access Denial", () => {
 
   beforeEach(async () => {
     await truncateAllTables();
-    // Truncate tables not covered by truncateAllTables()
-    await testDb.execute(sql`SET session_replication_role = 'replica'`);
-    await testDb.execute(
-      sql.raw(`TRUNCATE TABLE "member_server_permissions" CASCADE`),
-    );
-    await testDb.execute(sql.raw(`TRUNCATE TABLE "user_credentials" CASCADE`));
-    await testDb.execute(sql.raw(`TRUNCATE TABLE "actors" CASCADE`));
-    await testDb.execute(sql`SET session_replication_role = 'origin'`);
     ownerClient.clearAllCookies();
     memberClient.clearAllCookies();
     nonMemberClient.clearAllCookies();
@@ -121,10 +76,6 @@ describe("Non-Member Access Denial", () => {
       userId: member.user.id,
       serverId,
     });
-
-    // Populate permission projections (required since factories bypass gateway)
-    await computeServerPermissions(owner.user.id, serverId);
-    await computeServerPermissions(member.user.id, serverId);
 
     // Login as owner and create test data
     await ownerClient.login(owner.email, owner.password);

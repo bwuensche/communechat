@@ -12,13 +12,8 @@ import {
   type TestAuthClient,
 } from "@commune/test-utils";
 import type { UserRecord, ServerRecord, ChannelRecord } from "@commune/db";
-import {
-  memberServerPermissions,
-  roles,
-  memberRoles,
-  servers,
-} from "@commune/db";
-import { eq, and, sql } from "drizzle-orm";
+import { servers } from "@commune/db";
+import { eq } from "drizzle-orm";
 
 const SERVER_URL = "http://localhost:3333";
 
@@ -53,32 +48,6 @@ interface AgentServerSettings {
   maxAgentsPerUser: number;
 }
 
-// Helper to compute server permissions from roles (needed for membership checks)
-async function computeServerPermissions(
-  userId: string,
-  serverId: string,
-): Promise<void> {
-  const userRoles = await testDb
-    .select({ permissions: roles.permissions })
-    .from(memberRoles)
-    .innerJoin(roles, eq(memberRoles.roleId, roles.id))
-    .where(
-      and(eq(memberRoles.userId, userId), eq(memberRoles.serverId, serverId)),
-    );
-  let combined = 0n;
-  for (const r of userRoles) combined |= r.permissions;
-  await testDb
-    .insert(memberServerPermissions)
-    .values({ userId, serverId, permissions: combined })
-    .onConflictDoUpdate({
-      target: [
-        memberServerPermissions.userId,
-        memberServerPermissions.serverId,
-      ],
-      set: { permissions: combined, computedAt: new Date() },
-    });
-}
-
 // Helper to enable agents on a server
 async function enableAgents(
   serverId: string,
@@ -102,13 +71,6 @@ describe("Agent Profiles & Status (F045c)", () => {
 
   beforeEach(async () => {
     await truncateAllTables();
-    // Truncate actors-related tables that truncateAllTables may miss
-    await testDb.execute(sql`SET session_replication_role = 'replica'`);
-    await testDb.execute(sql.raw(`TRUNCATE TABLE "user_credentials" CASCADE`));
-    await testDb.execute(sql.raw(`TRUNCATE TABLE "actors" CASCADE`));
-    await testDb.execute(sql.raw(`TRUNCATE TABLE "api_tokens" CASCADE`));
-    await testDb.execute(sql.raw(`TRUNCATE TABLE "activity_events" CASCADE`));
-    await testDb.execute(sql`SET session_replication_role = 'origin'`);
     client.clearAllCookies();
 
     // Create server owner
@@ -136,10 +98,6 @@ describe("Agent Profiles & Status (F045c)", () => {
       userId: otherUser.user.id,
       serverId: testServer.server.id,
     });
-
-    // Compute permissions for both users
-    await computeServerPermissions(owner.user.id, testServer.server.id);
-    await computeServerPermissions(otherUser.user.id, testServer.server.id);
 
     // Enable agents on the server
     await enableAgents(testServer.server.id);

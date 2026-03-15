@@ -99,7 +99,7 @@ services:
   # DATABASE - PostgreSQL 18
   # ===========================================================================
   postgres:
-    image: pgvector/pgvector:0.8.0-pg18
+    image: pgvector/pgvector:0.8.2-pg18
     container_name: commune-postgres
     restart: unless-stopped
     environment:

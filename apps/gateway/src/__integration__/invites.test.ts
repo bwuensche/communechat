@@ -13,7 +13,7 @@ import {
 } from "@commune/test-utils";
 import type { UserRecord, ServerRecord, ChannelRecord } from "@commune/db";
 import { invites } from "@commune/db";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
 const SERVER_URL = "http://localhost:3333";
 
@@ -70,10 +70,6 @@ describe("Invite System", () => {
 
   beforeEach(async () => {
     await truncateAllTables();
-    await testDb.execute(sql`SET session_replication_role = 'replica'`);
-    await testDb.execute(sql.raw(`TRUNCATE TABLE "user_credentials" CASCADE`));
-    await testDb.execute(sql.raw(`TRUNCATE TABLE "actors" CASCADE`));
-    await testDb.execute(sql`SET session_replication_role = 'origin'`);
     client.clearAllCookies();
 
     owner = await createTestUser({

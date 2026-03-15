@@ -8,6 +8,7 @@ import {
   getChannelPermissions,
   hasPermission,
 } from "../../platform/permissions";
+import { logBackgroundError } from "../../platform/background-tasks";
 import { type Result, ok, err } from "../../platform/result";
 import {
   getChannelWithServer as getChannelWithServerShared,
@@ -315,13 +316,15 @@ export async function createMessage(
 
     // Auto-clear agent status when an agent sends a message (fire-and-forget)
     if (author.actorType === "agent") {
-      agentStatusService.clearStatus(channelId, authorId).catch(() => {});
+      agentStatusService
+        .clearStatus(channelId, authorId)
+        .catch(logBackgroundError("agent-status-clear"));
     }
 
     // F051: Queue embedding for vector search (fire-and-forget)
     import("../embeddings/embedding-service")
       .then((mod) => mod.queueEmbedding("message", newMessage.id))
-      .catch(() => {});
+      .catch(logBackgroundError("message-embedding-queue"));
 
     // New messages have no reactions yet
     return ok(
@@ -685,7 +688,7 @@ export async function updateMessage(
     // F051: Re-embed on edit (fire-and-forget)
     import("../embeddings/embedding-service")
       .then((mod) => mod.queueEmbedding("message", messageId))
-      .catch(() => {});
+      .catch(logBackgroundError("message-embedding-requeue"));
 
     return ok(messageToPublic(updated, author, attachments, reactions));
   } catch (error) {
@@ -749,7 +752,7 @@ export async function deleteMessage(
     // F051: Remove embedding on delete (fire-and-forget)
     import("../embeddings/embedding-service")
       .then((mod) => mod.removeEmbedding("message", messageId))
-      .catch(() => {});
+      .catch(logBackgroundError("message-embedding-remove"));
 
     return ok({ channelId: message.channelId, serverId });
   } catch (error) {

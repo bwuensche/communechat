@@ -19,12 +19,12 @@ use livekit::{LiveKitConfig, TokenGenerator};
 
 /// Application state shared across handlers
 pub struct AppState {
-    pub redis: redis::Client,
+    pub redis: redis::aio::ConnectionManager,
     pub token_generator: TokenGenerator,
 }
 
 #[tokio::main]
-async fn main() {
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Initialize logging
     tracing_subscriber::registry()
         .with(tracing_subscriber::EnvFilter::new(
@@ -37,12 +37,13 @@ async fn main() {
     dotenvy::dotenv().ok();
 
     // Initialize LiveKit config
-    let livekit_config = LiveKitConfig::from_env().expect("Failed to load LiveKit config");
+    let livekit_config = LiveKitConfig::from_env()?;
     tracing::info!("LiveKit URL: {}", livekit_config.url);
 
-    // Initialize Redis
+    // Initialize Redis with ConnectionManager for persistent connection reuse
     let redis_url = std::env::var("REDIS_URL").unwrap_or_else(|_| "redis://localhost:6379".into());
-    let redis = redis::Client::open(redis_url).expect("Failed to connect to Redis");
+    let redis_client = redis::Client::open(redis_url)?;
+    let redis = redis::aio::ConnectionManager::new(redis_client).await?;
     tracing::info!("Connected to Redis");
 
     // Create application state
@@ -94,8 +95,10 @@ async fn main() {
     let addr = SocketAddr::from(([0, 0, 0, 0], port));
     tracing::info!("Media service starting on {}", addr);
 
-    let listener = tokio::net::TcpListener::bind(addr).await.unwrap();
-    axum::serve(listener, app).await.unwrap();
+    let listener = tokio::net::TcpListener::bind(addr).await?;
+    axum::serve(listener, app).await?;
+
+    Ok(())
 }
 
 async fn health_check() -> &'static str {

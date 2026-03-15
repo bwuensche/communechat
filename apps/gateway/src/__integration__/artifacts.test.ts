@@ -10,6 +10,7 @@ import {
   createTestChannel,
   truncateAllTables,
   testDb,
+  computeServerPermissions,
   type TestAuthClient,
 } from "@commune/test-utils";
 import {
@@ -17,13 +18,10 @@ import {
   type ServerRecord,
   type ChannelRecord,
   type RoleRecord,
-  memberServerPermissions,
   roles,
-  memberRoles,
 } from "@commune/db";
 import { eq, and } from "drizzle-orm";
 import { DEFAULT_PERMISSIONS, Permissions } from "@commune/types";
-import { sql } from "drizzle-orm";
 
 const SERVER_URL = "http://localhost:3333";
 
@@ -63,45 +61,6 @@ interface ErrorResponse {
 // ---------- Helpers ----------
 
 /**
- * Populate the member_server_permissions projection table for a user.
- * Integration tests create members via factories (bypassing the gateway),
- * so we need to manually compute this row.
- */
-async function computeServerPermissions(
-  userId: string,
-  serverId: string,
-): Promise<void> {
-  // Get all role permissions for this member
-  const userRoles = await testDb
-    .select({ permissions: roles.permissions })
-    .from(memberRoles)
-    .innerJoin(roles, eq(memberRoles.roleId, roles.id))
-    .where(
-      and(eq(memberRoles.userId, userId), eq(memberRoles.serverId, serverId)),
-    );
-
-  let combined = 0n;
-  for (const r of userRoles) {
-    combined |= r.permissions;
-  }
-
-  await testDb
-    .insert(memberServerPermissions)
-    .values({
-      userId,
-      serverId,
-      permissions: combined,
-    })
-    .onConflictDoUpdate({
-      target: [
-        memberServerPermissions.userId,
-        memberServerPermissions.serverId,
-      ],
-      set: { permissions: combined, computedAt: new Date() },
-    });
-}
-
-/**
  * Grant a specific permission to the @everyone role in a server.
  */
 async function grantPermissionToEveryone(
@@ -138,13 +97,6 @@ describe("Channel-Scoped Artifacts (F051)", () => {
 
   beforeEach(async () => {
     await truncateAllTables();
-    // truncateAllTables references "users" but the table was renamed to "actors" (migration 0035).
-    // Explicitly truncate actors + dependent tables to ensure clean state.
-    await testDb.execute(sql`SET session_replication_role = 'replica'`);
-    await testDb.execute(sql.raw(`TRUNCATE TABLE "artifacts" CASCADE`));
-    await testDb.execute(sql.raw(`TRUNCATE TABLE "user_credentials" CASCADE`));
-    await testDb.execute(sql.raw(`TRUNCATE TABLE "actors" CASCADE`));
-    await testDb.execute(sql`SET session_replication_role = 'origin'`);
     client.clearAllCookies();
 
     // Create users
@@ -177,10 +129,6 @@ describe("Channel-Scoped Artifacts (F051)", () => {
       userId: member.user.id,
       serverId: testServer.server.id,
     });
-
-    // Compute permission projections for both users
-    await computeServerPermissions(owner.user.id, testServer.server.id);
-    await computeServerPermissions(member.user.id, testServer.server.id);
   });
 
   // ---- POST /api/v1/artifacts ----

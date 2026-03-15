@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use thiserror::Error;
 
-use crate::voice::{participants_key, PARTICIPANT_HASH_TTL_SECONDS};
+use crate::voice::{participants_key, VoiceParticipant, PARTICIPANT_HASH_TTL_SECONDS};
 use crate::AppState;
 
 #[derive(Debug, Error)]
@@ -90,7 +90,7 @@ pub async fn get_active_screener(
     state: &AppState,
     channel_id: &str,
 ) -> Result<Option<String>, ScreenShareError> {
-    let mut conn = state.redis.get_multiplexed_async_connection().await?;
+    let mut conn = state.redis.clone();
     let user_id: Option<String> = conn.get(screenshare_key(channel_id)).await?;
     Ok(user_id)
 }
@@ -101,7 +101,7 @@ pub async fn start_screen_share(
     channel_id: &str,
     user_id: &str,
 ) -> Result<(), ScreenShareError> {
-    let mut conn = state.redis.get_multiplexed_async_connection().await?;
+    let mut conn = state.redis.clone();
     let key = screenshare_key(channel_id);
 
     // Check if user is in channel
@@ -121,12 +121,12 @@ pub async fn start_screen_share(
         }
     }
 
-    // Update participant's streaming state
+    // Update participant's streaming state using typed deserialization
     let participant_json: Option<String> = conn.hget(&participant_key, user_id).await?;
     if let Some(json) = participant_json {
-        let mut participant: serde_json::Value = serde_json::from_str(&json)?;
-        participant["streaming"] = serde_json::Value::Bool(true);
-        conn.hset::<_, _, _, ()>(&participant_key, user_id, participant.to_string())
+        let mut participant: VoiceParticipant = serde_json::from_str(&json)?;
+        participant.streaming = true;
+        conn.hset::<_, _, _, ()>(&participant_key, user_id, serde_json::to_string(&participant)?)
             .await?;
         conn.expire::<_, ()>(&participant_key, PARTICIPANT_HASH_TTL_SECONDS).await?;
     }
@@ -146,7 +146,7 @@ pub async fn stop_screen_share(
     channel_id: &str,
     user_id: &str,
 ) -> Result<(), ScreenShareError> {
-    let mut conn = state.redis.get_multiplexed_async_connection().await?;
+    let mut conn = state.redis.clone();
     let key = screenshare_key(channel_id);
 
     // Verify user is the current screener
@@ -158,13 +158,13 @@ pub async fn stop_screen_share(
     // Remove screen sharer
     conn.del::<_, ()>(&key).await?;
 
-    // Update participant's streaming state
+    // Update participant's streaming state using typed deserialization
     let participant_key = participants_key(channel_id);
     let participant_json: Option<String> = conn.hget(&participant_key, user_id).await?;
     if let Some(json) = participant_json {
-        let mut participant: serde_json::Value = serde_json::from_str(&json)?;
-        participant["streaming"] = serde_json::Value::Bool(false);
-        conn.hset::<_, _, _, ()>(&participant_key, user_id, participant.to_string())
+        let mut participant: VoiceParticipant = serde_json::from_str(&json)?;
+        participant.streaming = false;
+        conn.hset::<_, _, _, ()>(&participant_key, user_id, serde_json::to_string(&participant)?)
             .await?;
         conn.expire::<_, ()>(&participant_key, PARTICIPANT_HASH_TTL_SECONDS).await?;
     }
@@ -184,7 +184,7 @@ pub async fn force_stop_screen_share(
     channel_id: &str,
     user_id: &str,
 ) -> Result<(), ScreenShareError> {
-    let mut conn = state.redis.get_multiplexed_async_connection().await?;
+    let mut conn = state.redis.clone();
     let key = screenshare_key(channel_id);
 
     // Only delete if this user is the screener

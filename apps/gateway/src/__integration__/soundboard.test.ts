@@ -19,12 +19,8 @@ import {
   type UserRecord,
   type ServerRecord,
   type ChannelRecord,
-  memberServerPermissions,
-  roles,
-  memberRoles,
   serverSounds,
 } from "@commune/db";
-import { eq, and, sql } from "drizzle-orm";
 
 const SERVER_URL = "http://localhost:3333";
 
@@ -56,40 +52,6 @@ interface ErrorResponse {
 }
 
 // ---------- Helpers ----------
-
-/**
- * Populate the member_server_permissions projection table for a user.
- * Integration tests create members via factories (bypassing the gateway),
- * so we need to manually compute this row.
- */
-async function computeServerPermissions(
-  userId: string,
-  serverId: string,
-): Promise<void> {
-  const userRoles = await testDb
-    .select({ permissions: roles.permissions })
-    .from(memberRoles)
-    .innerJoin(roles, eq(memberRoles.roleId, roles.id))
-    .where(
-      and(eq(memberRoles.userId, userId), eq(memberRoles.serverId, serverId)),
-    );
-
-  let combined = 0n;
-  for (const r of userRoles) {
-    combined |= r.permissions;
-  }
-
-  await testDb
-    .insert(memberServerPermissions)
-    .values({ userId, serverId, permissions: combined })
-    .onConflictDoUpdate({
-      target: [
-        memberServerPermissions.userId,
-        memberServerPermissions.serverId,
-      ],
-      set: { permissions: combined, computedAt: new Date() },
-    });
-}
 
 function createMockFile(
   filename: string,
@@ -167,12 +129,6 @@ describe("Soundboard (F027)", () => {
 
   beforeEach(async () => {
     await truncateAllTables();
-    // Workaround: actors table rename
-    await testDb.execute(sql`SET session_replication_role = 'replica'`);
-    await testDb.execute(sql.raw(`TRUNCATE TABLE "user_credentials" CASCADE`));
-    await testDb.execute(sql.raw(`TRUNCATE TABLE "actors" CASCADE`));
-    await testDb.execute(sql`SET session_replication_role = 'origin'`);
-
     client.clearAllCookies();
 
     owner = await createTestUser({
@@ -197,10 +153,6 @@ describe("Soundboard (F027)", () => {
       userId: member.user.id,
       serverId: testServer.server.id,
     });
-
-    // Compute permissions for both users
-    await computeServerPermissions(owner.user.id, testServer.server.id);
-    await computeServerPermissions(member.user.id, testServer.server.id);
   });
 
   // ============ GET /api/v1/servers/:serverId/sounds ============

@@ -8,13 +8,9 @@ import {
   createTestServer,
   createTestMember,
   truncateAllTables,
-  testDb,
   type TestAuthClient,
 } from "@commune/test-utils";
 import type { UserRecord, ServerRecord, ChannelRecord } from "@commune/db";
-import { memberServerPermissions, roles, memberRoles } from "@commune/db";
-import { eq, and } from "drizzle-orm";
-import { sql } from "drizzle-orm";
 import type { ComponentMessage } from "@commune/types";
 
 const SERVER_URL = "http://localhost:3333";
@@ -48,35 +44,6 @@ interface ErrorResponse {
 
 // ---------- Helpers ----------
 
-async function computeServerPermissions(
-  userId: string,
-  serverId: string,
-): Promise<void> {
-  const userRoles = await testDb
-    .select({ permissions: roles.permissions })
-    .from(memberRoles)
-    .innerJoin(roles, eq(memberRoles.roleId, roles.id))
-    .where(
-      and(eq(memberRoles.userId, userId), eq(memberRoles.serverId, serverId)),
-    );
-
-  let combined = 0n;
-  for (const r of userRoles) {
-    combined |= r.permissions;
-  }
-
-  await testDb
-    .insert(memberServerPermissions)
-    .values({ userId, serverId, permissions: combined })
-    .onConflictDoUpdate({
-      target: [
-        memberServerPermissions.userId,
-        memberServerPermissions.serverId,
-      ],
-      set: { permissions: combined, computedAt: new Date() },
-    });
-}
-
 /** Build a minimal valid ComponentMessage with the given blocks. */
 function makeComponents(
   blocks: ComponentMessage["blocks"],
@@ -103,11 +70,6 @@ describe("GenUI Component Messages (F044, F050)", () => {
 
   beforeEach(async () => {
     await truncateAllTables();
-    // Clean actors table (renamed from users in migration 0035)
-    await testDb.execute(sql`SET session_replication_role = 'replica'`);
-    await testDb.execute(sql.raw(`TRUNCATE TABLE "user_credentials" CASCADE`));
-    await testDb.execute(sql.raw(`TRUNCATE TABLE "actors" CASCADE`));
-    await testDb.execute(sql`SET session_replication_role = 'origin'`);
     client.clearAllCookies();
 
     owner = await createTestUser({
@@ -131,9 +93,6 @@ describe("GenUI Component Messages (F044, F050)", () => {
       userId: member.user.id,
       serverId: testServer.server.id,
     });
-
-    await computeServerPermissions(owner.user.id, testServer.server.id);
-    await computeServerPermissions(member.user.id, testServer.server.id);
 
     channelId = testServer.defaultChannel!.id;
   });

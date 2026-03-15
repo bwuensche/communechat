@@ -12,6 +12,12 @@ import type {
 } from "@commune/types";
 import { api } from "../lib/rpc";
 import { apiCall } from "../lib/api-helpers";
+import {
+  applyReactionAdd,
+  applyReactionRemove,
+  applyWSReactionAdded,
+  applyWSReactionRemoved,
+} from "./helpers/reaction-utils";
 
 // Typing user for DMs
 export interface DMTypingUser {
@@ -406,61 +412,17 @@ export const useDMStore = create<DMState>((set, get) => ({
       const message = conversationMessages[idx];
       if (idx === -1 || !message) return state;
 
-      const reactions = [...(message.reactions || [])] as ReactionSummary[];
-
-      // First, check if user already has a reaction on this message (any emoji)
-      const userExistingReactionIdx = reactions.findIndex((r) =>
-        r.userIds.includes(user.id),
+      const updatedReactions = applyReactionAdd(
+        (message.reactions || []) as ReactionSummary[],
+        emoji,
+        user.id,
       );
-
-      if (userExistingReactionIdx !== -1) {
-        const userExistingReaction = reactions[userExistingReactionIdx]!;
-        if (userExistingReaction.emoji === emoji) {
-          // User clicking same emoji they already reacted with - no change (idempotent)
-          return state;
-        }
-
-        // User has a different emoji - remove them from it
-        if (userExistingReaction.count === 1) {
-          // Remove the reaction entirely
-          reactions.splice(userExistingReactionIdx, 1);
-        } else {
-          // Decrement count and remove user
-          reactions[userExistingReactionIdx] = {
-            emoji: userExistingReaction.emoji,
-            count: userExistingReaction.count - 1,
-            userIds: userExistingReaction.userIds.filter(
-              (id) => id !== user.id,
-            ),
-            hasReacted: false,
-          };
-        }
-      }
-
-      // Now add user to the new emoji
-      const newEmojiIdx = reactions.findIndex((r) => r.emoji === emoji);
-      if (newEmojiIdx !== -1) {
-        // Add user to existing reaction for this emoji
-        const existingReaction = reactions[newEmojiIdx]!;
-        reactions[newEmojiIdx] = {
-          emoji: existingReaction.emoji,
-          count: existingReaction.count + 1,
-          userIds: [...existingReaction.userIds, user.id],
-          hasReacted: true,
-        };
-      } else {
-        // Create new reaction for this emoji
-        reactions.push({
-          emoji,
-          count: 1,
-          userIds: [user.id],
-          hasReacted: true,
-        });
-      }
+      // applyReactionAdd returns the original array reference when it's a no-op
+      if (updatedReactions === message.reactions) return state;
 
       conversationMessages[idx] = {
         ...message,
-        reactions,
+        reactions: updatedReactions,
       } as DMMessageOptimistic;
       messages.set(conversationId, conversationMessages);
 
@@ -493,26 +455,17 @@ export const useDMStore = create<DMState>((set, get) => ({
       const message = conversationMessages[idx];
       if (idx === -1 || !message) return state;
 
-      const reactions = [...(message.reactions || [])] as ReactionSummary[];
-
-      const reactionIdx = reactions.findIndex((r) => r.emoji === emoji);
-      const reaction = reactions[reactionIdx];
-      if (reaction && reaction.hasReacted) {
-        if (reaction.count === 1) {
-          reactions.splice(reactionIdx, 1);
-        } else {
-          reactions[reactionIdx] = {
-            ...reaction,
-            count: reaction.count - 1,
-            userIds: reaction.userIds.filter((id) => id !== user.id),
-            hasReacted: false,
-          };
-        }
-      }
+      const updatedReactions = applyReactionRemove(
+        (message.reactions || []) as ReactionSummary[],
+        emoji,
+        user.id,
+      );
+      // applyReactionRemove returns the original array reference when it's a no-op
+      if (updatedReactions === message.reactions) return state;
 
       conversationMessages[idx] = {
         ...message,
-        reactions,
+        reactions: updatedReactions,
       } as DMMessageOptimistic;
       messages.set(conversationId, conversationMessages);
 
@@ -668,7 +621,7 @@ export const useDMStore = create<DMState>((set, get) => ({
 
   handleDMReactionAdded: (data) => {
     const { messageId, conversationId, emoji, userId } = data;
-    const currentUserId = getCurrentUser()?.id || "";
+    const currentUserId = getCurrentUser()?.id;
 
     set((state) => {
       const messages = new Map(state.messages);
@@ -678,31 +631,17 @@ export const useDMStore = create<DMState>((set, get) => ({
       const message = conversationMessages[idx];
       if (idx === -1 || !message) return state;
 
-      const reactions = [...(message.reactions || [])] as ReactionSummary[];
-
-      const reactionIdx = reactions.findIndex((r) => r.emoji === emoji);
-      const existingReaction = reactions[reactionIdx];
-      if (existingReaction) {
-        if (!existingReaction.userIds.includes(userId)) {
-          reactions[reactionIdx] = {
-            ...existingReaction,
-            count: existingReaction.count + 1,
-            userIds: [...existingReaction.userIds, userId],
-            hasReacted: existingReaction.hasReacted || userId === currentUserId,
-          };
-        }
-      } else {
-        reactions.push({
-          emoji,
-          count: 1,
-          userIds: [userId],
-          hasReacted: userId === currentUserId,
-        });
-      }
+      const updatedReactions = applyWSReactionAdded(
+        (message.reactions || []) as ReactionSummary[],
+        emoji,
+        userId,
+        currentUserId,
+      );
+      if (updatedReactions === message.reactions) return state;
 
       conversationMessages[idx] = {
         ...message,
-        reactions,
+        reactions: updatedReactions,
       } as DMMessageOptimistic;
       messages.set(conversationId, conversationMessages);
 
@@ -712,7 +651,7 @@ export const useDMStore = create<DMState>((set, get) => ({
 
   handleDMReactionRemoved: (data) => {
     const { messageId, conversationId, emoji, userId } = data;
-    const currentUserId = getCurrentUser()?.id || "";
+    const currentUserId = getCurrentUser()?.id;
 
     set((state) => {
       const messages = new Map(state.messages);
@@ -722,26 +661,17 @@ export const useDMStore = create<DMState>((set, get) => ({
       const message = conversationMessages[idx];
       if (idx === -1 || !message) return state;
 
-      const reactions = [...(message.reactions || [])] as ReactionSummary[];
-
-      const reactionIdx = reactions.findIndex((r) => r.emoji === emoji);
-      const reaction = reactions[reactionIdx];
-      if (reaction) {
-        if (reaction.count === 1) {
-          reactions.splice(reactionIdx, 1);
-        } else {
-          reactions[reactionIdx] = {
-            ...reaction,
-            count: reaction.count - 1,
-            userIds: reaction.userIds.filter((id) => id !== userId),
-            hasReacted: userId === currentUserId ? false : reaction.hasReacted,
-          };
-        }
-      }
+      const updatedReactions = applyWSReactionRemoved(
+        (message.reactions || []) as ReactionSummary[],
+        emoji,
+        userId,
+        currentUserId,
+      );
+      if (updatedReactions === message.reactions) return state;
 
       conversationMessages[idx] = {
         ...message,
-        reactions,
+        reactions: updatedReactions,
       } as DMMessageOptimistic;
       messages.set(conversationId, conversationMessages);
 

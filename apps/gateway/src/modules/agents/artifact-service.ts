@@ -1,6 +1,7 @@
 // F045d: Artifact Service
 // CRUD operations for agent-produced artifacts (HTML, markdown, JSON, image, text)
 
+import { logBackgroundError } from "../../platform/background-tasks";
 import {
   db,
   artifacts,
@@ -196,7 +197,7 @@ export async function createArtifact(
   // F051: Queue embedding for vector search (fire-and-forget)
   import("../embeddings/embedding-service")
     .then((mod) => mod.queueEmbedding("artifact", record.id))
-    .catch(() => {});
+    .catch(logBackgroundError("artifact-embedding-queue"));
 
   return ok(artifact);
 }
@@ -351,7 +352,7 @@ export async function updateArtifact(
   // F051: Re-embed on update (fire-and-forget)
   import("../embeddings/embedding-service")
     .then((mod) => mod.queueEmbedding("artifact", id))
-    .catch(() => {});
+    .catch(logBackgroundError("artifact-embedding-requeue"));
 
   return ok(artifact);
 }
@@ -403,7 +404,7 @@ export async function deleteArtifact(
   // F051: Remove embedding on delete (fire-and-forget)
   import("../embeddings/embedding-service")
     .then((mod) => mod.removeEmbedding("artifact", id))
-    .catch(() => {});
+    .catch(logBackgroundError("artifact-embedding-remove"));
 
   // Broadcast artifact:deleted event to server
   broadcastToServer(existing.serverId, {

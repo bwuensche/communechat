@@ -10,11 +10,8 @@
 @import "@commune/design-system/css/reset.css";
 @import "@commune/design-system/css/base.css";
 
-/* Font imports */
-/* Satoshi and General Sans from Fontshare */
-@import url("https://api.fontshare.com/v2/css?f[]=satoshi@400,500,600,700,900&f[]=general-sans@400,500,600,700&display=swap");
-/* JetBrains Mono from Google Fonts */
-@import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap");
+/* Self-hosted fonts (eliminates render-blocking CDN requests) */
+@import "./fonts.css";
 
 /* App-specific global styles */
 #root {

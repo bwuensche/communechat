@@ -105,6 +105,7 @@ import { handleSoundPlay, type SoundPlayPayload } from "./soundboard-handlers";
 import { handleComponentInteraction } from "./component-handlers";
 import type { ComponentInteractionPayload } from "@commune/types";
 import { validateWSMessage } from "./ws-validation";
+import { withRequestCache } from "../platform/request-cache";
 
 // Maximum message size to prevent memory exhaustion
 const MAX_MESSAGE_SIZE = 256 * 1024; // 256KB
@@ -226,315 +227,320 @@ export const websocketHandler = {
       return;
     }
 
-    try {
-      const rawData = JSON.parse(messageStr);
+    await withRequestCache(async () => {
+      try {
+        const rawData = JSON.parse(messageStr);
 
-      // Security: Validate message structure with Zod
-      const validation = validateWSMessage(rawData);
-      if (!validation.ok) {
-        ws.send(
-          JSON.stringify({
-            type: "error",
-            code: "VALIDATION_ERROR",
-            message: validation.error,
-          }),
-        );
-        return;
-      }
-
-      const data = validation.value;
-
-      // Record activity for presence idle detection (F008)
-      // Fire and forget - don't await to avoid latency
-      handleActivityRecord(userId).catch((err) =>
-        console.error("Error recording activity:", err),
-      );
-
-      let response;
-
-      switch (data.type) {
-        case "message:send":
-          response = await handleMessageSend(
-            userId,
-            username,
-            data as MessageSendPayload,
-          );
-          if (response.type === "error") {
-            ws.send(JSON.stringify(response));
-          }
-          // Success: event arrives via Redis pub/sub broadcast
-          break;
-
-        case "message:edit":
-          response = await handleMessageEdit(
-            userId,
-            data as MessageEditPayload,
-          );
-          if (response.type === "error") {
-            ws.send(JSON.stringify(response));
-          }
-          // Success: event arrives via Redis pub/sub broadcast
-          break;
-
-        case "message:delete":
-          response = await handleMessageDelete(
-            userId,
-            data as MessageDeletePayload,
-          );
-          if (response.type === "error") {
-            ws.send(JSON.stringify(response));
-          }
-          // Success: event arrives via Redis pub/sub broadcast
-          break;
-
-        case "typing:start":
-          await handleTypingStart(userId, username, data as TypingPayload);
-          // No response needed for typing
-          break;
-
-        case "typing:stop":
-          await handleTypingStop(userId, data as TypingPayload);
-          // No response needed for typing
-          break;
-
-        case "ping":
-          ws.send(JSON.stringify({ type: "pong" }));
-          break;
-
-        // Voice events (F006)
-        case "voice:join":
-          response = await handleVoiceJoin(userId, data as VoiceJoinPayload);
-          ws.send(JSON.stringify(response));
-          break;
-
-        case "voice:leave":
-          response = await handleVoiceLeave(userId, data as VoiceLeavePayload);
-          ws.send(JSON.stringify(response));
-          break;
-
-        case "voice:mute":
-          response = await handleVoiceMute(userId, data as VoiceMutePayload);
-          ws.send(JSON.stringify(response));
-          break;
-
-        case "voice:deafen":
-          response = await handleVoiceDeafen(
-            userId,
-            data as VoiceDeafenPayload,
-          );
-          ws.send(JSON.stringify(response));
-          break;
-
-        case "voice:state_update":
-          response = await handleVoiceStateUpdate(
-            userId,
-            data as VoiceStateUpdatePayload,
-          );
-          ws.send(JSON.stringify(response));
-          break;
-
-        // Screen share events (F007)
-        case "voice:screen_start":
-          response = await handleScreenShareStart(
-            userId,
-            data as ScreenShareStartPayload,
-          );
-          ws.send(JSON.stringify(response));
-          break;
-
-        case "voice:screen_stop":
-          response = await handleScreenShareStop(
-            userId,
-            data as ScreenShareStopPayload,
-          );
-          ws.send(JSON.stringify(response));
-          break;
-
-        // Presence events (F008)
-        case "presence:update":
-          response = await handlePresenceUpdate(
-            userId,
-            data as PresenceUpdatePayload,
-          );
-          ws.send(JSON.stringify(response));
-          break;
-
-        // Reaction events (F012)
-        case "reaction:add":
-          response = await handleReactionAdd(
-            userId,
-            username,
-            data as ReactionAddPayload,
-          );
-          if (response.type === "error") {
-            ws.send(JSON.stringify(response));
-          }
-          // Success: event arrives via Redis pub/sub broadcast
-          break;
-
-        case "reaction:remove":
-          response = await handleReactionRemove(
-            userId,
-            data as ReactionRemovePayload,
-          );
-          if (response.type === "error") {
-            ws.send(JSON.stringify(response));
-          }
-          // Success: event arrives via Redis pub/sub broadcast
-          break;
-
-        // Pin events (F016)
-        case "message:pin":
-          response = await handleMessagePin(
-            userId,
-            username,
-            data as MessagePinPayload,
-          );
-          if (response.type === "error") {
-            ws.send(JSON.stringify(response));
-          }
-          // Success: event arrives via Redis pub/sub broadcast
-          break;
-
-        case "message:unpin":
-          response = await handleMessageUnpin(
-            userId,
-            data as MessageUnpinPayload,
-          );
-          if (response.type === "error") {
-            ws.send(JSON.stringify(response));
-          }
-          // Success: event arrives via Redis pub/sub broadcast
-          break;
-
-        // Thread events (F011)
-        case "thread:create":
-          response = await handleThreadCreate(
-            userId,
-            username,
-            data as ThreadCreatePayload,
-          );
-          if (response.type === "error") {
-            ws.send(JSON.stringify(response));
-          }
-          // Success: event arrives via Redis pub/sub broadcast
-          break;
-
-        case "thread:reply":
-          response = await handleThreadReply(
-            userId,
-            username,
-            data as ThreadReplyPayload,
-          );
-          if (response.type === "error") {
-            ws.send(JSON.stringify(response));
-          }
-          // Success: event arrives via Redis pub/sub broadcast
-          break;
-
-        // DM events (F013)
-        case "dm:send":
-          response = await handleDMSend(
-            userId,
-            username,
-            data as DMSendPayload,
-          );
-          if (response.type === "error") {
-            ws.send(JSON.stringify(response));
-          }
-          // Success: event arrives via Redis pub/sub broadcast to dm:user:{userId}
-          break;
-
-        case "dm:edit":
-          response = await handleDMEdit(userId, data as DMEditPayload);
-          ws.send(JSON.stringify(response));
-          break;
-
-        case "dm:delete":
-          response = await handleDMDelete(userId, data as DMDeletePayload);
-          ws.send(JSON.stringify(response));
-          break;
-
-        case "dm:typing":
-          await handleDMTyping(userId, username, data as DMTypingPayload);
-          // No response needed for typing
-          break;
-
-        case "dm:reaction:add":
-          response = await handleDMReactionAdd(
-            userId,
-            username,
-            data as DMReactionAddPayload,
-          );
-          ws.send(JSON.stringify(response));
-          break;
-
-        case "dm:reaction:remove":
-          response = await handleDMReactionRemove(
-            userId,
-            data as DMReactionRemovePayload,
-          );
-          ws.send(JSON.stringify(response));
-          break;
-
-        // Visual effects events (F028)
-        case "effect:trigger":
-          response = await handleEffectTrigger(
-            userId,
-            username,
-            data as EffectTriggerPayload,
-          );
-          ws.send(JSON.stringify(response));
-          break;
-
-        // Soundboard events (F027 - broadcasting)
-        case "sound:play":
-          response = await handleSoundPlay(
-            userId,
-            username,
-            data as SoundPlayPayload,
-          );
-          ws.send(JSON.stringify(response));
-          break;
-
-        // Component interaction events (GenUI)
-        case "component:interaction":
-          response = await handleComponentInteraction(
-            userId,
-            username,
-            data as ComponentInteractionPayload,
-          );
-          if (response.type === "error") {
-            ws.send(JSON.stringify(response));
-          }
-          // Success: event arrives via Redis pub/sub broadcast
-          break;
-
-        // Note: default case should never be reached due to Zod validation
-        // but TypeScript needs it for exhaustiveness
-        default: {
-          // This should never happen as the message was validated
-          // eslint-disable-next-line @typescript-eslint/no-unused-vars
-          const _exhaustive: never = data;
+        // Security: Validate message structure with Zod
+        const validation = validateWSMessage(rawData);
+        if (!validation.ok) {
           ws.send(
             JSON.stringify({
               type: "error",
-              code: "UNKNOWN_EVENT",
-              message: "Unknown event type",
+              code: "VALIDATION_ERROR",
+              message: validation.error,
             }),
           );
+          return;
         }
+
+        const data = validation.value;
+
+        // Record activity for presence idle detection (F008)
+        // Fire and forget - don't await to avoid latency
+        handleActivityRecord(userId).catch((err) =>
+          console.error("Error recording activity:", err),
+        );
+
+        let response;
+
+        switch (data.type) {
+          case "message:send":
+            response = await handleMessageSend(
+              userId,
+              username,
+              data as MessageSendPayload,
+            );
+            if (response.type === "error") {
+              ws.send(JSON.stringify(response));
+            }
+            // Success: event arrives via Redis pub/sub broadcast
+            break;
+
+          case "message:edit":
+            response = await handleMessageEdit(
+              userId,
+              data as MessageEditPayload,
+            );
+            if (response.type === "error") {
+              ws.send(JSON.stringify(response));
+            }
+            // Success: event arrives via Redis pub/sub broadcast
+            break;
+
+          case "message:delete":
+            response = await handleMessageDelete(
+              userId,
+              data as MessageDeletePayload,
+            );
+            if (response.type === "error") {
+              ws.send(JSON.stringify(response));
+            }
+            // Success: event arrives via Redis pub/sub broadcast
+            break;
+
+          case "typing:start":
+            await handleTypingStart(userId, username, data as TypingPayload);
+            // No response needed for typing
+            break;
+
+          case "typing:stop":
+            await handleTypingStop(userId, data as TypingPayload);
+            // No response needed for typing
+            break;
+
+          case "ping":
+            ws.send(JSON.stringify({ type: "pong" }));
+            break;
+
+          // Voice events (F006)
+          case "voice:join":
+            response = await handleVoiceJoin(userId, data as VoiceJoinPayload);
+            ws.send(JSON.stringify(response));
+            break;
+
+          case "voice:leave":
+            response = await handleVoiceLeave(
+              userId,
+              data as VoiceLeavePayload,
+            );
+            ws.send(JSON.stringify(response));
+            break;
+
+          case "voice:mute":
+            response = await handleVoiceMute(userId, data as VoiceMutePayload);
+            ws.send(JSON.stringify(response));
+            break;
+
+          case "voice:deafen":
+            response = await handleVoiceDeafen(
+              userId,
+              data as VoiceDeafenPayload,
+            );
+            ws.send(JSON.stringify(response));
+            break;
+
+          case "voice:state_update":
+            response = await handleVoiceStateUpdate(
+              userId,
+              data as VoiceStateUpdatePayload,
+            );
+            ws.send(JSON.stringify(response));
+            break;
+
+          // Screen share events (F007)
+          case "voice:screen_start":
+            response = await handleScreenShareStart(
+              userId,
+              data as ScreenShareStartPayload,
+            );
+            ws.send(JSON.stringify(response));
+            break;
+
+          case "voice:screen_stop":
+            response = await handleScreenShareStop(
+              userId,
+              data as ScreenShareStopPayload,
+            );
+            ws.send(JSON.stringify(response));
+            break;
+
+          // Presence events (F008)
+          case "presence:update":
+            response = await handlePresenceUpdate(
+              userId,
+              data as PresenceUpdatePayload,
+            );
+            ws.send(JSON.stringify(response));
+            break;
+
+          // Reaction events (F012)
+          case "reaction:add":
+            response = await handleReactionAdd(
+              userId,
+              username,
+              data as ReactionAddPayload,
+            );
+            if (response.type === "error") {
+              ws.send(JSON.stringify(response));
+            }
+            // Success: event arrives via Redis pub/sub broadcast
+            break;
+
+          case "reaction:remove":
+            response = await handleReactionRemove(
+              userId,
+              data as ReactionRemovePayload,
+            );
+            if (response.type === "error") {
+              ws.send(JSON.stringify(response));
+            }
+            // Success: event arrives via Redis pub/sub broadcast
+            break;
+
+          // Pin events (F016)
+          case "message:pin":
+            response = await handleMessagePin(
+              userId,
+              username,
+              data as MessagePinPayload,
+            );
+            if (response.type === "error") {
+              ws.send(JSON.stringify(response));
+            }
+            // Success: event arrives via Redis pub/sub broadcast
+            break;
+
+          case "message:unpin":
+            response = await handleMessageUnpin(
+              userId,
+              data as MessageUnpinPayload,
+            );
+            if (response.type === "error") {
+              ws.send(JSON.stringify(response));
+            }
+            // Success: event arrives via Redis pub/sub broadcast
+            break;
+
+          // Thread events (F011)
+          case "thread:create":
+            response = await handleThreadCreate(
+              userId,
+              username,
+              data as ThreadCreatePayload,
+            );
+            if (response.type === "error") {
+              ws.send(JSON.stringify(response));
+            }
+            // Success: event arrives via Redis pub/sub broadcast
+            break;
+
+          case "thread:reply":
+            response = await handleThreadReply(
+              userId,
+              username,
+              data as ThreadReplyPayload,
+            );
+            if (response.type === "error") {
+              ws.send(JSON.stringify(response));
+            }
+            // Success: event arrives via Redis pub/sub broadcast
+            break;
+
+          // DM events (F013)
+          case "dm:send":
+            response = await handleDMSend(
+              userId,
+              username,
+              data as DMSendPayload,
+            );
+            if (response.type === "error") {
+              ws.send(JSON.stringify(response));
+            }
+            // Success: event arrives via Redis pub/sub broadcast to dm:user:{userId}
+            break;
+
+          case "dm:edit":
+            response = await handleDMEdit(userId, data as DMEditPayload);
+            ws.send(JSON.stringify(response));
+            break;
+
+          case "dm:delete":
+            response = await handleDMDelete(userId, data as DMDeletePayload);
+            ws.send(JSON.stringify(response));
+            break;
+
+          case "dm:typing":
+            await handleDMTyping(userId, username, data as DMTypingPayload);
+            // No response needed for typing
+            break;
+
+          case "dm:reaction:add":
+            response = await handleDMReactionAdd(
+              userId,
+              username,
+              data as DMReactionAddPayload,
+            );
+            ws.send(JSON.stringify(response));
+            break;
+
+          case "dm:reaction:remove":
+            response = await handleDMReactionRemove(
+              userId,
+              data as DMReactionRemovePayload,
+            );
+            ws.send(JSON.stringify(response));
+            break;
+
+          // Visual effects events (F028)
+          case "effect:trigger":
+            response = await handleEffectTrigger(
+              userId,
+              username,
+              data as EffectTriggerPayload,
+            );
+            ws.send(JSON.stringify(response));
+            break;
+
+          // Soundboard events (F027 - broadcasting)
+          case "sound:play":
+            response = await handleSoundPlay(
+              userId,
+              username,
+              data as SoundPlayPayload,
+            );
+            ws.send(JSON.stringify(response));
+            break;
+
+          // Component interaction events (GenUI)
+          case "component:interaction":
+            response = await handleComponentInteraction(
+              userId,
+              username,
+              data as ComponentInteractionPayload,
+            );
+            if (response.type === "error") {
+              ws.send(JSON.stringify(response));
+            }
+            // Success: event arrives via Redis pub/sub broadcast
+            break;
+
+          // Note: default case should never be reached due to Zod validation
+          // but TypeScript needs it for exhaustiveness
+          default: {
+            // This should never happen as the message was validated
+            // eslint-disable-next-line @typescript-eslint/no-unused-vars
+            const _exhaustive: never = data;
+            ws.send(
+              JSON.stringify({
+                type: "error",
+                code: "UNKNOWN_EVENT",
+                message: "Unknown event type",
+              }),
+            );
+          }
+        }
+      } catch (err) {
+        console.error("Error processing WebSocket message:", err);
+        ws.send(
+          JSON.stringify({
+            type: "error",
+            code: "INVALID_MESSAGE",
+            message: "Failed to process message",
+          }),
+        );
       }
-    } catch (err) {
-      console.error("Error processing WebSocket message:", err);
-      ws.send(
-        JSON.stringify({
-          type: "error",
-          code: "INVALID_MESSAGE",
-          message: "Failed to process message",
-        }),
-      );
-    }
+    });
   },
 
   /**

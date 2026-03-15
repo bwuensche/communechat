@@ -7,12 +7,13 @@ import {
   members,
   roles,
   memberRoles,
+  memberServerPermissions,
   type ServerRecord,
   type ChannelRecord,
   type MemberRecord,
   type RoleRecord,
 } from "@commune/db";
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import { Permissions, DEFAULT_PERMISSIONS } from "@commune/types";
 
 // Counter for unique names
@@ -130,6 +131,9 @@ export async function createTestServer(
     });
   }
 
+  // Populate permission projection for the owner
+  await computeServerPermissions(options.ownerId, server.id);
+
   return {
     server,
     defaultChannel,
@@ -217,7 +221,44 @@ export async function createTestMember(
     }
   }
 
+  // Populate permission projection for the new member
+  await computeServerPermissions(options.userId, options.serverId);
+
   return member;
+}
+
+/**
+ * Compute and store the member_server_permissions projection for a user.
+ * Called automatically by createTestServer and createTestMember when roles
+ * are assigned. Can also be called manually after modifying roles.
+ */
+export async function computeServerPermissions(
+  userId: string,
+  serverId: string,
+): Promise<void> {
+  const userRoles = await testDb
+    .select({ permissions: roles.permissions })
+    .from(memberRoles)
+    .innerJoin(roles, eq(memberRoles.roleId, roles.id))
+    .where(
+      and(eq(memberRoles.userId, userId), eq(memberRoles.serverId, serverId)),
+    );
+
+  let combined = 0n;
+  for (const r of userRoles) {
+    combined |= r.permissions;
+  }
+
+  await testDb
+    .insert(memberServerPermissions)
+    .values({ userId, serverId, permissions: combined })
+    .onConflictDoUpdate({
+      target: [
+        memberServerPermissions.userId,
+        memberServerPermissions.serverId,
+      ],
+      set: { permissions: combined, computedAt: new Date() },
+    });
 }
 
 /**
