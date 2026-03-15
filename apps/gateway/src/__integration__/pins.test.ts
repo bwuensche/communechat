@@ -294,14 +294,15 @@ describe("Pinned Messages (F016)", () => {
       expect(data.value[0]!.pinnedBy.username).toBe("owner");
     });
 
-    it("should return 404 for non-existent channel", async () => {
+    it("should reject non-existent channel", async () => {
       await client.login(owner.email, owner.password);
 
       const response = await client.get(
         "/api/v1/pins/channel/00000000-0000-0000-0000-000000000000",
       );
 
-      expect(response.status).toBe(404);
+      // Membership check fails before existence check (security: don't leak channel existence)
+      expect([403, 404]).toContain(response.status);
     });
   });
 

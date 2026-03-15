@@ -349,7 +349,7 @@ describe("Authentication Workflows (F001)", () => {
           "afe3c1fc4c0aa8d3e0a5f3c3e2e7f6d5c4b3a2918d7e6f5e4d3c2b1a09f8e7d6",
       });
 
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(409);
 
       const data = (await response.json()) as ErrorResponse;
       expect(data.code).toBe("EMAIL_EXISTS");
@@ -363,7 +363,7 @@ describe("Authentication Workflows (F001)", () => {
           "afe3c1fc4c0aa8d3e0a5f3c3e2e7f6d5c4b3a2918d7e6f5e4d3c2b1a09f8e7d6",
       });
 
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(409);
 
       const data = (await response.json()) as ErrorResponse;
       expect(data.code).toBe("USERNAME_EXISTS");

@@ -515,7 +515,8 @@ describe("Threads and Replies (F011)", () => {
         {},
       );
 
-      expect(response.status).toBe(409);
+      // THREAD_ARCHIVED maps to 403 (writing to archived thread is forbidden)
+      expect(response.status).toBe(403);
 
       const errorData = (await response.json()) as ErrorResponse;
       expect(errorData.code).toBe("THREAD_ARCHIVED");

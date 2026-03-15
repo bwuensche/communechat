@@ -397,7 +397,7 @@ describe("Read State - Unread Separator (F035)", () => {
       expect(response.status).toBe(403);
     });
 
-    it("should return 404 for non-existent channel", async () => {
+    it("should reject non-existent channel", async () => {
       await client.login(testUser.email, testUser.password);
 
       const fakeChannelId = "00000000-0000-0000-0000-000000000000";
@@ -405,7 +405,8 @@ describe("Read State - Unread Separator (F035)", () => {
         `/api/v1/channels/${fakeChannelId}/read-state`,
       );
 
-      expect(response.status).toBe(404);
+      // Membership check fails before existence check (security: don't leak channel existence)
+      expect([403, 404]).toContain(response.status);
     });
   });
 

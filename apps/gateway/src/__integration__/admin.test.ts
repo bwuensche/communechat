@@ -279,7 +279,7 @@ describe("Global Admin Operations (F020)", () => {
           password: "Password123!",
         });
 
-        expect(response.status).toBe(400);
+        expect(response.status).toBe(409);
       });
 
       it("should reject short password", async () => {
@@ -427,13 +427,13 @@ describe("Global Admin Operations (F020)", () => {
           {},
         );
 
-        // Try to grant again
+        // Try to grant again — already an admin, so 409 Conflict
         const response = await client.post(
           `/api/v1/admin/users/${regularUser.user.id}/grant-admin`,
           {},
         );
 
-        expect(response.status).toBe(400);
+        expect(response.status).toBe(409);
       });
     });
 
