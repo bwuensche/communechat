@@ -299,7 +299,7 @@ services:
       - JWT_ACCESS_EXPIRES_IN=15m
       - JWT_REFRESH_EXPIRES_IN=7d
       - LIVEKIT_URL=wss://livekit.${DOMAIN}
-      - LIVEKIT_API_KEY=${LIVEKIT_API_KEY}
+      - LIVEKIT_API_KEY=commune-api
       - LIVEKIT_API_SECRET=${LIVEKIT_API_SECRET}
       - S3_ENDPOINT=http://minio:9000
       - S3_PUBLIC_URL=https://s3.${DOMAIN}

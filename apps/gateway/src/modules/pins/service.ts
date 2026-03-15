@@ -205,8 +205,8 @@ export async function getPinnedMessages(
           pinner.id as pinner_id,
           pinner.username as pinner_username
         FROM messages m
-        INNER JOIN users author ON m.author_id = author.id
-        LEFT JOIN users pinner ON m.pinned_by = pinner.id
+        INNER JOIN actors author ON m.author_id = author.id
+        LEFT JOIN actors pinner ON m.pinned_by = pinner.id
         WHERE m.channel_id = ${channelId}
           AND m.pinned_at IS NOT NULL
           AND m.deleted_at IS NULL

@@ -273,6 +273,27 @@ describe("Pinned Messages (F016)", () => {
       expect(data.code).toBe("NOT_MEMBER");
     });
 
+    it("should return 200 with author/pinner data from actors table (regression: raw SQL must join actors not users)", async () => {
+      // Regression test: the raw SQL query in getPinnedMessages must JOIN
+      // the "actors" table, not the old "users" table (renamed in migration 0035).
+      // A failing join produces a 400 INVALID_INPUT instead of 200.
+      await pinMessageDirectly(testMessage.id, owner.user.id);
+      await client.login(owner.email, owner.password);
+
+      const response = await client.get(
+        `/api/v1/pins/channel/${testServer.defaultChannel!.id}`,
+      );
+
+      expect(response.status).toBe(200);
+
+      const data = (await response.json()) as PinnedMessagesResponse;
+      expect(data.ok).toBe(true);
+      expect(data.value.length).toBe(1);
+      // Verify author and pinner fields are populated (requires successful actors join)
+      expect(data.value[0]!.author.username).toBe("owner");
+      expect(data.value[0]!.pinnedBy.username).toBe("owner");
+    });
+
     it("should return 404 for non-existent channel", async () => {
       await client.login(owner.email, owner.password);
 
