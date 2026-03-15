@@ -54,11 +54,10 @@ const searchRoutes = new Hono()
         );
       }
 
-      const result = await searchService.searchMessages(
-        userId,
-        serverId,
-        query,
-      );
+      const result = await searchService.searchMessages(userId, serverId, {
+        ...query,
+        mode: query.mode,
+      });
 
       if (!result.ok) {
         return serviceError(c, result.error);

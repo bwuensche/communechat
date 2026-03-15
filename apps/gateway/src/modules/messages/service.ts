@@ -318,6 +318,11 @@ export async function createMessage(
       agentStatusService.clearStatus(channelId, authorId).catch(() => {});
     }
 
+    // F051: Queue embedding for vector search (fire-and-forget)
+    import("../embeddings/embedding-service")
+      .then((mod) => mod.queueEmbedding("message", newMessage.id))
+      .catch(() => {});
+
     // New messages have no reactions yet
     return ok(
       messageToPublic(newMessage, author, attachments, [], linkPreviews),
@@ -677,6 +682,11 @@ export async function updateMessage(
     const attachments = attachmentsMap.get(messageId) || [];
     const reactions = reactionsMap.get(messageId) || [];
 
+    // F051: Re-embed on edit (fire-and-forget)
+    import("../embeddings/embedding-service")
+      .then((mod) => mod.queueEmbedding("message", messageId))
+      .catch(() => {});
+
     return ok(messageToPublic(updated, author, attachments, reactions));
   } catch (error) {
     console.error("Failed to update message:", error);
@@ -735,6 +745,11 @@ export async function deleteMessage(
       .update(messages)
       .set({ deletedAt: new Date() })
       .where(eq(messages.id, messageId));
+
+    // F051: Remove embedding on delete (fire-and-forget)
+    import("../embeddings/embedding-service")
+      .then((mod) => mod.removeEmbedding("message", messageId))
+      .catch(() => {});
 
     return ok({ channelId: message.channelId, serverId });
   } catch (error) {

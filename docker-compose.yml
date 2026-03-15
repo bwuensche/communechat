@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:18-alpine
+    image: pgvector/pgvector:0.8.0-pg18
     container_name: commune-postgres
     environment:
       POSTGRES_USER: commune
@@ -50,6 +50,19 @@ services:
       - seaweedfs_data:/data
       - ./infrastructure/docker/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
 
+  ollama:
+    image: ollama/ollama:latest
+    container_name: commune-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:11434/api/tags"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   # ============ Application Services (optional - uncomment for full deployment) ============
   # Note: For local development, use `pnpm dev` instead
 
@@ -82,3 +95,4 @@ volumes:
   postgres_data:
   redis_data:
   seaweedfs_data:
+  ollama_data:

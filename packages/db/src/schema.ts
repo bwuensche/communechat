@@ -14,6 +14,7 @@ import {
   foreignKey,
   uniqueIndex,
   jsonb,
+  customType,
 } from "drizzle-orm/pg-core";
 import type { LinkPreview, ComponentMessage, AgentMeta } from "@commune/types";
 import { sql } from "drizzle-orm";
@@ -1212,3 +1213,55 @@ export const artifacts = pgTable(
 
 export type ArtifactRecord = typeof artifacts.$inferSelect;
 export type NewArtifact = typeof artifacts.$inferInsert;
+
+// =============================================================================
+// F051: Vector Search (Embeddings)
+// =============================================================================
+
+// Custom pgvector type for Drizzle ORM
+const vector = customType<{
+  data: number[];
+  driverParam: string;
+  config: { dimensions: number };
+}>({
+  dataType(config) {
+    return `vector(${config?.dimensions ?? 768})`;
+  },
+  toDriver(value: number[]): string {
+    return `[${value.join(",")}]`;
+  },
+  fromDriver(value: unknown): number[] {
+    if (typeof value === "string") {
+      return value.slice(1, -1).split(",").map(Number);
+    }
+    return value as number[];
+  },
+});
+
+export const embeddings = pgTable(
+  "embeddings",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    sourceType: varchar("source_type", { length: 20 }).notNull(),
+    sourceId: uuid("source_id").notNull(),
+    chunkIndex: integer("chunk_index").notNull().default(0),
+    contentHash: varchar("content_hash", { length: 64 }).notNull(),
+    embedding: vector("embedding", { dimensions: 768 }).notNull(),
+    model: varchar("model", { length: 50 })
+      .notNull()
+      .default("nomic-embed-text"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => ({
+    sourceIdx: index("idx_embeddings_source").on(
+      table.sourceType,
+      table.sourceId,
+    ),
+    uniqueSourceChunk: uniqueIndex(
+      "embeddings_source_type_source_id_chunk_index_key",
+    ).on(table.sourceType, table.sourceId, table.chunkIndex),
+  }),
+);
+
+export type EmbeddingRecord = typeof embeddings.$inferSelect;
+export type NewEmbedding = typeof embeddings.$inferInsert;

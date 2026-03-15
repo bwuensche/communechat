@@ -274,6 +274,13 @@
       "when": 1771497600000,
       "tag": "0038_seaweedfs_presigned_urls",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1771584000000,
+      "tag": "0039_add_vector_search",
+      "breakpoints": true
     }
   ]
 }

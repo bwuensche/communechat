@@ -616,7 +616,7 @@ Future features for advanced agent capabilities. All deferred pending infrastruc
 | ---- | ------------------------------ | -------- | ---- | ---- |
 | F039 | Agent Channel Summary (Digest) | 💡 Draft | L    | F038 |
 | F040 | WebSocket Activity Digest      | 💡 Draft | L    | F038 |
-| F041 | Semantic Search                | 💡 Draft | XL   | F038 |
+| F041 | Semantic Search                | ✅ Done  | XL   | F038 |
 
 ## F043: Agent-Centric Thread & Reply API
 
@@ -672,7 +672,7 @@ Structured interactive UI blocks for chat messages. Agents can send messages wit
 
 **F040 - WebSocket Activity Digest**: Server-push activity digest events over WebSocket. Deferred because it breaks the reactive event pattern (all existing WS events are user-triggered, zero are timer-based). REST polling via F038 satisfies the same use case. See [docs/features/f040-agent-ws-activity-digest.md](docs/features/f040-agent-ws-activity-digest.md).
 
-**F041 - Semantic Search**: Vector embedding-based semantic search. Deferred because FTS with GIN index (F038) is sufficient for current scale, and no vector storage or embedding pipeline exists. See [docs/features/f041-semantic-search.md](docs/features/f041-semantic-search.md).
+**F041 - Semantic Search**: ✅ Implemented. Vector embedding-based semantic search using pgvector + nomic-embed-text via Ollama. Hybrid search (keyword + semantic) with RRF fusion. See [docs/features/f041-semantic-search.md](docs/features/f041-semantic-search.md).
 
 ---
 

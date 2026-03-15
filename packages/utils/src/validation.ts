@@ -306,6 +306,7 @@ export const searchMessagesQuerySchema = z.object({
     .string()
     .min(2, "Search query must be at least 2 characters")
     .max(1000, "Search query must be at most 1000 characters"),
+  mode: z.enum(["keyword", "semantic", "hybrid"]).optional().default("hybrid"),
   channelId: z.string().uuid().optional(),
   authorId: z.string().uuid().optional(),
   before: z
@@ -566,6 +567,7 @@ export const agentSearchQuerySchema = z.object({
     .string()
     .min(1, "Search query is required")
     .max(1000, "Search query must be at most 1000 characters"),
+  mode: z.enum(["keyword", "semantic", "hybrid"]).optional().default("hybrid"),
   channelIds: z
     .string()
     .transform((val) => val.split(",").filter(Boolean))

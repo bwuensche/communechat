@@ -263,6 +263,13 @@ cleanupOldActivityEvents(30).then((deleted) => {
 // Start projection freshness monitor (F047)
 startPermissionProjectionMonitor();
 
+// Start embedding worker for vector search (F051)
+import("./modules/embeddings/embedding-worker")
+  .then((mod) => mod.startEmbeddingWorker())
+  .catch((error) => {
+    console.warn("Embedding worker failed to start:", error);
+  });
+
 // Export Bun server configuration with WebSocket support
 export default {
   port,

@@ -72,9 +72,9 @@ POST   /threads/:id/archive              → { threadId: string, channelId: stri
 POST   /threads/summaries                → { summaries: Record<string, ThreadSummary> }
        // Body: { messageIds: string[] } - batch load thread summaries for messages
 
-// Search (F010)
+// Search (F010, F041)
 GET    /servers/:id/search         → { total: number, results: SearchResult[] }
-  // Query params: q (required), channelId?, authorId?, before?, after?, hasFile?, hasLink?, limit?, offset?
+  // Query params: q (required), mode? (keyword|semantic|hybrid, default: hybrid), channelId?, authorId?, before?, after?, hasFile?, hasLink?, limit?, offset?
 
 // Message Streaming (F037)
 POST   /channels/:channelId/messages/stream      → { streamId: string, messageId: string }

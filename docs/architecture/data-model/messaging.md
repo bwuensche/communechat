@@ -132,3 +132,39 @@ GIN index on `messages.content` for performant full-text search. Without this, `
 CREATE INDEX idx_messages_content_fts
   ON messages USING gin(to_tsvector('english', content));
 ```
+
+## embeddings (F041)
+
+Vector embeddings for semantic search. Stores pgvector embeddings for messages and artifacts.
+
+```sql
+CREATE TABLE embeddings (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  source_type   VARCHAR(20) NOT NULL,   -- 'message' | 'artifact'
+  source_id     UUID NOT NULL,
+  chunk_index   SMALLINT NOT NULL DEFAULT 0,
+  content_hash  VARCHAR(64) NOT NULL,   -- SHA-256 of input text (dedup)
+  embedding     vector(768) NOT NULL,   -- pgvector column (nomic-embed-text)
+  model         VARCHAR(50) NOT NULL DEFAULT 'nomic-embed-text',
+  created_at    TIMESTAMP NOT NULL DEFAULT NOW(),
+  UNIQUE(source_type, source_id, chunk_index)
+);
+
+-- HNSW index for fast cosine similarity search
+CREATE INDEX idx_embeddings_hnsw ON embeddings
+  USING hnsw (embedding vector_cosine_ops)
+  WITH (m = 16, ef_construction = 64);
+
+-- Lookup index for source references
+CREATE INDEX idx_embeddings_source ON embeddings(source_type, source_id);
+```
+
+### Vector Search Index (F041)
+
+HNSW (Hierarchical Navigable Small World) index parameters:
+
+- `m = 16` — max connections per node (higher = better recall, more memory)
+- `ef_construction = 64` — build-time search width (higher = better index, slower build)
+- `vector_cosine_ops` — cosine distance operator class
+
+Estimated disk usage: ~6GB per 1M messages (768-dim float32 vectors).

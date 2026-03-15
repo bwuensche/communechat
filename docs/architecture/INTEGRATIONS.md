@@ -302,6 +302,68 @@ S3_BUCKET_FILES=commune-files
 S3_BUCKET_AVATARS=commune-avatars
 ```
 
+## Ollama (F041: Vector Search)
+
+### Overview
+
+Ollama serves the `nomic-embed-text` embedding model for semantic search. It runs as a Docker service alongside PostgreSQL (with pgvector extension).
+
+### Docker (Development)
+
+```yaml
+# docker-compose.yml
+ollama:
+  image: ollama/ollama:latest
+  container_name: commune-ollama
+  ports:
+    - "11434:11434"
+  volumes:
+    - ollama_data:/root/.ollama
+  healthcheck:
+    test: ["CMD", "curl", "-f", "http://localhost:11434/api/tags"]
+    interval: 10s
+    timeout: 5s
+    retries: 5
+```
+
+### Setup
+
+After starting Ollama, pull the embedding model:
+
+```bash
+docker exec commune-ollama ollama pull nomic-embed-text
+```
+
+### Client
+
+```typescript
+// apps/gateway/src/modules/embeddings/embedding-client.ts
+const response = await fetch(`${OLLAMA_URL}/api/embed`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    model: "nomic-embed-text",
+    input: ["text to embed"],
+  }),
+});
+// Returns: { embeddings: number[][] }
+```
+
+### Environment Variables
+
+```bash
+OLLAMA_URL=http://localhost:11434     # Docker: http://ollama:11434
+EMBEDDING_MODEL=nomic-embed-text
+EMBEDDING_DIMENSIONS=768
+VECTOR_SEARCH_ENABLED=false           # Enable after pulling model
+```
+
+### pgvector Extension
+
+The PostgreSQL image was changed from `postgres:18-alpine` to `pgvector/pgvector:0.8.0-pg18` to include the pgvector extension. Migration 0039 creates the extension and `embeddings` table with an HNSW index for cosine similarity search.
+
+---
+
 ## Complete docker-compose.yml
 
 ```yaml
@@ -309,7 +371,7 @@ version: "3.8"
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:0.8.0-pg18
     environment:
       POSTGRES_USER: commune
       POSTGRES_PASSWORD: commune
@@ -355,8 +417,22 @@ services:
     volumes:
       - seaweedfs_data:/data
 
+  ollama:
+    image: ollama/ollama:latest
+    container_name: commune-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:11434/api/tags"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
 volumes:
   postgres_data:
   redis_data:
   seaweedfs_data:
+  ollama_data:
 ```

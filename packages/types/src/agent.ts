@@ -72,9 +72,14 @@ export interface AgentContextResponse {
 
 // ============ Cross-Channel Search API ============
 
+/** Search mode for cross-channel search */
+export type SearchMode = "keyword" | "semantic" | "hybrid";
+
 /** Search options for agent cross-channel search */
 export interface AgentSearchOptions {
   q: string;
+  /** Search mode: keyword (FTS only), semantic (vector only), hybrid (both with RRF) */
+  mode?: SearchMode;
   /** Filter to specific channel IDs */
   channelIds?: string[];
   /** Resolve channel names to IDs (alternative to channelIds) */
@@ -101,6 +106,10 @@ export interface AgentSearchResult {
   channelName: string;
   /** Plain text highlights (no HTML) */
   highlights: string[];
+  /** Cosine similarity score (0-1, only present in semantic/hybrid mode) */
+  similarity?: number;
+  /** Result source type */
+  resultType?: "message" | "artifact";
 }
 
 /** Search facet counts */

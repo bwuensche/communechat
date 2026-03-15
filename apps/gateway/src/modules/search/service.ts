@@ -1,4 +1,4 @@
-// Search service with PostgreSQL full-text search (F010)
+// Search service with PostgreSQL full-text search + vector search (F010, F051)
 
 import { db, messages, channels, actors, files, members } from "@commune/db";
 import {
@@ -22,7 +22,7 @@ import type {
   AgentSearchResponse,
   AgentSearchResult,
   SearchFacets,
-  CompactMessage,
+  SearchMode,
 } from "@commune/types";
 import { type Result, ok, err } from "../../platform/result";
 
@@ -50,6 +50,7 @@ export type SearchServiceResult<T> = Result<T, SearchErrorCode>;
 // Search options from query parameters
 export interface SearchOptions {
   q: string;
+  mode?: SearchMode;
   channelId?: string;
   authorId?: string;
   before?: string;
@@ -58,6 +59,281 @@ export interface SearchOptions {
   hasLink?: boolean;
   limit: number;
   offset: number;
+}
+
+/** Check if vector search is enabled and available */
+function isVectorSearchEnabled(): boolean {
+  return process.env.VECTOR_SEARCH_ENABLED === "true";
+}
+
+/** Resolve the effective search mode (fallback to keyword if vector not available) */
+function resolveSearchMode(requested?: SearchMode): SearchMode {
+  if (!requested || requested === "keyword") return "keyword";
+  if (!isVectorSearchEnabled()) return "keyword";
+  return requested;
+}
+
+// ============ Hybrid Search (F051) ============
+
+interface HybridSearchResult {
+  messageId: string;
+  content: string;
+  authorId: string;
+  authorUsername: string;
+  authorDisplayName: string | null;
+  authorAvatarUrl: string | null;
+  channelId: string;
+  channelName: string;
+  createdAt: Date;
+  editedAt: Date | null;
+  similarity: number | null;
+  rrfScore: number;
+}
+
+/**
+ * Perform hybrid search combining keyword (tsvector) and semantic (pgvector) results using RRF.
+ * Raw SQL for performance — combines two CTEs with Reciprocal Rank Fusion.
+ */
+async function hybridSearch(
+  query: string,
+  queryEmbedding: number[],
+  allowedChannelIds: string[],
+  options: {
+    authorId?: string;
+    before?: Date;
+    after?: Date;
+    hasLink?: boolean;
+    hasFile?: boolean;
+    inThread?: string;
+    limit: number;
+    offset: number;
+  },
+): Promise<{ results: HybridSearchResult[]; total: number }> {
+  const embeddingStr = `[${queryEmbedding.join(",")}]`;
+
+  const results = await db.execute(sql`
+    WITH keyword_results AS (
+      SELECT m.id,
+             ts_rank(to_tsvector('english', m.content), plainto_tsquery('english', ${query})) AS rank,
+             ROW_NUMBER() OVER (ORDER BY ts_rank(to_tsvector('english', m.content), plainto_tsquery('english', ${query})) DESC, m.created_at DESC) AS rn
+      FROM messages m
+      WHERE m.channel_id = ANY(${allowedChannelIds})
+        AND m.deleted_at IS NULL
+        AND to_tsvector('english', m.content) @@ plainto_tsquery('english', ${query})
+        ${options.authorId ? sql`AND m.author_id = ${options.authorId}` : sql``}
+        ${options.before ? sql`AND m.created_at < ${options.before}` : sql``}
+        ${options.after ? sql`AND m.created_at > ${options.after}` : sql``}
+        ${options.hasLink ? sql`AND m.content ~ 'https?://'` : sql``}
+        ${options.inThread ? sql`AND m.thread_id = ${options.inThread}` : sql``}
+        ${options.hasFile ? sql`AND m.id IN (SELECT DISTINCT message_id FROM files WHERE message_id IS NOT NULL)` : sql``}
+      ORDER BY rank DESC, m.created_at DESC
+      LIMIT 100
+    ),
+    semantic_results AS (
+      SELECT e.source_id AS id,
+             1 - (e.embedding <=> ${embeddingStr}::vector) AS similarity,
+             ROW_NUMBER() OVER (ORDER BY e.embedding <=> ${embeddingStr}::vector) AS rn
+      FROM embeddings e
+      INNER JOIN messages m ON e.source_id = m.id AND e.source_type = 'message'
+      WHERE m.channel_id = ANY(${allowedChannelIds})
+        AND m.deleted_at IS NULL
+        AND 1 - (e.embedding <=> ${embeddingStr}::vector) > 0.3
+        ${options.authorId ? sql`AND m.author_id = ${options.authorId}` : sql``}
+        ${options.before ? sql`AND m.created_at < ${options.before}` : sql``}
+        ${options.after ? sql`AND m.created_at > ${options.after}` : sql``}
+        ${options.hasLink ? sql`AND m.content ~ 'https?://'` : sql``}
+        ${options.inThread ? sql`AND m.thread_id = ${options.inThread}` : sql``}
+        ${options.hasFile ? sql`AND m.id IN (SELECT DISTINCT message_id FROM files WHERE message_id IS NOT NULL)` : sql``}
+      ORDER BY e.embedding <=> ${embeddingStr}::vector
+      LIMIT 100
+    ),
+    combined AS (
+      SELECT COALESCE(k.id, s.id) AS message_id,
+             COALESCE(1.0 / (60 + k.rn), 0) + COALESCE(1.0 / (60 + s.rn), 0) AS rrf_score,
+             s.similarity
+      FROM keyword_results k
+      FULL OUTER JOIN semantic_results s ON k.id = s.id
+    )
+    SELECT c.message_id,
+           m.content,
+           m.author_id,
+           a.username AS author_username,
+           a.display_name AS author_display_name,
+           a.avatar_url AS author_avatar_url,
+           m.channel_id,
+           ch.name AS channel_name,
+           m.created_at,
+           m.edited_at,
+           c.similarity,
+           c.rrf_score
+    FROM combined c
+    INNER JOIN messages m ON c.message_id = m.id
+    INNER JOIN actors a ON m.author_id = a.id
+    INNER JOIN channels ch ON m.channel_id = ch.id
+    ORDER BY c.rrf_score DESC
+    LIMIT ${options.limit}
+    OFFSET ${options.offset}
+  `);
+
+  // Get total count from combined
+  const countResult = await db.execute(sql`
+    WITH keyword_results AS (
+      SELECT m.id
+      FROM messages m
+      WHERE m.channel_id = ANY(${allowedChannelIds})
+        AND m.deleted_at IS NULL
+        AND to_tsvector('english', m.content) @@ plainto_tsquery('english', ${query})
+        ${options.authorId ? sql`AND m.author_id = ${options.authorId}` : sql``}
+        ${options.before ? sql`AND m.created_at < ${options.before}` : sql``}
+        ${options.after ? sql`AND m.created_at > ${options.after}` : sql``}
+        ${options.hasLink ? sql`AND m.content ~ 'https?://'` : sql``}
+        ${options.inThread ? sql`AND m.thread_id = ${options.inThread}` : sql``}
+        ${options.hasFile ? sql`AND m.id IN (SELECT DISTINCT message_id FROM files WHERE message_id IS NOT NULL)` : sql``}
+    ),
+    semantic_results AS (
+      SELECT e.source_id AS id
+      FROM embeddings e
+      INNER JOIN messages m ON e.source_id = m.id AND e.source_type = 'message'
+      WHERE m.channel_id = ANY(${allowedChannelIds})
+        AND m.deleted_at IS NULL
+        AND 1 - (e.embedding <=> ${embeddingStr}::vector) > 0.3
+        ${options.authorId ? sql`AND m.author_id = ${options.authorId}` : sql``}
+        ${options.before ? sql`AND m.created_at < ${options.before}` : sql``}
+        ${options.after ? sql`AND m.created_at > ${options.after}` : sql``}
+        ${options.hasLink ? sql`AND m.content ~ 'https?://'` : sql``}
+        ${options.inThread ? sql`AND m.thread_id = ${options.inThread}` : sql``}
+        ${options.hasFile ? sql`AND m.id IN (SELECT DISTINCT message_id FROM files WHERE message_id IS NOT NULL)` : sql``}
+    )
+    SELECT COUNT(DISTINCT id)::int AS total
+    FROM (
+      SELECT id FROM keyword_results
+      UNION
+      SELECT id FROM semantic_results
+    ) all_results
+  `);
+
+  const rows = results as unknown as any[];
+  const total = (countResult as unknown as any[])[0]?.total ?? 0;
+
+  return {
+    results: rows.map((r) => ({
+      messageId: r.message_id,
+      content: r.content,
+      authorId: r.author_id,
+      authorUsername: r.author_username,
+      authorDisplayName: r.author_display_name,
+      authorAvatarUrl: r.author_avatar_url,
+      channelId: r.channel_id,
+      channelName: r.channel_name,
+      createdAt: new Date(r.created_at),
+      editedAt: r.edited_at ? new Date(r.edited_at) : null,
+      similarity: r.similarity ? Number(r.similarity) : null,
+      rrfScore: Number(r.rrf_score),
+    })),
+    total,
+  };
+}
+
+/**
+ * Perform semantic-only search via pgvector.
+ */
+async function semanticSearch(
+  queryEmbedding: number[],
+  allowedChannelIds: string[],
+  options: {
+    authorId?: string;
+    before?: Date;
+    after?: Date;
+    hasLink?: boolean;
+    hasFile?: boolean;
+    inThread?: string;
+    limit: number;
+    offset: number;
+  },
+): Promise<{ results: HybridSearchResult[]; total: number }> {
+  const embeddingStr = `[${queryEmbedding.join(",")}]`;
+
+  const results = await db.execute(sql`
+    SELECT m.id AS message_id,
+           m.content,
+           m.author_id,
+           a.username AS author_username,
+           a.display_name AS author_display_name,
+           a.avatar_url AS author_avatar_url,
+           m.channel_id,
+           ch.name AS channel_name,
+           m.created_at,
+           m.edited_at,
+           1 - (e.embedding <=> ${embeddingStr}::vector) AS similarity
+    FROM embeddings e
+    INNER JOIN messages m ON e.source_id = m.id AND e.source_type = 'message'
+    INNER JOIN actors a ON m.author_id = a.id
+    INNER JOIN channels ch ON m.channel_id = ch.id
+    WHERE m.channel_id = ANY(${allowedChannelIds})
+      AND m.deleted_at IS NULL
+      AND 1 - (e.embedding <=> ${embeddingStr}::vector) > 0.3
+      ${options.authorId ? sql`AND m.author_id = ${options.authorId}` : sql``}
+      ${options.before ? sql`AND m.created_at < ${options.before}` : sql``}
+      ${options.after ? sql`AND m.created_at > ${options.after}` : sql``}
+      ${options.hasLink ? sql`AND m.content ~ 'https?://'` : sql``}
+      ${options.inThread ? sql`AND m.thread_id = ${options.inThread}` : sql``}
+      ${options.hasFile ? sql`AND m.id IN (SELECT DISTINCT message_id FROM files WHERE message_id IS NOT NULL)` : sql``}
+    ORDER BY e.embedding <=> ${embeddingStr}::vector
+    LIMIT ${options.limit}
+    OFFSET ${options.offset}
+  `);
+
+  const countResult = await db.execute(sql`
+    SELECT COUNT(*)::int AS total
+    FROM embeddings e
+    INNER JOIN messages m ON e.source_id = m.id AND e.source_type = 'message'
+    WHERE m.channel_id = ANY(${allowedChannelIds})
+      AND m.deleted_at IS NULL
+      AND 1 - (e.embedding <=> ${embeddingStr}::vector) > 0.3
+      ${options.authorId ? sql`AND m.author_id = ${options.authorId}` : sql``}
+      ${options.before ? sql`AND m.created_at < ${options.before}` : sql``}
+      ${options.after ? sql`AND m.created_at > ${options.after}` : sql``}
+      ${options.hasLink ? sql`AND m.content ~ 'https?://'` : sql``}
+      ${options.inThread ? sql`AND m.thread_id = ${options.inThread}` : sql``}
+      ${options.hasFile ? sql`AND m.id IN (SELECT DISTINCT message_id FROM files WHERE message_id IS NOT NULL)` : sql``}
+  `);
+
+  const rows = results as unknown as any[];
+  const total = (countResult as unknown as any[])[0]?.total ?? 0;
+
+  return {
+    results: rows.map((r) => ({
+      messageId: r.message_id,
+      content: r.content,
+      authorId: r.author_id,
+      authorUsername: r.author_username,
+      authorDisplayName: r.author_display_name,
+      authorAvatarUrl: r.author_avatar_url,
+      channelId: r.channel_id,
+      channelName: r.channel_name,
+      createdAt: new Date(r.created_at),
+      editedAt: r.edited_at ? new Date(r.edited_at) : null,
+      similarity: r.similarity ? Number(r.similarity) : null,
+      rrfScore: r.similarity ? Number(r.similarity) : 0,
+    })),
+    total,
+  };
+}
+
+/**
+ * Safely get a query embedding, returning null on failure (graceful degradation).
+ */
+async function safeEmbedQuery(text: string): Promise<number[] | null> {
+  try {
+    const { embedQuery } = await import("../embeddings/embedding-service");
+    return await embedQuery(text);
+  } catch (error) {
+    console.warn(
+      "[search] Failed to generate query embedding, falling back to keyword:",
+      error,
+    );
+    return null;
+  }
 }
 
 /**
@@ -79,6 +355,8 @@ export async function searchMessages(
     limit,
     offset,
   } = options;
+
+  const mode = resolveSearchMode(options.mode);
 
   try {
     // 1. Get viewable text channels for user (voice channels don't have searchable messages)
@@ -116,156 +394,233 @@ export async function searchMessages(
       return ok({ total: 0, results: [] });
     }
 
-    // 2. Build base conditions for search
-    const conditions: ReturnType<typeof eq>[] = [
-      inArray(messages.channelId, allowedChannelIds),
-      isNull(messages.deletedAt), // Exclude deleted messages
-    ];
+    // For semantic/hybrid modes, try to get embedding
+    if (mode === "hybrid" || mode === "semantic") {
+      const queryEmbedding = await safeEmbedQuery(q);
 
-    // Add full-text search condition
-    // Using plainto_tsquery for simpler user queries (no special syntax needed)
-    const searchCondition = sql`to_tsvector('english', ${messages.content}) @@ plainto_tsquery('english', ${q})`;
+      if (queryEmbedding) {
+        const searchOptions = {
+          authorId,
+          before: before ? normalizeDateParam(before, "before") : undefined,
+          after: after ? normalizeDateParam(after, "after") : undefined,
+          hasLink,
+          hasFile,
+          limit,
+          offset,
+        };
 
-    // Add optional filters
-    if (authorId) {
-      conditions.push(eq(messages.authorId, authorId));
-    }
-    if (before) {
-      conditions.push(
-        lt(messages.createdAt, normalizeDateParam(before, "before")),
-      );
-    }
-    if (after) {
-      conditions.push(
-        gt(messages.createdAt, normalizeDateParam(after, "after")),
-      );
-    }
-    if (hasLink) {
-      // PostgreSQL regex for URLs
-      conditions.push(sql`${messages.content} ~ 'https?://'`);
-    }
+        const hybridResults =
+          mode === "hybrid"
+            ? await hybridSearch(
+                q,
+                queryEmbedding,
+                allowedChannelIds,
+                searchOptions,
+              )
+            : await semanticSearch(
+                queryEmbedding,
+                allowedChannelIds,
+                searchOptions,
+              );
 
-    // 3. Execute search query
-    let results;
+        // Transform to standard search results
+        const searchResults: SearchResult[] = hybridResults.results.map(
+          (r) => ({
+            message: {
+              id: r.messageId,
+              content: r.content,
+              editedAt: r.editedAt?.toISOString() ?? null,
+              createdAt: r.createdAt.toISOString(),
+            },
+            highlights: generateHighlights(r.content, q),
+            channel: {
+              id: r.channelId,
+              name: r.channelName,
+            },
+            author: {
+              id: r.authorId,
+              username: r.authorUsername,
+              displayName: r.authorDisplayName || r.authorUsername,
+              avatarUrl: r.authorAvatarUrl,
+            },
+          }),
+        );
 
-    if (hasFile) {
-      // For hasFile filter, we need to join with files table
-      // Get distinct message IDs that have files
-      const messagesWithFiles = db
-        .selectDistinct({ messageId: files.messageId })
-        .from(files)
-        .where(isNotNull(files.messageId));
-
-      results = await db
-        .select({
-          message: messages,
-          author: {
-            id: actors.id,
-            username: actors.username,
-            displayName: actors.displayName,
-            avatarUrl: actors.avatarUrl,
-          },
-          channel: {
-            id: channels.id,
-            name: channels.name,
-          },
-        })
-        .from(messages)
-        .innerJoin(actors, eq(messages.authorId, actors.id))
-        .innerJoin(channels, eq(messages.channelId, channels.id))
-        .where(
-          and(
-            ...conditions,
-            searchCondition,
-            inArray(messages.id, messagesWithFiles),
-          ),
-        )
-        .orderBy(
-          desc(
-            sql`ts_rank(to_tsvector('english', ${messages.content}), plainto_tsquery('english', ${q}))`,
-          ),
-          desc(messages.createdAt),
-        )
-        .limit(limit)
-        .offset(offset);
-    } else {
-      // Standard search without file filter
-      results = await db
-        .select({
-          message: messages,
-          author: {
-            id: actors.id,
-            username: actors.username,
-            displayName: actors.displayName,
-            avatarUrl: actors.avatarUrl,
-          },
-          channel: {
-            id: channels.id,
-            name: channels.name,
-          },
-        })
-        .from(messages)
-        .innerJoin(actors, eq(messages.authorId, actors.id))
-        .innerJoin(channels, eq(messages.channelId, channels.id))
-        .where(and(...conditions, searchCondition))
-        .orderBy(
-          desc(
-            sql`ts_rank(to_tsvector('english', ${messages.content}), plainto_tsquery('english', ${q}))`,
-          ),
-          desc(messages.createdAt),
-        )
-        .limit(limit)
-        .offset(offset);
+        return ok({ total: hybridResults.total, results: searchResults });
+      }
+      // Fall through to keyword search if embedding failed
     }
 
-    // 4. Get total count for pagination
-    const countConditions = hasFile
-      ? and(
-          ...conditions,
-          searchCondition,
-          inArray(
-            messages.id,
-            db
-              .selectDistinct({ messageId: files.messageId })
-              .from(files)
-              .where(isNotNull(files.messageId)),
-          ),
-        )
-      : and(...conditions, searchCondition);
-
-    const countResult = await db
-      .select({ count: sql<number>`count(*)::int` })
-      .from(messages)
-      .where(countConditions);
-
-    const total = countResult[0]?.count ?? 0;
-
-    // 5. Transform results with highlights
-    const searchResults: SearchResult[] = results.map((r) => ({
-      message: {
-        id: r.message.id,
-        content: r.message.content,
-        editedAt: r.message.editedAt?.toISOString() ?? null,
-        createdAt: r.message.createdAt.toISOString(),
-      },
-      highlights: generateHighlights(r.message.content, q),
-      channel: {
-        id: r.channel.id,
-        name: r.channel.name,
-      },
-      author: {
-        id: r.author.id,
-        username: r.author.username,
-        displayName: r.author.displayName || r.author.username,
-        avatarUrl: r.author.avatarUrl,
-      },
-    }));
-
-    return ok({ total, results: searchResults });
+    // Keyword-only search (original implementation)
+    return keywordSearch(q, allowedChannelIds, {
+      authorId,
+      before,
+      after,
+      hasFile,
+      hasLink,
+      limit,
+      offset,
+    });
   } catch (error) {
     console.error("Search failed:", error);
     return err("INVALID_INPUT", "Search failed");
   }
+}
+
+/**
+ * Keyword-only search using PostgreSQL full-text search (original implementation).
+ */
+async function keywordSearch(
+  q: string,
+  allowedChannelIds: string[],
+  options: {
+    authorId?: string;
+    before?: string;
+    after?: string;
+    hasFile?: boolean;
+    hasLink?: boolean;
+    limit: number;
+    offset: number;
+  },
+): Promise<SearchServiceResult<SearchResults>> {
+  const { authorId, before, after, hasFile, hasLink, limit, offset } = options;
+
+  // Build base conditions for search
+  const conditions: ReturnType<typeof eq>[] = [
+    inArray(messages.channelId, allowedChannelIds),
+    isNull(messages.deletedAt),
+  ];
+
+  const searchCondition = sql`to_tsvector('english', ${messages.content}) @@ plainto_tsquery('english', ${q})`;
+
+  if (authorId) {
+    conditions.push(eq(messages.authorId, authorId));
+  }
+  if (before) {
+    conditions.push(
+      lt(messages.createdAt, normalizeDateParam(before, "before")),
+    );
+  }
+  if (after) {
+    conditions.push(gt(messages.createdAt, normalizeDateParam(after, "after")));
+  }
+  if (hasLink) {
+    conditions.push(sql`${messages.content} ~ 'https?://'`);
+  }
+
+  let results;
+
+  if (hasFile) {
+    const messagesWithFiles = db
+      .selectDistinct({ messageId: files.messageId })
+      .from(files)
+      .where(isNotNull(files.messageId));
+
+    results = await db
+      .select({
+        message: messages,
+        author: {
+          id: actors.id,
+          username: actors.username,
+          displayName: actors.displayName,
+          avatarUrl: actors.avatarUrl,
+        },
+        channel: {
+          id: channels.id,
+          name: channels.name,
+        },
+      })
+      .from(messages)
+      .innerJoin(actors, eq(messages.authorId, actors.id))
+      .innerJoin(channels, eq(messages.channelId, channels.id))
+      .where(
+        and(
+          ...conditions,
+          searchCondition,
+          inArray(messages.id, messagesWithFiles),
+        ),
+      )
+      .orderBy(
+        desc(
+          sql`ts_rank(to_tsvector('english', ${messages.content}), plainto_tsquery('english', ${q}))`,
+        ),
+        desc(messages.createdAt),
+      )
+      .limit(limit)
+      .offset(offset);
+  } else {
+    results = await db
+      .select({
+        message: messages,
+        author: {
+          id: actors.id,
+          username: actors.username,
+          displayName: actors.displayName,
+          avatarUrl: actors.avatarUrl,
+        },
+        channel: {
+          id: channels.id,
+          name: channels.name,
+        },
+      })
+      .from(messages)
+      .innerJoin(actors, eq(messages.authorId, actors.id))
+      .innerJoin(channels, eq(messages.channelId, channels.id))
+      .where(and(...conditions, searchCondition))
+      .orderBy(
+        desc(
+          sql`ts_rank(to_tsvector('english', ${messages.content}), plainto_tsquery('english', ${q}))`,
+        ),
+        desc(messages.createdAt),
+      )
+      .limit(limit)
+      .offset(offset);
+  }
+
+  // Get total count
+  const countConditions = hasFile
+    ? and(
+        ...conditions,
+        searchCondition,
+        inArray(
+          messages.id,
+          db
+            .selectDistinct({ messageId: files.messageId })
+            .from(files)
+            .where(isNotNull(files.messageId)),
+        ),
+      )
+    : and(...conditions, searchCondition);
+
+  const countResult = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(messages)
+    .where(countConditions);
+
+  const total = countResult[0]?.count ?? 0;
+
+  // Transform results with highlights
+  const searchResults: SearchResult[] = results.map((r) => ({
+    message: {
+      id: r.message.id,
+      content: r.message.content,
+      editedAt: r.message.editedAt?.toISOString() ?? null,
+      createdAt: r.message.createdAt.toISOString(),
+    },
+    highlights: generateHighlights(r.message.content, q),
+    channel: {
+      id: r.channel.id,
+      name: r.channel.name,
+    },
+    author: {
+      id: r.author.id,
+      username: r.author.username,
+      displayName: r.author.displayName || r.author.username,
+      avatarUrl: r.author.avatarUrl,
+    },
+  }));
+
+  return ok({ total, results: searchResults });
 }
 
 /**
@@ -413,6 +768,7 @@ function generatePlainHighlights(content: string, query: string): string[] {
 /**
  * Search messages with agent-optimized options and compact response format.
  * Supports multi-channel filtering, channel name resolution, and username filtering.
+ * F051: Supports hybrid (keyword + semantic) and semantic-only search modes.
  */
 export async function searchMessagesForAgent(
   userId: string,
@@ -434,6 +790,7 @@ export async function searchMessagesForAgent(
     inThread,
   } = options;
 
+  const mode = resolveSearchMode(options.mode);
   const limit = Math.min(rawLimit, 100);
 
   try {
@@ -496,141 +853,326 @@ export async function searchMessagesForAgent(
       return ok({ total: 0, results: [] });
     }
 
-    // 2. Build conditions
-    const conditions: ReturnType<typeof eq>[] = [
-      inArray(messages.channelId, allowedChannelIds),
-      isNull(messages.deletedAt),
-    ];
-
-    const searchCondition = sql`to_tsvector('english', ${messages.content}) @@ plainto_tsquery('english', ${q})`;
-
     // Resolve 'from' username to authorId
+    let authorId: string | undefined;
     if (from) {
-      const authorId = await resolveUsernameToId(from, serverId);
-      if (authorId) {
-        conditions.push(eq(messages.authorId, authorId));
+      const resolved = await resolveUsernameToId(from, serverId);
+      if (resolved) {
+        authorId = resolved;
       } else {
-        // Username not found — return empty results
         return ok({ total: 0, results: [] });
       }
     }
 
-    if (before) {
-      conditions.push(
-        lt(messages.createdAt, normalizeDateParam(before, "before")),
-      );
-    }
-    if (after) {
-      conditions.push(
-        gt(messages.createdAt, normalizeDateParam(after, "after")),
-      );
-    }
-    if (hasLink) {
-      conditions.push(sql`${messages.content} ~ 'https?://'`);
-    }
-    if (inThread) {
-      conditions.push(eq(messages.threadId, inThread));
-    }
+    // For semantic/hybrid modes, try to get embedding
+    if (mode === "hybrid" || mode === "semantic") {
+      const queryEmbedding = await safeEmbedQuery(q);
 
-    // 3. Execute search
-    const baseCondition = hasFile
-      ? and(
-          ...conditions,
-          searchCondition,
-          inArray(
-            messages.id,
-            db
-              .selectDistinct({ messageId: files.messageId })
-              .from(files)
-              .where(isNotNull(files.messageId)),
-          ),
-        )
-      : and(...conditions, searchCondition);
+      if (queryEmbedding) {
+        const searchOptions = {
+          authorId,
+          before: before ? normalizeDateParam(before, "before") : undefined,
+          after: after ? normalizeDateParam(after, "after") : undefined,
+          hasLink,
+          hasFile,
+          inThread,
+          limit,
+          offset,
+        };
 
-    const results = await db
-      .select({
-        message: messages,
-        author: {
-          id: actors.id,
-          username: actors.username,
-        },
-        channel: {
-          id: channels.id,
-          name: channels.name,
-        },
-      })
-      .from(messages)
-      .innerJoin(actors, eq(messages.authorId, actors.id))
-      .innerJoin(channels, eq(messages.channelId, channels.id))
-      .where(baseCondition)
-      .orderBy(
-        desc(
-          sql`ts_rank(to_tsvector('english', ${messages.content}), plainto_tsquery('english', ${q}))`,
-        ),
-        desc(messages.createdAt),
-      )
-      .limit(limit)
-      .offset(offset);
+        const hybridResults =
+          mode === "hybrid"
+            ? await hybridSearch(
+                q,
+                queryEmbedding,
+                allowedChannelIds,
+                searchOptions,
+              )
+            : await semanticSearch(
+                queryEmbedding,
+                allowedChannelIds,
+                searchOptions,
+              );
 
-    // 4. Get total count
-    const countResult = await db
-      .select({ count: sql<number>`count(*)::int` })
-      .from(messages)
-      .where(baseCondition);
-    const total = countResult[0]?.count ?? 0;
+        const agentResults: AgentSearchResult[] = hybridResults.results.map(
+          (r) => ({
+            message: {
+              id: r.messageId,
+              content: truncateContent(r.content, 300),
+              authorName: r.authorUsername,
+              authorId: r.authorId,
+              createdAt: r.createdAt.toISOString(),
+              editedAt: r.editedAt?.toISOString() ?? null,
+            },
+            channelName: r.channelName,
+            highlights: generatePlainHighlights(r.content, q),
+            similarity: r.similarity ?? undefined,
+          }),
+        );
 
-    // 5. Transform to compact format
-    const agentResults: AgentSearchResult[] = results.map((r) => ({
-      message: {
-        id: r.message.id,
-        content: truncateContent(r.message.content, 300),
-        authorName: r.author.username,
-        authorId: r.author.id,
-        createdAt: r.message.createdAt.toISOString(),
-        editedAt: r.message.editedAt?.toISOString() ?? null,
-      },
-      channelName: r.channel.name,
-      highlights: generatePlainHighlights(r.message.content, q),
-    }));
+        const response: AgentSearchResponse = {
+          total: hybridResults.total,
+          results: agentResults,
+        };
 
-    const response: AgentSearchResponse = { total, results: agentResults };
+        // Facets still use keyword search (simpler, more predictable)
+        if (includeFacets && hybridResults.total > 0) {
+          response.facets = await getSearchFacets(
+            q,
+            allowedChannelIds,
+            authorId,
+            before,
+            after,
+            hasLink,
+            hasFile,
+            inThread,
+          );
+        }
 
-    // 6. Optional facets
-    if (includeFacets && total > 0) {
-      const [channelFacets, authorFacets] = await Promise.all([
-        db
-          .select({
-            name: channels.name,
-            count: sql<number>`count(*)::int`,
-          })
-          .from(messages)
-          .innerJoin(channels, eq(messages.channelId, channels.id))
-          .where(baseCondition)
-          .groupBy(channels.name)
-          .orderBy(desc(sql`count(*)`))
-          .limit(10),
-        db
-          .select({
-            name: actors.username,
-            count: sql<number>`count(*)::int`,
-          })
-          .from(messages)
-          .innerJoin(actors, eq(messages.authorId, actors.id))
-          .where(baseCondition)
-          .groupBy(actors.username)
-          .orderBy(desc(sql`count(*)`))
-          .limit(10),
-      ]);
-
-      response.facets = {
-        byChannel: channelFacets,
-        byAuthor: authorFacets,
-      };
+        return ok(response);
+      }
+      // Fall through to keyword search
     }
 
-    return ok(response);
+    // Keyword-only search (original logic)
+    return keywordSearchForAgent(q, allowedChannelIds, {
+      authorId,
+      before,
+      after,
+      hasFile,
+      hasLink,
+      limit,
+      offset,
+      includeFacets,
+      inThread,
+    });
   } catch (error) {
     console.error("Agent search failed:", error);
     return err("INVALID_INPUT", "Search failed");
   }
+}
+
+/**
+ * Keyword-only agent search (original implementation extracted).
+ */
+async function keywordSearchForAgent(
+  q: string,
+  allowedChannelIds: string[],
+  options: {
+    authorId?: string;
+    before?: string;
+    after?: string;
+    hasFile?: boolean;
+    hasLink?: boolean;
+    limit: number;
+    offset: number;
+    includeFacets: boolean;
+    inThread?: string;
+  },
+): Promise<SearchServiceResult<AgentSearchResponse>> {
+  const {
+    authorId,
+    before,
+    after,
+    hasFile,
+    hasLink,
+    limit,
+    offset,
+    includeFacets,
+    inThread,
+  } = options;
+
+  const conditions: ReturnType<typeof eq>[] = [
+    inArray(messages.channelId, allowedChannelIds),
+    isNull(messages.deletedAt),
+  ];
+
+  const searchCondition = sql`to_tsvector('english', ${messages.content}) @@ plainto_tsquery('english', ${q})`;
+
+  if (authorId) {
+    conditions.push(eq(messages.authorId, authorId));
+  }
+  if (before) {
+    conditions.push(
+      lt(messages.createdAt, normalizeDateParam(before, "before")),
+    );
+  }
+  if (after) {
+    conditions.push(gt(messages.createdAt, normalizeDateParam(after, "after")));
+  }
+  if (hasLink) {
+    conditions.push(sql`${messages.content} ~ 'https?://'`);
+  }
+  if (inThread) {
+    conditions.push(eq(messages.threadId, inThread));
+  }
+
+  const baseCondition = hasFile
+    ? and(
+        ...conditions,
+        searchCondition,
+        inArray(
+          messages.id,
+          db
+            .selectDistinct({ messageId: files.messageId })
+            .from(files)
+            .where(isNotNull(files.messageId)),
+        ),
+      )
+    : and(...conditions, searchCondition);
+
+  const results = await db
+    .select({
+      message: messages,
+      author: {
+        id: actors.id,
+        username: actors.username,
+      },
+      channel: {
+        id: channels.id,
+        name: channels.name,
+      },
+    })
+    .from(messages)
+    .innerJoin(actors, eq(messages.authorId, actors.id))
+    .innerJoin(channels, eq(messages.channelId, channels.id))
+    .where(baseCondition)
+    .orderBy(
+      desc(
+        sql`ts_rank(to_tsvector('english', ${messages.content}), plainto_tsquery('english', ${q}))`,
+      ),
+      desc(messages.createdAt),
+    )
+    .limit(limit)
+    .offset(offset);
+
+  const countResult = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(messages)
+    .where(baseCondition);
+  const total = countResult[0]?.count ?? 0;
+
+  const agentResults: AgentSearchResult[] = results.map((r) => ({
+    message: {
+      id: r.message.id,
+      content: truncateContent(r.message.content, 300),
+      authorName: r.author.username,
+      authorId: r.author.id,
+      createdAt: r.message.createdAt.toISOString(),
+      editedAt: r.message.editedAt?.toISOString() ?? null,
+    },
+    channelName: r.channel.name,
+    highlights: generatePlainHighlights(r.message.content, q),
+  }));
+
+  const response: AgentSearchResponse = { total, results: agentResults };
+
+  if (includeFacets && total > 0) {
+    const [channelFacets, authorFacets] = await Promise.all([
+      db
+        .select({
+          name: channels.name,
+          count: sql<number>`count(*)::int`,
+        })
+        .from(messages)
+        .innerJoin(channels, eq(messages.channelId, channels.id))
+        .where(baseCondition)
+        .groupBy(channels.name)
+        .orderBy(desc(sql`count(*)`))
+        .limit(10),
+      db
+        .select({
+          name: actors.username,
+          count: sql<number>`count(*)::int`,
+        })
+        .from(messages)
+        .innerJoin(actors, eq(messages.authorId, actors.id))
+        .where(baseCondition)
+        .groupBy(actors.username)
+        .orderBy(desc(sql`count(*)`))
+        .limit(10),
+    ]);
+
+    response.facets = {
+      byChannel: channelFacets,
+      byAuthor: authorFacets,
+    };
+  }
+
+  return ok(response);
+}
+
+/**
+ * Get search facets using keyword search (used by hybrid search for facets).
+ */
+async function getSearchFacets(
+  q: string,
+  allowedChannelIds: string[],
+  authorId?: string,
+  before?: string,
+  after?: string,
+  hasLink?: boolean,
+  hasFile?: boolean,
+  inThread?: string,
+): Promise<SearchFacets> {
+  const conditions: ReturnType<typeof eq>[] = [
+    inArray(messages.channelId, allowedChannelIds),
+    isNull(messages.deletedAt),
+  ];
+
+  const searchCondition = sql`to_tsvector('english', ${messages.content}) @@ plainto_tsquery('english', ${q})`;
+
+  if (authorId) conditions.push(eq(messages.authorId, authorId));
+  if (before)
+    conditions.push(
+      lt(messages.createdAt, normalizeDateParam(before, "before")),
+    );
+  if (after)
+    conditions.push(gt(messages.createdAt, normalizeDateParam(after, "after")));
+  if (hasLink) conditions.push(sql`${messages.content} ~ 'https?://'`);
+  if (inThread) conditions.push(eq(messages.threadId, inThread));
+
+  const baseCondition = hasFile
+    ? and(
+        ...conditions,
+        searchCondition,
+        inArray(
+          messages.id,
+          db
+            .selectDistinct({ messageId: files.messageId })
+            .from(files)
+            .where(isNotNull(files.messageId)),
+        ),
+      )
+    : and(...conditions, searchCondition);
+
+  const [channelFacets, authorFacets] = await Promise.all([
+    db
+      .select({
+        name: channels.name,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(messages)
+      .innerJoin(channels, eq(messages.channelId, channels.id))
+      .where(baseCondition)
+      .groupBy(channels.name)
+      .orderBy(desc(sql`count(*)`))
+      .limit(10),
+    db
+      .select({
+        name: actors.username,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(messages)
+      .innerJoin(actors, eq(messages.authorId, actors.id))
+      .where(baseCondition)
+      .groupBy(actors.username)
+      .orderBy(desc(sql`count(*)`))
+      .limit(10),
+  ]);
+
+  return {
+    byChannel: channelFacets,
+    byAuthor: authorFacets,
+  };
 }

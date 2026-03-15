@@ -193,6 +193,11 @@ export async function createArtifact(
     artifact,
   });
 
+  // F051: Queue embedding for vector search (fire-and-forget)
+  import("../embeddings/embedding-service")
+    .then((mod) => mod.queueEmbedding("artifact", record.id))
+    .catch(() => {});
+
   return ok(artifact);
 }
 
@@ -343,6 +348,11 @@ export async function updateArtifact(
     artifact,
   });
 
+  // F051: Re-embed on update (fire-and-forget)
+  import("../embeddings/embedding-service")
+    .then((mod) => mod.queueEmbedding("artifact", id))
+    .catch(() => {});
+
   return ok(artifact);
 }
 
@@ -389,6 +399,11 @@ export async function deleteArtifact(
   }
 
   await db.delete(artifacts).where(eq(artifacts.id, id));
+
+  // F051: Remove embedding on delete (fire-and-forget)
+  import("../embeddings/embedding-service")
+    .then((mod) => mod.removeEmbedding("artifact", id))
+    .catch(() => {});
 
   // Broadcast artifact:deleted event to server
   broadcastToServer(existing.serverId, {

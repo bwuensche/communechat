@@ -12,8 +12,8 @@
 
 ```bash
 # One-time setup
-docker-compose up -d              # Start PostgreSQL, Redis, LiveKit, MinIO
-bash tools/scripts/setup-minio.sh # Create S3 buckets
+docker-compose up -d                # Start PostgreSQL, Redis, LiveKit, SeaweedFS, Ollama
+bash tools/scripts/setup-seaweedfs.sh # Create S3 buckets
 pnpm install                      # Install dependencies
 pnpm db:migrate                   # Run migrations
 pnpm db:admin                     # Create admin user (admin/admin)

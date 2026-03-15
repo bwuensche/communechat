@@ -12,6 +12,18 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-03-15: F041 — Semantic Search (Vector Search)
+
+- **Vector search**: Messages and artifacts are now semantically searchable using pgvector + nomic-embed-text via Ollama
+- **Hybrid search**: Default search mode combines keyword (tsvector) and semantic (pgvector) results via Reciprocal Rank Fusion (RRF) for ~84% retrieval precision
+- **Search modes**: New `mode` query parameter on search endpoints (`keyword`, `semantic`, `hybrid`)
+- **Embedding pipeline**: Async Redis queue worker embeds messages on create/edit, removes on delete. Same for artifacts.
+- **Infrastructure**: PostgreSQL image changed to `pgvector/pgvector:0.8.0-pg18`, Ollama added as Docker service
+- **Graceful degradation**: Falls back to keyword-only when `VECTOR_SEARCH_ENABLED=false` or Ollama is unavailable
+- **Backfill script**: `infrastructure/scripts/backfill-embeddings.ts` for existing messages/artifacts
+- **DB migration 0039**: Creates pgvector extension, `embeddings` table with HNSW index
+- Files changed: docker-compose files, schema.ts, migration 0039, search/service.ts, embeddings module (new), messages/service.ts, artifact-service.ts, validation.ts, agent types
+
 ### 2026-03-15: React 18.2 → 19.2 Migration
 
 - **React 19.2**: Upgraded `react`, `react-dom`, and types from 18.2 to 19.2

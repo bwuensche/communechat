@@ -91,7 +91,7 @@ Dependency graph showing how modules relate to each other.
 
 **Purpose**: Database client, schema, migrations
 **Depends On**: `@commune/types`, `@commune/utils`
-**External Deps**: drizzle-orm, postgres
+**External Deps**: drizzle-orm, postgres, pgvector (PostgreSQL extension)
 
 ```json
 {
@@ -144,7 +144,7 @@ Dependency graph showing how modules relate to each other.
 
 **Purpose**: API Gateway (REST + WebSocket)
 **Depends On**: `@commune/types`, `@commune/utils`, `@commune/db`
-**External Deps**: hono, @hono/zod-validator, @aws-sdk/client-s3, jose, argon2, nanoid
+**External Deps**: hono, @hono/zod-validator, @aws-sdk/client-s3, jose, argon2, nanoid, Ollama (external service for embeddings)
 
 ```json
 {

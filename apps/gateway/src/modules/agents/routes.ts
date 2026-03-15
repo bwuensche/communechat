@@ -146,6 +146,7 @@ const agentRoutes = new Hono()
         serverId,
         {
           q: query.q,
+          mode: query.mode,
           channelIds: query.channelIds,
           channelNames: query.channelNames,
           from: query.from,
