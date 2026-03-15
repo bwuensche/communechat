@@ -4,6 +4,7 @@ import {
   S3Client,
   PutObjectCommand,
   DeleteObjectCommand,
+  GetObjectCommand,
 } from "@aws-sdk/client-s3";
 import { nanoid } from "nanoid";
 
@@ -260,5 +261,30 @@ export function validateUserAvatar(file: File): void {
 
   if (!ALLOWED_USER_AVATAR_TYPES.includes(file.type)) {
     throw new UploadError("INVALID_TYPE", "Avatar must be PNG, JPG, or GIF");
+  }
+}
+
+/**
+ * Get file content from S3 as a readable stream
+ * Returns the body stream and content type, or null if not found
+ */
+export async function getFileContent(
+  key: string,
+): Promise<{ body: ReadableStream; contentType: string } | null> {
+  try {
+    const command = new GetObjectCommand({
+      Bucket: FILES_BUCKET,
+      Key: key,
+    });
+
+    const response = await s3Client.send(command);
+    if (!response.Body) return null;
+
+    return {
+      body: response.Body.transformToWebStream() as ReadableStream,
+      contentType: response.ContentType || "application/octet-stream",
+    };
+  } catch {
+    return null;
   }
 }

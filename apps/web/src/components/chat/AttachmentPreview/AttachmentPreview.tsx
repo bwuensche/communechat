@@ -1,7 +1,8 @@
 // Attachment preview component for messages (F009)
 
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import type { Attachment } from "../../../stores/messages";
+import { ChatMarkdown } from "../ChatMarkdown/ChatMarkdown";
 import styles from "./AttachmentPreview.module.css";
 
 interface AttachmentPreviewProps {
@@ -35,8 +36,58 @@ function getFileIcon(contentType: string): string {
   return "file";
 }
 
+// Check if attachment is a markdown file
+function isMarkdown(contentType: string, filename: string): boolean {
+  return contentType === "text/markdown" || filename.endsWith(".md");
+}
+
 export function AttachmentPreview({ attachments }: AttachmentPreviewProps) {
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
+  const [markdownViewer, setMarkdownViewer] = useState<{
+    content: string | null;
+    filename: string;
+    url: string;
+  } | null>(null);
+
+  // Escape key handler for markdown viewer
+  useEffect(() => {
+    if (!markdownViewer) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMarkdownViewer(null);
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [markdownViewer]);
+
+  const handleMarkdownClick = useCallback(async (attachment: Attachment) => {
+    // Show modal immediately with loading state
+    setMarkdownViewer({
+      content: null,
+      filename: attachment.filename,
+      url: attachment.url,
+    });
+    try {
+      // Fetch via gateway proxy to avoid CORS issues with S3
+      const response = await fetch(`/api/v1/files/${attachment.id}/content`, {
+        credentials: "include",
+      });
+      if (!response.ok) throw new Error("Failed to fetch");
+      const content = await response.text();
+      setMarkdownViewer({
+        content,
+        filename: attachment.filename,
+        url: attachment.url,
+      });
+    } catch {
+      // Network error — show error state in modal
+      setMarkdownViewer({
+        content:
+          "*Could not load file preview. Use the download button to view this file.*",
+        filename: attachment.filename,
+        url: attachment.url,
+      });
+    }
+  }, []);
 
   if (!attachments || attachments.length === 0) return null;
 
@@ -54,6 +105,26 @@ export function AttachmentPreview({ attachments }: AttachmentPreviewProps) {
                 loading="lazy"
               />
             </div>
+          ) : isMarkdown(attachment.contentType, attachment.filename) ? (
+            <button
+              key={attachment.id}
+              type="button"
+              className={styles.file}
+              onClick={() => handleMarkdownClick(attachment)}
+            >
+              <div className={styles.fileIcon}>
+                <FileIcon type="md" />
+              </div>
+              <div className={styles.fileInfo}>
+                <span className={styles.fileName}>{attachment.filename}</span>
+                <span className={styles.fileSize}>
+                  {formatFileSize(attachment.size)}
+                </span>
+              </div>
+              <div className={styles.downloadIcon}>
+                <EyeIcon />
+              </div>
+            </button>
           ) : (
             <a
               key={attachment.id}
@@ -94,6 +165,55 @@ export function AttachmentPreview({ attachments }: AttachmentPreviewProps) {
             alt="Full size"
             className={styles.lightboxImage}
           />
+        </div>
+      )}
+
+      {/* Markdown viewer modal */}
+      {markdownViewer && (
+        <div
+          className={styles.mdViewerBackdrop}
+          onClick={() => setMarkdownViewer(null)}
+        >
+          <div
+            className={styles.mdViewerModal}
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Markdown: ${markdownViewer.filename}`}
+          >
+            <header className={styles.mdViewerHeader}>
+              <span className={styles.mdViewerFilename}>
+                {markdownViewer.filename}
+              </span>
+              <div className={styles.mdViewerActions}>
+                <a
+                  href={markdownViewer.url}
+                  download={markdownViewer.filename}
+                  className={styles.mdViewerBtn}
+                  title="Download"
+                  aria-label="Download file"
+                >
+                  <DownloadIcon />
+                </a>
+                <button
+                  type="button"
+                  className={styles.mdViewerBtn}
+                  onClick={() => setMarkdownViewer(null)}
+                  title="Close"
+                  aria-label="Close viewer"
+                >
+                  <CloseIcon />
+                </button>
+              </div>
+            </header>
+            <div className={styles.mdViewerContent}>
+              {markdownViewer.content === null ? (
+                <div className={styles.mdViewerLoading}>Loading...</div>
+              ) : (
+                <ChatMarkdown content={markdownViewer.content} />
+              )}
+            </div>
+          </div>
         </div>
       )}
     </>
@@ -138,6 +258,14 @@ function FileIcon({ type }: { type: string }) {
           {labels[type]}
         </text>
       )}
+    </svg>
+  );
+}
+
+function EyeIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z" />
     </svg>
   );
 }

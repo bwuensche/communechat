@@ -283,6 +283,52 @@ export async function getFile(
 }
 
 /**
+ * Get raw file record with s3Key (for content proxy)
+ */
+export async function getFileWithKey(
+  fileId: string,
+  userId: string,
+): Promise<
+  FileResult<{ s3Key: string; contentType: string; filename: string }>
+> {
+  try {
+    const file = await db.query.files.findFirst({
+      where: eq(files.id, fileId),
+    });
+
+    if (!file) {
+      return err("FILE_NOT_FOUND", "File not found");
+    }
+
+    // If file has a channel, check membership
+    if (file.channelId) {
+      const channelResult = await getChannelWithServer(file.channelId);
+      if (!channelResult.ok) return channelResult;
+
+      const memberCheck = await checkMembership(
+        userId,
+        channelResult.value.serverId,
+      );
+      if (!memberCheck.ok) {
+        return err(
+          memberCheck.error.code as FileErrorCode,
+          memberCheck.error.message,
+        );
+      }
+    }
+
+    return ok({
+      s3Key: file.s3Key,
+      contentType: file.contentType,
+      filename: file.filename,
+    });
+  } catch (error) {
+    console.error("Failed to get file:", error);
+    return err("FILE_NOT_FOUND", "Failed to fetch file");
+  }
+}
+
+/**
  * Delete a file (owner only, or MANAGE_MESSAGES permission)
  */
 export async function deleteFileRecord(

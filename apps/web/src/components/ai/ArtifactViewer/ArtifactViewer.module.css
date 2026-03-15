@@ -218,17 +218,24 @@
 }
 
 .markdownContent {
-  padding: var(--space-4) var(--space-5);
+  padding: var(--space-5) var(--space-6);
   font-family: var(--font-body);
   font-size: var(--text-sm);
   color: var(--color-text-primary);
-  line-height: 1.6;
+  line-height: 1.7;
+  overflow-y: auto;
 }
 
-.markdownContent pre {
-  margin: 0;
-  white-space: pre-wrap;
-  word-break: break-word;
+.markdownContent h1,
+.markdownContent h2,
+.markdownContent h3 {
+  margin-top: var(--space-5);
+}
+
+.markdownContent h1:first-child,
+.markdownContent h2:first-child,
+.markdownContent h3:first-child {
+  margin-top: 0;
 }
 
 .textContent {

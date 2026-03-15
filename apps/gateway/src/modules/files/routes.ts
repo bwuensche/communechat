@@ -4,9 +4,15 @@ import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "@commune/utils";
 
-import { uploadFileToChannel, getFile, deleteFileRecord } from "./service";
+import {
+  uploadFileToChannel,
+  getFile,
+  getFileWithKey,
+  deleteFileRecord,
+} from "./service";
 import { authMiddleware } from "../../platform/auth-middleware";
 import { serviceError } from "../../platform/route-helpers";
+import { getFileContent } from "../../platform/s3";
 
 // Schema for upload request params
 const uploadParamsSchema = z.object({
@@ -19,6 +25,7 @@ const fileRoutes = new Hono()
   // ============ Public endpoints (require authentication) ============
   .use("/channels/*", authMiddleware)
   .use("/files/:fileId", authMiddleware)
+  .use("/files/:fileId/*", authMiddleware)
 
   // ============ File routes ============
 
@@ -77,6 +84,36 @@ const fileRoutes = new Hono()
     if (!result.ok) return serviceError(c, result.error);
 
     return c.json({ file: result.value });
+  })
+
+  /**
+   * Stream file content from S3. Used for in-app previews (e.g., markdown files).
+   * Proxies the S3 object through the gateway to avoid CORS issues.
+   * @param {string} params.fileId - The file ID
+   * @returns {200} File content with appropriate Content-Type
+   * @throws {403} NOT_MEMBER
+   * @throws {404} FILE_NOT_FOUND
+   */
+  .get("/files/:fileId/content", async (c) => {
+    const userId = c.get("userId");
+    const fileId = c.req.param("fileId");
+
+    const result = await getFileWithKey(fileId, userId);
+    if (!result.ok) return serviceError(c, result.error);
+
+    const { s3Key, contentType, filename } = result.value;
+    const content = await getFileContent(s3Key);
+    if (!content) {
+      return c.json(
+        { code: "FILE_NOT_FOUND", message: "File content not found" },
+        404,
+      );
+    }
+
+    c.header("Content-Type", contentType);
+    c.header("Content-Disposition", `inline; filename="${filename}"`);
+    c.header("Cache-Control", "private, max-age=3600");
+    return c.body(content.body);
   })
 
   /**

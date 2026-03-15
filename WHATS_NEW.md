@@ -12,6 +12,13 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-03-15: Markdown Rendering for Artifacts and File Attachments
+
+- **ArtifactViewer**: Markdown artifacts now render with `ChatMarkdown` (headings, code blocks with syntax highlighting, tables, lists, blockquotes, links) instead of displaying raw text in a `<pre>` tag
+- **AttachmentPreview**: `.md` file attachments show an eye icon and open a viewer modal on click with rendered markdown, download button, Escape key / backdrop click to close
+- **File content proxy**: New `GET /api/v1/files/:id/content` endpoint streams S3 file content through the gateway, avoiding CORS issues with direct S3 URLs
+- Files changed: `ArtifactViewer.tsx`, `AttachmentPreview.tsx`, `files/routes.ts`, `files/service.ts`, `s3.ts`, plus CSS modules
+
 ### 2026-03-13: F048 — Actors Schema Redesign (Users + Agents Separation)
 
 Major database schema redesign separating human users and AI agents:

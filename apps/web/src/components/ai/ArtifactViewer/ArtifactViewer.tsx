@@ -4,6 +4,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import type { Artifact } from "@commune/types";
 import { ConfirmationModal } from "../../ui/ConfirmationModal/ConfirmationModal";
+import { ChatMarkdown } from "../../chat/ChatMarkdown/ChatMarkdown";
 import styles from "./ArtifactViewer.module.css";
 
 interface ArtifactViewerProps {
@@ -191,7 +192,7 @@ export function ArtifactViewer({
             </pre>
           ) : artifact.type === "markdown" ? (
             <div className={styles.markdownContent}>
-              <pre>{artifact.content}</pre>
+              <ChatMarkdown content={artifact.content} />
             </div>
           ) : (
             <pre className={styles.textContent}>{artifact.content}</pre>

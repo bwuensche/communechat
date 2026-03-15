@@ -95,7 +95,8 @@ POST   /messages/component-interaction          → { ok: true; published: true 
 
 // Files (F009)
 POST   /channels/:id/files         → File
-GET    /files/:id                  → File (download)
+GET    /files/:id                  → File (metadata)
+GET    /files/:id/content          → Stream (S3 content proxy, avoids CORS)
 DELETE /files/:id                  → { success: boolean }
 
 // Roles (F005)
