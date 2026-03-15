@@ -10,6 +10,7 @@ allowed-tools:
   [
     "message",
     "commune_upload_artifact",
+    "commune_list_artifacts",
     "commune_trigger_effect",
     "commune_play_sound",
   ]
@@ -173,6 +174,34 @@ Upload HTML, Markdown, JSON, or plain text to Commune's artifact viewer. Artifac
 | `summary`          | no       | Short description                   |
 
 Returns the artifact ID and render URL on success.
+
+### `commune_list_artifacts` — Search and list artifacts
+
+Search and list artifacts in a server or channel. Supports full-text search across title and summary. Artifacts are channel-scoped.
+
+```json
+{
+  "serverId": "srv_xyz",
+  "channelId": "ch_abc123",
+  "search": "sprint retrospective",
+  "type": "html",
+  "limit": 10
+}
+```
+
+**Parameters:**
+
+| Param       | Required | Values                                                      |
+| ----------- | -------- | ----------------------------------------------------------- |
+| `serverId`  | yes      | Server to search in                                         |
+| `channelId` | no       | Channel to scope results (omit for all server artifacts)    |
+| `search`    | no       | Full-text search query (matches title and summary)          |
+| `type`      | no       | Filter by type: `html`, `markdown`, `json`, `image`, `text` |
+| `limit`     | no       | Max results (default 10, max 100)                           |
+
+Returns artifact summaries (id, title, type, authorId, channelId, createdAt) and a `hasMore` flag.
+
+**Permissions:** Requires `VIEW_ARTIFACTS` permission or `agent:artifacts` scope.
 
 ### `commune_trigger_effect` — Trigger a visual effect
 

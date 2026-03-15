@@ -1,5 +1,5 @@
-// F045e: Artifact state management
-// CRUD operations for agent-produced artifacts
+// F045e/F051: Artifact state management
+// CRUD operations for artifacts with channel scoping and search
 
 import { create } from "zustand";
 import type { Artifact, ArtifactType, AgentProfile } from "@commune/types";
@@ -17,8 +17,10 @@ interface ArtifactState {
 
   // Filter state
   currentServerId: string | null;
+  currentChannelId: string | null;
   filterType: ArtifactType | null;
   filterAuthorId: string | null;
+  searchQuery: string | null;
 
   // Actions
   fetchArtifacts: (
@@ -27,6 +29,7 @@ interface ArtifactState {
       authorId?: string;
       channelId?: string;
       type?: ArtifactType;
+      search?: string;
       limit?: number;
       before?: string;
       append?: boolean;
@@ -58,6 +61,8 @@ interface ArtifactState {
     type?: ArtifactType | null;
     authorId?: string | null;
   }) => void;
+  setChannelFilter: (channelId: string | null) => void;
+  setSearchQuery: (query: string | null) => void;
 
   // WS handlers
   handleArtifactCreated: (data: unknown) => void;
@@ -74,8 +79,10 @@ export const useArtifactStore = create<ArtifactState>((set, get) => ({
   loading: false,
   error: null,
   currentServerId: null,
+  currentChannelId: null,
   filterType: null,
   filterAuthorId: null,
+  searchQuery: null,
 
   fetchArtifacts: async (serverId, options = {}) => {
     await withLoading(
@@ -91,6 +98,7 @@ export const useArtifactStore = create<ArtifactState>((set, get) => ({
               ...(options.authorId && { authorId: options.authorId }),
               ...(options.channelId && { channelId: options.channelId }),
               ...(options.type && { type: options.type }),
+              ...(options.search && { search: options.search }),
               ...(options.limit && { limit: String(options.limit) }),
               ...(options.before && { before: options.before }),
             },
@@ -105,12 +113,14 @@ export const useArtifactStore = create<ArtifactState>((set, get) => ({
             artifacts: [...existing, ...data.artifacts],
             hasMore: data.hasMore,
             currentServerId: serverId,
+            currentChannelId: options.channelId ?? get().currentChannelId,
           });
         } else {
           set({
             artifacts: data.artifacts,
             hasMore: data.hasMore,
             currentServerId: serverId,
+            currentChannelId: options.channelId ?? null,
           });
         }
       },
@@ -180,12 +190,22 @@ export const useArtifactStore = create<ArtifactState>((set, get) => ({
     });
   },
 
+  setChannelFilter: (channelId) => {
+    set({ currentChannelId: channelId });
+  },
+
+  setSearchQuery: (query) => {
+    set({ searchQuery: query });
+  },
+
   handleArtifactCreated: (data: unknown) => {
     const event = data as { type: string; artifact: Artifact };
-    const { artifacts, currentServerId } = get();
-    if (event.artifact.serverId === currentServerId) {
-      set({ artifacts: [event.artifact, ...artifacts] });
-    }
+    const { artifacts, currentServerId, currentChannelId } = get();
+    if (event.artifact.serverId !== currentServerId) return;
+    // F051: When channel filter is active, only prepend if artifact matches the channel
+    if (currentChannelId && event.artifact.channelId !== currentChannelId)
+      return;
+    set({ artifacts: [event.artifact, ...artifacts] });
   },
 
   handleArtifactUpdated: (data: unknown) => {
@@ -221,14 +241,16 @@ export const useArtifactStore = create<ArtifactState>((set, get) => ({
 
 /**
  * Check if the current user can delete an artifact.
- * Allowed for: artifact author, agent owner, or server owner.
+ * Allowed for: artifact author, agent owner, server owner, or MANAGE_ARTIFACTS permission.
  */
 export function canDeleteArtifact(
   artifact: Artifact,
   currentUserId: string,
   agents: AgentProfile[],
   serverOwnerId: string | undefined,
+  hasManagePermission: boolean = false,
 ): boolean {
+  if (hasManagePermission) return true;
   if (artifact.authorId === currentUserId) return true;
   const agent = agents.find((a) => a.id === artifact.authorId);
   if (agent?.ownerId === currentUserId) return true;

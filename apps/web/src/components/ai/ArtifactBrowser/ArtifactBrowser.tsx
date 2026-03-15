@@ -1,6 +1,6 @@
-// F045e: Artifact Browser — card grid with type/author filters and pagination
+// F045e/F051: Artifact Browser — card grid with type/author filters, search, and pagination
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import type { Artifact, ArtifactType } from "@commune/types";
 import { useArtifactStore, canDeleteArtifact } from "../../../stores/artifacts";
 import { useAgentStore } from "../../../stores/agents";
@@ -24,14 +24,22 @@ function typeLabel(t: ArtifactType | null): string {
 
 interface ArtifactBrowserProps {
   serverId: string;
+  channelId?: string;
+  canUpload?: boolean;
+  canManageAny?: boolean;
   onClose: () => void;
   onViewArtifact: (artifact: Artifact) => void;
+  onNewArtifact?: () => void;
 }
 
 export function ArtifactBrowser({
   serverId,
+  channelId,
+  canUpload,
+  canManageAny,
   onClose,
   onViewArtifact,
+  onNewArtifact,
 }: ArtifactBrowserProps) {
   const {
     artifacts,
@@ -47,6 +55,9 @@ export function ArtifactBrowser({
   const agents = getAgents(serverId);
   const { user } = useAuthStore();
   const { currentServer } = useServerStore();
+  const [searchInput, setSearchInput] = useState("");
+  const [searchQuery, setSearchQuery] = useState<string | undefined>();
+  const debounceRef = useRef<ReturnType<typeof setTimeout>>();
 
   // Initial fetch
   useEffect(() => {
@@ -57,9 +68,27 @@ export function ArtifactBrowser({
     fetchArtifacts(serverId, {
       type: filterType ?? undefined,
       authorId: filterAuthorId ?? undefined,
+      channelId,
+      search: searchQuery,
       limit: 20,
     });
-  }, [serverId, filterType, filterAuthorId, fetchArtifacts]);
+  }, [
+    serverId,
+    filterType,
+    filterAuthorId,
+    channelId,
+    searchQuery,
+    fetchArtifacts,
+  ]);
+
+  // Debounced search
+  const handleSearchChange = useCallback((value: string) => {
+    setSearchInput(value);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      setSearchQuery(value.trim() || undefined);
+    }, 300);
+  }, []);
 
   // Load more
   const loadMore = useCallback(() => {
@@ -69,6 +98,8 @@ export function ArtifactBrowser({
     fetchArtifacts(serverId, {
       type: filterType ?? undefined,
       authorId: filterAuthorId ?? undefined,
+      channelId,
+      search: searchQuery,
       limit: 20,
       before: last.id,
       append: true,
@@ -80,6 +111,8 @@ export function ArtifactBrowser({
     serverId,
     filterType,
     filterAuthorId,
+    channelId,
+    searchQuery,
     fetchArtifacts,
   ]);
 
@@ -92,6 +125,13 @@ export function ArtifactBrowser({
     return () => document.removeEventListener("keydown", handleEscape);
   }, [onClose]);
 
+  // Cleanup debounce timer
+  useEffect(() => {
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+  }, []);
+
   // Build author lookup
   const authorMap = new Map(agents.map((a) => [a.id, a]));
 
@@ -102,17 +142,52 @@ export function ArtifactBrowser({
           <h2 className={styles.title}>Artifacts</h2>
           <span className={styles.count}>{artifacts.length}</span>
         </div>
-        <button
-          className={styles.closeButton}
-          onClick={onClose}
-          aria-label="Close artifacts panel"
-          type="button"
-        >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
-          </svg>
-        </button>
+        <div className={styles.headerActions}>
+          {canUpload && onNewArtifact && (
+            <button
+              className={styles.newButton}
+              onClick={onNewArtifact}
+              type="button"
+            >
+              + New
+            </button>
+          )}
+          <button
+            className={styles.closeButton}
+            onClick={onClose}
+            aria-label="Close artifacts panel"
+            type="button"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
+            </svg>
+          </button>
+        </div>
       </header>
+
+      {/* Search */}
+      <div className={styles.searchBar}>
+        <svg
+          className={styles.searchIcon}
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+        >
+          <circle cx="11" cy="11" r="8" />
+          <path d="M21 21l-4.35-4.35" />
+        </svg>
+        <input
+          className={styles.searchInput}
+          type="text"
+          placeholder="Search artifacts..."
+          aria-label="Search artifacts"
+          value={searchInput}
+          onChange={(e) => handleSearchChange(e.target.value)}
+        />
+      </div>
 
       {/* Filters */}
       <div className={styles.filters}>
@@ -162,7 +237,21 @@ export function ArtifactBrowser({
             >
               <path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11z" />
             </svg>
-            <p className={styles.emptyText}>No artifacts found</p>
+            <p className={styles.emptyTitle}>No artifacts yet</p>
+            <p className={styles.emptyText}>
+              {searchQuery
+                ? "No artifacts match your search"
+                : "Create one to get started"}
+            </p>
+            {canUpload && onNewArtifact && !searchQuery && (
+              <button
+                className={styles.emptyCta}
+                onClick={onNewArtifact}
+                type="button"
+              >
+                New Artifact
+              </button>
+            )}
           </div>
         ) : (
           <>
@@ -182,6 +271,7 @@ export function ArtifactBrowser({
                           user.id,
                           agents,
                           currentServer?.ownerId,
+                          canManageAny,
                         )
                       : false
                   }

@@ -71,7 +71,7 @@ CREATE INDEX idx_activity_events_server_created ON activity_events(server_id, cr
 
 ### artifacts
 
-Rich content produced by agents: code snippets, analysis reports, generated documents.
+Rich content produced by agents or uploaded by users: code snippets, analysis reports, generated documents. Access is controlled by `VIEW_ARTIFACTS`, `UPLOAD_ARTIFACTS`, and `MANAGE_ARTIFACTS` permission bits (F051).
 
 ```sql
 CREATE TABLE artifacts (
@@ -92,4 +92,8 @@ CREATE TABLE artifacts (
 CREATE INDEX idx_artifacts_author_created ON artifacts(author_id, created_at DESC);
 CREATE INDEX idx_artifacts_server_created ON artifacts(server_id, created_at DESC);
 CREATE INDEX idx_artifacts_channel_created ON artifacts(channel_id, created_at DESC);
+
+-- F051: Full-text search indexes (migration 0037)
+CREATE INDEX idx_artifacts_title_fts ON artifacts USING gin(to_tsvector('english', title));
+CREATE INDEX idx_artifacts_summary_fts ON artifacts USING gin(to_tsvector('english', COALESCE(summary, '')));
 ```

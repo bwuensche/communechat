@@ -253,6 +253,36 @@ const PERMISSION_CATALOG_DEFINITIONS: PermissionCatalogDefinition[] = [
     scopes: ["server", "channel"],
     configurableScopes: ["server", "channel"],
   },
+  {
+    key: "VIEW_ARTIFACTS",
+    label: "View Artifacts",
+    description: "Allows members to view artifacts in channels",
+    group: "Artifacts",
+    groupOrder: 6,
+    order: 1,
+    scopes: ["server", "channel"],
+    configurableScopes: ["server", "channel"],
+  },
+  {
+    key: "UPLOAD_ARTIFACTS",
+    label: "Upload Artifacts",
+    description: "Allows members to create and upload artifacts",
+    group: "Artifacts",
+    groupOrder: 6,
+    order: 2,
+    scopes: ["server", "channel"],
+    configurableScopes: ["server", "channel"],
+  },
+  {
+    key: "MANAGE_ARTIFACTS",
+    label: "Manage Artifacts",
+    description: "Allows members to delete any artifact, not just their own",
+    group: "Artifacts",
+    groupOrder: 6,
+    order: 3,
+    scopes: ["server", "channel"],
+    configurableScopes: ["server", "channel"],
+  },
 ];
 
 function getBitIndex(bit: bigint): number {

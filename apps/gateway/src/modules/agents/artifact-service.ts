@@ -12,6 +12,7 @@ import {
   and,
   desc,
   lt,
+  sql,
 } from "@commune/db";
 import type { ArtifactRecord } from "@commune/db";
 import type { Artifact, ArtifactType } from "@commune/types";
@@ -218,6 +219,7 @@ export async function listArtifacts(options: {
   authorId?: string;
   channelId?: string;
   type?: ArtifactType;
+  search?: string;
   limit?: number;
   before?: string;
 }): Promise<Result<{ artifacts: Artifact[]; hasMore: boolean }>> {
@@ -237,6 +239,13 @@ export async function listArtifacts(options: {
   }
   if (options.before) {
     conditions.push(lt(artifacts.createdAt, new Date(options.before)));
+  }
+  // F051: Full-text search across title and summary
+  if (options.search) {
+    conditions.push(
+      sql`(to_tsvector('english', ${artifacts.title}) @@ plainto_tsquery('english', ${options.search})
+        OR to_tsvector('english', COALESCE(${artifacts.summary}, '')) @@ plainto_tsquery('english', ${options.search}))`,
+    );
   }
 
   // Fetch one extra to determine hasMore
@@ -338,11 +347,13 @@ export async function updateArtifact(
 }
 
 /**
- * Delete an artifact (only the author can delete).
+ * Delete an artifact.
+ * Allowed by: artifact author, agent owner, server owner, or users with MANAGE_ARTIFACTS.
  */
 export async function deleteArtifact(
   id: string,
   requesterId: string,
+  hasManagePermission: boolean = false,
 ): Promise<Result<{ deleted: true }>> {
   const existing = await db.query.artifacts.findFirst({
     where: eq(artifacts.id, id),
@@ -353,8 +364,8 @@ export async function deleteArtifact(
     return err("NOT_FOUND", "Artifact not found");
   }
 
-  // Allow deletion by: artifact author, agent owner, or server owner
-  if (existing.authorId !== requesterId) {
+  // Allow deletion by: artifact author, MANAGE_ARTIFACTS permission, agent owner, or server owner
+  if (existing.authorId !== requesterId && !hasManagePermission) {
     const [agentRecord, server] = await Promise.all([
       db.query.agents.findFirst({
         where: eq(agents.actorId, existing.authorId),
@@ -372,7 +383,7 @@ export async function deleteArtifact(
     if (!isAgentOwner && !isServerOwner) {
       return err(
         "FORBIDDEN",
-        "Only the artifact author, agent owner, or server owner can delete it",
+        "Only the artifact author, agent owner, server owner, or users with Manage Artifacts permission can delete it",
       );
     }
   }

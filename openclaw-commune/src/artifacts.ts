@@ -3,7 +3,12 @@
  */
 import type { CommuneRuntime } from "./runtime.js";
 import { httpError } from "./runtime.js";
-import type { CreateArtifactOptions, Artifact } from "./types/plugin-sdk.js";
+import type {
+  CreateArtifactOptions,
+  Artifact,
+  ListArtifactsOptions,
+  ArtifactSummary,
+} from "./types/plugin-sdk.js";
 import { getDefaultAccountId } from "./threading.js";
 
 const MAX_CONTENT_SIZE = 5 * 1024 * 1024; // 5 MB
@@ -114,6 +119,39 @@ export async function updateArtifact(
   }
 
   return (await res.json()) as Artifact;
+}
+
+/**
+ * List artifacts with optional filters and search.
+ * GET artifacts?serverId=...&channelId=...&search=...&type=...&limit=...
+ */
+export async function listArtifacts(
+  runtime: CommuneRuntime,
+  options: ListArtifactsOptions,
+): Promise<{ artifacts: ArtifactSummary[]; hasMore: boolean }> {
+  const accountId = getDefaultAccountId(runtime);
+
+  const params = new URLSearchParams({ serverId: options.serverId });
+  if (options.channelId) params.set("channelId", options.channelId);
+  if (options.search) params.set("search", options.search);
+  if (options.type) params.set("type", options.type);
+  if (options.limit) params.set("limit", String(options.limit));
+
+  const res = await runtime.http.fetch(
+    accountId,
+    `artifacts?${params.toString()}`,
+  );
+
+  if (!res.ok) {
+    const err = await res.text();
+    throw httpError("Failed to list artifacts", res.status, err);
+  }
+
+  const data = (await res.json()) as {
+    ok: boolean;
+    value: { artifacts: ArtifactSummary[]; hasMore: boolean };
+  };
+  return data.value;
 }
 
 /**

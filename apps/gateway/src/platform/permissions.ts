@@ -510,6 +510,116 @@ export async function checkUseVisualEffectsPermission(
 }
 
 /**
+ * Check if user can view artifacts in a server (VIEW_ARTIFACTS or ADMINISTRATOR)
+ * F051: Channel-scoped artifacts
+ */
+export async function checkViewArtifactsPermission(
+  userId: string,
+  serverId: string,
+): Promise<PermissionResult<UserPermissions>> {
+  const permResult = await getUserServerPermissions(userId, serverId);
+  if (!permResult.ok) return permResult;
+
+  if (
+    !hasPermission(permResult.value.permissions, Permissions.VIEW_ARTIFACTS)
+  ) {
+    return {
+      ok: false,
+      error: {
+        code: "PERMISSION_DENIED",
+        message: "You do not have permission to view artifacts",
+      },
+    };
+  }
+
+  return permResult;
+}
+
+/**
+ * Check if user can upload artifacts in a server (UPLOAD_ARTIFACTS or ADMINISTRATOR)
+ * F051: Channel-scoped artifacts
+ */
+export async function checkUploadArtifactsPermission(
+  userId: string,
+  serverId: string,
+): Promise<PermissionResult<UserPermissions>> {
+  const permResult = await getUserServerPermissions(userId, serverId);
+  if (!permResult.ok) return permResult;
+
+  if (
+    !hasPermission(permResult.value.permissions, Permissions.UPLOAD_ARTIFACTS)
+  ) {
+    return {
+      ok: false,
+      error: {
+        code: "PERMISSION_DENIED",
+        message: "You do not have permission to upload artifacts",
+      },
+    };
+  }
+
+  return permResult;
+}
+
+/**
+ * Check if user can manage artifacts in a server (MANAGE_ARTIFACTS or ADMINISTRATOR)
+ * F051: Channel-scoped artifacts
+ */
+export async function checkManageArtifactsPermission(
+  userId: string,
+  serverId: string,
+): Promise<PermissionResult<UserPermissions>> {
+  const permResult = await getUserServerPermissions(userId, serverId);
+  if (!permResult.ok) return permResult;
+
+  if (
+    !hasPermission(permResult.value.permissions, Permissions.MANAGE_ARTIFACTS)
+  ) {
+    return {
+      ok: false,
+      error: {
+        code: "PERMISSION_DENIED",
+        message: "You do not have permission to manage artifacts",
+      },
+    };
+  }
+
+  return permResult;
+}
+
+/**
+ * Check if user can view artifacts in a specific channel (with overrides)
+ * F051: Channel-scoped artifacts
+ */
+export async function checkChannelViewArtifacts(
+  userId: string,
+  channelId: string,
+): Promise<PermissionResult<true>> {
+  return checkChannelPermission(
+    userId,
+    channelId,
+    Permissions.VIEW_ARTIFACTS,
+    "You do not have permission to view artifacts in this channel",
+  );
+}
+
+/**
+ * Check if user can upload artifacts in a specific channel (with overrides)
+ * F051: Channel-scoped artifacts
+ */
+export async function checkChannelUploadArtifacts(
+  userId: string,
+  channelId: string,
+): Promise<PermissionResult<true>> {
+  return checkChannelPermission(
+    userId,
+    channelId,
+    Permissions.UPLOAD_ARTIFACTS,
+    "You do not have permission to upload artifacts in this channel",
+  );
+}
+
+/**
  * Check if a user has VIEW_CHANNELS permission for a specific channel.
  * Used as a fallback when getViewableChannelIds may have missed a channel.
  * Validates the channel exists, belongs to the server, and is type 'text',

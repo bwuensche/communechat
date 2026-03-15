@@ -10,6 +10,7 @@ Permission bits are defined in `packages/types/src/entities/index.ts` and reused
 - text: `SEND_MESSAGES`, `MANAGE_MESSAGES`, `EMBED_LINKS`, `ATTACH_FILES`, `MENTION_EVERYONE`, `ADD_REACTIONS`
 - voice/media: `CONNECT`, `SPEAK`, `MUTE_MEMBERS`, `DEAFEN_MEMBERS`, `MOVE_MEMBERS`, `USE_SOUNDBOARD`, `MANAGE_SOUNDBOARD`, `USE_VISUAL_EFFECTS`
 - admin/moderation: `ADMINISTRATOR`, `BAN_MEMBERS`, `KICK_MEMBERS`, `VIEW_AUDIT_LOG`
+- artifacts (F051): `VIEW_ARTIFACTS` (bit 22, default on), `UPLOAD_ARTIFACTS` (bit 23), `MANAGE_ARTIFACTS` (bit 24)
 
 All checks are bitwise and treat `ADMINISTRATOR` as bypass.
 

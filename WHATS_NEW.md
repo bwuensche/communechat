@@ -12,6 +12,16 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-03-15: F051 — Channel-Scoped Artifacts with User Uploads and Permissions
+
+- **New permissions**: `VIEW_ARTIFACTS` (bit 22, default on), `UPLOAD_ARTIFACTS` (bit 23), `MANAGE_ARTIFACTS` (bit 24) — all support channel-level overrides
+- **User uploads**: Artifacts no longer require `agent:artifacts` scope. Any user with `UPLOAD_ARTIFACTS` can create artifacts via a new upload form modal
+- **Search**: Full-text search across artifact title and summary (GIN indexes, migration 0037)
+- **Channel scoping**: ArtifactBrowser accepts `channelId` prop and filters artifacts per channel
+- **Permission gating**: Artifacts button hidden without `VIEW_ARTIFACTS`; delete button shows for non-authors with `MANAGE_ARTIFACTS`
+- **OpenClaw plugin**: New `commune_list_artifacts` tool for agents to search/list artifacts
+- Files changed: permissions (types, catalog, gateway, frontend), artifact-routes.ts, artifact-service.ts, ArtifactBrowser, ArtifactUploadForm (new), App.tsx, OpenClaw plugin tools
+
 ### 2026-03-15: Markdown Rendering for Artifacts and File Attachments
 
 - **ArtifactViewer**: Markdown artifacts now render with `ChatMarkdown` (headings, code blocks with syntax highlighting, tables, lists, blockquotes, links) instead of displaying raw text in a `<pre>` tag

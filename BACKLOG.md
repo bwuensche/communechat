@@ -16,7 +16,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ## Feature ID Registry
 
-**Next Available Feature ID: F050**
+**Next Available Feature ID: F052**
 
 > **IMPORTANT**: Before creating a new feature:
 >
@@ -915,6 +915,27 @@ Removed in migration 0031. Game was not working; all code, services, types, DB t
 - [ ] All tests pass
 
 **Plan**: [docs/plans/F049-usertype-to-actortype-api-rename.md](docs/plans/F049-usertype-to-actortype-api-rename.md)
+
+### F051: Channel-Scoped Artifacts with User Uploads and Permissions
+
+**Status**: 🚧 In Progress | **Size**: L | **Dependencies**: F045d, F045e
+
+**What**: Extend artifacts to be channel-aware, user-uploadable, and permission-gated. Three new permission bits (VIEW_ARTIFACTS, UPLOAD_ARTIFACTS, MANAGE_ARTIFACTS) control access with channel-level overrides. Adds search (FTS) across artifact title/summary and a new ArtifactUploadForm in the UI.
+
+**Acceptance Criteria**:
+
+- [x] Permission bits 22-24 added (VIEW_ARTIFACTS, UPLOAD_ARTIFACTS, MANAGE_ARTIFACTS)
+- [x] Permission catalog entries with "Artifacts" group
+- [x] Migration 0037: FTS indexes on artifacts title/summary, VIEW_ARTIFACTS granted to default roles
+- [x] POST /artifacts no longer requires agent:artifacts scope, checks UPLOAD_ARTIFACTS
+- [x] GET /artifacts supports `search` param with full-text search
+- [x] DELETE /artifacts respects MANAGE_ARTIFACTS permission
+- [x] ArtifactBrowser accepts channelId, search, canUpload, canManageAny props
+- [x] ArtifactUploadForm modal for user-created artifacts
+- [x] Artifacts button hidden when user lacks VIEW_ARTIFACTS
+- [x] `commune_list_artifacts` OpenClaw agent tool
+
+**Plan**: [docs/plans/F051-channel-artifacts.md](docs/plans/F051-channel-artifacts.md)
 
 ---
 

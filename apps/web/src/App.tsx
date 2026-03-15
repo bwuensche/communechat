@@ -35,6 +35,7 @@ import { useSearchStore } from "./stores/search";
 import { useAuthStore } from "./stores/auth";
 import {
   parsePermissions,
+  hasPermission,
   PERMISSIONS,
   useRolesStore,
   setupRoleHandlers,
@@ -74,6 +75,7 @@ import {
   AgentDetailPanel,
   ArtifactViewer,
   ArtifactBrowser,
+  ArtifactUploadForm,
 } from "./components/ai"; // F045e
 import type { AgentProfile, Artifact } from "@commune/types"; // F045e
 import { DMSidebar, DMView, CreateDMModal } from "./components/dm";
@@ -133,6 +135,7 @@ function ServerView() {
   const { deleteArtifact } = useArtifactStore();
   const [agentsPanelOpen, setAgentsPanelOpen] = useState(false);
   const [artifactBrowserOpen, setArtifactBrowserOpen] = useState(false);
+  const [artifactUploadOpen, setArtifactUploadOpen] = useState(false);
   const [selectedAgent, setSelectedAgent] = useState<AgentProfile | null>(null);
   const [viewingArtifact, setViewingArtifact] = useState<Artifact | null>(null);
   const [screenShareDismissed, setScreenShareDismissed] = useState(false);
@@ -281,6 +284,25 @@ function ServerView() {
     );
   })();
 
+  // Check artifact permissions (F051)
+  const artifactPermissions = (() => {
+    if (!currentServerDetails)
+      return { canView: false, canUpload: false, canManage: false };
+    const roles = currentServerDetails.roles.filter(
+      (role) =>
+        currentServerDetails.member.roleIds.includes(role.id) || role.isDefault,
+    );
+    let permissions = 0n;
+    for (const role of roles) {
+      permissions |= parsePermissions(role.permissions);
+    }
+    return {
+      canView: hasPermission(permissions, PERMISSIONS.VIEW_ARTIFACTS),
+      canUpload: hasPermission(permissions, PERMISSIONS.UPLOAD_ARTIFACTS),
+      canManage: hasPermission(permissions, PERMISSIONS.MANAGE_ARTIFACTS),
+    };
+  })();
+
   const handleCreateChannel = (categoryId?: string) => {
     setCreateChannelCategoryId(categoryId);
     setShowCreateChannelModal(true);
@@ -382,12 +404,14 @@ function ServerView() {
           >
             Agents
           </button>
-          <button
-            onClick={() => setArtifactBrowserOpen((v) => !v)}
-            className={styles.actionButton}
-          >
-            Artifacts
-          </button>
+          {artifactPermissions.canView && (
+            <button
+              onClick={() => setArtifactBrowserOpen((v) => !v)}
+              className={styles.actionButton}
+            >
+              Artifacts
+            </button>
+          )}
           <button
             onClick={() => setShowSettingsModal(true)}
             className={styles.actionButton}
@@ -515,12 +539,16 @@ function ServerView() {
           />
         )}
 
-        {/* Artifact Browser (F045e) */}
+        {/* Artifact Browser (F045e/F051) */}
         {artifactBrowserOpen && (
           <ArtifactBrowser
             serverId={currentServer.id}
+            channelId={currentChannel?.id}
+            canUpload={artifactPermissions.canUpload}
+            canManageAny={artifactPermissions.canManage}
             onClose={() => setArtifactBrowserOpen(false)}
             onViewArtifact={(artifact) => setViewingArtifact(artifact)}
+            onNewArtifact={() => setArtifactUploadOpen(true)}
           />
         )}
       </div>
@@ -594,6 +622,7 @@ function ServerView() {
                   user.id,
                   getAgents(currentServer.id),
                   currentServer.ownerId,
+                  artifactPermissions.canManage,
                 )
               : false
           }
@@ -601,6 +630,15 @@ function ServerView() {
             deleteArtifact(id);
             setViewingArtifact(null);
           }}
+        />
+      )}
+
+      {/* F051: Artifact Upload Form */}
+      {artifactUploadOpen && (
+        <ArtifactUploadForm
+          serverId={currentServer.id}
+          channelId={currentChannel?.id}
+          onClose={() => setArtifactUploadOpen(false)}
         />
       )}
 

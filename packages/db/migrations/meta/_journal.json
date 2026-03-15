@@ -260,6 +260,13 @@
       "when": 1771324800000,
       "tag": "0036_actors_schema_phase4_cleanup",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1771411200000,
+      "tag": "0037_artifact_permissions_and_search",
+      "breakpoints": true
     }
   ]
 }

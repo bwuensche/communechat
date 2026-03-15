@@ -1,6 +1,6 @@
 # Agent Tools
 
-The Commune plugin registers three agent tools that the OpenClaw LLM can call during conversations. All tools use [TypeBox](https://github.com/sinclairzx81/typebox) schemas for parameter validation.
+The Commune plugin registers four agent tools that the OpenClaw LLM can call during conversations. All tools use [TypeBox](https://github.com/sinclairzx81/typebox) schemas for parameter validation.
 
 ## commune_upload_artifact
 
@@ -46,6 +46,51 @@ Create a rich content artifact (HTML, Markdown, JSON, or text) in a Commune chan
 - Title: 1-255 characters
 - Content: max 5MB (checked via `TextEncoder.encode().byteLength`)
 - Content type: must be one of the four valid types
+
+---
+
+## commune_list_artifacts
+
+Search and list artifacts in a Commune server or channel. Supports full-text search across title and summary. Artifacts are channel-scoped when a `channelId` is provided.
+
+### Parameters
+
+| Parameter   | Type   | Required | Description                                                 |
+| ----------- | ------ | -------- | ----------------------------------------------------------- |
+| `serverId`  | string | Yes      | Server ID to search in                                      |
+| `channelId` | string | No       | Channel ID to scope results (omit for server-wide)          |
+| `search`    | string | No       | Full-text search query (matches title and summary)          |
+| `type`      | enum   | No       | Filter by type: `html`, `markdown`, `json`, `image`, `text` |
+| `limit`     | number | No       | Max results (default 10, max 100)                           |
+
+### Example
+
+```json
+{
+  "serverId": "srv_456",
+  "channelId": "ch_123",
+  "search": "retrospective",
+  "type": "html",
+  "limit": 5
+}
+```
+
+### Response
+
+```json
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"artifacts\":[{\"id\":\"art_789\",\"title\":\"Sprint Retro\",\"type\":\"html\",\"authorId\":\"usr_abc\",\"channelId\":\"ch_123\",\"createdAt\":\"2026-03-15T...\"}],\"hasMore\":false,\"count\":1}"
+    }
+  ]
+}
+```
+
+### Permissions
+
+Requires `VIEW_ARTIFACTS` permission on the server (or channel if scoped). Agents with `agent:artifacts` scope also have access.
 
 ---
 

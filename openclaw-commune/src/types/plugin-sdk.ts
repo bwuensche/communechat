@@ -520,6 +520,24 @@ export interface Artifact {
   updatedAt: string;
 }
 
+export interface ListArtifactsOptions {
+  serverId: string;
+  channelId?: string;
+  search?: string;
+  type?: ArtifactType;
+  limit?: number;
+}
+
+export interface ArtifactSummary {
+  id: string;
+  type: ArtifactType;
+  title: string;
+  summary?: string;
+  authorId: string;
+  channelId: string | null;
+  createdAt: string;
+}
+
 export type EffectType =
   | "fireworks"
   | "hearts"

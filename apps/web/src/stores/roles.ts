@@ -480,6 +480,9 @@ export const PERMISSIONS = {
   USE_SOUNDBOARD: 1n << 19n,
   MANAGE_SOUNDBOARD: 1n << 20n,
   USE_VISUAL_EFFECTS: 1n << 21n,
+  VIEW_ARTIFACTS: 1n << 22n,
+  UPLOAD_ARTIFACTS: 1n << 23n,
+  MANAGE_ARTIFACTS: 1n << 24n,
 } as const;
 
 export type PermissionKey = keyof typeof PERMISSIONS;
