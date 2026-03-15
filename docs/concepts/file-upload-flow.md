@@ -4,6 +4,8 @@
 
 End-to-end flow for uploading files to channels, including validation, S3 storage, thumbnail generation, database linking, and attachment display. Supports images, documents, and archives with automatic image optimization.
 
+**URL patterns:** Avatars and server icons are served through gateway proxy routes (`/api/v1/avatars/:userId`, `/api/v1/servers/:serverId/icon`) with aggressive caching. File attachments and sounds use presigned GET URLs with a 1-hour expiry.
+
 ## When to Use
 
 - Users attaching files to messages (F009)
@@ -33,7 +35,7 @@ End-to-end flow for uploading files to channels, including validation, S3 storag
                                  ▼
                            ┌──────────┐
                            │   S3     │
-                           │ (MinIO)  │
+                           │(SeaweedFS)│
                            └──────────┘
                                  │
                                  │ 5. Process Image
@@ -299,11 +301,11 @@ export async function getAttachmentsForMessages(
 
 ```typescript
 // apps/gateway/src/lib/s3.ts
-export const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+export const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25MB
 
 function validateFile(file: File) {
   if (file.size > MAX_FILE_SIZE) {
-    throw new Error("File must be under 10MB");
+    throw new Error("File must be under 25MB");
   }
 }
 ```
@@ -321,6 +323,12 @@ export const ALLOWED_FILE_TYPES = [
   // Documents
   "application/pdf",
   "text/plain",
+  "text/markdown",
+  "application/json",
+  "application/x-ndjson",
+  "text/yaml",
+  "application/xml",
+  "text/xml",
 
   // Archives
   "application/zip",
@@ -395,13 +403,13 @@ export async function generateThumbnail(
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 
 const s3 = new S3Client({
-  endpoint: process.env.S3_ENDPOINT,
+  endpoint: process.env.S3_ENDPOINT || "http://localhost:8333",
   region: "us-east-1",
   credentials: {
     accessKeyId: process.env.S3_ACCESS_KEY!,
     secretAccessKey: process.env.S3_SECRET_KEY!,
   },
-  forcePathStyle: true, // Required for MinIO
+  forcePathStyle: true, // Required for SeaweedFS
 });
 
 export async function uploadFile(
@@ -420,13 +428,17 @@ export async function uploadFile(
 }
 ```
 
-### Generate Public URL
+### Generate Presigned URL
 
 ```typescript
-export function getFileUrl(s3Key: string): string {
-  const endpoint = process.env.S3_ENDPOINT || "http://localhost:9000";
-  const bucket = process.env.S3_BUCKET_FILES || "commune-files";
-  return `${endpoint}/${bucket}/${s3Key}`;
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+
+export async function getFileUrl(s3Key: string): Promise<string> {
+  const command = new GetObjectCommand({
+    Bucket: process.env.S3_BUCKET_FILES || "commune-files",
+    Key: s3Key,
+  });
+  return getSignedUrl(s3Client, command, { expiresIn: 3600 }); // 1 hour
 }
 ```
 
@@ -484,7 +496,7 @@ return {
   ok: false,
   error: {
     code: "FILE_TOO_LARGE",
-    message: "File must be under 10MB",
+    message: "File must be under 25MB",
   },
 };
 ```
@@ -555,4 +567,4 @@ function MessageComposer() {
 - [F009: File Uploads](../features/f009-file-uploads.md) - Feature specification
 - [Service Layer Pattern](service-layer.md) - Error handling patterns
 - [Messaging Data Model](../architecture/data-model/messaging.md) - Files table schema
-- [INTEGRATIONS.md](../architecture/INTEGRATIONS.md) - S3/MinIO configuration
+- [INTEGRATIONS.md](../architecture/INTEGRATIONS.md) - S3/SeaweedFS configuration

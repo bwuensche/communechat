@@ -302,8 +302,8 @@ const feedbackRoutes = new Hono()
       const buffer = Buffer.from(await file.arrayBuffer());
       await uploadFile(buffer, s3Key, file.type);
 
-      // Get public URL
-      const url = getFileUrl(s3Key);
+      // Get presigned URL
+      const url = await getFileUrl(s3Key);
 
       // Add to database
       const result = await addAttachment(

@@ -267,6 +267,13 @@
       "when": 1771411200000,
       "tag": "0037_artifact_permissions_and_search",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1771497600000,
+      "tag": "0038_seaweedfs_presigned_urls",
+      "breakpoints": true
     }
   ]
 }

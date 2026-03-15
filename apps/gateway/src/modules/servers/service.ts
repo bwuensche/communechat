@@ -98,6 +98,7 @@ export async function createServer(
   name: string,
   description: string | null,
   iconUrl: string | null,
+  iconKey: string | null = null,
 ): Promise<
   ServerResult<{ server: Server; defaultChannel: Channel; defaultRole: Role }>
 > {
@@ -115,12 +116,23 @@ export async function createServer(
         .values({
           name: name.trim(),
           description,
-          iconUrl,
+          iconUrl: iconKey ? "placeholder" : iconUrl,
+          iconKey,
           ownerId: userId,
         })
         .returning();
 
       if (!newServer) throw new Error("Failed to create server");
+
+      // If iconKey was provided, set the proxy URL now that we have the server ID
+      if (iconKey) {
+        const proxyUrl = `/api/v1/servers/${newServer.id}/icon`;
+        await tx
+          .update(servers)
+          .set({ iconUrl: proxyUrl })
+          .where(eq(servers.id, newServer.id));
+        newServer.iconUrl = proxyUrl;
+      }
 
       // 2. Add creator as member
       await tx.insert(members).values({

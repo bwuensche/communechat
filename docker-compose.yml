@@ -39,18 +39,15 @@ services:
     volumes:
       - ./tools/docker/livekit.yaml:/etc/livekit.yaml
 
-  minio:
-    image: minio/minio
-    container_name: commune-minio
-    command: server /data --console-address ":9001"
-    environment:
-      MINIO_ROOT_USER: commune
-      MINIO_ROOT_PASSWORD: commune123
+  seaweedfs:
+    image: chrislusf/seaweedfs:latest
+    container_name: commune-seaweedfs
+    command: "server -s3 -dir=/data -master.volumeSizeLimitMB=1024"
     ports:
-      - "9000:9000" # S3 API
-      - "9001:9001" # Console
+      - "8333:8333"  # S3 API
+      - "9333:9333"  # Master UI (optional)
     volumes:
-      - minio_data:/data
+      - seaweedfs_data:/data
 
   # ============ Application Services (optional - uncomment for full deployment) ============
   # Note: For local development, use `pnpm dev` instead
@@ -68,7 +65,7 @@ services:
   #     - REDIS_URL=redis://redis:6379
   #     - JWT_SECRET=your-secret-key
   #     - LIVEKIT_URL=ws://livekit:7880
-  #     - S3_ENDPOINT=http://minio:9000
+  #     - S3_ENDPOINT=http://seaweedfs:8333
   #   depends_on:
   #     postgres:
   #       condition: service_healthy
@@ -83,4 +80,4 @@ services:
 volumes:
   postgres_data:
   redis_data:
-  minio_data:
+  seaweedfs_data:

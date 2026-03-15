@@ -84,11 +84,12 @@ const serverRoutes = new Hono()
     }
 
     // Upload icon if provided
-    let iconUrl: string | null = null;
+    const iconUrl: string | null = null;
+    let iconKey: string | null = null;
     if (iconFile) {
       try {
         const uploadResult = await uploadServerIcon(iconFile);
-        iconUrl = uploadResult.url;
+        iconKey = uploadResult.key;
       } catch (error) {
         if (error instanceof UploadError) {
           return c.json({ code: error.code, message: error.message }, 400);
@@ -106,6 +107,7 @@ const serverRoutes = new Hono()
       name.trim(),
       description || null,
       iconUrl,
+      iconKey,
     );
 
     if (!result.ok) {
@@ -177,11 +179,11 @@ const serverRoutes = new Hono()
     const iconFile = formData.get("icon") as File | null;
 
     // Upload new icon if provided
-    let iconUrl: string | undefined;
+    let newIconKey: string | undefined;
     if (iconFile) {
       try {
         const uploadResult = await uploadServerIcon(iconFile);
-        iconUrl = uploadResult.url;
+        newIconKey = uploadResult.key;
       } catch (error) {
         if (error instanceof UploadError) {
           return c.json({ code: error.code, message: error.message }, 400);
@@ -196,7 +198,10 @@ const serverRoutes = new Hono()
     const updates: Record<string, any> = {};
     if (name) updates.name = name.trim();
     if (description !== null) updates.description = description;
-    if (iconUrl !== undefined) updates.iconUrl = iconUrl;
+    if (newIconKey !== undefined) {
+      updates.iconKey = newIconKey;
+      updates.iconUrl = `/api/v1/servers/${serverId}/icon`;
+    }
 
     const result = await updateServer(serverId, userId, updates);
 

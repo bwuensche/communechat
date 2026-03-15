@@ -65,7 +65,7 @@ vi.mock("@commune/db", () => ({
 vi.mock("../../platform/s3", () => ({
   uploadFile: vi.fn().mockResolvedValue(undefined),
   deleteFile: vi.fn().mockResolvedValue(undefined),
-  getFileUrl: vi.fn((key: string) => `https://cdn.example.com/${key}`),
+  getFileUrl: vi.fn(async (key: string) => `https://cdn.example.com/${key}`),
 }));
 
 // Mock audio utilities
@@ -111,6 +111,7 @@ const mockServer = {
   createdAt: new Date("2024-01-01"),
   updatedAt: new Date("2024-01-01"),
   iconUrl: null,
+  iconKey: null,
   description: null,
   deletedAt: null,
 };

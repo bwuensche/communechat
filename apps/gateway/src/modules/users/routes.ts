@@ -290,18 +290,15 @@ const userRoutes = new Hono()
       }
 
       // Upload to S3
-      const { url } = await uploadUserAvatar(
-        resizedBuffer,
-        userId,
-        "image/jpeg",
-      );
+      await uploadUserAvatar(resizedBuffer, userId, "image/jpeg");
 
-      // Update user profile with new avatar URL
-      const result = await updateProfile(userId, { avatarUrl: url });
+      // Store the proxy URL in avatarUrl — the avatar proxy route serves the image
+      const avatarUrl = `/api/v1/avatars/${userId}`;
+      const result = await updateProfile(userId, { avatarUrl });
 
       if (!result.ok) return serviceError(c, result.error);
 
-      return c.json({ data: { avatarUrl: url } });
+      return c.json({ data: { avatarUrl } });
     } catch (error) {
       console.error("Avatar upload failed:", error);
       if (error instanceof UploadError) {

@@ -12,6 +12,18 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-03-15: Replace MinIO with SeaweedFS + Presigned URLs
+
+- **Storage backend**: MinIO replaced with SeaweedFS (Apache 2.0 license, actively maintained, lower resource footprint)
+- **Presigned URLs**: File attachments and sounds now use presigned GET URLs (1hr expiry) instead of direct public S3 URLs
+- **Avatar/icon proxy**: Avatars (`/api/v1/avatars/:userId`) and server icons (`/api/v1/servers/:serverId/icon`) served through gateway proxy with `Cache-Control: public, max-age=86400, immutable`
+- **New dependency**: `@aws-sdk/s3-request-presigner` added to gateway
+- **DB migration 0038**: Adds `icon_key` column to `servers` table for S3 key storage
+- **Breaking**: `getFileUrl()` in `s3.ts` is now async (returns `Promise<string>`), `UploadResult` no longer has `url` field
+- **Docker**: S3 API now on port 8333 (was 9000). Run `bash tools/scripts/setup-seaweedfs.sh` after `docker-compose up -d`
+- **Frontend**: Removed `VITE_S3_PUBLIC_URL` / `VITE_S3_BUCKET_FILES` env vars; feedback attachments use API-provided URLs
+- Files changed: s3.ts, docker-compose files, files/service.ts, soundboard/service.ts, feedback/routes.ts, servers/routes.ts, users/routes.ts, new avatars/routes.ts, schema.ts, migration 0038
+
 ### 2026-03-15: F051 — Channel-Scoped Artifacts with User Uploads and Permissions
 
 - **New permissions**: `VIEW_ARTIFACTS` (bit 22, default on), `UPLOAD_ARTIFACTS` (bit 23), `MANAGE_ARTIFACTS` (bit 24) — all support channel-level overrides

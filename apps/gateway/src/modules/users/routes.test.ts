@@ -268,7 +268,6 @@ describe("User Routes", () => {
       vi.mocked(s3.validateUserAvatar).mockImplementation(() => {});
       vi.mocked(image.resizeAvatar).mockResolvedValue(mockBuffer);
       vi.mocked(s3.uploadUserAvatar).mockResolvedValue({
-        url: "https://example.com/avatar.jpg",
         key: "user-avatars/test-user-id.jpg",
       });
       vi.mocked(authService.updateProfile).mockResolvedValue({
@@ -278,7 +277,7 @@ describe("User Routes", () => {
           email: "test@example.com",
           username: "testuser",
           displayName: "Test User",
-          avatarUrl: "https://example.com/avatar.jpg",
+          avatarUrl: "/api/v1/avatars/test-user-id",
           status: "online",
           customStatus: null,
           createdAt: new Date(),
@@ -297,7 +296,7 @@ describe("User Routes", () => {
 
       expect(response.status).toBe(200);
       const body = (await response.json()) as { data: { avatarUrl: string } };
-      expect(body.data.avatarUrl).toBe("https://example.com/avatar.jpg");
+      expect(body.data.avatarUrl).toBe("/api/v1/avatars/test-user-id");
     });
 
     it("should return 400 when no file provided", async () => {

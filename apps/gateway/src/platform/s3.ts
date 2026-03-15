@@ -1,4 +1,5 @@
 // S3 upload utilities for server icons and file attachments
+// Storage backend: SeaweedFS (S3-compatible)
 
 import {
   S3Client,
@@ -6,6 +7,7 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
 } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { nanoid } from "nanoid";
 
 // Security: Validate S3 credentials
@@ -34,17 +36,19 @@ function getS3Credentials(): { accessKeyId: string; secretAccessKey: string } {
 
 const s3Credentials = getS3Credentials();
 
-// Configuration for MinIO (S3-compatible storage)
+// Configuration for SeaweedFS (S3-compatible storage)
 const s3Client = new S3Client({
-  endpoint: process.env.S3_ENDPOINT || "http://127.0.0.1:9000",
+  endpoint: process.env.S3_ENDPOINT || "http://127.0.0.1:8333",
   region: process.env.S3_REGION || "us-east-1",
   credentials: s3Credentials,
-  forcePathStyle: true, // Required for MinIO
+  forcePathStyle: true, // Required for SeaweedFS
 });
 
 const FILES_BUCKET = process.env.S3_BUCKET_FILES || "commune-files";
 const AVATARS_BUCKET = process.env.S3_BUCKET_AVATARS || "commune-avatars";
-const PUBLIC_URL = process.env.S3_PUBLIC_URL || "http://127.0.0.1:9000";
+
+// Presigned URL expiry (1 hour)
+const PRESIGNED_URL_EXPIRY = 3600;
 
 // Server icon limits
 const MAX_ICON_SIZE = 8 * 1024 * 1024; // 8MB
@@ -73,7 +77,6 @@ export const ALLOWED_FILE_TYPES = [
 ];
 
 export interface UploadResult {
-  url: string;
   key: string;
 }
 
@@ -88,7 +91,7 @@ export class UploadError extends Error {
 
 /**
  * Upload server icon to S3
- * Returns public URL for the uploaded file
+ * Returns the S3 key (not a URL — use proxy route to serve)
  */
 export async function uploadServerIcon(file: File): Promise<UploadResult> {
   // Validate file size
@@ -114,15 +117,11 @@ export async function uploadServerIcon(file: File): Promise<UploadResult> {
       Key: key,
       Body: buffer,
       ContentType: file.type,
-      // Note: ACL removed - bucket-level public access is used instead
     });
 
     await s3Client.send(command);
 
-    // Construct public URL
-    const url = `${PUBLIC_URL}/${AVATARS_BUCKET}/${key}`;
-
-    return { url, key };
+    return { key };
   } catch (error) {
     console.error("S3 upload error:", error);
     throw new UploadError("UPLOAD_FAILED", "Failed to upload icon");
@@ -131,7 +130,7 @@ export async function uploadServerIcon(file: File): Promise<UploadResult> {
 
 /**
  * Upload a file to S3 (F009)
- * Returns public URL for the uploaded file
+ * Returns the S3 key
  */
 export async function uploadFile(
   buffer: Buffer,
@@ -144,13 +143,11 @@ export async function uploadFile(
       Key: key,
       Body: buffer,
       ContentType: contentType,
-      // Note: ACL removed - bucket-level public access is used instead
     });
 
     await s3Client.send(command);
 
-    const url = `${PUBLIC_URL}/${FILES_BUCKET}/${key}`;
-    return { url, key };
+    return { key };
   } catch (error) {
     console.error("S3 upload error:", error);
     throw new UploadError("UPLOAD_FAILED", "Failed to upload file");
@@ -175,10 +172,18 @@ export async function deleteFile(key: string): Promise<void> {
 }
 
 /**
- * Construct public URL for a file key
+ * Get a presigned URL for a file in the FILES_BUCKET (1 hour expiry)
  */
-export function getFileUrl(key: string): string {
-  return `${PUBLIC_URL}/${FILES_BUCKET}/${key}`;
+export async function getFileUrl(key: string): Promise<string> {
+  const command = new GetObjectCommand({
+    Bucket: FILES_BUCKET,
+    Key: key,
+  });
+
+  // Cast needed due to @smithy/types version mismatch between client-s3 and s3-request-presigner
+  return getSignedUrl(s3Client as any, command as any, {
+    expiresIn: PRESIGNED_URL_EXPIRY,
+  });
 }
 
 /**
@@ -204,7 +209,7 @@ const ALLOWED_USER_AVATAR_TYPES = ["image/png", "image/jpeg", "image/gif"];
 
 /**
  * Upload user avatar to S3 (F034)
- * Returns public URL for the uploaded avatar
+ * Returns the S3 key (not a URL — use proxy route to serve)
  */
 export async function uploadUserAvatar(
   buffer: Buffer,
@@ -224,8 +229,7 @@ export async function uploadUserAvatar(
 
     await s3Client.send(command);
 
-    const url = `${PUBLIC_URL}/${AVATARS_BUCKET}/${key}`;
-    return { url, key };
+    return { key };
   } catch (error) {
     console.error("S3 upload error:", error);
     throw new UploadError("UPLOAD_FAILED", "Failed to upload avatar");
@@ -283,6 +287,31 @@ export async function getFileContent(
     return {
       body: response.Body.transformToWebStream() as ReadableStream,
       contentType: response.ContentType || "application/octet-stream",
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Get avatar/icon content from the AVATARS_BUCKET
+ * Returns the body stream and content type, or null if not found
+ */
+export async function getAvatarContent(
+  key: string,
+): Promise<{ body: ReadableStream; contentType: string } | null> {
+  try {
+    const command = new GetObjectCommand({
+      Bucket: AVATARS_BUCKET,
+      Key: key,
+    });
+
+    const response = await s3Client.send(command);
+    if (!response.Body) return null;
+
+    return {
+      body: response.Body.transformToWebStream() as ReadableStream,
+      contentType: response.ContentType || "image/jpeg",
     };
   } catch {
     return null;

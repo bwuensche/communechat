@@ -6,16 +6,7 @@ import type { FeedbackAttachment } from "@commune/types/feedback";
 import styles from "./ReportDetailSlideOver.module.css";
 
 interface FeedbackAttachmentItemProps {
-  attachment: FeedbackAttachment;
-}
-
-// Construct URL from S3 key
-// Uses environment variables for S3 configuration with local development defaults
-function getAttachmentUrl(s3Key: string): string {
-  const publicUrl =
-    import.meta.env.VITE_S3_PUBLIC_URL || "http://127.0.0.1:9000";
-  const bucket = import.meta.env.VITE_S3_BUCKET_FILES || "commune-files";
-  return `${publicUrl}/${bucket}/${s3Key}`;
+  attachment: FeedbackAttachment & { url?: string };
 }
 
 // Format file size for display
@@ -34,7 +25,7 @@ export function FeedbackAttachmentItem({
   attachment,
 }: FeedbackAttachmentItemProps) {
   const [showLightbox, setShowLightbox] = useState(false);
-  const url = getAttachmentUrl(attachment.s3Key);
+  const url = attachment.url || "";
   const isImageFile = isImage(attachment.contentType);
 
   return (

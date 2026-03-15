@@ -138,6 +138,7 @@ CREATE TABLE servers (
   id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   name        VARCHAR(100) NOT NULL,
   icon_url    TEXT,
+  icon_key    TEXT,                                     -- S3 key for server icon (SeaweedFS)
   owner_id    UUID NOT NULL REFERENCES actors(id),
   description TEXT,
   agents_enabled      BOOLEAN DEFAULT FALSE,       -- F045: Server-level toggle for agents

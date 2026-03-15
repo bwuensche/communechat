@@ -71,7 +71,7 @@ import {
 vi.mock("../../platform/s3", () => ({
   uploadFile: vi.fn().mockResolvedValue(undefined),
   deleteFile: vi.fn().mockResolvedValue(undefined),
-  getFileUrl: vi.fn((key: string) => `https://cdn.example.com/${key}`),
+  getFileUrl: vi.fn(async (key: string) => `https://cdn.example.com/${key}`),
   MAX_FILE_SIZE: 25 * 1024 * 1024,
   ALLOWED_FILE_TYPES: [
     "image/png",

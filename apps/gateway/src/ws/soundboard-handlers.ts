@@ -130,7 +130,7 @@ export async function handleSoundPlay(
   await setRateLimit(userId);
 
   // Generate presigned URL for the sound
-  const soundUrl = getFileUrl(sound.s3Key);
+  const soundUrl = await getFileUrl(sound.s3Key);
 
   // Increment play count (fire and forget)
   db.update(serverSounds)

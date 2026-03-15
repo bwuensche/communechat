@@ -79,16 +79,18 @@ export type FileResult<T> = Result<T, FileErrorCode>;
 /**
  * Convert file record to public attachment type
  */
-function fileToAttachment(file: FileRecord): Attachment {
+async function fileToAttachment(file: FileRecord): Promise<Attachment> {
   return {
     id: file.id,
     filename: file.filename,
     size: file.size,
-    url: getFileUrl(file.s3Key),
+    url: await getFileUrl(file.s3Key),
     contentType: file.contentType,
     width: file.width ?? undefined,
     height: file.height ?? undefined,
-    thumbnailUrl: file.thumbnailKey ? getFileUrl(file.thumbnailKey) : undefined,
+    thumbnailUrl: file.thumbnailKey
+      ? await getFileUrl(file.thumbnailKey)
+      : undefined,
   };
 }
 
@@ -231,7 +233,7 @@ export async function uploadFileToChannel(
       return err("UPLOAD_FAILED", "Failed to create file record");
     }
 
-    return ok(fileToAttachment(fileRecord));
+    return ok(await fileToAttachment(fileRecord));
   } catch (error) {
     console.error("Failed to upload file:", error);
     if (error instanceof UploadError) {
@@ -275,7 +277,7 @@ export async function getFile(
       }
     }
 
-    return ok(fileToAttachment(file));
+    return ok(await fileToAttachment(file));
   } catch (error) {
     console.error("Failed to get file:", error);
     return err("FILE_NOT_FOUND", "Failed to fetch file");
@@ -405,7 +407,7 @@ export async function linkFilesToMessage(
       where: inArray(files.id, fileIds),
     });
 
-    return ok(updatedFiles.map(fileToAttachment));
+    return ok(await Promise.all(updatedFiles.map(fileToAttachment)));
   } catch (error) {
     console.error("Failed to link files to message:", error);
     return err("UPLOAD_FAILED", "Failed to link files to message");
@@ -423,7 +425,7 @@ export async function getMessageAttachments(
       where: eq(files.messageId, messageId),
     });
 
-    return messageFiles.map(fileToAttachment);
+    return Promise.all(messageFiles.map(fileToAttachment));
   } catch (error) {
     console.error("Failed to get message attachments:", error);
     return [];
@@ -447,11 +449,15 @@ export async function getAttachmentsForMessages(
       where: inArray(files.messageId, messageIds),
     });
 
+    // Convert all files to attachments with presigned URLs
+    const attachments = await Promise.all(messageFiles.map(fileToAttachment));
+
     // Group by message ID
-    for (const file of messageFiles) {
+    for (let i = 0; i < messageFiles.length; i++) {
+      const file = messageFiles[i]!;
       if (!file.messageId) continue;
       const existing = result.get(file.messageId) || [];
-      existing.push(fileToAttachment(file));
+      existing.push(attachments[i]!);
       result.set(file.messageId, existing);
     }
 

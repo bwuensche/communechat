@@ -38,9 +38,11 @@ export type SoundboardErrorCode =
 export type SoundboardResult<T> = Result<T, SoundboardErrorCode>;
 
 /**
- * Convert database record to public type with URL
+ * Convert database record to public type with presigned URL
  */
-function soundToPublic(sound: ServerSoundRecord): ServerSoundWithUrl {
+async function soundToPublic(
+  sound: ServerSoundRecord,
+): Promise<ServerSoundWithUrl> {
   return {
     id: sound.id,
     serverId: sound.serverId,
@@ -54,7 +56,7 @@ function soundToPublic(sound: ServerSoundRecord): ServerSoundWithUrl {
     volume: sound.volume,
     playCount: sound.playCount,
     createdAt: sound.createdAt,
-    url: getFileUrl(sound.s3Key),
+    url: await getFileUrl(sound.s3Key),
   };
 }
 
@@ -154,7 +156,7 @@ export async function uploadSound(
       return err("UPLOAD_FAILED", "Failed to create sound record");
     }
 
-    return ok(soundToPublic(soundRecord));
+    return ok(await soundToPublic(soundRecord));
   } catch (error) {
     console.error("Failed to upload sound:", error);
     return err("UPLOAD_FAILED", "Failed to upload sound");
@@ -184,7 +186,7 @@ export async function getSounds(
       orderBy: [desc(serverSounds.playCount), desc(serverSounds.createdAt)],
     });
 
-    return ok(sounds.map(soundToPublic));
+    return ok(await Promise.all(sounds.map(soundToPublic)));
   } catch (error) {
     console.error("Failed to get sounds:", error);
     return err("SERVER_NOT_FOUND", "Failed to fetch sounds");
@@ -220,7 +222,7 @@ export async function getSound(
       );
     }
 
-    return ok(soundToPublic(sound));
+    return ok(await soundToPublic(sound));
   } catch (error) {
     console.error("Failed to get sound:", error);
     return err("SOUND_NOT_FOUND", "Failed to fetch sound");
@@ -348,7 +350,7 @@ export async function updateSound(
       return err("SOUND_NOT_FOUND", "Failed to update sound");
     }
 
-    return ok(soundToPublic(updatedSound));
+    return ok(await soundToPublic(updatedSound));
   } catch (error) {
     console.error("Failed to update sound:", error);
     return err("SOUND_NOT_FOUND", "Failed to update sound");

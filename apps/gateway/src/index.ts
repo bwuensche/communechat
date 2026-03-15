@@ -26,6 +26,7 @@ import { messageStreamRoutes } from "./modules/messages/stream-routes"; // Messa
 import { sseStreamRoutes } from "./modules/messages/sse-stream-routes"; // SSE component streaming (F050)
 import { feedbackRoutes, adminFeedbackRoutes } from "./modules/feedback/routes"; // F031: Bug Reports & Feature Requests
 import { readStateRoutes } from "./modules/read-state/routes"; // F035: Unread Messages Separator
+import { avatarRoutes } from "./modules/avatars/routes"; // Avatar/icon proxy
 import { agentRoutes } from "./modules/agents/routes"; // F038: Agent-Tailored APIs
 import { agentProfileRoutes } from "./modules/agents/profile-routes"; // F045a: Agent Profile CRUD
 import { tokenRoutes } from "./modules/tokens/routes"; // F045b: API Token Management
@@ -98,6 +99,8 @@ const app = new Hono()
   .get("/api/v1", markPublic(), (c) => c.json({ message: "Commune API v1" }))
   // Webhook routes (authenticated via signature, not user auth)
   .route("/api/v1/webhooks", livekitWebhookRoutes)
+  // Avatar/icon proxy routes (public, cached)
+  .route("/api/v1", avatarRoutes)
   // Auth routes
   .route("/api/v1/auth", authRoutes)
   // Server routes

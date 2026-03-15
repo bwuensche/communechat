@@ -225,29 +225,27 @@ LIVEKIT_API_SECRET=secret
 
 ---
 
-## S3 / MinIO (File Storage)
+## S3 / SeaweedFS (File Storage)
 
-### Development (MinIO)
+### Development (SeaweedFS)
 
 ```yaml
 # docker-compose.yml
-minio:
-  image: minio/minio
-  command: server /data --console-address ":9001"
-  environment:
-    MINIO_ROOT_USER: commune
-    MINIO_ROOT_PASSWORD: commune123
+seaweedfs:
+  image: chrislusf/seaweedfs:latest
+  container_name: commune-seaweedfs
+  command: "server -s3 -dir=/data -master.volumeSizeLimitMB=1024"
   ports:
-    - "9000:9000" # S3 API
-    - "9001:9001" # Console
+    - "8333:8333" # S3 API
+    - "9333:9333" # Master UI
   volumes:
-    - minio_data:/data
+    - seaweedfs_data:/data
 ```
 
-**Setup Required:** After starting MinIO for the first time, run:
+**Setup Required:** After starting SeaweedFS for the first time, run:
 
 ```bash
-bash tools/scripts/setup-minio.sh
+bash tools/scripts/setup-seaweedfs.sh
 ```
 
 This creates the required S3 buckets:
@@ -275,23 +273,29 @@ export const s3 = new S3Client({
     accessKeyId: process.env.S3_ACCESS_KEY!,
     secretAccessKey: process.env.S3_SECRET_KEY!,
   },
-  forcePathStyle: true, // Required for MinIO
+  forcePathStyle: true, // Required for SeaweedFS
 });
 
 export async function uploadFile(bucket: string, key: string, body: Buffer) {
   await s3.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: body }));
 }
 
+// Presigned URL pattern for file downloads
 export async function getPresignedUrl(bucket: string, key: string) {
   const command = new GetObjectCommand({ Bucket: bucket, Key: key });
   return getSignedUrl(s3, command, { expiresIn: 3600 });
 }
 ```
 
+> **Note:** Avatars and server icons are served through a gateway proxy route
+> (e.g., `/api/v1/servers/:serverId/icon`) that streams the file from S3 and
+> sets `Cache-Control` headers. These do not use presigned URLs, so clients
+> can cache them normally without expiration concerns.
+
 ### Environment Variables
 
 ```bash
-S3_ENDPOINT=http://localhost:9000
+S3_ENDPOINT=http://localhost:8333
 S3_ACCESS_KEY=commune
 S3_SECRET_KEY=commune123
 S3_BUCKET_FILES=commune-files
@@ -341,20 +345,18 @@ services:
     volumes:
       - ./tools/docker/livekit.yaml:/etc/livekit.yaml
 
-  minio:
-    image: minio/minio
-    command: server /data --console-address ":9001"
-    environment:
-      MINIO_ROOT_USER: commune
-      MINIO_ROOT_PASSWORD: commune123
+  seaweedfs:
+    image: chrislusf/seaweedfs:latest
+    container_name: commune-seaweedfs
+    command: "server -s3 -dir=/data -master.volumeSizeLimitMB=1024"
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "8333:8333"
+      - "9333:9333"
     volumes:
-      - minio_data:/data
+      - seaweedfs_data:/data
 
 volumes:
   postgres_data:
   redis_data:
-  minio_data:
+  seaweedfs_data:
 ```

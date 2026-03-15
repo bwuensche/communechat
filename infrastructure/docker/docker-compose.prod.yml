@@ -96,10 +96,10 @@ services:
           cpus: "0.10"
 
   # ===========================================================================
-  # DATABASE - PostgreSQL 16
+  # DATABASE - PostgreSQL 18
   # ===========================================================================
   postgres:
-    image: postgres:16-alpine
+    image: postgres:18-alpine
     container_name: commune-postgres
     restart: unless-stopped
     environment:
@@ -152,10 +152,10 @@ services:
           cpus: "2.0"
 
   # ===========================================================================
-  # CACHE - Redis 7
+  # CACHE - Redis 8
   # ===========================================================================
   redis:
-    image: redis:7-alpine
+    image: redis:8-alpine
     container_name: commune-redis
     restart: unless-stopped
     command: >
@@ -215,49 +215,37 @@ services:
           cpus: "2.0"
 
   # ===========================================================================
-  # OBJECT STORAGE - MinIO
+  # OBJECT STORAGE - SeaweedFS
   # ===========================================================================
-  # Pin to a specific release — never use :latest in production.
-  # Check https://hub.docker.com/r/minio/minio/tags for available tags.
-  minio:
-    image: minio/minio:RELEASE.2025-09-07T16-13-09Z
-    container_name: commune-minio
+  seaweedfs:
+    image: chrislusf/seaweedfs:3.88
+    container_name: commune-seaweedfs
     restart: unless-stopped
-    command: server /data --console-address ":9001"
-    environment:
-      MINIO_ROOT_USER: ${S3_ACCESS_KEY}
-      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY}
-      MINIO_BROWSER_REDIRECT_URL: https://minio.${DOMAIN}
+    command: "server -s3 -s3.config=/etc/seaweedfs/s3.json -dir=/data -master.volumeSizeLimitMB=1024"
     volumes:
-      - minio_data:/data
+      - seaweedfs_data:/data
+      - ./seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
     networks:
       - web
       - internal
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:9333"]
       interval: 30s
       timeout: 10s
       retries: 3
     labels:
       - "traefik.enable=true"
       # S3 API endpoint
-      - "traefik.http.routers.minio-api.rule=Host(`s3.${DOMAIN}`)"
-      - "traefik.http.routers.minio-api.entrypoints=websecure"
-      - "traefik.http.routers.minio-api.tls.certresolver=letsencrypt"
-      - "traefik.http.routers.minio-api.service=minio-api"
-      - "traefik.http.services.minio-api.loadbalancer.server.port=9000"
-      # Console (for initial setup, can disable later)
-      - "traefik.http.routers.minio-console.rule=Host(`minio.${DOMAIN}`)"
-      - "traefik.http.routers.minio-console.entrypoints=websecure"
-      - "traefik.http.routers.minio-console.tls.certresolver=letsencrypt"
-      - "traefik.http.routers.minio-console.service=minio-console"
-      - "traefik.http.services.minio-console.loadbalancer.server.port=9001"
-      - "traefik.http.routers.minio-console.middlewares=basic-auth@file,security-headers@file"
+      - "traefik.http.routers.seaweedfs-s3.rule=Host(`s3.${DOMAIN}`)"
+      - "traefik.http.routers.seaweedfs-s3.entrypoints=websecure"
+      - "traefik.http.routers.seaweedfs-s3.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.seaweedfs-s3.service=seaweedfs-s3"
+      - "traefik.http.services.seaweedfs-s3.loadbalancer.server.port=8333"
     logging: *default-logging
     deploy:
       resources:
         limits:
-          memory: 1G
+          memory: 512M
           cpus: "0.50"
 
   # ===========================================================================
@@ -301,8 +289,7 @@ services:
       - LIVEKIT_URL=wss://livekit.${DOMAIN}
       - LIVEKIT_API_KEY=commune-api
       - LIVEKIT_API_SECRET=${LIVEKIT_API_SECRET}
-      - S3_ENDPOINT=http://minio:9000
-      - S3_PUBLIC_URL=https://s3.${DOMAIN}
+      - S3_ENDPOINT=http://seaweedfs:8333
       - S3_ACCESS_KEY=${S3_ACCESS_KEY}
       - S3_SECRET_KEY=${S3_SECRET_KEY}
       - S3_BUCKET_FILES=${S3_BUCKET_FILES:-commune-files}
@@ -451,8 +438,8 @@ volumes:
     name: commune-postgres-data
   redis_data:
     name: commune-redis-data
-  minio_data:
-    name: commune-minio-data
+  seaweedfs_data:
+    name: commune-seaweedfs-data
   traefik_certs:
     name: commune-traefik-certs
   traefik_logs:

@@ -122,6 +122,7 @@ export const servers = pgTable(
     id: uuid("id").defaultRandom().primaryKey(),
     name: varchar("name", { length: 100 }).notNull(),
     iconUrl: text("icon_url"),
+    iconKey: text("icon_key"),
     ownerId: uuid("owner_id")
       .notNull()
       .references(() => users.id),
