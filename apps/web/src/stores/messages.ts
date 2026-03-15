@@ -6,6 +6,8 @@ import { useAuthStore } from "./auth";
 import type {
   User,
   ComponentMessage,
+  ComponentBlock,
+  ContainerStyle,
   Attachment,
   ReactionSummary,
   LinkPreview,
@@ -54,6 +56,16 @@ export interface Message {
   // Streaming state
   streaming?: boolean; // true during active streaming
   streamingUpdatedAt?: number; // timestamp of last streaming update (for staleness)
+  // Component streaming state (F050)
+  streamingComponents?: {
+    phase: "skeleton" | "filling" | "complete";
+    container?: ContainerStyle;
+    blocks: Array<{
+      type: string;
+      phase: "skeleton" | "partial" | "complete";
+      data: Partial<ComponentBlock> | null;
+    }>;
+  };
   // Optimistic update fields
   nonce?: string;
   pending?: boolean;
@@ -227,6 +239,20 @@ interface MessagesState {
     channelId: string;
     finalContent: string;
     components?: ComponentMessage;
+  }) => void;
+  // Component streaming handlers (F050)
+  handleComponentStart: (data: {
+    messageId: string;
+    channelId: string;
+    container?: ContainerStyle;
+    text?: string;
+  }) => void;
+  handleStreamingBlock: (data: {
+    messageId: string;
+    channelId: string;
+    index: number;
+    block: Record<string, unknown> & { type: string };
+    status: "streaming" | "complete";
   }) => void;
   // Agent status handler
   handleAgentStatusUpdate: (data: {
@@ -1390,7 +1416,85 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
           content: finalContent,
           streaming: undefined,
           streamingUpdatedAt: undefined,
+          streamingComponents: undefined,
           ...(components ? { components } : {}),
+        };
+        messages.set(channelId, channelMessages);
+      }
+
+      return { messages };
+    });
+  },
+
+  // Component streaming handlers (F050)
+  handleComponentStart: (data: {
+    messageId: string;
+    channelId: string;
+    container?: ContainerStyle;
+    text?: string;
+  }) => {
+    const { messageId, channelId, container } = data;
+
+    set((state) => {
+      const messages = new Map(state.messages);
+      const channelMessages = [...(messages.get(channelId) || [])];
+
+      const idx = channelMessages.findIndex((m) => m.id === messageId);
+      const message = channelMessages[idx];
+      if (idx !== -1 && message) {
+        channelMessages[idx] = {
+          ...message,
+          streamingComponents: {
+            phase: "skeleton",
+            container,
+            blocks: [],
+          },
+          streamingUpdatedAt: Date.now(),
+        };
+        messages.set(channelId, channelMessages);
+      }
+
+      return { messages };
+    });
+  },
+
+  handleStreamingBlock: (data: {
+    messageId: string;
+    channelId: string;
+    index: number;
+    block: Record<string, unknown> & { type: string };
+    status: "streaming" | "complete";
+  }) => {
+    const { messageId, channelId, index, block, status } = data;
+
+    set((state) => {
+      const messages = new Map(state.messages);
+      const channelMessages = [...(messages.get(channelId) || [])];
+
+      const idx = channelMessages.findIndex((m) => m.id === messageId);
+      const message = channelMessages[idx];
+      if (idx !== -1 && message && message.streamingComponents) {
+        const sc = { ...message.streamingComponents };
+        const blocks = [...sc.blocks];
+
+        // Ensure array is large enough
+        while (blocks.length <= index) {
+          blocks.push({ type: "text", phase: "skeleton", data: null });
+        }
+
+        blocks[index] = {
+          type: block.type,
+          phase: status === "complete" ? "complete" : "partial",
+          data: block as Partial<ComponentBlock>,
+        };
+
+        sc.blocks = blocks;
+        sc.phase = "filling";
+
+        channelMessages[idx] = {
+          ...message,
+          streamingComponents: sc,
+          streamingUpdatedAt: Date.now(),
         };
         messages.set(channelId, channelMessages);
       }
@@ -1498,6 +1602,8 @@ export function setupMessageHandlers(): () => void {
     handleMessageUnpinned,
     handleStreamingUpdate,
     handleStreamingEnd,
+    handleComponentStart,
+    handleStreamingBlock,
     handleAgentStatusUpdate,
   } = useMessagesStore.getState();
 
@@ -1562,6 +1668,26 @@ export function setupMessageHandlers(): () => void {
         components?: ComponentMessage;
       },
     );
+  // Component streaming handlers (F050)
+  const onComponentStart = (data: unknown) =>
+    handleComponentStart(
+      data as {
+        messageId: string;
+        channelId: string;
+        container?: ContainerStyle;
+        text?: string;
+      },
+    );
+  const onStreamingBlock = (data: unknown) =>
+    handleStreamingBlock(
+      data as {
+        messageId: string;
+        channelId: string;
+        index: number;
+        block: Record<string, unknown> & { type: string };
+        status: "streaming" | "complete";
+      },
+    );
   // Agent status handler
   const onAgentStatusUpdate = (data: unknown) =>
     handleAgentStatusUpdate(
@@ -1584,6 +1710,8 @@ export function setupMessageHandlers(): () => void {
   addHandler("message:unpinned", onMessageUnpinned);
   addHandler("message:streaming:update", onStreamingUpdate);
   addHandler("message:streaming:end", onStreamingEnd);
+  addHandler("message:streaming:component:start", onComponentStart);
+  addHandler("message:streaming:block", onStreamingBlock);
   addHandler("agent:status:update", onAgentStatusUpdate);
   // Component interaction handler (GenUI) - updates message components from server
   const onComponentInteraction = (data: unknown) => {
@@ -1608,7 +1736,12 @@ export function setupMessageHandlers(): () => void {
           now - m.streamingUpdatedAt > STREAMING_STALE_THRESHOLD_MS
         ) {
           changed = true;
-          return { ...m, streaming: undefined, streamingUpdatedAt: undefined };
+          return {
+            ...m,
+            streaming: undefined,
+            streamingUpdatedAt: undefined,
+            streamingComponents: undefined,
+          };
         }
         return m;
       });
@@ -1656,6 +1789,8 @@ export function setupMessageHandlers(): () => void {
     removeHandler("message:unpinned", onMessageUnpinned);
     removeHandler("message:streaming:update", onStreamingUpdate);
     removeHandler("message:streaming:end", onStreamingEnd);
+    removeHandler("message:streaming:component:start", onComponentStart);
+    removeHandler("message:streaming:block", onStreamingBlock);
     removeHandler("agent:status:update", onAgentStatusUpdate);
     removeHandler("component:interaction", onComponentInteraction);
     clearInterval(stalenessInterval);

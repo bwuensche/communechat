@@ -419,9 +419,29 @@ export interface MessageStreamingEndEvent {
   finalContent: string;
 }
 
+// Component streaming events (F050)
+export interface MessageStreamingComponentStartEvent {
+  type: "message:streaming:component:start";
+  channelId: string;
+  messageId: string;
+  container?: import("@commune/types").ContainerStyle;
+  text?: string;
+}
+
+export interface MessageStreamingBlockEvent {
+  type: "message:streaming:block";
+  channelId: string;
+  messageId: string;
+  index: number;
+  block: Record<string, unknown> & { type: string };
+  status: "streaming" | "complete";
+}
+
 export type MessageStreamingEvent =
   | MessageStreamingUpdateEvent
-  | MessageStreamingEndEvent;
+  | MessageStreamingEndEvent
+  | MessageStreamingComponentStartEvent
+  | MessageStreamingBlockEvent;
 
 // Agent status events
 export interface AgentStatusUpdateEvent {
@@ -595,6 +615,8 @@ export type RedisMessageEvent =
   | AuditLogEntryEvent
   | MessageStreamingUpdateEvent
   | MessageStreamingEndEvent
+  | MessageStreamingComponentStartEvent
+  | MessageStreamingBlockEvent
   | AgentStatusUpdateEvent
   | ChannelCreatedEvent
   | ChannelUpdatedEvent

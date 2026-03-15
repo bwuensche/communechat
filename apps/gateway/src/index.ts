@@ -23,6 +23,7 @@ import { auditRoutes } from "./modules/admin/audit-routes";
 import { default as adminRoutes } from "./modules/admin/routes"; // F020: Global Admin System
 import { soundboardRoutes } from "./modules/soundboard/routes";
 import { messageStreamRoutes } from "./modules/messages/stream-routes"; // Message streaming API
+import { sseStreamRoutes } from "./modules/messages/sse-stream-routes"; // SSE component streaming (F050)
 import { feedbackRoutes, adminFeedbackRoutes } from "./modules/feedback/routes"; // F031: Bug Reports & Feature Requests
 import { readStateRoutes } from "./modules/read-state/routes"; // F035: Unread Messages Separator
 import { agentRoutes } from "./modules/agents/routes"; // F038: Agent-Tailored APIs
@@ -109,6 +110,8 @@ const app = new Hono()
   .route("/api/v1", messageRoutes)
   // Message streaming routes
   .route("/api/v1", messageStreamRoutes)
+  // SSE component streaming routes (F050)
+  .route("/api/v1", sseStreamRoutes)
   // Role and member routes (mounted at root to support mixed paths)
   .route("/api/v1", roleRoutes)
   // Voice routes (F006)

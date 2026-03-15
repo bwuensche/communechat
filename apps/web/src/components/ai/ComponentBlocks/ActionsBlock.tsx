@@ -1,6 +1,9 @@
 import type { ActionElement, ModalSpec } from "@commune/types";
 import { ButtonElement } from "./ButtonElement";
 import { SelectElement } from "./SelectElement";
+import { TextInputElement } from "./TextInputElement";
+import { CheckboxElement } from "./CheckboxElement";
+import { ButtonGroupElement } from "./ButtonGroupElement";
 import styles from "./ComponentBlocks.module.css";
 
 interface ActionsBlockProps {
@@ -33,6 +36,36 @@ export function ActionsBlock({
         if (element.type === "select") {
           return (
             <SelectElement
+              key={i}
+              element={element}
+              messageId={messageId}
+              channelId={channelId}
+            />
+          );
+        }
+        if (element.type === "text-input") {
+          return (
+            <TextInputElement
+              key={i}
+              element={element}
+              messageId={messageId}
+              channelId={channelId}
+            />
+          );
+        }
+        if (element.type === "checkbox") {
+          return (
+            <CheckboxElement
+              key={i}
+              element={element}
+              messageId={messageId}
+              channelId={channelId}
+            />
+          );
+        }
+        if (element.type === "button-group") {
+          return (
+            <ButtonGroupElement
               key={i}
               element={element}
               messageId={messageId}

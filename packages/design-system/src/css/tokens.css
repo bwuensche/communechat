@@ -109,6 +109,27 @@
     --color-status-info: var(--color-info-500);
 
     /* =========================
+       COLORS - Agent Palette (Safe 8 OKLCH)
+       ========================= */
+    --color-agent-0: oklch(0.7 0.15 210); /* teal */
+    --color-agent-1: oklch(0.7 0.15 150); /* green */
+    --color-agent-2: oklch(0.7 0.15 270); /* blue */
+    --color-agent-3: oklch(0.7 0.15 330); /* magenta */
+    --color-agent-4: oklch(0.7 0.15 60);  /* amber */
+    --color-agent-5: oklch(0.7 0.15 30);  /* orange */
+    --color-agent-6: oklch(0.7 0.15 300); /* purple */
+    --color-agent-7: oklch(0.7 0.15 120); /* lime */
+
+    --color-agent-0-rgb: 0, 162, 178;
+    --color-agent-1-rgb: 0, 168, 107;
+    --color-agent-2-rgb: 88, 130, 220;
+    --color-agent-3-rgb: 200, 95, 170;
+    --color-agent-4-rgb: 195, 160, 30;
+    --color-agent-5-rgb: 210, 125, 40;
+    --color-agent-6-rgb: 170, 100, 210;
+    --color-agent-7-rgb: 110, 175, 40;
+
+    /* =========================
        COLORS - Overlays & Alpha Variants
        ========================= */
     /* Modal/dialog backdrop overlays */
@@ -869,5 +890,38 @@
   to {
     opacity: 1;
     max-height: 400px;
+  }
+}
+
+/* =========================
+   GENUI STREAMING ANIMATIONS (F050)
+   ========================= */
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes blockFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes componentComplete {
+  0% {
+    box-shadow: 0 0 0 0 rgba(var(--color-primary-500-rgb), 0.3);
+  }
+  50% {
+    box-shadow: 0 0 0 3px rgba(var(--color-primary-500-rgb), 0.15);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(var(--color-primary-500-rgb), 0);
   }
 }

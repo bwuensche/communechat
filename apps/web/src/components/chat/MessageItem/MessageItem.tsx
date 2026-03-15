@@ -7,6 +7,7 @@ import { useThreadsStore } from "../../../stores/threads";
 import { useToast } from "../../../hooks/useToast";
 import { ChatMarkdown } from "../ChatMarkdown";
 import { ComponentRenderer } from "../../ai";
+import { StreamingComponentRenderer } from "../../ai/ComponentBlocks/StreamingComponentRenderer";
 import { AttachmentPreview } from "../AttachmentPreview/AttachmentPreview";
 import { LinkPreviews } from "../LinkPreviewCard";
 import { sanitizePartialMarkdown } from "../../../utils/sanitize-partial-markdown";
@@ -239,8 +240,15 @@ export function MessageItem({
           <ChatMarkdown content={message.content} className={styles.content} />
         )}
 
-        {/* GenUI Component Blocks */}
-        {!isDeleted && message.components && (
+        {/* GenUI Component Blocks — streaming or static */}
+        {!isDeleted && message.streamingComponents && (
+          <StreamingComponentRenderer
+            streaming={message.streamingComponents}
+            messageId={message.id}
+            channelId={message.channelId}
+          />
+        )}
+        {!isDeleted && !message.streamingComponents && message.components && (
           <ComponentRenderer
             components={message.components}
             messageId={message.id}

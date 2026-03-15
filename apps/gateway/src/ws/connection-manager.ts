@@ -418,6 +418,8 @@ const CHANNEL_SCOPED_TYPES = new Set([
   "message:unpinned",
   "message:streaming:update",
   "message:streaming:end",
+  "message:streaming:component:start",
+  "message:streaming:block",
   "channel:override_updated",
   "channel:override_deleted",
   "component:interaction",

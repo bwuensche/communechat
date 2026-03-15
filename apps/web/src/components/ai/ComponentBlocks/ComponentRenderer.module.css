@@ -35,3 +35,40 @@
   background: var(--color-bg-subtle);
   border-left-color: var(--color-error-500);
 }
+
+/* Agent identity badge (F050) */
+.agentBadge {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  margin-bottom: var(--space-1);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: var(--font-medium);
+  color: var(--color-text-secondary);
+}
+
+.agentDot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  flex-shrink: 0;
+}
+
+.agentName {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Error state for interrupted streams (F050) */
+.streamError {
+  background: var(--color-bg-subtle);
+  border: 1px dashed var(--color-border-default);
+  padding: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-family: var(--font-body);
+  border-radius: var(--radius-default);
+  margin-top: var(--space-1);
+}

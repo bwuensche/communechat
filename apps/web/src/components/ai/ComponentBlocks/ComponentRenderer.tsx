@@ -6,6 +6,12 @@ import { MediaGallery } from "./MediaGallery";
 import { SeparatorBlock } from "./SeparatorBlock";
 import { CodeBlock } from "./CodeBlock";
 import { TableBlock } from "./TableBlock";
+import { CardBlock } from "./CardBlock";
+import { ListBlock } from "./ListBlock";
+import { ProgressBlock } from "./ProgressBlock";
+import { AlertBlock } from "./AlertBlock";
+import { BadgeGroup } from "./BadgeGroup";
+import { AccordionBlock } from "./AccordionBlock";
 import styles from "./ComponentRenderer.module.css";
 
 interface ComponentRendererProps {
@@ -29,6 +35,17 @@ function getVariantClass(variant?: string): string {
   }
 }
 
+const AGENT_COLORS = [
+  "var(--color-agent-0)",
+  "var(--color-agent-1)",
+  "var(--color-agent-2)",
+  "var(--color-agent-3)",
+  "var(--color-agent-4)",
+  "var(--color-agent-5)",
+  "var(--color-agent-6)",
+  "var(--color-agent-7)",
+];
+
 export function ComponentRenderer({
   components,
   messageId,
@@ -36,12 +53,31 @@ export function ComponentRenderer({
 }: ComponentRendererProps) {
   const variantClass = getVariantClass(components.container?.variant);
   const accentColor = components.container?.accentColor;
+  const agent = components.container?.agentIdentity;
+  const agentColor = agent ? AGENT_COLORS[agent.colorIndex ?? 0] : undefined;
+
+  const containerStyle: React.CSSProperties = {};
+  if (accentColor) containerStyle.borderLeftColor = accentColor;
+  if (agentColor && !accentColor) containerStyle.borderLeftColor = agentColor;
+  if (agentColor)
+    containerStyle.background = `color-mix(in srgb, ${agentColor} 5%, transparent)`;
 
   return (
     <div
       className={`${styles.container} ${variantClass}`}
-      style={accentColor ? { borderLeftColor: accentColor } : undefined}
+      style={
+        Object.keys(containerStyle).length > 0 ? containerStyle : undefined
+      }
     >
+      {agent && (
+        <div className={styles.agentBadge}>
+          <span
+            className={styles.agentDot}
+            style={{ backgroundColor: agentColor }}
+          />
+          <span className={styles.agentName}>{agent.displayName}</span>
+        </div>
+      )}
       {components.blocks.map((block, i) => {
         switch (block.type) {
           case "text":
@@ -75,6 +111,32 @@ export function ComponentRenderer({
             );
           case "table":
             return <TableBlock key={i} block={block} />;
+          case "card":
+            return (
+              <CardBlock
+                key={i}
+                block={block}
+                messageId={messageId}
+                channelId={channelId}
+              />
+            );
+          case "list":
+            return (
+              <ListBlock
+                key={i}
+                block={block}
+                messageId={messageId}
+                channelId={channelId}
+              />
+            );
+          case "progress":
+            return <ProgressBlock key={i} block={block} />;
+          case "alert":
+            return <AlertBlock key={i} block={block} />;
+          case "badge-group":
+            return <BadgeGroup key={i} block={block} />;
+          case "accordion":
+            return <AccordionBlock key={i} block={block} />;
           default:
             return null;
         }

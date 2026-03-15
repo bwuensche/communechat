@@ -48,16 +48,27 @@ export function ButtonElement({
 
   const variantClass = getButtonStyleClass(element.style);
 
+  const button = (
+    <button
+      type="button"
+      className={`${styles.button} ${variantClass}`}
+      onClick={handleClick}
+      disabled={element.disabled}
+    >
+      {element.label}
+    </button>
+  );
+
   return (
     <>
-      <button
-        type="button"
-        className={`${styles.button} ${variantClass}`}
-        onClick={handleClick}
-        disabled={element.disabled}
-      >
-        {element.label}
-      </button>
+      {element.trustCue ? (
+        <div className={styles.buttonWithTrustCue}>
+          {button}
+          <span className={styles.trustCue}>{element.trustCue}</span>
+        </div>
+      ) : (
+        button
+      )}
       {showModal && modal && (
         <ModalOverlay
           modal={modal}

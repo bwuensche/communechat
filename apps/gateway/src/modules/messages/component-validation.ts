@@ -16,6 +16,15 @@ const MAX_CODE_LENGTH = 8000;
 const MAX_ACTION_ID_LENGTH = 100;
 const MAX_MODAL_FIELDS = 10;
 const MAX_SECTION_FIELDS = 10;
+const MAX_CARD_BODY_LENGTH = 2000;
+const MAX_CARD_FOOTER_ACTIONS = 5;
+const MAX_LIST_ITEMS = 20;
+const MAX_ALERT_TEXT_LENGTH = 2000;
+const MAX_BADGES = 20;
+const MAX_ACCORDION_SECTIONS = 10;
+const MAX_ACCORDION_CONTENT_LENGTH = 4000;
+const MAX_TRUST_CUE_LENGTH = 200;
+const MAX_BUTTON_GROUP_OPTIONS = 10;
 const ACTION_ID_REGEX = /^[a-zA-Z0-9_-]+$/;
 const HEX_COLOR_REGEX = /^#[0-9a-fA-F]{6}$/;
 
@@ -179,6 +188,30 @@ function validateBlock(
       }
       break;
 
+    case "card":
+      validateCardBlock(block as any, path, errors);
+      break;
+
+    case "list":
+      validateListBlock(block as any, path, errors);
+      break;
+
+    case "progress":
+      validateProgressBlock(block as any, path, errors);
+      break;
+
+    case "alert":
+      validateAlertBlock(block as any, path, errors);
+      break;
+
+    case "badge-group":
+      validateBadgeGroupBlock(block as any, path, errors);
+      break;
+
+    case "accordion":
+      validateAccordionBlock(block as any, path, errors);
+      break;
+
     default:
       errors.push({
         path: `${path}.type`,
@@ -212,6 +245,17 @@ function validateActionElement(
     ) {
       errors.push({ path: `${path}.style`, message: "Invalid button style" });
     }
+    const btn = element as { trustCue?: unknown };
+    if (btn.trustCue !== undefined) {
+      if (typeof btn.trustCue !== "string") {
+        errors.push({ path: `${path}.trustCue`, message: "Must be a string" });
+      } else if (btn.trustCue.length > MAX_TRUST_CUE_LENGTH) {
+        errors.push({
+          path: `${path}.trustCue`,
+          message: `Maximum ${MAX_TRUST_CUE_LENGTH} characters`,
+        });
+      }
+    }
   } else if (element.type === "select") {
     if (!Array.isArray(element.options)) {
       errors.push({ path: `${path}.options`, message: "Must be an array" });
@@ -221,10 +265,35 @@ function validateActionElement(
         message: `Maximum ${MAX_SELECT_OPTIONS} options`,
       });
     }
+  } else if (element.type === "text-input") {
+    // text-input only needs action (validated above)
+    const ti = element as { maxLength?: unknown };
+    if (ti.maxLength !== undefined && typeof ti.maxLength !== "number") {
+      errors.push({ path: `${path}.maxLength`, message: "Must be a number" });
+    }
+  } else if (element.type === "checkbox") {
+    const cb = element as { label?: unknown };
+    if (typeof cb.label !== "string" || cb.label.length === 0) {
+      errors.push({
+        path: `${path}.label`,
+        message: "Checkbox label is required",
+      });
+    }
+  } else if (element.type === "button-group") {
+    const bg = element as { options?: unknown[] };
+    if (!Array.isArray(bg.options)) {
+      errors.push({ path: `${path}.options`, message: "Must be an array" });
+    } else if (bg.options.length > MAX_BUTTON_GROUP_OPTIONS) {
+      errors.push({
+        path: `${path}.options`,
+        message: `Maximum ${MAX_BUTTON_GROUP_OPTIONS} options`,
+      });
+    }
   } else {
     errors.push({
       path: `${path}.type`,
-      message: "Must be 'button' or 'select'",
+      message:
+        "Must be 'button', 'select', 'text-input', 'checkbox', or 'button-group'",
     });
   }
 }
@@ -333,6 +402,203 @@ function validateModal(
         errors.push({
           path: `${path}.fields[${i}].type`,
           message: "Must be text, textarea, select, or toggle",
+        });
+      }
+    }
+  }
+}
+
+// =============================================================================
+// New Block Validators (F050)
+// =============================================================================
+
+function validateCardBlock(
+  block: { title?: unknown; body?: unknown; footerActions?: unknown[] },
+  path: string,
+  errors: ValidationError[],
+): void {
+  if (typeof block.title !== "string" || block.title.length === 0) {
+    errors.push({ path: `${path}.title`, message: "Card title is required" });
+  }
+  if (block.body !== undefined) {
+    if (typeof block.body !== "string") {
+      errors.push({ path: `${path}.body`, message: "Must be a string" });
+    } else if (block.body.length > MAX_CARD_BODY_LENGTH) {
+      errors.push({
+        path: `${path}.body`,
+        message: `Maximum ${MAX_CARD_BODY_LENGTH} characters`,
+      });
+    }
+  }
+  if (block.footerActions !== undefined) {
+    if (!Array.isArray(block.footerActions)) {
+      errors.push({
+        path: `${path}.footerActions`,
+        message: "Must be an array",
+      });
+    } else if (block.footerActions.length > MAX_CARD_FOOTER_ACTIONS) {
+      errors.push({
+        path: `${path}.footerActions`,
+        message: `Maximum ${MAX_CARD_FOOTER_ACTIONS} actions`,
+      });
+    } else {
+      for (let i = 0; i < block.footerActions.length; i++) {
+        validateActionElement(
+          block.footerActions[i] as ActionElement,
+          `${path}.footerActions[${i}]`,
+          errors,
+        );
+      }
+    }
+  }
+}
+
+function validateListBlock(
+  block: { items?: unknown[] },
+  path: string,
+  errors: ValidationError[],
+): void {
+  if (!Array.isArray(block.items)) {
+    errors.push({ path: `${path}.items`, message: "Must be an array" });
+  } else if (block.items.length > MAX_LIST_ITEMS) {
+    errors.push({
+      path: `${path}.items`,
+      message: `Maximum ${MAX_LIST_ITEMS} items`,
+    });
+  } else {
+    for (let i = 0; i < block.items.length; i++) {
+      const item = block.items[i] as { text?: unknown };
+      if (!item || typeof item !== "object") {
+        errors.push({
+          path: `${path}.items[${i}]`,
+          message: "Invalid list item",
+        });
+        continue;
+      }
+      if (typeof item.text !== "string" || item.text.length === 0) {
+        errors.push({
+          path: `${path}.items[${i}].text`,
+          message: "Item text is required",
+        });
+      }
+    }
+  }
+}
+
+function validateProgressBlock(
+  block: { value?: unknown },
+  path: string,
+  errors: ValidationError[],
+): void {
+  if (typeof block.value !== "number") {
+    errors.push({ path: `${path}.value`, message: "Must be a number" });
+  } else if (block.value < 0 || block.value > 100) {
+    errors.push({
+      path: `${path}.value`,
+      message: "Must be between 0 and 100",
+    });
+  }
+}
+
+function validateAlertBlock(
+  block: { severity?: unknown; text?: unknown },
+  path: string,
+  errors: ValidationError[],
+): void {
+  if (
+    !block.severity ||
+    !["info", "warning", "success", "error"].includes(block.severity as string)
+  ) {
+    errors.push({
+      path: `${path}.severity`,
+      message: "Must be info, warning, success, or error",
+    });
+  }
+  if (typeof block.text !== "string") {
+    errors.push({ path: `${path}.text`, message: "Must be a string" });
+  } else if (block.text.length > MAX_ALERT_TEXT_LENGTH) {
+    errors.push({
+      path: `${path}.text`,
+      message: `Maximum ${MAX_ALERT_TEXT_LENGTH} characters`,
+    });
+  }
+}
+
+function validateBadgeGroupBlock(
+  block: { badges?: unknown[] },
+  path: string,
+  errors: ValidationError[],
+): void {
+  if (!Array.isArray(block.badges)) {
+    errors.push({ path: `${path}.badges`, message: "Must be an array" });
+  } else if (block.badges.length > MAX_BADGES) {
+    errors.push({
+      path: `${path}.badges`,
+      message: `Maximum ${MAX_BADGES} badges`,
+    });
+  } else {
+    for (let i = 0; i < block.badges.length; i++) {
+      const badge = block.badges[i] as { label?: unknown; color?: unknown };
+      if (!badge || typeof badge !== "object") {
+        errors.push({ path: `${path}.badges[${i}]`, message: "Invalid badge" });
+        continue;
+      }
+      if (typeof badge.label !== "string" || badge.label.length === 0) {
+        errors.push({
+          path: `${path}.badges[${i}].label`,
+          message: "Badge label is required",
+        });
+      }
+      if (badge.color && !HEX_COLOR_REGEX.test(badge.color as string)) {
+        errors.push({
+          path: `${path}.badges[${i}].color`,
+          message: "Must be a valid hex color (#RRGGBB)",
+        });
+      }
+    }
+  }
+}
+
+function validateAccordionBlock(
+  block: { sections?: unknown[] },
+  path: string,
+  errors: ValidationError[],
+): void {
+  if (!Array.isArray(block.sections)) {
+    errors.push({ path: `${path}.sections`, message: "Must be an array" });
+  } else if (block.sections.length > MAX_ACCORDION_SECTIONS) {
+    errors.push({
+      path: `${path}.sections`,
+      message: `Maximum ${MAX_ACCORDION_SECTIONS} sections`,
+    });
+  } else {
+    for (let i = 0; i < block.sections.length; i++) {
+      const section = block.sections[i] as {
+        title?: unknown;
+        content?: unknown;
+      };
+      if (!section || typeof section !== "object") {
+        errors.push({
+          path: `${path}.sections[${i}]`,
+          message: "Invalid section",
+        });
+        continue;
+      }
+      if (typeof section.title !== "string" || section.title.length === 0) {
+        errors.push({
+          path: `${path}.sections[${i}].title`,
+          message: "Section title is required",
+        });
+      }
+      if (typeof section.content !== "string") {
+        errors.push({
+          path: `${path}.sections[${i}].content`,
+          message: "Section content is required",
+        });
+      } else if (section.content.length > MAX_ACCORDION_CONTENT_LENGTH) {
+        errors.push({
+          path: `${path}.sections[${i}].content`,
+          message: `Maximum ${MAX_ACCORDION_CONTENT_LENGTH} characters`,
         });
       }
     }
