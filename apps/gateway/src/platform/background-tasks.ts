@@ -7,6 +7,8 @@
  * with task context while keeping the fire-and-forget pattern.
  */
 
+import { backgroundLog } from "./logger";
+
 /**
  * Returns a catch handler that logs the error with the given task name.
  *
@@ -18,6 +20,6 @@
  */
 export function logBackgroundError(task: string) {
   return (err: unknown) => {
-    console.error(`[background] ${task} failed:`, err);
+    backgroundLog.error({ err, task }, "Background task failed");
   };
 }

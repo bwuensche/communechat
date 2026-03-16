@@ -632,8 +632,82 @@ The gateway applies these security measures:
 > **Note**: In staging environments with Traefik basic-auth, use `X-Auth-Token` header instead of
 > `Authorization: Bearer`. The basic-auth middleware strips the Authorization header after validation.
 
+**Request Body Size Limits** (via `body-limit.ts`):
+
+- Default: 1MB for JSON/text endpoints
+- File uploads: 25MB (matches `MAX_FILE_SIZE`)
+- Icon/avatar uploads: 8MB (matches `MAX_ICON_SIZE`)
+- Returns 413 Payload Too Large when exceeded
+
+**Auth Gate** (via `auth-gate.ts`):
+
+- Safety net ensuring every route explicitly resolves authentication
+- Defaults to `enforce` mode in production (blocks unresolved routes with 403)
+- Defaults to `warn` mode in development (logs warnings only)
+- Override with `AUTH_GATE_MODE` env var
+
 **Rate Limiting**:
 
 - Login: 5 attempts per 15 minutes
 - Registration: 3 per hour
 - Verification resend: 3 per 15 minutes
+
+### Health Check Endpoints
+
+The gateway provides three health check endpoints:
+
+| Endpoint            | Auth   | Purpose                  | Checks                             |
+| ------------------- | ------ | ------------------------ | ---------------------------------- |
+| `GET /health/live`  | Public | Liveness probe           | Process running, not shutting down |
+| `GET /health/ready` | Public | Readiness probe          | PostgreSQL, Redis, S3 connectivity |
+| `GET /health`       | Public | Legacy (backward compat) | PostgreSQL, Redis                  |
+
+**Response format** (`/health/ready`):
+
+```json
+{
+  "status": "healthy | degraded | unhealthy",
+  "checks": {
+    "postgres": { "status": "up", "latencyMs": 2 },
+    "redis": { "status": "up", "latencyMs": 1 },
+    "s3": { "status": "up", "latencyMs": 5 }
+  },
+  "uptime": 12345
+}
+```
+
+Returns 503 during graceful shutdown or when dependencies are unhealthy.
+
+### Graceful Shutdown
+
+The gateway handles `SIGTERM` and `SIGINT` signals for orderly shutdown:
+
+1. Stops accepting new connections
+2. Runs registered cleanup functions (in order)
+3. Closes Redis pub/sub subscriber
+4. Closes Redis client
+5. Exits process
+
+**Grace period**: 30 seconds before forced exit. Health endpoints return 503 during shutdown.
+
+### Structured Logging
+
+All gateway logging uses **Pino** (structured JSON) via `@commune/utils/logger`:
+
+```typescript
+import { log, wsLog, jobLog } from "./platform/logger";
+
+log.info({ port }, "Gateway starting");
+wsLog.error({ err, userId }, "WebSocket error");
+jobLog.info({ deleted, maxAgeDays: 90 }, "Cleanup completed");
+```
+
+**Child loggers**: `wsLog` (WebSocket), `authLog` (auth), `pubsubLog` (pub/sub), `jobLog` (background jobs), `s3Log` (storage), `backgroundLog` (fire-and-forget tasks).
+
+### WebSocket Transport Keepalive
+
+The WebSocket handler configures Bun's built-in ping/pong mechanism:
+
+- **`idleTimeout: 60`** — Connections with no activity for 60 seconds are closed
+- **`sendPings: true`** — Bun automatically sends ping frames to keep connections alive
+- This prevents silent disconnects through NAT gateways and load balancers

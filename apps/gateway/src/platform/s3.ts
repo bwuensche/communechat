@@ -1,6 +1,7 @@
 // S3 upload utilities for server icons and file attachments
 // Storage backend: SeaweedFS (S3-compatible)
 
+import { s3Log } from "./logger";
 import {
   S3Client,
   PutObjectCommand,
@@ -22,8 +23,8 @@ function getS3Credentials(): { accessKeyId: string; secretAccessKey: string } {
       );
     }
     // Allow development defaults only in non-production
-    console.warn(
-      "WARNING: Using development S3 credentials. Set S3_ACCESS_KEY and S3_SECRET_KEY in production.",
+    s3Log.warn(
+      "Using development S3 credentials. Set S3_ACCESS_KEY and S3_SECRET_KEY in production.",
     );
     return {
       accessKeyId: "commune",
@@ -123,7 +124,7 @@ export async function uploadServerIcon(file: File): Promise<UploadResult> {
 
     return { key };
   } catch (error) {
-    console.error("S3 upload error:", error);
+    s3Log.error({ err: error }, "S3 icon upload failed");
     throw new UploadError("UPLOAD_FAILED", "Failed to upload icon");
   }
 }
@@ -149,7 +150,7 @@ export async function uploadFile(
 
     return { key };
   } catch (error) {
-    console.error("S3 upload error:", error);
+    s3Log.error({ err: error }, "S3 file upload failed");
     throw new UploadError("UPLOAD_FAILED", "Failed to upload file");
   }
 }
@@ -166,7 +167,7 @@ export async function deleteFile(key: string): Promise<void> {
 
     await s3Client.send(command);
   } catch (error) {
-    console.error("S3 delete error:", error);
+    s3Log.error({ err: error, key }, "S3 file delete failed");
     // Don't throw - deletion is not critical
   }
 }
@@ -198,7 +199,7 @@ export async function deleteServerIcon(key: string): Promise<void> {
 
     await s3Client.send(command);
   } catch (error) {
-    console.error("S3 delete error:", error);
+    s3Log.error({ err: error, key }, "S3 icon delete failed");
     // Don't throw - deletion is not critical
   }
 }
@@ -231,7 +232,7 @@ export async function uploadUserAvatar(
 
     return { key };
   } catch (error) {
-    console.error("S3 upload error:", error);
+    s3Log.error({ err: error }, "S3 avatar upload failed");
     throw new UploadError("UPLOAD_FAILED", "Failed to upload avatar");
   }
 }
@@ -250,7 +251,7 @@ export async function deleteUserAvatar(userId: string): Promise<void> {
 
     await s3Client.send(command);
   } catch (error) {
-    console.error("S3 delete error:", error);
+    s3Log.error({ err: error, userId }, "S3 avatar delete failed");
     // Don't throw - deletion is not critical
   }
 }

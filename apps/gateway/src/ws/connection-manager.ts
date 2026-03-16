@@ -2,6 +2,7 @@
 // Tracks connected users and their server subscriptions
 
 import type { ServerWebSocket } from "bun";
+import { wsLog } from "../platform/logger";
 import {
   subscribeToServer,
   subscribeToUserDM,
@@ -120,7 +121,7 @@ function removeServerSubscriptions(serverId: string): void {
     try {
       unsubscribe();
     } catch (err) {
-      console.error(`Error unsubscribing from server ${serverId}:`, err);
+      wsLog.error({ err, serverId }, "Error unsubscribing from server");
     }
     serverSubscriptions.delete(serverId);
   }
@@ -187,7 +188,7 @@ export async function addConnection(
         }
         // Also remove the connection we added earlier
         connections.delete(userId);
-        console.error(`Failed to subscribe to server ${serverId}:`, error);
+        wsLog.error({ err: error, serverId }, "Failed to subscribe to server");
         throw error;
       }
     }
@@ -199,8 +200,9 @@ export async function addConnection(
   });
   conn.dmUnsubscribe = dmUnsubscribe;
 
-  console.log(
-    `User ${username} connected. Subscribed to ${serverIds.length} servers and DM channel.`,
+  wsLog.info(
+    { username, userId, serverCount: serverIds.length },
+    "User connected, subscribed to servers and DM channel",
   );
 }
 
@@ -233,7 +235,7 @@ export async function removeConnection(userId: string): Promise<void> {
   invalidateChannelPermissionCache(userId);
 
   connections.delete(userId);
-  console.log(`User ${conn.username} disconnected.`);
+  wsLog.info({ username: conn.username, userId }, "User disconnected");
 }
 
 /**
@@ -328,7 +330,7 @@ export function broadcastToServer(
       try {
         conn.ws.send(message);
       } catch (err) {
-        console.error(`Failed to send to user ${userId}:`, err);
+        wsLog.error({ err, userId }, "Failed to send message to user");
       }
     }
   }
@@ -361,7 +363,7 @@ export async function broadcastToChannel(
           try {
             conn.ws.send(message);
           } catch (err) {
-            console.error(`Failed to send to user ${userId}:`, err);
+            wsLog.error({ err, userId }, "Failed to send message to user");
           }
         }
       }),
@@ -502,7 +504,7 @@ function handleRedisEvent(serverId: string, event: RedisMessageEvent): void {
       try {
         conn.ws.send(payload);
       } catch (err) {
-        console.error(`Failed to send to user ${userId}:`, err);
+        wsLog.error({ err, userId }, "Failed to send message to user");
       }
     }
     return;
@@ -511,7 +513,7 @@ function handleRedisEvent(serverId: string, event: RedisMessageEvent): void {
   // Audit log events: filter to users with VIEW_AUDIT_LOG permission
   if (event.type === "audit:log_entry") {
     broadcastToAuditLogViewers(serverId, event).catch((err) => {
-      console.error(`Error broadcasting audit log to server ${serverId}:`, err);
+      wsLog.error({ err, serverId }, "Error broadcasting audit log to server");
     });
     return;
   }
@@ -521,7 +523,10 @@ function handleRedisEvent(serverId: string, event: RedisMessageEvent): void {
     const channelId = (event as unknown as { channelId?: string }).channelId;
     if (channelId) {
       broadcastToChannel(channelId, serverId, event).catch((err) => {
-        console.error(`Error broadcasting to channel ${channelId}:`, err);
+        wsLog.error(
+          { err, channelId, serverId },
+          "Error broadcasting to channel",
+        );
       });
       return;
     }
