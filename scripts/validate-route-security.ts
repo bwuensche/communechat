@@ -334,7 +334,8 @@ function discoverGatewayRoutes(): DiscoveredRoute[] {
       const moduleSpecifier = stmt.moduleSpecifier.text;
       if (
         !moduleSpecifier.startsWith("./routes/") &&
-        !moduleSpecifier.startsWith("./modules/")
+        !moduleSpecifier.startsWith("./modules/") &&
+        !moduleSpecifier.startsWith("./platform/")
       ) {
         continue;
       }

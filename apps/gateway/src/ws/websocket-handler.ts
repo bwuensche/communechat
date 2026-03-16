@@ -106,6 +106,7 @@ import { handleComponentInteraction } from "./component-handlers";
 import type { ComponentInteractionPayload } from "@commune/types";
 import { validateWSMessage } from "./ws-validation";
 import { withRequestCache } from "../platform/request-cache";
+import { wsLog } from "../platform/logger";
 
 // Maximum message size to prevent memory exhaustion
 const MAX_MESSAGE_SIZE = 256 * 1024; // 256KB
@@ -152,8 +153,16 @@ export const websocketHandler = {
    *
    * Closes the connection with code 4001 if authentication data is missing.
    */
+  /**
+   * Idle timeout in seconds. Bun will close connections that receive no
+   * messages (including pong frames) within this window. Combined with
+   * sendPings: true, this provides transport-level keepalive.
+   */
+  idleTimeout: 60, // 60 seconds
+  sendPings: true, // Bun sends automatic ping frames to keep connections alive
+
   async open(ws: ServerWebSocket<WSData>) {
-    console.log(`WebSocket opened for user: ${ws.data?.userId || "unknown"}`);
+    wsLog.info({ userId: ws.data?.userId }, "WebSocket connection opened");
 
     if (!ws.data?.userId) {
       ws.close(4001, "Not authenticated");
@@ -249,7 +258,7 @@ export const websocketHandler = {
         // Record activity for presence idle detection (F008)
         // Fire and forget - don't await to avoid latency
         handleActivityRecord(userId).catch((err) =>
-          console.error("Error recording activity:", err),
+          wsLog.error({ err, userId }, "Error recording activity"),
         );
 
         let response;
@@ -531,7 +540,7 @@ export const websocketHandler = {
           }
         }
       } catch (err) {
-        console.error("Error processing WebSocket message:", err);
+        wsLog.error({ err, userId }, "Error processing WebSocket message");
         ws.send(
           JSON.stringify({
             type: "error",
@@ -572,7 +581,7 @@ export const websocketHandler = {
       // Set user as offline (F008)
       await handlePresenceOffline(userId);
 
-      console.log(`WebSocket closed for user: ${userId}`);
+      wsLog.info({ userId }, "WebSocket connection closed");
     }
   },
 };

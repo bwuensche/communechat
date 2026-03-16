@@ -12,6 +12,30 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-03-16: Backend Hardening — 6 Critical Production Readiness Items
+
+**What changed**: Addressed the top 6 critical items from the backend architecture review to prepare the gateway for production traffic.
+
+**Changes**:
+
+1. **Structured Logging (Pino)**: Replaced all `console.*` calls with Pino structured JSON logging via child loggers (`wsLog`, `authLog`, `jobLog`, `s3Log`, `backgroundLog`). Logs now include context, timestamps, and structured metadata.
+
+2. **Graceful Shutdown**: Added `SIGTERM`/`SIGINT` signal handlers with orderly cleanup — registered cleanup functions, Redis pub/sub close, Redis client close. 30-second grace period before forced exit. Health endpoints return 503 during shutdown.
+
+3. **Deep Health Checks**: Replaced the stub `/health` endpoint with three endpoints:
+   - `GET /health/live` — Liveness probe (is the process running?)
+   - `GET /health/ready` — Readiness probe (PostgreSQL, Redis, S3 connectivity with latency)
+   - `GET /health` — Legacy endpoint (PostgreSQL + Redis, backward compatible)
+
+4. **Auth Gate Production Default**: `AUTH_GATE_MODE` now defaults to `enforce` in production (blocks unresolved routes with 403) and `warn` in development. Previously defaulted to `warn` everywhere.
+
+5. **HTTP Body Size Limits**: Added `bodyLimit()` middleware (default 1MB). Rejects oversized requests with 413 before body parsing. File upload routes use 25MB limit.
+
+6. **WebSocket Ping/Pong Heartbeat**: Configured Bun's built-in transport-level keepalive: `idleTimeout: 60` seconds, `sendPings: true`. Prevents silent disconnects through NAT gateways.
+
+**Files added**: `apps/gateway/src/platform/logger.ts`, `graceful-shutdown.ts`, `health.ts`, `body-limit.ts`, plus 6 test files in `__tests__/`
+**Files changed**: `apps/gateway/src/index.ts`, `platform/auth-gate.ts`, `platform/background-tasks.ts`, `platform/s3.ts`, `ws/websocket-handler.ts`, `ws/connection-manager.ts`, `docs/architecture/components/gateway.md`
+
 ### 2026-03-16: Consolidate Rust Media Service into Gateway
 
 **What changed**: Eliminated the standalone Rust media service (`services/media/`) by moving all its functionality into the TypeScript gateway. Voice token generation, participant state management, and screen share coordination now happen directly in `apps/gateway/src/modules/voice/` using the `livekit-server-sdk` JS package.

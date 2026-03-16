@@ -1,16 +1,23 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
+const { mockError } = vi.hoisted(() => ({
+  mockError: vi.fn(),
+}));
+
+vi.mock("./logger", () => ({
+  backgroundLog: {
+    error: mockError,
+    warn: vi.fn(),
+    info: vi.fn(),
+    child: vi.fn(() => ({ error: vi.fn(), warn: vi.fn(), info: vi.fn() })),
+  },
+}));
+
 import { logBackgroundError } from "./background-tasks";
 
 describe("logBackgroundError", () => {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let errorSpy: any;
-
   beforeEach(() => {
-    errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-  });
-
-  afterEach(() => {
-    errorSpy.mockRestore();
+    vi.clearAllMocks();
   });
 
   it("returns a function that logs the error with task name", () => {
@@ -19,9 +26,9 @@ describe("logBackgroundError", () => {
 
     handler(error);
 
-    expect(errorSpy).toHaveBeenCalledWith(
-      "[background] test-task failed:",
-      error,
+    expect(mockError).toHaveBeenCalledWith(
+      { err: error, task: "test-task" },
+      "Background task failed",
     );
   });
 
@@ -30,9 +37,9 @@ describe("logBackgroundError", () => {
 
     handler("string error");
 
-    expect(errorSpy).toHaveBeenCalledWith(
-      "[background] task-x failed:",
-      "string error",
+    expect(mockError).toHaveBeenCalledWith(
+      { err: "string error", task: "task-x" },
+      "Background task failed",
     );
   });
 
@@ -41,7 +48,7 @@ describe("logBackgroundError", () => {
 
     await promise.catch(logBackgroundError("async-task"));
 
-    expect(errorSpy).toHaveBeenCalledTimes(1);
-    expect(errorSpy.mock.calls[0][0]).toBe("[background] async-task failed:");
+    expect(mockError).toHaveBeenCalledTimes(1);
+    expect(mockError.mock.calls[0][0].task).toBe("async-task");
   });
 });

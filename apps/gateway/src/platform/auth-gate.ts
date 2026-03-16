@@ -2,6 +2,7 @@
 // Runs as outer middleware; after route handlers complete, verifies that auth was resolved.
 
 import type { Context, Next } from "hono";
+import { authLog } from "./logger";
 
 /**
  * Middleware to mark a route as intentionally public (no auth required).
@@ -39,7 +40,10 @@ export async function authGate(c: Context, next: Next) {
   const authResolved = c.get("authResolved");
   if (authResolved) return;
 
-  const mode = process.env.AUTH_GATE_MODE || "warn";
+  // Default to "enforce" in production for security, "warn" in development
+  const mode =
+    process.env.AUTH_GATE_MODE ||
+    (process.env.NODE_ENV === "production" ? "enforce" : "warn");
 
   if (mode === "enforce") {
     c.res = new Response(
@@ -56,7 +60,8 @@ export async function authGate(c: Context, next: Next) {
   }
 
   // Default: warn mode
-  console.warn(
-    `[auth-gate] No auth resolution for ${c.req.method} ${c.req.path}`,
+  authLog.warn(
+    { method: c.req.method, path: c.req.path },
+    "No auth resolution for route",
   );
 }

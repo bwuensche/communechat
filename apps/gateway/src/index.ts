@@ -44,6 +44,13 @@ import { securityHeaders } from "./platform/security-headers";
 import { csrfMiddleware } from "./platform/csrf";
 import { authGate, markPublic } from "./platform/auth-gate";
 import { withRequestCache } from "./platform/request-cache";
+import { log, jobLog } from "./platform/logger";
+import { bodyLimit } from "./platform/body-limit";
+import { healthRoutes } from "./platform/health";
+import {
+  installShutdownHandlers,
+  onShutdown,
+} from "./platform/graceful-shutdown";
 
 // Security: Parse allowed origins from environment
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "http://localhost:5173")
@@ -55,6 +62,7 @@ const app = new Hono()
   // Middleware
   .use("*", async (_c, next) => withRequestCache(() => next()))
   .use("*", logger())
+  .use("*", bodyLimit())
   .use(
     "*",
     cors({
@@ -83,7 +91,10 @@ const app = new Hono()
   .use("*", authGate)
   // Global error handler
   .onError((err, c) => {
-    console.error("Unhandled error:", err);
+    log.error(
+      { err, method: c.req.method, path: c.req.path },
+      "Unhandled error",
+    );
     return c.json(
       {
         code: "INTERNAL_ERROR",
@@ -95,8 +106,8 @@ const app = new Hono()
       500,
     );
   })
-  // Health check (public)
-  .get("/health", markPublic(), (c) => c.json({ status: "ok" }))
+  // Health check routes (public) - deep checks for PostgreSQL, Redis, S3
+  .route("", healthRoutes)
   // API routes (public)
   .get("/api/v1", markPublic(), (c) => c.json({ message: "Commune API v1" }))
   // Webhook routes (authenticated via signature, not user auth)
@@ -175,7 +186,7 @@ if (process.env.NODE_ENV !== "production") {
       cachedManifest = await generateManifest();
       cachedHtml = formatHtml(cachedManifest);
     } catch (e) {
-      console.warn("Could not load API metadata:", e);
+      log.warn({ err: e }, "Could not load API metadata");
     }
   };
 
@@ -195,7 +206,10 @@ if (process.env.NODE_ENV !== "production") {
 
 const port = process.env.PORT || 3000;
 
-console.log(`Gateway starting on port ${port}`);
+// Install graceful shutdown handlers (SIGTERM, SIGINT)
+installShutdownHandlers();
+
+log.info({ port }, "Gateway starting");
 
 // Schedule cleanup job for soft-deleted servers (runs daily)
 setInterval(
@@ -216,9 +230,7 @@ setInterval(
   async () => {
     const deleted = await cleanupOldAuditLogs(90);
     if (deleted > 0) {
-      console.log(
-        `Audit log cleanup: deleted ${deleted} entries older than 90 days`,
-      );
+      jobLog.info({ deleted, maxAgeDays: 90 }, "Audit log cleanup completed");
     }
   },
   24 * 60 * 60 * 1000, // 24 hours
@@ -227,7 +239,7 @@ setInterval(
 // Run audit log cleanup once on startup
 cleanupOldAuditLogs(90).then((deleted) => {
   if (deleted > 0) {
-    console.log(`Initial audit log cleanup: deleted ${deleted} entries`);
+    jobLog.info({ deleted }, "Initial audit log cleanup completed");
   }
 });
 
@@ -247,8 +259,9 @@ setInterval(
   async () => {
     const deleted = await cleanupOldActivityEvents(30);
     if (deleted > 0) {
-      console.log(
-        `Activity event cleanup: deleted ${deleted} entries older than 30 days`,
+      jobLog.info(
+        { deleted, maxAgeDays: 30 },
+        "Activity event cleanup completed",
       );
     }
   },
@@ -258,7 +271,7 @@ setInterval(
 // Run activity event cleanup once on startup
 cleanupOldActivityEvents(30).then((deleted) => {
   if (deleted > 0) {
-    console.log(`Initial activity event cleanup: deleted ${deleted} entries`);
+    jobLog.info({ deleted }, "Initial activity event cleanup completed");
   }
 });
 
@@ -269,7 +282,7 @@ startPermissionProjectionMonitor();
 import("./modules/embeddings/embedding-worker")
   .then((mod) => mod.startEmbeddingWorker())
   .catch((error) => {
-    console.warn("Embedding worker failed to start:", error);
+    log.warn({ err: error }, "Embedding worker failed to start");
   });
 
 // Export Bun server configuration with WebSocket support
@@ -282,8 +295,9 @@ export default {
       // Security: Validate WebSocket origin
       const origin = request.headers.get("origin");
       if (origin && !ALLOWED_ORIGINS.includes(origin)) {
-        console.warn(
-          `WebSocket connection rejected: unauthorized origin ${origin}`,
+        log.warn(
+          { origin },
+          "WebSocket connection rejected: unauthorized origin",
         );
         return new Response("Forbidden: Invalid origin", { status: 403 });
       }

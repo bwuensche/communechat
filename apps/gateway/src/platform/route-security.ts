@@ -1677,8 +1677,24 @@ export const ROUTE_SECURITY_POLICIES: RouteSecurityPolicy[] = [
     visibility: "public",
     auth: "none",
     authorization: "none",
+    rationale: "Legacy health check endpoint for backward compatibility.",
+  },
+  {
+    method: "GET",
+    path: "/health/live",
+    visibility: "public",
+    auth: "none",
+    authorization: "none",
+    rationale: "Kubernetes liveness probe — confirms process is running.",
+  },
+  {
+    method: "GET",
+    path: "/health/ready",
+    visibility: "public",
+    auth: "none",
+    authorization: "none",
     rationale:
-      "Public endpoint required for authentication bootstrap or invite preview.",
+      "Kubernetes readiness probe — confirms dependencies (Postgres, Redis, S3) are healthy.",
   },
   {
     method: "GET",
