@@ -209,27 +209,38 @@ Steps 3 and 5 could be parallelized. Step 4 (link preview fetching) happens sync
 
 **Single Channel per Server**: All events for a server go through `server:{serverId}:messages`. This means a server with 10,000 members and 500 channels still uses a single Redis channel. Redis pub/sub is fire-and-forget — if the subscriber is slow, messages are dropped.
 
-**Fan-out Concern**: When a message is sent, the `handleRedisEvent` in `connection-manager.ts` iterates all connected users in that server and checks channel permissions for each one (with 30s caching). For a server with 1,000 connected users, this means 1,000 cache lookups per message.
+**Fan-out Concern (ARCH-002)**: `broadcastToChannel` creates one `Promise` per user in the server via `getCachedViewableChannels`. For a server with 1,000 online users, every message creates 1,000 promises (even with the 30s cache, this is 1,000 `.then()` chains per event). **Fix**: Pre-compute viewable channel sets on connect/permission-change; add a `hasOverrides` fast-path flag per channel to skip per-user checks when all members can see the channel.
 
-**DM Events**: DMs publish to individual `dm:user:{userId}` channels. For group DMs, events are published to each participant sequentially:
+**DM Events (ARCH-010)**: Each connected user gets a dedicated Redis subscription to `dm:user:{userId}`. With 10K users, that's 10K `SUBSCRIBE` commands on a single subscriber client. Group DM publishing is also sequential (`publishToUsers` loops and awaits `redis.publish` per user). **Fix**: Use Redis pipeline for group DM publishing. At higher scale, consider `PSUBSCRIBE dm:user:*` or shard-based DM channels.
 
-```typescript
-// Sequential publish to each user's channel
-for (const userId of userIds) {
-  const channel = `dm:user:${userId}`;
-  await redis.publish(channel, JSON.stringify(event));
-}
-```
+### Performance Hotspots
 
-This should use `Promise.all` or a Redis pipeline for group DMs with many participants.
+**Presigned S3 URLs (ARCH-003)**: `fileToAttachment()` calls `getSignedUrl()` per attachment per request. A page of 50 messages with 2 attachments each = 150+ HMAC-SHA256 operations. Presigned URLs are valid for 1 hour but never cached. **Fix**: Cache presigned URLs in a `Map<s3Key, { url, expiresAt }>` with 50-minute TTL.
+
+**Hybrid Search Double Query (ARCH-004)**: `hybridSearch` runs the full CTE (keyword + semantic vector distance) twice — once for results, once for count. The `<=>` distance computation is CPU-intensive. **Fix**: Use `COUNT(*) OVER()` window function to compute count alongside results, or use `limit + 1` pattern (already used in `getMessages`).
+
+**Missing Vector Index (ARCH-005)**: The `embeddings` table has no HNSW or IVFFlat index on the `embedding` column. Without it, pgvector does O(n) sequential scans for every similarity query. **Fix**: Add `CREATE INDEX idx_embeddings_vector ON embeddings USING hnsw (embedding vector_cosine_ops)`.
+
+**File Upload Memory Buffering (ARCH-006)**: `Buffer.from(await file.arrayBuffer())` reads entire files (up to 25MB) into memory. 10 concurrent 25MB uploads = 250MB buffer allocations. **Fix**: Use `@aws-sdk/lib-storage` `Upload` with streaming, or pipe `file.stream()` directly.
+
+**Embedding Worker In-Process (ARCH-007)**: `startEmbeddingWorker()` runs on the gateway's event loop, competing with WebSocket handling for CPU time. Under heavy embedding load, this causes latency spikes for real-time delivery. **Fix**: Run as separate process or use Bun's `Worker` API.
+
+**No Application-Level Caching for Hot Data (ARCH-008)**: Channel-to-server mapping, membership checks, and actor profiles are fetched from DB on every operation with no caching beyond the request-scoped cache. **Fix**: LRU cache for channel-server mapping (effectively immutable), 60s cache for membership checks, 5-minute cache for actor profiles.
+
+**No Connection Limit (ARCH-004b)**: The gateway accepts unlimited WebSocket connections with no configured maximum. Under a connection flood, memory exhaustion is possible. **Fix**: Add a configurable connection counter with a hard cap via env var.
 
 ### Recommendations
 
-- **Document** the single-process scaling ceiling in architecture docs
-- **Move link preview fetching to a background job** (publish placeholder, update asynchronously)
-- **Parallelize** author lookup and mention resolution in `createMessage`
-- **Use Redis pipeline** for multi-user DM event publishing
-- **Consider** Redis Streams instead of pub/sub for guaranteed delivery in future
+- **Critical**: Document the single-process scaling ceiling with horizontal scaling plan
+- **High**: Cache presigned S3 URLs (ARCH-003) — immediate performance win, trivial to implement
+- **High**: Add vector index on embeddings table (ARCH-005) — without it, semantic search degrades linearly
+- **High**: Pre-compute channel visibility sets to eliminate per-event promise storms (ARCH-002)
+- **Medium**: Move embedding worker out of gateway process (ARCH-007)
+- **Medium**: Eliminate double search query with window functions (ARCH-004)
+- **Medium**: Add connection limit (ARCH-004b)
+- **Medium**: Cache hot data (channel-server mapping, membership, actor profiles) (ARCH-008)
+- **Low**: Use Redis pipeline for group DM publishing (ARCH-010)
+- **Low**: Stream file uploads instead of buffering (ARCH-006)
 
 ---
 
@@ -248,7 +259,7 @@ This matches Discord's permission model closely and scales well.
 
 **JSONB for GenUI Components**: Using `jsonb` for the `components` field in messages (ADR-010) is the right call. Schema-free evolution for a rapidly iterating feature area beats rigid relational columns.
 
-**pgvector for Semantic Search**: The embedding table with 768-dimensional vectors and HNSW indexing is well-designed for semantic search. Using Ollama locally keeps the self-hosted promise.
+**pgvector for Semantic Search**: The embedding table with 768-dimensional vectors is well-designed for semantic search. Using Ollama locally keeps the self-hosted promise. **However**: the HNSW index on the vector column is missing from the schema (ARCH-005) — currently performing O(n) sequential scans.
 
 ### Concerns
 
