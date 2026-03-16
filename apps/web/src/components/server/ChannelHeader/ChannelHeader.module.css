@@ -312,6 +312,107 @@
   }
 }
 
+/* Artifacts button (F051) - document icon with info/blue theme */
+.artifactsButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  background: rgba(var(--color-info-500-rgb), 0.15);
+  border: 1px solid var(--color-info-500);
+  color: var(--color-info-300);
+  cursor: pointer;
+  border-radius: var(--radius-default);
+  transition: all var(--duration-fast) var(--ease-smooth);
+  position: relative;
+  overflow: hidden;
+  box-shadow: inset 0 0 12px rgba(var(--color-info-500-rgb), 0.25);
+}
+
+/* Subtle radial gradient background on hover */
+.artifactsButton::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle at center,
+    var(--color-info-900),
+    transparent 70%
+  );
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-smooth);
+}
+
+.artifactsButton:hover {
+  background: rgba(var(--color-info-500-rgb), 0.25);
+  border-color: var(--color-info-400);
+  color: var(--color-info-200);
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 0 16px rgba(var(--color-info-500-rgb), 0.4),
+    0 4px 20px rgba(var(--color-info-500-rgb), 0.35);
+}
+
+.artifactsButton:hover::before {
+  opacity: 1;
+}
+
+.artifactsButton:active {
+  transform: translateY(0);
+}
+
+.artifactsButton svg {
+  width: 20px;
+  height: 20px;
+  position: relative;
+  z-index: 1;
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Scale on hover */
+.artifactsButton:hover svg {
+  transform: scale(1.15);
+}
+
+/* Active state when panel is open */
+.artifactsButton.active {
+  background: rgba(var(--color-info-500-rgb), 0.2);
+  border-color: var(--color-info-400);
+  color: var(--color-info-200);
+  box-shadow:
+    inset 0 0 16px rgba(var(--color-info-500-rgb), 0.4),
+    0 0 8px rgba(var(--color-info-500-rgb), 0.3);
+}
+
+.artifactsButton.active::before {
+  opacity: 1;
+}
+
+/* Subtle pulse animation when active */
+.artifactsButton.active::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: var(--radius-default);
+  background: transparent;
+  border: 2px solid var(--color-info-400);
+  animation: artifactsPulse 2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes artifactsPulse {
+  0%,
+  100% {
+    opacity: 0.4;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.7;
+    transform: scale(1.05);
+  }
+}
+
 /* Members button (F008) - people icon with online count badge */
 .membersButton {
   display: flex;

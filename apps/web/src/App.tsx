@@ -463,6 +463,12 @@ function ServerView() {
                     : undefined
                 }
                 effectsOpen={effectsPanelOpen}
+                onArtifactsToggle={
+                  artifactPermissions.canView
+                    ? () => setArtifactBrowserOpen((v) => !v)
+                    : undefined
+                }
+                artifactsOpen={artifactBrowserOpen}
                 onMembersToggle={() => toggleMembersPanel(currentServer.id)}
                 membersOpen={membersPanelOpen}
                 onlineMemberCount={onlineMemberCount}
