@@ -16,7 +16,7 @@ Commune is a well-architected self-hosted chat platform that demonstrates **prod
 | Dimension | Grade | Weight | Notes |
 |-----------|-------|--------|-------|
 | Architecture & Design | A- | 20% | Clean separation, well-documented ADRs |
-| Security | B | 20% | Strong auth, some gaps in WS validation |
+| Security | B- | 20% | Strong auth foundations, but 3 critical/5 high vulns found |
 | Scalability | C+ | 15% | Single-process limitation is the elephant in the room |
 | Data Model | A- | 15% | Thoughtful schema, good permission system |
 | Real-time Infrastructure | B+ | 15% | Solid pub/sub, but scaling questions |
@@ -58,7 +58,10 @@ type MessageResult<T> = Result<T, MessageErrorCode>;
 
 ---
 
-## 2. Security (B)
+## 2. Security (B-)
+
+> **Note**: A dedicated security audit was performed alongside this architecture review.
+> The security grade has been adjusted from B to B- based on concrete vulnerability findings.
 
 ### Strengths
 
@@ -79,32 +82,90 @@ type MessageResult<T> = Result<T, MessageErrorCode>;
 
 **Body Size Limits**: 1MB default, 25MB for file uploads, 8MB for icons. WebSocket messages capped at 256KB.
 
-### Concerns
+**Passed Security Checks**:
+- All database queries use Drizzle ORM parameterized queries (no raw SQL interpolation)
+- API token hash comparison uses `crypto.timingSafeEqual`
+- WebSocket origin validation enforced before upgrade
+- JWT secret requires explicit production configuration
+- CORS origin validated against explicit allowlist (no wildcard)
+- Refresh token path-scoped to `/api/v1/auth`
+- `pnpm audit` returns zero vulnerabilities across 771 dependencies
 
-**WebSocket Rate Limiting Gap**: While REST endpoints have rate limiting (token bucket via Redis), WebSocket message processing has no rate limiting. A malicious client could send thousands of `message:send` events per second. The `handleActivityRecord` fire-and-forget call is the only per-message work, but the full handler chain runs for every message.
+### Vulnerability Findings
 
-```typescript
-// websocket-handler.ts line 260 - no rate check before dispatch
-handleActivityRecord(userId).catch(/* ... */);
-let response;
-switch (data.type) { /* full processing */ }
-```
+#### CRITICAL
 
-**Channel Permission Cache Timing**: The 30-second TTL on `channelPermCache` in `connection-manager.ts` means a user who loses channel access can still receive messages for up to 30 seconds. For sensitive channels, this window may be too wide.
+**VULN-001: Tokens Leaked in API Response Body** (CVSS ~8.8)
+- **Location**: `modules/auth/routes.ts:144-149, :237-241, :290-295`
+- Login, verify-email, and refresh endpoints return raw `accessToken` and `refreshToken` in the JSON response body (with a TODO comment to remove them). Any JavaScript on the page — including third-party scripts, browser extensions, or XSS payloads — can read the `tokens` field, completely bypassing the security purpose of httpOnly cookies.
+- **Fix**: Remove the `tokens` property from all three response bodies immediately.
 
-**Missing Input Sanitization for Content**: While Zod validates message structure, message `content` appears to pass through without server-side sanitization (relying on client-side DOMPurify). For a self-hosted platform where agents can send messages via API tokens, server-side content sanitization is important.
+**VULN-003: File Attachment Ownership Not Verified (BOLA)** (CVSS ~7.1)
+- **Location**: `modules/files/service.ts:393-415` (called from `modules/messages/service.ts:308-314`)
+- `linkFilesToMessage` accepts `fileIds` with no check that files were uploaded by the message author. User B can attach User A's uploaded files to their own messages.
+- **Fix**: Add an uploader ownership check (`eq(files.uploaderId, authorId)` + `isNull(files.messageId)`) before linking.
 
-**Presence Privacy Data Leakage Risk**: The `allowedUserIds` array in presence events is stripped before forwarding to clients, which is correct. However, the filtering happens in memory and could be bypassed if a bug in the connection manager allows raw event passthrough.
+#### HIGH
 
-**No Account Lockout**: The rate limiter for login (5/15min) prevents brute force at the network level, but there's no account-level lockout after N failed attempts. Combined accounts are vulnerable to distributed brute force across IPs.
+**VULN-005: SSRF — Incomplete IP Block List in Link Previews** (CVSS ~8.8 in cloud)
+- **Location**: `modules/messages/link-preview-service.ts:17-25`
+- Missing `169.254.x.x` (AWS/GCP/Azure metadata endpoints), `100.64.x.x` (CGNAT), IPv6 unique-local ranges. An attacker controlling message content can trigger fetches to cloud metadata endpoints to steal credentials.
+- **Fix**: Extend `BLOCKED_PATTERNS` and add post-DNS-resolution IP validation.
 
-### Recommendations
+**VULN-002: Race Condition in Rate Limiter** (CVSS ~5.3)
+- **Location**: `platform/redis.ts:97-103, :139-143`
+- Non-atomic `INCR` + `EXPIRE` sequence. Under concurrent requests, the key can lose its TTL and grow unbounded (permanently rate-limiting an IP), or the window can be repeatedly extended.
+- **Fix**: Replace with atomic Lua script: `INCR` + conditional `EXPIRE` in a single `redis.eval()`.
 
-- **Critical**: Add per-connection WebSocket rate limiting (e.g., 30 messages/10s for `message:send`, higher for `typing`)
-- **High**: Add server-side HTML/script sanitization for message content
-- **Medium**: Reduce channel permission cache TTL to 5-10 seconds or implement instant invalidation via Redis pub/sub
-- **Medium**: Add account lockout after N failed login attempts per account (not just per IP)
-- **Low**: Add audit logging for WebSocket authentication failures
+**VULN-006: Body Size Limit Bypassed by Chunked Transfer** (CVSS ~7.5)
+- **Location**: `platform/body-limit.ts:41-57`
+- Only checks `Content-Length` header. Chunked requests have no `Content-Length`, so arbitrarily large bodies can be streamed to any endpoint, causing memory exhaustion.
+- **Fix**: Use Hono's built-in `bodyLimit` middleware which wraps the request stream.
+
+**VULN-007: IP Spoofing in Rate Limiter** (CVSS ~7.5)
+- **Location**: `modules/auth/routes.ts:55-67`
+- `getClientIp()` trusts `X-Forwarded-For` unconditionally. Attackers can cycle through forged IPs to bypass rate limits on login/registration entirely.
+- **Fix**: Only trust proxy headers when `TRUST_PROXY=true` env var is set; otherwise use actual connection IP.
+
+#### MEDIUM
+
+**VULN-008: GenUI Components Bypass Zod Validation** (CVSS ~4.3)
+- **Location**: `modules/messages/routes.ts:82-83, :151-152`
+- The `components` field is absent from the Zod schema. Routes call `c.req.json()` a second time to extract it, bypassing schema enforcement.
+- **Fix**: Add `components: z.unknown().optional()` to the Zod schema; use `c.req.valid("json")` exclusively.
+
+**VULN-012: No WebSocket Message Rate Limiting** (CVSS ~5.3)
+- **Location**: `ws/websocket-handler.ts:210-551`
+- No per-connection or per-user rate limit on WebSocket message frequency. An authenticated user can flood `message:send`, `reaction:add`, or `typing:start` events.
+- **Fix**: Add per-user in-memory token bucket (e.g., 50 messages/10s) at the handler entry point.
+
+**VULN-013: Auth Gate Defaults to "warn" in Development** (CVSS ~4.0)
+- **Location**: `platform/auth-gate.ts:44-46`
+- Routes that forget `authMiddleware` silently pass in development, masking auth bugs.
+- **Fix**: Default to "enforce" in all non-development environments.
+
+#### LOW / INFORMATIONAL
+
+- **VULN-009**: Admin search endpoints have no `.max()` on search query strings — potential for expensive LIKE patterns
+- **VULN-010**: Avatar endpoint (`/avatars/:userId`) doesn't validate UUID format, enabling user existence enumeration
+- **VULN-011**: Link preview Redis cache key uses raw URL (no length bound, no hashing)
+- **VULN-014**: S3 client falls back to default credentials (`commune/commune123`) when env vars are missing — risky if `NODE_ENV` is misconfigured in production
+- **INFO-001**: Client-side SHA-256 becomes the effective credential if intercepted (documented trade-off in ADR-006, mitigated by HSTS)
+- **INFO-004**: Several `console.log`/`console.error` calls bypass structured logger
+- **INFO-005**: CSRF comparison doesn't use `crypto.timingSafeEqual` (low practical impact)
+
+### Recommendations (Priority Order)
+
+1. **Critical**: Remove `tokens` from login/verify-email/refresh response bodies (VULN-001)
+2. **Critical**: Add file uploader ownership verification (VULN-003)
+3. **High**: Add `169.254.x.x` and CGNAT ranges to SSRF block list (VULN-005)
+4. **High**: Replace INCR+EXPIRE with atomic Lua script in rate limiter (VULN-002)
+5. **High**: Replace custom body-limit with Hono's built-in streaming-aware middleware (VULN-006)
+6. **High**: Gate proxy header trust on `TRUST_PROXY` env var (VULN-007)
+7. **Medium**: Add `components` to Zod schema; eliminate double `c.req.json()` (VULN-008)
+8. **Medium**: Add per-user WebSocket message rate limiting (VULN-012)
+9. **Medium**: Default auth gate to "enforce" in non-development environments (VULN-013)
+10. **Low**: Add `.max()` to admin search query params, UUID validation on avatar route
 
 ---
 
@@ -343,22 +404,28 @@ This is Commune's differentiator. The agent architecture is well-thought-out:
 
 ### Must-Do (Before Production)
 
-1. **Add WebSocket rate limiting** — prevents abuse from malicious clients and misbehaving agents
-2. **Add server-side content sanitization** — XSS protection can't rely solely on client-side DOMPurify
-3. **Add request correlation IDs** — essential for debugging real-time message delivery issues
+1. **VULN-001: Remove tokens from auth response bodies** — raw JWTs in response body defeat httpOnly cookie security
+2. **VULN-003: Add file ownership verification** — BOLA vulnerability allows cross-user file attachment
+3. **VULN-005: Fix SSRF IP block list** — missing 169.254.x.x enables cloud metadata credential theft
+4. **VULN-002: Make rate limiter atomic** — race condition allows bypass or permanent lockout
+5. **VULN-006: Fix body size limit for chunked requests** — memory exhaustion via streaming bodies
+6. **VULN-007: Gate proxy header trust** — forged X-Forwarded-For bypasses all rate limits
+7. **Add request correlation IDs** — essential for debugging real-time message delivery issues
 
 ### Should-Do (Next Quarter)
 
-4. **Move link preview fetching to background** — removes external HTTP latency from message send path
-5. **Add WebSocket integration tests** — verify end-to-end message delivery
-6. **Document horizontal scaling plan** — even if not implemented, the path should be clear
-7. **Add load testing infrastructure** — k6/Artillery scripts for WebSocket throughput benchmarks
+8. **VULN-012: Add WebSocket rate limiting** — prevents abuse from malicious clients and misbehaving agents
+9. **VULN-008: Fix GenUI component Zod validation bypass** — components bypass schema enforcement
+10. **Move link preview fetching to background** — removes external HTTP latency from message send path
+11. **Add WebSocket integration tests** — verify end-to-end message delivery
+12. **Document horizontal scaling plan** — even if not implemented, the path should be clear
+13. **Add load testing infrastructure** — k6/Artillery scripts for WebSocket throughput benchmarks
 
 ### Nice-to-Have (Future)
 
-8. **Migration squashing** — reduce fresh install time
-9. **Redis Streams migration** — guaranteed delivery for critical events
-10. **OpenTelemetry integration** — distributed tracing for complex flows
+14. **Migration squashing** — reduce fresh install time
+15. **Redis Streams migration** — guaranteed delivery for critical events
+16. **OpenTelemetry integration** — distributed tracing for complex flows
 
 ---
 
