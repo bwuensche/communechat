@@ -31,7 +31,7 @@
     "hono": "^4.12.8",
     "jose": "^5.2.0",
     "livekit-server-sdk": "^2.15.0",
-    "music-metadata": "^10.0.0",
+    "music-metadata": "^11.12.3",
     "nanoid": "^5.1.6",
     "sanitize-html": "^2.17.1",
     "sharp": "^0.34.5",

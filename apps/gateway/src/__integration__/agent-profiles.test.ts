@@ -35,7 +35,15 @@ interface AgentProfile {
 
 interface AgentCreateResponse {
   agent: AgentProfile;
-  token: string;
+  token: {
+    token: string;
+    id: string;
+    name: string;
+    prefix: string;
+    scopes: string[];
+    createdAt: string;
+    expiresAt: string | null;
+  };
 }
 
 interface ErrorResponse {

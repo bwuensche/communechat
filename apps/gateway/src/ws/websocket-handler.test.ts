@@ -152,7 +152,6 @@ describe("WebSocket handler - no duplicate event delivery", () => {
         message: {
           id: "msg1",
           channelId: "ch1",
-          authorId: "user1",
           content: "hello",
           createdAt: new Date(),
           editedAt: null,
@@ -162,6 +161,10 @@ describe("WebSocket handler - no duplicate event delivery", () => {
             displayName: "Test",
             avatarUrl: null,
           },
+          attachments: [],
+          reactions: [],
+          pinnedAt: null,
+          pinnedBy: null,
         },
         nonce: "nonce1",
       });
@@ -212,7 +215,6 @@ describe("WebSocket handler - no duplicate event delivery", () => {
         message: {
           id: "msg1",
           channelId: "ch1",
-          authorId: "user1",
           content: "edited",
           createdAt: new Date(),
           editedAt: new Date(),
@@ -222,6 +224,10 @@ describe("WebSocket handler - no duplicate event delivery", () => {
             displayName: "Test",
             avatarUrl: null,
           },
+          attachments: [],
+          reactions: [],
+          pinnedAt: null,
+          pinnedBy: null,
         },
       });
 
