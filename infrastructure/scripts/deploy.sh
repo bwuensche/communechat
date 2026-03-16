@@ -248,19 +248,6 @@ health_check() {
         fi
     done
 
-    # Check media service health
-    for i in $(seq 1 $retries); do
-        if docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T media curl -f -s http://localhost:3002/health >/dev/null 2>&1; then
-            log_info "Media service: healthy"
-            break
-        fi
-        if [[ $i -eq $retries ]]; then
-            log_warn "Media service: not responding after ${retries} attempts"
-        else
-            sleep $wait
-        fi
-    done
-
     # Show status
     docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" ps
 }

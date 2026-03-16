@@ -58,8 +58,8 @@ describe("getErrorStatus", () => {
     expect(getErrorStatus(code)).toBe(expected);
   });
 
-  it("should map MEDIA_SERVICE_ERROR → 502", () => {
-    expect(getErrorStatus("MEDIA_SERVICE_ERROR")).toBe(502);
+  it("should map LIVEKIT_ERROR → 500", () => {
+    expect(getErrorStatus("LIVEKIT_ERROR")).toBe(500);
   });
 
   // Default fallback

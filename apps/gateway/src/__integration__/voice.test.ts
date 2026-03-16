@@ -184,11 +184,11 @@ describe("Voice Channel (F006)", () => {
           {},
         );
 
-        // Either success, media service error, or permission error
+        // Either success, LiveKit error, or permission error
         // 200 = success with LiveKit
         // 403 = permission check (depends on member setup)
-        // 502 = media service error (LiveKit not running)
-        expect([200, 403, 502]).toContain(response.status);
+        // 500 = LiveKit token generation error (LIVEKIT_API_SECRET not set)
+        expect([200, 403, 500]).toContain(response.status);
 
         if (response.status === 200) {
           const data = (await response.json()) as JoinVoiceResponse;

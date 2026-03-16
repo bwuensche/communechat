@@ -1,4 +1,5 @@
 // Voice room business logic
+// Handles LiveKit token generation, participant state, and screen share coordination.
 
 import { db, channels } from "@commune/db";
 import { getRedis } from "@commune/utils/redis";
@@ -10,13 +11,9 @@ import {
 } from "../../platform/permissions";
 import { publishVoiceEvent } from "../../platform/pubsub";
 import { type Result, ok, err } from "../../platform/result";
-
-// Media service URL (use 127.0.0.1 instead of localhost to avoid IPv6 resolution issues)
-const MEDIA_SERVICE_URL =
-  process.env.MEDIA_SERVICE_URL || "http://127.0.0.1:3002";
+import { generateLiveKitToken, getLiveKitUrl } from "../../platform/livekit";
 
 // TTL for the voice participants hash in Redis (1 hour).
-// Must match PARTICIPANT_HASH_TTL_SECONDS in media service.
 // Refreshed on every write to keep active channels alive.
 const PARTICIPANT_HASH_TTL_SECONDS = 3600;
 
@@ -28,7 +25,7 @@ export type VoiceErrorCode =
   | "CHANNEL_FULL"
   | "NOT_VOICE_CHANNEL"
   | "NOT_IN_CHANNEL"
-  | "MEDIA_SERVICE_ERROR"
+  | "LIVEKIT_ERROR"
   | "ALREADY_CONNECTED"
   | "ALREADY_SHARING"
   | "NOT_SHARING";
@@ -60,18 +57,80 @@ export interface VoiceChannelState {
   participants: VoiceParticipant[];
 }
 
-// Redis key for voice participants
+// ============================================================================
+// Redis Key Helpers
+// ============================================================================
+
 function participantsKey(channelId: string): string {
   return `voice:${channelId}:participants`;
 }
 
-// Redis key for tracking user's current voice channel
 function userVoiceKey(userId: string): string {
   return `voice:user:${userId}:channel`;
 }
 
+function screenshareKey(channelId: string): string {
+  return `voice:${channelId}:screenshare`;
+}
+
+// ============================================================================
+// Participant State Helpers
+// ============================================================================
+
 /**
- * Get all participants in a voice channel from Redis
+ * Add a participant to a voice channel in Redis.
+ */
+async function addParticipant(
+  channelId: string,
+  participant: VoiceParticipant,
+): Promise<void> {
+  const redis = getRedis();
+  const key = participantsKey(channelId);
+  await redis.hset(key, participant.userId, JSON.stringify(participant));
+  await redis.expire(key, PARTICIPANT_HASH_TTL_SECONDS);
+}
+
+/**
+ * Remove a participant from a voice channel in Redis.
+ */
+async function removeParticipant(
+  channelId: string,
+  userId: string,
+): Promise<boolean> {
+  const redis = getRedis();
+  const key = participantsKey(channelId);
+  const removed = await redis.hdel(key, userId);
+  if (removed > 0) {
+    await redis.expire(key, PARTICIPANT_HASH_TTL_SECONDS);
+  }
+  return removed > 0;
+}
+
+/**
+ * Update a participant's fields in Redis and refresh TTL.
+ */
+async function updateParticipantFields(
+  channelId: string,
+  userId: string,
+  updates: Partial<VoiceParticipant>,
+): Promise<void> {
+  const redis = getRedis();
+  const key = participantsKey(channelId);
+  const participantJson = await redis.hget(key, userId);
+  if (!participantJson) return;
+
+  try {
+    const participant = JSON.parse(participantJson);
+    Object.assign(participant, updates);
+    await redis.hset(key, userId, JSON.stringify(participant));
+    await redis.expire(key, PARTICIPANT_HASH_TTL_SECONDS);
+  } catch {
+    // Skip malformed entries
+  }
+}
+
+/**
+ * Get all participants in a voice channel from Redis.
  */
 export async function getParticipants(
   channelId: string,
@@ -89,13 +148,12 @@ export async function getParticipants(
     }
   }
 
-  // Sort by join time
   participants.sort((a, b) => a.joinedAt - b.joinedAt);
   return participants;
 }
 
 /**
- * Check if user is already in any voice channel
+ * Check if user is already in any voice channel.
  */
 export async function getUserCurrentChannel(
   userId: string,
@@ -104,8 +162,91 @@ export async function getUserCurrentChannel(
   return redis.get(userVoiceKey(userId));
 }
 
+// ============================================================================
+// Screen Share Helpers (Redis)
+// ============================================================================
+
 /**
- * Join a voice channel
+ * Atomically start screen share (single-screener enforcement via SETNX).
+ * Returns "ok" on success, "already_sharing" if another user has the lock,
+ * or "not_in_channel" if the user isn't a participant.
+ */
+async function startScreenShareInRedis(
+  channelId: string,
+  userId: string,
+): Promise<"ok" | "already_sharing" | "not_in_channel"> {
+  const redis = getRedis();
+  const key = screenshareKey(channelId);
+
+  // Check user is in channel
+  const isInChannel = await redis.hexists(participantsKey(channelId), userId);
+  if (!isInChannel) {
+    return "not_in_channel";
+  }
+
+  // Atomic single-screener enforcement
+  const wasSet = await redis.setnx(key, userId);
+  if (!wasSet) {
+    // Check if same user (allow re-start)
+    const existing = await redis.get(key);
+    if (existing !== userId) {
+      return "already_sharing";
+    }
+  }
+
+  // Update participant streaming state
+  await updateParticipantFields(channelId, userId, { streaming: true });
+
+  return "ok";
+}
+
+/**
+ * Stop screen share. Only the current screener can stop.
+ */
+async function stopScreenShareInRedis(
+  channelId: string,
+  userId: string,
+): Promise<"ok" | "not_sharing"> {
+  const redis = getRedis();
+  const key = screenshareKey(channelId);
+
+  const current = await redis.get(key);
+  if (current !== userId) {
+    return "not_sharing";
+  }
+
+  await redis.del(key);
+  await updateParticipantFields(channelId, userId, { streaming: false });
+
+  return "ok";
+}
+
+/**
+ * Force stop screen share for a user (called on disconnect).
+ * Only deletes if the user is the current screener. Non-throwing.
+ */
+async function forceStopScreenShare(
+  channelId: string,
+  userId: string,
+): Promise<void> {
+  try {
+    const redis = getRedis();
+    const key = screenshareKey(channelId);
+    const current = await redis.get(key);
+    if (current === userId) {
+      await redis.del(key);
+    }
+  } catch (error) {
+    console.error("Error force-stopping screen share:", error);
+  }
+}
+
+// ============================================================================
+// Voice Channel Operations
+// ============================================================================
+
+/**
+ * Join a voice channel.
  */
 export async function joinVoiceChannel(
   channelId: string,
@@ -114,7 +255,6 @@ export async function joinVoiceChannel(
 ): Promise<
   VoiceResult<{ token: string; url: string; participants: VoiceParticipant[] }>
 > {
-  // Get channel info
   const channel = await db.query.channels.findFirst({
     where: eq(channels.id, channelId),
   });
@@ -143,75 +283,71 @@ export async function joinVoiceChannel(
     );
   }
 
-  // Check if already in another voice channel
+  // Auto-leave current channel if in another one
   const currentChannel = await getUserCurrentChannel(userId);
   if (currentChannel && currentChannel !== channelId) {
-    // Leave the current channel first
     await leaveVoiceChannel(currentChannel, userId);
   }
 
-  // Determine if user can speak
   const canSpeak = hasPermission(permResult.value, Permissions.SPEAK);
 
-  // Call media service to get token
+  // Generate LiveKit token directly
+  let token: string;
   try {
-    const response = await fetch(
-      `${MEDIA_SERVICE_URL}/rooms/${channelId}/join`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          userId,
-          username,
-          canSpeak,
-        }),
-      },
-    );
-
-    if (!response.ok) {
-      const error = await response.text();
-      console.error("Media service error:", error);
-      return err("MEDIA_SERVICE_ERROR", "Failed to connect to voice server");
-    }
-
-    const data = (await response.json()) as {
-      token: string;
-      url: string;
-      participants: VoiceParticipant[];
-    };
-
-    // Track user's current voice channel
-    const redis = getRedis();
-    await redis.set(userVoiceKey(userId), channelId);
-
-    // Publish voice:join event
-    await publishVoiceEvent(channel.serverId, {
-      type: "voice:join",
-      serverId: channel.serverId,
-      channelId,
+    token = await generateLiveKitToken(
       userId,
       username,
-      state: {
-        muted: false,
-        deafened: false,
-        streaming: false,
-        speaking: false,
-      },
-    });
-
-    return ok({
-      token: data.token,
-      url: data.url,
-      participants: data.participants,
-    });
+      channelId,
+      canSpeak,
+      true, // canSubscribe
+    );
   } catch (error) {
-    console.error("Failed to call media service:", error);
-    return err("MEDIA_SERVICE_ERROR", "Failed to connect to voice server");
+    console.error("Failed to generate LiveKit token:", error);
+    return err("LIVEKIT_ERROR", "Failed to generate voice token");
   }
+
+  const url = getLiveKitUrl();
+
+  // Add participant to Redis
+  const participant: VoiceParticipant = {
+    userId,
+    username,
+    muted: false,
+    deafened: false,
+    streaming: false,
+    speaking: false,
+    joinedAt: Date.now(),
+  };
+
+  await addParticipant(channelId, participant);
+
+  // Get all current participants (including the new one)
+  const participants = await getParticipants(channelId);
+
+  // Track user's current voice channel
+  const redis = getRedis();
+  await redis.set(userVoiceKey(userId), channelId);
+
+  // Publish voice:join event
+  await publishVoiceEvent(channel.serverId, {
+    type: "voice:join",
+    serverId: channel.serverId,
+    channelId,
+    userId,
+    username,
+    state: {
+      muted: false,
+      deafened: false,
+      streaming: false,
+      speaking: false,
+    },
+  });
+
+  return ok({ token, url, participants });
 }
 
 /**
- * Leave a voice channel
+ * Leave a voice channel.
  */
 export async function leaveVoiceChannel(
   channelId: string,
@@ -219,22 +355,15 @@ export async function leaveVoiceChannel(
 ): Promise<VoiceResult<void>> {
   const redis = getRedis();
 
-  // Get channel info for broadcasting
   const channel = await db.query.channels.findFirst({
     where: eq(channels.id, channelId),
   });
 
-  // Call media service to remove participant
-  try {
-    await fetch(`${MEDIA_SERVICE_URL}/rooms/${channelId}/leave`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId }),
-    });
-  } catch (error) {
-    console.error("Failed to notify media service of leave:", error);
-    // Continue anyway - we still want to clean up local state
-  }
+  // Clean up screen share if user was sharing
+  await forceStopScreenShare(channelId, userId);
+
+  // Remove participant from Redis
+  await removeParticipant(channelId, userId);
 
   // Clear user's current channel tracking
   await redis.del(userVoiceKey(userId));
@@ -253,13 +382,12 @@ export async function leaveVoiceChannel(
 }
 
 /**
- * Get voice channel state
+ * Get voice channel state.
  */
 export async function getVoiceChannelState(
   channelId: string,
   userId: string,
 ): Promise<VoiceResult<VoiceChannelState>> {
-  // Get channel info
   const channel = await db.query.channels.findFirst({
     where: eq(channels.id, channelId),
   });
@@ -281,45 +409,24 @@ export async function getVoiceChannelState(
     );
   }
 
-  // Get participants from media service
-  try {
-    const response = await fetch(
-      `${MEDIA_SERVICE_URL}/rooms/${channelId}/participants`,
-    );
-    if (!response.ok) {
-      return ok({ channelId, participants: [] });
-    }
-
-    const data = (await response.json()) as {
-      participants: VoiceParticipant[];
-    };
-    return ok({
-      channelId,
-      participants: data.participants || [],
-    });
-  } catch {
-    // If media service is unavailable, return empty participants
-    return ok({ channelId, participants: [] });
-  }
+  const participants = await getParticipants(channelId);
+  return ok({ channelId, participants });
 }
 
 /**
- * Update voice state (mute/deafen/speaking)
+ * Update voice state (mute/deafen/speaking).
  */
 export async function updateVoiceState(
   channelId: string,
   userId: string,
   state: { muted?: boolean; deafened?: boolean; speaking?: boolean },
 ): Promise<VoiceResult<void>> {
-  const redis = getRedis();
-
   // Verify user is in this channel
   const currentChannel = await getUserCurrentChannel(userId);
   if (currentChannel !== channelId) {
     return err("NOT_IN_CHANNEL", "You are not in this voice channel");
   }
 
-  // Get channel info for broadcasting
   const channel = await db.query.channels.findFirst({
     where: eq(channels.id, channelId),
   });
@@ -328,22 +435,8 @@ export async function updateVoiceState(
     return err("CHANNEL_NOT_FOUND", "Channel not found");
   }
 
-  // Update state in Redis (media service handles this)
-  const key = participantsKey(channelId);
-  const participantJson = await redis.hget(key, userId);
-
-  if (participantJson) {
-    try {
-      const participant = JSON.parse(participantJson);
-      if (state.muted !== undefined) participant.muted = state.muted;
-      if (state.deafened !== undefined) participant.deafened = state.deafened;
-      if (state.speaking !== undefined) participant.speaking = state.speaking;
-      await redis.hset(key, userId, JSON.stringify(participant));
-      await redis.expire(key, PARTICIPANT_HASH_TTL_SECONDS);
-    } catch {
-      // Ignore parse errors
-    }
-  }
+  // Update state in Redis
+  await updateParticipantFields(channelId, userId, state);
 
   // Publish voice:state_update event
   await publishVoiceEvent(channel.serverId, {
@@ -362,7 +455,7 @@ export async function updateVoiceState(
 }
 
 /**
- * Remove user from all voice channels (called on disconnect)
+ * Remove user from all voice channels (called on disconnect).
  */
 export async function removeUserFromAllVoiceChannels(
   userId: string,
@@ -378,7 +471,7 @@ export async function removeUserFromAllVoiceChannels(
 // ============================================================================
 
 /**
- * Start screen sharing in a voice channel
+ * Start screen sharing in a voice channel.
  */
 export async function startScreenShare(
   channelId: string,
@@ -391,7 +484,6 @@ export async function startScreenShare(
     return err("NOT_IN_CHANNEL", "You are not in this voice channel");
   }
 
-  // Get channel info for permission check and broadcasting
   const channel = await db.query.channels.findFirst({
     where: eq(channels.id, channelId),
   });
@@ -416,39 +508,16 @@ export async function startScreenShare(
     );
   }
 
-  // Call media service
-  try {
-    const response = await fetch(
-      `${MEDIA_SERVICE_URL}/rooms/${channelId}/screen/start`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId, quality }),
-      },
+  // Enforce single-screener via Redis SETNX
+  const result = await startScreenShareInRedis(channelId, userId);
+  if (result === "already_sharing") {
+    return err(
+      "ALREADY_SHARING",
+      "Another user is already sharing in this channel",
     );
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      if (response.status === 409) {
-        return err(
-          "ALREADY_SHARING",
-          "Another user is already sharing in this channel",
-        );
-      }
-      if (response.status === 400) {
-        return err(
-          "NOT_IN_CHANNEL",
-          errorText || "You are not in this voice channel",
-        );
-      }
-      return err(
-        "MEDIA_SERVICE_ERROR",
-        errorText || "Failed to start screen share",
-      );
-    }
-  } catch (error) {
-    console.error("Failed to call media service for screen share:", error);
-    return err("MEDIA_SERVICE_ERROR", "Failed to start screen share");
+  }
+  if (result === "not_in_channel") {
+    return err("NOT_IN_CHANNEL", "You are not in this voice channel");
   }
 
   // Publish voice:state_update event with streaming: true
@@ -464,7 +533,7 @@ export async function startScreenShare(
 }
 
 /**
- * Stop screen sharing
+ * Stop screen sharing.
  */
 export async function stopScreenShare(
   channelId: string,
@@ -476,7 +545,6 @@ export async function stopScreenShare(
     return err("NOT_IN_CHANNEL", "You are not in this voice channel");
   }
 
-  // Get channel info for broadcasting
   const channel = await db.query.channels.findFirst({
     where: eq(channels.id, channelId),
   });
@@ -485,30 +553,9 @@ export async function stopScreenShare(
     return err("CHANNEL_NOT_FOUND", "Channel not found");
   }
 
-  // Call media service
-  try {
-    const response = await fetch(
-      `${MEDIA_SERVICE_URL}/rooms/${channelId}/screen/stop`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId }),
-      },
-    );
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      if (response.status === 404) {
-        return err("NOT_SHARING", "You are not sharing your screen");
-      }
-      return err(
-        "MEDIA_SERVICE_ERROR",
-        errorText || "Failed to stop screen share",
-      );
-    }
-  } catch (error) {
-    console.error("Failed to call media service for screen stop:", error);
-    // Continue anyway - we still want to broadcast the state change
+  const result = await stopScreenShareInRedis(channelId, userId);
+  if (result === "not_sharing") {
+    return err("NOT_SHARING", "You are not sharing your screen");
   }
 
   // Publish voice:state_update event with streaming: false

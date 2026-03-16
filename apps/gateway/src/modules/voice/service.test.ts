@@ -1,4 +1,4 @@
-// Voice service tests (F006)
+// Voice service tests (F006, F007)
 
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import * as voiceService from "./service";
@@ -45,16 +45,22 @@ vi.mock("../../platform/permissions", () => ({
   hasPermission: vi.fn(),
 }));
 
-// Mock fetch for media service calls
-global.fetch = vi.fn() as any;
+// Mock LiveKit token generation
+vi.mock("../../platform/livekit", () => ({
+  generateLiveKitToken: vi.fn().mockResolvedValue("mock-livekit-token"),
+  getLiveKitUrl: vi.fn().mockReturnValue("ws://localhost:7880"),
+}));
 
 describe("Voice Service", () => {
   const mockRedis = {
     hgetall: vi.fn(),
     hget: vi.fn(),
     hset: vi.fn(),
+    hdel: vi.fn(),
+    hexists: vi.fn(),
     get: vi.fn(),
     set: vi.fn(),
+    setnx: vi.fn(),
     del: vi.fn(),
     expire: vi.fn(),
   };
@@ -179,6 +185,49 @@ describe("Voice Service", () => {
         expect(result.error.code).toBe("NOT_VOICE_CHANNEL");
       }
     });
+
+    it("should join successfully and return token + participants", async () => {
+      (db.query.channels.findFirst as any).mockResolvedValue({
+        id: "channel1",
+        serverId: "server1",
+        type: "voice",
+      });
+      vi.mocked(permissions.getChannelPermissions).mockResolvedValue({
+        ok: true,
+        value: Permissions.CONNECT | Permissions.SPEAK,
+      });
+      vi.mocked(permissions.hasPermission).mockReturnValue(true);
+      mockRedis.get.mockResolvedValue(null); // Not in any channel
+      mockRedis.hgetall.mockResolvedValue({}); // No existing participants
+
+      const result = await voiceService.joinVoiceChannel(
+        "channel1",
+        "user1",
+        "TestUser",
+      );
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value.token).toBe("mock-livekit-token");
+        expect(result.value.url).toBe("ws://localhost:7880");
+      }
+      // Verify participant was added to Redis
+      expect(mockRedis.hset).toHaveBeenCalledWith(
+        "voice:channel1:participants",
+        "user1",
+        expect.stringContaining('"userId":"user1"'),
+      );
+      // Verify TTL was set
+      expect(mockRedis.expire).toHaveBeenCalledWith(
+        "voice:channel1:participants",
+        3600,
+      );
+      // Verify user channel tracking
+      expect(mockRedis.set).toHaveBeenCalledWith(
+        "voice:user:user1:channel",
+        "channel1",
+      );
+    });
   });
 
   describe("leaveVoiceChannel", () => {
@@ -188,31 +237,35 @@ describe("Voice Service", () => {
         serverId: "server1",
         type: "voice",
       });
-
-      (global.fetch as any).mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve({ success: true }),
-      });
+      // forceStopScreenShare checks: screenshare key returns null (not sharing)
+      mockRedis.get.mockResolvedValue(null);
 
       const result = await voiceService.leaveVoiceChannel("channel1", "user1");
 
       expect(result.ok).toBe(true);
+      // Verify participant removed from Redis
+      expect(mockRedis.hdel).toHaveBeenCalledWith(
+        "voice:channel1:participants",
+        "user1",
+      );
+      // Verify user channel tracking cleared
       expect(mockRedis.del).toHaveBeenCalledWith("voice:user:user1:channel");
     });
 
-    it("should still clean up even if media service fails", async () => {
+    it("should force stop screen share on leave", async () => {
       (db.query.channels.findFirst as any).mockResolvedValue({
         id: "channel1",
         serverId: "server1",
         type: "voice",
       });
-
-      (global.fetch as any).mockRejectedValue(new Error("Network error"));
+      // User is the current screensharer
+      mockRedis.get.mockResolvedValue("user1");
 
       const result = await voiceService.leaveVoiceChannel("channel1", "user1");
 
       expect(result.ok).toBe(true);
-      expect(mockRedis.del).toHaveBeenCalledWith("voice:user:user1:channel");
+      // Verify screenshare key was deleted
+      expect(mockRedis.del).toHaveBeenCalledWith("voice:channel1:screenshare");
     });
   });
 
@@ -249,7 +302,7 @@ describe("Voice Service", () => {
       }
     });
 
-    it("should return empty participants when media service unavailable", async () => {
+    it("should return participants directly from Redis", async () => {
       (db.query.channels.findFirst as any).mockResolvedValue({
         id: "channel1",
         serverId: "server1",
@@ -261,7 +314,17 @@ describe("Voice Service", () => {
         value: Permissions.VIEW_CHANNELS,
       });
 
-      (global.fetch as any).mockRejectedValue(new Error("Network error"));
+      mockRedis.hgetall.mockResolvedValue({
+        user1: JSON.stringify({
+          userId: "user1",
+          username: "User One",
+          muted: false,
+          deafened: false,
+          streaming: false,
+          speaking: false,
+          joinedAt: 1000,
+        }),
+      });
 
       const result = await voiceService.getVoiceChannelState(
         "channel1",
@@ -270,7 +333,8 @@ describe("Voice Service", () => {
 
       expect(result.ok).toBe(true);
       if (result.ok) {
-        expect(result.value.participants).toEqual([]);
+        expect(result.value.participants).toHaveLength(1);
+        expect(result.value.participants[0]?.userId).toBe("user1");
       }
     });
   });
@@ -376,15 +440,13 @@ describe("Voice Service", () => {
 
   describe("removeUserFromAllVoiceChannels", () => {
     it("should leave current channel when user is connected", async () => {
-      mockRedis.get.mockResolvedValue("channel1");
+      mockRedis.get
+        .mockResolvedValueOnce("channel1") // getUserCurrentChannel
+        .mockResolvedValueOnce(null); // forceStopScreenShare check
       (db.query.channels.findFirst as any).mockResolvedValue({
         id: "channel1",
         serverId: "server1",
         type: "voice",
-      });
-      (global.fetch as any).mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve({ success: true }),
       });
 
       await voiceService.removeUserFromAllVoiceChannels("user1");
@@ -448,7 +510,9 @@ describe("Voice Service", () => {
     });
 
     it("should return error when another user is already sharing", async () => {
-      mockRedis.get.mockResolvedValue("channel1");
+      mockRedis.get
+        .mockResolvedValueOnce("channel1") // getUserCurrentChannel
+        .mockResolvedValueOnce("other-user"); // screenshare key check (existing screener)
       (db.query.channels.findFirst as any).mockResolvedValue({
         id: "channel1",
         serverId: "server1",
@@ -459,12 +523,8 @@ describe("Voice Service", () => {
         value: Permissions.SPEAK,
       });
       vi.mocked(permissions.hasPermission).mockReturnValue(true);
-
-      (global.fetch as any).mockResolvedValue({
-        ok: false,
-        status: 409,
-        text: () => Promise.resolve("Another user is already sharing"),
-      });
+      mockRedis.hexists.mockResolvedValue(1); // user is in channel
+      mockRedis.setnx.mockResolvedValue(0); // SETNX fails - someone already sharing
 
       const result = await voiceService.startScreenShare("channel1", "user1");
 
@@ -486,21 +546,67 @@ describe("Voice Service", () => {
         value: Permissions.SPEAK,
       });
       vi.mocked(permissions.hasPermission).mockReturnValue(true);
-
-      (global.fetch as any).mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve({ success: true }),
-      });
+      mockRedis.hexists.mockResolvedValue(1); // user is in channel
+      mockRedis.setnx.mockResolvedValue(1); // SETNX succeeds
+      mockRedis.hget.mockResolvedValue(
+        JSON.stringify({
+          userId: "user1",
+          username: "TestUser",
+          muted: false,
+          deafened: false,
+          streaming: false,
+          speaking: false,
+          joinedAt: 1000,
+        }),
+      );
 
       const result = await voiceService.startScreenShare("channel1", "user1");
 
       expect(result.ok).toBe(true);
-      expect(global.fetch).toHaveBeenCalledWith(
-        expect.stringContaining("/rooms/channel1/screen/start"),
-        expect.objectContaining({
-          method: "POST",
+      // Verify SETNX was called for atomic single-screener
+      expect(mockRedis.setnx).toHaveBeenCalledWith(
+        "voice:channel1:screenshare",
+        "user1",
+      );
+      // Verify participant streaming state was updated
+      expect(mockRedis.hset).toHaveBeenCalledWith(
+        "voice:channel1:participants",
+        "user1",
+        expect.stringContaining('"streaming":true'),
+      );
+    });
+
+    it("should allow same user to re-start screen share", async () => {
+      mockRedis.get
+        .mockResolvedValueOnce("channel1") // getUserCurrentChannel
+        .mockResolvedValueOnce("user1"); // screenshare key check (same user)
+      (db.query.channels.findFirst as any).mockResolvedValue({
+        id: "channel1",
+        serverId: "server1",
+        type: "voice",
+      });
+      vi.mocked(permissions.getChannelPermissions).mockResolvedValue({
+        ok: true,
+        value: Permissions.SPEAK,
+      });
+      vi.mocked(permissions.hasPermission).mockReturnValue(true);
+      mockRedis.hexists.mockResolvedValue(1);
+      mockRedis.setnx.mockResolvedValue(0); // SETNX fails - but same user
+      mockRedis.hget.mockResolvedValue(
+        JSON.stringify({
+          userId: "user1",
+          username: "TestUser",
+          muted: false,
+          deafened: false,
+          streaming: true,
+          speaking: false,
+          joinedAt: 1000,
         }),
       );
+
+      const result = await voiceService.startScreenShare("channel1", "user1");
+
+      expect(result.ok).toBe(true);
     });
   });
 
@@ -529,17 +635,13 @@ describe("Voice Service", () => {
     });
 
     it("should return error when user is not sharing", async () => {
-      mockRedis.get.mockResolvedValue("channel1");
+      mockRedis.get
+        .mockResolvedValueOnce("channel1") // getUserCurrentChannel
+        .mockResolvedValueOnce(null); // screenshare key (no one sharing)
       (db.query.channels.findFirst as any).mockResolvedValue({
         id: "channel1",
         serverId: "server1",
         type: "voice",
-      });
-
-      (global.fetch as any).mockResolvedValue({
-        ok: false,
-        status: 404,
-        text: () => Promise.resolve("User is not sharing"),
       });
 
       const result = await voiceService.stopScreenShare("channel1", "user1");
@@ -551,26 +653,36 @@ describe("Voice Service", () => {
     });
 
     it("should stop screen share successfully", async () => {
-      mockRedis.get.mockResolvedValue("channel1");
+      mockRedis.get
+        .mockResolvedValueOnce("channel1") // getUserCurrentChannel
+        .mockResolvedValueOnce("user1"); // screenshare key (user is sharing)
       (db.query.channels.findFirst as any).mockResolvedValue({
         id: "channel1",
         serverId: "server1",
         type: "voice",
       });
-
-      (global.fetch as any).mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve({ success: true }),
-      });
+      mockRedis.hget.mockResolvedValue(
+        JSON.stringify({
+          userId: "user1",
+          username: "TestUser",
+          muted: false,
+          deafened: false,
+          streaming: true,
+          speaking: false,
+          joinedAt: 1000,
+        }),
+      );
 
       const result = await voiceService.stopScreenShare("channel1", "user1");
 
       expect(result.ok).toBe(true);
-      expect(global.fetch).toHaveBeenCalledWith(
-        expect.stringContaining("/rooms/channel1/screen/stop"),
-        expect.objectContaining({
-          method: "POST",
-        }),
+      // Verify screenshare key was deleted
+      expect(mockRedis.del).toHaveBeenCalledWith("voice:channel1:screenshare");
+      // Verify participant streaming state was updated
+      expect(mockRedis.hset).toHaveBeenCalledWith(
+        "voice:channel1:participants",
+        "user1",
+        expect.stringContaining('"streaming":false'),
       );
     });
   });

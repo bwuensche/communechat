@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Superseded by [ADR-004](004-consolidate-media-into-gateway.md)
 
 ## Context
 

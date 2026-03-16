@@ -73,8 +73,8 @@ const ERROR_STATUS_MAP: Record<string, StatusCode> = {
   SEARCH_FAILED: 500,
   DATABASE_ERROR: 500,
 
-  // 502 — Bad Gateway
-  MEDIA_SERVICE_ERROR: 502,
+  // 500 — LiveKit token generation failure
+  LIVEKIT_ERROR: 500,
 };
 
 /**
