@@ -20,7 +20,9 @@ async function getAllTableNames(): Promise<string[]> {
   const result = await testDb.execute(
     sql`SELECT tablename FROM pg_tables WHERE schemaname = 'public'`,
   );
-  return (result as Array<{ tablename: string }>).map((r) => r.tablename);
+  return (result as unknown as Array<{ tablename: string }>).map(
+    (r) => r.tablename,
+  );
 }
 
 /**
