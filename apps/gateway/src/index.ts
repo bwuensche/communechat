@@ -170,8 +170,8 @@ if (process.env.NODE_ENV !== "production") {
   const loadApiMeta = async () => {
     if (cachedManifest) return;
     try {
-      const { generateManifest, formatHtml } =
-        await import("../../../scripts/api-tool");
+      const apiToolPath = "../../../scripts/api-tool" as string;
+      const { generateManifest, formatHtml } = await import(apiToolPath);
       cachedManifest = await generateManifest();
       cachedHtml = formatHtml(cachedManifest);
     } catch (e) {

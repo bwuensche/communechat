@@ -12,6 +12,26 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-03-16: Consolidate Rust Media Service into Gateway
+
+**What changed**: Eliminated the standalone Rust media service (`services/media/`) by moving all its functionality into the TypeScript gateway. Voice token generation, participant state management, and screen share coordination now happen directly in `apps/gateway/src/modules/voice/` using the `livekit-server-sdk` JS package.
+
+**Why**: The Rust service only did JWT generation + Redis CRUD (no actual media processing). It added a second toolchain, an inter-service HTTP hop on every voice operation, and split-brain Redis state management. See ADR-004 for the full rationale.
+
+**Key changes**:
+
+- Added `livekit-server-sdk` to gateway for token generation (`apps/gateway/src/platform/livekit.ts`)
+- Consolidated all voice Redis state into `apps/gateway/src/modules/voice/service.ts`: participant CRUD, screen share SETNX, TTL management
+- Extracted `addParticipant()`, `removeParticipant()`, `updateParticipantFields()` helpers for clean Redis operations
+- Replaced `MEDIA_SERVICE_ERROR` with `LIVEKIT_ERROR` in error mapping
+- Removed `services/media/` directory (Rust/Axum/Tokio service)
+- Removed media service from Docker compose, build scripts, deploy scripts
+- Updated ADR-002 (superseded), created ADR-004
+
+**Files removed**: `services/media/` (entire directory — Cargo.toml, Dockerfile, src/\*.rs)
+**Files added**: `apps/gateway/src/platform/livekit.ts`, `apps/gateway/src/platform/livekit.test.ts`, `docs/adr/004-consolidate-media-into-gateway.md`
+**Files changed**: `apps/gateway/src/modules/voice/service.ts`, `service.test.ts`, `routes.ts`, `routes.test.ts`, `route-helpers.ts`, `route-helpers.test.ts`, `__integration__/voice.test.ts`, `apps/gateway/package.json`, `infrastructure/docker/docker-compose.prod.yml`, `infrastructure/scripts/build-push.sh`, `infrastructure/scripts/deploy.sh`, `start.sh`, `CLAUDE.md`, `docs/adr/002-typescript-rust-split.md`
+
 ### 2026-03-16: Backend Optimizations — Permission Caching, Error Observability, DM N+1 Fix
 
 - **Request-scoped permission caching**: `AsyncLocalStorage`-based per-request cache deduplicates DB queries for `isGlobalAdmin`, `checkMembership`, `getUserServerPermissions`, and `getChannelPermissions`. Wraps HTTP middleware and WS message dispatch. Estimated 40-60% reduction in permission DB queries.

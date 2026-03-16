@@ -322,7 +322,6 @@ services:
       - ALLOWED_ORIGINS=https://${DOMAIN},https://www.${DOMAIN}
       - BASE_URL=https://${DOMAIN}
       - INTERNAL_API_KEY=${INTERNAL_API_KEY}
-      - MEDIA_SERVICE_URL=http://media:3002
       - OLLAMA_URL=http://ollama:11434
       - EMBEDDING_MODEL=nomic-embed-text
       - EMBEDDING_DIMENSIONS=768
@@ -375,41 +374,6 @@ services:
         limits:
           memory: 1G
           cpus: "1.0"
-
-  # ===========================================================================
-  # APPLICATION - Media Service (LiveKit Token Generation)
-  # ===========================================================================
-  media:
-    image: commune-media:${IMAGE_TAG:-latest}
-    build:
-      context: ../..
-      dockerfile: services/media/Dockerfile
-    container_name: commune-media
-    restart: unless-stopped
-    environment:
-      - PORT=3002
-      - RUST_LOG=info
-      - REDIS_URL=redis://:${REDIS_PASSWORD}@redis:6379
-      - LIVEKIT_URL=wss://livekit.${DOMAIN}
-      - LIVEKIT_API_KEY=commune-api
-      - LIVEKIT_API_SECRET=${LIVEKIT_API_SECRET}
-    networks:
-      - internal
-    depends_on:
-      redis:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3002/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 10s
-    logging: *default-logging
-    deploy:
-      resources:
-        limits:
-          memory: 4G
-          cpus: "4"
 
   # ===========================================================================
   # FRONTEND - Static Web App

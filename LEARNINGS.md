@@ -896,7 +896,7 @@ const result = (queryResult as unknown as T[]).map(...)
 **Date**: 2026-01-13
 **Symptoms**: "TestUser" or other test participants always appear in voice rooms. Ghost users from crashed sessions or server restarts remain in participant lists indefinitely.
 **Root Cause**: Participant entries in Redis (`voice:{channelId}:participants`) had no TTL. When WebSocket disconnect handlers don't run (server restart, crash, abnormal disconnect), participants never get removed from Redis.
-**Solution**: Added 60-minute TTL to participant Redis hashes. TTL refreshes on every write (join, leave, mute/deafen/speaking, screen share start/stop, stream start/end), so active participants stay, but stale ones expire automatically after 1 hour of inactivity. The TTL constant (`PARTICIPANT_HASH_TTL_SECONDS = 3600`) is defined once in the Rust media service and mirrored in the gateway.
+**Solution**: Added 60-minute TTL to participant Redis hashes. TTL refreshes on every write (join, leave, mute/deafen/speaking, screen share start/stop, stream start/end), so active participants stay, but stale ones expire automatically after 1 hour of inactivity. The TTL constant (`PARTICIPANT_HASH_TTL_SECONDS = 3600`) is defined in `apps/gateway/src/modules/voice/service.ts`.
 **Prevention**:
 
 - Always add TTL to presence/session data in Redis (typical: 5-60 minutes depending on use case)

@@ -24,14 +24,14 @@ const voiceRoutes = new Hono()
   .use("*", authMiddleware)
 
   /**
-   * Join a voice channel. Obtains a LiveKit token from the media service.
+   * Join a voice channel. Generates a LiveKit token and adds the user to the channel.
    * If the user is already in another voice channel, they are automatically removed first.
    * Requires CONNECT permission on the channel.
    * @param {string} param.channelId - Voice channel ID to join
    * @returns {200} { token: string, url: string, participants: VoiceParticipant[] }
    * @throws {403} NOT_MEMBER | PERMISSION_DENIED - Missing CONNECT permission
    * @throws {404} CHANNEL_NOT_FOUND | NOT_FOUND (user)
-   * @throws {502} MEDIA_SERVICE_ERROR - Media service unavailable
+   * @throws {500} LIVEKIT_ERROR - Token generation failed
    */
   .post("/voice/:channelId/join", async (c) => {
     const userId = c.get("userId");
@@ -58,8 +58,8 @@ const voiceRoutes = new Hono()
   })
 
   /**
-   * Leave the current voice channel. Notifies the media service and
-   * publishes a voice:leave event. Always succeeds even if media service is down.
+   * Leave the current voice channel. Cleans up participant state and
+   * publishes a voice:leave event.
    * @param {string} param.channelId - Voice channel ID to leave
    * @returns {200} { success: true }
    */
@@ -76,7 +76,7 @@ const voiceRoutes = new Hono()
 
   /**
    * Get the current state of a voice channel including connected participants.
-   * Requires VIEW_CHANNELS permission. Returns empty participants if media service is down.
+   * Requires VIEW_CHANNELS permission.
    * @param {string} param.channelId - Voice channel ID
    * @returns {200} { channelId: string, participants: VoiceParticipant[] }
    * @throws {403} NOT_MEMBER | PERMISSION_DENIED

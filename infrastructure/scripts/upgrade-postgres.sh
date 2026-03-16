@@ -147,9 +147,9 @@ check_disk_space() {
 }
 
 stop_app_services() {
-    log_info "Stopping application services (gateway, media, web, migrate)..."
+    log_info "Stopping application services (gateway, web, migrate)..."
     docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" \
-        stop gateway media web 2>/dev/null || true
+        stop gateway web 2>/dev/null || true
     log_info "Application services stopped"
 }
 
@@ -165,7 +165,7 @@ start_app_services() {
     fi
 
     docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" \
-        up -d gateway media web
+        up -d gateway web
     log_info "Application services started"
 }
 
@@ -255,7 +255,7 @@ do_upgrade() {
     log_step "PostgreSQL 16 → 18 Upgrade"
     echo ""
     echo -e "${BOLD}This will:${NC}"
-    echo "  1. Stop application services (gateway, media, web)"
+    echo "  1. Stop application services (gateway, web)"
     echo "  2. Dump the database from PostgreSQL 16"
     echo "  3. Stop and remove the PostgreSQL 16 container"
     echo "  4. Remove the old data volume"
@@ -467,7 +467,7 @@ do_rollback() {
 
     # Stop everything
     docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" \
-        stop gateway media web postgres 2>/dev/null || true
+        stop gateway web postgres 2>/dev/null || true
     docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" \
         rm -f postgres 2>/dev/null || true
 

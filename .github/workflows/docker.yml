@@ -19,8 +19,7 @@ jobs:
             dockerfile: apps/gateway/Dockerfile
           - image: commune-web
             dockerfile: apps/web/Dockerfile
-          - image: commune-media
-            dockerfile: services/media/Dockerfile
+
 
     steps:
       - uses: actions/checkout@v4

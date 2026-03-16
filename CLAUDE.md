@@ -189,7 +189,7 @@ Create `docs/concepts/concept-name.md` (use TEMPLATE.md) when you:
 ```
 ┌─────────────┐     ┌─────────────┐     ┌─────────────┐
 │   Web App   │────▶│   Gateway   │────▶│  Services   │
-│   (React)   │     │ (Bun/Hono)  │     │(Chat/Media) │
+│   (React)   │     │ (Bun/Hono)  │     │   (Chat)    │
 └─────────────┘     └─────────────┘     └─────────────┘
                            │
               ┌────────────┼────────────┐
@@ -210,13 +210,12 @@ Create `docs/concepts/concept-name.md` (use TEMPLATE.md) when you:
 
 ## Module Overview
 
-| Module                 | Language       | Purpose                           |
-| ---------------------- | -------------- | --------------------------------- |
-| apps/web               | TypeScript     | React web client                  |
-| apps/gateway           | TypeScript     | API gateway, WebSocket            |
-| services/chat          | TypeScript     | Message handling, channels        |
-| services/media         | Rust           | LiveKit integration, voice/screen |
-| packages/design-system | TypeScript/CSS | Design tokens, themes, styles     |
+| Module                 | Language       | Purpose                               |
+| ---------------------- | -------------- | ------------------------------------- |
+| apps/web               | TypeScript     | React web client                      |
+| apps/gateway           | TypeScript     | API gateway, WebSocket, voice/LiveKit |
+| services/chat          | TypeScript     | Message handling, channels            |
+| packages/design-system | TypeScript/CSS | Design tokens, themes, styles         |
 
 ## Frontend Development Rules (MANDATORY)
 

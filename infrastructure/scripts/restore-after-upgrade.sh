@@ -312,7 +312,7 @@ do_restore() {
     # ── Confirm ────────────────────────────────────────────────────────────
     echo ""
     log_warn "This will:"
-    echo "  1. Stop application services (gateway, media, web)"
+    echo "  1. Stop application services (gateway, web)"
     echo "  2. Drop and recreate the public schema (DELETE ALL DATA)"
     echo "  3. Restore from: $(basename "$backup_file")"
     echo "  4. Verify the restored data"
@@ -333,7 +333,7 @@ do_restore() {
     # ── Step 1: Stop app services ──────────────────────────────────────────
     log_step "Step 1/4: Stopping application services"
     docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" \
-        stop gateway media web 2>/dev/null || true
+        stop gateway web 2>/dev/null || true
     sleep 2
     log_info "Application services stopped"
 
@@ -451,7 +451,7 @@ do_restore() {
 
     docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" up -d redis 2>/dev/null || true
     sleep 2
-    docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" up -d gateway media web
+    docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" up -d gateway web
 
     log_info "Waiting for gateway health check..."
     sleep 5

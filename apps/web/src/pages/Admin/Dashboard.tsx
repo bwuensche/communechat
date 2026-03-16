@@ -5,7 +5,7 @@
 import { useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAdminStore } from "../../stores/admin";
-import { AdminLayout, KeyboardShortcutsModal } from "../../components/admin";
+import { AdminLayout, KeyboardShortcutsModal } from "../../components/Admin";
 import { SkeletonStatCard } from "../../components/ui";
 import {
   Sparkline,
@@ -13,9 +13,9 @@ import {
   ActivityHeatmap,
   PlatformHealthIndicator,
   MiniActivityFeed,
-} from "../../components/admin/visualizations";
+} from "../../components/Admin/visualizations";
 import { useKeyboardShortcuts } from "../../hooks/useKeyboardShortcuts";
-import styles from "../../components/admin/Admin.module.css";
+import styles from "../../components/Admin/Admin.module.css";
 
 export function AdminDashboard() {
   const navigate = useNavigate();
