@@ -20,14 +20,15 @@
  */
 
 import { createLogger } from "@commune/utils/logger";
+import type { Logger } from "pino";
 
 /** Root gateway logger */
-export const log = createLogger("gateway");
+export const log: Logger = createLogger("gateway");
 
 /** Pre-built child loggers for common modules */
-export const wsLog = log.child({ module: "ws" });
-export const authLog = log.child({ module: "auth" });
-export const pubsubLog = log.child({ module: "pubsub" });
-export const jobLog = log.child({ module: "jobs" });
-export const s3Log = log.child({ module: "s3" });
-export const backgroundLog = log.child({ module: "background" });
+export const wsLog: Logger = log.child({ module: "ws" });
+export const authLog: Logger = log.child({ module: "auth" });
+export const pubsubLog: Logger = log.child({ module: "pubsub" });
+export const jobLog: Logger = log.child({ module: "jobs" });
+export const s3Log: Logger = log.child({ module: "s3" });
+export const backgroundLog: Logger = log.child({ module: "background" });

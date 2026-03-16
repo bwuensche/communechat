@@ -46,6 +46,9 @@ vi.mock("../logger", () => ({
 
 import { healthRoutes } from "../health";
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Json = any;
+
 describe("health check endpoints", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -59,7 +62,7 @@ describe("health check endpoints", () => {
     it("returns ok when not shutting down", async () => {
       const res = await healthRoutes.request("/health/live");
       expect(res.status).toBe(200);
-      const body = await res.json();
+      const body: Json = await res.json();
       expect(body.status).toBe("ok");
     });
 
@@ -67,7 +70,7 @@ describe("health check endpoints", () => {
       mockIsShuttingDown.mockReturnValue(true);
       const res = await healthRoutes.request("/health/live");
       expect(res.status).toBe(503);
-      const body = await res.json();
+      const body: Json = await res.json();
       expect(body.status).toBe("shutting_down");
     });
   });
@@ -76,7 +79,7 @@ describe("health check endpoints", () => {
     it("returns healthy when all dependencies are up", async () => {
       const res = await healthRoutes.request("/health/ready");
       expect(res.status).toBe(200);
-      const body = await res.json();
+      const body: Json = await res.json();
       expect(body.status).toBe("healthy");
       expect(body.checks.postgres.status).toBe("up");
       expect(body.checks.redis.status).toBe("up");
@@ -88,7 +91,7 @@ describe("health check endpoints", () => {
       mockPing.mockRejectedValue(new Error("Connection refused"));
       const res = await healthRoutes.request("/health/ready");
       expect(res.status).toBe(503);
-      const body = await res.json();
+      const body: Json = await res.json();
       expect(body.status).toBe("degraded");
       expect(body.checks.postgres.status).toBe("up");
       expect(body.checks.redis.status).toBe("down");
@@ -99,7 +102,7 @@ describe("health check endpoints", () => {
       mockDbExecute.mockRejectedValue(new Error("Connection refused"));
       const res = await healthRoutes.request("/health/ready");
       expect(res.status).toBe(503);
-      const body = await res.json();
+      const body: Json = await res.json();
       expect(body.status).toBe("degraded");
       expect(body.checks.postgres.status).toBe("down");
     });
@@ -115,7 +118,7 @@ describe("health check endpoints", () => {
     it("returns ok when postgres and redis are up", async () => {
       const res = await healthRoutes.request("/health");
       expect(res.status).toBe(200);
-      const body = await res.json();
+      const body: Json = await res.json();
       expect(body.status).toBe("ok");
     });
 
@@ -123,7 +126,7 @@ describe("health check endpoints", () => {
       mockDbExecute.mockRejectedValue(new Error("Connection refused"));
       const res = await healthRoutes.request("/health");
       expect(res.status).toBe(503);
-      const body = await res.json();
+      const body: Json = await res.json();
       expect(body.status).toBe("degraded");
     });
 

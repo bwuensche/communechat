@@ -45,7 +45,7 @@ describe("authGate middleware", () => {
     const app = createApp();
     const res = await app.request("/unresolved");
     expect(res.status).toBe(403);
-    const body = await res.json();
+    const body = (await res.json()) as { code: string };
     expect(body.code).toBe("AUTH_MISSING");
   });
 

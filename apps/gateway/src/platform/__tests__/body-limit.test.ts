@@ -44,7 +44,7 @@ describe("bodyLimit middleware", () => {
       body: JSON.stringify({ data: "x".repeat(200) }),
     });
     expect(res.status).toBe(413);
-    const body = await res.json();
+    const body = (await res.json()) as { code: string };
     expect(body.code).toBe("PAYLOAD_TOO_LARGE");
   });
 
