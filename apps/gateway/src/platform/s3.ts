@@ -51,6 +51,31 @@ const AVATARS_BUCKET = process.env.S3_BUCKET_AVATARS || "commune-avatars";
 // Presigned URL expiry (1 hour)
 const PRESIGNED_URL_EXPIRY = 3600;
 
+// ARCH-003: Presigned URL cache to avoid repeated HMAC-SHA256 operations.
+// URLs are valid for 1 hour; we cache for 50 minutes (10-minute safety margin).
+const PRESIGNED_URL_CACHE_TTL_MS = 50 * 60 * 1000;
+
+interface PresignedUrlCacheEntry {
+  url: string;
+  expiresAt: number;
+}
+
+const presignedUrlCache = new Map<string, PresignedUrlCacheEntry>();
+
+/**
+ * Clear the presigned URL cache. Exported for testing and credential rotation.
+ */
+export function clearPresignedUrlCache(): void {
+  presignedUrlCache.clear();
+}
+
+/**
+ * Get presigned URL cache statistics for health/debug endpoints.
+ */
+export function getPresignedUrlCacheStats(): { size: number } {
+  return { size: presignedUrlCache.size };
+}
+
 // Server icon limits
 const MAX_ICON_SIZE = 8 * 1024 * 1024; // 8MB
 const ALLOWED_ICON_TYPES = ["image/png", "image/jpeg", "image/gif"];
@@ -173,18 +198,34 @@ export async function deleteFile(key: string): Promise<void> {
 }
 
 /**
- * Get a presigned URL for a file in the FILES_BUCKET (1 hour expiry)
+ * Get a presigned URL for a file in the FILES_BUCKET (1 hour expiry).
+ * ARCH-003: Results are cached for 50 minutes to avoid repeated HMAC-SHA256
+ * signature computations. A page of 50 messages with 2 attachments each
+ * would otherwise require 150+ signature operations per request.
  */
 export async function getFileUrl(key: string): Promise<string> {
+  const now = Date.now();
+  const cached = presignedUrlCache.get(key);
+  if (cached && cached.expiresAt > now) {
+    return cached.url;
+  }
+
   const command = new GetObjectCommand({
     Bucket: FILES_BUCKET,
     Key: key,
   });
 
   // Cast needed due to @smithy/types version mismatch between client-s3 and s3-request-presigner
-  return getSignedUrl(s3Client as any, command as any, {
+  const url = await getSignedUrl(s3Client as any, command as any, {
     expiresIn: PRESIGNED_URL_EXPIRY,
   });
+
+  presignedUrlCache.set(key, {
+    url,
+    expiresAt: now + PRESIGNED_URL_CACHE_TTL_MS,
+  });
+
+  return url;
 }
 
 /**

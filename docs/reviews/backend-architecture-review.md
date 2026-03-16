@@ -13,15 +13,15 @@ Commune is a well-architected self-hosted chat platform that demonstrates **prod
 
 **Overall Grade: B+**
 
-| Dimension | Grade | Weight | Notes |
-|-----------|-------|--------|-------|
-| Architecture & Design | A- | 20% | Clean separation, well-documented ADRs |
-| Security | B- | 20% | Strong auth foundations, but 3 critical/5 high vulns found |
-| Scalability | C+ | 15% | Single-process limitation is the elephant in the room |
-| Data Model | A- | 15% | Thoughtful schema, good permission system |
-| Real-time Infrastructure | B+ | 15% | Solid pub/sub, but scaling questions |
-| Testing & Quality | B | 10% | Good integration tests, unit coverage gaps |
-| Tooling & DX | A | 5% | Excellent monorepo setup, automation |
+| Dimension                | Grade | Weight | Notes                                                      |
+| ------------------------ | ----- | ------ | ---------------------------------------------------------- |
+| Architecture & Design    | A-    | 20%    | Clean separation, well-documented ADRs                     |
+| Security                 | B-    | 20%    | Strong auth foundations, but 3 critical/5 high vulns found |
+| Scalability              | C+    | 15%    | Single-process limitation is the elephant in the room      |
+| Data Model               | A-    | 15%    | Thoughtful schema, good permission system                  |
+| Real-time Infrastructure | B+    | 15%    | Solid pub/sub, but scaling questions                       |
+| Testing & Quality        | B     | 10%    | Good integration tests, unit coverage gaps                 |
+| Tooling & DX             | A     | 5%     | Excellent monorepo setup, automation                       |
 
 ---
 
@@ -66,6 +66,7 @@ type MessageResult<T> = Result<T, MessageErrorCode>;
 ### Strengths
 
 **Authentication Architecture**: Dual auth (JWT cookies + API tokens with `cmc_` prefix) is well-implemented. Key decisions are correct:
+
 - httpOnly cookies for browser sessions (XSS-resistant)
 - No query parameter auth (tokens in URLs leak via referer, logs)
 - Separate access/refresh token validation
@@ -83,6 +84,7 @@ type MessageResult<T> = Result<T, MessageErrorCode>;
 **Body Size Limits**: 1MB default, 25MB for file uploads, 8MB for icons. WebSocket messages capped at 256KB.
 
 **Passed Security Checks**:
+
 - All database queries use Drizzle ORM parameterized queries (no raw SQL interpolation)
 - API token hash comparison uses `crypto.timingSafeEqual`
 - WebSocket origin validation enforced before upgrade
@@ -96,11 +98,13 @@ type MessageResult<T> = Result<T, MessageErrorCode>;
 #### CRITICAL
 
 **VULN-001: Tokens Leaked in API Response Body** (CVSS ~8.8)
+
 - **Location**: `modules/auth/routes.ts:144-149, :237-241, :290-295`
 - Login, verify-email, and refresh endpoints return raw `accessToken` and `refreshToken` in the JSON response body (with a TODO comment to remove them). Any JavaScript on the page — including third-party scripts, browser extensions, or XSS payloads — can read the `tokens` field, completely bypassing the security purpose of httpOnly cookies.
 - **Fix**: Remove the `tokens` property from all three response bodies immediately.
 
 **VULN-003: File Attachment Ownership Not Verified (BOLA)** (CVSS ~7.1)
+
 - **Location**: `modules/files/service.ts:393-415` (called from `modules/messages/service.ts:308-314`)
 - `linkFilesToMessage` accepts `fileIds` with no check that files were uploaded by the message author. User B can attach User A's uploaded files to their own messages.
 - **Fix**: Add an uploader ownership check (`eq(files.uploaderId, authorId)` + `isNull(files.messageId)`) before linking.
@@ -108,21 +112,25 @@ type MessageResult<T> = Result<T, MessageErrorCode>;
 #### HIGH
 
 **VULN-005: SSRF — Incomplete IP Block List in Link Previews** (CVSS ~8.8 in cloud)
+
 - **Location**: `modules/messages/link-preview-service.ts:17-25`
 - Missing `169.254.x.x` (AWS/GCP/Azure metadata endpoints), `100.64.x.x` (CGNAT), IPv6 unique-local ranges. An attacker controlling message content can trigger fetches to cloud metadata endpoints to steal credentials.
 - **Fix**: Extend `BLOCKED_PATTERNS` and add post-DNS-resolution IP validation.
 
 **VULN-002: Race Condition in Rate Limiter** (CVSS ~5.3)
+
 - **Location**: `platform/redis.ts:97-103, :139-143`
 - Non-atomic `INCR` + `EXPIRE` sequence. Under concurrent requests, the key can lose its TTL and grow unbounded (permanently rate-limiting an IP), or the window can be repeatedly extended.
 - **Fix**: Replace with atomic Lua script: `INCR` + conditional `EXPIRE` in a single `redis.eval()`.
 
 **VULN-006: Body Size Limit Bypassed by Chunked Transfer** (CVSS ~7.5)
+
 - **Location**: `platform/body-limit.ts:41-57`
 - Only checks `Content-Length` header. Chunked requests have no `Content-Length`, so arbitrarily large bodies can be streamed to any endpoint, causing memory exhaustion.
 - **Fix**: Use Hono's built-in `bodyLimit` middleware which wraps the request stream.
 
 **VULN-007: IP Spoofing in Rate Limiter** (CVSS ~7.5)
+
 - **Location**: `modules/auth/routes.ts:55-67`
 - `getClientIp()` trusts `X-Forwarded-For` unconditionally. Attackers can cycle through forged IPs to bypass rate limits on login/registration entirely.
 - **Fix**: Only trust proxy headers when `TRUST_PROXY=true` env var is set; otherwise use actual connection IP.
@@ -130,16 +138,19 @@ type MessageResult<T> = Result<T, MessageErrorCode>;
 #### MEDIUM
 
 **VULN-008: GenUI Components Bypass Zod Validation** (CVSS ~4.3)
+
 - **Location**: `modules/messages/routes.ts:82-83, :151-152`
 - The `components` field is absent from the Zod schema. Routes call `c.req.json()` a second time to extract it, bypassing schema enforcement.
 - **Fix**: Add `components: z.unknown().optional()` to the Zod schema; use `c.req.valid("json")` exclusively.
 
 **VULN-012: No WebSocket Message Rate Limiting** (CVSS ~5.3)
+
 - **Location**: `ws/websocket-handler.ts:210-551`
 - No per-connection or per-user rate limit on WebSocket message frequency. An authenticated user can flood `message:send`, `reaction:add`, or `typing:start` events.
 - **Fix**: Add per-user in-memory token bucket (e.g., 50 messages/10s) at the handler entry point.
 
 **VULN-013: Auth Gate Defaults to "warn" in Development** (CVSS ~4.0)
+
 - **Location**: `platform/auth-gate.ts:44-46`
 - Routes that forget `authMiddleware` silently pass in development, masking auth bugs.
 - **Fix**: Default to "enforce" in all non-development environments.
@@ -177,9 +188,9 @@ The connection manager uses in-memory `Map` objects:
 
 ```typescript
 // connection-manager.ts
-const connections = new Map<string, UserConnection>();    // userId -> connection
-const serverUsers = new Map<string, Set<string>>();       // serverId -> userIds
-const channelUsers = new Map<string, Set<string>>();      // channelId -> userIds
+const connections = new Map<string, UserConnection>(); // userId -> connection
+const serverUsers = new Map<string, Set<string>>(); // serverId -> userIds
+const channelUsers = new Map<string, Set<string>>(); // channelId -> userIds
 const serverSubscriptions = new Map<string, () => void>(); // serverId -> unsubscribe
 ```
 
@@ -194,6 +205,7 @@ For context: Discord hit this wall at ~2,000 concurrent connections per gateway 
 **Good**: Permission projection tables (`member_server_permissions`, `member_channel_permissions`) provide O(1) permission lookups instead of the typical role-aggregation join storm. This is a pattern Discord adopted years after launch.
 
 **Concern: N+1 in Message Loading**: The `createMessage` function makes sequential queries:
+
 1. `getChannelWithServer()` - channel lookup
 2. `checkChannelPerm()` - permission check (may hit projection table)
 3. `db.query.users.findFirst()` - author lookup
@@ -229,18 +241,32 @@ Steps 3 and 5 could be parallelized. Step 4 (link preview fetching) happens sync
 
 **No Connection Limit (ARCH-004b)**: The gateway accepts unlimited WebSocket connections with no configured maximum. Under a connection flood, memory exhaustion is possible. **Fix**: Add a configurable connection counter with a hard cap via env var.
 
+### Implementation Status (2026-03-16)
+
+| Finding                           | Status              | Details                                                       |
+| --------------------------------- | ------------------- | ------------------------------------------------------------- |
+| ARCH-002 (Presigned URL cache)    | **Implemented**     | 50-min TTL cache in `platform/s3.ts`                          |
+| ARCH-003 (Double search query)    | **Implemented**     | `COUNT(*) OVER()` window function in `search/service.ts`      |
+| ARCH-004a (Override fast-path)    | **Implemented**     | `channelHasOverrides` cache in `connection-manager.ts`        |
+| ARCH-004b (Connection limit)      | **Implemented**     | `MAX_WS_CONNECTIONS` env var, default 10,000                  |
+| ARCH-005 (Vector index)           | **Already existed** | HNSW index in migration 0039; Drizzle just doesn't declare it |
+| ARCH-006 (File upload streaming)  | Deferred            | Low priority; 25MB cap limits blast radius                    |
+| ARCH-007 (Embedding worker)       | Deferred            | Needs load testing to confirm event loop contention           |
+| ARCH-008 (Hot data caching)       | **Implemented**     | LRU cache for channel-server mapping in `data-helpers.ts`     |
+| ARCH-010 (Parallel DM publishing) | **Implemented**     | `Promise.all` in `dm-pubsub.ts`                               |
+
 ### Recommendations
 
 - **Critical**: Document the single-process scaling ceiling with horizontal scaling plan
-- **High**: Cache presigned S3 URLs (ARCH-003) — immediate performance win, trivial to implement
-- **High**: Add vector index on embeddings table (ARCH-005) — without it, semantic search degrades linearly
-- **High**: Pre-compute channel visibility sets to eliminate per-event promise storms (ARCH-002)
-- **Medium**: Move embedding worker out of gateway process (ARCH-007)
-- **Medium**: Eliminate double search query with window functions (ARCH-004)
-- **Medium**: Add connection limit (ARCH-004b)
-- **Medium**: Cache hot data (channel-server mapping, membership, actor profiles) (ARCH-008)
-- **Low**: Use Redis pipeline for group DM publishing (ARCH-010)
-- **Low**: Stream file uploads instead of buffering (ARCH-006)
+- ~~**High**: Cache presigned S3 URLs (ARCH-003)~~ — **Done**
+- **High**: Add vector index on embeddings table (ARCH-005) — **Already exists** (migration 0039)
+- ~~**High**: Pre-compute channel visibility sets to eliminate per-event promise storms (ARCH-002)~~ — **Done** (override fast-path)
+- **Medium**: Move embedding worker out of gateway process (ARCH-007) — Deferred
+- ~~**Medium**: Eliminate double search query with window functions (ARCH-004)~~ — **Done**
+- ~~**Medium**: Add connection limit (ARCH-004b)~~ — **Done**
+- ~~**Medium**: Cache hot data (channel-server mapping, membership, actor profiles) (ARCH-008)~~ — **Done**
+- ~~**Low**: Use Redis pipeline for group DM publishing (ARCH-010)~~ — **Done** (Promise.all)
+- **Low**: Stream file uploads instead of buffering (ARCH-006) — Deferred
 
 ---
 
@@ -251,6 +277,7 @@ Steps 3 and 5 could be parallelized. Step 4 (link preview fetching) happens sync
 **Actor Unification (F048)**: The rename from `users` to `actors` with `actorType` discriminator is architecturally sound. It allows agents, webhooks, and system accounts to share the same identity model. The separation of `user_credentials` for human-specific auth data is clean.
 
 **Permission Bitmap System**: Using BigInt with 23 permission bits and the projection table pattern is sophisticated:
+
 - Bitwise `(basePermissions & ~deny) | allow` for channel overrides
 - Role hierarchy by position
 - ADMINISTRATOR flag bypasses all checks
@@ -266,6 +293,7 @@ This matches Discord's permission model closely and scales well.
 **40 Migrations Without Squashing**: 41 migration files is manageable but approaching the point where fresh installs take unnecessarily long. Consider squashing to a baseline.
 
 **Missing Indexes on Hot Paths**:
+
 - `messages` table: The `channelId` filter with `createdAt` ordering is the most common query pattern. A composite index `(channelId, createdAt)` would help, but I couldn't confirm its existence from the schema definition alone.
 - `dm_messages`: Same pattern for DM message pagination.
 
@@ -318,6 +346,7 @@ const serverSubscriptions = new Map<string, () => void>();
 ### Strengths
 
 **123 Test Files**: Good coverage across the codebase:
+
 - Unit tests for services (`*.test.ts` co-located with source)
 - Integration tests in `__integration__/` covering auth, channels, messages, reactions, threads, DMs, permissions, search, pins, presence, etc.
 - Platform tests for middleware, health checks, WebSocket heartbeat, graceful shutdown, body limits
@@ -327,6 +356,7 @@ const serverSubscriptions = new Map<string, () => void>();
 **Integration Test Coverage**: 20+ integration test files covering major API flows. The `global-setup.ts` suggests proper test database setup/teardown.
 
 **CI Validation Scripts**: The lint pipeline includes:
+
 - Route security manifest validation
 - API documentation validation
 - Frontend API call validation
@@ -398,16 +428,16 @@ This is Commune's differentiator. The agent architecture is well-thought-out:
 
 ## 9. Comparison to Industry Standards
 
-| Aspect | Commune | Discord | Slack | Assessment |
-|--------|---------|---------|-------|-----------|
-| Auth | JWT + API tokens | OAuth2 + bot tokens | OAuth2 + bot tokens | Comparable |
-| Permissions | BigInt bitmap + projection | BigInt bitmap + computed | Workspace roles | Above average |
-| Real-time | Redis pub/sub | Gateway sharding + Erlang | WebSocket + Kafka | Adequate for scale |
-| Message delivery | Single-process broadcast | Sharded gateway fleet | Async event system | Ceiling ~10k connections |
-| Search | pgvector semantic | Elasticsearch | Elasticsearch | Innovative (semantic) |
-| Agent integration | First-class actors | Bot users (separate) | App framework | Ahead of curve |
-| Plugin system | QuickJS sandbox | N/A | App framework | Early stage |
-| File storage | S3-compatible | CDN + GCS | S3 + CDN | Good |
+| Aspect            | Commune                    | Discord                   | Slack               | Assessment               |
+| ----------------- | -------------------------- | ------------------------- | ------------------- | ------------------------ |
+| Auth              | JWT + API tokens           | OAuth2 + bot tokens       | OAuth2 + bot tokens | Comparable               |
+| Permissions       | BigInt bitmap + projection | BigInt bitmap + computed  | Workspace roles     | Above average            |
+| Real-time         | Redis pub/sub              | Gateway sharding + Erlang | WebSocket + Kafka   | Adequate for scale       |
+| Message delivery  | Single-process broadcast   | Sharded gateway fleet     | Async event system  | Ceiling ~10k connections |
+| Search            | pgvector semantic          | Elasticsearch             | Elasticsearch       | Innovative (semantic)    |
+| Agent integration | First-class actors         | Bot users (separate)      | App framework       | Ahead of curve           |
+| Plugin system     | QuickJS sandbox            | N/A                       | App framework       | Early stage              |
+| File storage      | S3-compatible              | CDN + GCS                 | S3 + CDN            | Good                     |
 
 ---
 
@@ -442,20 +472,20 @@ This is Commune's differentiator. The agent architecture is well-thought-out:
 
 ## Appendix: Architecture Strengths by Feature
 
-| Feature | Implementation Quality | Notes |
-|---------|----------------------|-------|
-| F004 (Messaging) | Excellent | Clean service layer, proper permission checks |
-| F005 (Roles/Permissions) | Excellent | BitInt bitmaps, projection tables, hierarchy |
-| F006 (Voice) | Good | LiveKit integration, proper state management |
-| F008 (Presence) | Good | Privacy-aware broadcasting, idle detection |
-| F011 (Threads) | Good | Proper thread-channel relationship |
-| F012 (Reactions) | Good | Efficient summary aggregation |
-| F013 (DMs) | Good | Separate conversation model, per-user pub/sub |
-| F015 (Link Previews) | Adequate | Synchronous fetching adds latency |
-| F017 (Audit Logs) | Excellent | Permission-filtered delivery, comprehensive |
-| F035 (Read State) | Good | Per-channel tracking with unread counts |
-| F041 (Semantic Search) | Good | pgvector with HNSW, Ollama embeddings |
-| F044 (GenUI) | Good | JSONB storage, Zod validation |
-| F045 (API Tokens) | Excellent | Hashed at rest, scoped, prefix-based lookup |
-| F047 (Permission System) | Excellent | Projection tables, route security manifest |
-| F048 (Actor Model) | Excellent | Unified identity for humans and agents |
+| Feature                  | Implementation Quality | Notes                                         |
+| ------------------------ | ---------------------- | --------------------------------------------- |
+| F004 (Messaging)         | Excellent              | Clean service layer, proper permission checks |
+| F005 (Roles/Permissions) | Excellent              | BitInt bitmaps, projection tables, hierarchy  |
+| F006 (Voice)             | Good                   | LiveKit integration, proper state management  |
+| F008 (Presence)          | Good                   | Privacy-aware broadcasting, idle detection    |
+| F011 (Threads)           | Good                   | Proper thread-channel relationship            |
+| F012 (Reactions)         | Good                   | Efficient summary aggregation                 |
+| F013 (DMs)               | Good                   | Separate conversation model, per-user pub/sub |
+| F015 (Link Previews)     | Adequate               | Synchronous fetching adds latency             |
+| F017 (Audit Logs)        | Excellent              | Permission-filtered delivery, comprehensive   |
+| F035 (Read State)        | Good                   | Per-channel tracking with unread counts       |
+| F041 (Semantic Search)   | Good                   | pgvector with HNSW, Ollama embeddings         |
+| F044 (GenUI)             | Good                   | JSONB storage, Zod validation                 |
+| F045 (API Tokens)        | Excellent              | Hashed at rest, scoped, prefix-based lookup   |
+| F047 (Permission System) | Excellent              | Projection tables, route security manifest    |
+| F048 (Actor Model)       | Excellent              | Unified identity for humans and agents        |
