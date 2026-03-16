@@ -13,6 +13,7 @@ export interface SessionData {
 }
 
 // Session management
+// Sessions are stored as session:{refreshToken} and tracked per-user via user_sessions:{userId}
 
 export async function storeSession(
   refreshToken: string,
@@ -20,7 +21,10 @@ export async function storeSession(
 ): Promise<void> {
   const redis = getRedis();
   const key = `session:${refreshToken}`;
+  const userSetKey = `user_sessions:${data.userId}`;
   await redis.set(key, JSON.stringify(data), "EX", SESSION_TTL);
+  await redis.sadd(userSetKey, refreshToken);
+  await redis.expire(userSetKey, SESSION_TTL);
 }
 
 export async function getSession(
@@ -35,7 +39,60 @@ export async function getSession(
 export async function deleteSession(refreshToken: string): Promise<void> {
   const redis = getRedis();
   const key = `session:${refreshToken}`;
+  // Look up the session to find userId for set cleanup
+  const data = await redis.get(key);
   await redis.del(key);
+  if (data) {
+    try {
+      const session: SessionData = JSON.parse(data);
+      await redis.srem(`user_sessions:${session.userId}`, refreshToken);
+    } catch {
+      // Session data corrupted, skip set cleanup
+    }
+  }
+}
+
+// Revocation TTL matches max access token lifetime (15 minutes)
+const REVOCATION_TTL = 900;
+
+/**
+ * Invalidate all sessions for a user and mark their tokens as revoked.
+ * - Deletes all refresh tokens tracked in the user's session set
+ * - Sets a revocation marker so existing access tokens are rejected
+ * - Revocation marker auto-expires after 15 minutes (max access token lifetime)
+ */
+export async function invalidateAllUserSessions(userId: string): Promise<void> {
+  const redis = getRedis();
+  const userSetKey = `user_sessions:${userId}`;
+
+  // Get all refresh tokens for this user
+  const tokens = await redis.smembers(userSetKey);
+
+  // Delete each session key and the tracking set
+  if (tokens.length > 0) {
+    const sessionKeys = tokens.map((t) => `session:${t}`);
+    await redis.del(...sessionKeys, userSetKey);
+  } else {
+    await redis.del(userSetKey);
+  }
+
+  // Set revocation marker so existing access tokens are rejected
+  await redis.set(
+    `revoked:${userId}`,
+    Date.now().toString(),
+    "EX",
+    REVOCATION_TTL,
+  );
+}
+
+/**
+ * Check if a user's tokens have been revoked.
+ * Returns the revocation timestamp if revoked, null otherwise.
+ */
+export async function checkUserRevoked(userId: string): Promise<number | null> {
+  const redis = getRedis();
+  const val = await redis.get(`revoked:${userId}`);
+  return val ? parseInt(val, 10) : null;
 }
 
 // Rate limiting

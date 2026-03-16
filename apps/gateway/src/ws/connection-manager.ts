@@ -408,6 +408,28 @@ export function isConnected(userId: string): boolean {
   return connections.has(userId);
 }
 
+/**
+ * Force-disconnect a user's WebSocket connection.
+ * Used when sessions are invalidated (password change, suspension, admin action).
+ * Sends a close frame with code 4002 (session revoked) so the client knows to re-auth.
+ */
+export async function forceDisconnect(
+  userId: string,
+  reason: string = "Session revoked",
+): Promise<void> {
+  const conn = connections.get(userId);
+  if (!conn) return;
+
+  try {
+    conn.ws.close(4002, reason);
+  } catch (err) {
+    wsLog.error({ err, userId }, "Error force-closing WebSocket");
+  }
+
+  // removeConnection is called by the close handler, but ensure cleanup
+  await removeConnection(userId);
+}
+
 // Event types that are scoped to a channel and should be filtered by VIEW_CHANNELS
 const CHANNEL_SCOPED_TYPES = new Set([
   "message:new",

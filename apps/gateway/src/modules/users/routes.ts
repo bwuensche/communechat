@@ -11,6 +11,7 @@ import { authMiddleware } from "../../platform/auth-middleware";
 import { serviceError } from "../../platform/route-helpers";
 import { changePassword, updateProfile } from "../auth/service";
 import { checkRateLimitGeneric, RATE_LIMITS } from "../../platform/redis";
+import { forceDisconnect } from "../../ws/connection-manager";
 import {
   uploadUserAvatar,
   deleteUserAvatar,
@@ -133,6 +134,9 @@ const userRoutes = new Hono()
     const result = await changePassword(userId, currentPassword, newPassword);
 
     if (!result.ok) return serviceError(c, result.error);
+
+    // Force-close the user's WebSocket connection so they must re-authenticate
+    await forceDisconnect(userId, "Password changed");
 
     return c.json({ success: true });
   })
