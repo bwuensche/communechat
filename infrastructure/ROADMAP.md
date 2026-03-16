@@ -118,7 +118,7 @@ admin-whitelist:
       - "10.253.47.0/24"
 ```
 
-Configure monitors for: gateway /health, chat /health, media /health, PostgreSQL, Redis, LiveKit signal, web frontend, S3 API.
+Configure monitors for: gateway /health, chat /health, PostgreSQL, Redis, LiveKit signal, web frontend, S3 API.
 
 ---
 
