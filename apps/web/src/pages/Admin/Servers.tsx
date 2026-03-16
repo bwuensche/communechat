@@ -3,8 +3,8 @@
 
 import { useEffect } from "react";
 import { useAdminStore } from "../../stores/admin";
-import { AdminLayout } from "../../components/admin";
-import styles from "../../components/admin/Admin.module.css";
+import { AdminLayout } from "../../components/Admin";
+import styles from "../../components/Admin/Admin.module.css";
 
 export function AdminServers() {
   const { servers, serversLoading, serversError, fetchServers } =
