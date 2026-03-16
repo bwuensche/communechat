@@ -1,4 +1,4 @@
-// Channel Header component with pin, soundboard, effects, and members buttons (F016, F027, F028, F008)
+// Channel Header component with pin, soundboard, effects, artifacts, and members buttons (F016, F027, F028, F051, F008)
 
 import { usePinStore } from "../../../stores/pins";
 import { useMessagesStore } from "../../../stores/messages";
@@ -17,6 +17,8 @@ interface ChannelHeaderProps {
   soundboardOpen?: boolean;
   onEffectsToggle?: () => void;
   effectsOpen?: boolean;
+  onArtifactsToggle?: () => void;
+  artifactsOpen?: boolean;
   onMembersToggle?: () => void;
   membersOpen?: boolean;
   onlineMemberCount?: number;
@@ -29,6 +31,8 @@ export function ChannelHeader({
   soundboardOpen,
   onEffectsToggle,
   effectsOpen,
+  onArtifactsToggle,
+  artifactsOpen,
   onMembersToggle,
   membersOpen,
   onlineMemberCount,
@@ -78,6 +82,23 @@ export function ChannelHeader({
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
               <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6zm-2 16c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z" />
+            </svg>
+          </button>
+        )}
+
+        {/* Artifacts Button (F051) */}
+        {onArtifactsToggle && (
+          <button
+            className={`${styles.artifactsButton} ${artifactsOpen ? styles.active : ""}`}
+            onClick={onArtifactsToggle}
+            aria-label="Toggle channel artifacts"
+            aria-pressed={artifactsOpen}
+            type="button"
+            title="Artifacts"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm-1 7V3.5L18.5 9H13zM6 20V4h5v7h7v9H6z" />
+              <path d="M8 14h8v2H8zm0-3h5v2H8z" opacity="0.6" />
             </svg>
           </button>
         )}
