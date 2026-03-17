@@ -30,6 +30,10 @@ interface UserConnection {
   dmUnsubscribe?: () => void; // DM channel unsubscribe function (F013)
 }
 
+// ARCH-004b: Maximum WebSocket connections (prevents memory exhaustion).
+// Configurable via MAX_WS_CONNECTIONS env var, defaults to 10,000.
+const MAX_CONNECTIONS = parseInt(process.env.MAX_WS_CONNECTIONS || "10000", 10);
+
 // Map: userId -> connection
 const connections = new Map<string, UserConnection>();
 
@@ -51,6 +55,54 @@ interface ChannelPermCacheEntry {
 }
 const channelPermCache = new Map<string, ChannelPermCacheEntry>();
 const CHANNEL_PERM_CACHE_TTL = 30_000; // 30 seconds
+
+// ARCH-002: Cache whether a channel has permission overrides.
+// Channels without overrides are visible to all server members,
+// so we can skip per-user permission checks entirely (fast-path).
+const channelOverrideCache = new Map<
+  string,
+  { hasOverrides: boolean; expiresAt: number }
+>();
+
+/**
+ * Check if a channel has any permission overrides (with caching).
+ * Returns true if the channel has overrides, false if all members can view it.
+ */
+async function channelHasOverrides(channelId: string): Promise<boolean> {
+  const now = Date.now();
+  const cached = channelOverrideCache.get(channelId);
+  if (cached && cached.expiresAt > now) {
+    return cached.hasOverrides;
+  }
+
+  // Import inline to avoid circular dependency at module load time
+  const { db, channelPermissionOverrides } = await import("@commune/db");
+  const { eq } = await import("drizzle-orm");
+
+  const override = await db.query.channelPermissionOverrides.findFirst({
+    where: eq(channelPermissionOverrides.channelId, channelId),
+    columns: { roleId: true },
+  });
+
+  const hasOverrides = !!override;
+  channelOverrideCache.set(channelId, {
+    hasOverrides,
+    expiresAt: now + CHANNEL_PERM_CACHE_TTL,
+  });
+
+  return hasOverrides;
+}
+
+/**
+ * Invalidate the channel override cache for a specific channel or all channels.
+ */
+export function invalidateChannelOverrideCache(channelId?: string): void {
+  if (channelId) {
+    channelOverrideCache.delete(channelId);
+  } else {
+    channelOverrideCache.clear();
+  }
+}
 
 /**
  * Get viewable channel IDs for a user, with short-TTL caching
@@ -141,16 +193,29 @@ function removeUserFromServerTracking(userId: string, serverId: string): void {
 }
 
 /**
- * Add a new WebSocket connection
+ * Add a new WebSocket connection.
+ * ARCH-004b: Returns false if the server is at capacity (MAX_CONNECTIONS)
+ * and this is a new user (not replacing an existing connection).
  */
 export async function addConnection(
   userId: string,
   username: string,
   ws: ServerWebSocket<WSData>,
   serverIds: string[],
-): Promise<void> {
+): Promise<boolean> {
+  const isReconnect = connections.has(userId);
+
+  // ARCH-004b: Reject new connections when at capacity
+  if (!isReconnect && connections.size >= MAX_CONNECTIONS) {
+    wsLog.warn(
+      { userId, currentConnections: connections.size, max: MAX_CONNECTIONS },
+      "Connection rejected: server at capacity",
+    );
+    return false;
+  }
+
   // Remove existing connection for this user (force single connection)
-  if (connections.has(userId)) {
+  if (isReconnect) {
     await removeConnection(userId);
   }
 
@@ -204,6 +269,8 @@ export async function addConnection(
     { username, userId, serverCount: serverIds.length },
     "User connected, subscribed to servers and DM channel",
   );
+
+  return true;
 }
 
 /**
@@ -338,7 +405,9 @@ export function broadcastToServer(
 
 /**
  * Broadcast event to users who can view a specific channel.
- * Checks channel-level permissions (with caching) to filter recipients.
+ * ARCH-002: Fast-path for channels without permission overrides — skips
+ * per-user permission checks (the common case) and broadcasts to all
+ * server members directly. Falls back to per-user filtering when overrides exist.
  */
 export async function broadcastToChannel(
   channelId: string,
@@ -350,6 +419,25 @@ export async function broadcastToChannel(
   if (!userIds || userIds.size === 0) return;
 
   const message = JSON.stringify(event);
+
+  // Fast-path: if channel has no overrides, all server members can view it
+  const hasOverrides = await channelHasOverrides(channelId);
+  if (!hasOverrides) {
+    for (const userId of userIds) {
+      if (userId === excludeUserId) continue;
+      const conn = connections.get(userId);
+      if (conn) {
+        try {
+          conn.ws.send(message);
+        } catch (err) {
+          wsLog.error({ err, userId }, "Failed to send message to user");
+        }
+      }
+    }
+    return;
+  }
+
+  // Slow path: check per-user channel visibility
   const sendPromises: Promise<void>[] = [];
 
   for (const userId of userIds) {
@@ -480,9 +568,17 @@ async function broadcastToAuditLogViewers(
  * Handle Redis pub/sub event
  */
 function handleRedisEvent(serverId: string, event: RedisMessageEvent): void {
-  // Step 1: Invalidate permission cache if permissions changed
+  // Step 1: Invalidate caches if permissions changed
   if (PERMISSION_CHANGE_TYPES.has(event.type)) {
     invalidateChannelPermissionCache();
+    // ARCH-002: Also invalidate channel override cache on override changes
+    if (
+      event.type === "channel:override_updated" ||
+      event.type === "channel:override_deleted"
+    ) {
+      const channelId = (event as unknown as { channelId?: string }).channelId;
+      invalidateChannelOverrideCache(channelId);
+    }
   }
 
   // Step 2: Route event to appropriate broadcast method
@@ -549,11 +645,13 @@ function handleDMEvent(userId: string, event: DMEvent): void {
  */
 export function getStats(): {
   totalConnections: number;
+  maxConnections: number;
   serverCount: number;
   channelCount: number;
 } {
   return {
     totalConnections: connections.size,
+    maxConnections: MAX_CONNECTIONS,
     serverCount: serverUsers.size,
     channelCount: channelUsers.size,
   };

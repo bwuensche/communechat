@@ -165,7 +165,8 @@ async function hybridSearch(
            m.created_at,
            m.edited_at,
            c.similarity,
-           c.rrf_score
+           c.rrf_score,
+           COUNT(*) OVER() AS total_count
     FROM combined c
     INNER JOIN messages m ON c.message_id = m.id
     INNER JOIN actors a ON m.author_id = a.id
@@ -175,45 +176,10 @@ async function hybridSearch(
     OFFSET ${options.offset}
   `);
 
-  // Get total count from combined
-  const countResult = await db.execute(sql`
-    WITH keyword_results AS (
-      SELECT m.id
-      FROM messages m
-      WHERE m.channel_id = ANY(${allowedChannelIds})
-        AND m.deleted_at IS NULL
-        AND to_tsvector('english', m.content) @@ plainto_tsquery('english', ${query})
-        ${options.authorId ? sql`AND m.author_id = ${options.authorId}` : sql``}
-        ${options.before ? sql`AND m.created_at < ${options.before}` : sql``}
-        ${options.after ? sql`AND m.created_at > ${options.after}` : sql``}
-        ${options.hasLink ? sql`AND m.content ~ 'https?://'` : sql``}
-        ${options.inThread ? sql`AND m.thread_id = ${options.inThread}` : sql``}
-        ${options.hasFile ? sql`AND m.id IN (SELECT DISTINCT message_id FROM files WHERE message_id IS NOT NULL)` : sql``}
-    ),
-    semantic_results AS (
-      SELECT e.source_id AS id
-      FROM embeddings e
-      INNER JOIN messages m ON e.source_id = m.id AND e.source_type = 'message'
-      WHERE m.channel_id = ANY(${allowedChannelIds})
-        AND m.deleted_at IS NULL
-        AND 1 - (e.embedding <=> ${embeddingStr}::vector) > 0.3
-        ${options.authorId ? sql`AND m.author_id = ${options.authorId}` : sql``}
-        ${options.before ? sql`AND m.created_at < ${options.before}` : sql``}
-        ${options.after ? sql`AND m.created_at > ${options.after}` : sql``}
-        ${options.hasLink ? sql`AND m.content ~ 'https?://'` : sql``}
-        ${options.inThread ? sql`AND m.thread_id = ${options.inThread}` : sql``}
-        ${options.hasFile ? sql`AND m.id IN (SELECT DISTINCT message_id FROM files WHERE message_id IS NOT NULL)` : sql``}
-    )
-    SELECT COUNT(DISTINCT id)::int AS total
-    FROM (
-      SELECT id FROM keyword_results
-      UNION
-      SELECT id FROM semantic_results
-    ) all_results
-  `);
-
+  // ARCH-004: Total count extracted from window function in the main query,
+  // eliminating the duplicate CTE execution that previously doubled CPU cost.
   const rows = results as unknown as any[];
-  const total = (countResult as unknown as any[])[0]?.total ?? 0;
+  const total = rows.length > 0 ? Number(rows[0].total_count) : 0;
 
   return {
     results: rows.map((r) => ({
@@ -264,7 +230,8 @@ async function semanticSearch(
            ch.name AS channel_name,
            m.created_at,
            m.edited_at,
-           1 - (e.embedding <=> ${embeddingStr}::vector) AS similarity
+           1 - (e.embedding <=> ${embeddingStr}::vector) AS similarity,
+           COUNT(*) OVER() AS total_count
     FROM embeddings e
     INNER JOIN messages m ON e.source_id = m.id AND e.source_type = 'message'
     INNER JOIN actors a ON m.author_id = a.id
@@ -283,23 +250,9 @@ async function semanticSearch(
     OFFSET ${options.offset}
   `);
 
-  const countResult = await db.execute(sql`
-    SELECT COUNT(*)::int AS total
-    FROM embeddings e
-    INNER JOIN messages m ON e.source_id = m.id AND e.source_type = 'message'
-    WHERE m.channel_id = ANY(${allowedChannelIds})
-      AND m.deleted_at IS NULL
-      AND 1 - (e.embedding <=> ${embeddingStr}::vector) > 0.3
-      ${options.authorId ? sql`AND m.author_id = ${options.authorId}` : sql``}
-      ${options.before ? sql`AND m.created_at < ${options.before}` : sql``}
-      ${options.after ? sql`AND m.created_at > ${options.after}` : sql``}
-      ${options.hasLink ? sql`AND m.content ~ 'https?://'` : sql``}
-      ${options.inThread ? sql`AND m.thread_id = ${options.inThread}` : sql``}
-      ${options.hasFile ? sql`AND m.id IN (SELECT DISTINCT message_id FROM files WHERE message_id IS NOT NULL)` : sql``}
-  `);
-
+  // ARCH-004: Total count from window function eliminates duplicate vector scan
   const rows = results as unknown as any[];
-  const total = (countResult as unknown as any[])[0]?.total ?? 0;
+  const total = rows.length > 0 ? Number(rows[0].total_count) : 0;
 
   return {
     results: rows.map((r) => ({

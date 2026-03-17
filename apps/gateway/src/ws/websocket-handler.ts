@@ -174,8 +174,12 @@ export const websocketHandler = {
     // Get user's servers
     const serverIds = await getUserServerIds(userId);
 
-    // Add connection to manager
-    await addConnection(userId, username, ws, serverIds);
+    // Add connection to manager (ARCH-004b: may reject if at capacity)
+    const accepted = await addConnection(userId, username, ws, serverIds);
+    if (!accepted) {
+      ws.close(4013, "Server at capacity");
+      return;
+    }
 
     // Set user as online (F008)
     await handlePresenceOnline(userId);

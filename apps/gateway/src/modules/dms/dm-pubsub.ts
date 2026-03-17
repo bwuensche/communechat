@@ -81,20 +81,20 @@ async function publishToDMConversation(
 }
 
 /**
- * Publish a DM event to specific users
- * Used for events that should reach users even if they're not subscribed to the conversation
- * e.g., new conversation notification
+ * Publish a DM event to specific users in parallel.
+ * ARCH-010: Serialize JSON once and publish to all users concurrently
+ * instead of sequentially awaiting each publish.
  */
 async function publishToUsers(
   userIds: string[],
   event: DMEvent,
 ): Promise<void> {
+  if (userIds.length === 0) return;
   const redis = getRedis();
-  // Publish to each user's personal DM channel
-  for (const userId of userIds) {
-    const channel = `dm:user:${userId}`;
-    await redis.publish(channel, JSON.stringify(event));
-  }
+  const eventJson = JSON.stringify(event);
+  await Promise.all(
+    userIds.map((userId) => redis.publish(`dm:user:${userId}`, eventJson)),
+  );
 }
 
 /**

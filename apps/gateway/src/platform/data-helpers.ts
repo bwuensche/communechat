@@ -39,14 +39,56 @@ export async function getMessageWithChannel(
   });
 }
 
+// ARCH-008: LRU cache for channel-to-server mapping.
+// This mapping is effectively immutable (channels don't change servers).
+// 5-minute TTL, max 10,000 entries.
+const CHANNEL_SERVER_CACHE_TTL_MS = 5 * 60 * 1000;
+const CHANNEL_SERVER_CACHE_MAX = 10_000;
+
+interface ChannelServerCacheEntry {
+  serverId: string;
+  expiresAt: number;
+}
+
+const channelServerCache = new Map<string, ChannelServerCacheEntry>();
+
+/**
+ * Evict oldest entries when cache exceeds max size.
+ */
+function evictChannelServerCache(): void {
+  if (channelServerCache.size <= CHANNEL_SERVER_CACHE_MAX) return;
+  // Delete the first (oldest inserted) entry
+  const firstKey = channelServerCache.keys().next().value;
+  if (firstKey) channelServerCache.delete(firstKey);
+}
+
+/**
+ * Invalidate channel-server cache entry. Call on channel delete.
+ */
+export function invalidateChannelServerCache(channelId?: string): void {
+  if (channelId) {
+    channelServerCache.delete(channelId);
+  } else {
+    channelServerCache.clear();
+  }
+}
+
 /**
  * Fetch a channel with its server ID.
+ * ARCH-008: Results are cached for 5 minutes since channel-server
+ * mapping is immutable during a channel's lifetime.
  */
 export async function getChannelWithServer(
   channelId: string,
 ): Promise<
   Result<{ channelId: string; serverId: string }, "CHANNEL_NOT_FOUND">
 > {
+  const now = Date.now();
+  const cached = channelServerCache.get(channelId);
+  if (cached && cached.expiresAt > now) {
+    return ok({ channelId, serverId: cached.serverId });
+  }
+
   const channel = await db.query.channels.findFirst({
     where: eq(channels.id, channelId),
   });
@@ -54,6 +96,12 @@ export async function getChannelWithServer(
   if (!channel) {
     return err("CHANNEL_NOT_FOUND", "Channel not found");
   }
+
+  channelServerCache.set(channelId, {
+    serverId: channel.serverId,
+    expiresAt: now + CHANNEL_SERVER_CACHE_TTL_MS,
+  });
+  evictChannelServerCache();
 
   return ok({ channelId: channel.id, serverId: channel.serverId });
 }

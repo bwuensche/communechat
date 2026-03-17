@@ -12,6 +12,30 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-03-16: Performance Optimizations — 7 Scalability Findings Implemented
+
+**What changed**: Implemented 7 of 10 scalability findings from the backend architecture review (ARCH-002 through ARCH-010). Two findings deferred, one already existed.
+
+**Changes**:
+
+1. **Presigned URL Cache (ARCH-002)**: S3 presigned URLs are now cached with 50-minute TTL in `platform/s3.ts`. Eliminates 150+ HMAC-SHA256 operations per message page load with attachments.
+
+2. **Eliminate Double Search Query (ARCH-003)**: `hybridSearch()` and `semanticSearch()` now use `COUNT(*) OVER()` window function instead of running the expensive CTE twice (once for results, once for count).
+
+3. **Parallel DM Publishing (ARCH-010)**: `publishToUsers()` in `dm-pubsub.ts` now uses `Promise.all` for concurrent Redis publishes. JSON is serialized once and reused across all user channels.
+
+4. **Channel Override Fast-Path (ARCH-004a)**: `broadcastToChannel()` now checks if a channel has permission overrides before doing per-user permission filtering. Channels without overrides (the common case) skip all per-user checks.
+
+5. **Hot Data Caching (ARCH-008)**: Channel-to-server mapping is cached in `data-helpers.ts` with 5-minute TTL and 10K entry LRU eviction. This mapping is effectively immutable during a channel's lifetime.
+
+6. **WebSocket Connection Limit (ARCH-004b)**: Gateway now enforces a configurable connection limit via `MAX_WS_CONNECTIONS` env var (default: 10,000). New connections are rejected with close code 4013 when at capacity. Reconnecting users bypass the limit.
+
+7. **Architecture Review Updated**: `docs/reviews/backend-architecture-review.md` updated with implementation status table.
+
+**Files added**: `s3.test.ts`, `dm-pubsub.test.ts`, `data-helpers.test.ts`
+**Files changed**: `platform/s3.ts`, `modules/search/service.ts`, `modules/dms/dm-pubsub.ts`, `ws/connection-manager.ts`, `ws/websocket-handler.ts`, `platform/data-helpers.ts`, `docs/reviews/backend-architecture-review.md`
+**Plan**: `docs/plans/performance-findings-implementation.md`
+
 ### 2026-03-16: Backend Hardening — 6 Critical Production Readiness Items
 
 **What changed**: Addressed the top 6 critical items from the backend architecture review to prepare the gateway for production traffic.
