@@ -44,6 +44,7 @@ vi.mock("../../platform/redis", () => ({
   getSession: vi.fn(),
   storeSession: vi.fn().mockResolvedValue(undefined),
   deleteSession: vi.fn().mockResolvedValue(undefined),
+  invalidateAllUserSessions: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock("../../platform/jwt", () => ({
@@ -60,7 +61,12 @@ vi.mock("../../platform/email", () => ({
 }));
 
 import { db } from "@commune/db";
-import { getSession, storeSession, deleteSession } from "../../platform/redis";
+import {
+  getSession,
+  storeSession,
+  deleteSession,
+  invalidateAllUserSessions,
+} from "../../platform/redis";
 import { generateTokenPair } from "../../platform/jwt";
 import { verifyPassword, hashPassword } from "../../platform/password";
 import { refreshTokens, changePassword, updateProfile } from "./service";
@@ -283,6 +289,9 @@ describe("auth-service", () => {
 
       // Verify database was updated
       expect(db.update).toHaveBeenCalled();
+
+      // Verify all sessions were invalidated
+      expect(invalidateAllUserSessions).toHaveBeenCalledWith("user-123");
     });
 
     it("should clear passwordResetRequired flag when changing password", async () => {

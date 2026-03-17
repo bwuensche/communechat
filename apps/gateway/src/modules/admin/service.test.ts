@@ -89,6 +89,12 @@ vi.mock("../../platform/redis", () => ({
     del: vi.fn().mockResolvedValue(undefined),
     set: vi.fn().mockResolvedValue(undefined),
   },
+  invalidateAllUserSessions: vi.fn().mockResolvedValue(undefined),
+}));
+
+// Mock connection manager
+vi.mock("../../ws/connection-manager", () => ({
+  forceDisconnect: vi.fn().mockResolvedValue(undefined),
 }));
 
 // Mock password hashing

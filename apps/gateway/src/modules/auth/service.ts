@@ -22,7 +22,12 @@ import { nanoid } from "nanoid";
 import { type Result, ok, err } from "../../platform/result";
 import { hashPassword, verifyPassword } from "../../platform/password";
 import { generateTokenPair } from "../../platform/jwt";
-import { storeSession, deleteSession, getSession } from "../../platform/redis";
+import {
+  storeSession,
+  deleteSession,
+  getSession,
+  invalidateAllUserSessions,
+} from "../../platform/redis";
 import { sendVerificationEmail } from "../../platform/email";
 
 // Auth error types
@@ -494,6 +499,10 @@ export async function changePassword(
       updatedAt: now,
     })
     .where(eq(userCredentials.actorId, userId));
+
+  // Invalidate all sessions and revoke existing tokens
+  // This forces re-authentication on all devices and closes active WebSocket connections
+  await invalidateAllUserSessions(userId);
 
   return ok({ success: true });
 }

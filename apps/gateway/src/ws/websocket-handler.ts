@@ -18,6 +18,7 @@
 import type { ServerWebSocket } from "bun";
 import { verifyToken } from "../platform/jwt";
 import { verifyToken as verifyApiToken } from "../modules/tokens/service";
+import { checkUserRevoked } from "../platform/redis";
 import { db, members } from "@commune/db";
 import { eq } from "drizzle-orm";
 import {
@@ -666,6 +667,15 @@ export async function upgradeToWebSocket(
   // Ensure it's an access token
   if (result.value.type !== "access") {
     return null;
+  }
+
+  // Check if user's sessions have been revoked (password change, suspension, etc.)
+  const revokedAt = await checkUserRevoked(result.value.userId);
+  if (revokedAt) {
+    const iat = result.value.iat;
+    if (iat && iat * 1000 < revokedAt) {
+      return null;
+    }
   }
 
   const userId = result.value.userId;

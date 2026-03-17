@@ -1,334 +1,246 @@
-# Backend Architecture Review
+# Backend Architecture Review — Commune Chat Platform
 
 **Date**: 2026-03-16
 **Reviewer**: Senior Backend Architect (10 years real-time chat systems)
-**Scope**: Full backend architecture, tooling, and production readiness assessment
-**Codebase**: ~28,800 LOC gateway, ~18,700 LOC tests, 40+ DB tables, 40 migrations
+**Scope**: Gateway, Chat Service, Database, Real-Time Infrastructure, Tooling
+**Verdict**: Strong foundation with targeted areas needing hardening before production scale
 
 ---
 
 ## Executive Summary
 
-Commune is a well-structured, **early-production-stage** real-time chat platform built as a TypeScript monorepo. The architecture makes sound foundational choices: Hono/Bun gateway, Drizzle ORM, Redis pub/sub for real-time, and LiveKit for media. Type safety is excellent end-to-end. The codebase is remarkably well-organized for an agent-authored project, with consistent patterns, comprehensive validation, and thoughtful security. However, several gaps remain before this is production-ready at scale: no structured logging or metrics, no graceful shutdown, limited health checks, and some horizontal scaling concerns in the WebSocket layer.
-
-**Overall Grade: B+** --- Strong foundation with clear areas needing hardening before production traffic.
+Commune is architecturally well-considered for an agent-built codebase. The gateway-centric design, permission-aware broadcasting, and Result-type error handling show mature engineering patterns. However, there are **critical single-process limitations** that will bottleneck a self-hosted Slack/Discord alternative, and **observability is essentially absent**. The five metrics below rate the system honestly against what a production real-time chat platform requires.
 
 ---
 
-## Assessment by Key Metric
+## Metric 1: Scalability & Real-Time Performance
 
-### 1. Architecture & Service Design --- Grade: A-
+**Grade: C+**
 
-**Strengths:**
+### What works well
 
-- **Coarse-grained service split** is exactly right for this stage. The decision to merge the chat service back into the gateway (ADR-005, superseded March 2026) was pragmatic --- avoiding premature microservice overhead during MVP.
-- **Modular monolith pattern** within the gateway (`src/modules/`) gives clean separation without network overhead. 26 feature modules with consistent service/routes/handlers layering.
-- **Gateway-as-single-entry-point** simplifies deployment, TLS termination, and auth. One process to scale, one to debug.
-- **Redis pub/sub for event distribution** is the correct choice for this scale. The single-subscription-per-server optimization (connection-manager.ts:173-179) prevents the N-squared broadcast problem documented in LEARNINGS.md L024.
-- **ADR discipline** is strong --- 11 ADRs documenting key decisions with rationale and trade-offs.
+- **One Redis subscription per server, not per user** (`connection-manager.ts:42-44`). This is the right pattern — Discord and Slack both batch subscriptions at the server/workspace level. The code is clean:
+  ```
+  const serverSubscriptions = new Map<string, () => void>();
+  ```
+- **Permission-aware broadcast filtering** with 30-second TTL cache (`connection-manager.ts:47-53`). Channel-scoped events go through `broadcastToChannel()` which checks `VIEW_CHANNELS` per recipient with caching. This is the correct approach — you don't want to broadcast private channel messages to non-members.
+- **Fire-and-forget for non-critical work** (link previews, embeddings, agent status clearing). Keeps the hot path fast.
+- **Cursor-based pagination** with `limit+1` for `hasMore` detection. Correct pattern for message lists.
 
-**Concerns:**
+### Critical issues
 
-- **No service mesh or inter-service contract enforcement**. If the chat service is re-extracted later, the direct DB imports create tight coupling. The `@commune/types` package helps but doesn't enforce API boundaries.
-- **Background jobs run in-process** (index.ts:201-273). Cleanup tasks, embedding workers, and permission monitors all share the gateway event loop. A crash in any background job could impact request serving.
-- **No job queue abstraction**. Fire-and-forget patterns (`catch(logBackgroundError(...))`) lose work on crash. For embeddings and file cleanup, this means eventual consistency gaps after restarts.
+1. **Single-process, in-memory connection state** — The `connections` Map, `serverUsers` Map, and `channelPermCache` Map all live in a single Bun process (`connection-manager.ts:34-52`). There is **zero horizontal scaling support**:
+   - No sticky sessions
+   - No shared connection registry (e.g., Redis-backed user→instance mapping)
+   - No multi-instance pub/sub fan-out
 
-**Recommendation:**
+   **Impact**: A single gateway process can realistically handle 5K-15K concurrent WebSocket connections on Bun. For a self-hosted tool targeting small-to-medium communities (50-500 users), this is fine. For anything approaching Slack-scale (10K+ concurrent per workspace), this is a hard wall.
 
-- Extract background jobs into a separate worker process sharing the same codebase. Use BullMQ (Redis-backed) for durable job queuing. This is the single highest-impact architectural improvement.
+2. **One connection per user enforced** (`connection-manager.ts:152-155`):
+   ```
+   if (connections.has(userId)) {
+     await removeConnection(userId);
+   }
+   ```
+   Opening a second tab/device disconnects the first. Slack and Discord both support multi-device. This is a significant UX limitation.
 
----
+3. **No backpressure on WebSocket sends** — `broadcastToChannel()` does `conn.ws.send(message)` in a fire-and-forget loop. If a client's buffer fills up (slow connection), Bun will buffer internally but there's no mechanism to detect slow consumers and disconnect them. At scale, one slow client could cause memory pressure.
 
-### 2. Data Model & Database --- Grade: A-
+4. **Database connection pool is fixed at 20** (`client.ts:32-36`). For a monolithic gateway handling all business logic, 20 connections will saturate under moderate concurrent load (100+ active users doing reads/writes simultaneously). This needs to be configurable via environment variable and likely needs to be higher (50-100 for production).
 
-**Strengths:**
+### Recommendation
 
-- **40+ well-normalized tables** with thoughtful relationship design. The unified `actors` table (F048) for humans and agents is forward-looking and eliminates polymorphic joins.
-- **Drizzle ORM** provides type-safe queries with `$inferSelect`/`$inferInsert` keeping TypeScript types synchronized with the schema. No raw SQL string concatenation anywhere.
-- **Precomputed permission projections** (F047: `memberServerPermissions`, `memberChannelPermissions`) trade storage for O(1) permission checks --- critical for broadcast filtering.
-- **Strategic indexing**: Composite indexes on `(channel, createdAt)` for pagination, partial index on `apiTokens.tokenPrefix WHERE revokedAt IS NULL` for O(1) token lookup, GIN indexes for full-text search and JSONB mentions.
-- **pgvector integration** (F051) for semantic search with 768-dimensional embeddings --- well-prepared for AI-enhanced search.
-- **40 migrations** are idempotent with `IF NOT EXISTS` guards and proper statement breakpoints.
-
-**Concerns:**
-
-- **Connection pool at 20 max** (client.ts:32-36). Under load with 26 modules + background jobs + embedding workers all sharing one pool, connection starvation is possible. Discord runs ~100-200 per gateway instance at comparable scale.
-- **No read replica configuration**. All reads and writes go to a single PostgreSQL connection string. For a self-hosted product, this limits vertical scaling before requiring architectural changes.
-- **Soft deletes without archival strategy**. Messages use `deletedAt` but there's no mechanism to archive old messages to cold storage. The `messages` table will grow unboundedly.
-- **No query performance monitoring**. No slow query logging, no `pg_stat_statements` integration, no query plan analysis tooling.
-
-**Recommendation:**
-
-- Increase connection pool to 50 with monitoring. Add a read-replica-aware connection wrapper (`primary` vs `replica` exports from `@commune/db`). Implement message archival for servers with >1M messages.
+For the self-hosted target audience (small-medium communities), the single-process model is acceptable *if documented as a limitation*. Multi-device support should be a near-term priority — it's table-stakes for a chat app. Connection pool size needs to be environment-configurable.
 
 ---
 
-### 3. Real-Time Infrastructure --- Grade: A
+## Metric 2: Data Integrity & Reliability
 
-**Strengths:**
+**Grade: B+**
 
-- **Single-delivery pattern** (websocket-handler.ts:267-289): Success events arrive only via Redis pub/sub, errors sent directly. This is exactly the pattern Discord uses --- prevents duplicate delivery and ensures consistency across gateway instances.
-- **Permission-filtered broadcasts** (connection-manager.ts:341-372): Channel events are filtered by `VIEW_CHANNELS` permission with a 30-second cache. This prevents information leakage without per-message permission queries.
-- **Privacy-aware presence** (presence service:569-632): Visibility levels ("everyone", "friends", "nobody") with audience computation. Shows maturity in the design.
-- **Smart subscription management**: One Redis subscription per server (not per user), with atomic add/remove and rollback on failure. Directly addresses the L024 learning.
-- **Typing indicators using sorted sets** (typing-service.ts): Score-based TTL with ZREMRANGEBYSCORE auto-cleanup is the standard approach. 10-second timeout with 1-second buffer is correct.
-- **Voice/video delegation to LiveKit**: Correct decision. Building your own SFU would be a multi-year effort.
+### What works well
 
-**Concerns:**
+- **Discriminated Result type everywhere** (`client.ts:42-44`). Services never throw — they return `Result<T, ErrorCode>`. This eliminates an entire class of unhandled exception bugs:
+  ```typescript
+  type Result<T, E> = { ok: true; value: T } | { ok: false; error: E };
+  ```
+- **Soft deletes** on messages and servers preserve audit trails and prevent cascading referential integrity issues.
+- **Transactions for multi-step operations** — Channel reordering, user registration (actor + credentials in F048) use `db.transaction()`.
+- **Upsert with unique constraints** for reactions (`ON CONFLICT (messageId, userId) DO UPDATE`). Idempotent by design.
+- **Three-phase migration strategy** for the actors refactor (F048). Creating new tables → dual-write → rename. This shows thoughtfulness about zero-downtime schema evolution.
+- **40 migrations tracked with journal** and a `validate-migrations.ts` script. Migration discipline is strong.
+- **Permission precomputation** (F047) with projection tables (`member_server_permissions`, `member_channel_permissions`). Computing permissions at write-time rather than read-time is the correct pattern for chat — reads vastly outnumber writes.
 
-- **In-memory connection tracking** (connection-manager.ts). The `connections`, `serverUsers`, and `channelUsers` maps are local to each gateway instance. With multiple gateways behind a load balancer, `sendToUser()` only reaches users on the same instance. Needs Redis-backed presence for cross-instance direct messaging.
-- **No WebSocket heartbeat/ping-pong**. The idle detection system (presence:385-445) tracks activity at the application level, but there's no transport-level keepalive. NAT timeouts (typically 30-60 seconds) will silently kill idle connections.
-- **`KEYS typing:*`** in `removeUserFromAllTyping()` (typing-service.ts:98-117). While `SCAN` is used for presence (good), typing cleanup still uses `KEYS` which is O(N) and blocks Redis.
-- **256KB max WebSocket message** is generous. For a chat app where messages are 2000 chars max, 16KB would be safer. The current limit allows a single client to send large payloads that consume server memory during JSON parsing.
+### Issues
 
-**Recommendation:**
+1. **No optimistic concurrency control on message edits**. The edit path checks `NOT deleted` and `user IS author` but has no version field. Two concurrent edits to the same message result in last-write-wins with no conflict detection. For a chat app this is *usually acceptable* (message edits are rare and users can see `editedAt`), but it's worth noting.
 
-- Add WebSocket ping/pong with 30-second intervals. Replace `KEYS typing:*` with `SCAN`. Consider reducing WS max message size to 32KB. For multi-instance deployments, add Redis-backed user-to-instance routing.
+2. **Rate limiter has a race condition** (`redis.ts:97-101`):
+   ```typescript
+   const count = await redis.incr(key);
+   if (count === 1) {
+     await redis.expire(key, config.windowSeconds);
+   }
+   ```
+   Between `incr` and `expire`, if the process crashes, the key persists forever with no TTL. This is a known pattern issue — the fix is `INCR` + `EXPIRE` in a single Lua script or using `SET NX EX` patterns.
 
----
+3. **Channel uniqueness enforced in service layer, not database** — The comment in the schema acknowledges this is due to NULL category handling. This means concurrent channel creation with the same name in the same server could create duplicates. A partial unique index (`WHERE category_id IS NULL`) plus a regular unique index (`WHERE category_id IS NOT NULL`) would fix this at the DB level.
 
-### 4. Type Safety & Validation --- Grade: A
+4. **No foreign key on `messages.threadId → threads.id`** visible in the schema exploration. Thread integrity relies on service-layer validation.
 
-**Strengths:**
+### Recommendation
 
-- **Three-tier validation**: Zod schemas at REST layer (`@hono/zod-validator`), Zod schemas at WebSocket layer (ws-validation.ts), and Drizzle schema at database layer. Defense in depth.
-- **713 lines of Zod schemas** in `@commune/utils/validation.ts` covering every input surface: auth, servers, channels, messages, roles, DMs, plugins, search, and agent APIs.
-- **Shared types package** (`@commune/types`) with granular path exports (`.`, `./entities`, `./api`, `./events`, `./plugins`, `./admin`). Clean dependency graph with types at the leaf.
-- **Result type pattern** (result.ts) with discriminated unions forces exhaustive error handling at compile time. Each module defines domain-specific error code unions (e.g., `DMErrorCode`).
-- **BigInt permission bitmaps** with Zod validation including range checks (0 to 2^64-1).
-- **TypeScript strict mode** with `strictNullChecks`, `noUncheckedIndexedAccess`, and `noImplicitOverride`. This is the strictest practical configuration.
-
-**Concerns:**
-
-- **No runtime type validation on Redis pub/sub messages**. Events are JSON-parsed and cast to TypeScript types without Zod validation. A malformed Redis message (from a bug in another service or manual Redis CLI usage) could crash the handler.
-- **WebSocket event types are checked via `z.literal()` but the discriminated union isn't exhaustive at the Zod level** --- only at the TypeScript switch statement level. A typo in an event type would pass Zod and fall through to the default case.
-
-**Recommendation:**
-
-- Add Zod validation to Redis pub/sub message parsing in `handleRedisEvent()`. Consider a `z.discriminatedUnion()` for the WebSocket event envelope.
+The Result-type pattern and migration discipline are genuinely excellent. Fix the rate limiter atomicity issue (use Lua scripts — this is a 5-minute fix). Consider adding a version column to messages if collaborative editing becomes a feature.
 
 ---
 
-### 5. Security --- Grade: A-
+## Metric 3: Security Posture
 
-**Strengths:**
+**Grade: B+**
 
-- **Double-hash password architecture** (ADR-006): Client-side SHA-256 + server-side Argon2id (64MB memory, 3 iterations, 4 threads). Passwords never transit in plaintext even if TLS is terminated early.
-- **JWT with short-lived access tokens** (15 minutes) and longer refresh tokens (7 days) stored in Redis with revocation support.
-- **Comprehensive security headers**: HSTS, CSP, X-Frame-Options DENY, no-referrer, restrictive Permissions-Policy. All OWASP recommended headers present.
-- **CSRF protection** with timing-safe comparison (constant-time XOR). Correctly exempts WebSocket, webhooks, and API token routes.
-- **Rate limiting on all sensitive endpoints**: Login (5/15m), register (3/hr), password change (5/hr), file upload (30/min), token creation (10/hr).
-- **API token design** (ADR-011): SHA-256 hashed storage, prefix-based O(1) lookup, scoped permissions, timing-safe verification.
-- **Auth gate safety net** (auth-gate.ts): Catches routes that forget to resolve authentication. Excellent defensive pattern.
-- **Cookie security**: httpOnly, Secure (production), SameSite: strict, path-scoped refresh tokens.
-- **ESLint security plugin** with rules for unsafe regex, eval, child process, CSRF, and pseudorandom bytes.
+### What works well
 
-**Concerns:**
+- **Comprehensive security header middleware** (`security-headers.ts`): X-Frame-Options, CSP, HSTS, Referrer-Policy, Permissions-Policy. This covers OWASP recommendations thoroughly.
+- **CSRF protection with timing-safe comparison** — Exempts auth, webhooks, API tokens, and WebSocket paths. The `cmc_` prefix for API tokens allowing CSRF bypass is correctly scoped.
+- **Zod validation on all inputs** — Both REST bodies and all 25+ WebSocket message types. This is the right approach for a chat system where message content is user-controlled.
+- **Permission-checked broadcasting** — Channel events only reach users with `VIEW_CHANNELS`. Audit log events only reach `VIEW_AUDIT_LOG` holders. Presence events respect privacy allowlists. This is the most security-critical part of a chat system and it's done correctly.
+- **Rate limiting per endpoint category** with 16 distinct configurations (`redis.ts:55-86`). Login (5/15min), register (3/hr), file upload (30/min), stream append (600/min). Well-tuned values.
+- **WebSocket message size limit** (256KB) prevents memory exhaustion attacks.
+- **Link preview SSRF protection** — Private IP blocking when fetching OpenGraph data.
+- **BigInt permission bitmasks** with proper serialization (custom serializer before JSON.stringify, per LEARNINGS.md L001).
 
-- **JWT_SECRET validation is a warning, not a fatal error** (jwt.ts:26-29). A weak secret in production should prevent startup.
-- **No request body size limit** at the HTTP layer beyond the 256KB WebSocket limit. A POST to `/api/v1/messages` with a multi-GB body could exhaust memory.
-- **No IP-based brute force protection beyond rate limiting**. After 5 failed logins per 15 minutes, the attacker simply waits. No progressive lockout or CAPTCHA integration.
-- **`AUTH_GATE_MODE` defaults to "warn"** not "enforce". In production, unresolved routes should be blocked, not logged.
-- **DOMPurify sanitization is client-side only** (apps/web/src/lib/sanitize.ts). Server-stored content (messages, profiles) is not sanitized before storage. If a non-web client (API token, agent) sends HTML, it's stored as-is.
+### Issues
 
-**Recommendation:**
+1. **Auth gate runs AFTER route handlers** (`auth-gate.ts`), acting as a safety net rather than a gatekeeper. In dev mode (`AUTH_GATE_MODE=warn`), unauthenticated requests will be processed and only logged. This is by design for development, but any route that forgets to call `authMiddleware` would be silently accessible in dev.
 
-- Make JWT_SECRET validation fatal in production. Add HTTP request body size limits (e.g., 1MB default). Default `AUTH_GATE_MODE` to "enforce" in production. Add server-side HTML sanitization for message content.
+2. **No request-level timeout enforcement** — A slow database query or external service call (link preview, S3, LiveKit) could hold a connection open indefinitely. Hono doesn't enforce per-request timeouts by default. The link preview service has a 3-second timeout per URL, but other service calls don't.
 
----
+3. **Session tokens stored with 7-day TTL in Redis** (`redis.ts:7`). Combined with JWT access tokens, this is standard. However, there's no visible mechanism for **token revocation on password change** or **forced logout across all sessions**. The `deleteSession()` function operates on a single refresh token.
 
-### 6. Error Handling & Resilience --- Grade: B+
+4. **WebSocket authentication only happens at upgrade time** — There's no re-authentication or token refresh during long-lived WebSocket connections. If a user's session is revoked (admin suspension, password change), existing WebSocket connections continue until the 60-second idle timeout or client disconnect.
 
-**Strengths:**
+### Recommendation
 
-- **Centralized error-to-HTTP mapping** (route-helpers.ts): 60+ error codes mapped to 8 HTTP status categories. Single source of truth.
-- **Result<T, ErrorCode> pattern** consistently used across all 26 modules. No thrown exceptions in the service layer.
-- **Global error handler** (index.ts:85-97) with environment-aware error messages (verbose in dev, generic in production).
-- **Fire-and-forget with error logging** (background-tasks.ts): Background operations don't block request path but failures are captured.
-- **Retry with exponential backoff** in embedding client (MAX_RETRIES=2, 100ms \* attempt).
-- **Timeout with AbortController** for link preview fetching (3s timeout, 500KB content limit).
-
-**Concerns:**
-
-- **No circuit breaker pattern**. If the embedding service (Ollama) goes down, every message create will attempt and timeout. Need to fail-fast after consecutive failures.
-- **No graceful shutdown** (SIGTERM/SIGINT handlers). Background workers use `while(true)` loops without shutdown signals. In-flight WebSocket connections are not drained. Kubernetes deployments would see connection drops during rolling updates.
-- **Unhandled promise rejections** are not explicitly caught at the process level.
-- **Redis connection failures** have retry logic (max 3, 50ms backoff to 2s) but no health status propagation. The `/health` endpoint always returns `{ status: "ok" }` even if Redis is down.
-
-**Recommendation:**
-
-- Add SIGTERM/SIGINT handlers with connection draining (30s grace period). Implement circuit breaker for external services (Ollama, LiveKit, S3). Enhance `/health` to check PostgreSQL and Redis connectivity (deep health check).
+Add per-request timeout middleware (30s default). Implement session invalidation on security-critical events (password change, suspension). Consider periodic WebSocket re-auth (e.g., require a fresh token every 30 minutes on the WebSocket).
 
 ---
 
-### 7. Observability & Monitoring --- Grade: C
+## Metric 4: Operational Readiness
 
-This is the weakest area of the backend.
+**Grade: C**
 
-**Strengths:**
+### What works well
 
-- **Structured log prefixes**: `[embedding-worker]`, `[auth-gate]`, `[background]` provide basic context.
-- **Audit logging** (ADR-007): JSONB before/after snapshots with 90-day retention. Good for compliance.
-- **Login history tracking**: Success/failure with IP, user agent, and failure reason.
+- **Health check endpoints** with deep dependency checks (`/health/ready` checks Postgres, Redis, S3). Liveness (`/health/live`) is separate from readiness. This is Kubernetes-ready.
+- **Graceful shutdown** with 30-second grace period, ordered cleanup (registered tasks → Redis subscriber → Redis client → exit), and duplicate signal protection.
+- **Structured logging via Pino** (`logger.ts`). JSON output for machine parsing.
+- **CI pipeline** with lint → typecheck → unit tests → migration validation → integration tests. The integration suite (28 test files) covers all major features against real Postgres and Redis.
+- **Pre-commit hooks** via Husky with lint-staged (ESLint, Prettier, Stylelint, migration validation).
+- **Docker build pipeline** with multi-stage builds and GitHub Actions cache.
 
-**Concerns:**
+### Critical issues
 
-- **Console.log/error/warn only**. No structured logging framework (Pino, Winston). No log levels, no JSON output, no correlation IDs, no request tracing.
-- **No metrics collection whatsoever**. No Prometheus, StatsD, or custom counters. Cannot measure: request latency, WebSocket connection count, message throughput, Redis pub/sub lag, database query time, error rates, rate limit hits.
-- **No distributed tracing**. No OpenTelemetry, no request IDs propagated through the stack. Debugging a failed message delivery across WebSocket -> service -> Redis -> broadcast is guesswork.
-- **Health check is a stub**. `/health` returns `{ status: "ok" }` unconditionally. No dependency checks (PostgreSQL, Redis, S3, LiveKit).
-- **No alerting integration**. No PagerDuty, Slack, or email notifications for critical failures.
-- **No performance benchmarks or load testing infrastructure**.
+1. **No application metrics or observability** — There is **zero** Prometheus, DataDog, OpenTelemetry, or any metrics instrumentation in the codebase. For a real-time chat system, you need at minimum:
+   - WebSocket connection count (current, peak)
+   - Messages processed per second
+   - Redis pub/sub lag
+   - Database query latency (p50, p95, p99)
+   - Rate limit hit rate
+   - Memory usage trending
 
-**Recommendation (Priority Order):**
+   Without metrics, you cannot diagnose performance issues, capacity plan, or detect degradation before users notice. This is the single biggest operational gap.
 
-1. Replace `console.*` with Pino (structured JSON logging with log levels, request IDs).
-2. Add Prometheus metrics: `http_request_duration_seconds`, `ws_connections_active`, `messages_sent_total`, `redis_pubsub_events_total`, `db_query_duration_seconds`.
-3. Implement deep health checks: `/health/live` (basic), `/health/ready` (dependencies).
-4. Add OpenTelemetry tracing for request lifecycle.
-5. Create a load testing suite (k6 or Artillery) targeting 1000 concurrent WebSocket connections.
+2. **No distributed tracing** — When a message goes through REST→Service→DB→Redis→WebSocket→Client, there's no trace ID to correlate the journey. Debugging production issues means grep-ing through Pino logs with timestamps.
 
----
+3. **Unit test coverage is thin** — Only 6 unit tests for platform utilities. Zero unit tests for any service module (messages, channels, reactions, threads, DMs, etc.). The 28 integration tests provide feature coverage but are slow to run and don't isolate logic.
+   - No coverage thresholds configured in vitest
+   - No coverage reporting in CI beyond artifact upload
 
-### 8. Testing --- Grade: B+
+4. **Background jobs run in-process** — The embedding worker, idle detection, permission projection monitor, and cleanup jobs all run inside the gateway process. There is no job queue (Bull, BullMQ, or similar). If the gateway restarts, in-flight jobs are lost. The embedding worker uses Redis as a basic queue (`BRPOP`), which is fine, but cleanup jobs are just `setInterval`.
 
-**Strengths:**
+5. **No database backup automation in dev/CI** — Production docker-compose has backup scripts, but there's no automated backup verification or restore testing.
 
-- **123 test files** with ~18,700 lines of test code. Healthy test-to-code ratio.
-- **Two-tier test strategy**: Unit tests co-located with source, integration tests in `__integration__/` with real PostgreSQL and Redis.
-- **28 integration test suites** covering auth, channels, threads, voice, DMs, agents, permissions, artifacts, reactions, pins, files, search, soundboard, admin, and more.
-- **Dedicated test utilities package** (`@commune/test-utils`) with auth client, factories, and database helpers.
-- **CI pipeline** with parallel jobs: lint, typecheck, unit tests, migration validation, security audit.
-- **Separate integration CI** (integration.yml) with PostgreSQL 16 and Redis 7 service containers.
+### Recommendation
 
-**Concerns:**
-
-- **No test coverage enforcement**. Coverage is generated (artifact upload in CI) but no minimum threshold is enforced. Easy for coverage to silently regress.
-- **No WebSocket integration tests**. The 28 integration tests cover REST API endpoints but not the WebSocket event flow (message:send -> pub/sub -> broadcast).
-- **No load/stress testing**. For a real-time chat app, testing under concurrent load is critical. No k6, Artillery, or custom load test scripts.
-- **No chaos testing**. No tests for Redis disconnection, database failover, or network partition scenarios.
-- **`passWithNoTests: true`** in web and db configs allows empty test suites to pass silently.
-
-**Recommendation:**
-
-- Add WebSocket integration tests using `ws` client library. Enforce 70% coverage minimum in CI. Add a basic load test targeting 500 concurrent WebSocket connections with message exchange. Remove `passWithNoTests` from production packages.
+Add OpenTelemetry with a Prometheus exporter as the highest priority operational improvement. Even basic counters (connections, messages/sec, errors) would transform debuggability. Extract background jobs into a separate worker process or use a proper job queue.
 
 ---
 
-### 9. Developer Tooling & DX --- Grade: A
+## Metric 5: Modularity & Maintainability
 
-**Strengths:**
+**Grade: A-**
 
-- **Turborepo** for monorepo orchestration with cached builds, intelligent task dependencies, and parallel execution.
-- **pnpm workspaces** with `workspace:*` protocol for cross-package imports. Clean dependency graph.
-- **Pre-commit hooks** via Husky + lint-staged: ESLint, Prettier, Stylelint, and migration validation run on every commit.
-- **TypeScript strict mode** with shared base config (tsconfig.base.json) across all packages.
-- **Docker Compose** with all dependencies: PostgreSQL (pgvector), Redis, LiveKit, SeaweedFS (S3), Ollama. One command to start infrastructure.
-- **ESLint security plugin** catches common vulnerability patterns at lint time.
-- **Custom Stylelint plugin** (`@commune/stylelint-plugin-commune`) enforces design system token usage.
-- **Comprehensive documentation**: CLAUDE.md, QUICKSTART.md, CONVENTIONS.md, LEARNINGS.md, 11 ADRs, architecture docs, feature specs, concept docs, guides.
-- **Migration validation script** prevents common migration errors.
+### What works well
 
-**Concerns:**
+- **Clean module structure** — Each feature is a self-contained directory under `modules/` with `routes.ts` + `service.ts` + `service.test.ts`. 20+ modules follow this pattern consistently. Adding a new feature means adding a new directory — low coupling.
 
-- **No database seed script for development**. New developers must manually create test data or rely on integration test setup.
-- **No API documentation generation**. With 26 modules and 100+ endpoints, auto-generated OpenAPI/Swagger docs would significantly help.
-- **No environment validation on startup**. Missing env vars cause runtime errors instead of clear startup failures.
+- **Shared platform layer** — Cross-cutting concerns (auth, CSRF, permissions, pub/sub, caching, error mapping) live in `platform/` and are imported by modules. The `Result` type + `serviceError()` helper creates a consistent error-to-HTTP mapping across all routes.
 
-**Recommendation:**
+- **Monorepo with strong package boundaries**:
+  - `@commune/db` — Schema + client (no business logic)
+  - `@commune/types` — Shared type contracts (entities, API, events, components)
+  - `@commune/permissions` — Permission utilities
+  - `@commune/utils` — Redis, logging, JWT, email
+  - `@commune/test-utils` — Factories, auth client, DB helpers
 
-- Add a `pnpm db:seed` script for development data. Consider Hono's OpenAPI plugin for auto-generated API docs. Add Zod-based env validation at startup (e.g., `@t3-oss/env-core`).
+  These boundaries are well-enforced — packages don't reach into each other's internals.
 
----
+- **Type safety end-to-end** — Drizzle schema inference, Zod validation at boundaries, discriminated union for WebSocket events, typed permission bitmasks. The TypeScript is strict mode (`noUncheckedIndexedAccess`, `noImplicitOverride`).
 
-### 10. Scalability & Production Readiness --- Grade: B
+- **Per-request caching via AsyncLocalStorage** (`request-cache.ts`) — Prevents duplicate permission checks within a single request without global mutable state. This is a sophisticated pattern.
 
-**Strengths:**
+- **Agent/artifact architecture** (F038, F045, F048) — The actor-based identity model (humans and agents share `actors` table) is forward-thinking. Compact message types for LLM consumption, API tokens with granular scopes, and the GenUI component system show this is designed for AI integration from the start, not bolted on.
 
-- **Stateless gateway design** allows horizontal scaling behind a load balancer.
-- **Redis pub/sub is inherently multi-instance safe**. Each gateway subscribes to the same channels independently.
-- **Distributed rate limiting** via shared Redis counters requires no coordination.
-- **Clear scaling path documented** (OVERVIEW.md:122-139): Read replicas -> Redis Cluster -> Message partitioning -> Geo-replication.
-- **Docker-based deployment** with multi-stage Dockerfile (build -> runtime, non-root user).
-- **pgvector for semantic search** avoids external search infrastructure (Elasticsearch) at small scale.
+### Issues
 
-**Concerns:**
+1. **Gateway is a fat monolith** — Despite the `services/chat` directory existing in the architecture docs, all business logic actually lives in `apps/gateway/src/modules/`. The gateway handles routing, auth, WebSocket, *and* all domain logic (messages, channels, threads, DMs, voice, search, admin, agents, artifacts). The planned chat service extraction hasn't happened.
 
-- **No sticky sessions for WebSocket**. Load balancers must route WebSocket connections to the same instance for the duration. Not documented in deployment guides.
-- **In-memory connection maps** mean `sendToUser()` only works on the local instance. Cross-instance targeted delivery (e.g., DM notifications) requires Redis-mediated routing.
-- **Single PostgreSQL instance**. No connection routing for read replicas, no statement-level read/write splitting.
-- **No Kubernetes manifests, Helm charts, or Terraform configs**. Self-hosted deployment documentation is missing.
-- **No database backup strategy** documented. For a self-hosted product, this is a critical gap.
-- **No capacity planning benchmarks**. Unknown: how many concurrent users per gateway? How many messages/second before degradation? What's the Redis pub/sub fan-out limit?
+   This isn't necessarily bad for a self-hosted product (fewer moving parts = easier to deploy), but it means:
+   - You can't scale the chat write path independently from the WebSocket read path
+   - A bug in any module can crash the entire system
+   - The gateway process does everything: HTTP, WebSocket, background jobs, embedding worker
 
-**Recommendation:**
+2. **Some inconsistency in logging** — Some modules use the structured `wsLog` or `log` from Pino, others use `console.error` directly (e.g., `sendToUser` in `connection-manager.ts:386`). In production, `console.error` won't include structured context.
 
-- Add Redis-backed user-to-instance routing for cross-instance delivery. Create deployment documentation for Docker Compose (small) and Kubernetes (medium/large). Document backup strategy (pg_dump schedule, WAL archiving). Run capacity planning benchmarks.
+3. **Duplicate Result type definitions** — `Result` is defined in both `@commune/db/client.ts` and `apps/gateway/src/platform/result.ts`. This creates potential import confusion.
+
+### Recommendation
+
+The monolith-first approach is pragmatic for a self-hosted product. Document it as an intentional choice, not technical debt. Consolidate the Result type into `@commune/types`. Clean up `console.error` calls to use the structured logger.
 
 ---
 
-## Priority Recommendations (Ranked)
+## Summary Scorecard
 
-### Critical (Before Production)
+| Metric | Grade | Key Strength | Key Risk |
+|--------|-------|-------------|----------|
+| **1. Scalability & Real-Time** | C+ | Permission-aware broadcasting, efficient Redis sub model | Single-process, single-connection-per-user, fixed pool size |
+| **2. Data Integrity & Reliability** | B+ | Result types, migration discipline, permission precomputation | Rate limiter race condition, no optimistic concurrency |
+| **3. Security Posture** | B+ | Full OWASP headers, Zod everywhere, permission-filtered broadcasts | No WebSocket re-auth, no session invalidation on security events |
+| **4. Operational Readiness** | C | Health checks, graceful shutdown, solid CI/CD | Zero metrics/observability, thin unit tests, in-process jobs |
+| **5. Modularity & Maintainability** | A- | Clean module boundaries, type safety, agent-ready architecture | Fat gateway monolith, inconsistent logging |
 
-| #   | Area          | Recommendation                                           | Effort   |
-| --- | ------------- | -------------------------------------------------------- | -------- |
-| 1   | Observability | ~~Replace console.\* with Pino structured logging~~      | **DONE** |
-| 2   | Resilience    | ~~Add SIGTERM/SIGINT handlers with graceful shutdown~~   | **DONE** |
-| 3   | Health        | ~~Implement deep health checks (PostgreSQL, Redis, S3)~~ | **DONE** |
-| 4   | Security      | ~~Enforce `AUTH_GATE_MODE=enforce` in production~~       | **DONE** |
-| 5   | Security      | ~~Add HTTP request body size limits~~                    | **DONE** |
-| 6   | WebSocket     | ~~Add ping/pong heartbeat (60s idle timeout)~~           | **DONE** |
+**Overall: B-** — A well-architected system for its current stage, with a clear path to production readiness. The top three priorities should be:
 
-### High Priority (First Month)
-
-| #   | Area          | Recommendation                                                       | Effort   |
-| --- | ------------- | -------------------------------------------------------------------- | -------- |
-| 7   | Observability | Add Prometheus metrics (request latency, WS connections, throughput) | 3-5 days |
-| 8   | Architecture  | Extract background jobs to worker process with BullMQ                | 3-5 days |
-| 9   | Database      | Increase connection pool to 50, add monitoring                       | 1 day    |
-| 10  | Testing       | Add WebSocket integration tests                                      | 3-5 days |
-| 11  | Real-time     | Replace `KEYS typing:*` with `SCAN`                                  | 0.5 days |
-| 12  | Security      | Add server-side HTML sanitization for stored content                 | 2 days   |
-
-### Medium Priority (First Quarter)
-
-| #   | Area          | Recommendation                                              | Effort   |
-| --- | ------------- | ----------------------------------------------------------- | -------- |
-| 13  | Observability | Add OpenTelemetry distributed tracing                       | 5-7 days |
-| 14  | Scalability   | Redis-backed user-to-instance routing for multi-gateway     | 5-7 days |
-| 15  | Resilience    | Circuit breaker for external services (Ollama, LiveKit, S3) | 3-5 days |
-| 16  | Testing       | Load testing suite (k6, 1000 concurrent WS connections)     | 3-5 days |
-| 17  | Database      | Read replica support in `@commune/db`                       | 3-5 days |
-| 18  | DX            | Environment validation on startup (Zod-based)               | 1-2 days |
-| 19  | Deployment    | Kubernetes manifests + Helm chart                           | 5-7 days |
-| 20  | DX            | Auto-generated OpenAPI docs from Hono routes                | 3-5 days |
+1. **Add observability** (OpenTelemetry + Prometheus) — You're flying blind without metrics
+2. **Support multi-device connections** — Table-stakes for a chat app
+3. **Fix the rate limiter atomicity** — Small fix, real security impact
 
 ---
 
-## Comparison with Industry Standards
+## Appendix: Files Referenced
 
-| Dimension     | Commune                                | Discord (Early)        | Slack (Early)    | Assessment                    |
-| ------------- | -------------------------------------- | ---------------------- | ---------------- | ----------------------------- |
-| Language      | TypeScript/Bun                         | Python/Elixir          | Java/PHP         | Modern, fast runtime          |
-| Database      | PostgreSQL + pgvector                  | Cassandra + PostgreSQL | MySQL + Solr     | Simpler, sufficient for scale |
-| Real-time     | Redis pub/sub                          | Redis + Elixir         | Redis + Java WS  | Standard approach             |
-| Auth          | JWT + Argon2id                         | JWT + bcrypt           | Session + bcrypt | Strong (double-hash)          |
-| Type safety   | End-to-end (Zod + Drizzle + TS strict) | Partial                | Minimal          | Excellent                     |
-| Observability | Console logging only                   | Datadog + custom       | StatsD + ELK     | Major gap                     |
-| Testing       | 123 files, integration suite           | Extensive              | Extensive        | Good foundation               |
-| Documentation | Excellent (ADRs, guides, concepts)     | Internal wikis         | Internal wikis   | Excellent for open source     |
-
----
-
-## Final Assessment
-
-Commune's backend architecture demonstrates strong engineering judgment in its foundational choices. The modular monolith pattern, type-safe stack, and Redis pub/sub infrastructure are the right tools for this stage. The codebase is unusually well-documented for an agent-authored project, with ADRs, concept docs, and a rich learnings database.
-
-The primary risk is **operational readiness**. The observability gap (no structured logging, no metrics, no tracing) means that production incidents would be diagnosed through guesswork. The lack of graceful shutdown and health checks means deployments under load will drop connections. These are all solvable with 2-3 weeks of focused work.
-
-The secondary risk is **scale preparation**. The in-memory WebSocket connection tracking works for a single instance but needs Redis-backed routing for multi-gateway deployments. The database connection pool is undersized. There's no capacity planning data.
-
-For a self-hosted Slack/Discord alternative at the 100-1000 user scale, this architecture is solid. For 10,000+ concurrent users, the critical and high-priority recommendations must be addressed first.
-
-**Bottom line**: Ship the critical items (1-6), then iterate on high-priority items in the first month. The foundation is strong --- the gaps are operational, not architectural.
+| File | Purpose |
+|------|---------|
+| `apps/gateway/src/ws/connection-manager.ts` | WebSocket connection tracking, broadcast filtering |
+| `apps/gateway/src/platform/pubsub.ts` | Redis pub/sub event types and publishing |
+| `apps/gateway/src/platform/redis.ts` | Rate limiting, session management |
+| `apps/gateway/src/platform/graceful-shutdown.ts` | Shutdown lifecycle |
+| `apps/gateway/src/platform/security-headers.ts` | OWASP security headers |
+| `apps/gateway/src/platform/csrf.ts` | CSRF protection |
+| `apps/gateway/src/platform/request-cache.ts` | AsyncLocalStorage per-request cache |
+| `apps/gateway/src/platform/health.ts` | Health check endpoints |
+| `apps/gateway/src/ws/websocket-handler.ts` | WebSocket lifecycle (open/message/close) |
+| `packages/db/src/client.ts` | Database client, connection pool, Result type |
+| `packages/db/src/schema.ts` | All table definitions (1,267 lines) |
+| `packages/types/src/entities/index.ts` | Core domain entity types |

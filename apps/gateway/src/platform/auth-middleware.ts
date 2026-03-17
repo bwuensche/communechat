@@ -4,6 +4,7 @@ import type { Context, Next } from "hono";
 import { verifyToken } from "./jwt";
 import { verifyToken as verifyApiToken } from "../modules/tokens/service";
 import { getCookie, ACCESS_TOKEN_COOKIE } from "./cookies";
+import { checkUserRevoked } from "./redis";
 
 // Extend Hono context to include userId and tokenScopes
 declare module "hono" {
@@ -85,6 +86,22 @@ export async function authMiddleware(c: Context, next: Next) {
       },
       401,
     );
+  }
+
+  // Check if user's sessions have been revoked (password change, suspension, etc.)
+  const revokedAt = await checkUserRevoked(result.value.userId);
+  if (revokedAt) {
+    // Reject tokens issued before the revocation
+    const iat = result.value.iat;
+    if (iat && iat * 1000 < revokedAt) {
+      return c.json(
+        {
+          code: "TOKEN_REVOKED",
+          message: "Session has been revoked. Please log in again.",
+        },
+        401,
+      );
+    }
   }
 
   // Set userId in context for downstream handlers

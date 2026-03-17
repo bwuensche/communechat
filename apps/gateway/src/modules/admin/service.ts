@@ -37,24 +37,22 @@ import type {
 } from "@commune/types/admin";
 import { type Result, ok, err } from "../../platform/result";
 import { hashPassword } from "../../platform/password";
-import { redis } from "../../platform/redis";
+import { redis, invalidateAllUserSessions } from "../../platform/redis";
+import { forceDisconnect } from "../../ws/connection-manager";
 
 // Re-export AdminResult as alias over shared Result, preserving AdminErrorCode
 export type AdminResult<T> = Result<T, AdminErrorCode>;
 
 /**
- * Invalidate all sessions for a user (used for suspension/revocation)
+ * Invalidate all sessions for a user and force-disconnect their WebSocket.
+ * Delegates to the centralized implementation in redis.ts which properly
+ * tracks sessions per user and sets a revocation marker.
  */
-async function invalidateUserSessions(userId: string): Promise<void> {
-  // Delete all refresh tokens from Redis
-  const pattern = `session:${userId}:*`;
-  const keys = await redis.keys(pattern);
-  if (keys.length > 0) {
-    await redis.del(...keys);
-  }
-
-  // Add to revocation list (token cache invalidation)
-  await redis.set(`revoked:${userId}`, Date.now(), "EX", 900); // 15 min (max access token lifetime)
+async function invalidateUserSessionsAndDisconnect(
+  userId: string,
+): Promise<void> {
+  await invalidateAllUserSessions(userId);
+  await forceDisconnect(userId, "Session revoked by admin");
 }
 
 /**
@@ -242,7 +240,7 @@ export async function suspendUser(
       .where(eq(userCredentials.actorId, targetUserId));
 
     // Invalidate all sessions
-    await invalidateUserSessions(targetUserId);
+    await invalidateUserSessionsAndDisconnect(targetUserId);
 
     // Log activity
     await logActivity(
@@ -342,7 +340,7 @@ export async function forcePasswordReset(
       .where(eq(userCredentials.actorId, targetUserId));
 
     // Invalidate all sessions so user must login again and then reset
-    await invalidateUserSessions(targetUserId);
+    await invalidateUserSessionsAndDisconnect(targetUserId);
 
     // Log activity
     await logActivity(
@@ -472,7 +470,7 @@ export async function revokeGlobalAdmin(
       .where(eq(globalAdmins.userId, targetUserId));
 
     // Invalidate all sessions
-    await invalidateUserSessions(targetUserId);
+    await invalidateUserSessionsAndDisconnect(targetUserId);
 
     // Log activity
     await logActivity(
