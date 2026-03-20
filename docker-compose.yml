@@ -9,7 +9,7 @@ services:
     ports:
       - "5433:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U commune"]
       interval: 5s
@@ -40,9 +40,9 @@ services:
       - ./tools/docker/livekit.yaml:/etc/livekit.yaml
 
   seaweedfs:
-    image: chrislusf/seaweedfs:latest
+    image: chrislusf/seaweedfs:4.17
     container_name: commune-seaweedfs
-    command: "server -s3 -s3.config=/etc/seaweedfs/s3.json -dir=/data -master.volumeSizeLimitMB=1024"
+    command: "server -s3 -s3.config=/etc/seaweedfs/s3.json"
     ports:
       - "8333:8333"  # S3 API
       - "9333:9333"  # Master UI (optional)
