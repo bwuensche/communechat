@@ -109,6 +109,88 @@ function ndjsonLine(event: Record<string, unknown>): string {
   return JSON.stringify(event) + "\n";
 }
 
+// ─── SSE Response Parsing ───────────────────────────────────────────
+
+/** A parsed SSE frame from a text/event-stream response. */
+export interface SSEFrame {
+  event: string;
+  data: Record<string, unknown>;
+  id?: string;
+}
+
+/**
+ * Parse a single SSE frame string into a structured SSEFrame.
+ * Expects format: `event: ...\ndata: ...\n[id: ...]\n`
+ */
+export function parseSSEFrame(frame: string): SSEFrame | null {
+  let event = "";
+  let data = "";
+  let id: string | undefined;
+
+  for (const line of frame.split("\n")) {
+    if (line.startsWith("event: ")) {
+      event = line.slice(7);
+    } else if (line.startsWith("data: ")) {
+      data = line.slice(6);
+    } else if (line.startsWith("id: ")) {
+      id = line.slice(4);
+    }
+  }
+
+  if (!event) return null;
+
+  let parsed: Record<string, unknown> = {};
+  if (data) {
+    try {
+      parsed = JSON.parse(data) as Record<string, unknown>;
+    } catch {
+      parsed = { raw: data };
+    }
+  }
+
+  return { event, data: parsed, ...(id !== undefined && { id }) };
+}
+
+/**
+ * Async generator that yields SSEFrame objects from a ReadableStream body.
+ * Buffers chunks and splits on double-newline (SSE frame delimiter).
+ */
+export async function* readSSEFrames(
+  body: ReadableStream<Uint8Array>,
+): AsyncGenerator<SSEFrame> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      // Split on double-newline (SSE frame boundary)
+      const frames = buffer.split("\n\n");
+      // Keep the last partial frame in the buffer
+      buffer = frames.pop() ?? "";
+
+      for (const raw of frames) {
+        const trimmed = raw.trim();
+        if (!trimmed) continue;
+        const frame = parseSSEFrame(trimmed);
+        if (frame) yield frame;
+      }
+    }
+
+    // Process any remaining buffered data
+    if (buffer.trim()) {
+      const frame = parseSSEFrame(buffer.trim());
+      if (frame) yield frame;
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 async function startSseStream(
   runtime: CommuneRuntime,
   channelId: string,
@@ -166,7 +248,7 @@ async function startSseStream(
   );
 
   // The response arrives once the server has processed stream:start.
-  // We parse the response body as NDJSON lines for server acks.
+  // The response is SSE (text/event-stream), NOT JSON.
   const res = await fetchPromise;
   if (!res.ok) {
     await writer.close().catch(() => {});
@@ -174,13 +256,38 @@ async function startSseStream(
     throw new Error(`Failed to start SSE stream: ${res.status} ${err}`);
   }
 
-  // Parse the initial response to get streamId/messageId
-  const initData = (await res.json()) as {
-    streamId: string;
-    messageId: string;
-  };
-  streamId = initData.streamId;
-  messageId = initData.messageId;
+  // The response body is an SSE stream. Read the first frame to get
+  // streamId/messageId from the stream:started event.
+  if (!res.body) {
+    await writer.close().catch(() => {});
+    throw new Error("SSE response has no body");
+  }
+
+  const sseFrames = readSSEFrames(res.body);
+  const firstResult = await sseFrames.next();
+
+  if (firstResult.done || firstResult.value.event !== "stream:started") {
+    await writer.close().catch(() => {});
+    throw new Error(
+      `Expected stream:started event, got: ${firstResult.done ? "end of stream" : firstResult.value.event}`,
+    );
+  }
+
+  streamId = firstResult.value.data.streamId as string;
+  messageId = firstResult.value.data.messageId as string;
+
+  // Fire-and-forget: consume remaining SSE acks to prevent backpressure.
+  // Acks are informational — we don't act on them.
+  void (async () => {
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      for await (const _frame of sseFrames) {
+        // drain
+      }
+    } catch {
+      // Stream closed or errored — expected during abort
+    }
+  })();
 
   return {
     streamId,
@@ -221,6 +328,8 @@ async function startSseStream(
     async abort(): Promise<void> {
       if (ended) return;
       ended = true;
+      // Signal the backend to finalize with accumulated content
+      await writer.write(ndjsonLine({ event: "stream:error" })).catch(() => {});
       await writer.close().catch(() => {});
     },
   };

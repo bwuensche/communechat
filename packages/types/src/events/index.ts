@@ -763,17 +763,26 @@ export interface AgentStatusUpdateEvent {
  * @property messageId - UUID of the message containing the interactive component
  * @property channelId - UUID of the channel the message is in
  * @property action - Action identifier defined by the agent (max 100 chars)
- * @property kind - Type of interaction: button click, select menu change, or modal form submission
- * @property values - Selected values for "select" interactions (max 25 items, each max 500 chars)
+ * @property kind - Type of interaction: button click, select menu change, modal form submission,
+ *   text-input submission, checkbox toggle, or button-group selection
+ * @property values - Selected values for "select" and "button-group" interactions (max 25 items, each max 500 chars)
  * @property fields - Form field values for "modal-submit" interactions (each value max 4000 chars)
+ * @property value - Submitted value for "text-input" or checked state for "checkbox" interactions
  */
 export interface ComponentInteractionPayload {
   messageId: string;
   channelId: string;
   action: string;
-  kind: "button" | "select" | "modal-submit";
+  kind:
+    | "button"
+    | "select"
+    | "modal-submit"
+    | "text-input"
+    | "checkbox"
+    | "button-group";
   values?: string[];
   fields?: Record<string, string>;
+  value?: string | boolean;
 }
 
 /**
@@ -786,8 +795,9 @@ export interface ComponentInteractionPayload {
  * @property username - Username of the user who interacted
  * @property action - Action identifier from the component
  * @property kind - Type of interaction
- * @property values - Selected values for "select" interactions
+ * @property values - Selected values for "select" and "button-group" interactions
  * @property fields - Form field values for "modal-submit" interactions
+ * @property value - Submitted value for "text-input" or checked state for "checkbox" interactions
  */
 export interface ComponentInteractionEvent {
   type: "component:interaction";
@@ -796,7 +806,14 @@ export interface ComponentInteractionEvent {
   userId: string;
   username: string;
   action: string;
-  kind: "button" | "select" | "modal-submit";
+  kind:
+    | "button"
+    | "select"
+    | "modal-submit"
+    | "text-input"
+    | "checkbox"
+    | "button-group";
   values?: string[];
   fields?: Record<string, string>;
+  value?: string | boolean;
 }

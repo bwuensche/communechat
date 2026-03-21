@@ -2,7 +2,7 @@
 
 ## Overview
 
-GenUI is the structured UI block system for chat messages. Agents attach a `ComponentMessage` to messages containing typed blocks (text, actions, tables, code, etc.) that the frontend renders as interactive UI. User interactions (button clicks, select changes, modal submissions) are relayed back via WebSocket.
+GenUI is the structured UI block system for chat messages. Agents attach a `ComponentMessage` to messages containing typed blocks (text, actions, tables, code, etc.) that the frontend renders as interactive UI. User interactions (button clicks, select changes, text input, checkbox toggles, modal submissions) are relayed back via WebSocket.
 
 ## When to Use
 
@@ -10,11 +10,16 @@ GenUI is the structured UI block system for chat messages. Agents attach a `Comp
 - When an agent needs interactive controls (buttons for confirmations, selects for choices)
 - When an agent needs multi-step workflows (modal forms triggered by buttons)
 - When message content needs visual emphasis (container variants: info, warning, success, error)
+- When streaming structured UI progressively (SSE/NDJSON mode with block-level deltas)
 - When stream finalization should attach rich output (e.g., tool call results after LLM streaming)
 
 ## How It Works
 
 ### Data Flow
+
+There are two delivery modes for GenUI components:
+
+**Mode A: REST (static attachment)** — Components are sent as part of a message or attached at stream end:
 
 ```
 Agent                         Chat Service                   Frontend
@@ -33,21 +38,53 @@ Agent                         Chat Service                   Frontend
     │                              │                            │
 ```
 
+**Mode B: SSE/NDJSON (progressive streaming)** — Components stream block-by-block via a single duplex connection:
+
+```
+Agent (NDJSON writer)          Gateway (SSE processor)         Frontend
+    │                              │                            │
+    ├── stream:start ────────────► │                            │
+    │   ◄── SSE stream:started ── │ (streamId, messageId)      │
+    │                              │                            │
+    ├── component:start ─────────► │                            │
+    │                              ├── WS streaming:component  ►│
+    │                              │                            ├── render skeleton
+    ├── block:add ───────────────► │                            │
+    │                              ├── WS streaming:block ─────►│
+    │                              │                            ├── render block
+    ├── block:delta ─────────────► │                            │
+    │                              ├── WS streaming:block ─────►│
+    │                              │                            ├── update block content
+    ├── block:end ───────────────► │                            │
+    │                              ├── WS streaming:block ─────►│
+    │                              │                            ├── finalize block
+    ├── component:end ───────────► │                            │
+    │                              ├── finalize component       │
+    ├── stream:end ──────────────► │                            │
+    │                              ├── INSERT final message ────►│
+    │                              │                            ├── replace skeleton with final
+```
+
+SSE mode enables progressive rendering — the frontend shows a skeleton placeholder when `component:start` arrives, fills in blocks as `block:add`/`block:delta` events stream in, and finalizes on `component:end`. This gives users immediate visual feedback during long-running agent responses.
+
 ### Component Structure
 
-Every `ComponentMessage` has a `blocks` array (max 20) and optional `container` styling and `modal` definition:
+Every `ComponentMessage` has a `blocks` array (max 20) and optional `container` styling, `agentIdentity`, and `modal` definition:
 
 ```typescript
 // Sent by agent in message body
 {
   components: {
     container: { accentColor: "#1cadb3", variant: "info" },
+    agentIdentity: { agentId: "bot-123", displayName: "DeployBot", colorIndex: 2 },
     blocks: [
       { type: "text", text: "**Deploy Summary**" },
       { type: "table", headers: ["Service", "Status"], rows: [["api", "✅"], ["web", "✅"]] },
       { type: "actions", elements: [
-        { type: "button", action: "deploy-prod", label: "Deploy to Prod", style: "success" },
+        { type: "button", action: "deploy-prod", label: "Deploy to Prod", style: "success", trustCue: "This will deploy to production" },
         { type: "button", action: "open-config", label: "Configure", style: "secondary" },
+        { type: "text-input", action: "deploy-notes", placeholder: "Add deploy notes..." },
+        { type: "checkbox", action: "notify-team", label: "Notify team on Slack" },
       ]},
     ],
     modal: {
@@ -65,9 +102,38 @@ Every `ComponentMessage` has a `blocks` array (max 20) and optional `container` 
 }
 ```
 
+### Block Types
+
+**Original blocks (F044):**
+
+- `text` — Markdown text via ChatMarkdown
+- `section` — Text + fields grid + accessory
+- `actions` — Horizontal row of interactive elements
+- `media-gallery` — Image grid
+- `separator` — `<hr>` with spacing
+- `code` — Syntax-highlighted code
+- `table` — HTML table, optional striping
+
+**New blocks (F050):**
+
+- `card` — Titled card with content and optional footer
+- `list` — Ordered/unordered list with items
+- `progress` — Progress bar with label and percentage
+- `alert` — Styled alert box (info, warning, success, error)
+- `badge-group` — Row of colored badges/tags
+- `accordion` — Collapsible sections with title and content
+
+### Action Element Types
+
+- `button` — Styled button with optional `trustCue` hint text, modal trigger
+- `select` — Dropdown select menu (max 25 options)
+- `text-input` — Text input field with submit (F050)
+- `checkbox` — Toggle checkbox (F050)
+- `button-group` — Multi-button selector, single/multi-select (F050)
+
 ### Interaction Events
 
-When a user clicks a button or changes a select, a `component:interaction` WebSocket event is sent:
+When a user interacts with an element, a `component:interaction` WebSocket event is sent:
 
 ```typescript
 // Button click → WS message
@@ -77,6 +143,18 @@ When a user clicks a button or changes a select, a `component:interaction` WebSo
 // Select change → WS message
 { type: "component:interaction", messageId: "...", channelId: "...",
   action: "env-select", kind: "select", values: ["production"] }
+
+// Text input submit → WS message
+{ type: "component:interaction", messageId: "...", channelId: "...",
+  action: "deploy-notes", kind: "text-input", value: "hotfix for auth" }
+
+// Checkbox toggle → WS message
+{ type: "component:interaction", messageId: "...", channelId: "...",
+  action: "notify-team", kind: "checkbox", value: true }
+
+// Button group selection → WS message
+{ type: "component:interaction", messageId: "...", channelId: "...",
+  action: "env-picker", kind: "button-group", values: ["staging"] }
 
 // Modal submit → WS message
 { type: "component:interaction", messageId: "...", channelId: "...",
@@ -110,17 +188,29 @@ Components are validated at the Chat Service route level before persistence. Key
 
 ```
 MessageItem
-  └── ComponentRenderer          # Container styling, block dispatch
+  └── ComponentRenderer          # Container styling, agent identity badge, block dispatch
        ├── TextBlock             # Renders via ChatMarkdown
        ├── SectionBlock          # Text + fields grid + accessory
        ├── ActionsBlock          # Horizontal row of:
-       │    ├── ButtonElement    # Styled button, modal trigger
-       │    └── SelectElement    # Dropdown select
+       │    ├── ButtonElement    # Styled button, trustCue hint, modal trigger
+       │    ├── SelectElement    # Dropdown select
+       │    ├── TextInputElement # Text input with submit
+       │    ├── CheckboxElement  # Toggle checkbox
+       │    └── ButtonGroupElement # Multi-button selector
        ├── MediaGallery          # Image grid
        ├── SeparatorBlock        # <hr> with spacing
        ├── CodeBlock             # Syntax-highlighted code
        ├── TableBlock            # HTML table, optional striping
+       ├── CardBlock             # Titled card with content
+       ├── ListBlock             # Ordered/unordered list
+       ├── ProgressBlock         # Progress bar
+       ├── AlertBlock            # Styled alert box
+       ├── BadgeGroup            # Row of badges/tags
+       ├── AccordionBlock        # Collapsible sections
        └── ModalOverlay          # Full-screen dialog with form fields
+
+StreamingComponentRenderer       # Progressive rendering during SSE streaming
+  └── skeleton → filling → complete transition
 ```
 
 ## Example Usage
@@ -155,7 +245,7 @@ await fetch("/api/v1/channels/{channelId}/messages", {
 });
 ```
 
-### Attaching Components After Streaming
+### Attaching Components After Streaming (REST mode)
 
 ```typescript
 // Stream text content first...
@@ -187,9 +277,31 @@ await fetch(`/api/v1/messages/stream/${streamId}/end`, {
 });
 ```
 
+### Streaming Components Progressively (SSE/NDJSON mode)
+
+```typescript
+// In SSE mode, components stream block-by-block via NDJSON events:
+handle.pushComponent({
+  type: "component:start",
+  data: { container: { variant: "info" } },
+});
+handle.pushComponent({
+  type: "block:add",
+  data: { type: "text", text: "Processing..." },
+});
+handle.pushComponent({
+  type: "block:delta",
+  data: { delta: " Step 1 complete." },
+});
+handle.pushComponent({ type: "block:end", data: {} });
+handle.pushComponent({ type: "component:end", data: {} });
+await handle.end();
+```
+
 ## Related
 
 - [ADR-010: JSONB Storage for Component Messages](../adr/010-genui-jsonb-components.md)
-- [F044: GenUI Component Messages](../features/f044-genui-component-messages.md)
-- [F037: Message Streaming API](../features/f037-message-streaming.md) — stream finalization with components
+- [F050: GenUI Overhaul — SSE Streaming](../features/f050-genui-overhaul.md) — SSE protocol, new blocks, progressive rendering
+- [F044: GenUI Component Messages](../features/f044-genui-component-messages.md) — original static component system
+- [F037: Message Streaming API](../features/f037-message-streaming.md) — REST stream finalization with components
 - [Concept: WebSocket Lifecycle](websocket-lifecycle.md) — interaction event routing
