@@ -654,4 +654,302 @@ describe("messages store", () => {
       expect(entry?.text).toBe("Searching...");
     });
   });
+
+  /**
+   * Regression tests for message reactivity bugs introduced by React Compiler.
+   *
+   * The React Compiler (babel-plugin-react-compiler) memoizes render-time
+   * computations. When getChannelMessages(channelId) was called during render,
+   * the compiler saw a stable function + stable channelId and cached the result,
+   * not knowing the function reads from mutable external state (Zustand store).
+   *
+   * Fix: read `messages` Map directly from the store state instead of using the
+   * getter, so the compiler can see the actual dependency on the Map reference.
+   *
+   * These tests verify the store handlers correctly produce new state that
+   * would trigger React re-renders (new Map references on mutation).
+   */
+  describe("message reactivity - state reference changes", () => {
+    const makeMessage = (overrides: Partial<Message> = {}): Message => ({
+      id: "msg-1",
+      channelId: "channel1",
+      content: "Hello",
+      author: {
+        id: "user-1",
+        username: "testuser",
+        displayName: "Test User",
+        avatarUrl: null,
+      },
+      editedAt: null,
+      createdAt: new Date().toISOString(),
+      ...overrides,
+    });
+
+    // Helper to get messages for a channel with type safety
+    function getMessages(channelId: string): Message[] {
+      return useMessagesStore.getState().messages.get(channelId) ?? [];
+    }
+
+    describe("fetchMessages produces new Map reference", () => {
+      it("should update messages Map after successful fetch", async () => {
+        const mapBefore = useMessagesStore.getState().messages;
+
+        mockChannelMessagesGet.mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            messages: [makeMessage()],
+            hasMore: false,
+          }),
+        });
+
+        await useMessagesStore.getState().fetchMessages("channel1");
+
+        const mapAfter = useMessagesStore.getState().messages;
+
+        // Map reference must change so Zustand notifies subscribers
+        expect(mapAfter).not.toBe(mapBefore);
+        const msgs = getMessages("channel1");
+        expect(msgs).toHaveLength(1);
+        expect(msgs[0]?.content).toBe("Hello");
+      });
+
+      it("should make messages accessible via Map.get after fetch", async () => {
+        mockChannelMessagesGet.mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            messages: [
+              makeMessage({ id: "m1", content: "First" }),
+              makeMessage({ id: "m2", content: "Second" }),
+            ],
+            hasMore: true,
+          }),
+        });
+
+        await useMessagesStore.getState().fetchMessages("channel1");
+
+        // This is the pattern used in the fixed MessageList component
+        const msgs = getMessages("channel1");
+        expect(msgs).toHaveLength(2);
+        expect(msgs[0]?.content).toBe("First");
+        expect(msgs[1]?.content).toBe("Second");
+      });
+    });
+
+    describe("handleMessageNew produces new Map reference", () => {
+      it("should add a new message and produce a new Map reference", () => {
+        // Pre-populate channel with one message
+        useMessagesStore.setState({
+          messages: new Map([["channel1", [makeMessage({ id: "existing" })]]]),
+        });
+
+        const mapBefore = useMessagesStore.getState().messages;
+
+        useMessagesStore.getState().handleMessageNew({
+          message: makeMessage({ id: "new-msg", content: "New message" }),
+        });
+
+        const mapAfter = useMessagesStore.getState().messages;
+
+        // Map reference must change
+        expect(mapAfter).not.toBe(mapBefore);
+        // Array for the channel must also be a new reference
+        expect(mapAfter.get("channel1")).not.toBe(mapBefore.get("channel1"));
+        const msgs = getMessages("channel1");
+        expect(msgs).toHaveLength(2);
+        expect(msgs[1]?.content).toBe("New message");
+      });
+
+      it("should replace optimistic message when nonce matches", () => {
+        const nonce = "test-nonce-123";
+        const optimistic = makeMessage({
+          id: nonce,
+          content: "Sending...",
+          nonce,
+          pending: true,
+        });
+
+        useMessagesStore.setState({
+          messages: new Map([["channel1", [optimistic]]]),
+        });
+
+        const mapBefore = useMessagesStore.getState().messages;
+
+        // Server confirms the message
+        useMessagesStore.getState().handleMessageNew({
+          message: makeMessage({
+            id: "real-server-id",
+            content: "Sending...",
+            nonce,
+          }),
+          nonce,
+        });
+
+        const mapAfter = useMessagesStore.getState().messages;
+
+        expect(mapAfter).not.toBe(mapBefore);
+        const msgs = getMessages("channel1");
+        expect(msgs).toHaveLength(1);
+        expect(msgs[0]?.id).toBe("real-server-id");
+        expect(msgs[0]?.pending).toBe(false);
+      });
+
+      it("should not duplicate message if it already exists", () => {
+        const msg = makeMessage({ id: "msg-1" });
+        useMessagesStore.setState({
+          messages: new Map([["channel1", [msg]]]),
+        });
+
+        useMessagesStore.getState().handleMessageNew({
+          message: makeMessage({ id: "msg-1" }),
+        });
+
+        const msgs = getMessages("channel1");
+        expect(msgs).toHaveLength(1);
+      });
+
+      it("should add message to empty channel", () => {
+        // Channel has no messages yet (not in Map)
+        useMessagesStore.setState({
+          messages: new Map(),
+        });
+
+        useMessagesStore.getState().handleMessageNew({
+          message: makeMessage({ id: "first-msg", channelId: "channel1" }),
+        });
+
+        const msgs = getMessages("channel1");
+        expect(msgs).toHaveLength(1);
+        expect(msgs[0]?.id).toBe("first-msg");
+      });
+    });
+
+    describe("handleMessageDeleted produces new Map reference", () => {
+      it("should mark message as deleted and produce a new Map reference", () => {
+        useMessagesStore.setState({
+          messages: new Map([
+            [
+              "channel1",
+              [
+                makeMessage({ id: "msg-1", content: "Keep me" }),
+                makeMessage({ id: "msg-2", content: "Delete me" }),
+              ],
+            ],
+          ]),
+        });
+
+        const mapBefore = useMessagesStore.getState().messages;
+
+        useMessagesStore.getState().handleMessageDeleted({
+          messageId: "msg-2",
+          channelId: "channel1",
+        });
+
+        const mapAfter = useMessagesStore.getState().messages;
+
+        // Map reference must change
+        expect(mapAfter).not.toBe(mapBefore);
+        // Array reference must change
+        expect(mapAfter.get("channel1")).not.toBe(mapBefore.get("channel1"));
+
+        const msgs = getMessages("channel1");
+        expect(msgs).toHaveLength(2);
+        expect(msgs[0]?.content).toBe("Keep me");
+        expect(msgs[1]?.content).toBe("[deleted]");
+      });
+
+      it("should handle deletion of nonexistent message gracefully", () => {
+        useMessagesStore.setState({
+          messages: new Map([
+            ["channel1", [makeMessage({ id: "msg-1", content: "Hello" })]],
+          ]),
+        });
+
+        // Should not throw
+        useMessagesStore.getState().handleMessageDeleted({
+          messageId: "nonexistent",
+          channelId: "channel1",
+        });
+
+        const msgs = getMessages("channel1");
+        expect(msgs).toHaveLength(1);
+        expect(msgs[0]?.content).toBe("Hello");
+      });
+    });
+
+    describe("handleMessageUpdated produces new Map reference", () => {
+      it("should update message content and produce a new Map reference", () => {
+        useMessagesStore.setState({
+          messages: new Map([
+            ["channel1", [makeMessage({ id: "msg-1", content: "Original" })]],
+          ]),
+        });
+
+        const mapBefore = useMessagesStore.getState().messages;
+
+        useMessagesStore.getState().handleMessageUpdated({
+          message: makeMessage({
+            id: "msg-1",
+            content: "Edited",
+            editedAt: new Date().toISOString(),
+          }),
+        });
+
+        const mapAfter = useMessagesStore.getState().messages;
+
+        expect(mapAfter).not.toBe(mapBefore);
+        expect(getMessages("channel1")[0]?.content).toBe("Edited");
+      });
+    });
+
+    /**
+     * End-to-end flow: fetch → send (optimistic) → confirm → delete
+     * Verifies the full lifecycle produces correct state at each step,
+     * accessible via the direct Map.get pattern used in MessageList.
+     */
+    describe("full message lifecycle via Map.get pattern", () => {
+      it("should reflect all changes when reading via messages.get(channelId)", async () => {
+        // Step 1: Fetch initial messages
+        mockChannelMessagesGet.mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            messages: [makeMessage({ id: "msg-1", content: "Existing" })],
+            hasMore: false,
+          }),
+        });
+
+        await useMessagesStore.getState().fetchMessages("channel1");
+
+        let msgs = getMessages("channel1");
+        expect(msgs).toHaveLength(1);
+        expect(msgs[0]?.content).toBe("Existing");
+
+        // Step 2: New message arrives via WebSocket
+        useMessagesStore.getState().handleMessageNew({
+          message: makeMessage({ id: "msg-2", content: "From WS" }),
+        });
+
+        msgs = getMessages("channel1");
+        expect(msgs).toHaveLength(2);
+        expect(msgs[1]?.content).toBe("From WS");
+
+        // Step 3: Message is edited via WebSocket
+        useMessagesStore.getState().handleMessageUpdated({
+          message: makeMessage({ id: "msg-2", content: "Edited via WS" }),
+        });
+
+        msgs = getMessages("channel1");
+        expect(msgs[1]?.content).toBe("Edited via WS");
+
+        // Step 4: Message is deleted via WebSocket
+        useMessagesStore.getState().handleMessageDeleted({
+          messageId: "msg-2",
+          channelId: "channel1",
+        });
+
+        msgs = getMessages("channel1");
+        expect(msgs).toHaveLength(2);
+        expect(msgs[1]?.content).toBe("[deleted]");
+      });
+    });
+  });
 });

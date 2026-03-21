@@ -38,11 +38,25 @@ function getS3Credentials(): { accessKeyId: string; secretAccessKey: string } {
 const s3Credentials = getS3Credentials();
 
 // Configuration for SeaweedFS (S3-compatible storage)
+// Internal client: used for uploads, deletes, and other server-side operations
 const s3Client = new S3Client({
   endpoint: process.env.S3_ENDPOINT || "http://127.0.0.1:8333",
   region: process.env.S3_REGION || "us-east-1",
   credentials: s3Credentials,
   forcePathStyle: true, // Required for SeaweedFS
+});
+
+// Public client: used ONLY for generating presigned URLs that browsers can reach.
+// Uses S3_PUBLIC_ENDPOINT (e.g. https://s3.communechat.space) instead of the
+// internal Docker hostname which is unreachable from the browser.
+const s3PublicClient = new S3Client({
+  endpoint:
+    process.env.S3_PUBLIC_ENDPOINT ||
+    process.env.S3_ENDPOINT ||
+    "http://127.0.0.1:8333",
+  region: process.env.S3_REGION || "us-east-1",
+  credentials: s3Credentials,
+  forcePathStyle: true,
 });
 
 const FILES_BUCKET = process.env.S3_BUCKET_FILES || "commune-files";
@@ -215,8 +229,8 @@ export async function getFileUrl(key: string): Promise<string> {
     Key: key,
   });
 
-  // Cast needed due to @smithy/types version mismatch between client-s3 and s3-request-presigner
-  const url = await getSignedUrl(s3Client as any, command as any, {
+  // Use public client so presigned URLs are reachable from the browser
+  const url = await getSignedUrl(s3PublicClient as any, command as any, {
     expiresIn: PRESIGNED_URL_EXPIRY,
   });
 

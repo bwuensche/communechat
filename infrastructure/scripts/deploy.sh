@@ -195,21 +195,63 @@ run_migrations() {
 }
 
 setup_seaweedfs() {
-    log_info "Setting up SeaweedFS buckets..."
+    log_info "Setting up SeaweedFS..."
+
+    # Sync s3.json credentials with .env.prod
+    # SeaweedFS reads s3.json for S3 API auth; these MUST match the gateway's S3_ACCESS_KEY/S3_SECRET_KEY
+    (
+        set -a
+        source "$ENV_FILE"
+        set +a
+
+        local S3_CONFIG="$DOCKER_DIR/seaweedfs/s3.json"
+        log_info "Syncing SeaweedFS S3 credentials from .env.prod to s3.json..."
+        cat > "$S3_CONFIG" <<EOFJSON
+{
+  "identities": [
+    {
+      "name": "commune",
+      "credentials": [
+        {
+          "accessKey": "${S3_ACCESS_KEY}",
+          "secretKey": "${S3_SECRET_KEY}"
+        }
+      ],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}
+EOFJSON
+    )
 
     # Start SeaweedFS
     docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" up -d seaweedfs
-    sleep 5
 
-    # Create buckets using AWS CLI against SeaweedFS S3 endpoint
+    # Wait for S3 API to be ready (master → raft → volume → filer → S3 takes ~30-45s)
+    log_info "Waiting for SeaweedFS S3 API (this takes ~30-45 seconds)..."
+    local retries=20
+    local wait=3
+    for i in $(seq 1 $retries); do
+        if docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T seaweedfs \
+            wget -q -O /dev/null -T 2 http://127.0.0.1:9333 2>/dev/null; then
+            log_info "SeaweedFS: ready"
+            break
+        fi
+        if [[ $i -eq $retries ]]; then
+            log_warn "SeaweedFS S3 API not ready after $((retries * wait))s — check logs: docker logs commune-seaweedfs"
+            return 0  # Don't fail deployment; SeaweedFS is non-critical for initial boot
+        fi
+        sleep $wait
+    done
+
+    # Create buckets via filer API (port 8888, no S3 auth required)
+    log_info "Creating S3 buckets..."
     docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T seaweedfs sh -c '
-        # SeaweedFS creates buckets via S3 PutBucket API
-        # Use wget since aws cli may not be available in the container
-        wget -q --method=PUT "http://localhost:8333/commune-files" -O /dev/null 2>/dev/null || true
-        wget -q --method=PUT "http://localhost:8333/commune-avatars" -O /dev/null 2>/dev/null || true
+        wget -q --method=PUT -O /dev/null "http://127.0.0.1:8888/buckets/commune-files/" 2>/dev/null || true
+        wget -q --method=PUT -O /dev/null "http://127.0.0.1:8888/buckets/commune-avatars/" 2>/dev/null || true
     '
 
-    log_info "SeaweedFS buckets configured"
+    log_info "SeaweedFS configured"
 }
 
 deploy_stack() {
@@ -243,6 +285,19 @@ health_check() {
         fi
         if [[ $i -eq $retries ]]; then
             log_warn "Gateway: not responding after ${retries} attempts"
+        else
+            sleep $wait
+        fi
+    done
+
+    # Check SeaweedFS S3 API health
+    for i in $(seq 1 $retries); do
+        if docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T seaweedfs wget -q -O /dev/null -T 2 http://127.0.0.1:9333 2>/dev/null; then
+            log_info "SeaweedFS: healthy"
+            break
+        fi
+        if [[ $i -eq $retries ]]; then
+            log_warn "SeaweedFS S3: not responding after ${retries} attempts"
         else
             sleep $wait
         fi

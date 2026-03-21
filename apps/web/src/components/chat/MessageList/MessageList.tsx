@@ -51,7 +51,7 @@ export function MessageList({
   const prevChannelIdRef = useRef<string | null>(null);
 
   const {
-    getChannelMessages,
+    messages: allMessages,
     fetchMessages,
     hasMore,
     loading,
@@ -63,7 +63,7 @@ export function MessageList({
 
   const { fetchPinnedMessages } = usePinStore();
 
-  const messages = getChannelMessages(channelId);
+  const messages = allMessages.get(channelId) || [];
   const isLoading = loading.get(channelId) || false;
   const hasMoreMessages = hasMore.get(channelId) ?? true;
   const firstUnreadId = firstUnreadMessageId.get(channelId);
