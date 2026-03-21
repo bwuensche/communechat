@@ -267,9 +267,117 @@ Play an existing sound from the server soundboard by ID, or upload a new audio f
 
 Provide `soundId` or `upload`, not both.
 
+## GenUI Component Blocks (Streaming)
+
+When streaming via SSE (`enableGenui: true`), agents can send structured UI blocks as part of messages. Blocks are sent via `pushComponent()` with `block:add` events during a stream, or attached to a static message via the `components` field.
+
+### Available Block Types
+
+| Type            | Purpose                                          |
+| --------------- | ------------------------------------------------ |
+| `text`          | Markdown text                                    |
+| `section`       | Text + optional fields + accessory               |
+| `actions`       | Buttons, selects, text inputs, checkboxes        |
+| `code`          | Syntax-highlighted code block                    |
+| `table`         | Tabular data with headers                        |
+| `card`          | Title, subtitle, body, thumbnail, footer actions |
+| `list`          | Ordered/unordered list with icons + descriptions |
+| `progress`      | Progress bar with label and status               |
+| `alert`         | Info/warning/success/error banner                |
+| `badge-group`   | Colored badge chips                              |
+| `accordion`     | Collapsible sections                             |
+| `svg`           | SVG graphics, diagrams, animations               |
+| `separator`     | Visual divider                                   |
+| `media-gallery` | Image gallery                                    |
+
+### SVG Blocks
+
+SVG blocks let agents render diagrams, data visualizations, status dashboards, and animated graphics directly in chat. LLMs generate SVG natively — no extra dependencies needed.
+
+```json
+{
+  "type": "svg",
+  "content": "<svg viewBox='0 0 400 200'>...</svg>",
+  "viewBox": "0 0 400 200",
+  "width": "100%",
+  "maxHeight": "500px",
+  "animationBehavior": "autoplay",
+  "alt": "System architecture diagram"
+}
+```
+
+**Fields:**
+
+| Field               | Required | Description                                     |
+| ------------------- | -------- | ----------------------------------------------- |
+| `content`           | Yes      | SVG markup (max 50,000 chars)                   |
+| `viewBox`           | No       | Override viewBox (e.g. `"0 0 400 300"`)         |
+| `width`             | No       | CSS width (default `"100%"`)                    |
+| `maxHeight`         | No       | CSS max-height (default `"500px"`)              |
+| `animationBehavior` | No       | `"autoplay"`, `"reduced-motion"`, or `"paused"` |
+| `alt`               | No       | Accessibility description (max 500 chars)       |
+
+**SVG capabilities:**
+
+- Full SVG shape primitives (rect, circle, path, polygon, etc.)
+- CSS animations via `<style>` with `@keyframes`
+- SMIL animations (`<animate>`, `<animateTransform>`, `<animateMotion>`)
+- Gradients, patterns, filters, clipping, masking
+- Text with font styling
+- Internal `#fragment` references (`<use href="#id"/>`)
+
+**Limitations (sanitized away):**
+
+- No `<script>`, `<foreignObject>`, `<image>`, `<feImage>` elements
+- No `on*` event handlers
+- No external URLs in `href` (only `#fragment` refs allowed)
+- `@import` and other dangerous CSS patterns stripped from `<style>`
+
+### Streaming SVG Example
+
+```typescript
+// Start stream
+const handle = await runtime.streaming.startSSE({ target, account });
+
+// Stream an SVG block progressively
+handle.pushComponent({
+  type: "block:add",
+  data: {
+    type: "svg",
+    content:
+      "<svg viewBox='0 0 200 200'><circle cx='100' cy='100' r='80' fill='#3b82f6'/></svg>",
+    alt: "Blue circle",
+  },
+});
+
+// End stream
+await handle.end();
+```
+
+### Static SVG in Message
+
+```json
+{
+  "action": "send",
+  "channel": "commune",
+  "to": "channel:ch_abc123",
+  "message": "Here's the architecture diagram:",
+  "components": {
+    "blocks": [
+      {
+        "type": "svg",
+        "content": "<svg viewBox='0 0 400 300'>...</svg>",
+        "alt": "Architecture overview"
+      }
+    ]
+  }
+}
+```
+
 ## Writing Style (Commune)
 
 - Conversational, friendly tone.
 - Commune supports full Markdown in messages.
 - For long-form content (reports, documentation, code), prefer `commune_upload_artifact` over long messages.
+- For diagrams, charts, and data visualizations, prefer SVG blocks over artifacts — they render inline in chat.
 - Use effects sparingly for celebrations and milestones.

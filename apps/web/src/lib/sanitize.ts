@@ -292,6 +292,273 @@ export function sanitizeHTML(html: string): string {
   return div.innerHTML;
 }
 
+// SVG allowed tags — comprehensive list for diagrams, charts, and animations
+const SVG_ALLOWED_TAGS = [
+  // Structure
+  "svg",
+  "g",
+  "defs",
+  "symbol",
+  "use",
+  // Shapes
+  "circle",
+  "ellipse",
+  "line",
+  "path",
+  "polygon",
+  "polyline",
+  "rect",
+  // Text
+  "text",
+  "tspan",
+  "textPath",
+  // Gradients & patterns
+  "linearGradient",
+  "radialGradient",
+  "stop",
+  "pattern",
+  // Clipping & masking
+  "clipPath",
+  "mask",
+  // Markers
+  "marker",
+  // Filters
+  "filter",
+  "feBlend",
+  "feColorMatrix",
+  "feComponentTransfer",
+  "feComposite",
+  "feConvolveMatrix",
+  "feDiffuseLighting",
+  "feDisplacementMap",
+  "feDropShadow",
+  "feFlood",
+  "feFuncA",
+  "feFuncB",
+  "feFuncG",
+  "feFuncR",
+  "feGaussianBlur",
+  "feMerge",
+  "feMergeNode",
+  "feMorphology",
+  "feOffset",
+  "feSpecularLighting",
+  "feTile",
+  "feTurbulence",
+  // Animation (SMIL)
+  "animate",
+  "animateTransform",
+  "animateMotion",
+  "set",
+  // Descriptive
+  "desc",
+  "title",
+  "metadata",
+  // Style — allowed for trusted agent CSS animations/keyframes.
+  // Content sanitized via post-processing to strip dangerous patterns.
+  "style",
+];
+
+// SVG allowed attributes — geometry, presentation, animation
+const SVG_ALLOWED_ATTR = [
+  // Core
+  "id",
+  "class",
+  "style",
+  "viewBox",
+  "preserveAspectRatio",
+  "xmlns",
+  "xmlns:xlink",
+  "xml:space",
+  // Geometry
+  "x",
+  "y",
+  "x1",
+  "y1",
+  "x2",
+  "y2",
+  "width",
+  "height",
+  "cx",
+  "cy",
+  "r",
+  "rx",
+  "ry",
+  "d",
+  "points",
+  "pathLength",
+  // Presentation
+  "fill",
+  "stroke",
+  "stroke-width",
+  "stroke-dasharray",
+  "stroke-dashoffset",
+  "stroke-linecap",
+  "stroke-linejoin",
+  "stroke-miterlimit",
+  "opacity",
+  "fill-opacity",
+  "stroke-opacity",
+  "transform",
+  "transform-origin",
+  "color",
+  "display",
+  "visibility",
+  "overflow",
+  // Text
+  "text-anchor",
+  "dominant-baseline",
+  "alignment-baseline",
+  "font-size",
+  "font-weight",
+  "font-family",
+  "font-style",
+  "letter-spacing",
+  "text-decoration",
+  "word-spacing",
+  // References (URI validated separately)
+  "href",
+  "xlink:href",
+  // Markers
+  "marker-start",
+  "marker-mid",
+  "marker-end",
+  "refX",
+  "refY",
+  "markerWidth",
+  "markerHeight",
+  "orient",
+  "markerUnits",
+  // Clipping/masking
+  "clip-path",
+  "mask",
+  "clip-rule",
+  "fill-rule",
+  // Animation
+  "attributeName",
+  "type",
+  "from",
+  "to",
+  "by",
+  "values",
+  "dur",
+  "repeatCount",
+  "repeatDur",
+  "begin",
+  "end",
+  "min",
+  "max",
+  "restart",
+  "keyTimes",
+  "keySplines",
+  "calcMode",
+  "additive",
+  "accumulate",
+  "fill",
+  "rotate",
+  "path",
+  // Gradient
+  "offset",
+  "stop-color",
+  "stop-opacity",
+  "gradientTransform",
+  "gradientUnits",
+  "spreadMethod",
+  // Filter
+  "stdDeviation",
+  "dx",
+  "dy",
+  "in",
+  "in2",
+  "result",
+  "mode",
+  "flood-color",
+  "flood-opacity",
+  "color-interpolation-filters",
+  "filterUnits",
+  "primitiveUnits",
+  // Pattern
+  "patternUnits",
+  "patternContentUnits",
+  "patternTransform",
+  // Data attributes
+  "data-*",
+];
+
+/**
+ * Sanitize SVG content from agent-generated blocks.
+ * Explicit tag/attribute whitelist with strict restrictions:
+ * - No <script>, <foreignObject>, <image> (no code exec, no external loads)
+ * - No on* event handlers
+ * - Only #fragment URIs (blocks external resource loading)
+ * - SMIL animation elements allowed
+ * - <style> content sanitized for dangerous CSS patterns
+ */
+export function sanitizeSVG(svg: string): string {
+  if (!svg || typeof svg !== "string") return "";
+
+  const clean = DOMPurify.sanitize(svg, {
+    ALLOWED_TAGS: SVG_ALLOWED_TAGS,
+    ALLOWED_ATTR: SVG_ALLOWED_ATTR,
+    FORBID_TAGS: [
+      "script",
+      "iframe",
+      "embed",
+      "object",
+      "foreignObject",
+      "image",
+    ],
+    FORBID_ATTR: [
+      "onload",
+      "onerror",
+      "onclick",
+      "onmouseover",
+      "onmouseout",
+      "onfocus",
+      "onblur",
+      "onanimationstart",
+      "onanimationend",
+    ],
+    ALLOW_DATA_ATTR: true,
+    RETURN_DOM: false,
+    RETURN_DOM_FRAGMENT: false,
+    KEEP_CONTENT: true,
+  });
+
+  // Post-process: sanitize <style> content and strip external URIs
+  return sanitizeSVGPostProcess(clean);
+}
+
+/**
+ * Post-process sanitized SVG:
+ * 1. Strip dangerous CSS patterns from <style> element content (@import, expression(), etc.)
+ * 2. Strip external URI references from href/xlink:href (only allow #fragment)
+ */
+function sanitizeSVGPostProcess(svgString: string): string {
+  // Sanitize <style> element content — keep CSS animations but strip dangerous patterns
+  let result = svgString.replace(
+    /<style>([\s\S]*?)<\/style>/gi,
+    (_match, cssContent: string) => {
+      let sanitized = cssContent;
+      for (const pattern of DANGEROUS_CSS_PATTERNS) {
+        sanitized = sanitized.replace(pattern, "");
+      }
+      return `<style>${sanitized}</style>`;
+    },
+  );
+
+  // Strip external URIs from href/xlink:href — only allow #fragment references
+  result = result.replace(
+    /((?:xlink:)?href)="([^"]*)"/gi,
+    (_match, attr: string, value: string) => {
+      if (value.startsWith("#")) return `${attr}="${value}"`;
+      return "";
+    },
+  );
+
+  return result;
+}
+
 /**
  * Strip all HTML tags and return plain text
  * Useful for previews or notifications

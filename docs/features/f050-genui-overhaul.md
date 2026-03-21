@@ -16,7 +16,7 @@ Major overhaul of the GenUI system (F044) adding SSE-based component streaming, 
 ## Acceptance Criteria
 
 - [x] **SSE streaming endpoint**: `POST /channels/:channelId/messages/stream/sse` accepts NDJSON events, streams component blocks progressively
-- [x] **6 new block types**: card, list, progress, alert, badge-group, accordion — all validated server-side and rendered client-side
+- [x] **7 new block types**: card, list, progress, alert, badge-group, accordion, svg — all validated server-side and rendered client-side
 - [x] **3 new action elements**: text-input, checkbox, button-group — with interaction events
 - [x] **Agent identity**: Component containers show agent badge (colored dot + name), tinted background, colored left border
 - [x] **Trust cues**: Buttons can display hint text below label via `trustCue` field
@@ -62,6 +62,7 @@ Agent ─── SSE (NDJSON) ──→ Gateway ─── Redis pub/sub ──→
 | `alert`       | Semantic notifications  | severity (info/warning/success/error), title, text (2000)          |
 | `badge-group` | Tag/status chips        | badges (max 20) with label, color                                  |
 | `accordion`   | Collapsible sections    | sections (max 10) with title, content (md, 4000), defaultOpen      |
+| `svg`         | SVG diagrams/visuals    | content (50KB), viewBox, width, maxHeight, animationBehavior, alt  |
 
 ### New Action Elements
 
@@ -75,40 +76,43 @@ Agent ─── SSE (NDJSON) ──→ Gateway ─── Redis pub/sub ──→
 
 | Component              | Change | Details                                                                                                                                           |
 | ---------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| packages/types         | Modify | 6 block types, 3 elements, AgentIdentity, trustCue, block IDs, interaction kinds                                                                  |
+| packages/types         | Modify | 7 block types (incl. svg), 3 elements, AgentIdentity, trustCue, block IDs, interaction kinds                                                      |
 | packages/design-system | Modify | Agent palette (8 OKLCH colors), shimmer/streaming animations                                                                                      |
 | apps/gateway           | New    | `sse-stream-processor.ts`, `sse-stream-routes.ts`                                                                                                 |
 | apps/gateway           | Modify | pubsub (2 new events), connection-manager, index.ts, component-validation                                                                         |
-| apps/web               | New    | 9 component files, StreamingComponentRenderer, SkeletonBlock                                                                                      |
-| apps/web               | Modify | ComponentRenderer (agent identity + 6 cases), ActionsBlock (3 cases), ButtonElement (trust cue), messages store (streaming handlers), MessageItem |
+| apps/web               | New    | 10 component files, StreamingComponentRenderer, SkeletonBlock, SkeletonSvg                                                                        |
+| apps/web               | Modify | ComponentRenderer (agent identity + 7 cases), ActionsBlock (3 cases), ButtonElement (trust cue), messages store (streaming handlers), MessageItem |
 
 ### Validation Rules (New)
 
-| Rule                 | Limit       |
-| -------------------- | ----------- |
-| Card body            | 2,000 chars |
-| Card footer actions  | 5           |
-| List items           | 20          |
-| Alert text           | 2,000 chars |
-| Badges               | 20          |
-| Accordion sections   | 10          |
-| Accordion content    | 4,000 chars |
-| Trust cue            | 200 chars   |
-| Button group options | 10          |
+| Rule                 | Limit        |
+| -------------------- | ------------ |
+| Card body            | 2,000 chars  |
+| Card footer actions  | 5            |
+| List items           | 20           |
+| Alert text           | 2,000 chars  |
+| Badges               | 20           |
+| Accordion sections   | 10           |
+| Accordion content    | 4,000 chars  |
+| Trust cue            | 200 chars    |
+| Button group options | 10           |
+| SVG content          | 50,000 chars |
 
 ## Test Cases
 
-| Scenario               | Given                                                       | When             | Then                                                |
-| ---------------------- | ----------------------------------------------------------- | ---------------- | --------------------------------------------------- |
-| New block rendering    | Message with card/list/progress/alert/badge-group/accordion | Loaded in UI     | All blocks render correctly                         |
-| Agent identity         | Message with agentIdentity in container                     | Rendered         | Badge dot + name, colored border, tinted background |
-| Trust cue              | Button with trustCue field                                  | Rendered         | Italic hint text below button                       |
-| New action elements    | Actions with text-input/checkbox/button-group               | User interacts   | Interaction events sent with correct kind/values    |
-| SSE streaming          | Agent opens SSE connection, sends NDJSON events             | Events processed | Blocks stream progressively via WS                  |
-| Progressive rendering  | Component streaming active                                  | Blocks arrive    | Skeleton → partial → complete transitions           |
-| Backward compatibility | Old F044 component message                                  | Loaded           | Renders exactly as before                           |
-| Validation             | Agent sends > 20 badges                                     | POST message     | 400 error                                           |
-| Stream error           | Agent disconnects mid-stream                                | Connection drops | Message finalized with accumulated content          |
+| Scenario               | Given                                                       | When             | Then                                                   |
+| ---------------------- | ----------------------------------------------------------- | ---------------- | ------------------------------------------------------ |
+| New block rendering    | Message with card/list/progress/alert/badge-group/accordion | Loaded in UI     | All blocks render correctly                            |
+| Agent identity         | Message with agentIdentity in container                     | Rendered         | Badge dot + name, colored border, tinted background    |
+| Trust cue              | Button with trustCue field                                  | Rendered         | Italic hint text below button                          |
+| New action elements    | Actions with text-input/checkbox/button-group               | User interacts   | Interaction events sent with correct kind/values       |
+| SSE streaming          | Agent opens SSE connection, sends NDJSON events             | Events processed | Blocks stream progressively via WS                     |
+| Progressive rendering  | Component streaming active                                  | Blocks arrive    | Skeleton → partial → complete transitions              |
+| Backward compatibility | Old F044 component message                                  | Loaded           | Renders exactly as before                              |
+| SVG block rendering    | Message with svg block (diagram/animation)                  | Loaded in UI     | SVG rendered safely, animations respect reduced-motion |
+| SVG sanitization       | SVG with script tags, event handlers, foreignObject         | Processed        | Malicious content stripped, safe SVG displayed         |
+| Validation             | Agent sends > 20 badges                                     | POST message     | 400 error                                              |
+| Stream error           | Agent disconnects mid-stream                                | Connection drops | Message finalized with accumulated content             |
 
 ## Files Created
 
@@ -124,17 +128,21 @@ Agent ─── SSE (NDJSON) ──→ Gateway ─── Redis pub/sub ──→
 - `apps/web/src/components/ai/ComponentBlocks/CheckboxElement.tsx`
 - `apps/web/src/components/ai/ComponentBlocks/ButtonGroupElement.tsx`
 - `apps/web/src/components/ai/ComponentBlocks/StreamingComponentRenderer.tsx`
+- `apps/web/src/components/ai/ComponentBlocks/SvgBlock.tsx`
 - `apps/web/src/components/ai/ComponentBlocks/skeletons/SkeletonBlock.tsx`
+- `apps/web/src/components/ai/ComponentBlocks/skeletons/SkeletonSvg.tsx`
 - `apps/web/src/components/ai/ComponentBlocks/skeletons/Skeleton.module.css`
+- `apps/web/src/hooks/useIntersectionObserver.ts`
 
 ## Files Modified
 
-- `packages/types/src/components/index.ts` — All new type definitions
+- `packages/types/src/components/index.ts` — All new type definitions (incl. SvgBlock)
 - `packages/design-system/src/css/tokens.css` — Agent palette + streaming animations
 - `apps/gateway/src/platform/pubsub.ts` — 2 new WS event types
 - `apps/gateway/src/ws/connection-manager.ts` — New event types in CHANNEL_SCOPED_TYPES
 - `apps/gateway/src/index.ts` — SSE routes mounted
-- `apps/gateway/src/modules/messages/component-validation.ts` — 6 block + 3 element validators
+- `apps/gateway/src/modules/messages/component-validation.ts` — 7 block + 3 element validators (incl. validateSvgBlock)
+- `apps/web/src/lib/sanitize.ts` — DOMPurify SVG sanitization (sanitizeSVG) with tag/attribute whitelist
 - `apps/web/src/components/ai/ComponentBlocks/ComponentRenderer.tsx` — Agent identity + 6 new block cases
 - `apps/web/src/components/ai/ComponentBlocks/ComponentRenderer.module.css` — Agent badge + error styles
 - `apps/web/src/components/ai/ComponentBlocks/ActionsBlock.tsx` — 3 new element dispatch

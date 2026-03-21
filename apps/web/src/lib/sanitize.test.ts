@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { sanitizeCSSValue, sanitizeHTML } from "./sanitize";
+import { sanitizeCSSValue, sanitizeHTML, sanitizeSVG } from "./sanitize";
 
 describe("sanitizeCSSValue", () => {
   it("should allow safe CSS properties", () => {
@@ -62,6 +62,127 @@ describe("sanitizeCSSValue", () => {
     expect(
       sanitizeCSSValue("background: url(https://example.com/bg.png)"),
     ).toBe("background: url(https://example.com/bg.png)");
+  });
+});
+
+describe("sanitizeSVG", () => {
+  it("should preserve valid SVG with shapes and text", () => {
+    const svg =
+      '<svg viewBox="0 0 100 100"><rect x="10" y="10" width="80" height="80" fill="#f00"/><text x="50" y="50" text-anchor="middle">Hello</text></svg>';
+    const result = sanitizeSVG(svg);
+    expect(result).toContain("<rect");
+    expect(result).toContain("<text");
+    expect(result).toContain("Hello");
+    expect(result).toContain('viewBox="0 0 100 100"');
+  });
+
+  it("should preserve gradients", () => {
+    const svg =
+      '<svg><defs><linearGradient id="g1"><stop offset="0%" stop-color="#f00"/><stop offset="100%" stop-color="#00f"/></linearGradient></defs><rect fill="url(#g1)" width="100" height="100"/></svg>';
+    const result = sanitizeSVG(svg);
+    expect(result).toContain("linearGradient");
+    expect(result).toContain("stop-color");
+  });
+
+  it("should preserve CSS @keyframes animations inside <style>", () => {
+    const svg =
+      '<svg><style>@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } } .rotating { animation: spin 2s linear infinite; }</style><circle class="rotating" cx="50" cy="50" r="10"/></svg>';
+    const result = sanitizeSVG(svg);
+    expect(result).toContain("@keyframes");
+    expect(result).toContain("<style>");
+    expect(result).toContain("<circle");
+  });
+
+  it("should preserve SMIL <animate> elements", () => {
+    const svg =
+      '<svg><circle cx="50" cy="50" r="10"><animate attributeName="r" from="10" to="30" dur="1s" repeatCount="indefinite"/></circle></svg>';
+    const result = sanitizeSVG(svg);
+    expect(result).toContain("<animate");
+    expect(result).toContain('attributeName="r"');
+    expect(result).toContain('repeatCount="indefinite"');
+  });
+
+  it("should preserve <animateTransform> and <animateMotion>", () => {
+    const svg =
+      '<svg><rect width="10" height="10"><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="2s"/><animateMotion dur="3s" rotate="auto"/></rect></svg>';
+    const result = sanitizeSVG(svg);
+    expect(result).toContain("<animateTransform");
+    expect(result).toContain("<animateMotion");
+  });
+
+  it("should strip <script> tags", () => {
+    const svg =
+      '<svg><script>alert("xss")</script><circle cx="50" cy="50" r="10"/></svg>';
+    const result = sanitizeSVG(svg);
+    expect(result).not.toContain("<script");
+    expect(result).not.toContain("alert");
+    expect(result).toContain("<circle");
+  });
+
+  it("should strip on* event handlers", () => {
+    const svg =
+      '<svg onload="alert(1)"><circle cx="50" cy="50" r="10" onclick="alert(2)" onmouseover="alert(3)"/></svg>';
+    const result = sanitizeSVG(svg);
+    expect(result).not.toContain("onload");
+    expect(result).not.toContain("onclick");
+    expect(result).not.toContain("onmouseover");
+    expect(result).not.toContain("alert");
+  });
+
+  it("should strip <foreignObject> elements", () => {
+    const svg =
+      '<svg><foreignObject><body xmlns="http://www.w3.org/1999/xhtml"><div>XSS</div></body></foreignObject></svg>';
+    const result = sanitizeSVG(svg);
+    expect(result).not.toContain("foreignObject");
+  });
+
+  it("should strip <image> elements", () => {
+    const svg =
+      '<svg><image href="https://evil.com/tracking.png" width="100" height="100"/></svg>';
+    const result = sanitizeSVG(svg);
+    expect(result).not.toContain("<image");
+    expect(result).not.toContain("evil.com");
+  });
+
+  it("should strip javascript: URIs in href", () => {
+    const svg =
+      '<svg><a href="javascript:alert(1)"><text>Click me</text></a></svg>';
+    const result = sanitizeSVG(svg);
+    expect(result).not.toContain("javascript:");
+  });
+
+  it("should strip external URL references in href", () => {
+    const svg = '<svg><use href="https://evil.com/sprite.svg#icon"/></svg>';
+    const result = sanitizeSVG(svg);
+    expect(result).not.toContain("evil.com");
+  });
+
+  it("should keep internal #fragment references", () => {
+    const svg =
+      '<svg><defs><circle id="c1" cx="10" cy="10" r="5"/></defs><use href="#c1"/></svg>';
+    const result = sanitizeSVG(svg);
+    expect(result).toContain('href="#c1"');
+  });
+
+  it("should handle empty/falsy input gracefully", () => {
+    expect(sanitizeSVG("")).toBe("");
+    expect(sanitizeSVG(null as any)).toBe("");
+    expect(sanitizeSVG(undefined as any)).toBe("");
+  });
+
+  it("should handle malformed SVG", () => {
+    const result = sanitizeSVG("<svg><rect><</svg>");
+    // Should not throw, returns whatever DOMPurify can salvage
+    expect(typeof result).toBe("string");
+  });
+
+  it("should strip @import inside SVG <style> but keep safe CSS", () => {
+    const svg =
+      '<svg><style>@import url("https://evil.com/steal.css"); .ok { fill: red; }</style><rect class="ok" width="100" height="100"/></svg>';
+    const result = sanitizeSVG(svg);
+    expect(result).not.toContain("@import");
+    expect(result).toContain("<style>");
+    expect(result).toContain(".ok { fill: red; }");
   });
 });
 

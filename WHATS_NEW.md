@@ -12,6 +12,24 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-03-21: F050 — SVG Block Type for GenUI Components
+
+**What changed**: Added a new `svg` block type to the GenUI component system (F050), allowing agents to send SVG content (diagrams, visualizations, animations) in chat messages.
+
+**Changes**:
+
+- **SvgBlock type**: New `SvgBlock` interface in `packages/types/src/components/index.ts` with fields: `content`, `viewBox`, `width`, `maxHeight`, `animationBehavior`, `alt`
+- **Server-side validation**: `validateSvgBlock()` in gateway component-validation with 50KB content limit
+- **Client-side sanitization**: `sanitizeSVG()` in `apps/web/src/lib/sanitize.ts` using DOMPurify with explicit SVG tag/attribute whitelist. Strips `<script>`, `<foreignObject>`, `<image>`, event handlers; only allows `#fragment` URIs; sanitizes CSS in `<style>` elements
+- **React component**: `SvgBlock.tsx` with IntersectionObserver-based animation pause/resume, `prefers-reduced-motion` support, and style scoping
+- **Skeleton**: `SkeletonSvg` loading state for streaming
+- **Reusable hook**: `useIntersectionObserver` extracted for viewport detection
+
+**No schema/migration changes** — SVG blocks use the existing JSONB component storage.
+
+**Files added**: `SvgBlock.tsx`, `SkeletonSvg.tsx`, `useIntersectionObserver.ts`
+**Files changed**: `packages/types/src/components/index.ts`, `component-validation.ts`, `sanitize.ts`, `ComponentRenderer.tsx`
+
 ### 2026-03-16: Performance Optimizations — 7 Scalability Findings Implemented
 
 **What changed**: Implemented 7 of 10 scalability findings from the backend architecture review (ARCH-002 through ARCH-010). Two findings deferred, one already existed.

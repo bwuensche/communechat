@@ -497,6 +497,7 @@ Removed in migration 0031. Game was not working; all code, services, types, DB t
 | F042 | Agent Status Updates     | ✅ Done        | M    | F004, F037, F038 |
 | F043 | Agent Thread API         | ✅ Done        | L    | F011, F038       |
 | F044 | GenUI Components         | ✅ Done        | L    | F004, F037       |
+| F050 | GenUI Overhaul (SSE+SVG) | ✅ Done        | XL   | F044, F004       |
 | F045 | Native Agent Integration | 🚧 In Progress | XL   | F008, F038, F042 |
 
 ---
@@ -988,5 +989,5 @@ F004 + F010 + F024a ─→ F038 (Agent APIs) ─┬→ F039 (Channel Summary)
                                            ├→ F042 (Agent Status Updates)
                                            └→ F043 (Agent Thread API)
 
-F004 + F024a + F037 ─→ F044 (GenUI Component Messages)
+F004 + F024a + F037 ─→ F044 (GenUI Component Messages) ─→ F050 (GenUI Overhaul — SSE + SVG)
 ```

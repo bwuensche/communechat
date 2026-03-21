@@ -494,7 +494,11 @@ Display names use: `commune:<serverSlug>#<channelSlug>`
 
 3. **Streaming GenUI**: Commune supports SSE-based streaming. Implement the `streaming`
    adapter on the channel plugin to push incremental UI updates. The agent can stream
-   structured HTML/component data chunk-by-chunk via SSE to Commune clients.
+   structured component blocks (text, code, table, card, svg, etc.) chunk-by-chunk via
+   SSE to Commune clients. SVG blocks are particularly powerful — agents can generate
+   diagrams, charts, and animated visualizations that render inline in chat. See the
+   bundled commune skill (`skills/commune/SKILL.md`) for the full block type reference
+   and SVG capabilities.
 
 4. **Artifacts endpoint**: Commune exposes an agent endpoint for uploading artifacts
    (HTML/Markdown). These appear in the artifact viewer and are persisted in an artifact list.

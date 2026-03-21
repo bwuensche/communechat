@@ -121,6 +121,17 @@ export interface AccordionSection {
   defaultOpen?: boolean;
 }
 
+export interface SvgBlock {
+  type: "svg";
+  id?: string;
+  content: string; // SVG markup, max 50000 chars
+  viewBox?: string; // e.g. "0 0 400 300"
+  width?: string; // CSS width, default "100%"
+  maxHeight?: string; // CSS max-height, default "500px"
+  animationBehavior?: "autoplay" | "reduced-motion" | "paused";
+  alt?: string; // Accessibility description
+}
+
 export type ComponentBlock =
   | TextBlock
   | SectionBlock
@@ -134,7 +145,8 @@ export type ComponentBlock =
   | ProgressBlock
   | AlertBlock
   | BadgeGroupBlock
-  | AccordionBlock;
+  | AccordionBlock
+  | SvgBlock;
 
 // =============================================================================
 // Elements

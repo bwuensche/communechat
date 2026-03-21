@@ -136,6 +136,16 @@ function SkeletonGeneric() {
   );
 }
 
+function SkeletonSvg() {
+  return (
+    <div className={styles.skeletonSvg}>
+      <ShimmerBar
+        style={{ height: 160, borderRadius: "var(--radius-default)" }}
+      />
+    </div>
+  );
+}
+
 const skeletonMap: Record<string, () => React.JSX.Element> = {
   text: SkeletonText,
   section: SkeletonSection,
@@ -150,6 +160,7 @@ const skeletonMap: Record<string, () => React.JSX.Element> = {
   "badge-group": SkeletonGeneric,
   accordion: SkeletonGeneric,
   separator: SkeletonGeneric,
+  svg: SkeletonSvg,
 };
 
 export function SkeletonBlock({ type }: SkeletonBlockProps) {

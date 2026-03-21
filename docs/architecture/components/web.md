@@ -302,17 +302,18 @@ All 16 handler setups in `App.tsx` (lines ~790-825):
 
 Located in `src/hooks/`.
 
-| Hook                      | Purpose                                                                 |
-| ------------------------- | ----------------------------------------------------------------------- |
-| `useAuth`                 | Convenience wrapper for auth store                                      |
-| `useToast`                | Toast API: success(), error(), warning(), info(), withUndo(), promise() |
-| `useFocusTrap`            | Modal focus trapping (Tab cycling, auto-focus, focus restore)           |
-| `useMediaDevices`         | Enumerate audio/video devices, request permissions (F019)               |
-| `useKeyboardShortcuts`    | Register global keyboard combos (Ctrl+K search, Shift+? help)           |
-| `useMentionSearch`        | Member search for @mention autocomplete with 150ms debounce             |
-| `usePluginActionHandler`  | Click delegation for `[data-action]` elements in plugin panels          |
-| `usePluginIframeHandler`  | postMessage bridge for sandboxed plugin iframes                         |
-| `setupAudioNotifications` | WS-driven notification sound playback (F018)                            |
+| Hook                      | Purpose                                                                          |
+| ------------------------- | -------------------------------------------------------------------------------- |
+| `useAuth`                 | Convenience wrapper for auth store                                               |
+| `useToast`                | Toast API: success(), error(), warning(), info(), withUndo(), promise()          |
+| `useFocusTrap`            | Modal focus trapping (Tab cycling, auto-focus, focus restore)                    |
+| `useMediaDevices`         | Enumerate audio/video devices, request permissions (F019)                        |
+| `useKeyboardShortcuts`    | Register global keyboard combos (Ctrl+K search, Shift+? help)                    |
+| `useMentionSearch`        | Member search for @mention autocomplete with 150ms debounce                      |
+| `usePluginActionHandler`  | Click delegation for `[data-action]` elements in plugin panels                   |
+| `usePluginIframeHandler`  | postMessage bridge for sandboxed plugin iframes                                  |
+| `useIntersectionObserver` | Reusable IntersectionObserver hook (used by SvgBlock for animation pause/resume) |
+| `setupAudioNotifications` | WS-driven notification sound playback (F018)                                     |
 
 ## Services
 
@@ -334,7 +335,7 @@ Located in `src/lib/`.
 | `api.ts`              | Utilities for RPC client: `getCsrfToken()`, `CSRF_HEADER_NAME`, `handleIfRateLimited()`, `RateLimitError`. Legacy `apiFetch()` functions deprecated. |
 | `crypto.ts`           | Client-side SHA-256 password hashing (client SHA-256 → server Argon2id)                                                                              |
 | `markdown.ts`         | `stripMarkdown()`, `hasMentions()`, `mentionsEveryone()`, `extractMentions()`                                                                        |
-| `sanitize.ts`         | DOMPurify config for plugin HTML (safe tag whitelist)                                                                                                |
+| `sanitize.ts`         | DOMPurify config for plugin HTML + `sanitizeSVG()` for SVG blocks (strips scripts, foreignObject, event handlers, unsafe URIs)                       |
 | `slash-commands.ts`   | `/dice` roller (XdY+Z notation), `/countdown` timer (max 3600s)                                                                                      |
 | `command-search.ts`   | Fuzzy search for plugin commands (prefix: 1.0, contains: 0.7, sequential: 0.3-0.6)                                                                   |
 | `emoji-data.ts`       | Emoji database for reaction picker                                                                                                                   |
@@ -489,7 +490,7 @@ Located in `src/lib/`.
 - **Skeleton** — Loading shimmer states
 - **ActivityTimeline** — Vertical event timeline
 - **KeyboardShortcutsModal** — Keyboard shortcuts help
-- **ComponentRenderer** — Dynamic block renderer (TextBlock, CodeBlock, TableBlock, MediaGallery, ActionsBlock, etc.)
+- **ComponentRenderer** — Dynamic block renderer (TextBlock, CodeBlock, TableBlock, MediaGallery, ActionsBlock, SvgBlock, etc.)
 - **ProtectedRoute** — Auth + admin route guard
 
 ## Auth Flow

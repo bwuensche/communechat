@@ -178,6 +178,10 @@
   border-left: 3px solid var(--color-bg-subtle);
 }
 
+.skeletonSvg {
+  padding: var(--space-2) 0;
+}
+
 .skeletonGeneric {
   padding: var(--space-2) 0;
 }

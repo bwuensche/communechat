@@ -12,6 +12,7 @@ import { ProgressBlock } from "./ProgressBlock";
 import { AlertBlock } from "./AlertBlock";
 import { BadgeGroup } from "./BadgeGroup";
 import { AccordionBlock } from "./AccordionBlock";
+import { SvgBlock } from "./SvgBlock";
 import styles from "./ComponentRenderer.module.css";
 
 interface ComponentRendererProps {
@@ -137,6 +138,15 @@ export function ComponentRenderer({
             return <BadgeGroup key={i} block={block} />;
           case "accordion":
             return <AccordionBlock key={i} block={block} />;
+          case "svg":
+            return (
+              <SvgBlock
+                key={i}
+                block={block}
+                messageId={messageId}
+                channelId={channelId}
+              />
+            );
           default:
             return null;
         }

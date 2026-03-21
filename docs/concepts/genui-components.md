@@ -122,6 +122,7 @@ Every `ComponentMessage` has a `blocks` array (max 20) and optional `container` 
 - `alert` — Styled alert box (info, warning, success, error)
 - `badge-group` — Row of colored badges/tags
 - `accordion` — Collapsible sections with title and content
+- `svg` — SVG diagrams, visualizations, and animations (sanitized, 50KB limit)
 
 ### Action Element Types
 
@@ -183,6 +184,7 @@ Components are validated at the Chat Service route level before persistence. Key
 | Code length               | 8,000 chars                  |
 | Action ID                 | 1–100 chars, `[a-zA-Z0-9_-]` |
 | Modal fields              | 10                           |
+| SVG content               | 50,000 chars (50KB)          |
 
 ### Frontend Component Tree
 
@@ -207,6 +209,7 @@ MessageItem
        ├── AlertBlock            # Styled alert box
        ├── BadgeGroup            # Row of badges/tags
        ├── AccordionBlock        # Collapsible sections
+       ├── SvgBlock              # Sanitized SVG with animation control
        └── ModalOverlay          # Full-screen dialog with form fields
 
 StreamingComponentRenderer       # Progressive rendering during SSE streaming

@@ -23,10 +23,21 @@ const MAX_ALERT_TEXT_LENGTH = 2000;
 const MAX_BADGES = 20;
 const MAX_ACCORDION_SECTIONS = 10;
 const MAX_ACCORDION_CONTENT_LENGTH = 4000;
+const MAX_SVG_LENGTH = 50000;
 const MAX_TRUST_CUE_LENGTH = 200;
 const MAX_BUTTON_GROUP_OPTIONS = 10;
 const ACTION_ID_REGEX = /^[a-zA-Z0-9_-]+$/;
 const HEX_COLOR_REGEX = /^#[0-9a-fA-F]{6}$/;
+// eslint-disable-next-line security/detect-unsafe-regex
+const CSS_DIMENSION_REGEX = /^\d+(\.\d+)?(%|px|em|rem|vw|vh)?$/;
+// Validates "min-x min-y width height" format (e.g. "0 0 400 300")
+function isValidViewBox(s: string): boolean {
+  const parts = s.trim().split(/\s+/);
+  if (parts.length !== 4) return false;
+  return parts.every(
+    (p) => p.length > 0 && !isNaN(Number(p)) && isFinite(Number(p)),
+  );
+}
 
 export interface ValidationError {
   path: string;
@@ -210,6 +221,10 @@ function validateBlock(
 
     case "accordion":
       validateAccordionBlock(block as any, path, errors);
+      break;
+
+    case "svg":
+      validateSvgBlock(block as any, path, errors);
       break;
 
     default:
@@ -556,6 +571,82 @@ function validateBadgeGroupBlock(
         });
       }
     }
+  }
+}
+
+function validateSvgBlock(
+  block: {
+    content?: unknown;
+    viewBox?: unknown;
+    width?: unknown;
+    maxHeight?: unknown;
+    alt?: unknown;
+    animationBehavior?: unknown;
+  },
+  path: string,
+  errors: ValidationError[],
+): void {
+  if (typeof block.content !== "string" || block.content.length === 0) {
+    errors.push({
+      path: `${path}.content`,
+      message: "SVG content is required",
+    });
+  } else if (block.content.length > MAX_SVG_LENGTH) {
+    errors.push({
+      path: `${path}.content`,
+      message: `Maximum ${MAX_SVG_LENGTH} characters`,
+    });
+  }
+  if (block.viewBox !== undefined) {
+    if (typeof block.viewBox !== "string") {
+      errors.push({ path: `${path}.viewBox`, message: "Must be a string" });
+    } else if (!isValidViewBox(block.viewBox)) {
+      errors.push({
+        path: `${path}.viewBox`,
+        message: "Must be a valid viewBox (e.g. '0 0 400 300')",
+      });
+    }
+  }
+  if (block.width !== undefined) {
+    if (typeof block.width !== "string") {
+      errors.push({ path: `${path}.width`, message: "Must be a string" });
+    } else if (!CSS_DIMENSION_REGEX.test(block.width)) {
+      errors.push({
+        path: `${path}.width`,
+        message: "Must be a CSS dimension (e.g. '100%', '400px')",
+      });
+    }
+  }
+  if (block.maxHeight !== undefined) {
+    if (typeof block.maxHeight !== "string") {
+      errors.push({ path: `${path}.maxHeight`, message: "Must be a string" });
+    } else if (!CSS_DIMENSION_REGEX.test(block.maxHeight)) {
+      errors.push({
+        path: `${path}.maxHeight`,
+        message: "Must be a CSS dimension (e.g. '500px', '100%')",
+      });
+    }
+  }
+  if (block.alt !== undefined) {
+    if (typeof block.alt !== "string") {
+      errors.push({ path: `${path}.alt`, message: "Must be a string" });
+    } else if (block.alt.length > 500) {
+      errors.push({
+        path: `${path}.alt`,
+        message: "Maximum 500 characters",
+      });
+    }
+  }
+  if (
+    block.animationBehavior !== undefined &&
+    !["autoplay", "reduced-motion", "paused"].includes(
+      block.animationBehavior as string,
+    )
+  ) {
+    errors.push({
+      path: `${path}.animationBehavior`,
+      message: "Must be autoplay, reduced-motion, or paused",
+    });
   }
 }
 
