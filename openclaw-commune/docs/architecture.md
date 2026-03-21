@@ -73,6 +73,31 @@ Commune WS Server
         → InboundMessage dispatched to OpenClaw runtime
 ```
 
+Supported inbound event types:
+
+| WS Event Type            | InboundMessage Flags                       |
+| ------------------------ | ------------------------------------------ |
+| `message:new`            | Standard message                           |
+| `message:updated`        | Standard message (edit)                    |
+| `message:deleted`        | Empty content, used for cleanup            |
+| `dm:message:new`         | `isDM: true`, `mentionsAgent: true`        |
+| `thread:created/reply`   | `isThread: true`                           |
+| `reaction:added/removed` | `isReaction: true`, `reactionAdded: bool`  |
+| `component:interaction`  | `isComponentInteraction: true` (see below) |
+
+### Component Interactions (GenUI → Agent)
+
+When a user interacts with a GenUI element (button click, select change, text input, checkbox toggle, modal submit), Commune broadcasts a `component:interaction` event via WebSocket. The plugin normalizes this into an `InboundMessage` with:
+
+- `isComponentInteraction: true`
+- `interactionAction` — the action ID from the element (e.g. `"deploy-prod"`)
+- `interactionKind` — `"button"` | `"select"` | `"text-input"` | `"checkbox"` | `"button-group"` | `"modal-submit"`
+- `interactionValues` — values array (for select, button-group)
+- `interactionFields` — field map (for modal-submit)
+- `interactionMessageId` — the message ID containing the component
+- `mentionsAgent: true` — interactions always trigger the agent (bypass `requireMention`)
+- `content` — set to the action string for easy routing
+
 ### Outbound (OpenClaw -> Commune)
 
 ```

@@ -108,6 +108,9 @@ function extractMessage(event: WsEvent): InboundMessage | null {
         event.type === "reaction:added",
       );
 
+    case "component:interaction":
+      return extractComponentInteraction(event as WsMessageEvent);
+
     default:
       return null;
   }
@@ -254,6 +257,50 @@ function extractReactionEvent(
     mentionsAgent: false,
     isReaction: true,
     reactionAdded: isAdd,
+  };
+}
+
+function extractComponentInteraction(
+  event: WsMessageEvent,
+): InboundMessage | null {
+  const messageId = asString(event.messageId);
+  const channelId = asString(event.channelId);
+  const action = asString((event as Record<string, unknown>).action);
+  if (!messageId || !channelId || !action) return null;
+
+  const kind = asString((event as Record<string, unknown>).kind) as
+    | "button"
+    | "select"
+    | "modal-submit"
+    | "text-input"
+    | "checkbox"
+    | "button-group";
+  const values = Array.isArray((event as Record<string, unknown>).values)
+    ? ((event as Record<string, unknown>).values as string[])
+    : undefined;
+  const fields =
+    typeof (event as Record<string, unknown>).fields === "object" &&
+    (event as Record<string, unknown>).fields !== null
+      ? ((event as Record<string, unknown>).fields as Record<string, string>)
+      : undefined;
+
+  return {
+    id: messageId,
+    channelId,
+    serverId: typeof event.serverId === "string" ? event.serverId : undefined,
+    authorId: asString(event.userId),
+    authorName: asString((event as Record<string, unknown>).username),
+    content: action,
+    timestamp: new Date().toISOString(),
+    isDM: false,
+    isThread: false,
+    mentionsAgent: true, // Interactions are intentional invocations
+    isComponentInteraction: true,
+    interactionAction: action,
+    interactionKind: kind,
+    interactionValues: values,
+    interactionFields: fields,
+    interactionMessageId: messageId,
   };
 }
 

@@ -163,7 +163,19 @@ When a user interacts with an element, a `component:interaction` WebSocket event
   fields: { env: "staging", notes: "hotfix" } }
 ```
 
-The interaction flows through: **Gateway WS handler → Chat Service → Redis pub/sub → all connected clients**. The agent receives the interaction via its WebSocket connection and can respond (e.g., update the message with new components).
+The interaction flows through: **Gateway WS handler → Redis pub/sub → all connected clients** (including the agent's WebSocket connection).
+
+**OpenClaw Plugin Handling**: The Commune plugin normalizes `component:interaction` events into `InboundMessage` objects with these fields:
+
+- `isComponentInteraction: true` — flags this as an interaction, not a regular message
+- `interactionAction` — the action ID from the element (also set as `content` for easy routing)
+- `interactionKind` — `"button"` | `"select"` | `"text-input"` | `"checkbox"` | `"button-group"` | `"modal-submit"`
+- `interactionValues` — values array (for select, button-group)
+- `interactionFields` — field map (for modal-submit)
+- `interactionMessageId` — the message ID containing the component
+- `mentionsAgent: true` — interactions always trigger the agent (bypass `requireMention`)
+
+The agent can then respond by sending a new message or updating the original message with new components.
 
 ### Modal System
 

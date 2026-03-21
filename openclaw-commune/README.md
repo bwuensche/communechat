@@ -11,6 +11,7 @@ Connect [OpenClaw](https://github.com/openclaw/openclaw) agents to [Commune](htt
 - **Visual Effects** — trigger fireworks, confetti, hearts, and more across a server
 - **Soundboard** — play or upload sounds to a server's soundboard
 - **Streaming GenUI** — stream structured UI content via SSE/NDJSON
+- **Component Interactions** — receive button clicks, select changes, text input, checkbox toggles, and modal submissions from GenUI elements
 - **Security Policies** — server allowlists, channel-level rules, DM policies (pairing, allowlist, open)
 
 ## Quick Start

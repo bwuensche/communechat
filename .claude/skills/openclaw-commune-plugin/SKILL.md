@@ -500,28 +500,37 @@ Display names use: `commune:<serverSlug>#<channelSlug>`
    bundled commune skill (`skills/commune/SKILL.md`) for the full block type reference
    and SVG capabilities.
 
-4. **Artifacts endpoint**: Commune exposes an agent endpoint for uploading artifacts
+4. **Component Interactions**: When a user clicks a button (or interacts with any GenUI
+   action element), Commune broadcasts a `component:interaction` event via WebSocket.
+   The plugin normalizes this into an `InboundMessage` with `isComponentInteraction: true`
+   and fields for `interactionAction`, `interactionKind`, `interactionValues`,
+   `interactionFields`, and `interactionMessageId`. These always set `mentionsAgent: true`
+   to bypass `requireMention` policies. The agent routes on `interactionAction` (which is
+   also set as `content`) to handle the interaction. See `inbound.ts` for the
+   `extractComponentInteraction()` function.
+
+5. **Artifacts endpoint**: Commune exposes an agent endpoint for uploading artifacts
    (HTML/Markdown). These appear in the artifact viewer and are persisted in an artifact list.
    Wire this through both the outbound adapter and a dedicated agent tool.
 
-5. **Visual effects**: The effects API broadcasts visual effects (fireworks, confetti, etc.)
+6. **Visual effects**: The effects API broadcasts visual effects (fireworks, confetti, etc.)
    to all connected server members. Expose as an agent tool, not an outbound adapter.
 
-6. **Voice channels**: Voice is opt-in. When enabled, the plugin should handle join/leave
+7. **Voice channels**: Voice is opt-in. When enabled, the plugin should handle join/leave
    and basic audio streaming. Screen share is read-only awareness (no capture).
 
-7. **File attachments**: Commune supports file uploads similar to Discord. Use the standard
+8. **File attachments**: Commune supports file uploads similar to Discord. Use the standard
    OpenClaw media adapter pattern for send/receive.
 
-8. **Security**: Follow OpenClaw security patterns:
+9. **Security**: Follow OpenClaw security patterns:
    - DM policy (pairing/allowlist/open)
    - Server/channel allowlists
    - Mention requirements for group channels
    - Token stored as SecretRef-compatible value
 
-9. **Testing**: Write Vitest tests. Use `vitest.extensions.config.ts` pattern from OpenClaw.
+10. **Testing**: Write Vitest tests. Use `vitest.extensions.config.ts` pattern from OpenClaw.
 
-10. **Distribution**: Publish as an npm package or install locally via
+11. **Distribution**: Publish as an npm package or install locally via
     `openclaw plugins install ./path/to/commune-plugin`.
 
 ---

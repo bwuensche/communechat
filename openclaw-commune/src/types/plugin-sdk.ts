@@ -488,6 +488,24 @@ export interface InboundMessage {
   isReaction?: boolean;
   /** True if reaction was added, false if removed. Only set when isReaction is true. */
   reactionAdded?: boolean;
+  /** True if this is a component interaction (button click, select, etc.) */
+  isComponentInteraction?: boolean;
+  /** The action identifier from the component element */
+  interactionAction?: string;
+  /** The kind of interaction */
+  interactionKind?:
+    | "button"
+    | "select"
+    | "modal-submit"
+    | "text-input"
+    | "checkbox"
+    | "button-group";
+  /** Values from select/button-group interactions */
+  interactionValues?: string[];
+  /** Fields from modal-submit interactions */
+  interactionFields?: Record<string, string>;
+  /** The original message ID that contained the component */
+  interactionMessageId?: string;
 }
 
 export interface Attachment {
