@@ -8,16 +8,18 @@ function createMockRuntime(): CommuneRuntime {
     ok: true,
     json: () =>
       Promise.resolve({
-        id: "msg-123",
-        channelId: "chan-1",
-        createdAt: "2026-03-15T00:00:00Z",
+        message: {
+          id: "msg-123",
+          channelId: "chan-1",
+          createdAt: "2026-03-15T00:00:00Z",
+        },
       }),
     text: () => Promise.resolve(""),
   });
 
   const mockUpload = vi.fn().mockResolvedValue({
     ok: true,
-    json: () => Promise.resolve({ id: "file-456" }),
+    json: () => Promise.resolve({ file: { id: "file-456" } }),
     text: () => Promise.resolve(""),
   });
 
@@ -81,16 +83,18 @@ describe("sendText", () => {
     mockFetch
       .mockResolvedValueOnce({
         ok: true,
-        json: () => Promise.resolve({ id: "conv-789" }),
+        json: () => Promise.resolve({ conversation: { id: "conv-789" } }),
         text: () => Promise.resolve(""),
       })
       .mockResolvedValueOnce({
         ok: true,
         json: () =>
           Promise.resolve({
-            id: "msg-123",
-            channelId: "conv-789",
-            createdAt: "2026-03-15T00:00:00Z",
+            message: {
+              id: "msg-123",
+              channelId: "conv-789",
+              createdAt: "2026-03-15T00:00:00Z",
+            },
           }),
         text: () => Promise.resolve(""),
       });
@@ -103,13 +107,13 @@ describe("sendText", () => {
 
     const result = await sendText(runtime, options);
 
-    // First call: resolve conversation
+    // First call: find-or-create conversation
     expect(mockFetch).toHaveBeenCalledWith(
       "account-1",
-      "dm/conversations",
+      "dm/conversations/find-or-create",
       expect.objectContaining({
         method: "POST",
-        body: JSON.stringify({ participantIds: ["user-42"] }),
+        body: JSON.stringify({ targetUserId: "user-42" }),
       }),
     );
 
@@ -192,7 +196,7 @@ describe("sendMedia", () => {
     // Upload call
     expect(runtime.http.upload).toHaveBeenCalledWith(
       "account-1",
-      "files/channels/chan-1",
+      "channels/chan-1/files",
       expect.any(FormData),
     );
 

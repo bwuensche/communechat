@@ -15,18 +15,18 @@ export { getDefaultAccountId } from "./runtime.js";
 
 /**
  * Create a new thread on a message.
- * POST channels/{channelId}/messages/{messageId}/threads
+ * POST messages/{messageId}/thread
  */
 export async function createThread(
   runtime: CommuneRuntime,
   options: CreateThreadOptions,
 ): Promise<ThreadResult> {
   const accountId = getDefaultAccountId(runtime);
-  const { channelId, messageId, content, name, fileIds } = options;
+  const { messageId, content, name, fileIds } = options;
 
   const res = await runtime.http.fetch(
     accountId,
-    `channels/${channelId}/messages/${messageId}/threads`,
+    `messages/${encodeURIComponent(messageId)}/thread`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -39,8 +39,11 @@ export async function createThread(
     throw httpError("Failed to create thread", res.status, err);
   }
 
-  const data = (await res.json()) as { threadId: string; messageId: string };
-  return { threadId: data.threadId, messageId: data.messageId };
+  const data = (await res.json()) as {
+    thread: { id: string };
+    firstReply: { id: string };
+  };
+  return { threadId: data.thread.id, messageId: data.firstReply.id };
 }
 
 /**

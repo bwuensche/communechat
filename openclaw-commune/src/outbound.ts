@@ -61,10 +61,11 @@ export async function sendText(
   }
 
   const result = await response.json();
+  const msg = result.message ?? result;
   return {
-    messageId: result.id ?? result.messageId,
-    channelId: result.channelId ?? target.id,
-    timestamp: result.createdAt ?? result.timestamp ?? new Date().toISOString(),
+    messageId: msg.id ?? msg.messageId,
+    channelId: msg.channelId ?? target.id,
+    timestamp: msg.createdAt ?? msg.timestamp ?? new Date().toISOString(),
   };
 }
 
@@ -86,7 +87,7 @@ export async function sendMedia(
     const formData = new FormData();
     formData.append("file", file);
 
-    const uploadPath = `files/channels/${encodeURIComponent(target.id)}`;
+    const uploadPath = `channels/${encodeURIComponent(target.id)}/files`;
     log.debug("Uploading file", { filename: file.name, path: uploadPath });
 
     const uploadResponse = await runtime.http.upload(
@@ -105,7 +106,8 @@ export async function sendMedia(
     }
 
     const uploadResult = await uploadResponse.json();
-    fileIds.push(uploadResult.id ?? uploadResult.fileId);
+    const fileObj = uploadResult.file ?? uploadResult;
+    fileIds.push(fileObj.id ?? fileObj.fileId);
   }
 
   // Send the message with fileIds
@@ -128,10 +130,14 @@ async function resolveConversation(
   accountId: string,
   userId: string,
 ): Promise<string> {
-  const response = await runtime.http.fetch(accountId, "dm/conversations", {
-    method: "POST",
-    body: JSON.stringify({ participantIds: [userId] }),
-  });
+  const response = await runtime.http.fetch(
+    accountId,
+    "dm/conversations/find-or-create",
+    {
+      method: "POST",
+      body: JSON.stringify({ targetUserId: userId }),
+    },
+  );
 
   if (!response.ok) {
     const errorBody = await response.text();
@@ -143,5 +149,6 @@ async function resolveConversation(
   }
 
   const result = await response.json();
-  return result.id ?? result.conversationId;
+  const conversation = result.conversation ?? result;
+  return conversation.id ?? conversation.conversationId;
 }

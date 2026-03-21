@@ -210,7 +210,7 @@ export function communePlaySound(api: PluginAPI): AgentToolDefinition {
 
           const uploadRes = await runtime.http.upload(
             accountId,
-            `servers/${serverId}/soundboard/upload`,
+            `servers/${serverId}/sounds`,
             formData,
           );
 
@@ -226,8 +226,11 @@ export function communePlaySound(api: PluginAPI): AgentToolDefinition {
             };
           }
 
-          const uploaded = (await uploadRes.json()) as { id: string };
-          soundId = uploaded.id;
+          const uploaded = (await uploadRes.json()) as {
+            sound?: { id: string };
+            id?: string;
+          };
+          soundId = uploaded.sound?.id ?? uploaded.id;
         }
 
         // Play the sound via WebSocket

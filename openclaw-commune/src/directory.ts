@@ -32,7 +32,8 @@ export async function self(
     throw httpError("Failed to get self", response.status, body);
   }
 
-  const data = await response.json();
+  const raw = await response.json();
+  const data = raw.data ?? raw;
   const entry: ChannelDirectoryEntry = {
     kind: "user",
     id: data.id,

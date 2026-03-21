@@ -20,11 +20,8 @@ export async function addReaction(
 
   const response = await runtime.http.fetch(
     accountId,
-    `messages/${encodeURIComponent(messageId)}/reactions`,
-    {
-      method: "POST",
-      body: JSON.stringify({ emoji }),
-    },
+    `messages/${encodeURIComponent(messageId)}/reactions/${encodeURIComponent(emoji)}`,
+    { method: "PUT" },
   );
 
   if (!response.ok) {
@@ -64,11 +61,10 @@ export async function pinMessage(
 ): Promise<void> {
   const accountId = getDefaultAccountId(runtime);
 
-  const response = await runtime.http.fetch(
-    accountId,
-    `messages/${encodeURIComponent(messageId)}/pin`,
-    { method: "POST" },
-  );
+  const response = await runtime.http.fetch(accountId, `pins`, {
+    method: "POST",
+    body: JSON.stringify({ messageId }),
+  });
 
   if (!response.ok) {
     const body = await response.text();
@@ -85,11 +81,10 @@ export async function unpinMessage(
 ): Promise<void> {
   const accountId = getDefaultAccountId(runtime);
 
-  const response = await runtime.http.fetch(
-    accountId,
-    `messages/${encodeURIComponent(messageId)}/pin`,
-    { method: "DELETE" },
-  );
+  const response = await runtime.http.fetch(accountId, `pins`, {
+    method: "DELETE",
+    body: JSON.stringify({ messageId }),
+  });
 
   if (!response.ok) {
     const body = await response.text();
