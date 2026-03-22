@@ -16,8 +16,10 @@ import type {
   ReactionAddedEvent,
   ReactionRemovedEvent,
 } from "../../platform/pubsub";
+import type { ComponentMessage } from "@commune/types";
 import { deleteMessageAttachments } from "../files/service";
 import { serviceError } from "../../platform/route-helpers";
+import { MAX_BLOCK_UPDATES } from "./component-validation";
 
 const messageRoutes = new Hono()
   // All message routes require authentication
@@ -77,17 +79,14 @@ const messageRoutes = new Hono()
     async (c) => {
       const userId = c.get("userId");
       const channelId = c.req.param("channelId");
-      const { content, fileIds, nonce } = c.req.valid("json");
-      // GenUI: Extract optional components (not in zod schema, read from raw body)
-      const body = await c.req.json();
-      const components = body.components;
+      const { content, fileIds, nonce, components } = c.req.valid("json");
 
       const result = await messageService.createMessage(
         channelId,
         userId,
         content,
         fileIds,
-        components,
+        components as ComponentMessage | undefined,
       );
 
       if (!result.ok) return serviceError(c, result.error);
@@ -146,16 +145,27 @@ const messageRoutes = new Hono()
     async (c) => {
       const userId = c.get("userId");
       const messageId = c.req.param("messageId");
-      const { content } = c.req.valid("json");
-      // GenUI: Extract optional components (not in zod schema, read from raw body)
-      const body = await c.req.json();
-      const components = body.components;
+      const { content, components, blockUpdates } = c.req.valid("json");
+
+      // Cap blockUpdates length to prevent CPU exhaustion
+      if (
+        Array.isArray(blockUpdates) &&
+        blockUpdates.length > MAX_BLOCK_UPDATES
+      ) {
+        return c.json(
+          { error: `Maximum ${MAX_BLOCK_UPDATES} block updates per request` },
+          400,
+        );
+      }
 
       const result = await messageService.updateMessage(
         messageId,
         userId,
         content,
-        components,
+        components as ComponentMessage | undefined,
+        blockUpdates as
+          | Array<{ id: string; [key: string]: unknown }>
+          | undefined,
       );
 
       if (!result.ok) return serviceError(c, result.error);

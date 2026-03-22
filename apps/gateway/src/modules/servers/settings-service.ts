@@ -3,6 +3,7 @@
 
 import { db, servers } from "@commune/db";
 import { eq, and, isNull } from "drizzle-orm";
+import { getRedis } from "@commune/utils/redis";
 import { type Result, ok, err } from "../../platform/result";
 import {
   type ServerSettings,
@@ -11,6 +12,9 @@ import {
   capScreenShareQuality,
 } from "@commune/types";
 import { getPlatformSettings } from "../admin/settings-service";
+
+const CACHE_KEY_PREFIX = "server:settings:";
+const CACHE_TTL = 60; // seconds
 
 export type SettingsErrorCode = "NOT_FOUND" | "NOT_OWNER" | "INVALID_SETTINGS";
 
@@ -21,6 +25,19 @@ export async function getServerSettings(
   serverId: string,
 ): Promise<Result<ServerSettings, SettingsErrorCode>> {
   try {
+    const redis = getRedis();
+    const cacheKey = `${CACHE_KEY_PREFIX}${serverId}`;
+
+    // Try cache first
+    const cached = await redis.get(cacheKey);
+    if (cached) {
+      try {
+        return ok({ ...DEFAULT_SERVER_SETTINGS, ...JSON.parse(cached) });
+      } catch {
+        // Fall through to DB on parse error
+      }
+    }
+
     const server = await db.query.servers.findFirst({
       where: and(eq(servers.id, serverId), isNull(servers.deletedAt)),
       columns: { settings: true },
@@ -29,6 +46,14 @@ export async function getServerSettings(
     if (!server) {
       return err("NOT_FOUND", "Server not found");
     }
+
+    // Cache the raw settings
+    await redis.set(
+      cacheKey,
+      JSON.stringify(server.settings || {}),
+      "EX",
+      CACHE_TTL,
+    );
 
     return ok({
       ...DEFAULT_SERVER_SETTINGS,
@@ -68,7 +93,12 @@ export async function updateServerSettings(
     await db
       .update(servers)
       .set({ settings: updated, updatedAt: new Date() })
-      .where(eq(servers.id, serverId));
+      .where(and(eq(servers.id, serverId), isNull(servers.deletedAt)));
+
+    // Update cache with new value
+    const redis = getRedis();
+    const cacheKey = `${CACHE_KEY_PREFIX}${serverId}`;
+    await redis.set(cacheKey, JSON.stringify(updated), "EX", CACHE_TTL);
 
     return ok({ ...DEFAULT_SERVER_SETTINGS, ...updated });
   } catch (error) {

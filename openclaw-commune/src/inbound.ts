@@ -1,13 +1,19 @@
 /**
  * Inbound WebSocket event normalization and policy filtering.
  */
-import type { PluginAPI, InboundMessage } from "./types/plugin-sdk.js";
+import type {
+  PluginAPI,
+  InboundMessage,
+  OpenClawConfig,
+} from "./types/plugin-sdk.js";
 import {
   getChannelConfig,
   checkServerPolicy,
   checkDmPolicy,
   type CommuneChannelConfig,
 } from "./config.js";
+import { parseCommuneAcpBindings, resolveAcpBinding } from "./acp.js";
+import { validateUrl } from "./runtime.js";
 
 // ─── Runtime Type Guards ─────────────────────────────────────────────
 
@@ -314,25 +320,42 @@ function normalizeAttachments(
   }>,
 ) {
   if (!raw?.length) return undefined;
-  return raw.map((a) => ({
-    id: a.id,
-    filename: a.filename,
-    contentType: a.contentType,
-    size: a.size,
-    url: a.url,
-  }));
+  return raw
+    .filter((a) => {
+      try {
+        validateUrl(a.url);
+        return true;
+      } catch {
+        return false;
+      }
+    })
+    .map((a) => ({
+      id: a.id,
+      filename: a.filename,
+      contentType: a.contentType,
+      size: a.size,
+      url: a.url,
+    }));
 }
 
 // ─── Policy Checks ──────────────────────────────────────────────────
 
 /**
  * Determine whether an inbound message should be processed,
- * based on server/channel/DM policy and mention requirements.
+ * based on server/channel/DM policy, mention requirements,
+ * and ACP binding status.
+ *
+ * @param accountId — The Commune account ID processing this message.
+ *   Defaults to "default" for backward compatibility.
  */
-export function shouldProcess(api: PluginAPI, msg: InboundMessage): boolean {
+export function shouldProcess(
+  api: PluginAPI,
+  msg: InboundMessage,
+  accountId: string = "default",
+): boolean {
   const config = getChannelConfig(api);
 
-  // DM messages: check DM policy
+  // DM messages: check DM policy (ACP-bound DMs still need DM policy pass)
   if (msg.isDM) {
     return checkDmPolicy(config, msg.authorId);
   }
@@ -341,6 +364,24 @@ export function shouldProcess(api: PluginAPI, msg: InboundMessage): boolean {
   if (msg.serverId) {
     if (!checkServerPolicy(config, msg.serverId, msg.channelId, msg.authorId)) {
       return false;
+    }
+
+    // ACP-bound conversations bypass requireMention
+    const bindings = parseCommuneAcpBindings(api.config);
+    if (bindings.length > 0) {
+      const kind: "channel" | "dm" | "thread" =
+        msg.isThread && msg.threadId ? "thread" : "channel";
+      const conversationId =
+        msg.isThread && msg.threadId ? msg.threadId : msg.channelId;
+      const result = resolveAcpBinding(
+        bindings,
+        accountId,
+        conversationId,
+        kind,
+      );
+      if (result.bound) {
+        return true;
+      }
     }
 
     // Check requireMention for the server
@@ -359,14 +400,52 @@ export function shouldProcess(api: PluginAPI, msg: InboundMessage): boolean {
  * Generate a deterministic session key for a message.
  * Used by the OpenClaw session manager to route conversations.
  *
- * Format: agent:{agentId}:commune:{scope}:{id}
+ * When `cfg` is provided, ACP bindings are checked first. If the conversation
+ * is ACP-bound, the ACP session key is returned instead of the standard key.
+ *
+ * @param accountId — The Commune account ID. Defaults to "default".
+ *
+ * Format (standard): agent:{agentId}:commune:{scope}:{id}
+ * Format (ACP):      agent:{agentId}:acp:binding:commune:{accountId}:{hash16}
  */
-export function sessionKeyFor(msg: InboundMessage, agentId: string): string {
+export function sessionKeyFor(
+  msg: InboundMessage,
+  agentId: string,
+  cfg?: OpenClawConfig,
+  accountId: string = "default",
+): string {
+  // Check ACP binding first (if config available)
+  if (cfg) {
+    const bindings = parseCommuneAcpBindings(cfg);
+    if (bindings.length > 0) {
+      const kind: "channel" | "dm" | "thread" = msg.isDM
+        ? "dm"
+        : msg.isThread && msg.threadId
+          ? "thread"
+          : "channel";
+      const conversationId = msg.isDM
+        ? msg.authorId
+        : msg.isThread && msg.threadId
+          ? msg.threadId
+          : msg.channelId;
+      const result = resolveAcpBinding(
+        bindings,
+        accountId,
+        conversationId,
+        kind,
+      );
+      if (result.bound) {
+        return result.sessionKey;
+      }
+    }
+  }
+
+  // Standard session key — encode variable parts to prevent colon-injection
   if (msg.isDM) {
-    return `agent:${agentId}:commune:dm:${msg.authorId}`;
+    return `agent:${agentId}:commune:dm:${encodeURIComponent(msg.authorId)}`;
   }
   if (msg.isThread && msg.threadId) {
-    return `agent:${agentId}:commune:thread:${msg.threadId}`;
+    return `agent:${agentId}:commune:thread:${encodeURIComponent(msg.threadId)}`;
   }
-  return `agent:${agentId}:commune:channel:${msg.channelId}`;
+  return `agent:${agentId}:commune:channel:${encodeURIComponent(msg.channelId)}`;
 }

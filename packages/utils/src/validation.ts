@@ -157,6 +157,7 @@ export const createMessageSchema = z
       .max(10, "Maximum 10 files per message")
       .optional(),
     nonce: z.string().max(64).optional(),
+    components: z.unknown().optional(),
   })
   .refine(
     (data) =>
@@ -173,6 +174,8 @@ export const updateMessageSchema = z.object({
     .string()
     .min(1, "Message cannot be empty")
     .max(2000, "Message must be at most 2000 characters"),
+  components: z.unknown().optional(),
+  blockUpdates: z.unknown().optional(),
 });
 
 export const getMessagesQuerySchema = z.object({

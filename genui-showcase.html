@@ -1,0 +1,1792 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GenUI v3 — Block Type Proposals</title>
+
+<!-- Fonts: Satoshi (display), General Sans (body), JetBrains Mono (mono) -->
+<link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,600,700,900&f[]=general-sans@400,500,600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+<style>
+/* ============================================================
+   COMMUNE DESIGN TOKENS (subset for standalone page)
+   ============================================================ */
+:root {
+  /* Backgrounds */
+  --color-bg-base: #0f0e0d;
+  --color-bg-elevated: #1a1918;
+  --color-bg-surface: #222120;
+  --color-bg-subtle: #2a2928;
+
+  /* Text */
+  --color-text-primary: #e8e5e1;
+  --color-text-secondary: #a8a49e;
+  --color-text-muted: #6b6762;
+  --color-text-inverse: #0f0e0d;
+
+  /* Borders */
+  --color-border-default: #3a3836;
+  --color-border-subtle: #2e2c2a;
+  --color-border-strong: #4a4846;
+
+  /* Primary accent (teal) */
+  --color-primary-400: #2dd4bf;
+  --color-primary-500: #1cadb3;
+  --color-primary-600: #158a8f;
+  --color-primary-500-rgb: 28, 173, 179;
+
+  /* Status colors */
+  --color-success-500: #22c55e;
+  --color-success-500-rgb: 34, 197, 94;
+  --color-warning-500: #f59e0b;
+  --color-warning-500-rgb: 245, 158, 11;
+  --color-error-500: #ef4444;
+  --color-error-500-rgb: 239, 68, 68;
+  --color-info-500: #3b82f6;
+  --color-info-500-rgb: 59, 130, 246;
+
+  /* Fonts */
+  --font-display: 'Satoshi', sans-serif;
+  --font-body: 'General Sans', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  /* Spacing */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-20: 5rem;
+
+  /* Radius */
+  --radius-sm: 0.25rem;
+  --radius-default: 0.5rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-full: 9999px;
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.3);
+  --shadow-md: 0 4px 12px rgba(0,0,0,0.4);
+  --shadow-lg: 0 8px 24px rgba(0,0,0,0.5);
+
+  /* Motion */
+  --duration-fast: 100ms;
+  --duration-normal: 200ms;
+  --duration-slow: 400ms;
+  --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* ============================================================
+   PAGE STRUCTURE
+   ============================================================ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--color-bg-base);
+  color: var(--color-text-primary);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+.page {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-6);
+}
+
+/* Header */
+.page-header {
+  text-align: center;
+  margin-bottom: var(--space-16);
+  position: relative;
+}
+
+.page-header::after {
+  content: '';
+  position: absolute;
+  bottom: calc(var(--space-8) * -1);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 60px;
+  height: 2px;
+  background: var(--color-primary-500);
+}
+
+.page-title {
+  font-family: var(--font-display);
+  font-size: 2.5rem;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  background: linear-gradient(135deg, var(--color-text-primary) 0%, var(--color-primary-400) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-bottom: var(--space-3);
+}
+
+.page-subtitle {
+  font-family: var(--font-body);
+  font-size: 1rem;
+  color: var(--color-text-muted);
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+/* Block showcase card */
+.showcase {
+  margin-bottom: var(--space-12);
+  position: relative;
+}
+
+.showcase-number {
+  position: absolute;
+  top: -8px;
+  left: -8px;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--color-text-inverse);
+  background: var(--color-primary-500);
+  border-radius: var(--radius-full);
+  z-index: 2;
+}
+
+.showcase-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.showcase-name {
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.showcase-tags {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.showcase-tag {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.tag-utility { background: rgba(var(--color-success-500-rgb), 0.15); color: var(--color-success-500); }
+.tag-novelty { background: rgba(var(--color-info-500-rgb), 0.15); color: var(--color-info-500); }
+
+.showcase-desc {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  margin-bottom: var(--space-4);
+  max-width: 600px;
+}
+
+/* The simulated message container */
+.message-sim {
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4) var(--space-5);
+  position: relative;
+}
+
+.message-sim::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  border-radius: var(--radius-lg) 0 0 var(--radius-lg);
+  background: var(--color-primary-500);
+}
+
+.agent-badge {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.agent-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--color-primary-500);
+}
+
+.agent-name {
+  font-family: var(--font-display);
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+/* ============================================================
+   1. STAT-DELTA BLOCK
+   ============================================================ */
+.stat-delta-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-3);
+}
+
+.stat-tile {
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-default);
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.stat-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.stat-value {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  line-height: 1;
+}
+
+.stat-value .stat-unit {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--color-text-muted);
+  margin-left: 2px;
+}
+
+.stat-delta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  width: fit-content;
+}
+
+.stat-delta-pill.positive { background: rgba(var(--color-success-500-rgb), 0.12); color: var(--color-success-500); }
+.stat-delta-pill.negative { background: rgba(var(--color-error-500-rgb), 0.12); color: var(--color-error-500); }
+
+.stat-period {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  text-align: right;
+  margin-top: var(--space-2);
+}
+
+/* ============================================================
+   2. COMPARISON BLOCK
+   ============================================================ */
+.comparison-header {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.comparison-subject {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.comparison-subject.right {
+  justify-content: flex-end;
+  text-align: right;
+}
+
+.comparison-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-default);
+  background: var(--color-bg-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+}
+
+.comparison-subject-name {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.comparison-vs {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+.comparison-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.comparison-row {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+}
+
+.comparison-row:nth-child(odd) {
+  background: rgba(255,255,255,0.02);
+}
+
+.comparison-cell {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.comparison-cell.right { text-align: right; }
+.comparison-cell.winner { color: var(--color-primary-400); }
+.comparison-cell.loser { color: var(--color-text-muted); }
+
+.comparison-attr {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.comparison-bar-container {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+}
+
+.comparison-bar-track {
+  height: 6px;
+  background: var(--color-bg-subtle);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+  direction: rtl;
+}
+
+.comparison-bar-track.right { direction: ltr; }
+
+.comparison-bar-fill {
+  height: 100%;
+  border-radius: var(--radius-full);
+  transition: width var(--duration-slow) var(--ease-spring);
+}
+
+.comparison-bar-fill.a { background: var(--color-primary-500); }
+.comparison-bar-fill.b { background: var(--color-warning-500); }
+
+.comparison-verdict {
+  margin-top: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  background: rgba(var(--color-primary-500-rgb), 0.08);
+  border-radius: var(--radius-default);
+  font-size: 12px;
+  color: var(--color-primary-400);
+  font-weight: 500;
+  text-align: center;
+}
+
+/* ============================================================
+   3. TIMELINE BLOCK
+   ============================================================ */
+.timeline-block {
+  position: relative;
+  padding-left: 28px;
+}
+
+.timeline-block::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  background: var(--color-border-subtle);
+}
+
+.timeline-event {
+  position: relative;
+  padding-bottom: var(--space-4);
+}
+
+.timeline-event:last-child { padding-bottom: 0; }
+
+.timeline-dot {
+  position: absolute;
+  left: -24px;
+  top: 4px;
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-full);
+  border: 2px solid;
+}
+
+.timeline-dot.success { border-color: var(--color-success-500); background: rgba(var(--color-success-500-rgb), 0.2); }
+.timeline-dot.error   { border-color: var(--color-error-500);   background: rgba(var(--color-error-500-rgb), 0.2); }
+.timeline-dot.warning { border-color: var(--color-warning-500); background: rgba(var(--color-warning-500-rgb), 0.2); }
+.timeline-dot.info    { border-color: var(--color-info-500);    background: rgba(var(--color-info-500-rgb), 0.2); }
+.timeline-dot.pending { border-color: var(--color-text-muted);  background: transparent; }
+
+.timeline-dot.active {
+  border-color: var(--color-primary-500);
+  background: rgba(var(--color-primary-500-rgb), 0.3);
+  animation: pulse-dot 2s ease-in-out infinite;
+}
+
+@keyframes pulse-dot {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(var(--color-primary-500-rgb), 0.4); }
+  50% { box-shadow: 0 0 0 6px rgba(var(--color-primary-500-rgb), 0); }
+}
+
+.timeline-time {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--color-text-muted);
+  margin-bottom: 2px;
+}
+
+.timeline-label {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.timeline-desc {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  margin-top: 2px;
+}
+
+.timeline-tags {
+  display: flex;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+
+.timeline-tag {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: var(--radius-full);
+  background: var(--color-bg-subtle);
+  color: var(--color-text-muted);
+}
+
+.timeline-live-cursor {
+  position: relative;
+  padding-top: var(--space-2);
+  margin-left: -24px;
+}
+
+.timeline-live-cursor::before {
+  content: '';
+  display: inline-block;
+  width: 12px;
+  height: 2px;
+  background: var(--color-primary-500);
+  border-radius: 1px;
+  animation: live-blink 1.5s ease-in-out infinite;
+  vertical-align: middle;
+  margin-right: var(--space-2);
+}
+
+.timeline-live-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--color-primary-400);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+@keyframes live-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+
+/* ============================================================
+   4. STEPPER BLOCK
+   ============================================================ */
+.stepper-rail {
+  display: flex;
+  align-items: flex-start;
+  gap: 0;
+  position: relative;
+  padding: var(--space-2) 0;
+}
+
+.stepper-step {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  z-index: 1;
+}
+
+.stepper-connector {
+  position: absolute;
+  top: 18px;
+  height: 2px;
+  background: var(--color-border-subtle);
+  z-index: 0;
+}
+
+.stepper-connector.completed {
+  background: var(--color-primary-500);
+}
+
+.stepper-node {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-full);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  border: 2px solid;
+  transition: all var(--duration-normal) var(--ease-smooth);
+  margin-bottom: var(--space-2);
+}
+
+.stepper-node.completed {
+  border-color: var(--color-primary-500);
+  background: var(--color-primary-500);
+  color: var(--color-text-inverse);
+}
+
+.stepper-node.active {
+  border-color: var(--color-primary-500);
+  background: rgba(var(--color-primary-500-rgb), 0.15);
+  color: var(--color-primary-400);
+  animation: pulse-dot 2s ease-in-out infinite;
+}
+
+.stepper-node.pending {
+  border-color: var(--color-border-default);
+  background: transparent;
+  color: var(--color-text-muted);
+}
+
+.stepper-node.error {
+  border-color: var(--color-error-500);
+  background: rgba(var(--color-error-500-rgb), 0.15);
+  color: var(--color-error-500);
+}
+
+.stepper-step-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  text-align: center;
+}
+
+.stepper-step-label.active { color: var(--color-primary-400); font-weight: 600; }
+.stepper-step-label.completed { color: var(--color-text-primary); }
+.stepper-step-label.error { color: var(--color-error-500); }
+
+.stepper-step-desc {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  text-align: center;
+  margin-top: 2px;
+}
+
+/* ============================================================
+   5. APPROVAL BLOCK
+   ============================================================ */
+.approval-block {
+  border-left: 3px solid var(--color-warning-500);
+  padding-left: var(--space-4);
+}
+
+.approval-title {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  margin-bottom: var(--space-2);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.approval-status-badge {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.approval-status-badge.pending {
+  background: rgba(var(--color-warning-500-rgb), 0.15);
+  color: var(--color-warning-500);
+}
+
+.approval-summary {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  margin-bottom: var(--space-3);
+}
+
+.approval-code-block {
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-default);
+  padding: var(--space-3);
+  margin-bottom: var(--space-3);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  overflow-x: auto;
+  white-space: pre;
+  line-height: 1.6;
+}
+
+.diff-add { color: var(--color-success-500); }
+.diff-del { color: var(--color-error-500); }
+.diff-meta { color: var(--color-text-muted); }
+
+.approval-signers {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.approval-signer-avatars {
+  display: flex;
+  gap: -4px;
+}
+
+.approval-signer-pip {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-full);
+  background: var(--color-bg-subtle);
+  border: 2px solid var(--color-bg-elevated);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  margin-left: -6px;
+}
+
+.approval-signer-pip:first-child { margin-left: 0; }
+
+.approval-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.approval-btn {
+  padding: var(--space-2) var(--space-4);
+  border: none;
+  border-radius: var(--radius-default);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity var(--duration-fast) var(--ease-smooth);
+}
+
+.approval-btn:hover { opacity: 0.85; }
+.approval-btn.approve { background: var(--color-success-500); color: var(--color-text-inverse); }
+.approval-btn.reject  { background: var(--color-bg-subtle); color: var(--color-text-secondary); border: 1px solid var(--color-border-default); }
+
+/* ============================================================
+   6. DIFF-VIEWER BLOCK
+   ============================================================ */
+.diff-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-bottom: none;
+  border-radius: var(--radius-default) var(--radius-default) 0 0;
+}
+
+.diff-filename {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text-primary);
+}
+
+.diff-stats {
+  display: flex;
+  gap: var(--space-3);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.diff-stat-add { color: var(--color-success-500); }
+.diff-stat-del { color: var(--color-error-500); }
+
+.diff-body {
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 0 0 var(--radius-default) var(--radius-default);
+  overflow: hidden;
+}
+
+.diff-line {
+  display: grid;
+  grid-template-columns: 40px 40px 1fr;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.7;
+  border-bottom: 1px solid rgba(255,255,255,0.03);
+}
+
+.diff-line:last-child { border-bottom: none; }
+
+.diff-line-num {
+  padding: 0 var(--space-2);
+  color: var(--color-text-muted);
+  text-align: right;
+  user-select: none;
+  font-size: 11px;
+}
+
+.diff-line-content {
+  padding: 0 var(--space-3);
+  white-space: pre;
+}
+
+.diff-line.added { background: rgba(var(--color-success-500-rgb), 0.08); }
+.diff-line.added .diff-line-content { color: var(--color-success-500); }
+.diff-line.removed { background: rgba(var(--color-error-500-rgb), 0.08); }
+.diff-line.removed .diff-line-content { color: var(--color-error-500); }
+.diff-line.context .diff-line-content { color: var(--color-text-secondary); }
+.diff-line.hunk { background: rgba(var(--color-info-500-rgb), 0.06); }
+.diff-line.hunk .diff-line-content { color: var(--color-info-500); font-style: italic; }
+.diff-line.hunk .diff-line-num { color: transparent; }
+
+/* ============================================================
+   7. SPARKLINE-ROW BLOCK
+   ============================================================ */
+.sparkline-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-3);
+}
+
+.sparkline-cell {
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-default);
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.sparkline-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.sparkline-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.sparkline-trend {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  padding: 1px 6px;
+  border-radius: var(--radius-full);
+}
+
+.sparkline-trend.good { background: rgba(var(--color-success-500-rgb), 0.12); color: var(--color-success-500); }
+.sparkline-trend.bad  { background: rgba(var(--color-error-500-rgb), 0.12); color: var(--color-error-500); }
+
+.sparkline-value {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.sparkline-svg {
+  width: 100%;
+  height: 32px;
+}
+
+.sparkline-path {
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sparkline-area {
+  opacity: 0.1;
+}
+
+/* ============================================================
+   8. POLL BLOCK
+   ============================================================ */
+.poll-question {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  margin-bottom: var(--space-3);
+}
+
+.poll-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.poll-option {
+  position: relative;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-default);
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color var(--duration-fast) var(--ease-smooth);
+}
+
+.poll-option:hover { border-color: var(--color-border-default); }
+
+.poll-option.selected {
+  border-color: var(--color-primary-500);
+}
+
+.poll-bar-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: var(--radius-default);
+  transition: width 0.6s var(--ease-spring);
+}
+
+.poll-bar-fill.primary { background: rgba(var(--color-primary-500-rgb), 0.12); }
+.poll-bar-fill.default { background: rgba(255,255,255,0.04); }
+
+.poll-option-content {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  z-index: 1;
+}
+
+.poll-option-label {
+  font-size: 13px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.poll-option-emoji { font-size: 16px; }
+
+.poll-option-pct {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+.poll-option.selected .poll-option-pct { color: var(--color-primary-400); }
+
+.poll-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: var(--space-3);
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+/* ============================================================
+   9. CHECKLIST BLOCK
+   ============================================================ */
+.checklist-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--space-3);
+}
+
+.checklist-title {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.checklist-progress-text {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.checklist-progress-bar {
+  height: 4px;
+  background: var(--color-bg-subtle);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+  margin-bottom: var(--space-3);
+}
+
+.checklist-progress-fill {
+  height: 100%;
+  background: var(--color-primary-500);
+  border-radius: var(--radius-full);
+  transition: width 0.4s var(--ease-spring);
+}
+
+.checklist-items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.checklist-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  transition: background var(--duration-fast) var(--ease-smooth);
+}
+
+.checklist-item:hover { background: rgba(255,255,255,0.02); }
+
+.checklist-checkbox {
+  width: 16px;
+  height: 16px;
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--color-border-default);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-smooth);
+}
+
+.checklist-checkbox.checked {
+  border-color: var(--color-primary-500);
+  background: var(--color-primary-500);
+}
+
+.checklist-checkbox.checked::after {
+  content: '✓';
+  color: var(--color-text-inverse);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.checklist-item-label {
+  font-size: 13px;
+  color: var(--color-text-primary);
+  flex: 1;
+}
+
+.checklist-item.done .checklist-item-label {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}
+
+.checklist-item-required {
+  font-size: 10px;
+  color: var(--color-error-500);
+  margin-left: 2px;
+}
+
+.checklist-item-assignee {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--color-text-muted);
+  padding: 1px 6px;
+  background: var(--color-bg-subtle);
+  border-radius: var(--radius-full);
+}
+
+.checklist-submit {
+  margin-top: var(--space-3);
+  width: 100%;
+  padding: var(--space-2);
+  border: none;
+  border-radius: var(--radius-default);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-smooth);
+}
+
+.checklist-submit.ready {
+  background: var(--color-primary-500);
+  color: var(--color-text-inverse);
+}
+
+.checklist-submit.ready:hover { opacity: 0.85; }
+
+.checklist-submit.disabled {
+  background: var(--color-bg-subtle);
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+/* ============================================================
+   10. HEATMAP-CALENDAR BLOCK
+   ============================================================ */
+.heatmap-title {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  margin-bottom: var(--space-3);
+}
+
+.heatmap-months {
+  display: flex;
+  gap: 0;
+  margin-bottom: var(--space-1);
+  margin-left: 28px;
+}
+
+.heatmap-month {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+}
+
+.heatmap-body {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.heatmap-day-labels {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-right: var(--space-2);
+}
+
+.heatmap-day-label {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: var(--color-text-muted);
+  height: 12px;
+  line-height: 12px;
+}
+
+.heatmap-grid {
+  display: flex;
+  gap: 2px;
+}
+
+.heatmap-week {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.heatmap-cell {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  transition: opacity var(--duration-fast) var(--ease-smooth);
+}
+
+.heatmap-cell:hover {
+  outline: 1px solid var(--color-text-muted);
+  outline-offset: 1px;
+}
+
+.heatmap-cell.empty { background: transparent; }
+.heatmap-cell.l0 { background: rgba(var(--color-primary-500-rgb), 0.06); }
+.heatmap-cell.l1 { background: rgba(var(--color-primary-500-rgb), 0.2); }
+.heatmap-cell.l2 { background: rgba(var(--color-primary-500-rgb), 0.4); }
+.heatmap-cell.l3 { background: rgba(var(--color-primary-500-rgb), 0.65); }
+.heatmap-cell.l4 { background: var(--color-primary-500); }
+
+.heatmap-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: var(--space-3);
+}
+
+.heatmap-summary {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.heatmap-legend {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--color-text-muted);
+}
+
+.heatmap-legend-cell {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+<!-- Header -->
+<header class="page-header">
+  <h1 class="page-title">GenUI v3 — Block Proposals</h1>
+  <p class="page-subtitle">10 new block types for Commune's component system. Each rendered as it would appear inside a chat message.</p>
+</header>
+
+<!-- ============================================================
+     1. STAT-DELTA
+     ============================================================ -->
+<div class="showcase">
+  <div class="showcase-number">1</div>
+  <div class="showcase-meta">
+    <span class="showcase-name">stat-delta</span>
+    <div class="showcase-tags">
+      <span class="showcase-tag tag-utility">Utility 10</span>
+      <span class="showcase-tag tag-novelty">Novelty 4</span>
+    </div>
+  </div>
+  <p class="showcase-desc">Grid of KPI tiles with current values and change-from-baseline deltas. The universal reporting primitive — every analytics, ops, or business agent reaches for this.</p>
+  <div class="message-sim">
+    <div class="agent-badge"><div class="agent-dot"></div><span class="agent-name">MetricsBot</span><span>· Weekly Report</span></div>
+    <div class="stat-delta-grid">
+      <div class="stat-tile">
+        <div class="stat-label">Active Users</div>
+        <div class="stat-value">12,847</div>
+        <div class="stat-delta-pill positive">↑ 14.2%</div>
+      </div>
+      <div class="stat-tile">
+        <div class="stat-label">Retention</div>
+        <div class="stat-value">68.3<span class="stat-unit">%</span></div>
+        <div class="stat-delta-pill positive">↑ 2.1pp</div>
+      </div>
+      <div class="stat-tile">
+        <div class="stat-label">Avg. Response</div>
+        <div class="stat-value">142<span class="stat-unit">ms</span></div>
+        <div class="stat-delta-pill negative">↑ 23ms</div>
+      </div>
+      <div class="stat-tile">
+        <div class="stat-label">Error Rate</div>
+        <div class="stat-value">0.12<span class="stat-unit">%</span></div>
+        <div class="stat-delta-pill positive">↓ 0.04pp</div>
+      </div>
+      <div class="stat-tile">
+        <div class="stat-label">Revenue</div>
+        <div class="stat-value">$48.2k</div>
+        <div class="stat-delta-pill positive">↑ 8.7%</div>
+      </div>
+      <div class="stat-tile">
+        <div class="stat-label">Churn</div>
+        <div class="stat-value">3.1<span class="stat-unit">%</span></div>
+        <div class="stat-delta-pill positive">↓ 0.6pp</div>
+      </div>
+    </div>
+    <div class="stat-period">vs. previous week · Mar 14–21</div>
+  </div>
+</div>
+
+<!-- ============================================================
+     2. COMPARISON
+     ============================================================ -->
+<div class="showcase">
+  <div class="showcase-number">2</div>
+  <div class="showcase-meta">
+    <span class="showcase-name">comparison</span>
+    <div class="showcase-tags">
+      <span class="showcase-tag tag-utility">Utility 9</span>
+      <span class="showcase-tag tag-novelty">Novelty 8</span>
+    </div>
+  </div>
+  <p class="showcase-desc">Head-to-head comparison of two subjects with scored attributes. Ideal for product recommendations, architecture decisions, or any A vs B evaluation.</p>
+  <div class="message-sim">
+    <div class="agent-badge"><div class="agent-dot"></div><span class="agent-name">ResearchBot</span><span>· Framework Analysis</span></div>
+    <div class="comparison-header">
+      <div class="comparison-subject">
+        <div class="comparison-avatar">⚡</div>
+        <span class="comparison-subject-name">Bun</span>
+      </div>
+      <span class="comparison-vs">vs</span>
+      <div class="comparison-subject right">
+        <span class="comparison-subject-name">Node.js</span>
+        <div class="comparison-avatar">🟢</div>
+      </div>
+    </div>
+
+    <div class="comparison-rows">
+      <div class="comparison-row">
+        <div class="comparison-cell winner">4.2x faster</div>
+        <div class="comparison-attr">Startup</div>
+        <div class="comparison-cell right loser">baseline</div>
+      </div>
+      <div class="comparison-row">
+        <div class="comparison-cell winner">native</div>
+        <div class="comparison-attr">TS Support</div>
+        <div class="comparison-cell right loser">transpile</div>
+      </div>
+      <div class="comparison-row">
+        <div class="comparison-cell loser">growing</div>
+        <div class="comparison-attr">Ecosystem</div>
+        <div class="comparison-cell right winner">massive</div>
+      </div>
+      <div class="comparison-row">
+        <div class="comparison-cell loser">partial</div>
+        <div class="comparison-attr">Compat</div>
+        <div class="comparison-cell right winner">100%</div>
+      </div>
+    </div>
+
+    <div class="comparison-bar-container">
+      <div class="comparison-bar-track">
+        <div class="comparison-bar-fill a" style="width:78%"></div>
+      </div>
+      <div class="comparison-attr">Perf Score</div>
+      <div class="comparison-bar-track right">
+        <div class="comparison-bar-fill b" style="width:55%"></div>
+      </div>
+    </div>
+
+    <div class="comparison-verdict">⚡ Bun is the better fit for this project — faster startup and native TS align with your priorities</div>
+  </div>
+</div>
+
+<!-- ============================================================
+     3. TIMELINE
+     ============================================================ -->
+<div class="showcase">
+  <div class="showcase-number">3</div>
+  <div class="showcase-meta">
+    <span class="showcase-name">timeline</span>
+    <div class="showcase-tags">
+      <span class="showcase-tag tag-utility">Utility 8</span>
+      <span class="showcase-tag tag-novelty">Novelty 7</span>
+    </div>
+  </div>
+  <p class="showcase-desc">Chronological event log with status-colored nodes, expandable details, and a live "now" cursor. Perfect for deployments, incidents, and audit trails.</p>
+  <div class="message-sim">
+    <div class="agent-badge"><div class="agent-dot"></div><span class="agent-name">DeployBot</span><span>· Release v2.14.0</span></div>
+    <div class="timeline-block">
+      <div class="timeline-event">
+        <div class="timeline-dot success"></div>
+        <div class="timeline-time">14:03 UTC</div>
+        <div class="timeline-label">Build completed</div>
+        <div class="timeline-desc">Docker image built in 42s — 128MB compressed</div>
+        <div class="timeline-tags"><span class="timeline-tag">ci</span><span class="timeline-tag">docker</span></div>
+      </div>
+      <div class="timeline-event">
+        <div class="timeline-dot success"></div>
+        <div class="timeline-time">14:05 UTC</div>
+        <div class="timeline-label">Tests passed</div>
+        <div class="timeline-desc">688 tests, 0 failures, 12.4s total</div>
+      </div>
+      <div class="timeline-event">
+        <div class="timeline-dot warning"></div>
+        <div class="timeline-time">14:07 UTC</div>
+        <div class="timeline-label">Canary deployed</div>
+        <div class="timeline-desc">5% traffic shifted to canary — monitoring for 10min</div>
+        <div class="timeline-tags"><span class="timeline-tag">canary</span></div>
+      </div>
+      <div class="timeline-event">
+        <div class="timeline-dot active"></div>
+        <div class="timeline-time">14:12 UTC</div>
+        <div class="timeline-label">Canary health check</div>
+        <div class="timeline-desc">Error rate 0.02%, p95 latency 134ms — within thresholds</div>
+      </div>
+      <div class="timeline-live-cursor">
+        <span class="timeline-live-label">live · waiting for full rollout</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     4. STEPPER
+     ============================================================ -->
+<div class="showcase">
+  <div class="showcase-number">4</div>
+  <div class="showcase-meta">
+    <span class="showcase-name">stepper</span>
+    <div class="showcase-tags">
+      <span class="showcase-tag tag-utility">Utility 9</span>
+      <span class="showcase-tag tag-novelty">Novelty 4</span>
+    </div>
+  </div>
+  <p class="showcase-desc">Multi-step wizard showing workflow progress. Each step can update live via blockUpdates as the agent completes stages. The essential multi-phase UI.</p>
+  <div class="message-sim">
+    <div class="agent-badge"><div class="agent-dot"></div><span class="agent-name">OnboardBot</span><span>· Setup Progress</span></div>
+    <div class="stepper-rail">
+      <!-- Connectors -->
+      <div class="stepper-connector completed" style="left:12.5%;width:25%"></div>
+      <div class="stepper-connector completed" style="left:37.5%;width:25%"></div>
+      <div class="stepper-connector" style="left:62.5%;width:25%"></div>
+      <!-- Steps -->
+      <div class="stepper-step">
+        <div class="stepper-node completed">✓</div>
+        <div class="stepper-step-label completed">Account</div>
+        <div class="stepper-step-desc">Created</div>
+      </div>
+      <div class="stepper-step">
+        <div class="stepper-node completed">✓</div>
+        <div class="stepper-step-label completed">Server</div>
+        <div class="stepper-step-desc">Configured</div>
+      </div>
+      <div class="stepper-step">
+        <div class="stepper-node active">3</div>
+        <div class="stepper-step-label active">Channels</div>
+        <div class="stepper-step-desc">Setting up…</div>
+      </div>
+      <div class="stepper-step">
+        <div class="stepper-node pending">4</div>
+        <div class="stepper-step-label">Invite</div>
+        <div class="stepper-step-desc">Pending</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     5. APPROVAL
+     ============================================================ -->
+<div class="showcase">
+  <div class="showcase-number">5</div>
+  <div class="showcase-meta">
+    <span class="showcase-name">approval</span>
+    <div class="showcase-tags">
+      <span class="showcase-tag tag-utility">Utility 9</span>
+      <span class="showcase-tag tag-novelty">Novelty 7</span>
+    </div>
+  </div>
+  <p class="showcase-desc">Human-in-the-loop gate with rich context. Agents must wait for approval before executing high-risk actions. Supports multi-approver, deadlines, and nested code diffs.</p>
+  <div class="message-sim">
+    <div class="agent-badge"><div class="agent-dot"></div><span class="agent-name">InfraBot</span><span>· Terraform Plan</span></div>
+    <div class="approval-block">
+      <div class="approval-title">
+        Destroy and recreate RDS instance
+        <span class="approval-status-badge pending">Awaiting Approval</span>
+      </div>
+      <div class="approval-summary">This will cause ~5 minutes of downtime for the staging database. All data will be preserved via snapshot restore.</div>
+      <div class="approval-code-block"><span class="diff-meta">@@ terraform plan @@</span>
+<span class="diff-del">- resource "aws_db_instance" "staging" {</span>
+<span class="diff-del">-   instance_class = "db.t3.medium"</span>
+<span class="diff-del">-   engine_version = "14.8"</span>
+<span class="diff-del">- }</span>
+<span class="diff-add">+ resource "aws_db_instance" "staging" {</span>
+<span class="diff-add">+   instance_class = "db.t3.large"</span>
+<span class="diff-add">+   engine_version = "15.4"</span>
+<span class="diff-add">+ }</span></div>
+      <div class="approval-signers">
+        <span>Requires 2 approvals ·</span>
+        <div class="approval-signer-avatars">
+          <div class="approval-signer-pip">A</div>
+          <div class="approval-signer-pip">?</div>
+        </div>
+        <span>1 of 2</span>
+      </div>
+      <div class="approval-actions">
+        <button class="approval-btn approve">✓ Approve</button>
+        <button class="approval-btn reject">✕ Reject</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     6. DIFF-VIEWER
+     ============================================================ -->
+<div class="showcase">
+  <div class="showcase-number">6</div>
+  <div class="showcase-meta">
+    <span class="showcase-name">diff-viewer</span>
+    <div class="showcase-tags">
+      <span class="showcase-tag tag-utility">Utility 9</span>
+      <span class="showcase-tag tag-novelty">Novelty 7</span>
+    </div>
+  </div>
+  <p class="showcase-desc">Unified diff with line numbers and syntax coloring. Code agents can show exactly what they changed — inline in the message, not behind a link.</p>
+  <div class="message-sim">
+    <div class="agent-badge"><div class="agent-dot"></div><span class="agent-name">CodeBot</span><span>· Suggested Refactor</span></div>
+    <div class="diff-header">
+      <span class="diff-filename">src/utils/validation.ts</span>
+      <div class="diff-stats">
+        <span class="diff-stat-add">+4</span>
+        <span class="diff-stat-del">-3</span>
+      </div>
+    </div>
+    <div class="diff-body">
+      <div class="diff-line hunk">
+        <div class="diff-line-num"></div>
+        <div class="diff-line-num"></div>
+        <div class="diff-line-content">@@ -12,7 +12,8 @@ export function validateEmail</div>
+      </div>
+      <div class="diff-line context">
+        <div class="diff-line-num">12</div>
+        <div class="diff-line-num">12</div>
+        <div class="diff-line-content">export function validateEmail(email: string): boolean {</div>
+      </div>
+      <div class="diff-line removed">
+        <div class="diff-line-num">13</div>
+        <div class="diff-line-num"></div>
+        <div class="diff-line-content">  const regex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;</div>
+      </div>
+      <div class="diff-line removed">
+        <div class="diff-line-num">14</div>
+        <div class="diff-line-num"></div>
+        <div class="diff-line-content">  return regex.test(email);</div>
+      </div>
+      <div class="diff-line removed">
+        <div class="diff-line-num">15</div>
+        <div class="diff-line-num"></div>
+        <div class="diff-line-content">}</div>
+      </div>
+      <div class="diff-line added">
+        <div class="diff-line-num"></div>
+        <div class="diff-line-num">13</div>
+        <div class="diff-line-content">  const EMAIL_RE = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;</div>
+      </div>
+      <div class="diff-line added">
+        <div class="diff-line-num"></div>
+        <div class="diff-line-num">14</div>
+        <div class="diff-line-content">  if (!email || email.length > 254) return false;</div>
+      </div>
+      <div class="diff-line added">
+        <div class="diff-line-num"></div>
+        <div class="diff-line-num">15</div>
+        <div class="diff-line-content">  return EMAIL_RE.test(email);</div>
+      </div>
+      <div class="diff-line added">
+        <div class="diff-line-num"></div>
+        <div class="diff-line-num">16</div>
+        <div class="diff-line-content">}</div>
+      </div>
+      <div class="diff-line context">
+        <div class="diff-line-num">16</div>
+        <div class="diff-line-num">17</div>
+        <div class="diff-line-content"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     7. SPARKLINE-ROW
+     ============================================================ -->
+<div class="showcase">
+  <div class="showcase-number">7</div>
+  <div class="showcase-meta">
+    <span class="showcase-name">sparkline-row</span>
+    <div class="showcase-tags">
+      <span class="showcase-tag tag-utility">Utility 9</span>
+      <span class="showcase-tag tag-novelty">Novelty 6</span>
+    </div>
+  </div>
+  <p class="showcase-desc">Compact multi-metric view with inline sparklines and trend arrows. Fits trend data into the height of two chat lines — instant at-a-glance monitoring.</p>
+  <div class="message-sim">
+    <div class="agent-badge"><div class="agent-dot"></div><span class="agent-name">OpsBot</span><span>· Post-Deploy Snapshot</span></div>
+    <div class="sparkline-row">
+      <div class="sparkline-cell">
+        <div class="sparkline-top">
+          <span class="sparkline-label">P95 Latency</span>
+          <span class="sparkline-trend bad">↑ 12%</span>
+        </div>
+        <div class="sparkline-value" style="color:var(--color-text-primary)">142<span class="stat-unit">ms</span></div>
+        <svg class="sparkline-svg" viewBox="0 0 120 32" preserveAspectRatio="none">
+          <path class="sparkline-area" d="M0,24 L10,22 L20,20 L30,18 L40,16 L50,20 L60,14 L70,12 L80,10 L90,14 L100,8 L110,6 L120,4 L120,32 L0,32 Z" fill="rgba(var(--color-warning-500-rgb),0.3)"/>
+          <path class="sparkline-path" d="M0,24 L10,22 L20,20 L30,18 L40,16 L50,20 L60,14 L70,12 L80,10 L90,14 L100,8 L110,6 L120,4" stroke="var(--color-warning-500)"/>
+        </svg>
+      </div>
+      <div class="sparkline-cell">
+        <div class="sparkline-top">
+          <span class="sparkline-label">Error Rate</span>
+          <span class="sparkline-trend good">↓ 0.04%</span>
+        </div>
+        <div class="sparkline-value" style="color:var(--color-text-primary)">0.12<span class="stat-unit">%</span></div>
+        <svg class="sparkline-svg" viewBox="0 0 120 32" preserveAspectRatio="none">
+          <path class="sparkline-area" d="M0,8 L10,10 L20,12 L30,14 L40,18 L50,20 L60,22 L70,24 L80,22 L90,26 L100,28 L110,27 L120,28 L120,32 L0,32 Z" fill="rgba(var(--color-success-500-rgb),0.2)"/>
+          <path class="sparkline-path" d="M0,8 L10,10 L20,12 L30,14 L40,18 L50,20 L60,22 L70,24 L80,22 L90,26 L100,28 L110,27 L120,28" stroke="var(--color-success-500)"/>
+        </svg>
+      </div>
+      <div class="sparkline-cell">
+        <div class="sparkline-top">
+          <span class="sparkline-label">Throughput</span>
+          <span class="sparkline-trend good">↑ 8%</span>
+        </div>
+        <div class="sparkline-value" style="color:var(--color-text-primary)">2.4k<span class="stat-unit">req/s</span></div>
+        <svg class="sparkline-svg" viewBox="0 0 120 32" preserveAspectRatio="none">
+          <path class="sparkline-area" d="M0,28 L10,26 L20,24 L30,22 L40,20 L50,16 L60,14 L70,12 L80,10 L90,8 L100,6 L110,5 L120,4 L120,32 L0,32 Z" fill="rgba(var(--color-primary-500-rgb),0.2)"/>
+          <path class="sparkline-path" d="M0,28 L10,26 L20,24 L30,22 L40,20 L50,16 L60,14 L70,12 L80,10 L90,8 L100,6 L110,5 L120,4" stroke="var(--color-primary-500)"/>
+        </svg>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     8. POLL
+     ============================================================ -->
+<div class="showcase">
+  <div class="showcase-number">8</div>
+  <div class="showcase-meta">
+    <span class="showcase-name">poll</span>
+    <div class="showcase-tags">
+      <span class="showcase-tag tag-utility">Utility 8</span>
+      <span class="showcase-tag tag-novelty">Novelty 5</span>
+    </div>
+  </div>
+  <p class="showcase-desc">Live voting with animated result bars. Responses update in real-time via WebSocket. The user's selection is highlighted — results visible after voting.</p>
+  <div class="message-sim">
+    <div class="agent-badge"><div class="agent-dot"></div><span class="agent-name">TeamBot</span><span>· Sprint Planning</span></div>
+    <div class="poll-question">When should we do the sprint review?</div>
+    <div class="poll-options">
+      <div class="poll-option selected">
+        <div class="poll-bar-fill primary" style="width:45%"></div>
+        <div class="poll-option-content">
+          <span class="poll-option-label"><span class="poll-option-emoji">📅</span> Thursday 2pm</span>
+          <span class="poll-option-pct">45%</span>
+        </div>
+      </div>
+      <div class="poll-option">
+        <div class="poll-bar-fill default" style="width:30%"></div>
+        <div class="poll-option-content">
+          <span class="poll-option-label"><span class="poll-option-emoji">📅</span> Friday 10am</span>
+          <span class="poll-option-pct">30%</span>
+        </div>
+      </div>
+      <div class="poll-option">
+        <div class="poll-bar-fill default" style="width:15%"></div>
+        <div class="poll-option-content">
+          <span class="poll-option-label"><span class="poll-option-emoji">📅</span> Friday 3pm</span>
+          <span class="poll-option-pct">15%</span>
+        </div>
+      </div>
+      <div class="poll-option">
+        <div class="poll-bar-fill default" style="width:10%"></div>
+        <div class="poll-option-content">
+          <span class="poll-option-label"><span class="poll-option-emoji">🤷</span> No preference</span>
+          <span class="poll-option-pct">10%</span>
+        </div>
+      </div>
+    </div>
+    <div class="poll-footer">
+      <span>20 votes · you voted</span>
+      <span>Closes in 2h 14m</span>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     9. CHECKLIST
+     ============================================================ -->
+<div class="showcase">
+  <div class="showcase-number">9</div>
+  <div class="showcase-meta">
+    <span class="showcase-name">checklist</span>
+    <div class="showcase-tags">
+      <span class="showcase-tag tag-utility">Utility 10</span>
+      <span class="showcase-tag tag-novelty">Novelty 5</span>
+    </div>
+  </div>
+  <p class="showcase-desc">Persistent task list with gated completion. Required items must be checked before the submit button unlocks. Each toggle fires an action back to the agent.</p>
+  <div class="message-sim">
+    <div class="agent-badge"><div class="agent-dot"></div><span class="agent-name">ReleaseBot</span><span>· Pre-Deploy Checklist</span></div>
+    <div class="checklist-header">
+      <span class="checklist-title">Release v2.14.0 Readiness</span>
+      <span class="checklist-progress-text">4 / 6</span>
+    </div>
+    <div class="checklist-progress-bar">
+      <div class="checklist-progress-fill" style="width:66.7%"></div>
+    </div>
+    <div class="checklist-items">
+      <div class="checklist-item done">
+        <div class="checklist-checkbox checked"></div>
+        <span class="checklist-item-label">Migrations validated</span>
+        <span class="checklist-item-assignee">@alice</span>
+      </div>
+      <div class="checklist-item done">
+        <div class="checklist-checkbox checked"></div>
+        <span class="checklist-item-label">Feature flags configured<span class="checklist-item-required">*</span></span>
+      </div>
+      <div class="checklist-item done">
+        <div class="checklist-checkbox checked"></div>
+        <span class="checklist-item-label">Staging smoke tests passed</span>
+        <span class="checklist-item-assignee">@ci</span>
+      </div>
+      <div class="checklist-item done">
+        <div class="checklist-checkbox checked"></div>
+        <span class="checklist-item-label">Changelog updated</span>
+      </div>
+      <div class="checklist-item">
+        <div class="checklist-checkbox"></div>
+        <span class="checklist-item-label">Load test results reviewed<span class="checklist-item-required">*</span></span>
+        <span class="checklist-item-assignee">@bob</span>
+      </div>
+      <div class="checklist-item">
+        <div class="checklist-checkbox"></div>
+        <span class="checklist-item-label">Rollback plan documented<span class="checklist-item-required">*</span></span>
+      </div>
+    </div>
+    <button class="checklist-submit disabled">Ship It 🚀 (2 required items remaining)</button>
+  </div>
+</div>
+
+<!-- ============================================================
+     10. HEATMAP-CALENDAR
+     ============================================================ -->
+<div class="showcase">
+  <div class="showcase-number">10</div>
+  <div class="showcase-meta">
+    <span class="showcase-name">heatmap-calendar</span>
+    <div class="showcase-tags">
+      <span class="showcase-tag tag-utility">Utility 8</span>
+      <span class="showcase-tag tag-novelty">Novelty 8</span>
+    </div>
+  </div>
+  <p class="showcase-desc">GitHub-style contribution calendar showing intensity across days. Compact enough for chat — instantly reveals patterns, streaks, and anomalies in any time-series data.</p>
+  <div class="message-sim">
+    <div class="agent-badge"><div class="agent-dot"></div><span class="agent-name">AnalyticsBot</span><span>· Community Activity</span></div>
+    <div class="heatmap-title">Message Activity — Last 16 Weeks</div>
+    <div class="heatmap-months">
+      <span class="heatmap-month" style="width:56px">Dec</span>
+      <span class="heatmap-month" style="width:56px">Jan</span>
+      <span class="heatmap-month" style="width:56px">Feb</span>
+      <span class="heatmap-month" style="width:56px">Mar</span>
+    </div>
+    <div class="heatmap-body">
+      <div class="heatmap-day-labels">
+        <div class="heatmap-day-label" style="visibility:hidden">M</div>
+        <div class="heatmap-day-label">M</div>
+        <div class="heatmap-day-label" style="visibility:hidden">W</div>
+        <div class="heatmap-day-label">W</div>
+        <div class="heatmap-day-label" style="visibility:hidden">F</div>
+        <div class="heatmap-day-label">F</div>
+        <div class="heatmap-day-label" style="visibility:hidden">S</div>
+      </div>
+      <div class="heatmap-grid" id="heatmap-grid"></div>
+    </div>
+    <div class="heatmap-footer">
+      <span class="heatmap-summary">3,847 messages in the last 16 weeks</span>
+      <div class="heatmap-legend">
+        <span>Less</span>
+        <div class="heatmap-legend-cell l0"></div>
+        <div class="heatmap-legend-cell l1"></div>
+        <div class="heatmap-legend-cell l2"></div>
+        <div class="heatmap-legend-cell l3"></div>
+        <div class="heatmap-legend-cell l4"></div>
+        <span>More</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div><!-- .page -->
+
+<script>
+// Generate heatmap data
+const grid = document.getElementById('heatmap-grid');
+const weeks = 16;
+for (let w = 0; w < weeks; w++) {
+  const col = document.createElement('div');
+  col.className = 'heatmap-week';
+  for (let d = 0; d < 7; d++) {
+    const cell = document.createElement('div');
+    cell.className = 'heatmap-cell';
+    // Weekends are generally quieter
+    const isWeekend = d >= 5;
+    const baseChance = isWeekend ? 0.3 : 0.7;
+    // Simulate some patterns
+    if (Math.random() < 0.05) {
+      cell.classList.add('empty');
+    } else {
+      const r = Math.random() * baseChance;
+      if (r < 0.15) cell.classList.add('l0');
+      else if (r < 0.3) cell.classList.add('l1');
+      else if (r < 0.45) cell.classList.add('l2');
+      else if (r < 0.58) cell.classList.add('l3');
+      else cell.classList.add('l4');
+    }
+    col.appendChild(cell);
+  }
+  grid.appendChild(col);
+}
+</script>
+</body>
+</html>

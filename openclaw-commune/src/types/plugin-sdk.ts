@@ -1,5 +1,5 @@
 /**
- * Local type stubs mirroring the OpenClaw Plugin SDK interfaces (v2026.3.13).
+ * Local type stubs mirroring the OpenClaw Plugin SDK interfaces (v2026.3.14).
  *
  * These allow the plugin to compile standalone without depending on the
  * OpenClaw monorepo. Modeled after:
@@ -126,7 +126,7 @@ export interface ChannelMeta {
 // ─── Channel Capabilities ───────────────────────────────────────────
 
 export interface ChannelCapabilities {
-  chatTypes: ChatType[];
+  chatTypes: Array<ChatType | "thread">;
   polls?: boolean;
   reactions?: boolean;
   threads?: boolean;
@@ -134,7 +134,9 @@ export interface ChannelCapabilities {
   nativeCommands?: boolean;
   edit?: boolean;
   unsend?: boolean;
+  reply?: boolean;
   effects?: boolean;
+  groupManagement?: boolean;
   blockStreaming?: boolean;
 }
 
@@ -346,7 +348,14 @@ export type ChannelMessageActionName =
   | "react"
   | "unreact"
   | "pin"
-  | "unpin";
+  | "unpin"
+  | "sendWithEffect"
+  | "thread-create"
+  | "thread-list"
+  | "thread-reply"
+  | "sendAttachment"
+  | "search"
+  | "list-pins";
 
 export interface ChannelMessageActionContext {
   channel: string;
@@ -635,6 +644,21 @@ export interface ReplyToThreadOptions {
   fileIds?: string[];
 }
 
+export interface ListThreadsOptions {
+  channelId: string;
+  limit?: number;
+  includeArchived?: boolean;
+}
+
+export interface ThreadSummary {
+  id: string;
+  parentMessageId: string;
+  channelId: string;
+  replyCount: number;
+  lastReplyAt: string | null;
+  title?: string;
+}
+
 export interface ReactionOptions {
   messageId: string;
   emoji: string;
@@ -655,3 +679,59 @@ export interface DirectoryParams {
 export interface VoiceOptions {
   channelId: string;
 }
+
+// ─── ACP (Agent Communication Protocol) Types ───────────────────────
+
+/**
+ * Specification for a configured ACP binding that maps a Commune conversation
+ * to a dedicated agent session.
+ */
+export interface ConfiguredAcpBindingSpec {
+  channel: string;
+  accountId: string;
+  conversationId: string;
+  parentConversationId?: string;
+  agentId: string;
+  acpAgentId?: string;
+  mode: "persistent" | "oneshot";
+  cwd?: string;
+  backend?: string;
+  label?: string;
+}
+
+/**
+ * ACP binding configuration entry from the top-level `bindings[]` array
+ * in openclaw.json.
+ */
+export interface AcpBindingConfig {
+  type: "acp";
+  agentId: string;
+  match: {
+    channel: "commune";
+    accountId: string;
+    peer: { kind: "channel" | "dm" | "thread"; id: string };
+  };
+  acp?: {
+    mode?: "persistent" | "oneshot";
+    label?: string;
+    cwd?: string;
+    backend?: string;
+  };
+}
+
+/** Successful ACP binding resolution — conversation is bound to an ACP session. */
+export interface AcpBindingRoute {
+  bound: true;
+  sessionKey: string;
+  agentId: string;
+  accountId: string;
+  label?: string;
+  spec: ConfiguredAcpBindingSpec;
+}
+
+/** No ACP binding matched for this conversation. */
+export interface AcpBindingRouteNone {
+  bound: false;
+}
+
+export type AcpBindingResult = AcpBindingRoute | AcpBindingRouteNone;

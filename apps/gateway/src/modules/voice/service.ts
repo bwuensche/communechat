@@ -12,10 +12,9 @@ import {
 import { publishVoiceEvent } from "../../platform/pubsub";
 import { type Result, ok, err } from "../../platform/result";
 import { generateLiveKitToken, getLiveKitUrl } from "../../platform/livekit";
-import {
-  getServerSettings,
-  getEffectiveScreenShareQuality,
-} from "../servers/settings-service";
+import { getServerSettings } from "../servers/settings-service";
+import { getPlatformSettings } from "../admin/settings-service";
+import { capScreenShareQuality } from "@commune/types";
 
 // TTL for the voice participants hash in Redis (1 hour).
 // Refreshed on every write to keep active channels alive.
@@ -530,9 +529,12 @@ export async function startScreenShare(
   }
 
   // Cap quality to effective maximum (F053)
-  const effectiveQuality = await getEffectiveScreenShareQuality(
-    channel.serverId,
+  // Reuse already-fetched server settings to avoid duplicate DB/cache read
+  const platformSettings = await getPlatformSettings();
+  const effectiveQuality = capScreenShareQuality(
     quality,
+    serverSettingsResult.value.maxScreenShareQuality,
+    platformSettings.maxScreenShareQuality,
   );
 
   // Enforce single-screener via Redis SETNX

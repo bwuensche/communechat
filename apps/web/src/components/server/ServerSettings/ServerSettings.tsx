@@ -1,8 +1,9 @@
 // Server settings component with tabs (F021g)
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useId } from "react";
 import { useAuthStore } from "../../../stores/auth";
 import { useServerStore } from "../../../stores/servers";
+import { useFocusTrap } from "../../../hooks/useFocusTrap";
 import { RolesTab } from "./RolesTab";
 import { MembersTab } from "./MembersTab";
 import { AgentsTab } from "./AgentsTab";
@@ -35,10 +36,14 @@ export function ServerSettings({ isOpen, onClose }: ServerSettingsProps) {
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
   const [activeTab, setActiveTab] = useState<TabId>("overview");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const titleId = useId();
 
   // Check if current user is owner
   const userId = useAuthStore((s) => s.user?.id);
   const isOwner = currentServer?.ownerId === userId;
+
+  // Focus trap for the modal
+  const modalRef = useFocusTrap<HTMLDivElement>({ isActive: isOpen });
 
   useEffect(() => {
     if (currentServer) {
@@ -47,6 +52,20 @@ export function ServerSettings({ isOpen, onClose }: ServerSettingsProps) {
       setIconPreview(currentServer.iconUrl);
     }
   }, [currentServer]);
+
+  // Escape key closes the modal
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        handleClose();
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+    // handleClose is stable enough for this purpose; eslint-disable-next-line is intentional
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
 
   if (!isOpen || !currentServer) return null;
 
@@ -111,8 +130,17 @@ export function ServerSettings({ isOpen, onClose }: ServerSettingsProps) {
 
   return (
     <div className={styles.overlay} onClick={handleClose}>
-      <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
-        <h2 className={styles.title}>Server Settings</h2>
+      <div
+        ref={modalRef}
+        className={styles.modal}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h2 id={titleId} className={styles.title}>
+          Server Settings
+        </h2>
 
         {/* Tab navigation */}
         <div className={styles.tabs}>

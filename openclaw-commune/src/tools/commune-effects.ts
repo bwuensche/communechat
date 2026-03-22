@@ -101,7 +101,7 @@ export function communeTriggerEffect(api: PluginAPI): AgentToolDefinition {
           const accountId = getDefaultAccountId(runtime);
           await runtime.http.fetch(
             accountId,
-            `channels/${channelId}/messages`,
+            `channels/${encodeURIComponent(channelId)}/messages`,
             {
               method: "POST",
               headers: { "Content-Type": "application/json" },

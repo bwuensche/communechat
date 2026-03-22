@@ -71,6 +71,140 @@ Reviewed `openclaw-commune/src/` fully. Key issues and their status:
 - `httpError(operation, status, body): Error` — safe error constructor. In `runtime.ts`.
 - `FETCH_TIMEOUT_MS = 30_000` — timeout constant in `runtime.ts`.
 
+### GenUI Component Security Patterns (Mar 2026 — F050/F052)
+
+#### Gateway validation (component-validation.ts)
+
+- `validateComponents()` runs on both `createMessage` and `updateMessage` in service.ts.
+- `blockUpdates` path in `updateMessage`: no array length cap on the blockUpdates array
+  itself (no `MAX_BLOCK_UPDATES` constant). An agent can send 10,000 update entries and
+  cause O(N\*M) work (N updates × M blocks) — DoS risk (Medium).
+- `applyBlockUpdates` does a shallow `{ ...blocks[idx], ...fields }` spread without
+  re-validation until AFTER the loop. The per-block validation in `updateMessage`
+  re-runs `validateBlock` on each merged block, so it is caught — but only for
+  `blockUpdates` path. A `components` full-replace payload that passes `validateComponents`
+  still goes into DB as-is; component validation only checks types/lengths, not semantic
+  content (by design — this is acceptable).
+- `media-gallery` block: `items` array has NO max length cap and NO URL validation.
+  An agent can include 1000 items or `javascript:` URLs. Items render as `<img src=...>`
+  in `MediaGallery.tsx` — not XSS (no innerHTML) but `javascript:` src is treated as
+  navigation by some browsers. NOT YET FIXED.
+- `section` block thumbnail / card thumbnail: URLs (accessory.url, thumbnail.url) are
+  not validated against an allowlist or scheme check in component-validation.ts.
+  `SectionBlock.tsx` and `CardBlock.tsx` render as `<img src=...>` directly. NOT YET FIXED.
+- `SvgRecordingModal.tsx` line 39: `previewRef.current.innerHTML = svgContent` — uses
+  raw, UN-sanitized `svgContent` (the prop passed in). SvgBlock.tsx sanitizes via
+  `sanitizeSVG()` before assigning to its own container, but SvgRecordingModal receives
+  the block.content directly from the parent without sanitizing first. XSS-capable if
+  the browser's innerHTML parser processes SVG event handlers in that context.
+  NOT YET FIXED — HIGH severity.
+- `CodeBlock.tsx` uses `dangerouslySetInnerHTML` with output of `highlightCode()`.
+  `highlightCode()` calls `hljs.highlight()` which HTML-encodes its output — safe.
+  BUT if `language` is an unrecognised string, `hljs.highlight` throws and
+  `highlightCode` returns `null`, falling through to the plain `{code}` path which
+  is React text node (safe). Confirmed safe.
+- `SvgBlock.tsx` correctly calls `sanitizeSVG()` before setting innerHTML.
+- `sanitizeSVG` allows `<style>` tags (for CSS animations) but strips dangerous
+  patterns via post-processing regex. Regex operates on the serialised string, not
+  DOM — CSS comment tricks (`/**/`) could potentially bypass the pattern matching.
+  Low/informational risk given DOMPurify is still the primary layer.
+
+#### routes.ts double-json-parse pattern
+
+POST `/channels/:channelId/messages` and PATCH `/messages/:messageId`:
+
+- `zValidator("json", createMessageSchema)` runs first, parsing the body.
+- Then `const body = await c.req.json()` is called again to extract `components` and
+  `blockUpdates`. In Hono/Bun this re-reads a cached buffer — works correctly today.
+- This is fragile: any middleware that consumes the body stream before the route handler
+  would silently give `{}` for the second `.json()` call, dropping component data
+  without error. Should use the validated body from `c.req.valid("json")` or extend the
+  Zod schema. Medium priority hygiene issue.
+
+### F053 Server & Platform Settings Security Patterns (Mar 2026)
+
+Reviewed all F053 implementation files fully. Key findings:
+
+#### Architecture
+
+- `GET /api/v1/servers/:id/settings` — requires only `authMiddleware`, NOT server membership.
+  Any authenticated user can read any server's settings. Intentional design (settings deemed
+  non-sensitive). See routes.ts:300.
+- `PATCH /api/v1/servers/:id/settings` — server ownership enforced in `settings-service.ts:61`
+  via `server.ownerId !== userId`. Zod schema restricts enum values and number ranges.
+- `PATCH /api/v1/admin/settings` — protected by `globalAdminMiddleware`. Admin middleware checks
+  revocation list in Redis AND always verifies `isGlobalAdmin()` in DB (does NOT rely on JWT
+  flag alone). Suspended admin accounts are NOT blocked here — suspension is login-time-only.
+- `startScreenShare` in voice service (lines 501-558): fail-closed — if server settings can't
+  be read, returns PERMISSION_DENIED (not allows). Correct.
+- `uploadFileToChannel` in files service (lines 187-189): fail-OPEN on settings error — falls
+  back to `DEFAULT_SERVER_SETTINGS` rather than denying. See files/service.ts:187-188.
+- `updateServerSettings` DB update (settings-service.ts:68-71) uses only `eq(servers.id, serverId)`
+  without `isNull(deletedAt)` guard — safe because the `findFirst` at line 52-54 already gates
+  on `isNull(servers.deletedAt)` and returns NOT_FOUND before reaching the update.
+- Redis cache for platform settings: 60-second TTL. After platform settings update, cache is
+  invalidated (`redis.del`). If settings are tightened (e.g., disable uploads), uploads can
+  proceed for up to 60s due to stale cache in concurrent requests hitting the old cached value.
+  This window is small but real.
+- No suspension check in `globalAdminMiddleware` — a suspended admin can still access the admin
+  panel. Suspension only blocks `login()` in auth/service.ts. NOT YET FIXED.
+- `logActivity` in admin/settings-service.ts (line 96) logs `{ previous: current, updated }` —
+  the full settings objects. These are non-sensitive (no secrets), so this is acceptable.
+
+#### Input validation
+
+- Server settings Zod schema: `fileUploadMaxSizeMb: z.number().int().min(1).max(100)` — correctly
+  rejects 0, negative, or non-integer values. `z.number().int()` rejects floats like 0.5.
+- Platform settings Zod schema: same constraints.
+- `maxScreenShareQuality`: enum-restricted at both server and platform level — no arbitrary string.
+- `VoiceControls.tsx` fetches server settings on screen-share button click with NO auth headers
+  (just `credentials: "include"`). No CSRF token needed because it is a GET request. Safe.
+- `ScreenShareModal.tsx`: quality cap enforced client-side by filtering options. Server also
+  enforces via `capScreenShareQuality` on the start-screen-share route. Defense in depth is correct.
+
+#### Frontend security
+
+- `LimitsTab.tsx` `handleSave` (line 104): correctly calls `getCsrfToken()` and includes
+  `[CSRF_HEADER_NAME]: csrfToken` on the PATCH request. CSRF-safe.
+- `PlatformSettingsPage.tsx` `handleSave` (line 86): same CSRF pattern — correct.
+- Both pages render error/success messages as JSX text nodes — no XSS risk.
+- `LimitsTab.tsx` fetches `GET /api/v1/servers/:id/settings` without CSRF (correct, GET).
+- No frontend validation of API response structure — a crafted server response with unexpected
+  field types would be cast blindly via `as ServerSettings`. Low risk (server controls response).
+
+#### admin/routes.ts search pattern
+
+- `query.search` in GET /admin/users (line 206): passed to Drizzle `like()` as `%${value}%`.
+  Drizzle parameterizes LIKE patterns — no SQL injection. BUT no max-length cap on `search`
+  string in `userListSchema` (line 63): `z.string().optional()` with no `.max()`. A 100KB search
+  string is accepted, causing large pattern matching in DB. Medium DoS risk.
+- Same pattern in GET /admin/servers (line 659): `like(servers.name, \`%${query.search}%\`)` —
+  same missing max-length issue.
+
+### MapBlock Security Patterns (Mar 2026 — F053)
+
+Reviewed `packages/types/src/components/index.ts`, `apps/gateway/src/modules/messages/component-validation.ts` (validateMapBlock), `apps/web/src/components/ai/ComponentBlocks/MapBlock.tsx`, and related CSS.
+
+#### Confirmed safe
+
+- `isValidLatLng()`: rejects NaN (NaN >= -90 is false), Infinity (explicit isFinite checks), and out-of-range values.
+- `marker.color` and `route.color`: validated with `HEX_COLOR_REGEX` (`/^#[0-9a-fA-F]{6}$/`) at the gateway before SVG interpolation in `createColoredIcon()`. CSS injection to Leaflet `pathOptions.color` also mitigated.
+- `marker.label`, `marker.description`: length-capped, rendered as JSX text nodes `{marker.label}` / `{marker.description}` — no innerHTML.
+- `marker.clickAction` and route `id`: validated through `validateActionId()` (alphanumeric + `-_`, max 100 chars).
+- `maxHeight`: validated via `CSS_DIMENSION_REGEX` at gateway AND `safeDimension()` regex on the frontend (defense in depth).
+- `tileLayer`: enum-restricted to `"osm" | "satellite"` — no URL injection.
+- OSM TileLayer uses a hardcoded URL constant (`OSM_TILE_URL`) — agent cannot influence tile URL.
+- Popup rendered via React-Leaflet `<Popup>` component with React children — no innerHTML.
+- Lazy loading of MapBlock (Leaflet) via `React.lazy()` — correct, Leaflet not loaded for non-map messages.
+
+#### Issues found
+
+- **marker.icon field not validated** (Medium): `MapMarker.icon` (emoji/icon name) is not checked in `validateMapBlock()` — no type check, no length cap. Field is rendered as `{marker.icon}` (JSX text node, so XSS-safe), but a malicious agent can send a megabyte-length string. Add `MAX_MAP_MARKER_ICON_LENGTH` (e.g. 50 chars) and validate.
+- **marker.id has no length cap** (Low): `marker.id` is validated as a non-empty string but has no upper bound. IDs are used as React `key` props and sent back as `values[0]` in `map-click` interactions. Add a cap (e.g. MAX_ACTION_ID_LENGTH = 100).
+- **route.id has no length cap** (Low): Same issue — `route.id` is non-empty string but unbounded. Add same cap.
+- **satellite tileLayer unimplemented** (Info): The `"satellite"` value passes gateway validation but the frontend ignores `block.tileLayer` entirely — always renders OSM. A `"satellite"` block silently degrades to OSM with no error. Not a security issue but a logic gap.
+- **CSS_DIMENSION_REGEX / SAFE_CSS_DIMENSION lint suppression** (Info): Both files suppress `security/detect-unsafe-regex`. The regexes are anchored and not catastrophically backtracking — suppression is conservative. No actual ReDoS risk.
+
 ## Architecture Notes Relevant to Security Reviews
 
 - Frontend stores use raw `fetch()` for auth endpoints (cookies/CSRF handled manually)

@@ -288,6 +288,26 @@ export function checkDmPolicy(
   }
 }
 
+// ─── ACP Binding Summary ────────────────────────────────────────────
+
+import { parseCommuneAcpBindings } from "./acp.js";
+
+/**
+ * Summarize ACP bindings configured for the Commune channel.
+ */
+export function getAcpBindingSummary(cfg: OpenClawConfig): {
+  count: number;
+  channels: string[];
+  agents: string[];
+} {
+  const bindings = parseCommuneAcpBindings(cfg);
+  return {
+    count: bindings.length,
+    channels: bindings.map((b) => `${b.match.peer.kind}:${b.match.peer.id}`),
+    agents: [...new Set(bindings.map((b) => b.agentId))],
+  };
+}
+
 // ─── Backward-compat: getAccountConfig ──────────────────────────────
 
 /**

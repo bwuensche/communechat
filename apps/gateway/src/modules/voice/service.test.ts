@@ -62,8 +62,22 @@ vi.mock("../servers/settings-service", () => ({
       fileUploadEnabled: true,
     },
   }),
-  getEffectiveScreenShareQuality: vi.fn().mockResolvedValue("1080p30"),
 }));
+
+vi.mock("../admin/settings-service", () => ({
+  getPlatformSettings: vi.fn().mockResolvedValue({
+    maxScreenShareQuality: "1440p60",
+    fileUploadMaxSizeMb: 50,
+  }),
+}));
+
+vi.mock("@commune/types", async () => {
+  const actual = await vi.importActual("@commune/types");
+  return {
+    ...actual,
+    capScreenShareQuality: vi.fn().mockReturnValue("1080p30"),
+  };
+});
 
 describe("Voice Service", () => {
   const mockRedis = {

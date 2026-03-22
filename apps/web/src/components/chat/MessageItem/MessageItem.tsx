@@ -16,6 +16,7 @@ import { EmojiPicker } from "../EmojiPicker/EmojiPicker";
 import { ThreadIndicator } from "../ThreadIndicator";
 import { ConfirmationModal } from "../../ui";
 import { ThreadStartModal } from "../ThreadStartModal";
+import { SvgRecordingModal } from "../../ai/ComponentBlocks/SvgRecordingModal";
 import styles from "./MessageItem.module.css";
 
 interface MessageItemProps {
@@ -46,6 +47,11 @@ export function MessageItem({
   const isStreaming = message.streaming === true;
   const threadSummary = getThreadSummary(message.id);
 
+  const svgBlocks = !isDeleted
+    ? message.components?.blocks?.filter((b) => b.type === "svg")
+    : undefined;
+  const hasSvgBlocks = svgBlocks && svgBlocks.length > 0;
+
   const [editContent, setEditContent] = useState(message.content);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showThreadModal, setShowThreadModal] = useState(false);
@@ -53,6 +59,7 @@ export function MessageItem({
     string | undefined
   >();
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [showRecordingModal, setShowRecordingModal] = useState(false);
   const emojiButtonRef = useRef<HTMLButtonElement>(null);
 
   // Format timestamp
@@ -338,6 +345,26 @@ export function MessageItem({
           </div>
 
           <div className={styles.actionButtons}>
+            {/* Record SVG Animation */}
+            {hasSvgBlocks && (
+              <button
+                className={styles.actionButton}
+                onClick={() => setShowRecordingModal(true)}
+                title="Record animation"
+                type="button"
+                aria-label="Record animation as video"
+              >
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="8" />
+                </svg>
+              </button>
+            )}
             {/* Start Thread (F011) - only show if no thread exists */}
             {!threadSummary && (
               <button
@@ -443,6 +470,17 @@ export function MessageItem({
         }}
         error={threadModalError}
       />
+
+      {/* SVG Recording Modal */}
+      {hasSvgBlocks && showRecordingModal && (
+        <SvgRecordingModal
+          isOpen={showRecordingModal}
+          svgContent={
+            (svgBlocks[0] as { type: string; content: string }).content
+          }
+          onClose={() => setShowRecordingModal(false)}
+        />
+      )}
     </div>
   );
 }

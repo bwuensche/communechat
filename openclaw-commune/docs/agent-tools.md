@@ -1,6 +1,6 @@
 # Agent Tools
 
-The Commune plugin registers four agent tools that the OpenClaw LLM can call during conversations. All tools use [TypeBox](https://github.com/sinclairzx81/typebox) schemas for parameter validation.
+The Commune plugin registers four agent tools and twelve message actions that the OpenClaw LLM can call during conversations. Agent tools use [TypeBox](https://github.com/sinclairzx81/typebox) schemas; message actions are dispatched via the `actions` adapter.
 
 ## commune_upload_artifact
 
@@ -185,3 +185,102 @@ Provide either `soundId` (play existing) or `upload` (upload new), not both.
 ### Playback
 
 Sound playback is sent via WebSocket (`sound:play` event), requiring an active WebSocket connection for the account.
+
+---
+
+## Message Actions
+
+The plugin's `actions` adapter exposes twelve message actions via `handleAction()`. These are available to agents through OpenClaw's standard message tool interface.
+
+### Basic Actions
+
+| Action    | Parameters                   | Description           |
+| --------- | ---------------------------- | --------------------- |
+| `send`    | `to`, `content`              | Send a text message   |
+| `reply`   | `to`, `content`, `threadId?` | Reply to a thread     |
+| `edit`    | `messageId`, `content`       | Edit a message        |
+| `delete`  | `messageId`                  | Delete a message      |
+| `react`   | `messageId`, `emoji`         | Add an emoji reaction |
+| `unreact` | `messageId`, `emoji`         | Remove a reaction     |
+| `pin`     | `messageId`                  | Pin a message         |
+| `unpin`   | `messageId`                  | Unpin a message       |
+
+### sendWithEffect
+
+Send a message and trigger a visual effect simultaneously.
+
+| Parameter  | Type   | Required | Description                                          |
+| ---------- | ------ | -------- | ---------------------------------------------------- |
+| `to`       | string | Yes      | Target (e.g. `channel:id`, `dm:userId`)              |
+| `content`  | string | Yes      | Message text                                         |
+| `serverId` | string | Yes      | Server ID (needed for effect broadcast)              |
+| `effect`   | string | Yes      | Effect type (see commune_trigger_effect for options) |
+
+The message is sent first via REST, then the effect is triggered via WebSocket. Effect triggering is best-effort — if it fails (cooldown, no WS connection), the message still succeeds.
+
+### Thread Actions
+
+| Action          | Parameters                                   | Description                  |
+| --------------- | -------------------------------------------- | ---------------------------- |
+| `thread-create` | `channelId`, `messageId`, `content`, `name?` | Create a thread on a message |
+| `thread-list`   | `channelId`, `limit?`, `includeArchived?`    | List threads in a channel    |
+| `thread-reply`  | `threadId`, `content`                        | Reply to a thread            |
+
+**thread-list** returns a summary of threads with reply counts and last activity timestamps. Uses `GET /api/v1/channels/{channelId}/threads` (max 50 threads per request).
+
+---
+
+## ACP Binding Configuration
+
+ACP (Agent Communication Protocol) bindings map specific Commune conversations to dedicated agent sessions. This is configured in the top-level `bindings[]` array in `~/.openclaw/openclaw.json`, not through agent tools.
+
+### Configuration
+
+```json
+{
+  "bindings": [
+    {
+      "type": "acp",
+      "agentId": "coding",
+      "match": {
+        "channel": "commune",
+        "accountId": "default",
+        "peer": { "kind": "channel", "id": "CHANNEL_ID" }
+      },
+      "acp": {
+        "mode": "persistent",
+        "label": "Code Help Channel",
+        "cwd": "/projects/myapp",
+        "backend": "acpx"
+      }
+    }
+  ]
+}
+```
+
+### Binding Properties
+
+| Property      | Type   | Default        | Description                                         |
+| ------------- | ------ | -------------- | --------------------------------------------------- |
+| `type`        | string | Required       | Must be `"acp"`                                     |
+| `agentId`     | string | Required       | Agent ID that owns this binding                     |
+| `match`       | object | Required       | Matching criteria (channel, accountId, peer)        |
+| `acp.mode`    | enum   | `"persistent"` | `"persistent"` (long-lived) or `"oneshot"` (single) |
+| `acp.label`   | string | —              | Human-readable label for the binding                |
+| `acp.cwd`     | string | —              | Working directory for the ACP session               |
+| `acp.backend` | string | —              | ACP runtime backend override                        |
+
+### Peer Kinds
+
+| Kind      | Description       | Match ID   |
+| --------- | ----------------- | ---------- |
+| `channel` | A Commune channel | Channel ID |
+| `dm`      | A DM conversation | User ID    |
+| `thread`  | A thread          | Thread ID  |
+
+### Behavior
+
+- ACP-bound conversations bypass `requireMention` — all messages are accepted
+- Session keys use the format: `agent:{agentId}:acp:binding:commune:{accountId}:{hash16}`
+- The OpenClaw core ACP runtime handles session lifecycle, turn dispatch, and delivery
+- The plugin is responsible only for binding resolution and session key routing

@@ -28,8 +28,13 @@ import type {
   ReactionSummary,
   LinkPreview,
   ComponentMessage,
+  ComponentBlock,
 } from "@commune/types";
-import { validateComponents } from "./component-validation";
+import {
+  validateComponents,
+  validateBlock,
+  type ValidationError,
+} from "./component-validation";
 
 // Error types
 export type MessageErrorCode =
@@ -195,6 +200,24 @@ async function extractAndResolveMentions(
   const { usernames, mentionsEveryone } = extractMentions(content);
   const mentionsUserIds = await resolveUsernamesToIds(usernames, serverId);
   return { mentionsUserIds, mentionsEveryone };
+}
+
+/**
+ * Apply block-level updates to a ComponentMessage by matching block IDs.
+ * Shallow-merges update fields into matched blocks. Unknown IDs are silently skipped.
+ */
+export function applyBlockUpdates(
+  components: ComponentMessage,
+  updates: Array<{ id: string; [key: string]: unknown }>,
+): ComponentMessage {
+  const blocks = [...components.blocks];
+  for (const update of updates) {
+    const idx = blocks.findIndex((b) => b.id === update.id);
+    if (idx === -1) continue;
+    const { id: _id, ...fields } = update;
+    blocks[idx] = { ...blocks[idx], ...fields } as ComponentBlock;
+  }
+  return { ...components, blocks };
 }
 
 // ============ Message Operations ============
@@ -616,6 +639,7 @@ export async function updateMessage(
   userId: string,
   content: string,
   components?: ComponentMessage,
+  blockUpdates?: Array<{ id: string; [key: string]: unknown }>,
 ): Promise<MessageResult<MessageWithAuthor>> {
   try {
     // Find message with author
@@ -651,9 +675,35 @@ export async function updateMessage(
       return err("NOT_AUTHOR", "You can only edit your own messages");
     }
 
+    // GenUI: Apply block-level updates if provided
+    let finalComponents = components;
+    if (blockUpdates && blockUpdates.length > 0) {
+      const existingComponents = message.components as
+        | ComponentMessage
+        | undefined;
+      if (existingComponents) {
+        const merged = applyBlockUpdates(existingComponents, blockUpdates);
+        // Validate each updated block individually
+        for (const update of blockUpdates) {
+          const block = merged.blocks.find((b) => b.id === update.id);
+          if (block) {
+            const blockErrors: ValidationError[] = [];
+            validateBlock(block, `blockUpdates[${update.id}]`, blockErrors);
+            if (blockErrors.length > 0) {
+              return err(
+                "INVALID_INPUT",
+                `Invalid block update: ${blockErrors[0]?.message}`,
+              );
+            }
+          }
+        }
+        finalComponents = merged;
+      }
+    }
+
     // GenUI: Validate components if present
-    if (components) {
-      const validation = validateComponents(components);
+    if (finalComponents) {
+      const validation = validateComponents(finalComponents);
       if (!validation.ok) {
         return err(
           "INVALID_INPUT",
@@ -668,7 +718,9 @@ export async function updateMessage(
       .set({
         content,
         editedAt: new Date(),
-        ...(components !== undefined ? { components: components } : {}),
+        ...(finalComponents !== undefined
+          ? { components: finalComponents }
+          : {}),
       })
       .where(eq(messages.id, messageId))
       .returning();

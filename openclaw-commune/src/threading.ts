@@ -6,7 +6,9 @@ import { httpError, getDefaultAccountId } from "./runtime.js";
 import type {
   CreateThreadOptions,
   ReplyToThreadOptions,
+  ListThreadsOptions,
   ThreadResult,
+  ThreadSummary,
   SendResult,
 } from "./types/plugin-sdk.js";
 
@@ -59,7 +61,7 @@ export async function replyToThread(
 
   const res = await runtime.http.fetch(
     accountId,
-    `threads/${threadId}/messages`,
+    `threads/${encodeURIComponent(threadId)}/messages`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -78,4 +80,33 @@ export async function replyToThread(
     channelId: data.channelId,
     timestamp: data.timestamp,
   };
+}
+
+/**
+ * List threads in a channel.
+ * GET channels/{channelId}/threads
+ */
+export async function listThreads(
+  runtime: CommuneRuntime,
+  options: ListThreadsOptions,
+): Promise<ThreadSummary[]> {
+  const accountId = getDefaultAccountId(runtime);
+  const { channelId, limit, includeArchived } = options;
+
+  const params = new URLSearchParams();
+  if (limit != null) params.set("limit", String(limit));
+  if (includeArchived) params.set("includeArchived", "true");
+
+  const query = params.toString();
+  const path = `channels/${encodeURIComponent(channelId)}/threads${query ? `?${query}` : ""}`;
+
+  const res = await runtime.http.fetch(accountId, path, { method: "GET" });
+
+  if (!res.ok) {
+    const err = await res.text();
+    throw httpError("Failed to list threads", res.status, err);
+  }
+
+  const data = (await res.json()) as { threads: ThreadSummary[] };
+  return data.threads;
 }

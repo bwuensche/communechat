@@ -83,9 +83,9 @@ export async function updatePlatformSettings(
       });
     }
 
-    // Invalidate cache
+    // Update cache with new value (avoids cold-cache window)
     const redis = getRedis();
-    await redis.del(CACHE_KEY);
+    await redis.set(CACHE_KEY, JSON.stringify(updated), "EX", CACHE_TTL);
 
     // Log activity
     await logActivity(

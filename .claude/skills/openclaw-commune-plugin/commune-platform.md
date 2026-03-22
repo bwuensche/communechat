@@ -82,6 +82,7 @@ the actual Commune API when implementing:
 | POST   | `/api/channels/{channelId}/typing`               | Send typing indicator                 |
 | POST   | `/api/channels/{channelId}/threads`              | Create a thread                       |
 | POST   | `/api/channels/{channelId}/reactions`            | Add a reaction                        |
+| PATCH  | `/api/v1/messages/{messageId}`                   | Edit message (supports blockUpdates)  |
 | DELETE | `/api/channels/{channelId}/messages/{messageId}` | Delete a message                      |
 | GET    | `/api/servers/{serverId}/members`                | List server members                   |
 | GET    | `/api/servers/{serverId}/channels`               | List server channels                  |
@@ -98,6 +99,32 @@ the actual Commune API when implementing:
 | GET    | `/api/agent/artifacts/{artifactId}` | Retrieve artifact metadata          |
 | SSE    | `/api/agent/stream/{channelId}`     | SSE endpoint for streaming GenUI    |
 
+### Block-Level Updates (Post-Delivery Patching)
+
+After a message with GenUI blocks is delivered, the agent can update specific blocks by
+their `id` without re-sending the entire component payload:
+
+```typescript
+// PATCH /api/v1/messages/{messageId}
+{
+  "content": "Pipeline status",
+  "blockUpdates": [
+    { "id": "pipeline-svg", "content": "<svg>...updated...</svg>" },
+    { "id": "status-badge", "badges": [{ "label": "Deployed", "color": "#10b981" }] }
+  ]
+}
+```
+
+- Blocks must have an `id` set at creation time
+- Only specified fields are shallow-merged into matched blocks
+- Unknown IDs are silently skipped (idempotent)
+- Each block is re-validated after merge
+- Max 20 block updates per PATCH
+- Uses existing `message:updated` WS event — no new event types
+
+This enables live-updating dashboards: send a message with identified blocks, then PATCH
+individual blocks as data changes.
+
 ---
 
 ## Streaming GenUI (SSE)
@@ -105,6 +132,16 @@ the actual Commune API when implementing:
 Commune supports **Server-Sent Events** for streaming generative UI content
 from an agent to a channel. This is Commune's most distinctive feature for
 AI integration.
+
+### GenUI v3 Block Types (F052)
+
+The v3 block types are optimized for structured data presentation and are 3-8x more
+token-efficient than SVG equivalents. Available types: `stat-delta` (KPI grids),
+`comparison` (A vs B evaluation), `timeline` (event logs), `stepper` (multi-step wizards),
+`approval` (human-in-the-loop gates), `diff-viewer` (code diffs), `sparkline-row`
+(compact metrics with sparklines), `poll` (live voting), `checklist` (gated task lists),
+`heatmap-calendar` (activity calendars). These blocks use the same SSE streaming and
+block-level update mechanisms as existing block types.
 
 ### How It Works
 
@@ -370,3 +407,62 @@ Configurable via `channels.commune.sessionMode`:
 - `"channel"` (default) — each channel gets its own session
 - `"server"` — all channels in a server share a session
 - `"global"` — all Commune messages share one session
+
+---
+
+## ACP (Agent Communication Protocol) Bindings
+
+ACP enables per-conversation agent binding — map specific Commune channels, DMs, or
+threads to dedicated agent sessions with independent context, working directory, and mode.
+
+### Configuration
+
+Add to `~/.openclaw/openclaw.json` alongside channels config:
+
+```json
+{
+  "bindings": [
+    {
+      "type": "acp",
+      "agentId": "coding",
+      "match": {
+        "channel": "commune",
+        "accountId": "default",
+        "peer": { "kind": "channel", "id": "CHANNEL_ID" }
+      },
+      "acp": {
+        "mode": "persistent",
+        "label": "Code Help",
+        "cwd": "/projects/myapp"
+      }
+    }
+  ]
+}
+```
+
+### ACP Session Key Convention
+
+ACP sessions use: `agent:{agentId}:acp:binding:commune:{accountId}:{hash16}`
+
+Where hash16 = first 16 chars of SHA256(`commune:{accountId}:{conversationId}`).
+
+### How It Works
+
+1. OpenClaw config has a `bindings[]` array at the top level
+2. When a Commune message arrives, `acp.ts` checks if its conversation matches any binding
+3. If matched: the ACP session key is used (bypasses standard session key logic)
+4. ACP-bound conversations skip `requireMention` — all messages are accepted
+5. The OpenClaw core ACP runtime manages the actual session lifecycle
+
+### Peer Kinds
+
+| Kind      | Match ID   | Example                   |
+| --------- | ---------- | ------------------------- |
+| `channel` | Channel ID | A Commune text channel    |
+| `dm`      | User ID    | A DM conversation         |
+| `thread`  | Thread ID  | A thread on a channel msg |
+
+### Binding Modes
+
+- `"persistent"` (default) — session survives across turns, maintains context
+- `"oneshot"` — session resets after each turn

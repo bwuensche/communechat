@@ -4,14 +4,16 @@ Connect [OpenClaw](https://github.com/openclaw/openclaw) agents to [Commune](htt
 
 ## Features
 
-- **Channels, DMs, and Threads** — full messaging support across all Commune conversation types
+- **Channels, DMs, and Threads** — full messaging support including thread create, list, and reply
 - **Reactions** — add and remove emoji reactions on messages
 - **File Attachments** — upload and send media files
 - **Rich Artifacts** — create HTML/Markdown/JSON artifacts rendered in Commune's artifact viewer
 - **Visual Effects** — trigger fireworks, confetti, hearts, and more across a server
+- **Send with Effect** — send a message and trigger a visual effect simultaneously via `sendWithEffect` action
 - **Soundboard** — play or upload sounds to a server's soundboard
-- **Streaming GenUI** — stream structured UI content via SSE/NDJSON
+- **Streaming GenUI** — stream structured UI content via SSE/NDJSON with block streaming coalescing
 - **Component Interactions** — receive button clicks, select changes, text input, checkbox toggles, and modal submissions from GenUI elements
+- **Message Editing** — edit and delete messages after sending
 - **Security Policies** — server allowlists, channel-level rules, DM policies (pairing, allowlist, open)
 
 ## Quick Start
@@ -87,13 +89,32 @@ openclaw channels status
 
 ## Agent Tools
 
-The plugin registers three agent tools:
+The plugin registers three agent tools and twelve message actions:
+
+**Agent Tools:**
 
 | Tool                      | Description                                                    |
 | ------------------------- | -------------------------------------------------------------- |
 | `commune_upload_artifact` | Create an HTML/Markdown/JSON artifact in a channel             |
 | `commune_trigger_effect`  | Trigger visual effects (fireworks, confetti, etc.) on a server |
 | `commune_play_sound`      | Play or upload a sound to a server's soundboard                |
+
+**Message Actions:**
+
+| Action           | Description                                |
+| ---------------- | ------------------------------------------ |
+| `send`           | Send a text message                        |
+| `reply`          | Reply to a message or thread               |
+| `edit`           | Edit an existing message                   |
+| `delete`         | Delete a message                           |
+| `react`          | Add an emoji reaction                      |
+| `unreact`        | Remove an emoji reaction                   |
+| `pin`            | Pin a message                              |
+| `unpin`          | Unpin a message                            |
+| `sendWithEffect` | Send a message and trigger a visual effect |
+| `thread-create`  | Create a new thread on a message           |
+| `thread-list`    | List threads in a channel                  |
+| `thread-reply`   | Reply to an existing thread                |
 
 ## Development
 
@@ -106,7 +127,7 @@ npm run test:watch   # Watch mode
 
 ## Compatibility
 
-- OpenClaw v2026.3.13+ (plugin SDK adapter-based interface)
+- OpenClaw v2026.3.14+ (plugin SDK adapter-based interface)
 - TypeScript 5.4+
 - Node.js 18+ / Bun
 

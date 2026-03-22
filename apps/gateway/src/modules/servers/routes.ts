@@ -19,6 +19,7 @@ import { authMiddleware } from "../../platform/auth-middleware";
 import { uploadServerIcon, UploadError } from "../../platform/s3";
 import { serializeRole } from "../../platform/serializers";
 import { serviceError } from "../../platform/route-helpers";
+import { checkMembership } from "../../platform/permissions";
 import { rateLimit } from "../../platform/redis";
 import {
   addUserToServer,
@@ -291,14 +292,19 @@ const serverRoutes = new Hono()
   // ============================================================================
 
   /**
-   * Get server settings. Any authenticated user can read settings
-   * (settings are not sensitive).
+   * Get server settings. Requires server membership.
    * @param {string} id - Server ID (path)
    * @returns {200} ServerSettings
+   * @throws {403} NOT_MEMBER - user is not a server member
    * @throws {404} NOT_FOUND - server does not exist or is deleted
    */
   .get("/:id/settings", async (c) => {
+    const userId = c.get("userId");
     const serverId = c.req.param("id");
+
+    // Verify membership before exposing settings
+    const memberCheck = await checkMembership(userId, serverId);
+    if (!memberCheck.ok) return serviceError(c, memberCheck.error);
 
     const result = await getServerSettings(serverId);
     if (!result.ok) return serviceError(c, result.error);

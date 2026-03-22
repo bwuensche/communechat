@@ -130,9 +130,15 @@ export function PlatformSettingsPage() {
 
         {!loading && (
           <>
-            {error && <div className={styles.error}>{error}</div>}
+            {error && (
+              <div role="alert" className={styles.error}>
+                {error}
+              </div>
+            )}
             {successMessage && (
-              <div className={styles.settingsSuccess}>{successMessage}</div>
+              <div role="status" className={styles.settingsSuccess}>
+                {successMessage}
+              </div>
             )}
 
             {/* Screen Share section */}

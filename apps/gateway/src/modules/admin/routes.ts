@@ -61,7 +61,7 @@ function getIpAddress(c: Context): string | null {
 
 /** @internal Schema for GET /admin/users query params */
 const userListSchema = z.object({
-  search: z.string().optional(),
+  search: z.string().max(200).optional(),
   verified: z
     .string()
     .transform((v) => v === "true")
@@ -99,7 +99,7 @@ const forceResetSchema = z.object({
 
 /** @internal Schema for GET /admin/servers query params */
 const serverListSchema = z.object({
-  search: z.string().optional(),
+  search: z.string().max(200).optional(),
   limit: z.coerce.number().max(100).default(20),
   offset: z.coerce.number().default(0),
 });

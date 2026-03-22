@@ -210,7 +210,7 @@ export function communePlaySound(api: PluginAPI): AgentToolDefinition {
 
           const uploadRes = await runtime.http.upload(
             accountId,
-            `servers/${serverId}/sounds`,
+            `servers/${encodeURIComponent(serverId)}/sounds`,
             formData,
           );
 

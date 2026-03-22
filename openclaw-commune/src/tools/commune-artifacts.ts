@@ -111,7 +111,7 @@ export function communeUploadArtifact(api: PluginAPI): AgentToolDefinition {
         });
 
         const baseUrl = pluginConfig.baseUrl;
-        const renderUrl = `${baseUrl}/artifacts/${artifact.id}/render`;
+        const renderUrl = `${baseUrl}/artifacts/${encodeURIComponent(artifact.id)}/render`;
 
         return {
           content: [

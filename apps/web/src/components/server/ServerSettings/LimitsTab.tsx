@@ -135,16 +135,25 @@ export function LimitsTab({ serverId }: LimitsTabProps) {
   if (loading) {
     return (
       <div className={styles.tabContent}>
-        <p className={styles.emptyHint}>Loading...</p>
+        <div className={styles.loadingRow}>
+          <div className={styles.loadingSpinner} />
+          Loading settings...
+        </div>
       </div>
     );
   }
 
   return (
     <div className={styles.tabContent}>
-      {error && <div className={styles.errorMessage}>{error}</div>}
+      {error && (
+        <div role="alert" className={styles.errorMessage}>
+          {error}
+        </div>
+      )}
       {successMessage && (
-        <div className={styles.successMessage}>{successMessage}</div>
+        <div role="status" className={styles.successMessage}>
+          {successMessage}
+        </div>
       )}
 
       {/* Screen Share section */}
@@ -228,14 +237,39 @@ export function LimitsTab({ serverId }: LimitsTabProps) {
       </div>
 
       {hasChanges && (
-        <button
-          className={styles.saveButton}
-          onClick={handleSave}
-          disabled={saving}
-          type="button"
-        >
-          {saving ? "Saving..." : "Save Settings"}
-        </button>
+        <div className={styles.actions}>
+          <button
+            className={styles.cancelButton}
+            onClick={() => {
+              if (!settings) return;
+              setScreenShareEnabled(
+                settings.screenShareEnabled ??
+                  DEFAULT_SERVER_SETTINGS.screenShareEnabled,
+              );
+              setMaxQuality(settings.maxScreenShareQuality ?? "none");
+              setFileUploadEnabled(
+                settings.fileUploadEnabled ??
+                  DEFAULT_SERVER_SETTINGS.fileUploadEnabled,
+              );
+              setMaxFileSizeMb(
+                settings.fileUploadMaxSizeMb ??
+                  DEFAULT_SERVER_SETTINGS.fileUploadMaxSizeMb,
+              );
+            }}
+            disabled={saving}
+            type="button"
+          >
+            Reset
+          </button>
+          <button
+            className={styles.saveButton}
+            onClick={handleSave}
+            disabled={saving}
+            type="button"
+          >
+            {saving ? "Saving..." : "Save Settings"}
+          </button>
+        </div>
       )}
     </div>
   );

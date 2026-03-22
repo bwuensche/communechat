@@ -71,7 +71,10 @@ export async function getArtifact(
 ): Promise<Artifact> {
   const accountId = getDefaultAccountId(runtime);
 
-  const res = await runtime.http.fetch(accountId, `artifacts/${id}`);
+  const res = await runtime.http.fetch(
+    accountId,
+    `artifacts/${encodeURIComponent(id)}`,
+  );
 
   if (!res.ok) {
     const err = await res.text();
@@ -107,11 +110,15 @@ export async function updateArtifact(
 
   const accountId = getDefaultAccountId(runtime);
 
-  const res = await runtime.http.fetch(accountId, `artifacts/${id}`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(updates),
-  });
+  const res = await runtime.http.fetch(
+    accountId,
+    `artifacts/${encodeURIComponent(id)}`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(updates),
+    },
+  );
 
   if (!res.ok) {
     const err = await res.text();
@@ -164,9 +171,13 @@ export async function deleteArtifact(
 ): Promise<void> {
   const accountId = getDefaultAccountId(runtime);
 
-  const res = await runtime.http.fetch(accountId, `artifacts/${id}`, {
-    method: "DELETE",
-  });
+  const res = await runtime.http.fetch(
+    accountId,
+    `artifacts/${encodeURIComponent(id)}`,
+    {
+      method: "DELETE",
+    },
+  );
 
   if (!res.ok) {
     const err = await res.text();

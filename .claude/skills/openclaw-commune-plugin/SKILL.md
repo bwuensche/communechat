@@ -17,14 +17,15 @@ to **Commune** — a self-hosted, Discord-like real-time community platform.
 
 ## Quick Orientation
 
-OpenClaw (v2026.3.13+, latest stable) is an open-source personal AI assistant that
+OpenClaw (v2026.3.14+, latest stable) is an open-source personal AI assistant that
 connects to messaging platforms via **channel plugins**. Plugins are TypeScript modules
 loaded at runtime by the OpenClaw Gateway via `jiti`. They run in-process and register
 channels, tools, CLI commands, services, and hooks.
 
 Commune mirrors Discord's core concepts (servers, channels, DMs, threads, voice) but adds
-unique capabilities: **streaming GenUI via SSE**, an **artifact viewer** (HTML/Markdown),
-**visual effects broadcast** (e.g. fireworks), and **audio file playback**.
+unique capabilities: **streaming GenUI via SSE** with block coalescing, an **artifact viewer**
+(HTML/Markdown/JSON), **visual effects broadcast** (e.g. fireworks), **audio file playback**,
+and **sendWithEffect** (message + visual effect in one action).
 
 Read `references/plugin-architecture.md` for full plugin SDK details.
 Read `references/commune-platform.md` for Commune-specific API and feature mapping.
@@ -185,19 +186,16 @@ export const communeChannelPlugin: ChannelPlugin = {
     aliases: ["cm"],
   },
 
-  // --- Capabilities ---
+  // --- Capabilities (v2026.3.14 ChannelCapabilities) ---
   capabilities: {
-    chatTypes: ["direct", "group"],
-    media: { send: true, receive: true },
-    threads: true,
-    streaming: true, // SSE-based streaming GenUI
+    chatTypes: ["direct", "channel", "thread"],
     reactions: true,
-    attachments: true,
-    // Commune-specific (extended)
-    artifacts: true,
-    effects: true,
-    voice: false, // opt-in via config
-    screenShare: false, // read-only awareness
+    threads: true,
+    media: true,
+    effects: true, // sendWithEffect action support
+    edit: true, // message editing
+    reply: true, // reply-to support
+    blockStreaming: true, // SSE/NDJSON block streaming with coalescing
   },
 
   // --- Config adapter ---
@@ -483,24 +481,89 @@ Display names use: `commune:<serverSlug>#<channelSlug>`
 
 ---
 
+## Step 8 — ACP Bindings (Agent Communication Protocol)
+
+ACP enables per-conversation agent binding — map specific Commune channels/DMs
+to dedicated agent sessions with independent context, working directory, and mode.
+
+### Configuration
+
+Add to `~/.openclaw/openclaw.json` alongside channels config:
+
+```json
+{
+  "bindings": [
+    {
+      "type": "acp",
+      "agentId": "coding",
+      "match": {
+        "channel": "commune",
+        "accountId": "default",
+        "peer": { "kind": "channel", "id": "CHANNEL_ID" }
+      },
+      "acp": {
+        "mode": "persistent",
+        "label": "Code Help",
+        "cwd": "/projects/myapp"
+      }
+    }
+  ]
+}
+```
+
+### Session Key Convention
+
+ACP sessions use: `agent:{agentId}:acp:binding:commune:{accountId}:{hash16}`
+
+Where hash16 = first 16 chars of SHA256(`commune:{accountId}:{conversationId}`).
+
+### Implementation Notes
+
+- ACP binding resolution is in `src/acp.ts`
+- `sessionKeyFor()` in `inbound.ts` checks ACP bindings before standard routing
+- ACP-bound conversations bypass `requireMention` (always accepted)
+- Binding mode defaults to `"persistent"` if not specified
+- Compatible with OpenClaw core's `bindings[]` config array and ACP session manager
+- The plugin handles **binding resolution and session key routing** only —
+  ACP runtime machinery (session management, turn dispatch) lives in OpenClaw core
+
+---
+
 ## Key Implementation Notes
 
-1. **Plugin SDK imports**: Use subpath imports only:
-   - `openclaw/plugin-sdk/core` for generic APIs
-   - Do NOT use `openclaw/plugin-sdk` (monolithic import is forbidden by lint rules)
+1. **Plugin SDK types**: The plugin uses local type stubs at `src/types/plugin-sdk.ts`
+   (v2026.3.14). These mirror the core SDK interfaces without requiring monorepo imports.
+   When integrating into the OpenClaw monorepo, migrate to `openclaw/plugin-sdk/*` subpath
+   imports.
 
 2. **Config validation**: The manifest `configSchema` is validated before plugin code runs.
    Runtime code should trust validated config but still handle missing optional fields.
 
-3. **Streaming GenUI**: Commune supports SSE-based streaming. Implement the `streaming`
-   adapter on the channel plugin to push incremental UI updates. The agent can stream
-   structured component blocks (text, code, table, card, svg, etc.) chunk-by-chunk via
-   SSE to Commune clients. SVG blocks are particularly powerful — agents can generate
-   diagrams, charts, and animated visualizations that render inline in chat. See the
-   bundled commune skill (`skills/commune/SKILL.md`) for the full block type reference
-   and SVG capabilities.
+3. **Streaming GenUI**: Commune supports SSE-based streaming with block coalescing
+   (`blockStreamingCoalesceDefaults: { minChars: 1500, idleMs: 1000 }`). The agent can
+   stream structured component blocks (text, code, table, card, svg, stat-delta, comparison,
+   timeline, stepper, approval, diff-viewer, sparkline-row, poll, checklist, heatmap-calendar,
+   etc.) chunk-by-chunk via SSE to Commune clients. SVG blocks are particularly powerful —
+   agents can generate diagrams, charts, and animated visualizations that render inline in chat.
+   The v3 block types (stat-delta, comparison, timeline, etc.) are 3-8x more token-efficient
+   than SVG equivalents for structured data presentation.
 
-4. **Component Interactions**: When a user clicks a button (or interacts with any GenUI
+4. **Block-level updates (post-delivery patching)**: After a message is delivered, the
+   agent can update specific blocks by ID without re-sending the entire component payload.
+   Use `PATCH /api/v1/messages/:messageId` with a `blockUpdates` array:
+
+   ```json
+   {
+     "blockUpdates": [{ "id": "my-svg", "content": "<svg>...updated...</svg>" }]
+   }
+   ```
+
+   This enables live-updating dashboards (e.g., CI/CD pipelines that update stage-by-stage).
+   Blocks must have an `id` set at creation time. Fields are shallow-merged — only provided
+   fields are replaced. Unknown IDs are silently skipped. The existing `message:updated`
+   WebSocket event delivers changes to all channel subscribers automatically.
+
+5. **Component Interactions**: When a user clicks a button (or interacts with any GenUI
    action element), Commune broadcasts a `component:interaction` event via WebSocket.
    The plugin normalizes this into an `InboundMessage` with `isComponentInteraction: true`
    and fields for `interactionAction`, `interactionKind`, `interactionValues`,
@@ -509,29 +572,43 @@ Display names use: `commune:<serverSlug>#<channelSlug>`
    also set as `content`) to handle the interaction. See `inbound.ts` for the
    `extractComponentInteraction()` function.
 
-5. **Artifacts endpoint**: Commune exposes an agent endpoint for uploading artifacts
-   (HTML/Markdown). These appear in the artifact viewer and are persisted in an artifact list.
-   Wire this through both the outbound adapter and a dedicated agent tool.
+6. **Artifacts endpoint**: Commune exposes an agent endpoint for uploading artifacts
+   (HTML/Markdown/JSON). These appear in the artifact viewer and are persisted in an
+   artifact list. Exposed via the `commune_upload_artifact` and `commune_list_artifacts`
+   agent tools.
 
-6. **Visual effects**: The effects API broadcasts visual effects (fireworks, confetti, etc.)
-   to all connected server members. Expose as an agent tool, not an outbound adapter.
+7. **Visual effects & sendWithEffect**: The effects API broadcasts visual effects
+   (fireworks, confetti, etc.) to all connected server members. Available as:
+   - Agent tool: `commune_trigger_effect` (standalone effect)
+   - Message action: `sendWithEffect` (message + effect in one action, effect is best-effort)
 
-7. **Voice channels**: Voice is opt-in. When enabled, the plugin should handle join/leave
-   and basic audio streaming. Screen share is read-only awareness (no capture).
+8. **Thread operations**: The actions adapter supports `thread-create`, `thread-list`, and
+   `thread-reply`. Thread listing uses `GET /api/v1/channels/{channelId}/threads` (max 50).
 
-8. **File attachments**: Commune supports file uploads similar to Discord. Use the standard
-   OpenClaw media adapter pattern for send/receive.
+9. **Message actions**: The plugin exposes 12 actions: `send`, `reply`, `edit`, `delete`,
+   `react`, `unreact`, `pin`, `unpin`, `sendWithEffect`, `thread-create`, `thread-list`,
+   `thread-reply`. The `ChannelMessageActionName` type supports 15 action names total
+   (including `sendAttachment`, `search`, `list-pins` for future use).
 
-9. **Security**: Follow OpenClaw security patterns:
-   - DM policy (pairing/allowlist/open)
-   - Server/channel allowlists
-   - Mention requirements for group channels
-   - Token stored as SecretRef-compatible value
+10. **Voice channels**: Voice is stub-only (`enableVoice: false` default). The Commune
+    gateway has no voice message type in its messages API. Full voice requires LiveKit
+    bot token integration.
 
-10. **Testing**: Write Vitest tests. Use `vitest.extensions.config.ts` pattern from OpenClaw.
+11. **File attachments**: Commune supports file uploads via `POST channels/{id}/files`.
+    The outbound adapter downloads media URLs and uploads via FormData.
 
-11. **Distribution**: Publish as an npm package or install locally via
-    `openclaw plugins install ./path/to/commune-plugin`.
+12. **Security**: Follow OpenClaw security patterns:
+    - DM policy (disabled/pairing/allowlist/open)
+    - Server/channel allowlists with per-channel allow/deny rules
+    - Mention requirements per server
+    - SSRF protection on all outbound URLs
+    - Token redaction in error messages
+
+13. **Testing**: Write Vitest tests. Use `vitest.extensions.config.ts` pattern from OpenClaw.
+
+14. **audioAsVoice limitation**: The OpenClaw core supports `audioAsVoice` in `ReplyPayload`
+    but the Commune gateway's messages API has no voice message type. This cannot be
+    implemented without gateway-side changes.
 
 ---
 

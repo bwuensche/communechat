@@ -1,8 +1,9 @@
 // Screen Share modal component for quality selection (F007, F053)
 
-import { useState } from "react";
+import { useState, useEffect, useId } from "react";
 import { useVoiceStore, type ScreenShareQuality } from "../../../stores/voice";
 import { useSettingsStore } from "../../../stores/settings";
+import { useFocusTrap } from "../../../hooks/useFocusTrap";
 import { SCREEN_SHARE_QUALITY_ORDER } from "@commune/types";
 import { capScreenShareQuality } from "@commune/types";
 import styles from "./ScreenShareModal.module.css";
@@ -51,6 +52,20 @@ export function ScreenShareModal({
 
   const [quality, setQuality] = useState<ScreenShareQuality>(defaultQuality);
   const [loading, setLoading] = useState(false);
+  const titleId = useId();
+
+  // Focus trap and Escape key handler
+  const modalRef = useFocusTrap<HTMLDivElement>({ isActive: true });
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose();
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
 
   const handleStartScreenShare = async () => {
     setLoading(true);
@@ -71,9 +86,18 @@ export function ScreenShareModal({
 
   return (
     <div className={styles.backdrop} onClick={handleBackdropClick}>
-      <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
+      <div
+        ref={modalRef}
+        className={styles.modal}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className={styles.header}>
-          <h2 className={styles.title}>Share Your Screen</h2>
+          <h2 id={titleId} className={styles.title}>
+            Share Your Screen
+          </h2>
           <button
             className={styles.closeButton}
             onClick={onClose}

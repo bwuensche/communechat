@@ -539,7 +539,9 @@ function sanitizeSVGPostProcess(svgString: string): string {
   let result = svgString.replace(
     /<style>([\s\S]*?)<\/style>/gi,
     (_match, cssContent: string) => {
-      let sanitized = cssContent;
+      // Strip CSS comments first to prevent pattern bypass via comment injection
+      // e.g. expressio/**/n(...) would evade the expression\s*( regex without this
+      let sanitized = cssContent.replace(/\/\*[\s\S]*?\*\//g, "");
       for (const pattern of DANGEROUS_CSS_PATTERNS) {
         sanitized = sanitized.replace(pattern, "");
       }

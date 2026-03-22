@@ -2,7 +2,7 @@
  * Commune Channel Plugin — Adapter-based ChannelPlugin definition.
  *
  * Exports a `communePlugin` const (not a factory) conforming to the
- * OpenClaw SDK v2026.3.13 adapter interface.
+ * OpenClaw SDK v2026.3.14 adapter interface.
  */
 import type {
   ChannelPlugin,
@@ -23,7 +23,7 @@ import {
   type ResolvedCommuneAccount,
   getChannelConfig,
 } from "./config.js";
-import { getCommuneRuntime } from "./runtime.js";
+import { getCommuneRuntime, validateUrl } from "./runtime.js";
 import { connectGateway, disconnectGateway } from "./gateway.js";
 import { sendText, sendMedia } from "./outbound.js";
 import { self as selfLookup, listPeers, listGroups } from "./directory.js";
@@ -35,6 +35,9 @@ import {
   pinMessage,
   unpinMessage,
 } from "./actions.js";
+import { createThread, replyToThread, listThreads } from "./threading.js";
+import { triggerEffect } from "./effects.js";
+import { parseCommuneAcpBindings } from "./acp.js";
 
 // ─── Target parsing helpers ──────────────────────────────────────────
 
@@ -84,6 +87,9 @@ export const communePlugin: ChannelPlugin<ResolvedCommuneAccount> = {
     threads: true,
     media: true,
     effects: true,
+    edit: true,
+    reply: true,
+    blockStreaming: true,
   },
 
   reload: {
@@ -134,6 +140,7 @@ export const communePlugin: ChannelPlugin<ResolvedCommuneAccount> = {
 
         // If we have a mediaUrl, download it to a File object for the existing sendMedia
         if (ctx.mediaUrl) {
+          validateUrl(ctx.mediaUrl);
           const response = await fetch(ctx.mediaUrl);
           if (!response.ok) {
             return {
@@ -141,9 +148,57 @@ export const communePlugin: ChannelPlugin<ResolvedCommuneAccount> = {
               error: `Failed to fetch media: ${response.status}`,
             };
           }
-          const blob = await response.blob();
+
+          // Content-Type validation
+          const contentType = response.headers.get("content-type") ?? "";
+          const ALLOWED_MEDIA_PREFIXES = [
+            "image/",
+            "video/",
+            "audio/",
+            "application/pdf",
+          ];
+          if (!ALLOWED_MEDIA_PREFIXES.some((p) => contentType.startsWith(p))) {
+            return {
+              ok: false,
+              error: `Unsupported media type: ${contentType}`,
+            };
+          }
+
+          // Size cap: reject before buffering if Content-Length is available
+          const MAX_MEDIA_BYTES = 25 * 1024 * 1024;
+          const contentLength = response.headers.get("content-length");
+          if (contentLength && parseInt(contentLength, 10) > MAX_MEDIA_BYTES) {
+            return { ok: false, error: "Media file exceeds 25MB limit" };
+          }
+
+          // Stream with byte counter to enforce limit even without Content-Length
+          let mediaBlob: Blob;
+          if (response.body) {
+            const reader = response.body.getReader();
+            const chunks: Uint8Array[] = [];
+            let totalBytes = 0;
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              totalBytes += value.byteLength;
+              if (totalBytes > MAX_MEDIA_BYTES) {
+                await reader.cancel();
+                return { ok: false, error: "Media file exceeds 25MB limit" };
+              }
+              chunks.push(value);
+            }
+            mediaBlob = new Blob(chunks as BlobPart[], { type: contentType });
+          } else {
+            mediaBlob = await response.blob();
+            if (mediaBlob.size > MAX_MEDIA_BYTES) {
+              return { ok: false, error: "Media file exceeds 25MB limit" };
+            }
+          }
+
           const filename = ctx.mediaUrl.split("/").pop() ?? "attachment";
-          const file = new File([blob], filename, { type: blob.type });
+          const file = new File([mediaBlob], filename, {
+            type: mediaBlob.type,
+          });
 
           const result = await sendMedia(runtime, {
             target,
@@ -185,6 +240,7 @@ export const communePlugin: ChannelPlugin<ResolvedCommuneAccount> = {
       const runtime = getCommuneRuntime();
 
       ctx.setStatus({
+        ...ctx.getStatus(),
         running: true,
         lastStartAt: Date.now(),
       });
@@ -195,6 +251,7 @@ export const communePlugin: ChannelPlugin<ResolvedCommuneAccount> = {
       });
 
       ctx.setStatus({
+        ...ctx.getStatus(),
         connected: true,
         lastConnectedAt: Date.now(),
         reconnectAttempts: 0,
@@ -209,6 +266,7 @@ export const communePlugin: ChannelPlugin<ResolvedCommuneAccount> = {
       await disconnectGateway(runtime, ctx.accountId);
 
       ctx.setStatus({
+        ...ctx.getStatus(),
         running: false,
         connected: false,
         lastStopAt: Date.now(),
@@ -311,6 +369,10 @@ export const communePlugin: ChannelPlugin<ResolvedCommuneAccount> = {
         "unreact",
         "pin",
         "unpin",
+        "sendWithEffect",
+        "thread-create",
+        "thread-list",
+        "thread-reply",
       ];
     },
 
@@ -372,6 +434,96 @@ export const communePlugin: ChannelPlugin<ResolvedCommuneAccount> = {
               threadId: params.threadId as string | undefined,
             });
             return { content: [{ type: "text", text: "Reply sent." }] };
+          }
+
+          case "sendWithEffect": {
+            const target = parseTarget(params.to as string);
+            const effectType = params.effect as string | undefined;
+            const serverId = params.serverId as string | undefined;
+
+            // Send the message first
+            const result = await sendText(runtime, {
+              target,
+              content: params.content as string,
+            });
+
+            // Trigger the visual effect if serverId and effectType are provided
+            if (serverId && effectType) {
+              try {
+                triggerEffect(
+                  runtime,
+                  serverId,
+                  effectType as import("./types/plugin-sdk.js").EffectType,
+                );
+              } catch {
+                // Effect trigger is best-effort — don't fail the send
+              }
+            }
+
+            return {
+              content: [
+                {
+                  type: "text",
+                  text: `Message sent${effectType ? ` with ${effectType} effect` : ""}.`,
+                },
+              ],
+            };
+          }
+
+          case "thread-create": {
+            const result = await createThread(runtime, {
+              channelId: params.channelId as string,
+              messageId: params.messageId as string,
+              content: params.content as string,
+              name: params.name as string | undefined,
+            });
+            return {
+              content: [
+                {
+                  type: "text",
+                  text: `Thread created (threadId: ${result.threadId}).`,
+                },
+              ],
+            };
+          }
+
+          case "thread-list": {
+            const threads = await listThreads(runtime, {
+              channelId: params.channelId as string,
+              limit: params.limit as number | undefined,
+              includeArchived: params.includeArchived as boolean | undefined,
+            });
+            if (threads.length === 0) {
+              return {
+                content: [
+                  { type: "text", text: "No threads found in this channel." },
+                ],
+              };
+            }
+            const summary = threads
+              .map(
+                (t) =>
+                  `- ${t.id}: ${t.replyCount} replies, last activity ${t.lastReplyAt ?? "unknown"}`,
+              )
+              .join("\n");
+            return {
+              content: [
+                {
+                  type: "text",
+                  text: `Found ${threads.length} thread(s):\n${summary}`,
+                },
+              ],
+            };
+          }
+
+          case "thread-reply": {
+            await replyToThread(runtime, {
+              threadId: params.threadId as string,
+              content: params.content as string,
+            });
+            return {
+              content: [{ type: "text", text: "Thread reply sent." }],
+            };
           }
 
           default:
@@ -454,14 +606,30 @@ export const communePlugin: ChannelPlugin<ResolvedCommuneAccount> = {
   // ─── Agent Prompt Adapter ────────────────────────────────────────
 
   agentPrompt: {
-    messageToolHints(): string[] {
-      return [
+    messageToolHints(params): string[] {
+      const hints = [
         "Commune supports rich artifacts (HTML, Markdown, JSON) that render inline in the chat.",
         "You can trigger visual effects like fireworks, confetti, hearts, and sparkles.",
-        "Commune supports GenUI (generative UI) components via SSE/NDJSON streaming.",
+        "Use sendWithEffect to send a message and trigger a visual effect simultaneously (requires serverId and effect params).",
+        "Commune supports GenUI (generative UI) components via SSE/NDJSON streaming with block streaming coalescing.",
         "Thread replies are supported — use thread:<threadId> as the target.",
+        "Use thread-create to start a thread on a message, thread-list to list threads in a channel, and thread-reply to reply.",
         "Reactions can be added/removed on messages using emoji shortcodes.",
+        "Messages can be edited and deleted after sending.",
       ];
+
+      // Add ACP binding hints if configured
+      if (params.cfg) {
+        const bindings = parseCommuneAcpBindings(params.cfg);
+        if (bindings.length > 0) {
+          hints.push(
+            `This Commune instance has ${bindings.length} ACP-bound conversation(s). ` +
+              `Messages in bound channels are routed to dedicated agent sessions.`,
+          );
+        }
+      }
+
+      return hints;
     },
   },
 
