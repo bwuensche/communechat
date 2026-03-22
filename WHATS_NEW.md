@@ -12,6 +12,20 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-03-22: Resizable Channel Sidebar
+
+**What changed**: The divider between the channel sidebar and chat area is now draggable, allowing users to resize the sidebar width. Especially useful on tablets.
+
+**Key details**:
+
+- Drag handle uses Pointer Events (works with mouse and touch)
+- Sidebar width constrained between 160px–400px, default 240px
+- Width persisted to localStorage (`commune:sidebar-width`)
+- Double-click divider to reset to default width
+- Touch devices get a wider handle (6px) with visible grab indicator
+- Mobile (`≤768px`): sidebar collapses into a slide-out overlay with backdrop, toggled via hamburger button
+- New hook: `apps/web/src/hooks/useResizableSidebar.ts`
+
 ### 2026-03-22: F054 — Interactive Maps (GenUI Map Block, Phase 1)
 
 **What changed**: Added a `map` block type to the GenUI component system. Agents can now display interactive OpenStreetMap maps inline in chat messages with markers, routes (polylines), and clickable popups.

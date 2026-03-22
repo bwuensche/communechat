@@ -1,6 +1,6 @@
 // Main application component
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Routes, Route, useNavigate } from "react-router-dom";
 import type { Channel, Category } from "@commune/types";
 import {
@@ -94,6 +94,7 @@ import {
   ToastContainer,
 } from "./components/shell";
 // Toast notifications
+import { useResizableSidebar } from "./hooks/useResizableSidebar";
 import styles from "./App.module.css";
 
 function ServerView() {
@@ -140,6 +141,9 @@ function ServerView() {
   const [selectedAgent, setSelectedAgent] = useState<AgentProfile | null>(null);
   const [viewingArtifact, setViewingArtifact] = useState<Artifact | null>(null);
   const [screenShareDismissed, setScreenShareDismissed] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const { sidebarWidth, dividerProps } = useResizableSidebar();
+  const closeMobileSidebar = useCallback(() => setMobileSidebarOpen(false), []);
 
   // Cmd+K to open search
   useEffect(() => {
@@ -190,6 +194,11 @@ function ServerView() {
       fetchUsersPresence(members.map((m) => m.userId));
     }
   }, [members.length, currentServer?.id, fetchUsersPresence]);
+
+  // Close mobile sidebar when channel changes
+  useEffect(() => {
+    setMobileSidebarOpen(false);
+  }, [currentChannel?.id]);
 
   // F036: Mark channel as read when user views it (persists to DB and clears local state)
   useEffect(() => {
@@ -424,7 +433,13 @@ function ServerView() {
       </header>
 
       <div className={styles.serverContent}>
-        <aside className={styles.channelSidebar}>
+        {mobileSidebarOpen && (
+          <div className={styles.mobileBackdrop} onClick={closeMobileSidebar} />
+        )}
+        <aside
+          className={`${styles.channelSidebar}${mobileSidebarOpen ? ` ${styles.sidebarOpen}` : ""}`}
+          style={{ width: sidebarWidth }}
+        >
           <div className={styles.channelSidebarContent}>
             <h3 className={styles.channelsTitle}>Channels</h3>
             <ChannelList
@@ -439,6 +454,15 @@ function ServerView() {
           <VoiceStatusBar />
         </aside>
 
+        <div
+          className={styles.resizeDivider}
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize channel sidebar"
+          tabIndex={0}
+          {...dividerProps}
+        />
+
         <main className={styles.chatArea}>
           {showScreenShare && (
             <div className={styles.screenShareOverlay}>
@@ -449,6 +473,15 @@ function ServerView() {
           )}
           {currentChannel && user ? (
             <>
+              <button
+                className={styles.mobileChannelToggle}
+                onClick={() => setMobileSidebarOpen((v) => !v)}
+                aria-label={
+                  mobileSidebarOpen ? "Close channels" : "Open channels"
+                }
+              >
+                {mobileSidebarOpen ? "\u2715" : "\u2630"}
+              </button>
               <ChannelHeader
                 channel={currentChannel}
                 serverId={currentServer.id}
