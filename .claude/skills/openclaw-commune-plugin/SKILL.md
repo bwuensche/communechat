@@ -23,9 +23,11 @@ loaded at runtime by the OpenClaw Gateway via `jiti`. They run in-process and re
 channels, tools, CLI commands, services, and hooks.
 
 Commune mirrors Discord's core concepts (servers, channels, DMs, threads, voice) but adds
-unique capabilities: **streaming GenUI via SSE** with block coalescing, an **artifact viewer**
-(HTML/Markdown/JSON), **visual effects broadcast** (e.g. fireworks), **audio file playback**,
-and **sendWithEffect** (message + visual effect in one action).
+unique capabilities: **streaming GenUI via SSE** with block coalescing (25+ block types including
+interactive maps), an **artifact viewer** (HTML/Markdown/JSON), **visual effects broadcast**
+(e.g. fireworks), **audio file playback**, **interactive maps** (OpenStreetMap with markers,
+routes, and click interactions via GenUI `map` blocks), and **sendWithEffect** (message +
+visual effect in one action).
 
 Read `references/plugin-architecture.md` for full plugin SDK details.
 Read `references/commune-platform.md` for Commune-specific API and feature mapping.
@@ -543,8 +545,10 @@ Where hash16 = first 16 chars of SHA256(`commune:{accountId}:{conversationId}`).
    (`blockStreamingCoalesceDefaults: { minChars: 1500, idleMs: 1000 }`). The agent can
    stream structured component blocks (text, code, table, card, svg, stat-delta, comparison,
    timeline, stepper, approval, diff-viewer, sparkline-row, poll, checklist, heatmap-calendar,
-   etc.) chunk-by-chunk via SSE to Commune clients. SVG blocks are particularly powerful —
+   map, etc.) chunk-by-chunk via SSE to Commune clients. SVG blocks are particularly powerful —
    agents can generate diagrams, charts, and animated visualizations that render inline in chat.
+   The `map` block renders interactive OpenStreetMap maps with markers, routes, and click
+   interactions (lazy-loaded, 50 markers max, 10 routes max).
    The v3 block types (stat-delta, comparison, timeline, etc.) are 3-8x more token-efficient
    than SVG equivalents for structured data presentation.
 

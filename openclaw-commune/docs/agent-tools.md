@@ -188,6 +188,98 @@ Sound playback is sent via WebSocket (`sound:play` event), requiring an active W
 
 ---
 
+## Sending Maps via GenUI
+
+Maps are sent as GenUI `map` blocks within component messages — no dedicated tool is needed. The agent includes a map block in its streamed or REST component payload, and Commune renders an interactive Leaflet map inline in the chat.
+
+### Sending a Map with Markers
+
+```typescript
+// Via REST: POST /api/v1/channels/{channelId}/messages
+{
+  "content": "Here are nearby restaurants:",
+  "components": {
+    "blocks": [
+      {
+        "type": "map",
+        "id": "restaurant-map",
+        "center": [51.505, -0.09],
+        "zoom": 14,
+        "fitBounds": true,
+        "markers": [
+          {
+            "id": "r1", "lat": 51.508, "lng": -0.088,
+            "label": "Dishoom", "description": "Indian, 4.5 stars",
+            "color": "#f59e0b", "icon": "🍛",
+            "clickAction": "select-restaurant"
+          },
+          {
+            "id": "r2", "lat": 51.503, "lng": -0.092,
+            "label": "Padella", "description": "Italian, 4.7 stars",
+            "color": "#10b981", "icon": "🍝",
+            "clickAction": "select-restaurant"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+### Adding Routes
+
+```typescript
+// Update existing map to add a walking route
+// PATCH /api/v1/messages/{messageId}
+{
+  "content": "Here are nearby restaurants:",
+  "blockUpdates": [
+    {
+      "id": "restaurant-map",
+      "routes": [
+        {
+          "id": "walk-route",
+          "points": [[51.505, -0.09], [51.507, -0.089], [51.508, -0.088]],
+          "color": "#1cadb3",
+          "weight": 4,
+          "label": "12 min walk"
+        }
+      ]
+    }
+  ]
+}
+```
+
+### Handling Map Interactions
+
+When a user clicks a marker with a `clickAction`, the agent receives a `component:interaction` event:
+
+```typescript
+// Normalized InboundMessage fields:
+{
+  isComponentInteraction: true,
+  interactionAction: "select-restaurant",
+  interactionKind: "map-click",
+  interactionValues: ["r1"],          // marker ID
+  interactionMessageId: "msg_123",
+  mentionsAgent: true                  // always accepted
+}
+```
+
+### Map Block Limits
+
+| Constraint         | Limit     |
+| ------------------ | --------- |
+| Markers per map    | 50        |
+| Routes per map     | 10        |
+| Points per route   | 500       |
+| Marker label       | 200 chars |
+| Marker description | 500 chars |
+| Marker/route ID    | 100 chars |
+| Zoom range         | 1-20      |
+
+---
+
 ## Message Actions
 
 The plugin's `actions` adapter exposes twelve message actions via `handleAction()`. These are available to agents through OpenClaw's standard message tool interface.

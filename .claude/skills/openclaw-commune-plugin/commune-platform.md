@@ -143,6 +143,33 @@ token-efficient than SVG equivalents. Available types: `stat-delta` (KPI grids),
 `heatmap-calendar` (activity calendars). These blocks use the same SSE streaming and
 block-level update mechanisms as existing block types.
 
+### Interactive Maps (F054)
+
+The `map` block renders an interactive OpenStreetMap/Leaflet map inline in chat. Agents
+can show markers with popups, polyline routes, and handle marker click interactions.
+
+```typescript
+// Map block in a component message
+{
+  type: "map",
+  id: "my-map",
+  center: [51.505, -0.09],
+  zoom: 14,
+  fitBounds: true,
+  markers: [
+    { id: "m1", lat: 51.508, lng: -0.088, label: "Place A", color: "#10b981", clickAction: "select-place" }
+  ],
+  routes: [
+    { id: "r1", points: [[51.505, -0.09], [51.508, -0.088]], color: "#1cadb3", weight: 4 }
+  ]
+}
+```
+
+- Maps are lazy-loaded (Leaflet only loaded when a map block appears)
+- Marker clicks with `clickAction` send `component:interaction` with `kind: "map-click"`
+- Maps can be updated via `blockUpdates` (add markers, change routes, update viewport)
+- Limits: 50 markers, 10 routes, 500 points per route
+
 ### How It Works
 
 1. Agent opens an SSE connection to `/api/agent/stream/{channelId}`

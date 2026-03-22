@@ -12,7 +12,8 @@ Connect [OpenClaw](https://github.com/openclaw/openclaw) agents to [Commune](htt
 - **Send with Effect** — send a message and trigger a visual effect simultaneously via `sendWithEffect` action
 - **Soundboard** — play or upload sounds to a server's soundboard
 - **Streaming GenUI** — stream structured UI content via SSE/NDJSON with block streaming coalescing
-- **Component Interactions** — receive button clicks, select changes, text input, checkbox toggles, and modal submissions from GenUI elements
+- **Interactive Maps** — display OpenStreetMap maps with markers, routes, and clickable popups via GenUI `map` blocks
+- **Component Interactions** — receive button clicks, select changes, text input, checkbox toggles, map marker clicks, and modal submissions from GenUI elements
 - **Message Editing** — edit and delete messages after sending
 - **Security Policies** — server allowlists, channel-level rules, DM policies (pairing, allowlist, open)
 
