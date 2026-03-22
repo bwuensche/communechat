@@ -703,7 +703,7 @@
 .formSelect:focus {
   outline: none;
   border-color: var(--color-interactive-default);
-  box-shadow: 0 0 0 2px rgba(28, 173, 179, 0.1);
+  box-shadow: 0 0 0 2px rgba(var(--color-primary-500-rgb), 0.1);
 }
 
 /* ============================================================================

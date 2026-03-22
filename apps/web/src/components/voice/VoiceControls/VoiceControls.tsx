@@ -28,6 +28,7 @@ export function VoiceControls() {
   const [serverMaxQuality, setServerMaxQuality] = useState<
     ScreenShareQuality | undefined
   >(undefined);
+  const [fetchingSettings, setFetchingSettings] = useState(false);
 
   if (!connected || !currentChannelId) {
     return null;
@@ -43,6 +44,7 @@ export function VoiceControls() {
     } else {
       // Fetch server settings to enforce quality cap
       if (currentServer) {
+        setFetchingSettings(true);
         try {
           const response = await fetch(
             `/api/v1/servers/${currentServer.id}/settings`,
@@ -54,6 +56,8 @@ export function VoiceControls() {
           }
         } catch {
           // If fetch fails, show modal without restriction
+        } finally {
+          setFetchingSettings(false);
         }
       }
       setShowScreenShareModal(true);
@@ -97,15 +101,17 @@ export function VoiceControls() {
 
       {/* Screen share button (F007) */}
       <button
-        className={`${styles.button} ${isScreenSharing ? styles.screenActive : ""} ${someoneElseSharing ? styles.disabled : ""}`}
+        className={`${styles.button} ${isScreenSharing ? styles.screenActive : ""} ${someoneElseSharing || fetchingSettings ? styles.disabled : ""}`}
         onClick={handleScreenShareToggle}
-        disabled={!!someoneElseSharing}
+        disabled={!!someoneElseSharing || fetchingSettings}
         title={
-          isScreenSharing
-            ? "Stop sharing"
-            : someoneElseSharing
-              ? "Someone else is sharing"
-              : "Share your screen"
+          fetchingSettings
+            ? "Loading settings..."
+            : isScreenSharing
+              ? "Stop sharing"
+              : someoneElseSharing
+                ? "Someone else is sharing"
+                : "Share your screen"
         }
       >
         <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
