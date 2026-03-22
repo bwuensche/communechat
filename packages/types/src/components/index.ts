@@ -132,6 +132,224 @@ export interface SvgBlock {
   alt?: string; // Accessibility description
 }
 
+// =============================================================================
+// New Block Types (F052 — GenUI v3)
+// =============================================================================
+
+export interface StatDeltaBlock {
+  type: "stat-delta";
+  id?: string;
+  title?: string;
+  period?: string; // e.g. "vs. last week"
+  columns?: 2 | 3 | 4;
+  stats: StatDeltaItem[]; // max 12
+}
+
+export interface StatDeltaItem {
+  label: string;
+  value: string | number;
+  unit?: string;
+  delta: number; // signed: +14.2, -3.4
+  deltaUnit?: string; // defaults to "%"
+  deltaIsGood?: boolean; // false inverts color semantics
+  subtext?: string;
+  icon?: string;
+}
+
+export interface ComparisonBlock {
+  type: "comparison";
+  id?: string;
+  subjectA: { label: string; avatar?: string };
+  subjectB: { label: string; avatar?: string };
+  attributes: ComparisonAttribute[]; // max 10
+  verdict?: string;
+}
+
+export interface ComparisonAttribute {
+  label: string;
+  valueA: string | number;
+  valueB: string | number;
+  winner?: "a" | "b" | "tie";
+  type?: "text" | "score" | "bar";
+}
+
+export interface TimelineBlock {
+  type: "timeline";
+  id?: string;
+  title?: string;
+  events: TimelineEvent[]; // max 20
+  direction?: "asc" | "desc";
+  compact?: boolean;
+  showLiveCursor?: boolean;
+  liveCursorLabel?: string;
+}
+
+export interface TimelineEvent {
+  timestamp?: string;
+  label: string;
+  description?: string;
+  status?: "success" | "warning" | "error" | "info" | "pending" | "active";
+  actor?: string;
+  tags?: string[];
+}
+
+export interface StepperBlock {
+  type: "stepper";
+  id?: string;
+  steps: StepperStep[]; // max 8
+  currentStep?: number; // 0-based index
+}
+
+export interface StepperStep {
+  label: string;
+  description?: string;
+  status: "pending" | "active" | "completed" | "error";
+}
+
+export interface ApprovalBlock {
+  type: "approval";
+  id?: string;
+  title: string;
+  summary?: string;
+  codePreview?: string; // optional diff/code snippet
+  codeLanguage?: string;
+  requiredApprovals?: number; // default 1
+  approvedBy?: string[];
+  rejectedBy?: string[];
+  status: "pending" | "approved" | "rejected" | "expired";
+  approveAction: string; // action ID for approve button
+  rejectAction: string; // action ID for reject button
+}
+
+export interface DiffViewerBlock {
+  type: "diff-viewer";
+  id?: string;
+  filename?: string;
+  language?: string;
+  lines: DiffLine[]; // max 100
+  additions?: number;
+  deletions?: number;
+}
+
+export interface DiffLine {
+  type: "context" | "added" | "removed" | "hunk";
+  content: string;
+  oldLineNo?: number;
+  newLineNo?: number;
+}
+
+export interface SparklineRowBlock {
+  type: "sparkline-row";
+  id?: string;
+  title?: string;
+  timeLabel?: string;
+  metrics: SparklineMetric[]; // max 6
+}
+
+export interface SparklineMetric {
+  label: string;
+  value: string | number;
+  unit?: string;
+  values?: number[]; // data points for sparkline
+  trend?: "up" | "down" | "flat";
+  trendValue?: string; // e.g. "+12%"
+  trendIsGood?: boolean;
+  color?: "primary" | "success" | "warning" | "error";
+}
+
+export interface PollBlock {
+  type: "poll";
+  id?: string;
+  question: string;
+  options: PollOption[]; // max 10
+  multiSelect?: boolean;
+  totalVotes?: number;
+  status?: "open" | "closed";
+  expiresLabel?: string;
+  voteAction: string; // action ID for voting
+}
+
+export interface PollOption {
+  id: string;
+  label: string;
+  emoji?: string;
+  votes?: number;
+  percentage?: number;
+  selected?: boolean; // whether current user voted for this
+}
+
+export interface ChecklistBlock {
+  type: "checklist";
+  id?: string;
+  title?: string;
+  items: ChecklistItem[]; // max 20
+  progress?: { completed: number; total: number };
+  submitLabel?: string;
+  submitAction?: string; // action ID for submit button
+  checkAction: string; // action ID for toggle
+}
+
+export interface ChecklistItem {
+  id: string;
+  label: string;
+  checked: boolean;
+  required?: boolean;
+  assignee?: string;
+}
+
+export interface HeatmapCalendarBlock {
+  type: "heatmap-calendar";
+  id?: string;
+  title?: string;
+  unit?: string; // "messages", "commits"
+  data: HeatmapDataPoint[]; // max 366
+  colorScheme?: "primary" | "success" | "warning" | "error";
+  summary?: string;
+}
+
+export interface HeatmapDataPoint {
+  date: string; // ISO date YYYY-MM-DD
+  value: number;
+  label?: string; // tooltip text
+}
+
+// =============================================================================
+// Map Block (F053 — Interactive Maps)
+// =============================================================================
+
+export interface MapMarker {
+  id: string;
+  lat: number;
+  lng: number;
+  label?: string; // popup title, max 200 chars
+  description?: string; // popup body, max 500 chars
+  color?: string; // hex color for marker
+  icon?: string; // emoji or icon name
+  clickAction?: string; // action ID for component:interaction
+}
+
+export interface MapRoute {
+  id: string;
+  points: [number, number][]; // [lat, lng] pairs, max 500
+  color?: string; // hex, default primary
+  weight?: number; // line width 1-10, default 3
+  dashed?: boolean;
+  label?: string; // route name shown in legend
+}
+
+export interface MapBlock {
+  type: "map";
+  id?: string;
+  center: [number, number]; // [lat, lng]
+  zoom?: number; // 1-20, default 13
+  markers?: MapMarker[]; // max 50
+  routes?: MapRoute[]; // max 10
+  maxHeight?: string; // CSS max-height, default "400px"
+  interactive?: boolean; // pan/zoom enabled, default true
+  tileLayer?: "osm" | "satellite"; // default "osm"
+  fitBounds?: boolean; // auto-fit to show all markers/routes
+}
+
 export type ComponentBlock =
   | TextBlock
   | SectionBlock
@@ -146,7 +364,18 @@ export type ComponentBlock =
   | AlertBlock
   | BadgeGroupBlock
   | AccordionBlock
-  | SvgBlock;
+  | SvgBlock
+  | StatDeltaBlock
+  | ComparisonBlock
+  | TimelineBlock
+  | StepperBlock
+  | ApprovalBlock
+  | DiffViewerBlock
+  | SparklineRowBlock
+  | PollBlock
+  | ChecklistBlock
+  | HeatmapCalendarBlock
+  | MapBlock;
 
 // =============================================================================
 // Elements
@@ -301,7 +530,8 @@ export type ComponentInteractionKind =
   | "modal-submit"
   | "text-input"
   | "checkbox"
-  | "button-group";
+  | "button-group"
+  | "map-click";
 
 export interface ComponentInteraction {
   type: "component:interaction";

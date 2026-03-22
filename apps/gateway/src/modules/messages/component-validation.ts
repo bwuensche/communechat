@@ -26,7 +26,33 @@ const MAX_ACCORDION_CONTENT_LENGTH = 4000;
 const MAX_SVG_LENGTH = 50000;
 const MAX_TRUST_CUE_LENGTH = 200;
 const MAX_BUTTON_GROUP_OPTIONS = 10;
+const MAX_STAT_DELTA_ITEMS = 12;
+const MAX_COMPARISON_ATTRIBUTES = 10;
+const MAX_TIMELINE_EVENTS = 20;
+const MAX_STEPPER_STEPS = 8;
+const MAX_DIFF_LINES = 100;
+const MAX_SPARKLINE_METRICS = 6;
+const MAX_SPARKLINE_DATA_POINTS = 100;
+const MAX_POLL_OPTIONS = 10;
+const MAX_CHECKLIST_ITEMS = 20;
+const MAX_HEATMAP_DATA_POINTS = 366;
+const MAX_APPROVAL_CODE_LENGTH = 8000;
+const MAX_APPROVAL_REQUIRED = 50;
+const MAX_VERDICT_LENGTH = 500;
+const MAX_POLL_QUESTION_LENGTH = 500;
+const MAX_MEDIA_GALLERY_ITEMS = 20;
+const MAX_BLOCK_UPDATES = 20;
+const MAX_URL_LENGTH = 2048;
+const MAX_MAP_MARKERS = 50;
+const MAX_MAP_ROUTES = 10;
+const MAX_MAP_ROUTE_POINTS = 500;
+const MAX_MAP_MARKER_LABEL_LENGTH = 200;
+const MAX_MAP_MARKER_DESCRIPTION_LENGTH = 500;
+const MAX_MAP_ROUTE_LABEL_LENGTH = 200;
+const MAX_MAP_ID_LENGTH = 100;
+const MAX_MAP_MARKER_ICON_LENGTH = 50;
 const ACTION_ID_REGEX = /^[a-zA-Z0-9_-]+$/;
+const SAFE_URL_REGEX = /^https?:\/\//i;
 const HEX_COLOR_REGEX = /^#[0-9a-fA-F]{6}$/;
 // eslint-disable-next-line security/detect-unsafe-regex
 const CSS_DIMENSION_REGEX = /^\d+(\.\d+)?(%|px|em|rem|vw|vh)?$/;
@@ -38,6 +64,25 @@ function isValidViewBox(s: string): boolean {
     (p) => p.length > 0 && !isNaN(Number(p)) && isFinite(Number(p)),
   );
 }
+
+function validateUrl(
+  url: unknown,
+  path: string,
+  errors: ValidationError[],
+): void {
+  if (typeof url !== "string" || url.length === 0) {
+    errors.push({ path, message: "URL is required" });
+    return;
+  }
+  if (!SAFE_URL_REGEX.test(url)) {
+    errors.push({ path, message: "URL must use https or http scheme" });
+  }
+  if (url.length > MAX_URL_LENGTH) {
+    errors.push({ path, message: "URL exceeds maximum length" });
+  }
+}
+
+export { MAX_BLOCK_UPDATES };
 
 export interface ValidationError {
   path: string;
@@ -108,7 +153,7 @@ export function validateComponents(
   return { ok: true };
 }
 
-function validateBlock(
+export function validateBlock(
   block: ComponentBlock,
   path: string,
   errors: ValidationError[],
@@ -172,6 +217,16 @@ function validateBlock(
     case "media-gallery":
       if (!Array.isArray(block.items)) {
         errors.push({ path: `${path}.items`, message: "Must be an array" });
+      } else if (block.items.length > MAX_MEDIA_GALLERY_ITEMS) {
+        errors.push({
+          path: `${path}.items`,
+          message: `Maximum ${MAX_MEDIA_GALLERY_ITEMS} items`,
+        });
+      } else {
+        for (let i = 0; i < block.items.length; i++) {
+          const item = block.items[i] as { url?: unknown };
+          validateUrl(item?.url, `${path}.items[${i}].url`, errors);
+        }
       }
       break;
 
@@ -225,6 +280,50 @@ function validateBlock(
 
     case "svg":
       validateSvgBlock(block as any, path, errors);
+      break;
+
+    case "stat-delta":
+      validateStatDeltaBlock(block as any, path, errors);
+      break;
+
+    case "comparison":
+      validateComparisonBlock(block as any, path, errors);
+      break;
+
+    case "timeline":
+      validateTimelineBlock(block as any, path, errors);
+      break;
+
+    case "stepper":
+      validateStepperBlock(block as any, path, errors);
+      break;
+
+    case "approval":
+      validateApprovalBlock(block as any, path, errors);
+      break;
+
+    case "diff-viewer":
+      validateDiffViewerBlock(block as any, path, errors);
+      break;
+
+    case "sparkline-row":
+      validateSparklineRowBlock(block as any, path, errors);
+      break;
+
+    case "poll":
+      validatePollBlock(block as any, path, errors);
+      break;
+
+    case "checklist":
+      validateChecklistBlock(block as any, path, errors);
+      break;
+
+    case "heatmap-calendar":
+      validateHeatmapCalendarBlock(block as any, path, errors);
+      break;
+
+    case "map":
+      validateMapBlock(block as any, path, errors);
       break;
 
     default:
@@ -283,8 +382,13 @@ function validateActionElement(
   } else if (element.type === "text-input") {
     // text-input only needs action (validated above)
     const ti = element as { maxLength?: unknown };
-    if (ti.maxLength !== undefined && typeof ti.maxLength !== "number") {
-      errors.push({ path: `${path}.maxLength`, message: "Must be a number" });
+    if (ti.maxLength !== undefined) {
+      if (typeof ti.maxLength !== "number" || ti.maxLength < 1) {
+        errors.push({
+          path: `${path}.maxLength`,
+          message: "Must be a positive number",
+        });
+      }
     }
   } else if (element.type === "checkbox") {
     const cb = element as { label?: unknown };
@@ -322,9 +426,9 @@ function validateAccessory(
     errors.push({ path, message: "Invalid accessory" });
     return;
   }
-  const acc = accessory as { type: string };
+  const acc = accessory as { type: string; url?: unknown };
   if (acc.type === "thumbnail") {
-    // valid
+    validateUrl(acc.url, `${path}.url`, errors);
   } else if (acc.type === "button") {
     validateActionElement(acc as ActionElement, path, errors);
   } else {
@@ -428,12 +532,23 @@ function validateModal(
 // =============================================================================
 
 function validateCardBlock(
-  block: { title?: unknown; body?: unknown; footerActions?: unknown[] },
+  block: {
+    title?: unknown;
+    body?: unknown;
+    thumbnail?: unknown;
+    footerActions?: unknown[];
+  },
   path: string,
   errors: ValidationError[],
 ): void {
   if (typeof block.title !== "string" || block.title.length === 0) {
     errors.push({ path: `${path}.title`, message: "Card title is required" });
+  }
+  if (block.thumbnail !== undefined) {
+    const thumb = block.thumbnail as { url?: unknown };
+    if (thumb && typeof thumb === "object") {
+      validateUrl(thumb.url, `${path}.thumbnail.url`, errors);
+    }
   }
   if (block.body !== undefined) {
     if (typeof block.body !== "string") {
@@ -650,6 +765,652 @@ function validateSvgBlock(
   }
 }
 
+function validateStatDeltaBlock(
+  block: { stats?: unknown[]; columns?: unknown },
+  path: string,
+  errors: ValidationError[],
+): void {
+  if (!Array.isArray(block.stats)) {
+    errors.push({ path: `${path}.stats`, message: "Must be an array" });
+  } else if (block.stats.length > MAX_STAT_DELTA_ITEMS) {
+    errors.push({
+      path: `${path}.stats`,
+      message: `Maximum ${MAX_STAT_DELTA_ITEMS} items`,
+    });
+  } else {
+    for (let i = 0; i < block.stats.length; i++) {
+      const stat = block.stats[i] as {
+        label?: unknown;
+        delta?: unknown;
+        value?: unknown;
+      };
+      if (!stat || typeof stat !== "object") {
+        errors.push({
+          path: `${path}.stats[${i}]`,
+          message: "Invalid stat",
+        });
+        continue;
+      }
+      if (typeof stat.label !== "string" || stat.label.length === 0) {
+        errors.push({
+          path: `${path}.stats[${i}].label`,
+          message: "Stat label is required",
+        });
+      }
+      if (typeof stat.delta !== "number") {
+        errors.push({
+          path: `${path}.stats[${i}].delta`,
+          message: "Must be a number",
+        });
+      }
+      if (
+        stat.value !== undefined &&
+        typeof stat.value !== "string" &&
+        typeof stat.value !== "number"
+      ) {
+        errors.push({
+          path: `${path}.stats[${i}].value`,
+          message: "Must be a string or number",
+        });
+      }
+    }
+  }
+  if (
+    block.columns !== undefined &&
+    ![2, 3, 4].includes(block.columns as number)
+  ) {
+    errors.push({
+      path: `${path}.columns`,
+      message: "Must be 2, 3, or 4",
+    });
+  }
+}
+
+function validateComparisonBlock(
+  block: {
+    subjectA?: unknown;
+    subjectB?: unknown;
+    attributes?: unknown[];
+    verdict?: unknown;
+  },
+  path: string,
+  errors: ValidationError[],
+): void {
+  const subA = block.subjectA as { label?: unknown } | undefined;
+  if (!subA || typeof subA !== "object") {
+    errors.push({ path: `${path}.subjectA`, message: "Subject A is required" });
+  } else if (typeof subA.label !== "string" || subA.label.length === 0) {
+    errors.push({
+      path: `${path}.subjectA.label`,
+      message: "Subject A label is required",
+    });
+  }
+
+  const subB = block.subjectB as { label?: unknown } | undefined;
+  if (!subB || typeof subB !== "object") {
+    errors.push({ path: `${path}.subjectB`, message: "Subject B is required" });
+  } else if (typeof subB.label !== "string" || subB.label.length === 0) {
+    errors.push({
+      path: `${path}.subjectB.label`,
+      message: "Subject B label is required",
+    });
+  }
+
+  if (!Array.isArray(block.attributes)) {
+    errors.push({ path: `${path}.attributes`, message: "Must be an array" });
+  } else if (block.attributes.length > MAX_COMPARISON_ATTRIBUTES) {
+    errors.push({
+      path: `${path}.attributes`,
+      message: `Maximum ${MAX_COMPARISON_ATTRIBUTES} attributes`,
+    });
+  } else {
+    for (let i = 0; i < block.attributes.length; i++) {
+      const attr = block.attributes[i] as {
+        label?: unknown;
+        valueA?: unknown;
+        valueB?: unknown;
+        winner?: unknown;
+        type?: unknown;
+      };
+      if (!attr || typeof attr !== "object") {
+        errors.push({
+          path: `${path}.attributes[${i}]`,
+          message: "Invalid attribute",
+        });
+        continue;
+      }
+      if (typeof attr.label !== "string" || attr.label.length === 0) {
+        errors.push({
+          path: `${path}.attributes[${i}].label`,
+          message: "Attribute label is required",
+        });
+      }
+      if (attr.valueA === undefined) {
+        errors.push({
+          path: `${path}.attributes[${i}].valueA`,
+          message: "valueA is required",
+        });
+      }
+      if (attr.valueB === undefined) {
+        errors.push({
+          path: `${path}.attributes[${i}].valueB`,
+          message: "valueB is required",
+        });
+      }
+      if (
+        attr.winner !== undefined &&
+        !["a", "b", "tie"].includes(attr.winner as string)
+      ) {
+        errors.push({
+          path: `${path}.attributes[${i}].winner`,
+          message: "Must be 'a', 'b', or 'tie'",
+        });
+      }
+      if (
+        attr.type !== undefined &&
+        !["text", "score", "bar"].includes(attr.type as string)
+      ) {
+        errors.push({
+          path: `${path}.attributes[${i}].type`,
+          message: "Must be 'text', 'score', or 'bar'",
+        });
+      }
+    }
+  }
+  if (block.verdict !== undefined) {
+    if (typeof block.verdict !== "string") {
+      errors.push({ path: `${path}.verdict`, message: "Must be a string" });
+    } else if (block.verdict.length > MAX_VERDICT_LENGTH) {
+      errors.push({
+        path: `${path}.verdict`,
+        message: `Maximum ${MAX_VERDICT_LENGTH} characters`,
+      });
+    }
+  }
+}
+
+function validateTimelineBlock(
+  block: { events?: unknown[]; direction?: unknown },
+  path: string,
+  errors: ValidationError[],
+): void {
+  if (!Array.isArray(block.events)) {
+    errors.push({ path: `${path}.events`, message: "Must be an array" });
+  } else if (block.events.length > MAX_TIMELINE_EVENTS) {
+    errors.push({
+      path: `${path}.events`,
+      message: `Maximum ${MAX_TIMELINE_EVENTS} events`,
+    });
+  } else {
+    for (let i = 0; i < block.events.length; i++) {
+      const event = block.events[i] as { label?: unknown; status?: unknown };
+      if (!event || typeof event !== "object") {
+        errors.push({
+          path: `${path}.events[${i}]`,
+          message: "Invalid event",
+        });
+        continue;
+      }
+      if (typeof event.label !== "string" || event.label.length === 0) {
+        errors.push({
+          path: `${path}.events[${i}].label`,
+          message: "Event label is required",
+        });
+      }
+      if (
+        event.status !== undefined &&
+        !["success", "warning", "error", "info", "pending", "active"].includes(
+          event.status as string,
+        )
+      ) {
+        errors.push({
+          path: `${path}.events[${i}].status`,
+          message:
+            "Must be 'success', 'warning', 'error', 'info', 'pending', or 'active'",
+        });
+      }
+    }
+  }
+  if (
+    block.direction !== undefined &&
+    !["asc", "desc"].includes(block.direction as string)
+  ) {
+    errors.push({
+      path: `${path}.direction`,
+      message: "Must be 'asc' or 'desc'",
+    });
+  }
+}
+
+function validateStepperBlock(
+  block: { steps?: unknown[]; currentStep?: unknown },
+  path: string,
+  errors: ValidationError[],
+): void {
+  if (!Array.isArray(block.steps)) {
+    errors.push({ path: `${path}.steps`, message: "Must be an array" });
+  } else if (block.steps.length > MAX_STEPPER_STEPS) {
+    errors.push({
+      path: `${path}.steps`,
+      message: `Maximum ${MAX_STEPPER_STEPS} steps`,
+    });
+  } else {
+    for (let i = 0; i < block.steps.length; i++) {
+      const step = block.steps[i] as { label?: unknown; status?: unknown };
+      if (!step || typeof step !== "object") {
+        errors.push({
+          path: `${path}.steps[${i}]`,
+          message: "Invalid step",
+        });
+        continue;
+      }
+      if (typeof step.label !== "string" || step.label.length === 0) {
+        errors.push({
+          path: `${path}.steps[${i}].label`,
+          message: "Step label is required",
+        });
+      }
+      if (
+        !step.status ||
+        !["pending", "active", "completed", "error"].includes(
+          step.status as string,
+        )
+      ) {
+        errors.push({
+          path: `${path}.steps[${i}].status`,
+          message: "Must be 'pending', 'active', 'completed', or 'error'",
+        });
+      }
+    }
+  }
+  if (
+    block.currentStep !== undefined &&
+    typeof block.currentStep !== "number"
+  ) {
+    errors.push({
+      path: `${path}.currentStep`,
+      message: "Must be a number",
+    });
+  }
+}
+
+function validateApprovalBlock(
+  block: {
+    title?: unknown;
+    status?: unknown;
+    approveAction?: unknown;
+    rejectAction?: unknown;
+    codePreview?: unknown;
+    requiredApprovals?: unknown;
+  },
+  path: string,
+  errors: ValidationError[],
+): void {
+  if (typeof block.title !== "string" || block.title.length === 0) {
+    errors.push({
+      path: `${path}.title`,
+      message: "Approval title is required",
+    });
+  }
+  if (
+    !block.status ||
+    !["pending", "approved", "rejected", "expired"].includes(
+      block.status as string,
+    )
+  ) {
+    errors.push({
+      path: `${path}.status`,
+      message: "Must be 'pending', 'approved', 'rejected', or 'expired'",
+    });
+  }
+  validateActionId(block.approveAction, `${path}.approveAction`, errors);
+  validateActionId(block.rejectAction, `${path}.rejectAction`, errors);
+  if (block.codePreview !== undefined) {
+    if (typeof block.codePreview !== "string") {
+      errors.push({
+        path: `${path}.codePreview`,
+        message: "Must be a string",
+      });
+    } else if (block.codePreview.length > MAX_APPROVAL_CODE_LENGTH) {
+      errors.push({
+        path: `${path}.codePreview`,
+        message: `Maximum ${MAX_APPROVAL_CODE_LENGTH} characters`,
+      });
+    }
+  }
+  if (block.requiredApprovals !== undefined) {
+    if (
+      typeof block.requiredApprovals !== "number" ||
+      block.requiredApprovals < 1 ||
+      block.requiredApprovals > MAX_APPROVAL_REQUIRED
+    ) {
+      errors.push({
+        path: `${path}.requiredApprovals`,
+        message: `Must be a number between 1 and ${MAX_APPROVAL_REQUIRED}`,
+      });
+    }
+  }
+}
+
+function validateDiffViewerBlock(
+  block: { lines?: unknown[]; additions?: unknown; deletions?: unknown },
+  path: string,
+  errors: ValidationError[],
+): void {
+  if (!Array.isArray(block.lines)) {
+    errors.push({ path: `${path}.lines`, message: "Must be an array" });
+  } else if (block.lines.length > MAX_DIFF_LINES) {
+    errors.push({
+      path: `${path}.lines`,
+      message: `Maximum ${MAX_DIFF_LINES} lines`,
+    });
+  } else {
+    for (let i = 0; i < block.lines.length; i++) {
+      const line = block.lines[i] as { type?: unknown; content?: unknown };
+      if (!line || typeof line !== "object") {
+        errors.push({
+          path: `${path}.lines[${i}]`,
+          message: "Invalid line",
+        });
+        continue;
+      }
+      if (
+        !line.type ||
+        !["context", "added", "removed", "hunk"].includes(line.type as string)
+      ) {
+        errors.push({
+          path: `${path}.lines[${i}].type`,
+          message: "Must be 'context', 'added', 'removed', or 'hunk'",
+        });
+      }
+      if (typeof line.content !== "string") {
+        errors.push({
+          path: `${path}.lines[${i}].content`,
+          message: "Must be a string",
+        });
+      }
+    }
+  }
+  if (block.additions !== undefined && typeof block.additions !== "number") {
+    errors.push({
+      path: `${path}.additions`,
+      message: "Must be a number",
+    });
+  }
+  if (block.deletions !== undefined && typeof block.deletions !== "number") {
+    errors.push({
+      path: `${path}.deletions`,
+      message: "Must be a number",
+    });
+  }
+}
+
+function validateSparklineRowBlock(
+  block: { metrics?: unknown[] },
+  path: string,
+  errors: ValidationError[],
+): void {
+  if (!Array.isArray(block.metrics)) {
+    errors.push({ path: `${path}.metrics`, message: "Must be an array" });
+  } else if (block.metrics.length > MAX_SPARKLINE_METRICS) {
+    errors.push({
+      path: `${path}.metrics`,
+      message: `Maximum ${MAX_SPARKLINE_METRICS} metrics`,
+    });
+  } else {
+    for (let i = 0; i < block.metrics.length; i++) {
+      const metric = block.metrics[i] as {
+        label?: unknown;
+        value?: unknown;
+        values?: unknown;
+        trend?: unknown;
+        color?: unknown;
+      };
+      if (!metric || typeof metric !== "object") {
+        errors.push({
+          path: `${path}.metrics[${i}]`,
+          message: "Invalid metric",
+        });
+        continue;
+      }
+      if (typeof metric.label !== "string" || metric.label.length === 0) {
+        errors.push({
+          path: `${path}.metrics[${i}].label`,
+          message: "Metric label is required",
+        });
+      }
+      if (
+        metric.value === undefined ||
+        (typeof metric.value !== "string" && typeof metric.value !== "number")
+      ) {
+        errors.push({
+          path: `${path}.metrics[${i}].value`,
+          message: "Must be a string or number",
+        });
+      }
+      if (metric.values !== undefined) {
+        if (!Array.isArray(metric.values)) {
+          errors.push({
+            path: `${path}.metrics[${i}].values`,
+            message: "Must be an array",
+          });
+        } else if (metric.values.length > MAX_SPARKLINE_DATA_POINTS) {
+          errors.push({
+            path: `${path}.metrics[${i}].values`,
+            message: `Maximum ${MAX_SPARKLINE_DATA_POINTS} data points`,
+          });
+        } else if (
+          !metric.values.every((v: unknown) => typeof v === "number")
+        ) {
+          errors.push({
+            path: `${path}.metrics[${i}].values`,
+            message: "All values must be numbers",
+          });
+        }
+      }
+      if (
+        metric.trend !== undefined &&
+        !["up", "down", "flat"].includes(metric.trend as string)
+      ) {
+        errors.push({
+          path: `${path}.metrics[${i}].trend`,
+          message: "Must be 'up', 'down', or 'flat'",
+        });
+      }
+      if (
+        metric.color !== undefined &&
+        !["primary", "success", "warning", "error"].includes(
+          metric.color as string,
+        )
+      ) {
+        errors.push({
+          path: `${path}.metrics[${i}].color`,
+          message: "Must be 'primary', 'success', 'warning', or 'error'",
+        });
+      }
+    }
+  }
+}
+
+function validatePollBlock(
+  block: {
+    question?: unknown;
+    options?: unknown[];
+    status?: unknown;
+    voteAction?: unknown;
+  },
+  path: string,
+  errors: ValidationError[],
+): void {
+  if (typeof block.question !== "string" || block.question.length === 0) {
+    errors.push({
+      path: `${path}.question`,
+      message: "Poll question is required",
+    });
+  } else if (block.question.length > MAX_POLL_QUESTION_LENGTH) {
+    errors.push({
+      path: `${path}.question`,
+      message: `Maximum ${MAX_POLL_QUESTION_LENGTH} characters`,
+    });
+  }
+  if (!Array.isArray(block.options)) {
+    errors.push({ path: `${path}.options`, message: "Must be an array" });
+  } else if (block.options.length > MAX_POLL_OPTIONS) {
+    errors.push({
+      path: `${path}.options`,
+      message: `Maximum ${MAX_POLL_OPTIONS} options`,
+    });
+  } else {
+    for (let i = 0; i < block.options.length; i++) {
+      const option = block.options[i] as { id?: unknown; label?: unknown };
+      if (!option || typeof option !== "object") {
+        errors.push({
+          path: `${path}.options[${i}]`,
+          message: "Invalid option",
+        });
+        continue;
+      }
+      if (typeof option.id !== "string" || option.id.length === 0) {
+        errors.push({
+          path: `${path}.options[${i}].id`,
+          message: "Option id is required",
+        });
+      }
+      if (typeof option.label !== "string" || option.label.length === 0) {
+        errors.push({
+          path: `${path}.options[${i}].label`,
+          message: "Option label is required",
+        });
+      }
+    }
+  }
+  if (
+    block.status !== undefined &&
+    !["open", "closed"].includes(block.status as string)
+  ) {
+    errors.push({
+      path: `${path}.status`,
+      message: "Must be 'open' or 'closed'",
+    });
+  }
+  validateActionId(block.voteAction, `${path}.voteAction`, errors);
+}
+
+function validateChecklistBlock(
+  block: { items?: unknown[]; checkAction?: unknown; submitAction?: unknown },
+  path: string,
+  errors: ValidationError[],
+): void {
+  if (!Array.isArray(block.items)) {
+    errors.push({ path: `${path}.items`, message: "Must be an array" });
+  } else if (block.items.length > MAX_CHECKLIST_ITEMS) {
+    errors.push({
+      path: `${path}.items`,
+      message: `Maximum ${MAX_CHECKLIST_ITEMS} items`,
+    });
+  } else {
+    for (let i = 0; i < block.items.length; i++) {
+      const item = block.items[i] as {
+        id?: unknown;
+        label?: unknown;
+        checked?: unknown;
+      };
+      if (!item || typeof item !== "object") {
+        errors.push({
+          path: `${path}.items[${i}]`,
+          message: "Invalid item",
+        });
+        continue;
+      }
+      if (typeof item.id !== "string" || item.id.length === 0) {
+        errors.push({
+          path: `${path}.items[${i}].id`,
+          message: "Item id is required",
+        });
+      }
+      if (typeof item.label !== "string" || item.label.length === 0) {
+        errors.push({
+          path: `${path}.items[${i}].label`,
+          message: "Item label is required",
+        });
+      }
+      if (typeof item.checked !== "boolean") {
+        errors.push({
+          path: `${path}.items[${i}].checked`,
+          message: "Must be a boolean",
+        });
+      }
+    }
+  }
+  validateActionId(block.checkAction, `${path}.checkAction`, errors);
+  if (block.submitAction !== undefined) {
+    validateActionId(block.submitAction, `${path}.submitAction`, errors);
+  }
+}
+
+function validateHeatmapCalendarBlock(
+  block: {
+    data?: unknown[];
+    colorScheme?: unknown;
+    summary?: unknown;
+  },
+  path: string,
+  errors: ValidationError[],
+): void {
+  if (!Array.isArray(block.data)) {
+    errors.push({ path: `${path}.data`, message: "Must be an array" });
+  } else if (block.data.length > MAX_HEATMAP_DATA_POINTS) {
+    errors.push({
+      path: `${path}.data`,
+      message: `Maximum ${MAX_HEATMAP_DATA_POINTS} data points`,
+    });
+  } else {
+    for (let i = 0; i < block.data.length; i++) {
+      const point = block.data[i] as { date?: unknown; value?: unknown };
+      if (!point || typeof point !== "object") {
+        errors.push({
+          path: `${path}.data[${i}]`,
+          message: "Invalid data point",
+        });
+        continue;
+      }
+      if (typeof point.date !== "string" || point.date.length === 0) {
+        errors.push({
+          path: `${path}.data[${i}].date`,
+          message: "Date is required",
+        });
+      }
+      if (typeof point.value !== "number") {
+        errors.push({
+          path: `${path}.data[${i}].value`,
+          message: "Must be a number",
+        });
+      }
+    }
+  }
+  if (
+    block.colorScheme !== undefined &&
+    !["primary", "success", "warning", "error"].includes(
+      block.colorScheme as string,
+    )
+  ) {
+    errors.push({
+      path: `${path}.colorScheme`,
+      message: "Must be 'primary', 'success', 'warning', or 'error'",
+    });
+  }
+  if (block.summary !== undefined) {
+    if (typeof block.summary !== "string") {
+      errors.push({ path: `${path}.summary`, message: "Must be a string" });
+    } else if (block.summary.length > MAX_VERDICT_LENGTH) {
+      errors.push({
+        path: `${path}.summary`,
+        message: `Maximum ${MAX_VERDICT_LENGTH} characters`,
+      });
+    }
+  }
+}
+
 function validateAccordionBlock(
   block: { sections?: unknown[] },
   path: string,
@@ -693,5 +1454,311 @@ function validateAccordionBlock(
         });
       }
     }
+  }
+}
+
+// =============================================================================
+// Map Block Validator (F053)
+// =============================================================================
+
+function isValidLatLng(lat: unknown, lng: unknown): boolean {
+  return (
+    typeof lat === "number" &&
+    typeof lng === "number" &&
+    lat >= -90 &&
+    lat <= 90 &&
+    lng >= -180 &&
+    lng <= 180 &&
+    isFinite(lat) &&
+    isFinite(lng)
+  );
+}
+
+function validateMapBlock(
+  block: {
+    center?: unknown;
+    zoom?: unknown;
+    markers?: unknown[];
+    routes?: unknown[];
+    maxHeight?: unknown;
+    tileLayer?: unknown;
+    interactive?: unknown;
+    fitBounds?: unknown;
+  },
+  path: string,
+  errors: ValidationError[],
+): void {
+  // center is required: [lat, lng]
+  if (!Array.isArray(block.center) || block.center.length !== 2) {
+    errors.push({
+      path: `${path}.center`,
+      message: "Must be an array of [lat, lng]",
+    });
+  } else if (!isValidLatLng(block.center[0], block.center[1])) {
+    errors.push({
+      path: `${path}.center`,
+      message: "Must be valid coordinates (lat: -90..90, lng: -180..180)",
+    });
+  }
+
+  // zoom
+  if (block.zoom !== undefined) {
+    if (
+      typeof block.zoom !== "number" ||
+      !Number.isInteger(block.zoom) ||
+      block.zoom < 1 ||
+      block.zoom > 20
+    ) {
+      errors.push({
+        path: `${path}.zoom`,
+        message: "Must be an integer between 1 and 20",
+      });
+    }
+  }
+
+  // markers
+  if (block.markers !== undefined) {
+    if (!Array.isArray(block.markers)) {
+      errors.push({ path: `${path}.markers`, message: "Must be an array" });
+    } else if (block.markers.length > MAX_MAP_MARKERS) {
+      errors.push({
+        path: `${path}.markers`,
+        message: `Maximum ${MAX_MAP_MARKERS} markers`,
+      });
+    } else {
+      for (let i = 0; i < block.markers.length; i++) {
+        const marker = block.markers[i] as {
+          id?: unknown;
+          lat?: unknown;
+          lng?: unknown;
+          label?: unknown;
+          description?: unknown;
+          color?: unknown;
+          icon?: unknown;
+          clickAction?: unknown;
+        };
+        if (!marker || typeof marker !== "object") {
+          errors.push({
+            path: `${path}.markers[${i}]`,
+            message: "Invalid marker",
+          });
+          continue;
+        }
+        if (
+          typeof marker.id !== "string" ||
+          marker.id.length === 0 ||
+          marker.id.length > MAX_MAP_ID_LENGTH
+        ) {
+          errors.push({
+            path: `${path}.markers[${i}].id`,
+            message: `Marker id must be 1-${MAX_MAP_ID_LENGTH} characters`,
+          });
+        }
+        if (!isValidLatLng(marker.lat, marker.lng)) {
+          errors.push({
+            path: `${path}.markers[${i}]`,
+            message: "Must have valid lat/lng coordinates",
+          });
+        }
+        if (marker.label !== undefined) {
+          if (typeof marker.label !== "string") {
+            errors.push({
+              path: `${path}.markers[${i}].label`,
+              message: "Must be a string",
+            });
+          } else if (marker.label.length > MAX_MAP_MARKER_LABEL_LENGTH) {
+            errors.push({
+              path: `${path}.markers[${i}].label`,
+              message: `Maximum ${MAX_MAP_MARKER_LABEL_LENGTH} characters`,
+            });
+          }
+        }
+        if (marker.description !== undefined) {
+          if (typeof marker.description !== "string") {
+            errors.push({
+              path: `${path}.markers[${i}].description`,
+              message: "Must be a string",
+            });
+          } else if (
+            marker.description.length > MAX_MAP_MARKER_DESCRIPTION_LENGTH
+          ) {
+            errors.push({
+              path: `${path}.markers[${i}].description`,
+              message: `Maximum ${MAX_MAP_MARKER_DESCRIPTION_LENGTH} characters`,
+            });
+          }
+        }
+        if (
+          marker.color !== undefined &&
+          !HEX_COLOR_REGEX.test(marker.color as string)
+        ) {
+          errors.push({
+            path: `${path}.markers[${i}].color`,
+            message: "Must be a valid hex color (#RRGGBB)",
+          });
+        }
+        if (marker.icon !== undefined) {
+          if (typeof marker.icon !== "string") {
+            errors.push({
+              path: `${path}.markers[${i}].icon`,
+              message: "Must be a string",
+            });
+          } else if (marker.icon.length > MAX_MAP_MARKER_ICON_LENGTH) {
+            errors.push({
+              path: `${path}.markers[${i}].icon`,
+              message: `Maximum ${MAX_MAP_MARKER_ICON_LENGTH} characters`,
+            });
+          }
+        }
+        if (marker.clickAction !== undefined) {
+          validateActionId(
+            marker.clickAction,
+            `${path}.markers[${i}].clickAction`,
+            errors,
+          );
+        }
+      }
+    }
+  }
+
+  // routes
+  if (block.routes !== undefined) {
+    if (!Array.isArray(block.routes)) {
+      errors.push({ path: `${path}.routes`, message: "Must be an array" });
+    } else if (block.routes.length > MAX_MAP_ROUTES) {
+      errors.push({
+        path: `${path}.routes`,
+        message: `Maximum ${MAX_MAP_ROUTES} routes`,
+      });
+    } else {
+      for (let i = 0; i < block.routes.length; i++) {
+        const route = block.routes[i] as {
+          id?: unknown;
+          points?: unknown;
+          color?: unknown;
+          weight?: unknown;
+          label?: unknown;
+        };
+        if (!route || typeof route !== "object") {
+          errors.push({
+            path: `${path}.routes[${i}]`,
+            message: "Invalid route",
+          });
+          continue;
+        }
+        if (
+          typeof route.id !== "string" ||
+          route.id.length === 0 ||
+          route.id.length > MAX_MAP_ID_LENGTH
+        ) {
+          errors.push({
+            path: `${path}.routes[${i}].id`,
+            message: `Route id must be 1-${MAX_MAP_ID_LENGTH} characters`,
+          });
+        }
+        if (!Array.isArray(route.points)) {
+          errors.push({
+            path: `${path}.routes[${i}].points`,
+            message: "Must be an array of [lat, lng] pairs",
+          });
+        } else if (route.points.length > MAX_MAP_ROUTE_POINTS) {
+          errors.push({
+            path: `${path}.routes[${i}].points`,
+            message: `Maximum ${MAX_MAP_ROUTE_POINTS} points per route`,
+          });
+        } else {
+          for (let j = 0; j < route.points.length; j++) {
+            const pt = route.points[j] as unknown;
+            if (
+              !Array.isArray(pt) ||
+              pt.length !== 2 ||
+              !isValidLatLng(pt[0], pt[1])
+            ) {
+              errors.push({
+                path: `${path}.routes[${i}].points[${j}]`,
+                message: "Must be a valid [lat, lng] pair",
+              });
+              break; // don't spam errors for every point
+            }
+          }
+        }
+        if (
+          route.color !== undefined &&
+          !HEX_COLOR_REGEX.test(route.color as string)
+        ) {
+          errors.push({
+            path: `${path}.routes[${i}].color`,
+            message: "Must be a valid hex color (#RRGGBB)",
+          });
+        }
+        if (route.weight !== undefined) {
+          if (
+            typeof route.weight !== "number" ||
+            route.weight < 1 ||
+            route.weight > 10
+          ) {
+            errors.push({
+              path: `${path}.routes[${i}].weight`,
+              message: "Must be a number between 1 and 10",
+            });
+          }
+        }
+        if (route.label !== undefined) {
+          if (typeof route.label !== "string") {
+            errors.push({
+              path: `${path}.routes[${i}].label`,
+              message: "Must be a string",
+            });
+          } else if (route.label.length > MAX_MAP_ROUTE_LABEL_LENGTH) {
+            errors.push({
+              path: `${path}.routes[${i}].label`,
+              message: `Maximum ${MAX_MAP_ROUTE_LABEL_LENGTH} characters`,
+            });
+          }
+        }
+      }
+    }
+  }
+
+  // maxHeight
+  if (block.maxHeight !== undefined) {
+    if (typeof block.maxHeight !== "string") {
+      errors.push({ path: `${path}.maxHeight`, message: "Must be a string" });
+    } else if (!CSS_DIMENSION_REGEX.test(block.maxHeight)) {
+      errors.push({
+        path: `${path}.maxHeight`,
+        message: "Must be a CSS dimension (e.g. '400px', '50vh')",
+      });
+    }
+  }
+
+  // tileLayer
+  if (
+    block.tileLayer !== undefined &&
+    !["osm", "satellite"].includes(block.tileLayer as string)
+  ) {
+    errors.push({
+      path: `${path}.tileLayer`,
+      message: "Must be 'osm' or 'satellite'",
+    });
+  }
+
+  // interactive
+  if (
+    block.interactive !== undefined &&
+    typeof block.interactive !== "boolean"
+  ) {
+    errors.push({
+      path: `${path}.interactive`,
+      message: "Must be a boolean",
+    });
+  }
+
+  // fitBounds
+  if (block.fitBounds !== undefined && typeof block.fitBounds !== "boolean") {
+    errors.push({
+      path: `${path}.fitBounds`,
+      message: "Must be a boolean",
+    });
   }
 }

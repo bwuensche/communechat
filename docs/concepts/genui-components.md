@@ -124,6 +124,23 @@ Every `ComponentMessage` has a `blocks` array (max 20) and optional `container` 
 - `accordion` — Collapsible sections with title and content
 - `svg` — SVG diagrams, visualizations, and animations (sanitized, 50KB limit)
 
+**New blocks (F052 — GenUI v3):**
+
+- `stat-delta` — Grid of KPI tiles with delta indicators (3-8x more token-efficient than SVG charts)
+- `comparison` — Head-to-head evaluation of two subjects with scored attributes
+- `timeline` — Chronological event log with colored status nodes and live cursor
+- `stepper` — Multi-step wizard with progress visualization
+- `approval` — Human-in-the-loop gate with nested code diffs
+- `diff-viewer` — Unified code diff with line numbers
+- `sparkline-row` — Compact multi-metric view with inline SVG sparklines
+- `poll` — Interactive voting with animated result bars
+- `checklist` — Gated task list with progress tracking
+- `heatmap-calendar` — GitHub-style contribution/activity calendar
+
+**Interactive map (F054):**
+
+- `map` — OpenStreetMap/Leaflet interactive map with markers, routes, and popups (lazy-loaded)
+
 ### Action Element Types
 
 - `button` — Styled button with optional `trustCue` hint text, modal trigger
@@ -161,6 +178,10 @@ When a user interacts with an element, a `component:interaction` WebSocket event
 { type: "component:interaction", messageId: "...", channelId: "...",
   action: "open-config", kind: "modal-submit",
   fields: { env: "staging", notes: "hotfix" } }
+
+// Map marker click → WS message
+{ type: "component:interaction", messageId: "...", channelId: "...",
+  action: "restaurant-1", kind: "map-click", values: ["marker-id"] }
 ```
 
 The interaction flows through: **Gateway WS handler → Redis pub/sub → all connected clients** (including the agent's WebSocket connection).
@@ -176,6 +197,56 @@ The interaction flows through: **Gateway WS handler → Redis pub/sub → all co
 - `mentionsAgent: true` — interactions always trigger the agent (bypass `requireMention`)
 
 The agent can then respond by sending a new message or updating the original message with new components.
+
+### Block-Level Updates (Post-Delivery Patching)
+
+Agents can update specific blocks in an already-delivered message without re-sending all blocks. This enables live dashboards — e.g., a CI/CD pipeline SVG that updates stage-by-stage.
+
+```typescript
+// PATCH /api/v1/messages/:messageId
+{
+  "content": "Pipeline status",  // content is still required
+  "blockUpdates": [
+    { "id": "pipeline-svg", "content": "<svg>...updated SVG...</svg>" },
+    { "id": "status-badge", "badges": [{ "label": "Deployed", "color": "#10b981" }] }
+  ]
+}
+```
+
+**How it works:**
+
+- Each update targets a block by its `id` field (set when the message was created)
+- Only specified fields are shallow-merged into the matched block — unspecified fields remain unchanged
+- Unknown IDs are silently skipped (idempotent)
+- Each updated block is re-validated after merge (e.g., SVG content still within 50KB)
+- The existing `message:updated` WebSocket event delivers the full updated message to all subscribers
+- The frontend re-renders automatically — no new event types needed
+
+**Key constraints:**
+
+- Requires the block to have an `id` set at creation time
+- Uses existing message edit permissions (author-only or admin)
+- Maximum 20 block updates per PATCH request
+- Shallow merge only — replaces top-level fields on the block, not deep merge
+
+### SVG Animation Recording
+
+Users can record animated SVGs as WebM video files for sharing outside Commune. When a message contains SVG blocks, a "Record Animation" button appears in the message actions bar.
+
+**Recording flow:**
+
+1. User clicks "Record Animation" → recording modal opens
+2. User selects duration (3s / 5s / 10s, max 30s)
+3. Click Record → SVG is captured frame-by-frame to a canvas via `XMLSerializer` + `drawImage`
+4. Canvas stream → `MediaRecorder` → WebM blob (VP9 or VP8 codec)
+5. User downloads the WebM file
+
+**Technical details:**
+
+- Zero external dependencies — uses browser-native `MediaRecorder` and `canvas.captureStream()`
+- Records at 30fps by default
+- All processing happens client-side, no backend involved
+- The recording modal renders its own copy of the SVG for independent animation capture
 
 ### Modal System
 
@@ -197,6 +268,11 @@ Components are validated at the Chat Service route level before persistence. Key
 | Action ID                 | 1–100 chars, `[a-zA-Z0-9_-]` |
 | Modal fields              | 10                           |
 | SVG content               | 50,000 chars (50KB)          |
+| Map markers               | 50                           |
+| Map routes                | 10                           |
+| Map route points          | 500 per route                |
+| Map marker label          | 200 chars                    |
+| Map marker description    | 500 chars                    |
 
 ### Frontend Component Tree
 
@@ -222,6 +298,18 @@ MessageItem
        ├── BadgeGroup            # Row of badges/tags
        ├── AccordionBlock        # Collapsible sections
        ├── SvgBlock              # Sanitized SVG with animation control
+       ├── SvgRecordingModal    # Record animated SVGs as WebM video
+       ├── StatDeltaBlock        # KPI metrics grid with delta indicators
+       ├── ComparisonBlock       # Head-to-head evaluation
+       ├── TimelineBlock         # Chronological event log
+       ├── StepperBlock          # Multi-step wizard
+       ├── ApprovalBlock         # Human-in-the-loop gate
+       ├── DiffViewerBlock       # Unified code diff
+       ├── SparklineRowBlock     # Compact metrics with sparklines
+       ├── PollBlock             # Interactive voting
+       ├── ChecklistBlock        # Gated task list
+       ├── HeatmapCalendarBlock  # Activity calendar
+       ├── MapBlock (lazy)       # Interactive Leaflet map with markers/routes
        └── ModalOverlay          # Full-screen dialog with form fields
 
 StreamingComponentRenderer       # Progressive rendering during SSE streaming
@@ -313,10 +401,52 @@ handle.pushComponent({ type: "component:end", data: {} });
 await handle.end();
 ```
 
+### Updating Blocks After Delivery
+
+Agents can update specific blocks by ID without re-sending the full component payload:
+
+```typescript
+// Initial message with identified blocks
+await fetch("/api/v1/channels/{channelId}/messages", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    content: "Pipeline status",
+    components: {
+      blocks: [
+        {
+          type: "svg",
+          id: "pipeline-svg",
+          content: "<svg>...stage 1...</svg>",
+        },
+        {
+          type: "badge-group",
+          id: "status",
+          badges: [{ label: "Building", color: "#f59e0b" }],
+        },
+      ],
+    },
+  }),
+});
+
+// Later: update just the SVG and badge
+await fetch("/api/v1/messages/{messageId}", {
+  method: "PATCH",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    content: "Pipeline status",
+    blockUpdates: [
+      { id: "pipeline-svg", content: "<svg>...stage 2 complete...</svg>" },
+      { id: "status", badges: [{ label: "Deployed", color: "#10b981" }] },
+    ],
+  }),
+});
+```
+
 ## Related
 
 - [ADR-010: JSONB Storage for Component Messages](../adr/010-genui-jsonb-components.md)
-- [F050: GenUI Overhaul — SSE Streaming](../features/f050-genui-overhaul.md) — SSE protocol, new blocks, progressive rendering
+- [F050: GenUI Overhaul — SSE Streaming](../features/f050-genui-overhaul.md) — SSE protocol, new blocks, progressive rendering, block updates, animation recording
 - [F044: GenUI Component Messages](../features/f044-genui-component-messages.md) — original static component system
 - [F037: Message Streaming API](../features/f037-message-streaming.md) — REST stream finalization with components
 - [Concept: WebSocket Lifecycle](websocket-lifecycle.md) — interaction event routing

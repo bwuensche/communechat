@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import type { ComponentMessage } from "@commune/types";
 import { TextBlock } from "./TextBlock";
 import { SectionBlock } from "./SectionBlock";
@@ -13,7 +14,43 @@ import { AlertBlock } from "./AlertBlock";
 import { BadgeGroup } from "./BadgeGroup";
 import { AccordionBlock } from "./AccordionBlock";
 import { SvgBlock } from "./SvgBlock";
+import { StatDeltaBlock } from "./StatDeltaBlock";
+import { ComparisonBlock } from "./ComparisonBlock";
+import { TimelineBlock } from "./TimelineBlock";
+import { StepperBlock } from "./StepperBlock";
+import { ApprovalBlock } from "./ApprovalBlock";
+import { DiffViewerBlock } from "./DiffViewerBlock";
+import { SparklineRowBlock } from "./SparklineRowBlock";
+import { PollBlock } from "./PollBlock";
+import { ChecklistBlock } from "./ChecklistBlock";
+import { HeatmapCalendarBlock } from "./HeatmapCalendarBlock";
 import styles from "./ComponentRenderer.module.css";
+
+// Lazy-load MapBlock to avoid bundling Leaflet (~70KB) for non-map messages
+const LazyMapBlock = lazy(() =>
+  import("./MapBlock").then((m) => ({ default: m.MapBlock })),
+);
+
+function MapBlockSkeleton() {
+  return (
+    <div
+      style={{
+        width: "100%",
+        height: 300,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        background: "var(--color-bg-sunken)",
+        borderRadius: "var(--radius-default)",
+        color: "var(--color-text-muted)",
+        fontFamily: "var(--font-body)",
+        fontSize: "var(--text-sm)",
+      }}
+    >
+      Loading map...
+    </div>
+  );
+}
 
 interface ComponentRendererProps {
   components: ComponentMessage;
@@ -146,6 +183,106 @@ export function ComponentRenderer({
                 messageId={messageId}
                 channelId={channelId}
               />
+            );
+          case "stat-delta":
+            return (
+              <StatDeltaBlock
+                key={i}
+                block={block}
+                messageId={messageId}
+                channelId={channelId}
+              />
+            );
+          case "comparison":
+            return (
+              <ComparisonBlock
+                key={i}
+                block={block}
+                messageId={messageId}
+                channelId={channelId}
+              />
+            );
+          case "timeline":
+            return (
+              <TimelineBlock
+                key={i}
+                block={block}
+                messageId={messageId}
+                channelId={channelId}
+              />
+            );
+          case "stepper":
+            return (
+              <StepperBlock
+                key={i}
+                block={block}
+                messageId={messageId}
+                channelId={channelId}
+              />
+            );
+          case "approval":
+            return (
+              <ApprovalBlock
+                key={i}
+                block={block}
+                messageId={messageId}
+                channelId={channelId}
+              />
+            );
+          case "diff-viewer":
+            return (
+              <DiffViewerBlock
+                key={i}
+                block={block}
+                messageId={messageId}
+                channelId={channelId}
+              />
+            );
+          case "sparkline-row":
+            return (
+              <SparklineRowBlock
+                key={i}
+                block={block}
+                messageId={messageId}
+                channelId={channelId}
+              />
+            );
+          case "poll":
+            return (
+              <PollBlock
+                key={i}
+                block={block}
+                messageId={messageId}
+                channelId={channelId}
+              />
+            );
+          case "checklist":
+            return (
+              <ChecklistBlock
+                key={i}
+                block={block}
+                messageId={messageId}
+                channelId={channelId}
+              />
+            );
+          case "heatmap-calendar":
+            return (
+              <HeatmapCalendarBlock
+                key={i}
+                block={block}
+                messageId={messageId}
+                channelId={channelId}
+              />
+            );
+          case "map":
+            return (
+              <Suspense key={i} fallback={<MapBlockSkeleton />}>
+                <LazyMapBlock
+                  block={block}
+                  messageId={messageId}
+                  channelId={channelId}
+                />
+              </Suspense>
             );
           default:
             return null;
