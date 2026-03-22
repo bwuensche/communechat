@@ -2,6 +2,7 @@
 
 import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
+import { z } from "zod";
 import { createInviteSchema } from "@commune/utils";
 
 import {
@@ -13,10 +14,12 @@ import {
   createInvite,
   leaveServer,
 } from "./service";
+import { getServerSettings, updateServerSettings } from "./settings-service";
 import { authMiddleware } from "../../platform/auth-middleware";
 import { uploadServerIcon, UploadError } from "../../platform/s3";
 import { serializeRole } from "../../platform/serializers";
 import { serviceError } from "../../platform/route-helpers";
+import { rateLimit } from "../../platform/redis";
 import {
   addUserToServer,
   removeUserFromServer,
@@ -281,6 +284,72 @@ const serverRoutes = new Hono()
     removeUserFromServer(userId, serverId);
 
     return c.json({ success: true });
-  });
+  })
+
+  // ============================================================================
+  // Server Settings (F053)
+  // ============================================================================
+
+  /**
+   * Get server settings. Any authenticated user can read settings
+   * (settings are not sensitive).
+   * @param {string} id - Server ID (path)
+   * @returns {200} ServerSettings
+   * @throws {404} NOT_FOUND - server does not exist or is deleted
+   */
+  .get("/:id/settings", async (c) => {
+    const serverId = c.req.param("id");
+
+    const result = await getServerSettings(serverId);
+    if (!result.ok) return serviceError(c, result.error);
+
+    return c.json(result.value);
+  })
+
+  /**
+   * Update server settings. Only the server owner may call this endpoint.
+   * Merges the provided fields into existing settings.
+   * @param {string} id - Server ID (path)
+   * @param {string} [json.maxScreenShareQuality] - Max screen share quality preset
+   * @param {number} [json.fileUploadMaxSizeMb] - Max file upload size in MB (1-100)
+   * @param {boolean} [json.screenShareEnabled] - Whether screen sharing is enabled
+   * @param {boolean} [json.fileUploadEnabled] - Whether file uploads are enabled
+   * @returns {200} ServerSettings (merged with defaults)
+   * @throws {403} NOT_OWNER - caller is not the server owner
+   * @throws {404} NOT_FOUND - server does not exist or is deleted
+   */
+  .patch(
+    "/:id/settings",
+    zValidator(
+      "json",
+      z.object({
+        maxScreenShareQuality: z
+          .enum(["720p30", "1080p30", "1080p60", "1440p30", "1440p60"])
+          .optional(),
+        fileUploadMaxSizeMb: z.number().int().min(1).max(100).optional(),
+        screenShareEnabled: z.boolean().optional(),
+        fileUploadEnabled: z.boolean().optional(),
+      }),
+    ),
+    async (c) => {
+      const userId = c.get("userId");
+      const serverId = c.req.param("id");
+      const patch = c.req.valid("json");
+
+      // Rate limit: 10 updates per minute per user
+      const limited = await rateLimit(`server:settings:${userId}`, 10, 60);
+      if (limited) {
+        return c.json(
+          { code: "RATE_LIMITED", message: "Too many requests" },
+          429,
+        );
+      }
+
+      const result = await updateServerSettings(serverId, userId, patch);
+      if (!result.ok) return serviceError(c, result.error);
+
+      return c.json(result.value);
+    },
+  );
 
 export { serverRoutes };

@@ -486,10 +486,19 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
         throw new Error(error.message ?? "Failed to start screen share");
       }
 
+      // F053: response may include effectiveQuality if server capped it
+      const responseData = (await response.json()) as {
+        success: boolean;
+        effectiveQuality?: ScreenShareQuality;
+      };
+      const effectiveQuality = responseData.effectiveQuality ?? quality;
+
       set({ isScreenSharing: true, screenShareError: null });
 
-      // Call LiveKit to actually enable screen share
-      await livekitService.setScreenShareEnabled(true, { quality });
+      // Call LiveKit to actually enable screen share (use server-enforced quality)
+      await livekitService.setScreenShareEnabled(true, {
+        quality: effectiveQuality,
+      });
     } catch (error) {
       set({
         screenShareError:

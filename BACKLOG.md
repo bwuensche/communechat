@@ -16,7 +16,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ## Feature ID Registry
 
-**Next Available Feature ID: F052**
+**Next Available Feature ID: F055**
 
 > **IMPORTANT**: Before creating a new feature:
 >
@@ -261,26 +261,28 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ## P1 - Enhanced Features
 
-| ID   | Feature                      | Status     | Size | Dependencies     |
-| ---- | ---------------------------- | ---------- | ---- | ---------------- |
-| F011 | Threads & Replies            | ✅ Done    | M    | F004             |
-| F012 | Reactions & Emoji            | ✅ Done    | S    | F004             |
-| F013 | Direct Messages              | ✅ Done    | M    | F004             |
-| F014 | Live Streaming               | ✅ Done    | L    | F007             |
-| F015 | Link Previews                | ✅ Done    | S    | F004             |
-| F016 | Pinned Messages              | ✅ Done    | S    | F004             |
-| F017 | Audit Logs                   | ✅ Done    | M    | F005             |
-| F018 | Audio Notifications          | ✅ Done    | M    | F008             |
-| F019 | User Settings                | ✅ Done    | L    | F006, F008, F018 |
-| F020 | Global Admin System          | ✅ Done    | L    | F005             |
-| F027 | Soundboard                   | ✅ Done    | M    | F005, F018       |
-| F028 | Visual Effects               | ✅ Done    | M    | F005, F018       |
-| F031 | Bug Report & Feature Request | ✅ Done    | M    | F001, F009, F020 |
-| F032 | Slash Commands Pack          | ✅ Done    | S    | F004, F021f      |
-| F033 | Settlers of Mars             | ❌ Removed | XL   | F021             |
-| F037 | Message Streaming API        | ✅ Done    | M    | F004, F024a      |
-| F046 | Message Navigator            | ✅ Done    | M    | F004             |
-| F047 | Scoped Permission Bitmaps    | ✅ Done    | L    | F005             |
+| ID   | Feature                      | Status         | Size | Dependencies     |
+| ---- | ---------------------------- | -------------- | ---- | ---------------- |
+| F011 | Threads & Replies            | ✅ Done        | M    | F004             |
+| F012 | Reactions & Emoji            | ✅ Done        | S    | F004             |
+| F013 | Direct Messages              | ✅ Done        | M    | F004             |
+| F014 | Live Streaming               | ✅ Done        | L    | F007             |
+| F015 | Link Previews                | ✅ Done        | S    | F004             |
+| F016 | Pinned Messages              | ✅ Done        | S    | F004             |
+| F017 | Audit Logs                   | ✅ Done        | M    | F005             |
+| F018 | Audio Notifications          | ✅ Done        | M    | F008             |
+| F019 | User Settings                | ✅ Done        | L    | F006, F008, F018 |
+| F020 | Global Admin System          | ✅ Done        | L    | F005             |
+| F027 | Soundboard                   | ✅ Done        | M    | F005, F018       |
+| F028 | Visual Effects               | ✅ Done        | M    | F005, F018       |
+| F031 | Bug Report & Feature Request | ✅ Done        | M    | F001, F009, F020 |
+| F032 | Slash Commands Pack          | ✅ Done        | S    | F004, F021f      |
+| F033 | Settlers of Mars             | ❌ Removed     | XL   | F021             |
+| F037 | Message Streaming API        | ✅ Done        | M    | F004, F024a      |
+| F046 | Message Navigator            | ✅ Done        | M    | F004             |
+| F047 | Scoped Permission Bitmaps    | ✅ Done        | L    | F005             |
+| F053 | Server & Platform Settings   | ✅ Done        | M    | F019, F020       |
+| F054 | Interactive Maps (GenUI)     | 🚧 In Progress | M    | F044, F050       |
 
 ---
 
@@ -498,6 +500,7 @@ Removed in migration 0031. Game was not working; all code, services, types, DB t
 | F043 | Agent Thread API         | ✅ Done        | L    | F011, F038       |
 | F044 | GenUI Components         | ✅ Done        | L    | F004, F037       |
 | F050 | GenUI Overhaul (SSE+SVG) | ✅ Done        | XL   | F044, F004       |
+| F052 | GenUI v3 — 10 New Blocks | ✅ Done        | L    | F050             |
 | F045 | Native Agent Integration | 🚧 In Progress | XL   | F008, F038, F042 |
 
 ---
@@ -917,6 +920,22 @@ Removed in migration 0031. Game was not working; all code, services, types, DB t
 
 **Plan**: [docs/plans/F049-usertype-to-actortype-api-rename.md](docs/plans/F049-usertype-to-actortype-api-rename.md)
 
+### F052: GenUI v3 — 10 New Block Types
+
+**Status**: ✅ Done | **Size**: L | **Dependencies**: F050
+
+Added 10 structured block types optimized for agent data presentation and workflow management: stat-delta, comparison, timeline, stepper, approval, diff-viewer, sparkline-row, poll, checklist, heatmap-calendar.
+
+**Acceptance Criteria**:
+
+- [x] 10 new block types with TypeScript type definitions
+- [x] Server-side validation for all new blocks
+- [x] React components with design system integration
+- [x] Wired into ComponentRenderer dispatch
+- [x] All existing tests pass
+
+---
+
 ### F051: Channel-Scoped Artifacts with User Uploads and Permissions
 
 **Status**: 🚧 In Progress | **Size**: L | **Dependencies**: F045d, F045e
@@ -937,6 +956,29 @@ Removed in migration 0031. Game was not working; all code, services, types, DB t
 - [x] `commune_list_artifacts` OpenClaw agent tool
 
 **Plan**: [docs/plans/F051-channel-artifacts.md](docs/plans/F051-channel-artifacts.md)
+
+---
+
+### F053: Server & Platform Settings
+
+**Status**: ✅ Done | **Size**: M | **Dependencies**: F019, F020
+
+**What**: Two-tier settings system allowing server owners to configure operational limits (screen share quality, file upload size, feature toggles) and global admins to set platform-wide defaults that cap server settings.
+
+**Acceptance Criteria**:
+
+- [x] `settings` JSONB column on `servers` table for per-server configuration
+- [x] `platform_settings` table for global admin defaults
+- [x] Server settings API: GET/PATCH `/servers/:serverId/settings`
+- [x] Platform settings API: GET/PATCH `/admin/settings`
+- [x] Settings hierarchy: platform defaults cap server settings
+- [x] "Limits" tab in server settings modal
+- [x] "Settings" page in admin panel
+- [x] Settings enforced in voice (screen share quality) and file upload services
+- [x] `ServerSettings` and `PlatformSettings` types in `packages/types`
+- [x] `capScreenShareQuality()` utility function
+
+**Technical Notes**: See [docs/features/f053-server-platform-settings.md](docs/features/f053-server-platform-settings.md). Settings stored as JSONB with defaults applied at read time. Platform settings cap server settings via min/max comparison.
 
 ---
 
@@ -989,5 +1031,5 @@ F004 + F010 + F024a ─→ F038 (Agent APIs) ─┬→ F039 (Channel Summary)
                                            ├→ F042 (Agent Status Updates)
                                            └→ F043 (Agent Thread API)
 
-F004 + F024a + F037 ─→ F044 (GenUI Component Messages) ─→ F050 (GenUI Overhaul — SSE + SVG)
+F004 + F024a + F037 ─→ F044 (GenUI Component Messages) ─→ F050 (GenUI Overhaul — SSE + SVG) ─→ F052 (GenUI v3 — 10 New Blocks)
 ```

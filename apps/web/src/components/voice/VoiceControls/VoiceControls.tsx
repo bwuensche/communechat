@@ -1,9 +1,11 @@
-// Voice controls component (F006 + F007)
+// Voice controls component (F006 + F007 + F053)
 
 import { useState } from "react";
 import { useVoiceStore } from "../../../stores/voice";
 import { useAuthStore } from "../../../stores/auth";
+import { useServerStore } from "../../../stores/servers";
 import { ScreenShareModal } from "../ScreenShareModal";
+import type { ScreenShareQuality, ServerSettings } from "@commune/types";
 import styles from "./VoiceControls.module.css";
 
 export function VoiceControls() {
@@ -21,7 +23,11 @@ export function VoiceControls() {
   } = useVoiceStore();
 
   const { user } = useAuthStore();
+  const { currentServer } = useServerStore();
   const [showScreenShareModal, setShowScreenShareModal] = useState(false);
+  const [serverMaxQuality, setServerMaxQuality] = useState<
+    ScreenShareQuality | undefined
+  >(undefined);
 
   if (!connected || !currentChannelId) {
     return null;
@@ -31,10 +37,25 @@ export function VoiceControls() {
   const someoneElseSharing =
     currentScreenSharer && currentScreenSharer !== user?.id;
 
-  const handleScreenShareToggle = () => {
+  const handleScreenShareToggle = async () => {
     if (isScreenSharing) {
       stopScreenShare();
     } else {
+      // Fetch server settings to enforce quality cap
+      if (currentServer) {
+        try {
+          const response = await fetch(
+            `/api/v1/servers/${currentServer.id}/settings`,
+            { credentials: "include" },
+          );
+          if (response.ok) {
+            const data = (await response.json()) as ServerSettings;
+            setServerMaxQuality(data.maxScreenShareQuality);
+          }
+        } catch {
+          // If fetch fails, show modal without restriction
+        }
+      }
       setShowScreenShareModal(true);
     }
   };
@@ -102,9 +123,12 @@ export function VoiceControls() {
         </svg>
       </button>
 
-      {/* Screen Share Modal (F007) */}
+      {/* Screen Share Modal (F007 + F053) */}
       {showScreenShareModal && (
-        <ScreenShareModal onClose={() => setShowScreenShareModal(false)} />
+        <ScreenShareModal
+          onClose={() => setShowScreenShareModal(false)}
+          maxQuality={serverMaxQuality}
+        />
       )}
     </div>
   );

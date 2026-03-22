@@ -86,6 +86,7 @@ import { AdminServers } from "./pages/Admin/Servers";
 import { AdminActivity } from "./pages/Admin/Activity";
 import { AdminAdmins } from "./pages/Admin/Admins";
 import { AdminReports } from "./pages/Admin/Reports"; // F031
+import { AdminSettings } from "./pages/Admin/Settings"; // F053
 // F031: Bug Report and Feature Request System
 import {
   FeedbackModal,
@@ -963,6 +964,15 @@ export default function App() {
           element={
             <ProtectedRoute requireGlobalAdmin>
               <AdminReports />
+            </ProtectedRoute>
+          }
+        />
+        {/* F053: Platform Settings Route */}
+        <Route
+          path="/admin/settings"
+          element={
+            <ProtectedRoute requireGlobalAdmin>
+              <AdminSettings />
             </ProtectedRoute>
           }
         />

@@ -155,7 +155,10 @@ const voiceRoutes = new Hono()
 
       if (!result.ok) return serviceError(c, result.error);
 
-      return c.json({ success: true });
+      return c.json({
+        success: true,
+        effectiveQuality: result.value.effectiveQuality,
+      });
     },
   )
 

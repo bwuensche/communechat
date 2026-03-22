@@ -1,4 +1,5 @@
 export { AdminLayout } from "./AdminLayout";
+export { PlatformSettingsPage } from "./PlatformSettingsPage";
 export { ExportReportsModal } from "./ExportReportsModal";
 export { ReportDetailSlideOver } from "./ReportDetailSlideOver";
 export {

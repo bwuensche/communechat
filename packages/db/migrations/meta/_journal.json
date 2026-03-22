@@ -281,6 +281,13 @@
       "when": 1771584000000,
       "tag": "0039_add_vector_search",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1742860800000,
+      "tag": "0040_server_and_platform_settings",
+      "breakpoints": true
     }
   ]
 }

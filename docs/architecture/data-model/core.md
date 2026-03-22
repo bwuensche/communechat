@@ -143,6 +143,7 @@ CREATE TABLE servers (
   description TEXT,
   agents_enabled      BOOLEAN DEFAULT FALSE,       -- F045: Server-level toggle for agents
   max_agents_per_user INTEGER DEFAULT 3,           -- F045: Per-user cap on agents in this server
+  settings    JSONB,                                     -- F053: ServerSettings JSON (limits, toggles)
   deleted_at  TIMESTAMP,  -- Soft delete support
   created_at  TIMESTAMP DEFAULT NOW(),
   updated_at  TIMESTAMP DEFAULT NOW()
@@ -152,10 +153,27 @@ CREATE INDEX idx_servers_owner ON servers(owner_id);
 CREATE INDEX idx_servers_deleted ON servers(deleted_at);
 ```
 
+**F053 additions**: The `servers` table gains a `settings` JSONB column storing `ServerSettings` (max screen share quality, file upload size limit, feature toggles). Defaults are applied at read time — a `NULL` or missing key uses `DEFAULT_SERVER_SETTINGS`.
+
 **F045 additions**: The `servers` table gains two columns for agent governance:
 
 - `agents_enabled` — `BOOLEAN DEFAULT FALSE`. Server-level toggle for allowing agents.
 - `max_agents_per_user` — `INTEGER DEFAULT 3`. Per-user cap on how many agents can be created in this server.
+
+## platform_settings (F053)
+
+Single-row configuration table for platform-wide defaults set by global admins.
+
+```sql
+CREATE TABLE platform_settings (
+  key        VARCHAR(64) PRIMARY KEY,
+  value      JSONB NOT NULL,
+  updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  updated_by UUID REFERENCES actors(id)
+);
+```
+
+Keyed by `'default'`. Stores `PlatformSettings` as JSONB (max screen share quality, max file upload size). Platform settings cap server settings — servers cannot exceed platform limits.
 
 ## members
 

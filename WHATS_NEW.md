@@ -12,6 +12,108 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-03-22: F054 — Interactive Maps (GenUI Map Block, Phase 1)
+
+**What changed**: Added a `map` block type to the GenUI component system. Agents can now display interactive OpenStreetMap maps inline in chat messages with markers, routes (polylines), and clickable popups.
+
+**Key details**:
+
+- New `MapBlock` type with `MapMarker` and `MapRoute` sub-types
+- Markers support colored icons, labels, descriptions, and `clickAction` for interaction
+- Routes render as polylines with color/weight/dash options
+- `fitBounds` auto-zooms to show all markers/routes
+- Lazy-loaded via `React.lazy()` — Leaflet only loads when a map appears
+- Intersection Observer — Leaflet mounts only when visible in viewport
+- Leaflet controls and popups restyled to match Commune design system
+- New `map-click` interaction kind for marker clicks
+- Gateway validation: 50 markers, 10 routes, 500 points/route
+
+**Files**: `packages/types/src/components/index.ts`, `apps/gateway/src/modules/messages/component-validation.ts`, `apps/web/src/components/ai/ComponentBlocks/MapBlock.tsx`, `ComponentRenderer.tsx`
+
+**Phase 2 planned**: Pop-out panel to pin map to right sidebar (solves scroll-away problem)
+
+### 2026-03-22: F053 — Server & Platform Settings
+
+**What changed**: Added a two-tier settings system for configuring operational limits at the server and platform level.
+
+**Server settings** (server owners):
+
+- Max screen share quality cap (720p30 through 1440p60)
+- Max file upload size in MB
+- Screen sharing toggle (enable/disable)
+- File upload toggle (enable/disable)
+- New "Limits" tab in server settings modal
+
+**Platform settings** (global admins):
+
+- Platform-wide max screen share quality
+- Platform-wide max file upload size in MB
+- New "Settings" page in admin panel
+- Platform defaults cap server settings (server cannot exceed platform limits)
+
+**Backend changes**:
+
+- `settings` JSONB column on `servers` table
+- `platform_settings` table for global defaults
+- `GET/PATCH /api/v1/servers/:serverId/settings` — server owner only
+- `GET/PATCH /api/v1/admin/settings` — global admin only
+- `capScreenShareQuality()` utility enforces quality hierarchy
+- Settings enforced in voice and file upload services
+
+**Frontend changes**:
+
+- Server settings modal gains "Limits" tab
+- Admin panel gains "Settings" page
+- `ServerSettings` and `PlatformSettings` types in `packages/types`
+
+**Schema changes**: Migration 0040 adds `settings` JSONB column to `servers` and creates `platform_settings` table.
+
+### 2026-03-21: F052 — GenUI v3: 10 New Block Types
+
+**What changed**: Added 10 new GenUI block types optimized for agent-to-user data presentation, workflow management, and interactive collaboration. These structured blocks are 3-8x more token-efficient than SVG equivalents.
+
+**New block types**:
+
+- **stat-delta**: KPI grid with current values and change-from-baseline deltas
+- **comparison**: Head-to-head A vs B evaluation with scored attributes and verdict
+- **timeline**: Chronological event log with status-colored nodes and live cursor
+- **stepper**: Multi-step wizard with progress tracking
+- **approval**: Human-in-the-loop gate with nested code diffs and multi-approver support
+- **diff-viewer**: Unified code diff with line numbers and syntax coloring
+- **sparkline-row**: Compact metrics with inline SVG sparklines
+- **poll**: Live voting with animated result bars
+- **checklist**: Gated task list with progress tracking and required-item enforcement
+- **heatmap-calendar**: GitHub-style contribution/activity calendar
+
+**Files added**: 10 React components in `apps/web/src/components/ai/ComponentBlocks/`
+**Files changed**: `packages/types/src/components/index.ts`, `component-validation.ts`, `ComponentRenderer.tsx`, `ComponentBlocks.module.css`
+
+**No schema/migration changes** — uses existing JSONB component storage.
+
+### 2026-03-21: F050 — SVG Block Updates + Animation Recording
+
+**What changed**: Two v2 enhancements to the SVG block system:
+
+1. **Block-level patching via `blockUpdates`**: The PATCH `/messages/:id` endpoint now accepts a `blockUpdates` array that targets blocks by `id` and shallow-merges fields. Agents can update a single SVG block in a multi-block message without re-sending everything. Enables live dashboards (CI/CD pipelines, monitoring) that update stage-by-stage.
+
+2. **SVG animation recording**: Users can record animated SVGs as WebM video for sharing outside Commune. A "Record Animation" button appears in message actions when a message has SVG blocks. Recording uses browser-native `MediaRecorder` + canvas capture — zero dependencies, max 30s duration.
+
+**Backend changes**:
+
+- `applyBlockUpdates()` function in `service.ts` — shallow merge by block ID
+- `updateMessage()` extended with optional `blockUpdates` parameter
+- `validateBlock()` exported from `component-validation.ts` for per-block re-validation after merge
+- PATCH route extracts `blockUpdates` from body, passes to service
+
+**Frontend changes**:
+
+- `useSvgRecorder.ts` hook — SVG → Canvas → MediaRecorder → WebM blob
+- `SvgRecordingModal.tsx` — duration selector (3/5/10s), live preview, progress bar, download
+- `MessageItem.tsx` — "Record Animation" button in action bar for messages with SVG blocks
+- `ComponentBlocks.module.css` — recording modal styles
+
+**No schema/migration changes** — uses existing JSONB component storage and `message:updated` WS event.
+
 ### 2026-03-21: F050 — SVG Block Type for GenUI Components
 
 **What changed**: Added a new `svg` block type to the GenUI component system (F050), allowing agents to send SVG content (diagrams, visualizations, animations) in chat messages.

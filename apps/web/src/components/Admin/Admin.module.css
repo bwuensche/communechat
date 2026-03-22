@@ -624,6 +624,89 @@
 }
 
 /* ============================================================================
+ * F052: Platform Settings Page
+ * ============================================================================ */
+
+.settingsPage {
+  max-width: 720px;
+}
+
+.settingsTitle {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: var(--font-bold);
+  color: var(--color-text-primary);
+  margin: 0 0 var(--space-2);
+}
+
+.settingsDescription {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  margin: 0 0 var(--space-8);
+  line-height: 1.6;
+}
+
+.settingsCard {
+  background-color: var(--color-bg-elevated);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  padding: var(--space-6);
+  margin-bottom: var(--space-6);
+}
+
+.settingsCardTitle {
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+  font-weight: var(--font-semibold);
+  color: var(--color-text-primary);
+  margin: 0 0 var(--space-2);
+}
+
+.settingsCardDescription {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  margin: 0 0 var(--space-5);
+  line-height: 1.5;
+}
+
+.settingsActions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-4);
+}
+
+.settingsSuccess {
+  background-color: var(--color-success-900);
+  border: 1px solid var(--color-success-700);
+  color: var(--color-success-400);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-default);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  margin-bottom: var(--space-6);
+}
+
+.formSelect {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-default);
+  background-color: var(--color-bg-base);
+  color: var(--color-text-primary);
+  font-family: var(--font-body);
+  font-size: 13px;
+  transition: border-color var(--duration-fast) var(--ease-smooth);
+  cursor: pointer;
+}
+
+.formSelect:focus {
+  outline: none;
+  border-color: var(--color-interactive-default);
+  box-shadow: 0 0 0 2px rgba(28, 173, 179, 0.1);
+}
+
+/* ============================================================================
  * Responsive
  * ============================================================================ */
 

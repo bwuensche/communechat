@@ -240,3 +240,75 @@ export const SCREEN_SHARE_QUALITY_LABELS: Record<ScreenShareQuality, string> = {
   "1440p30": "1440p 30fps",
   "1440p60": "1440p 60fps",
 };
+
+// ============================================================================
+// Server & Platform Settings (F053)
+// ============================================================================
+
+/**
+ * Ordered list of screen share quality presets (lowest to highest)
+ */
+export const SCREEN_SHARE_QUALITY_ORDER: ScreenShareQuality[] = [
+  "720p30",
+  "1080p30",
+  "1080p60",
+  "1440p30",
+  "1440p60",
+];
+
+/**
+ * Returns the lower of two quality presets based on ordering.
+ * Caps `requested` quality to the minimum of all provided caps.
+ */
+export function capScreenShareQuality(
+  requested: ScreenShareQuality,
+  ...caps: (ScreenShareQuality | undefined)[]
+): ScreenShareQuality {
+  const order = SCREEN_SHARE_QUALITY_ORDER;
+  let maxIndex = order.indexOf(requested);
+  for (const cap of caps) {
+    if (cap !== undefined) {
+      const capIndex = order.indexOf(cap);
+      if (capIndex >= 0 && capIndex < maxIndex) {
+        maxIndex = capIndex;
+      }
+    }
+  }
+  return order[maxIndex] ?? requested;
+}
+
+/**
+ * Settings configurable per-server by the server owner
+ */
+export interface ServerSettings {
+  /** Max screen share quality allowed (undefined = no limit) */
+  maxScreenShareQuality?: ScreenShareQuality;
+  /** Max file upload size in MB (undefined = platform default) */
+  fileUploadMaxSizeMb?: number;
+  /** Whether screen sharing is enabled */
+  screenShareEnabled?: boolean;
+  /** Whether file uploads are enabled */
+  fileUploadEnabled?: boolean;
+}
+
+/**
+ * Platform-wide settings configured by global admins
+ */
+export interface PlatformSettings {
+  /** Platform-wide max screen share quality */
+  maxScreenShareQuality?: ScreenShareQuality;
+  /** Platform-wide max file upload size in MB */
+  fileUploadMaxSizeMb?: number;
+}
+
+export const DEFAULT_SERVER_SETTINGS: Required<ServerSettings> = {
+  maxScreenShareQuality: "1440p60",
+  fileUploadMaxSizeMb: 25,
+  screenShareEnabled: true,
+  fileUploadEnabled: true,
+};
+
+export const DEFAULT_PLATFORM_SETTINGS: Required<PlatformSettings> = {
+  maxScreenShareQuality: "1440p60",
+  fileUploadMaxSizeMb: 25,
+};

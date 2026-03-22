@@ -22,6 +22,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
     { label: "Reports", path: "/admin/reports", icon: "📋" }, // F031
     { label: "Activity", path: "/admin/activity", icon: "📝" },
     { label: "Admins", path: "/admin/admins", icon: "🔐" },
+    { label: "Settings", path: "/admin/settings", icon: "⚙️" },
   ];
 
   const isActive = (path: string) => location.pathname === path;

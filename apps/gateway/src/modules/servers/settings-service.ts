@@ -1,0 +1,98 @@
+// F053: Server Settings Service
+// Business logic for per-server settings (screen share, file upload limits, etc.)
+
+import { db, servers } from "@commune/db";
+import { eq, and, isNull } from "drizzle-orm";
+import { type Result, ok, err } from "../../platform/result";
+import {
+  type ServerSettings,
+  type ScreenShareQuality,
+  DEFAULT_SERVER_SETTINGS,
+  capScreenShareQuality,
+} from "@commune/types";
+import { getPlatformSettings } from "../admin/settings-service";
+
+export type SettingsErrorCode = "NOT_FOUND" | "NOT_OWNER" | "INVALID_SETTINGS";
+
+/**
+ * Get merged server settings (DB values + defaults).
+ */
+export async function getServerSettings(
+  serverId: string,
+): Promise<Result<ServerSettings, SettingsErrorCode>> {
+  try {
+    const server = await db.query.servers.findFirst({
+      where: and(eq(servers.id, serverId), isNull(servers.deletedAt)),
+      columns: { settings: true },
+    });
+
+    if (!server) {
+      return err("NOT_FOUND", "Server not found");
+    }
+
+    return ok({
+      ...DEFAULT_SERVER_SETTINGS,
+      ...((server.settings as ServerSettings) || {}),
+    });
+  } catch (error) {
+    console.error("Failed to get server settings:", error);
+    return err("NOT_FOUND", "Failed to fetch server settings");
+  }
+}
+
+/**
+ * Update server settings (owner only). Merges patch into existing settings.
+ */
+export async function updateServerSettings(
+  serverId: string,
+  userId: string,
+  patch: Partial<ServerSettings>,
+): Promise<Result<ServerSettings, SettingsErrorCode>> {
+  try {
+    const server = await db.query.servers.findFirst({
+      where: and(eq(servers.id, serverId), isNull(servers.deletedAt)),
+      columns: { ownerId: true, settings: true },
+    });
+
+    if (!server) {
+      return err("NOT_FOUND", "Server not found");
+    }
+
+    if (server.ownerId !== userId) {
+      return err("NOT_OWNER", "Only the server owner can update settings");
+    }
+
+    const current = (server.settings as ServerSettings) || {};
+    const updated = { ...current, ...patch };
+
+    await db
+      .update(servers)
+      .set({ settings: updated, updatedAt: new Date() })
+      .where(eq(servers.id, serverId));
+
+    return ok({ ...DEFAULT_SERVER_SETTINGS, ...updated });
+  } catch (error) {
+    console.error("Failed to update server settings:", error);
+    return err("INVALID_SETTINGS", "Failed to update server settings");
+  }
+}
+
+/**
+ * Compute effective screen share quality by capping against server and platform limits.
+ */
+export async function getEffectiveScreenShareQuality(
+  serverId: string,
+  requested: ScreenShareQuality,
+): Promise<ScreenShareQuality> {
+  const [serverResult, platformSettings] = await Promise.all([
+    getServerSettings(serverId),
+    getPlatformSettings(),
+  ]);
+
+  const serverMax = serverResult.ok
+    ? serverResult.value.maxScreenShareQuality
+    : undefined;
+  const platformMax = platformSettings.maxScreenShareQuality;
+
+  return capScreenShareQuality(requested, serverMax, platformMax);
+}

@@ -12,6 +12,10 @@ import {
 import { publishVoiceEvent } from "../../platform/pubsub";
 import { type Result, ok, err } from "../../platform/result";
 import { generateLiveKitToken, getLiveKitUrl } from "../../platform/livekit";
+import {
+  getServerSettings,
+  getEffectiveScreenShareQuality,
+} from "../servers/settings-service";
 
 // TTL for the voice participants hash in Redis (1 hour).
 // Refreshed on every write to keep active channels alive.
@@ -472,12 +476,13 @@ export async function removeUserFromAllVoiceChannels(
 
 /**
  * Start screen sharing in a voice channel.
+ * Returns the effective quality after capping against server/platform limits.
  */
 export async function startScreenShare(
   channelId: string,
   userId: string,
   quality: ScreenShareQuality = "1080p30",
-): Promise<VoiceResult<void>> {
+): Promise<VoiceResult<{ effectiveQuality: ScreenShareQuality }>> {
   // Verify user is in this channel
   const currentChannel = await getUserCurrentChannel(userId);
   if (currentChannel !== channelId) {
@@ -490,6 +495,22 @@ export async function startScreenShare(
 
   if (!channel) {
     return err("CHANNEL_NOT_FOUND", "Channel not found");
+  }
+
+  // Check if screen share is enabled for this server (F053)
+  // Fail-closed: if settings can't be read, deny the request
+  const serverSettingsResult = await getServerSettings(channel.serverId);
+  if (!serverSettingsResult.ok) {
+    return err(
+      "PERMISSION_DENIED",
+      "Could not verify screen share permissions",
+    );
+  }
+  if (!serverSettingsResult.value.screenShareEnabled) {
+    return err(
+      "PERMISSION_DENIED",
+      "Screen sharing is disabled for this server",
+    );
   }
 
   // Check SPEAK permission (required for screen share)
@@ -507,6 +528,12 @@ export async function startScreenShare(
       "You need SPEAK permission to share your screen",
     );
   }
+
+  // Cap quality to effective maximum (F053)
+  const effectiveQuality = await getEffectiveScreenShareQuality(
+    channel.serverId,
+    quality,
+  );
 
   // Enforce single-screener via Redis SETNX
   const result = await startScreenShareInRedis(channelId, userId);
@@ -529,7 +556,7 @@ export async function startScreenShare(
     state: { streaming: true },
   });
 
-  return ok(undefined);
+  return ok({ effectiveQuality });
 }
 
 /**

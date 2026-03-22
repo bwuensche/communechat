@@ -132,6 +132,8 @@ export const servers = pgTable(
     // F045: Agent settings
     agentsEnabled: boolean("agents_enabled").notNull().default(false),
     maxAgentsPerUser: integer("max_agents_per_user").notNull().default(3),
+    // F053: Server settings (JSONB for extensible config)
+    settings: jsonb("settings").notNull().default({}),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
@@ -1265,3 +1267,17 @@ export const embeddings = pgTable(
 
 export type EmbeddingRecord = typeof embeddings.$inferSelect;
 export type NewEmbedding = typeof embeddings.$inferInsert;
+
+// =============================================================================
+// F053: Platform Settings (single-row global config)
+// =============================================================================
+
+export const platformSettings = pgTable("platform_settings", {
+  id: varchar("id", { length: 20 }).primaryKey().default("global"),
+  settings: jsonb("settings").notNull().default({}),
+  updatedBy: uuid("updated_by").references(() => users.id),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export type PlatformSettingsRecord = typeof platformSettings.$inferSelect;

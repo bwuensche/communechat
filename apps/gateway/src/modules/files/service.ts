@@ -25,6 +25,9 @@ import {
   getImageDimensions,
   generateThumbnail,
 } from "../../platform/image";
+import { getServerSettings } from "../servers/settings-service";
+import { getPlatformSettings } from "../admin/settings-service";
+import { DEFAULT_SERVER_SETTINGS } from "@commune/types";
 
 // Extension-to-MIME map for resolving types when browser sends application/octet-stream
 const EXTENSION_TO_MIME: Record<string, string> = {
@@ -172,6 +175,39 @@ export async function uploadFileToChannel(
         permCheck.error.code as FileErrorCode,
         permCheck.error.message,
       );
+    }
+
+    // Check server and platform settings for file upload (F053)
+    // Fail-closed: if settings can't be read, apply defaults as fallback
+    const [settingsResult, platformSettingsValue] = await Promise.all([
+      getServerSettings(serverId),
+      getPlatformSettings(),
+    ]);
+
+    const settings = settingsResult.ok
+      ? settingsResult.value
+      : DEFAULT_SERVER_SETTINGS;
+
+    if (!settings.fileUploadEnabled) {
+      return err(
+        "PERMISSION_DENIED",
+        "File uploads are disabled for this server",
+      );
+    }
+
+    // Use the lower of server and platform limits
+    const serverLimit = settings.fileUploadMaxSizeMb;
+    const platformLimit = platformSettingsValue.fileUploadMaxSizeMb;
+    const effectiveLimit = Math.min(
+      serverLimit ?? Infinity,
+      platformLimit ?? Infinity,
+    );
+
+    if (
+      effectiveLimit !== Infinity &&
+      file.size > effectiveLimit * 1024 * 1024
+    ) {
+      return err("FILE_TOO_LARGE", `File must be under ${effectiveLimit}MB`);
     }
 
     // Validate file

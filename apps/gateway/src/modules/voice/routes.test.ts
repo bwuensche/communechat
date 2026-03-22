@@ -234,7 +234,7 @@ describe("Voice Routes", () => {
     it("should start screen share successfully", async () => {
       vi.mocked(voiceService.startScreenShare).mockResolvedValue({
         ok: true,
-        value: undefined,
+        value: { effectiveQuality: "1080p30" as const },
       });
 
       const response = await app.request(
@@ -247,8 +247,12 @@ describe("Voice Routes", () => {
       );
 
       expect(response.status).toBe(200);
-      const body = (await response.json()) as { success: boolean };
+      const body = (await response.json()) as {
+        success: boolean;
+        effectiveQuality: string;
+      };
       expect(body.success).toBe(true);
+      expect(body.effectiveQuality).toBe("1080p30");
       expect(voiceService.startScreenShare).toHaveBeenCalledWith(
         "channel1",
         "test-user-id",
@@ -259,7 +263,7 @@ describe("Voice Routes", () => {
     it("should use default quality when not specified", async () => {
       vi.mocked(voiceService.startScreenShare).mockResolvedValue({
         ok: true,
-        value: undefined,
+        value: { effectiveQuality: "1080p30" as const },
       });
 
       const response = await app.request(
@@ -280,7 +284,7 @@ describe("Voice Routes", () => {
     it("should accept all valid quality options", async () => {
       vi.mocked(voiceService.startScreenShare).mockResolvedValue({
         ok: true,
-        value: undefined,
+        value: { effectiveQuality: "1080p30" as const },
       });
 
       const qualities = ["720p30", "1080p30", "1080p60", "1440p30", "1440p60"];
@@ -316,7 +320,7 @@ describe("Voice Routes", () => {
     it("should use default quality when not specified", async () => {
       vi.mocked(voiceService.startScreenShare).mockResolvedValue({
         ok: true,
-        value: undefined,
+        value: { effectiveQuality: "1080p30" as const },
       });
 
       const response = await app.request(

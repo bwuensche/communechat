@@ -41,6 +41,13 @@ DELETE /channels/:id               → { success: boolean }
 GET    /channels/:id/messages      → { messages: Message[], cursor?: string }
 POST   /channels/:id/messages      → Message
 PATCH  /messages/:id               → Message
+       // Body: { content: string, components?: ComponentMessage, blockUpdates?: BlockUpdate[] }
+       // blockUpdates: Array of { id: string, ...fields } — shallow-merges fields into
+       //   blocks matched by id. Unknown IDs silently skipped. Max 20 updates.
+       //   Each updated block is re-validated after merge.
+       // Supported block types: text, section, actions, media-gallery, separator, code, table,
+       //   card, list, progress, alert, badge-group, accordion, svg, stat-delta, comparison,
+       //   timeline, stepper, approval, diff-viewer, sparkline-row, poll, checklist, heatmap-calendar
 DELETE /messages/:id               → { success: boolean }
 
 // Reactions (F012)
@@ -187,6 +194,21 @@ GET    /admin/servers                           → { servers: ServerSummary[], 
 GET    /admin/stats                             → { stats: PlatformStats }
 GET    /admin/activity                          → { logs: GlobalActivityLog[], total: number, hasMore: boolean }
        // Query: actionType?, limit? (default 50), offset? (default 0)
+
+// Platform Settings (F053) - Protected by globalAdminMiddleware
+GET    /admin/settings                          → { settings: PlatformSettings }
+       // Returns current platform-wide defaults
+PATCH  /admin/settings                          → { settings: PlatformSettings }
+       // Body: Partial<PlatformSettings>
+       // Updates platform-wide defaults (maxScreenShareQuality, fileUploadMaxSizeMb)
+
+// Server Settings (F053)
+GET    /servers/:id/settings                    → { settings: ServerSettings }
+       // Requires server membership
+PATCH  /servers/:id/settings                    → { settings: ServerSettings }
+       // Server owner only
+       // Body: Partial<ServerSettings>
+       // Configurable: maxScreenShareQuality, fileUploadMaxSizeMb, screenShareEnabled, fileUploadEnabled
 
 // Plugin UI (F021f)
 GET    /servers/:id/plugins/commands              → { serverId: string, commands: PluginCommand[] }

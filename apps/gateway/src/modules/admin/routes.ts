@@ -41,6 +41,10 @@ import {
   getPlatformStats,
   getGlobalActivityLogs,
 } from "./service";
+import {
+  getPlatformSettings,
+  updatePlatformSettings,
+} from "./settings-service";
 import type { Context } from "hono";
 
 // Helper to get IP address from context (set by globalAdminMiddleware)
@@ -780,6 +784,90 @@ const router = new Hono()
         500,
       );
     }
-  });
+  })
+
+  // ============================================================================
+  // Platform Settings Endpoints (F053)
+  // ============================================================================
+
+  /**
+   * Get current platform settings. Returns merged defaults + stored values.
+   * @returns {200} PlatformSettings
+   */
+  .get("/settings", async (c) => {
+    const adminId = c.get("userId") as string;
+
+    // Rate limit: 30 reads per minute
+    const limited = await rateLimit(`admin:settings_read:${adminId}`, 30, 60);
+    if (limited) {
+      return c.json(
+        { code: "RATE_LIMITED", message: "Too many requests" },
+        429,
+      );
+    }
+
+    try {
+      const settings = await getPlatformSettings();
+      return c.json(settings);
+    } catch (error) {
+      console.error("Error fetching platform settings:", error);
+      return c.json(
+        {
+          code: "INTERNAL_ERROR",
+          message: "Failed to fetch platform settings",
+        },
+        500,
+      );
+    }
+  })
+
+  /**
+   * Update platform settings. Merges provided fields into existing settings.
+   * Invalidates Redis cache and logs the change.
+   * @param {string} [json.maxScreenShareQuality] - Platform-wide max screen share quality
+   * @param {number} [json.fileUploadMaxSizeMb] - Platform-wide max file upload size in MB (1-100)
+   * @returns {200} PlatformSettings (merged with defaults)
+   * @throws {500} INTERNAL_ERROR
+   */
+  .patch(
+    "/settings",
+    zValidator(
+      "json",
+      z.object({
+        maxScreenShareQuality: z
+          .enum(["720p30", "1080p30", "1080p60", "1440p30", "1440p60"])
+          .optional(),
+        fileUploadMaxSizeMb: z.number().int().min(1).max(100).optional(),
+      }),
+    ),
+    async (c) => {
+      const userId = c.get("userId") as string;
+      const patch = c.req.valid("json");
+
+      // Rate limit: 10 updates per minute
+      const limited = await rateLimit(`admin:settings_write:${userId}`, 10, 60);
+      if (limited) {
+        return c.json(
+          { code: "RATE_LIMITED", message: "Too many requests" },
+          429,
+        );
+      }
+
+      try {
+        const result = await updatePlatformSettings(userId, patch);
+        if (!result.ok) return serviceError(c, result.error);
+        return c.json(result.value);
+      } catch (error) {
+        console.error("Error updating platform settings:", error);
+        return c.json(
+          {
+            code: "INTERNAL_ERROR",
+            message: "Failed to update platform settings",
+          },
+          500,
+        );
+      }
+    },
+  );
 
 export default router;

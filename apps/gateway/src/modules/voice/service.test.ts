@@ -51,6 +51,20 @@ vi.mock("../../platform/livekit", () => ({
   getLiveKitUrl: vi.fn().mockReturnValue("ws://localhost:7880"),
 }));
 
+// Mock settings services (F053)
+vi.mock("../servers/settings-service", () => ({
+  getServerSettings: vi.fn().mockResolvedValue({
+    ok: true,
+    value: {
+      maxScreenShareQuality: "1440p60",
+      fileUploadMaxSizeMb: 25,
+      screenShareEnabled: true,
+      fileUploadEnabled: true,
+    },
+  }),
+  getEffectiveScreenShareQuality: vi.fn().mockResolvedValue("1080p30"),
+}));
+
 describe("Voice Service", () => {
   const mockRedis = {
     hgetall: vi.fn(),

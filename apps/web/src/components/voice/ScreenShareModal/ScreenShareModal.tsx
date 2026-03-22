@@ -1,15 +1,19 @@
-// Screen Share modal component for quality selection (F007)
+// Screen Share modal component for quality selection (F007, F053)
 
 import { useState } from "react";
 import { useVoiceStore, type ScreenShareQuality } from "../../../stores/voice";
 import { useSettingsStore } from "../../../stores/settings";
+import { SCREEN_SHARE_QUALITY_ORDER } from "@commune/types";
+import { capScreenShareQuality } from "@commune/types";
 import styles from "./ScreenShareModal.module.css";
 
 interface ScreenShareModalProps {
   onClose: () => void;
+  /** Server's max allowed quality. Undefined means no server limit. */
+  maxQuality?: ScreenShareQuality;
 }
 
-const QUALITY_OPTIONS: {
+const ALL_QUALITY_OPTIONS: {
   value: ScreenShareQuality;
   label: string;
   description: string;
@@ -21,13 +25,31 @@ const QUALITY_OPTIONS: {
   { value: "1440p60", label: "1440p 60fps", description: "Best quality" },
 ];
 
-export function ScreenShareModal({ onClose }: ScreenShareModalProps) {
+export function ScreenShareModal({
+  onClose,
+  maxQuality,
+}: ScreenShareModalProps) {
   const { settings } = useSettingsStore();
   const { startScreenShare, screenShareError } = useVoiceStore();
 
-  const [quality, setQuality] = useState<ScreenShareQuality>(
+  // Filter quality options to those at or below maxQuality
+  const qualityOptions = maxQuality
+    ? ALL_QUALITY_OPTIONS.filter((opt) => {
+        const optIdx = SCREEN_SHARE_QUALITY_ORDER.indexOf(opt.value);
+        const maxIdx = SCREEN_SHARE_QUALITY_ORDER.indexOf(maxQuality);
+        return optIdx <= maxIdx;
+      })
+    : ALL_QUALITY_OPTIONS;
+
+  const isLimited = maxQuality !== undefined;
+
+  // Clamp user's default quality to the server limit
+  const defaultQuality = capScreenShareQuality(
     settings.voice.defaultScreenShareQuality,
+    maxQuality,
   );
+
+  const [quality, setQuality] = useState<ScreenShareQuality>(defaultQuality);
   const [loading, setLoading] = useState(false);
 
   const handleStartScreenShare = async () => {
@@ -66,8 +88,13 @@ export function ScreenShareModal({ onClose }: ScreenShareModalProps) {
         <div className={styles.content}>
           <div className={styles.field}>
             <label className={styles.label}>Screen Share Quality</label>
+            {isLimited && (
+              <p className={styles.qualityLimitNote}>
+                Quality limited by server settings
+              </p>
+            )}
             <div className={styles.qualityOptions}>
-              {QUALITY_OPTIONS.map((option) => (
+              {qualityOptions.map((option) => (
                 <button
                   key={option.value}
                   className={`${styles.qualityOption} ${

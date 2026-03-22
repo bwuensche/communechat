@@ -6,9 +6,10 @@ import { useServerStore } from "../../../stores/servers";
 import { RolesTab } from "./RolesTab";
 import { MembersTab } from "./MembersTab";
 import { AgentsTab } from "./AgentsTab";
+import { LimitsTab } from "./LimitsTab";
 import styles from "./ServerSettings.module.css";
 
-type TabId = "overview" | "roles" | "members" | "agents";
+type TabId = "overview" | "roles" | "members" | "agents" | "limits";
 
 interface ServerSettingsProps {
   isOpen: boolean;
@@ -143,6 +144,15 @@ export function ServerSettings({ isOpen, onClose }: ServerSettingsProps) {
           >
             Agents
           </button>
+          {isOwner && (
+            <button
+              type="button"
+              className={`${styles.tab} ${activeTab === "limits" ? styles.tabActive : ""}`}
+              onClick={() => setActiveTab("limits")}
+            >
+              Limits
+            </button>
+          )}
         </div>
 
         {/* Tab content */}
@@ -321,6 +331,8 @@ export function ServerSettings({ isOpen, onClose }: ServerSettingsProps) {
           )}
 
           {activeTab === "agents" && <AgentsTab serverId={currentServer.id} />}
+
+          {activeTab === "limits" && <LimitsTab serverId={currentServer.id} />}
         </div>
       </div>
     </div>

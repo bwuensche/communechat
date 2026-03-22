@@ -114,6 +114,7 @@ const mockServer = {
   iconKey: null,
   description: null,
   deletedAt: null,
+  settings: {},
 };
 
 const mockSound = {

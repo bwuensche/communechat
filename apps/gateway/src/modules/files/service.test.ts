@@ -116,6 +116,26 @@ vi.mock("../../platform/permissions", () => ({
   checkManageMessagesPermission: vi.fn(),
 }));
 
+// Mock settings services (F053)
+vi.mock("../servers/settings-service", () => ({
+  getServerSettings: vi.fn().mockResolvedValue({
+    ok: true,
+    value: {
+      maxScreenShareQuality: "1440p60",
+      fileUploadMaxSizeMb: 25,
+      screenShareEnabled: true,
+      fileUploadEnabled: true,
+    },
+  }),
+}));
+
+vi.mock("../admin/settings-service", () => ({
+  getPlatformSettings: vi.fn().mockResolvedValue({
+    maxScreenShareQuality: "1440p60",
+    fileUploadMaxSizeMb: 25,
+  }),
+}));
+
 import {
   checkAttachFilesPermission,
   checkMembership,
