@@ -167,6 +167,7 @@ Create `docs/concepts/concept-name.md` (use TEMPLATE.md) when you:
 | **System design**       | [docs/architecture/OVERVIEW.md](docs/architecture/OVERVIEW.md)                                 |
 | **Component APIs**      | [docs/architecture/COMPONENTS.md](docs/architecture/COMPONENTS.md) (index → per-service files) |
 | **Data models**         | [docs/architecture/DATA_MODEL.md](docs/architecture/DATA_MODEL.md) (index → per-domain files)  |
+| **Configuration**       | [docs/architecture/CONFIGURATION.md](docs/architecture/CONFIGURATION.md)                       |
 | **Why decisions**       | [DECISIONS_QUICK.md](DECISIONS_QUICK.md)                                                       |
 | **Code style**          | [CONVENTIONS.md](CONVENTIONS.md)                                                               |
 | **Features**            |                                                                                                |

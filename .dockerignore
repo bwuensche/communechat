@@ -13,6 +13,8 @@ dist
 coverage
 infrastructure
 docs
-apps/web
-packages/design-system
 packages/stylelint-plugin-commune
+
+# Note: apps/web and packages/design-system are NOT excluded here because the
+# web Dockerfile needs them. The gateway Dockerfile uses selective COPY so these
+# being in the context doesn't affect the gateway image.

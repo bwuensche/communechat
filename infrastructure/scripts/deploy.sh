@@ -264,6 +264,26 @@ deploy_stack() {
     log_info "Waiting for infrastructure services..."
     sleep 10
 
+    # Pull embedding model if vector search is enabled
+    # Ollama runs on the internal network (no internet), so temporarily
+    # connect it to the web network for the pull, then disconnect.
+    (
+        set -a
+        source "$ENV_FILE"
+        set +a
+        if [[ "${VECTOR_SEARCH_ENABLED:-false}" == "true" ]]; then
+            log_info "Pulling embedding model (${EMBEDDING_MODEL:-nomic-embed-text})..."
+            docker network connect commune_web commune-ollama 2>/dev/null || true
+            if docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T ollama \
+                ollama pull "${EMBEDDING_MODEL:-nomic-embed-text}"; then
+                log_info "Embedding model pulled successfully"
+            else
+                log_warn "Failed to pull embedding model — vector search may not work"
+            fi
+            docker network disconnect commune_web commune-ollama 2>/dev/null || true
+        fi
+    )
+
     # Then start application services
     docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" up -d \
         gateway web
@@ -304,7 +324,7 @@ health_check() {
     done
 
     # Check Ollama health (non-critical, just informational)
-    if docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T ollama curl -sf http://localhost:11434/api/tags &>/dev/null; then
+    if docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T ollama ollama list &>/dev/null; then
         log_info "Ollama: healthy"
     else
         log_warn "Ollama: not responding (vector search may be unavailable)"
