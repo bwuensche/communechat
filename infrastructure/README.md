@@ -124,11 +124,13 @@ infrastructure/
 │   ├── traefik/         # Reverse proxy config
 │   ├── livekit/         # Media server config
 │   ├── postgres/        # Backup scripts
+│   ├── seaweedfs/       # S3 auth config (s3.json)
 │   └── nginx/           # Static file server
 ├── scripts/             # Deployment scripts
 │   ├── bootstrap.sh     # One-time server setup
 │   ├── deploy.sh        # Regular deployments
-│   └── secrets-init.sh  # Generate secrets
+│   ├── secrets-init.sh  # Generate secrets
+│   └── backfill-embeddings.ts  # Backfill vector embeddings
 └── wireguard/           # VPN configuration
     ├── README.md        # Setup instructions
     └── client.conf.template
@@ -142,6 +144,7 @@ infrastructure/
 | API            | https://api.communechat.space   |
 | LiveKit        | wss://livekit.communechat.space |
 | S3 (SeaweedFS) | https://s3.communechat.space    |
+| Ollama         | http://ollama:11434 (internal)  |
 
 ## Operations
 
@@ -171,6 +174,46 @@ docker exec commune-postgres /usr/local/bin/pg_backup.sh
 ```bash
 ./scripts/deploy.sh  # Pulls images, runs migrations, restarts
 ```
+
+## Ollama & Vector Search
+
+The stack includes an [Ollama](https://ollama.com) container for generating text embeddings used by vector search (semantic message/artifact search).
+
+### Configuration (.env.prod)
+
+```bash
+OLLAMA_URL=http://ollama:11434       # Internal Docker network URL
+EMBEDDING_MODEL=nomic-embed-text     # Embedding model (768 dimensions)
+EMBEDDING_DIMENSIONS=768
+VECTOR_SEARCH_ENABLED=false          # Set to true to enable
+```
+
+Vector search is **disabled by default**. To enable:
+
+1. Set `VECTOR_SEARCH_ENABLED=true` in `.env.prod`
+2. Pull the embedding model inside the container:
+   ```bash
+   docker exec commune-ollama ollama pull nomic-embed-text
+   ```
+3. Restart the gateway: `docker compose restart gateway`
+
+### Backfilling Existing Data
+
+After enabling vector search, backfill embeddings for existing messages and artifacts:
+
+```bash
+bun run infrastructure/scripts/backfill-embeddings.ts
+```
+
+Options:
+
+- `--batch-size=50` — Number of records per batch (default: 50)
+- `--type=message|artifact` — Backfill only messages or artifacts
+- `--cursor=<uuid>` — Resume from a specific record ID
+
+### Resource Usage
+
+Ollama is configured with 1.5GB memory and 1 CPU core. The `nomic-embed-text` model is lightweight (~275MB). Embedding latency is ~20ms per text.
 
 ## Security Checklist
 

@@ -25,7 +25,7 @@ The setup has five phases. Determine where the user is and skip completed phases
 
 Start by asking:
 
-> Do you already have a Commune instance running? If so, what's the URL (e.g., `https://commune.example.com` or `http://localhost:3000`)?
+> Do you already have a Commune instance running? If so, what's the URL (e.g., `https://commune.example.com` or `http://localhost:5173`)?
 
 ### If Commune is already running
 
@@ -51,10 +51,16 @@ If anything is missing, help them install it before continuing. Suggest Homebrew
 ```bash
 git clone https://github.com/anthropics/commune.git
 cd commune
-docker-compose up -d                    # PostgreSQL, Redis, LiveKit, SeaweedFS
+docker-compose up -d                    # PostgreSQL, Redis, LiveKit, SeaweedFS, Ollama
 ```
 
 Wait for the user to confirm Docker containers are up (`docker ps` should show the containers running).
+
+**Configure environment:**
+
+```bash
+cp .env.example .env                    # Configure environment (defaults work for local dev)
+```
 
 **Set up the application:**
 
@@ -63,6 +69,7 @@ bash tools/scripts/setup-seaweedfs.sh   # Create S3 buckets for file uploads
 pnpm install                            # Install dependencies
 pnpm db:migrate                         # Run database migrations
 pnpm db:admin                           # Create admin user (admin/admin)
+pnpm test                               # Verify everything works
 ```
 
 **Start Commune:**
@@ -71,7 +78,7 @@ pnpm db:admin                           # Create admin user (admin/admin)
 pnpm dev                                # Starts all services in watch mode
 ```
 
-Commune should now be running at `http://localhost:3000` (web) with the gateway at `http://localhost:3001`. Ask the user to open it in their browser and log in with `admin` / `admin` to verify.
+Commune should now be running at `http://localhost:5173` (web) with the gateway at `http://localhost:3000`. Ask the user to open it in their browser and log in with `admin` / `admin` to verify.
 
 > Tip: Tell the user to create a server and a channel while they're in the UI — they'll need a server ID and channel ID for configuration later.
 
@@ -133,7 +140,7 @@ The user needs to be logged into Commune and be a member of the server where the
 The user needs their session cookie or an existing API token with admin privileges. Provide this curl command, asking them to fill in their server ID:
 
 ```bash
-curl -X POST http://localhost:3001/api/v1/servers/SERVER_ID/agents \
+curl -X POST http://localhost:3000/api/v1/servers/SERVER_ID/agents \
   -H "Content-Type: application/json" \
   -H "Cookie: session=YOUR_SESSION_COOKIE" \
   -d '{
@@ -237,7 +244,7 @@ Tell the user to merge this into their existing `~/.openclaw/openclaw.json` (not
 
 ```bash
 export COMMUNE_BOT_TOKEN="cmc_..."
-export COMMUNE_BASE_URL="http://localhost:3001"
+export COMMUNE_BASE_URL="http://localhost:3000"
 ```
 
 ### Channel-level restrictions (optional)
@@ -269,7 +276,7 @@ The `channels status` output should show `commune` as connected. If it doesn't:
 | Symptom              | Likely cause                        | Fix                                                                                           |
 | -------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------- |
 | Channel not listed   | Plugin not installed or not enabled | Check `~/.openclaw/extensions/commune` exists and `plugins.entries.commune.enabled` is `true` |
-| Connection refused   | Commune not running or wrong URL    | Verify the `baseUrl` is reachable: `curl <baseUrl>/api/v1/health`                             |
+| Connection refused   | Commune not running or wrong URL    | Verify the `baseUrl` is reachable: `curl <baseUrl>/health`                                    |
 | Auth error (401)     | Invalid or expired token            | Create a new token via the API or UI                                                          |
 | Permission denied    | Server policy blocking              | Check `serverPolicy` and `servers` config — is the server ID listed?                          |
 | WebSocket disconnect | Network or firewall issue           | Check if WebSocket connections are allowed to the Commune host                                |

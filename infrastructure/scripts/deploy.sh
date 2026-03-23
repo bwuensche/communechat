@@ -259,7 +259,7 @@ deploy_stack() {
 
     # Start infrastructure first
     docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" up -d \
-        traefik postgres redis seaweedfs livekit
+        traefik postgres redis seaweedfs livekit ollama
 
     log_info "Waiting for infrastructure services..."
     sleep 10
@@ -302,6 +302,13 @@ health_check() {
             sleep $wait
         fi
     done
+
+    # Check Ollama health (non-critical, just informational)
+    if docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T ollama curl -sf http://localhost:11434/api/tags &>/dev/null; then
+        log_info "Ollama: healthy"
+    else
+        log_warn "Ollama: not responding (vector search may be unavailable)"
+    fi
 
     # Show status
     docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" ps
