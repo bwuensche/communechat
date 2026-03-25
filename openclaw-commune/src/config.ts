@@ -115,7 +115,7 @@ export function resolveConfig(cfg: OpenClawConfig): CommunePluginConfig {
     | undefined;
 
   return {
-    baseUrl: raw?.baseUrl ?? "",
+    baseUrl: raw?.baseUrl ?? process.env.COMMUNE_BASE_URL ?? "",
     enableArtifacts: raw?.enableArtifacts ?? PLUGIN_DEFAULTS.enableArtifacts,
     enableEffects: raw?.enableEffects ?? PLUGIN_DEFAULTS.enableEffects,
     enableVoice: raw?.enableVoice ?? PLUGIN_DEFAULTS.enableVoice,
@@ -151,6 +151,13 @@ export const communeConfigAdapter: ChannelConfigAdapter<ResolvedCommuneAccount> 
 
       // Resolve token: explicit config > env var fallback
       const token = raw?.token || process.env.COMMUNE_BOT_TOKEN || "";
+
+      if (!token) {
+        throw new Error(
+          `Commune account "${id}" has no token configured. ` +
+            `Set channels.commune.accounts.${id}.token or COMMUNE_BOT_TOKEN.`,
+        );
+      }
 
       // Resolve baseUrl: explicit config > env var > error
       const baseUrl = raw?.baseUrl || process.env.COMMUNE_BASE_URL || "";

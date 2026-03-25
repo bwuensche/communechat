@@ -13,7 +13,9 @@ export function LinkPreviewCard({ preview }: LinkPreviewCardProps) {
   const [imageError, setImageError] = useState(false);
   const [faviconError, setFaviconError] = useState(false);
 
-  const hasImage = preview.image && !imageError && preview.type !== "link";
+  const isVideo = preview.type === "video" && preview.image && !imageError;
+  const hasImage =
+    preview.image && !imageError && preview.type !== "link" && !isVideo;
 
   // Get hostname for display if no site name
   const getHostname = (url: string): string => {
@@ -24,6 +26,57 @@ export function LinkPreviewCard({ preview }: LinkPreviewCardProps) {
       return url;
     }
   };
+
+  if (isVideo) {
+    return (
+      <a
+        href={preview.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={styles.videoCard}
+      >
+        {/* Thumbnail with play button */}
+        <div className={styles.videoThumbnail}>
+          <img
+            src={preview.image!}
+            alt={preview.title || ""}
+            className={styles.videoImage}
+            loading="lazy"
+            onError={() => setImageError(true)}
+          />
+          <div className={styles.playButton}>
+            <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
+              <circle cx="24" cy="24" r="24" fill="rgba(0,0,0,0.7)" />
+              <path d="M19 15L35 24L19 33V15Z" fill="white" />
+            </svg>
+          </div>
+        </div>
+
+        {/* Video info */}
+        <div className={styles.videoInfo}>
+          <div className={styles.siteInfo}>
+            {preview.favicon && !faviconError && (
+              <img
+                src={preview.favicon}
+                alt=""
+                className={styles.favicon}
+                onError={() => setFaviconError(true)}
+              />
+            )}
+            <span className={styles.siteName}>
+              {preview.siteName || getHostname(preview.url)}
+            </span>
+          </div>
+          {preview.title && (
+            <h4 className={styles.videoTitle}>{preview.title}</h4>
+          )}
+          {preview.description && (
+            <p className={styles.videoDescription}>{preview.description}</p>
+          )}
+        </div>
+      </a>
+    );
+  }
 
   return (
     <a

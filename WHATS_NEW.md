@@ -12,6 +12,24 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-03-23: Enhanced YouTube / Video Link Previews (F015)
+
+**What changed**: YouTube link previews now show the video title, channel name, and a large 16:9 thumbnail with a play button overlay — instead of just "YOUTUBE.COM" with a favicon.
+
+**Key details**:
+
+- Backend uses YouTube oEmbed API instead of scraping OG tags (YouTube blocks bot user-agents)
+- Supports all YouTube URL formats: standard, short (youtu.be), embed, and shorts
+- Falls back to predictable thumbnail URL if oEmbed fails
+- New video-specific card layout in `LinkPreviewCard` component with play button hover effect
+- Also benefits any other site that sets `og:type=video`
+
+**Files changed**:
+
+- `apps/gateway/src/modules/messages/link-preview-service.ts` — YouTube detection + oEmbed fetching
+- `apps/web/src/components/chat/LinkPreviewCard/LinkPreviewCard.tsx` — Video card layout
+- `apps/web/src/components/chat/LinkPreviewCard/LinkPreviewCard.module.css` — Video styles
+
 ### 2026-03-22: Resizable Channel Sidebar
 
 **What changed**: The divider between the channel sidebar and chat area is now draggable, allowing users to resize the sidebar width. Especially useful on tablets.

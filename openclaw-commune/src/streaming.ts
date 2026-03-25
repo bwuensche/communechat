@@ -11,7 +11,7 @@ import type {
   ComponentEvent,
 } from "./types/plugin-sdk.js";
 import type { CommunePluginConfig } from "./config.js";
-import { getDefaultAccountId } from "./threading.js";
+import { getDefaultAccountId } from "./runtime.js";
 
 // ─── REST Streaming (Mode A) ────────────────────────────────────────
 

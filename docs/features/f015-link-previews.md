@@ -25,6 +25,8 @@ When users share URLs in messages, the system automatically fetches OpenGraph/me
 - [x] Timeout handling (3s) to prevent slow message delivery
 - [x] Works for both channel messages and DMs
 - [x] Security: blocks localhost, private IPs, non-HTTP protocols
+- [x] YouTube video previews with title, thumbnail, and channel name via oEmbed API
+- [x] Video-specific card layout with 16:9 thumbnail and play button overlay
 
 ## Technical Approach
 
@@ -130,14 +132,30 @@ const getMetaContent = (html: string, property: string) => {
 - Cache hit returns immediately without fetch
 - Failed fetches are NOT cached (allows retry)
 
+### YouTube / Video Previews
+
+YouTube links are detected and fetched via the **YouTube oEmbed API** (`/oembed?url=...&format=json`), which is far more reliable than scraping OG tags from YouTube pages (YouTube often blocks bot user-agents).
+
+- Supports standard (`youtube.com/watch?v=`), short (`youtu.be/`), embed, and shorts URL formats
+- Falls back to predictable thumbnail URL (`img.youtube.com/vi/{id}/hqdefault.jpg`) if oEmbed fails
+- Video previews get a distinct card layout: large 16:9 thumbnail with play button overlay, plus title and channel name below
+
 ### Frontend Component
 
-`LinkPreviewCard` displays:
+`LinkPreviewCard` displays two layouts:
+
+**Standard links** (`type !== "video"`):
 
 - Favicon and site name in header
 - Title (max 2 lines, truncated)
 - Description (max 3 lines, truncated)
 - Thumbnail image (80x80px, on the right if present)
+
+**Video links** (`type === "video"`):
+
+- Large 16:9 aspect-ratio thumbnail with centered play button overlay
+- Play button turns red on hover
+- Title, site name, and channel/author name below the thumbnail
 
 Uses CSS Grid for layout with design system tokens.
 

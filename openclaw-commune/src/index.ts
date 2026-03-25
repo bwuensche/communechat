@@ -17,7 +17,17 @@ const plugin = {
   configSchema: {
     type: "object" as const,
     additionalProperties: false,
-    properties: {},
+    properties: {
+      baseUrl: {
+        type: "string" as const,
+        description:
+          "Commune server base URL (e.g. https://commune.example.com)",
+      },
+      enableArtifacts: { type: "boolean" as const, default: true },
+      enableEffects: { type: "boolean" as const, default: true },
+      enableVoice: { type: "boolean" as const, default: false },
+      enableGenui: { type: "boolean" as const, default: true },
+    },
   },
   register(api: PluginAPI) {
     setRuntime(api);

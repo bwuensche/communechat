@@ -148,6 +148,93 @@ function parseOpenGraph(html: string, url: string): LinkPreview {
 }
 
 /**
+ * Extract YouTube video ID from various URL formats
+ */
+function extractYouTubeVideoId(url: string): string | null {
+  try {
+    const urlObj = new URL(url);
+    const hostname = urlObj.hostname.replace("www.", "");
+
+    if (hostname === "youtube.com" || hostname === "m.youtube.com") {
+      // Standard: youtube.com/watch?v=ID
+      const v = urlObj.searchParams.get("v");
+      if (v) return v;
+
+      // Shorts: youtube.com/shorts/ID
+      const shortsMatch = urlObj.pathname.match(/\/shorts\/([a-zA-Z0-9_-]+)/);
+      if (shortsMatch?.[1]) return shortsMatch[1];
+
+      // Embed: youtube.com/embed/ID
+      const embedMatch = urlObj.pathname.match(/\/embed\/([a-zA-Z0-9_-]+)/);
+      if (embedMatch?.[1]) return embedMatch[1];
+    }
+
+    // Short URL: youtu.be/ID
+    if (hostname === "youtu.be") {
+      const id = urlObj.pathname.slice(1).split("/")[0];
+      if (id) return id;
+    }
+  } catch {
+    // Invalid URL
+  }
+  return null;
+}
+
+/**
+ * Fetch YouTube preview via oEmbed API (more reliable than scraping OG tags)
+ */
+async function fetchYouTubePreview(
+  url: string,
+  videoId: string,
+): Promise<LinkPreview | null> {
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT);
+
+    const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(url)}&format=json`;
+    const response = await fetch(oembedUrl, {
+      signal: controller.signal,
+      headers: { Accept: "application/json" },
+    });
+
+    clearTimeout(timeoutId);
+
+    if (!response.ok) return null;
+
+    const data = (await response.json()) as {
+      title?: string;
+      author_name?: string;
+      thumbnail_url?: string;
+    };
+
+    return {
+      url,
+      title: data.title?.slice(0, 200) || null,
+      description: data.author_name ? `${data.author_name}` : null,
+      image:
+        data.thumbnail_url ||
+        `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`,
+      siteName: "YouTube",
+      favicon: "https://www.youtube.com/favicon.ico",
+      type: "video",
+      fetchedAt: Date.now(),
+    };
+  } catch {
+    // Fallback: use predictable thumbnail URL
+    return {
+      url,
+      title: null,
+      description: null,
+      image: `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`,
+      siteName: "YouTube",
+      favicon: "https://www.youtube.com/favicon.ico",
+      type: "video",
+      fetchedAt: Date.now(),
+    };
+  }
+}
+
+/**
  * Fetch OpenGraph metadata from a URL
  */
 async function fetchOpenGraph(url: string): Promise<LinkPreview | null> {
@@ -248,10 +335,19 @@ async function getPreviewForUrl(url: string): Promise<LinkPreview | null> {
     return cached;
   }
 
-  // Fetch from URL
+  // Try YouTube-specific fetching first
+  const youtubeVideoId = extractYouTubeVideoId(url);
+  if (youtubeVideoId) {
+    const ytPreview = await fetchYouTubePreview(url, youtubeVideoId);
+    if (ytPreview) {
+      await cachePreview(url, ytPreview);
+      return ytPreview;
+    }
+  }
+
+  // Fetch from URL via OpenGraph scraping
   const preview = await fetchOpenGraph(url);
   if (preview) {
-    // Cache the result
     await cachePreview(url, preview);
   }
 

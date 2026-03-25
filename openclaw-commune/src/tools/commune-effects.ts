@@ -11,7 +11,7 @@ import type {
   AgentToolResult,
   EffectType,
 } from "../types/plugin-sdk.js";
-import { getCommuneRuntime } from "../runtime.js";
+import { getCommuneRuntime, getDefaultAccountId } from "../runtime.js";
 import { triggerEffect } from "../effects.js";
 
 const EFFECT_TYPES: EffectType[] = [
@@ -97,7 +97,6 @@ export function communeTriggerEffect(api: PluginAPI): AgentToolDefinition {
 
         // If a message was provided, send it first via outbound
         if (message && channelId) {
-          const { getDefaultAccountId } = await import("../runtime.js");
           const accountId = getDefaultAccountId(runtime);
           await runtime.http.fetch(
             accountId,
