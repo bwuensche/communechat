@@ -2,17 +2,18 @@
 
 ## Overview
 
-The Commune plugin bridges OpenClaw's agent framework with Commune's real-time messaging platform. It implements the OpenClaw `ChannelPlugin` adapter interface (v2026.3.14), registering Commune as a messaging channel alongside Discord, Slack, Telegram, etc.
+The Commune plugin bridges OpenClaw's agent framework with Commune's real-time messaging platform. It implements the OpenClaw `ChannelPlugin` adapter interface (v2026.4.2), registering Commune as a messaging channel alongside Discord, Slack, Telegram, etc.
 
 ```
 OpenClaw Gateway
   └── Plugin Loader (jiti)
         └── commune/src/index.ts
               ├── registerChannel({ plugin: communePlugin })
-              ├── registerTool(commune_upload_artifact)
-              ├── registerTool(commune_trigger_effect)
-              ├── registerTool(commune_play_sound)
-              └── registerService(commune-ws)
+              ├── registerTool(commune_upload_artifact)       [full mode only]
+              ├── registerTool(commune_trigger_effect)        [full mode only]
+              ├── registerTool(commune_play_sound)            [full mode only]
+              ├── registerHook(before_agent_reply)            [full mode only]
+              └── registerService(commune-ws)                 [full mode only]
 ```
 
 ## Module Map
@@ -33,6 +34,9 @@ src/
 ├── artifacts.ts          Artifact CRUD (create, read, update, delete)
 ├── effects.ts            Visual effects via WebSocket
 ├── voice.ts              Voice join/leave (experimental stub)
+├── approval-render.ts    Approval card GenUI payload builders
+├── approval-native.ts    Approval delivery target resolution
+├── approval-delivery.ts  Approval routing decisions
 ├── tools/
 │   ├── index.ts          Tool registration barrel
 │   ├── commune-artifacts.ts   commune_upload_artifact tool
@@ -46,20 +50,23 @@ src/
 
 The plugin exports a `communePlugin` object conforming to `ChannelPlugin<ResolvedCommuneAccount>`. Each adapter is a nested object with specific responsibilities:
 
-| Adapter       | File(s)                | Purpose                                                               |
-| ------------- | ---------------------- | --------------------------------------------------------------------- |
-| `config`      | config.ts              | Account resolution, listing, inspection                               |
-| `outbound`    | outbound.ts            | Send text and media messages                                          |
-| `gateway`     | gateway.ts             | Start/stop WebSocket connections                                      |
-| `streaming`   | streaming.ts           | Block streaming coalesce defaults (minChars/idleMs)                   |
-| `threading`   | threading.ts           | Reply-to mode resolution, thread listing                              |
-| `messaging`   | channel.ts             | Target normalization (`dm:`, `channel:`, `thread:`)                   |
-| `directory`   | directory.ts           | Peer/group listing from config or API                                 |
-| `actions`     | actions.ts, channel.ts | Message actions (react, edit, delete, pin, sendWithEffect, thread-\*) |
-| `security`    | channel.ts             | DM policy resolution, open-policy warnings                            |
-| `groups`      | channel.ts             | Per-server requireMention resolution                                  |
-| `agentPrompt` | channel.ts             | Agent hints about Commune features                                    |
-| `status`      | channel.ts             | Account status snapshots                                              |
+| Adapter                | File(s)                | Purpose                                                               |
+| ---------------------- | ---------------------- | --------------------------------------------------------------------- |
+| `config`               | config.ts              | Account resolution, listing, inspection                               |
+| `configSchema`         | config.ts              | Runtime config validation via `safeParse`                             |
+| `outbound`             | outbound.ts            | Send text and media messages                                          |
+| `gateway`              | gateway.ts             | Start/stop WebSocket connections                                      |
+| `streaming`            | streaming.ts           | Block streaming coalesce defaults (minChars/idleMs)                   |
+| `threading`            | threading.ts           | Reply-to mode resolution, thread listing                              |
+| `messaging`            | channel.ts             | Target normalization (`dm:`, `channel:`, `thread:`)                   |
+| `directory`            | directory.ts           | Peer/group listing from config or API                                 |
+| `actions`              | actions.ts, channel.ts | Message actions (react, edit, delete, pin, sendWithEffect, thread-\*) |
+| `security`             | channel.ts             | DM policy resolution, open-policy warnings                            |
+| `groups`               | channel.ts             | Per-server requireMention resolution                                  |
+| `agentPrompt`          | channel.ts             | Agent hints, capabilities, and reaction guidance                      |
+| `status`               | channel.ts             | Account status snapshots                                              |
+| `conversationBindings` | channel.ts             | ACP conversation binding support declaration                          |
+| `approval`             | approval-\*.ts         | Approval card rendering, delivery routing, native target resolution   |
 
 ## Data Flow
 

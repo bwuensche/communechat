@@ -27,6 +27,8 @@ function getBorderClass(status: string): string {
       return styles.approvalBlockApproved ?? "";
     case "rejected":
       return styles.approvalBlockRejected ?? "";
+    case "expired":
+      return styles.approvalBlockExpired ?? "";
     default:
       return styles.approvalBlockPending ?? "";
   }

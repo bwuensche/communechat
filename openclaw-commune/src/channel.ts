@@ -2,7 +2,7 @@
  * Commune Channel Plugin — Adapter-based ChannelPlugin definition.
  *
  * Exports a `communePlugin` const (not a factory) conforming to the
- * OpenClaw SDK v2026.3.14 adapter interface.
+ * OpenClaw SDK v2026.4.2 adapter interface.
  */
 import type {
   ChannelPlugin,
@@ -12,6 +12,8 @@ import type {
   ChannelSecurityContext,
   ChannelDirectoryListParams,
   ChannelMessageActionContext,
+  ChannelMessageActionDiscoveryContext,
+  ChannelMessageActionName,
   ChannelGroupContext,
   OutboundDeliveryResult,
   AgentToolResult,
@@ -20,6 +22,7 @@ import type {
 } from "./types/plugin-sdk.js";
 import {
   communeConfigAdapter,
+  communeConfigSchema,
   type ResolvedCommuneAccount,
   getChannelConfig,
 } from "./config.js";
@@ -38,6 +41,9 @@ import {
 import { createThread, replyToThread, listThreads } from "./threading.js";
 import { triggerEffect } from "./effects.js";
 import { parseCommuneAcpBindings } from "./acp.js";
+import { communeApprovalDelivery } from "./approval-delivery.js";
+import { communeApprovalRender } from "./approval-render.js";
+import { communeApprovalNative } from "./approval-native.js";
 
 // ─── Target parsing helpers ──────────────────────────────────────────
 
@@ -65,6 +71,23 @@ function parseTarget(to: string): MessageTarget {
       return { type: "channel", id };
   }
 }
+
+// ─── Supported Actions ──────────────────────────────────────────────
+
+const SUPPORTED_ACTIONS: ReadonlySet<ChannelMessageActionName> = new Set([
+  "send",
+  "reply",
+  "edit",
+  "delete",
+  "react",
+  "unreact",
+  "pin",
+  "unpin",
+  "sendWithEffect",
+  "thread-create",
+  "thread-list",
+  "thread-reply",
+]);
 
 // ─── The Plugin ──────────────────────────────────────────────────────
 
@@ -95,6 +118,8 @@ export const communePlugin: ChannelPlugin<ResolvedCommuneAccount> = {
   reload: {
     configPrefixes: ["channels.commune"],
   },
+
+  configSchema: communeConfigSchema,
 
   // ─── Config Adapter ──────────────────────────────────────────────
 
@@ -356,24 +381,32 @@ export const communePlugin: ChannelPlugin<ResolvedCommuneAccount> = {
     },
   },
 
+  // ─── Conversation Bindings ─────────────────────────────────────────
+
+  conversationBindings: {
+    supportsCurrentConversationBinding: true,
+  },
+
+  // ─── Approval Adapter ──────────────────────────────────────────────
+
+  approval: {
+    delivery: communeApprovalDelivery,
+    render: communeApprovalRender,
+    native: communeApprovalNative,
+  },
+
   // ─── Actions Adapter ─────────────────────────────────────────────
 
   actions: {
-    listActions(_params) {
-      return [
-        "send",
-        "reply",
-        "edit",
-        "delete",
-        "react",
-        "unreact",
-        "pin",
-        "unpin",
-        "sendWithEffect",
-        "thread-create",
-        "thread-list",
-        "thread-reply",
-      ];
+    describeMessageTool(_params: ChannelMessageActionDiscoveryContext) {
+      return {
+        actions: [...SUPPORTED_ACTIONS],
+        capabilities: ["blocks", "components", "interactive"] as const,
+      };
+    },
+
+    supportsAction({ action }: { action: ChannelMessageActionName }) {
+      return SUPPORTED_ACTIONS.has(action);
     },
 
     async handleAction(
@@ -630,6 +663,20 @@ export const communePlugin: ChannelPlugin<ResolvedCommuneAccount> = {
       }
 
       return hints;
+    },
+
+    messageToolCapabilities(_params) {
+      // Commune supports interactive GenUI components (buttons, selects, etc.)
+      // and block streaming
+      return ["interactive", "blocks", "components"];
+    },
+
+    reactionGuidance(_params) {
+      // Commune has full emoji reactions — agents can react freely
+      return {
+        level: "extensive",
+        channelLabel: "Commune",
+      };
     },
   },
 

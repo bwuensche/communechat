@@ -20,7 +20,7 @@ export async function sendText(
   const body: Record<string, unknown> = { content };
   if (options.fileIds?.length) body.fileIds = options.fileIds;
   if (nonce) body.nonce = nonce;
-  if (components?.length) body.components = components;
+  if (components) body.components = components;
 
   let path: string;
 

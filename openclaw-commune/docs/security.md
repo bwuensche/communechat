@@ -86,6 +86,31 @@ When `allowlist` is active and a server has channel-level rules configured:
 
 Per-server `requireMention` setting — when enabled, the bot only responds to messages that explicitly `@mention` it. DMs always count as mentioning the agent.
 
+## Registration Mode Gating
+
+The plugin checks `api.registrationMode` during `register()`. Tools, hooks, and services are only registered in `full` mode. The channel adapter is always registered (needed for config resolution in all modes). This prevents unnecessary tool/service activation during setup-only or CLI-metadata runs.
+
+## Config Validation
+
+The plugin provides a `configSchema` with runtime `safeParse` validation. On load, the SDK validates `channels.commune` against the schema and reports structured errors with precise JSON paths.
+
+Validated constraints:
+
+- Account `token` and `baseUrl` must be non-empty strings
+- `serverPolicy` must be `"allowlist"` or `"open"`
+- `dm.policy` must be one of `"pairing"`, `"allowlist"`, `"open"`, `"disabled"`
+- `servers[].users` must be arrays of strings (element types validated)
+- `sessionMode` must be `"channel"`, `"server"`, or `"global"` if present
+
+## Approval Card Sanitization
+
+Approval cards render user-controlled strings (command previews, titles, descriptions, agent IDs) as markdown. All interpolated values are sanitized:
+
+- **Backtick escaping** — command previews use `escapeBackticks()` to prevent breaking inline code formatting
+- **Markdown escaping** — titles, descriptions, agent IDs, and session keys use `escapeMarkdown()` to neutralize `*`, `_`, `` ` ``, `~`, `[`, `]` characters
+
+This prevents crafted approval requests from injecting markdown links or formatting that could mislead approvers.
+
 ## Plugin In-Process Trust
 
 OpenClaw plugins run **in-process** with the Gateway (not sandboxed). The plugin is trusted code. The security measures above protect against:

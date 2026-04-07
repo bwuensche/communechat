@@ -131,6 +131,7 @@ Every `ComponentMessage` has a `blocks` array (max 20) and optional `container` 
 - `timeline` — Chronological event log with colored status nodes and live cursor
 - `stepper` — Multi-step wizard with progress visualization
 - `approval` — Human-in-the-loop gate with nested code diffs
+  The ApprovalBlock is also used by the OpenClaw channel plugin for tool execution approvals. When an OpenClaw agent requests permission to run a command, the plugin emits an ApprovalBlock with `status: "pending"` and action IDs `approval-approve` / `approval-deny`. User button clicks trigger `component:interaction` events that the OpenClaw SDK processes to approve or deny the action, then the block is updated to `status: "approved"` or `"rejected"` via a message edit.
 - `diff-viewer` — Unified code diff with line numbers
 - `sparkline-row` — Compact multi-metric view with inline SVG sparklines
 - `poll` — Interactive voting with animated result bars

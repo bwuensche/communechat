@@ -209,3 +209,38 @@ Feature flags for optional capabilities.
   }
 }
 ```
+
+## Runtime Config Validation
+
+The plugin includes a `configSchema` with `safeParse` runtime validation. When OpenClaw loads the plugin, it validates `channels.commune` against the schema and reports structured errors.
+
+Validated fields:
+
+| Field          | Type                            | Validation                                                       |
+| -------------- | ------------------------------- | ---------------------------------------------------------------- |
+| `accounts`     | `Record<string, AccountConfig>` | Each entry must have `token` (string) and `baseUrl` (string)     |
+| `serverPolicy` | `string`                        | Must be `"allowlist"` or `"open"`                                |
+| `servers`      | `Record<string, ServerConfig>`  | `requireMention` (boolean), `users` (string[]), `channels` (map) |
+| `dm.policy`    | `string`                        | Must be `"pairing"`, `"allowlist"`, `"open"`, or `"disabled"`    |
+| `dm.allowFrom` | `string[]`                      | Optional                                                         |
+| `sessionMode`  | `string`                        | Must be `"channel"`, `"server"`, or `"global"` (if provided)     |
+
+Invalid config produces `{ success: false, issues: [{ path, message }] }` with precise paths (e.g., `["dm", "policy"]`).
+
+## ACPX Plugin Tools MCP Bridge
+
+When using ACP bindings with the ACPX runtime, enable `pluginToolsMcpBridge` in the ACPX config to expose the Commune plugin's registered tools (artifacts, effects, audio) to ACP agents via MCP:
+
+```json
+{
+  "plugins": {
+    "acpx": {
+      "pluginToolsMcpBridge": true
+    }
+  }
+}
+```
+
+This injects an `openclaw-plugin-tools` MCP server into ACP sessions, making `commune_upload_artifact`, `commune_trigger_effect`, `commune_play_sound`, and `commune_list_artifacts` callable by external harnesses (Claude Code, Codex, etc.).
+
+The MCP server name `openclaw-plugin-tools` is reserved when this feature is enabled — do not configure a manual MCP server with that name.

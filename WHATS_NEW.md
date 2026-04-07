@@ -12,6 +12,25 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-04-03: OpenClaw Plugin Approval System Integration
+
+**What changed**: The OpenClaw Commune channel plugin now emits native `ApprovalBlock` components for tool execution approvals, rendering as interactive approval cards with Approve/Reject buttons in the chat UI.
+
+**Key details**:
+
+- Plugin renders `ApprovalBlock` typed blocks (not generic section+button layouts)
+- Supports exec approvals (command execution) and plugin approvals (custom gates)
+- Cards show status (pending/approved/rejected/expired) with severity-colored borders
+- Added "expired" border style for timed-out approval cards
+- Action IDs are simple strings (`approval-approve`, `approval-deny`) matching server validation rules
+
+**Files changed**:
+
+- `openclaw-commune/src/approval-render.ts` — Emit ApprovalBlock structures
+- `openclaw-commune/src/outbound.ts` — Fix ComponentMessage guard
+- `apps/web/src/components/ai/ComponentBlocks/ApprovalBlock.tsx` — Expired style
+- `apps/web/src/components/ai/ComponentBlocks/ComponentBlocks.module.css` — Expired CSS
+
 ### 2026-03-23: Enhanced YouTube / Video Link Previews (F015)
 
 **What changed**: YouTube link previews now show the video title, channel name, and a large 16:9 thumbnail with a play button overlay — instead of just "YOUTUBE.COM" with a favicon.

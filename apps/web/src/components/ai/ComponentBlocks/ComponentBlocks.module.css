@@ -1164,6 +1164,10 @@
   border-left-color: var(--color-error-500);
 }
 
+.approvalBlockExpired {
+  border-left-color: var(--color-text-muted);
+}
+
 .approvalTitle {
   font-family: var(--font-display);
   font-size: 14px;

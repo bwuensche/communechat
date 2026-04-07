@@ -1,5 +1,5 @@
 /**
- * Local type stubs mirroring the OpenClaw Plugin SDK interfaces (v2026.3.14).
+ * Local type stubs mirroring the OpenClaw Plugin SDK interfaces (v2026.4.2).
  *
  * These allow the plugin to compile standalone without depending on the
  * OpenClaw monorepo. Modeled after:
@@ -27,15 +27,41 @@ export interface PluginRuntime {
   [key: string]: unknown;
 }
 
+export type PluginRegistrationMode =
+  | "full"
+  | "setup-only"
+  | "setup-runtime"
+  | "cli-metadata";
+
+export type InternalHookHandler = (
+  event: unknown,
+  ctx: unknown,
+) => unknown | Promise<unknown>;
+
+export interface OpenClawPluginHookOptions {
+  priority?: number;
+}
+
 export interface PluginAPI {
   id: string;
   config: Record<string, unknown>;
+  pluginConfig?: Record<string, unknown>;
   logger: Logger;
   runtime: PluginRuntime;
+  registrationMode: PluginRegistrationMode;
+  rootDir?: string;
+  version?: string;
 
   registerChannel(opts: { plugin: ChannelPlugin }): void;
   registerTool(tool: AgentToolDefinition): void;
   registerService(svc: ServiceDefinition): void;
+  registerHook(
+    events: string | string[],
+    handler: InternalHookHandler,
+    opts?: OpenClawPluginHookOptions,
+  ): void;
+  registerHttpRoute?(route: GatewayRouteDefinition): void;
+  registerGatewayMethod?(method: unknown): void;
   registerGatewayRoute?(route: GatewayRouteDefinition): void;
   registerCli?(
     builder: (args: { program: unknown }) => void,
@@ -161,6 +187,18 @@ export interface ChannelAccountSnapshot {
   lastStopAt?: number | null;
   tokenSource?: string;
   baseUrl?: string;
+  linked?: boolean;
+  restartPending?: boolean;
+  healthState?: string;
+  lastInboundAt?: number | null;
+  lastOutboundAt?: number | null;
+  lastMessageAt?: number | null;
+  busy?: boolean;
+  activeRuns?: number;
+  lastRunActivityAt?: number | null;
+  mode?: string;
+  dmPolicy?: string;
+  allowFrom?: unknown[];
   [key: string]: unknown;
 }
 
@@ -227,7 +265,7 @@ export interface ChannelGatewayContext<ResolvedAccount = unknown> {
   abortSignal: AbortSignal;
   log?: ChannelLogSink;
   getStatus: () => ChannelAccountSnapshot;
-  setStatus: (next: Partial<ChannelAccountSnapshot>) => void;
+  setStatus: (next: ChannelAccountSnapshot) => void;
   channelRuntime?: unknown;
 }
 
@@ -366,8 +404,40 @@ export interface ChannelMessageActionContext {
   dryRun?: boolean;
 }
 
+export type ChannelMessageCapability =
+  | "interactive"
+  | "buttons"
+  | "cards"
+  | "components"
+  | "blocks";
+
+export interface ChannelMessageToolSchemaContribution {
+  properties: Record<string, TSchema>;
+  visibility?: "current-channel" | "all-configured";
+}
+
+export interface ChannelMessageToolDiscovery {
+  actions?: readonly ChannelMessageActionName[] | null;
+  capabilities?: readonly ChannelMessageCapability[] | null;
+  schema?:
+    | ChannelMessageToolSchemaContribution
+    | ChannelMessageToolSchemaContribution[]
+    | null;
+}
+
+export interface ChannelMessageActionDiscoveryContext {
+  cfg: OpenClawConfig;
+  currentChannelId?: string | null;
+  currentChannelProvider?: string | null;
+  currentThreadTs?: string | null;
+  currentMessageId?: string | number | null;
+}
+
 export interface ChannelMessageActionAdapter {
-  listActions?(params: { cfg: OpenClawConfig }): ChannelMessageActionName[];
+  describeMessageTool(
+    params: ChannelMessageActionDiscoveryContext,
+  ): ChannelMessageToolDiscovery | null | undefined;
+  supportsAction?(params: { action: ChannelMessageActionName }): boolean;
   handleAction?(ctx: ChannelMessageActionContext): Promise<AgentToolResult>;
 }
 
@@ -378,6 +448,14 @@ export interface ChannelAgentPromptAdapter {
     cfg: OpenClawConfig;
     accountId?: string | null;
   }): string[];
+  messageToolCapabilities?(params: {
+    cfg: OpenClawConfig;
+    accountId?: string | null;
+  }): string[] | undefined;
+  reactionGuidance?(params: {
+    cfg: OpenClawConfig;
+    accountId?: string | null;
+  }): { level: "minimal" | "extensive"; channelLabel?: string } | undefined;
 }
 
 // ─── Groups Adapter ─────────────────────────────────────────────────
@@ -447,6 +525,42 @@ export interface ChannelPairingAdapter {
   notifyApproval?(params: { cfg: OpenClawConfig; id: string }): Promise<void>;
 }
 
+// ─── Conversation Binding Support ──────────────────────────────────
+
+export interface ChannelConversationBindingSupport {
+  supportsCurrentConversationBinding?: boolean;
+}
+
+// ─── Config Schema ─────────────────────────────────────────────────
+
+export interface ChannelConfigRuntimeIssue {
+  path?: Array<string | number>;
+  message?: string;
+  code?: string;
+  [key: string]: unknown;
+}
+
+export type ChannelConfigRuntimeParseResult =
+  | { success: true; data: unknown }
+  | { success: false; issues: ChannelConfigRuntimeIssue[] };
+
+export interface ChannelConfigRuntimeSchema {
+  safeParse: (value: unknown) => ChannelConfigRuntimeParseResult;
+}
+
+export interface ChannelConfigUiHint {
+  label?: string;
+  help?: string;
+  advanced?: boolean;
+  secret?: boolean;
+}
+
+export interface ChannelConfigSchema {
+  schema: Record<string, unknown>;
+  uiHints?: Record<string, ChannelConfigUiHint>;
+  runtime?: ChannelConfigRuntimeSchema;
+}
+
 // ─── Channel Plugin (the main contract) ─────────────────────────────
 
 export interface ChannelPlugin<ResolvedAccount = unknown> {
@@ -456,6 +570,9 @@ export interface ChannelPlugin<ResolvedAccount = unknown> {
 
   // Reload trigger
   reload?: { configPrefixes: string[] };
+
+  // Config schema (optional runtime validation)
+  configSchema?: ChannelConfigSchema;
 
   // Config adapter (required)
   config: ChannelConfigAdapter<ResolvedAccount>;
@@ -474,6 +591,189 @@ export interface ChannelPlugin<ResolvedAccount = unknown> {
   directory?: ChannelDirectoryAdapter;
   actions?: ChannelMessageActionAdapter;
   status?: ChannelStatusAdapter<ResolvedAccount>;
+  conversationBindings?: ChannelConversationBindingSupport;
+  approval?: ChannelApprovalAdapter;
+}
+
+// ─── Approval System ───────────────────────────────────────────────
+
+export interface ChannelApprovalForwardTarget {
+  channel: string;
+  to: string;
+  accountId?: string | null;
+  threadId?: string | number | null;
+  source?: "session" | "target";
+}
+
+export interface ChannelApprovalDeliveryAdapter {
+  hasConfiguredDmRoute?(params: { cfg: OpenClawConfig }): boolean;
+  shouldSuppressForwardingFallback?(params: {
+    cfg: OpenClawConfig;
+    target: ChannelApprovalForwardTarget;
+    request: ExecApprovalRequest;
+  }): boolean;
+}
+
+export type ChannelActionAvailabilityState =
+  | { kind: "enabled" }
+  | { kind: "disabled" }
+  | { kind: "unsupported" };
+
+export type ChannelApprovalKind = "exec" | "plugin";
+
+export type ChannelApprovalNativeSurface = "origin" | "approver-dm";
+
+export interface ChannelApprovalNativeTarget {
+  to: string;
+  threadId?: string | number | null;
+}
+
+export type ChannelApprovalNativeDeliveryPreference =
+  | ChannelApprovalNativeSurface
+  | "both";
+
+export interface ChannelApprovalNativeDeliveryCapabilities {
+  enabled: boolean;
+  preferredSurface: ChannelApprovalNativeDeliveryPreference;
+  supportsOriginSurface: boolean;
+  supportsApproverDmSurface: boolean;
+  notifyOriginWhenDmOnly?: boolean;
+}
+
+export type ChannelApprovalNativeRequest =
+  | ExecApprovalRequest
+  | PluginApprovalRequest;
+
+export interface ChannelApprovalNativeAdapter {
+  describeDeliveryCapabilities(params: {
+    cfg: OpenClawConfig;
+    accountId?: string | null;
+    approvalKind: ChannelApprovalKind;
+    request: ChannelApprovalNativeRequest;
+  }): ChannelApprovalNativeDeliveryCapabilities;
+  resolveOriginTarget?(params: {
+    cfg: OpenClawConfig;
+    accountId?: string | null;
+    approvalKind: ChannelApprovalKind;
+    request: ChannelApprovalNativeRequest;
+  }):
+    | ChannelApprovalNativeTarget
+    | null
+    | Promise<ChannelApprovalNativeTarget | null>;
+  resolveApproverDmTargets?(params: {
+    cfg: OpenClawConfig;
+    accountId?: string | null;
+    approvalKind: ChannelApprovalKind;
+    request: ChannelApprovalNativeRequest;
+  }): ChannelApprovalNativeTarget[] | Promise<ChannelApprovalNativeTarget[]>;
+}
+
+export interface ExecApprovalRequestPayload {
+  command: string;
+  commandPreview?: string | null;
+  commandArgv?: string[];
+  envKeys?: string[];
+  cwd?: string | null;
+  host?: string | null;
+  security?: string | null;
+  ask?: string | null;
+  agentId?: string | null;
+  sessionKey?: string | null;
+  turnSourceChannel?: string | null;
+  turnSourceTo?: string | null;
+  turnSourceAccountId?: string | null;
+  turnSourceThreadId?: string | number | null;
+}
+
+export interface ExecApprovalRequest {
+  id: string;
+  request: ExecApprovalRequestPayload;
+  createdAtMs: number;
+  expiresAtMs: number;
+}
+
+export type ExecApprovalDecision = "allow-once" | "allow-always" | "deny";
+
+export interface ExecApprovalResolved {
+  id: string;
+  decision: ExecApprovalDecision;
+  resolvedBy?: string | null;
+  ts: number;
+  request?: ExecApprovalRequestPayload;
+}
+
+export interface PluginApprovalRequestPayload {
+  pluginId?: string | null;
+  title: string;
+  description: string;
+  severity?: "info" | "warning" | "critical" | null;
+  toolName?: string | null;
+  toolCallId?: string | null;
+  agentId?: string | null;
+  sessionKey?: string | null;
+  turnSourceChannel?: string | null;
+  turnSourceTo?: string | null;
+  turnSourceAccountId?: string | null;
+  turnSourceThreadId?: string | number | null;
+}
+
+export interface PluginApprovalRequest {
+  id: string;
+  request: PluginApprovalRequestPayload;
+  createdAtMs: number;
+  expiresAtMs: number;
+}
+
+export interface PluginApprovalResolved {
+  id: string;
+  decision: ExecApprovalDecision;
+  resolvedBy?: string | null;
+  ts: number;
+  request?: PluginApprovalRequestPayload;
+}
+
+export interface ReplyPayload {
+  text: string;
+  components?: {
+    container?: { variant?: string; [key: string]: unknown };
+    blocks: unknown[];
+    [key: string]: unknown;
+  };
+}
+
+export interface ChannelApprovalRenderAdapter {
+  exec?: {
+    buildPendingPayload?(params: {
+      cfg: OpenClawConfig;
+      request: ExecApprovalRequest;
+      target: ChannelApprovalForwardTarget;
+      nowMs: number;
+    }): ReplyPayload | null;
+    buildResolvedPayload?(params: {
+      cfg: OpenClawConfig;
+      resolved: ExecApprovalResolved;
+      target: ChannelApprovalForwardTarget;
+    }): ReplyPayload | null;
+  };
+  plugin?: {
+    buildPendingPayload?(params: {
+      cfg: OpenClawConfig;
+      request: PluginApprovalRequest;
+      target: ChannelApprovalForwardTarget;
+      nowMs: number;
+    }): ReplyPayload | null;
+    buildResolvedPayload?(params: {
+      cfg: OpenClawConfig;
+      resolved: PluginApprovalResolved;
+      target: ChannelApprovalForwardTarget;
+    }): ReplyPayload | null;
+  };
+}
+
+export interface ChannelApprovalAdapter {
+  delivery?: ChannelApprovalDeliveryAdapter;
+  render?: ChannelApprovalRenderAdapter;
+  native?: ChannelApprovalNativeAdapter;
 }
 
 // ─── Commune-specific types (not part of SDK) ───────────────────────

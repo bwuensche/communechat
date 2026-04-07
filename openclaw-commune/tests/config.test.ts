@@ -5,6 +5,7 @@ import {
   getAccountConfig,
   checkServerPolicy,
   checkDmPolicy,
+  safeParseCommuneChannelConfig,
   type CommuneChannelConfig,
 } from "../src/config.js";
 import type { PluginAPI, OpenClawConfig } from "../src/types/plugin-sdk.js";
@@ -261,5 +262,275 @@ describe("checkDmPolicy", () => {
     };
     expect(checkDmPolicy(config, "alice")).toBe(true);
     expect(checkDmPolicy(config, "eve")).toBe(false);
+  });
+});
+
+// ─── safeParseCommuneChannelConfig ─────────────────────────────────
+
+describe("safeParseCommuneChannelConfig", () => {
+  it("should accept a valid minimal config", () => {
+    const result = safeParseCommuneChannelConfig({});
+    expect(result.success).toBe(true);
+  });
+
+  it("should accept a valid full config and normalize defaults", () => {
+    const result = safeParseCommuneChannelConfig({
+      accounts: {
+        main: {
+          token: "tok",
+          baseUrl: "https://example.com",
+          enabled: true,
+          name: "Main",
+        },
+      },
+      serverPolicy: "open",
+      servers: {
+        s1: {
+          requireMention: true,
+          users: ["alice"],
+          channels: { c1: { allow: true } },
+        },
+      },
+      dm: { policy: "allowlist", allowFrom: ["bob"] },
+      sessionMode: "server",
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      const data = result.data as CommuneChannelConfig;
+      expect(data.serverPolicy).toBe("open");
+      expect(data.sessionMode).toBe("server");
+      expect(data.dm.policy).toBe("allowlist");
+      expect(data.dm.allowFrom).toEqual(["bob"]);
+    }
+  });
+
+  it("should reject invalid serverPolicy", () => {
+    const result = safeParseCommuneChannelConfig({ serverPolicy: "invalid" });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const issue = result.issues.find(
+        (i) => i.path && i.path[0] === "serverPolicy",
+      );
+      expect(issue).toBeDefined();
+      expect(issue!.path).toEqual(["serverPolicy"]);
+    }
+  });
+
+  it("should reject invalid dm.policy", () => {
+    const result = safeParseCommuneChannelConfig({ dm: { policy: "none" } });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const issue = result.issues.find(
+        (i) => i.path && i.path[0] === "dm" && i.path[1] === "policy",
+      );
+      expect(issue).toBeDefined();
+      expect(issue!.path).toEqual(["dm", "policy"]);
+    }
+  });
+
+  it("should reject invalid sessionMode", () => {
+    const result = safeParseCommuneChannelConfig({ sessionMode: "per-user" });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const issue = result.issues.find(
+        (i) => i.path && i.path[0] === "sessionMode",
+      );
+      expect(issue).toBeDefined();
+      expect(issue!.path).toEqual(["sessionMode"]);
+    }
+  });
+
+  it("should reject non-object input", () => {
+    const result = safeParseCommuneChannelConfig("not an object");
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.issues[0].message).toBe("Expected an object");
+    }
+  });
+
+  it("should reject account missing token", () => {
+    const result = safeParseCommuneChannelConfig({
+      accounts: {
+        accountId: { baseUrl: "https://example.com" },
+      },
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const issue = result.issues.find(
+        (i) =>
+          i.path &&
+          i.path[0] === "accounts" &&
+          i.path[1] === "accountId" &&
+          i.path[2] === "token",
+      );
+      expect(issue).toBeDefined();
+      expect(issue!.path).toEqual(["accounts", "accountId", "token"]);
+    }
+  });
+
+  it("should reject account missing baseUrl", () => {
+    const result = safeParseCommuneChannelConfig({
+      accounts: {
+        test: { token: "tok" },
+      },
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const issue = result.issues.find(
+        (i) =>
+          i.path &&
+          i.path[0] === "accounts" &&
+          i.path[1] === "test" &&
+          i.path[2] === "baseUrl",
+      );
+      expect(issue).toBeDefined();
+      expect(issue!.path).toEqual(["accounts", "test", "baseUrl"]);
+    }
+  });
+
+  it("should reject account with empty-string token", () => {
+    const result = safeParseCommuneChannelConfig({
+      accounts: {
+        test: { token: "", baseUrl: "https://example.com" },
+      },
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const issue = result.issues.find(
+        (i) =>
+          i.path &&
+          i.path[0] === "accounts" &&
+          i.path[1] === "test" &&
+          i.path[2] === "token",
+      );
+      expect(issue).toBeDefined();
+      expect(issue!.path).toEqual(["accounts", "test", "token"]);
+    }
+  });
+
+  it("should reject account with empty-string baseUrl", () => {
+    const result = safeParseCommuneChannelConfig({
+      accounts: {
+        test: { token: "tok", baseUrl: "" },
+      },
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const issue = result.issues.find(
+        (i) =>
+          i.path &&
+          i.path[0] === "accounts" &&
+          i.path[1] === "test" &&
+          i.path[2] === "baseUrl",
+      );
+      expect(issue).toBeDefined();
+      expect(issue!.path).toEqual(["accounts", "test", "baseUrl"]);
+    }
+  });
+
+  it("should reject server with requireMention as string", () => {
+    const result = safeParseCommuneChannelConfig({
+      servers: {
+        srv: { requireMention: "yes", users: [], channels: {} },
+      },
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const issue = result.issues.find(
+        (i) =>
+          i.path &&
+          i.path[0] === "servers" &&
+          i.path[1] === "srv" &&
+          i.path[2] === "requireMention",
+      );
+      expect(issue).toBeDefined();
+      expect(issue!.path).toEqual(["servers", "srv", "requireMention"]);
+    }
+  });
+
+  it("should reject server with users containing non-strings", () => {
+    const result = safeParseCommuneChannelConfig({
+      servers: {
+        srv: { requireMention: false, users: ["alice", 42], channels: {} },
+      },
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const issue = result.issues.find(
+        (i) =>
+          i.path &&
+          i.path[0] === "servers" &&
+          i.path[1] === "srv" &&
+          i.path[2] === "users",
+      );
+      expect(issue).toBeDefined();
+      expect(issue!.path).toEqual(["servers", "srv", "users"]);
+    }
+  });
+
+  it("should reject server with non-array users", () => {
+    const result = safeParseCommuneChannelConfig({
+      servers: {
+        srv: { requireMention: false, users: "alice", channels: {} },
+      },
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const issue = result.issues.find(
+        (i) =>
+          i.path &&
+          i.path[0] === "servers" &&
+          i.path[1] === "srv" &&
+          i.path[2] === "users",
+      );
+      expect(issue).toBeDefined();
+      expect(issue!.path).toEqual(["servers", "srv", "users"]);
+    }
+  });
+
+  it("should report multiple simultaneous errors", () => {
+    const result = safeParseCommuneChannelConfig({
+      serverPolicy: "invalid",
+      dm: { policy: "none" },
+      sessionMode: "per-user",
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.issues.length).toBeGreaterThanOrEqual(3);
+      const paths = result.issues.map((i) => i.path?.[0]);
+      expect(paths).toContain("serverPolicy");
+      expect(paths).toContain("dm");
+      expect(paths).toContain("sessionMode");
+    }
+  });
+
+  it("should reject null input", () => {
+    const result = safeParseCommuneChannelConfig(null);
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.issues[0].message).toBe("Expected an object");
+    }
+  });
+
+  it("should reject array input", () => {
+    const result = safeParseCommuneChannelConfig([]);
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.issues[0].message).toBe("Expected an object");
+    }
+  });
+
+  it("should reject dm.allowFrom with mixed types", () => {
+    const result = safeParseCommuneChannelConfig({
+      dm: { policy: "allowlist", allowFrom: ["alice", 42] },
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const issue = result.issues.find(
+        (i) => i.path && i.path[0] === "dm" && i.path[1] === "allowFrom",
+      );
+      expect(issue).toBeDefined();
+      expect(issue!.path).toEqual(["dm", "allowFrom"]);
+    }
   });
 });

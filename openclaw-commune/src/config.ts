@@ -9,6 +9,8 @@ import type {
   ChannelConfigAdapter,
   ChannelAccountSnapshot,
   AccountConfig,
+  ChannelConfigRuntimeParseResult,
+  ChannelConfigSchema,
 } from "./types/plugin-sdk.js";
 
 // ─── Channel Config (under channels.commune) ────────────────────────
@@ -294,6 +296,230 @@ export function checkDmPolicy(
       return false;
   }
 }
+
+// ─── Config Schema (runtime validation) ─────────────────────────────
+
+const SERVER_POLICY_VALUES = ["allowlist", "open"] as const;
+const DM_POLICY_VALUES = ["pairing", "allowlist", "open", "disabled"] as const;
+const SESSION_MODE_VALUES = ["channel", "server", "global"] as const;
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+/**
+ * Validate a raw config value against the CommuneChannelConfig shape.
+ * Returns a discriminated result with issues on failure.
+ */
+export function safeParseCommuneChannelConfig(
+  value: unknown,
+): ChannelConfigRuntimeParseResult {
+  const issues: Array<{ path?: Array<string | number>; message: string }> = [];
+
+  if (!isRecord(value)) {
+    return {
+      success: false,
+      issues: [{ message: "Expected an object" }],
+    };
+  }
+
+  // ── accounts ──
+  if (value.accounts !== undefined) {
+    if (!isRecord(value.accounts)) {
+      issues.push({ path: ["accounts"], message: "Expected an object" });
+    } else {
+      for (const [accountId, entry] of Object.entries(value.accounts)) {
+        if (!isRecord(entry)) {
+          issues.push({
+            path: ["accounts", accountId],
+            message: "Expected an object",
+          });
+          continue;
+        }
+        if (
+          typeof entry.token !== "string" ||
+          entry.token.trim().length === 0
+        ) {
+          issues.push({
+            path: ["accounts", accountId, "token"],
+            message: "Required non-empty string",
+          });
+        }
+        if (
+          typeof entry.baseUrl !== "string" ||
+          entry.baseUrl.trim().length === 0
+        ) {
+          issues.push({
+            path: ["accounts", accountId, "baseUrl"],
+            message: "Required non-empty string",
+          });
+        }
+        if (entry.enabled !== undefined && typeof entry.enabled !== "boolean") {
+          issues.push({
+            path: ["accounts", accountId, "enabled"],
+            message: "Expected boolean",
+          });
+        }
+        if (entry.name !== undefined && typeof entry.name !== "string") {
+          issues.push({
+            path: ["accounts", accountId, "name"],
+            message: "Expected string",
+          });
+        }
+      }
+    }
+  }
+
+  // ── serverPolicy ──
+  if (value.serverPolicy !== undefined) {
+    if (
+      typeof value.serverPolicy !== "string" ||
+      !(SERVER_POLICY_VALUES as readonly string[]).includes(value.serverPolicy)
+    ) {
+      issues.push({
+        path: ["serverPolicy"],
+        message: `Must be one of: ${SERVER_POLICY_VALUES.join(", ")}`,
+      });
+    }
+  }
+
+  // ── servers ──
+  if (value.servers !== undefined) {
+    if (!isRecord(value.servers)) {
+      issues.push({ path: ["servers"], message: "Expected an object" });
+    } else {
+      for (const [serverId, entry] of Object.entries(value.servers)) {
+        if (!isRecord(entry)) {
+          issues.push({
+            path: ["servers", serverId],
+            message: "Expected an object",
+          });
+          continue;
+        }
+        if (typeof entry.requireMention !== "boolean") {
+          issues.push({
+            path: ["servers", serverId, "requireMention"],
+            message: "Expected boolean",
+          });
+        }
+        if (
+          !Array.isArray(entry.users) ||
+          !entry.users.every((u: unknown) => typeof u === "string")
+        ) {
+          issues.push({
+            path: ["servers", serverId, "users"],
+            message: "Expected an array of strings",
+          });
+        }
+        if (entry.channels !== undefined && !isRecord(entry.channels)) {
+          issues.push({
+            path: ["servers", serverId, "channels"],
+            message: "Expected an object",
+          });
+        }
+      }
+    }
+  }
+
+  // ── dm ──
+  if (value.dm !== undefined) {
+    if (!isRecord(value.dm)) {
+      issues.push({ path: ["dm"], message: "Expected an object" });
+    } else {
+      if (
+        typeof value.dm.policy !== "string" ||
+        !(DM_POLICY_VALUES as readonly string[]).includes(value.dm.policy)
+      ) {
+        issues.push({
+          path: ["dm", "policy"],
+          message: `Must be one of: ${DM_POLICY_VALUES.join(", ")}`,
+        });
+      }
+      if (value.dm.allowFrom !== undefined) {
+        if (
+          !Array.isArray(value.dm.allowFrom) ||
+          !value.dm.allowFrom.every((v: unknown) => typeof v === "string")
+        ) {
+          issues.push({
+            path: ["dm", "allowFrom"],
+            message: "Expected an array of strings",
+          });
+        }
+      }
+    }
+  }
+
+  // ── sessionMode ──
+  if (value.sessionMode !== undefined) {
+    if (
+      typeof value.sessionMode !== "string" ||
+      !(SESSION_MODE_VALUES as readonly string[]).includes(value.sessionMode)
+    ) {
+      issues.push({
+        path: ["sessionMode"],
+        message: `Must be one of: ${SESSION_MODE_VALUES.join(", ")}`,
+      });
+    }
+  }
+
+  if (issues.length > 0) {
+    return { success: false, issues };
+  }
+
+  // Build normalized config
+  const normalized: CommuneChannelConfig = {
+    accounts: (value.accounts ?? {}) as Record<string, AccountConfig>,
+    serverPolicy:
+      (value.serverPolicy as CommuneChannelConfig["serverPolicy"]) ??
+      "allowlist",
+    servers: (value.servers ?? {}) as CommuneChannelConfig["servers"],
+    dm: (value.dm as CommuneChannelConfig["dm"]) ?? { policy: "disabled" },
+    sessionMode: value.sessionMode as CommuneChannelConfig["sessionMode"],
+  };
+
+  return { success: true, data: normalized };
+}
+
+/**
+ * JSON-Schema-style descriptor + runtime safeParse for CommuneChannelConfig.
+ */
+export const communeConfigSchema: ChannelConfigSchema = {
+  schema: {
+    type: "object",
+    properties: {
+      accounts: {
+        type: "object",
+        additionalProperties: {
+          type: "object",
+          properties: {
+            token: { type: "string" },
+            baseUrl: { type: "string" },
+            enabled: { type: "boolean" },
+            name: { type: "string" },
+          },
+          required: ["token", "baseUrl"],
+        },
+      },
+      serverPolicy: { type: "string", enum: ["allowlist", "open"] },
+      servers: { type: "object" },
+      dm: {
+        type: "object",
+        properties: {
+          policy: {
+            type: "string",
+            enum: ["pairing", "allowlist", "open", "disabled"],
+          },
+          allowFrom: { type: "array", items: { type: "string" } },
+        },
+        required: ["policy"],
+      },
+      sessionMode: { type: "string", enum: ["channel", "server", "global"] },
+    },
+  },
+  runtime: {
+    safeParse: safeParseCommuneChannelConfig,
+  },
+};
 
 // ─── ACP Binding Summary ────────────────────────────────────────────
 

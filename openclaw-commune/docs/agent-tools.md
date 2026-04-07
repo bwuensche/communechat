@@ -1,6 +1,8 @@
 # Agent Tools
 
-The Commune plugin registers four agent tools and twelve message actions that the OpenClaw LLM can call during conversations. Agent tools use [TypeBox](https://github.com/sinclairzx81/typebox) schemas; message actions are dispatched via the `actions` adapter.
+The Commune plugin registers four agent tools, twelve message actions, and one hook that the OpenClaw LLM can use during conversations. Agent tools use [TypeBox](https://github.com/sinclairzx81/typebox) schemas; message actions are discovered via the `describeMessageTool` adapter; the `before_agent_reply` hook enables plugin-level slash commands.
+
+Tools, hooks, and services are only registered in `full` registration mode. The channel adapter is always registered.
 
 ## commune_upload_artifact
 
@@ -280,9 +282,48 @@ When a user clicks a marker with a `clickAction`, the agent receives a `componen
 
 ---
 
+## Plugin-Level Slash Commands (`before_agent_reply` hook)
+
+The plugin registers a `before_agent_reply` hook that intercepts messages matching `/commune <subcommand>` before they reach the LLM. This returns synthetic replies without consuming LLM tokens.
+
+| Command            | Response                              |
+| ------------------ | ------------------------------------- |
+| `/commune effects` | Lists all 10 available visual effects |
+| `/commune status`  | Reports plugin connection status      |
+
+The hook only fires in `full` registration mode and is extensible for future subcommands.
+
+---
+
 ## Message Actions
 
-The plugin's `actions` adapter exposes twelve message actions via `handleAction()`. These are available to agents through OpenClaw's standard message tool interface.
+The plugin's `actions` adapter exposes twelve message actions via `describeMessageTool()` and `handleAction()`. These are available to agents through OpenClaw's standard message tool interface.
+
+### Discovery
+
+The `describeMessageTool` adapter returns:
+
+```json
+{
+  "actions": [
+    "send",
+    "reply",
+    "edit",
+    "delete",
+    "react",
+    "unreact",
+    "pin",
+    "unpin",
+    "sendWithEffect",
+    "thread-create",
+    "thread-list",
+    "thread-reply"
+  ],
+  "capabilities": ["blocks", "components", "interactive"]
+}
+```
+
+`supportsAction()` validates action names against the supported set.
 
 ### Basic Actions
 
@@ -376,3 +417,58 @@ ACP (Agent Communication Protocol) bindings map specific Commune conversations t
 - Session keys use the format: `agent:{agentId}:acp:binding:commune:{accountId}:{hash16}`
 - The OpenClaw core ACP runtime handles session lifecycle, turn dispatch, and delivery
 - The plugin is responsible only for binding resolution and session key routing
+
+---
+
+## Approval System
+
+The plugin implements the `ChannelApprovalAdapter` interface, enabling approval requests (tool execution confirmations, plugin-level gating) to render as native `ApprovalBlock` components in Commune chat. This is handled automatically by the OpenClaw SDK — no agent tool invocation is needed.
+
+### Three-Layer Architecture
+
+| Layer    | File                   | Purpose                                                                |
+| -------- | ---------------------- | ---------------------------------------------------------------------- |
+| Delivery | `approval-delivery.ts` | Routing decisions — checks if DM route is configured                   |
+| Render   | `approval-render.ts`   | Builds native `ApprovalBlock` payloads for pending and resolved states |
+| Native   | `approval-native.ts`   | Resolves delivery targets (origin channel, approver DMs)               |
+
+### Pending Approval Card
+
+When an agent requests tool execution, the SDK calls the render adapter to build a native `ApprovalBlock` block (`{ type: "approval" }`). The Commune web app's existing `ApprovalBlock` component (`apps/web/src/components/ai/ComponentBlocks/ApprovalBlock.tsx`) handles all rendering, styling, and interaction. The block includes:
+
+- Command preview (backtick-escaped for safety)
+- Agent and session identifiers
+- Expiry countdown
+- **Approve** and **Deny** buttons with plain action ID strings: `approval-approve`, `approval-deny` (no embedded approval IDs — the approval ID is correlated via message context by the OpenClaw SDK)
+
+Container variants map severity to visual style: `critical` maps to `error`, `warning` maps to `warning`, and `default` maps to `info`.
+
+### Resolved Card
+
+After a user clicks Approve or Deny:
+
+- Shows the decision (Approved/Denied) and who resolved it
+- Timestamp of resolution
+- Buttons are removed (empty elements array)
+- Status updated to `approved`, `rejected`, or `expired`
+- Style changes to `success` (approved) or `danger` (denied/expired)
+
+### Approval Kinds
+
+| Kind     | Trigger                         | Card Content                 |
+| -------- | ------------------------------- | ---------------------------- |
+| `exec`   | Agent requests code execution   | Command preview, severity    |
+| `plugin` | Plugin requests custom approval | Title, description, severity |
+
+### Delivery Targets
+
+The native adapter determines where approval cards are sent:
+
+- **Origin surface** — the channel/thread where the agent is active (extracted from `turnSourceTo`)
+- **Approver DMs** — all users listed in configured server `users` arrays (deduplicated)
+- When DM policy is `disabled`, only origin surface is used
+
+### Security
+
+- Command previews are backtick-escaped to prevent markdown injection
+- Title, description, agent ID, and session key are sanitized against markdown special characters (`*`, `_`, `` ` ``, `~`, `[`, `]`)
