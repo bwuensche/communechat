@@ -27,6 +27,30 @@ services:
   # ===========================================================================
   # REVERSE PROXY - Traefik
   # ===========================================================================
+  # Docker socket proxy — limits Traefik's Docker API access
+  docker-socket-proxy:
+    image: tecnativa/docker-socket-proxy:0.3
+    container_name: commune-docker-socket-proxy
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1
+      SERVICES: 0
+      TASKS: 0
+      NETWORKS: 0
+      NODES: 0
+      SWARM: 0
+      POST: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - socket-proxy
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+          cpus: "0.10"
+
   traefik:
     image: traefik:v3.6
     container_name: commune-traefik
@@ -35,7 +59,6 @@ services:
       - "80:80"
       - "443:443"
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
       - ./traefik/traefik.yml:/etc/traefik/traefik.yml:ro
       - ./traefik/dynamic:/etc/traefik/dynamic:ro
       - ./traefik/auth:/etc/traefik/auth:ro
@@ -43,12 +66,15 @@ services:
       - traefik_logs:/var/log/traefik
     networks:
       - web
+      - socket-proxy
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
       - TZ=UTC
     labels:
       - "traefik.enable=false"
+    depends_on:
+      - docker-socket-proxy
     healthcheck:
       test: ["CMD", "traefik", "healthcheck", "--ping"]
       interval: 10s
@@ -350,14 +376,14 @@ services:
       - "traefik.http.routers.gateway.entrypoints=websecure"
       - "traefik.http.routers.gateway.tls.certresolver=letsencrypt"
       - "traefik.http.routers.gateway.service=gateway"
-      - "traefik.http.routers.gateway.middlewares=basic-auth@file,security-headers@file"
+      - "traefik.http.routers.gateway.middlewares=basic-auth@file,security-headers@file,rate-limit-api@file"
 
       # Router 2: API path on main domain (for relative /api/* requests)
       - "traefik.http.routers.gateway-api.rule=Host(`${DOMAIN}`) && PathPrefix(`/api`)"
       - "traefik.http.routers.gateway-api.entrypoints=websecure"
       - "traefik.http.routers.gateway-api.tls.certresolver=letsencrypt"
       - "traefik.http.routers.gateway-api.service=gateway"
-      - "traefik.http.routers.gateway-api.middlewares=basic-auth@file,security-headers@file"
+      - "traefik.http.routers.gateway-api.middlewares=basic-auth@file,security-headers@file,rate-limit-api@file"
       - "traefik.http.routers.gateway-api.priority=100"
 
       # Router 3: WebSocket on main domain (for relative /ws connections)
@@ -365,7 +391,7 @@ services:
       - "traefik.http.routers.gateway-ws.entrypoints=websecure"
       - "traefik.http.routers.gateway-ws.tls.certresolver=letsencrypt"
       - "traefik.http.routers.gateway-ws.service=gateway"
-      - "traefik.http.routers.gateway-ws.middlewares=basic-auth@file,security-headers@file"
+      - "traefik.http.routers.gateway-ws.middlewares=basic-auth@file,security-headers@file,rate-limit-api@file"
       - "traefik.http.routers.gateway-ws.priority=100"
 
       # Service definition
@@ -404,7 +430,7 @@ services:
       - "traefik.http.middlewares.www-redirect.redirectregex.regex=^https://www\\.(.+)"
       - "traefik.http.middlewares.www-redirect.redirectregex.replacement=https://$${1}"
       - "traefik.http.middlewares.www-redirect.redirectregex.permanent=true"
-      - "traefik.http.routers.web.middlewares=www-redirect,basic-auth@file,security-headers@file"
+      - "traefik.http.routers.web.middlewares=www-redirect,basic-auth@file,security-headers@file,rate-limit-default@file"
     logging: *default-logging
     deploy:
       resources:
@@ -422,6 +448,11 @@ networks:
 
   # Internal network (database, cache - no external access)
   internal:
+    driver: bridge
+    internal: true
+
+  # Socket proxy network (Traefik <-> Docker socket proxy only)
+  socket-proxy:
     driver: bridge
     internal: true
 
