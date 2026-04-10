@@ -12,6 +12,31 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-04-10: Remove Retired Proxy Auth Compatibility
+
+**What changed**: Removed the legacy custom JWT header path and the unused proxy
+auth configuration that were left behind from an older deployment setup.
+
+**Key details**:
+
+- Gateway auth and global admin middleware now use standard bearer-token or
+  cookie auth only
+- CORS no longer advertises the retired custom auth header
+- Traefik no longer mounts the unused auth directory or defines the dead auth
+  middleware block
+- Gateway architecture docs now match the actual supported HTTP and WebSocket
+  auth methods
+
+**Files changed**:
+
+- `apps/gateway/src/platform/auth-middleware.ts`
+- `apps/gateway/src/platform/global-admin-middleware.ts`
+- `apps/gateway/src/index.ts`
+- `infrastructure/docker/docker-compose.prod.yml`
+- `infrastructure/docker/traefik/dynamic/middlewares.yml`
+- `docs/architecture/components/gateway.md`
+- `LEARNINGS.md`
+
 ### 2026-04-03: OpenClaw Plugin Approval System Integration
 
 **What changed**: The OpenClaw Commune channel plugin now emits native `ApprovalBlock` components for tool execution approvals, rendering as interactive approval cards with Approve/Reject buttons in the chat UI.
@@ -1963,29 +1988,6 @@ When users returned after the CSRF token expired (24h+), the `/users/@me` endpoi
 - `apps/web/src/components/UserSettings/UserSettings.tsx` - Added Account tab
 
 **Security**: Maintains double-hash architecture (client SHA-256 + server Argon2id). Clears `passwordResetRequired` flag after successful change.
-
----
-
-### 2026-01-18: Fix Basic Auth Popup Issue with X-Auth-Token Header
-
-**What changed**: JWT authentication now uses `X-Auth-Token` custom header instead of `Authorization: Bearer` to work with Traefik's basic-auth middleware.
-
-**Problem**: In staging, Traefik's basic-auth middleware validates the `Authorization` header and then strips it (`removeHeader: true`). This meant the gateway never received the JWT token, causing 401 errors and repeated basic-auth popups on the admin page.
-
-**Solution**:
-
-- Frontend sends JWT in `X-Auth-Token` header (passes through Traefik untouched)
-- Gateway checks `X-Auth-Token` first, falls back to `Authorization` for backwards compatibility
-- Browser still sends `Authorization: Basic` for Traefik basic-auth (cached after first prompt)
-
-**Files Modified**:
-
-- `apps/gateway/src/middleware/auth-middleware.ts` - Check X-Auth-Token first
-- `apps/gateway/src/middleware/global-admin-middleware.ts` - Same pattern
-- `apps/gateway/src/index.ts` - Add X-Auth-Token to CORS allowHeaders
-- All 16 frontend stores - Use X-Auth-Token header for API calls
-
-**Impact**: No infrastructure changes needed. Traefik passes custom headers by default.
 
 ---
 

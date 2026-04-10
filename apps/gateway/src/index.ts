@@ -78,7 +78,6 @@ const app = new Hono()
       allowHeaders: [
         "Content-Type",
         "Authorization",
-        "X-Auth-Token",
         "X-Refresh-Token",
         "X-CSRF-Token",
       ],

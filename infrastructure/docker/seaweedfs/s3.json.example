@@ -4,8 +4,8 @@
       "name": "commune",
       "credentials": [
         {
-          "accessKey": "commune",
-          "secretKey": "commune123"
+          "accessKey": "<S3_ACCESS_KEY>",
+          "secretKey": "<S3_SECRET_KEY>"
         }
       ],
       "actions": ["Admin", "Read", "Write", "List", "Tagging"]

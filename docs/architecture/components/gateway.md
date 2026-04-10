@@ -643,16 +643,16 @@ The gateway applies these security measures:
 **Token Authentication** (supports multiple methods):
 
 1. **httpOnly Cookies** (preferred): Tokens set as secure cookies on login
-2. **X-Auth-Token Header** (recommended for API calls): Raw JWT token without prefix
-3. **Authorization Header** (fallback): `Bearer <token>` - Note: stripped by Traefik basic-auth in staging
+2. **Authorization Header**: `Bearer <jwt>` for programmatic JWT requests, or
+   `Bearer cmc_...` for API token requests
 
 **WebSocket Authentication**:
 
-1. **Cookies** (preferred): Reads `access_token` cookie
-2. **Query Parameter** (required when basic-auth enabled): `?token=<token>`
+1. **API token**: `Authorization: Bearer cmc_...` with `ws:connect` scope
+2. **Cookies**: Reads the `access_token` cookie
 
-> **Note**: In staging environments with Traefik basic-auth, use `X-Auth-Token` header instead of
-> `Authorization: Bearer`. The basic-auth middleware strips the Authorization header after validation.
+> **Security note**: WebSocket query-string tokens are not supported because
+> tokens in URLs leak via browser history, logs, and referrer headers.
 
 **Request Body Size Limits** (via `body-limit.ts`):
 

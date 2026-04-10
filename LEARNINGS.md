@@ -26,7 +26,6 @@ Solutions to problems encountered during development. **Read this before debuggi
 | Constants undefined at runtime                             | Used `import type` for runtime values - use regular import                     | L009 |
 | "Maximum update depth exceeded" with useKeyboardShortcuts  | Wrap shortcuts array in `useMemo()`                                            | L010 |
 | API returns flat structure, frontend expects nested        | Backend response must match TypeScript interface exactly                       | L011 |
-| Basic auth popup keeps appearing in staging                | Use `X-Auth-Token` header instead of `Authorization: Bearer`                   | L012 |
 | CSRF validation fails after session restore                | `/users/@me` must issue fresh CSRF token if cookie missing                     | L014 |
 | LiveKit "invalid API key" 401 errors                       | Use `LIVEKIT_KEYS="key: secret"` (space after colon)                           | L015 |
 | Docker build fails with "path not found"                   | Check .dockerignore isn't excluding source directories                         | L016 |
@@ -662,27 +661,6 @@ getServerConfirmedMessageIds(messages); // For batch ID operations
 4. When rotating secrets, check if the service stores credentials in volumes
 
 **Files**: [infrastructure/scripts/deploy.sh](infrastructure/scripts/deploy.sh), [infrastructure/docker/docker-compose.prod.yml](infrastructure/docker/docker-compose.prod.yml), [infrastructure/docker/.env.prod](infrastructure/docker/.env.prod)
-
-### L012: Traefik basic-auth strips Authorization header, breaking JWT auth
-
-**Date**: 2026-01-18
-**Symptoms**: Basic auth popup keeps appearing on admin page in staging. 401 errors on API calls. JWT token never reaches gateway.
-**Root Cause**: Traefik's basic-auth middleware has `removeHeader: true`, which strips the `Authorization` header after validation. Frontend was sending JWT as `Authorization: Bearer <token>`, but gateway never received it.
-**Solution**: Use custom `X-Auth-Token` header for JWT authentication:
-
-```typescript
-// Frontend: Use X-Auth-Token instead of Authorization
-headers: { 'X-Auth-Token': token }  // NOT: Authorization: Bearer ${token}
-
-// Backend: Check X-Auth-Token first, fallback to Authorization
-const authToken = c.req.header('X-Auth-Token');
-let token = authToken || c.req.header('Authorization')?.replace('Bearer ', '');
-```
-
-**Why it works**: Traefik only strips `Authorization` header. Custom headers pass through untouched. Browser still sends `Authorization: Basic` for basic-auth (cached), while `X-Auth-Token` carries the JWT.
-**Files**: `apps/gateway/src/middleware/auth-middleware.ts`, all frontend stores
-
----
 
 ### L011: API response structure must match TypeScript interface exactly
 

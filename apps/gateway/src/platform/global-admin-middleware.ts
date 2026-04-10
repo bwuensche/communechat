@@ -10,9 +10,8 @@ import { getCookie, ACCESS_TOKEN_COOKIE } from "./cookies";
 /**
  * Middleware to protect global admin routes
  * Token lookup order (same as authMiddleware for consistency):
- * 1. X-Auth-Token header (used when Traefik basic-auth strips Authorization header)
- * 2. Authorization: Bearer header
- * 3. access_token cookie (browser requests)
+ * 1. Authorization: Bearer header
+ * 2. access_token cookie (browser requests)
  *
  * Checks:
  * 1. User is authenticated (valid JWT)
@@ -21,22 +20,12 @@ import { getCookie, ACCESS_TOKEN_COOKIE } from "./cookies";
  * 4. Fallback: Query database to verify admin status (in case JWT is stale)
  */
 export async function globalAdminMiddleware(c: Context, next: Next) {
-  // Try X-Auth-Token first (used when basic-auth strips Authorization header)
-  const authToken = c.req.header("X-Auth-Token");
-  let token: string | undefined;
-
-  if (authToken) {
-    token = authToken;
-  } else {
-    // Fallback to Authorization header for backwards compatibility
-    const authHeader = c.req.header("Authorization");
-    if (authHeader && authHeader.startsWith("Bearer ")) {
-      token = authHeader.slice(7);
-    } else {
-      // Fallback to cookie (browser requests via Traefik, which strips Authorization header)
-      token = getCookie(c, ACCESS_TOKEN_COOKIE);
-    }
-  }
+  const authHeader = c.req.header("Authorization");
+  const bearerToken =
+    authHeader && authHeader.startsWith("Bearer ")
+      ? authHeader.slice(7)
+      : undefined;
+  const token = bearerToken ?? getCookie(c, ACCESS_TOKEN_COOKIE);
 
   if (!token) {
     return c.json(

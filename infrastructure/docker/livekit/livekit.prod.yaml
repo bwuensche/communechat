@@ -35,16 +35,16 @@ rtc:
 # =============================================================================
 # TURN is critical for users behind strict NATs/firewalls
 turn:
-  enabled: true
+  enabled: false
   # Domain for TURN (should match DNS)
-  domain: livekit.communechat.space
+  domain: livekit.chat.mycoflux.net
   # TLS port for TURN over TLS
   tls_port: 5349
   # UDP port for TURN (same as WireGuard port range)
   udp_port: 3478
   # TLS certs from traefik-certs-dumper
-  cert_file: /certs/livekit.communechat.space/certificate.crt
-  key_file: /certs/livekit.communechat.space/privatekey.key
+  cert_file: /certs/livekit.chat.mycoflux.net/certificate.crt
+  key_file: /certs/livekit.chat.mycoflux.net/privatekey.key
 
 # =============================================================================
 # API Keys
@@ -104,4 +104,4 @@ limit:
 webhook:
   api_key: commune-api
   urls:
-    - https://api.communechat.space/api/v1/webhooks/livekit
+    - https://api.chat.mycoflux.net/api/v1/webhooks/livekit

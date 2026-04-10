@@ -29,7 +29,7 @@ services:
   # ===========================================================================
   # Docker socket proxy — limits Traefik's Docker API access
   docker-socket-proxy:
-    image: tecnativa/docker-socket-proxy:0.3
+    image: tecnativa/docker-socket-proxy:0.4.2
     container_name: commune-docker-socket-proxy
     restart: unless-stopped
     environment:
@@ -61,7 +61,6 @@ services:
     volumes:
       - ./traefik/traefik.yml:/etc/traefik/traefik.yml:ro
       - ./traefik/dynamic:/etc/traefik/dynamic:ro
-      - ./traefik/auth:/etc/traefik/auth:ro
       - traefik_certs:/letsencrypt
       - traefik_logs:/var/log/traefik
     networks:
@@ -91,7 +90,7 @@ services:
   # CERTIFICATE DUMPER - Extract PEM files from Traefik's acme.json
   # ===========================================================================
   certs-dumper:
-    image: ldez/traefik-certs-dumper:v2.10.0
+    image: ldez/traefik-certs-dumper:v2.11.0
     container_name: commune-certs-dumper
     restart: unless-stopped
     entrypoint: sh -c '
@@ -212,7 +211,7 @@ services:
   # NOTE: Uses host networking for WebRTC ICE discovery
   # Ports 7880, 7881, and 50000-60000 are exposed directly on host
   livekit:
-    image: livekit/livekit-server:v1.9
+    image: livekit/livekit-server:v1.10.1
     container_name: commune-livekit
     restart: unless-stopped
     network_mode: host
@@ -244,7 +243,7 @@ services:
   # OBJECT STORAGE - SeaweedFS
   # ===========================================================================
   seaweedfs:
-    image: chrislusf/seaweedfs:4.17
+    image: chrislusf/seaweedfs:4.19
     container_name: commune-seaweedfs
     restart: unless-stopped
     command: "server -s3 -s3.config=/etc/seaweedfs/s3.json"
@@ -262,11 +261,12 @@ services:
       start_period: 60s
     labels:
       - "traefik.enable=true"
-      # S3 API endpoint
+      # S3 API endpoint (VPN-only access via admin-whitelist)
       - "traefik.http.routers.seaweedfs-s3.rule=Host(`s3.${DOMAIN}`)"
       - "traefik.http.routers.seaweedfs-s3.entrypoints=websecure"
       - "traefik.http.routers.seaweedfs-s3.tls.certresolver=letsencrypt"
       - "traefik.http.routers.seaweedfs-s3.service=seaweedfs-s3"
+      - "traefik.http.routers.seaweedfs-s3.middlewares=admin-whitelist@file"
       - "traefik.http.services.seaweedfs-s3.loadbalancer.server.port=8333"
     logging: *default-logging
     deploy:
@@ -305,9 +305,6 @@ services:
   # ===========================================================================
   migrate:
     image: commune-migrate:${IMAGE_TAG:-latest}
-    build:
-      context: ../..
-      dockerfile: packages/db/Dockerfile.migrate
     container_name: commune-migrate
     environment:
       - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
@@ -325,9 +322,6 @@ services:
   # ===========================================================================
   gateway:
     image: commune-gateway:${IMAGE_TAG:-latest}
-    build:
-      context: ../..
-      dockerfile: apps/gateway/Dockerfile
     container_name: commune-gateway
     restart: unless-stopped
     environment:
@@ -376,14 +370,14 @@ services:
       - "traefik.http.routers.gateway.entrypoints=websecure"
       - "traefik.http.routers.gateway.tls.certresolver=letsencrypt"
       - "traefik.http.routers.gateway.service=gateway"
-      - "traefik.http.routers.gateway.middlewares=basic-auth@file,security-headers@file,rate-limit-api@file"
+      - "traefik.http.routers.gateway.middlewares=authentik@file,security-headers@file,rate-limit-api@file"
 
       # Router 2: API path on main domain (for relative /api/* requests)
       - "traefik.http.routers.gateway-api.rule=Host(`${DOMAIN}`) && PathPrefix(`/api`)"
       - "traefik.http.routers.gateway-api.entrypoints=websecure"
       - "traefik.http.routers.gateway-api.tls.certresolver=letsencrypt"
       - "traefik.http.routers.gateway-api.service=gateway"
-      - "traefik.http.routers.gateway-api.middlewares=basic-auth@file,security-headers@file,rate-limit-api@file"
+      - "traefik.http.routers.gateway-api.middlewares=authentik@file,security-headers@file,rate-limit-api@file"
       - "traefik.http.routers.gateway-api.priority=100"
 
       # Router 3: WebSocket on main domain (for relative /ws connections)
@@ -391,7 +385,7 @@ services:
       - "traefik.http.routers.gateway-ws.entrypoints=websecure"
       - "traefik.http.routers.gateway-ws.tls.certresolver=letsencrypt"
       - "traefik.http.routers.gateway-ws.service=gateway"
-      - "traefik.http.routers.gateway-ws.middlewares=basic-auth@file,security-headers@file,rate-limit-api@file"
+      - "traefik.http.routers.gateway-ws.middlewares=authentik@file,security-headers@file,rate-limit-api@file"
       - "traefik.http.routers.gateway-ws.priority=100"
 
       # Service definition
@@ -408,9 +402,6 @@ services:
   # ===========================================================================
   web:
     image: commune-web:${IMAGE_TAG:-latest}
-    build:
-      context: ../..
-      dockerfile: apps/web/Dockerfile
     container_name: commune-web
     restart: unless-stopped
     networks:
@@ -430,7 +421,7 @@ services:
       - "traefik.http.middlewares.www-redirect.redirectregex.regex=^https://www\\.(.+)"
       - "traefik.http.middlewares.www-redirect.redirectregex.replacement=https://$${1}"
       - "traefik.http.middlewares.www-redirect.redirectregex.permanent=true"
-      - "traefik.http.routers.web.middlewares=www-redirect,basic-auth@file,security-headers@file,rate-limit-default@file"
+      - "traefik.http.routers.web.middlewares=www-redirect,authentik@file,security-headers@file,rate-limit-default@file"
     logging: *default-logging
     deploy:
       resources:
