@@ -65,6 +65,74 @@ describe("sanitizeCSSValue", () => {
   });
 });
 
+describe("sanitizeCSSValue — escape sequence bypasses (F8)", () => {
+  it("should block hex escape for 'a': j\\61vascript:", () => {
+    // \61 = 'a', so j\61vascript: decodes to javascript:
+    expect(sanitizeCSSValue("background: url(j\\61vascript:alert(1))")).toBe(
+      "",
+    );
+  });
+
+  it("should block hex escape for 'j': \\6a avascript:", () => {
+    // \6a = 'j', so \6a avascript: decodes to javascript:
+    expect(sanitizeCSSValue("background: url(\\6a avascript:alert(1))")).toBe(
+      "",
+    );
+  });
+
+  it("should block comment-split expression: exp/**/ression()", () => {
+    expect(sanitizeCSSValue("width: exp/**/ression(alert(1))")).toBe("");
+  });
+
+  it("should block multi-hex escaped expression: \\65\\78\\70ression()", () => {
+    // \65='e', \78='x', \70='p' → expression(
+    expect(sanitizeCSSValue("background: \\65\\78\\70ression(alert(1))")).toBe(
+      "",
+    );
+  });
+
+  it("should block fully hex-escaped JAVASCRIPT: scheme", () => {
+    // \4a=J, \41=A, \56=V, \41=A, \53=S, \43=C, \52=R, \49=I, \50=P, \54=T
+    expect(
+      sanitizeCSSValue(
+        "background: url(\\4a\\41\\56\\41\\53\\43\\52\\49\\50\\54:alert(1))",
+      ),
+    ).toBe("");
+  });
+
+  it("should block null-byte bypass: java\\0script:", () => {
+    // Null byte injected between 'java' and 'script'
+    expect(sanitizeCSSValue("java\x00script:alert(1)")).toBe("");
+  });
+
+  // Ensure normalization does not corrupt safe values
+  it("should pass safe CSS unchanged: color: red", () => {
+    expect(sanitizeCSSValue("color: red")).toBe("color: red");
+  });
+
+  it("should pass safe background url unchanged", () => {
+    expect(
+      sanitizeCSSValue("background: url(https://example.com/bg.png)"),
+    ).toBe("background: url(https://example.com/bg.png)");
+  });
+
+  it("should pass safe display: flex; gap: 4px unchanged", () => {
+    expect(sanitizeCSSValue("display: flex; gap: 4px")).toBe(
+      "display: flex; gap: 4px",
+    );
+  });
+
+  it("should pass safe border unchanged", () => {
+    expect(sanitizeCSSValue("border: 1px solid #333")).toBe(
+      "border: 1px solid #333",
+    );
+  });
+
+  it("should pass safe font-size unchanged", () => {
+    expect(sanitizeCSSValue("font-size: 14px")).toBe("font-size: 14px");
+  });
+});
+
 describe("sanitizeSVG", () => {
   it("should preserve valid SVG with shapes and text", () => {
     const svg =

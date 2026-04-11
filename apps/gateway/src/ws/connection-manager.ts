@@ -12,6 +12,8 @@ import {
 import {
   getViewableChannelIds,
   checkPermission,
+  getUserServerPermissions,
+  hasPermission,
 } from "../platform/permissions";
 import { Permissions } from "@commune/types";
 
@@ -420,20 +422,34 @@ export async function broadcastToChannel(
 
   const message = JSON.stringify(event);
 
-  // Fast-path: if channel has no overrides, all server members can view it
+  // Fast-path: if channel has no overrides, check server-level VIEW_CHANNELS
+  // A server-level role could still deny VIEW_CHANNELS, so we must verify
   const hasOverrides = await channelHasOverrides(channelId);
   if (!hasOverrides) {
+    const sendPromises: Promise<void>[] = [];
     for (const userId of userIds) {
       if (userId === excludeUserId) continue;
       const conn = connections.get(userId);
-      if (conn) {
-        try {
-          conn.ws.send(message);
-        } catch (err) {
-          wsLog.error({ err, userId }, "Failed to send message to user");
-        }
-      }
+      if (!conn) continue;
+      sendPromises.push(
+        getUserServerPermissions(userId, serverId).then((permResult) => {
+          if (!permResult.ok) return;
+          if (
+            !hasPermission(
+              permResult.value.permissions,
+              Permissions.VIEW_CHANNELS,
+            )
+          )
+            return;
+          try {
+            conn.ws.send(message);
+          } catch (err) {
+            wsLog.error({ err, userId }, "Failed to send message to user");
+          }
+        }),
+      );
     }
+    await Promise.all(sendPromises);
     return;
   }
 

@@ -77,6 +77,17 @@ export async function handleComponentInteraction(
     };
   }
 
+  // Fetch message author to include in the published event
+  const msgAuthor = await messageService.getMessageAuthorId(messageId);
+  if (!msgAuthor.ok) {
+    return {
+      type: "error",
+      code: msgAuthor.error.code,
+      message: msgAuthor.error.message,
+      originalType: "component:interaction",
+    };
+  }
+
   // Publish component interaction event to Redis
   await publishMessageEvent(channelInfo.value.serverId, {
     type: "component:interaction",
@@ -86,6 +97,7 @@ export async function handleComponentInteraction(
     username,
     action,
     kind,
+    messageAuthorId: msgAuthor.value.authorId,
     ...(values ? { values } : {}),
     ...(fields ? { fields } : {}),
   });

@@ -44,6 +44,7 @@ vi.mock("../../platform/redis", () => ({
   getSession: vi.fn(),
   storeSession: vi.fn().mockResolvedValue(undefined),
   deleteSession: vi.fn().mockResolvedValue(undefined),
+  invalidateAllUserSessions: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock("../../platform/jwt", () => ({
@@ -60,7 +61,12 @@ vi.mock("../../platform/email", () => ({
 }));
 
 import { db } from "@commune/db";
-import { getSession, storeSession, deleteSession } from "../../platform/redis";
+import {
+  getSession,
+  storeSession,
+  deleteSession,
+  invalidateAllUserSessions,
+} from "../../platform/redis";
 import { generateTokenPair } from "../../platform/jwt";
 import { verifyPassword, hashPassword } from "../../platform/password";
 import { refreshTokens, changePassword, updateProfile } from "./service";
@@ -305,6 +311,57 @@ describe("auth-service", () => {
 
       // Verify the update was called (passwordResetRequired: false is set in the service)
       expect(db.update).toHaveBeenCalled();
+    });
+
+    it("should invalidate all other sessions after password change (F13)", async () => {
+      mockSelectCredential([mockCredential]);
+      (verifyPassword as any).mockResolvedValue(true);
+      (hashPassword as any).mockResolvedValue("new-argon2-hash");
+
+      const result = await changePassword(
+        "user-123",
+        "correct-hash",
+        "new-hash",
+        "current-refresh-token",
+      );
+
+      expect(result.ok).toBe(true);
+
+      // Should invalidate all sessions except the current one
+      expect(invalidateAllUserSessions).toHaveBeenCalledWith(
+        "user-123",
+        "current-refresh-token",
+      );
+    });
+
+    it("should invalidate all sessions when no refresh token is provided (F13)", async () => {
+      mockSelectCredential([mockCredential]);
+      (verifyPassword as any).mockResolvedValue(true);
+      (hashPassword as any).mockResolvedValue("new-argon2-hash");
+
+      const result = await changePassword(
+        "user-123",
+        "correct-hash",
+        "new-hash",
+      );
+
+      expect(result.ok).toBe(true);
+
+      // Should invalidate all sessions (no exceptToken)
+      expect(invalidateAllUserSessions).toHaveBeenCalledWith(
+        "user-123",
+        undefined,
+      );
+    });
+
+    it("should not invalidate sessions if password verification fails", async () => {
+      mockSelectCredential([mockCredential]);
+      (verifyPassword as any).mockResolvedValue(false);
+
+      const result = await changePassword("user-123", "wrong-hash", "new-hash");
+
+      expect(result.ok).toBe(false);
+      expect(invalidateAllUserSessions).not.toHaveBeenCalled();
     });
   });
 

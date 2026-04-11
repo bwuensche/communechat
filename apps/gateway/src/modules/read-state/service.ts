@@ -9,6 +9,7 @@ import {
   checkChannelPerm,
   checkMemberAccess,
 } from "../../platform/data-helpers";
+import { getViewableChannelIds } from "../../platform/permissions";
 
 // Error types
 export type ReadStateErrorCode =
@@ -263,10 +264,24 @@ export async function getUnreadCountsForServer(
     const memberCheck = await checkMemberAccess(userId, serverId);
     if (!memberCheck.ok) return memberCheck;
 
+    // Filter to only channels the user has VIEW_CHANNELS permission for
+    const viewableResult = await getViewableChannelIds(
+      userId,
+      serverId,
+      "text",
+    );
+    if (!viewableResult.ok) return viewableResult;
+    const viewableIds = new Set(viewableResult.value);
+
     // Get all text channels in the server
-    const serverChannels = await db.query.channels.findMany({
+    const allServerChannels = await db.query.channels.findMany({
       where: and(eq(channels.serverId, serverId), eq(channels.type, "text")),
     });
+
+    // Only include channels the user can view
+    const serverChannels = allServerChannels.filter((c) =>
+      viewableIds.has(c.id),
+    );
 
     if (serverChannels.length === 0) {
       return ok([]);

@@ -22,7 +22,12 @@ import { nanoid } from "nanoid";
 import { type Result, ok, err } from "../../platform/result";
 import { hashPassword, verifyPassword } from "../../platform/password";
 import { generateTokenPair } from "../../platform/jwt";
-import { storeSession, deleteSession, getSession } from "../../platform/redis";
+import {
+  storeSession,
+  deleteSession,
+  getSession,
+  invalidateAllUserSessions,
+} from "../../platform/redis";
 import { sendVerificationEmail } from "../../platform/email";
 
 // Auth error types
@@ -461,6 +466,7 @@ export async function changePassword(
   userId: string,
   currentPasswordHash: string,
   newPasswordHash: string,
+  currentRefreshToken?: string,
 ): Promise<AuthResult<{ success: boolean }>> {
   // Find credential for user
   const [credential] = await db
@@ -494,6 +500,11 @@ export async function changePassword(
       updatedAt: now,
     })
     .where(eq(userCredentials.actorId, userId));
+
+  // Invalidate all other sessions after password change (F13 fix).
+  // If the current refresh token is available, keep that session alive
+  // so the user isn't logged out of their current device.
+  await invalidateAllUserSessions(userId, currentRefreshToken);
 
   return ok({ success: true });
 }

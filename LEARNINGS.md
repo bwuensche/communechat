@@ -1116,6 +1116,28 @@ Callers that need text-only (search, agent context) now pass `"text"` explicitly
 
 ---
 
+### L037: Redis session key format must include userId for bulk invalidation
+
+**Date**: 2026-04-11
+**Category**: Backend/Security
+**Symptoms**: Admin session revocation (suspension, force-reset) silently fails. Suspended users retain access for up to 7 days.
+**Root Cause**: Sessions stored as `session:${refreshToken}` but `invalidateUserSessions` tried to SCAN `session:${userId}:*` — pattern never matched any keys. The mismatch meant zero sessions were actually deleted.
+**Solution**: Added `user-sessions:${userId}` Redis SET that tracks active refresh tokens. `storeSession` adds to SET, `deleteSession` removes from SET, new `invalidateAllUserSessions` uses SMEMBERS to find all tokens and DEL them in bulk.
+**Prevention**: When designing Redis key schemes for data that needs both individual access (by token) and bulk operations (by user), maintain an explicit index SET. Never rely on SCAN patterns matching implicit key structure.
+**Files**: `packages/gateway-shared/src/redis.ts`, `apps/admin-gateway/src/modules/admin/service.ts`
+
+### L038: CSS sanitizer regex can be bypassed with CSS escape sequences
+
+**Date**: 2026-04-11
+**Category**: Frontend/Security
+**Symptoms**: XSS possible via CSS `style` attributes using encoded values like `j\61vascript:` which bypass regex-based pattern matching.
+**Root Cause**: `sanitizeCSSValue` checked patterns against raw CSS text. CSS allows hex escapes (`\XX`), char escapes (`\c`), and comments (`/**/`) that alter the decoded meaning without matching literal regex patterns.
+**Solution**: Added `normalizeCSSEscapes()` that strips comments, decodes hex/char escapes, and removes null bytes before running pattern checks. Returns original CSS on pass to preserve legitimate values.
+**Prevention**: Never validate CSS/HTML with regex alone. Always normalize/decode the input to its canonical form before checking patterns.
+**Files**: `apps/web/src/lib/sanitize.ts`
+
+---
+
 ### Template for New Entries
 
 ```markdown

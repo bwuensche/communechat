@@ -452,6 +452,89 @@ describe("messages store", () => {
     });
   });
 
+  // F10: Streaming should not overwrite deleted messages
+  describe("streaming deletion guard (F10)", () => {
+    const makeMessage = (overrides: Partial<Message> = {}): Message => ({
+      id: "msg-1",
+      channelId: "channel1",
+      content: "Hello",
+      author: {
+        id: "user-1",
+        username: "testuser",
+        displayName: "Test User",
+        avatarUrl: null,
+      },
+      editedAt: null,
+      createdAt: new Date().toISOString(),
+      ...overrides,
+    });
+
+    it("handleStreamingUpdate should not update a deleted message", () => {
+      // Set up a deleted message
+      useMessagesStore.setState({
+        messages: new Map([
+          ["channel1", [makeMessage({ id: "msg-1", content: "[deleted]" })]],
+        ]),
+      });
+
+      // Streaming update arrives for the deleted message
+      useMessagesStore.getState().handleStreamingUpdate({
+        messageId: "msg-1",
+        channelId: "channel1",
+        content: "Streaming content that should be ignored",
+      });
+
+      // Message should still show [deleted]
+      const msgs = useMessagesStore.getState().messages.get("channel1") ?? [];
+      expect(msgs[0]?.content).toBe("[deleted]");
+      expect(msgs[0]?.streaming).toBeUndefined();
+    });
+
+    it("handleStreamingEnd should not update a deleted message", () => {
+      // Set up a deleted message
+      useMessagesStore.setState({
+        messages: new Map([
+          ["channel1", [makeMessage({ id: "msg-1", content: "[deleted]" })]],
+        ]),
+      });
+
+      // Streaming end arrives for the deleted message
+      useMessagesStore.getState().handleStreamingEnd({
+        messageId: "msg-1",
+        channelId: "channel1",
+        finalContent: "Final content that should be ignored",
+      });
+
+      // Message should still show [deleted]
+      const msgs = useMessagesStore.getState().messages.get("channel1") ?? [];
+      expect(msgs[0]?.content).toBe("[deleted]");
+    });
+
+    it("handleStreamingUpdate should still update a non-deleted message", () => {
+      // Set up a normal streaming message
+      useMessagesStore.setState({
+        messages: new Map([
+          [
+            "channel1",
+            [makeMessage({ id: "msg-1", content: "", streaming: true })],
+          ],
+        ]),
+      });
+
+      // Streaming update arrives
+      useMessagesStore.getState().handleStreamingUpdate({
+        messageId: "msg-1",
+        channelId: "channel1",
+        content: "Updated streaming content",
+      });
+
+      // Message should be updated
+      const msgs = useMessagesStore.getState().messages.get("channel1") ?? [];
+      expect(msgs[0]?.content).toBe("Updated streaming content");
+      expect(msgs[0]?.streaming).toBe(true);
+    });
+  });
+
   // F042: Agent Status Update tests
   describe("handleAgentStatusUpdate", () => {
     it("should set a status for a channel/user", () => {

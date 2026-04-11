@@ -206,13 +206,45 @@ const DANGEROUS_CSS_PATTERNS = [
 ];
 
 /**
- * Sanitize a CSS value by checking for dangerous patterns
- * Returns empty string if any dangerous pattern is detected
+ * Normalize CSS escape sequences so that bypass attempts are decoded before
+ * pattern matching. Steps:
+ *   1. Strip CSS block comments — prevents comment-split keyword bypass
+ *   2. Decode CSS hex escapes (1–6 hex digits + optional whitespace)
+ *   3. Decode CSS char escapes (backslash + literal char)
+ *   4. Strip null bytes
+ *
+ * The normalized value is used ONLY for pattern matching; the original CSS
+ * string is returned on pass so legitimate values are never mutated.
+ */
+function normalizeCSSEscapes(css: string): string {
+  // Step 1: Strip block comments
+  let result = css.replace(/\/\*[\s\S]*?\*\//g, "");
+
+  // Step 2: Decode hex escapes — \XXXXXX (1–6 hex digits) + optional whitespace
+  result = result.replace(/\\([0-9a-fA-F]{1,6})\s?/g, (_match, hex: string) =>
+    String.fromCodePoint(parseInt(hex, 16)),
+  );
+
+  // Step 3: Decode remaining char escapes — \c → c
+  result = result.replace(/\\(.)/g, (_match, char: string) => char);
+
+  // Step 4: Remove null bytes
+  result = result.replace(/\0/g, "");
+
+  return result;
+}
+
+/**
+ * Sanitize a CSS value by checking for dangerous patterns.
+ * Normalizes CSS escape sequences first to defeat bypass attempts.
+ * Returns empty string if any dangerous pattern is detected,
+ * otherwise returns the original (un-normalized) CSS string.
  */
 export function sanitizeCSSValue(css: string): string {
   if (!css) return "";
+  const normalized = normalizeCSSEscapes(css);
   for (const pattern of DANGEROUS_CSS_PATTERNS) {
-    if (pattern.test(css)) return "";
+    if (pattern.test(normalized)) return "";
   }
   return css;
 }

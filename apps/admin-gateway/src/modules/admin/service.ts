@@ -35,8 +35,13 @@ import type {
   GlobalActivityLog,
   UserLoginHistory as UserLoginHistoryType,
 } from "@commune/types/admin";
-import { type Result, ok, err } from "@commune/gateway-shared";
-import { redis } from "@commune/gateway-shared";
+import {
+  type Result,
+  ok,
+  err,
+  redis,
+  invalidateAllUserSessions,
+} from "@commune/gateway-shared";
 
 // Re-export AdminResult as alias over shared Result, preserving AdminErrorCode
 export type AdminResult<T> = Result<T, AdminErrorCode>;
@@ -55,15 +60,12 @@ async function hashPassword(password: string): Promise<string> {
 }
 
 /**
- * Invalidate all sessions for a user (used for suspension/revocation)
+ * Invalidate all sessions for a user (used for suspension/revocation).
+ * Delegates to the shared invalidateAllUserSessions which uses the
+ * user-sessions:${userId} SET to find and delete all session keys.
  */
 async function invalidateUserSessions(userId: string): Promise<void> {
-  // Delete all refresh tokens from Redis
-  const pattern = `session:${userId}:*`;
-  const keys = await redis.keys(pattern);
-  if (keys.length > 0) {
-    await redis.del(...keys);
-  }
+  await invalidateAllUserSessions(userId);
 
   // Add to revocation list (token cache invalidation)
   await redis.set(`revoked:${userId}`, Date.now(), "EX", 900); // 15 min (max access token lifetime)

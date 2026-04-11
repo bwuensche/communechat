@@ -1168,7 +1168,8 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
 
       const idx = channelMessages.findIndex((m) => m.id === messageId);
       const message = channelMessages[idx];
-      if (idx !== -1 && message) {
+      // Guard: do not update a message that has been deleted
+      if (idx !== -1 && message && message.content !== "[deleted]") {
         channelMessages[idx] = {
           ...message,
           content,
@@ -1210,7 +1211,8 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
 
       const idx = channelMessages.findIndex((m) => m.id === messageId);
       const message = channelMessages[idx];
-      if (idx !== -1 && message) {
+      // Guard: do not update a message that has been deleted
+      if (idx !== -1 && message && message.content !== "[deleted]") {
         channelMessages[idx] = {
           ...message,
           content: finalContent,

@@ -114,6 +114,7 @@ vi.mock("../../platform/permissions", () => ({
   checkAttachFilesPermission: vi.fn(),
   checkMembership: vi.fn(),
   checkManageMessagesPermission: vi.fn(),
+  checkChannelPermission: vi.fn(),
 }));
 
 // Mock settings services (F053)
@@ -140,6 +141,7 @@ import {
   checkAttachFilesPermission,
   checkMembership,
   checkManageMessagesPermission,
+  checkChannelPermission,
 } from "../../platform/permissions";
 
 describe("File Service", () => {
@@ -489,7 +491,7 @@ describe("File Service", () => {
       }
     });
 
-    it("should return file with signed URL for members", async () => {
+    it("should return file with signed URL for members with VIEW_CHANNELS", async () => {
       // Mock file with channel
       (db.query.files.findFirst as any).mockResolvedValue({
         id: "file1",
@@ -518,6 +520,12 @@ describe("File Service", () => {
         value: true,
       });
 
+      // Mock channel permission check success
+      (checkChannelPermission as any).mockResolvedValue({
+        ok: true,
+        value: true,
+      });
+
       const result = await fileService.getFile("file1", "user1");
 
       expect(result.ok).toBe(true);
@@ -525,6 +533,195 @@ describe("File Service", () => {
         expect(result.value.id).toBe("file1");
         expect(result.value.url).toBe("/api/v1/files/file1/content");
       }
+    });
+
+    it("should deny access when user lacks VIEW_CHANNELS for the file channel", async () => {
+      // Mock file with channel
+      (db.query.files.findFirst as any).mockResolvedValue({
+        id: "file1",
+        uploaderId: "user2",
+        channelId: "channel1",
+        messageId: null,
+        filename: "test.png",
+        size: 12,
+        contentType: "image/png",
+        s3Key: "files/channel1/abc.png",
+        width: 800,
+        height: 600,
+        thumbnailKey: null,
+        createdAt: new Date(),
+      });
+
+      // Mock channel
+      (db.query.channels.findFirst as any).mockResolvedValue({
+        id: "channel1",
+        serverId: "server1",
+      });
+
+      // Mock membership check success
+      (checkMembership as any).mockResolvedValue({
+        ok: true,
+        value: true,
+      });
+
+      // Mock channel permission check failure
+      (checkChannelPermission as any).mockResolvedValue({
+        ok: false,
+        error: {
+          code: "PERMISSION_DENIED",
+          message: "You do not have permission to view files in this channel",
+        },
+      });
+
+      const result = await fileService.getFile("file1", "user1");
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("PERMISSION_DENIED");
+      }
+    });
+
+    it("should return file without channel permission check when file has no channelId", async () => {
+      // Mock file without channel
+      (db.query.files.findFirst as any).mockResolvedValue({
+        id: "file1",
+        uploaderId: "user2",
+        channelId: null,
+        messageId: null,
+        filename: "test.png",
+        size: 12,
+        contentType: "image/png",
+        s3Key: "files/orphaned/abc.png",
+        width: 800,
+        height: 600,
+        thumbnailKey: null,
+        createdAt: new Date(),
+      });
+
+      const result = await fileService.getFile("file1", "user1");
+
+      expect(result.ok).toBe(true);
+      // No channel permission check should have been called
+      expect(checkMembership).not.toHaveBeenCalled();
+      expect(checkChannelPermission).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("getFileWithKey", () => {
+    it("should return PERMISSION_DENIED when user lacks VIEW_CHANNELS", async () => {
+      // Mock file with channel
+      (db.query.files.findFirst as any).mockResolvedValue({
+        id: "file1",
+        uploaderId: "user2",
+        channelId: "channel1",
+        messageId: null,
+        filename: "test.png",
+        size: 12,
+        contentType: "image/png",
+        s3Key: "files/channel1/abc.png",
+        width: null,
+        height: null,
+        thumbnailKey: null,
+        createdAt: new Date(),
+      });
+
+      // Mock channel
+      (db.query.channels.findFirst as any).mockResolvedValue({
+        id: "channel1",
+        serverId: "server1",
+      });
+
+      // Mock membership check success
+      (checkMembership as any).mockResolvedValue({
+        ok: true,
+        value: true,
+      });
+
+      // Mock channel permission check failure
+      (checkChannelPermission as any).mockResolvedValue({
+        ok: false,
+        error: {
+          code: "PERMISSION_DENIED",
+          message: "You do not have permission to view files in this channel",
+        },
+      });
+
+      const result = await fileService.getFileWithKey("file1", "user1");
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("PERMISSION_DENIED");
+      }
+    });
+
+    it("should return file data when user has VIEW_CHANNELS", async () => {
+      // Mock file with channel
+      (db.query.files.findFirst as any).mockResolvedValue({
+        id: "file1",
+        uploaderId: "user2",
+        channelId: "channel1",
+        messageId: null,
+        filename: "test.png",
+        size: 12,
+        contentType: "image/png",
+        s3Key: "files/channel1/abc.png",
+        width: null,
+        height: null,
+        thumbnailKey: "thumbnails/channel1/abc.jpg",
+        createdAt: new Date(),
+      });
+
+      // Mock channel
+      (db.query.channels.findFirst as any).mockResolvedValue({
+        id: "channel1",
+        serverId: "server1",
+      });
+
+      // Mock membership check success
+      (checkMembership as any).mockResolvedValue({
+        ok: true,
+        value: true,
+      });
+
+      // Mock channel permission check success
+      (checkChannelPermission as any).mockResolvedValue({
+        ok: true,
+        value: true,
+      });
+
+      const result = await fileService.getFileWithKey("file1", "user1");
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value.s3Key).toBe("files/channel1/abc.png");
+        expect(result.value.thumbnailKey).toBe("thumbnails/channel1/abc.jpg");
+        expect(result.value.contentType).toBe("image/png");
+        expect(result.value.filename).toBe("test.png");
+      }
+    });
+
+    it("should skip channel permission check when file has no channelId", async () => {
+      // Mock file without channel
+      (db.query.files.findFirst as any).mockResolvedValue({
+        id: "file1",
+        uploaderId: "user2",
+        channelId: null,
+        messageId: null,
+        filename: "test.png",
+        size: 12,
+        contentType: "image/png",
+        s3Key: "files/orphaned/abc.png",
+        width: null,
+        height: null,
+        thumbnailKey: null,
+        createdAt: new Date(),
+      });
+
+      const result = await fileService.getFileWithKey("file1", "user1");
+
+      expect(result.ok).toBe(true);
+      expect(checkMembership).not.toHaveBeenCalled();
+      expect(checkChannelPermission).not.toHaveBeenCalled();
     });
   });
 

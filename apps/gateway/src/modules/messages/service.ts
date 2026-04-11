@@ -13,6 +13,7 @@ import { type Result, ok, err } from "../../platform/result";
 import {
   getChannelWithServer as getChannelWithServerShared,
   checkChannelPerm as checkChannelPermShared,
+  checkMemberAccess,
 } from "../../platform/data-helpers";
 import { Permissions } from "@commune/types";
 import type { Attachment } from "@commune/types";
@@ -665,6 +666,15 @@ export async function updateMessage(
 
     const { message, author } = record;
 
+    // Check server membership before allowing edit
+    const channelResult = await getChannelWithServer(message.channelId);
+    if (!channelResult.ok) return channelResult;
+    const memberCheck = await checkMemberAccess(
+      userId,
+      channelResult.value.serverId,
+    );
+    if (!memberCheck.ok) return err("NOT_MEMBER", memberCheck.error.message);
+
     // Check if message is deleted
     if (message.deletedAt) {
       return err("MESSAGE_DELETED", "Cannot edit a deleted message");
@@ -777,6 +787,10 @@ export async function deleteMessage(
 
     const { serverId } = channelResult.value;
 
+    // Check server membership before allowing any delete
+    const memberCheck = await checkMemberAccess(userId, serverId);
+    if (!memberCheck.ok) return err("NOT_MEMBER", memberCheck.error.message);
+
     // Check if user is author or has MANAGE_MESSAGES permission (channel-level)
     const isAuthor = message.authorId === userId;
 
@@ -875,4 +889,26 @@ export async function getChannelInfo(
   channelId: string,
 ): Promise<MessageResult<{ channelId: string; serverId: string }>> {
   return getChannelWithServer(channelId);
+}
+
+/**
+ * Get the authorId for a message (lightweight, no permission checks).
+ * Used by component-handlers to include messageAuthorId in published events.
+ */
+export async function getMessageAuthorId(
+  messageId: string,
+): Promise<MessageResult<{ authorId: string }>> {
+  try {
+    const record = await db.query.messages.findFirst({
+      where: eq(messages.id, messageId),
+      columns: { authorId: true },
+    });
+    if (!record) {
+      return err("MESSAGE_NOT_FOUND", "Message not found");
+    }
+    return ok({ authorId: record.authorId });
+  } catch (error) {
+    console.error("Failed to get message author:", error);
+    return err("INVALID_INPUT", "Failed to fetch message author");
+  }
 }

@@ -8,7 +8,7 @@
 # 2. Create admin user with SSH key
 # 3. Install WireGuard and security tools (Docker is preinstalled)
 # 4. Configure WireGuard VPN server
-# 5. Configure UFW firewall (SSH remains open on all interfaces)
+# 5. Harden SSH + configure UFW firewall (SSH key-only, VPN subnet preferred)
 # 6. Configure fail2ban
 #
 # After running this script:
@@ -65,8 +65,8 @@ echo "Admin User: $ADMIN_USER"
 echo "WireGuard Server: $WG_SERVER_ADDRESS"
 echo "=============================================="
 echo ""
-echo "NOTE: SSH will remain accessible on all interfaces."
-echo "      Run lockdown-ssh.sh AFTER testing WireGuard."
+echo "NOTE: SSH will be hardened (key-only auth, no root login) during bootstrap."
+echo "      Run lockdown-ssh.sh AFTER testing WireGuard to restrict to VPN-only."
 echo ""
 
 # Confirm before proceeding
@@ -175,10 +175,31 @@ echo "(Save this for your client configuration)"
 echo ""
 
 # =============================================================================
-# 5. CONFIGURE UFW FIREWALL (SSH stays open on all interfaces for now)
+# 5. HARDEN SSHD + CONFIGURE UFW FIREWALL
 # =============================================================================
 
-echo "[5/6] Configuring UFW firewall..."
+echo "[5/6] Hardening SSH and configuring UFW firewall..."
+
+# Harden sshd BEFORE opening firewall - key-only auth even while publicly accessible
+cat > /etc/ssh/sshd_config.d/50-commune-bootstrap.conf << 'EOF'
+# Commune Bootstrap SSH Hardening
+# Applied during bootstrap to reduce exposure before VPN lockdown
+
+# Disable password authentication (key-only)
+PermitRootLogin no
+PasswordAuthentication no
+PubkeyAuthentication yes
+AuthenticationMethods publickey
+MaxAuthTries 3
+MaxSessions 5
+
+# Disable unnecessary features
+X11Forwarding no
+PermitTunnel no
+EOF
+
+systemctl restart sshd
+echo "SSH hardened: key-only authentication, root login disabled."
 
 # Reset UFW to defaults
 ufw --force reset
@@ -187,8 +208,9 @@ ufw --force reset
 ufw default deny incoming
 ufw default allow outgoing
 
-# Allow services
-ufw allow 22/tcp comment 'SSH (temporary - will be locked down later)'
+# Allow services - SSH restricted to VPN subnet where possible
+ufw allow from 10.253.47.0/24 to any port 22 proto tcp comment 'SSH via VPN subnet (preferred)'
+ufw allow from $(curl -s ifconfig.me)/32 to any port 22 proto tcp comment 'SSH from provisioner IP (temporary - removed by lockdown)'
 ufw allow 80/tcp comment 'HTTP'
 ufw allow 443/tcp comment 'HTTPS'
 ufw allow 7880/tcp comment 'LiveKit Signal'
@@ -375,5 +397,6 @@ echo "3. Test VPN SSH: ssh $ADMIN_USER@10.253.47.1"
 echo "4. Once VPN works, lock down SSH:"
 echo "   ssh $ADMIN_USER@10.253.47.1 'sudo /opt/commune/lockdown-ssh.sh'"
 echo ""
-echo "SSH remains open on port 22 until you run the lockdown script."
+echo "SSH is hardened (key-only, no root) and restricted to VPN subnet + your IP."
+echo "Run lockdown-ssh.sh to fully restrict to VPN-only on port 2222."
 echo ""

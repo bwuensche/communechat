@@ -18,8 +18,13 @@ import type {
   AgentServerSettings,
   AgentCreateResponse,
 } from "@commune/types";
+import { Permissions } from "@commune/types";
 import { generateToken } from "../tokens/service";
 import { type Result, ok, err } from "../../platform/result";
+import {
+  getUserServerPermissions,
+  hasPermission,
+} from "../../platform/permissions";
 
 /**
  * Map actor + agent rows to an AgentProfile
@@ -98,6 +103,20 @@ export async function createAgent(
       "NOT_MEMBER",
       "You must be a member of this server to create agents",
     );
+  }
+
+  // 2b. Require requester === owner unless requester has ADMINISTRATOR
+  if (requesterId !== ownerId) {
+    const permResult = await getUserServerPermissions(requesterId, serverId);
+    if (
+      !permResult.ok ||
+      !hasPermission(permResult.value.permissions, Permissions.ADMINISTRATOR)
+    ) {
+      return err(
+        "PERMISSION_DENIED",
+        "You can only create agents for yourself unless you are an administrator",
+      );
+    }
   }
 
   // 3. Validate ownerId is a human user and a member of the server

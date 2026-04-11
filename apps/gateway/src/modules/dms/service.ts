@@ -45,7 +45,8 @@ export type DMErrorCode =
   | "MAX_PARTICIPANTS"
   | "ALREADY_EXISTS"
   | "CANNOT_REMOVE_SELF"
-  | "NOT_GROUP_DM";
+  | "NOT_GROUP_DM"
+  | "PERMISSION_DENIED";
 
 export type DMResult<T> = Result<T, DMErrorCode>;
 
@@ -958,6 +959,14 @@ export async function addParticipant(
 
     if (!conversation.isGroup) {
       return err("NOT_GROUP_DM", "Cannot add participants to 1:1 DM");
+    }
+
+    // Only the group DM creator can add participants
+    if (adderId !== conversation.creatorId) {
+      return err(
+        "PERMISSION_DENIED",
+        "Only the group creator can add participants",
+      );
     }
 
     // Check if user exists

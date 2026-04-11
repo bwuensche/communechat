@@ -17,12 +17,36 @@ vi.mock("../platform/pubsub", () => ({
   subscribeToUserDM: vi.fn(),
 }));
 
+// Mock the permissions module
+vi.mock("../platform/permissions", () => ({
+  getViewableChannelIds: vi.fn(),
+  checkPermission: vi.fn(),
+  getUserServerPermissions: vi.fn(),
+  hasPermission: vi.fn(),
+}));
+
+// Mock @commune/db for channelHasOverrides
+vi.mock("@commune/db", () => ({
+  db: {
+    query: {
+      channelPermissionOverrides: {
+        findFirst: vi.fn(),
+      },
+    },
+  },
+  channelPermissionOverrides: {
+    channelId: "channelId",
+    roleId: "roleId",
+  },
+}));
+
 import {
   addConnection,
   addUserToServer,
   removeConnection,
   removeUserFromServer,
   broadcastToServer,
+  broadcastToChannel,
   sendToUser,
   getConnection,
   isConnected,
@@ -30,9 +54,17 @@ import {
   joinChannel,
   leaveChannel,
   getChannelUsers,
+  invalidateChannelOverrideCache,
 } from "./connection-manager";
 import type { WSData } from "./connection-manager";
 import { subscribeToServer, subscribeToUserDM } from "../platform/pubsub";
+import {
+  getUserServerPermissions,
+  getViewableChannelIds,
+  hasPermission,
+} from "../platform/permissions";
+import { db } from "@commune/db";
+import { Permissions } from "@commune/types";
 import type { ServerWebSocket } from "bun";
 
 // Create a mock WebSocket
@@ -535,6 +567,161 @@ describe("connection-manager", () => {
     it("should include maxConnections in stats", () => {
       const stats = getStats();
       expect(stats.maxConnections).toBe(10000); // default
+    });
+  });
+
+  describe("broadcastToChannel", () => {
+    it("should filter users by server-level VIEW_CHANNELS when channel has no overrides", async () => {
+      const ws1 = createMockWs("user-1");
+      const ws2 = createMockWs("user-2");
+      const ws3 = createMockWs("user-3");
+
+      await addTrackedConnection("user-1", "User One", ws1, [serverId1]);
+      await addTrackedConnection("user-2", "User Two", ws2, [serverId1]);
+      await addTrackedConnection("user-3", "User Three", ws3, [serverId1]);
+
+      // Channel has no overrides
+      (db.query.channelPermissionOverrides.findFirst as any).mockResolvedValue(
+        null,
+      );
+      invalidateChannelOverrideCache();
+
+      // user-1 and user-3 have VIEW_CHANNELS, user-2 does not
+      (getUserServerPermissions as any).mockImplementation(
+        async (userId: string) => {
+          if (userId === "user-2") {
+            return {
+              ok: true,
+              value: {
+                isMember: true,
+                permissions: 0n, // No VIEW_CHANNELS
+                roleIds: [],
+                highestPosition: 0,
+              },
+            };
+          }
+          return {
+            ok: true,
+            value: {
+              isMember: true,
+              permissions: Permissions.VIEW_CHANNELS,
+              roleIds: [],
+              highestPosition: 0,
+            },
+          };
+        },
+      );
+
+      // hasPermission should use real logic for this test
+      (hasPermission as any).mockImplementation(
+        (userPerms: bigint, required: bigint) => {
+          return (userPerms & required) === required;
+        },
+      );
+
+      const testEvent = { type: "message:new", channelId: "channel-1" };
+      await broadcastToChannel("channel-1", serverId1, testEvent);
+
+      // user-1 and user-3 should receive the message
+      expect(ws1.send).toHaveBeenCalledWith(JSON.stringify(testEvent));
+      expect(ws3.send).toHaveBeenCalledWith(JSON.stringify(testEvent));
+
+      // user-2 should NOT receive the message (lacks VIEW_CHANNELS)
+      expect(ws2.send).not.toHaveBeenCalled();
+    });
+
+    it("should use cached viewable channels when channel has overrides", async () => {
+      const ws1 = createMockWs("user-1");
+      const ws2 = createMockWs("user-2");
+
+      await addTrackedConnection("user-1", "User One", ws1, [serverId1]);
+      await addTrackedConnection("user-2", "User Two", ws2, [serverId1]);
+
+      // Channel HAS overrides
+      (db.query.channelPermissionOverrides.findFirst as any).mockResolvedValue({
+        roleId: "role-1",
+      });
+      invalidateChannelOverrideCache();
+
+      // user-1 can view channel-1, user-2 cannot
+      (getViewableChannelIds as any).mockImplementation(
+        async (userId: string) => {
+          if (userId === "user-1") {
+            return { ok: true, value: ["channel-1", "channel-2"] };
+          }
+          return { ok: true, value: ["channel-2"] };
+        },
+      );
+
+      const testEvent = { type: "message:new", channelId: "channel-1" };
+      await broadcastToChannel("channel-1", serverId1, testEvent);
+
+      // user-1 should receive (channel-1 is in their viewable list)
+      expect(ws1.send).toHaveBeenCalledWith(JSON.stringify(testEvent));
+
+      // user-2 should NOT receive (channel-1 is not in their viewable list)
+      expect(ws2.send).not.toHaveBeenCalled();
+    });
+
+    it("should exclude specified user in no-overrides path", async () => {
+      const ws1 = createMockWs("user-1");
+      const ws2 = createMockWs("user-2");
+
+      await addTrackedConnection("user-1", "User One", ws1, [serverId1]);
+      await addTrackedConnection("user-2", "User Two", ws2, [serverId1]);
+
+      // Channel has no overrides
+      (db.query.channelPermissionOverrides.findFirst as any).mockResolvedValue(
+        null,
+      );
+      invalidateChannelOverrideCache();
+
+      // Both have VIEW_CHANNELS
+      (getUserServerPermissions as any).mockResolvedValue({
+        ok: true,
+        value: {
+          isMember: true,
+          permissions: Permissions.VIEW_CHANNELS,
+          roleIds: [],
+          highestPosition: 0,
+        },
+      });
+
+      (hasPermission as any).mockReturnValue(true);
+
+      const testEvent = { type: "message:new", channelId: "channel-1" };
+      await broadcastToChannel("channel-1", serverId1, testEvent, "user-1");
+
+      // user-1 should be excluded
+      expect(ws1.send).not.toHaveBeenCalled();
+      // user-2 should receive
+      expect(ws2.send).toHaveBeenCalledWith(JSON.stringify(testEvent));
+    });
+
+    it("should not send to user when getUserServerPermissions fails", async () => {
+      const ws1 = createMockWs("user-1");
+
+      await addTrackedConnection("user-1", "User One", ws1, [serverId1]);
+
+      // Channel has no overrides
+      (db.query.channelPermissionOverrides.findFirst as any).mockResolvedValue(
+        null,
+      );
+      invalidateChannelOverrideCache();
+
+      // Permission check fails
+      (getUserServerPermissions as any).mockResolvedValue({
+        ok: false,
+        error: {
+          code: "NOT_MEMBER",
+          message: "You are not a member of this server",
+        },
+      });
+
+      const testEvent = { type: "message:new", channelId: "channel-1" };
+      await broadcastToChannel("channel-1", serverId1, testEvent);
+
+      expect(ws1.send).not.toHaveBeenCalled();
     });
   });
 

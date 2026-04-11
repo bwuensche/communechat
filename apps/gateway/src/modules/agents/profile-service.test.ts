@@ -8,6 +8,12 @@ vi.mock("../tokens/service", () => ({
   generateToken: vi.fn(),
 }));
 
+// Mock permissions
+vi.mock("../../platform/permissions", () => ({
+  getUserServerPermissions: vi.fn(),
+  hasPermission: vi.fn(),
+}));
+
 // Mock the database
 vi.mock("@commune/db", () => {
   const mockReturning = vi.fn();
@@ -129,6 +135,10 @@ function getMockChain() {
 // Import after mocking
 import * as agentProfileService from "./profile-service";
 import { generateToken } from "../tokens/service";
+import {
+  getUserServerPermissions,
+  hasPermission,
+} from "../../platform/permissions";
 
 const NOW = new Date("2024-01-15T10:00:00.000Z");
 
@@ -300,6 +310,13 @@ describe("Agent Profile Service", () => {
         serverId: "server-1",
       });
 
+      // requester !== owner, so permission check fires — mock as admin to pass
+      (getUserServerPermissions as any).mockResolvedValue({
+        ok: true,
+        value: { permissions: 8n },
+      });
+      (hasPermission as any).mockReturnValue(true);
+
       (db.query.users.findFirst as any).mockResolvedValue(null);
 
       const result = await agentProfileService.createAgent(
@@ -395,6 +412,109 @@ describe("Agent Profile Service", () => {
       if (!result.ok) {
         expect(result.error.code).toBe("USERNAME_TAKEN");
       }
+    });
+
+    it("should return PERMISSION_DENIED when non-admin creates agent for different owner", async () => {
+      (db.query.servers.findFirst as any).mockResolvedValue({
+        id: "server-1",
+        agentsEnabled: true,
+        maxAgentsPerUser: 3,
+        deletedAt: null,
+      });
+
+      (db.query.members.findFirst as any).mockResolvedValue({
+        userId: "requester-1",
+        serverId: "server-1",
+      });
+
+      // requester !== owner, and no ADMINISTRATOR permission
+      (getUserServerPermissions as any).mockResolvedValue({
+        ok: true,
+        value: { permissions: 0n },
+      });
+      (hasPermission as any).mockReturnValue(false);
+
+      const result = await agentProfileService.createAgent(
+        "server-1",
+        "requester-1",
+        "different-owner",
+        {
+          username: "test-agent",
+        },
+      );
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("PERMISSION_DENIED");
+      }
+    });
+
+    it("should allow admin to create agent for different owner", async () => {
+      const agentUser = makeAgentUser({ ownerId: "different-owner" });
+
+      (db.query.servers.findFirst as any).mockResolvedValue({
+        id: "server-1",
+        agentsEnabled: true,
+        maxAgentsPerUser: 3,
+        deletedAt: null,
+      });
+
+      (db.query.members.findFirst as any).mockResolvedValue({
+        userId: "admin-1",
+        serverId: "server-1",
+      });
+
+      // admin has ADMINISTRATOR permission
+      (getUserServerPermissions as any).mockResolvedValue({
+        ok: true,
+        value: { permissions: 8n },
+      });
+      (hasPermission as any).mockReturnValue(true);
+
+      // owner is human and a member
+      (db.query.users.findFirst as any).mockResolvedValue({
+        id: "different-owner",
+        actorType: "human",
+        username: "other-user",
+        displayName: "Other User",
+      });
+
+      const mocks = getMockChain();
+      mocks.selectFromInnerJoinWhere.mockResolvedValueOnce([{ count: 0 }]);
+
+      (db.transaction as any).mockImplementation(async (fn: any) => {
+        const tx = {
+          insert: vi.fn().mockReturnValue({
+            values: vi.fn().mockReturnValue({
+              returning: vi.fn().mockResolvedValue([agentUser]),
+            }),
+          }),
+        };
+        return fn(tx);
+      });
+
+      const mockToken = {
+        token: "cmc_test-token",
+        id: "token-1",
+        name: "test-agent-auto-token",
+        prefix: "test-tok",
+        scopes: ["messages:send"],
+        createdAt: NOW.toISOString(),
+        expiresAt: null,
+      };
+      (generateToken as any).mockResolvedValue({ ok: true, value: mockToken });
+
+      const result = await agentProfileService.createAgent(
+        "server-1",
+        "admin-1",
+        "different-owner",
+        {
+          username: "test-agent",
+          displayName: "Test Bot",
+        },
+      );
+
+      expect(result.ok).toBe(true);
     });
   });
 

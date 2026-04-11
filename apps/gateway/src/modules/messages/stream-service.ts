@@ -184,6 +184,26 @@ export async function appendToStream(
     };
   }
 
+  // Check if the message was deleted during streaming
+  if (streamData.messageId) {
+    const msg = await db.query.messages.findFirst({
+      where: eq(messages.id, streamData.messageId),
+      columns: { deletedAt: true },
+    });
+    if (msg?.deletedAt) {
+      // Clean up stream state
+      const activeKey = `stream:active:${userId}:${streamData.channelId}`;
+      await redis.del(streamKey, activeKey);
+      return {
+        ok: false,
+        error: {
+          code: "MESSAGE_DELETED",
+          message: "Message was deleted during streaming",
+        },
+      };
+    }
+  }
+
   // Check stream duration
   const createdAt = parseInt(streamData.createdAt || "0", 10);
   if (Date.now() - createdAt > MAX_STREAM_DURATION_MS) {
@@ -279,9 +299,28 @@ export async function endStream(
     };
   }
 
-  const finalContent = streamData.accumulatedContent || "";
   const messageId = streamData.messageId!;
   const channelId = streamData.channelId!;
+
+  // Check if the message was deleted during streaming
+  const msg = await db.query.messages.findFirst({
+    where: eq(messages.id, messageId),
+    columns: { deletedAt: true },
+  });
+  if (msg?.deletedAt) {
+    // Clean up stream state
+    const activeKey = `stream:active:${userId}:${channelId}`;
+    await redis.del(streamKey, activeKey);
+    return {
+      ok: false,
+      error: {
+        code: "MESSAGE_DELETED",
+        message: "Message was deleted during streaming",
+      },
+    };
+  }
+
+  const finalContent = streamData.accumulatedContent || "";
   const serverId = streamData.serverId!;
 
   // GenUI: Validate components if present

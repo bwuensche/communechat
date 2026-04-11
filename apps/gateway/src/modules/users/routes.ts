@@ -21,6 +21,7 @@ import { resizeAvatar } from "../../platform/image";
 import {
   getCookie,
   CSRF_TOKEN_COOKIE,
+  REFRESH_TOKEN_COOKIE,
   generateCsrfToken,
   setCsrfCookie,
 } from "../../platform/cookies";
@@ -130,7 +131,17 @@ const userRoutes = new Hono()
       );
     }
 
-    const result = await changePassword(userId, currentPassword, newPassword);
+    // Try to read refresh token from cookie to preserve current session.
+    // The cookie may not be present (path-restricted to /api/v1/auth),
+    // in which case all sessions including the current one are invalidated.
+    const refreshToken = getCookie(c, REFRESH_TOKEN_COOKIE);
+
+    const result = await changePassword(
+      userId,
+      currentPassword,
+      newPassword,
+      refreshToken,
+    );
 
     if (!result.ok) return serviceError(c, result.error);
 

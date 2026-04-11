@@ -11,7 +11,9 @@ import {
   checkAttachFilesPermission,
   checkMembership,
   checkManageMessagesPermission,
+  checkChannelPermission,
 } from "../../platform/permissions";
+import { Permissions } from "@commune/types";
 import {
   uploadFile as uploadToS3,
   deleteFile as deleteFromS3,
@@ -304,7 +306,7 @@ export async function getFile(
       return err("FILE_NOT_FOUND", "File not found");
     }
 
-    // If file has a channel, check membership
+    // If file has a channel, check membership and channel-level VIEW_CHANNELS
     if (file.channelId) {
       const channelResult = await getChannelWithServer(file.channelId);
       if (!channelResult.ok) return channelResult;
@@ -318,6 +320,16 @@ export async function getFile(
           memberCheck.error.code as FileErrorCode,
           memberCheck.error.message,
         );
+      }
+
+      const viewCheck = await checkChannelPermission(
+        userId,
+        file.channelId,
+        Permissions.VIEW_CHANNELS,
+        "You do not have permission to view files in this channel",
+      );
+      if (!viewCheck.ok) {
+        return err("PERMISSION_DENIED", viewCheck.error.message);
       }
     }
 
@@ -351,7 +363,7 @@ export async function getFileWithKey(
       return err("FILE_NOT_FOUND", "File not found");
     }
 
-    // If file has a channel, check membership
+    // If file has a channel, check membership and channel-level VIEW_CHANNELS
     if (file.channelId) {
       const channelResult = await getChannelWithServer(file.channelId);
       if (!channelResult.ok) return channelResult;
@@ -365,6 +377,16 @@ export async function getFileWithKey(
           memberCheck.error.code as FileErrorCode,
           memberCheck.error.message,
         );
+      }
+
+      const viewCheck = await checkChannelPermission(
+        userId,
+        file.channelId,
+        Permissions.VIEW_CHANNELS,
+        "You do not have permission to view files in this channel",
+      );
+      if (!viewCheck.ok) {
+        return err("PERMISSION_DENIED", viewCheck.error.message);
       }
     }
 

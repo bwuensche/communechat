@@ -288,4 +288,88 @@ describe("DM Service", () => {
       }
     });
   });
+
+  describe("addParticipant", () => {
+    it("should return PERMISSION_DENIED when non-creator tries to add participant", async () => {
+      // adder is a participant
+      (db.query.dmParticipants.findFirst as any).mockResolvedValue({
+        conversationId: "conv1",
+        userId: "non-creator",
+      });
+
+      // conversation is a group DM with a different creator
+      (db.query.dmConversations.findFirst as any).mockResolvedValue({
+        id: "conv1",
+        isGroup: true,
+        creatorId: "creator-user",
+        name: "Group",
+      });
+
+      const result = await dmService.addParticipant(
+        "conv1",
+        "non-creator",
+        "user-to-add",
+      );
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("PERMISSION_DENIED");
+      }
+    });
+
+    it("should not return PERMISSION_DENIED when creator adds a participant", async () => {
+      // creator is a participant
+      (db.query.dmParticipants.findFirst as any)
+        .mockResolvedValueOnce({
+          conversationId: "conv1",
+          userId: "creator-user",
+        })
+        // second call: user-to-add is not already a participant
+        .mockResolvedValueOnce(null);
+
+      // conversation is a group DM
+      (db.query.dmConversations.findFirst as any).mockResolvedValue({
+        id: "conv1",
+        isGroup: true,
+        creatorId: "creator-user",
+        name: "Group",
+        iconUrl: null,
+        lastMessageAt: null,
+        lastMessagePreview: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+
+      // user to add exists
+      (db.query.users.findFirst as any).mockResolvedValue({
+        id: "user-to-add",
+        username: "newuser",
+      });
+
+      // participant count under limit
+      const mockWhere = vi.fn().mockResolvedValue([{ count: 3 }]);
+      const mockInnerJoin = vi.fn().mockReturnValue({ where: mockWhere });
+      const mockFrom = vi
+        .fn()
+        .mockReturnValue({ where: mockWhere, innerJoin: mockInnerJoin });
+      (db.select as any).mockReturnValue({ from: mockFrom });
+
+      // insert participant
+      (db.insert as any).mockReturnValue({
+        values: vi.fn().mockResolvedValue(undefined),
+      });
+
+      const result = await dmService.addParticipant(
+        "conv1",
+        "creator-user",
+        "user-to-add",
+      );
+
+      // The creator-only check should NOT have rejected this.
+      // The result may fail at a later step (buildConversationWithParticipants)
+      // but the key assertion is that it did NOT fail with PERMISSION_DENIED.
+      if (!result.ok) {
+        expect(result.error.code).not.toBe("PERMISSION_DENIED");
+      }
+    });
+  });
 });

@@ -144,18 +144,50 @@ function CodeBlock({
   );
 }
 
+/**
+ * Allowlist of URL schemes safe to render as live links.
+ * Any href that does not match is rendered as inert text to prevent
+ * javascript:, vbscript:, data: and other dangerous scheme injection.
+ */
+const SAFE_URL_PATTERN = /^(https?:|mailto:|tel:|#|\/)/i;
+
+/**
+ * Link override that validates href before rendering an anchor.
+ * Dangerous schemes (javascript:, vbscript:, data:, etc.) are replaced
+ * with an inert <span> so the visible text is preserved but no navigation
+ * can occur.
+ */
+function SafeLink({ href, children, ...props }: React.ComponentProps<"a">) {
+  const trimmedHref = href?.trim();
+  if (trimmedHref && !SAFE_URL_PATTERN.test(trimmedHref)) {
+    return (
+      <span
+        className={styles.blockedLink}
+        {...(props as React.ComponentProps<"span">)}
+      >
+        {children}
+      </span>
+    );
+  }
+  return (
+    <a
+      href={trimmedHref}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="message-link"
+      {...props}
+    >
+      {children}
+    </a>
+  );
+}
+
 /** Static markdown-to-jsx options (avoids re-creation on every render) */
 const markdownOptions: MarkdownToJSX.Options = {
   overrides: {
     pre: { component: PreBlock },
     code: { component: CodeBlock },
-    a: {
-      props: {
-        target: "_blank",
-        rel: "noopener noreferrer",
-        className: "message-link",
-      },
-    },
+    a: { component: SafeLink },
     img: {
       props: {
         loading: "lazy" as const,

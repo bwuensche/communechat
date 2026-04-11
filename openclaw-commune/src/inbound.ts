@@ -300,7 +300,8 @@ function extractComponentInteraction(
     timestamp: new Date().toISOString(),
     isDM: false,
     isThread: false,
-    mentionsAgent: true, // Interactions are intentional invocations
+    mentionsAgent:
+      typeof (event as Record<string, unknown>).messageAuthorId === "string", // Only bypass mention check when gateway provides validated messageAuthorId
     isComponentInteraction: true,
     interactionAction: action,
     interactionKind: kind,

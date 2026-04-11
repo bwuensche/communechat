@@ -21,6 +21,11 @@ export async function storeSession(
   const redis = getRedis();
   const key = `session:${refreshToken}`;
   await redis.set(key, JSON.stringify(data), "EX", SESSION_TTL);
+
+  // Track this refresh token in the user's session SET for bulk invalidation
+  const userSetKey = `user-sessions:${data.userId}`;
+  await redis.sadd(userSetKey, refreshToken);
+  await redis.expire(userSetKey, SESSION_TTL);
 }
 
 export async function getSession(
@@ -32,10 +37,60 @@ export async function getSession(
   return data ? JSON.parse(data) : null;
 }
 
-export async function deleteSession(refreshToken: string): Promise<void> {
+export async function deleteSession(
+  refreshToken: string,
+  userId?: string,
+): Promise<void> {
   const redis = getRedis();
   const key = `session:${refreshToken}`;
+
+  // If userId not provided, read the session to get it
+  let resolvedUserId = userId;
+  if (!resolvedUserId) {
+    const data = await redis.get(key);
+    if (data) {
+      const session: SessionData = JSON.parse(data);
+      resolvedUserId = session.userId;
+    }
+  }
+
   await redis.del(key);
+
+  // Remove token from user's session SET if we know the userId
+  if (resolvedUserId) {
+    await redis.srem(`user-sessions:${resolvedUserId}`, refreshToken);
+  }
+}
+
+/**
+ * Invalidate all sessions for a user. Optionally keep one session alive
+ * (e.g., the current session during password change).
+ */
+export async function invalidateAllUserSessions(
+  userId: string,
+  exceptToken?: string,
+): Promise<void> {
+  const redis = getRedis();
+  const userSetKey = `user-sessions:${userId}`;
+
+  // Get all refresh tokens for this user
+  const tokens = await redis.smembers(userSetKey);
+
+  // Build list of session keys to delete (exclude the excepted token)
+  const keysToDelete: string[] = tokens
+    .filter((token) => token !== exceptToken)
+    .map((token) => `session:${token}`);
+
+  // Always delete the SET itself
+  keysToDelete.push(userSetKey);
+
+  await redis.del(...keysToDelete);
+
+  // If we're keeping one session, re-create the SET with just that token
+  if (exceptToken && tokens.includes(exceptToken)) {
+    await redis.sadd(userSetKey, exceptToken);
+    await redis.expire(userSetKey, SESSION_TTL);
+  }
 }
 
 // Rate limiting

@@ -103,6 +103,7 @@ describe("User Routes", () => {
         "test-user-id",
         validPasswordHash,
         newPasswordHash,
+        undefined, // No refresh token cookie in test (cookie path-restricted to /api/v1/auth)
       );
     });
 

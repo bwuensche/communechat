@@ -259,6 +259,18 @@ describe("Message Service", () => {
         }),
       });
 
+      // Mock channel lookup for membership check
+      (db.query.channels.findFirst as any).mockResolvedValue({
+        id: "channel1",
+        serverId: "server1",
+      });
+
+      // Mock membership (user is a member)
+      (db.query.members.findFirst as any).mockResolvedValue({
+        userId: "user1",
+        serverId: "server1",
+      });
+
       const result = await messageService.updateMessage(
         "msg1",
         "user1",
@@ -301,6 +313,18 @@ describe("Message Service", () => {
         }),
       });
 
+      // Mock channel lookup for membership check
+      (db.query.channels.findFirst as any).mockResolvedValue({
+        id: "channel1",
+        serverId: "server1",
+      });
+
+      // Mock membership (user is a member)
+      (db.query.members.findFirst as any).mockResolvedValue({
+        userId: "user1",
+        serverId: "server1",
+      });
+
       const result = await messageService.updateMessage(
         "msg1",
         "user1",
@@ -310,6 +334,57 @@ describe("Message Service", () => {
       expect(result.ok).toBe(false);
       if (!result.ok) {
         expect(result.error.code).toBe("MESSAGE_DELETED");
+      }
+    });
+
+    it("should deny editing when user is not a server member (F19)", async () => {
+      // Mock message authored by the requesting user
+      (db as any).select = vi.fn().mockReturnValue({
+        from: vi.fn().mockReturnValue({
+          innerJoin: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              limit: vi.fn().mockResolvedValue([
+                {
+                  message: {
+                    id: "msg1",
+                    channelId: "channel1",
+                    authorId: "user1",
+                    content: "Original message",
+                    editedAt: null,
+                    deletedAt: null,
+                    createdAt: new Date(),
+                  },
+                  author: {
+                    id: "user1",
+                    username: "user",
+                    displayName: "User",
+                    avatarUrl: null,
+                  },
+                },
+              ]),
+            }),
+          }),
+        }),
+      });
+
+      // Mock channel lookup
+      (db.query.channels.findFirst as any).mockResolvedValue({
+        id: "channel1",
+        serverId: "server1",
+      });
+
+      // Mock no membership (user was kicked from server)
+      (db.query.members.findFirst as any).mockResolvedValue(null);
+
+      const result = await messageService.updateMessage(
+        "msg1",
+        "user1",
+        "Updated content",
+      );
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("NOT_MEMBER");
       }
     });
 
@@ -374,6 +449,35 @@ describe("Message Service", () => {
       expect(result.ok).toBe(false);
       if (!result.ok) {
         expect(result.error.code).toBe("PERMISSION_DENIED");
+      }
+    });
+
+    it("should deny author deletion when user is not a server member (F19)", async () => {
+      // Mock message authored by the requesting user
+      (db.query.messages.findFirst as any).mockResolvedValue({
+        id: "msg1",
+        channelId: "channel1",
+        authorId: "user1",
+        content: "My message",
+        editedAt: null,
+        deletedAt: null,
+        createdAt: new Date(),
+      });
+
+      // Mock channel lookup
+      (db.query.channels.findFirst as any).mockResolvedValue({
+        id: "channel1",
+        serverId: "server1",
+      });
+
+      // Mock no membership (user was kicked from server)
+      (db.query.members.findFirst as any).mockResolvedValue(null);
+
+      const result = await messageService.deleteMessage("msg1", "user1");
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("NOT_MEMBER");
       }
     });
 

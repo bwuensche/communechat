@@ -58,6 +58,7 @@ export {
   storeSession,
   getSession,
   deleteSession,
+  invalidateAllUserSessions,
   checkRateLimitGeneric,
   checkRateLimit,
   resetRateLimit,

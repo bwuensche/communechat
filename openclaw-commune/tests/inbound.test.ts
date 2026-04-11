@@ -132,6 +132,45 @@ describe("normalizeWsEvent", () => {
     expect(msg!.content).toBe("");
   });
 
+  it("should set mentionsAgent=true for component:interaction with messageAuthorId", () => {
+    const api = mockApi(openConfig);
+    const event = {
+      type: "component:interaction",
+      messageId: "msg-1",
+      channelId: "chan-1",
+      serverId: "server-1",
+      userId: "user-1",
+      username: "alice",
+      action: "click_button",
+      kind: "button",
+      messageAuthorId: "agent-1",
+    };
+
+    const msg = normalizeWsEvent(event, api);
+    expect(msg).not.toBeNull();
+    expect(msg!.mentionsAgent).toBe(true);
+    expect(msg!.isComponentInteraction).toBe(true);
+  });
+
+  it("should set mentionsAgent=false for component:interaction without messageAuthorId", () => {
+    const api = mockApi(openConfig);
+    const event = {
+      type: "component:interaction",
+      messageId: "msg-1",
+      channelId: "chan-1",
+      serverId: "server-1",
+      userId: "user-1",
+      username: "alice",
+      action: "click_button",
+      kind: "button",
+    };
+
+    const msg = normalizeWsEvent(event, api);
+    expect(msg).not.toBeNull();
+    expect(msg!.mentionsAgent).toBe(false);
+    expect(msg!.isComponentInteraction).toBe(true);
+  });
+
   it("should return null for unknown event types", () => {
     const api = mockApi(openConfig);
     const msg = normalizeWsEvent({ type: "presence:update" }, api);
@@ -287,6 +326,72 @@ describe("shouldProcess", () => {
 
     expect(shouldProcess(api, noMention)).toBe(false);
     expect(shouldProcess(api, withMention)).toBe(true);
+  });
+
+  it("should filter component interaction without messageAuthorId when requireMention is true", () => {
+    const api = mockApi({
+      channels: {
+        commune: {
+          accounts: {},
+          serverPolicy: "allowlist",
+          servers: {
+            "server-1": { requireMention: true, users: [], channels: {} },
+          },
+          dm: { policy: "disabled" },
+        },
+      },
+    });
+
+    // Component interaction without messageAuthorId => mentionsAgent is false
+    const msg: InboundMessage = {
+      id: "msg-1",
+      channelId: "chan-1",
+      serverId: "server-1",
+      authorId: "user-1",
+      authorName: "Alice",
+      content: "click_button",
+      timestamp: "2026-03-15T00:00:00Z",
+      isDM: false,
+      isThread: false,
+      mentionsAgent: false,
+      isComponentInteraction: true,
+      interactionAction: "click_button",
+    };
+
+    expect(shouldProcess(api, msg)).toBe(false);
+  });
+
+  it("should allow component interaction with messageAuthorId when requireMention is true", () => {
+    const api = mockApi({
+      channels: {
+        commune: {
+          accounts: {},
+          serverPolicy: "allowlist",
+          servers: {
+            "server-1": { requireMention: true, users: [], channels: {} },
+          },
+          dm: { policy: "disabled" },
+        },
+      },
+    });
+
+    // Component interaction with messageAuthorId => mentionsAgent is true
+    const msg: InboundMessage = {
+      id: "msg-1",
+      channelId: "chan-1",
+      serverId: "server-1",
+      authorId: "user-1",
+      authorName: "Alice",
+      content: "click_button",
+      timestamp: "2026-03-15T00:00:00Z",
+      isDM: false,
+      isThread: false,
+      mentionsAgent: true,
+      isComponentInteraction: true,
+      interactionAction: "click_button",
+    };
+
+    expect(shouldProcess(api, msg)).toBe(true);
   });
 });
 

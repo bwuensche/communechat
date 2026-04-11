@@ -12,6 +12,33 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-04-11: Security Hardening — 13 Findings Remediated
+
+Comprehensive security review (Codex automated scan) produced 21 findings. 8 were already fixed or N/A. 13 confirmed vulnerabilities remediated with test-driven fixes:
+
+**Critical/High fixes**:
+
+- **Session revocation bypass (F15)**: Redis key mismatch meant admin session invalidation never worked. Added `user-sessions:{userId}` SET index for reliable bulk invalidation.
+- **Password change session invalidation (F13)**: Other sessions now invalidated on password change.
+- **CSS sanitizer bypass (F8)**: Added CSS escape normalization before pattern matching to block `j\61vascript:` style bypasses.
+- **Markdown javascript: URLs (F9)**: SafeLink component blocks dangerous URL protocols in markdown links.
+- **Streaming after deletion (F10)**: Server rejects stream append/end for deleted messages; client ignores streaming updates for deleted content.
+- **File proxy channel permissions (F4)**: File content proxy now checks VIEW_CHANNELS for the file's channel.
+
+**Medium fixes**:
+
+- **Broadcast VIEW_CHANNELS (F2)**: Fast-path no-overrides broadcast now checks server-level VIEW_CHANNELS.
+- **Unread-counts leak (F12)**: Filtered by viewable channels before returning counts.
+- **Message edit/delete membership (F19)**: Added server membership check for author operations.
+- **DM addParticipant (F17)**: Restricted to group creator only (matching removeParticipant).
+- **Agent creation ownership (F5)**: Requires requesterId === ownerId unless ADMINISTRATOR.
+- **Component interaction bypass (F1)**: Gateway includes messageAuthorId in interaction events; plugin validates before bypassing mention requirements.
+- **Bootstrap SSH (F14)**: Hardened sshd inline during bootstrap (key-only auth, no root login, VPN subnet restriction).
+
+**Agent capability**: All fixes preserve full GenUI, SVG, HTML artifact, and markdown rendering capabilities.
+
+**Files changed**: 20+ files across gateway, web, gateway-shared, admin-gateway, openclaw-commune, and infrastructure. 50+ new tests added.
+
 ### 2026-04-11: F056 Audit System Hardening
 
 Comprehensive security and UX hardening of the audit system (F017/F020):

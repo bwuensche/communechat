@@ -182,3 +182,9 @@
   border-top: 1px solid var(--color-border-subtle);
   margin: var(--space-3) 0;
 }
+
+/* Blocked links — dangerous href schemes stripped, render as inert text */
+.blockedLink {
+  color: var(--color-text-muted);
+  cursor: default;
+}
