@@ -12,6 +12,21 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-04-11: F057 Inbound Webhooks — Implementation + Review Fixes
+
+Inbound webhook system allowing external services (Alertmanager, Grafana, custom HTTP clients) to post messages into channels. Feature review identified and fixed several issues:
+
+- **Webhook CRUD**: Full management API (create, list, get, update, delete, regenerate token, test, delivery log) at `/api/v1/servers/:serverId/webhooks`
+- **Public ingest endpoint**: `POST /api/v1/webhooks/ingest/:webhookId/:token` — no auth cookies, token-in-URL verification
+- **Formatters**: Generic, Alertmanager, and Grafana payload formatters with GenUI block output
+- **Security**: SHA-256 hashed tokens, timing-safe comparison, rate limiting (30 ingest/min, 10 creates/hr), webhook ID enumeration prevention
+- **Frontend**: WebhooksTab in Server Settings with inline delete/regenerate confirmations, delivery log, token reveal modal
+- **Review fixes**: Removed `as any` cast (wired typed RPC), fixed response shape mismatch, added focus traps + Escape handler to modals, replaced hardcoded rgba with design tokens, fixed permission gating (isOwner -> MANAGE_SERVER), memoized channel list, eliminated circular dependency in formatter registry
+- **Tests**: 19 formatter unit tests, 8 store tests, integration test suite for all 9 endpoints
+- **Docs**: Data model docs (webhooks.md), gateway API endpoints, WHATS_NEW entry
+
+**Files changed**: `apps/gateway/src/modules/webhooks/`, `apps/web/src/stores/webhooks.ts`, `apps/web/src/components/server/ServerSettings/WebhooksTab.*`, `packages/types/src/webhooks/`, `packages/db/migrations/0042_*`, `docs/architecture/`
+
 ### 2026-04-11: Security Hardening — 13 Findings Remediated
 
 Comprehensive security review (Codex automated scan) produced 21 findings. 8 were already fixed or N/A. 13 confirmed vulnerabilities remediated with test-driven fixes:

@@ -286,6 +286,29 @@ PUT    /artifacts/:id                        → Artifact
 DELETE /artifacts/:id                        → { deleted: true }
        // Author, agent owner, or server owner
 GET    /artifacts/:id/render                 → HTML (sandboxed, no auth)
+
+// Inbound Webhooks (F057) — Management (requires MANAGE_SERVER)
+POST   /servers/:id/webhooks                → WebhookCreateResponse
+       // Body: { name: string, channelId: string, webhookType?: "generic"|"alertmanager"|"grafana", avatarUrl?: string }
+       // Returns: { webhook: Webhook, token: string, url: string } — token shown once
+GET    /servers/:id/webhooks                → WebhookWithChannel[]
+GET    /servers/:id/webhooks/:webhookId     → Webhook
+PATCH  /servers/:id/webhooks/:webhookId     → Webhook
+       // Body: { name?: string, channelId?: string, webhookType?: string }
+DELETE /servers/:id/webhooks/:webhookId     → { deleted: true }
+       // Soft delete — stops accepting payloads immediately
+POST   /servers/:id/webhooks/:wid/regenerate → { token: string, url: string }
+       // Invalidates old token, returns new one (shown once)
+POST   /servers/:id/webhooks/:wid/test      → { messageId: string }
+       // Sends a test message via the webhook actor
+GET    /servers/:id/webhooks/:wid/deliveries → WebhookDelivery[]
+       // Query: limit? (1-100, default 50), offset? (default 0)
+
+// Inbound Webhooks (F057) — Public ingest (token-in-URL auth, no cookies)
+POST   /webhooks/ingest/:webhookId/:token   → { ok: true, messageId: string }
+       // Body: JSON payload (format depends on webhook type)
+       // Rate limit: 30/min per webhook
+       // CSRF exempt, no user auth required
 ```
 
 ### WebSocket Events

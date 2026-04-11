@@ -411,7 +411,12 @@ export type AuditActionType =
   // Permission override actions
   | "PERMISSION_OVERRIDE_CREATE"
   | "PERMISSION_OVERRIDE_UPDATE"
-  | "PERMISSION_OVERRIDE_DELETE";
+  | "PERMISSION_OVERRIDE_DELETE"
+  // Webhook actions (F057)
+  | "WEBHOOK_CREATE"
+  | "WEBHOOK_UPDATE"
+  | "WEBHOOK_DELETE"
+  | "WEBHOOK_TOKEN_REGENERATE";
 
 // Target types for audit log entries
 export type AuditTargetType =
@@ -422,7 +427,8 @@ export type AuditTargetType =
   | "category"
   | "message"
   | "invite"
-  | "permission_override";
+  | "permission_override"
+  | "webhook";
 
 // Before/after state for changes
 export interface AuditLogChanges {

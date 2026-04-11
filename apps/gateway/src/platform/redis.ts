@@ -47,4 +47,7 @@ export const RATE_LIMITS = {
   messageSearch: { maxAttempts: 30, windowSeconds: 60 },
   // API token management (F045b)
   tokenCreate: { maxAttempts: 10, windowSeconds: 60 * 60 },
+  // Inbound webhooks (F057)
+  webhookIngest: { maxAttempts: 30, windowSeconds: 60 },
+  webhookCreate: { maxAttempts: 10, windowSeconds: 60 * 60 },
 } as const;

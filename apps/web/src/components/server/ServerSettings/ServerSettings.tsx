@@ -1,16 +1,24 @@
 // Server settings component with tabs (F021g)
 
-import { useState, useRef, useEffect, useId } from "react";
+import { useState, useRef, useEffect, useId, useMemo } from "react";
 import { useAuthStore } from "../../../stores/auth";
 import { useServerStore } from "../../../stores/servers";
+import { PERMISSIONS, parsePermissions } from "../../../stores/roles";
 import { useFocusTrap } from "../../../hooks/useFocusTrap";
 import { RolesTab } from "./RolesTab";
 import { MembersTab } from "./MembersTab";
 import { AgentsTab } from "./AgentsTab";
 import { LimitsTab } from "./LimitsTab";
+import { WebhooksTab } from "./WebhooksTab";
 import styles from "./ServerSettings.module.css";
 
-type TabId = "overview" | "roles" | "members" | "agents" | "limits";
+type TabId =
+  | "overview"
+  | "roles"
+  | "members"
+  | "agents"
+  | "limits"
+  | "webhooks";
 
 interface ServerSettingsProps {
   isOpen: boolean;
@@ -20,6 +28,7 @@ interface ServerSettingsProps {
 export function ServerSettings({ isOpen, onClose }: ServerSettingsProps) {
   const {
     currentServer,
+    currentServerDetails,
     updateServer,
     deleteServer,
     leaveServer,
@@ -41,6 +50,23 @@ export function ServerSettings({ isOpen, onClose }: ServerSettingsProps) {
   // Check if current user is owner
   const userId = useAuthStore((s) => s.user?.id);
   const isOwner = currentServer?.ownerId === userId;
+
+  // Check MANAGE_SERVER permission for webhook tab access
+  const canManageServer = useMemo(() => {
+    if (!currentServerDetails) return false;
+    const roles = currentServerDetails.roles.filter(
+      (role) =>
+        currentServerDetails.member.roleIds.includes(role.id) || role.isDefault,
+    );
+    let permissions = 0n;
+    for (const role of roles) {
+      permissions |= parsePermissions(role.permissions);
+    }
+    return (
+      (permissions & PERMISSIONS.ADMINISTRATOR) !== 0n ||
+      (permissions & PERMISSIONS.MANAGE_SERVER) !== 0n
+    );
+  }, [currentServerDetails]);
 
   // Focus trap for the modal
   const modalRef = useFocusTrap<HTMLDivElement>({ isActive: isOpen });
@@ -179,6 +205,15 @@ export function ServerSettings({ isOpen, onClose }: ServerSettingsProps) {
               onClick={() => setActiveTab("limits")}
             >
               Limits
+            </button>
+          )}
+          {canManageServer && (
+            <button
+              type="button"
+              className={`${styles.tab} ${activeTab === "webhooks" ? styles.tabActive : ""}`}
+              onClick={() => setActiveTab("webhooks")}
+            >
+              Webhooks
             </button>
           )}
         </div>
@@ -361,6 +396,10 @@ export function ServerSettings({ isOpen, onClose }: ServerSettingsProps) {
           {activeTab === "agents" && <AgentsTab serverId={currentServer.id} />}
 
           {activeTab === "limits" && <LimitsTab serverId={currentServer.id} />}
+
+          {activeTab === "webhooks" && (
+            <WebhooksTab serverId={currentServer.id} />
+          )}
         </div>
       </div>
     </div>

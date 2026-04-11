@@ -11,7 +11,7 @@ const EXEMPT_PATHS = [
   "/api/v1/auth/verify-email",
   "/api/v1/auth/resend-verification",
   "/api/v1/internal",
-  "/api/v1/webhooks",
+  "/api/v1/webhooks", // F057: only covers ingest endpoint; management routes (/servers/:id/webhooks) are NOT exempt
   "/ws",
 ];
 

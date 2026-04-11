@@ -16,7 +16,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ## Feature ID Registry
 
-**Next Available Feature ID: F057**
+**Next Available Feature ID: F058**
 
 > **IMPORTANT**: Before creating a new feature:
 >
@@ -981,6 +981,34 @@ Added 10 structured block types optimized for agent data presentation and workfl
 - [x] `capScreenShareQuality()` utility function
 
 **Technical Notes**: See [docs/features/f053-server-platform-settings.md](docs/features/f053-server-platform-settings.md). Settings stored as JSONB with defaults applied at read time. Platform settings cap server settings via min/max comparison.
+
+---
+
+### F057: Inbound Webhooks
+
+**Status**: 🚧 In Progress | **Size**: L | **Dependencies**: F004, F045b, F048
+
+**What**: Receive alerts and notifications from external services (Prometheus Alertmanager, Grafana, etc.) via webhook URLs bound to specific channels. Rich embeds via GenUI components, built-in formatters for common services, full management UI in server settings.
+
+**Acceptance Criteria**:
+
+- [ ] Webhook CRUD API (create, list, get, update, delete, regenerate token)
+- [ ] Public ingest endpoint at `/api/v1/webhooks/ingest/:webhookId/:token`
+- [ ] Webhook actor with `actorType: "webhook"` for message authoring
+- [ ] Hashed token storage with timing-safe comparison
+- [ ] Generic formatter (content + optional GenUI components)
+- [ ] Alertmanager formatter (severity-colored AlertBlock + CardBlock + BadgeGroupBlock)
+- [ ] Grafana formatter (CardBlock + AlertBlock + dashboard link)
+- [ ] Rate limiting: 30 requests/min per webhook, 10 creates/hour per user
+- [ ] Delivery log with 7-day retention
+- [ ] "Webhooks" tab in ServerSettings with full CRUD UI
+- [ ] Token reveal modal with copy-to-clipboard
+- [ ] Test webhook button
+- [ ] Delivery log viewer
+- [ ] Server admin only (MANAGE_SERVER permission)
+- [ ] Audit trail for all webhook management actions
+
+**Technical Notes**: See [docs/features/f057-inbound-webhooks.md](docs/features/f057-inbound-webhooks.md). Migration 0042. Uses existing actor model, API token patterns, and GenUI component system.
 
 ---
 

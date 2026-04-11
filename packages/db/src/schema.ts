@@ -1281,3 +1281,80 @@ export const platformSettings = pgTable("platform_settings", {
 });
 
 export type PlatformSettingsRecord = typeof platformSettings.$inferSelect;
+
+// =============================================================================
+// F057: Inbound Webhooks
+// =============================================================================
+
+export const webhooks = pgTable(
+  "webhooks",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    channelId: uuid("channel_id")
+      .notNull()
+      .references(() => channels.id, { onDelete: "cascade" }),
+    serverId: uuid("server_id")
+      .notNull()
+      .references(() => servers.id, { onDelete: "cascade" }),
+    actorId: uuid("actor_id")
+      .notNull()
+      .references(() => actors.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 64 }).notNull(),
+    tokenHash: varchar("token_hash", { length: 128 }).notNull(),
+    tokenPrefix: varchar("token_prefix", { length: 12 }).notNull(),
+    webhookType: varchar("webhook_type", { length: 20 })
+      .notNull()
+      .default("generic"),
+    createdById: uuid("created_by_id")
+      .notNull()
+      .references(() => actors.id),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .notNull()
+      .$onUpdate(() => new Date()),
+    deletedAt: timestamp("deleted_at"),
+  },
+  (table) => ({
+    serverIdx: index("idx_webhooks_server")
+      .on(table.serverId)
+      .where(sql`${table.deletedAt} IS NULL`),
+    channelIdx: index("idx_webhooks_channel")
+      .on(table.channelId)
+      .where(sql`${table.deletedAt} IS NULL`),
+    tokenPrefixIdx: index("idx_webhooks_token_prefix")
+      .on(table.tokenPrefix)
+      .where(sql`${table.deletedAt} IS NULL`),
+  }),
+);
+
+export type WebhookRecord = typeof webhooks.$inferSelect;
+export type NewWebhook = typeof webhooks.$inferInsert;
+
+export const webhookDeliveries = pgTable(
+  "webhook_deliveries",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    webhookId: uuid("webhook_id")
+      .notNull()
+      .references(() => webhooks.id, { onDelete: "cascade" }),
+    status: varchar("status", { length: 10 }).notNull(),
+    statusCode: integer("status_code"),
+    requestBody: text("request_body"),
+    errorMessage: text("error_message"),
+    messageId: uuid("message_id").references(() => messages.id, {
+      onDelete: "set null",
+    }),
+    durationMs: integer("duration_ms"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => ({
+    webhookCreatedIdx: index("idx_webhook_deliveries_webhook").on(
+      table.webhookId,
+      table.createdAt,
+    ),
+  }),
+);
+
+export type WebhookDeliveryRecord = typeof webhookDeliveries.$inferSelect;
+export type NewWebhookDelivery = typeof webhookDeliveries.$inferInsert;

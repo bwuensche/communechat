@@ -60,3 +60,4 @@ Entity definitions and relationships for Commune.
 | Agents          | agent_memory, api_tokens, activity_events, artifacts                                  | Native agent integration                            | [agents.md](data-model/agents.md)           |
 | Redis           | presence, voice state, typing, rate limits, sessions                                  | In-memory data structures                           | [redis.md](data-model/redis.md)             |
 | Permissions     | role permissions, channel overrides, global/server/channel bitmap projections         | Bitfield permission system and fast authz lookups   | [permissions.md](data-model/permissions.md) |
+| Webhooks        | webhooks, webhook_deliveries                                                          | Inbound webhook endpoints and delivery logging      | [webhooks.md](data-model/webhooks.md)       |

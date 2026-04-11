@@ -34,6 +34,9 @@ import { auditRoutes } from "./modules/admin/routes"; // F017: Audit Logs
 import { cleanupOldEvents as cleanupOldActivityEvents } from "./modules/agents/activity-service";
 import { cleanupOldAuditLogs } from "./modules/admin/audit-service";
 import { livekitWebhookRoutes } from "./modules/voice/webhook-routes";
+import { webhookManagementRoutes } from "./modules/webhooks/routes"; // F057: Inbound Webhooks
+import { webhookIngestRoutes } from "./modules/webhooks/ingest-routes"; // F057: Webhook ingest
+import { cleanupOldDeliveries } from "./modules/webhooks/ingest-service"; // F057: Delivery cleanup
 import { cleanupDeletedServers } from "./jobs/cleanup-deleted-servers";
 import { cleanupOrphanedFiles } from "./jobs/cleanup-orphaned-files";
 import { startPermissionProjectionMonitor } from "./jobs/permission-projection-monitor";
@@ -161,7 +164,11 @@ const app = new Hono()
   // Artifact routes (F045d) - Agent-produced artifacts
   .route("/api/v1", artifactRoutes)
   // Audit log routes (F017) - Server-scoped audit logs
-  .route("/api/v1", auditRoutes);
+  .route("/api/v1", auditRoutes)
+  // Webhook management routes (F057) - CRUD for inbound webhooks
+  .route("/api/v1", webhookManagementRoutes)
+  // Webhook ingest routes (F057) - Public endpoint for external services
+  .route("/api/v1/webhooks", webhookIngestRoutes);
 
 // Export the app type for hono/client RPC (type-only, never bundled into frontend)
 export type AppType = typeof app;
@@ -268,6 +275,27 @@ setInterval(
 cleanupOldAuditLogs(90).then((deleted) => {
   if (deleted > 0) {
     jobLog.info({ deleted }, "Initial audit log cleanup completed");
+  }
+});
+
+// Schedule webhook delivery cleanup job (F057 - runs daily, deletes deliveries older than 7 days)
+setInterval(
+  async () => {
+    const deleted = await cleanupOldDeliveries(7);
+    if (deleted > 0) {
+      jobLog.info(
+        { deleted, retentionDays: 7 },
+        "Webhook delivery cleanup completed",
+      );
+    }
+  },
+  24 * 60 * 60 * 1000, // 24 hours
+);
+
+// Run webhook delivery cleanup once on startup
+cleanupOldDeliveries(7).then((deleted) => {
+  if (deleted > 0) {
+    jobLog.info({ deleted }, "Initial webhook delivery cleanup completed");
   }
 });
 
