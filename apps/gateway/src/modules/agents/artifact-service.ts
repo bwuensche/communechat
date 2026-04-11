@@ -5,6 +5,7 @@ import { logBackgroundError } from "../../platform/background-tasks";
 import {
   db,
   artifacts,
+  messageArtifactRefs,
   agents,
   members,
   users,
@@ -14,9 +15,13 @@ import {
   desc,
   lt,
   sql,
+  inArray,
+  asc,
 } from "@commune/db";
 import type { ArtifactRecord } from "@commune/db";
-import type { Artifact, ArtifactType } from "@commune/types";
+import type { Artifact, ArtifactType, ArtifactRef } from "@commune/types";
+import { Permissions } from "@commune/types";
+import { checkPermission } from "../../platform/permissions";
 import { broadcastToServer } from "../../ws/connection-manager";
 import sanitizeHtmlLib from "sanitize-html";
 import { type Result, ok, err } from "../../platform/result";
@@ -438,4 +443,124 @@ export async function renderArtifact(
     type === "html" ? sanitizeHtml(record.content) : record.content;
 
   return ok({ content, type, title: record.title });
+}
+
+const REF_SUMMARY_MAX_LENGTH = 100;
+
+/**
+ * Batch-load artifact references for multiple messages.
+ * Single JOIN query to avoid N+1. Groups results by message ID.
+ */
+export async function getArtifactRefsForMessages(
+  messageIds: string[],
+): Promise<Map<string, ArtifactRef[]>> {
+  const result = new Map<string, ArtifactRef[]>();
+
+  if (messageIds.length === 0) {
+    return result;
+  }
+
+  try {
+    const rows = await db
+      .select({
+        messageId: messageArtifactRefs.messageId,
+        artifactId: artifacts.id,
+        type: artifacts.type,
+        title: artifacts.title,
+        summary: artifacts.summary,
+        authorId: artifacts.authorId,
+        createdAt: artifacts.createdAt,
+        position: messageArtifactRefs.position,
+      })
+      .from(messageArtifactRefs)
+      .innerJoin(artifacts, eq(messageArtifactRefs.artifactId, artifacts.id))
+      .where(inArray(messageArtifactRefs.messageId, messageIds))
+      .orderBy(asc(messageArtifactRefs.position));
+
+    // Group by message ID
+    for (const row of rows) {
+      const ref: ArtifactRef = {
+        id: row.artifactId,
+        type: row.type as ArtifactType,
+        title: row.title,
+        summary: row.summary
+          ? row.summary.length > REF_SUMMARY_MAX_LENGTH
+            ? row.summary.slice(0, REF_SUMMARY_MAX_LENGTH)
+            : row.summary
+          : null,
+        authorId: row.authorId,
+        createdAt: row.createdAt.toISOString(),
+      };
+
+      const existing = result.get(row.messageId) || [];
+      existing.push(ref);
+      result.set(row.messageId, existing);
+    }
+
+    return result;
+  } catch (error) {
+    console.error("Failed to get artifact refs for messages:", error);
+    return result;
+  }
+}
+
+/**
+ * Link artifact references to a message with positional ordering.
+ */
+export async function linkArtifactRefsToMessage(
+  artifactIds: string[],
+  messageId: string,
+): Promise<void> {
+  if (artifactIds.length === 0) return;
+
+  const values = artifactIds.map((artifactId, index) => ({
+    messageId,
+    artifactId,
+    position: index,
+  }));
+
+  await db.insert(messageArtifactRefs).values(values);
+}
+
+/**
+ * Validate artifact references before linking to a message.
+ * Checks existence, server scope, and VIEW_ARTIFACTS permission.
+ */
+export async function validateArtifactRefs(
+  artifactIds: string[],
+  serverId: string,
+  userId: string,
+): Promise<Result<void, string>> {
+  // Check VIEW_ARTIFACTS permission
+  const permCheck = await checkPermission(
+    userId,
+    serverId,
+    Permissions.VIEW_ARTIFACTS,
+    "You do not have permission to view artifacts",
+  );
+  if (!permCheck.ok) {
+    return err("PERMISSION_DENIED", permCheck.error.message);
+  }
+
+  // Batch-fetch all artifacts by IDs
+  const found = await db.query.artifacts.findMany({
+    where: inArray(artifacts.id, artifactIds),
+  });
+
+  // Verify count matches (missing = not found)
+  if (found.length !== artifactIds.length) {
+    return err("INVALID_INPUT", "One or more artifact IDs not found");
+  }
+
+  // Verify all artifacts belong to the same server
+  for (const artifact of found) {
+    if (artifact.serverId !== serverId) {
+      return err(
+        "INVALID_INPUT",
+        "Cannot reference artifacts from another server",
+      );
+    }
+  }
+
+  return ok(undefined);
 }

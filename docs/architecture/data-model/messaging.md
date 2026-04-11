@@ -168,3 +168,28 @@ HNSW (Hierarchical Navigable Small World) index parameters:
 - `vector_cosine_ops` — cosine distance operator class
 
 Estimated disk usage: ~6GB per 1M messages (768-dim float32 vectors).
+
+## message_artifact_refs (F058)
+
+Junction table linking messages to artifact references with positional ordering.
+
+```sql
+CREATE TABLE message_artifact_refs (
+  message_id  UUID NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+  artifact_id UUID NOT NULL REFERENCES artifacts(id) ON DELETE CASCADE,
+  position    SMALLINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (message_id, artifact_id)
+);
+
+CREATE INDEX idx_message_artifact_refs_artifact
+  ON message_artifact_refs(artifact_id);
+```
+
+### Cascade Behavior
+
+- **Message deleted**: All artifact refs for that message are removed (CASCADE)
+- **Artifact deleted**: All refs pointing to that artifact are removed (CASCADE) — messages silently lose the reference with no placeholder
+
+### Batch Loading
+
+`getArtifactRefsForMessages(messageIds)` uses a single JOIN query alongside `getAttachmentsForMessages` and `getReactionsForMessages` in the message fetch paths. Returns `Map<messageId, ArtifactRef[]>` with summaries truncated to 100 chars.

@@ -83,6 +83,7 @@ export interface Message {
   mentionsUserIds?: string[]; // F036: user IDs mentioned in this message
   mentionsEveryone?: boolean; // F036: whether @everyone was mentioned
   components?: import("../components").ComponentMessage; // GenUI component blocks
+  artifactRefs?: import("../agent").ArtifactRef[]; // F058: referenced artifacts
 }
 
 // File attachment for messages (F009)

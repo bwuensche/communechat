@@ -1,0 +1,1171 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>F058 — Artifact Reference Preview Cards in Messages</title>
+    <!-- Load designated fonts -->
+    <link rel="preconnect" href="https://api.fontshare.com" crossorigin />
+    <link
+      href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,600,700&f[]=general-sans@400,500,600&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      /* ============================================================
+         DESIGN SYSTEM TOKENS (actual values from tokens.css)
+         ============================================================ */
+      :root {
+        /* Color primitives */
+        --color-neutral-50: #fafaf8;
+        --color-neutral-100: #f5f4f0;
+        --color-neutral-200: #e8e6e1;
+        --color-neutral-300: #d4d1ca;
+        --color-neutral-400: #a8a39a;
+        --color-neutral-500: #7c7770;
+        --color-neutral-600: #5c5852;
+        --color-neutral-700: #403d38;
+        --color-neutral-800: #2a2825;
+        --color-neutral-900: #1a1917;
+        --color-neutral-950: #0f0e0d;
+
+        --color-primary-50: #eefcfc;
+        --color-primary-100: #d4f6f7;
+        --color-primary-200: #aeedee;
+        --color-primary-300: #76dfe2;
+        --color-primary-400: #38c7cd;
+        --color-primary-500: #1cadb3;
+        --color-primary-600: #1a8a93;
+        --color-primary-700: #1c6f77;
+        --color-primary-800: #1f5a62;
+        --color-primary-900: #1e4b52;
+        --color-primary-950: #0e3137;
+
+        --color-error-400: #f87171;
+        --color-error-500: #ef4444;
+        --color-error-700: #b91c1c;
+        --color-error-900: #7f1d1d;
+
+        --color-warning-400: #facc15;
+        --color-warning-900: #713f12;
+
+        --color-info-400: #60a5fa;
+        --color-info-500: #3b82f6;
+        --color-info-700: #1d4ed8;
+        --color-info-900: #1e3a8a;
+
+        --color-success-400: #4ade80;
+        --color-success-500: #22c55e;
+        --color-success-900: #14532d;
+
+        /* Semantic colors (dark theme) */
+        --color-bg-base: var(--color-neutral-950);
+        --color-bg-elevated: var(--color-neutral-900);
+        --color-bg-surface: var(--color-neutral-900);
+        --color-bg-tertiary: var(--color-neutral-800);
+        --color-bg-overlay: var(--color-neutral-800);
+        --color-bg-subtle: var(--color-neutral-700);
+
+        --color-text-primary: var(--color-neutral-50);
+        --color-text-secondary: var(--color-neutral-400);
+        --color-text-muted: var(--color-neutral-500);
+        --color-text-inverse: var(--color-neutral-950);
+
+        --color-border-default: var(--color-neutral-700);
+        --color-border-subtle: var(--color-neutral-800);
+        --color-border-strong: var(--color-neutral-600);
+
+        --color-interactive-default: var(--color-primary-500);
+        --color-interactive-hover: var(--color-primary-400);
+
+        /* RGB values for alpha compositing */
+        --color-primary-500-rgb: 28, 173, 179;
+        --color-error-500-rgb: 239, 68, 68;
+
+        /* Typography */
+        --font-display: "Satoshi", sans-serif;
+        --font-body: "General Sans", sans-serif;
+        --font-mono: "JetBrains Mono", monospace;
+
+        --text-xs: 0.75rem;
+        --text-sm: 0.875rem;
+        --text-base: 1rem;
+        --text-lg: 1.125rem;
+
+        --font-regular: 400;
+        --font-medium: 500;
+        --font-semibold: 600;
+        --font-bold: 700;
+
+        /* Spacing */
+        --space-0-5: 0.125rem;
+        --space-1: 0.25rem;
+        --space-1-5: 0.375rem;
+        --space-2: 0.5rem;
+        --space-3: 0.75rem;
+        --space-4: 1rem;
+        --space-5: 1.25rem;
+        --space-6: 1.5rem;
+        --space-8: 2rem;
+
+        /* Borders */
+        --radius-sm: 0.25rem;
+        --radius-default: 0.5rem;
+        --radius-md: 0.625rem;
+        --radius-lg: 0.75rem;
+        --radius-full: 9999px;
+
+        /* Shadows */
+        --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.25);
+        --shadow-default: 0 1px 3px 0 rgb(0 0 0 / 0.3),
+          0 1px 2px -1px rgb(0 0 0 / 0.3);
+
+        /* Motion */
+        --duration-fast: 100ms;
+        --duration-normal: 200ms;
+        --duration-slow: 300ms;
+        --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+        --ease-snappy: cubic-bezier(0.2, 0, 0, 1);
+        --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+      }
+
+      /* ============================================================
+         RESET & BASE
+         ============================================================ */
+      *,
+      *::before,
+      *::after {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: var(--font-body);
+        background: var(--color-bg-base);
+        color: var(--color-text-primary);
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+      }
+
+      /* ============================================================
+         PAGE LAYOUT — Design review container
+         ============================================================ */
+      .design-page {
+        max-width: 820px;
+        margin: 0 auto;
+        padding: var(--space-8) var(--space-6);
+      }
+
+      .design-page-title {
+        font-family: var(--font-display);
+        font-size: 1.5rem;
+        font-weight: var(--font-bold);
+        color: var(--color-text-primary);
+        margin-bottom: var(--space-1);
+        letter-spacing: -0.02em;
+      }
+
+      .design-page-subtitle {
+        font-family: var(--font-body);
+        font-size: var(--text-sm);
+        color: var(--color-text-muted);
+        margin-bottom: var(--space-8);
+      }
+
+      .section-label {
+        font-family: var(--font-mono);
+        font-size: 0.6875rem;
+        font-weight: var(--font-semibold);
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--color-primary-400);
+        margin-bottom: var(--space-2);
+        padding-bottom: var(--space-2);
+        border-bottom: 1px solid var(--color-border-subtle);
+      }
+
+      .section-note {
+        font-family: var(--font-body);
+        font-size: var(--text-xs);
+        color: var(--color-text-muted);
+        margin-bottom: var(--space-4);
+        line-height: 1.6;
+      }
+
+      .mockup-section {
+        margin-bottom: var(--space-8);
+      }
+
+      /* Message container — simulates the chat area background */
+      .chat-area {
+        background: var(--color-bg-base);
+        border: 1px solid var(--color-border-subtle);
+        border-radius: var(--radius-lg);
+        overflow: hidden;
+      }
+
+      /* ============================================================
+         MESSAGE ITEM
+         Mirrors MessageItem.module.css patterns exactly
+         ============================================================ */
+      .message {
+        display: flex;
+        gap: var(--space-3);
+        padding: var(--space-2) var(--space-4);
+        position: relative;
+        transition: background-color var(--duration-fast) var(--ease-smooth);
+      }
+
+      .message:hover {
+        background-color: var(--color-bg-subtle);
+      }
+
+      /* Avatar — matches MessageItem.module.css */
+      .avatar {
+        width: 40px;
+        height: 40px;
+        border-radius: var(--radius-full);
+        overflow: hidden;
+        flex-shrink: 0;
+      }
+
+      .avatar-placeholder {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--color-primary-600);
+        color: var(--color-text-inverse);
+        font-weight: var(--font-semibold);
+        font-family: var(--font-display);
+        font-size: var(--text-lg);
+      }
+
+      /* Bot/agent avatars get a different treatment */
+      .avatar-placeholder.agent {
+        background: var(--color-primary-800);
+        border: 1.5px solid var(--color-primary-600);
+      }
+
+      /* Body — matches MessageItem.module.css */
+      .msg-body {
+        flex: 1;
+        min-width: 0;
+      }
+
+      /* Header — matches MessageItem.module.css */
+      .msg-header {
+        display: flex;
+        align-items: baseline;
+        gap: var(--space-2);
+        margin-bottom: var(--space-1);
+      }
+
+      .msg-username {
+        font-weight: var(--font-semibold);
+        font-family: var(--font-body);
+        color: var(--color-text-primary);
+        font-size: var(--text-sm);
+      }
+
+      .msg-timestamp {
+        font-size: var(--text-xs);
+        color: var(--color-text-muted);
+      }
+
+      /* Content — matches MessageItem.module.css */
+      .msg-content {
+        font-family: var(--font-body);
+        color: var(--color-text-primary);
+        line-height: 1.5;
+        font-size: var(--text-sm);
+        word-break: break-word;
+      }
+
+      /* ============================================================
+         FILE ATTACHMENT — mirrors AttachmentPreview.module.css
+         ============================================================ */
+      .file-attachments {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-2);
+        margin-top: var(--space-2);
+      }
+
+      .file-card {
+        display: flex;
+        align-items: center;
+        gap: var(--space-3);
+        padding: var(--space-3);
+        background: var(--color-bg-subtle);
+        border-radius: var(--radius-default);
+        border: 1px solid var(--color-border-default);
+        text-decoration: none;
+        min-width: 200px;
+        max-width: 300px;
+        transition: background-color var(--duration-fast) var(--ease-smooth);
+        cursor: pointer;
+      }
+
+      .file-card:hover {
+        background: var(--color-bg-overlay);
+      }
+
+      .file-icon {
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .file-info {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-0-5);
+      }
+
+      .file-name {
+        font-family: var(--font-body);
+        font-size: var(--text-sm);
+        font-weight: var(--font-medium);
+        color: var(--color-primary-400);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .file-size {
+        font-family: var(--font-body);
+        font-size: var(--text-xs);
+        color: var(--color-text-muted);
+      }
+
+      .file-download-icon {
+        flex-shrink: 0;
+        color: var(--color-text-muted);
+        transition: color var(--duration-fast) var(--ease-smooth);
+      }
+
+      .file-card:hover .file-download-icon {
+        color: var(--color-text-primary);
+      }
+
+      /* ============================================================
+         ARTIFACT REFERENCE PREVIEW CARD (ArtifactRefPreview)
+
+         Compact, inline card rendered in messages after text content
+         and file attachments, before reactions.
+
+         Visual identity borrows from ArtifactBrowser card styles
+         but is narrower and more compact for inline context.
+         ============================================================ */
+      .artifact-refs {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-1-5);
+        margin-top: var(--space-2);
+        max-width: 420px;
+      }
+
+      .artifact-ref-card {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-1);
+        padding: var(--space-3);
+        background: var(--color-bg-surface);
+        border: 1px solid var(--color-border-subtle);
+        border-radius: var(--radius-default);
+        cursor: pointer;
+        text-align: left;
+        width: 100%;
+        min-width: 0;
+        overflow: hidden;
+        transition: all var(--duration-fast) var(--ease-smooth);
+        /* Subtle left accent to distinguish from file attachments */
+        border-left: 2px solid rgba(var(--color-primary-500-rgb), 0.35);
+      }
+
+      .artifact-ref-card:hover {
+        background: var(--color-bg-tertiary);
+        border-color: var(--color-primary-700);
+        border-left-color: var(--color-primary-500);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+      }
+
+      .artifact-ref-card:focus-visible {
+        outline: 2px solid var(--color-interactive-default);
+        outline-offset: 2px;
+      }
+
+      /* Card header: type tag + title inline */
+      .artifact-ref-header {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        min-width: 0;
+      }
+
+      /* Type tag — matches ArtifactBrowser .typeTag */
+      .artifact-type-tag {
+        font-family: var(--font-mono);
+        font-size: 10px;
+        color: var(--color-primary-400);
+        background: var(--color-primary-900);
+        padding: 2px var(--space-2);
+        border-radius: 3px;
+        text-transform: uppercase;
+        font-weight: var(--font-semibold);
+        flex-shrink: 0;
+        line-height: 1.3;
+      }
+
+      /* Per-type color variations for the type tag */
+      .artifact-type-tag[data-type="html"] {
+        color: var(--color-primary-400);
+        background: var(--color-primary-900);
+      }
+
+      .artifact-type-tag[data-type="markdown"] {
+        color: var(--color-info-400);
+        background: var(--color-info-900);
+      }
+
+      .artifact-type-tag[data-type="json"] {
+        color: var(--color-success-400);
+        background: var(--color-success-900);
+      }
+
+      .artifact-type-tag[data-type="text"] {
+        color: var(--color-text-secondary);
+        background: var(--color-bg-subtle);
+      }
+
+      .artifact-type-tag[data-type="image"] {
+        color: var(--color-warning-400);
+        background: var(--color-warning-900);
+      }
+
+      /* Title — matches ArtifactBrowser .cardTitle */
+      .artifact-ref-title {
+        font-family: var(--font-display);
+        font-size: var(--text-sm);
+        font-weight: var(--font-semibold);
+        color: var(--color-text-primary);
+        margin: 0;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        line-height: 1.3;
+      }
+
+      /* Summary — matches ArtifactBrowser .cardSummary */
+      .artifact-ref-summary {
+        font-family: var(--font-body);
+        font-size: var(--text-xs);
+        color: var(--color-text-secondary);
+        margin: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        display: -webkit-box;
+        -webkit-line-clamp: 1;
+        -webkit-box-orient: vertical;
+        line-height: 1.4;
+      }
+
+      /* Footer: author + timestamp — matches ArtifactBrowser .cardFooter */
+      .artifact-ref-footer {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+      }
+
+      .artifact-ref-author {
+        font-family: var(--font-body);
+        font-size: var(--text-xs);
+        color: var(--color-text-muted);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .artifact-ref-dot {
+        color: var(--color-text-muted);
+        font-size: 8px;
+        flex-shrink: 0;
+      }
+
+      .artifact-ref-time {
+        font-family: var(--font-body);
+        font-size: var(--text-xs);
+        color: var(--color-text-muted);
+        flex-shrink: 0;
+      }
+
+      /* Open icon — appears on hover */
+      .artifact-ref-open-icon {
+        display: none;
+        margin-left: auto;
+        flex-shrink: 0;
+        color: var(--color-text-muted);
+        transition: color var(--duration-fast) var(--ease-smooth);
+      }
+
+      .artifact-ref-card:hover .artifact-ref-open-icon {
+        display: flex;
+        color: var(--color-primary-400);
+      }
+
+      /* ============================================================
+         DELETED ARTIFACT STATE
+
+         Dashed border, muted palette, non-interactive.
+         ============================================================ */
+      .artifact-ref-card.deleted {
+        border-style: dashed;
+        border-left-width: 2px;
+        border-left-color: var(--color-border-default);
+        cursor: default;
+        opacity: 0.6;
+      }
+
+      .artifact-ref-card.deleted:hover {
+        background: var(--color-bg-surface);
+        border-color: var(--color-border-default);
+        border-left-color: var(--color-border-default);
+        box-shadow: none;
+      }
+
+      .artifact-ref-card.deleted .artifact-ref-title {
+        color: var(--color-text-muted);
+        font-style: italic;
+        font-weight: var(--font-medium);
+      }
+
+      .artifact-ref-card.deleted .deleted-icon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 20px;
+        height: 20px;
+        flex-shrink: 0;
+        color: var(--color-text-muted);
+        opacity: 0.6;
+      }
+
+      .artifact-ref-card.deleted .artifact-ref-footer {
+        color: var(--color-text-muted);
+      }
+
+      /* ============================================================
+         REACTIONS — placeholder to show context positioning
+         ============================================================ */
+      .reactions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-1);
+        margin-top: var(--space-2);
+      }
+
+      .reaction-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-1);
+        padding: 2px var(--space-2);
+        background: var(--color-bg-tertiary);
+        border: 1px solid var(--color-border-subtle);
+        border-radius: var(--radius-full);
+        font-size: var(--text-xs);
+        color: var(--color-text-secondary);
+        cursor: pointer;
+        transition: all var(--duration-fast) var(--ease-smooth);
+      }
+
+      .reaction-chip:hover {
+        background: var(--color-bg-subtle);
+        border-color: var(--color-border-default);
+      }
+
+      .reaction-chip .count {
+        font-family: var(--font-body);
+        font-weight: var(--font-medium);
+      }
+
+      /* ============================================================
+         DIVIDER
+         ============================================================ */
+      .day-divider {
+        display: flex;
+        align-items: center;
+        gap: var(--space-3);
+        padding: var(--space-3) var(--space-4);
+      }
+
+      .day-divider-line {
+        flex: 1;
+        height: 1px;
+        background: var(--color-border-subtle);
+      }
+
+      .day-divider-text {
+        font-family: var(--font-body);
+        font-size: var(--text-xs);
+        font-weight: var(--font-semibold);
+        color: var(--color-text-muted);
+        white-space: nowrap;
+      }
+
+      /* ============================================================
+         REDUCED MOTION
+         ============================================================ */
+      @media (prefers-reduced-motion: reduce) {
+        .artifact-ref-card {
+          transition: none;
+        }
+        .file-card {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="design-page">
+      <h1 class="design-page-title">F058 -- Artifact Ref Preview Cards</h1>
+      <p class="design-page-subtitle">
+        Production mockup. Shows how artifact references render inside messages,
+        alongside file attachments and reactions.
+      </p>
+
+      <!-- ===================================================
+           SCENARIO 1: Simple message with artifact references
+           =================================================== -->
+      <div class="mockup-section">
+        <div class="section-label">
+          Scenario 1 -- Message with multiple artifact references
+        </div>
+        <p class="section-note">
+          Artifact preview cards appear after message text, vertically stacked.
+          Each card shows type tag, title, summary snippet, author, and relative
+          timestamp. Clickable -- opens ArtifactViewer.
+        </p>
+
+        <div class="chat-area">
+          <!-- Message with 2 artifact refs -->
+          <div class="message">
+            <div class="avatar">
+              <div class="avatar-placeholder agent">O</div>
+            </div>
+            <div class="msg-body">
+              <div class="msg-header">
+                <span class="msg-username">OpenClaw Agent</span>
+                <span class="msg-timestamp">Today at 2:34 PM</span>
+              </div>
+              <div class="msg-content">
+                Here's the employment contract draft and the compliance report
+                you requested.
+              </div>
+
+              <!-- Artifact reference preview cards -->
+              <div class="artifact-refs" role="list" aria-label="Referenced artifacts">
+                <!-- Card 1: HTML type -->
+                <button
+                  class="artifact-ref-card"
+                  role="listitem"
+                  aria-label="Open artifact: Employment Contract Draft v2"
+                >
+                  <div class="artifact-ref-header">
+                    <span class="artifact-type-tag" data-type="html">HTML</span>
+                    <h4 class="artifact-ref-title">
+                      Employment Contract Draft v2
+                    </h4>
+                    <span class="artifact-ref-open-icon">
+                      <svg
+                        width="14"
+                        height="14"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                        <polyline points="15 3 21 3 21 9" />
+                        <line x1="10" y1="14" x2="21" y2="3" />
+                      </svg>
+                    </span>
+                  </div>
+                  <p class="artifact-ref-summary">
+                    Updated employment agreement with revised compensation
+                    structure and non-compete clause modifications for Q2
+                  </p>
+                  <div class="artifact-ref-footer">
+                    <span class="artifact-ref-author">OpenClaw Agent</span>
+                    <span class="artifact-ref-dot">&middot;</span>
+                    <span class="artifact-ref-time">2 min ago</span>
+                  </div>
+                </button>
+
+                <!-- Card 2: Markdown type -->
+                <button
+                  class="artifact-ref-card"
+                  role="listitem"
+                  aria-label="Open artifact: Q1 Compliance Report"
+                >
+                  <div class="artifact-ref-header">
+                    <span class="artifact-type-tag" data-type="markdown"
+                      >MD</span
+                    >
+                    <h4 class="artifact-ref-title">Q1 Compliance Report</h4>
+                    <span class="artifact-ref-open-icon">
+                      <svg
+                        width="14"
+                        height="14"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                        <polyline points="15 3 21 3 21 9" />
+                        <line x1="10" y1="14" x2="21" y2="3" />
+                      </svg>
+                    </span>
+                  </div>
+                  <p class="artifact-ref-summary">
+                    Quarterly compliance review covering data handling procedures
+                    and audit findings from external assessors
+                  </p>
+                  <div class="artifact-ref-footer">
+                    <span class="artifact-ref-author">OpenClaw Agent</span>
+                    <span class="artifact-ref-dot">&middot;</span>
+                    <span class="artifact-ref-time">5 min ago</span>
+                  </div>
+                </button>
+              </div>
+
+              <!-- Reactions below artifact refs -->
+              <div class="reactions">
+                <button class="reaction-chip" aria-label="thumbs up reaction, 2 people">
+                  <span>&#128077;</span>
+                  <span class="count">2</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================================================
+           SCENARIO 2: Message with BOTH file + artifact refs
+           =================================================== -->
+      <div class="mockup-section">
+        <div class="section-label">
+          Scenario 2 -- File attachments AND artifact references combined
+        </div>
+        <p class="section-note">
+          File attachments render first (using existing AttachmentPreview
+          pattern), then artifact reference cards below. Visual hierarchy: text
+          > files > artifacts > reactions.
+        </p>
+
+        <div class="chat-area">
+          <div class="message">
+            <div class="avatar">
+              <div class="avatar-placeholder" style="background: var(--color-primary-700);">J</div>
+            </div>
+            <div class="msg-body">
+              <div class="msg-header">
+                <span class="msg-username">Jane Doe</span>
+                <span class="msg-timestamp">Today at 3:10 PM</span>
+              </div>
+              <div class="msg-content">
+                Here's the signed PDF and the original draft artifact for
+                reference. Let me know if the terms look good.
+              </div>
+
+              <!-- File attachments (existing pattern from AttachmentPreview) -->
+              <div class="file-attachments">
+                <a class="file-card" href="#" aria-label="Download signed-contract.pdf">
+                  <div class="file-icon">
+                    <svg
+                      width="32"
+                      height="32"
+                      viewBox="0 0 24 24"
+                      fill="var(--color-error-500)"
+                    >
+                      <path
+                        d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm4 18H6V4h7v5h5v11z"
+                      />
+                      <text
+                        x="7"
+                        y="17"
+                        font-size="6"
+                        fill="var(--color-text-inverse)"
+                      >
+                        PDF
+                      </text>
+                    </svg>
+                  </div>
+                  <div class="file-info">
+                    <span class="file-name">signed-contract.pdf</span>
+                    <span class="file-size">2.4 MB</span>
+                  </div>
+                  <div class="file-download-icon">
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="currentColor"
+                    >
+                      <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" />
+                    </svg>
+                  </div>
+                </a>
+              </div>
+
+              <!-- Artifact reference cards (after file attachments) -->
+              <div class="artifact-refs" role="list" aria-label="Referenced artifacts">
+                <button
+                  class="artifact-ref-card"
+                  role="listitem"
+                  aria-label="Open artifact: Employment Contract Draft v2"
+                >
+                  <div class="artifact-ref-header">
+                    <span class="artifact-type-tag" data-type="html">HTML</span>
+                    <h4 class="artifact-ref-title">
+                      Employment Contract Draft v2
+                    </h4>
+                    <span class="artifact-ref-open-icon">
+                      <svg
+                        width="14"
+                        height="14"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                        <polyline points="15 3 21 3 21 9" />
+                        <line x1="10" y1="14" x2="21" y2="3" />
+                      </svg>
+                    </span>
+                  </div>
+                  <p class="artifact-ref-summary">
+                    Updated employment agreement with revised compensation
+                    structure and non-compete clause modifications
+                  </p>
+                  <div class="artifact-ref-footer">
+                    <span class="artifact-ref-author">OpenClaw Agent</span>
+                    <span class="artifact-ref-dot">&middot;</span>
+                    <span class="artifact-ref-time">1 hour ago</span>
+                  </div>
+                </button>
+              </div>
+
+              <!-- Reactions -->
+              <div class="reactions">
+                <button class="reaction-chip" aria-label="checkmark reaction, 1 person">
+                  <span>&#9989;</span>
+                  <span class="count">1</span>
+                </button>
+                <button class="reaction-chip" aria-label="eyes reaction, 3 people">
+                  <span>&#128064;</span>
+                  <span class="count">3</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================================================
+           SCENARIO 3: Deleted artifact + mixed thread
+           =================================================== -->
+      <div class="mockup-section">
+        <div class="section-label">
+          Scenario 3 -- Deleted artifact placeholder in a chat thread
+        </div>
+        <p class="section-note">
+          When a referenced artifact has been deleted, the card degrades to a
+          dashed-border placeholder with muted styling, italic title
+          "Artifact deleted", and a secondary line explaining unavailability. Not
+          clickable. The message thread also shows a normal artifact ref for
+          comparison.
+        </p>
+
+        <div class="chat-area">
+          <!-- Day divider for context -->
+          <div class="day-divider">
+            <div class="day-divider-line"></div>
+            <span class="day-divider-text">Yesterday</span>
+            <div class="day-divider-line"></div>
+          </div>
+
+          <!-- Message with deleted artifact -->
+          <div class="message">
+            <div class="avatar">
+              <div class="avatar-placeholder" style="background: var(--color-neutral-600);">A</div>
+            </div>
+            <div class="msg-body">
+              <div class="msg-header">
+                <span class="msg-username">Alice Builder</span>
+                <span class="msg-timestamp">Yesterday at 11:20 AM</span>
+              </div>
+              <div class="msg-content">Take a look at this draft.</div>
+
+              <!-- Deleted artifact placeholder -->
+              <div class="artifact-refs" role="list" aria-label="Referenced artifacts">
+                <div class="artifact-ref-card deleted" role="listitem">
+                  <div class="artifact-ref-header">
+                    <span class="deleted-icon">
+                      <svg
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" />
+                        <line x1="9" y1="12" x2="15" y2="12" />
+                      </svg>
+                    </span>
+                    <h4 class="artifact-ref-title">Artifact deleted</h4>
+                  </div>
+                  <div class="artifact-ref-footer">
+                    <span class="artifact-ref-author"
+                      >This artifact is no longer available</span
+                    >
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Day divider -->
+          <div class="day-divider">
+            <div class="day-divider-line"></div>
+            <span class="day-divider-text">Today</span>
+            <div class="day-divider-line"></div>
+          </div>
+
+          <!-- Followup message with normal artifact for comparison -->
+          <div class="message">
+            <div class="avatar">
+              <div class="avatar-placeholder" style="background: var(--color-primary-700);">J</div>
+            </div>
+            <div class="msg-body">
+              <div class="msg-header">
+                <span class="msg-username">Jane Doe</span>
+                <span class="msg-timestamp">Today at 9:45 AM</span>
+              </div>
+              <div class="msg-content">
+                I recreated the draft -- here's the updated version with the
+                changes we discussed.
+              </div>
+
+              <div class="artifact-refs" role="list" aria-label="Referenced artifacts">
+                <button
+                  class="artifact-ref-card"
+                  role="listitem"
+                  aria-label="Open artifact: Project Spec v3"
+                >
+                  <div class="artifact-ref-header">
+                    <span class="artifact-type-tag" data-type="markdown"
+                      >MD</span
+                    >
+                    <h4 class="artifact-ref-title">Project Spec v3</h4>
+                    <span class="artifact-ref-open-icon">
+                      <svg
+                        width="14"
+                        height="14"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                        <polyline points="15 3 21 3 21 9" />
+                        <line x1="10" y1="14" x2="21" y2="3" />
+                      </svg>
+                    </span>
+                  </div>
+                  <p class="artifact-ref-summary">
+                    Full project specification including timeline, resource allocation, and milestone definitions
+                  </p>
+                  <div class="artifact-ref-footer">
+                    <span class="artifact-ref-author">Jane Doe</span>
+                    <span class="artifact-ref-dot">&middot;</span>
+                    <span class="artifact-ref-time">Just now</span>
+                  </div>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Third message: JSON artifact to show type variety -->
+          <div class="message">
+            <div class="avatar">
+              <div class="avatar-placeholder agent">O</div>
+            </div>
+            <div class="msg-body">
+              <div class="msg-header">
+                <span class="msg-username">OpenClaw Agent</span>
+                <span class="msg-timestamp">Today at 9:52 AM</span>
+              </div>
+              <div class="msg-content">
+                I've parsed the spec into structured data. Here's the config:
+              </div>
+
+              <div class="artifact-refs" role="list" aria-label="Referenced artifacts">
+                <button
+                  class="artifact-ref-card"
+                  role="listitem"
+                  aria-label="Open artifact: project-config.json"
+                >
+                  <div class="artifact-ref-header">
+                    <span class="artifact-type-tag" data-type="json"
+                      >JSON</span
+                    >
+                    <h4 class="artifact-ref-title">project-config.json</h4>
+                    <span class="artifact-ref-open-icon">
+                      <svg
+                        width="14"
+                        height="14"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                        <polyline points="15 3 21 3 21 9" />
+                        <line x1="10" y1="14" x2="21" y2="3" />
+                      </svg>
+                    </span>
+                  </div>
+                  <p class="artifact-ref-summary">
+                    {"name":"commune-v3","version":"3.0.0","modules":["auth","chat","media"],...}
+                  </p>
+                  <div class="artifact-ref-footer">
+                    <span class="artifact-ref-author">OpenClaw Agent</span>
+                    <span class="artifact-ref-dot">&middot;</span>
+                    <span class="artifact-ref-time">Just now</span>
+                  </div>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================================================
+           SCENARIO 4: Long title / edge cases
+           =================================================== -->
+      <div class="mockup-section">
+        <div class="section-label">
+          Scenario 4 -- Edge cases: long title, long summary, no summary
+        </div>
+        <p class="section-note">
+          Titles truncate with ellipsis. Summary is clamped to 1 line. Cards
+          without a summary still render cleanly.
+        </p>
+
+        <div class="chat-area">
+          <div class="message">
+            <div class="avatar">
+              <div class="avatar-placeholder agent">O</div>
+            </div>
+            <div class="msg-body">
+              <div class="msg-header">
+                <span class="msg-username">OpenClaw Agent</span>
+                <span class="msg-timestamp">Today at 4:00 PM</span>
+              </div>
+              <div class="msg-content">
+                Here are several artifacts for your review:
+              </div>
+
+              <div class="artifact-refs" role="list" aria-label="Referenced artifacts">
+                <!-- Long title -->
+                <button
+                  class="artifact-ref-card"
+                  role="listitem"
+                  aria-label="Open artifact"
+                >
+                  <div class="artifact-ref-header">
+                    <span class="artifact-type-tag" data-type="html">HTML</span>
+                    <h4 class="artifact-ref-title">
+                      Comprehensive Employee Onboarding Handbook -- 2026 Q2
+                      Edition with Updated Benefits and Remote Work Policies
+                    </h4>
+                  </div>
+                  <p class="artifact-ref-summary">
+                    A complete guide covering everything from day-one orientation
+                    through 90-day milestones, including benefits enrollment,
+                    equipment provisioning, and team introductions
+                  </p>
+                  <div class="artifact-ref-footer">
+                    <span class="artifact-ref-author">OpenClaw Agent</span>
+                    <span class="artifact-ref-dot">&middot;</span>
+                    <span class="artifact-ref-time">10 min ago</span>
+                  </div>
+                </button>
+
+                <!-- No summary -->
+                <button
+                  class="artifact-ref-card"
+                  role="listitem"
+                  aria-label="Open artifact: Notes"
+                >
+                  <div class="artifact-ref-header">
+                    <span class="artifact-type-tag" data-type="text">TEXT</span>
+                    <h4 class="artifact-ref-title">Notes</h4>
+                    <span class="artifact-ref-open-icon">
+                      <svg
+                        width="14"
+                        height="14"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                        <polyline points="15 3 21 3 21 9" />
+                        <line x1="10" y1="14" x2="21" y2="3" />
+                      </svg>
+                    </span>
+                  </div>
+                  <div class="artifact-ref-footer">
+                    <span class="artifact-ref-author">OpenClaw Agent</span>
+                    <span class="artifact-ref-dot">&middot;</span>
+                    <span class="artifact-ref-time">10 min ago</span>
+                  </div>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

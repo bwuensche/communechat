@@ -1,0 +1,152 @@
+/* ArtifactRefPreview — inline artifact reference cards in messages (F058) */
+
+.container {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5, 6px);
+  margin-top: var(--space-2);
+  max-width: 420px;
+}
+
+/* Card */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-left: 2px solid rgba(var(--color-primary-500-rgb), 0.35);
+  border-radius: var(--radius-default);
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  transition: all var(--duration-fast) var(--ease-smooth);
+  position: relative;
+}
+
+.card:hover {
+  background: var(--color-bg-tertiary);
+  border-color: var(--color-primary-700);
+  border-left-color: var(--color-primary-500);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--color-interactive-default);
+  outline-offset: 2px;
+}
+
+/* Open arrow icon — fades in on hover */
+.openIcon {
+  display: flex;
+  align-items: center;
+  opacity: 0;
+  color: var(--color-text-muted);
+  transition: opacity var(--duration-fast) var(--ease-smooth);
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.card:hover .openIcon {
+  opacity: 1;
+}
+
+/* Card header row */
+.cardHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* Title */
+.cardTitle {
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  font-weight: var(--font-semibold);
+  color: var(--color-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+
+/* Summary */
+.cardSummary {
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  line-height: 1.4;
+}
+
+/* Footer */
+.cardFooter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.footerDate {
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+/* Type tag base */
+.typeTag {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: var(--font-semibold);
+  text-transform: uppercase;
+  padding: 2px var(--space-2);
+  border-radius: 3px;
+  flex-shrink: 0;
+  letter-spacing: 0.03em;
+}
+
+/* Per-type tag colors */
+.tag_html {
+  color: var(--color-primary-400);
+  background: var(--color-primary-900);
+}
+
+.tag_markdown {
+  color: var(--color-info-400);
+  background: var(--color-info-900);
+}
+
+.tag_json {
+  color: var(--color-success-400);
+  background: var(--color-success-900);
+}
+
+.tag_text {
+  color: var(--color-text-secondary);
+  background: var(--color-bg-subtle);
+}
+
+.tag_image {
+  color: var(--color-warning-400);
+  background: var(--color-warning-900);
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+  }
+  .openIcon {
+    transition: none;
+  }
+}

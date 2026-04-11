@@ -12,6 +12,20 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-04-11: F058 Artifact References in Messages
+
+Users and agents can now attach references to existing artifacts when sending chat messages. Referenced artifacts display as compact preview cards in messages.
+
+- **Message API**: `POST /channels/:id/messages` gains optional `artifactIds` field (max 10 UUIDs). Validates existence, same-server scope, and VIEW_ARTIFACTS permission
+- **Database**: New `message_artifact_refs` junction table (migration 0043) with CASCADE on both FKs. Batch-loaded alongside attachments and reactions
+- **Frontend**: ArtifactRefPreview cards in messages (type tag, title, summary, author). ArtifactPicker popover in composer with search + type filtering. Staged artifact chips above input
+- **OpenClaw plugin**: `SendOptions.artifactIds` and `sendText` passthrough. `commune_upload_artifact` tool response now hints about using artifact ID in messages
+- **Design**: Teal left-border accent distinguishes artifact cards from file attachments. Per-type color system (HTML=teal, Markdown=blue, JSON=green, Text=neutral, Image=amber)
+
+**Files changed**: `apps/gateway/src/modules/agents/artifact-service.ts`, `apps/gateway/src/modules/messages/{service,routes}.ts`, `apps/web/src/components/chat/{ArtifactRefPreview,ArtifactPicker,MessageComposer,MessageItem}`, `apps/web/src/stores/messages.ts`, `openclaw-commune/src/{outbound,tools,types}`, `packages/db/migrations/0043_*`, `packages/types/src/{agent,entities}.ts`, `packages/utils/src/validation.ts`
+
+---
+
 ### 2026-04-11: F057 Inbound Webhooks — Implementation + Review Fixes
 
 Inbound webhook system allowing external services (Alertmanager, Grafana, custom HTTP clients) to post messages into channels. Feature review identified and fixed several issues:

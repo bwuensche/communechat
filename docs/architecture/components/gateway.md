@@ -40,6 +40,8 @@ DELETE /channels/:id               → { success: boolean }
 // Messages (F004)
 GET    /channels/:id/messages      → { messages: Message[], cursor?: string }
 POST   /channels/:id/messages      → Message
+       // Body: { content, fileIds?, artifactIds?, nonce?, components? }
+       // F058: artifactIds — array of UUIDs (max 10), must exist in same server, requires VIEW_ARTIFACTS
 PATCH  /messages/:id               → Message
        // Body: { content: string, components?: ComponentMessage, blockUpdates?: BlockUpdate[] }
        // blockUpdates: Array of { id: string, ...fields } — shallow-merges fields into

@@ -223,6 +223,16 @@ export interface ApiTokenCreateResponse {
 /** Artifact types */
 export type ArtifactType = "html" | "markdown" | "json" | "image" | "text";
 
+/** Compact artifact reference for message display (F058) */
+export interface ArtifactRef {
+  id: string;
+  type: ArtifactType;
+  title: string;
+  summary: string | null;
+  authorId: string;
+  createdAt: string; // ISO 8601
+}
+
 /** Artifact entity */
 export interface Artifact {
   id: string;

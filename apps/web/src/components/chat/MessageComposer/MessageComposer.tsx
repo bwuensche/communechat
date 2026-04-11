@@ -1,10 +1,11 @@
-// MessageComposer component (F004c, F009, F012-messages, F032, F046)
+// MessageComposer component (F004c, F009, F012-messages, F032, F046, F058)
 
-import { useState, useRef, useCallback, useEffect } from "react";
+import { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import { useMessagesStore } from "../../../stores/messages";
 import { useNavigatorStore } from "../../../stores/navigator";
 import { useAuthStore } from "../../../stores/auth";
 import { useVisualEffectsStore } from "../../../stores/visualEffects";
+import { useArtifactStore } from "../../../stores/artifacts";
 import type { SlashCommand } from "../../../lib/command-types";
 import {
   FileUploader,
@@ -16,6 +17,7 @@ import type { FileUploaderHandle } from "../FileUploader/FileUploader";
 import { EmojiPicker } from "../EmojiPicker";
 import { EmojiAutocomplete } from "../EmojiAutocomplete";
 import { MentionAutocomplete } from "../MentionAutocomplete";
+import { ArtifactPicker } from "../ArtifactPicker";
 import { useComposerAutocomplete } from "../../../hooks/useComposerAutocomplete";
 import { MessageNavigator } from "../MessageNavigator";
 import { CommandAutocomplete, CommandInputForm } from "../../ui";
@@ -173,6 +175,9 @@ export function MessageComposer({
   const [isDragging, setIsDragging] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  // F058: Staged artifact state
+  const [stagedArtifactIds, setStagedArtifactIds] = useState<string[]>([]);
+  const [showArtifactPicker, setShowArtifactPicker] = useState(false);
   // Command autocomplete state (F021f)
   const [commandAutocomplete, setCommandAutocomplete] =
     useState<CommandAutocompleteState | null>(null);
@@ -181,6 +186,7 @@ export function MessageComposer({
   );
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const emojiButtonRef = useRef<HTMLButtonElement>(null);
+  const artifactButtonRef = useRef<HTMLButtonElement>(null);
   const fileUploaderRef = useRef<FileUploaderHandle>(null);
   const inputContainerRef = useRef<HTMLDivElement>(null);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -198,6 +204,9 @@ export function MessageComposer({
     stopTyping,
     jumpToMessage,
   } = useMessagesStore();
+
+  // F058: Artifact store for staged chips metadata
+  const artifactsList = useArtifactStore((s) => s.artifacts);
 
   // F046: Navigator state
   const navigatorOpen = useNavigatorStore((s) => s.isOpen);
@@ -259,6 +268,9 @@ export function MessageComposer({
       if (useNavigatorStore.getState().isOpen) {
         closeNavigator();
       }
+      // F058: Clear staged artifacts on channel change
+      setStagedArtifactIds([]);
+      setShowArtifactPicker(false);
     }
   }, [channelId, closeNavigator]);
 
@@ -445,7 +457,13 @@ export function MessageComposer({
   const handleSubmit = async () => {
     // Convert :shortcodes: to emoji before sending
     const trimmedContent = convertShortcodes(content.trim());
-    if ((!trimmedContent && stagedFiles.length === 0) || disabled || isSending)
+    if (
+      (!trimmedContent &&
+        stagedFiles.length === 0 &&
+        stagedArtifactIds.length === 0) ||
+      disabled ||
+      isSending
+    )
       return;
 
     // Stop typing indicator
@@ -457,6 +475,10 @@ export function MessageComposer({
       stopTyping(channelId);
     }
 
+    // F058: Capture artifact IDs to send
+    const artifactIdsToSend =
+      stagedArtifactIds.length > 0 ? [...stagedArtifactIds] : undefined;
+
     // Send message with or without files
     if (stagedFiles.length > 0) {
       setIsSending(true);
@@ -465,17 +487,19 @@ export function MessageComposer({
           channelId,
           trimmedContent || "",
           stagedFiles,
+          artifactIdsToSend,
         );
       } finally {
         setIsSending(false);
       }
     } else {
-      sendMessage(channelId, trimmedContent);
+      sendMessage(channelId, trimmedContent, undefined, artifactIdsToSend);
     }
 
-    // Clear input and files
+    // Clear input, files, and staged artifacts
     setContent("");
     setStagedFiles([]);
+    setStagedArtifactIds([]);
     if (textareaRef.current) {
       textareaRef.current.style.height = "auto";
     }
@@ -808,7 +832,42 @@ export function MessageComposer({
   const remainingChars = MAX_CONTENT_LENGTH - content.length;
   const showCharCount = remainingChars < 200;
   const canSend =
-    (content.trim() || stagedFiles.length > 0) && !disabled && !isSending;
+    (content.trim() ||
+      stagedFiles.length > 0 ||
+      stagedArtifactIds.length > 0) &&
+    !disabled &&
+    !isSending;
+
+  // F058: Artifact picker handlers
+  const toggleArtifactPicker = useCallback(() => {
+    setShowArtifactPicker((prev) => !prev);
+    setShowEmojiPicker(false);
+  }, []);
+
+  const closeArtifactPicker = useCallback(() => {
+    setShowArtifactPicker(false);
+    artifactButtonRef.current?.focus();
+  }, []);
+
+  const handleArtifactSelect = useCallback((id: string) => {
+    setStagedArtifactIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+  }, []);
+
+  const handleArtifactDeselect = useCallback((id: string) => {
+    setStagedArtifactIds((prev) => prev.filter((aid) => aid !== id));
+  }, []);
+
+  // Build a map of artifact metadata for staged chips
+  const stagedArtifactMeta = useMemo(() => {
+    const stagedSet = new Set(stagedArtifactIds);
+    const map = new Map<string, { title: string; type: string }>();
+    for (const artifact of artifactsList) {
+      if (stagedSet.has(artifact.id)) {
+        map.set(artifact.id, { title: artifact.title, type: artifact.type });
+      }
+    }
+    return map;
+  }, [artifactsList, stagedArtifactIds]);
 
   return (
     <div
@@ -827,6 +886,39 @@ export function MessageComposer({
         disabled={disabled || isSending}
         hideButton
       />
+
+      {/* F058: Staged artifact chips */}
+      {stagedArtifactIds.length > 0 && (
+        <div
+          className={styles.stagedArtifacts}
+          role="list"
+          aria-label="Attached artifacts"
+        >
+          {stagedArtifactIds.map((id) => {
+            const meta = stagedArtifactMeta.get(id);
+            const title = meta?.title ?? id;
+            const type = meta?.type ?? "text";
+            return (
+              <div key={id} className={styles.artifactChip} role="listitem">
+                <span
+                  className={`${styles.chipTypeBadge} ${styles[`chipTag_${type}`]}`}
+                >
+                  {type}
+                </span>
+                <span className={styles.chipTitle}>{title}</span>
+                <button
+                  type="button"
+                  className={styles.chipRemove}
+                  onClick={() => handleArtifactDeselect(id)}
+                  aria-label={`Remove ${title}`}
+                >
+                  <SmallCloseIcon />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       <div
         className={`${styles.inputContainer} ${navigatorOpen ? styles.navigatorMode : ""}`}
@@ -948,6 +1040,31 @@ export function MessageComposer({
               </div>
             )}
           </div>
+          <div className={styles.artifactPickerWrapper}>
+            <button
+              ref={artifactButtonRef}
+              type="button"
+              className={`${styles.attachButton} ${showArtifactPicker ? styles.attachButtonActive : ""}`}
+              onClick={toggleArtifactPicker}
+              disabled={disabled || isSending}
+              aria-label="Attach artifact"
+              aria-expanded={showArtifactPicker}
+              aria-controls="artifact-picker"
+              title="Attach artifact"
+            >
+              <ArtifactAttachIcon />
+            </button>
+            {showArtifactPicker && serverId && (
+              <ArtifactPicker
+                serverId={serverId}
+                channelId={channelId}
+                selectedIds={stagedArtifactIds}
+                onSelect={handleArtifactSelect}
+                onDeselect={handleArtifactDeselect}
+                onClose={closeArtifactPicker}
+              />
+            )}
+          </div>
           <button
             type="button"
             className={styles.attachButton}
@@ -1038,6 +1155,43 @@ function ClockIcon() {
     >
       <circle cx="12" cy="12" r="10" />
       <polyline points="12 6 12 12 16 14" />
+    </svg>
+  );
+}
+
+// Artifact attach icon component (F058)
+function ArtifactAttachIcon() {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+      <polyline points="14 2 14 8 20 8" />
+      <line x1="12" y1="18" x2="12" y2="12" />
+      <line x1="9" y1="15" x2="15" y2="15" />
+    </svg>
+  );
+}
+
+// Small close icon for artifact chips (F058)
+function SmallCloseIcon() {
+  return (
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
     </svg>
   );
 }

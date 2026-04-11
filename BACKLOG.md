@@ -16,7 +16,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ## Feature ID Registry
 
-**Next Available Feature ID: F058**
+**Next Available Feature ID: F059**
 
 > **IMPORTANT**: Before creating a new feature:
 >
@@ -616,13 +616,14 @@ Real-time agent status updates (e.g. "thinking...", "searching knowledge base...
 
 Future features for advanced agent capabilities. All deferred pending infrastructure prerequisites.
 
-| ID   | Feature                        | Status   | Size | Deps       |
-| ---- | ------------------------------ | -------- | ---- | ---------- |
-| F039 | Agent Channel Summary (Digest) | 💡 Draft | L    | F038       |
-| F040 | WebSocket Activity Digest      | 💡 Draft | L    | F038       |
-| F041 | Semantic Search                | ✅ Done  | XL   | F038       |
-| F055 | Admin App Extraction           | ✅ Done  | L    | F020       |
-| F056 | Audit System Hardening         | ✅ Done  | M    | F017, F020 |
+| ID   | Feature                         | Status   | Size | Deps              |
+| ---- | ------------------------------- | -------- | ---- | ----------------- |
+| F039 | Agent Channel Summary (Digest)  | 💡 Draft | L    | F038              |
+| F040 | WebSocket Activity Digest       | 💡 Draft | L    | F038              |
+| F041 | Semantic Search                 | ✅ Done  | XL   | F038              |
+| F055 | Admin App Extraction            | ✅ Done  | L    | F020              |
+| F056 | Audit System Hardening          | ✅ Done  | M    | F017, F020        |
+| F058 | Artifact References in Messages | ✅ Done  | L    | F045d, F051, F009 |
 
 ## F043: Agent-Centric Thread & Reply API
 
@@ -1009,6 +1010,29 @@ Added 10 structured block types optimized for agent data presentation and workfl
 - [ ] Audit trail for all webhook management actions
 
 **Technical Notes**: See [docs/features/f057-inbound-webhooks.md](docs/features/f057-inbound-webhooks.md). Migration 0042. Uses existing actor model, API token patterns, and GenUI component system.
+
+---
+
+### F058: Artifact References in Messages
+
+**Status**: ✅ Done | **Size**: L | **Dependencies**: F045d, F051, F009
+
+**What**: Users and agents can attach references to existing artifacts when sending chat messages. Referenced artifacts display as compact preview cards (type, title, summary, author) below the message text. An "Attach Artifact" popover picker with search and type filtering in the message composer. OpenClaw agents can reference artifacts via the `commune_send_message` tool.
+
+**Acceptance Criteria**:
+
+- [x] Messages can include artifact references (0-10 per message)
+- [x] Junction table `message_artifact_refs` with positional ordering
+- [x] Compact preview card in messages (type icon, title, summary, author, timestamp)
+- [x] Clicking preview opens ArtifactViewer modal
+- [x] Popover picker with search (FTS) and type filtering
+- [x] Staged artifact chips (removable) above composer input
+- [x] Validation: exists, same server, VIEW_ARTIFACTS permission
+- [x] Batch loading (no N+1) for message lists
+- [x] OpenClaw `commune_send_message` supports `artifactIds`
+- [x] Deleted artifacts cascade-remove junction rows (refs silently vanish)
+
+**Technical Notes**: See [docs/features/f058-artifact-references.md](docs/features/f058-artifact-references.md). Migration 0043.
 
 ---
 

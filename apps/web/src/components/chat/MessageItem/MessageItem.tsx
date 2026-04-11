@@ -1,4 +1,4 @@
-// Single message display component (F004c, F009, F011, F012, F015)
+// Single message display component (F004c, F009, F011, F012, F015, F058)
 
 import { useState, useRef, useCallback } from "react";
 import type { Message } from "../../../stores/messages";
@@ -9,6 +9,7 @@ import { ChatMarkdown } from "../ChatMarkdown";
 import { ComponentRenderer } from "../../ai";
 import { StreamingComponentRenderer } from "../../ai/ComponentBlocks/StreamingComponentRenderer";
 import { AttachmentPreview } from "../AttachmentPreview/AttachmentPreview";
+import { ArtifactRefPreviewConnected } from "../ArtifactRefPreview";
 import { LinkPreviews } from "../LinkPreviewCard";
 import { sanitizePartialMarkdown } from "../../../utils/sanitize-partial-markdown";
 import { ReactionBar } from "../ReactionBar/ReactionBar";
@@ -275,6 +276,13 @@ export function MessageItem({
           message.attachments &&
           message.attachments.length > 0 && (
             <AttachmentPreview attachments={message.attachments} />
+          )}
+
+        {/* Artifact References (F058) */}
+        {!isDeleted &&
+          message.artifactRefs &&
+          message.artifactRefs.length > 0 && (
+            <ArtifactRefPreviewConnected artifactRefs={message.artifactRefs} />
           )}
 
         {/* Reactions (F012) */}

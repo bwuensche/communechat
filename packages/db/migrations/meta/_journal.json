@@ -302,6 +302,13 @@
       "when": 1744502400000,
       "tag": "0042_inbound_webhooks",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1744588800000,
+      "tag": "0043_message_artifact_refs",
+      "breakpoints": true
     }
   ]
 }

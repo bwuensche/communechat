@@ -122,6 +122,7 @@ export function communeUploadArtifact(api: PluginAPI): AgentToolDefinition {
                 url: renderUrl,
                 title: artifact.title,
                 type: artifact.type,
+                hint: "Use the artifact id in artifactIds when sending a message to attach a preview card",
               }),
             },
           ],

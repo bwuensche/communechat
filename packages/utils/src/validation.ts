@@ -158,13 +158,19 @@ export const createMessageSchema = z
       .optional(),
     nonce: z.string().max(64).optional(),
     components: z.unknown().optional(),
+    artifactIds: z
+      .array(z.string().uuid())
+      .max(10, "Maximum 10 artifact references per message")
+      .optional(),
   })
   .refine(
     (data) =>
       data.content.trim().length > 0 ||
-      (data.fileIds && data.fileIds.length > 0),
+      (data.fileIds && data.fileIds.length > 0) ||
+      (data.artifactIds && data.artifactIds.length > 0),
     {
-      message: "Message must have either content or file attachments",
+      message:
+        "Message must have either content, file attachments, or artifact references",
       path: ["content"],
     },
   );

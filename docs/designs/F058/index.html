@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>F058 — Artifact References in Messages — Design Review</title>
+    <link rel="preconnect" href="https://api.fontshare.com" crossorigin />
+    <link
+      href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,600,700&f[]=general-sans@400,500,600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --color-bg-base: #0f0e0d;
+        --color-bg-elevated: #1a1917;
+        --color-bg-surface: #1a1917;
+        --color-bg-tertiary: #2a2825;
+        --color-border-subtle: #2a2825;
+        --color-border-default: #403d38;
+        --color-text-primary: #fafaf8;
+        --color-text-secondary: #a8a39a;
+        --color-text-muted: #7c7770;
+        --color-primary-400: #38c7cd;
+        --color-primary-500: #1cadb3;
+        --color-primary-700: #1c6f77;
+        --color-primary-900: #1e4b52;
+        --font-display: "Satoshi", sans-serif;
+        --font-body: "General Sans", sans-serif;
+      }
+
+      *,
+      *::before,
+      *::after {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: var(--font-body);
+        background: var(--color-bg-base);
+        color: var(--color-text-primary);
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .page {
+        max-width: 680px;
+        margin: 0 auto;
+        padding: 64px 24px;
+      }
+
+      h1 {
+        font-family: var(--font-display);
+        font-size: 2rem;
+        font-weight: 700;
+        letter-spacing: -0.03em;
+        margin-bottom: 8px;
+      }
+
+      .feature-id {
+        display: inline-block;
+        font-family: var(--font-body);
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--color-primary-400);
+        background: var(--color-primary-900);
+        padding: 2px 10px;
+        border-radius: 9999px;
+        margin-bottom: 24px;
+      }
+
+      .subtitle {
+        color: var(--color-text-secondary);
+        font-size: 1rem;
+        margin-bottom: 48px;
+        line-height: 1.6;
+      }
+
+      .card-grid {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+
+      .card-link {
+        display: block;
+        text-decoration: none;
+        color: inherit;
+        background: var(--color-bg-elevated);
+        border: 1px solid var(--color-border-subtle);
+        border-radius: 12px;
+        padding: 24px 28px;
+        transition: all 0.15s ease;
+      }
+
+      .card-link:hover {
+        border-color: var(--color-primary-700);
+        background: var(--color-bg-tertiary);
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+      }
+
+      .card-link:focus-visible {
+        outline: 2px solid var(--color-primary-500);
+        outline-offset: 2px;
+      }
+
+      .card-title {
+        font-family: var(--font-display);
+        font-size: 1.125rem;
+        font-weight: 600;
+        margin-bottom: 6px;
+        letter-spacing: -0.01em;
+      }
+
+      .card-desc {
+        font-size: 0.875rem;
+        color: var(--color-text-secondary);
+        line-height: 1.5;
+      }
+
+      .card-tag {
+        display: inline-block;
+        font-size: 0.6875rem;
+        font-weight: 500;
+        color: var(--color-text-muted);
+        background: var(--color-bg-tertiary);
+        padding: 2px 8px;
+        border-radius: 4px;
+        margin-top: 12px;
+      }
+
+      .card-tag.wireframe {
+        color: var(--color-text-muted);
+        border: 1px dashed var(--color-border-default);
+        background: transparent;
+      }
+
+      .card-tag.mockup {
+        color: var(--color-primary-400);
+        background: var(--color-primary-900);
+      }
+
+      .divider {
+        height: 1px;
+        background: var(--color-border-subtle);
+        margin: 32px 0;
+      }
+
+      .meta {
+        font-size: 0.75rem;
+        color: var(--color-text-muted);
+        line-height: 1.8;
+      }
+
+      .meta strong {
+        color: var(--color-text-secondary);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <span class="feature-id">F058</span>
+      <h1>Artifact References in Messages</h1>
+      <p class="subtitle">
+        Design review files for the artifact reference feature. Users attach
+        artifact references to messages. Preview cards show inline. A popover
+        picker in the composer enables search and selection. Staged artifacts
+        appear as removable chips.
+      </p>
+
+      <nav class="card-grid" aria-label="Design files">
+        <a class="card-link" href="wireframe.html">
+          <div class="card-title">Wireframe</div>
+          <div class="card-desc">
+            Approved layout and content structure wireframe. Establishes spatial
+            relationships, information hierarchy, and basic interaction flow.
+          </div>
+          <span class="card-tag wireframe">Wireframe -- Approved</span>
+        </a>
+
+        <a class="card-link" href="mockup-message-previews.html">
+          <div class="card-title">Message Preview Cards</div>
+          <div class="card-desc">
+            Polished mockup of ArtifactRefPreview cards rendered in messages.
+            Shows normal cards, deleted artifact state, file + artifact
+            combinations, and edge cases (long titles, missing summary).
+          </div>
+          <span class="card-tag mockup">Mockup -- Ready for review</span>
+        </a>
+
+        <a class="card-link" href="mockup-composer.html">
+          <div class="card-title">Composer, Picker & Staged Chips</div>
+          <div class="card-desc">
+            Polished mockup of the artifact picker popover, staged artifact
+            chips, and composer integration. Shows search results, empty states,
+            selection UX, and multi-chip wrapping.
+          </div>
+          <span class="card-tag mockup">Mockup -- Ready for review</span>
+        </a>
+
+        <a class="card-link" href="design-brief.md">
+          <div class="card-title">Design Brief</div>
+          <div class="card-desc">
+            Component specifications with token usage, interaction states,
+            accessibility requirements, and implementation guidance for the
+            frontend engineer.
+          </div>
+          <span class="card-tag mockup">Spec -- Ready for review</span>
+        </a>
+      </nav>
+
+      <div class="divider"></div>
+
+      <div class="meta">
+        <strong>Components:</strong> ArtifactRefPreview, ArtifactPicker, Staged
+        Artifact Chips<br />
+        <strong>Dependencies:</strong> ArtifactBrowser (card patterns),
+        AttachmentPreview (inline layout), MessageComposer (integration),
+        FileUploader (staged file pattern)<br />
+        <strong>Date:</strong> 2026-04-11
+      </div>
+    </div>
+  </body>
+</html>

@@ -16,12 +16,17 @@ import {
   checkMemberAccess,
 } from "../../platform/data-helpers";
 import { Permissions } from "@commune/types";
-import type { Attachment } from "@commune/types";
+import type { Attachment, ArtifactRef } from "@commune/types";
 import {
   linkFilesToMessage,
   getAttachmentsForMessages,
 } from "../files/service";
 import { getReactionsForMessages } from "../reactions/service";
+import {
+  validateArtifactRefs,
+  linkArtifactRefsToMessage,
+  getArtifactRefsForMessages,
+} from "../agents/artifact-service";
 import { fetchPreviewsForMessage } from "./link-preview-service";
 import { getFirstUnreadMessageId as getFirstUnread } from "../read-state/service";
 import * as agentStatusService from "./agent-status-service";
@@ -73,6 +78,8 @@ export interface MessageWithAuthor {
   mentionsEveryone?: boolean;
   // GenUI: Component message
   components?: ComponentMessage;
+  // F058: Referenced artifacts
+  artifactRefs?: ArtifactRef[];
 }
 
 /**
@@ -99,6 +106,7 @@ function messageToPublic(
   attachments: Attachment[] = [],
   reactions: ReactionSummary[] = [],
   linkPreviews?: LinkPreview[] | null,
+  artifactRefs?: ArtifactRef[],
 ): MessageWithAuthor {
   return {
     id: record.id,
@@ -128,6 +136,9 @@ function messageToPublic(
     components: record.deletedAt
       ? undefined
       : (record.components as ComponentMessage | undefined) || undefined,
+    // F058: Include artifact references
+    artifactRefs:
+      record.deletedAt || !artifactRefs?.length ? undefined : artifactRefs,
   };
 }
 
@@ -232,6 +243,7 @@ export async function createMessage(
   content: string,
   fileIds?: string[],
   components?: ComponentMessage,
+  artifactIds?: string[],
 ): Promise<MessageResult<MessageWithAuthor>> {
   try {
     // Get channel info
@@ -258,6 +270,19 @@ export async function createMessage(
         "You do not have permission to attach files",
       );
       if (!attachCheck.ok) return attachCheck;
+    }
+
+    // F058: Validate artifact references if provided
+    if (artifactIds && artifactIds.length > 0) {
+      const artifactCheck = await validateArtifactRefs(
+        artifactIds,
+        serverId,
+        authorId,
+      );
+      if (!artifactCheck.ok) {
+        const code = artifactCheck.error.code as MessageErrorCode;
+        return err(code, artifactCheck.error.message);
+      }
     }
 
     // Get author info
@@ -338,6 +363,14 @@ export async function createMessage(
       }
     }
 
+    // F058: Link artifact references to message if provided
+    let artifactRefs: ArtifactRef[] | undefined;
+    if (artifactIds && artifactIds.length > 0) {
+      await linkArtifactRefsToMessage(artifactIds, newMessage.id);
+      const refsMap = await getArtifactRefsForMessages([newMessage.id]);
+      artifactRefs = refsMap.get(newMessage.id);
+    }
+
     // Auto-clear agent status when an agent sends a message (fire-and-forget)
     if (author.actorType === "agent") {
       agentStatusService
@@ -352,7 +385,14 @@ export async function createMessage(
 
     // New messages have no reactions yet
     return ok(
-      messageToPublic(newMessage, author, attachments, [], linkPreviews),
+      messageToPublic(
+        newMessage,
+        author,
+        attachments,
+        [],
+        linkPreviews,
+        artifactRefs,
+      ),
     );
   } catch (error) {
     console.error("Failed to create message:", error);
@@ -455,11 +495,12 @@ export async function getMessages(
       ? messageRecords.slice(0, limit)
       : messageRecords;
 
-    // Batch load attachments and reactions for all messages
+    // Batch load attachments, reactions, and artifact refs for all messages
     const messageIds = resultMessages.map((r) => r.message.id);
-    const [attachmentsMap, reactionsMap] = await Promise.all([
+    const [attachmentsMap, reactionsMap, artifactRefsMap] = await Promise.all([
       getAttachmentsForMessages(messageIds),
       getReactionsForMessages(messageIds, userId),
+      getArtifactRefsForMessages(messageIds),
     ]);
 
     // Transform to public type (reverse to get oldest first)
@@ -470,6 +511,8 @@ export async function getMessages(
           record.author,
           attachmentsMap.get(record.message.id) || [],
           reactionsMap.get(record.message.id) || [],
+          undefined,
+          artifactRefsMap.get(record.message.id),
         ),
       )
       .reverse();
@@ -606,11 +649,12 @@ async function getMessagesAround(
       ...trimmedAfter,
     ];
 
-    // Batch load attachments and reactions
+    // Batch load attachments, reactions, and artifact refs
     const messageIds = allRecords.map((r) => r.message.id);
-    const [attachmentsMap, reactionsMap] = await Promise.all([
+    const [attachmentsMap, reactionsMap, artifactRefsMap] = await Promise.all([
       getAttachmentsForMessages(messageIds),
       getReactionsForMessages(messageIds, userId),
+      getArtifactRefsForMessages(messageIds),
     ]);
 
     // Transform to public type
@@ -620,6 +664,8 @@ async function getMessagesAround(
         record.author,
         attachmentsMap.get(record.message.id) || [],
         reactionsMap.get(record.message.id) || [],
+        undefined,
+        artifactRefsMap.get(record.message.id),
       ),
     );
 
@@ -739,20 +785,31 @@ export async function updateMessage(
       return err("MESSAGE_NOT_FOUND", "Message not found");
     }
 
-    // Get attachments and reactions for the message
-    const [attachmentsMap, reactionsMap] = await Promise.all([
+    // Get attachments, reactions, and artifact refs for the message
+    const [attachmentsMap, reactionsMap, artifactRefsMap] = await Promise.all([
       getAttachmentsForMessages([messageId]),
       getReactionsForMessages([messageId], userId),
+      getArtifactRefsForMessages([messageId]),
     ]);
     const attachments = attachmentsMap.get(messageId) || [];
     const reactions = reactionsMap.get(messageId) || [];
+    const artifactRefs = artifactRefsMap.get(messageId);
 
     // F051: Re-embed on edit (fire-and-forget)
     import("../embeddings/embedding-service")
       .then((mod) => mod.queueEmbedding("message", messageId))
       .catch(logBackgroundError("message-embedding-requeue"));
 
-    return ok(messageToPublic(updated, author, attachments, reactions));
+    return ok(
+      messageToPublic(
+        updated,
+        author,
+        attachments,
+        reactions,
+        undefined,
+        artifactRefs,
+      ),
+    );
   } catch (error) {
     console.error("Failed to update message:", error);
     return err("INVALID_INPUT", "Failed to update message");
@@ -867,15 +924,26 @@ export async function getMessage(
     );
     if (!viewCheck.ok) return viewCheck;
 
-    // Get attachments and reactions for the message
-    const [attachmentsMap, reactionsMap] = await Promise.all([
+    // Get attachments, reactions, and artifact refs for the message
+    const [attachmentsMap, reactionsMap, artifactRefsMap] = await Promise.all([
       getAttachmentsForMessages([messageId]),
       getReactionsForMessages([messageId], userId),
+      getArtifactRefsForMessages([messageId]),
     ]);
     const attachments = attachmentsMap.get(messageId) || [];
     const reactions = reactionsMap.get(messageId) || [];
+    const artifactRefs = artifactRefsMap.get(messageId);
 
-    return ok(messageToPublic(message, author, attachments, reactions));
+    return ok(
+      messageToPublic(
+        message,
+        author,
+        attachments,
+        reactions,
+        undefined,
+        artifactRefs,
+      ),
+    );
   } catch (error) {
     console.error("Failed to get message:", error);
     return err("INVALID_INPUT", "Failed to fetch message");

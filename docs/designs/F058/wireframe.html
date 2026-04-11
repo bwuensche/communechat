@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>F058 — Artifact References Wireframe</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      body {
+        font-family: system-ui, -apple-system, sans-serif;
+        background: #1a1a1a;
+        color: #e0e0e0;
+        padding: 24px;
+        line-height: 1.5;
+      }
+      .wireframe-note {
+        background: #2a2a2a;
+        border: 1px dashed #555;
+        padding: 8px 12px;
+        margin-bottom: 24px;
+        font-size: 13px;
+        color: #999;
+      }
+      h2 {
+        color: #ccc;
+        font-size: 16px;
+        margin: 32px 0 12px;
+        padding-bottom: 4px;
+        border-bottom: 1px solid #333;
+      }
+      h2:first-of-type {
+        margin-top: 0;
+      }
+
+      /* ===== Message with artifact preview ===== */
+      .message {
+        display: flex;
+        gap: 12px;
+        padding: 12px 16px;
+        border-radius: 4px;
+        max-width: 720px;
+      }
+      .message:hover {
+        background: #1e1e1e;
+      }
+      .avatar {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background: #3a3a5c;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 14px;
+        color: #aaa;
+      }
+      .msg-body {
+        flex: 1;
+        min-width: 0;
+      }
+      .msg-header {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        margin-bottom: 4px;
+      }
+      .msg-author {
+        font-weight: 600;
+        font-size: 14px;
+        color: #7c8aff;
+      }
+      .msg-time {
+        font-size: 11px;
+        color: #666;
+      }
+      .msg-content {
+        font-size: 14px;
+        color: #ddd;
+        margin-bottom: 8px;
+      }
+
+      /* Artifact preview card */
+      .artifact-refs {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        max-width: 400px;
+      }
+      .artifact-card {
+        background: #252530;
+        border: 1px solid #333;
+        border-radius: 8px;
+        padding: 10px 14px;
+        cursor: pointer;
+        transition: border-color 0.15s;
+      }
+      .artifact-card:hover {
+        border-color: #555;
+      }
+      .artifact-card-header {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-bottom: 4px;
+      }
+      .artifact-type-tag {
+        font-size: 10px;
+        font-weight: 600;
+        text-transform: uppercase;
+        padding: 1px 6px;
+        border-radius: 3px;
+        letter-spacing: 0.5px;
+      }
+      .tag-html {
+        background: #2d1f3d;
+        color: #b388ff;
+      }
+      .tag-markdown {
+        background: #1f2d3d;
+        color: #88bbff;
+      }
+      .tag-json {
+        background: #1f3d2d;
+        color: #88ffbb;
+      }
+      .artifact-title {
+        font-size: 13px;
+        font-weight: 600;
+        color: #e0e0e0;
+      }
+      .artifact-summary {
+        font-size: 12px;
+        color: #888;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        margin-bottom: 4px;
+      }
+      .artifact-meta {
+        font-size: 11px;
+        color: #666;
+      }
+
+      /* Deleted artifact placeholder */
+      .artifact-card.deleted {
+        border-style: dashed;
+        opacity: 0.5;
+      }
+      .artifact-card.deleted .artifact-title {
+        color: #888;
+        font-style: italic;
+      }
+
+      /* ===== Composer ===== */
+      .composer-container {
+        max-width: 720px;
+        margin-top: 16px;
+      }
+      .staged-artifacts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 8px 12px 0;
+        background: #222;
+        border-radius: 8px 8px 0 0;
+        border: 1px solid #333;
+        border-bottom: none;
+      }
+      .staged-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: #2a2a3a;
+        border: 1px solid #444;
+        border-radius: 6px;
+        padding: 4px 8px 4px 10px;
+        font-size: 12px;
+        color: #ccc;
+      }
+      .staged-chip .chip-type {
+        font-size: 10px;
+        font-weight: 600;
+        text-transform: uppercase;
+      }
+      .staged-chip .chip-remove {
+        background: none;
+        border: none;
+        color: #888;
+        cursor: pointer;
+        font-size: 14px;
+        padding: 0 2px;
+        line-height: 1;
+      }
+      .staged-chip .chip-remove:hover {
+        color: #ff6b6b;
+      }
+      .composer {
+        display: flex;
+        align-items: flex-end;
+        gap: 8px;
+        background: #222;
+        border: 1px solid #333;
+        border-radius: 0 0 8px 8px;
+        padding: 8px 12px;
+      }
+      .composer.no-staged {
+        border-radius: 8px;
+      }
+      .composer-input {
+        flex: 1;
+        background: none;
+        border: none;
+        color: #ddd;
+        font-size: 14px;
+        padding: 6px 0;
+        outline: none;
+        font-family: inherit;
+      }
+      .composer-btn {
+        background: none;
+        border: none;
+        color: #666;
+        font-size: 18px;
+        cursor: pointer;
+        padding: 4px;
+        border-radius: 4px;
+        width: 32px;
+        height: 32px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .composer-btn:hover {
+        color: #aaa;
+        background: #2a2a2a;
+      }
+      .composer-btn.active {
+        color: #7c8aff;
+        background: #2a2a3a;
+      }
+      .send-btn {
+        background: #5865f2;
+        color: white;
+        border: none;
+        border-radius: 6px;
+        padding: 6px 16px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      /* ===== Artifact Picker Popover ===== */
+      .picker-popover {
+        max-width: 360px;
+        background: #2a2a2a;
+        border: 1px solid #444;
+        border-radius: 10px;
+        padding: 12px;
+        margin-top: 8px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+      }
+      .picker-search {
+        width: 100%;
+        background: #1a1a1a;
+        border: 1px solid #444;
+        border-radius: 6px;
+        padding: 8px 10px;
+        color: #ddd;
+        font-size: 13px;
+        outline: none;
+        margin-bottom: 8px;
+        font-family: inherit;
+      }
+      .picker-filters {
+        display: flex;
+        gap: 4px;
+        margin-bottom: 8px;
+        flex-wrap: wrap;
+      }
+      .filter-pill {
+        font-size: 11px;
+        padding: 3px 10px;
+        border-radius: 12px;
+        border: 1px solid #444;
+        background: none;
+        color: #aaa;
+        cursor: pointer;
+      }
+      .filter-pill.active {
+        background: #3a3a5c;
+        border-color: #5865f2;
+        color: #7c8aff;
+      }
+      .picker-list {
+        max-height: 240px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .picker-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 10px;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      .picker-item:hover {
+        background: #333;
+      }
+      .picker-item.selected {
+        background: #2a2a3a;
+        border: 1px solid #5865f2;
+      }
+      .picker-item-info {
+        flex: 1;
+        min-width: 0;
+      }
+      .picker-item-title {
+        font-size: 13px;
+        font-weight: 500;
+        color: #ddd;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .picker-item-meta {
+        font-size: 11px;
+        color: #666;
+      }
+      .picker-item .check {
+        color: #5865f2;
+        font-size: 16px;
+      }
+      .picker-empty {
+        text-align: center;
+        padding: 24px;
+        color: #666;
+        font-size: 13px;
+      }
+
+      /* ===== File attachment (reference) ===== */
+      .file-attachments {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 8px;
+      }
+      .file-card {
+        background: #252530;
+        border: 1px solid #333;
+        border-radius: 8px;
+        padding: 8px 12px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+      }
+      .file-icon {
+        font-size: 20px;
+      }
+      .file-name {
+        color: #88bbff;
+      }
+      .file-size {
+        color: #666;
+        font-size: 11px;
+      }
+
+      /* Layout helpers */
+      .section {
+        margin-bottom: 40px;
+      }
+      .label {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: #555;
+        margin-bottom: 8px;
+      }
+      .side-by-side {
+        display: flex;
+        gap: 40px;
+        flex-wrap: wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wireframe-note">
+      ⬡ F058 Wireframe — Artifact References in Messages. Validates layout and
+      content structure. Not a design mockup. Detailed design comes in Phase 3.
+    </div>
+
+    <!-- ===== Section 1: Message with artifact preview cards ===== -->
+    <div class="section">
+      <h2>1. Message with Artifact Reference Preview Cards</h2>
+      <p class="label">How artifact refs appear below message text (like file attachments)</p>
+
+      <div class="message">
+        <div class="avatar">OC</div>
+        <div class="msg-body">
+          <div class="msg-header">
+            <span class="msg-author">OpenClaw Agent</span>
+            <span class="msg-time">Today at 2:34 PM</span>
+          </div>
+          <div class="msg-content">
+            Here's the employment contract draft and the compliance report you requested.
+          </div>
+
+          <!-- Artifact reference preview cards -->
+          <div class="artifact-refs">
+            <div class="artifact-card">
+              <div class="artifact-card-header">
+                <span class="artifact-type-tag tag-html">HTML</span>
+                <span class="artifact-title">Employment Contract Draft v2</span>
+              </div>
+              <div class="artifact-summary">
+                Updated employment agreement with revised compensation structure and non-compete clause...
+              </div>
+              <div class="artifact-meta">OpenClaw Agent · 2 min ago</div>
+            </div>
+
+            <div class="artifact-card">
+              <div class="artifact-card-header">
+                <span class="artifact-type-tag tag-markdown">Markdown</span>
+                <span class="artifact-title">Q1 Compliance Report</span>
+              </div>
+              <div class="artifact-summary">
+                Quarterly compliance review covering data handling procedures and audit findings...
+              </div>
+              <div class="artifact-meta">OpenClaw Agent · 5 min ago</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Message with both file attachments and artifact refs -->
+      <h2>2. Message with Files AND Artifact Refs (combined)</h2>
+      <p class="label">File attachments render first, then artifact refs — both below message text</p>
+
+      <div class="message">
+        <div class="avatar">JD</div>
+        <div class="msg-body">
+          <div class="msg-header">
+            <span class="msg-author">Jane Doe</span>
+            <span class="msg-time">Today at 3:10 PM</span>
+          </div>
+          <div class="msg-content">
+            Here's the signed PDF and the original draft artifact for reference.
+          </div>
+
+          <!-- File attachments first -->
+          <div class="file-attachments">
+            <div class="file-card">
+              <span class="file-icon">📄</span>
+              <div>
+                <div class="file-name">signed-contract.pdf</div>
+                <div class="file-size">2.4 MB</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Then artifact refs -->
+          <div class="artifact-refs">
+            <div class="artifact-card">
+              <div class="artifact-card-header">
+                <span class="artifact-type-tag tag-html">HTML</span>
+                <span class="artifact-title">Employment Contract Draft v2</span>
+              </div>
+              <div class="artifact-summary">
+                Updated employment agreement with revised compensation...
+              </div>
+              <div class="artifact-meta">OpenClaw Agent · 1 hour ago</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Deleted artifact placeholder -->
+      <h2>3. Deleted Artifact Placeholder</h2>
+      <p class="label">When a referenced artifact has been deleted</p>
+
+      <div class="message">
+        <div class="avatar">AB</div>
+        <div class="msg-body">
+          <div class="msg-header">
+            <span class="msg-author">Alice Builder</span>
+            <span class="msg-time">Yesterday at 11:20 AM</span>
+          </div>
+          <div class="msg-content">Take a look at this draft.</div>
+          <div class="artifact-refs">
+            <div class="artifact-card deleted">
+              <div class="artifact-card-header">
+                <span class="artifact-title">Artifact deleted</span>
+              </div>
+              <div class="artifact-meta">This artifact is no longer available</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== Section 2: Composer with staged artifacts ===== -->
+    <div class="section">
+      <h2>4. Message Composer with Staged Artifact Chips</h2>
+      <p class="label">Selected artifacts shown as removable chips above the text input</p>
+
+      <div class="composer-container">
+        <!-- Staged artifact chips -->
+        <div class="staged-artifacts">
+          <div class="staged-chip">
+            <span class="chip-type tag-html" style="background:#2d1f3d;color:#b388ff;padding:1px 5px;border-radius:3px;">HTML</span>
+            <span>Contract Draft v2</span>
+            <button class="chip-remove" title="Remove">×</button>
+          </div>
+          <div class="staged-chip">
+            <span class="chip-type tag-markdown" style="background:#1f2d3d;color:#88bbff;padding:1px 5px;border-radius:3px;">MD</span>
+            <span>Compliance Report</span>
+            <button class="chip-remove" title="Remove">×</button>
+          </div>
+        </div>
+
+        <!-- Composer input -->
+        <div class="composer">
+          <button class="composer-btn" title="Attach file">📎</button>
+          <button class="composer-btn active" title="Attach artifact">📄</button>
+          <input
+            class="composer-input"
+            type="text"
+            placeholder="Message #general"
+            value="Here are the docs for review"
+          />
+          <button class="composer-btn" title="Emoji">😀</button>
+          <button class="send-btn">Send</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== Section 3: Artifact Picker Popover ===== -->
+    <div class="section">
+      <h2>5. Artifact Picker Popover</h2>
+      <p class="label">Opens when clicking the 📄 button — search, filter, and select artifacts</p>
+
+      <div class="side-by-side">
+        <!-- With results -->
+        <div>
+          <p class="label" style="margin-bottom: 12px">With search results</p>
+          <div class="picker-popover">
+            <input
+              class="picker-search"
+              type="text"
+              placeholder="Search artifacts..."
+              value="contract"
+            />
+            <div class="picker-filters">
+              <button class="filter-pill active">All</button>
+              <button class="filter-pill">HTML</button>
+              <button class="filter-pill">Markdown</button>
+              <button class="filter-pill">JSON</button>
+              <button class="filter-pill">Text</button>
+            </div>
+            <div class="picker-list">
+              <div class="picker-item selected">
+                <div class="picker-item-info">
+                  <div style="display:flex;align-items:center;gap:6px">
+                    <span class="artifact-type-tag tag-html" style="font-size:9px">HTML</span>
+                    <span class="picker-item-title">Contract Draft v2</span>
+                  </div>
+                  <div class="picker-item-meta">OpenClaw Agent · 2 min ago</div>
+                </div>
+                <span class="check">✓</span>
+              </div>
+              <div class="picker-item">
+                <div class="picker-item-info">
+                  <div style="display:flex;align-items:center;gap:6px">
+                    <span class="artifact-type-tag tag-html" style="font-size:9px">HTML</span>
+                    <span class="picker-item-title">Contract Draft v1</span>
+                  </div>
+                  <div class="picker-item-meta">OpenClaw Agent · 3 days ago</div>
+                </div>
+              </div>
+              <div class="picker-item">
+                <div class="picker-item-info">
+                  <div style="display:flex;align-items:center;gap:6px">
+                    <span class="artifact-type-tag tag-markdown" style="font-size:9px">MD</span>
+                    <span class="picker-item-title">Contractor Agreement Template</span>
+                  </div>
+                  <div class="picker-item-meta">Jane Doe · 1 week ago</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Empty state -->
+        <div>
+          <p class="label" style="margin-bottom: 12px">Empty state</p>
+          <div class="picker-popover">
+            <input
+              class="picker-search"
+              type="text"
+              placeholder="Search artifacts..."
+              value="nonexistent thing"
+            />
+            <div class="picker-filters">
+              <button class="filter-pill active">All</button>
+              <button class="filter-pill">HTML</button>
+              <button class="filter-pill">Markdown</button>
+              <button class="filter-pill">JSON</button>
+              <button class="filter-pill">Text</button>
+            </div>
+            <div class="picker-empty">No artifacts found</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

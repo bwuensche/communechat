@@ -79,7 +79,8 @@ const messageRoutes = new Hono()
     async (c) => {
       const userId = c.get("userId");
       const channelId = c.req.param("channelId");
-      const { content, fileIds, nonce, components } = c.req.valid("json");
+      const { content, fileIds, nonce, components, artifactIds } =
+        c.req.valid("json");
 
       const result = await messageService.createMessage(
         channelId,
@@ -87,6 +88,7 @@ const messageRoutes = new Hono()
         content,
         fileIds,
         components as ComponentMessage | undefined,
+        artifactIds,
       );
 
       if (!result.ok) return serviceError(c, result.error);

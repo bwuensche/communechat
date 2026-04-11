@@ -9,6 +9,7 @@ import {
   boolean,
   index,
   integer,
+  smallint,
   bigint,
   primaryKey,
   foreignKey,
@@ -1215,6 +1216,29 @@ export const artifacts = pgTable(
 
 export type ArtifactRecord = typeof artifacts.$inferSelect;
 export type NewArtifact = typeof artifacts.$inferInsert;
+
+// F058: Message ↔ Artifact reference junction table
+export const messageArtifactRefs = pgTable(
+  "message_artifact_refs",
+  {
+    messageId: uuid("message_id")
+      .notNull()
+      .references(() => messages.id, { onDelete: "cascade" }),
+    artifactId: uuid("artifact_id")
+      .notNull()
+      .references(() => artifacts.id, { onDelete: "cascade" }),
+    position: smallint("position").notNull().default(0),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.messageId, table.artifactId] }),
+    artifactIdx: index("idx_message_artifact_refs_artifact").on(
+      table.artifactId,
+    ),
+  }),
+);
+
+export type MessageArtifactRefRecord = typeof messageArtifactRefs.$inferSelect;
+export type NewMessageArtifactRef = typeof messageArtifactRefs.$inferInsert;
 
 // =============================================================================
 // F051: Vector Search (Embeddings)

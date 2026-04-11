@@ -937,6 +937,7 @@ export interface SendOptions {
   target: MessageTarget;
   content: string;
   fileIds?: string[];
+  artifactIds?: string[]; // F058: reference existing artifacts
   nonce?: string;
   components?: unknown[];
   threadId?: string;

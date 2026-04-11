@@ -17,7 +17,10 @@ import type {
   Attachment,
   ReactionSummary,
   LinkPreview,
+  ArtifactRef,
 } from "@commune/types";
+
+export type { ArtifactRef };
 import {
   playMessageSentSound,
   playUploadCompleteSound,
@@ -80,6 +83,8 @@ export interface Message {
       data: Partial<ComponentBlock> | null;
     }>;
   };
+  // Artifact references (F058)
+  artifactRefs?: ArtifactRef[];
   // Optimistic update fields
   nonce?: string;
   pending?: boolean;
@@ -106,11 +111,17 @@ interface MessagesState {
 
   // Actions
   fetchMessages: (channelId: string, before?: string) => Promise<void>;
-  sendMessage: (channelId: string, content: string, fileIds?: string[]) => void;
+  sendMessage: (
+    channelId: string,
+    content: string,
+    fileIds?: string[],
+    artifactIds?: string[],
+  ) => void;
   sendMessageWithFiles: (
     channelId: string,
     content: string,
     files: File[],
+    artifactIds?: string[],
   ) => Promise<void>;
   uploadFile: (channelId: string, file: File) => Promise<Attachment | null>;
   editMessage: (messageId: string, content: string) => void;
@@ -320,7 +331,12 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
     }
   },
 
-  sendMessage: (channelId: string, content: string, fileIds?: string[]) => {
+  sendMessage: (
+    channelId: string,
+    content: string,
+    fileIds?: string[],
+    artifactIds?: string[],
+  ) => {
     const nonce = generateNonce();
     const user = getCurrentUser() || ({} as User);
 
@@ -349,16 +365,24 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
       return { messages };
     });
 
-    // If there are file attachments, use REST API; otherwise use WebSocket
-    if (fileIds && fileIds.length > 0) {
-      // Send via REST API to include file IDs
+    const hasFiles = fileIds && fileIds.length > 0;
+    const hasArtifacts = artifactIds && artifactIds.length > 0;
+
+    // If there are file attachments or artifact IDs, use REST API; otherwise use WebSocket
+    if (hasFiles || hasArtifacts) {
+      // Send via REST API to include file/artifact IDs
       // Include nonce so the Redis broadcast can reconcile with the optimistic message.
       // Do NOT call handleMessageNew from the REST response — the event arrives
       // via the single Redis pub/sub → WebSocket broadcast path to avoid duplicates.
       api.api.v1.channels[":channelId"].messages
         .$post({
           param: { channelId },
-          json: { content, fileIds, nonce },
+          json: {
+            content,
+            nonce,
+            ...(hasFiles ? { fileIds } : {}),
+            ...(hasArtifacts ? { artifactIds } : {}),
+          },
         })
         .then(async (response: Response) => {
           await handleIfRateLimited(response);
@@ -465,6 +489,7 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
     channelId: string,
     content: string,
     files: File[],
+    artifactIds?: string[],
   ) => {
     // Upload all files first
     const uploadPromises = files.map((file) =>
@@ -478,11 +503,12 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
     );
     const fileIds = successfulAttachments.map((a) => a.id);
 
-    // Send message with file IDs
+    // Send message with file IDs (and artifact IDs if present)
     get().sendMessage(
       channelId,
       content,
       fileIds.length > 0 ? fileIds : undefined,
+      artifactIds,
     );
 
     // Clear upload progress after a delay
