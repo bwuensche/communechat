@@ -19,7 +19,16 @@
     "@sinclair/typebox": "^0.32.0"
   },
   "devDependencies": {
+    "openclaw": "file:../openclaw",
     "typescript": "^5.4.0",
     "vitest": "^1.6.0"
+  },
+  "peerDependencies": {
+    "openclaw": ">=2026.4.11"
+  },
+  "peerDependenciesMeta": {
+    "openclaw": {
+      "optional": true
+    }
   }
 }

@@ -2,7 +2,7 @@
  * OpenClaw Commune Channel Plugin — Entry Point
  *
  * Exports a plugin object with { id, name, configSchema, register(api) }
- * following the OpenClaw plugin contract (v2026.4.2).
+ * following the OpenClaw plugin contract (v2026.4.11).
  */
 import type { PluginAPI } from "./types/plugin-sdk.js";
 import { communePlugin } from "./channel.js";

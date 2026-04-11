@@ -128,7 +128,7 @@ npm run test:watch   # Watch mode
 
 ## Compatibility
 
-- OpenClaw v2026.3.14+ (plugin SDK adapter-based interface)
+- OpenClaw v2026.4.11+ (plugin SDK adapter-based interface with centralized approval lifecycle)
 - TypeScript 5.4+
 - Node.js 18+ / Bun
 

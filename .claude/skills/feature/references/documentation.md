@@ -1,0 +1,50 @@
+# Phase 6: Documentation & Wrap-up
+
+## 6.1 Identify Documentation Needs
+
+Run the `/docs-touched` skill to get a checklist of docs that need updating.
+
+## 6.2 Update Documentation
+
+Work through the checklist:
+
+1. **Feature doc** (`docs/features/fXXX-*.md`):
+   - Set status to `✅ Done`
+   - Check off acceptance criteria that are met
+   - Add Implementation Notes section if behavior differs from spec
+
+2. **BACKLOG.md**:
+   - Update feature status to `✅ Done`
+   - Check off acceptance criteria
+
+3. **WHATS_NEW.md**:
+   - Add entry with date, what changed, key details, files affected
+
+4. **Architecture docs** (if applicable):
+   - `docs/architecture/components/*.md` — new API endpoints
+   - `docs/architecture/data-model/*.md` — schema changes
+   - `docs/architecture/components/gateway.md` — new WebSocket events
+
+5. **ADR** (if architectural decision was made):
+   - Create `docs/adr/XXX-title.md` from template
+
+6. **LEARNINGS.md** (if non-obvious bug was solved):
+   - Add entry with symptoms, root cause, fix, prevention
+
+## 6.3 Update Plan
+
+Update `docs/plans/FXXX-*.md`:
+
+- Set status to "Completed"
+- Fill Execution Log with summary of what was done
+- Check off all completed steps
+
+## 6.4 Commit
+
+Stage all changed files and commit:
+
+```
+git commit -m "feat: implement FXXX: Feature Name"
+```
+
+Present summary to user: feature ID, grade from review, files changed count, and any deferred items.

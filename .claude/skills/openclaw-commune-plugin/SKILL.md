@@ -17,7 +17,7 @@ to **Commune** — a self-hosted, Discord-like real-time community platform.
 
 ## Quick Orientation
 
-OpenClaw (v2026.3.14+, latest stable) is an open-source personal AI assistant that
+OpenClaw (v2026.4.11+, latest stable) is an open-source personal AI assistant that
 connects to messaging platforms via **channel plugins**. Plugins are TypeScript modules
 loaded at runtime by the OpenClaw Gateway via `jiti`. They run in-process and register
 channels, tools, CLI commands, services, and hooks.
@@ -54,11 +54,15 @@ openclaw-commune/
 │   ├── voice.ts                    # Voice channel join/leave/audio (optional)
 │   ├── artifacts.ts                # Artifact upload + viewer integration
 │   ├── effects.ts                  # Visual effects (fireworks etc.) tool/adapter
+│   ├── approval-handler.runtime.ts # Centralized approval lifecycle adapter (v2026.4.11)
 │   ├── actions.ts                  # Message actions adapter (reactions, pins, etc.)
 │   └── tools/
 │       ├── commune-effects.ts      # Agent tool: trigger visual effects
 │       ├── commune-artifacts.ts    # Agent tool: upload/display artifacts
 │       └── commune-audio.ts        # Agent tool: upload/play audio files
+│   └── types/
+│       ├── plugin-sdk.ts           # Local type stubs for OpenClaw Plugin SDK
+│       └── sdk/                    # SDK path shims for openclaw/plugin-sdk/* imports
 ├── tests/
 │   └── *.test.ts
 └── skills/
@@ -534,9 +538,10 @@ Where hash16 = first 16 chars of SHA256(`commune:{accountId}:{conversationId}`).
 ## Key Implementation Notes
 
 1. **Plugin SDK types**: The plugin uses local type stubs at `src/types/plugin-sdk.ts`
-   (v2026.3.14). These mirror the core SDK interfaces without requiring monorepo imports.
-   When integrating into the OpenClaw monorepo, migrate to `openclaw/plugin-sdk/*` subpath
-   imports.
+   (v2026.4.11) and SDK path shims in `src/types/sdk/` (mapped via `openclaw/plugin-sdk/*`
+   tsconfig paths). These mirror the core SDK interfaces without requiring monorepo imports.
+   When integrating into the OpenClaw monorepo, replace the path shims with real
+   `openclaw/plugin-sdk/*` subpath imports.
 
 2. **Config validation**: The manifest `configSchema` is validated before plugin code runs.
    Runtime code should trust validated config but still handle missing optional fields.

@@ -20,15 +20,14 @@ docker-compose up -d              # Start PostgreSQL + Redis + LiveKit
 
 Use these slash commands to navigate and maintain documentation:
 
-| Command                | Purpose                       | When to Use                         |
-| ---------------------- | ----------------------------- | ----------------------------------- |
-| `/feature`             | Full feature development flow | Starting or resuming any feature    |
-| `/docs-index`          | Generate doc map with stats   | Starting a session, finding docs    |
-| `/docs-context FXXX`   | Get reading list for feature  | Before implementing a feature       |
-| `/docs-touched`        | Show docs needing updates     | After completing implementation     |
-| `/docs-validate`       | Find broken links, orphans    | Weekly maintenance, before releases |
-| `/docs-quality`        | Score doc effectiveness       | Monthly review                      |
-| `/feature-review FXXX` | Grade implementation quality  | After implementing, before release  |
+| Command                | Purpose                      | When to Use                         |
+| ---------------------- | ---------------------------- | ----------------------------------- |
+| `/docs-index`          | Generate doc map with stats  | Starting a session, finding docs    |
+| `/docs-context FXXX`   | Get reading list for feature | Before implementing a feature       |
+| `/docs-touched`        | Show docs needing updates    | After completing implementation     |
+| `/docs-validate`       | Find broken links, orphans   | Weekly maintenance, before releases |
+| `/docs-quality`        | Score doc effectiveness      | Monthly review                      |
+| `/feature-review FXXX` | Grade implementation quality | After implementing, before release  |
 
 ### Quick Examples
 

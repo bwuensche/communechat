@@ -1,5 +1,5 @@
 /**
- * Local type stubs mirroring the OpenClaw Plugin SDK interfaces (v2026.4.2).
+ * Local type stubs mirroring the OpenClaw Plugin SDK interfaces (v2026.4.11).
  *
  * These allow the plugin to compile standalone without depending on the
  * OpenClaw monorepo. Modeled after:
@@ -235,17 +235,61 @@ export interface ChannelOutboundContext {
   text: string;
   mediaUrl?: string;
   mediaLocalRoots?: readonly string[];
+  audioAsVoice?: boolean;
+  mediaAccess?: unknown;
+  mediaReadFile?: (filePath: string) => Promise<Buffer>;
+  gifPlayback?: boolean;
+  forceDocument?: boolean;
   replyToId?: string | null;
   threadId?: string | number | null;
   accountId?: string | null;
   deps?: unknown;
   silent?: boolean;
+  gatewayClientScopes?: readonly string[];
 }
+
+export type ChannelOutboundPayloadHint =
+  | { kind: "approval-pending"; approvalKind: "exec" | "plugin" }
+  | { kind: "approval-resolved"; approvalKind: "exec" | "plugin" };
+
+export type ChannelOutboundTargetRef = {
+  channel: string;
+  to: string;
+  accountId?: string | null;
+  threadId?: string | number | null;
+};
 
 export interface ChannelOutboundAdapter {
   deliveryMode: "direct" | "gateway" | "hybrid";
   chunker?: ((text: string, limit: number) => string[]) | null;
   textChunkLimit?: number;
+  shouldTreatDeliveredTextAsVisible?(params: {
+    kind: "tool" | "block" | "final";
+    text?: string;
+  }): boolean;
+  chunkerMode?: "text" | "markdown";
+  sanitizeText?: (params: { text: string; payload: ReplyPayload }) => string;
+  normalizePayload?: (params: { payload: ReplyPayload }) => ReplyPayload | null;
+  shouldSkipPlainTextSanitization?: (params: {
+    payload: ReplyPayload;
+  }) => boolean;
+  shouldSuppressLocalPayloadPrompt?: (params: {
+    cfg: OpenClawConfig;
+    accountId?: string | null;
+    payload: ReplyPayload;
+    hint?: ChannelOutboundPayloadHint;
+  }) => boolean;
+  beforeDeliverPayload?: (params: {
+    cfg: OpenClawConfig;
+    target: ChannelOutboundTargetRef;
+    payload: ReplyPayload;
+    hint?: ChannelOutboundPayloadHint;
+  }) => Promise<void> | void;
+  targetsMatchForReplySuppression?: (params: {
+    originTarget: string;
+    targetKey: string;
+    targetThreadId?: string;
+  }) => boolean;
   resolveTarget?(params: {
     cfg?: OpenClawConfig;
     to?: string;
@@ -253,6 +297,9 @@ export interface ChannelOutboundAdapter {
   }): { ok: true; to: string } | { ok: false; error: Error };
   sendText?(ctx: ChannelOutboundContext): Promise<OutboundDeliveryResult>;
   sendMedia?(ctx: ChannelOutboundContext): Promise<OutboundDeliveryResult>;
+  sendPayload?(
+    ctx: ChannelOutboundContext & { payload: ReplyPayload },
+  ): Promise<OutboundDeliveryResult>;
 }
 
 // ─── Gateway Adapter ────────────────────────────────────────────────

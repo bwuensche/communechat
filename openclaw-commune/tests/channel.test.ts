@@ -118,4 +118,59 @@ describe("communePlugin", () => {
       ).toBe("function");
     });
   });
+
+  describe("outbound", () => {
+    it("treats block text as visible output", () => {
+      const result =
+        communePlugin.outbound?.shouldTreatDeliveredTextAsVisible?.({
+          kind: "block",
+          text: "hello world",
+        });
+      expect(result).toBe(true);
+    });
+
+    it("does not treat tool text as visible", () => {
+      const result =
+        communePlugin.outbound?.shouldTreatDeliveredTextAsVisible?.({
+          kind: "tool",
+          text: "hello",
+        });
+      expect(result).toBe(false);
+    });
+
+    it("does not treat final text as visible", () => {
+      const result =
+        communePlugin.outbound?.shouldTreatDeliveredTextAsVisible?.({
+          kind: "final",
+          text: "hello",
+        });
+      expect(result).toBe(false);
+    });
+
+    it("does not treat empty block text as visible", () => {
+      const result =
+        communePlugin.outbound?.shouldTreatDeliveredTextAsVisible?.({
+          kind: "block",
+          text: "",
+        });
+      expect(result).toBe(false);
+    });
+
+    it("does not treat whitespace-only block text as visible", () => {
+      const result =
+        communePlugin.outbound?.shouldTreatDeliveredTextAsVisible?.({
+          kind: "block",
+          text: "   ",
+        });
+      expect(result).toBe(false);
+    });
+
+    it("does not treat undefined block text as visible", () => {
+      const result =
+        communePlugin.outbound?.shouldTreatDeliveredTextAsVisible?.({
+          kind: "block",
+        });
+      expect(result).toBe(false);
+    });
+  });
 });

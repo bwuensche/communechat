@@ -74,19 +74,50 @@ Before implementing, complete these steps:
 6. [ ] Step description
    - **Files**: `path/to/file.tsx`
 
-## Test Strategy
+## Test Strategy (TDD)
 
-| Test Type   | Coverage                     | Location                   |
-| ----------- | ---------------------------- | -------------------------- |
-| Unit        | Service functions, utilities | `services/*/src/*.test.ts` |
-| Integration | API endpoints                | `tests/integration/`       |
-| E2E         | User flows (optional)        | `tests/e2e/`               |
+Tests are written as the first implementation artifact — before feature code. They define the contract agents implement against.
 
-**Key test cases**:
+### Test Scaffold Files
 
-- [ ] Happy path: [describe]
-- [ ] Error handling: [describe]
-- [ ] Edge cases: [describe]
+| File                                              | Category             | Owner           |
+| ------------------------------------------------- | -------------------- | --------------- |
+| `apps/gateway/src/__integration__/fXXX-*.test.ts` | Functional, Security | Lead → backend  |
+| `apps/web/src/stores/{feature}.test.ts`           | Functional (store)   | Lead → frontend |
+| [additional as needed]                            | [category]           | [owner]         |
+
+### Test Categories Applied
+
+- [x] **Functional**: [list key scenarios — happy path, edge cases, error conditions]
+- [ ] **Integration**: [list cross-service flows, or mark N/A]
+- [ ] **Security**: [list auth/authz/validation scenarios, or mark N/A]
+- [ ] **Performance**: [list query efficiency assertions, or mark N/A]
+
+### Key Test Cases
+
+**Functional**:
+
+- [ ] [Happy path scenario]
+- [ ] [Error condition scenario]
+- [ ] [Edge case scenario]
+
+**Security** (if applicable):
+
+- [ ] Unauthenticated access returns 401
+- [ ] Non-member access returns 403
+- [ ] Invalid input returns 400
+- [ ] [Feature-specific security scenario]
+
+**Performance** (if applicable):
+
+- [ ] [Query efficiency assertion]
+- [ ] [Caching behavior assertion]
+
+### Agent Test Rules
+
+- Agents receive their test file paths and must make pre-written tests pass
+- Agents MAY add new tests for discovered edge cases
+- Agents must NOT delete, comment out, or `.skip` any pre-written test
 
 ## Documentation Updates
 

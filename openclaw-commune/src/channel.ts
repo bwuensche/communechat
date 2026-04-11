@@ -2,7 +2,7 @@
  * Commune Channel Plugin — Adapter-based ChannelPlugin definition.
  *
  * Exports a `communePlugin` const (not a factory) conforming to the
- * OpenClaw SDK v2026.4.2 adapter interface.
+ * OpenClaw SDK v2026.4.11 adapter interface.
  */
 import type {
   ChannelPlugin,
@@ -130,6 +130,18 @@ export const communePlugin: ChannelPlugin<ResolvedCommuneAccount> = {
   outbound: {
     deliveryMode: "direct",
     textChunkLimit: 4000,
+
+    shouldTreatDeliveredTextAsVisible(params: {
+      kind: "tool" | "block" | "final";
+      text?: string;
+    }): boolean {
+      // Treat ACP block text as visible output so approval blocks don't appear as silent deliveries
+      return (
+        params.kind === "block" &&
+        typeof params.text === "string" &&
+        params.text.trim().length > 0
+      );
+    },
 
     async sendText(
       ctx: ChannelOutboundContext,

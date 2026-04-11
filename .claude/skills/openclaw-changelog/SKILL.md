@@ -21,9 +21,17 @@ requires full context in one place.
 
 ## Execution Steps
 
-### Step 1: Determine Baseline Date
+### Step 1: Pull Latest OpenClaw & Determine Baseline Date
 
-Find when the Commune plugin was last meaningfully updated:
+First, fetch the latest changes from the OpenClaw remote repository:
+
+```bash
+git -C openclaw pull --ff-only
+```
+
+If `pull --ff-only` fails (e.g., local changes), fall back to `git -C openclaw fetch origin && git -C openclaw reset --hard origin/main`.
+
+Then find when the Commune plugin was last meaningfully updated:
 
 ```bash
 # Last commit touching openclaw-commune/ source code
