@@ -212,7 +212,7 @@ export async function createAuditLog(
       entry: {
         id: entry.id,
         serverId: entry.serverId,
-        actorId: entry.actorId,
+        actorId, // Use the function param (guaranteed non-null), not entry.actorId (nullable in Drizzle)
         actionType: entry.actionType,
         targetType: entry.targetType,
         targetId: entry.targetId,
