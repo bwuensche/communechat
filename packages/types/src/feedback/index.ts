@@ -65,7 +65,7 @@ export interface FeedbackAttachment {
   filename: string;
   size: number;
   contentType: string;
-  s3Key: string;
+  url: string;
   createdAt: Date;
 }
 
@@ -204,7 +204,6 @@ export interface UploadAttachmentRequest {
 
 export interface UploadAttachmentResponse {
   attachment: FeedbackAttachment;
-  uploadUrl: string;
 }
 
 // ============================================================================

@@ -166,7 +166,7 @@ describe("Soundboard Service", () => {
       if (result.ok) {
         expect(result.value).toHaveLength(1);
         expect(result.value[0]!.name).toBe("Airhorn");
-        expect(result.value[0]!.url).toContain("cdn.example.com");
+        expect(result.value[0]!.url).toBe("/api/v1/sounds/sound-1/content");
       }
     });
 

@@ -54,6 +54,25 @@ async function isGlobalAdmin(userId: string): Promise<boolean> {
   return !!admin;
 }
 
+export function getFeedbackAttachmentContentUrl(attachmentId: string): string {
+  return `/api/v1/feedback/attachments/${attachmentId}/content`;
+}
+
+function toPublicAttachment(attachment: {
+  id: string;
+  reportId: string;
+  uploaderId: string;
+  filename: string;
+  size: number;
+  contentType: string;
+  createdAt: Date;
+}): FeedbackAttachment {
+  return {
+    ...attachment,
+    url: getFeedbackAttachmentContentUrl(attachment.id),
+  };
+}
+
 // ============================================================================
 // User Functions - Create and View Own Reports
 // ============================================================================
@@ -243,7 +262,9 @@ export async function getReport(
       ...(result.report as FeedbackReport),
       reporter: result.reporter!,
       assignee,
-      attachments: attachments as FeedbackAttachment[],
+      attachments: attachments.map((attachment) =>
+        toPublicAttachment(attachment as FeedbackAttachment),
+      ),
     };
 
     return ok(reportWithDetails);
@@ -683,7 +704,17 @@ export async function addAttachment(
       })
       .returning();
 
-    return ok(attachment as FeedbackAttachment);
+    return ok(
+      toPublicAttachment({
+        id: attachment.id,
+        reportId: attachment.reportId,
+        uploaderId: attachment.uploaderId,
+        filename: attachment.filename,
+        size: attachment.size,
+        contentType: attachment.contentType,
+        createdAt: attachment.createdAt,
+      }),
+    );
   } catch {
     return err("PERMISSION_DENIED", "Failed to add attachment");
   }
@@ -720,6 +751,44 @@ export async function deleteAttachment(
     return ok({ s3Key: attachment.s3Key });
   } catch {
     return err("PERMISSION_DENIED", "Failed to delete attachment");
+  }
+}
+
+export async function getAttachmentContentInfo(
+  userId: string,
+  attachmentId: string,
+): Promise<
+  FeedbackResult<{ s3Key: string; contentType: string; filename: string }>
+> {
+  try {
+    const attachment = await db.query.feedbackAttachments.findFirst({
+      where: eq(feedbackAttachments.id, attachmentId),
+    });
+
+    if (!attachment) {
+      return err("ATTACHMENT_NOT_FOUND", "Attachment not found");
+    }
+
+    const report = await db.query.feedbackReports.findFirst({
+      where: eq(feedbackReports.id, attachment.reportId),
+    });
+
+    if (!report) {
+      return err("REPORT_NOT_FOUND", "Report not found");
+    }
+
+    const isAdmin = await isGlobalAdmin(userId);
+    if (report.reporterId !== userId && !isAdmin) {
+      return err("NOT_AUTHORIZED", "Not authorized to view this attachment");
+    }
+
+    return ok({
+      s3Key: attachment.s3Key,
+      contentType: attachment.contentType,
+      filename: attachment.filename,
+    });
+  } catch {
+    return err("PERMISSION_DENIED", "Failed to fetch attachment");
   }
 }
 
@@ -869,7 +938,9 @@ export async function exportReports(
             reports: reports.map((r) => ({
               ...r.report,
               reporter: r.reporter,
-              attachments: attachmentsByReport.get(r.report.id) || [],
+              attachments: (attachmentsByReport.get(r.report.id) || []).map(
+                (attachment) => toPublicAttachment(attachment),
+              ),
             })),
           },
           null,

@@ -153,18 +153,7 @@ export function AdminActivity() {
               disabled={activityLoading}
             >
               Refresh
-              <kbd
-                style={{
-                  marginLeft: "var(--space-2)",
-                  opacity: 0.7,
-                  fontSize: "10px",
-                  padding: "2px 4px",
-                  background: "rgba(0,0,0,0.2)",
-                  borderRadius: "3px",
-                }}
-              >
-                R
-              </kbd>
+              <kbd className={styles.kbdHint}>R</kbd>
             </button>
           </div>
         </div>

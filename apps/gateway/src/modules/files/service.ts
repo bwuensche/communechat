@@ -15,7 +15,6 @@ import {
 import {
   uploadFile as uploadToS3,
   deleteFile as deleteFromS3,
-  getFileUrl,
   MAX_FILE_SIZE,
   ALLOWED_FILE_TYPES,
   UploadError,
@@ -78,6 +77,14 @@ export type FileErrorCode =
 
 export type FileResult<T> = Result<T, FileErrorCode>;
 
+function getFileContentUrl(fileId: string): string {
+  return `/api/v1/files/${fileId}/content`;
+}
+
+function getFileThumbnailUrl(fileId: string): string {
+  return `/api/v1/files/${fileId}/thumbnail`;
+}
+
 /**
  * Convert file record to public attachment type
  */
@@ -86,13 +93,11 @@ async function fileToAttachment(file: FileRecord): Promise<Attachment> {
     id: file.id,
     filename: file.filename,
     size: file.size,
-    url: await getFileUrl(file.s3Key),
+    url: getFileContentUrl(file.id),
     contentType: file.contentType,
     width: file.width ?? undefined,
     height: file.height ?? undefined,
-    thumbnailUrl: file.thumbnailKey
-      ? await getFileUrl(file.thumbnailKey)
-      : undefined,
+    thumbnailUrl: file.thumbnailKey ? getFileThumbnailUrl(file.id) : undefined,
   };
 }
 
@@ -330,7 +335,12 @@ export async function getFileWithKey(
   fileId: string,
   userId: string,
 ): Promise<
-  FileResult<{ s3Key: string; contentType: string; filename: string }>
+  FileResult<{
+    s3Key: string;
+    thumbnailKey: string | null;
+    contentType: string;
+    filename: string;
+  }>
 > {
   try {
     const file = await db.query.files.findFirst({
@@ -360,6 +370,7 @@ export async function getFileWithKey(
 
     return ok({
       s3Key: file.s3Key,
+      thumbnailKey: file.thumbnailKey,
       contentType: file.contentType,
       filename: file.filename,
     });
@@ -488,7 +499,7 @@ export async function getAttachmentsForMessages(
       where: inArray(files.messageId, messageIds),
     });
 
-    // Convert all files to attachments with presigned URLs
+    // Convert all files to attachments with authenticated proxy URLs
     const attachments = await Promise.all(messageFiles.map(fileToAttachment));
 
     // Group by message ID

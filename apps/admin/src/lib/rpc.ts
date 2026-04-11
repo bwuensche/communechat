@@ -1,16 +1,9 @@
 /**
  * Hono RPC client for the admin-gateway.
- *
- * The AdminAppType is imported from the admin-gateway package once it is built.
- * Until that package exists, we use a placeholder type so the app compiles.
  */
 import { hc } from "hono/client";
 import { getCsrfToken, CSRF_HEADER_NAME } from "./api";
-
-// Import AdminAppType from admin-gateway once available.
-// For now we use a loose type so the file compiles without the package.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type AdminAppType = any;
+import type { AdminAppType } from "@commune/admin-gateway";
 
 const customFetch = async (
   input: RequestInfo | URL,
@@ -27,5 +20,4 @@ const customFetch = async (
   return fetch(input, { ...init, headers, credentials: "include" });
 };
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const api = hc<AdminAppType>("/", { fetch: customFetch }) as any;
+export const api = hc<AdminAppType>("/", { fetch: customFetch });

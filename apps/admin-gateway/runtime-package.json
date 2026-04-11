@@ -1,0 +1,8 @@
+{
+  "name": "@commune/admin-gateway-runtime",
+  "version": "0.1.0",
+  "private": true,
+  "dependencies": {
+    "argon2": "^0.31.0"
+  }
+}

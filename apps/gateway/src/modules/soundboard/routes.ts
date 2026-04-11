@@ -18,6 +18,7 @@ import {
 } from "./service";
 import { authMiddleware } from "../../platform/auth-middleware";
 import { serviceError } from "../../platform/route-helpers";
+import { getFileContent } from "../../platform/s3";
 
 // Schema validators
 const serverParamsSchema = z.object({
@@ -143,6 +144,40 @@ const soundboardRoutes = new Hono()
       if (!result.ok) return serviceError(c, result.error);
 
       return c.json({ sound: result.value });
+    },
+  )
+
+  /**
+   * Stream sound content from S3 through the gateway.
+   * Requires USE_SOUNDBOARD permission on the sound's server.
+   * @param {string} param.soundId - Sound ID
+   * @returns {200} Sound content with appropriate Content-Type
+   * @throws {403} NOT_MEMBER | PERMISSION_DENIED
+   * @throws {404} SOUND_NOT_FOUND
+   */
+  .get(
+    "/sounds/:soundId/content",
+    zValidator("param", soundParamsSchema),
+    async (c) => {
+      const userId = c.get("userId");
+      const { soundId } = c.req.valid("param");
+
+      const result = await getSound(soundId, userId);
+      if (!result.ok) return serviceError(c, result.error);
+
+      const { s3Key, contentType, filename } = result.value;
+      const content = await getFileContent(s3Key);
+      if (!content) {
+        return c.json(
+          { code: "SOUND_NOT_FOUND", message: "Sound content not found" },
+          404,
+        );
+      }
+
+      c.header("Content-Type", contentType);
+      c.header("Content-Disposition", `inline; filename="${filename}"`);
+      c.header("Cache-Control", "private, max-age=3600");
+      return c.body(content.body);
     },
   )
 

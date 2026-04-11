@@ -3,6 +3,30 @@
  * Uses design system tokens exclusively
  */
 
+/* Keyboard shortcut hint badge shown inside buttons */
+.kbdHint {
+  margin-left: var(--space-2);
+  opacity: 0.7;
+  font-size: var(--text-xs);
+  padding: var(--space-0-5) var(--space-1);
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: var(--radius-sm);
+}
+
+/* Keyboard shortcut hint positioned inside search inputs */
+.kbdSearchHint {
+  position: absolute;
+  right: var(--space-3);
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: var(--text-xs);
+  padding: var(--space-0-5) var(--space-1-5);
+  background: var(--color-bg-base);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+}
+
 /* ============================================================================
  * Layout Structure
  * ============================================================================ */
@@ -164,7 +188,7 @@
   background: linear-gradient(
     135deg,
     var(--color-bg-elevated) 0%,
-    rgba(28, 173, 179, 0.05) 100%
+    rgba(var(--color-primary-500-rgb), 0.05) 100%
   );
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-lg);
@@ -250,7 +274,7 @@
 }
 
 .tableRow:hover {
-  background-color: rgba(28, 173, 179, 0.05);
+  background-color: rgba(var(--color-primary-500-rgb), 0.05);
 }
 
 .tableRow:last-child {
@@ -301,7 +325,7 @@
 }
 
 .badge.primary {
-  background-color: rgba(28, 173, 179, 0.2);
+  background-color: rgba(var(--color-primary-500-rgb), 0.2);
   color: var(--color-interactive-default);
 }
 
@@ -342,7 +366,7 @@
 .formInput:focus {
   outline: none;
   border-color: var(--color-interactive-default);
-  box-shadow: 0 0 0 2px rgba(28, 173, 179, 0.1);
+  box-shadow: 0 0 0 2px rgba(var(--color-primary-500-rgb), 0.1);
 }
 
 .formInput::placeholder {
@@ -384,7 +408,7 @@
 }
 
 .button.secondary:hover {
-  background-color: rgba(28, 173, 179, 0.1);
+  background-color: rgba(var(--color-primary-500-rgb), 0.1);
 }
 
 .button.danger {
@@ -475,7 +499,7 @@
 .formTextarea:focus {
   outline: none;
   border-color: var(--color-interactive-default);
-  box-shadow: 0 0 0 2px rgba(28, 173, 179, 0.1);
+  box-shadow: 0 0 0 2px rgba(var(--color-primary-500-rgb), 0.1);
 }
 
 .formTextarea::placeholder {
@@ -498,7 +522,7 @@
 .spinner {
   width: 24px;
   height: 24px;
-  border: 2px solid rgba(28, 173, 179, 0.2);
+  border: 2px solid rgba(var(--color-primary-500-rgb), 0.2);
   border-top-color: var(--color-interactive-default);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;

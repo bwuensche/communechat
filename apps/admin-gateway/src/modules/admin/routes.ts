@@ -46,12 +46,9 @@ import {
 } from "./settings-service";
 import type { Context } from "hono";
 
-// Helper to get IP address from context (set by globalAdminMiddleware)
+// Get IP address from context (set by globalAdminMiddleware)
 function getIpAddress(c: Context): string | null {
-  const xForwardedFor = c.req.header("x-forwarded-for");
-  return xForwardedFor
-    ? (xForwardedFor.split(",")[0]?.trim() ?? null)
-    : (c.req.header("cf-connecting-ip") ?? null);
+  return (c.get("ipAddress") as string | undefined) ?? null;
 }
 
 // ============================================================================
@@ -84,7 +81,7 @@ const createUserSchema = z.object({
 });
 
 const suspendSchema = z.object({
-  reason: z.string(),
+  reason: z.string().min(1).max(1000),
   expiresAt: z.string().datetime().optional(),
 });
 
@@ -99,7 +96,7 @@ const serverListSchema = z.object({
 });
 
 const activitySchema = z.object({
-  actionType: z.string().optional(),
+  actionType: z.string().max(100).optional(),
   limit: z.coerce.number().max(200).default(50),
   offset: z.coerce.number().default(0),
 });

@@ -104,6 +104,7 @@ See [CLAUDE.md](CLAUDE.md) for agent-specific documentation and workflow.
 - [QUICKSTART.md](QUICKSTART.md) - Get running in 2 minutes
 - [CONVENTIONS.md](CONVENTIONS.md) - Code standards
 - [docs/architecture/](docs/architecture/) - System design
+- [docs/guides/gitlab-cicd-infrastructure-handoff.md](docs/guides/gitlab-cicd-infrastructure-handoff.md) - GitLab CI/CD and production deployment contract
 - [docs/features/](docs/features/) - Feature specifications
 - [docs/adr/](docs/adr/) - Architecture decisions
 

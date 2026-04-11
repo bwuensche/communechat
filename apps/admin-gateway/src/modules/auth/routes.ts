@@ -29,8 +29,11 @@ import {
   markPublic,
 } from "@commune/gateway-shared";
 import type { PresenceStatus, VisibilityOption } from "@commune/types";
+import { createLogger } from "@commune/utils/logger";
 import { nanoid } from "nanoid";
 import { authMiddleware } from "../../platform/auth-middleware";
+
+const authLog = createLogger("admin-auth");
 
 // Validation schemas
 const loginSchema = z.object({
@@ -94,7 +97,7 @@ async function recordLoginAttempt(
       createdAt: new Date(),
     });
   } catch (error) {
-    console.error("Failed to record login attempt:", error);
+    authLog.error({ error, userId, success }, "Failed to record login attempt");
   }
 }
 
@@ -275,7 +278,6 @@ const authRoutes = new Hono()
         isGlobalAdmin: true,
       },
       expiresIn: tokens.expiresIn,
-      tokens,
     });
   })
 
@@ -352,7 +354,6 @@ const authRoutes = new Hono()
 
     return c.json({
       expiresIn: tokens.expiresIn,
-      tokens,
     });
   })
 
@@ -373,7 +374,7 @@ const authRoutes = new Hono()
       try {
         await deleteSession(refreshToken);
       } catch (error) {
-        console.error("Logout error:", error);
+        authLog.error({ error }, "Logout session deletion failed");
       }
     }
 

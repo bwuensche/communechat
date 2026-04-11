@@ -28,10 +28,11 @@ const ALLOWED_ORIGINS = (
   .map((o) => o.trim());
 
 // CSRF exempt paths (auth endpoints that need to work before CSRF cookie exists)
-const csrfMiddleware = createCsrfMiddleware([
-  "/api/v1/auth/login",
-  "/api/v1/auth/refresh",
-]);
+// Admin gateway does not accept API tokens (cmc_), so disable that CSRF exemption
+const csrfMiddleware = createCsrfMiddleware({
+  exemptPaths: ["/api/v1/auth/login", "/api/v1/auth/refresh"],
+  exemptApiTokens: false,
+});
 
 // Build the app with chained route definitions to preserve types for hono/client RPC
 const app = new Hono()

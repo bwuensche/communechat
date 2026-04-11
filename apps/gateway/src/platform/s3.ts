@@ -8,7 +8,6 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
 } from "@aws-sdk/client-s3";
-import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { nanoid } from "nanoid";
 
 // Security: Validate S3 credentials
@@ -38,7 +37,7 @@ function getS3Credentials(): { accessKeyId: string; secretAccessKey: string } {
 const s3Credentials = getS3Credentials();
 
 // Configuration for SeaweedFS (S3-compatible storage)
-// Internal client: used for uploads, deletes, and other server-side operations
+// Single internal client: browsers never talk to S3 directly in production.
 const s3Client = new S3Client({
   endpoint: process.env.S3_ENDPOINT || "http://127.0.0.1:8333",
   region: process.env.S3_REGION || "us-east-1",
@@ -46,49 +45,8 @@ const s3Client = new S3Client({
   forcePathStyle: true, // Required for SeaweedFS
 });
 
-// Public client: used ONLY for generating presigned URLs that browsers can reach.
-// Uses S3_PUBLIC_ENDPOINT (e.g. https://s3.communechat.space) instead of the
-// internal Docker hostname which is unreachable from the browser.
-const s3PublicClient = new S3Client({
-  endpoint:
-    process.env.S3_PUBLIC_ENDPOINT ||
-    process.env.S3_ENDPOINT ||
-    "http://127.0.0.1:8333",
-  region: process.env.S3_REGION || "us-east-1",
-  credentials: s3Credentials,
-  forcePathStyle: true,
-});
-
 const FILES_BUCKET = process.env.S3_BUCKET_FILES || "commune-files";
 const AVATARS_BUCKET = process.env.S3_BUCKET_AVATARS || "commune-avatars";
-
-// Presigned URL expiry (1 hour)
-const PRESIGNED_URL_EXPIRY = 3600;
-
-// ARCH-003: Presigned URL cache to avoid repeated HMAC-SHA256 operations.
-// URLs are valid for 1 hour; we cache for 50 minutes (10-minute safety margin).
-const PRESIGNED_URL_CACHE_TTL_MS = 50 * 60 * 1000;
-
-interface PresignedUrlCacheEntry {
-  url: string;
-  expiresAt: number;
-}
-
-const presignedUrlCache = new Map<string, PresignedUrlCacheEntry>();
-
-/**
- * Clear the presigned URL cache. Exported for testing and credential rotation.
- */
-export function clearPresignedUrlCache(): void {
-  presignedUrlCache.clear();
-}
-
-/**
- * Get presigned URL cache statistics for health/debug endpoints.
- */
-export function getPresignedUrlCacheStats(): { size: number } {
-  return { size: presignedUrlCache.size };
-}
 
 // Server icon limits
 const MAX_ICON_SIZE = 8 * 1024 * 1024; // 8MB
@@ -209,37 +167,6 @@ export async function deleteFile(key: string): Promise<void> {
     s3Log.error({ err: error, key }, "S3 file delete failed");
     // Don't throw - deletion is not critical
   }
-}
-
-/**
- * Get a presigned URL for a file in the FILES_BUCKET (1 hour expiry).
- * ARCH-003: Results are cached for 50 minutes to avoid repeated HMAC-SHA256
- * signature computations. A page of 50 messages with 2 attachments each
- * would otherwise require 150+ signature operations per request.
- */
-export async function getFileUrl(key: string): Promise<string> {
-  const now = Date.now();
-  const cached = presignedUrlCache.get(key);
-  if (cached && cached.expiresAt > now) {
-    return cached.url;
-  }
-
-  const command = new GetObjectCommand({
-    Bucket: FILES_BUCKET,
-    Key: key,
-  });
-
-  // Use public client so presigned URLs are reachable from the browser
-  const url = await getSignedUrl(s3PublicClient as any, command as any, {
-    expiresIn: PRESIGNED_URL_EXPIRY,
-  });
-
-  presignedUrlCache.set(key, {
-    url,
-    expiresAt: now + PRESIGNED_URL_CACHE_TTL_MS,
-  });
-
-  return url;
 }
 
 /**

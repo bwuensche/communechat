@@ -4,7 +4,8 @@
 
 End-to-end flow for uploading files to channels, including validation, S3 storage, thumbnail generation, database linking, and attachment display. Supports images, documents, and archives with automatic image optimization.
 
-**URL patterns:** Avatars and server icons are served through gateway proxy routes (`/api/v1/avatars/:userId`, `/api/v1/servers/:serverId/icon`) with aggressive caching. File attachments and sounds use presigned GET URLs with a 1-hour expiry.
+**URL patterns:** Avatars and server icons are served through gateway proxy routes (`/api/v1/avatars/:userId`, `/api/v1/servers/:serverId/icon`) with aggressive caching. File attachments, thumbnails, sounds, and feedback attachments are served through authenticated gateway proxy routes.
+**Public payloads:** Browser-facing API responses expose gateway URLs, not raw S3 object keys.
 
 ## When to Use
 
@@ -428,17 +429,11 @@ export async function uploadFile(
 }
 ```
 
-### Generate Presigned URL
+### Build Internal Content Route
 
 ```typescript
-import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-
-export async function getFileUrl(s3Key: string): Promise<string> {
-  const command = new GetObjectCommand({
-    Bucket: process.env.S3_BUCKET_FILES || "commune-files",
-    Key: s3Key,
-  });
-  return getSignedUrl(s3Client, command, { expiresIn: 3600 }); // 1 hour
+export function getFileContentUrl(fileId: string): string {
+  return `/api/v1/files/${fileId}/content`;
 }
 ```
 

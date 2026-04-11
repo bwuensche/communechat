@@ -156,33 +156,34 @@ Create `docs/concepts/concept-name.md` (use TEMPLATE.md) when you:
 
 ## Quick Navigation
 
-| Need                    | Location                                                                                       |
-| ----------------------- | ---------------------------------------------------------------------------------------------- |
-| **Recent changes**      | [WHATS_NEW.md](WHATS_NEW.md)                                                                   |
-| **Pick work**           | [BACKLOG.md](BACKLOG.md)                                                                       |
-| **Plan templates**      | [docs/plans/TEMPLATE.md](docs/plans/TEMPLATE.md)                                               |
-| **Hook automation**     | [HOOK_RECOMMENDATIONS.md](HOOK_RECOMMENDATIONS.md)                                             |
-| **Avoid past mistakes** | [LEARNINGS.md](LEARNINGS.md)                                                                   |
-| **Future ideas**        | [docs/future_enhancements.md](docs/future_enhancements.md)                                     |
-| **System design**       | [docs/architecture/OVERVIEW.md](docs/architecture/OVERVIEW.md)                                 |
-| **Component APIs**      | [docs/architecture/COMPONENTS.md](docs/architecture/COMPONENTS.md) (index → per-service files) |
-| **Data models**         | [docs/architecture/DATA_MODEL.md](docs/architecture/DATA_MODEL.md) (index → per-domain files)  |
-| **Why decisions**       | [DECISIONS_QUICK.md](DECISIONS_QUICK.md)                                                       |
-| **Code style**          | [CONVENTIONS.md](CONVENTIONS.md)                                                               |
-| **Features**            |                                                                                                |
-| Threads & Replies       | [docs/features/f011-threads-replies.md](docs/features/f011-threads-replies.md)                 |
-| Reactions & Emoji       | [docs/features/f012-reactions-emoji.md](docs/features/f012-reactions-emoji.md)                 |
-| Direct Messages         | [docs/features/f013-direct-messages.md](docs/features/f013-direct-messages.md)                 |
-| Link Previews           | [docs/features/f015-link-previews.md](docs/features/f015-link-previews.md)                     |
-| **Guides**              |                                                                                                |
-| Add new service         | [docs/guides/adding-a-service.md](docs/guides/adding-a-service.md)                             |
-| Add visual effects      | [docs/guides/adding-visual-effects.md](docs/guides/adding-visual-effects.md)                   |
-| Integration testing     | [docs/guides/integration-testing.md](docs/guides/integration-testing.md)                       |
-| API documentation tool  | [docs/guides/api-tool.md](docs/guides/api-tool.md)                                             |
-| **Patterns**            |                                                                                                |
-| Rate limiting           | [docs/concepts/rate-limiting.md](docs/concepts/rate-limiting.md)                               |
-| Security headers        | [docs/concepts/security-middleware.md](docs/concepts/security-middleware.md)                   |
-| File uploads            | [docs/concepts/file-upload-flow.md](docs/concepts/file-upload-flow.md)                         |
+| Need                    | Location                                                                                               |
+| ----------------------- | ------------------------------------------------------------------------------------------------------ |
+| **Recent changes**      | [WHATS_NEW.md](WHATS_NEW.md)                                                                           |
+| **Pick work**           | [BACKLOG.md](BACKLOG.md)                                                                               |
+| **Plan templates**      | [docs/plans/TEMPLATE.md](docs/plans/TEMPLATE.md)                                                       |
+| **Hook automation**     | [HOOK_RECOMMENDATIONS.md](HOOK_RECOMMENDATIONS.md)                                                     |
+| **Avoid past mistakes** | [LEARNINGS.md](LEARNINGS.md)                                                                           |
+| **CI/CD handoff**       | [docs/guides/gitlab-cicd-infrastructure-handoff.md](docs/guides/gitlab-cicd-infrastructure-handoff.md) |
+| **Future ideas**        | [docs/future_enhancements.md](docs/future_enhancements.md)                                             |
+| **System design**       | [docs/architecture/OVERVIEW.md](docs/architecture/OVERVIEW.md)                                         |
+| **Component APIs**      | [docs/architecture/COMPONENTS.md](docs/architecture/COMPONENTS.md) (index → per-service files)         |
+| **Data models**         | [docs/architecture/DATA_MODEL.md](docs/architecture/DATA_MODEL.md) (index → per-domain files)          |
+| **Why decisions**       | [DECISIONS_QUICK.md](DECISIONS_QUICK.md)                                                               |
+| **Code style**          | [CONVENTIONS.md](CONVENTIONS.md)                                                                       |
+| **Features**            |                                                                                                        |
+| Threads & Replies       | [docs/features/f011-threads-replies.md](docs/features/f011-threads-replies.md)                         |
+| Reactions & Emoji       | [docs/features/f012-reactions-emoji.md](docs/features/f012-reactions-emoji.md)                         |
+| Direct Messages         | [docs/features/f013-direct-messages.md](docs/features/f013-direct-messages.md)                         |
+| Link Previews           | [docs/features/f015-link-previews.md](docs/features/f015-link-previews.md)                             |
+| **Guides**              |                                                                                                        |
+| Add new service         | [docs/guides/adding-a-service.md](docs/guides/adding-a-service.md)                                     |
+| Add visual effects      | [docs/guides/adding-visual-effects.md](docs/guides/adding-visual-effects.md)                           |
+| Integration testing     | [docs/guides/integration-testing.md](docs/guides/integration-testing.md)                               |
+| API documentation tool  | [docs/guides/api-tool.md](docs/guides/api-tool.md)                                                     |
+| **Patterns**            |                                                                                                        |
+| Rate limiting           | [docs/concepts/rate-limiting.md](docs/concepts/rate-limiting.md)                                       |
+| Security headers        | [docs/concepts/security-middleware.md](docs/concepts/security-middleware.md)                           |
+| File uploads            | [docs/concepts/file-upload-flow.md](docs/concepts/file-upload-flow.md)                                 |
 
 ## Architecture Snapshot
 

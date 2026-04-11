@@ -117,6 +117,43 @@ const fileRoutes = new Hono()
   })
 
   /**
+   * Stream thumbnail content from S3 through the gateway.
+   * Used for private image previews while keeping S3 internal-only.
+   * @param {string} params.fileId - The file ID
+   * @returns {200} Thumbnail content with appropriate Content-Type
+   * @throws {403} NOT_MEMBER
+   * @throws {404} FILE_NOT_FOUND
+   */
+  .get("/files/:fileId/thumbnail", async (c) => {
+    const userId = c.get("userId");
+    const fileId = c.req.param("fileId");
+
+    const result = await getFileWithKey(fileId, userId);
+    if (!result.ok) return serviceError(c, result.error);
+
+    const { thumbnailKey, filename } = result.value;
+    if (!thumbnailKey) {
+      return c.json(
+        { code: "FILE_NOT_FOUND", message: "Thumbnail not found" },
+        404,
+      );
+    }
+
+    const content = await getFileContent(thumbnailKey);
+    if (!content) {
+      return c.json(
+        { code: "FILE_NOT_FOUND", message: "Thumbnail content not found" },
+        404,
+      );
+    }
+
+    c.header("Content-Type", content.contentType || "image/jpeg");
+    c.header("Content-Disposition", `inline; filename="thumb-${filename}"`);
+    c.header("Cache-Control", "private, max-age=3600");
+    return c.body(content.body);
+  })
+
+  /**
    * Delete a file. Only the file owner can delete, or a user with MANAGE_MESSAGES
    * permission in the file's server. Deletes S3 objects (file + thumbnail) and DB record.
    * @param {string} params.fileId - The file ID

@@ -4,19 +4,21 @@ Log of significant architectural decisions.
 
 ## Index
 
-| ID                                             | Title                        | Status   | Date    |
-| ---------------------------------------------- | ---------------------------- | -------- | ------- |
-| [ADR-001](001-monorepo-structure.md)           | Monorepo Structure           | Accepted | 2025-01 |
-| [ADR-002](002-typescript-rust-split.md)        | TypeScript + Rust Split      | Accepted | 2025-01 |
-| [ADR-003](003-livekit-for-media.md)            | LiveKit for Media            | Accepted | 2025-01 |
-| [ADR-004](004-postgres-redis-stack.md)         | PostgreSQL + Redis Stack     | Accepted | 2025-01 |
-| [ADR-005](005-chat-service-extraction.md)      | Chat Service Extraction      | Accepted | 2026-01 |
-| [ADR-006](006-client-side-password-hashing.md) | Client-Side Password Hashing | Accepted | 2026-01 |
-| [ADR-007](007-audit-logging.md)                | Audit Logging System         | Accepted | 2026-01 |
-| [ADR-008](008-quickjs-plugin-sandbox.md)       | QuickJS Plugin Sandbox       | Accepted | 2026-01 |
-| [ADR-009](009-game-microservices.md)           | Separate Game Microservices  | Accepted | 2026-01 |
-| [ADR-010](010-genui-jsonb-components.md)       | JSONB Storage for Components | Accepted | 2026-02 |
-| [ADR-011](011-api-token-auth-design.md)        | API Token Auth for Agents    | Accepted | 2026-02 |
+| ID                                                          | Title                        | Status   | Date    |
+| ----------------------------------------------------------- | ---------------------------- | -------- | ------- |
+| [ADR-001](001-monorepo-structure.md)                        | Monorepo Structure           | Accepted | 2025-01 |
+| [ADR-002](002-typescript-rust-split.md)                     | TypeScript + Rust Split      | Accepted | 2025-01 |
+| [ADR-003](003-livekit-for-media.md)                         | LiveKit for Media            | Accepted | 2025-01 |
+| [ADR-004](004-postgres-redis-stack.md)                      | PostgreSQL + Redis Stack     | Accepted | 2025-01 |
+| [ADR-005](005-chat-service-extraction.md)                   | Chat Service Extraction      | Accepted | 2026-01 |
+| [ADR-006](006-client-side-password-hashing.md)              | Client-Side Password Hashing | Accepted | 2026-01 |
+| [ADR-007](007-audit-logging.md)                             | Audit Logging System         | Accepted | 2026-01 |
+| [ADR-008](008-quickjs-plugin-sandbox.md)                    | QuickJS Plugin Sandbox       | Accepted | 2026-01 |
+| [ADR-009](009-game-microservices.md)                        | Separate Game Microservices  | Accepted | 2026-01 |
+| [ADR-010](010-genui-jsonb-components.md)                    | JSONB Storage for Components | Accepted | 2026-02 |
+| [ADR-011](011-api-token-auth-design.md)                     | API Token Auth for Agents    | Accepted | 2026-02 |
+| [ADR-012](012-permission-bitmap-projection-architecture.md) | Permission Bitmap Projection | Accepted | 2026-03 |
+| [ADR-013](013-gateway-shared-package.md)                    | Gateway-Shared Package       | Accepted | 2026-04 |
 
 ## Status Definitions
 

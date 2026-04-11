@@ -14,7 +14,6 @@ import {
 import {
   uploadFile as uploadToS3,
   deleteFile as deleteFromS3,
-  getFileUrl,
 } from "../../platform/s3";
 import {
   validateSoundboardAudio,
@@ -37,8 +36,12 @@ export type SoundboardErrorCode =
 
 export type SoundboardResult<T> = Result<T, SoundboardErrorCode>;
 
+export function getSoundContentUrl(soundId: string): string {
+  return `/api/v1/sounds/${soundId}/content`;
+}
+
 /**
- * Convert database record to public type with presigned URL
+ * Convert database record to public type with authenticated proxy URL
  */
 async function soundToPublic(
   sound: ServerSoundRecord,
@@ -48,7 +51,6 @@ async function soundToPublic(
     serverId: sound.serverId,
     name: sound.name,
     filename: sound.filename,
-    s3Key: sound.s3Key,
     duration: sound.duration,
     size: sound.size,
     contentType: sound.contentType,
@@ -56,7 +58,7 @@ async function soundToPublic(
     volume: sound.volume,
     playCount: sound.playCount,
     createdAt: sound.createdAt,
-    url: await getFileUrl(sound.s3Key),
+    url: getSoundContentUrl(sound.id),
   };
 }
 

@@ -341,18 +341,7 @@ export function AdminDashboard() {
             >
               <span style={{ marginRight: "var(--space-2)" }}>👥</span>
               Manage Users
-              <kbd
-                style={{
-                  marginLeft: "var(--space-2)",
-                  opacity: 0.7,
-                  fontSize: "10px",
-                  padding: "2px 4px",
-                  background: "rgba(0,0,0,0.2)",
-                  borderRadius: "3px",
-                }}
-              >
-                G U
-              </kbd>
+              <kbd className={styles.kbdHint}>G U</kbd>
             </button>
             <button
               className={styles.button + " " + styles.primary}
@@ -360,18 +349,7 @@ export function AdminDashboard() {
             >
               <span style={{ marginRight: "var(--space-2)" }}>🏢</span>
               View Servers
-              <kbd
-                style={{
-                  marginLeft: "var(--space-2)",
-                  opacity: 0.7,
-                  fontSize: "10px",
-                  padding: "2px 4px",
-                  background: "rgba(0,0,0,0.2)",
-                  borderRadius: "3px",
-                }}
-              >
-                G S
-              </kbd>
+              <kbd className={styles.kbdHint}>G S</kbd>
             </button>
             <button
               className={styles.button + " " + styles.primary}
@@ -379,18 +357,7 @@ export function AdminDashboard() {
             >
               <span style={{ marginRight: "var(--space-2)" }}>📝</span>
               View Activity Log
-              <kbd
-                style={{
-                  marginLeft: "var(--space-2)",
-                  opacity: 0.7,
-                  fontSize: "10px",
-                  padding: "2px 4px",
-                  background: "rgba(0,0,0,0.2)",
-                  borderRadius: "3px",
-                }}
-              >
-                G A
-              </kbd>
+              <kbd className={styles.kbdHint}>G A</kbd>
             </button>
             <button
               className={styles.button + " " + styles.primary}

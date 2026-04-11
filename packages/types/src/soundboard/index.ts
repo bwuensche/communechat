@@ -21,7 +21,18 @@ export interface ServerSound {
 /**
  * ServerSound with public URL for frontend use
  */
-export interface ServerSoundWithUrl extends ServerSound {
+export interface ServerSoundWithUrl {
+  id: string;
+  serverId: string;
+  name: string;
+  filename: string;
+  duration: number; // milliseconds
+  size: number; // bytes
+  contentType: string;
+  uploaderId: string;
+  volume: number; // default playback volume 0-100
+  playCount: number;
+  createdAt: Date;
   url: string;
   uploaderName?: string; // Optional uploader display name
 }

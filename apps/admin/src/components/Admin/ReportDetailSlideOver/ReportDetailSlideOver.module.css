@@ -134,7 +134,7 @@
 }
 
 .typeBadge.feature {
-  background-color: rgba(28, 173, 179, 0.15);
+  background-color: rgba(var(--color-primary-500-rgb), 0.15);
   color: var(--color-primary-400);
 }
 
@@ -145,7 +145,7 @@
 
 .severity-high {
   background-color: rgba(249, 115, 22, 0.2);
-  color: #fb923c;
+  color: var(--color-warning-400);
 }
 
 .severity-medium {
@@ -424,7 +424,7 @@
 .formTextarea:focus {
   outline: none;
   border-color: var(--color-interactive-default);
-  box-shadow: 0 0 0 2px rgba(28, 173, 179, 0.1);
+  box-shadow: 0 0 0 2px rgba(var(--color-primary-500-rgb), 0.1);
 }
 
 .formTextarea {

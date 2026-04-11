@@ -92,14 +92,15 @@ Production adds `REDIS_PASSWORD` for authentication.
 
 ### Object Storage (SeaweedFS)
 
-| Variable             | Default (dev)           | Description                  |
-| -------------------- | ----------------------- | ---------------------------- |
-| `S3_ENDPOINT`        | `http://localhost:8333` | S3-compatible endpoint       |
-| `S3_PUBLIC_ENDPOINT` | (same as endpoint)      | Public URL for file links    |
-| `S3_ACCESS_KEY`      | `commune`               | Access key                   |
-| `S3_SECRET_KEY`      | `commune123`            | Secret key                   |
-| `S3_BUCKET_FILES`    | `commune-files`         | Bucket for file attachments  |
-| `S3_BUCKET_AVATARS`  | `commune-avatars`       | Bucket for avatars and icons |
+| Variable            | Default (dev)           | Description                  |
+| ------------------- | ----------------------- | ---------------------------- |
+| `S3_ENDPOINT`       | `http://localhost:8333` | S3-compatible endpoint       |
+| `S3_ACCESS_KEY`     | `commune`               | Access key                   |
+| `S3_SECRET_KEY`     | `commune123`            | Secret key                   |
+| `S3_BUCKET_FILES`   | `commune-files`         | Bucket for file attachments  |
+| `S3_BUCKET_AVATARS` | `commune-avatars`       | Bucket for avatars and icons |
+
+Browsers never talk to S3 directly in production. Files, thumbnails, sounds, and feedback attachments are served through authenticated gateway proxy routes.
 
 ## Security
 

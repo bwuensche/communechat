@@ -31,7 +31,6 @@ interface SoundResponse {
   serverId: string;
   name: string;
   filename: string;
-  s3Key: string;
   duration: number;
   size: number;
   contentType: string;

@@ -12,6 +12,33 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-04-11: F055 Admin App Extraction
+
+**What changed**: Admin functionality extracted from the main web/gateway apps into
+standalone applications (`apps/admin`, `apps/admin-gateway`) with shared platform
+code in `packages/gateway-shared`.
+
+**Key details**:
+
+- Admin React UI extracted to `apps/admin` (standalone build and routing)
+- Admin API gateway extracted to `apps/admin-gateway` (VPN-only deployment)
+- New `packages/gateway-shared` package for security-critical platform code shared
+  between both gateways (JWT, CSRF, rate limiting, auth gate, cookies, security
+  headers)
+- Admin routes removed from the public gateway — admin interfaces can now be
+  deployed behind a VPN independently of the public-facing app
+- See ADR-013 for the gateway-shared code sharing decision
+
+**Files changed**:
+
+- `apps/admin/` (new) — standalone admin React app
+- `apps/admin-gateway/` (new) — standalone admin API gateway
+- `packages/gateway-shared/` (new) — shared gateway platform utilities
+- `docs/adr/013-gateway-shared-package.md` (new)
+- `docs/architecture/COMPONENTS.md` — added admin app and admin gateway entries
+- `docs/architecture/components/admin.md` (new)
+- `docs/architecture/components/admin-gateway.md` (new)
+
 ### 2026-04-10: Remove Retired Proxy Auth Compatibility
 
 **What changed**: Removed the legacy custom JWT header path and the unused proxy

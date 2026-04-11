@@ -107,7 +107,7 @@
 }
 
 .formatButton.activeFormat {
-  background-color: rgba(28, 173, 179, 0.1);
+  background-color: rgba(var(--color-primary-500-rgb), 0.1);
   border-color: var(--color-primary-500);
   color: var(--color-text-primary);
 }

@@ -21,8 +21,9 @@ import {
   addAttachment,
   deleteAttachment,
   exportReports,
+  getAttachmentContentInfo,
 } from "./service";
-import { uploadFile, deleteFile, getFileUrl } from "../../platform/s3";
+import { uploadFile, deleteFile, getFileContent } from "../../platform/s3";
 import { nanoid } from "nanoid";
 import {
   MAX_ATTACHMENTS_PER_REPORT,
@@ -302,9 +303,6 @@ const feedbackRoutes = new Hono()
       const buffer = Buffer.from(await file.arrayBuffer());
       await uploadFile(buffer, s3Key, file.type);
 
-      // Get presigned URL
-      const url = await getFileUrl(s3Key);
-
       // Add to database
       const result = await addAttachment(
         userId,
@@ -321,7 +319,7 @@ const feedbackRoutes = new Hono()
         return serviceError(c, result.error);
       }
 
-      return c.json({ ...result.value, url }, 201);
+      return c.json(result.value, 201);
     } catch (error) {
       console.error("[feedback-routes] Upload error:", error);
       return c.json(
@@ -329,6 +327,39 @@ const feedbackRoutes = new Hono()
         500,
       );
     }
+  })
+
+  /**
+   * Stream a feedback attachment through the gateway.
+   * Only the reporter or a global admin can access the content.
+   * @param {string} params.attachmentId - The attachment ID
+   * @returns {200} Attachment content with appropriate Content-Type
+   * @throws {403} NOT_AUTHORIZED
+   * @throws {404} ATTACHMENT_NOT_FOUND
+   */
+  .get("/attachments/:attachmentId/content", async (c) => {
+    const userId = c.get("userId") as string;
+    const attachmentId = c.req.param("attachmentId");
+
+    const result = await getAttachmentContentInfo(userId, attachmentId);
+    if (!result.ok) return serviceError(c, result.error);
+
+    const { s3Key, contentType, filename } = result.value;
+    const content = await getFileContent(s3Key);
+    if (!content) {
+      return c.json(
+        {
+          code: "ATTACHMENT_NOT_FOUND",
+          message: "Attachment content not found",
+        },
+        404,
+      );
+    }
+
+    c.header("Content-Type", contentType);
+    c.header("Content-Disposition", `inline; filename="${filename}"`);
+    c.header("Cache-Control", "private, max-age=3600");
+    return c.body(content.body);
   })
 
   /**

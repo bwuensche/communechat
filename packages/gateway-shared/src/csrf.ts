@@ -7,11 +7,25 @@ import { getCookie, CSRF_TOKEN_COOKIE, CSRF_HEADER } from "./cookies";
 // HTTP methods that require CSRF protection
 const PROTECTED_METHODS = ["POST", "PUT", "PATCH", "DELETE"];
 
+interface CsrfOptions {
+  /** Paths exempt from CSRF validation (e.g., login/refresh before cookie exists) */
+  exemptPaths: string[];
+  /** Whether to exempt API token (cmc_) Bearer auth from CSRF. Default: true.
+   *  Admin gateways should set this to false since they don't accept API tokens. */
+  exemptApiTokens?: boolean;
+}
+
 /**
- * Create CSRF middleware with configurable exempt paths.
+ * Create CSRF middleware with configurable exempt paths and options.
  * Each gateway provides its own exempt paths (e.g., its auth endpoints).
  */
-export function createCsrfMiddleware(exemptPaths: string[]) {
+export function createCsrfMiddleware(
+  exemptPathsOrOptions: string[] | CsrfOptions,
+) {
+  const options: CsrfOptions = Array.isArray(exemptPathsOrOptions)
+    ? { exemptPaths: exemptPathsOrOptions, exemptApiTokens: true }
+    : exemptPathsOrOptions;
+
   return async (c: Context, next: Next) => {
     const method = c.req.method.toUpperCase();
     const path = c.req.path;
@@ -22,13 +36,15 @@ export function createCsrfMiddleware(exemptPaths: string[]) {
     }
 
     // F045b: Exempt API token auth from CSRF (headless agents lack cookies)
-    const authHeader = c.req.header("Authorization");
-    if (authHeader && authHeader.startsWith("Bearer cmc_")) {
-      return next();
+    if (options.exemptApiTokens !== false) {
+      const authHeader = c.req.header("Authorization");
+      if (authHeader && authHeader.startsWith("Bearer cmc_")) {
+        return next();
+      }
     }
 
     // Skip for exempt paths
-    if (exemptPaths.some((exempt) => path.startsWith(exempt))) {
+    if (options.exemptPaths.some((exempt) => path.startsWith(exempt))) {
       return next();
     }
 

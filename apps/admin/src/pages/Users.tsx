@@ -524,18 +524,7 @@ export function AdminUsers() {
             aria-label="Create new user"
           >
             + Create User
-            <kbd
-              style={{
-                marginLeft: "var(--space-2)",
-                opacity: 0.7,
-                fontSize: "10px",
-                padding: "2px 4px",
-                background: "rgba(0,0,0,0.2)",
-                borderRadius: "3px",
-              }}
-            >
-              N
-            </kbd>
+            <kbd className={styles.kbdHint}>N</kbd>
           </button>
         </div>
 
@@ -561,22 +550,7 @@ export function AdminUsers() {
               style={{ width: "100%", paddingRight: "var(--space-12)" }}
               aria-label="Search users by email or username"
             />
-            <kbd
-              style={{
-                position: "absolute",
-                right: "var(--space-3)",
-                top: "50%",
-                transform: "translateY(-50%)",
-                fontSize: "10px",
-                padding: "2px 6px",
-                background: "var(--color-bg-base)",
-                border: "1px solid var(--color-border-subtle)",
-                borderRadius: "3px",
-                color: "var(--color-text-muted)",
-              }}
-            >
-              /
-            </kbd>
+            <kbd className={styles.kbdSearchHint}>/</kbd>
           </div>
           <label
             style={{

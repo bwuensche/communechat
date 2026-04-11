@@ -6,7 +6,7 @@ import { eq, sql } from "drizzle-orm";
 import { checkUseSoundboardPermission } from "../platform/permissions";
 import { broadcastToChannel } from "./connection-manager";
 import { redis } from "../platform/redis";
-import { getFileUrl } from "../platform/s3";
+import { getSoundContentUrl } from "../modules/soundboard/service";
 import type { SoundPlayPayload, SoundPlayedEvent } from "@commune/types";
 
 // Re-export for use in websocket-handler.ts
@@ -129,8 +129,7 @@ export async function handleSoundPlay(
   // Set rate limit
   await setRateLimit(userId);
 
-  // Generate presigned URL for the sound
-  const soundUrl = await getFileUrl(sound.s3Key);
+  const soundUrl = getSoundContentUrl(sound.id);
 
   // Increment play count (fire and forget)
   db.update(serverSounds)

@@ -40,7 +40,7 @@ const adminListQuerySchema = z.object({
   severity: z.enum(["critical", "high", "medium", "low"]).optional(),
   assigneeId: z.string().uuid().optional(),
   reporterId: z.string().uuid().optional(),
-  search: z.string().optional(),
+  search: z.string().max(200).optional(),
   limit: z.coerce.number().max(100).default(20),
   offset: z.coerce.number().default(0),
   sortBy: z.enum(["created_at", "updated_at", "status"]).default("created_at"),

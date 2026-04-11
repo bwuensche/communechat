@@ -1,0 +1,45 @@
+# Admin Gateway (apps/admin-gateway) {#admin-gateway}
+
+VPN-only API gateway for admin operations. Shares security-critical platform code with the public gateway via `packages/gateway-shared`.
+
+## Overview
+
+Standalone Hono/Bun application serving admin-specific REST endpoints. Deployed behind a VPN, separate from the public-facing gateway. Extracted from the main gateway as part of F055.
+
+## Modules
+
+| Module   | Path                    | Purpose                                                                |
+| -------- | ----------------------- | ---------------------------------------------------------------------- |
+| Admin    | `src/modules/admin/`    | Dashboard stats, user/server management, audit logs, platform settings |
+| Auth     | `src/modules/auth/`     | Admin login/session management                                         |
+| Feedback | `src/modules/feedback/` | Report management (F031)                                               |
+
+## Platform Layer
+
+Security middleware imported from `@commune/gateway-shared`:
+
+- JWT verification and token handling
+- CSRF protection
+- Rate limiting
+- Security headers
+- Cookie configuration
+
+Admin-specific middleware in `src/platform/`:
+
+- `auth-middleware.ts` — Token verification for admin sessions
+- `global-admin-middleware.ts` — Enforces global admin role on all routes
+
+## Key Differences from Public Gateway
+
+| Aspect           | Public Gateway            | Admin Gateway              |
+| ---------------- | ------------------------- | -------------------------- |
+| Deployment       | Public internet           | VPN-only                   |
+| Auth requirement | Any authenticated user    | Global admin role required |
+| WebSocket        | Yes (real-time events)    | No                         |
+| Voice/LiveKit    | Yes                       | No                         |
+| Shared platform  | `@commune/gateway-shared` | `@commune/gateway-shared`  |
+
+## References
+
+- [ADR-013: Gateway-Shared Package](../../adr/013-gateway-shared-package.md)
+- [Gateway Component](gateway.md) (public gateway)
