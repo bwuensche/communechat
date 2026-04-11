@@ -1,12 +1,17 @@
-import { db, auditLogs, roles, users } from "@commune/db";
+import { db, auditLogs, roles, users, channels, categories } from "@commune/db";
 import {
   type AuditActionType,
   type AuditLogChanges,
+  type AuditLogEntryWithActor,
   type AuditLogMetadata,
   type AuditTargetType,
+  Permissions,
 } from "@commune/types";
-import { eq } from "drizzle-orm";
+import { eq, and, desc, lt, inArray } from "drizzle-orm";
 import { publishAuditEvent } from "../../platform/pubsub";
+import { getUserServerPermissions } from "../../platform/permissions";
+import { hasPermission } from "@commune/permissions";
+import { type Result, ok, err } from "../../platform/result";
 
 type SerializableRecord = Record<string, unknown>;
 
@@ -56,7 +61,7 @@ function toSerializable(value: unknown): unknown {
 }
 
 function normalizeRecord(
-  value: SerializableRecord | null | undefined,
+  value: object | null | undefined,
 ): SerializableRecord | undefined {
   if (!value) {
     return undefined;
@@ -242,4 +247,289 @@ export function captureMemberChanges(
     ...(before ? { before: normalizeRecord(before)! } : {}),
     ...(after ? { after: normalizeRecord(after)! } : {}),
   };
+}
+
+export function captureChannelChanges(
+  before: { name: string; topic: string | null; position: number } | null,
+  after: { name: string; topic: string | null; position: number } | null,
+): AuditLogChanges {
+  return {
+    ...(before ? { before: normalizeRecord(before)! } : {}),
+    ...(after ? { after: normalizeRecord(after)! } : {}),
+  };
+}
+
+export function captureServerChanges(
+  before: { name: string; description: string | null; iconUrl: string | null },
+  after: {
+    name?: string;
+    description?: string | null;
+    iconUrl?: string | null;
+  },
+): AuditLogChanges {
+  return {
+    before: {
+      name: before.name,
+      description: before.description,
+      iconUrl: before.iconUrl,
+    },
+    after: {
+      name: after.name ?? before.name,
+      description:
+        after.description !== undefined
+          ? after.description
+          : before.description,
+      iconUrl: after.iconUrl !== undefined ? after.iconUrl : before.iconUrl,
+    },
+  };
+}
+
+export function captureCategoryChanges(
+  before: { name: string; position: number } | null,
+  after: { name: string; position: number } | null,
+): AuditLogChanges {
+  return {
+    ...(before ? { before: normalizeRecord(before)! } : {}),
+    ...(after ? { after: normalizeRecord(after)! } : {}),
+  };
+}
+
+const DEFAULT_RETENTION_DAYS = 90;
+
+/**
+ * Cleanup old audit logs (background job)
+ * Deletes entries older than the retention period
+ */
+export async function cleanupOldAuditLogs(
+  retentionDays: number = DEFAULT_RETENTION_DAYS,
+): Promise<number> {
+  try {
+    const cutoffDate = new Date();
+    cutoffDate.setDate(cutoffDate.getDate() - retentionDays);
+
+    const result = await db
+      .delete(auditLogs)
+      .where(lt(auditLogs.createdAt, cutoffDate))
+      .returning({ id: auditLogs.id });
+
+    return result.length;
+  } catch (error) {
+    console.error("Failed to cleanup old audit logs:", error);
+    return 0;
+  }
+}
+
+// ============================================================================
+// Query Functions — server-scoped audit log access with permission checks
+// ============================================================================
+
+export type AuditErrorCode =
+  | "NOT_MEMBER"
+  | "PERMISSION_DENIED"
+  | "INVALID_INPUT"
+  | "AUDIT_LOG_NOT_FOUND";
+
+export type AuditResult<T> = Result<T, AuditErrorCode>;
+
+const MAX_PAGE_SIZE = 100;
+const DEFAULT_PAGE_SIZE = 50;
+
+async function resolveTargetsBatch(
+  entries: Array<{ targetType: string | null; targetId: string | null }>,
+): Promise<Map<string, { id: string; name?: string; username?: string }>> {
+  const targetMap = new Map<
+    string,
+    { id: string; name?: string; username?: string }
+  >();
+
+  const targetsByType: Record<string, string[]> = {};
+  for (const entry of entries) {
+    if (entry.targetType && entry.targetId) {
+      if (!targetsByType[entry.targetType]) {
+        targetsByType[entry.targetType] = [];
+      }
+      if (!targetsByType[entry.targetType]!.includes(entry.targetId)) {
+        targetsByType[entry.targetType]!.push(entry.targetId);
+      }
+    }
+  }
+
+  try {
+    if (targetsByType.role?.length) {
+      const roleRecords = await db.query.roles.findMany({
+        where: inArray(roles.id, targetsByType.role),
+      });
+      for (const role of roleRecords) {
+        targetMap.set(`role:${role.id}`, { id: role.id, name: role.name });
+      }
+    }
+
+    if (targetsByType.channel?.length) {
+      const channelRecords = await db.query.channels.findMany({
+        where: inArray(channels.id, targetsByType.channel),
+      });
+      for (const channel of channelRecords) {
+        targetMap.set(`channel:${channel.id}`, {
+          id: channel.id,
+          name: channel.name,
+        });
+      }
+    }
+
+    if (targetsByType.category?.length) {
+      const categoryRecords = await db.query.categories.findMany({
+        where: inArray(categories.id, targetsByType.category),
+      });
+      for (const category of categoryRecords) {
+        targetMap.set(`category:${category.id}`, {
+          id: category.id,
+          name: category.name,
+        });
+      }
+    }
+
+    if (targetsByType.member?.length) {
+      const userRecords = await db.query.users.findMany({
+        where: inArray(users.id, targetsByType.member),
+      });
+      for (const user of userRecords) {
+        targetMap.set(`member:${user.id}`, {
+          id: user.id,
+          username: user.username,
+        });
+      }
+    }
+  } catch (error) {
+    console.error("Failed to batch resolve targets:", error);
+  }
+
+  return targetMap;
+}
+
+/**
+ * Get audit logs for a server (requires VIEW_AUDIT_LOG permission)
+ */
+export async function getAuditLogs(
+  serverId: string,
+  userId: string,
+  options: {
+    limit?: number;
+    before?: string;
+    actionType?: AuditActionType;
+    actorId?: string;
+    targetType?: AuditTargetType;
+    targetId?: string;
+  } = {},
+): Promise<
+  AuditResult<{ entries: AuditLogEntryWithActor[]; hasMore: boolean }>
+> {
+  // Check VIEW_AUDIT_LOG permission
+  const permResult = await getUserServerPermissions(userId, serverId);
+  if (!permResult.ok) {
+    return err(
+      permResult.error.code as AuditErrorCode,
+      permResult.error.message,
+    );
+  }
+  if (
+    !hasPermission(permResult.value.permissions, Permissions.VIEW_AUDIT_LOG)
+  ) {
+    return err("PERMISSION_DENIED", "Missing VIEW_AUDIT_LOG permission");
+  }
+
+  try {
+    const limit = Math.min(options.limit ?? DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE);
+
+    const conditions = [eq(auditLogs.serverId, serverId)];
+
+    if (options.actionType) {
+      conditions.push(eq(auditLogs.actionType, options.actionType));
+    }
+    if (options.actorId) {
+      conditions.push(eq(auditLogs.actorId, options.actorId));
+    }
+    if (options.targetType) {
+      conditions.push(eq(auditLogs.targetType, options.targetType));
+    }
+    if (options.targetId) {
+      conditions.push(eq(auditLogs.targetId, options.targetId));
+    }
+
+    if (options.before) {
+      const cursorEntry = await db.query.auditLogs.findFirst({
+        where: eq(auditLogs.id, options.before),
+      });
+      if (cursorEntry) {
+        conditions.push(lt(auditLogs.createdAt, cursorEntry.createdAt));
+      }
+    }
+
+    const entries = await db.query.auditLogs.findMany({
+      where: and(...conditions),
+      orderBy: [desc(auditLogs.createdAt)],
+      limit: limit + 1,
+    });
+
+    const hasMore = entries.length > limit;
+    const resultEntries = entries.slice(0, limit);
+
+    // Batch fetch all actors
+    const actorIds = [...new Set(resultEntries.map((e) => e.actorId))];
+    const actorRecords =
+      actorIds.length > 0
+        ? await db.query.users.findMany({
+            where: inArray(users.id, actorIds),
+          })
+        : [];
+    const actorMap = new Map(actorRecords.map((a) => [a.id, a]));
+
+    // Batch fetch all targets
+    const targetMap = await resolveTargetsBatch(resultEntries);
+
+    const entriesWithActors: AuditLogEntryWithActor[] = resultEntries.map(
+      (entry) => {
+        const actor = actorMap.get(entry.actorId);
+
+        const result: AuditLogEntryWithActor = {
+          id: entry.id,
+          serverId: entry.serverId,
+          actorId: entry.actorId,
+          actionType: entry.actionType as AuditActionType,
+          targetType: entry.targetType as AuditTargetType | null,
+          targetId: entry.targetId,
+          changes: entry.changes as AuditLogChanges | null,
+          reason: entry.reason,
+          metadata: entry.metadata as AuditLogMetadata | null,
+          createdAt: entry.createdAt,
+          actor: actor
+            ? {
+                id: actor.id,
+                username: actor.username,
+                displayName: actor.displayName,
+                avatarUrl: actor.avatarUrl,
+              }
+            : {
+                id: entry.actorId,
+                username: "[Deleted User]",
+                displayName: "Deleted User",
+                avatarUrl: null,
+              },
+        };
+
+        if (entry.targetType && entry.targetId) {
+          const target = targetMap.get(`${entry.targetType}:${entry.targetId}`);
+          if (target) {
+            result.target = target;
+          }
+        }
+
+        return result;
+      },
+    );
+
+    return ok({ entries: entriesWithActors, hasMore });
+  } catch (error) {
+    console.error("Failed to get audit logs:", error);
+    return err("INVALID_INPUT", "Failed to fetch audit logs");
+  }
 }

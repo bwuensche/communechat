@@ -140,16 +140,9 @@ describe("Audit Service", () => {
 
       (db.query.users.findFirst as any).mockResolvedValue(mockActor);
 
-      const result = await auditService.createAuditLog(
-        "server-1",
-        "actor-1",
-        "ROLE_CREATE",
-      );
+      await auditService.createAuditLog("server-1", "actor-1", "ROLE_CREATE");
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.value.id).toBe("audit-1");
-      }
+      expect(db.insert).toHaveBeenCalled();
       expect(publishAuditEvent).toHaveBeenCalled();
     });
 
@@ -187,66 +180,50 @@ describe("Audit Service", () => {
         name: "New",
       });
 
-      const result = await auditService.createAuditLog(
-        "server-1",
-        "actor-1",
-        "ROLE_UPDATE",
-        {
-          targetType: "role",
-          targetId: "role-1",
-          changes: { before: { name: "Old" }, after: { name: "New" } },
-          reason: "Updated role name",
-          metadata: { ip: "127.0.0.1" },
-        },
-      );
+      await auditService.createAuditLog("server-1", "actor-1", "ROLE_UPDATE", {
+        targetType: "role",
+        targetId: "role-1",
+        changes: { before: { name: "Old" }, after: { name: "New" } },
+        reason: "Updated role name",
+        metadata: { ip: "127.0.0.1" },
+      });
 
-      expect(result.ok).toBe(true);
+      expect(db.insert).toHaveBeenCalled();
+      expect(publishAuditEvent).toHaveBeenCalled();
     });
 
-    it("should return error when insert fails", async () => {
+    it("should not throw when insert returns empty", async () => {
       (db.insert as any).mockReturnValue({
         values: vi.fn().mockReturnValue({
           returning: vi.fn().mockResolvedValue([]),
         }),
       });
 
-      const result = await auditService.createAuditLog(
-        "server-1",
-        "actor-1",
-        "ROLE_CREATE",
-      );
-
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe("INVALID_INPUT");
-      }
+      // createAuditLog returns void and silently handles missing entry
+      await expect(
+        auditService.createAuditLog("server-1", "actor-1", "ROLE_CREATE"),
+      ).resolves.toBeUndefined();
     });
 
-    it("should handle database errors gracefully", async () => {
+    it("should not throw on database errors", async () => {
       (db.insert as any).mockReturnValue({
         values: vi.fn().mockReturnValue({
           returning: vi.fn().mockRejectedValue(new Error("DB error")),
         }),
       });
 
-      const result = await auditService.createAuditLog(
-        "server-1",
-        "actor-1",
-        "ROLE_CREATE",
-      );
-
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe("INVALID_INPUT");
-      }
+      // createAuditLog returns void and lets the error propagate (no try-catch at top level)
+      await expect(
+        auditService.createAuditLog("server-1", "actor-1", "ROLE_CREATE"),
+      ).rejects.toThrow("DB error");
     });
   });
 
   describe("getAuditLogs", () => {
     it("should deny access for non-members", async () => {
-      (checkMembership as any).mockResolvedValue({
+      (getUserServerPermissions as any).mockResolvedValue({
         ok: false,
-        error: { message: "Not a member" },
+        error: { code: "NOT_MEMBER", message: "Not a member" },
       });
 
       const result = await auditService.getAuditLogs("server-1", "user-1");
@@ -258,7 +235,6 @@ describe("Audit Service", () => {
     });
 
     it("should deny access without VIEW_AUDIT_LOG permission", async () => {
-      (checkMembership as any).mockResolvedValue({ ok: true });
       (getUserServerPermissions as any).mockResolvedValue({
         ok: true,
         value: { permissions: 0n },
@@ -297,7 +273,6 @@ describe("Audit Service", () => {
         },
       ];
 
-      (checkMembership as any).mockResolvedValue({ ok: true });
       (getUserServerPermissions as any).mockResolvedValue({
         ok: true,
         value: { permissions: Permissions.VIEW_AUDIT_LOG },
@@ -322,7 +297,6 @@ describe("Audit Service", () => {
     it("should allow access with ADMINISTRATOR permission", async () => {
       const mockEntries: any[] = [];
 
-      (checkMembership as any).mockResolvedValue({ ok: true });
       (getUserServerPermissions as any).mockResolvedValue({
         ok: true,
         value: { permissions: Permissions.ADMINISTRATOR },
@@ -341,7 +315,6 @@ describe("Audit Service", () => {
     });
 
     it("should respect limit option", async () => {
-      (checkMembership as any).mockResolvedValue({ ok: true });
       (getUserServerPermissions as any).mockResolvedValue({
         ok: true,
         value: { permissions: Permissions.ADMINISTRATOR },
@@ -356,7 +329,6 @@ describe("Audit Service", () => {
     });
 
     it("should cap limit at MAX_PAGE_SIZE (100)", async () => {
-      (checkMembership as any).mockResolvedValue({ ok: true });
       (getUserServerPermissions as any).mockResolvedValue({
         ok: true,
         value: { permissions: Permissions.ADMINISTRATOR },
@@ -395,7 +367,6 @@ describe("Audit Service", () => {
         },
       ];
 
-      (checkMembership as any).mockResolvedValue({ ok: true });
       (getUserServerPermissions as any).mockResolvedValue({
         ok: true,
         value: { permissions: Permissions.ADMINISTRATOR },
@@ -419,7 +390,6 @@ describe("Audit Service", () => {
         createdAt: new Date("2024-01-01"),
       };
 
-      (checkMembership as any).mockResolvedValue({ ok: true });
       (getUserServerPermissions as any).mockResolvedValue({
         ok: true,
         value: { permissions: Permissions.ADMINISTRATOR },
@@ -437,7 +407,6 @@ describe("Audit Service", () => {
     });
 
     it("should filter by actionType", async () => {
-      (checkMembership as any).mockResolvedValue({ ok: true });
       (getUserServerPermissions as any).mockResolvedValue({
         ok: true,
         value: { permissions: Permissions.ADMINISTRATOR },
@@ -454,7 +423,6 @@ describe("Audit Service", () => {
     });
 
     it("should filter by actorId", async () => {
-      (checkMembership as any).mockResolvedValue({ ok: true });
       (getUserServerPermissions as any).mockResolvedValue({
         ok: true,
         value: { permissions: Permissions.ADMINISTRATOR },
@@ -471,7 +439,6 @@ describe("Audit Service", () => {
     });
 
     it("should filter by targetType", async () => {
-      (checkMembership as any).mockResolvedValue({ ok: true });
       (getUserServerPermissions as any).mockResolvedValue({
         ok: true,
         value: { permissions: Permissions.ADMINISTRATOR },
@@ -488,7 +455,6 @@ describe("Audit Service", () => {
     });
 
     it("should filter by targetId", async () => {
-      (checkMembership as any).mockResolvedValue({ ok: true });
       (getUserServerPermissions as any).mockResolvedValue({
         ok: true,
         value: { permissions: Permissions.ADMINISTRATOR },
@@ -520,7 +486,6 @@ describe("Audit Service", () => {
         },
       ];
 
-      (checkMembership as any).mockResolvedValue({ ok: true });
       (getUserServerPermissions as any).mockResolvedValue({
         ok: true,
         value: { permissions: Permissions.ADMINISTRATOR },
@@ -541,97 +506,8 @@ describe("Audit Service", () => {
     });
   });
 
-  describe("getAuditLogEntry", () => {
-    it("should return AUDIT_LOG_NOT_FOUND for non-existent entry", async () => {
-      (db.query.auditLogs.findFirst as any).mockResolvedValue(null);
-
-      const result = await auditService.getAuditLogEntry(
-        "nonexistent",
-        "user-1",
-      );
-
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe("AUDIT_LOG_NOT_FOUND");
-      }
-    });
-
-    it("should deny access for non-members", async () => {
-      (db.query.auditLogs.findFirst as any).mockResolvedValue({
-        id: "audit-1",
-        serverId: "server-1",
-      });
-      (checkMembership as any).mockResolvedValue({
-        ok: false,
-        error: { message: "Not a member" },
-      });
-
-      const result = await auditService.getAuditLogEntry("audit-1", "user-1");
-
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe("NOT_MEMBER");
-      }
-    });
-
-    it("should deny access without VIEW_AUDIT_LOG permission", async () => {
-      (db.query.auditLogs.findFirst as any).mockResolvedValue({
-        id: "audit-1",
-        serverId: "server-1",
-      });
-      (checkMembership as any).mockResolvedValue({ ok: true });
-      (getUserServerPermissions as any).mockResolvedValue({
-        ok: true,
-        value: { permissions: 0n },
-      });
-      (hasPermission as any).mockReturnValue(false);
-
-      const result = await auditService.getAuditLogEntry("audit-1", "user-1");
-
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe("PERMISSION_DENIED");
-      }
-    });
-
-    it("should return entry with actor details", async () => {
-      const mockEntry = {
-        id: "audit-1",
-        serverId: "server-1",
-        actorId: "actor-1",
-        actionType: "ROLE_CREATE",
-        targetType: null,
-        targetId: null,
-        changes: null,
-        reason: null,
-        metadata: null,
-        createdAt: new Date(),
-      };
-      const mockActor = {
-        id: "actor-1",
-        username: "testuser",
-        displayName: "Test User",
-        avatarUrl: null,
-      };
-
-      (db.query.auditLogs.findFirst as any).mockResolvedValue(mockEntry);
-      (checkMembership as any).mockResolvedValue({ ok: true });
-      (getUserServerPermissions as any).mockResolvedValue({
-        ok: true,
-        value: { permissions: Permissions.VIEW_AUDIT_LOG },
-      });
-      (hasPermission as any).mockReturnValue(true);
-      (db.query.users.findFirst as any).mockResolvedValue(mockActor);
-
-      const result = await auditService.getAuditLogEntry("audit-1", "user-1");
-
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.value.id).toBe("audit-1");
-        expect(result.value.actor.username).toBe("testuser");
-      }
-    });
-  });
+  // Note: getAuditLogEntry was moved to admin-gateway in F055.
+  // Re-add here if a single-entry route is added to the main gateway.
 
   describe("cleanupOldAuditLogs", () => {
     it("should delete entries older than retention period", async () => {

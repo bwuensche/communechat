@@ -30,6 +30,7 @@ import { agentProfileRoutes } from "./modules/agents/profile-routes"; // F045a: 
 import { tokenRoutes } from "./modules/tokens/routes"; // F045b: API Token Management
 import { agentStatusRoutes } from "./modules/agents/status-routes"; // F045c: Agent Status + Activity
 import { artifactRoutes } from "./modules/agents/artifact-routes"; // F045d: Artifacts System
+import { auditRoutes } from "./modules/admin/routes"; // F017: Audit Logs
 import { cleanupOldEvents as cleanupOldActivityEvents } from "./modules/agents/activity-service";
 import { livekitWebhookRoutes } from "./modules/voice/webhook-routes";
 import { cleanupDeletedServers } from "./jobs/cleanup-deleted-servers";
@@ -157,7 +158,9 @@ const app = new Hono()
   // Agent status + activity routes (F045c)
   .route("/api/v1", agentStatusRoutes)
   // Artifact routes (F045d) - Agent-produced artifacts
-  .route("/api/v1", artifactRoutes);
+  .route("/api/v1", artifactRoutes)
+  // Audit log routes (F017) - Server-scoped audit logs
+  .route("/api/v1", auditRoutes);
 
 // Export the app type for hono/client RPC (type-only, never bundled into frontend)
 export type AppType = typeof app;

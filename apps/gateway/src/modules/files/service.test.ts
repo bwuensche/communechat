@@ -523,7 +523,7 @@ describe("File Service", () => {
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value.id).toBe("file1");
-        expect(result.value.url).toContain("https://cdn.example.com/");
+        expect(result.value.url).toBe("/api/v1/files/file1/content");
       }
     });
   });

@@ -232,6 +232,46 @@ export async function getSound(
 }
 
 /**
+ * Get raw sound record for content streaming (includes s3Key)
+ */
+export async function getSoundContent(
+  soundId: string,
+  userId: string,
+): Promise<
+  SoundboardResult<{ s3Key: string; contentType: string; filename: string }>
+> {
+  try {
+    const sound = await db.query.serverSounds.findFirst({
+      where: eq(serverSounds.id, soundId),
+    });
+
+    if (!sound) {
+      return err("SOUND_NOT_FOUND", "Sound not found");
+    }
+
+    const permCheck = await checkUseSoundboardPermission(
+      userId,
+      sound.serverId,
+    );
+    if (!permCheck.ok) {
+      return err(
+        permCheck.error.code as SoundboardErrorCode,
+        permCheck.error.message,
+      );
+    }
+
+    return ok({
+      s3Key: sound.s3Key,
+      contentType: sound.contentType,
+      filename: sound.filename,
+    });
+  } catch (error) {
+    console.error("Failed to get sound content:", error);
+    return err("SOUND_NOT_FOUND", "Failed to fetch sound");
+  }
+}
+
+/**
  * Delete a sound (MANAGE_SOUNDBOARD permission or owner)
  */
 export async function deleteSound(

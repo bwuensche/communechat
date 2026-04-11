@@ -19,6 +19,7 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.916.0",
     "@commune/db": "workspace:*",
     "@commune/gateway-shared": "workspace:*",
     "@commune/types": "workspace:*",

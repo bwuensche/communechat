@@ -248,6 +248,17 @@ export const ROUTE_SECURITY_POLICIES: RouteSecurityPolicy[] = [
     rationale: "Access requires authentication and scoped membership checks.",
   },
   {
+    method: "GET",
+    path: "/api/v1/servers/:serverId/audit-logs",
+    visibility: "authenticated",
+    auth: "jwt",
+    authorization: "permission",
+    requiredPermissions: ["VIEW_AUDIT_LOG"],
+    requiredScopes: ["server"],
+    rationale:
+      "Requires VIEW_AUDIT_LOG permission on the server. Checked in audit-service.",
+  },
+  {
     method: "POST",
     path: "/api/v1/auth/login",
     visibility: "public",

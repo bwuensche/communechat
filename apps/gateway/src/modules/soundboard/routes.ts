@@ -9,6 +9,7 @@ import {
   uploadSound,
   getSounds,
   getSound,
+  getSoundContent,
   deleteSound,
   updateSound,
   recordPlayback,
@@ -162,7 +163,7 @@ const soundboardRoutes = new Hono()
       const userId = c.get("userId");
       const { soundId } = c.req.valid("param");
 
-      const result = await getSound(soundId, userId);
+      const result = await getSoundContent(soundId, userId);
       if (!result.ok) return serviceError(c, result.error);
 
       const { s3Key, contentType, filename } = result.value;

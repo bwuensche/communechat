@@ -29,14 +29,14 @@ describe("authMiddleware", () => {
     vi.mocked(cookiesLib.getCookie).mockReset();
     vi.mocked(apiTokenService.verifyToken).mockReset();
 
-    jsonMock = vi.fn();
+    jsonMock = vi.fn().mockReturnValue(new Response());
     headerMock = vi.fn();
     setMock = vi.fn();
     mockContext = {
       req: {
         header: headerMock,
       } as unknown as Context["req"],
-      json: jsonMock,
+      json: jsonMock as unknown as Context["json"],
       set: setMock,
       get: vi.fn(),
     };
@@ -71,7 +71,7 @@ describe("authMiddleware", () => {
     });
     const tokenResult: ApiVerifyResult = {
       ok: true,
-      value: { userId: "user-2", scopes: ["messages:write"] },
+      value: { userId: "user-2", scopes: ["messages:write"], tokenId: "tok-1" },
     };
     vi.mocked(apiTokenService.verifyToken).mockResolvedValueOnce(tokenResult);
 

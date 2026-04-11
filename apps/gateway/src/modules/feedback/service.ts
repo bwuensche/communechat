@@ -263,7 +263,7 @@ export async function getReport(
       reporter: result.reporter!,
       assignee,
       attachments: attachments.map((attachment) =>
-        toPublicAttachment(attachment as FeedbackAttachment),
+        toPublicAttachment(attachment),
       ),
     };
 
@@ -704,17 +704,11 @@ export async function addAttachment(
       })
       .returning();
 
-    return ok(
-      toPublicAttachment({
-        id: attachment.id,
-        reportId: attachment.reportId,
-        uploaderId: attachment.uploaderId,
-        filename: attachment.filename,
-        size: attachment.size,
-        contentType: attachment.contentType,
-        createdAt: attachment.createdAt,
-      }),
-    );
+    if (!attachment) {
+      return err("PERMISSION_DENIED", "Failed to create attachment");
+    }
+
+    return ok(toPublicAttachment(attachment));
   } catch {
     return err("PERMISSION_DENIED", "Failed to add attachment");
   }

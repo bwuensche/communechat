@@ -14,7 +14,9 @@ import {
   getStats,
   getGlobalAdmins,
   exportReports,
+  getAttachmentContentInfo,
 } from "./service";
+import { getFileContent } from "../../platform/s3";
 import type {
   BugSeverity,
   FeedbackStatus,
@@ -193,6 +195,33 @@ const adminFeedbackRoutes = new Hono()
       headers: {
         "Content-Type": contentType,
         "Content-Disposition": `attachment; filename="${filename}"`,
+      },
+    });
+  })
+
+  .get("/attachments/:attachmentId/content", async (c) => {
+    const userId = c.get("userId") as string;
+    const attachmentId = c.req.param("attachmentId");
+
+    const result = await getAttachmentContentInfo(userId, attachmentId);
+    if (!result.ok) return serviceError(c, result.error);
+
+    const { s3Key, contentType, filename } = result.value;
+    const content = await getFileContent(s3Key);
+    if (!content) {
+      return c.json(
+        {
+          code: "ATTACHMENT_NOT_FOUND",
+          message: "Attachment content not found",
+        },
+        404,
+      );
+    }
+
+    return new Response(content, {
+      headers: {
+        "Content-Type": contentType,
+        "Content-Disposition": `inline; filename="${filename}"`,
       },
     });
   })
