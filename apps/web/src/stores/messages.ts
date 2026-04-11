@@ -630,10 +630,13 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
       const idx = channelMessages.findIndex((m) => m.id === messageId);
       const existingMessage = channelMessages[idx];
       if (idx !== -1 && existingMessage) {
-        // Show as deleted instead of removing
+        // Show as deleted and clear any streaming state
         channelMessages[idx] = {
           ...existingMessage,
           content: "[deleted]",
+          streaming: undefined,
+          streamingUpdatedAt: undefined,
+          streamingComponents: undefined,
         };
         messages.set(channelId, channelMessages);
       }

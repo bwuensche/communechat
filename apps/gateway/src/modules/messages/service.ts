@@ -901,9 +901,9 @@ export async function getMessageAuthorId(
   try {
     const record = await db.query.messages.findFirst({
       where: eq(messages.id, messageId),
-      columns: { authorId: true },
+      columns: { authorId: true, deletedAt: true },
     });
-    if (!record) {
+    if (!record || record.deletedAt) {
       return err("MESSAGE_NOT_FOUND", "Message not found");
     }
     return ok({ authorId: record.authorId });

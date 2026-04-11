@@ -210,7 +210,12 @@ ufw default allow outgoing
 
 # Allow services - SSH restricted to VPN subnet where possible
 ufw allow from 10.253.47.0/24 to any port 22 proto tcp comment 'SSH via VPN subnet (preferred)'
-ufw allow from $(curl -s ifconfig.me)/32 to any port 22 proto tcp comment 'SSH from provisioner IP (temporary - removed by lockdown)'
+PROVISIONER_IP=$(curl -s --max-time 5 ifconfig.me || echo "")
+if [[ -n "$PROVISIONER_IP" ]]; then
+  ufw allow from "$PROVISIONER_IP"/32 to any port 22 proto tcp comment 'SSH from provisioner IP (temporary - removed by lockdown)'
+else
+  echo "WARNING: Could not detect provisioner IP. Only VPN subnet SSH access will be available."
+fi
 ufw allow 80/tcp comment 'HTTP'
 ufw allow 443/tcp comment 'HTTPS'
 ufw allow 7880/tcp comment 'LiveKit Signal'
