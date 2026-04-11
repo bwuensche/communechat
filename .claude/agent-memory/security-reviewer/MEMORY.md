@@ -38,6 +38,19 @@
 - feedback.ts `uploadAttachmentsToReport()` — no `handleIfRateLimited()`.
 - search.ts `loadMore()` — no `handleIfRateLimited()`.
 
+### OpenClaw Forward-Auth Security Patterns (Apr 2026)
+
+Reviewed `openclaw-commune/src/forward-auth/` fully.
+
+- **SSRF via tokenUrl** — NOT FIXED: `fetchToken()` in `authentik.ts:44` calls `globalThis.fetch(config.tokenUrl)` without calling `validateUrl()`. The existing `validateUrl()` in `runtime.ts` is not imported. Operator can point `tokenUrl` at RFC-1918 / IMDS. Fix: call `validateUrl(config.tokenUrl)` at construction time in `createAuthentikProvider()`.
+- **Token refresh thundering herd** — NOT FIXED: `getHeaders()` has no in-flight deduplication. 20 concurrent requests all see `isExpired()===true` and fire 20 parallel token endpoint calls. Fix: share a `refreshPromise: Promise<TokenState> | null` to coalesce concurrent refreshes.
+- **client_secret in error logs** — MEDIUM: `fetchToken()` error path includes raw response body text. If IdP echoes request params in error response, `client_secret` could appear in logs. `httpError()` helper exists but is not used here. Fix: route through `httpError()` and extend it to redact `client_secret=...` patterns.
+- **provider.name header injection** — MEDIUM: `forwardAuth.name` flows into HTTP header name `X-${name}-Authorization` with no validation. Currently hardcoded to `"authentik"` so safe today. Future providers could inject CRLF. Fix: validate against `/^[a-zA-Z][a-zA-Z0-9-]*$/` before use; extract shared `buildForwardAuthHeaderName()` utility (header construction is duplicated between runtime.ts:145 and gateway.ts:50-52).
+- **Empty string fallback in resolveForwardAuthConfig** — LOW: missing tokenUrl/clientId/clientSecret fall back to `""` instead of throwing. Misconfiguration deferred to first token fetch. Fix: add explicit empty-string guards in `index.ts`.
+- **WS reconnect headers** — Informational: reconnect path correctly calls `buildWsHeaders()` before each `connect()` when `runtime.forwardAuth` is set. No actual staleness bug, but the wsHeaders threading through the call chain is fragile.
+- **`injectForwardAuthHeaders` efficiency** — OK: O(1) on hot path (cache hit), `Object.entries()` allocation is negligible.
+- **`capitalize` duplication** — minor DRY: inlined in `gateway.ts:51-52`, defined as function in `runtime.ts`. Consolidating also fixes the header-injection risk.
+
 ### OpenClaw Commune Plugin Security Patterns (Mar 2026)
 
 Reviewed `openclaw-commune/src/` fully. Key issues and their status:

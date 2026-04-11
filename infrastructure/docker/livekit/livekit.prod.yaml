@@ -36,15 +36,15 @@ rtc:
 # TURN is critical for users behind strict NATs/firewalls
 turn:
   enabled: false
-  # Domain for TURN (should match DNS)
-  domain: livekit.chat.mycoflux.net
+  # Domain for TURN (should match DNS — replace with your rtc subdomain)
+  domain: rtc.example.com
   # TLS port for TURN over TLS
   tls_port: 5349
   # UDP port for TURN (same as WireGuard port range)
   udp_port: 3478
-  # TLS certs from traefik-certs-dumper
-  cert_file: /certs/livekit.chat.mycoflux.net/certificate.crt
-  key_file: /certs/livekit.chat.mycoflux.net/privatekey.key
+  # TLS certs from traefik-certs-dumper (replace with your rtc subdomain)
+  cert_file: /certs/rtc.example.com/certificate.crt
+  key_file: /certs/rtc.example.com/privatekey.key
 
 # =============================================================================
 # API Keys
@@ -76,8 +76,9 @@ room:
   max_participants: 100
 
 # =============================================================================
-# Resource Limits (for CX42: 8 vCPU, 16GB RAM)
+# Resource Limits
 # =============================================================================
+# Adjust based on your server's CPU and RAM capacity.
 limit:
   # Max tracks across all rooms
   num_tracks: 500
@@ -104,4 +105,4 @@ limit:
 webhook:
   api_key: commune-api
   urls:
-    - https://api.chat.mycoflux.net/api/v1/webhooks/livekit
+    - https://api.example.com/api/v1/webhooks/livekit

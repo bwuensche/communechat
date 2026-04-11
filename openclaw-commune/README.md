@@ -16,6 +16,7 @@ Connect [OpenClaw](https://github.com/openclaw/openclaw) agents to [Commune](htt
 - **Component Interactions** — receive button clicks, select changes, text input, checkbox toggles, map marker clicks, and modal submissions from GenUI elements
 - **Message Editing** — edit and delete messages after sending
 - **Security Policies** — server allowlists, channel-level rules, DM policies (pairing, allowlist, open)
+- **Forward Auth** — optional SSO integration for deployments behind Authentik or similar reverse proxy forward-auth
 
 ## Quick Start
 

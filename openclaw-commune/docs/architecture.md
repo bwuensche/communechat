@@ -34,6 +34,10 @@ src/
 ├── artifacts.ts          Artifact CRUD (create, read, update, delete)
 ├── effects.ts            Visual effects via WebSocket
 ├── voice.ts              Voice join/leave (experimental stub)
+├── forward-auth/
+│   ├── types.ts          ForwardAuthProvider interface + config types
+│   ├── index.ts          Factory, config resolution, re-exports
+│   └── authentik.ts      Authentik OAuth2 client credentials provider
 ├── approval-render.ts    Approval card GenUI payload builders
 ├── approval-native.ts    Approval delivery target resolution
 ├── approval-delivery.ts  Approval routing decisions

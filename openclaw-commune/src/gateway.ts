@@ -32,6 +32,28 @@ function backoffDelay(retries: number): number {
 }
 
 /**
+ * Build WebSocket headers, including forward-auth headers if configured.
+ * Providers return final header names so no remapping is needed.
+ */
+async function buildWsHeaders(
+  runtime: CommuneRuntime,
+  token: string,
+): Promise<Record<string, string>> {
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${token}`,
+  };
+
+  if (runtime.forwardAuth) {
+    const faHeaders = await runtime.forwardAuth.getHeaders();
+    for (const [key, value] of Object.entries(faHeaders)) {
+      headers[key] = value;
+    }
+  }
+
+  return headers;
+}
+
+/**
  * Open a WebSocket connection to the Commune gateway for a given account.
  * Routes inbound messages to the provided callback after normalization.
  */
@@ -40,7 +62,6 @@ export async function connectGateway(
   accountId: string,
   onMessage: (msg: InboundMessage) => void,
 ): Promise<void> {
-  const log = runtime.api.logger;
   const account = getAccountConfig(runtime.api, accountId);
   const wsUrl = getWsUrl(account.baseUrl);
 
@@ -65,25 +86,22 @@ export async function connectGateway(
  * Inner connect function — called both by connectGateway (initial) and
  * scheduleReconnect (retries). Does NOT reset reconnect state.
  */
-function connect(
+async function connect(
   runtime: CommuneRuntime,
   accountId: string,
   token: string,
   wsUrl: string,
   onMessage: (msg: InboundMessage) => void,
-): void {
+): Promise<void> {
   const log = runtime.api.logger;
   const state = reconnectStates.get(accountId);
   if (state?.stopped) return;
 
   log.info("Connecting to Commune gateway", { accountId, url: wsUrl });
 
-  // This runs in Node/Bun, not a browser, so we can pass headers.
-  // Commune gateway expects Authorization: Bearer cmc_xxx with ws:connect scope.
+  const headers = await buildWsHeaders(runtime, token);
   const ws = new WebSocket(wsUrl, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
+    headers,
   } as unknown as string[]);
 
   runtime.ws.set(accountId, ws);

@@ -54,6 +54,10 @@ openclaw-commune/
 │   ├── voice.ts                    # Voice channel join/leave/audio (optional)
 │   ├── artifacts.ts                # Artifact upload + viewer integration
 │   ├── effects.ts                  # Visual effects (fireworks etc.) tool/adapter
+│   ├── forward-auth/
+│   │   ├── types.ts                # ForwardAuthProvider interface + config types
+│   │   ├── index.ts                # Factory + config resolution + re-exports
+│   │   └── authentik.ts            # Authentik OAuth2 client credentials provider
 │   ├── approval-handler.runtime.ts # Centralized approval lifecycle adapter (v2026.4.11)
 │   ├── actions.ts                  # Message actions adapter (reactions, pins, etc.)
 │   └── tools/

@@ -45,6 +45,16 @@ All HTTP error messages are sanitized before propagation:
 - Response bodies are truncated to 200 characters maximum
 - The `httpError()` helper in `runtime.ts` ensures consistent sanitization across all modules
 
+### Forward-Auth Credentials
+
+When forward-auth is enabled, OAuth2 client credentials (`clientId`, `clientSecret`) are stored in the OpenClaw config under `channels.commune.forwardAuth`. Environment variable fallbacks are supported:
+
+- `COMMUNE_FORWARD_AUTH_CLIENT_ID`
+- `COMMUNE_FORWARD_AUTH_CLIENT_SECRET`
+- `COMMUNE_FORWARD_AUTH_TOKEN_URL`
+
+Forward-auth tokens are cached in memory and refreshed 60 seconds before expiry. The token request uses a 15-second timeout. The SSO JWT is sent as `X-Authentik-Authorization` (not `Authorization`) to avoid overwriting the Commune bot token. Client secrets are never logged or included in error messages.
+
 ## HTTP Timeouts
 
 All HTTP requests use a 30-second `AbortController` timeout (configured as `FETCH_TIMEOUT_MS` in `runtime.ts`). This prevents slow or unresponsive servers from blocking the plugin indefinitely.

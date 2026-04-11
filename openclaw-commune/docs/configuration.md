@@ -111,6 +111,71 @@ Controls who can send direct messages to the bot.
 | `"allowlist"` | Accept only from `allowFrom` user IDs                  |
 | `"open"`      | Accept from anyone                                     |
 
+### Forward Auth (Optional)
+
+When Commune is deployed behind a reverse proxy with SSO forward-auth (e.g., Authentik via Traefik), API clients must authenticate with the SSO layer before requests reach the Commune gateway. The `forwardAuth` config enables the plugin to obtain SSO credentials automatically.
+
+Currently supported providers: **Authentik** (via OAuth2 client credentials flow).
+
+```json
+{
+  "channels": {
+    "commune": {
+      "forwardAuth": {
+        "provider": "authentik",
+        "enabled": true,
+        "tokenUrl": "https://auth.example.com/application/o/token/",
+        "clientId": "commune-bot",
+        "clientSecret": "your-client-secret",
+        "scopes": ["openid"]
+      }
+    }
+  }
+}
+```
+
+| Field          | Type     | Required | Description                                                        |
+| -------------- | -------- | -------- | ------------------------------------------------------------------ |
+| `provider`     | string   | Yes      | SSO provider type (`"authentik"`)                                  |
+| `enabled`      | boolean  | No       | Whether forward-auth is active (default: `true` when block exists) |
+| `tokenUrl`     | string   | Yes      | OAuth2 token endpoint URL                                          |
+| `clientId`     | string   | Yes      | OAuth2 client ID from your SSO application                         |
+| `clientSecret` | string   | Yes      | OAuth2 client secret                                               |
+| `scopes`       | string[] | No       | OAuth2 scopes to request (default: `["openid"]`)                   |
+
+#### Environment Variable Fallbacks
+
+| Env Var                              | Fallback For   |
+| ------------------------------------ | -------------- |
+| `COMMUNE_FORWARD_AUTH_TOKEN_URL`     | `tokenUrl`     |
+| `COMMUNE_FORWARD_AUTH_CLIENT_ID`     | `clientId`     |
+| `COMMUNE_FORWARD_AUTH_CLIENT_SECRET` | `clientSecret` |
+
+#### How It Works
+
+1. The plugin obtains a JWT from the SSO provider using OAuth2 client credentials
+2. The JWT is injected as an `X-Authentik-Authorization` header alongside the Commune `Authorization: Bearer cmc_...` token
+3. Tokens are cached and refreshed automatically (60 seconds before expiry)
+4. Both HTTP requests and WebSocket connections include the forward-auth headers
+
+#### Authentik Setup
+
+To create a service account in Authentik:
+
+1. Create an **Application** in Authentik for the bot
+2. Create an **OAuth2/OpenID Provider** with "Client Credentials" grant type
+3. Note the **Client ID** and **Client Secret**
+4. The token URL is typically `https://your-auth-domain/application/o/token/`
+5. Configure the Authentik outpost to allow the application
+
+#### Extensibility
+
+The forward-auth system is designed to support additional providers. New providers implement the `ForwardAuthProvider` interface in `src/forward-auth/types.ts`. To add a new provider:
+
+1. Create `src/forward-auth/<provider-name>.ts` implementing `ForwardAuthProvider`
+2. Add the config type to `ForwardAuthConfig` union in `types.ts`
+3. Register in the factory switch in `src/forward-auth/index.ts`
+
 ### Session Mode
 
 Controls conversation session isolation.
@@ -190,7 +255,14 @@ Feature flags for optional capabilities.
         "policy": "allowlist",
         "allowFrom": ["user_alice", "user_bob"]
       },
-      "sessionMode": "channel"
+      "sessionMode": "channel",
+      "forwardAuth": {
+        "provider": "authentik",
+        "enabled": false,
+        "tokenUrl": "https://auth.example.com/application/o/token/",
+        "clientId": "commune-bot",
+        "clientSecret": "your-client-secret"
+      }
     }
   },
   "plugins": {

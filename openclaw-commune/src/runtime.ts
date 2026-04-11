@@ -3,6 +3,11 @@
  */
 import type { PluginAPI, ChannelDirectoryEntry } from "./types/plugin-sdk.js";
 import { getAccountConfig } from "./config.js";
+import {
+  resolveForwardAuthConfig,
+  createForwardAuthProvider,
+  type ForwardAuthProvider,
+} from "./forward-auth/index.js";
 
 // ─── Security helpers ────────────────────────────────────────────────
 
@@ -69,7 +74,9 @@ export function httpError(
   status: number,
   body: string,
 ): Error {
-  const safeBody = body.replace(/Bearer\s+\S+/gi, "Bearer [REDACTED]");
+  const safeBody = body
+    .replace(/Bearer\s+\S+/gi, "Bearer [REDACTED]")
+    .replace(/client_secret=[^&\s"']*/gi, "client_secret=[REDACTED]");
   const truncated =
     safeBody.length > 200 ? safeBody.slice(0, 200) + "..." : safeBody;
   return new Error(`${operation}: HTTP ${status} — ${truncated}`);
@@ -96,6 +103,8 @@ export interface CommuneRuntime {
     selfInfo: Map<string, ChannelDirectoryEntry>;
     servers: Map<string, unknown>;
   };
+  /** Forward-auth provider, if configured. Null when not enabled. */
+  forwardAuth: ForwardAuthProvider | null;
 }
 
 let singleton: CommuneRuntime | null = null;
@@ -112,6 +121,26 @@ function buildUrl(baseUrl: string, path: string): string {
 }
 
 function createRuntime(api: PluginAPI): CommuneRuntime {
+  // Initialize forward-auth provider if configured
+  let forwardAuth: ForwardAuthProvider | null = null;
+  const faConfig = resolveForwardAuthConfig(api.config);
+  if (faConfig) {
+    forwardAuth = createForwardAuthProvider(faConfig);
+    api.logger.info("Forward-auth enabled", { provider: faConfig.provider });
+  }
+
+  /**
+   * Merge forward-auth headers into an existing Headers object.
+   * Providers return headers with final names (e.g., X-Authentik-Authorization).
+   */
+  async function injectForwardAuthHeaders(headers: Headers): Promise<void> {
+    if (!forwardAuth) return;
+    const faHeaders = await forwardAuth.getHeaders();
+    for (const [key, value] of Object.entries(faHeaders)) {
+      headers.set(key, value);
+    }
+  }
+
   const runtime: CommuneRuntime = {
     api,
     http: {
@@ -128,6 +157,8 @@ function createRuntime(api: PluginAPI): CommuneRuntime {
         if (!headers.has("Content-Type")) {
           headers.set("Content-Type", "application/json");
         }
+
+        await injectForwardAuthHeaders(headers);
 
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
@@ -151,15 +182,19 @@ function createRuntime(api: PluginAPI): CommuneRuntime {
         const url = buildUrl(account.baseUrl, path);
 
         // Do NOT set Content-Type — let the runtime set the multipart boundary
+        const headers = new Headers({
+          Authorization: `Bearer ${account.token}`,
+        });
+
+        await injectForwardAuthHeaders(headers);
+
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
         try {
           return await globalThis.fetch(url, {
             method: "POST",
             signal: controller.signal,
-            headers: {
-              Authorization: `Bearer ${account.token}`,
-            },
+            headers,
             body: formData,
           });
         } finally {
@@ -172,6 +207,7 @@ function createRuntime(api: PluginAPI): CommuneRuntime {
       selfInfo: new Map(),
       servers: new Map(),
     },
+    forwardAuth,
   };
 
   return runtime;

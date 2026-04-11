@@ -7,12 +7,13 @@
 # profile. Output is logged to syslog (viewable with: journalctl -t commune-backup).
 #
 # Prerequisites:
-#   - docker-compose.prod.yml must be in /opt/commune/docker/
+#   - docker-compose.prod.yml must be in your deployment directory
 #   - .env.prod must exist in the same directory
+#   - Update the paths below to match your deployment location
 # =============================================================================
 
 # Daily backup at 03:00 UTC
-0 3 * * * commune cd /opt/commune/docker && docker compose -f docker-compose.prod.yml --env-file .env.prod exec -T postgres sh -c 'PGPASSWORD=$POSTGRES_PASSWORD pg_dump -U $POSTGRES_USER -d $POSTGRES_DB --format=plain --no-owner --no-privileges | gzip > /var/lib/postgresql/data/backup_$(date +\%Y\%m\%d_\%H\%M\%S).sql.gz' 2>&1 | logger -t commune-backup
+0 3 * * * commune cd /path/to/commune/docker && docker compose -f docker-compose.prod.yml --env-file .env.prod exec -T postgres sh -c 'PGPASSWORD=$POSTGRES_PASSWORD pg_dump -U $POSTGRES_USER -d $POSTGRES_DB --format=plain --no-owner --no-privileges | gzip > /var/lib/postgresql/data/backup_$(date +\%Y\%m\%d_\%H\%M\%S).sql.gz' 2>&1 | logger -t commune-backup
 
 # Weekly cleanup of backups older than 30 days (Sundays at 04:00 UTC)
-0 4 * * 0 commune cd /opt/commune/docker && docker compose -f docker-compose.prod.yml --env-file .env.prod exec -T postgres find /var/lib/postgresql/data/ -name 'backup_*.sql.gz' -mtime +30 -delete 2>&1 | logger -t commune-backup-cleanup
+0 4 * * 0 commune cd /path/to/commune/docker && docker compose -f docker-compose.prod.yml --env-file .env.prod exec -T postgres find /var/lib/postgresql/data/ -name 'backup_*.sql.gz' -mtime +30 -delete 2>&1 | logger -t commune-backup-cleanup
