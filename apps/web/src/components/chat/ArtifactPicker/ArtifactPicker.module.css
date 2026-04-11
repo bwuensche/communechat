@@ -209,6 +209,11 @@
   background: var(--color-primary-950);
 }
 
+.itemDisabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 .item:focus-visible {
   outline: 2px solid var(--color-interactive-default);
   outline-offset: -2px;
@@ -377,13 +382,8 @@
   transition: all var(--duration-fast) var(--ease-smooth);
 }
 
-.doneBtn:hover:not(:disabled) {
+.doneBtn:hover {
   background: var(--color-interactive-hover);
-}
-
-.doneBtn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 
 .doneBtn:focus-visible {

@@ -499,7 +499,7 @@ export async function getArtifactRefsForMessages(
 
     return result;
   } catch (error) {
-    console.error("Failed to get artifact refs for messages:", error);
+    console.warn("Failed to get artifact refs for messages:", error);
     return result;
   }
 }

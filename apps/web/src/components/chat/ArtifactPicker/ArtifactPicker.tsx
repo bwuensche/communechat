@@ -21,6 +21,8 @@ function typeLabel(t: ArtifactType | null): string {
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
+const MAX_ARTIFACT_REFS = 10;
+
 interface ArtifactPickerProps {
   serverId: string;
   channelId: string;
@@ -103,6 +105,7 @@ export function ArtifactPicker({
   useKeyboardShortcuts({ shortcuts });
 
   const selectedCount = selectedIds.length;
+  const atLimit = selectedCount >= MAX_ARTIFACT_REFS;
   const hasSearch = searchInput.trim().length > 0;
 
   return (
@@ -204,14 +207,17 @@ export function ArtifactPicker({
         ) : (
           artifacts.map((artifact) => {
             const isSelected = selectedIds.includes(artifact.id);
+            const isDisabled = !isSelected && atLimit;
             return (
               <button
                 key={artifact.id}
                 type="button"
-                className={`${styles.item} ${isSelected ? styles.itemSelected : ""}`}
+                className={`${styles.item} ${isSelected ? styles.itemSelected : ""} ${isDisabled ? styles.itemDisabled : ""}`}
                 role="option"
                 aria-selected={isSelected}
+                aria-disabled={isDisabled}
                 onClick={() => {
+                  if (isDisabled) return;
                   if (isSelected) {
                     onDeselect(artifact.id);
                   } else {
@@ -245,16 +251,11 @@ export function ArtifactPicker({
       <div className={styles.footer}>
         <span className={styles.footerCount}>
           {selectedCount > 0
-            ? `${selectedCount} selected`
+            ? `${selectedCount}/${MAX_ARTIFACT_REFS} selected`
             : "Select artifacts to attach"}
         </span>
-        <button
-          type="button"
-          className={styles.doneBtn}
-          onClick={onClose}
-          disabled={selectedCount === 0}
-        >
-          Done
+        <button type="button" className={styles.doneBtn} onClick={onClose}>
+          {selectedCount > 0 ? "Done" : "Close"}
         </button>
       </div>
     </div>
