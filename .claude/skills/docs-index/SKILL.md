@@ -13,6 +13,9 @@ Generate a comprehensive documentation index for the Commune project. This helps
    - `docs/features/` - Feature specifications
    - `docs/concepts/` - Implementation patterns
    - `docs/plans/` - Active implementation plans
+   - `docs/guides/` - How-to guides (adding services, testing, visual effects)
+   - `docs/research/` - Research notes
+   - `docs/reviews/` - Feature review reports
    - Root level: `CLAUDE.md`, `BACKLOG.md`, `LEARNINGS.md`, `WHATS_NEW.md`, etc.
    - Module-level: `apps/*/CLAUDE.md`, `packages/*/CLAUDE.md` - Per-module rules (lazy-loaded)
 

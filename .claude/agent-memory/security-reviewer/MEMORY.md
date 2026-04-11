@@ -263,6 +263,17 @@ gateway audit-service.ts, gateway admin/routes.ts, DB schema/migration, connecti
 - **`retentionDays` parameter unvalidated**: `cleanupOldAuditLogs(retentionDays)` accepts any
   number including 0 or negative — would delete ALL logs if called incorrectly. No guard.
 
+### F057 Inbound Webhooks Security Patterns (Apr 2026)
+
+See [f057_inbound_webhooks_security.md](f057_inbound_webhooks_security.md) for full details.
+
+- **Delivery log requestBody unbounded** — NOT FIXED: `logDelivery()` stores full rawBody (up to 1MB) in TEXT column. Truncate to 4096 chars before insert.
+- **Webhook enumeration oracle** — NOT FIXED: ingest endpoint returns 404 for unknown webhookId vs 401 for bad token. Fix: always return 401 from ingest path regardless of existence.
+- **Formatter array-length caps missing** — NOT FIXED: Alertmanager `alerts` array and Grafana `evalMatches` array have no upper bound. Add MAX_ALERTS=50, MAX_EVAL_MATCHES=100.
+- **UPDATE WHERE clause missing serverId** — NOT FIXED: updateWebhook/deleteWebhook/regenerateToken final UPDATE uses only `eq(id)`, not `eq(id) AND eq(serverId)`. Pre-read validates, but defense-in-depth issue.
+- CSRF exemption is correct: `/api/v1/webhooks` (ingest) is exempt; management routes at `/api/v1/servers/:serverId/webhooks` are NOT exempt (different prefix).
+- Token generation, storage (SHA-256 + timingSafeEqual), and CRUD permission checks all confirmed safe.
+
 ## Architecture Notes Relevant to Security Reviews
 
 - Frontend stores use raw `fetch()` for auth endpoints (cookies/CSRF handled manually)

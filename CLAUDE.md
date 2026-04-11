@@ -186,14 +186,17 @@ Create `docs/concepts/concept-name.md` (use TEMPLATE.md) when you:
 
 Each module has a `CLAUDE.md` with detailed rules (lazy-loaded when editing files in that directory).
 
-| Module                  | Language       | Purpose                               |
-| ----------------------- | -------------- | ------------------------------------- |
-| apps/web                | TypeScript     | React web client                      |
-| apps/gateway            | TypeScript     | API gateway, WebSocket, voice/LiveKit |
-| apps/admin              | TypeScript     | Admin React client (VPN-only)         |
-| apps/admin-gateway      | TypeScript     | Admin API gateway (VPN-only)          |
-| services/chat           | TypeScript     | Message handling, channels            |
-| packages/db             | TypeScript     | Drizzle ORM, schema, migrations       |
-| packages/types          | TypeScript     | Shared type definitions               |
-| packages/gateway-shared | TypeScript     | Shared gateway platform utilities     |
-| packages/design-system  | TypeScript/CSS | Design tokens, themes, styles         |
+| Module                            | Language       | Purpose                               |
+| --------------------------------- | -------------- | ------------------------------------- |
+| apps/web                          | TypeScript     | React web client                      |
+| apps/gateway                      | TypeScript     | API gateway, WebSocket, voice/LiveKit |
+| apps/admin                        | TypeScript     | Admin React client (VPN-only)         |
+| apps/admin-gateway                | TypeScript     | Admin API gateway (VPN-only)          |
+| packages/db                       | TypeScript     | Drizzle ORM, schema, migrations       |
+| packages/types                    | TypeScript     | Shared type definitions               |
+| packages/gateway-shared           | TypeScript     | Shared gateway platform utilities     |
+| packages/design-system            | TypeScript/CSS | Design tokens, themes, styles         |
+| packages/permissions              | TypeScript     | RBAC permission utilities (BigInt)    |
+| packages/utils                    | TypeScript     | Shared utilities (Redis, logging)     |
+| packages/test-utils               | TypeScript     | Integration test factories & helpers  |
+| packages/stylelint-plugin-commune | TypeScript     | Custom Stylelint rules for Commune    |

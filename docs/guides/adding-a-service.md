@@ -21,7 +21,7 @@ Don't create a service for:
 
 - Understand the [monorepo structure](../adr/001-monorepo-structure.md)
 - Review [service layer patterns](../concepts/service-layer.md)
-- Familiarize with existing services: `services/chat/MODULE.md`
+- Familiarize with existing patterns: `apps/gateway/src/modules/` (chat, messages, channels)
 
 ## Step-by-Step Guide
 
@@ -119,7 +119,7 @@ export default {
 
 ### 5. Create MODULE.md Documentation
 
-Create `MODULE.md` (use `services/chat/MODULE.md` as template):
+Create `MODULE.md` for your service:
 
 ```markdown
 # My Service
@@ -348,5 +348,5 @@ await redis.publish(
 
 - [ADR-001: Monorepo Structure](../adr/001-monorepo-structure.md)
 - [Service Layer Pattern](../concepts/service-layer.md)
-- [Chat Service Example](../../services/chat/MODULE.md)
+- [Gateway Modules](../../apps/gateway/src/modules/) (existing service patterns)
 - [Architecture Overview](../architecture/OVERVIEW.md)

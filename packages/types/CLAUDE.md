@@ -15,10 +15,19 @@ Shared TypeScript type definitions used across all services and apps.
 ```
 src/
 ├── index.ts          # Barrel export (must re-export all public types)
-├── messages.ts       # Message-related types
-├── channels.ts       # Channel types
-├── servers.ts        # Server types
-└── ...               # Domain-specific type files
+├── entities/         # Core entity interfaces (Message, Channel, Server, etc.)
+├── events/           # Real-time event payloads (MessageNewEvent, etc.)
+├── api/              # REST API request/response types
+├── admin/            # Admin-specific types
+├── agent.ts          # Agent/bot types
+├── audio/            # Voice/audio types
+├── components/       # UI component types (GenUI blocks)
+├── effects/          # Visual effect types
+├── feedback/         # Feedback system types
+├── settings/         # Server/platform settings types
+├── soundboard/       # Soundboard types
+├── webhooks/         # Webhook types
+└── navigator.ts      # Navigator types
 ```
 
 ## Ownership

@@ -616,13 +616,13 @@ Real-time agent status updates (e.g. "thinking...", "searching knowledge base...
 
 Future features for advanced agent capabilities. All deferred pending infrastructure prerequisites.
 
-| ID   | Feature                        | Status         | Size | Deps       |
-| ---- | ------------------------------ | -------------- | ---- | ---------- |
-| F039 | Agent Channel Summary (Digest) | 💡 Draft       | L    | F038       |
-| F040 | WebSocket Activity Digest      | 💡 Draft       | L    | F038       |
-| F041 | Semantic Search                | ✅ Done        | XL   | F038       |
-| F055 | Admin App Extraction           | 🚧 In Progress | L    | F020       |
-| F056 | Audit System Hardening         | ✅ Done        | M    | F017, F020 |
+| ID   | Feature                        | Status   | Size | Deps       |
+| ---- | ------------------------------ | -------- | ---- | ---------- |
+| F039 | Agent Channel Summary (Digest) | 💡 Draft | L    | F038       |
+| F040 | WebSocket Activity Digest      | 💡 Draft | L    | F038       |
+| F041 | Semantic Search                | ✅ Done  | XL   | F038       |
+| F055 | Admin App Extraction           | ✅ Done  | L    | F020       |
+| F056 | Audit System Hardening         | ✅ Done  | M    | F017, F020 |
 
 ## F043: Agent-Centric Thread & Reply API
 
@@ -986,7 +986,7 @@ Added 10 structured block types optimized for agent data presentation and workfl
 
 ### F057: Inbound Webhooks
 
-**Status**: 🚧 In Progress | **Size**: L | **Dependencies**: F004, F045b, F048
+**Status**: ✅ Done | **Size**: L | **Dependencies**: F004, F045b, F048
 
 **What**: Receive alerts and notifications from external services (Prometheus Alertmanager, Grafana, etc.) via webhook URLs bound to specific channels. Rich embeds via GenUI components, built-in formatters for common services, full management UI in server settings.
 
