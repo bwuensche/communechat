@@ -29,6 +29,7 @@ import {
 import { getCommuneRuntime, validateUrl } from "./runtime.js";
 import { connectGateway, disconnectGateway } from "./gateway.js";
 import { sendText, sendMedia } from "./outbound.js";
+import { parseTarget } from "./target-utils.js";
 import { self as selfLookup, listPeers, listGroups } from "./directory.js";
 import {
   addReaction,
@@ -44,33 +45,6 @@ import { parseCommuneAcpBindings } from "./acp.js";
 import { communeApprovalDelivery } from "./approval-delivery.js";
 import { communeApprovalRender } from "./approval-render.js";
 import { communeApprovalNative } from "./approval-native.js";
-
-// ─── Target parsing helpers ──────────────────────────────────────────
-
-/**
- * Parse an adapter "to" string like "channel:123", "dm:userId", "thread:456"
- * into a MessageTarget for the existing outbound functions.
- */
-function parseTarget(to: string): MessageTarget {
-  const colonIdx = to.indexOf(":");
-  if (colonIdx === -1) {
-    // Assume bare ID is a channel
-    return { type: "channel", id: to };
-  }
-
-  const prefix = to.slice(0, colonIdx);
-  const id = to.slice(colonIdx + 1);
-
-  switch (prefix) {
-    case "dm":
-      return { type: "dm", id, userId: id };
-    case "thread":
-      return { type: "thread", id };
-    case "channel":
-    default:
-      return { type: "channel", id };
-  }
-}
 
 // ─── Supported Actions ──────────────────────────────────────────────
 

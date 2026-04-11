@@ -21,14 +21,14 @@ import type {
   PreparedChannelNativeApprovalTarget,
   ChannelApprovalNativeFinalAction,
 } from "./types/sdk/approval-handler-runtime.js";
-import type { ChannelApprovalKind, ReplyPayload } from "./types/plugin-sdk.js";
+import type { ReplyPayload } from "./types/plugin-sdk.js";
 import { getChannelConfig } from "./config.js";
 import { getCommuneRuntime } from "./runtime.js";
+import { parseTarget } from "./target-utils.js";
+import { sendText } from "./outbound.js";
+import { editMessage, deleteMessage } from "./actions.js";
 
 // ─── Commune-Specific Generic Parameters ──────────────────────────
-
-/** Payload rendered for a pending approval message in Commune. */
-type CommunePendingPayload = ReplyPayload;
 
 /** Prepared target for sending an approval message via Commune. */
 type CommunePreparedTarget = {
@@ -42,17 +42,31 @@ type CommunePendingEntry = {
   target: CommunePreparedTarget;
 };
 
-/** Final payload for updating/replacing an approval message. */
-type CommuneFinalPayload = ReplyPayload;
+const APPROVE_ACTION = "approval-approve";
+const DENY_ACTION = "approval-deny";
+
+function formatDecisionLabel(decision: string): {
+  label: string;
+  allowed: boolean;
+} {
+  switch (decision) {
+    case "allow-once":
+      return { label: "Allowed (once)", allowed: true };
+    case "allow-always":
+      return { label: "Allowed (always)", allowed: true };
+    default:
+      return { label: "Denied", allowed: false };
+  }
+}
 
 // ─── Adapter Implementation ───────────────────────────────────────
 
 export const communeApprovalNativeRuntime: ChannelApprovalNativeRuntimeAdapter<
-  CommunePendingPayload,
+  ReplyPayload,
   CommunePreparedTarget,
   CommunePendingEntry,
   unknown, // TBinding — Commune doesn't need interactive binding yet
-  CommuneFinalPayload
+  ReplyPayload
 > = {
   eventKinds: ["exec", "plugin"],
 
@@ -63,9 +77,10 @@ export const communeApprovalNativeRuntime: ChannelApprovalNativeRuntimeAdapter<
       try {
         const config = getChannelConfig(cfg);
         const accounts = config.accounts ?? {};
-        return Object.values(accounts).some(
-          (a: any) => a.enabled !== false && a.token,
-        );
+        return Object.values(accounts).some((a: unknown) => {
+          const acct = a as { enabled?: boolean; token?: string };
+          return acct.enabled !== false && !!acct.token;
+        });
       } catch {
         return false;
       }
@@ -100,8 +115,8 @@ export const communeApprovalNativeRuntime: ChannelApprovalNativeRuntimeAdapter<
           description,
           requestId: request.id,
           approvalKind,
-          approveAction: "approval-approve",
-          rejectAction: "approval-deny",
+          approveAction: APPROVE_ACTION,
+          rejectAction: DENY_ACTION,
           metadata: {
             agentId: view.metadata.agentId,
             sessionKey: view.metadata.sessionKey,
@@ -135,18 +150,10 @@ export const communeApprovalNativeRuntime: ChannelApprovalNativeRuntimeAdapter<
       const resolvedBy = resolved.resolvedBy ?? "unknown";
       const action = view.action;
 
-      const statusEmoji =
-        decision === "allow-once" || decision === "allow-always"
-          ? "\u2705"
-          : "\u274C";
-      const decisionLabel =
-        decision === "allow-once"
-          ? "Allowed (once)"
-          : decision === "allow-always"
-            ? "Allowed (always)"
-            : "Denied";
+      const { label: decisionLabel, allowed } = formatDecisionLabel(decision);
+      const statusEmoji = allowed ? "\u2705" : "\u274C";
 
-      const payload: CommuneFinalPayload = {
+      const payload: ReplyPayload = {
         text: `${statusEmoji} ${decisionLabel} by ${resolvedBy}: \`${action.commandPreview ?? action.label}\``,
         components: {
           container: { variant: "approval-resolved" },
@@ -170,7 +177,7 @@ export const communeApprovalNativeRuntime: ChannelApprovalNativeRuntimeAdapter<
     buildExpiredResult({ request, view }) {
       const action = view.action;
 
-      const payload: CommuneFinalPayload = {
+      const payload: ReplyPayload = {
         text: `\u23F1\uFE0F Expired: \`${action.commandPreview ?? action.label}\``,
         components: {
           container: { variant: "approval-expired" },
@@ -207,14 +214,8 @@ export const communeApprovalNativeRuntime: ChannelApprovalNativeRuntimeAdapter<
     async deliverPending({ preparedTarget, pendingPayload }) {
       try {
         const runtime = getCommuneRuntime();
-        const target = preparedTarget;
-        // Import sendText dynamically to avoid circular deps
-        const { sendText } = await import("./outbound.js");
         const result = await sendText(runtime, {
-          target: {
-            type: target.to.startsWith("dm:") ? "dm" : "channel",
-            id: target.to.replace(/^(dm|channel|thread):/, ""),
-          },
+          target: parseTarget(preparedTarget.to),
           content: pendingPayload.text,
         });
         return {
@@ -227,28 +228,28 @@ export const communeApprovalNativeRuntime: ChannelApprovalNativeRuntimeAdapter<
     },
 
     async updateEntry({ entry, payload }) {
-      // Commune supports message editing — update the approval message
       try {
         const runtime = getCommuneRuntime();
-        const { editMessage } = await import("./actions.js");
         await editMessage(runtime, {
           messageId: entry.messageId,
           content: payload.text,
           components: payload.components?.blocks,
         });
-      } catch {
-        // Best-effort update
+      } catch (err) {
+        getCommuneRuntime().api.logger.warn(
+          `[commune] Failed to update approval message ${entry.messageId}: ${String(err)}`,
+        );
       }
     },
 
     async deleteEntry({ entry }) {
-      // Commune supports message deletion
       try {
         const runtime = getCommuneRuntime();
-        const { deleteMessage } = await import("./actions.js");
         await deleteMessage(runtime, entry.messageId);
-      } catch {
-        // Best-effort delete
+      } catch (err) {
+        getCommuneRuntime().api.logger.warn(
+          `[commune] Failed to delete approval message ${entry.messageId}: ${String(err)}`,
+        );
       }
     },
   },
