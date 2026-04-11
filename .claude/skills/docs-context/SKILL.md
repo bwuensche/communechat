@@ -69,6 +69,15 @@ Helpful for understanding decisions:
 6. **[ADR-XXX: Title](docs/adr/XXX-*.md)**
    - [Why this ADR is relevant]
 
+### Module Rules (auto-loaded when editing)
+
+Based on components affected, these CLAUDE.md files provide detailed rules:
+
+- `apps/web/CLAUDE.md` - Design system, component structure, accessibility
+- `apps/gateway/CLAUDE.md` - Route patterns, middleware, error handling
+- `packages/db/CLAUDE.md` - Migration system, schema conventions
+- `packages/types/CLAUDE.md` - Type conventions, barrel exports
+
 ### Related Files (code)
 
 Based on components affected:

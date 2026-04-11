@@ -71,7 +71,7 @@ Required:
 | Responsiveness     | Layout at different widths        | Responsive design or graceful degradation        |
 | Optimistic updates | Real-time features                | Nonce-based updates with rollback                |
 
-**Anti-patterns from LEARNINGS.md (L006)**:
+**Anti-patterns** (see `apps/web/CLAUDE.md` for full forbidden patterns list):
 
 - Browser `prompt()`, `alert()`, `confirm()` instead of modals
 - Hardcoded hex colors (`#10b981`) instead of `var(--color-*)`
@@ -296,7 +296,7 @@ Before finalizing, verify against existing standards:
 - [ ] CSRF tokens on POST (L018): [Pass/Fail]
 - [ ] Memoized hook deps (L010): [Pass/Fail]
 
-### Design System Compliance
+### Design System Compliance (see `apps/web/CLAUDE.md`)
 
 - [ ] Uses `var(--color-*)` tokens: [Pass/Fail]
 - [ ] Uses `var(--space-*)` tokens: [Pass/Fail]

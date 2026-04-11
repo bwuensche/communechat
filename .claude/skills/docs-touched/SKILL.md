@@ -41,6 +41,9 @@ Optional:
 | New package/module     | `docs/architecture/DEPENDENCIES.md`, consider ADR            |
 | Feature completion     | `docs/features/fXXX-*.md`, `BACKLOG.md`                      |
 | Any significant change | `WHATS_NEW.md`                                               |
+| Gateway conventions    | `apps/gateway/CLAUDE.md` (if new patterns/middleware)        |
+| Frontend conventions   | `apps/web/CLAUDE.md` (if new design rules/patterns)          |
+| DB/migration changes   | `packages/db/CLAUDE.md` (if convention changes)              |
 
 4. **Generate checklist output**:
 

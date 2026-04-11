@@ -1,0 +1,64 @@
+# Gateway (apps/gateway)
+
+Hono-based API gateway + WebSocket server running on Bun.
+
+## Module Structure
+
+```
+src/
+├── modules/{name}/       # Feature modules
+│   ├── routes.ts         # Hono route handlers (auth + validation → service call)
+│   └── service.ts        # Business logic (DB queries, Redis pub/sub)
+├── platform/             # Shared infrastructure
+│   ├── auth-middleware.ts # JWT auth, API token auth
+│   ├── permissions.ts    # RBAC with BigInt flags
+│   ├── csrf.ts           # Dual-token CSRF protection
+│   ├── route-helpers.ts  # serviceError(), data-helpers
+│   ├── result.ts         # Result<T> type, ok(), err()
+│   └── pubsub.ts         # Redis pub/sub helpers
+├── ws/
+│   └── websocket-handler.ts  # WS dispatcher (lead-owned)
+└── index.ts              # Route mounting (lead-owned)
+```
+
+## Route Pattern
+
+```typescript
+// 1. Auth middleware on route group
+const routes = new Hono()
+  .use("/*", authMiddleware)
+
+  // 2. Validate input with Zod
+  .post("/", zValidator("json", createSchema), async (c) => {
+    // 3. Call service function (returns Result<T>)
+    const result = await createThing(validated);
+
+    // 4. Map errors via serviceError()
+    if (!result.ok) return serviceError(c, result.error);
+    return c.json(result.value, 201);
+  });
+```
+
+## Ownership Rules
+
+- **Lead owns**: `src/index.ts` (route mounting), `src/ws/websocket-handler.ts` (WS dispatch), `src/platform/*`
+- **Backend agent owns**: `src/modules/*/` (routes, services, tests)
+- **Never modify** lead-owned files from within a module
+
+## Error Handling
+
+Use Result types from `src/platform/result.ts`. Per-module error code unions:
+
+```typescript
+type MyErrorCode = "NOT_FOUND" | "PERMISSION_DENIED";
+type MyResult<T> = Result<T, MyErrorCode>;
+```
+
+Routes use `serviceError(c, result.error)` — maps error codes to HTTP status via `ERROR_STATUS_MAP`.
+
+## Real-time
+
+- Redis pub/sub for message distribution: `server:{serverId}:messages`
+- ONE Redis subscription per server (not per user) — see LEARNINGS L024
+- Broadcast helpers: `broadcastToChannel()`, `broadcastToServer()`, `broadcastToUser()`
+- Events publish on successful DB write, not on route handler

@@ -14,6 +14,7 @@ Generate a comprehensive documentation index for the Commune project. This helps
    - `docs/concepts/` - Implementation patterns
    - `docs/plans/` - Active implementation plans
    - Root level: `CLAUDE.md`, `BACKLOG.md`, `LEARNINGS.md`, `WHATS_NEW.md`, etc.
+   - Module-level: `apps/*/CLAUDE.md`, `packages/*/CLAUDE.md` - Per-module rules (lazy-loaded)
 
 2. **For each file, extract**:
    - Title (from first H1 or filename)
