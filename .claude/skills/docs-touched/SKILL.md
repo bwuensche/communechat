@@ -69,9 +69,9 @@ Based on changes: [scope description]
   - [ ] Add threads table schema to relevant domain file
   - [ ] Update relationships diagram if needed
 
-- [ ] **BACKLOG.md**
-  - [ ] Update FXXX status to `Done`
-  - [ ] Check off acceptance criteria
+- [ ] **BACKLOG.md** (use `pnpm backlog` CLI)
+  - [ ] `pnpm backlog status FXXX done`
+  - [ ] `pnpm backlog check FXXX <N>` for each acceptance criterion
 
 ### Recommended Updates
 

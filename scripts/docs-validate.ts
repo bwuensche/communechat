@@ -146,51 +146,10 @@ function checkOrphanedDocs(files: string[]) {
 }
 
 // --- Check 3: BACKLOG <-> Feature Spec Status ---
-const EMOJI_STATUS: Record<string, string> = {
-  "\u2705": "Done",
-  "\ud83d\udea7": "In Progress",
-  "\ud83d\udccb": "Ready",
-  "\u23f8\ufe0f": "Blocked",
-  "\ud83d\udca1": "Draft",
-};
-
-function parseBacklog(): Map<string, { status: string; line: number }> {
-  const p = path.join(ROOT, "BACKLOG.md");
-  if (!fs.existsSync(p)) return new Map();
-  const lines = fs.readFileSync(p, "utf-8").split("\n");
-  const result = new Map<string, { status: string; line: number }>();
-  const TABLE = /^\|\s*(F\d{3}[a-z]?)\s*\|[^|]*\|\s*(\S+)\s+(\w[\w\s]*?)\s*\|/;
-  const HEADING = /^###\s+(F\d{3}[a-z]?)[\s:]/;
-  const STATUS = /\*\*Status\*\*:\s*(\S+)\s+(\w[\w\s]*)/;
-
-  for (let i = 0; i < lines.length; i++) {
-    const tm = lines[i].match(TABLE);
-    if (tm) {
-      const fid = tm[1].toUpperCase();
-      if (!result.has(fid))
-        result.set(fid, {
-          status: EMOJI_STATUS[tm[2]] || tm[3].trim(),
-          line: i + 1,
-        });
-      continue;
-    }
-    const hm = lines[i].match(HEADING);
-    if (hm) {
-      const fid = hm[1].toUpperCase();
-      for (let j = i + 1; j < Math.min(i + 6, lines.length); j++) {
-        const sm = lines[j].match(STATUS);
-        if (sm) {
-          result.set(fid, {
-            status: EMOJI_STATUS[sm[1]] || sm[2].trim(),
-            line: j + 1,
-          });
-          break;
-        }
-      }
-    }
-  }
-  return result;
-}
+import {
+  EMOJI_STATUS,
+  parseBacklog as parseBacklogFile,
+} from "./backlog-parser";
 
 function specStatus(filePath: string): string | null {
   const lines = fs.readFileSync(filePath, "utf-8").split("\n");
@@ -202,7 +161,18 @@ function specStatus(filePath: string): string | null {
 }
 
 function checkStatusSync() {
-  const backlog = parseBacklog();
+  let bf: ReturnType<typeof parseBacklogFile>;
+  try {
+    bf = parseBacklogFile();
+  } catch {
+    return; // BACKLOG.md not found
+  }
+  const backlog = new Map(
+    [...bf.features].map(([id, f]) => [
+      id,
+      { status: f.status, line: f.statusLine },
+    ]),
+  );
   const featDir = path.join(ROOT, "docs", "features");
   if (!fs.existsSync(featDir)) return;
   const specFiles = fs

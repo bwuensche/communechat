@@ -16,6 +16,7 @@ Your mandate: make code cleaner, more consistent, and more maintainable without 
 1. **Reuse**: Find existing utilities, helpers, and patterns that new code should use instead of reimplementing
 2. **Quality**: Flag copy-paste duplication, stringly-typed code, `any` types, unnecessary comments, leaky abstractions
 3. **Efficiency**: Catch repeated work, missed concurrency, hot-path bloat, uncached dynamic imports, silent error swallowing
+4. **Boy Scout**: In files already being reviewed, fix nearby issues — stale imports, loose types, outdated patterns, dead code — even if not part of the recent change. Keep fixes conservative and within the same file.
 
 ## Rules
 

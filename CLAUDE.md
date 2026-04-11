@@ -14,6 +14,7 @@ pnpm dev                          # Start all services
 pnpm test                         # Run tests
 pnpm lint                         # Check style
 docker-compose up -d              # Start PostgreSQL + Redis + LiveKit
+pnpm backlog <command>            # Manage BACKLOG.md (reserve, status, show, list, check, add)
 ```
 
 ## Documentation Commands

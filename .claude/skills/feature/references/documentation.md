@@ -13,9 +13,10 @@ Work through the checklist:
    - Check off acceptance criteria that are met
    - Add Implementation Notes section if behavior differs from spec
 
-2. **BACKLOG.md**:
-   - Update feature status to `✅ Done`
-   - Check off acceptance criteria
+2. **BACKLOG.md** (use CLI for safe edits):
+   - Run `pnpm backlog status FXXX done` to mark complete
+   - Run `pnpm backlog show FXXX` to see acceptance criteria numbers
+   - Run `pnpm backlog check FXXX <N>` for each criterion to check off
 
 3. **WHATS_NEW.md**:
    - Add entry with date, what changed, key details, files affected

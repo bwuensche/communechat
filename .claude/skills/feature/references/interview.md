@@ -40,5 +40,5 @@ Only ask if the feature touches security, performance, or has design considerati
 
 - Search LEARNINGS.md for keywords related to the feature
 - Gather architecture context (read relevant docs from `docs/architecture/`)
-- Check BACKLOG.md for related features
-- **Reserve feature ID**: Read "Next Available Feature ID" from BACKLOG.md, use it, increment the counter immediately
+- Check BACKLOG.md for related features: `pnpm backlog list` or `pnpm backlog show <FXXX>`
+- **Reserve feature ID**: Run `pnpm backlog reserve` — it prints the reserved ID and increments the counter atomically

@@ -93,7 +93,7 @@ The test scaffold is generated as the first step of Phase 4 — after plan appro
 
 ## 3.5 Update Backlog
 
-Update the feature's entry in BACKLOG.md: set status to `🚧 In Progress`.
+Run `pnpm backlog status FXXX in-progress` to update the feature's status.
 
 ## User Gate
 
