@@ -57,7 +57,7 @@ Server audit logs track all administrative actions performed within a server, in
 CREATE TABLE audit_logs (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   server_id UUID NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
-  actor_id UUID NOT NULL REFERENCES users(id) ON DELETE SET NULL,
+  actor_id UUID REFERENCES users(id) ON DELETE SET NULL,  -- nullable: deleted users become NULL
   action_type VARCHAR(50) NOT NULL,
   target_type VARCHAR(30),
   target_id UUID,
@@ -212,3 +212,22 @@ await createAuditLog(serverId, userId, "ROLE_CREATE", {
 | Permission       | VIEW_AUDIT_LOG      | Granular access; ADMINISTRATOR bypasses |
 | Retention        | 90 days             | Balance storage vs history needs        |
 | Real-time        | WebSocket broadcast | Live moderation dashboard support       |
+
+---
+
+## Integration Coverage
+
+Of the 27 defined action types, the following are currently integrated with `createAuditLog()`:
+
+| Module                                      | Actions Integrated                          |
+| ------------------------------------------- | ------------------------------------------- |
+| Roles (`modules/roles/service.ts`)          | ROLE_CREATE, ROLE_UPDATE, ROLE_DELETE       |
+| Members (`modules/roles/member-service.ts`) | MEMBER_ROLES_UPDATE, MEMBER_NICKNAME_UPDATE |
+
+**Not yet integrated** (types defined, no `createAuditLog` calls): SERVER_UPDATE, SERVER_DELETE, ROLES_REORDER, MEMBER_JOIN, MEMBER_LEAVE, MEMBER_KICK, MEMBER_BAN, MEMBER_UNBAN, CHANNEL_CREATE/UPDATE/DELETE, CATEGORY_CREATE/UPDATE/DELETE, MESSAGE_DELETE_MOD, MESSAGES_BULK_DELETE, MESSAGE_PIN/UNPIN, INVITE_CREATE/DELETE, PERMISSION_OVERRIDE_CREATE/UPDATE/DELETE.
+
+---
+
+## Data Privacy (GDPR)
+
+The related `global_activity_logs` table (F020) stores user **email addresses** in the `metadata` JSONB column for `USER_CREATED` events. This must be included in GDPR data deletion procedures. Server-scoped `audit_logs` do not store email — only actor/target UUIDs.

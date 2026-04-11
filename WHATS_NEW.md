@@ -12,6 +12,19 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-04-11: F056 Audit System Hardening
+
+Comprehensive security and UX hardening of the audit system (F017/F020):
+
+- **Critical fix**: Migration 0041 drops NOT NULL on `audit_logs.actor_id` — was contradicting ON DELETE SET NULL, causing crashes when deleting users with audit history
+- **Cleanup job**: `cleanupOldAuditLogs` now wired in gateway startup (daily, 90-day retention). Added minimum retention guard (>= 1 day).
+- **Input validation**: UUID validation on admin audit route path params (`/:id`, `/servers/:serverId/logs`). Enum validation on `actionType`/`targetType` query filters (returns 400 instead of empty results on typos).
+- **Admin Activity page**: Action type filter dropdown, date range picker (From/To), CSV and JSON export, timezone indicator on timestamps, error banner dismiss button, AbortController to prevent pagination race conditions, fixed missing action type mappings (USER_EMAIL_VERIFIED_MANUALLY, SERVER_DELETED).
+- **Date filtering**: Admin activity API now supports `dateFrom`/`dateTo` query params.
+- **Docs**: F017 updated with integration coverage notes and GDPR data privacy note.
+
+**Files changed**: Migration 0041, schema.ts, AuditLogEntry type (actorId now `string | null`), gateway index.ts, audit-service.ts, audit-routes.ts (both gateways), admin routes.ts, admin service.ts, Activity.tsx, admin store.
+
 ### 2026-04-11: F055 Admin App Extraction
 
 **What changed**: Admin functionality extracted from the main web/gateway apps into

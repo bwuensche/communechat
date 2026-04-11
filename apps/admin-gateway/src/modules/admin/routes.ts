@@ -97,6 +97,8 @@ const serverListSchema = z.object({
 
 const activitySchema = z.object({
   actionType: z.string().max(100).optional(),
+  dateFrom: z.coerce.date().optional(),
+  dateTo: z.coerce.date().optional(),
   limit: z.coerce.number().max(200).default(50),
   offset: z.coerce.number().default(0),
 });
@@ -633,6 +635,8 @@ const router = new Hono()
         query.limit,
         query.offset,
         query.actionType,
+        query.dateFrom,
+        query.dateTo,
       );
       return c.json({
         logs: result.logs,

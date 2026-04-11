@@ -441,7 +441,7 @@ export interface AuditLogMetadata {
 export interface AuditLogEntry {
   id: string;
   serverId: string;
-  actorId: string;
+  actorId: string | null;
   actionType: AuditActionType;
   targetType: AuditTargetType | null;
   targetId: string | null;

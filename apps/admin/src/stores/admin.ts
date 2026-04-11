@@ -70,7 +70,12 @@ interface AdminState {
   grantAdmin: (userId: string) => Promise<void>;
   revokeAdmin: (userId: string) => Promise<void>;
   fetchServers: (page?: number) => Promise<void>;
-  fetchActivityLogs: (page?: number, actionType?: string) => Promise<void>;
+  fetchActivityLogs: (
+    page?: number,
+    actionType?: string,
+    dateFrom?: string,
+    dateTo?: string,
+  ) => Promise<void>;
 
   // UI state
   setUserSearchQuery: (query: string) => void;
@@ -78,6 +83,10 @@ interface AdminState {
   setUserPage: (page: number) => void;
   setActivityPage: (page: number) => void;
 }
+
+// Module-level AbortController for activity log fetches — cancels in-flight
+// requests when a new fetch is triggered (pagination, filter changes).
+let activityAbortController: AbortController | null = null;
 
 export const useAdminStore = create<AdminState>((set, get) => ({
   // Initial state
@@ -313,7 +322,19 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     );
   },
 
-  fetchActivityLogs: async (page = 0, actionType?: string) => {
+  fetchActivityLogs: async (
+    page = 0,
+    actionType?: string,
+    dateFrom?: string,
+    dateTo?: string,
+  ) => {
+    // Abort any in-flight request before starting a new one
+    if (activityAbortController) {
+      activityAbortController.abort();
+    }
+    activityAbortController = new AbortController();
+    const currentController = activityAbortController;
+
     set({ activityPage: page });
     await withLoading(
       set,
@@ -323,6 +344,8 @@ export const useAdminStore = create<AdminState>((set, get) => ({
           offset: String(page * get().activityPageSize),
         };
         if (actionType) queryParams.actionType = actionType;
+        if (dateFrom) queryParams.dateFrom = dateFrom;
+        if (dateTo) queryParams.dateTo = dateTo;
 
         const data = await apiCall<{
           logs: GlobalActivityLog[];
@@ -332,6 +355,10 @@ export const useAdminStore = create<AdminState>((set, get) => ({
           api.api.v1.admin.activity.$get({ query: queryParams }),
           "Failed to fetch activity logs",
         );
+
+        // Discard results if a newer request has already been initiated
+        if (currentController.signal.aborted) return;
+
         set({
           activityLogs: data.logs,
           activityTotal: data.total,

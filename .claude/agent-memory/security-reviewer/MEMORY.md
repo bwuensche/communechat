@@ -205,6 +205,51 @@ Reviewed `packages/types/src/components/index.ts`, `apps/gateway/src/modules/mes
 - **satellite tileLayer unimplemented** (Info): The `"satellite"` value passes gateway validation but the frontend ignores `block.tileLayer` entirely — always renders OSM. A `"satellite"` block silently degrades to OSM with no error. Not a security issue but a logic gap.
 - **CSS_DIMENSION_REGEX / SAFE_CSS_DIMENSION lint suppression** (Info): Both files suppress `security/detect-unsafe-regex`. The regexes are anchored and not catastrophically backtracking — suppression is conservative. No actual ReDoS risk.
 
+### Audit System Security Patterns (Apr 2026 — F017/F020/F055)
+
+Reviewed all audit-related files fully: admin-gateway audit-routes.ts, admin-gateway audit-service.ts,
+gateway audit-service.ts, gateway admin/routes.ts, DB schema/migration, connection-manager.ts.
+
+#### Critical issues found
+
+- **Schema integrity bug**: `audit_logs.actor_id` is `NOT NULL` in the SQL migration (line 8 of 0006)
+  BUT the Drizzle schema declares `onDelete: "set null"` — this combination means deleting a user
+  will violate the NOT NULL constraint and fail at the DB level. NOT YET FIXED.
+- **`GET /api/v1/admin/audit/:id` no UUID validation**: `entryId` is taken directly from path param
+  with no z.string().uuid() check. Non-UUID input goes directly to Drizzle eq() — safe from SQLi
+  but returns a confusing error rather than 400. LOW severity but should validate.
+- **`GET /api/v1/admin/audit/:id` returns entries from any server**: There is no
+  serverId-scope check on the single-entry endpoint. A global admin can retrieve any audit entry
+  from any server by ID. In the context of the admin gateway (VPN-only, global-admin-only), this
+  is by design and acceptable. NOT a vulnerability.
+
+#### Confirmed safe
+
+- All audit read routes (both gateways) are behind `globalAdminMiddleware` or `VIEW_AUDIT_LOG` RBAC check.
+- `globalAdminMiddleware` checks Redis revocation list AND DB on every request (no JWT flag trust).
+- No sensitive data (passwords, hashes, tokens) is logged in audit metadata. `logActivity` for
+  USER_CREATED logs `{ email, username, grantedAdmin }` — email is sensitive but acceptable for admin audit.
+- Drizzle parameterized queries throughout — no SQL injection risk.
+- `cleanupOldAuditLogs()` is exported and tested but NOT scheduled in index.ts — no automatic
+  deletion of audit logs currently. Manual or external call required.
+- Rate limiting: 60 req/min per userId on audit endpoints (admin-gateway). Server-scoped audit
+  has 60 req/min per userId+serverId.
+- CSRF: admin-gateway has csrfMiddleware applied globally; audit routes are state-changing-GET only
+  so CSRF exempt for reads is correct.
+- WebSocket audit broadcast: `broadcastToAuditLogViewers` correctly checks `VIEW_AUDIT_LOG` per
+  user before sending real-time events.
+- `actionType` and `targetType` filters use `z.string().optional()` (no enum restriction) at query
+  layer but are passed to Drizzle `eq()` — parameterized, no injection. However, invalid values
+  simply return empty results, which leaks nothing.
+
+#### Medium issues found
+
+- **`cleanupOldAuditLogs` unscheduled**: The function is exported and tested but never called by
+  any scheduler in `apps/gateway/src/index.ts`. Audit logs grow unbounded. Should be added to
+  the setInterval jobs alongside other cleanup jobs. NOT YET FIXED.
+- **`retentionDays` parameter unvalidated**: `cleanupOldAuditLogs(retentionDays)` accepts any
+  number including 0 or negative — would delete ALL logs if called incorrectly. No guard.
+
 ## Architecture Notes Relevant to Security Reviews
 
 - Frontend stores use raw `fetch()` for auth endpoints (cookies/CSRF handled manually)

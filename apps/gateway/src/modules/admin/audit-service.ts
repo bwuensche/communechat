@@ -303,6 +303,12 @@ const DEFAULT_RETENTION_DAYS = 90;
 export async function cleanupOldAuditLogs(
   retentionDays: number = DEFAULT_RETENTION_DAYS,
 ): Promise<number> {
+  if (retentionDays < 1) {
+    console.error(
+      "cleanupOldAuditLogs: retentionDays must be >= 1, refusing to run",
+    );
+    return 0;
+  }
   try {
     const cutoffDate = new Date();
     cutoffDate.setDate(cutoffDate.getDate() - retentionDays);
@@ -473,8 +479,10 @@ export async function getAuditLogs(
     const hasMore = entries.length > limit;
     const resultEntries = entries.slice(0, limit);
 
-    // Batch fetch all actors
-    const actorIds = [...new Set(resultEntries.map((e) => e.actorId))];
+    // Batch fetch all actors (filter out null actorIds from deleted users)
+    const actorIds = [
+      ...new Set(resultEntries.map((e) => e.actorId).filter(Boolean)),
+    ] as string[];
     const actorRecords =
       actorIds.length > 0
         ? await db.query.users.findMany({
@@ -488,7 +496,7 @@ export async function getAuditLogs(
 
     const entriesWithActors: AuditLogEntryWithActor[] = resultEntries.map(
       (entry) => {
-        const actor = actorMap.get(entry.actorId);
+        const actor = entry.actorId ? actorMap.get(entry.actorId) : undefined;
 
         const result: AuditLogEntryWithActor = {
           id: entry.id,
@@ -509,7 +517,7 @@ export async function getAuditLogs(
                 avatarUrl: actor.avatarUrl,
               }
             : {
-                id: entry.actorId,
+                id: entry.actorId ?? "[deleted]",
                 username: "[Deleted User]",
                 displayName: "Deleted User",
                 avatarUrl: null,

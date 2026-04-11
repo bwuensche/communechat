@@ -20,7 +20,8 @@ import {
   isNotNull,
   desc,
   gt,
-  lt,
+  gte,
+  lte,
   count,
   sql,
 } from "drizzle-orm";
@@ -659,13 +660,19 @@ export async function getGlobalActivityLogs(
   limit: number = 50,
   offset: number = 0,
   actionType?: string,
+  dateFrom?: Date,
+  dateTo?: Date,
 ): Promise<{
   logs: GlobalActivityLog[];
   total: number;
 }> {
-  const whereCondition = actionType
-    ? eq(globalActivityLogs.actionType, actionType)
-    : undefined;
+  const conditions = [];
+  if (actionType)
+    conditions.push(eq(globalActivityLogs.actionType, actionType));
+  if (dateFrom) conditions.push(gte(globalActivityLogs.createdAt, dateFrom));
+  if (dateTo) conditions.push(lte(globalActivityLogs.createdAt, dateTo));
+
+  const whereCondition = conditions.length > 0 ? and(...conditions) : undefined;
 
   const [logs, countResult] = await Promise.all([
     db.query.globalActivityLogs.findMany({

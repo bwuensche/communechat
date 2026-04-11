@@ -563,7 +563,7 @@ export interface AuditLogEntryEvent {
   entry: {
     id: string;
     serverId: string;
-    actorId: string;
+    actorId: string | null;
     actionType: string;
     targetType: string | null;
     targetId: string | null;

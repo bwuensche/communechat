@@ -726,9 +726,9 @@ export const auditLogs = pgTable(
     serverId: uuid("server_id")
       .notNull()
       .references(() => servers.id, { onDelete: "cascade" }),
-    actorId: uuid("actor_id")
-      .notNull()
-      .references(() => users.id, { onDelete: "set null" }),
+    actorId: uuid("actor_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
     actionType: varchar("action_type", { length: 50 }).notNull(),
     targetType: varchar("target_type", { length: 30 }),
     targetId: uuid("target_id"),

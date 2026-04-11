@@ -46,10 +46,12 @@ async function getAuditLogEntryInternal(
 
     if (!entry) return null;
 
-    // Get actor info
-    const actor = await db.query.users.findFirst({
-      where: eq(actors.id, entry.actorId),
-    });
+    // Get actor info (actorId may be null for deleted users)
+    const actor = entry.actorId
+      ? await db.query.users.findFirst({
+          where: eq(actors.id, entry.actorId),
+        })
+      : undefined;
 
     const result: AuditLogEntryWithActor = {
       id: entry.id,
@@ -70,7 +72,7 @@ async function getAuditLogEntryInternal(
             avatarUrl: actor.avatarUrl,
           }
         : {
-            id: entry.actorId,
+            id: entry.actorId ?? "[deleted]",
             username: "[Deleted User]",
             displayName: "Deleted User",
             avatarUrl: null,
@@ -273,8 +275,10 @@ export async function getAuditLogs(
     const hasMore = entries.length > limit;
     const resultEntries = entries.slice(0, limit);
 
-    // Batch fetch all actors
-    const actorIds = [...new Set(resultEntries.map((e) => e.actorId))];
+    // Batch fetch all actors (filter out null actorIds from deleted users)
+    const actorIds = [
+      ...new Set(resultEntries.map((e) => e.actorId).filter(Boolean)),
+    ] as string[];
     const actorRecords =
       actorIds.length > 0
         ? await db.query.users.findMany({
@@ -289,7 +293,7 @@ export async function getAuditLogs(
     const entriesWithActors: AuditLogEntryWithActor[] = [];
 
     for (const entry of resultEntries) {
-      const actor = actorMap.get(entry.actorId);
+      const actor = entry.actorId ? actorMap.get(entry.actorId) : undefined;
 
       const result: AuditLogEntryWithActor = {
         id: entry.id,
@@ -310,7 +314,7 @@ export async function getAuditLogs(
               avatarUrl: actor.avatarUrl,
             }
           : {
-              id: entry.actorId,
+              id: entry.actorId ?? "[deleted]",
               username: "[Deleted User]",
               displayName: "Deleted User",
               avatarUrl: null,

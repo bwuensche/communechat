@@ -32,6 +32,7 @@ import { agentStatusRoutes } from "./modules/agents/status-routes"; // F045c: Ag
 import { artifactRoutes } from "./modules/agents/artifact-routes"; // F045d: Artifacts System
 import { auditRoutes } from "./modules/admin/routes"; // F017: Audit Logs
 import { cleanupOldEvents as cleanupOldActivityEvents } from "./modules/agents/activity-service";
+import { cleanupOldAuditLogs } from "./modules/admin/audit-service";
 import { livekitWebhookRoutes } from "./modules/voice/webhook-routes";
 import { cleanupDeletedServers } from "./jobs/cleanup-deleted-servers";
 import { cleanupOrphanedFiles } from "./jobs/cleanup-orphaned-files";
@@ -246,6 +247,27 @@ setInterval(
 cleanupOldActivityEvents(30).then((deleted) => {
   if (deleted > 0) {
     jobLog.info({ deleted }, "Initial activity event cleanup completed");
+  }
+});
+
+// Schedule audit log cleanup job (F017/F056 - runs daily, deletes entries older than 90 days)
+setInterval(
+  async () => {
+    const deleted = await cleanupOldAuditLogs(90);
+    if (deleted > 0) {
+      jobLog.info(
+        { deleted, retentionDays: 90 },
+        "Audit log cleanup completed",
+      );
+    }
+  },
+  24 * 60 * 60 * 1000, // 24 hours
+);
+
+// Run audit log cleanup once on startup
+cleanupOldAuditLogs(90).then((deleted) => {
+  if (deleted > 0) {
+    jobLog.info({ deleted }, "Initial audit log cleanup completed");
   }
 });
 
