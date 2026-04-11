@@ -1,8 +1,8 @@
 # Admin Web Dockerfile
 # Build from repo root: docker build -f apps/admin/Dockerfile .
 
-FROM node:22-slim AS deps
-RUN npm install -g pnpm@9.0.0
+FROM node:22.22.0-slim AS deps
+RUN npm install -g pnpm@10.33.0
 WORKDIR /app
 
 COPY pnpm-workspace.yaml package.json pnpm-lock.yaml tsconfig.base.json ./
@@ -16,8 +16,8 @@ COPY apps/admin-gateway/package.json apps/admin-gateway/
 
 RUN pnpm install --frozen-lockfile
 
-FROM node:22-slim AS build
-RUN npm install -g pnpm@9.0.0
+FROM node:22.22.0-slim AS build
+RUN npm install -g pnpm@10.33.0
 WORKDIR /app
 
 COPY --from=deps /app/node_modules ./node_modules
@@ -37,7 +37,7 @@ COPY tsconfig.base.json ./
 WORKDIR /app/apps/admin
 RUN pnpm build
 
-FROM nginx:alpine AS runtime
+FROM nginx:1.28.3-alpine AS runtime
 
 COPY --from=build /app/apps/admin/dist /usr/share/nginx/html
 COPY infrastructure/docker/nginx/default.conf /etc/nginx/conf.d/default.conf

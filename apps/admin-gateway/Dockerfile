@@ -1,8 +1,8 @@
 # Admin Gateway Dockerfile
 # Build from repo root: docker build -f apps/admin-gateway/Dockerfile .
 
-FROM node:22-slim AS deps
-RUN npm install -g pnpm@9.0.0
+FROM node:22.22.0-slim AS deps
+RUN npm install -g pnpm@10.33.0
 WORKDIR /app
 
 COPY pnpm-workspace.yaml package.json pnpm-lock.yaml tsconfig.base.json ./
@@ -14,7 +14,7 @@ COPY apps/admin-gateway/package.json apps/admin-gateway/
 
 RUN pnpm install --frozen-lockfile
 
-FROM oven/bun:1 AS build
+FROM oven/bun:1.3.11 AS build
 WORKDIR /app
 
 COPY --from=deps /app/node_modules ./node_modules
@@ -31,7 +31,7 @@ COPY tsconfig.base.json ./
 RUN bun build ./apps/admin-gateway/src/index.ts --outdir=./apps/admin-gateway/dist --target=bun \
     --external argon2
 
-FROM oven/bun:1-slim AS runtime
+FROM oven/bun:1.3.11-slim AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends \
     python3 make g++ \
     && rm -rf /var/lib/apt/lists/*

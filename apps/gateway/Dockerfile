@@ -2,8 +2,8 @@
 # Build from repo root: docker build -f apps/gateway/Dockerfile .
 
 # Stage 1: Install dependencies with pnpm
-FROM node:22-slim AS deps
-RUN npm install -g pnpm@9.0.0
+FROM node:22.22.0-slim AS deps
+RUN npm install -g pnpm@10.33.0
 WORKDIR /app
 
 COPY pnpm-workspace.yaml package.json pnpm-lock.yaml tsconfig.base.json ./
@@ -16,7 +16,7 @@ COPY apps/gateway/package.json apps/gateway/
 RUN pnpm install --frozen-lockfile
 
 # Stage 2: Build with bun
-FROM oven/bun:1 AS build
+FROM oven/bun:1.3.11 AS build
 WORKDIR /app
 
 COPY --from=deps /app/node_modules ./node_modules
@@ -34,7 +34,7 @@ RUN bun build ./apps/gateway/src/index.ts --outdir=./apps/gateway/dist --target=
     --external sharp --external argon2 --external music-metadata
 
 # Stage 3: Runtime
-FROM oven/bun:1-slim AS runtime
+FROM oven/bun:1.3.11-slim AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libvips42 wget python3 make g++ \
     && rm -rf /var/lib/apt/lists/*
