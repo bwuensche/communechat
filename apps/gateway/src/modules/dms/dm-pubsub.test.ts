@@ -61,8 +61,8 @@ describe("DM pub/sub parallel publishing (ARCH-010)", () => {
     await publishDMConversationNew({ id: "conv-1" } as any, participantIds);
 
     // Both user publishes should receive the same JSON string
-    const call1Json = mockPublish.mock.calls[0][1];
-    const call2Json = mockPublish.mock.calls[1][1];
+    const call1Json = mockPublish.mock.calls[0]![1];
+    const call2Json = mockPublish.mock.calls[1]![1];
     expect(call1Json).toBe(call2Json); // Same reference (serialized once)
   });
 

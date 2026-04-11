@@ -32,7 +32,12 @@ export {
 export { createCsrfMiddleware } from "./csrf";
 
 // Route helpers
-export { getErrorStatus, serviceError, serviceResponse } from "./route-helpers";
+export {
+  getErrorStatus,
+  serviceError,
+  serviceResponse,
+  escapeLikePattern,
+} from "./route-helpers";
 
 // Security headers
 export { securityHeaders } from "./security-headers";

@@ -96,12 +96,12 @@ describe("permissions projection recompute", () => {
       await recomputePermissionProjectionsForMember("server-1", "user-1");
 
       // DELETE statement should reference user_id
-      const deleteSql = sqlFromCall(txExecute.mock.calls[0]);
+      const deleteSql = sqlFromCall(txExecute.mock.calls[0]!);
       expect(deleteSql).toContain("DELETE");
       expect(deleteSql).toContain("user_id");
 
       // INSERT statement should reference user_id
-      const insertSql = sqlFromCall(txExecute.mock.calls[1]);
+      const insertSql = sqlFromCall(txExecute.mock.calls[1]!);
       expect(insertSql).toContain("INSERT INTO member_channel_permissions");
       expect(insertSql).toContain("user_id");
     });
@@ -145,12 +145,12 @@ describe("permissions projection recompute", () => {
       await recomputePermissionProjectionsForChannel("server-1", "channel-1");
 
       // DELETE statement should filter by channel_id
-      const deleteSql = sqlFromCall(txExecute.mock.calls[0]);
+      const deleteSql = sqlFromCall(txExecute.mock.calls[0]!);
       expect(deleteSql).toContain("DELETE");
       expect(deleteSql).toContain("channel_id");
 
       // INSERT statement should reference channel_id in overrides filter
-      const insertSql = sqlFromCall(txExecute.mock.calls[1]);
+      const insertSql = sqlFromCall(txExecute.mock.calls[1]!);
       expect(insertSql).toContain("member_channel_permissions");
     });
 
@@ -164,8 +164,8 @@ describe("permissions projection recompute", () => {
       expect(txExecute).toHaveBeenCalledTimes(2);
 
       // First call is DELETE, second is INSERT
-      const firstSql = sqlFromCall(txExecute.mock.calls[0]);
-      const secondSql = sqlFromCall(txExecute.mock.calls[1]);
+      const firstSql = sqlFromCall(txExecute.mock.calls[0]!);
+      const secondSql = sqlFromCall(txExecute.mock.calls[1]!);
       expect(firstSql).toContain("DELETE");
       expect(secondSql).toContain("INSERT");
     });

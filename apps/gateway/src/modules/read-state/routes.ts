@@ -42,8 +42,19 @@ const readStateRoutes = new Hono()
   .put("/channels/:channelId/read-state", async (c) => {
     const userId = c.get("userId");
     const channelId = c.req.param("channelId");
-    const body = await c.req.json().catch(() => ({}));
-    const upToMessageId = body.upToMessageId;
+    let upToMessageId: string | undefined;
+    const contentType = c.req.header("content-type");
+    if (contentType?.includes("application/json")) {
+      try {
+        const body = await c.req.json();
+        upToMessageId = body.upToMessageId;
+      } catch {
+        return c.json(
+          { code: "INVALID_JSON", message: "Malformed request body" },
+          400,
+        );
+      }
+    }
 
     const result = await readStateService.markChannelAsRead(
       channelId,

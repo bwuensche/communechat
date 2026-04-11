@@ -196,7 +196,7 @@ describe("threads store", () => {
       expect(mockThreadsSummariesPost).toHaveBeenCalledTimes(2);
 
       // Only the new ID should be in the second request
-      const secondCallArgs = mockThreadsSummariesPost.mock.calls[1][0];
+      const secondCallArgs = mockThreadsSummariesPost.mock.calls[1]![0];
       expect(secondCallArgs.json).toEqual({
         messageIds: ["msg-3"],
       });
@@ -224,9 +224,9 @@ describe("threads store", () => {
       expect(mockThreadsSummariesPost).toHaveBeenCalledTimes(2);
 
       const firstBatch =
-        mockThreadsSummariesPost.mock.calls[0][0].json.messageIds;
+        mockThreadsSummariesPost.mock.calls[0]![0].json.messageIds;
       const secondBatch =
-        mockThreadsSummariesPost.mock.calls[1][0].json.messageIds;
+        mockThreadsSummariesPost.mock.calls[1]![0].json.messageIds;
       expect(firstBatch).toHaveLength(100);
       expect(secondBatch).toHaveLength(50);
 

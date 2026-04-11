@@ -49,6 +49,6 @@ describe("logBackgroundError", () => {
     await promise.catch(logBackgroundError("async-task"));
 
     expect(mockError).toHaveBeenCalledTimes(1);
-    expect(mockError.mock.calls[0][0].task).toBe("async-task");
+    expect(mockError.mock.calls[0]![0].task).toBe("async-task");
   });
 });

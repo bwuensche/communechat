@@ -6,6 +6,7 @@ import { db, agentMemory, actors } from "@commune/db";
 import { eq, and, sql } from "drizzle-orm";
 import type { AgentMemoryEntry } from "@commune/types";
 import { type Result, ok, err } from "../../platform/result";
+import { escapeLikePattern } from "@commune/gateway-shared";
 
 // Error types
 export type MemoryErrorCode =
@@ -145,7 +146,12 @@ export async function listMemoryKeys(
       results = await db
         .select({ key: agentMemory.key })
         .from(agentMemory)
-        .where(and(condition, sql`${agentMemory.key} LIKE ${prefix + "%"}`))
+        .where(
+          and(
+            condition,
+            sql`${agentMemory.key} LIKE ${escapeLikePattern(prefix) + "%"} ESCAPE '\\'`,
+          ),
+        )
         .orderBy(agentMemory.key);
     } else {
       results = await db

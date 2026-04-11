@@ -98,6 +98,14 @@ export function serviceError(c: Context, error: ServiceError): Response {
  * On success, wraps value as `{ ok: true, value }` (or custom wrapper).
  * On failure, maps error code to HTTP status.
  */
+/**
+ * Escape SQL LIKE pattern special characters (%, _, \) so they match literally.
+ * Use with `ESCAPE '\\'` in the LIKE clause.
+ */
+export function escapeLikePattern(pattern: string): string {
+  return pattern.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+}
+
 export function serviceResponse<T>(
   c: Context,
   result: Result<T>,

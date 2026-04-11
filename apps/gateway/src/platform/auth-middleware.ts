@@ -88,7 +88,14 @@ export async function authMiddleware(c: Context, next: Next) {
 
 /**
  * Middleware factory to require a specific scope for API token auth.
- * JWT users (tokenScopes === null) are allowed through (full access).
+ *
+ * JWT users (tokenScopes === null) bypass scope checks — they have full access
+ * by design. If a route needs to restrict access to API tokens only, add an
+ * explicit check for `c.get("tokenScopes") !== null` in the route handler.
+ *
+ * Individual routes using this middleware should still enforce their own
+ * authorization (e.g., checking requesterId === userId) as a defense-in-depth
+ * measure against JWT users accessing scoped endpoints.
  */
 export function requireScope(scope: string) {
   return async (c: Context, next: Next) => {

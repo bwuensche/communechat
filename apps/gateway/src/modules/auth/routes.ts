@@ -33,6 +33,7 @@ import {
   generateCsrfToken,
   setCsrfCookie,
 } from "../../platform/cookies";
+import { markPublic } from "../../platform/auth-gate";
 
 // Validate IP address format (IPv4 or IPv6)
 // IP addresses have fixed max length (15 chars IPv4, 39 chars IPv6)
@@ -79,45 +80,50 @@ const authRoutes = new Hono()
    * @throws {429} RATE_LIMITED - Too many registration attempts from this IP
    * @throws {500} REGISTRATION_ERROR - Unexpected server error
    */
-  .post("/register", zValidator("json", registerSchema), async (c) => {
-    const ip = getClientIp(c);
+  .post(
+    "/register",
+    markPublic(),
+    zValidator("json", registerSchema),
+    async (c) => {
+      const ip = getClientIp(c);
 
-    // Security: Rate limit registrations to prevent spam
-    const rateLimit = await checkRateLimitGeneric(
-      ip,
-      "register",
-      RATE_LIMITS.register,
-    );
-    if (!rateLimit.allowed) {
-      return c.json(
-        {
-          code: "RATE_LIMITED",
-          message: `Too many registration attempts. Please try again in ${Math.ceil(rateLimit.resetIn / 60)} minutes.`,
-        },
-        429,
+      // Security: Rate limit registrations to prevent spam
+      const rateLimit = await checkRateLimitGeneric(
+        ip,
+        "register",
+        RATE_LIMITS.register,
       );
-    }
+      if (!rateLimit.allowed) {
+        return c.json(
+          {
+            code: "RATE_LIMITED",
+            message: `Too many registration attempts. Please try again in ${Math.ceil(rateLimit.resetIn / 60)} minutes.`,
+          },
+          429,
+        );
+      }
 
-    try {
-      const { email, username, password } = c.req.valid("json");
+      try {
+        const { email, username, password } = c.req.valid("json");
 
-      const result = await registerUser(email, username, password);
+        const result = await registerUser(email, username, password);
 
-      if (!result.ok) return serviceError(c, result.error);
+        if (!result.ok) return serviceError(c, result.error);
 
-      return c.json(result.value, 201);
-    } catch (error) {
-      console.error("Registration error:", error);
-      return c.json(
-        {
-          code: "REGISTRATION_ERROR",
-          message:
-            error instanceof Error ? error.message : "Registration failed",
-        },
-        500,
-      );
-    }
-  })
+        return c.json(result.value, 201);
+      } catch (error) {
+        console.error("Registration error:", error);
+        return c.json(
+          {
+            code: "REGISTRATION_ERROR",
+            message:
+              error instanceof Error ? error.message : "Registration failed",
+          },
+          500,
+        );
+      }
+    },
+  )
   /**
    * Verify a user's email address using a one-time token. On success, marks
    * the email as verified, generates auth tokens, and sets httpOnly cookies.
@@ -125,29 +131,34 @@ const authRoutes = new Hono()
    * @returns {200} { user: User, expiresIn: number, tokens: TokenPair } - Authenticated session
    * @throws {400} VERIFICATION_TOKEN_INVALID - Token not found or already used
    */
-  .post("/verify-email", zValidator("json", verifyEmailSchema), async (c) => {
-    const { token } = c.req.valid("json");
+  .post(
+    "/verify-email",
+    markPublic(),
+    zValidator("json", verifyEmailSchema),
+    async (c) => {
+      const { token } = c.req.valid("json");
 
-    const result = await verifyEmail(token);
+      const result = await verifyEmail(token);
 
-    if (!result.ok) return serviceError(c, result.error);
+      if (!result.ok) return serviceError(c, result.error);
 
-    // Set httpOnly cookies for tokens
-    const { tokens, user } = result.value;
-    setAuthCookies(c, tokens.accessToken, tokens.refreshToken);
+      // Set httpOnly cookies for tokens
+      const { tokens, user } = result.value;
+      setAuthCookies(c, tokens.accessToken, tokens.refreshToken);
 
-    // Set CSRF token cookie
-    const csrfToken = generateCsrfToken();
-    setCsrfCookie(c, csrfToken);
+      // Set CSRF token cookie
+      const csrfToken = generateCsrfToken();
+      setCsrfCookie(c, csrfToken);
 
-    // Return user info (and tokens for backward compatibility)
-    return c.json({
-      user,
-      expiresIn: tokens.expiresIn,
-      // TODO: Remove after frontend migration
-      tokens,
-    });
-  })
+      // Return user info (and tokens for backward compatibility)
+      return c.json({
+        user,
+        expiresIn: tokens.expiresIn,
+        // TODO: Remove after frontend migration
+        tokens,
+      });
+    },
+  )
   /**
    * Resend email verification link. Generates a new verification token and
    * sends it to the provided email. Does not reveal whether the email exists
@@ -158,6 +169,7 @@ const authRoutes = new Hono()
    */
   .post(
     "/resend-verification",
+    markPublic(),
     zValidator("json", resendVerificationSchema),
     async (c) => {
       const ip = getClientIp(c);
@@ -200,7 +212,7 @@ const authRoutes = new Hono()
    * @throws {401} PASSWORD_RESET_REQUIRED - Admin-forced password reset pending (F020)
    * @throws {429} RATE_LIMITED - Too many login attempts from this IP
    */
-  .post("/login", zValidator("json", loginSchema), async (c) => {
+  .post("/login", markPublic(), zValidator("json", loginSchema), async (c) => {
     const ip = getClientIp(c);
 
     // Check rate limit
@@ -251,7 +263,7 @@ const authRoutes = new Hono()
    * @throws {400} MISSING_TOKEN - No refresh token provided
    * @throws {401} TOKEN_INVALID - Refresh token not found in session store
    */
-  .post("/refresh", async (c) => {
+  .post("/refresh", markPublic(), async (c) => {
     // Try to get refresh token from cookie first, then fallback to body
     let refreshToken = getCookie(c, REFRESH_TOKEN_COOKIE);
 

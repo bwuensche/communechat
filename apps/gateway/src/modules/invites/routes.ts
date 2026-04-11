@@ -5,6 +5,7 @@ import { joinServerViaInvite, getInviteDetails } from "../servers/service";
 import { authMiddleware } from "../../platform/auth-middleware";
 import { addUserToServer } from "../../ws/connection-manager";
 import { serviceError } from "../../platform/route-helpers";
+import { markPublic } from "../../platform/auth-gate";
 
 const inviteRoutes = new Hono()
   // Auth required for join routes
@@ -19,7 +20,7 @@ const inviteRoutes = new Hono()
    * @throws {400} INVITE_EXPIRED - Invite has passed its expiration date
    * @throws {400} INVITE_EXHAUSTED - Invite has reached its maximum use count
    */
-  .get("/:code", async (c) => {
+  .get("/:code", markPublic(), async (c) => {
     const code = c.req.param("code");
 
     const result = await getInviteDetails(code);
