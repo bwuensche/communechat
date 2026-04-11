@@ -1,0 +1,68 @@
+# Admin Gateway (apps/admin-gateway)
+
+Hono-based API gateway for admin functionality, running on Bun. Deployed behind VPN — never exposed to public internet.
+
+## Module Structure
+
+```
+src/
+├── modules/{name}/              # Feature modules
+│   ├── routes.ts                # Hono route handlers
+│   └── service.ts               # Business logic
+├── platform/                    # Admin-specific middleware
+│   ├── auth-middleware.ts       # JWT-only auth (no API tokens)
+│   └── global-admin-middleware.ts  # Admin verification gate
+└── index.ts                     # Route mounting, exports AdminAppType
+```
+
+## Shared Platform Code
+
+This gateway imports shared utilities from `@commune/gateway-shared`:
+
+| Import                                            | Purpose                                            |
+| ------------------------------------------------- | -------------------------------------------------- |
+| `verifyToken`, `generateTokenPair`                | JWT operations                                     |
+| `setAuthCookies`, `clearAuthCookies`, `getCookie` | Cookie management                                  |
+| `createCsrfMiddleware`                            | CSRF protection (with admin-specific exempt paths) |
+| `serviceError`, `getErrorStatus`                  | Error response mapping                             |
+| `rateLimit`, `checkRateLimitGeneric`              | Rate limiting                                      |
+| `securityHeaders`                                 | OWASP security headers                             |
+| `bodyLimit`                                       | Request size limits                                |
+| `authGate`, `markPublic`                          | Auth enforcement gate                              |
+
+## Route Pattern
+
+Same as main gateway — Hono + Zod validation + Result types:
+
+```typescript
+const routes = new Hono()
+  .use("/*", globalAdminMiddleware)
+  .post("/", zValidator("json", schema), async (c) => {
+    const result = await doThing(validated);
+    if (!result.ok) return serviceError(c, result.error);
+    return c.json(result.value, 201);
+  });
+```
+
+## Key Differences from Main Gateway
+
+- **No WebSocket support** — admin is REST-only
+- **No API token (`cmc_`) auth** — bots/agents should never hit admin APIs
+- **Admin-only login** — non-admin users get 403 at login (not just on admin routes)
+- **Own cookies** — runs on different port (3005), so cookies are origin-scoped
+- **Separate CSRF exempt paths** — only login and refresh are exempt
+
+## Ownership Rules
+
+- **Lead owns**: `src/index.ts`, `src/platform/*`
+- **Backend agent owns**: `src/modules/*/` (routes, services, tests)
+
+## Environment Variables
+
+| Variable                | Default                 | Purpose                                       |
+| ----------------------- | ----------------------- | --------------------------------------------- |
+| `ADMIN_PORT`            | `3005`                  | Server port                                   |
+| `ADMIN_ALLOWED_ORIGINS` | `http://localhost:5174` | CORS allowed origins                          |
+| `JWT_SECRET`            | dev fallback            | JWT signing secret (shared with main gateway) |
+| `DATABASE_URL`          | —                       | PostgreSQL connection (shared DB)             |
+| `REDIS_URL`             | —                       | Redis connection (shared instance)            |

@@ -616,11 +616,12 @@ Real-time agent status updates (e.g. "thinking...", "searching knowledge base...
 
 Future features for advanced agent capabilities. All deferred pending infrastructure prerequisites.
 
-| ID   | Feature                        | Status   | Size | Deps |
-| ---- | ------------------------------ | -------- | ---- | ---- |
-| F039 | Agent Channel Summary (Digest) | 💡 Draft | L    | F038 |
-| F040 | WebSocket Activity Digest      | 💡 Draft | L    | F038 |
-| F041 | Semantic Search                | ✅ Done  | XL   | F038 |
+| ID   | Feature                        | Status         | Size | Deps |
+| ---- | ------------------------------ | -------------- | ---- | ---- |
+| F039 | Agent Channel Summary (Digest) | 💡 Draft       | L    | F038 |
+| F040 | WebSocket Activity Digest      | 💡 Draft       | L    | F038 |
+| F041 | Semantic Search                | ✅ Done        | XL   | F038 |
+| F055 | Admin App Extraction           | 🚧 In Progress | L    | F020 |
 
 ## F043: Agent-Centric Thread & Reply API
 

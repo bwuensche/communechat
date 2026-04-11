@@ -91,6 +91,30 @@ services:
   #     timeout: 3s
   #     retries: 3
 
+  # admin-gateway:
+  #   build:
+  #     context: .
+  #     dockerfile: apps/admin-gateway/Dockerfile
+  #   container_name: commune-admin-gateway
+  #   ports:
+  #     - "3005:3005"
+  #   environment:
+  #     - ADMIN_PORT=3005
+  #     - DATABASE_URL=postgresql://commune:commune@postgres:5432/commune
+  #     - REDIS_URL=redis://redis:6379
+  #     - JWT_SECRET=your-secret-key
+  #     - ADMIN_ALLOWED_ORIGINS=http://localhost:5174
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #     redis:
+  #       condition: service_healthy
+  #   healthcheck:
+  #     test: ["CMD", "curl", "-f", "http://localhost:3005/health"]
+  #     interval: 5s
+  #     timeout: 3s
+  #     retries: 3
+
 volumes:
   postgres_data:
   redis_data:

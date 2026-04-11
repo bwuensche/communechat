@@ -191,28 +191,6 @@
   border: 2px solid var(--color-bg-tertiary);
 }
 
-/* Admin Dashboard Button (F020) */
-.adminButton {
-  width: var(--space-12);
-  height: var(--space-12);
-  border-radius: var(--radius-lg);
-  border: none;
-  background-color: var(--color-bg-elevated);
-  color: var(--color-interactive-default);
-  cursor: pointer;
-  transition: all var(--duration-fast) var(--ease-smooth);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: var(--space-2);
-}
-
-.adminButton:hover {
-  border-radius: var(--radius-default);
-  background-color: var(--color-interactive-default);
-  color: var(--color-text-inverse);
-}
-
 /* User Settings Button (F018) */
 .settingsButton {
   width: var(--space-12);

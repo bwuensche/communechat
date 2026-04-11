@@ -22,6 +22,9 @@ Your mandate: implement frontend features that are visually polished, accessible
 - `apps/web/src/hooks/` — custom React hooks
 - `apps/web/src/pages/` — page-level components
 - `apps/web/src/styles/` — global and shared styles
+- `apps/admin/src/components/` — Admin app components
+- `apps/admin/src/stores/` — Admin app stores
+- `apps/admin/src/pages/` — Admin app pages
 
 ### Files You Must NOT Touch (lead handles these)
 
@@ -31,6 +34,7 @@ Your mandate: implement frontend features that are visually polished, accessible
 - `apps/gateway/src/index.ts` — route mounting
 - `apps/gateway/src/ws/websocket-handler.ts` — WS dispatcher
 - `apps/web/src/App.tsx` — React wiring (lead wires your handlers here)
+- `apps/admin/src/App.tsx` — Admin app routing (lead wires)
 
 ## Design System (MANDATORY)
 

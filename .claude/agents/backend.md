@@ -16,7 +16,8 @@ Your mandate: implement backend features that are correct, secure, and consisten
 ### Files You Own (create/modify freely)
 
 - `services/*/src/` — business logic, service routes, handlers
-- `apps/gateway/src/routes/` — gateway route files
+- `apps/gateway/src/modules/*/` — gateway module files (routes, services)
+- `apps/admin-gateway/src/modules/*/` — admin gateway module files
 - `apps/gateway/src/lib/` — proxy client files
 - `apps/gateway/src/middleware/` — custom middleware
 - `apps/gateway/src/services/` — gateway-local services
@@ -26,8 +27,11 @@ Your mandate: implement backend features that are correct, secure, and consisten
 - `packages/types/src/*` — type definitions
 - `packages/db/src/schema.ts` — Drizzle schema
 - `packages/db/migrations/*` — migration files
+- `packages/gateway-shared/*` — shared gateway platform code
 - `apps/gateway/src/index.ts` — route mounting
 - `apps/gateway/src/ws/websocket-handler.ts` — WS dispatcher
+- `apps/admin-gateway/src/index.ts` — admin gateway route mounting
+- `apps/admin-gateway/src/platform/*` — admin gateway platform code
 - `apps/web/src/App.tsx` — React wiring
 
 ## Architecture

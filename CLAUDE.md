@@ -137,19 +137,20 @@ Create `docs/concepts/concept-name.md` (use TEMPLATE.md) when you:
 
 ## Quick Navigation
 
-| Need                    | Location                                                           |
-| ----------------------- | ------------------------------------------------------------------ |
-| **Recent changes**      | [WHATS_NEW.md](WHATS_NEW.md)                                       |
-| **Pick work**           | [BACKLOG.md](BACKLOG.md)                                           |
-| **Avoid past mistakes** | [LEARNINGS.md](LEARNINGS.md)                                       |
-| **System design**       | [docs/architecture/OVERVIEW.md](docs/architecture/OVERVIEW.md)     |
-| **Component APIs**      | [docs/architecture/COMPONENTS.md](docs/architecture/COMPONENTS.md) |
-| **Data models**         | [docs/architecture/DATA_MODEL.md](docs/architecture/DATA_MODEL.md) |
-| **Code style**          | [CONVENTIONS.md](CONVENTIONS.md)                                   |
-| **Why decisions**       | [DECISIONS_QUICK.md](DECISIONS_QUICK.md)                           |
-| **Features**            | `docs/features/fXXX-*.md` (use `/docs-context FXXX`)               |
-| **Guides**              | `docs/guides/` (adding services, visual effects, testing)          |
-| **Patterns**            | `docs/concepts/` (rate limiting, security, file uploads)           |
+| Need                    | Location                                                                                               |
+| ----------------------- | ------------------------------------------------------------------------------------------------------ |
+| **Recent changes**      | [WHATS_NEW.md](WHATS_NEW.md)                                                                           |
+| **Pick work**           | [BACKLOG.md](BACKLOG.md)                                                                               |
+| **Avoid past mistakes** | [LEARNINGS.md](LEARNINGS.md)                                                                           |
+| **CI/CD handoff**       | [docs/guides/gitlab-cicd-infrastructure-handoff.md](docs/guides/gitlab-cicd-infrastructure-handoff.md) |
+| **System design**       | [docs/architecture/OVERVIEW.md](docs/architecture/OVERVIEW.md)                                         |
+| **Component APIs**      | [docs/architecture/COMPONENTS.md](docs/architecture/COMPONENTS.md)                                     |
+| **Data models**         | [docs/architecture/DATA_MODEL.md](docs/architecture/DATA_MODEL.md)                                     |
+| **Code style**          | [CONVENTIONS.md](CONVENTIONS.md)                                                                       |
+| **Why decisions**       | [DECISIONS_QUICK.md](DECISIONS_QUICK.md)                                                               |
+| **Features**            | `docs/features/fXXX-*.md` (use `/docs-context FXXX`)                                                   |
+| **Guides**              | `docs/guides/` (adding services, visual effects, testing)                                              |
+| **Patterns**            | `docs/concepts/` (rate limiting, security, file uploads)                                               |
 
 ## Architecture Snapshot
 
@@ -164,6 +165,12 @@ Create `docs/concepts/concept-name.md` (use TEMPLATE.md) when you:
         ┌──────────┐ ┌──────────┐ ┌──────────┐
         │PostgreSQL│ │  Redis   │ │ LiveKit  │
         └──────────┘ └──────────┘ └──────────┘
+              ▲            ▲
+              │            │
+┌─────────────┐     ┌──────────────┐
+│  Admin App  │────▶│Admin Gateway │  (VPN-only)
+│   (React)   │     │ (Bun/Hono)   │
+└─────────────┘     └──────────────┘
 ```
 
 ## Key Patterns
@@ -179,11 +186,14 @@ Create `docs/concepts/concept-name.md` (use TEMPLATE.md) when you:
 
 Each module has a `CLAUDE.md` with detailed rules (lazy-loaded when editing files in that directory).
 
-| Module                 | Language       | Purpose                               |
-| ---------------------- | -------------- | ------------------------------------- |
-| apps/web               | TypeScript     | React web client                      |
-| apps/gateway           | TypeScript     | API gateway, WebSocket, voice/LiveKit |
-| services/chat          | TypeScript     | Message handling, channels            |
-| packages/db            | TypeScript     | Drizzle ORM, schema, migrations       |
-| packages/types         | TypeScript     | Shared type definitions               |
-| packages/design-system | TypeScript/CSS | Design tokens, themes, styles         |
+| Module                  | Language       | Purpose                               |
+| ----------------------- | -------------- | ------------------------------------- |
+| apps/web                | TypeScript     | React web client                      |
+| apps/gateway            | TypeScript     | API gateway, WebSocket, voice/LiveKit |
+| apps/admin              | TypeScript     | Admin React client (VPN-only)         |
+| apps/admin-gateway      | TypeScript     | Admin API gateway (VPN-only)          |
+| services/chat           | TypeScript     | Message handling, channels            |
+| packages/db             | TypeScript     | Drizzle ORM, schema, migrations       |
+| packages/types          | TypeScript     | Shared type definitions               |
+| packages/gateway-shared | TypeScript     | Shared gateway platform utilities     |
+| packages/design-system  | TypeScript/CSS | Design tokens, themes, styles         |

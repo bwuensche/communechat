@@ -19,12 +19,10 @@ import { threadRoutes } from "./modules/threads/routes";
 import { pinRoutes } from "./modules/pins/routes";
 import { dmRoutes } from "./modules/dms/routes";
 import { userRoutes } from "./modules/users/routes";
-import { auditRoutes } from "./modules/admin/audit-routes";
-import { default as adminRoutes } from "./modules/admin/routes"; // F020: Global Admin System
 import { soundboardRoutes } from "./modules/soundboard/routes";
 import { messageStreamRoutes } from "./modules/messages/stream-routes"; // Message streaming API
 import { sseStreamRoutes } from "./modules/messages/sse-stream-routes"; // SSE component streaming (F050)
-import { feedbackRoutes, adminFeedbackRoutes } from "./modules/feedback/routes"; // F031: Bug Reports & Feature Requests
+import { feedbackRoutes } from "./modules/feedback/routes"; // F031: Bug Reports & Feature Requests
 import { readStateRoutes } from "./modules/read-state/routes"; // F035: Unread Messages Separator
 import { avatarRoutes } from "./modules/avatars/routes"; // Avatar/icon proxy
 import { agentRoutes } from "./modules/agents/routes"; // F038: Agent-Tailored APIs
@@ -37,7 +35,6 @@ import { livekitWebhookRoutes } from "./modules/voice/webhook-routes";
 import { cleanupDeletedServers } from "./jobs/cleanup-deleted-servers";
 import { cleanupOrphanedFiles } from "./jobs/cleanup-orphaned-files";
 import { startPermissionProjectionMonitor } from "./jobs/permission-projection-monitor";
-import { cleanupOldAuditLogs } from "./modules/admin/audit-service";
 import { startIdleDetection } from "./jobs/idle-detection";
 import { websocketHandler, upgradeToWebSocket } from "./ws/websocket-handler";
 import { securityHeaders } from "./platform/security-headers";
@@ -145,13 +142,6 @@ const app = new Hono()
   .route("/api/v1/dm", dmRoutes)
   // User routes (F013 - for DM discovery)
   .route("/api/v1/users", userRoutes)
-  // Audit log routes (F017)
-  .route("/api/v1", auditRoutes)
-  // Admin feedback routes (F031) - Admin management of reports
-  // NOTE: Must be mounted BEFORE general admin routes (more specific path first)
-  .route("/api/v1/admin/feedback", adminFeedbackRoutes)
-  // Admin routes (F020) - Protected by globalAdminMiddleware
-  .route("/api/v1/admin", adminRoutes)
   // Soundboard routes (F027)
   .route("/api/v1", soundboardRoutes)
   // Read state routes (F035) - Unread messages separator
@@ -223,24 +213,6 @@ cleanupDeletedServers();
 
 // Start idle detection background job (F008)
 startIdleDetection();
-
-// Schedule audit log cleanup job (F017 - runs daily)
-setInterval(
-  async () => {
-    const deleted = await cleanupOldAuditLogs(90);
-    if (deleted > 0) {
-      jobLog.info({ deleted, maxAgeDays: 90 }, "Audit log cleanup completed");
-    }
-  },
-  24 * 60 * 60 * 1000, // 24 hours
-);
-
-// Run audit log cleanup once on startup
-cleanupOldAuditLogs(90).then((deleted) => {
-  if (deleted > 0) {
-    jobLog.info({ deleted }, "Initial audit log cleanup completed");
-  }
-});
 
 // Schedule orphaned file cleanup job (runs every 6 hours)
 setInterval(

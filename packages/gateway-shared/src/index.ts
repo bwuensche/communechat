@@ -1,0 +1,64 @@
+// Shared platform utilities for Commune gateways
+
+// Result types
+export { type ServiceError, type Result, ok, err } from "./result";
+
+// JWT utilities
+export {
+  type TokenPayload,
+  type TokenResult,
+  generateAccessToken,
+  generateRefreshToken,
+  verifyToken,
+  generateTokenPair,
+} from "./jwt";
+
+// Cookie utilities
+export {
+  ACCESS_TOKEN_COOKIE,
+  REFRESH_TOKEN_COOKIE,
+  CSRF_TOKEN_COOKIE,
+  CSRF_HEADER,
+  setAuthCookies,
+  clearAuthCookies,
+  getCookie,
+  generateCsrfToken,
+  setCsrfCookie,
+  clearCsrfCookie,
+  validateCsrfToken,
+} from "./cookies";
+
+// CSRF middleware
+export { createCsrfMiddleware } from "./csrf";
+
+// Route helpers
+export { getErrorStatus, serviceError, serviceResponse } from "./route-helpers";
+
+// Security headers
+export { securityHeaders } from "./security-headers";
+
+// Body limit middleware
+export {
+  bodyLimit,
+  FILE_UPLOAD_BODY_LIMIT,
+  ICON_UPLOAD_BODY_LIMIT,
+} from "./body-limit";
+
+// Redis helpers
+export {
+  redis,
+  type SessionData,
+  type RateLimitResult,
+  type RateLimitConfig,
+  storeSession,
+  getSession,
+  deleteSession,
+  checkRateLimitGeneric,
+  checkRateLimit,
+  resetRateLimit,
+  resetRateLimitGeneric,
+  rateLimit,
+} from "./redis";
+
+// Auth gate
+export { markPublic, authGate } from "./auth-gate";

@@ -1,0 +1,76 @@
+/**
+ * Keyboard Shortcuts Store
+ * Zustand store for managing global keyboard shortcuts
+ */
+
+import { create } from "zustand";
+
+export interface ShortcutDefinition {
+  key: string;
+  combo: string;
+  description: string;
+  category?: string;
+  handler: () => void;
+  enabled?: boolean;
+  preventDefault?: boolean;
+}
+
+interface ShortcutsState {
+  shortcuts: Map<string, ShortcutDefinition>;
+  helpModalOpen: boolean;
+  registerShortcut: (shortcut: ShortcutDefinition) => void;
+  unregisterShortcut: (key: string) => void;
+  openHelpModal: () => void;
+  closeHelpModal: () => void;
+  toggleHelpModal: () => void;
+  getShortcutsByCategory: () => Record<string, ShortcutDefinition[]>;
+}
+
+export const useShortcutsStore = create<ShortcutsState>((set, get) => ({
+  shortcuts: new Map(),
+  helpModalOpen: false,
+
+  registerShortcut: (shortcut) => {
+    set((state) => {
+      const newShortcuts = new Map(state.shortcuts);
+      newShortcuts.set(shortcut.key, {
+        enabled: true,
+        preventDefault: true,
+        ...shortcut,
+      });
+      return { shortcuts: newShortcuts };
+    });
+  },
+
+  unregisterShortcut: (key) => {
+    set((state) => {
+      const newShortcuts = new Map(state.shortcuts);
+      newShortcuts.delete(key);
+      return { shortcuts: newShortcuts };
+    });
+  },
+
+  openHelpModal: () => set({ helpModalOpen: true }),
+  closeHelpModal: () => set({ helpModalOpen: false }),
+  toggleHelpModal: () =>
+    set((state) => ({ helpModalOpen: !state.helpModalOpen })),
+
+  getShortcutsByCategory: () => {
+    const shortcuts = get().shortcuts;
+    const categories: Record<string, ShortcutDefinition[]> = {};
+
+    shortcuts.forEach((shortcut) => {
+      const category = shortcut.category || "General";
+      if (!categories[category]) {
+        categories[category] = [];
+      }
+      categories[category].push(shortcut);
+    });
+
+    return categories;
+  },
+}));
+
+export const selectHelpModalOpen = (state: ShortcutsState) =>
+  state.helpModalOpen;
+export const selectShortcuts = (state: ShortcutsState) => state.shortcuts;

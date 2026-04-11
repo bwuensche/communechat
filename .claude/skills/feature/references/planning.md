@@ -61,6 +61,7 @@ Structure the plan with these phases (adapt based on feature):
 **Phase 2 — Backend** (backend agent for M/L, Lead for S):
 
 - Gateway routes in `apps/gateway/src/modules/{feature}/`
+- Admin gateway routes in `apps/admin-gateway/src/modules/{feature}/` (admin features only)
 - Service logic in `services/chat/src/` (or relevant service)
 - Proxy client if cross-service
 
@@ -68,6 +69,7 @@ Structure the plan with these phases (adapt based on feature):
 
 - Components in `apps/web/src/components/`
 - Stores in `apps/web/src/stores/`
+- Admin UI in `apps/admin/src/` (admin features only)
 - Hooks, pages, styles
 
 **Phase 4 — Real-time** (realtime agent for L, Lead for M, skip for S):
@@ -77,9 +79,9 @@ Structure the plan with these phases (adapt based on feature):
 
 **Phase 5 — Wiring** (Lead):
 
-- Route mounting in `apps/gateway/src/index.ts`
+- Route mounting in `apps/gateway/src/index.ts` (or `apps/admin-gateway/src/index.ts` for admin features)
 - WS handler registration in `websocket-handler.ts`
-- Frontend routing in `apps/web/src/App.tsx`
+- Frontend routing in `apps/web/src/App.tsx` (or `apps/admin/src/App.tsx` for admin features)
 
 Include: test strategy with TDD scaffold plan (see below), documentation update checklist, risks & mitigations.
 

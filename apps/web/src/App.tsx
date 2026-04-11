@@ -79,14 +79,6 @@ import {
 } from "./components/ai"; // F045e
 import type { AgentProfile, Artifact } from "@commune/types"; // F045e
 import { DMSidebar, DMView, CreateDMModal } from "./components/dm";
-// F020: Global Admin System
-import { AdminDashboard } from "./pages/Admin/Dashboard";
-import { AdminUsers } from "./pages/Admin/Users";
-import { AdminServers } from "./pages/Admin/Servers";
-import { AdminActivity } from "./pages/Admin/Activity";
-import { AdminAdmins } from "./pages/Admin/Admins";
-import { AdminReports } from "./pages/Admin/Reports"; // F031
-import { AdminSettings } from "./pages/Admin/Settings"; // F053
 // F031: Bug Report and Feature Request System
 import {
   FeedbackModal,
@@ -946,66 +938,6 @@ export default function App() {
           element={
             <ProtectedRoute>
               <JoinServerPage />
-            </ProtectedRoute>
-          }
-        />
-
-        {/* F020: Global Admin Routes - Protected with requireGlobalAdmin */}
-        <Route
-          path="/admin"
-          element={
-            <ProtectedRoute requireGlobalAdmin>
-              <AdminDashboard />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/users"
-          element={
-            <ProtectedRoute requireGlobalAdmin>
-              <AdminUsers />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/servers"
-          element={
-            <ProtectedRoute requireGlobalAdmin>
-              <AdminServers />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/activity"
-          element={
-            <ProtectedRoute requireGlobalAdmin>
-              <AdminActivity />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/admins"
-          element={
-            <ProtectedRoute requireGlobalAdmin>
-              <AdminAdmins />
-            </ProtectedRoute>
-          }
-        />
-        {/* F031: Reports Route */}
-        <Route
-          path="/admin/reports"
-          element={
-            <ProtectedRoute requireGlobalAdmin>
-              <AdminReports />
-            </ProtectedRoute>
-          }
-        />
-        {/* F053: Platform Settings Route */}
-        <Route
-          path="/admin/settings"
-          element={
-            <ProtectedRoute requireGlobalAdmin>
-              <AdminSettings />
             </ProtectedRoute>
           }
         />

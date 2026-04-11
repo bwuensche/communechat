@@ -1,0 +1,103 @@
+// Commune Admin API Gateway
+// Standalone admin gateway for VPN-only deployment (F055)
+
+import { Hono } from "hono";
+import { cors } from "hono/cors";
+import { logger } from "hono/logger";
+import { createLogger } from "@commune/utils/logger";
+import {
+  securityHeaders,
+  bodyLimit,
+  authGate,
+  markPublic,
+  createCsrfMiddleware,
+} from "@commune/gateway-shared";
+
+import { authRoutes } from "./modules/auth/routes";
+import { adminFeedbackRoutes } from "./modules/feedback/routes";
+import adminRoutes from "./modules/admin/routes";
+import { auditRoutes } from "./modules/admin/audit-routes";
+
+const log = createLogger("admin-gateway");
+
+// Security: Parse allowed origins from environment
+const ALLOWED_ORIGINS = (
+  process.env.ADMIN_ALLOWED_ORIGINS || "http://localhost:5174"
+)
+  .split(",")
+  .map((o) => o.trim());
+
+// CSRF exempt paths (auth endpoints that need to work before CSRF cookie exists)
+const csrfMiddleware = createCsrfMiddleware([
+  "/api/v1/auth/login",
+  "/api/v1/auth/refresh",
+]);
+
+// Build the app with chained route definitions to preserve types for hono/client RPC
+const app = new Hono()
+  // Middleware
+  .use("*", logger())
+  .use("*", bodyLimit())
+  .use(
+    "*",
+    cors({
+      origin: (origin) => {
+        if (!origin) return null;
+        if (ALLOWED_ORIGINS.includes(origin)) return origin;
+        return null;
+      },
+      credentials: true,
+      allowMethods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
+      allowHeaders: [
+        "Content-Type",
+        "Authorization",
+        "X-Refresh-Token",
+        "X-CSRF-Token",
+      ],
+      exposeHeaders: ["Content-Length", "X-Request-Id"],
+      maxAge: 86400,
+    }),
+  )
+  .use("*", securityHeaders)
+  .use("*", csrfMiddleware)
+  .use("*", authGate)
+  // Global error handler
+  .onError((err, c) => {
+    log.error(
+      { err, method: c.req.method, path: c.req.path },
+      "Unhandled error",
+    );
+    return c.json(
+      {
+        code: "INTERNAL_ERROR",
+        message:
+          process.env.NODE_ENV === "production"
+            ? "An internal error occurred"
+            : err.message,
+      },
+      500,
+    );
+  })
+  // Health check (public)
+  .get("/health", markPublic(), (c) => c.json({ status: "ok" }))
+  // Auth routes (login, refresh, logout, csrf-token)
+  .route("/api/v1/auth", authRoutes)
+  // Admin feedback routes (BEFORE general admin routes — more specific path first)
+  .route("/api/v1/admin/feedback", adminFeedbackRoutes)
+  // Admin routes (user mgmt, servers, stats, activity, settings)
+  .route("/api/v1/admin", adminRoutes)
+  // Audit routes
+  .route("/api/v1/admin/audit", auditRoutes);
+
+// Export the app type for RPC client
+export type AdminAppType = typeof app;
+
+const port = process.env.ADMIN_PORT || 3005;
+
+log.info({ port }, "Admin Gateway starting");
+
+// Export Bun server configuration (no WebSocket needed for admin)
+export default {
+  port,
+  fetch: app.fetch,
+};
