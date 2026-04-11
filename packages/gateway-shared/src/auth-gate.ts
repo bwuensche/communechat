@@ -61,8 +61,8 @@ export async function authGate(c: Context, next: Next) {
   }
 
   // Default: warn mode
-  authLog.warn(
-    { method: c.req.method, path: c.req.path },
-    "No auth resolution for route",
-  );
+  authLog.warn("No auth resolution for route", {
+    method: c.req.method,
+    path: c.req.path,
+  });
 }

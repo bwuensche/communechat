@@ -17,6 +17,9 @@ import type {
   ChannelActivityResponse,
 } from "@commune/types";
 import { type Result, ok, err } from "../../platform/result";
+import { getLogger } from "@commune/utils/logger";
+
+const log = getLogger(["commune", "gateway", "agents"]);
 
 // Error types
 export type AgentErrorCode =
@@ -218,7 +221,7 @@ export async function getChannelContext(
 
     return ok(response);
   } catch (error) {
-    console.error("Failed to get channel context:", error);
+    log.error("Failed to get channel context", { error });
     return err("INVALID_INPUT", "Failed to get channel context");
   }
 }
@@ -310,7 +313,7 @@ export async function getChannelActivity(
       hasMentions,
     });
   } catch (error) {
-    console.error("Failed to get channel activity:", error);
+    log.error("Failed to get channel activity", { error });
     return err("INVALID_INPUT", "Failed to get channel activity");
   }
 }

@@ -2,10 +2,13 @@
 
 import { db, channelPermissionOverrides, channels, roles } from "@commune/db";
 import { eq, and } from "drizzle-orm";
+import { getLogger } from "@commune/utils/logger";
 import { checkManageChannelsPermission } from "../../platform/permissions";
 import { recomputePermissionProjectionsForChannel } from "../../platform/permissions-projection";
 import { publishChannelEvent } from "../../platform/pubsub";
 import { type Result, ok, err } from "../../platform/result";
+
+const log = getLogger(["commune", "gateway", "channels"]);
 
 // Error types
 export type OverrideErrorCode =
@@ -91,7 +94,7 @@ export async function getChannelOverrides(
       })),
     );
   } catch (error) {
-    console.error("Failed to get channel overrides:", error);
+    log.error("Failed to get channel overrides", { error });
     return err("INVALID_INPUT", "Failed to fetch channel overrides");
   }
 }
@@ -190,7 +193,7 @@ export async function setChannelOverride(
 
     return ok(result);
   } catch (error) {
-    console.error("Failed to set channel override:", error);
+    log.error("Failed to set channel override", { error });
     return err("INVALID_INPUT", "Failed to set channel override");
   }
 }
@@ -254,7 +257,7 @@ export async function deleteChannelOverride(
 
     return ok(true as const);
   } catch (error) {
-    console.error("Failed to delete channel override:", error);
+    log.error("Failed to delete channel override", { error });
     return err("INVALID_INPUT", "Failed to delete channel override");
   }
 }

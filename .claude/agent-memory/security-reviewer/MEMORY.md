@@ -274,6 +274,43 @@ See [f057_inbound_webhooks_security.md](f057_inbound_webhooks_security.md) for f
 - CSRF exemption is correct: `/api/v1/webhooks` (ingest) is exempt; management routes at `/api/v1/servers/:serverId/webhooks` are NOT exempt (different prefix).
 - Token generation, storage (SHA-256 + timingSafeEqual), and CRUD permission checks all confirmed safe.
 
+### Admin-Gateway IaC Support Security Patterns (Apr 2026 — API Key Auth + Bootstrap)
+
+Reviewed `api-key-middleware.ts`, `bootstrap.ts`, `csrf.ts`, `global-admin-middleware.ts`,
+`admin/service.ts` (deleteUser/updateUser), `admin/routes.ts` (new endpoints), `index.ts`.
+
+- **Timing oracle in length check** — NOT FIXED: `providedBuf.length === configuredKey.length`
+  short-circuits before `timingSafeEqual`, leaking key length. Fix: hash both buffers to SHA-256
+  (fixed 32 bytes) before calling `timingSafeEqual`. VULN-001.
+- **Bootstrap race condition** — NOT FIXED: `ensureBootstrapAdmin()` does check-then-act
+  (adminCount read, then INSERT) without a DB transaction/advisory lock. Two concurrent instances
+  can both pass the count guard. Fix: `pg_advisory_lock` or atomic `INSERT ... WHERE NOT EXISTS`.
+  VULN-002. Low practical risk due to Bun startup order, but correctness matters for rolling deploys.
+- **Shared rate-limit bucket for all API-key callers** — NOT FIXED: `SYSTEM_IAC_USER_ID`
+  (`00000000-0000-0000-0000-000000000000`) is used as `adminId` in all rate-limit keys, so all
+  IaC callers share one bucket. Fix: key on IP or hash(apiKey) for `isApiKeyAuth` requests. VULN-003.
+- **Bootstrap grants admin to pre-existing user without actorType/suspension check** — NOT FIXED:
+  a dormant account with the bootstrap email pre-created before deploy gets admin. Add
+  `actorType === 'human'` and suspension guard. VULN-004.
+- **`updateUser` lacks self-modification guard** — NOT FIXED: deleteUser and suspendUser both
+  check `adminId === targetUserId`; updateUser does not. Admin can change their own email/password
+  via admin API with no current-password confirmation. VULN-005.
+- **No UUID validation on PATCH/DELETE /users/:id path params** — NOT FIXED: non-UUID strings
+  go to Drizzle/Postgres and return confusing 500 errors. Use `zValidator("param", ...)`. VULN-006.
+- **CSRF bypass ordering is correct**: `apiKeyMiddleware` (sets `isApiKeyAuth`) registered before
+  `csrfMiddleware` (reads `isApiKeyAuth`) in index.ts. `exemptApiTokens: false` is correctly set
+  to disable the `cmc_` token exemption for the admin-gateway.
+- **Double-hash consistency confirmed**: `updateUser` explicitly SHA-256s before calling
+  `hashPassword` (Argon2id only). `bootstrap.ts hashPasswordForBootstrap` does both SHA-256 then
+  Argon2id inline. Both match the login flow. Correct.
+- **`deleteUser` does not publish WebSocket disconnect event**: sessions are invalidated but the
+  main-gateway WS connection for the deleted user stays open until next JWT expiry (15 min). INFO-004.
+- **Bootstrap self-grant audit**: `grantedBy = userId` (self-reference) rather than
+  `SYSTEM_IAC_USER_ID`. Recommend using system sentinel for clarity. INFO-003.
+- **Confirmed safe**: `globalAdminMiddleware` requires BOTH `isApiKeyAuth AND isGlobalAdmin` —
+  neither flag alone bypasses. API key feature can be disabled by omitting `ADMIN_API_KEY` (noop
+  passthrough). `adminkey_` prefix correctly prevents interference with JWT Bearer tokens.
+
 ## Architecture Notes Relevant to Security Reviews
 
 - Frontend stores use raw `fetch()` for auth endpoints (cookies/CSRF handled manually)

@@ -12,6 +12,7 @@ import * as messageService from "./service";
 import * as reactionService from "../reactions/service";
 import { authMiddleware } from "../../platform/auth-middleware";
 import { publishMessageEvent } from "../../platform/pubsub";
+import { getLogger } from "@commune/utils/logger";
 import type {
   ReactionAddedEvent,
   ReactionRemovedEvent,
@@ -20,6 +21,8 @@ import type { ComponentMessage } from "@commune/types";
 import { deleteMessageAttachments } from "../files/service";
 import { serviceError } from "../../platform/route-helpers";
 import { MAX_BLOCK_UPDATES } from "./component-validation";
+
+const log = getLogger(["commune", "gateway", "messages"]);
 
 const messageRoutes = new Hono()
   // All message routes require authentication
@@ -101,8 +104,8 @@ const messageRoutes = new Hono()
           channelId,
           message: result.value,
           nonce,
-        }).catch((err) =>
-          console.error("Failed to publish message:new event:", err),
+        }).catch((error) =>
+          log.error("Failed to publish message:new event", { error }),
         );
       }
 
@@ -181,8 +184,8 @@ const messageRoutes = new Hono()
           type: "message:updated",
           channelId: result.value.channelId,
           message: result.value,
-        }).catch((err) =>
-          console.error("Failed to publish message:updated event:", err),
+        }).catch((error) =>
+          log.error("Failed to publish message:updated event", { error }),
         );
       }
 
@@ -213,8 +216,8 @@ const messageRoutes = new Hono()
       type: "message:deleted",
       channelId: result.value.channelId,
       messageId,
-    }).catch((err) =>
-      console.error("Failed to publish message:deleted event:", err),
+    }).catch((error) =>
+      log.error("Failed to publish message:deleted event", { error }),
     );
 
     // Fire-and-forget: clean up file attachments
@@ -256,8 +259,8 @@ const messageRoutes = new Hono()
         emoji: result.value.replacedEmoji,
         userId: result.value.userId,
       };
-      publishMessageEvent(result.value.serverId, removeEvent).catch((err) =>
-        console.error("Failed to publish reaction removal event:", err),
+      publishMessageEvent(result.value.serverId, removeEvent).catch((error) =>
+        log.error("Failed to publish reaction removal event", { error }),
       );
     }
 
@@ -272,8 +275,8 @@ const messageRoutes = new Hono()
         username: result.value.username,
       },
     };
-    publishMessageEvent(result.value.serverId, addEvent).catch((err) =>
-      console.error("Failed to publish reaction added event:", err),
+    publishMessageEvent(result.value.serverId, addEvent).catch((error) =>
+      log.error("Failed to publish reaction added event", { error }),
     );
 
     return c.json({ reaction: result.value }, 201);
@@ -314,8 +317,8 @@ const messageRoutes = new Hono()
       emoji: result.value.emoji,
       userId: result.value.userId,
     };
-    publishMessageEvent(result.value.serverId, removeEvent).catch((err) =>
-      console.error("Failed to publish reaction removal event:", err),
+    publishMessageEvent(result.value.serverId, removeEvent).catch((error) =>
+      log.error("Failed to publish reaction removal event", { error }),
     );
 
     return c.json({ success: true });

@@ -6,6 +6,9 @@ import { streamSSE } from "hono/streaming";
 import { authMiddleware } from "../../platform/auth-middleware";
 import { checkRateLimitGeneric, RATE_LIMITS } from "../../platform/redis";
 import { processSSEStream } from "./sse-stream-processor";
+import { getLogger } from "@commune/utils/logger";
+
+const log = getLogger(["commune", "gateway", "sse"]);
 
 const sseStreamRoutes = new Hono()
   .use("*", authMiddleware)
@@ -61,7 +64,7 @@ const sseStreamRoutes = new Hono()
               data: JSON.stringify(data || {}),
               id: String(++eventId),
             })
-            .catch((err) => console.error("Failed to write SSE ack:", err));
+            .catch((error) => log.error("Failed to write SSE ack", { error }));
         },
         // onError: send error SSE event back to the agent
         (message: string) => {
@@ -71,7 +74,9 @@ const sseStreamRoutes = new Hono()
               data: JSON.stringify({ message }),
               id: String(++eventId),
             })
-            .catch((err) => console.error("Failed to write SSE error:", err));
+            .catch((error) =>
+              log.error("Failed to write SSE error", { error }),
+            );
         },
       );
     });

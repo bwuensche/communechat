@@ -34,6 +34,9 @@ import {
   setCsrfCookie,
 } from "../../platform/cookies";
 import { markPublic } from "../../platform/auth-gate";
+import { getLogger } from "@commune/utils/logger";
+
+const log = getLogger(["commune", "gateway", "auth"]);
 
 // Validate IP address format (IPv4 or IPv6)
 // IP addresses have fixed max length (15 chars IPv4, 39 chars IPv6)
@@ -112,7 +115,7 @@ const authRoutes = new Hono()
 
         return c.json(result.value, 201);
       } catch (error) {
-        console.error("Registration error:", error);
+        log.error("Registration error", { error });
         return c.json(
           {
             code: "REGISTRATION_ERROR",
@@ -326,7 +329,7 @@ const authRoutes = new Hono()
       try {
         await logoutUser(refreshToken);
       } catch (error) {
-        console.error("Logout error:", error);
+        log.error("Logout error", { error });
         // Continue anyway - session may already be invalid
       }
     }

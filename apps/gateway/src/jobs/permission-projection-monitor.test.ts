@@ -1,5 +1,20 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 
+const { mockError, mockWarn, mockInfo } = vi.hoisted(() => ({
+  mockError: vi.fn(),
+  mockWarn: vi.fn(),
+  mockInfo: vi.fn(),
+}));
+
+vi.mock("../platform/logger", () => ({
+  jobLog: {
+    error: mockError,
+    warn: mockWarn,
+    info: mockInfo,
+    debug: vi.fn(),
+  },
+}));
+
 vi.mock("@commune/db", () => ({
   db: {
     execute: vi.fn(),
@@ -59,29 +74,23 @@ describe("permission projection monitor", () => {
       .mockResolvedValueOnce([{ age_minutes: "65" }])
       .mockResolvedValueOnce([{ age_minutes: "55" }]);
 
-    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
-
     const snapshot = await checkPermissionProjectionHealth();
 
     expect(snapshot).not.toBeNull();
-    expect(errorSpy).toHaveBeenCalledWith(
-      "[PermissionProjectionMonitor] Missing projection rows",
+    expect(mockError).toHaveBeenCalledWith(
+      "Missing projection rows",
       expect.objectContaining({
         missingServerRows: 1,
         missingChannelRows: 3,
       }),
     );
-    expect(warnSpy).toHaveBeenCalledWith(
-      "[PermissionProjectionMonitor] Stale projection rows detected",
+    expect(mockWarn).toHaveBeenCalledWith(
+      "Stale projection rows detected",
       expect.objectContaining({
         staleServerRows: 2,
         staleChannelRows: 4,
       }),
     );
-
-    errorSpy.mockRestore();
-    warnSpy.mockRestore();
   });
 
   it("starts and stops monitor interval exactly once", async () => {
@@ -91,19 +100,16 @@ describe("permission projection monitor", () => {
 
     const setIntervalSpy = vi.spyOn(global, "setInterval");
     const clearIntervalSpy = vi.spyOn(global, "clearInterval");
-    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
 
     startPermissionProjectionMonitor();
     startPermissionProjectionMonitor();
 
     expect(setIntervalSpy).toHaveBeenCalledTimes(1);
-    expect(warnSpy).toHaveBeenCalledWith(
-      "[PermissionProjectionMonitor] Already running",
+    expect(mockWarn).toHaveBeenCalledWith(
+      "Permission projection monitor already running",
     );
 
     stopPermissionProjectionMonitor();
     expect(clearIntervalSpy).toHaveBeenCalledTimes(1);
-
-    warnSpy.mockRestore();
   });
 });

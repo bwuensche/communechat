@@ -3,6 +3,7 @@
 
 import * as pinService from "../modules/pins/service";
 import { publishMessageEvent } from "../platform/pubsub";
+import { wsLog } from "../platform/logger";
 import type {
   MessagePinnedEvent,
   MessageUnpinnedEvent,
@@ -92,7 +93,7 @@ export async function handleMessagePin(
     pinnedAt: result.value.pinnedAt,
   };
   publishMessageEvent(result.value.serverId, pinEvent).catch((err) =>
-    console.error("Failed to publish pin event:", err),
+    wsLog.error("Failed to publish pin event", { error: err }),
   );
 
   return {
@@ -145,7 +146,7 @@ export async function handleMessageUnpin(
     messageId,
   };
   publishMessageEvent(result.value.serverId, unpinEvent).catch((err) =>
-    console.error("Failed to publish unpin event:", err),
+    wsLog.error("Failed to publish unpin event", { error: err }),
   );
 
   return {

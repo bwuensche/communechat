@@ -28,7 +28,10 @@ import type {
   CompactMessage,
 } from "@commune/types";
 import { ok, err } from "../../platform/result";
+import { getLogger } from "@commune/utils/logger";
 import type { AgentResult, AgentErrorCode } from "./context-service";
+
+const log = getLogger(["commune", "gateway", "agents"]);
 
 // ============ Cursor Utilities ============
 
@@ -166,7 +169,7 @@ export async function getAgentThreads(
 
     return ok({ threads: agentThreads, cursor: nextCursor, hasMore });
   } catch (error) {
-    console.error("Failed to get agent threads:", error);
+    log.error("Failed to get agent threads", { error });
     return err("INVALID_INPUT", "Failed to get agent threads");
   }
 }
@@ -306,7 +309,7 @@ export async function getAgentThreadContext(
 
     return ok(context);
   } catch (error) {
-    console.error("Failed to get agent thread context:", error);
+    log.error("Failed to get agent thread context", { error });
     return err("INVALID_INPUT", "Failed to get thread context");
   }
 }
@@ -446,7 +449,7 @@ export async function getAgentThreadActivity(
       hasMore,
     });
   } catch (error) {
-    console.error("Failed to get agent thread activity:", error);
+    log.error("Failed to get agent thread activity", { error });
     return err("INVALID_INPUT", "Failed to get thread activity");
   }
 }
@@ -520,7 +523,7 @@ export async function batchGetMessages(
 
     return ok({ messages: found, missing });
   } catch (error) {
-    console.error("Failed to batch get messages:", error);
+    log.error("Failed to batch get messages", { error });
     return err("INVALID_INPUT", "Failed to batch get messages");
   }
 }

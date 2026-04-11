@@ -23,7 +23,7 @@ export type IngestErrorCode =
 
 export type IngestResult<T> = Result<T, IngestErrorCode>;
 
-const webhookLog = log.child({ module: "webhooks" });
+const webhookLog = log.getChild("webhooks");
 
 function hashToken(rawToken: string): string {
   return createHash("sha256").update(rawToken).digest("hex");
@@ -174,7 +174,7 @@ export async function handleIngest(
         channelId: webhook.channelId,
         message: messageResult.value,
       }).catch((error) =>
-        webhookLog.error({ error }, "Failed to publish webhook message event"),
+        webhookLog.error("Failed to publish webhook message event", { error }),
       );
     }
 
@@ -194,7 +194,7 @@ export async function handleIngest(
   } catch (error) {
     const durationMs = Date.now() - startTime;
     const message = error instanceof Error ? error.message : "Internal error";
-    webhookLog.error({ error, webhookId }, "Webhook ingest failed");
+    webhookLog.error("Webhook ingest failed", { error, webhookId });
 
     // Best-effort delivery log
     await logDelivery(
@@ -242,7 +242,7 @@ async function logDelivery(
       durationMs,
     });
   } catch (error) {
-    webhookLog.error({ error, webhookId }, "Failed to log webhook delivery");
+    webhookLog.error("Failed to log webhook delivery", { error, webhookId });
   }
 }
 
@@ -285,7 +285,7 @@ export async function getDeliveries(
 
     return ok(deliveries);
   } catch (error) {
-    webhookLog.error({ error }, "Failed to get webhook deliveries");
+    webhookLog.error("Failed to get webhook deliveries", { error });
     return err("INVALID_INPUT", "Failed to fetch deliveries");
   }
 }
@@ -316,7 +316,7 @@ export async function cleanupOldDeliveries(
 
     return result.length;
   } catch (error) {
-    webhookLog.error({ error }, "Failed to cleanup old webhook deliveries");
+    webhookLog.error("Failed to cleanup old webhook deliveries", { error });
     return 0;
   }
 }

@@ -2,6 +2,7 @@
 // Business logic for per-server settings (screen share, file upload limits, etc.)
 
 import { db, servers } from "@commune/db";
+import { getLogger } from "@commune/utils/logger";
 import { eq, and, isNull } from "drizzle-orm";
 import { getRedis } from "@commune/utils/redis";
 import { type Result, ok, err } from "../../platform/result";
@@ -12,6 +13,8 @@ import {
   capScreenShareQuality,
 } from "@commune/types";
 import { getPlatformSettings } from "../admin/settings-service";
+
+const log = getLogger(["commune", "gateway", "servers"]);
 
 const CACHE_KEY_PREFIX = "server:settings:";
 const CACHE_TTL = 60; // seconds
@@ -60,7 +63,7 @@ export async function getServerSettings(
       ...((server.settings as ServerSettings) || {}),
     });
   } catch (error) {
-    console.error("Failed to get server settings:", error);
+    log.error("Failed to get server settings", { error });
     return err("NOT_FOUND", "Failed to fetch server settings");
   }
 }
@@ -102,7 +105,7 @@ export async function updateServerSettings(
 
     return ok({ ...DEFAULT_SERVER_SETTINGS, ...updated });
   } catch (error) {
-    console.error("Failed to update server settings:", error);
+    log.error("Failed to update server settings", { error });
     return err("INVALID_SETTINGS", "Failed to update server settings");
   }
 }

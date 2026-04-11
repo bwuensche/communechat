@@ -18,13 +18,13 @@ vi.mock("@commune/db", () => ({
     update: vi.fn(),
     delete: vi.fn(),
     query: {
-      users: { findFirst: vi.fn() },
+      actors: { findFirst: vi.fn() },
       dmConversations: { findFirst: vi.fn() },
       dmParticipants: { findFirst: vi.fn() },
       dmMessages: { findFirst: vi.fn() },
     },
   },
-  users: {
+  actors: {
     id: "id",
     username: "username",
     displayName: "displayName",
@@ -78,6 +78,21 @@ vi.mock("../messages/link-preview-service", () => ({
   fetchPreviewsForMessage: vi.fn().mockResolvedValue(null),
 }));
 
+// Mock logger (must include createLogger for gateway-shared transitive imports)
+const mockLogger = vi.hoisted(() => ({
+  info: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  debug: vi.fn(),
+}));
+vi.mock("@commune/utils/logger", () => ({
+  getLogger: () => mockLogger,
+  createLogger: () => mockLogger,
+  withContext: (_ctx: unknown, fn: () => unknown) => fn(),
+  setupLogging: vi.fn(),
+  logger: mockLogger,
+}));
+
 import * as dmService from "./service";
 
 describe("DM Service", () => {
@@ -95,7 +110,7 @@ describe("DM Service", () => {
     });
 
     it("should reject DM with non-existent user", async () => {
-      (db.query.users.findFirst as any).mockResolvedValue(null);
+      (db.query.actors.findFirst as any).mockResolvedValue(null);
 
       const result = await dmService.findOrCreateDM("user1", "user2");
       expect(result.ok).toBe(false);
@@ -106,7 +121,7 @@ describe("DM Service", () => {
 
     it("should use a single join query instead of N+1 loop", async () => {
       // Target user exists
-      (db.query.users.findFirst as any).mockResolvedValue({
+      (db.query.actors.findFirst as any).mockResolvedValue({
         id: "user2",
         username: "user2",
       });
@@ -340,7 +355,7 @@ describe("DM Service", () => {
       });
 
       // user to add exists
-      (db.query.users.findFirst as any).mockResolvedValue({
+      (db.query.actors.findFirst as any).mockResolvedValue({
         id: "user-to-add",
         username: "newuser",
       });

@@ -25,6 +25,9 @@ import type {
   SearchMode,
 } from "@commune/types";
 import { type Result, ok, err } from "../../platform/result";
+import { getLogger } from "@commune/utils/logger";
+
+const log = getLogger(["commune", "gateway", "search"]);
 
 /** Normalize a date-only string (YYYY-MM-DD) to a full datetime, or pass through ISO datetime. */
 export function normalizeDateParam(
@@ -281,10 +284,9 @@ async function safeEmbedQuery(text: string): Promise<number[] | null> {
     const { embedQuery } = await import("../embeddings/embedding-service");
     return await embedQuery(text);
   } catch (error) {
-    console.warn(
-      "[search] Failed to generate query embedding, falling back to keyword:",
+    log.warn("Failed to generate query embedding, falling back to keyword", {
       error,
-    );
+    });
     return null;
   }
 }
@@ -335,8 +337,9 @@ export async function searchMessages(
         if (!directCheck.ok) {
           return err("PERMISSION_DENIED", "Cannot search in this channel");
         }
-        console.warn(
-          `[search] channelId ${channelId} passed direct permission check but was missing from getViewableChannelIds for user ${userId} in server ${serverId} — getViewableChannelIds may have a bug`,
+        log.warn(
+          "channelId passed direct permission check but was missing from getViewableChannelIds — possible bug",
+          { channelId, userId, serverId },
         );
       }
       allowedChannelIds = [channelId];
@@ -415,7 +418,7 @@ export async function searchMessages(
       offset,
     });
   } catch (error) {
-    console.error("Search failed:", error);
+    log.error("Search failed", { error });
     return err("INVALID_INPUT", "Search failed");
   }
 }
@@ -789,8 +792,9 @@ export async function searchMessagesForAgent(
           missingId,
         );
         if (directCheck.ok) {
-          console.warn(
-            `[agent-search] channelId ${missingId} passed direct permission check but was missing from getViewableChannelIds for user ${userId} in server ${serverId} — getViewableChannelIds may have a bug`,
+          log.warn(
+            "channelId passed direct permission check but was missing from getViewableChannelIds — possible bug",
+            { channelId: missingId, userId, serverId },
           );
           filtered.push(missingId);
         }
@@ -900,7 +904,7 @@ export async function searchMessagesForAgent(
       inThread,
     });
   } catch (error) {
-    console.error("Agent search failed:", error);
+    log.error("Agent search failed", { error });
     return err("INVALID_INPUT", "Search failed");
   }
 }

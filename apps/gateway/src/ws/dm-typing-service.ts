@@ -1,6 +1,7 @@
 // DM Typing indicator service (F013)
 // Tracks who is typing in DM conversations
 
+import { wsLog } from "../platform/logger";
 import { getRedis } from "@commune/utils/redis";
 
 // Redis key format: dm:typing:{conversationId}
@@ -79,7 +80,7 @@ export async function getDMTypingUsers(
       }
     } catch (err) {
       // Skip invalid entries
-      console.error("Error parsing DM typing data:", err);
+      wsLog.error("Error parsing DM typing data", { error: err });
     }
   }
 

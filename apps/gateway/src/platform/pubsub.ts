@@ -6,6 +6,7 @@ import type {
   AuditLogMetadata,
   ComponentInteractionEvent,
 } from "@commune/types";
+import { pubsubLog } from "./logger";
 
 // Types for message events
 export interface MessageNewEvent {
@@ -657,17 +658,17 @@ function getSubscriber(): Redis {
             try {
               handler(event);
             } catch (err) {
-              console.error("Error in pub/sub handler:", err);
+              pubsubLog.error("Error in pub/sub handler", { error: err });
             }
           });
         } catch (err) {
-          console.error("Error parsing pub/sub message:", err);
+          pubsubLog.error("Error parsing pub/sub message", { error: err });
         }
       }
     });
 
     subscriberClient.on("error", (err) => {
-      console.error("Redis subscriber error:", err);
+      pubsubLog.error("Redis subscriber error", { error: err });
     });
   }
 
@@ -688,7 +689,7 @@ export async function subscribeToServer(
   if (!channelHandlers.has(channel)) {
     channelHandlers.set(channel, new Set());
     await sub.subscribe(channel);
-    console.log(`Subscribed to Redis channel: ${channel}`);
+    pubsubLog.debug("Subscribed to Redis channel", { channel });
   }
 
   channelHandlers.get(channel)!.add(handler);
@@ -702,7 +703,7 @@ export async function subscribeToServer(
       if (handlers.size === 0) {
         sub.unsubscribe(channel);
         channelHandlers.delete(channel);
-        console.log(`Unsubscribed from Redis channel: ${channel}`);
+        pubsubLog.debug("Unsubscribed from Redis channel", { channel });
       }
     }
   };
@@ -829,7 +830,7 @@ export async function subscribeToUserDM(
   if (!channelHandlers.has(channel)) {
     channelHandlers.set(channel, new Set());
     await sub.subscribe(channel);
-    console.log(`Subscribed to DM channel: ${channel}`);
+    pubsubLog.debug("Subscribed to DM channel", { channel });
   }
 
   // Wrapper to cast the event to DMEvent
@@ -848,7 +849,7 @@ export async function subscribeToUserDM(
       if (handlers.size === 0) {
         sub.unsubscribe(channel);
         channelHandlers.delete(channel);
-        console.log(`Unsubscribed from DM channel: ${channel}`);
+        pubsubLog.debug("Unsubscribed from DM channel", { channel });
       }
     }
   };

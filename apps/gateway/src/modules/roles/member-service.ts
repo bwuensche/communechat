@@ -13,6 +13,9 @@ import { recomputePermissionProjectionsForMember } from "../../platform/permissi
 import { publishRoleEvent } from "../../platform/pubsub";
 import { createAuditLog, captureMemberChanges } from "../admin/audit-service";
 import { type Result, ok, err } from "../../platform/result";
+import { getLogger } from "@commune/utils/logger";
+
+const log = getLogger(["commune", "gateway", "roles"]);
 
 // Error types
 export type MemberErrorCode =
@@ -149,7 +152,7 @@ export async function getServerMembers(
 
     return ok({ members: membersWithRoles, hasMore });
   } catch (error) {
-    console.error("Failed to get server members:", error);
+    log.error("Failed to get server members", { error });
     return err("INVALID_INPUT", "Failed to fetch members");
   }
 }
@@ -215,7 +218,7 @@ export async function getMember(
       },
     });
   } catch (error) {
-    console.error("Failed to get member:", error);
+    log.error("Failed to get member", { error });
     return err("INVALID_INPUT", "Failed to fetch member");
   }
 }
@@ -364,7 +367,7 @@ export async function updateMemberRoles(
 
     return result;
   } catch (error) {
-    console.error("Failed to update member roles:", error);
+    log.error("Failed to update member roles", { error });
     return err("INVALID_INPUT", "Failed to update member roles");
   }
 }
@@ -438,7 +441,7 @@ export async function searchServerMembers(
 
     return ok(searchResults);
   } catch (error) {
-    console.error("Failed to search server members:", error);
+    log.error("Failed to search server members", { error });
     return err("INVALID_INPUT", "Failed to search members");
   }
 }
@@ -503,7 +506,7 @@ export async function updateMemberNickname(
     // Return updated member
     return getMember(serverId, targetUserId, actorUserId);
   } catch (error) {
-    console.error("Failed to update member nickname:", error);
+    log.error("Failed to update member nickname", { error });
     return err("INVALID_INPUT", "Failed to update nickname");
   }
 }

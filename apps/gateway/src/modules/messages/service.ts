@@ -4,6 +4,7 @@
 import { db, messages, actors, members } from "@commune/db";
 import type { MessageRecord } from "@commune/db";
 import { eq, and, lt, gt, desc, asc, isNull, inArray } from "drizzle-orm";
+import { getLogger } from "@commune/utils/logger";
 import {
   getChannelPermissions,
   hasPermission,
@@ -41,6 +42,8 @@ import {
   validateBlock,
   type ValidationError,
 } from "./component-validation";
+
+const log = getLogger(["commune", "gateway", "messages"]);
 
 // Error types
 export type MessageErrorCode =
@@ -299,7 +302,7 @@ export async function createMessage(
     try {
       linkPreviews = await fetchPreviewsForMessage(content);
     } catch (error) {
-      console.error("Failed to fetch link previews:", error);
+      log.error("Failed to fetch link previews", { error });
       // Continue without previews
     }
 
@@ -359,7 +362,9 @@ export async function createMessage(
       if (linkResult.ok) {
         attachments = linkResult.value;
       } else {
-        console.error("Failed to link files to message:", linkResult.error);
+        log.error("Failed to link files to message", {
+          error: linkResult.error,
+        });
       }
     }
 
@@ -395,7 +400,7 @@ export async function createMessage(
       ),
     );
   } catch (error) {
-    console.error("Failed to create message:", error);
+    log.error("Failed to create message", { error });
     return err("INVALID_INPUT", "Failed to create message");
   }
 }
@@ -528,7 +533,7 @@ export async function getMessages(
 
     return ok({ messages: publicMessages, hasMore, firstUnreadMessageId });
   } catch (error) {
-    console.error("Failed to get messages:", error);
+    log.error("Failed to get messages", { error });
     const errorMessage =
       error instanceof Error ? error.message : "Failed to fetch messages";
     return err("INVALID_INPUT", errorMessage);
@@ -671,7 +676,7 @@ async function getMessagesAround(
 
     return ok({ messages: publicMessages, hasMore, hasPrevious });
   } catch (error) {
-    console.error("Failed to get messages around:", error);
+    log.error("Failed to get messages around", { error });
     const errorMessage =
       error instanceof Error ? error.message : "Failed to fetch messages";
     return err("INVALID_INPUT", errorMessage);
@@ -811,7 +816,7 @@ export async function updateMessage(
       ),
     );
   } catch (error) {
-    console.error("Failed to update message:", error);
+    log.error("Failed to update message", { error });
     return err("INVALID_INPUT", "Failed to update message");
   }
 }
@@ -879,7 +884,7 @@ export async function deleteMessage(
 
     return ok({ channelId: message.channelId, serverId });
   } catch (error) {
-    console.error("Failed to delete message:", error);
+    log.error("Failed to delete message", { error });
     return err("INVALID_INPUT", "Failed to delete message");
   }
 }
@@ -945,7 +950,7 @@ export async function getMessage(
       ),
     );
   } catch (error) {
-    console.error("Failed to get message:", error);
+    log.error("Failed to get message", { error });
     return err("INVALID_INPUT", "Failed to fetch message");
   }
 }
@@ -976,7 +981,7 @@ export async function getMessageAuthorId(
     }
     return ok({ authorId: record.authorId });
   } catch (error) {
-    console.error("Failed to get message author:", error);
+    log.error("Failed to get message author", { error });
     return err("INVALID_INPUT", "Failed to fetch message author");
   }
 }

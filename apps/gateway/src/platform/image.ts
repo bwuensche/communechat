@@ -1,6 +1,9 @@
 // Image processing utilities for file uploads (F009)
 
 import sharp from "sharp";
+import { getLogger } from "@commune/utils/logger";
+
+const log = getLogger(["commune", "gateway", "image"]);
 
 const THUMBNAIL_MAX_SIZE = 400;
 
@@ -38,7 +41,7 @@ export async function getImageDimensions(
     }
     return null;
   } catch (error) {
-    console.error("Failed to get image dimensions:", error);
+    log.error("Failed to get image dimensions", { error });
     return null;
   }
 }
@@ -71,7 +74,7 @@ export async function resizeAvatar(
 
     return resizedBuffer;
   } catch (error) {
-    console.error("Failed to resize avatar:", error);
+    log.error("Failed to resize avatar", { error });
     return null;
   }
 }
@@ -129,7 +132,7 @@ export async function generateThumbnail(
       height: newHeight,
     };
   } catch (error) {
-    console.error("Failed to generate thumbnail:", error);
+    log.error("Failed to generate thumbnail", { error });
     return null;
   }
 }

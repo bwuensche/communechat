@@ -56,6 +56,24 @@ type MyResult<T> = Result<T, MyErrorCode>;
 
 Routes use `serviceError(c, result.error)` — maps error codes to HTTP status via `ERROR_STATUS_MAP`.
 
+## Logging
+
+**Never use `console.log/error/warn`** — use structured LogTape loggers. ESLint `no-console` enforces this.
+
+```typescript
+// In modules: import pre-built logger or create one
+import { getLogger } from "@commune/utils/logger";
+const log = getLogger(["commune", "gateway", "my-module"]);
+
+// API: message first, properties second
+log.error("Failed to create message", { error, channelId });
+log.info("Operation completed", { count: 5 });
+```
+
+Pre-built loggers in `src/platform/logger.ts`: `log`, `wsLog`, `authLog`, `pubsubLog`, `jobLog`, `s3Log`, `backgroundLog`.
+
+Full guide: [docs/concepts/logging.md](../../docs/concepts/logging.md)
+
 ## Real-time
 
 - Redis pub/sub for message distribution: `server:{serverId}:messages`

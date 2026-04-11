@@ -2,6 +2,7 @@
 
 import { db, files, messages, isNotNull, eq, inArray } from "@commune/db";
 import { deleteFile as deleteFromS3 } from "../platform/s3";
+import { jobLog } from "../platform/logger";
 
 const BATCH_SIZE = 100;
 
@@ -38,10 +39,10 @@ export async function cleanupOrphanedFiles(): Promise<void> {
     const fileIds = orphanedFiles.map((f) => f.id);
     await db.delete(files).where(inArray(files.id, fileIds));
 
-    console.log(
-      `[FileCleanup] Backfill: deleted ${orphanedFiles.length} orphaned files`,
-    );
+    jobLog.info("Backfill: deleted orphaned files", {
+      count: orphanedFiles.length,
+    });
   } catch (error) {
-    console.error("[FileCleanup] Backfill failed:", error);
+    jobLog.error("Backfill failed", { error });
   }
 }

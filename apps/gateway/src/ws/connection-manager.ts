@@ -175,7 +175,7 @@ function removeServerSubscriptions(serverId: string): void {
     try {
       unsubscribe();
     } catch (err) {
-      wsLog.error({ err, serverId }, "Error unsubscribing from server");
+      wsLog.error("Error unsubscribing from server", { error: err, serverId });
     }
     serverSubscriptions.delete(serverId);
   }
@@ -209,10 +209,11 @@ export async function addConnection(
 
   // ARCH-004b: Reject new connections when at capacity
   if (!isReconnect && connections.size >= MAX_CONNECTIONS) {
-    wsLog.warn(
-      { userId, currentConnections: connections.size, max: MAX_CONNECTIONS },
-      "Connection rejected: server at capacity",
-    );
+    wsLog.warn("Connection rejected: server at capacity", {
+      userId,
+      currentConnections: connections.size,
+      max: MAX_CONNECTIONS,
+    });
     return false;
   }
 
@@ -255,7 +256,7 @@ export async function addConnection(
         }
         // Also remove the connection we added earlier
         connections.delete(userId);
-        wsLog.error({ err: error, serverId }, "Failed to subscribe to server");
+        wsLog.error("Failed to subscribe to server", { error, serverId });
         throw error;
       }
     }
@@ -267,10 +268,11 @@ export async function addConnection(
   });
   conn.dmUnsubscribe = dmUnsubscribe;
 
-  wsLog.info(
-    { username, userId, serverCount: serverIds.length },
-    "User connected, subscribed to servers and DM channel",
-  );
+  wsLog.info("User connected, subscribed to servers and DM channel", {
+    username,
+    userId,
+    serverCount: serverIds.length,
+  });
 
   return true;
 }
@@ -304,7 +306,7 @@ export async function removeConnection(userId: string): Promise<void> {
   invalidateChannelPermissionCache(userId);
 
   connections.delete(userId);
-  wsLog.info({ username: conn.username, userId }, "User disconnected");
+  wsLog.info("User disconnected", { username: conn.username, userId });
 }
 
 /**
@@ -399,7 +401,7 @@ export function broadcastToServer(
       try {
         conn.ws.send(message);
       } catch (err) {
-        wsLog.error({ err, userId }, "Failed to send message to user");
+        wsLog.error("Failed to send message to user", { error: err, userId });
       }
     }
   }
@@ -444,7 +446,10 @@ export async function broadcastToChannel(
           try {
             conn.ws.send(message);
           } catch (err) {
-            wsLog.error({ err, userId }, "Failed to send message to user");
+            wsLog.error("Failed to send message to user", {
+              error: err,
+              userId,
+            });
           }
         }),
       );
@@ -467,7 +472,10 @@ export async function broadcastToChannel(
           try {
             conn.ws.send(message);
           } catch (err) {
-            wsLog.error({ err, userId }, "Failed to send message to user");
+            wsLog.error("Failed to send message to user", {
+              error: err,
+              userId,
+            });
           }
         }
       }),
@@ -486,7 +494,7 @@ export function sendToUser(userId: string, event: unknown): void {
     try {
       conn.ws.send(JSON.stringify(event));
     } catch (err) {
-      console.error(`Failed to send to user ${userId}:`, err);
+      wsLog.error("Failed to send to user", { userId, error: err });
     }
   }
 }
@@ -569,7 +577,10 @@ async function broadcastToAuditLogViewers(
             try {
               conn.ws.send(message);
             } catch (err) {
-              console.error(`Failed to send audit log to user ${userId}:`, err);
+              wsLog.error("Failed to send audit log to user", {
+                userId,
+                error: err,
+              });
             }
           }
         },
@@ -616,7 +627,7 @@ function handleRedisEvent(serverId: string, event: RedisMessageEvent): void {
       try {
         conn.ws.send(payload);
       } catch (err) {
-        wsLog.error({ err, userId }, "Failed to send message to user");
+        wsLog.error("Failed to send message to user", { error: err, userId });
       }
     }
     return;
@@ -625,7 +636,10 @@ function handleRedisEvent(serverId: string, event: RedisMessageEvent): void {
   // Audit log events: filter to users with VIEW_AUDIT_LOG permission
   if (event.type === "audit:log_entry") {
     broadcastToAuditLogViewers(serverId, event).catch((err) => {
-      wsLog.error({ err, serverId }, "Error broadcasting audit log to server");
+      wsLog.error("Error broadcasting audit log to server", {
+        error: err,
+        serverId,
+      });
     });
     return;
   }
@@ -635,10 +649,11 @@ function handleRedisEvent(serverId: string, event: RedisMessageEvent): void {
     const channelId = (event as unknown as { channelId?: string }).channelId;
     if (channelId) {
       broadcastToChannel(channelId, serverId, event).catch((err) => {
-        wsLog.error(
-          { err, channelId, serverId },
-          "Error broadcasting to channel",
-        );
+        wsLog.error("Error broadcasting to channel", {
+          error: err,
+          channelId,
+          serverId,
+        });
       });
       return;
     }

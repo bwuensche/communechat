@@ -97,7 +97,7 @@ async function recordLoginAttempt(
       createdAt: new Date(),
     });
   } catch (error) {
-    authLog.error({ error, userId, success }, "Failed to record login attempt");
+    authLog.error("Failed to record login attempt", { error, userId, success });
   }
 }
 
@@ -374,7 +374,7 @@ const authRoutes = new Hono()
       try {
         await deleteSession(refreshToken);
       } catch (error) {
-        authLog.error({ error }, "Logout session deletion failed");
+        authLog.error("Logout session deletion failed", { error });
       }
     }
 

@@ -9,6 +9,9 @@ import {
   handleParticipantJoined,
   handleRoomFinished,
 } from "./webhook-service";
+import { getLogger } from "@commune/utils/logger";
+
+const log = getLogger(["commune", "gateway", "voice", "webhook"]);
 
 /**
  * Receive and process webhook events from the LiveKit server.
@@ -32,7 +35,7 @@ const livekitWebhookRoutes = new Hono().post(
     const result = await verifyLiveKitWebhook(authHeader, body);
 
     if (!result.ok || !result.event) {
-      console.warn(`[livekit-webhook] Verification failed: ${result.error}`);
+      log.warn("Webhook verification failed", { error: result.error });
       return c.json({ error: result.error }, 401);
     }
 
@@ -42,9 +45,7 @@ const livekitWebhookRoutes = new Hono().post(
     const participantIdentity = event.participant?.identity; // This is the userId
     const participantName = event.participant?.name; // This is the username
 
-    console.log(
-      `[livekit-webhook] Received event: ${eventType} room=${roomName}`,
-    );
+    log.debug("Received webhook event", { eventType, roomName });
 
     try {
       switch (eventType) {
@@ -52,9 +53,7 @@ const livekitWebhookRoutes = new Hono().post(
           if (roomName && participantIdentity) {
             await handleParticipantLeft(roomName, participantIdentity);
           } else {
-            console.warn(
-              "[livekit-webhook] participant_left missing room or participant info",
-            );
+            log.warn("participant_left missing room or participant info");
           }
           break;
 
@@ -72,30 +71,28 @@ const livekitWebhookRoutes = new Hono().post(
           if (roomName) {
             await handleRoomFinished(roomName);
           } else {
-            console.warn("[livekit-webhook] room_finished missing room info");
+            log.warn("room_finished missing room info");
           }
           break;
 
         case "room_started":
-          console.log(`[livekit-webhook] Room started: ${roomName}`);
+          log.debug("Room started", { roomName });
           // No action needed
           break;
 
         case "track_published":
         case "track_unpublished":
           // Track events are handled by LiveKit client SDK directly
-          console.log(
-            `[livekit-webhook] Track event: ${eventType} room=${roomName}`,
-          );
+          log.debug("Track event", { eventType, roomName });
           break;
 
         default:
-          console.log(`[livekit-webhook] Unhandled event type: ${eventType}`);
+          log.debug("Unhandled event type", { eventType });
       }
 
       return c.json({ ok: true });
     } catch (error) {
-      console.error(`[livekit-webhook] Error handling ${eventType}:`, error);
+      log.error("Error handling webhook event", { eventType, error });
       // Return 200 to prevent LiveKit from retrying - we've logged the error
       return c.json({ ok: true, warning: "Handler error logged" });
     }

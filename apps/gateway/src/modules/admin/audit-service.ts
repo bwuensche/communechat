@@ -12,6 +12,9 @@ import { publishAuditEvent } from "../../platform/pubsub";
 import { getUserServerPermissions } from "../../platform/permissions";
 import { hasPermission } from "@commune/permissions";
 import { type Result, ok, err } from "../../platform/result";
+import { getLogger } from "@commune/utils/logger";
+
+const log = getLogger(["commune", "gateway", "audit"]);
 
 type SerializableRecord = Record<string, unknown>;
 
@@ -225,7 +228,7 @@ export async function createAuditLog(
       },
     });
   } catch (error) {
-    console.error("Failed to publish audit log event:", error);
+    log.error("Failed to publish audit log event", { error });
   }
 }
 
@@ -304,7 +307,7 @@ export async function cleanupOldAuditLogs(
   retentionDays: number = DEFAULT_RETENTION_DAYS,
 ): Promise<number> {
   if (retentionDays < 1) {
-    console.error(
+    log.error(
       "cleanupOldAuditLogs: retentionDays must be >= 1, refusing to run",
     );
     return 0;
@@ -320,7 +323,7 @@ export async function cleanupOldAuditLogs(
 
     return result.length;
   } catch (error) {
-    console.error("Failed to cleanup old audit logs:", error);
+    log.error("Failed to cleanup old audit logs", { error });
     return 0;
   }
 }
@@ -406,7 +409,7 @@ async function resolveTargetsBatch(
       }
     }
   } catch (error) {
-    console.error("Failed to batch resolve targets:", error);
+    log.error("Failed to batch resolve targets", { error });
   }
 
   return targetMap;
@@ -537,7 +540,7 @@ export async function getAuditLogs(
 
     return ok({ entries: entriesWithActors, hasMore });
   } catch (error) {
-    console.error("Failed to get audit logs:", error);
+    log.error("Failed to get audit logs", { error });
     return err("INVALID_INPUT", "Failed to fetch audit logs");
   }
 }

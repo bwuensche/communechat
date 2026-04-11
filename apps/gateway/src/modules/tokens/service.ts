@@ -10,6 +10,9 @@ import type {
   ApiTokenScope,
 } from "@commune/types";
 import { type Result, ok, err } from "../../platform/result";
+import { getLogger } from "@commune/utils/logger";
+
+const log = getLogger(["commune", "gateway", "tokens"]);
 
 const TOKEN_PREFIX = "cmc_";
 const VALID_SCOPES: ApiTokenScope[] = [
@@ -136,7 +139,9 @@ export async function verifyToken(
   db.update(apiTokens)
     .set({ lastUsedAt: new Date() })
     .where(eq(apiTokens.id, match.id))
-    .catch((err) => console.error("Error updating token last_used_at:", err));
+    .catch((err) =>
+      log.error("Error updating token last_used_at", { error: err }),
+    );
 
   return ok({
     userId: match.userId,

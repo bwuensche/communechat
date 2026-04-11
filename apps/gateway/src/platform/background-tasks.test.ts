@@ -26,10 +26,10 @@ describe("logBackgroundError", () => {
 
     handler(error);
 
-    expect(mockError).toHaveBeenCalledWith(
-      { err: error, task: "test-task" },
-      "Background task failed",
-    );
+    expect(mockError).toHaveBeenCalledWith("Background task failed", {
+      error,
+      task: "test-task",
+    });
   });
 
   it("handles non-Error values", () => {
@@ -37,10 +37,10 @@ describe("logBackgroundError", () => {
 
     handler("string error");
 
-    expect(mockError).toHaveBeenCalledWith(
-      { err: "string error", task: "task-x" },
-      "Background task failed",
-    );
+    expect(mockError).toHaveBeenCalledWith("Background task failed", {
+      error: "string error",
+      task: "task-x",
+    });
   });
 
   it("works as a .catch() handler on rejected promises", async () => {
@@ -49,6 +49,6 @@ describe("logBackgroundError", () => {
     await promise.catch(logBackgroundError("async-task"));
 
     expect(mockError).toHaveBeenCalledTimes(1);
-    expect(mockError.mock.calls[0]![0].task).toBe("async-task");
+    expect(mockError.mock.calls[0]![1].task).toBe("async-task");
   });
 });

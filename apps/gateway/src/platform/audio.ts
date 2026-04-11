@@ -6,6 +6,9 @@ import {
   SOUNDBOARD_ALLOWED_TYPES,
   type SoundboardAllowedType,
 } from "@commune/types";
+import { getLogger } from "@commune/utils/logger";
+
+const log = getLogger(["commune", "gateway", "audio"]);
 
 /**
  * Audio metadata extracted from a file
@@ -57,7 +60,7 @@ export async function getAudioMetadata(
       bitrate: metadata.format.bitrate,
     };
   } catch (error) {
-    console.warn("Failed to parse audio metadata:", error);
+    log.warn("Failed to parse audio metadata", { error });
     return null;
   }
 }

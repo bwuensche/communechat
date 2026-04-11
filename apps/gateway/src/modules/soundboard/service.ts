@@ -6,6 +6,7 @@ import type { ServerSoundWithUrl, SOUNDBOARD_LIMITS } from "@commune/types";
 import { eq, and, desc, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { type Result, ok, err } from "../../platform/result";
+import { getLogger } from "@commune/utils/logger";
 import {
   checkUseSoundboardPermission,
   checkManageSoundboardPermission,
@@ -20,6 +21,8 @@ import {
   getAudioExtension,
   getValidationErrorMessage,
 } from "../../platform/audio";
+
+const log = getLogger(["commune", "gateway", "soundboard"]);
 
 // Error types
 export type SoundboardErrorCode =
@@ -160,7 +163,7 @@ export async function uploadSound(
 
     return ok(await soundToPublic(soundRecord));
   } catch (error) {
-    console.error("Failed to upload sound:", error);
+    log.error("Failed to upload sound", { error });
     return err("UPLOAD_FAILED", "Failed to upload sound");
   }
 }
@@ -190,7 +193,7 @@ export async function getSounds(
 
     return ok(await Promise.all(sounds.map(soundToPublic)));
   } catch (error) {
-    console.error("Failed to get sounds:", error);
+    log.error("Failed to get sounds", { error });
     return err("SERVER_NOT_FOUND", "Failed to fetch sounds");
   }
 }
@@ -226,7 +229,7 @@ export async function getSound(
 
     return ok(await soundToPublic(sound));
   } catch (error) {
-    console.error("Failed to get sound:", error);
+    log.error("Failed to get sound", { error });
     return err("SOUND_NOT_FOUND", "Failed to fetch sound");
   }
 }
@@ -266,7 +269,7 @@ export async function getSoundContent(
       filename: sound.filename,
     });
   } catch (error) {
-    console.error("Failed to get sound content:", error);
+    log.error("Failed to get sound content", { error });
     return err("SOUND_NOT_FOUND", "Failed to fetch sound");
   }
 }
@@ -318,7 +321,7 @@ export async function deleteSound(
 
     return ok(true as const);
   } catch (error) {
-    console.error("Failed to delete sound:", error);
+    log.error("Failed to delete sound", { error });
     return err("SOUND_NOT_FOUND", "Failed to delete sound");
   }
 }
@@ -394,7 +397,7 @@ export async function updateSound(
 
     return ok(await soundToPublic(updatedSound));
   } catch (error) {
-    console.error("Failed to update sound:", error);
+    log.error("Failed to update sound", { error });
     return err("SOUND_NOT_FOUND", "Failed to update sound");
   }
 }
@@ -435,7 +438,7 @@ export async function recordPlayback(
 
     return ok(true as const);
   } catch (error) {
-    console.error("Failed to record sound playback:", error);
+    log.error("Failed to record sound playback", { error });
     return err("SOUND_NOT_FOUND", "Failed to record playback");
   }
 }
@@ -490,7 +493,7 @@ export async function addFavorite(
 
     return ok(true as const);
   } catch (error) {
-    console.error("Failed to add favorite:", error);
+    log.error("Failed to add favorite", { error });
     return err("SOUND_NOT_FOUND", "Failed to add favorite");
   }
 }
@@ -514,7 +517,7 @@ export async function removeFavorite(
 
     return ok(true as const);
   } catch (error) {
-    console.error("Failed to remove favorite:", error);
+    log.error("Failed to remove favorite", { error });
     return err("SOUND_NOT_FOUND", "Failed to remove favorite");
   }
 }
@@ -545,7 +548,7 @@ export async function getFavorites(
 
     return ok(favorites.map((f) => f.soundId));
   } catch (error) {
-    console.error("Failed to get favorites:", error);
+    log.error("Failed to get favorites", { error });
     return err("SERVER_NOT_FOUND", "Failed to fetch favorites");
   }
 }

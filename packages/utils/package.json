@@ -20,9 +20,9 @@
   },
   "dependencies": {
     "@commune/types": "workspace:*",
+    "@logtape/logtape": "^2.0.5",
+    "@logtape/pretty": "^2.0.5",
     "ioredis": "^5.10.0",
-    "pino": "^8.17.0",
-    "pino-pretty": "^10.3.0",
     "zod": "^3.22.0"
   },
   "devDependencies": {

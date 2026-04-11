@@ -16,6 +16,9 @@ import * as channelOverrideService from "./override-service";
 import { authMiddleware } from "../../platform/auth-middleware";
 import { serviceError } from "../../platform/route-helpers";
 import { publishChannelCrudEvent } from "../../platform/pubsub";
+import { getLogger } from "@commune/utils/logger";
+
+const log = getLogger(["commune", "gateway", "channels"]);
 
 // 64-bit unsigned max — matches PostgreSQL BIGINT storage
 const MAX_PERMISSION_BITMAP = (1n << 64n) - 1n;
@@ -92,8 +95,8 @@ const channelRoutes = new Hono()
         name: result.value.name,
         position: result.value.position,
         createdAt: String(result.value.createdAt),
-      }).catch((err) =>
-        console.error("Failed to publish category:create event:", err),
+      }).catch((error) =>
+        log.error("Failed to publish category:create event", { error }),
       );
 
       return c.json({ category: result.value }, 201);
@@ -135,8 +138,8 @@ const channelRoutes = new Hono()
         topic: result.value.topic,
         position: result.value.position,
         createdAt: String(result.value.createdAt),
-      }).catch((err) =>
-        console.error("Failed to publish channel:create event:", err),
+      }).catch((error) =>
+        log.error("Failed to publish channel:create event", { error }),
       );
 
       return c.json({ channel: result.value }, 201);
@@ -171,8 +174,8 @@ const channelRoutes = new Hono()
         type: "channels:reorder",
         serverId,
         positions: channels,
-      }).catch((err) =>
-        console.error("Failed to publish channels:reorder event:", err),
+      }).catch((error) =>
+        log.error("Failed to publish channels:reorder event", { error }),
       );
 
       return c.json({ success: true });
@@ -214,8 +217,8 @@ const channelRoutes = new Hono()
         categoryId: result.value.id,
         name: result.value.name,
         position: result.value.position,
-      }).catch((err) =>
-        console.error("Failed to publish category:update event:", err),
+      }).catch((error) =>
+        log.error("Failed to publish category:update event", { error }),
       );
 
       return c.json({ category: result.value });
@@ -243,8 +246,8 @@ const channelRoutes = new Hono()
       type: "category:delete",
       serverId: result.value.serverId,
       categoryId,
-    }).catch((err) =>
-      console.error("Failed to publish category:delete event:", err),
+    }).catch((error) =>
+      log.error("Failed to publish category:delete event", { error }),
     );
 
     return c.json({ success: true });
@@ -307,8 +310,8 @@ const channelRoutes = new Hono()
         categoryId: result.value.categoryId,
         topic: result.value.topic,
         position: result.value.position,
-      }).catch((err) =>
-        console.error("Failed to publish channel:update event:", err),
+      }).catch((error) =>
+        log.error("Failed to publish channel:update event", { error }),
       );
 
       return c.json({ channel: result.value });
@@ -335,8 +338,8 @@ const channelRoutes = new Hono()
       type: "channel:delete",
       serverId: result.value.serverId,
       channelId,
-    }).catch((err) =>
-      console.error("Failed to publish channel:delete event:", err),
+    }).catch((error) =>
+      log.error("Failed to publish channel:delete event", { error }),
     );
 
     return c.json({ success: true });

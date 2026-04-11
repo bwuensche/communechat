@@ -162,7 +162,7 @@ export const websocketHandler = {
   sendPings: true, // Bun sends automatic ping frames to keep connections alive
 
   async open(ws: ServerWebSocket<WSData>) {
-    wsLog.info({ userId: ws.data?.userId }, "WebSocket connection opened");
+    wsLog.info("WebSocket connection opened", { userId: ws.data?.userId });
 
     if (!ws.data?.userId) {
       ws.close(4001, "Not authenticated");
@@ -262,7 +262,7 @@ export const websocketHandler = {
         // Record activity for presence idle detection (F008)
         // Fire and forget - don't await to avoid latency
         handleActivityRecord(userId).catch((err) =>
-          wsLog.error({ err, userId }, "Error recording activity"),
+          wsLog.error("Error recording activity", { error: err, userId }),
         );
 
         let response;
@@ -544,7 +544,10 @@ export const websocketHandler = {
           }
         }
       } catch (err) {
-        wsLog.error({ err, userId }, "Error processing WebSocket message");
+        wsLog.error("Error processing WebSocket message", {
+          error: err,
+          userId,
+        });
         ws.send(
           JSON.stringify({
             type: "error",
@@ -585,7 +588,7 @@ export const websocketHandler = {
       // Set user as offline (F008)
       await handlePresenceOffline(userId);
 
-      wsLog.info({ userId }, "WebSocket connection closed");
+      wsLog.info("WebSocket connection closed", { userId });
     }
   },
 };

@@ -68,3 +68,6 @@ export {
 
 // Auth gate
 export { markPublic, authGate } from "./auth-gate";
+
+// Request context
+export { requestContextMiddleware } from "./request-context";

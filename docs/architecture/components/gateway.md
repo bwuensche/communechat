@@ -739,17 +739,30 @@ The gateway handles `SIGTERM` and `SIGINT` signals for orderly shutdown:
 
 ### Structured Logging
 
-All gateway logging uses **Pino** (structured JSON) via `@commune/utils/logger`:
+All gateway logging uses **LogTape** (`@logtape/logtape`) via `@commune/utils/logger`. LogTape is runtime-agnostic (native Bun support), zero-dependency, with hierarchical loggers and implicit context propagation.
 
 ```typescript
 import { log, wsLog, jobLog } from "./platform/logger";
 
-log.info({ port }, "Gateway starting");
-wsLog.error({ err, userId }, "WebSocket error");
-jobLog.info({ deleted, maxAgeDays: 90 }, "Cleanup completed");
+log.info("Gateway starting", { port });
+wsLog.error("WebSocket error", { error, userId });
+jobLog.info("Cleanup completed", { deleted, maxAgeDays: 90 });
 ```
 
-**Child loggers**: `wsLog` (WebSocket), `authLog` (auth), `pubsubLog` (pub/sub), `jobLog` (background jobs), `s3Log` (storage), `backgroundLog` (fire-and-forget tasks).
+**API**: Message first, properties second — `log.error("message", { key: value })`.
+
+**Pre-built loggers**: `wsLog` (WebSocket), `authLog` (auth), `pubsubLog` (pub/sub), `jobLog` (background jobs), `s3Log` (storage), `backgroundLog` (fire-and-forget tasks).
+
+**Module loggers**: Files outside the gateway wrapper use `getLogger` directly:
+
+```typescript
+import { getLogger } from "@commune/utils/logger";
+const log = getLogger(["commune", "gateway", "my-module"]);
+```
+
+**Request correlation**: Every request gets a `requestId` (and `userId` after auth) via `withContext()` + `AsyncLocalStorage`. All loggers in the request scope automatically include these fields.
+
+**Output**: Pretty-formatted in development, JSON Lines in production (for Grafana Loki ingestion). Controlled by `NODE_ENV` and `LOG_LEVEL` env vars.
 
 ### WebSocket Transport Keepalive
 

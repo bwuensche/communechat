@@ -135,7 +135,7 @@ export const healthRoutes = new Hono()
     const httpStatus = allUp ? 200 : 503;
 
     if (status !== "healthy") {
-      log.warn({ checks, status }, "Health check degraded");
+      log.warn("Health check degraded", { checks, status });
     }
 
     return c.json(

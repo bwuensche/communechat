@@ -6,6 +6,9 @@ import { authMiddleware } from "../../platform/auth-middleware";
 import { addUserToServer } from "../../ws/connection-manager";
 import { serviceError } from "../../platform/route-helpers";
 import { markPublic } from "../../platform/auth-gate";
+import { getLogger } from "@commune/utils/logger";
+
+const log = getLogger(["commune", "gateway", "invites"]);
 
 const inviteRoutes = new Hono()
   // Auth required for join routes
@@ -51,11 +54,10 @@ const inviteRoutes = new Hono()
 
     // If the user is currently connected via WebSocket, add live subscription
     // for the newly joined server so real-time events arrive without reload.
-    addUserToServer(userId, result.value.server.id).catch((err) => {
-      console.error(
-        "Failed to add WebSocket server subscription after join:",
-        err,
-      );
+    addUserToServer(userId, result.value.server.id).catch((error) => {
+      log.error("Failed to add WebSocket server subscription after join", {
+        error,
+      });
     });
 
     return c.json(result.value);

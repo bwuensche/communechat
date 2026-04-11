@@ -18,19 +18,11 @@ export interface EmailOptions {
 export async function sendEmail(options: EmailOptions): Promise<void> {
   // In development, log email to console
   if (process.env.NODE_ENV !== "production") {
-    logger.info(
-      {
-        to: options.to,
-        subject: options.subject,
-        text: options.text,
-      },
-      "Email sent (dev mode - logged to console)",
-    );
-    console.log("\n========== EMAIL ==========");
-    console.log(`To: ${options.to}`);
-    console.log(`Subject: ${options.subject}`);
-    console.log(`Body:\n${options.text}`);
-    console.log("===========================\n");
+    logger.info("Email sent (dev mode)", {
+      to: options.to,
+      subject: options.subject,
+      body: options.text,
+    });
     return;
   }
 

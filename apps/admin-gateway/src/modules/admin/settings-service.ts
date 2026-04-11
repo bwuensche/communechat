@@ -11,6 +11,9 @@ import {
 import { AdminActionType } from "@commune/types/admin";
 import { logActivity } from "./service";
 import { type Result, ok, err } from "@commune/gateway-shared";
+import { getLogger } from "@commune/utils/logger";
+
+const log = getLogger(["commune", "admin-gateway", "admin"]);
 
 const CACHE_KEY = "platform:settings";
 const CACHE_TTL = 60; // seconds
@@ -98,7 +101,7 @@ export async function updatePlatformSettings(
 
     return ok({ ...DEFAULT_PLATFORM_SETTINGS, ...updated });
   } catch (error) {
-    console.error("Failed to update platform settings:", error);
+    log.error("Failed to update platform settings", { error });
     return err("INTERNAL_ERROR", "Failed to update platform settings");
   }
 }

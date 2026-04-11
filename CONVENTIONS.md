@@ -335,6 +335,6 @@ Co-Authored-By: Claude <noreply@anthropic.com>
 
 - [ ] `pnpm lint` passes
 - [ ] `pnpm test` passes
-- [ ] No `console.log` in production code
+- [ ] No `console.log` in production code (use `@commune/utils/logger` — see `docs/concepts/logging.md`)
 - [ ] No hardcoded secrets
 - [ ] Types exported if public API

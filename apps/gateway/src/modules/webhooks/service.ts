@@ -182,7 +182,7 @@ export async function createWebhook(
         after: { name: data.name, webhookType: data.webhookType || "generic" },
       },
     }).catch((error) =>
-      log.error({ error }, "Failed to create webhook audit log"),
+      log.error("Failed to create webhook audit log", { error }),
     );
 
     // 6. Return response with raw token
@@ -191,7 +191,7 @@ export async function createWebhook(
 
     return ok({ webhook, token: rawToken, url });
   } catch (error) {
-    log.error({ error }, "Failed to create webhook");
+    log.error("Failed to create webhook", { error });
     return err("INVALID_INPUT", "Failed to create webhook");
   }
 }
@@ -224,7 +224,7 @@ export async function listWebhooks(
 
     return ok(result);
   } catch (error) {
-    log.error({ error }, "Failed to list webhooks");
+    log.error("Failed to list webhooks", { error });
     return err("INVALID_INPUT", "Failed to list webhooks");
   }
 }
@@ -256,7 +256,7 @@ export async function getWebhook(
 
     return ok(webhookToPublic(webhook));
   } catch (error) {
-    log.error({ error }, "Failed to get webhook");
+    log.error("Failed to get webhook", { error });
     return err("INVALID_INPUT", "Failed to get webhook");
   }
 }
@@ -325,7 +325,7 @@ export async function updateWebhook(
         .set({ displayName: data.name })
         .where(eq(actors.id, existing.actorId))
         .catch((error) =>
-          log.error({ error }, "Failed to update webhook actor displayName"),
+          log.error("Failed to update webhook actor displayName", { error }),
         );
     }
 
@@ -346,12 +346,12 @@ export async function updateWebhook(
         },
       },
     }).catch((error) =>
-      log.error({ error }, "Failed to create webhook update audit log"),
+      log.error("Failed to create webhook update audit log", { error }),
     );
 
     return ok(webhookToPublic(updated));
   } catch (error) {
-    log.error({ error }, "Failed to update webhook");
+    log.error("Failed to update webhook", { error });
     return err("INVALID_INPUT", "Failed to update webhook");
   }
 }
@@ -394,12 +394,12 @@ export async function deleteWebhook(
         before: { name: existing.name, webhookType: existing.webhookType },
       },
     }).catch((error) =>
-      log.error({ error }, "Failed to create webhook delete audit log"),
+      log.error("Failed to create webhook delete audit log", { error }),
     );
 
     return ok({ deleted: true });
   } catch (error) {
-    log.error({ error }, "Failed to delete webhook");
+    log.error("Failed to delete webhook", { error });
     return err("INVALID_INPUT", "Failed to delete webhook");
   }
 }
@@ -445,14 +445,14 @@ export async function regenerateToken(
         after: { name: existing.name },
       },
     }).catch((error) =>
-      log.error({ error }, "Failed to create token regenerate audit log"),
+      log.error("Failed to create token regenerate audit log", { error }),
     );
 
     const url = buildIngestUrl(webhookId, rawToken);
 
     return ok({ token: rawToken, url });
   } catch (error) {
-    log.error({ error }, "Failed to regenerate webhook token");
+    log.error("Failed to regenerate webhook token", { error });
     return err("INVALID_INPUT", "Failed to regenerate token");
   }
 }
@@ -506,13 +506,13 @@ export async function testWebhook(
         channelId: webhook.channelId,
         message: messageResult.value,
       }).catch((error) =>
-        log.error({ error }, "Failed to publish test webhook message event"),
+        log.error("Failed to publish test webhook message event", { error }),
       );
     }
 
     return ok({ messageId: messageResult.value.id });
   } catch (error) {
-    log.error({ error }, "Failed to test webhook");
+    log.error("Failed to test webhook", { error });
     return err("INVALID_INPUT", "Failed to test webhook");
   }
 }

@@ -6,10 +6,13 @@ import { eq, and, sql } from "drizzle-orm";
 import type { ReactionSummary } from "@commune/types";
 import { Permissions } from "@commune/types";
 import { type Result, ok, err } from "../../platform/result";
+import { getLogger } from "@commune/utils/logger";
 import {
   checkChannelPerm,
   getMessageWithChannel,
 } from "../../platform/data-helpers";
+
+const log = getLogger(["commune", "gateway", "reactions"]);
 
 // Error types
 export type ReactionErrorCode =
@@ -170,7 +173,7 @@ export async function addReaction(
       replacedEmoji,
     });
   } catch (error) {
-    console.error("Failed to add reaction:", error);
+    log.error("Failed to add reaction", { error });
     return err("INVALID_EMOJI", "Failed to add reaction");
   }
 }
@@ -254,7 +257,7 @@ export async function removeReaction(
       userId: reactionOwnerId,
     });
   } catch (error) {
-    console.error("Failed to remove reaction:", error);
+    log.error("Failed to remove reaction", { error });
     return err("REACTION_NOT_FOUND", "Failed to remove reaction");
   }
 }
@@ -316,7 +319,7 @@ export async function getMessageReactions(
 
     return ok(summaries);
   } catch (error) {
-    console.error("Failed to get message reactions:", error);
+    log.error("Failed to get message reactions", { error });
     return err("MESSAGE_NOT_FOUND", "Failed to get reactions");
   }
 }
@@ -387,7 +390,7 @@ export async function getReactionsForMessages(
 
     return result;
   } catch (error) {
-    console.error("Failed to batch load reactions:", error);
+    log.error("Failed to batch load reactions", { error });
     return result;
   }
 }

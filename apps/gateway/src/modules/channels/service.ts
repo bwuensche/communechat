@@ -3,6 +3,7 @@
 import { db, channels, categories } from "@commune/db";
 import type { CategoryRecord, ChannelRecord } from "@commune/db";
 import { eq, and, isNull, sql, asc } from "drizzle-orm";
+import { getLogger } from "@commune/utils/logger";
 import type { Category, Channel } from "@commune/types";
 import {
   checkManageChannelsPermission,
@@ -10,6 +11,8 @@ import {
 } from "../../platform/permissions";
 import { type Result, ok, err } from "../../platform/result";
 import { checkMemberAccess } from "../../platform/data-helpers";
+
+const log = getLogger(["commune", "gateway", "channels"]);
 
 // Limits
 const MAX_CATEGORIES_PER_SERVER = 50;
@@ -123,7 +126,7 @@ export async function createCategory(
 
     return ok(categoryToPublic(newCategory));
   } catch (error) {
-    console.error("Failed to create category:", error);
+    log.error("Failed to create category", { error });
     return err("INVALID_INPUT", "Failed to create category");
   }
 }
@@ -186,7 +189,7 @@ export async function updateCategory(
 
     return ok(categoryToPublic(updated));
   } catch (error) {
-    console.error("Failed to update category:", error);
+    log.error("Failed to update category", { error });
     return err("INVALID_INPUT", "Failed to update category");
   }
 }
@@ -220,7 +223,7 @@ export async function deleteCategory(
 
     return ok({ serverId: category.serverId });
   } catch (error) {
-    console.error("Failed to delete category:", error);
+    log.error("Failed to delete category", { error });
     return err("INVALID_INPUT", "Failed to delete category");
   }
 }
@@ -327,7 +330,7 @@ export async function createChannel(
 
     return ok(channelToPublic(newChannel));
   } catch (error) {
-    console.error("Failed to create channel:", error);
+    log.error("Failed to create channel", { error });
     return err("INVALID_INPUT", "Failed to create channel");
   }
 }
@@ -424,7 +427,7 @@ export async function updateChannel(
 
     return ok(channelToPublic(updated));
   } catch (error) {
-    console.error("Failed to update channel:", error);
+    log.error("Failed to update channel", { error });
     return err("INVALID_INPUT", "Failed to update channel");
   }
 }
@@ -458,7 +461,7 @@ export async function deleteChannel(
 
     return ok({ serverId: channel.serverId });
   } catch (error) {
-    console.error("Failed to delete channel:", error);
+    log.error("Failed to delete channel", { error });
     return err("INVALID_INPUT", "Failed to delete channel");
   }
 }
@@ -499,7 +502,7 @@ export async function reorderChannels(
 
     return ok(undefined);
   } catch (error) {
-    console.error("Failed to reorder channels:", error);
+    log.error("Failed to reorder channels", { error });
     return err("INVALID_INPUT", "Failed to reorder channels");
   }
 }
@@ -564,7 +567,7 @@ export async function getServerChannels(
 
     return ok({ categories: categoriesWithChannels, uncategorized });
   } catch (error) {
-    console.error("Failed to get server channels:", error);
+    log.error("Failed to get server channels", { error });
     return err("INVALID_INPUT", "Failed to fetch channels");
   }
 }
@@ -591,7 +594,7 @@ export async function getChannel(
 
     return ok(channelToPublic(channel));
   } catch (error) {
-    console.error("Failed to get channel:", error);
+    log.error("Failed to get channel", { error });
     return err("INVALID_INPUT", "Failed to fetch channel");
   }
 }
@@ -614,7 +617,7 @@ export async function getChannelInfo(
 
     return ok({ channelId: channel.id, serverId: channel.serverId });
   } catch (error) {
-    console.error("Failed to get channel info:", error);
+    log.error("Failed to get channel info", { error });
     return err("INVALID_INPUT", "Failed to fetch channel info");
   }
 }

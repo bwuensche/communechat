@@ -37,15 +37,14 @@ export function onShutdown(name: string, fn: () => Promise<void> | void): void {
  */
 export async function shutdown(signal: string): Promise<void> {
   if (shuttingDown) {
-    log.warn(
-      { signal },
-      "Shutdown already in progress, ignoring duplicate signal",
-    );
+    log.warn("Shutdown already in progress, ignoring duplicate signal", {
+      signal,
+    });
     return;
   }
   shuttingDown = true;
 
-  log.info({ signal }, "Graceful shutdown initiated");
+  log.info("Graceful shutdown initiated", { signal });
 
   // Force exit after grace period
   const forceTimer = setTimeout(() => {
@@ -60,9 +59,9 @@ export async function shutdown(signal: string): Promise<void> {
     for (const { name, fn } of cleanupFns) {
       try {
         await fn();
-        log.info({ task: name }, "Cleanup task completed");
+        log.info("Cleanup task completed", { task: name });
       } catch (err) {
-        log.error({ err, task: name }, "Cleanup task failed");
+        log.error("Cleanup task failed", { error: err, task: name });
       }
     }
 
@@ -71,7 +70,7 @@ export async function shutdown(signal: string): Promise<void> {
       await closeSubscriber();
       log.info("Redis subscriber closed");
     } catch (err) {
-      log.error({ err }, "Failed to close Redis subscriber");
+      log.error("Failed to close Redis subscriber", { error: err });
     }
 
     // Close Redis client
@@ -79,13 +78,13 @@ export async function shutdown(signal: string): Promise<void> {
       await closeRedis();
       log.info("Redis client closed");
     } catch (err) {
-      log.error({ err }, "Failed to close Redis client");
+      log.error("Failed to close Redis client", { error: err });
     }
 
     log.info("Graceful shutdown complete");
     process.exit(0);
   } catch (err) {
-    log.error({ err }, "Error during graceful shutdown");
+    log.error("Error during graceful shutdown", { error: err });
     process.exit(1);
   }
 }

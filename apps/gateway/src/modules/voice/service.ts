@@ -1,6 +1,7 @@
 // Voice room business logic
 // Handles LiveKit token generation, participant state, and screen share coordination.
 
+import { getLogger } from "@commune/utils/logger";
 import { db, channels } from "@commune/db";
 import { getRedis } from "@commune/utils/redis";
 import { eq } from "drizzle-orm";
@@ -15,6 +16,8 @@ import { generateLiveKitToken, getLiveKitUrl } from "../../platform/livekit";
 import { getServerSettings } from "../servers/settings-service";
 import { getPlatformSettings } from "../admin/settings-service";
 import { capScreenShareQuality } from "@commune/types";
+
+const log = getLogger(["commune", "gateway", "voice"]);
 
 // TTL for the voice participants hash in Redis (1 hour).
 // Refreshed on every write to keep active channels alive.
@@ -240,7 +243,7 @@ async function forceStopScreenShare(
       await redis.del(key);
     }
   } catch (error) {
-    console.error("Error force-stopping screen share:", error);
+    log.error("Error force-stopping screen share", { error });
   }
 }
 
@@ -305,7 +308,7 @@ export async function joinVoiceChannel(
       true, // canSubscribe
     );
   } catch (error) {
-    console.error("Failed to generate LiveKit token:", error);
+    log.error("Failed to generate LiveKit token", { error });
     return err("LIVEKIT_ERROR", "Failed to generate voice token");
   }
 

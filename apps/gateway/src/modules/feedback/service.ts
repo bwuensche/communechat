@@ -22,6 +22,7 @@ import {
   inArray,
 } from "drizzle-orm";
 import { ok, err } from "../../platform/result";
+import { getLogger } from "@commune/utils/logger";
 import type {
   FeedbackResult,
   FeedbackReport,
@@ -39,6 +40,8 @@ import type {
   UpdateFeedbackReportRequest,
   FeedbackReportFilter,
 } from "@commune/types/feedback";
+
+const log = getLogger(["commune", "gateway", "feedback"]);
 
 // ============================================================================
 // Helper Functions
@@ -105,7 +108,7 @@ export async function createBugReport(
 
     return ok(report as FeedbackReport);
   } catch (error) {
-    console.error("[feedback-service] Failed to create bug report:", error);
+    log.error("Failed to create bug report", { error });
     return err(
       "DATABASE_ERROR",
       `Failed to create bug report: ${String(error)}`,
@@ -139,10 +142,7 @@ export async function createFeatureRequest(
 
     return ok(report as FeedbackReport);
   } catch (error) {
-    console.error(
-      "[feedback-service] Failed to create feature request:",
-      error,
-    );
+    log.error("Failed to create feature request", { error });
     return err(
       "DATABASE_ERROR",
       `Failed to create feature request: ${String(error)}`,

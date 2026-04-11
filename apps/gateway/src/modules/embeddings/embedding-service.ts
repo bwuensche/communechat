@@ -3,6 +3,9 @@
 import { getRedis } from "@commune/utils/redis";
 import { embedOne } from "./embedding-client";
 import crypto from "crypto";
+import { getLogger } from "@commune/utils/logger";
+
+const log = getLogger(["commune", "gateway", "embeddings"]);
 
 const QUEUE_KEY = "embed:queue";
 
@@ -25,7 +28,7 @@ export async function queueEmbedding(
     const job: EmbeddingJob = { sourceType, sourceId };
     await redis.lpush(QUEUE_KEY, JSON.stringify(job));
   } catch (error) {
-    console.error("[embeddings] Failed to queue embedding:", error);
+    log.error("Failed to queue embedding", { error });
   }
 }
 
@@ -49,7 +52,7 @@ export async function removeEmbedding(
         ),
       );
   } catch (error) {
-    console.error("[embeddings] Failed to remove embedding:", error);
+    log.error("Failed to remove embedding", { error });
   }
 }
 

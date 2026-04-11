@@ -3,6 +3,9 @@
 
 import { getRedis } from "@commune/utils/redis";
 import type { LinkPreview } from "@commune/types";
+import { getLogger } from "@commune/utils/logger";
+
+const log = getLogger(["commune", "gateway", "link-preview"]);
 
 // Configuration
 const PREVIEW_CACHE_TTL = 3600; // 1 hour cache
@@ -254,9 +257,7 @@ async function fetchOpenGraph(url: string): Promise<LinkPreview | null> {
     clearTimeout(timeoutId);
 
     if (!response.ok) {
-      console.warn(
-        `Link preview fetch failed for ${url}: HTTP ${response.status}`,
-      );
+      log.warn("Link preview fetch failed", { url, status: response.status });
       return null;
     }
 
@@ -265,16 +266,14 @@ async function fetchOpenGraph(url: string): Promise<LinkPreview | null> {
       !contentType.includes("text/html") &&
       !contentType.includes("application/xhtml+xml")
     ) {
-      console.warn(
-        `Link preview skipped for ${url}: not HTML (${contentType})`,
-      );
+      log.warn("Link preview skipped: not HTML", { url, contentType });
       return null;
     }
 
     // Limit content size
     const contentLength = response.headers.get("content-length");
     if (contentLength && parseInt(contentLength, 10) > MAX_CONTENT_LENGTH) {
-      console.warn(`Link preview skipped for ${url}: content too large`);
+      log.warn("Link preview skipped: content too large", { url });
       return null;
     }
 
@@ -287,9 +286,9 @@ async function fetchOpenGraph(url: string): Promise<LinkPreview | null> {
     return parseOpenGraph(html, url);
   } catch (error) {
     if (error instanceof Error && error.name === "AbortError") {
-      console.warn(`Link preview timeout for ${url}`);
+      log.warn("Link preview timeout", { url });
     } else {
-      console.warn(`Link preview fetch error for ${url}:`, error);
+      log.warn("Link preview fetch error", { url, error });
     }
     return null;
   }
@@ -307,7 +306,7 @@ async function getCachedPreview(url: string): Promise<LinkPreview | null> {
       return JSON.parse(cached) as LinkPreview;
     }
   } catch (error) {
-    console.warn("Failed to get cached preview:", error);
+    log.warn("Failed to get cached preview", { error });
   }
   return null;
 }
@@ -321,7 +320,7 @@ async function cachePreview(url: string, preview: LinkPreview): Promise<void> {
     const cacheKey = `preview:${url}`;
     await redis.set(cacheKey, JSON.stringify(preview), "EX", PREVIEW_CACHE_TTL);
   } catch (error) {
-    console.warn("Failed to cache preview:", error);
+    log.warn("Failed to cache preview", { error });
   }
 }
 

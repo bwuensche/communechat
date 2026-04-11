@@ -2,6 +2,7 @@
 
 import { db, servers } from "@commune/db";
 import { and, isNotNull, lt } from "drizzle-orm";
+import { jobLog } from "../platform/logger";
 
 const DELETION_THRESHOLD_DAYS = 30;
 
@@ -21,10 +22,10 @@ export async function cleanupDeletedServers(): Promise<void> {
       )
       .returning({ id: servers.id });
 
-    console.log(
-      `[Cleanup] Removed ${result.length} servers deleted >30 days ago`,
-    );
+    jobLog.info("Removed servers deleted >30 days ago", {
+      count: result.length,
+    });
   } catch (error) {
-    console.error("[Cleanup] Failed to cleanup deleted servers:", error);
+    jobLog.error("Failed to cleanup deleted servers", { error });
   }
 }

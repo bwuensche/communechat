@@ -1,4 +1,5 @@
 import { db, sql } from "@commune/db";
+import { jobLog } from "../platform/logger";
 
 const DEFAULT_MONITOR_INTERVAL_MS = 10 * 60 * 1000;
 const DEFAULT_STALE_THRESHOLD_MINUTES = 30;
@@ -49,9 +50,11 @@ function parsePositiveInt(
   if (!value) return fallback;
   const parsed = Number.parseInt(value, 10);
   if (Number.isNaN(parsed) || parsed <= 0) {
-    console.warn(
-      `[PermissionProjectionMonitor] Invalid ${envKey}=${value}; using ${fallback}`,
-    );
+    jobLog.warn("Invalid environment variable, using fallback", {
+      envKey,
+      value,
+      fallback,
+    });
     return fallback;
   }
   return parsed;
@@ -178,35 +181,29 @@ function logProjectionHealth(
   } = snapshot;
 
   if (missingServerRows > 0 || missingChannelRows > 0) {
-    console.error("[PermissionProjectionMonitor] Missing projection rows", {
+    jobLog.error("Missing projection rows", {
       missingServerRows,
       missingChannelRows,
     });
   }
 
   if (staleServerRows > 0 || staleChannelRows > 0) {
-    console.warn(
-      "[PermissionProjectionMonitor] Stale projection rows detected",
-      {
-        staleServerRows,
-        staleChannelRows,
-        thresholdMinutes,
-        oldestServerProjectionMinutes,
-        oldestChannelProjectionMinutes,
-      },
-    );
+    jobLog.warn("Stale projection rows detected", {
+      staleServerRows,
+      staleChannelRows,
+      thresholdMinutes,
+      oldestServerProjectionMinutes,
+      oldestChannelProjectionMinutes,
+    });
     return;
   }
 
   if (monitorLogHealthy) {
-    console.log(
-      "[PermissionProjectionMonitor] Projection health check passed",
-      {
-        oldestServerProjectionMinutes,
-        oldestChannelProjectionMinutes,
-        thresholdMinutes,
-      },
-    );
+    jobLog.info("Projection health check passed", {
+      oldestServerProjectionMinutes,
+      oldestChannelProjectionMinutes,
+      thresholdMinutes,
+    });
   }
 }
 
@@ -218,23 +215,23 @@ export async function checkPermissionProjectionHealth(): Promise<PermissionProje
     logProjectionHealth(snapshot);
     return snapshot;
   } catch (error) {
-    console.error("[PermissionProjectionMonitor] Health check failed:", error);
+    jobLog.error("Health check failed", { error });
     return null;
   }
 }
 
 export function startPermissionProjectionMonitor(): void {
   if (!monitorEnabled) {
-    console.log("[PermissionProjectionMonitor] Disabled");
+    jobLog.info("Permission projection monitor disabled");
     return;
   }
 
   if (monitorInterval) {
-    console.warn("[PermissionProjectionMonitor] Already running");
+    jobLog.warn("Permission projection monitor already running");
     return;
   }
 
-  console.log("[PermissionProjectionMonitor] Starting monitor", {
+  jobLog.info("Starting permission projection monitor", {
     monitorIntervalMs,
     staleThresholdMinutes,
   });
@@ -250,5 +247,5 @@ export function stopPermissionProjectionMonitor(): void {
   if (!monitorInterval) return;
   clearInterval(monitorInterval);
   monitorInterval = null;
-  console.log("[PermissionProjectionMonitor] Stopped monitor");
+  jobLog.info("Stopped permission projection monitor");
 }

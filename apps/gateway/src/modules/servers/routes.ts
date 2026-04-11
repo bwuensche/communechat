@@ -25,6 +25,9 @@ import {
   addUserToServer,
   removeUserFromServer,
 } from "../../ws/connection-manager";
+import { getLogger } from "@commune/utils/logger";
+
+const log = getLogger(["commune", "gateway", "servers"]);
 
 const serverRoutes = new Hono()
   // All server routes require authentication
@@ -118,10 +121,10 @@ const serverRoutes = new Hono()
       return serviceError(c, result.error);
     }
 
-    addUserToServer(userId, result.value.server.id).catch((err) => {
-      console.error(
-        "Failed to add WebSocket server subscription after server creation:",
-        err,
+    addUserToServer(userId, result.value.server.id).catch((error) => {
+      log.error(
+        "Failed to add WebSocket server subscription after server creation",
+        { error },
       );
     });
 

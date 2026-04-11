@@ -3,6 +3,9 @@
 
 import { jwtVerify, type JWTPayload } from "jose";
 import type { LiveKitWebhookEvent } from "../modules/voice/webhook-types";
+import { getLogger } from "@commune/utils/logger";
+
+const log = getLogger(["commune", "gateway", "livekit"]);
 
 interface LiveKitJWTPayload extends JWTPayload {
   sha256?: string;
@@ -25,13 +28,13 @@ function getLiveKitApiSecret(): Uint8Array | null {
 
   if (!secret) {
     if (process.env.NODE_ENV === "production") {
-      console.error(
+      log.error(
         "LIVEKIT_API_SECRET environment variable must be set in production",
       );
       return null;
     }
-    console.warn(
-      "WARNING: LIVEKIT_API_SECRET not set. Webhook verification will be skipped in development.",
+    log.warn(
+      "LIVEKIT_API_SECRET not set. Webhook verification will be skipped in development.",
     );
     return null;
   }

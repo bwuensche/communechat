@@ -1,6 +1,9 @@
 // Redis client wrapper using ioredis
 
 import Redis from "ioredis";
+import { getLogger } from "@commune/utils/logger";
+
+const log = getLogger(["commune", "redis"]);
 
 const redisUrl = process.env.REDIS_URL || "redis://127.0.0.1:6379";
 
@@ -17,12 +20,12 @@ export function getRedis(): Redis {
       },
     });
 
-    redisClient.on("error", (err) => {
-      console.error("Redis connection error:", err);
+    redisClient.on("error", (error) => {
+      log.error("Redis connection error", { error });
     });
 
     redisClient.on("connect", () => {
-      console.log("Connected to Redis");
+      log.info("Connected to Redis");
     });
   }
 

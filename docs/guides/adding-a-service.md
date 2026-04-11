@@ -93,13 +93,19 @@ mkdir -p src/{handlers,lib}
 Create `src/index.ts`:
 
 ```typescript
-import { Hono } from "hono";
-import { logger } from "hono/logger";
+import { setupLogging } from "@commune/utils/logger";
+import { getLogger } from "@commune/utils/logger";
 
+await setupLogging();
+
+import { Hono } from "hono";
+import { honoLogger } from "@logtape/hono";
+
+const log = getLogger(["commune", "my-service"]);
 const app = new Hono();
 
 // Middleware
-app.use("*", logger());
+app.use("*", honoLogger({ category: ["commune", "my-service", "http"] }));
 
 // Health check
 app.get("/health", (c) => c.json({ status: "ok" }));
@@ -109,7 +115,7 @@ app.get("/health", (c) => c.json({ status: "ok" }));
 
 const PORT = process.env.PORT || 3002;
 
-console.log(`My Service starting on port ${PORT}...`);
+log.info("Service starting", { port: PORT });
 
 export default {
   port: PORT,

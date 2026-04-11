@@ -2,6 +2,9 @@
 
 import { SignJWT, jwtVerify, type JWTPayload } from "jose";
 import type { TokenPair } from "@commune/types";
+import { getLogger } from "@commune/utils/logger";
+
+const log = getLogger(["commune", "jwt"]);
 
 // Security: Require JWT_SECRET in production
 function getJwtSecret(): Uint8Array {
@@ -14,9 +17,7 @@ function getJwtSecret(): Uint8Array {
       );
     }
     // Allow development fallback only in non-production
-    console.warn(
-      "WARNING: Using development JWT secret. Set JWT_SECRET in production.",
-    );
+    log.warn("Using development JWT secret. Set JWT_SECRET in production.");
     return new TextEncoder().encode(
       "development-secret-do-not-use-in-production",
     );
@@ -24,9 +25,7 @@ function getJwtSecret(): Uint8Array {
 
   // Warn if secret is too short
   if (secret.length < 32) {
-    console.warn(
-      "WARNING: JWT_SECRET should be at least 32 characters for security",
-    );
+    log.warn("JWT_SECRET should be at least 32 characters for security");
   }
 
   return new TextEncoder().encode(secret);

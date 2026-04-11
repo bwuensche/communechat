@@ -6,7 +6,10 @@ import { db, agentMemory, actors } from "@commune/db";
 import { eq, and, sql } from "drizzle-orm";
 import type { AgentMemoryEntry } from "@commune/types";
 import { type Result, ok, err } from "../../platform/result";
+import { getLogger } from "@commune/utils/logger";
 import { escapeLikePattern } from "@commune/gateway-shared";
+
+const log = getLogger(["commune", "gateway", "agents"]);
 
 // Error types
 export type MemoryErrorCode =
@@ -60,7 +63,7 @@ export async function getMemoryValue(
       updatedAt: entry.updatedAt?.toISOString() ?? new Date().toISOString(),
     });
   } catch (error) {
-    console.error("Failed to get memory value:", error);
+    log.error("Failed to get memory value", { error });
     return err("INVALID_INPUT", "Failed to get memory value");
   }
 }
@@ -101,7 +104,7 @@ export async function setMemoryValue(
       updatedAt: entry.updatedAt?.toISOString() ?? new Date().toISOString(),
     });
   } catch (error) {
-    console.error("Failed to set memory value:", error);
+    log.error("Failed to set memory value", { error });
     return err("INVALID_INPUT", "Failed to set memory value");
   }
 }
@@ -125,7 +128,7 @@ export async function deleteMemoryValue(
 
     return ok(true);
   } catch (error) {
-    console.error("Failed to delete memory value:", error);
+    log.error("Failed to delete memory value", { error });
     return err("INVALID_INPUT", "Failed to delete memory value");
   }
 }
@@ -163,7 +166,7 @@ export async function listMemoryKeys(
 
     return ok(results.map((r) => r.key));
   } catch (error) {
-    console.error("Failed to list memory keys:", error);
+    log.error("Failed to list memory keys", { error });
     return err("INVALID_INPUT", "Failed to list memory keys");
   }
 }
@@ -190,7 +193,7 @@ export async function getAllMemoryEntries(
       })),
     );
   } catch (error) {
-    console.error("Failed to get all memory entries:", error);
+    log.error("Failed to get all memory entries", { error });
     return err("INVALID_INPUT", "Failed to get all memory entries");
   }
 }

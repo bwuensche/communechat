@@ -4,6 +4,7 @@
 import { db, channels, serverSounds } from "@commune/db";
 import { eq, sql } from "drizzle-orm";
 import { checkUseSoundboardPermission } from "../platform/permissions";
+import { wsLog } from "../platform/logger";
 import { broadcastToChannel } from "./connection-manager";
 import { redis } from "../platform/redis";
 import { getSoundContentUrl } from "../modules/soundboard/service";
@@ -135,7 +136,9 @@ export async function handleSoundPlay(
   db.update(serverSounds)
     .set({ playCount: sql`${serverSounds.playCount} + 1` })
     .where(eq(serverSounds.id, soundId))
-    .catch((err) => console.error("Failed to increment play count:", err));
+    .catch((err) =>
+      wsLog.error("Failed to increment play count", { error: err }),
+    );
 
   // Create the broadcast event
   const soundPlayedEvent: SoundPlayedEvent = {

@@ -14,6 +14,9 @@ import { recomputePermissionProjectionsForServer } from "../../platform/permissi
 import { publishRoleEvent } from "../../platform/pubsub";
 import { createAuditLog, captureRoleChanges } from "../admin/audit-service";
 import { type Result, ok, err } from "../../platform/result";
+import { getLogger } from "@commune/utils/logger";
+
+const log = getLogger(["commune", "gateway", "roles"]);
 
 // Limits
 const MAX_ROLES_PER_SERVER = 50;
@@ -72,7 +75,7 @@ export async function getServerRoles(
 
     return ok(serverRoles.map(roleToPublic));
   } catch (error) {
-    console.error("Failed to get server roles:", error);
+    log.error("Failed to get server roles", { error });
     return err("INVALID_INPUT", "Failed to fetch roles");
   }
 }
@@ -99,7 +102,7 @@ export async function getRole(
 
     return ok(roleToPublic(role));
   } catch (error) {
-    console.error("Failed to get role:", error);
+    log.error("Failed to get role", { error });
     return err("INVALID_INPUT", "Failed to fetch role");
   }
 }
@@ -231,7 +234,7 @@ export async function createRole(
 
     return ok(roleToPublic(newRole));
   } catch (error) {
-    console.error("Failed to create role:", error);
+    log.error("Failed to create role", { error });
     return err("INVALID_INPUT", "Failed to create role");
   }
 }
@@ -367,7 +370,7 @@ export async function updateRole(
 
     return ok(roleToPublic(updated));
   } catch (error) {
-    console.error("Failed to update role:", error);
+    log.error("Failed to update role", { error });
     return err("INVALID_INPUT", "Failed to update role");
   }
 }
@@ -438,7 +441,7 @@ export async function deleteRole(
 
     return ok({ serverId: role.serverId });
   } catch (error) {
-    console.error("Failed to delete role:", error);
+    log.error("Failed to delete role", { error });
     return err("INVALID_INPUT", "Failed to delete role");
   }
 }
@@ -509,7 +512,7 @@ export async function reorderRoles(
 
     return ok(undefined);
   } catch (error) {
-    console.error("Failed to reorder roles:", error);
+    log.error("Failed to reorder roles", { error });
     return err("INVALID_INPUT", "Failed to reorder roles");
   }
 }

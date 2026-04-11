@@ -18,6 +18,9 @@ import type {
   AuditLogEntryWithActor,
 } from "@commune/types";
 import { type Result, ok, err } from "@commune/gateway-shared";
+import { getLogger } from "@commune/utils/logger";
+
+const log = getLogger(["commune", "admin-gateway", "admin"]);
 
 // Limits
 const MAX_PAGE_SIZE = 100;
@@ -92,7 +95,7 @@ async function getAuditLogEntryInternal(
 
     return result;
   } catch (error) {
-    console.error("Failed to get audit log entry:", error);
+    log.error("Failed to get audit log entry", { error });
     return null;
   }
 }
@@ -134,7 +137,7 @@ async function resolveTarget(
         return { id: targetId };
     }
   } catch (error) {
-    console.error("Failed to resolve target:", error);
+    log.error("Failed to resolve target", { error });
     return null;
   }
 }
@@ -216,7 +219,7 @@ async function resolveTargetsBatch(
       }
     }
   } catch (error) {
-    console.error("Failed to batch resolve targets:", error);
+    log.error("Failed to batch resolve targets", { error });
   }
 
   return targetMap;
@@ -333,7 +336,7 @@ export async function getAuditLogs(
 
     return ok({ entries: entriesWithActors, hasMore });
   } catch (error) {
-    console.error("Failed to get audit logs:", error);
+    log.error("Failed to get audit logs", { error });
     return err("INVALID_INPUT", "Failed to fetch audit logs");
   }
 }
@@ -353,7 +356,7 @@ export async function getAuditLogEntry(
 
     return ok(fullEntry);
   } catch (error) {
-    console.error("Failed to get audit log entry:", error);
+    log.error("Failed to get audit log entry", { error });
     return err("INVALID_INPUT", "Failed to fetch audit log entry");
   }
 }

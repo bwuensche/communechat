@@ -6,6 +6,7 @@ import {
   getCookie,
   ACCESS_TOKEN_COOKIE,
 } from "@commune/gateway-shared";
+import { withContext } from "@commune/utils/logger";
 import type { Context, Next } from "hono";
 
 declare module "hono" {
@@ -57,5 +58,5 @@ export async function authMiddleware(c: Context, next: Next) {
 
   c.set("userId", result.value.userId);
   c.set("authResolved", true);
-  await next();
+  await withContext({ userId: result.value.userId }, () => next());
 }

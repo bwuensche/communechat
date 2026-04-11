@@ -38,10 +38,11 @@ export function bodyLimit(maxSize: number = DEFAULT_BODY_LIMIT) {
     if (contentLength) {
       const length = parseInt(contentLength, 10);
       if (!isNaN(length) && length > maxSize) {
-        log.warn(
-          { contentLength: length, maxSize, path: c.req.path },
-          "Request body too large (Content-Length)",
-        );
+        log.warn("Request body too large (Content-Length)", {
+          contentLength: length,
+          maxSize,
+          path: c.req.path,
+        });
         return c.json(
           {
             code: "PAYLOAD_TOO_LARGE",

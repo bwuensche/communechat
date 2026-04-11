@@ -20,6 +20,6 @@ import { backgroundLog } from "./logger";
  */
 export function logBackgroundError(task: string) {
   return (err: unknown) => {
-    backgroundLog.error({ err, task }, "Background task failed");
+    backgroundLog.error("Background task failed", { error: err, task });
   };
 }

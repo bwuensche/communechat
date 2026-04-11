@@ -13,6 +13,7 @@ import type {
 } from "@commune/types";
 import { Permissions } from "@commune/types";
 import { type Result, ok, err } from "../../platform/result";
+import { getLogger } from "@commune/utils/logger";
 import {
   checkChannelPerm,
   getMessageWithChannel,
@@ -28,6 +29,8 @@ import type {
   ThreadReplyEvent,
   ThreadArchivedEvent,
 } from "../../platform/pubsub";
+
+const log = getLogger(["commune", "gateway", "threads"]);
 
 // Error types
 export type ThreadErrorCode =
@@ -327,7 +330,7 @@ export async function createThread(
 
     return ok({ thread: threadWithPreview, firstReply, serverId });
   } catch (error) {
-    console.error("Failed to create thread:", error);
+    log.error("Failed to create thread", { error });
     return err("INVALID_INPUT", "Failed to create thread");
   }
 }
@@ -439,7 +442,7 @@ export async function replyToThread(
       parentMessageId: thread.parentMessageId,
     });
   } catch (error) {
-    console.error("Failed to reply to thread:", error);
+    log.error("Failed to reply to thread", { error });
     return err("INVALID_INPUT", "Failed to reply to thread");
   }
 }
@@ -539,7 +542,7 @@ export async function getThreadReplies(
 
     return ok({ messages: publicMessages, hasMore });
   } catch (error) {
-    console.error("Failed to get thread replies:", error);
+    log.error("Failed to get thread replies", { error });
     return err("INVALID_INPUT", "Failed to fetch thread replies");
   }
 }
@@ -633,7 +636,7 @@ export async function getThread(
 
     return ok(threadWithPreview);
   } catch (error) {
-    console.error("Failed to get thread:", error);
+    log.error("Failed to get thread", { error });
     return err("INVALID_INPUT", "Failed to fetch thread");
   }
 }
@@ -783,7 +786,7 @@ export async function getChannelThreads(
 
     return ok(threadsWithPreview);
   } catch (error) {
-    console.error("Failed to get channel threads:", error);
+    log.error("Failed to get channel threads", { error });
     return err("INVALID_INPUT", "Failed to fetch channel threads");
   }
 }
@@ -844,7 +847,7 @@ export async function archiveThread(
       serverId,
     });
   } catch (error) {
-    console.error("Failed to archive thread:", error);
+    log.error("Failed to archive thread", { error });
     return err("INVALID_INPUT", "Failed to archive thread");
   }
 }
@@ -892,7 +895,7 @@ export async function getThreadSummary(
       lastReplyAuthor,
     };
   } catch (error) {
-    console.error("Failed to get thread summary:", error);
+    log.error("Failed to get thread summary", { error });
     return null;
   }
 }
@@ -973,7 +976,7 @@ export async function getThreadSummariesForMessages(
 
     return result;
   } catch (error) {
-    console.error("Failed to batch load thread summaries:", error);
+    log.error("Failed to batch load thread summaries", { error });
     return result;
   }
 }

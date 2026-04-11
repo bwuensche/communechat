@@ -25,6 +25,9 @@ import { checkPermission } from "../../platform/permissions";
 import { broadcastToServer } from "../../ws/connection-manager";
 import sanitizeHtmlLib from "sanitize-html";
 import { type Result, ok, err } from "../../platform/result";
+import { getLogger } from "@commune/utils/logger";
+
+const log = getLogger(["commune", "gateway", "agents"]);
 
 const MAX_CONTENT_SIZE = 5 * 1024 * 1024; // 5MB
 const MAX_TITLE_LENGTH = 255;
@@ -499,7 +502,7 @@ export async function getArtifactRefsForMessages(
 
     return result;
   } catch (error) {
-    console.warn("Failed to get artifact refs for messages:", error);
+    log.warn("Failed to get artifact refs for messages", { error });
     return result;
   }
 }

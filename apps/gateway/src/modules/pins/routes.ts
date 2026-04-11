@@ -14,6 +14,9 @@ import type {
   MessagePinnedEvent,
   MessageUnpinnedEvent,
 } from "../../platform/pubsub";
+import { getLogger } from "@commune/utils/logger";
+
+const log = getLogger(["commune", "gateway", "pins"]);
 
 // Validation schemas
 const pinMessageSchema = z.object({
@@ -79,7 +82,7 @@ const pinRoutes = new Hono()
       pinnedAt: result.value.pinnedAt,
     };
     publishMessageEvent(result.value.serverId, pinEvent).catch((err) =>
-      console.error("Failed to publish pin event:", err),
+      log.error("Failed to publish pin event", { error: err }),
     );
 
     return c.json({ ok: true, value: result.value }, 201);
@@ -108,7 +111,7 @@ const pinRoutes = new Hono()
       messageId,
     };
     publishMessageEvent(result.value.serverId, unpinEvent).catch((err) =>
-      console.error("Failed to publish unpin event:", err),
+      log.error("Failed to publish unpin event", { error: err }),
     );
 
     return c.json({ ok: true, value: result.value });

@@ -4,11 +4,12 @@
 
 import {
   db,
-  users,
+  actors,
   dmConversations,
   dmParticipants,
   dmMessages,
 } from "@commune/db";
+import { getLogger } from "@commune/utils/logger";
 import type {
   DMConversationRecord,
   DMParticipantRecord,
@@ -34,6 +35,8 @@ import {
 import { getDMReactionsForMessages } from "../reactions/dm-service";
 import { fetchPreviewsForMessage } from "../messages/link-preview-service";
 import { type Result, ok, err } from "../../platform/result";
+
+const log = getLogger(["commune", "gateway", "dms"]);
 
 // Error types
 export type DMErrorCode =
@@ -143,15 +146,15 @@ async function buildConversationPreview(
     .select({
       participant: dmParticipants,
       user: {
-        id: users.id,
-        username: users.username,
-        displayName: users.displayName,
-        avatarUrl: users.avatarUrl,
-        status: users.status,
+        id: actors.id,
+        username: actors.username,
+        displayName: actors.displayName,
+        avatarUrl: actors.avatarUrl,
+        status: actors.status,
       },
     })
     .from(dmParticipants)
-    .innerJoin(users, eq(dmParticipants.userId, users.id))
+    .innerJoin(actors, eq(dmParticipants.userId, actors.id))
     .where(eq(dmParticipants.conversationId, conversation.id));
 
   // Count unread messages
@@ -203,15 +206,15 @@ async function buildConversationWithParticipants(
     .select({
       participant: dmParticipants,
       user: {
-        id: users.id,
-        username: users.username,
-        displayName: users.displayName,
-        avatarUrl: users.avatarUrl,
-        status: users.status,
+        id: actors.id,
+        username: actors.username,
+        displayName: actors.displayName,
+        avatarUrl: actors.avatarUrl,
+        status: actors.status,
       },
     })
     .from(dmParticipants)
-    .innerJoin(users, eq(dmParticipants.userId, users.id))
+    .innerJoin(actors, eq(dmParticipants.userId, actors.id))
     .where(eq(dmParticipants.conversationId, conversation.id));
 
   const participants: DMParticipantWithUser[] = participantsData.map((p) => ({
@@ -270,9 +273,9 @@ export async function createConversation(
 
     // Verify all users exist
     const existingUsers = await db
-      .select({ id: users.id })
-      .from(users)
-      .where(inArray(users.id, allParticipantIds));
+      .select({ id: actors.id })
+      .from(actors)
+      .where(inArray(actors.id, allParticipantIds));
 
     if (existingUsers.length !== allParticipantIds.length) {
       return err("USER_NOT_FOUND", "One or more users not found");
@@ -329,7 +332,7 @@ export async function createConversation(
 
     return ok(conversationWithParticipants);
   } catch (error) {
-    console.error("Failed to create DM conversation:", error);
+    log.error("Failed to create DM conversation", { error });
     return err("INVALID_INPUT", "Failed to create conversation");
   }
 }
@@ -347,8 +350,8 @@ export async function findOrCreateDM(
     }
 
     // Check if target user exists
-    const targetUser = await db.query.users.findFirst({
-      where: eq(users.id, targetUserId),
+    const targetUser = await db.query.actors.findFirst({
+      where: eq(actors.id, targetUserId),
     });
 
     if (!targetUser) {
@@ -383,7 +386,7 @@ export async function findOrCreateDM(
     // No existing DM found, create new one
     return createConversation(userId, [targetUserId]);
   } catch (error) {
-    console.error("Failed to find or create DM:", error);
+    log.error("Failed to find or create DM", { error });
     return err("INVALID_INPUT", "Failed to find or create DM");
   }
 }
@@ -410,7 +413,7 @@ export async function getConversation(
 
     return ok(await buildConversationWithParticipants(conversation));
   } catch (error) {
-    console.error("Failed to get conversation:", error);
+    log.error("Failed to get conversation", { error });
     return err("INVALID_INPUT", "Failed to get conversation");
   }
 }
@@ -474,15 +477,15 @@ export async function getUserConversations(
       .select({
         participant: dmParticipants,
         user: {
-          id: users.id,
-          username: users.username,
-          displayName: users.displayName,
-          avatarUrl: users.avatarUrl,
-          status: users.status,
+          id: actors.id,
+          username: actors.username,
+          displayName: actors.displayName,
+          avatarUrl: actors.avatarUrl,
+          status: actors.status,
         },
       })
       .from(dmParticipants)
-      .innerJoin(users, eq(dmParticipants.userId, users.id))
+      .innerJoin(actors, eq(dmParticipants.userId, actors.id))
       .where(inArray(dmParticipants.conversationId, conversationIdsForPreview));
 
     // Group participants by conversation
@@ -564,7 +567,7 @@ export async function getUserConversations(
 
     return ok({ conversations: previews, hasMore });
   } catch (error) {
-    console.error("Failed to get user conversations:", error);
+    log.error("Failed to get user conversations", { error });
     return err("INVALID_INPUT", "Failed to get conversations");
   }
 }
@@ -607,7 +610,7 @@ export async function updateGroupName(
 
     return ok(await buildConversationWithParticipants(updated));
   } catch (error) {
-    console.error("Failed to update group name:", error);
+    log.error("Failed to update group name", { error });
     return err("INVALID_INPUT", "Failed to update group name");
   }
 }
@@ -644,8 +647,8 @@ export async function sendDMMessage(
     if (!participantCheck.ok) return participantCheck;
 
     // Get author info
-    const author = await db.query.users.findFirst({
-      where: eq(users.id, authorId),
+    const author = await db.query.actors.findFirst({
+      where: eq(actors.id, authorId),
     });
 
     if (!author) {
@@ -657,7 +660,7 @@ export async function sendDMMessage(
     try {
       linkPreviews = await fetchPreviewsForMessage(content.trim());
     } catch (error) {
-      console.error("Failed to fetch link previews:", error);
+      log.error("Failed to fetch link previews", { error });
       // Continue without previews
     }
 
@@ -711,7 +714,7 @@ export async function sendDMMessage(
 
     return ok({ message: messageWithAuthor, participantIds });
   } catch (error) {
-    console.error("Failed to send DM message:", error);
+    log.error("Failed to send DM message", { error });
     return err("INVALID_INPUT", "Failed to send message");
   }
 }
@@ -750,14 +753,14 @@ export async function getDMMessages(
       .select({
         message: dmMessages,
         author: {
-          id: users.id,
-          username: users.username,
-          displayName: users.displayName,
-          avatarUrl: users.avatarUrl,
+          id: actors.id,
+          username: actors.username,
+          displayName: actors.displayName,
+          avatarUrl: actors.avatarUrl,
         },
       })
       .from(dmMessages)
-      .innerJoin(users, eq(dmMessages.authorId, users.id))
+      .innerJoin(actors, eq(dmMessages.authorId, actors.id))
       .where(and(...conditions))
       .orderBy(desc(dmMessages.createdAt))
       .limit(fetchLimit);
@@ -799,7 +802,7 @@ export async function getDMMessages(
 
     return ok({ messages: publicMessages, hasMore });
   } catch (error) {
-    console.error("Failed to get DM messages:", error);
+    log.error("Failed to get DM messages", { error });
     return err("INVALID_INPUT", "Failed to get messages");
   }
 }
@@ -847,8 +850,8 @@ export async function editDMMessage(
     }
 
     // Get author info
-    const author = await db.query.users.findFirst({
-      where: eq(users.id, userId),
+    const author = await db.query.actors.findFirst({
+      where: eq(actors.id, userId),
     });
 
     if (!author) {
@@ -883,7 +886,7 @@ export async function editDMMessage(
 
     return ok({ message: messageWithAuthor, participantIds });
   } catch (error) {
-    console.error("Failed to edit DM message:", error);
+    log.error("Failed to edit DM message", { error });
     return err("INVALID_INPUT", "Failed to edit message");
   }
 }
@@ -928,7 +931,7 @@ export async function deleteDMMessage(
 
     return ok({ conversationId: message.conversationId, participantIds });
   } catch (error) {
-    console.error("Failed to delete DM message:", error);
+    log.error("Failed to delete DM message", { error });
     return err("INVALID_INPUT", "Failed to delete message");
   }
 }
@@ -970,8 +973,8 @@ export async function addParticipant(
     }
 
     // Check if user exists
-    const userToAdd = await db.query.users.findFirst({
-      where: eq(users.id, userIdToAdd),
+    const userToAdd = await db.query.actors.findFirst({
+      where: eq(actors.id, userIdToAdd),
     });
 
     if (!userToAdd) {
@@ -1011,7 +1014,7 @@ export async function addParticipant(
 
     return ok(await buildConversationWithParticipants(conversation));
   } catch (error) {
-    console.error("Failed to add participant:", error);
+    log.error("Failed to add participant", { error });
     return err("INVALID_INPUT", "Failed to add participant");
   }
 }
@@ -1059,7 +1062,7 @@ export async function removeParticipant(
 
     return ok({ left: removerId === userIdToRemove });
   } catch (error) {
-    console.error("Failed to remove participant:", error);
+    log.error("Failed to remove participant", { error });
     return err("INVALID_INPUT", "Failed to remove participant");
   }
 }

@@ -4,6 +4,9 @@ import { getRedis } from "@commune/utils/redis";
 import { db, embeddings, messages, artifacts, eq, and, sql } from "@commune/db";
 import { embed as embedBatch } from "./embedding-client";
 import { contentHash, chunkText, type EmbeddingJob } from "./embedding-service";
+import { getLogger } from "@commune/utils/logger";
+
+const log = getLogger(["commune", "gateway", "embeddings"]);
 
 const QUEUE_KEY = "embed:queue";
 const FAILED_KEY = "embed:failed";
@@ -14,13 +17,11 @@ const BATCH_SIZE = 10;
  */
 export async function startEmbeddingWorker(): Promise<void> {
   if (process.env.VECTOR_SEARCH_ENABLED !== "true") {
-    console.log(
-      "[embedding-worker] Vector search disabled, worker not started",
-    );
+    log.info("Vector search disabled, worker not started");
     return;
   }
 
-  console.log("[embedding-worker] Starting embedding worker");
+  log.info("Starting embedding worker");
 
   const redis = getRedis().duplicate();
 
@@ -53,7 +54,7 @@ export async function startEmbeddingWorker(): Promise<void> {
 
       await processBatch(jobs);
     } catch (error) {
-      console.error("[embedding-worker] Error in processing loop:", error);
+      log.error("Error in processing loop", { error });
       // Back off on error
       await new Promise((r) => setTimeout(r, 2000));
     }
@@ -80,10 +81,11 @@ async function processBatch(jobs: EmbeddingJob[]): Promise<void> {
 
       jobsWithContent.push({ job, text, chunks });
     } catch (error) {
-      console.error(
-        `[embedding-worker] Failed to fetch content for ${job.sourceType}:${job.sourceId}:`,
+      log.error("Failed to fetch content for embedding", {
+        sourceType: job.sourceType,
+        sourceId: job.sourceId,
         error,
-      );
+      });
       await pushToFailed(job, String(error));
     }
   }
@@ -110,7 +112,7 @@ async function processBatch(jobs: EmbeddingJob[]): Promise<void> {
   try {
     allEmbeddings = await embedBatch(allTexts);
   } catch (error) {
-    console.error("[embedding-worker] Batch embedding failed:", error);
+    log.error("Batch embedding failed", { error });
     // Push all jobs to failed queue
     for (const { job } of jobsWithContent) {
       await pushToFailed(job, String(error));
@@ -170,10 +172,11 @@ async function processBatch(jobs: EmbeddingJob[]): Promise<void> {
         model,
       });
     } catch (error) {
-      console.error(
-        `[embedding-worker] Failed to upsert embedding for ${job.sourceType}:${job.sourceId}:`,
+      log.error("Failed to upsert embedding", {
+        sourceType: job.sourceType,
+        sourceId: job.sourceId,
         error,
-      );
+      });
     }
   }
 
@@ -244,8 +247,9 @@ async function pushToFailed(job: EmbeddingJob, reason: string): Promise<void> {
     );
   } catch {
     // Last resort - just log
-    console.error(
-      `[embedding-worker] Failed to push to failed queue: ${job.sourceType}:${job.sourceId}`,
-    );
+    log.error("Failed to push to failed queue", {
+      sourceType: job.sourceType,
+      sourceId: job.sourceId,
+    });
   }
 }

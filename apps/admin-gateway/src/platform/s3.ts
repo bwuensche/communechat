@@ -1,4 +1,7 @@
 import { GetObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { getLogger } from "@commune/utils/logger";
+
+const log = getLogger(["commune", "admin-gateway", "s3"]);
 
 function getS3Credentials(): { accessKeyId: string; secretAccessKey: string } {
   const accessKeyId = process.env.S3_ACCESS_KEY;
@@ -57,7 +60,7 @@ export async function getFileContent(key: string): Promise<ArrayBuffer | null> {
 
     return result.buffer as ArrayBuffer;
   } catch (error) {
-    console.error("Failed to fetch feedback attachment from S3:", error);
+    log.error("Failed to fetch feedback attachment from S3", { error });
     return null;
   }
 }

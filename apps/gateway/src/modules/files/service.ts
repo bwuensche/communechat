@@ -6,6 +6,7 @@ import type { Attachment } from "@commune/types";
 import { eq, inArray } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { type Result, ok, err } from "../../platform/result";
+import { getLogger } from "@commune/utils/logger";
 import { getChannelWithServer } from "../../platform/data-helpers";
 import {
   checkAttachFilesPermission,
@@ -28,6 +29,8 @@ import {
 } from "../../platform/image";
 import { getServerSettings } from "../servers/settings-service";
 import { getPlatformSettings } from "../admin/settings-service";
+
+const log = getLogger(["commune", "gateway", "files"]);
 
 // Extension-to-MIME map for resolving types when browser sends application/octet-stream
 const EXTENSION_TO_MIME: Record<string, string> = {
@@ -281,7 +284,7 @@ export async function uploadFileToChannel(
 
     return ok(await fileToAttachment(fileRecord));
   } catch (error) {
-    console.error("Failed to upload file:", error);
+    log.error("Failed to upload file", { error });
     if (error instanceof UploadError) {
       return err(error.code as FileErrorCode, error.message);
     }
@@ -335,7 +338,7 @@ export async function getFile(
 
     return ok(await fileToAttachment(file));
   } catch (error) {
-    console.error("Failed to get file:", error);
+    log.error("Failed to get file", { error });
     return err("FILE_NOT_FOUND", "Failed to fetch file");
   }
 }
@@ -397,7 +400,7 @@ export async function getFileWithKey(
       filename: file.filename,
     });
   } catch (error) {
-    console.error("Failed to get file:", error);
+    log.error("Failed to get file", { error });
     return err("FILE_NOT_FOUND", "Failed to fetch file");
   }
 }
@@ -454,7 +457,7 @@ export async function deleteFileRecord(
 
     return ok(true);
   } catch (error) {
-    console.error("Failed to delete file:", error);
+    log.error("Failed to delete file", { error });
     return err("FILE_NOT_FOUND", "Failed to delete file");
   }
 }
@@ -481,7 +484,7 @@ export async function linkFilesToMessage(
 
     return ok(await Promise.all(updatedFiles.map(fileToAttachment)));
   } catch (error) {
-    console.error("Failed to link files to message:", error);
+    log.error("Failed to link files to message", { error });
     return err("UPLOAD_FAILED", "Failed to link files to message");
   }
 }
@@ -499,7 +502,7 @@ export async function getMessageAttachments(
 
     return Promise.all(messageFiles.map(fileToAttachment));
   } catch (error) {
-    console.error("Failed to get message attachments:", error);
+    log.error("Failed to get message attachments", { error });
     return [];
   }
 }
@@ -535,7 +538,7 @@ export async function getAttachmentsForMessages(
 
     return result;
   } catch (error) {
-    console.error("Failed to get attachments for messages:", error);
+    log.error("Failed to get attachments for messages", { error });
     return result;
   }
 }
@@ -566,10 +569,11 @@ export async function deleteMessageAttachments(
     const fileIds = messageFiles.map((f) => f.id);
     await db.delete(files).where(inArray(files.id, fileIds));
 
-    console.log(
-      `[FileCleanup] Deleted ${messageFiles.length} files for message ${messageId}`,
-    );
+    log.info("Deleted files for message", {
+      count: messageFiles.length,
+      messageId,
+    });
   } catch (error) {
-    console.error(`[FileCleanup] Failed for message ${messageId}:`, error);
+    log.error("File cleanup failed for message", { messageId, error });
   }
 }

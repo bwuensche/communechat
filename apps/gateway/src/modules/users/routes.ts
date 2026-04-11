@@ -25,6 +25,9 @@ import {
   generateCsrfToken,
   setCsrfCookie,
 } from "../../platform/cookies";
+import { getLogger } from "@commune/utils/logger";
+
+const log = getLogger(["commune", "gateway", "users"]);
 
 // Password change schema - expects SHA-256 hex hashes (64 characters)
 const changePasswordSchema = z.object({
@@ -92,7 +95,7 @@ const userRoutes = new Hono()
         })),
       });
     } catch (error) {
-      console.error("User search failed:", error);
+      log.error("User search failed", { error });
       return c.json(
         { code: "SEARCH_FAILED", message: "Failed to search users" },
         500,
@@ -215,7 +218,7 @@ const userRoutes = new Hono()
 
       return c.json({ data: userData });
     } catch (error) {
-      console.error("Failed to fetch user data:", error);
+      log.error("Failed to fetch user data", { error });
       return c.json(
         { code: "INTERNAL_ERROR", message: "Failed to fetch user data" },
         500,
@@ -311,7 +314,7 @@ const userRoutes = new Hono()
 
       return c.json({ data: { avatarUrl } });
     } catch (error) {
-      console.error("Avatar upload failed:", error);
+      log.error("Avatar upload failed", { error });
       if (error instanceof UploadError) {
         return c.json({ code: error.code, message: error.message }, 400);
       }
@@ -342,7 +345,7 @@ const userRoutes = new Hono()
 
       return c.json({ data: { avatarUrl: null } });
     } catch (error) {
-      console.error("Avatar delete failed:", error);
+      log.error("Avatar delete failed", { error });
       return c.json(
         { code: "DELETE_FAILED", message: "Failed to remove avatar" },
         500,

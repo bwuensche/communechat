@@ -1,6 +1,7 @@
 // Authentication middleware for protected routes
 
 import type { Context, Next } from "hono";
+import { withContext } from "@commune/utils/logger";
 import { verifyToken } from "./jwt";
 import { verifyToken as verifyApiToken } from "../modules/tokens/service";
 import { getCookie, ACCESS_TOKEN_COOKIE } from "./cookies";
@@ -48,7 +49,7 @@ export async function authMiddleware(c: Context, next: Next) {
     c.set("userId", apiResult.value.userId);
     c.set("tokenScopes", apiResult.value.scopes);
     c.set("authResolved", true);
-    await next();
+    await withContext({ userId: apiResult.value.userId }, () => next());
     return;
   }
 
@@ -83,7 +84,7 @@ export async function authMiddleware(c: Context, next: Next) {
   c.set("tokenScopes", null);
   c.set("authResolved", true);
 
-  await next();
+  await withContext({ userId: result.value.userId }, () => next());
 }
 
 /**

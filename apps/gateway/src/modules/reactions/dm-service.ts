@@ -9,6 +9,9 @@ import type { ReactionSummary } from "@commune/types";
 import { getRedis } from "@commune/utils/redis";
 import { checkParticipant, getParticipantIds } from "../dms/service";
 import { type Result, ok, err } from "../../platform/result";
+import { getLogger } from "@commune/utils/logger";
+
+const log = getLogger(["commune", "gateway", "reactions"]);
 
 // Error types
 export type DMReactionErrorCode =
@@ -169,7 +172,7 @@ export async function addDMReaction(
 
     return ok({ conversationId: message.conversationId, participantIds });
   } catch (error) {
-    console.error("Failed to add DM reaction:", error);
+    log.error("Failed to add DM reaction", { error });
     return err("INVALID_INPUT", "Failed to add reaction");
   }
 }
@@ -232,7 +235,7 @@ export async function removeDMReaction(
 
     return ok({ conversationId: message.conversationId, participantIds });
   } catch (error) {
-    console.error("Failed to remove DM reaction:", error);
+    log.error("Failed to remove DM reaction", { error });
     return err("INVALID_INPUT", "Failed to remove reaction");
   }
 }
@@ -305,7 +308,7 @@ export async function getDMReactions(
 
     return ok(summaries);
   } catch (error) {
-    console.error("Failed to get DM reactions:", error);
+    log.error("Failed to get DM reactions", { error });
     return err("INVALID_INPUT", "Failed to get reactions");
   }
 }
@@ -376,7 +379,7 @@ export async function getDMReactionsForMessages(
 
     return result;
   } catch (error) {
-    console.error("Failed to batch load DM reactions:", error);
+    log.error("Failed to batch load DM reactions", { error });
     return result;
   }
 }

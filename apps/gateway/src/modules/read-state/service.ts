@@ -5,11 +5,14 @@ import { db, channelReadState, channels, messages } from "@commune/db";
 import { eq, and, isNull, sql } from "drizzle-orm";
 import { Permissions } from "@commune/types";
 import { type Result, ok, err } from "../../platform/result";
+import { getLogger } from "@commune/utils/logger";
 import {
   checkChannelPerm,
   checkMemberAccess,
 } from "../../platform/data-helpers";
 import { getViewableChannelIds } from "../../platform/permissions";
+
+const log = getLogger(["commune", "gateway", "read-state"]);
 
 // Error types
 export type ReadStateErrorCode =
@@ -76,7 +79,7 @@ export async function getChannelReadState(
       lastReadMessageId: readState.lastReadMessageId,
     });
   } catch (error) {
-    console.error("Failed to get channel read state:", error);
+    log.error("Failed to get channel read state", { error });
     return err("INVALID_INPUT", "Failed to get read state");
   }
 }
@@ -183,7 +186,7 @@ export async function markChannelAsRead(
       lastReadMessageId: readState.lastReadMessageId,
     });
   } catch (error) {
-    console.error("Failed to mark channel as read:", error);
+    log.error("Failed to mark channel as read", { error });
     return err("INVALID_INPUT", "Failed to mark channel as read");
   }
 }
@@ -243,7 +246,7 @@ export async function getFirstUnreadMessageId(
 
     return ok(rows[0].id);
   } catch (error) {
-    console.error("Failed to get first unread message:", error);
+    log.error("Failed to get first unread message", { error });
     return err("INVALID_INPUT", "Failed to get first unread message");
   }
 }
@@ -445,7 +448,7 @@ export async function getUnreadCountsForServer(
 
     return ok(unreadCounts);
   } catch (error) {
-    console.error("Failed to get unread counts:", error);
+    log.error("Failed to get unread counts", { error });
     return err("INVALID_INPUT", "Failed to get unread counts");
   }
 }
@@ -499,7 +502,7 @@ export async function initializeReadState(
       lastReadMessageId: null,
     });
   } catch (error) {
-    console.error("Failed to initialize read state:", error);
+    log.error("Failed to initialize read state", { error });
     return err("INVALID_INPUT", "Failed to initialize read state");
   }
 }

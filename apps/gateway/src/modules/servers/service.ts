@@ -1,5 +1,6 @@
 // Server business logic and operations
 
+import { getLogger } from "@commune/utils/logger";
 import {
   db,
   servers,
@@ -23,6 +24,8 @@ import { Permissions, DEFAULT_PERMISSIONS } from "@commune/types";
 import { generateUniqueInviteCode } from "../../platform/invite-codes";
 import { recomputePermissionProjectionsForMember } from "../../platform/permissions-projection";
 import { type Result, ok, err } from "../../platform/result";
+
+const log = getLogger(["commune", "gateway", "servers"]);
 
 // Error types
 export type ServerErrorCode =
@@ -215,7 +218,7 @@ export async function createServer(
 
     return ok(result);
   } catch (error) {
-    console.error("Failed to create server:", error);
+    log.error("Failed to create server", { error });
     return err("SERVER_NOT_FOUND", "Failed to create server");
   }
 }
@@ -237,7 +240,7 @@ export async function getUserServers(
 
     return ok(userServers.map((row) => serverToPublic(row.server)));
   } catch (error) {
-    console.error("Failed to get user servers:", error);
+    log.error("Failed to get user servers", { error });
     return err("SERVER_NOT_FOUND", "Failed to fetch servers");
   }
 }
@@ -260,7 +263,7 @@ export async function checkServerMembership(
 
     return ok(undefined);
   } catch (error) {
-    console.error("Failed to check server membership:", error);
+    log.error("Failed to check server membership", { error });
     return err("SERVER_NOT_FOUND", "Failed to verify membership");
   }
 }
@@ -333,7 +336,7 @@ export async function getServerDetails(
       roles: serverRoles.map(roleToPublic),
     });
   } catch (error) {
-    console.error("Failed to get server details:", error);
+    log.error("Failed to get server details", { error });
     return err("SERVER_NOT_FOUND", "Failed to fetch server details");
   }
 }
@@ -380,7 +383,7 @@ export async function updateServer(
 
     return ok(serverToPublic(updated));
   } catch (error) {
-    console.error("Failed to update server:", error);
+    log.error("Failed to update server", { error });
     return err("SERVER_NOT_FOUND", "Failed to update server");
   }
 }
@@ -413,7 +416,7 @@ export async function deleteServer(
 
     return ok(undefined);
   } catch (error) {
-    console.error("Failed to delete server:", error);
+    log.error("Failed to delete server", { error });
     return err("SERVER_NOT_FOUND", "Failed to delete server");
   }
 }
@@ -467,7 +470,7 @@ export async function createInvite(
 
     return ok({ code, url, expiresAt, maxUses });
   } catch (error) {
-    console.error("Failed to create invite:", error);
+    log.error("Failed to create invite", { error });
     return err("SERVER_NOT_FOUND", "Failed to create invite");
   }
 }
@@ -551,7 +554,7 @@ export async function joinServerViaInvite(
       member,
     });
   } catch (error) {
-    console.error("Failed to join server:", error);
+    log.error("Failed to join server", { error });
     return err("SERVER_NOT_FOUND", "Failed to join server");
   }
 }
@@ -621,7 +624,7 @@ export async function getInviteDetails(code: string): Promise<
       },
     });
   } catch (error) {
-    console.error("Failed to get invite details:", error);
+    log.error("Failed to get invite details", { error });
     return err("SERVER_NOT_FOUND", "Failed to get invite details");
   }
 }
@@ -657,7 +660,7 @@ export async function leaveServer(
 
     return ok(undefined);
   } catch (error) {
-    console.error("Failed to leave server:", error);
+    log.error("Failed to leave server", { error });
     return err("SERVER_NOT_FOUND", "Failed to leave server");
   }
 }

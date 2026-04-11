@@ -8,6 +8,7 @@ import { authMiddleware } from "../../platform/auth-middleware";
 import { globalAdminMiddleware } from "../../platform/global-admin-middleware";
 import { rateLimit } from "../../platform/redis";
 import { serviceError } from "../../platform/route-helpers";
+import { getLogger } from "@commune/utils/logger";
 import {
   createBugReport,
   createFeatureRequest,
@@ -35,6 +36,8 @@ import type {
   FeedbackStatus,
   FeedbackType,
 } from "@commune/types/feedback";
+
+const log = getLogger(["commune", "gateway", "feedback"]);
 
 // ============================================================================
 // Validation Schemas
@@ -321,7 +324,7 @@ const feedbackRoutes = new Hono()
 
       return c.json(result.value, 201);
     } catch (error) {
-      console.error("[feedback-routes] Upload error:", error);
+      log.error("Upload error", { error });
       return c.json(
         { code: "UPLOAD_FAILED", message: "Failed to upload file" },
         500,

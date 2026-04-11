@@ -5,6 +5,7 @@
 import * as messageService from "../modules/messages/service";
 import type { MessageWithAuthor } from "../modules/messages/service";
 import { publishMessageEvent } from "../platform/pubsub";
+import { wsLog } from "../platform/logger";
 import { broadcastToChannel } from "./connection-manager";
 import { startTyping, stopTyping, getTypingUsers } from "./typing-service";
 import { deleteMessageAttachments } from "../modules/files/service";
@@ -115,7 +116,7 @@ export async function handleMessageSend(
       message,
       nonce,
     }).catch((err) =>
-      console.error("Failed to publish message:new event:", err),
+      wsLog.error("Failed to publish message:new event", { error: err }),
     );
   }
 
@@ -170,7 +171,7 @@ export async function handleMessageEdit(
       channelId: result.value.channelId,
       message: result.value,
     }).catch((err) =>
-      console.error("Failed to publish message:updated event:", err),
+      wsLog.error("Failed to publish message:updated event", { error: err }),
     );
   }
 
@@ -217,7 +218,7 @@ export async function handleMessageDelete(
     channelId: result.value.channelId,
     messageId,
   }).catch((err) =>
-    console.error("Failed to publish message:deleted event:", err),
+    wsLog.error("Failed to publish message:deleted event", { error: err }),
   );
 
   // Fire-and-forget: clean up file attachments

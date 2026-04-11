@@ -3,6 +3,9 @@
 
 import { leaveVoiceChannel, getParticipants } from "./service";
 import { getRedis } from "@commune/utils/redis";
+import { getLogger } from "@commune/utils/logger";
+
+const log = getLogger(["commune", "gateway", "voice", "webhook"]);
 
 /**
  * Handle participant_left event from LiveKit
@@ -17,18 +20,17 @@ export async function handleParticipantLeft(
   channelId: string,
   userId: string,
 ): Promise<void> {
-  console.log(
-    `[livekit-webhook] participant_left: user=${userId} channel=${channelId}`,
-  );
+  log.debug("participant_left", { userId, channelId });
 
   // leaveVoiceChannel is idempotent - safe to call even if user already left
   const result = await leaveVoiceChannel(channelId, userId);
 
   if (!result.ok) {
     // Log but don't fail - the user may have already been removed
-    console.warn(
-      `[livekit-webhook] leaveVoiceChannel returned error for user=${userId}: ${result.error.code}`,
-    );
+    log.warn("leaveVoiceChannel returned error", {
+      userId,
+      code: result.error.code,
+    });
   }
 }
 
@@ -41,15 +43,16 @@ export async function handleParticipantLeft(
  * @param channelId - The voice channel ID (LiveKit room name)
  */
 export async function handleRoomFinished(channelId: string): Promise<void> {
-  console.log(`[livekit-webhook] room_finished: channel=${channelId}`);
+  log.debug("room_finished", { channelId });
 
   // Get any remaining participants (shouldn't be any, but clean up just in case)
   const participants = await getParticipants(channelId);
 
   if (participants.length > 0) {
-    console.warn(
-      `[livekit-webhook] room_finished but ${participants.length} participants remain, cleaning up`,
-    );
+    log.warn("room_finished but participants remain, cleaning up", {
+      channelId,
+      count: participants.length,
+    });
 
     // Clean up each remaining participant
     for (const participant of participants) {
@@ -77,8 +80,6 @@ export async function handleParticipantJoined(
   userId: string,
   username: string,
 ): Promise<void> {
-  console.log(
-    `[livekit-webhook] participant_joined: user=${userId} (${username}) channel=${channelId}`,
-  );
+  log.debug("participant_joined", { userId, username, channelId });
   // No action needed - joins are already tracked through our voice API
 }

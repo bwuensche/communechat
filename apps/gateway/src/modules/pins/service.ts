@@ -5,10 +5,13 @@ import { db, messages } from "@commune/db";
 import { and, isNotNull, isNull, sql, eq } from "drizzle-orm";
 import { Permissions } from "@commune/types";
 import { type Result, ok, err } from "../../platform/result";
+import { getLogger } from "@commune/utils/logger";
 import {
   checkChannelPerm,
   getMessageWithChannel,
 } from "../../platform/data-helpers";
+
+const log = getLogger(["commune", "gateway", "pins"]);
 
 // Error types
 export type PinErrorCode =
@@ -116,7 +119,7 @@ export async function pinMessage(
 
     return ok({ messageId, channelId, serverId, pinnedAt });
   } catch (error) {
-    console.error("Failed to pin message:", error);
+    log.error("Failed to pin message", { error });
     return err("INVALID_INPUT", "Failed to pin message");
   }
 }
@@ -162,7 +165,7 @@ export async function unpinMessage(
 
     return ok({ messageId, channelId, serverId });
   } catch (error) {
-    console.error("Failed to unpin message:", error);
+    log.error("Failed to unpin message", { error });
     return err("INVALID_INPUT", "Failed to unpin message");
   }
 }
@@ -251,7 +254,7 @@ export async function getPinnedMessages(
 
     return ok(result);
   } catch (error) {
-    console.error("Failed to get pinned messages:", error);
+    log.error("Failed to get pinned messages", { error });
     return err("INVALID_INPUT", "Failed to fetch pinned messages");
   }
 }
@@ -267,7 +270,7 @@ export async function isMessagePinned(messageId: string): Promise<boolean> {
     });
     return message?.pinnedAt !== null;
   } catch (error) {
-    console.error("Failed to check if message is pinned:", error);
+    log.error("Failed to check if message is pinned", { error });
     return false;
   }
 }
@@ -311,7 +314,7 @@ export async function areMessagesPinned(
 
     return result;
   } catch (error) {
-    console.error("Failed to batch check pinned messages:", error);
+    log.error("Failed to batch check pinned messages", { error });
     return result;
   }
 }

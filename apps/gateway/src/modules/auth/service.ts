@@ -29,6 +29,9 @@ import {
   invalidateAllUserSessions,
 } from "../../platform/redis";
 import { sendVerificationEmail } from "../../platform/email";
+import { getLogger } from "@commune/utils/logger";
+
+const log = getLogger(["commune", "gateway", "auth"]);
 
 // Auth error types
 export type AuthErrorCode =
@@ -225,7 +228,7 @@ async function recordLoginAttempt(
       createdAt: new Date(),
     });
   } catch (error) {
-    console.error("Failed to record login attempt:", error);
+    log.error("Failed to record login attempt", { error });
     // Don't throw - don't let logging errors break auth
   }
 }
@@ -456,7 +459,7 @@ export async function updateProfile(
 
     return ok(userToPublic(updatedUser, credential?.email));
   } catch (error) {
-    console.error("Failed to update profile:", error);
+    log.error("Failed to update profile", { error });
     return err("INVALID_CREDENTIALS", "Failed to update profile");
   }
 }

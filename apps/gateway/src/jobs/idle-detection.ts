@@ -8,6 +8,7 @@ import {
   getAllowedPresenceViewerIds,
 } from "../modules/presence/service";
 import { publishPresenceEvent } from "../platform/pubsub";
+import { jobLog } from "../platform/logger";
 
 const IDLE_CHECK_INTERVAL_MS = 60 * 1000; // Check every 60 seconds
 
@@ -38,12 +39,10 @@ async function checkAndTransitionIdleUsers(): Promise<void> {
     }
 
     if (idleUsers.length > 0) {
-      console.log(
-        `[Idle Detection] Transitioned ${idleUsers.length} users to idle`,
-      );
+      jobLog.info("Transitioned users to idle", { count: idleUsers.length });
     }
   } catch (error) {
-    console.error("[Idle Detection] Error checking idle users:", error);
+    jobLog.error("Error checking idle users", { error });
   }
 }
 
@@ -52,11 +51,11 @@ async function checkAndTransitionIdleUsers(): Promise<void> {
  */
 export function startIdleDetection(): void {
   if (idleCheckInterval) {
-    console.warn("[Idle Detection] Already running");
+    jobLog.warn("Idle detection already running");
     return;
   }
 
-  console.log("[Idle Detection] Starting idle detection job");
+  jobLog.info("Starting idle detection job");
   idleCheckInterval = setInterval(
     checkAndTransitionIdleUsers,
     IDLE_CHECK_INTERVAL_MS,
@@ -73,6 +72,6 @@ export function stopIdleDetection(): void {
   if (idleCheckInterval) {
     clearInterval(idleCheckInterval);
     idleCheckInterval = null;
-    console.log("[Idle Detection] Stopped idle detection job");
+    jobLog.info("Stopped idle detection job");
   }
 }

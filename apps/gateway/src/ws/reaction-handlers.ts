@@ -3,6 +3,7 @@
 
 import * as reactionService from "../modules/reactions/service";
 import { publishMessageEvent } from "../platform/pubsub";
+import { wsLog } from "../platform/logger";
 import type {
   ReactionAddedEvent,
   ReactionRemovedEvent,
@@ -95,7 +96,7 @@ export async function handleReactionAdd(
       userId: result.value.userId,
     };
     publishMessageEvent(result.value.serverId, removeEvent).catch((err) =>
-      console.error("Failed to publish reaction removal event:", err),
+      wsLog.error("Failed to publish reaction removal event", { error: err }),
     );
   }
 
@@ -111,7 +112,7 @@ export async function handleReactionAdd(
     },
   };
   publishMessageEvent(result.value.serverId, addEvent).catch((err) =>
-    console.error("Failed to publish reaction added event:", err),
+    wsLog.error("Failed to publish reaction added event", { error: err }),
   );
 
   return {
@@ -171,7 +172,7 @@ export async function handleReactionRemove(
     userId: result.value.userId,
   };
   publishMessageEvent(result.value.serverId, removeEvent).catch((err) =>
-    console.error("Failed to publish reaction removal event:", err),
+    wsLog.error("Failed to publish reaction removal event", { error: err }),
   );
 
   return {

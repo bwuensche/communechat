@@ -1,9 +1,13 @@
 // Commune API Gateway
 // Entry point for the gateway service
 
+import { setupLogging } from "@commune/utils/logger";
+await setupLogging();
+
 import { Hono } from "hono";
 import { cors } from "hono/cors";
-import { logger } from "hono/logger";
+import { honoLogger } from "@logtape/hono";
+import { requestContextMiddleware } from "@commune/gateway-shared";
 
 import { authRoutes } from "./modules/auth/routes";
 import { serverRoutes } from "./modules/servers/routes";
@@ -63,7 +67,7 @@ const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "http://localhost:5173")
 const app = new Hono()
   // Middleware
   .use("*", async (_c, next) => withRequestCache(() => next()))
-  .use("*", logger())
+  .use("*", honoLogger({ category: ["commune", "gateway", "http"] }))
   .use("*", bodyLimit())
   .use(
     "*",
@@ -87,15 +91,17 @@ const app = new Hono()
       maxAge: 86400, // 24 hours
     }),
   )
+  .use("*", requestContextMiddleware)
   .use("*", securityHeaders)
   .use("*", csrfMiddleware)
   .use("*", authGate)
   // Global error handler
   .onError((err, c) => {
-    log.error(
-      { err, method: c.req.method, path: c.req.path },
-      "Unhandled error",
-    );
+    log.error("Unhandled error", {
+      error: err,
+      method: c.req.method,
+      path: c.req.path,
+    });
     return c.json(
       {
         code: "INTERNAL_ERROR",
@@ -175,7 +181,7 @@ export type AppType = typeof app;
 
 // Dev-only API metadata endpoint — serves JSON manifest + HTML docs
 if (process.env.NODE_ENV !== "production") {
-  let cachedManifest: any = null;
+  let cachedManifest: unknown = null;
   let cachedHtml: string = "";
 
   const loadApiMeta = async () => {
@@ -186,7 +192,7 @@ if (process.env.NODE_ENV !== "production") {
       cachedManifest = await generateManifest();
       cachedHtml = formatHtml(cachedManifest);
     } catch (e) {
-      log.warn({ err: e }, "Could not load API metadata");
+      log.warn("Could not load API metadata", { error: e });
     }
   };
 
@@ -209,7 +215,7 @@ const port = process.env.PORT || 3000;
 // Install graceful shutdown handlers (SIGTERM, SIGINT)
 installShutdownHandlers();
 
-log.info({ port }, "Gateway starting");
+log.info("Gateway starting", { port });
 
 // Schedule cleanup job for soft-deleted servers (runs daily)
 setInterval(
@@ -241,10 +247,10 @@ setInterval(
   async () => {
     const deleted = await cleanupOldActivityEvents(30);
     if (deleted > 0) {
-      jobLog.info(
-        { deleted, maxAgeDays: 30 },
-        "Activity event cleanup completed",
-      );
+      jobLog.info("Activity event cleanup completed", {
+        deleted,
+        maxAgeDays: 30,
+      });
     }
   },
   24 * 60 * 60 * 1000, // 24 hours
@@ -253,7 +259,7 @@ setInterval(
 // Run activity event cleanup once on startup
 cleanupOldActivityEvents(30).then((deleted) => {
   if (deleted > 0) {
-    jobLog.info({ deleted }, "Initial activity event cleanup completed");
+    jobLog.info("Initial activity event cleanup completed", { deleted });
   }
 });
 
@@ -262,10 +268,10 @@ setInterval(
   async () => {
     const deleted = await cleanupOldAuditLogs(90);
     if (deleted > 0) {
-      jobLog.info(
-        { deleted, retentionDays: 90 },
-        "Audit log cleanup completed",
-      );
+      jobLog.info("Audit log cleanup completed", {
+        deleted,
+        retentionDays: 90,
+      });
     }
   },
   24 * 60 * 60 * 1000, // 24 hours
@@ -274,7 +280,7 @@ setInterval(
 // Run audit log cleanup once on startup
 cleanupOldAuditLogs(90).then((deleted) => {
   if (deleted > 0) {
-    jobLog.info({ deleted }, "Initial audit log cleanup completed");
+    jobLog.info("Initial audit log cleanup completed", { deleted });
   }
 });
 
@@ -283,10 +289,10 @@ setInterval(
   async () => {
     const deleted = await cleanupOldDeliveries(7);
     if (deleted > 0) {
-      jobLog.info(
-        { deleted, retentionDays: 7 },
-        "Webhook delivery cleanup completed",
-      );
+      jobLog.info("Webhook delivery cleanup completed", {
+        deleted,
+        retentionDays: 7,
+      });
     }
   },
   24 * 60 * 60 * 1000, // 24 hours
@@ -295,7 +301,7 @@ setInterval(
 // Run webhook delivery cleanup once on startup
 cleanupOldDeliveries(7).then((deleted) => {
   if (deleted > 0) {
-    jobLog.info({ deleted }, "Initial webhook delivery cleanup completed");
+    jobLog.info("Initial webhook delivery cleanup completed", { deleted });
   }
 });
 
@@ -306,7 +312,7 @@ startPermissionProjectionMonitor();
 import("./modules/embeddings/embedding-worker")
   .then((mod) => mod.startEmbeddingWorker())
   .catch((error) => {
-    log.warn({ err: error }, "Embedding worker failed to start");
+    log.warn("Embedding worker failed to start", { error });
   });
 
 // Export Bun server configuration with WebSocket support
@@ -319,10 +325,9 @@ export default {
       // Security: Validate WebSocket origin
       const origin = request.headers.get("origin");
       if (origin && !ALLOWED_ORIGINS.includes(origin)) {
-        log.warn(
-          { origin },
-          "WebSocket connection rejected: unauthorized origin",
-        );
+        log.warn("WebSocket connection rejected: unauthorized origin", {
+          origin,
+        });
         return new Response("Forbidden: Invalid origin", { status: 403 });
       }
 

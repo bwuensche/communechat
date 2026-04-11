@@ -5,11 +5,14 @@
 import * as streamService from "./stream-service";
 import { publishMessageEvent } from "../../platform/pubsub";
 import { validateComponents } from "./component-validation";
+import { getLogger } from "@commune/utils/logger";
 import type {
   ComponentMessage,
   ComponentBlock, // used in final cast to ComponentMessage.blocks
   ContainerStyle,
 } from "@commune/types";
+
+const log = getLogger(["commune", "gateway", "sse"]);
 
 const THROTTLE_INTERVAL_MS = 50;
 
@@ -75,8 +78,8 @@ function scheduleBlockUpdate(
           index: pending.index,
           block: pending.block,
           status: "streaming",
-        }).catch((err) =>
-          console.error("Failed to publish block update:", err),
+        }).catch((error) =>
+          log.error("Failed to publish block update", { error }),
         );
         pendingBlockPublish.delete(key);
       } else {
@@ -102,7 +105,7 @@ function flushBlockUpdate(key: string): void {
       index: pending.index,
       block: pending.block,
       status: "streaming",
-    }).catch((err) => console.error("Failed to publish block update:", err));
+    }).catch((error) => log.error("Failed to publish block update", { error }));
     pendingBlockPublish.delete(key);
   }
 
@@ -191,7 +194,7 @@ export async function processSSEStream(
       await handleStreamEnd(state, onAck, onError);
     }
   } catch (error) {
-    console.error("SSE stream processing error:", error);
+    log.error("SSE stream processing error", { error });
     // Try to finalize with whatever we have
     if (!state.finalized && state.streamId) {
       await handleStreamError(state, onAck);
@@ -532,9 +535,11 @@ async function handleStreamEnd(
   if (state.components && state.components.blocks.length > 0) {
     const validation = validateComponents(state.components);
     if (!validation.ok) {
-      console.warn(
-        "SSE stream component validation failed, saving without components:",
-        validation.errors,
+      log.warn(
+        "SSE stream component validation failed, saving without components",
+        {
+          errors: validation.errors,
+        },
       );
       // Still finalize, just without components
     } else {
