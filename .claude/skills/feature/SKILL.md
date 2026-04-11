@@ -87,6 +87,7 @@ Read `references/error-recovery.md` for handling test failures, review findings,
 
 ## Notes
 
+- **MANDATORY**: Always use `AskUserQuestion` for all user-facing questions during the feature workflow — never inline questions as plain text. This applies to interview rounds, approval gates, clarifications, and any other point where user input is needed.
 - This skill replaces the manual "Starting a Feature" workflow in CLAUDE.md
 - For bug fixes, doc-only changes, or single-file refactors: do NOT use this skill. Follow the "Starting a Bug Fix" workflow instead.
 - The plan file (`docs/plans/FXXX-*.md`) is the source of truth for progress tracking across sessions

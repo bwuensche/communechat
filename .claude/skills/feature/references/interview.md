@@ -1,5 +1,7 @@
 # Phase 1: Interview & Discovery
 
+**MANDATORY**: Use `AskUserQuestion` for ALL questions to the user — never inline questions as plain text in your response. Batch related questions (up to 4) into a single `AskUserQuestion` call.
+
 For new features only. Conduct a multi-turn interview to gather requirements.
 
 ## Round 1 — Core Definition

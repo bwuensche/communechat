@@ -16,7 +16,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ## Feature ID Registry
 
-**Next Available Feature ID: F055**
+**Next Available Feature ID: F056**
 
 > **IMPORTANT**: Before creating a new feature:
 >
