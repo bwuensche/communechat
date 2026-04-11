@@ -113,6 +113,8 @@ All protected with `globalAdminMiddleware` and rate-limited:
 - `PATCH /api/v1/admin/users/:id/suspend` - Suspend user
 - `PATCH /api/v1/admin/users/:id/unsuspend` - Lift suspension
 - `POST /api/v1/admin/users/:id/force-reset` - Force password reset
+- `PATCH /api/v1/admin/users/:id` - Update user (email, username, displayName, password)
+- `DELETE /api/v1/admin/users/:id` - Delete user (with last-admin protection)
 
 **Admin Management**:
 
@@ -544,15 +546,27 @@ Post-deployment discovered and resolved critical accessibility and stability iss
 1. Run migration: `pnpm db:migrate`
 2. Bootstrap first admin:
 
-   **Option A: Using script (recommended for local development):**
+   **Option A: Auto-bootstrap via environment variables (recommended for IaC/production):**
+
+   Set all three env vars on the admin-gateway:
+
+   ```bash
+   ADMIN_BOOTSTRAP_EMAIL=admin@example.com
+   ADMIN_BOOTSTRAP_USERNAME=admin
+   ADMIN_BOOTSTRAP_PASSWORD=<strong-password>
+   ```
+
+   The first admin is created automatically at startup when no admins exist. Idempotent — safe to leave configured across restarts.
+
+   **Option B: Using script (local development):**
 
    ```bash
    pnpm tsx scripts/create-admin.ts
    ```
 
-   Creates user "admin" with password "admin" (customize via env vars).
+   Creates user "admin" with password "admin" (customize via `ADMIN_USERNAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` env vars).
 
-   **Option B: Manual SQL (production):**
+   **Option C: Manual SQL (emergency):**
 
    ```sql
    -- First, create a user account through normal registration
@@ -563,6 +577,23 @@ Post-deployment discovered and resolved critical accessibility and stability iss
 
 3. First admin logs in and receives `isGlobalAdmin: true` in JWT
 4. Access `/admin` dashboard (hidden route)
+
+### Programmatic / IaC Access
+
+For Infrastructure-as-Code tooling (Terraform, Pulumi, scripts), set `ADMIN_API_KEY` on the admin-gateway:
+
+```bash
+ADMIN_API_KEY=<at-least-32-character-secret>
+```
+
+Authenticate requests with `Authorization: Bearer adminkey_<key>`:
+
+```bash
+curl -H "Authorization: Bearer adminkey_${ADMIN_API_KEY}" \
+     https://admin.internal/api/v1/admin/users
+```
+
+API key auth bypasses the JWT login flow and CSRF protection, making it suitable for headless automation. The admin-gateway is VPN-only, so the API key provides defense-in-depth rather than sole protection.
 
 See [scripts/README.md](../../scripts/README.md) for script documentation.
 

@@ -12,6 +12,19 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-04-12: Admin Gateway IaC Support
+
+The admin-gateway can now be fully managed from Infrastructure-as-Code tooling without browser interaction.
+
+- **API key authentication**: Set `ADMIN_API_KEY` env var (min 32 chars). Clients authenticate with `Authorization: Bearer adminkey_<key>`, bypassing JWT login and CSRF. Constant-time key comparison via `crypto.timingSafeEqual`
+- **Auto-bootstrap first admin**: Set `ADMIN_BOOTSTRAP_EMAIL`, `ADMIN_BOOTSTRAP_USERNAME`, `ADMIN_BOOTSTRAP_PASSWORD`. First admin is created at startup when zero admins exist. Idempotent — safe across restarts
+- **New endpoints**: `PATCH /api/v1/admin/users/:id` (update email, username, displayName, password) and `DELETE /api/v1/admin/users/:id` (hard delete with last-admin protection)
+- **Password handling**: Update endpoint accepts plaintext passwords and applies SHA-256 + Argon2id server-side (no client-side hashing needed for IaC)
+
+**Files changed**: `apps/admin-gateway/src/platform/{api-key-middleware,bootstrap}.ts` (new), `apps/admin-gateway/src/{index,platform/global-admin-middleware}.ts`, `apps/admin-gateway/src/modules/admin/{routes,service}.ts`, `packages/gateway-shared/src/csrf.ts`, `packages/types/src/admin/index.ts`
+
+---
+
 ### 2026-04-11: F058 Artifact References in Messages
 
 Users and agents can now attach references to existing artifacts when sending chat messages. Referenced artifacts display as compact preview cards in messages.

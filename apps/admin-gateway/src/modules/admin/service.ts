@@ -29,12 +29,12 @@ import type {
   AdminResult as _AdminResultType,
   AdminError as _AdminErrorType,
   AdminErrorCode,
-  AdminActionType,
   GlobalAdmin,
   UserSuspension,
   GlobalActivityLog,
   UserLoginHistory as UserLoginHistoryType,
 } from "@commune/types/admin";
+import { AdminActionType } from "@commune/types/admin";
 import {
   type Result,
   ok,
@@ -42,21 +42,38 @@ import {
   redis,
   invalidateAllUserSessions,
 } from "@commune/gateway-shared";
+import { createHash } from "crypto";
+import { getLogger } from "@commune/utils/logger";
+
+const log = getLogger(["commune", "admin-gateway", "admin-service"]);
 
 // Re-export AdminResult as alias over shared Result, preserving AdminErrorCode
 export type AdminResult<T> = Result<T, AdminErrorCode>;
 
+import argon2 from "argon2";
+
 /**
- * Hash a password using Argon2id (server-side)
+ * Hash a pre-hashed password (SHA-256 hex from client) using Argon2id.
  */
-async function hashPassword(password: string): Promise<string> {
-  const argon2 = await import("argon2");
-  return argon2.default.hash(password, {
-    type: argon2.default.argon2id,
+async function hashPassword(clientHash: string): Promise<string> {
+  return argon2.hash(clientHash, {
+    type: argon2.argon2id,
     memoryCost: 65536,
     timeCost: 3,
     parallelism: 4,
   });
+}
+
+/**
+ * Hash a plaintext password using the double-hash architecture:
+ * SHA-256 (simulating client-side) then Argon2id (server-side).
+ * Used for IaC endpoints and bootstrap where no client-side hashing occurs.
+ */
+export async function hashPlaintextPassword(
+  plaintext: string,
+): Promise<string> {
+  const clientHash = createHash("sha256").update(plaintext).digest("hex");
+  return hashPassword(clientHash);
 }
 
 /**
@@ -181,7 +198,7 @@ export async function createUserWithVerification(
     // Log activity
     await logActivity(
       adminId,
-      "USER_CREATED" as AdminActionType,
+      AdminActionType.USER_CREATED,
       "user",
       userId,
       { email, username, grantedAdmin: grantGlobalAdmin },
@@ -190,7 +207,8 @@ export async function createUserWithVerification(
     );
 
     return ok({ userId, email: normalizedEmail, username: normalizedUsername });
-  } catch {
+  } catch (error) {
+    log.error("Failed to create user", { error });
     return err("INVALID_REQUEST", "Failed to create user");
   }
 }
@@ -258,7 +276,7 @@ export async function suspendUser(
     // Log activity
     await logActivity(
       adminId,
-      "USER_SUSPENDED" as AdminActionType,
+      AdminActionType.USER_SUSPENDED,
       "user",
       targetUserId,
       { reason, expiresAt: expiresAt?.toISOString() },
@@ -267,7 +285,8 @@ export async function suspendUser(
     );
 
     return ok(suspension[0]!);
-  } catch {
+  } catch (error) {
+    log.error("Failed to suspend user", { error, targetUserId });
     return err("INVALID_REQUEST", "Failed to suspend user");
   }
 }
@@ -314,7 +333,7 @@ export async function unsuspendUser(
     // Log activity
     await logActivity(
       adminId,
-      "USER_UNSUSPENDED" as AdminActionType,
+      AdminActionType.USER_UNSUSPENDED,
       "user",
       targetUserId,
       { reason },
@@ -323,7 +342,8 @@ export async function unsuspendUser(
     );
 
     return ok(true as const);
-  } catch {
+  } catch (error) {
+    log.error("Failed to unsuspend user", { error, targetUserId });
     return err("INVALID_REQUEST", "Failed to unsuspend user");
   }
 }
@@ -358,7 +378,7 @@ export async function forcePasswordReset(
     // Log activity
     await logActivity(
       adminId,
-      "USER_PASSWORD_RESET_FORCED" as AdminActionType,
+      AdminActionType.USER_PASSWORD_RESET_FORCED,
       "user",
       targetUserId,
       { reason },
@@ -367,7 +387,8 @@ export async function forcePasswordReset(
     );
 
     return ok(true as const);
-  } catch {
+  } catch (error) {
+    log.error("Failed to force password reset", { error, targetUserId });
     return err("INVALID_REQUEST", "Failed to force password reset");
   }
 }
@@ -428,7 +449,7 @@ export async function grantGlobalAdmin(
     // Log activity
     await logActivity(
       adminId,
-      "ADMIN_GRANTED" as AdminActionType,
+      AdminActionType.ADMIN_GRANTED,
       "user",
       targetUserId,
       { reason },
@@ -437,7 +458,8 @@ export async function grantGlobalAdmin(
     );
 
     return ok(admin[0]!);
-  } catch {
+  } catch (error) {
+    log.error("Failed to grant admin", { error, targetUserId });
     return err("INVALID_REQUEST", "Failed to grant admin");
   }
 }
@@ -488,7 +510,7 @@ export async function revokeGlobalAdmin(
     // Log activity
     await logActivity(
       adminId,
-      "ADMIN_REVOKED" as AdminActionType,
+      AdminActionType.ADMIN_REVOKED,
       "user",
       targetUserId,
       { reason },
@@ -497,8 +519,182 @@ export async function revokeGlobalAdmin(
     );
 
     return ok(true as const);
-  } catch {
+  } catch (error) {
+    log.error("Failed to revoke admin", { error, targetUserId });
     return err("INVALID_REQUEST", "Failed to revoke admin");
+  }
+}
+
+// ============================================================================
+// User Update & Delete Functions
+// ============================================================================
+
+/**
+ * Delete a user (hard delete — cascades to credentials, memberships, etc.)
+ */
+export async function deleteUser(
+  adminId: string,
+  targetUserId: string,
+  ipAddress: string | null = null,
+): Promise<AdminResult<true>> {
+  // Cannot delete self
+  if (adminId === targetUserId) {
+    return err("INVALID_REQUEST", "Cannot delete yourself");
+  }
+
+  // Verify user exists
+  const user = await db.query.users.findFirst({
+    where: eq(users.id, targetUserId),
+  });
+  if (!user) {
+    return err("USER_NOT_FOUND", `User ${targetUserId} not found`);
+  }
+
+  // Prevent deleting the last admin
+  const isAdmin = await db.query.globalAdmins.findFirst({
+    where: and(
+      eq(globalAdmins.userId, targetUserId),
+      isNull(globalAdmins.revokedAt),
+    ),
+  });
+  if (isAdmin) {
+    const [adminCount] = await db
+      .select({ count: count() })
+      .from(globalAdmins)
+      .where(isNull(globalAdmins.revokedAt));
+
+    if (adminCount && adminCount.count <= 1) {
+      return err(
+        "LAST_ADMIN_CANNOT_BE_REVOKED",
+        "Cannot delete the last global admin",
+      );
+    }
+  }
+
+  try {
+    // Invalidate sessions first
+    await invalidateUserSessions(targetUserId);
+
+    // Delete user (cascade handles userCredentials, globalAdmins, members, etc.)
+    await db.delete(users).where(eq(users.id, targetUserId));
+
+    await logActivity(
+      adminId,
+      AdminActionType.USER_DELETED,
+      "user",
+      targetUserId,
+      { username: user.username },
+      {},
+      ipAddress,
+    );
+
+    return ok(true as const);
+  } catch (error) {
+    log.error("Failed to delete user", { error, targetUserId });
+    return err("INVALID_REQUEST", "Failed to delete user");
+  }
+}
+
+/**
+ * Update a user's profile and/or credentials.
+ * Password is accepted as plaintext and double-hashed server-side (SHA-256 + Argon2id).
+ */
+export async function updateUser(
+  adminId: string,
+  targetUserId: string,
+  updates: {
+    email?: string;
+    username?: string;
+    displayName?: string;
+    password?: string;
+  },
+  ipAddress: string | null = null,
+): Promise<AdminResult<{ userId: string }>> {
+  // Verify user exists
+  const user = await db.query.users.findFirst({
+    where: eq(users.id, targetUserId),
+  });
+  if (!user) {
+    return err("USER_NOT_FOUND", `User ${targetUserId} not found`);
+  }
+
+  try {
+    const changes: Record<string, unknown> = {};
+
+    // Update actors table fields
+    if (updates.username || updates.displayName) {
+      const actorPatch: Record<string, unknown> = { updatedAt: new Date() };
+
+      if (updates.username) {
+        const normalized = updates.username.toLowerCase();
+        const existing = await db.query.users.findFirst({
+          where: eq(users.username, normalized),
+        });
+        if (existing && existing.id !== targetUserId) {
+          return err("USERNAME_EXISTS", "Username already taken");
+        }
+        actorPatch.username = normalized;
+        changes.username = { from: user.username, to: normalized };
+      }
+
+      if (updates.displayName) {
+        actorPatch.displayName = updates.displayName;
+        changes.displayName = {
+          from: user.displayName,
+          to: updates.displayName,
+        };
+      }
+
+      await db.update(users).set(actorPatch).where(eq(users.id, targetUserId));
+    }
+
+    // Update credentials fields
+    if (updates.email || updates.password) {
+      const credPatch: Record<string, unknown> = { updatedAt: new Date() };
+
+      if (updates.email) {
+        const normalizedEmail = updates.email.toLowerCase();
+        const existing = await db.query.userCredentials.findFirst({
+          where: eq(userCredentials.email, normalizedEmail),
+        });
+        if (existing && existing.actorId !== targetUserId) {
+          return err("EMAIL_EXISTS", "Email already registered");
+        }
+        credPatch.email = normalizedEmail;
+        changes.email = { to: normalizedEmail };
+      }
+
+      if (updates.password) {
+        const passwordHash = await hashPlaintextPassword(updates.password);
+        credPatch.passwordHash = passwordHash;
+        changes.password = { changed: true };
+      }
+
+      await db
+        .update(userCredentials)
+        .set(credPatch)
+        .where(eq(userCredentials.actorId, targetUserId));
+    }
+
+    // Invalidate sessions if password changed
+    if (updates.password) {
+      await invalidateUserSessions(targetUserId);
+    }
+
+    await logActivity(
+      adminId,
+      AdminActionType.USER_UPDATED,
+      "user",
+      targetUserId,
+      {},
+      changes,
+      ipAddress,
+    );
+
+    return ok({ userId: targetUserId });
+  } catch (error) {
+    log.error("Failed to update user", { error, targetUserId });
+    return err("INVALID_REQUEST", "Failed to update user");
   }
 }
 
@@ -686,7 +882,7 @@ export async function getGlobalActivityLogs(
     db
       .select({ count: count() })
       .from(globalActivityLogs)
-      .where(whereCondition ?? undefined),
+      .where(whereCondition),
   ]);
 
   return {

@@ -452,6 +452,11 @@ services:
       - S3_SECRET_KEY=${S3_SECRET_KEY}
       - S3_BUCKET_FILES=${S3_BUCKET_FILES:-commune-files}
       - ALLOWED_ORIGINS=https://admin.${DOMAIN}
+      # IaC support (set via secrets or .env)
+      - ADMIN_API_KEY=${ADMIN_API_KEY:-}
+      - ADMIN_BOOTSTRAP_EMAIL=${ADMIN_BOOTSTRAP_EMAIL:-}
+      - ADMIN_BOOTSTRAP_USERNAME=${ADMIN_BOOTSTRAP_USERNAME:-}
+      - ADMIN_BOOTSTRAP_PASSWORD=${ADMIN_BOOTSTRAP_PASSWORD:-}
     networks:
       - web
       - internal

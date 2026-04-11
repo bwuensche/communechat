@@ -105,6 +105,11 @@ services:
   #     - JWT_SECRET=your-secret-key
   #     - ADMIN_ALLOWED_ORIGINS=http://localhost:5174
   #     - AUTH_GATE_MODE=enforce
+  #     # IaC support (uncomment to enable)
+  #     # - ADMIN_API_KEY=your-api-key-at-least-32-characters
+  #     # - ADMIN_BOOTSTRAP_EMAIL=admin@localhost.de
+  #     # - ADMIN_BOOTSTRAP_USERNAME=admin
+  #     # - ADMIN_BOOTSTRAP_PASSWORD=admin
   #   depends_on:
   #     postgres:
   #       condition: service_healthy

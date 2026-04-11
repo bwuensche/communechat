@@ -52,6 +52,18 @@ const routes = new Hono()
 - **Own cookies** — runs on different port (3005), so cookies are origin-scoped
 - **Separate CSRF exempt paths** — only login and refresh are exempt
 
+## Logging
+
+Same as main gateway — **never use `console.log`**. Use `getLogger` from `@commune/utils/logger`:
+
+```typescript
+import { getLogger } from "@commune/utils/logger";
+const log = getLogger(["commune", "admin-gateway", "my-module"]);
+log.error("Operation failed", { error });
+```
+
+Full guide: [docs/concepts/logging.md](../../docs/concepts/logging.md)
+
 ## Ownership Rules
 
 - **Lead owns**: `src/index.ts`, `src/platform/*`
@@ -59,10 +71,14 @@ const routes = new Hono()
 
 ## Environment Variables
 
-| Variable                | Default                 | Purpose                                       |
-| ----------------------- | ----------------------- | --------------------------------------------- |
-| `ADMIN_PORT`            | `3005`                  | Server port                                   |
-| `ADMIN_ALLOWED_ORIGINS` | `http://localhost:5174` | CORS allowed origins                          |
-| `JWT_SECRET`            | dev fallback            | JWT signing secret (shared with main gateway) |
-| `DATABASE_URL`          | —                       | PostgreSQL connection (shared DB)             |
-| `REDIS_URL`             | —                       | Redis connection (shared instance)            |
+| Variable                   | Default                 | Purpose                                                  |
+| -------------------------- | ----------------------- | -------------------------------------------------------- |
+| `ADMIN_PORT`               | `3005`                  | Server port                                              |
+| `ADMIN_ALLOWED_ORIGINS`    | `http://localhost:5174` | CORS allowed origins                                     |
+| `JWT_SECRET`               | dev fallback            | JWT signing secret (shared with main gateway)            |
+| `DATABASE_URL`             | —                       | PostgreSQL connection (shared DB)                        |
+| `REDIS_URL`                | —                       | Redis connection (shared instance)                       |
+| `ADMIN_API_KEY`            | (disabled)              | Static secret for IaC programmatic access (min 32 chars) |
+| `ADMIN_BOOTSTRAP_EMAIL`    | (disabled)              | Email for auto-created first admin (all 3 must be set)   |
+| `ADMIN_BOOTSTRAP_USERNAME` | (disabled)              | Username for auto-created first admin                    |
+| `ADMIN_BOOTSTRAP_PASSWORD` | (disabled)              | Password for auto-created first admin                    |

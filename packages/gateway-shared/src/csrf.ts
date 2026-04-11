@@ -35,6 +35,11 @@ export function createCsrfMiddleware(
       return next();
     }
 
+    // API key authenticated requests bypass CSRF (no cookies involved)
+    if (c.get("isApiKeyAuth")) {
+      return next();
+    }
+
     // F045b: Exempt API token auth from CSRF (headless agents lack cookies)
     if (options.exemptApiTokens !== false) {
       const authHeader = c.req.header("Authorization");

@@ -28,12 +28,18 @@ import {
   SQL,
 } from "drizzle-orm";
 import { globalAdminMiddleware } from "../../platform/global-admin-middleware";
-import { serviceError, rateLimit } from "@commune/gateway-shared";
+import {
+  serviceError,
+  rateLimit,
+  escapeLikePattern,
+} from "@commune/gateway-shared";
 import {
   createUserWithVerification,
   suspendUser,
   unsuspendUser,
   forcePasswordReset,
+  deleteUser,
+  updateUser,
   grantGlobalAdmin,
   revokeGlobalAdmin,
   getUserActivity,
@@ -45,6 +51,9 @@ import {
   updatePlatformSettings,
 } from "./settings-service";
 import type { Context } from "hono";
+import { getLogger } from "@commune/utils/logger";
+
+const log = getLogger(["commune", "admin-gateway", "admin"]);
 
 // Get IP address from context (set by globalAdminMiddleware)
 function getIpAddress(c: Context): string | null {
@@ -87,6 +96,13 @@ const suspendSchema = z.object({
 
 const forceResetSchema = z.object({
   reason: z.string().min(1).max(500).optional().default("Forced by admin"),
+});
+
+const updateUserSchema = z.object({
+  email: z.string().email().optional(),
+  username: z.string().min(3).max(32).optional(),
+  displayName: z.string().min(1).max(64).optional(),
+  password: z.string().min(8).optional(),
 });
 
 const serverListSchema = z.object({
@@ -167,7 +183,8 @@ const router = new Hono()
 
       const allConditions = [...whereConditions, ...credentialsConditions];
       if (query.search) {
-        const searchPattern = `%${query.search.toLowerCase()}%`;
+        const escaped = escapeLikePattern(query.search.toLowerCase());
+        const searchPattern = `%${escaped}%`;
         const searchCondition = or(
           like(users.username, searchPattern),
           like(userCredentials.email, searchPattern),
@@ -208,61 +225,51 @@ const router = new Hono()
         .leftJoin(userCredentials, eq(users.id, userCredentials.actorId))
         .where(combinedWhere);
 
-      // Batch fetch to avoid N+1 queries
       const userIds = userList.map((u) => u.id);
 
-      const loginCounts =
+      const [loginCounts, serverCounts, adminUserIdsResult, lastLogins] =
         userIds.length > 0
-          ? await db
-              .select({ userId: userLoginHistory.userId, count: count() })
-              .from(userLoginHistory)
-              .where(inArray(userLoginHistory.userId, userIds))
-              .groupBy(userLoginHistory.userId)
-          : [];
+          ? await Promise.all([
+              db
+                .select({
+                  userId: userLoginHistory.userId,
+                  count: count(),
+                })
+                .from(userLoginHistory)
+                .where(inArray(userLoginHistory.userId, userIds))
+                .groupBy(userLoginHistory.userId),
+              db
+                .select({ userId: members.userId, count: count() })
+                .from(members)
+                .where(inArray(members.userId, userIds))
+                .groupBy(members.userId),
+              db
+                .select({ userId: globalAdmins.userId })
+                .from(globalAdmins)
+                .where(
+                  and(
+                    inArray(globalAdmins.userId, userIds),
+                    isNull(globalAdmins.revokedAt),
+                  ),
+                ),
+              db
+                .select({
+                  userId: userLoginHistory.userId,
+                  lastLogin: userLoginHistory.createdAt,
+                })
+                .from(userLoginHistory)
+                .where(inArray(userLoginHistory.userId, userIds))
+                .orderBy(desc(userLoginHistory.createdAt)),
+            ])
+          : [[], [], [], []];
 
       const loginCountMap = new Map(
         loginCounts.map((lc) => [lc.userId, lc.count]),
       );
-
-      const serverCounts =
-        userIds.length > 0
-          ? await db
-              .select({ userId: members.userId, count: count() })
-              .from(members)
-              .where(inArray(members.userId, userIds))
-              .groupBy(members.userId)
-          : [];
-
       const serverCountMap = new Map(
         serverCounts.map((sc) => [sc.userId, sc.count]),
       );
-
-      const adminUserIds =
-        userIds.length > 0
-          ? await db
-              .select({ userId: globalAdmins.userId })
-              .from(globalAdmins)
-              .where(
-                and(
-                  inArray(globalAdmins.userId, userIds),
-                  isNull(globalAdmins.revokedAt),
-                ),
-              )
-          : [];
-      const adminSet = new Set(adminUserIds.map((a) => a.userId));
-
-      const lastLogins =
-        userIds.length > 0
-          ? await db
-              .select({
-                userId: userLoginHistory.userId,
-                lastLogin: userLoginHistory.createdAt,
-              })
-              .from(userLoginHistory)
-              .where(inArray(userLoginHistory.userId, userIds))
-              .orderBy(desc(userLoginHistory.createdAt))
-          : [];
-
+      const adminSet = new Set(adminUserIdsResult.map((a) => a.userId));
       const lastLoginMap = new Map<string, Date>();
       for (const login of lastLogins) {
         if (!lastLoginMap.has(login.userId)) {
@@ -299,7 +306,7 @@ const router = new Hono()
         hasMore: query.offset + query.limit < (countResult?.count ?? 0),
       });
     } catch (error) {
-      console.error("Error listing users:", error);
+      log.error("Error listing users", { error });
       return c.json(
         { code: "INTERNAL_ERROR", message: "Failed to list users" },
         500,
@@ -349,16 +356,16 @@ const router = new Hono()
         );
       }
 
-      const credentials = await db.query.userCredentials.findFirst({
-        where: eq(userCredentials.actorId, userId),
-      });
-
-      const activity = await getUserActivity(userId, 20, 0);
-
-      const [serverCount] = await db
-        .select({ count: count() })
-        .from(members)
-        .where(eq(members.userId, userId));
+      const [credentials, activity, [serverCount]] = await Promise.all([
+        db.query.userCredentials.findFirst({
+          where: eq(userCredentials.actorId, userId),
+        }),
+        getUserActivity(userId, 20, 0),
+        db
+          .select({ count: count() })
+          .from(members)
+          .where(eq(members.userId, userId)),
+      ]);
 
       return c.json({
         user: {
@@ -376,7 +383,7 @@ const router = new Hono()
         serverCount: serverCount?.count ?? 0,
       });
     } catch (error) {
-      console.error("Error fetching user:", error);
+      log.error("Error fetching user", { error });
       return c.json(
         { code: "INTERNAL_ERROR", message: "Failed to fetch user" },
         500,
@@ -522,6 +529,49 @@ const router = new Hono()
   })
 
   // ============================================================================
+  // User Update & Delete Endpoints (for IaC / programmatic access)
+  // ============================================================================
+
+  .patch("/users/:id", zValidator("json", updateUserSchema), async (c) => {
+    const { id: userId } = c.req.param();
+    const body = c.req.valid("json") as z.infer<typeof updateUserSchema>;
+    const adminId = c.get("userId") as string;
+    const ipAddress = getIpAddress(c);
+
+    const limited = await rateLimit(`admin:user_action:${adminId}`, 10, 60);
+    if (limited) {
+      return c.json(
+        { code: "RATE_LIMITED", message: "Too many requests" },
+        429,
+      );
+    }
+
+    const result = await updateUser(adminId, userId, body, ipAddress);
+    if (!result.ok) return serviceError(c, result.error);
+
+    return c.json(result.value);
+  })
+
+  .delete("/users/:id", async (c) => {
+    const { id: userId } = c.req.param();
+    const adminId = c.get("userId") as string;
+    const ipAddress = getIpAddress(c);
+
+    const limited = await rateLimit(`admin:user_action:${adminId}`, 10, 60);
+    if (limited) {
+      return c.json(
+        { code: "RATE_LIMITED", message: "Too many requests" },
+        429,
+      );
+    }
+
+    const result = await deleteUser(adminId, userId, ipAddress);
+    if (!result.ok) return serviceError(c, result.error);
+
+    return c.json({ success: true });
+  })
+
+  // ============================================================================
   // Server Management Endpoints
   // ============================================================================
 
@@ -538,10 +588,12 @@ const router = new Hono()
     }
 
     try {
+      const searchWhere = query.search
+        ? like(servers.name, `%${escapeLikePattern(query.search)}%`)
+        : undefined;
+
       const serverList = await db.query.servers.findMany({
-        where: query.search
-          ? like(servers.name, `%${query.search}%`)
-          : undefined,
+        where: searchWhere,
         limit: query.limit,
         offset: query.offset,
         orderBy: desc(servers.createdAt),
@@ -550,32 +602,47 @@ const router = new Hono()
       const [countResult] = await db
         .select({ count: count() })
         .from(servers)
-        .where(
-          query.search ? like(servers.name, `%${query.search}%`) : undefined,
-        );
+        .where(searchWhere);
 
-      const serversWithStats = await Promise.all(
-        serverList.map(async (s) => {
-          const [memberCount] = await db
-            .select({ count: count() })
-            .from(members)
-            .where(eq(members.serverId, s.id));
+      const serverIds = serverList.map((s) => s.id);
 
-          const [channelCount] = await db
-            .select({ count: count() })
-            .from(channels)
-            .where(eq(channels.serverId, s.id));
+      const [memberCounts, channelCounts] =
+        serverIds.length > 0
+          ? await Promise.all([
+              db
+                .select({
+                  serverId: members.serverId,
+                  count: count(),
+                })
+                .from(members)
+                .where(inArray(members.serverId, serverIds))
+                .groupBy(members.serverId),
+              db
+                .select({
+                  serverId: channels.serverId,
+                  count: count(),
+                })
+                .from(channels)
+                .where(inArray(channels.serverId, serverIds))
+                .groupBy(channels.serverId),
+            ])
+          : [[], []];
 
-          return {
-            id: s.id,
-            name: s.name,
-            iconUrl: s.iconUrl,
-            createdAt: s.createdAt,
-            memberCount: memberCount?.count ?? 0,
-            channelCount: channelCount?.count ?? 0,
-          };
-        }),
+      const memberCountMap = new Map(
+        memberCounts.map((m) => [m.serverId, m.count]),
       );
+      const channelCountMap = new Map(
+        channelCounts.map((ch) => [ch.serverId, ch.count]),
+      );
+
+      const serversWithStats = serverList.map((s) => ({
+        id: s.id,
+        name: s.name,
+        iconUrl: s.iconUrl,
+        createdAt: s.createdAt,
+        memberCount: memberCountMap.get(s.id) ?? 0,
+        channelCount: channelCountMap.get(s.id) ?? 0,
+      }));
 
       return c.json({
         servers: serversWithStats,
@@ -583,7 +650,7 @@ const router = new Hono()
         hasMore: query.offset + query.limit < (countResult?.count ?? 0),
       });
     } catch (error) {
-      console.error("Error listing servers:", error);
+      log.error("Error listing servers", { error });
       return c.json(
         { code: "INTERNAL_ERROR", message: "Failed to list servers" },
         500,
@@ -610,7 +677,7 @@ const router = new Hono()
       const stats = await getPlatformStats();
       return c.json(stats);
     } catch (error) {
-      console.error("Error fetching stats:", error);
+      log.error("Error fetching stats", { error });
       return c.json(
         { code: "INTERNAL_ERROR", message: "Failed to fetch stats" },
         500,
@@ -644,7 +711,7 @@ const router = new Hono()
         hasMore: query.offset + query.limit < result.total,
       });
     } catch (error) {
-      console.error("Error fetching activity logs:", error);
+      log.error("Error fetching activity logs", { error });
       return c.json(
         { code: "INTERNAL_ERROR", message: "Failed to fetch activity logs" },
         500,
@@ -671,7 +738,7 @@ const router = new Hono()
       const settings = await getPlatformSettings();
       return c.json(settings);
     } catch (error) {
-      console.error("Error fetching platform settings:", error);
+      log.error("Error fetching platform settings", { error });
       return c.json(
         {
           code: "INTERNAL_ERROR",
@@ -710,7 +777,7 @@ const router = new Hono()
         if (!result.ok) return serviceError(c, result.error);
         return c.json(result.value);
       } catch (error) {
-        console.error("Error updating platform settings:", error);
+        log.error("Error updating platform settings", { error });
         return c.json(
           {
             code: "INTERNAL_ERROR",

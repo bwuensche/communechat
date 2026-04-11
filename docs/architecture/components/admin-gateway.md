@@ -28,16 +28,20 @@ Admin-specific middleware in `src/platform/`:
 
 - `auth-middleware.ts` — Token verification for admin sessions
 - `global-admin-middleware.ts` — Enforces global admin role on all routes
+- `api-key-middleware.ts` — Static API key auth for IaC/programmatic access (set `ADMIN_API_KEY` env var)
+- `bootstrap.ts` — Auto-creates first admin user from `ADMIN_BOOTSTRAP_*` env vars at startup
 
 ## Key Differences from Public Gateway
 
-| Aspect           | Public Gateway            | Admin Gateway              |
-| ---------------- | ------------------------- | -------------------------- |
-| Deployment       | Public internet           | VPN-only                   |
-| Auth requirement | Any authenticated user    | Global admin role required |
-| WebSocket        | Yes (real-time events)    | No                         |
-| Voice/LiveKit    | Yes                       | No                         |
-| Shared platform  | `@commune/gateway-shared` | `@commune/gateway-shared`  |
+| Aspect           | Public Gateway            | Admin Gateway                       |
+| ---------------- | ------------------------- | ----------------------------------- |
+| Deployment       | Public internet           | VPN-only                            |
+| Auth requirement | Any authenticated user    | Global admin role required          |
+| Auth methods     | JWT + API tokens (`cmc_`) | JWT + static API key (`adminkey_`)  |
+| WebSocket        | Yes (real-time events)    | No                                  |
+| Voice/LiveKit    | Yes                       | No                                  |
+| Shared platform  | `@commune/gateway-shared` | `@commune/gateway-shared`           |
+| IaC support      | No                        | Yes (API key auth + auto-bootstrap) |
 
 ## References
 

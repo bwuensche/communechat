@@ -1,17 +1,23 @@
 // Commune Admin API Gateway
 // Standalone admin gateway for VPN-only deployment (F055)
 
+import { setupLogging } from "@commune/utils/logger";
+await setupLogging();
+
 import { Hono } from "hono";
 import { cors } from "hono/cors";
-import { logger } from "hono/logger";
+import { honoLogger } from "@logtape/hono";
 import { createLogger } from "@commune/utils/logger";
 import {
+  requestContextMiddleware,
   securityHeaders,
   bodyLimit,
   authGate,
   markPublic,
   createCsrfMiddleware,
 } from "@commune/gateway-shared";
+import { apiKeyMiddleware } from "./platform/api-key-middleware";
+import { ensureBootstrapAdmin } from "./platform/bootstrap";
 
 import { authRoutes } from "./modules/auth/routes";
 import { adminFeedbackRoutes } from "./modules/feedback/routes";
@@ -37,7 +43,7 @@ const csrfMiddleware = createCsrfMiddleware({
 // Build the app with chained route definitions to preserve types for hono/client RPC
 const app = new Hono()
   // Middleware
-  .use("*", logger())
+  .use("*", honoLogger({ category: ["commune", "admin-gateway", "http"] }))
   .use("*", bodyLimit())
   .use(
     "*",
@@ -59,15 +65,18 @@ const app = new Hono()
       maxAge: 86400,
     }),
   )
+  .use("*", requestContextMiddleware)
   .use("*", securityHeaders)
+  .use("*", apiKeyMiddleware)
   .use("*", csrfMiddleware)
   .use("*", authGate)
   // Global error handler
   .onError((err, c) => {
-    log.error(
-      { err, method: c.req.method, path: c.req.path },
-      "Unhandled error",
-    );
+    log.error("Unhandled error", {
+      error: err,
+      method: c.req.method,
+      path: c.req.path,
+    });
     return c.json(
       {
         code: "INTERNAL_ERROR",
@@ -93,9 +102,12 @@ const app = new Hono()
 // Export the app type for RPC client
 export type AdminAppType = typeof app;
 
+// Bootstrap first admin from env vars (idempotent, never crashes)
+await ensureBootstrapAdmin();
+
 const port = process.env.ADMIN_PORT || 3005;
 
-log.info({ port }, "Admin Gateway starting");
+log.info("Admin Gateway starting", { port });
 
 // Export Bun server configuration (no WebSocket needed for admin)
 export default {

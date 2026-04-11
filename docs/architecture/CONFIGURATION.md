@@ -112,6 +112,23 @@ Browsers never talk to S3 directly in production. Files, thumbnails, sounds, and
 | `INTERNAL_API_KEY`       | (none)                  | Service-to-service API key        |
 | `ALLOWED_ORIGINS`        | `http://localhost:5173` | Comma-separated CORS origins      |
 
+## Admin Gateway
+
+Environment variables specific to the admin-gateway (`apps/admin-gateway`). The admin-gateway also uses `DATABASE_URL`, `REDIS_URL`, `JWT_SECRET`, and `NODE_ENV` from the sections above.
+
+| Variable                   | Default                 | Description                                              |
+| -------------------------- | ----------------------- | -------------------------------------------------------- |
+| `ADMIN_PORT`               | `3005`                  | Admin gateway server port                                |
+| `ADMIN_ALLOWED_ORIGINS`    | `http://localhost:5174` | CORS allowed origins (comma-separated)                   |
+| `ADMIN_API_KEY`            | (disabled)              | Static secret for IaC programmatic access (min 32 chars) |
+| `ADMIN_BOOTSTRAP_EMAIL`    | (disabled)              | Email for auto-created first admin (all 3 must be set)   |
+| `ADMIN_BOOTSTRAP_USERNAME` | (disabled)              | Username for auto-created first admin                    |
+| `ADMIN_BOOTSTRAP_PASSWORD` | (disabled)              | Password for auto-created first admin                    |
+
+**API key auth**: When `ADMIN_API_KEY` is set, clients can authenticate with `Authorization: Bearer adminkey_<key>` instead of the JWT login flow. Designed for IaC tooling (Terraform, Pulumi, scripts).
+
+**Auto-bootstrap**: When all three `ADMIN_BOOTSTRAP_*` vars are set and no global admins exist in the database, the first admin user is created automatically at startup. Idempotent — safe to leave configured.
+
 ## Application
 
 | Variable   | Default                 | Description                           |

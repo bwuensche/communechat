@@ -33,6 +33,11 @@ async function isGlobalAdmin(userId: string): Promise<boolean> {
  * 3. User has global admin status (JWT flag + DB verification)
  */
 export async function globalAdminMiddleware(c: Context, next: Next) {
+  // API key auth already validated admin access — skip JWT + DB verification
+  if (c.get("isApiKeyAuth") && c.get("isGlobalAdmin")) {
+    return next();
+  }
+
   const authHeader = c.req.header("Authorization");
   const bearerToken =
     authHeader && authHeader.startsWith("Bearer ")
@@ -113,7 +118,7 @@ function isValidIp(ip: string): boolean {
   return IPV4_REGEX.test(ip) || IPV6_REGEX.test(ip);
 }
 
-function getValidatedClientIp(c: Context): string | null {
+export function getValidatedClientIp(c: Context): string | null {
   // Check X-Forwarded-For first (from reverse proxy)
   const forwardedFor = c.req.header("x-forwarded-for")?.split(",")[0]?.trim();
   if (forwardedFor && isValidIp(forwardedFor)) {
