@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
-import { authMiddleware } from "../../platform/auth-middleware";
+import { authMiddleware, requireScope } from "../../platform/auth-middleware";
 import {
   createBinding,
   listBindings,
@@ -37,6 +37,7 @@ export const agentBindingRoutes = new Hono()
 
   .post(
     "/servers/:serverId/agent-bindings",
+    requireScope("agents:manage"),
     zValidator("json", createBindingSchema),
     async (c) => {
       const requesterId = c.get("userId");
@@ -67,6 +68,7 @@ export const agentBindingRoutes = new Hono()
 
   .patch(
     "/servers/:serverId/agent-bindings/:bindingId",
+    requireScope("agents:manage"),
     zValidator("json", updateBindingSchema),
     async (c) => {
       const requesterId = c.get("userId");
@@ -86,13 +88,17 @@ export const agentBindingRoutes = new Hono()
     },
   )
 
-  .delete("/servers/:serverId/agent-bindings/:bindingId", async (c) => {
-    const requesterId = c.get("userId");
-    const serverId = c.req.param("serverId");
-    const bindingId = c.req.param("bindingId");
+  .delete(
+    "/servers/:serverId/agent-bindings/:bindingId",
+    requireScope("agents:manage"),
+    async (c) => {
+      const requesterId = c.get("userId");
+      const serverId = c.req.param("serverId");
+      const bindingId = c.req.param("bindingId");
 
-    const result = await deleteBinding(bindingId, serverId, requesterId);
+      const result = await deleteBinding(bindingId, serverId, requesterId);
 
-    if (!result.ok) return serviceError(c, result.error);
-    return c.json({ ok: true });
-  });
+      if (!result.ok) return serviceError(c, result.error);
+      return c.json({ ok: true });
+    },
+  );

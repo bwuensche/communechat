@@ -22,6 +22,7 @@ vi.mock("../../platform/auth-middleware", () => ({
     c.set("userId", "test-user-id");
     return next();
   }),
+  requireScope: vi.fn(() => (_c: any, next: any) => next()),
 }));
 
 vi.mock("../../platform/permissions", () => ({

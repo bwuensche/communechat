@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
-import { authMiddleware } from "../../platform/auth-middleware";
+import { authMiddleware, requireScope } from "../../platform/auth-middleware";
 import {
   createAgent,
   listAgents,
@@ -50,6 +50,7 @@ export const agentProfileRoutes = new Hono()
 
   .post(
     "/servers/:serverId/agents",
+    requireScope("agents:manage"),
     zValidator("json", createAgentSchema),
     async (c) => {
       const requesterId = c.get("userId");
@@ -92,6 +93,7 @@ export const agentProfileRoutes = new Hono()
 
   .patch(
     "/servers/:serverId/agents/:userId",
+    requireScope("agents:manage"),
     zValidator("json", updateAgentSchema),
     async (c) => {
       const requesterId = c.get("userId");
@@ -106,19 +108,24 @@ export const agentProfileRoutes = new Hono()
     },
   )
 
-  .delete("/servers/:serverId/agents/:userId", async (c) => {
-    const requesterId = c.get("userId");
-    const serverId = c.req.param("serverId");
-    const userId = c.req.param("userId");
+  .delete(
+    "/servers/:serverId/agents/:userId",
+    requireScope("agents:manage"),
+    async (c) => {
+      const requesterId = c.get("userId");
+      const serverId = c.req.param("serverId");
+      const userId = c.req.param("userId");
 
-    const result = await deleteAgent(userId, serverId, requesterId);
+      const result = await deleteAgent(userId, serverId, requesterId);
 
-    if (!result.ok) return serviceError(c, result.error);
-    return c.json({ ok: true });
-  })
+      if (!result.ok) return serviceError(c, result.error);
+      return c.json({ ok: true });
+    },
+  )
 
   .post(
     "/servers/:serverId/agents/:userId/transfer",
+    requireScope("agents:manage"),
     zValidator("json", transferOwnershipSchema),
     async (c) => {
       const requesterId = c.get("userId");
