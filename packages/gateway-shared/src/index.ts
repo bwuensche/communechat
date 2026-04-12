@@ -64,6 +64,7 @@ export {
   resetRateLimit,
   resetRateLimitGeneric,
   rateLimit,
+  setRateLimitMetricsCounter,
 } from "./redis";
 
 // Auth gate
@@ -78,4 +79,6 @@ export {
   type MetricsOptions,
   type MetricsInstance,
   type MetricsCounter,
+  type MetricsSimpleCounter,
+  type MetricsHistogram,
 } from "./metrics";

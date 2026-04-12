@@ -231,7 +231,12 @@ const authRoutes = new Hono()
     }
 
     const { email, password } = c.req.valid("json");
-    const result = await loginUser(email, password);
+    const result = await loginUser(
+      email,
+      password,
+      ip,
+      c.req.header("user-agent"),
+    );
 
     if (!result.ok) return serviceError(c, result.error);
 

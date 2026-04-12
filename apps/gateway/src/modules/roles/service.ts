@@ -510,6 +510,19 @@ export async function reorderRoles(
       positions,
     });
 
+    // Create audit log entry (F017)
+    const oldPositions = positions.map((p) => {
+      const role = roleMap.get(p.id);
+      return { id: p.id, position: role?.position ?? 0 };
+    });
+    await createAuditLog(serverId, userId, "ROLES_REORDER", {
+      targetType: "role",
+      changes: {
+        before: { positions: oldPositions },
+        after: { positions },
+      },
+    });
+
     return ok(undefined);
   } catch (error) {
     log.error("Failed to reorder roles", { error });

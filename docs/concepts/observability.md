@@ -256,6 +256,8 @@ If you were adding upload metrics, you would:
 
 ## Existing Metrics Reference
 
+### HTTP & Infrastructure
+
 | Metric                                  | Type      | Labels                     | Source                 |
 | --------------------------------------- | --------- | -------------------------- | ---------------------- |
 | `commune_http_request_duration_seconds` | Histogram | method, route, status_code | HTTP timing middleware |
@@ -265,10 +267,63 @@ If you were adding upload metrics, you would:
 | `commune_ws_channels_active`            | Gauge     | —                          | WS connection manager  |
 | `commune_ws_messages_total`             | Counter   | type                       | WS message handler     |
 | `commune_pubsub_events_total`           | Counter   | type                       | Redis pub/sub handler  |
-| `commune_auth_login_failures_total`     | Counter   | type                       | Auth service           |
 | `commune_build_info`                    | Gauge     | version, git_commit        | Startup                |
 
-Admin gateway exposes the same HTTP metrics and build info with `commune_admin_` prefix (no WS/pubsub metrics).
+### Application Metrics
+
+| Metric                            | Type      | Labels | Source           | Label values                  |
+| --------------------------------- | --------- | ------ | ---------------- | ----------------------------- |
+| `commune_messages_total`          | Counter   | type   | Message service  | created, updated, deleted     |
+| `commune_files_uploaded_total`    | Counter   | type   | File service     | image, video, audio, document |
+| `commune_files_upload_size_bytes` | Histogram | type   | File service     | image, video, audio, document |
+| `commune_search_queries_total`    | Counter   | type   | Search service   | text, hybrid, vector          |
+| `commune_search_duration_seconds` | Histogram | type   | Search service   | text, hybrid, vector          |
+| `commune_dms_created_total`       | Counter   | type   | DM service       | message                       |
+| `commune_presence_updates_total`  | Counter   | type   | Presence service | online, offline, idle, dnd    |
+
+### Security Metrics
+
+| Metric                              | Type    | Labels | Source                | Label values                                                                                     |
+| ----------------------------------- | ------- | ------ | --------------------- | ------------------------------------------------------------------------------------------------ |
+| `commune_auth_login_failures_total` | Counter | type   | Auth service          | USER_NOT_FOUND, INVALID_PASSWORD, ACCOUNT_SUSPENDED, EMAIL_NOT_VERIFIED, PASSWORD_RESET_REQUIRED |
+| `commune_rate_limit_hits_total`     | Counter | type   | Rate limit middleware | login, register, message, etc. (action names)                                                    |
+
+### Background Job Metrics
+
+| Metric                          | Type      | Labels | Source     | Label values                                                                           |
+| ------------------------------- | --------- | ------ | ---------- | -------------------------------------------------------------------------------------- |
+| `commune_jobs_completed_total`  | Counter   | type   | Job runner | cleanup_deleted_servers, cleanup_orphaned_files, idle_detection, permission_projection |
+| `commune_jobs_failed_total`     | Counter   | type   | Job runner | (same as above)                                                                        |
+| `commune_jobs_duration_seconds` | Histogram | type   | Job runner | (same as above)                                                                        |
+
+Admin gateway exposes the same HTTP metrics and build info with `commune_admin_` prefix (no WS/pubsub/application metrics).
+
+## Important Logs to Monitor
+
+These structured log entries (queryable in Grafana via Loki) are critical for production monitoring:
+
+| Log message                                   | Level | Module                     | When to investigate                                       |
+| --------------------------------------------- | ----- | -------------------------- | --------------------------------------------------------- |
+| `"Login failed"`                              | warn  | commune.gateway.auth       | Spike indicates brute-force attempt                       |
+| `"Password changed"`                          | info  | commune.gateway.auth       | Unexpected volume may indicate compromise                 |
+| `"API token created"` / `"API token revoked"` | info  | commune.gateway.tokens     | Track token lifecycle, spike in creation = potential leak |
+| `"Failed to fetch avatar from S3"`            | error | commune.gateway.avatars    | S3 connectivity or permissions issue                      |
+| `"Failed to parse presence data"`             | error | commune.gateway.presence   | Redis data corruption                                     |
+| `"Failed to parse typing data"`               | warn  | commune.gateway.ws.typing  | Redis data corruption                                     |
+| `"Password verification failed"`              | error | commune.admin-gateway.auth | Admin auth infrastructure issue                           |
+
+### Recommended Loki Alerts
+
+```logql
+# Brute-force detection: >10 login failures in 5 minutes
+count_over_time({app="commune-gateway"} |= "Login failed" [5m]) > 10
+
+# S3 errors
+count_over_time({app="commune-gateway"} |= "Failed to fetch" | level="error" [5m]) > 0
+
+# Background job errors (any module)
+count_over_time({app="commune-gateway"} | level="error" | logger=~"commune.gateway.jobs.*" [10m]) > 0
+```
 
 ## Related
 

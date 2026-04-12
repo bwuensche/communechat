@@ -9,8 +9,16 @@ import { Hono } from "hono";
 import type { MiddlewareHandler } from "hono";
 import { markPublic } from "./auth-gate";
 
-/** Structural type for an injectable counter (used by pubsub.ts, websocket-handler.ts) */
+/** Structural type for an injectable labeled counter — avoids prom-client import in modules */
 export type MetricsCounter = { inc(labels: { type: string }): void };
+
+/** Structural type for an injectable no-label counter */
+export type MetricsSimpleCounter = { inc(value?: number): void };
+
+/** Structural type for an injectable labeled histogram */
+export type MetricsHistogram = {
+  observe(labels: { type: string }, value: number): void;
+};
 
 const EXCLUDED_PATHS = new Set(["/metrics", "/health"]);
 
@@ -35,9 +43,23 @@ export interface MetricsInstance {
   registry: Registry;
   httpTimingMiddleware: MiddlewareHandler;
   metricsRoutes: Hono;
+  // Existing counters
   pubsubEventsTotal: Counter;
   wsMessagesTotal: Counter;
   authLoginFailuresTotal: Counter;
+  // P0 counters (observability audit 2026-04-12)
+  messagesTotal: Counter;
+  filesUploadedTotal: Counter;
+  searchQueriesTotal: Counter;
+  dmsCreatedTotal: Counter;
+  presenceUpdatesTotal: Counter;
+  rateLimitHitsTotal: Counter;
+  jobsCompletedTotal: Counter;
+  jobsFailedTotal: Counter;
+  // P0 histograms
+  filesUploadSizeBytes: Histogram;
+  searchDurationSeconds: Histogram;
+  jobsDurationSeconds: Histogram;
 }
 
 export function createMetrics(opts: MetricsOptions): MetricsInstance {
@@ -110,6 +132,90 @@ export function createMetrics(opts: MetricsOptions): MetricsInstance {
     registers: [registry],
   });
 
+  // --- P0 metrics (observability audit 2026-04-12) ---
+
+  const messagesTotal = new Counter({
+    name: `${prefix}_messages_total`,
+    help: "Total messages by operation type",
+    labelNames: ["type"],
+    registers: [registry],
+  });
+
+  const filesUploadedTotal = new Counter({
+    name: `${prefix}_files_uploaded_total`,
+    help: "Total file uploads by content type category",
+    labelNames: ["type"],
+    registers: [registry],
+  });
+
+  const filesUploadSizeBytes = new Histogram({
+    name: `${prefix}_files_upload_size_bytes`,
+    help: "File upload size in bytes",
+    labelNames: ["type"],
+    buckets: [
+      1024, 10240, 102400, 524288, 1048576, 5242880, 10485760, 52428800,
+    ], // 1KB, 10KB, 100KB, 512KB, 1MB, 5MB, 10MB, 50MB
+    registers: [registry],
+  });
+
+  const searchQueriesTotal = new Counter({
+    name: `${prefix}_search_queries_total`,
+    help: "Total search queries by type",
+    labelNames: ["type"],
+    registers: [registry],
+  });
+
+  const searchDurationSeconds = new Histogram({
+    name: `${prefix}_search_duration_seconds`,
+    help: "Search query duration in seconds",
+    labelNames: ["type"],
+    buckets: [0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10],
+    registers: [registry],
+  });
+
+  const dmsCreatedTotal = new Counter({
+    name: `${prefix}_dms_created_total`,
+    help: "Total DM messages created",
+    labelNames: ["type"],
+    registers: [registry],
+  });
+
+  const presenceUpdatesTotal = new Counter({
+    name: `${prefix}_presence_updates_total`,
+    help: "Total presence status updates",
+    labelNames: ["type"],
+    registers: [registry],
+  });
+
+  const rateLimitHitsTotal = new Counter({
+    name: `${prefix}_rate_limit_hits_total`,
+    help: "Total rate limit rejections by action",
+    labelNames: ["type"],
+    registers: [registry],
+  });
+
+  const jobsCompletedTotal = new Counter({
+    name: `${prefix}_jobs_completed_total`,
+    help: "Total background job completions by job name",
+    labelNames: ["type"],
+    registers: [registry],
+  });
+
+  const jobsFailedTotal = new Counter({
+    name: `${prefix}_jobs_failed_total`,
+    help: "Total background job failures by job name",
+    labelNames: ["type"],
+    registers: [registry],
+  });
+
+  const jobsDurationSeconds = new Histogram({
+    name: `${prefix}_jobs_duration_seconds`,
+    help: "Background job duration in seconds",
+    labelNames: ["type"],
+    buckets: [0.1, 0.5, 1, 5, 10, 30, 60, 120, 300],
+    registers: [registry],
+  });
+
   if (opts.buildInfo) {
     const buildInfoGauge = new Gauge({
       name: `${prefix}_build_info`,
@@ -156,5 +262,16 @@ export function createMetrics(opts: MetricsOptions): MetricsInstance {
     pubsubEventsTotal,
     wsMessagesTotal,
     authLoginFailuresTotal,
+    messagesTotal,
+    filesUploadedTotal,
+    filesUploadSizeBytes,
+    searchQueriesTotal,
+    searchDurationSeconds,
+    dmsCreatedTotal,
+    presenceUpdatesTotal,
+    rateLimitHitsTotal,
+    jobsCompletedTotal,
+    jobsFailedTotal,
+    jobsDurationSeconds,
   };
 }

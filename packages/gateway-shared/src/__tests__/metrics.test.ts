@@ -20,6 +20,17 @@ describe("metrics", () => {
       expect(result.pubsubEventsTotal).toBeDefined();
       expect(result.wsMessagesTotal).toBeDefined();
       expect(result.authLoginFailuresTotal).toBeDefined();
+      expect(result.messagesTotal).toBeDefined();
+      expect(result.filesUploadedTotal).toBeDefined();
+      expect(result.filesUploadSizeBytes).toBeDefined();
+      expect(result.searchQueriesTotal).toBeDefined();
+      expect(result.searchDurationSeconds).toBeDefined();
+      expect(result.dmsCreatedTotal).toBeDefined();
+      expect(result.presenceUpdatesTotal).toBeDefined();
+      expect(result.rateLimitHitsTotal).toBeDefined();
+      expect(result.jobsCompletedTotal).toBeDefined();
+      expect(result.jobsFailedTotal).toBeDefined();
+      expect(result.jobsDurationSeconds).toBeDefined();
     });
 
     it("creates separate registries per call (no shared singleton)", () => {
@@ -49,11 +60,24 @@ describe("metrics", () => {
       const res = await app.request("/metrics");
       const body = await res.text();
 
+      // Existing metrics
       expect(body).toContain("commune_http_request_duration_seconds");
       expect(body).toContain("commune_http_requests_total");
       expect(body).toContain("commune_ws_messages_total");
       expect(body).toContain("commune_pubsub_events_total");
       expect(body).toContain("commune_auth_login_failures_total");
+      // P0 metrics (observability audit)
+      expect(body).toContain("commune_messages_total");
+      expect(body).toContain("commune_files_uploaded_total");
+      expect(body).toContain("commune_files_upload_size_bytes");
+      expect(body).toContain("commune_search_queries_total");
+      expect(body).toContain("commune_search_duration_seconds");
+      expect(body).toContain("commune_dms_created_total");
+      expect(body).toContain("commune_presence_updates_total");
+      expect(body).toContain("commune_rate_limit_hits_total");
+      expect(body).toContain("commune_jobs_completed_total");
+      expect(body).toContain("commune_jobs_failed_total");
+      expect(body).toContain("commune_jobs_duration_seconds");
     });
 
     it("includes build info gauge when provided", async () => {

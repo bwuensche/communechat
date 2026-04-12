@@ -5,11 +5,13 @@ import { db, messages, actors, members } from "@commune/db";
 import type { MessageRecord } from "@commune/db";
 import { eq, and, lt, gt, desc, asc, isNull, inArray } from "drizzle-orm";
 import { getLogger } from "@commune/utils/logger";
+import type { MetricsCounter } from "@commune/gateway-shared";
 import {
   getChannelPermissions,
   hasPermission,
 } from "../../platform/permissions";
 import { logBackgroundError } from "../../platform/background-tasks";
+import { createAuditLog } from "../admin/audit-service";
 import { type Result, ok, err } from "../../platform/result";
 import {
   getChannelWithServer as getChannelWithServerShared,
@@ -44,6 +46,11 @@ import {
 } from "./component-validation";
 
 const log = getLogger(["commune", "gateway", "messages"]);
+
+let messagesCounter: MetricsCounter | null = null;
+export function setMessagesMetrics(c: MetricsCounter) {
+  messagesCounter = c;
+}
 
 // Error types
 export type MessageErrorCode =
@@ -387,6 +394,8 @@ export async function createMessage(
     import("../embeddings/embedding-service")
       .then((mod) => mod.queueEmbedding("message", newMessage.id))
       .catch(logBackgroundError("message-embedding-queue"));
+
+    messagesCounter?.inc({ type: "created" });
 
     // New messages have no reactions yet
     return ok(
@@ -805,6 +814,8 @@ export async function updateMessage(
       .then((mod) => mod.queueEmbedding("message", messageId))
       .catch(logBackgroundError("message-embedding-requeue"));
 
+    messagesCounter?.inc({ type: "updated" });
+
     return ok(
       messageToPublic(
         updated,
@@ -881,6 +892,21 @@ export async function deleteMessage(
     import("../embeddings/embedding-service")
       .then((mod) => mod.removeEmbedding("message", messageId))
       .catch(logBackgroundError("message-embedding-remove"));
+
+    messagesCounter?.inc({ type: "deleted" });
+
+    // Audit log for moderator deleting another user's message
+    if (!isAuthor) {
+      createAuditLog(serverId, userId, "MESSAGE_DELETE_MOD", {
+        targetType: "message",
+        targetId: messageId,
+        changes: {
+          before: { content: message.content, authorId: message.authorId },
+        },
+      }).catch((auditErr) => {
+        log.error("Failed to write mod-delete audit log", { error: auditErr });
+      });
+    }
 
     return ok({ channelId: message.channelId, serverId });
   } catch (error) {

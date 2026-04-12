@@ -1,5 +1,19 @@
 import { db, sql } from "@commune/db";
 import { jobLog } from "../platform/logger";
+import type { MetricsCounter, MetricsHistogram } from "@commune/gateway-shared";
+
+let jobsCompleted: MetricsCounter | null = null;
+let jobsFailed: MetricsCounter | null = null;
+let jobsDuration: MetricsHistogram | null = null;
+export function setJobMetrics(
+  completed: MetricsCounter,
+  failed: MetricsCounter,
+  duration: MetricsHistogram,
+) {
+  jobsCompleted = completed;
+  jobsFailed = failed;
+  jobsDuration = duration;
+}
 
 const DEFAULT_MONITOR_INTERVAL_MS = 10 * 60 * 1000;
 const DEFAULT_STALE_THRESHOLD_MINUTES = 30;
@@ -208,15 +222,21 @@ function logProjectionHealth(
 }
 
 export async function checkPermissionProjectionHealth(): Promise<PermissionProjectionHealthSnapshot | null> {
+  const start = performance.now();
   try {
     const snapshot = await collectPermissionProjectionHealthSnapshot(
       staleThresholdMinutes,
     );
     logProjectionHealth(snapshot);
+    jobsCompleted?.inc({ type: "permission_projection" });
     return snapshot;
   } catch (error) {
     jobLog.error("Health check failed", { error });
+    jobsFailed?.inc({ type: "permission_projection" });
     return null;
+  } finally {
+    const duration = (performance.now() - start) / 1000;
+    jobsDuration?.observe({ type: "permission_projection" }, duration);
   }
 }
 

@@ -53,7 +53,19 @@ import {
 import { getStats as getWsStats } from "./ws/connection-manager";
 import { setPubsubMetricsCounter } from "./platform/pubsub";
 import { setAuthMetricsCounter } from "./modules/auth/service";
-import { createMetrics } from "@commune/gateway-shared";
+import { setMessagesMetrics } from "./modules/messages/service";
+import { setFileMetrics } from "./modules/files/service";
+import { setSearchMetrics } from "./modules/search/service";
+import { setDmsMetrics } from "./modules/dms/service";
+import { setPresenceMetrics } from "./modules/presence/service";
+import { setJobMetrics as setCleanupDeletedServersMetrics } from "./jobs/cleanup-deleted-servers";
+import { setJobMetrics as setCleanupOrphanedFilesMetrics } from "./jobs/cleanup-orphaned-files";
+import { setJobMetrics as setIdleDetectionMetrics } from "./jobs/idle-detection";
+import { setJobMetrics as setPermissionProjectionMetrics } from "./jobs/permission-projection-monitor";
+import {
+  createMetrics,
+  setRateLimitMetricsCounter,
+} from "@commune/gateway-shared";
 import { securityHeaders } from "./platform/security-headers";
 import { csrfMiddleware } from "./platform/csrf";
 import { authGate, markPublic } from "./platform/auth-gate";
@@ -73,6 +85,17 @@ const {
   pubsubEventsTotal,
   wsMessagesTotal,
   authLoginFailuresTotal,
+  messagesTotal,
+  filesUploadedTotal,
+  filesUploadSizeBytes,
+  searchQueriesTotal,
+  searchDurationSeconds,
+  dmsCreatedTotal,
+  presenceUpdatesTotal,
+  rateLimitHitsTotal,
+  jobsCompletedTotal,
+  jobsFailedTotal,
+  jobsDurationSeconds,
 } = createMetrics({
   prefix: "commune",
   buildInfo: {
@@ -86,6 +109,32 @@ const {
 setPubsubMetricsCounter(pubsubEventsTotal);
 setWsMetricsCounter(wsMessagesTotal);
 setAuthMetricsCounter(authLoginFailuresTotal);
+setMessagesMetrics(messagesTotal);
+setFileMetrics(filesUploadedTotal, filesUploadSizeBytes);
+setSearchMetrics(searchQueriesTotal, searchDurationSeconds);
+setDmsMetrics(dmsCreatedTotal);
+setPresenceMetrics(presenceUpdatesTotal);
+setRateLimitMetricsCounter(rateLimitHitsTotal);
+setCleanupDeletedServersMetrics(
+  jobsCompletedTotal,
+  jobsFailedTotal,
+  jobsDurationSeconds,
+);
+setCleanupOrphanedFilesMetrics(
+  jobsCompletedTotal,
+  jobsFailedTotal,
+  jobsDurationSeconds,
+);
+setIdleDetectionMetrics(
+  jobsCompletedTotal,
+  jobsFailedTotal,
+  jobsDurationSeconds,
+);
+setPermissionProjectionMetrics(
+  jobsCompletedTotal,
+  jobsFailedTotal,
+  jobsDurationSeconds,
+);
 
 // Security: Parse allowed origins from environment
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "http://localhost:5173")

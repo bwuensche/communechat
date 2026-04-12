@@ -35,8 +35,14 @@ import {
 import { getDMReactionsForMessages } from "../reactions/dm-service";
 import { fetchPreviewsForMessage } from "../messages/link-preview-service";
 import { type Result, ok, err } from "../../platform/result";
+import type { MetricsCounter } from "@commune/gateway-shared";
 
 const log = getLogger(["commune", "gateway", "dms"]);
+
+let dmsCounter: MetricsCounter | null = null;
+export function setDmsMetrics(c: MetricsCounter) {
+  dmsCounter = c;
+}
 
 // Error types
 export type DMErrorCode =
@@ -711,6 +717,8 @@ export async function sendDMMessage(
       messageWithAuthor,
       nonce,
     );
+
+    dmsCounter?.inc({ type: "message" });
 
     return ok({ message: messageWithAuthor, participantIds });
   } catch (error) {

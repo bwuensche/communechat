@@ -176,7 +176,8 @@ const authRoutes = new Hono()
     let validPassword: boolean;
     try {
       validPassword = await argon2.verify(credential.passwordHash, password);
-    } catch {
+    } catch (error) {
+      authLog.error("Password verification failed", { error });
       validPassword = false;
     }
 

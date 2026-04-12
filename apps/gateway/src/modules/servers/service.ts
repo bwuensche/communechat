@@ -23,6 +23,7 @@ import type { Server, Member, Role, Invite, Channel } from "@commune/types";
 import { Permissions, DEFAULT_PERMISSIONS } from "@commune/types";
 import { generateUniqueInviteCode } from "../../platform/invite-codes";
 import { recomputePermissionProjectionsForMember } from "../../platform/permissions-projection";
+import { createAuditLog, captureServerChanges } from "../admin/audit-service";
 import { type Result, ok, err } from "../../platform/result";
 
 const log = getLogger(["commune", "gateway", "servers"]);
@@ -381,6 +382,20 @@ export async function updateServer(
       return err("SERVER_NOT_FOUND", "Server not found");
     }
 
+    // Create audit log entry (F017)
+    await createAuditLog(serverId, userId, "SERVER_UPDATE", {
+      targetType: "server",
+      targetId: serverId,
+      changes: captureServerChanges(
+        {
+          name: server.name,
+          description: server.description,
+          iconUrl: server.iconUrl,
+        },
+        updates,
+      ),
+    });
+
     return ok(serverToPublic(updated));
   } catch (error) {
     log.error("Failed to update server", { error });
@@ -413,6 +428,19 @@ export async function deleteServer(
       .update(servers)
       .set({ deletedAt: new Date() })
       .where(eq(servers.id, serverId));
+
+    // Create audit log entry (F017)
+    await createAuditLog(serverId, userId, "SERVER_DELETE", {
+      targetType: "server",
+      targetId: serverId,
+      changes: {
+        before: {
+          name: server.name,
+          description: server.description,
+          iconUrl: server.iconUrl,
+        },
+      },
+    });
 
     return ok(undefined);
   } catch (error) {

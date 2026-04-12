@@ -9,6 +9,11 @@ import {
   checkManageChannelsPermission,
   getViewableChannelIds,
 } from "../../platform/permissions";
+import {
+  createAuditLog,
+  captureChannelChanges,
+  captureCategoryChanges,
+} from "../admin/audit-service";
 import { type Result, ok, err } from "../../platform/result";
 import { checkMemberAccess } from "../../platform/data-helpers";
 
@@ -124,6 +129,16 @@ export async function createCategory(
       return err("INVALID_INPUT", "Failed to create category");
     }
 
+    // Create audit log entry (F017)
+    await createAuditLog(serverId, userId, "CATEGORY_CREATE", {
+      targetType: "category",
+      targetId: newCategory.id,
+      changes: captureCategoryChanges(null, {
+        name: newCategory.name,
+        position: newCategory.position,
+      }),
+    });
+
     return ok(categoryToPublic(newCategory));
   } catch (error) {
     log.error("Failed to create category", { error });
@@ -187,6 +202,22 @@ export async function updateCategory(
       return err("CATEGORY_NOT_FOUND", "Category not found");
     }
 
+    // Create audit log entry (F017)
+    await createAuditLog(category.serverId, userId, "CATEGORY_UPDATE", {
+      targetType: "category",
+      targetId: category.id,
+      changes: captureCategoryChanges(
+        {
+          name: category.name,
+          position: category.position,
+        },
+        {
+          name: updated.name,
+          position: updated.position,
+        },
+      ),
+    });
+
     return ok(categoryToPublic(updated));
   } catch (error) {
     log.error("Failed to update category", { error });
@@ -220,6 +251,19 @@ export async function deleteCategory(
 
     // Delete category (channels will have categoryId set to NULL due to ON DELETE SET NULL)
     await db.delete(categories).where(eq(categories.id, categoryId));
+
+    // Create audit log entry (F017)
+    await createAuditLog(category.serverId, userId, "CATEGORY_DELETE", {
+      targetType: "category",
+      targetId: category.id,
+      changes: captureCategoryChanges(
+        {
+          name: category.name,
+          position: category.position,
+        },
+        null,
+      ),
+    });
 
     return ok({ serverId: category.serverId });
   } catch (error) {
@@ -328,6 +372,17 @@ export async function createChannel(
       return err("INVALID_INPUT", "Failed to create channel");
     }
 
+    // Create audit log entry (F017)
+    await createAuditLog(serverId, userId, "CHANNEL_CREATE", {
+      targetType: "channel",
+      targetId: newChannel.id,
+      changes: captureChannelChanges(null, {
+        name: newChannel.name,
+        topic: newChannel.topic,
+        position: newChannel.position,
+      }),
+    });
+
     return ok(channelToPublic(newChannel));
   } catch (error) {
     log.error("Failed to create channel", { error });
@@ -425,6 +480,24 @@ export async function updateChannel(
       return err("CHANNEL_NOT_FOUND", "Channel not found");
     }
 
+    // Create audit log entry (F017)
+    await createAuditLog(channel.serverId, userId, "CHANNEL_UPDATE", {
+      targetType: "channel",
+      targetId: channel.id,
+      changes: captureChannelChanges(
+        {
+          name: channel.name,
+          topic: channel.topic,
+          position: channel.position,
+        },
+        {
+          name: updated.name,
+          topic: updated.topic,
+          position: updated.position,
+        },
+      ),
+    });
+
     return ok(channelToPublic(updated));
   } catch (error) {
     log.error("Failed to update channel", { error });
@@ -458,6 +531,20 @@ export async function deleteChannel(
 
     // Delete channel (messages will need to be handled when F004 is implemented)
     await db.delete(channels).where(eq(channels.id, channelId));
+
+    // Create audit log entry (F017)
+    await createAuditLog(channel.serverId, userId, "CHANNEL_DELETE", {
+      targetType: "channel",
+      targetId: channel.id,
+      changes: captureChannelChanges(
+        {
+          name: channel.name,
+          topic: channel.topic,
+          position: channel.position,
+        },
+        null,
+      ),
+    });
 
     return ok({ serverId: channel.serverId });
   } catch (error) {

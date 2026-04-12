@@ -8,6 +8,7 @@ import {
   dmParticipants,
 } from "@commune/db";
 import { getRedis } from "@commune/utils/redis";
+import { getLogger } from "@commune/utils/logger";
 import { and, eq, inArray } from "drizzle-orm";
 import type {
   PresenceStatus,
@@ -15,7 +16,15 @@ import type {
   PresenceActivity,
   SubagentInfo,
 } from "@commune/types";
+import type { MetricsCounter } from "@commune/gateway-shared";
 import { type Result, ok, err } from "../../platform/result";
+
+const log = getLogger(["commune", "gateway", "presence"]);
+
+let presenceCounter: MetricsCounter | null = null;
+export function setPresenceMetrics(c: MetricsCounter) {
+  presenceCounter = c;
+}
 
 // Constants
 const PRESENCE_TTL_SECONDS = 60 * 60; // 60 minutes
@@ -167,6 +176,8 @@ export async function updateStatus(
     );
   }
 
+  presenceCounter?.inc({ type: status });
+
   return ok(
     (await getPresenceInternal(userId, key)) ?? {
       status,
@@ -217,8 +228,8 @@ async function getPresenceInternal(
   if (data.activity) {
     try {
       presence.activity = JSON.parse(data.activity);
-    } catch {
-      // Ignore invalid activity data
+    } catch (error) {
+      log.error("Failed to parse presence activity data", { error, userId });
     }
   }
 
@@ -289,8 +300,11 @@ export async function getUsersPresence(
     if (data.activity) {
       try {
         presence.activity = JSON.parse(data.activity);
-      } catch {
-        // Ignore invalid activity data
+      } catch (error) {
+        log.error("Failed to parse presence activity data in batch", {
+          error,
+          userId: userIds[i],
+        });
       }
     }
 
@@ -702,7 +716,8 @@ export async function getSubagents(userId: string): Promise<SubagentInfo[]> {
   if (!raw) return [];
   try {
     return JSON.parse(raw) as SubagentInfo[];
-  } catch {
+  } catch (error) {
+    log.error("Failed to parse subagent data", { error, userId });
     return [];
   }
 }

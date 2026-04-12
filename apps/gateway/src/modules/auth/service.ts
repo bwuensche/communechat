@@ -526,5 +526,7 @@ export async function changePassword(
   // so the user isn't logged out of their current device.
   await invalidateAllUserSessions(userId, currentRefreshToken);
 
+  log.info("Password changed", { userId });
+
   return ok({ success: true });
 }

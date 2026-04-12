@@ -12,6 +12,26 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-04-12: Observability Audit — P0 Remediation
+
+Full observability audit and remediation across logging, Prometheus metrics, and audit logs.
+
+**New concept doc**: `docs/concepts/observability.md` — decision framework for when to use logs vs metrics vs audit logs, metric naming conventions, label cardinality rules, anti-patterns, and complete metrics reference.
+
+**11 new Prometheus metrics** added to `packages/gateway-shared/src/metrics.ts`:
+
+- `commune_messages_total` (created/updated/deleted), `commune_files_uploaded_total`, `commune_files_upload_size_bytes`, `commune_search_queries_total`, `commune_search_duration_seconds`, `commune_dms_created_total`, `commune_presence_updates_total`, `commune_rate_limit_hits_total`, `commune_jobs_completed_total`, `commune_jobs_failed_total`, `commune_jobs_duration_seconds`
+
+**Logging fixes**: Added structured logging to presence module (was silent), avatars module (was dark), admin-gateway auth/feedback (silent catch blocks), WS typing service (silent parse errors).
+
+**Audit log backfill**: Wired up `createAuditLog()` for 13 operations that had action types defined but no implementation: server update/delete, channel/category CRUD, permission overrides, role reordering, message mod-delete, pin/unpin.
+
+**Security audit logs**: Password changes and API token create/revoke now emit structured logs. Login failures have both Prometheus counter and structured log.
+
+**Audit report**: `docs/reviews/observability-audit-2026-04-12.md` — full findings with P1/P2 items for future work.
+
+---
+
 ### 2026-04-12: F057 Webhook Formatter Improvements (GitHub, GitLab, Alertmanager, Grafana)
 
 Webhooks now support **GitHub** and **GitLab** as formatter types, and the existing **Alertmanager** and **Grafana** formatters were significantly improved.

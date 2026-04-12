@@ -1,6 +1,12 @@
 // Shared Redis helpers for sessions and rate limiting
 
 import { getRedis } from "@commune/utils/redis";
+import type { MetricsCounter } from "./metrics";
+
+let rateLimitCounter: MetricsCounter | null = null;
+export function setRateLimitMetricsCounter(c: MetricsCounter) {
+  rateLimitCounter = c;
+}
 
 export const redis = getRedis();
 
@@ -123,8 +129,13 @@ export async function checkRateLimitGeneric(
 
   const ttl = await redis.ttl(key);
 
+  const allowed = count <= config.maxAttempts;
+  if (!allowed) {
+    rateLimitCounter?.inc({ type: action });
+  }
+
   return {
-    allowed: count <= config.maxAttempts,
+    allowed,
     remaining: Math.max(0, config.maxAttempts - count),
     resetIn: ttl > 0 ? ttl : config.windowSeconds,
   };

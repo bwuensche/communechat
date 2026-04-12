@@ -6,6 +6,7 @@ import { getLogger } from "@commune/utils/logger";
 import { checkManageChannelsPermission } from "../../platform/permissions";
 import { recomputePermissionProjectionsForChannel } from "../../platform/permissions-projection";
 import { publishChannelEvent } from "../../platform/pubsub";
+import { createAuditLog } from "../admin/audit-service";
 import { type Result, ok, err } from "../../platform/result";
 
 const log = getLogger(["commune", "gateway", "channels"]);
@@ -157,6 +158,27 @@ export async function setChannelOverride(
             eq(channelPermissionOverrides.roleId, roleId),
           ),
         );
+
+      // Create audit log entry (F017)
+      await createAuditLog(
+        channel.serverId,
+        actorUserId,
+        "PERMISSION_OVERRIDE_UPDATE",
+        {
+          targetType: "permission_override",
+          targetId: `${channelId}:${roleId}`,
+          changes: {
+            before: {
+              allow: existing.allow.toString(),
+              deny: existing.deny.toString(),
+            },
+            after: {
+              allow: allow.toString(),
+              deny: deny.toString(),
+            },
+          },
+        },
+      );
     } else {
       // Create new override
       await db.insert(channelPermissionOverrides).values({
@@ -165,6 +187,25 @@ export async function setChannelOverride(
         allow,
         deny,
       });
+
+      // Create audit log entry (F017)
+      await createAuditLog(
+        channel.serverId,
+        actorUserId,
+        "PERMISSION_OVERRIDE_CREATE",
+        {
+          targetType: "permission_override",
+          targetId: `${channelId}:${roleId}`,
+          changes: {
+            after: {
+              channelId,
+              roleId,
+              allow: allow.toString(),
+              deny: deny.toString(),
+            },
+          },
+        },
+      );
     }
 
     // Channel overrides affect effective channel permissions for members.
@@ -244,6 +285,25 @@ export async function deleteChannelOverride(
           eq(channelPermissionOverrides.roleId, roleId),
         ),
       );
+
+    // Create audit log entry (F017)
+    await createAuditLog(
+      channel.serverId,
+      actorUserId,
+      "PERMISSION_OVERRIDE_DELETE",
+      {
+        targetType: "permission_override",
+        targetId: `${channelId}:${roleId}`,
+        changes: {
+          before: {
+            channelId,
+            roleId,
+            allow: existing.allow.toString(),
+            deny: existing.deny.toString(),
+          },
+        },
+      },
+    );
 
     // Channel overrides affect effective channel permissions for members.
     await refreshChannelPermissionProjections(channel.serverId, channelId);

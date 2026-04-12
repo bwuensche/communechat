@@ -84,6 +84,8 @@ export async function generateToken(
 
   const row = rows[0]!;
 
+  log.info("API token created", { userId, tokenId: row.id, name });
+
   return ok({
     token: fullToken,
     id: row.id,
@@ -190,6 +192,8 @@ export async function revokeToken(
     .update(apiTokens)
     .set({ revokedAt: new Date() })
     .where(eq(apiTokens.id, tokenId));
+
+  log.info("API token revoked", { userId, tokenId });
 
   return ok({ ok: true });
 }

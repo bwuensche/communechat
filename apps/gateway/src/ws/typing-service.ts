@@ -2,6 +2,9 @@
 // Uses a sorted set with timestamps to track who is typing
 
 import { getRedis } from "@commune/utils/redis";
+import { getLogger } from "@commune/utils/logger";
+
+const log = getLogger(["commune", "gateway", "ws", "typing"]);
 
 const TYPING_TIMEOUT_MS = 10000; // 10 seconds
 
@@ -49,8 +52,11 @@ export async function stopTyping(
         await redis.zrem(key, member);
         break;
       }
-    } catch {
-      // Skip invalid entries
+    } catch (error) {
+      log.warn("Failed to parse typing entry in stopTyping", {
+        error,
+        channelId,
+      });
     }
   }
 }
@@ -75,8 +81,11 @@ export async function getTypingUsers(channelId: string): Promise<TypingUser[]> {
     try {
       const parsed = JSON.parse(member) as TypingUser;
       users.push(parsed);
-    } catch {
-      // Skip invalid entries
+    } catch (error) {
+      log.warn("Failed to parse typing entry in getTypingUsers", {
+        error,
+        channelId,
+      });
     }
   }
 
@@ -109,8 +118,11 @@ export async function removeUserFromAllTyping(userId: string): Promise<void> {
         if (parsed.id === userId) {
           await redis.zrem(key, member);
         }
-      } catch {
-        // Skip invalid entries
+      } catch (error) {
+        log.warn("Failed to parse typing entry in removeUserFromAllTyping", {
+          error,
+          userId,
+        });
       }
     }
   }

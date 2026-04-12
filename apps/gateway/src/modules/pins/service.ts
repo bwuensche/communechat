@@ -10,6 +10,7 @@ import {
   checkChannelPerm,
   getMessageWithChannel,
 } from "../../platform/data-helpers";
+import { createAuditLog } from "../admin/audit-service";
 
 const log = getLogger(["commune", "gateway", "pins"]);
 
@@ -117,6 +118,15 @@ export async function pinMessage(
       })
       .where(eq(messages.id, messageId));
 
+    // Create audit log entry (F017)
+    await createAuditLog(serverId, userId, "MESSAGE_PIN", {
+      targetType: "message",
+      targetId: messageId,
+      changes: {
+        after: { channelId, pinnedAt: pinnedAt.toISOString() },
+      },
+    });
+
     return ok({ messageId, channelId, serverId, pinnedAt });
   } catch (error) {
     log.error("Failed to pin message", { error });
@@ -162,6 +172,20 @@ export async function unpinMessage(
         pinnedBy: null,
       })
       .where(eq(messages.id, messageId));
+
+    // Create audit log entry (F017)
+    await createAuditLog(serverId, userId, "MESSAGE_UNPIN", {
+      targetType: "message",
+      targetId: messageId,
+      changes: {
+        before: {
+          channelId,
+          pinnedAt: message.pinnedAt
+            ? message.pinnedAt.toISOString()
+            : undefined,
+        },
+      },
+    });
 
     return ok({ messageId, channelId, serverId });
   } catch (error) {

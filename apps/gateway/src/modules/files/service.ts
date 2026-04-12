@@ -30,7 +30,26 @@ import {
 import { getServerSettings } from "../servers/settings-service";
 import { getPlatformSettings } from "../admin/settings-service";
 
+import type { MetricsCounter, MetricsHistogram } from "@commune/gateway-shared";
+
 const log = getLogger(["commune", "gateway", "files"]);
+
+let fileCounter: MetricsCounter | null = null;
+let fileSizeHistogram: MetricsHistogram | null = null;
+export function setFileMetrics(c: MetricsCounter, h: MetricsHistogram) {
+  fileCounter = c;
+  fileSizeHistogram = h;
+}
+
+/**
+ * Derive a bounded content type category from a MIME type.
+ */
+function getContentTypeCategory(mimeType: string): string {
+  if (mimeType.startsWith("image/")) return "image";
+  if (mimeType.startsWith("video/")) return "video";
+  if (mimeType.startsWith("audio/")) return "audio";
+  return "document";
+}
 
 // Extension-to-MIME map for resolving types when browser sends application/octet-stream
 const EXTENSION_TO_MIME: Record<string, string> = {
@@ -281,6 +300,10 @@ export async function uploadFileToChannel(
     if (!fileRecord) {
       return err("UPLOAD_FAILED", "Failed to create file record");
     }
+
+    const category = getContentTypeCategory(contentType);
+    fileCounter?.inc({ type: category });
+    fileSizeHistogram?.observe({ type: category }, file.size);
 
     return ok(await fileToAttachment(fileRecord));
   } catch (error) {

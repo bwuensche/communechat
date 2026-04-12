@@ -68,6 +68,10 @@ vi.mock("../../platform/permissions", () => ({
   hasPermission: vi.fn(),
 }));
 
+vi.mock("../admin/audit-service", () => ({
+  createAuditLog: vi.fn().mockResolvedValue(undefined),
+}));
+
 // Mock permission projections (recompute is now fire-through, not swallowed)
 vi.mock("../../platform/permissions-projection", () => ({
   recomputePermissionProjectionsForChannel: vi

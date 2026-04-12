@@ -23,7 +23,10 @@ import {
   inArray,
 } from "drizzle-orm";
 import { ok, err } from "@commune/gateway-shared";
+import { getLogger } from "@commune/utils/logger";
 import { getFileContent } from "../../platform/s3";
+
+const log = getLogger(["commune", "admin-gateway", "feedback"]);
 import type {
   FeedbackResult,
   FeedbackReport,
@@ -145,7 +148,8 @@ export async function getReport(
     };
 
     return ok(reportWithDetails);
-  } catch {
+  } catch (error) {
+    log.error("Failed to fetch report", { error, reportId });
     return err("REPORT_NOT_FOUND", "Failed to fetch report");
   }
 }
@@ -277,7 +281,8 @@ export async function listReports(
       total,
       hasMore: offset + limit < total,
     });
-  } catch {
+  } catch (error) {
+    log.error("Failed to list reports", { error });
     return err("PERMISSION_DENIED", "Failed to list reports");
   }
 }
@@ -330,7 +335,8 @@ export async function updateReport(
       .returning();
 
     return ok(updated as FeedbackReport);
-  } catch {
+  } catch (error) {
+    log.error("Failed to update report", { error, reportId });
     return err("PERMISSION_DENIED", "Failed to update report");
   }
 }
@@ -359,7 +365,8 @@ export async function deleteReport(
     await db.delete(feedbackReports).where(eq(feedbackReports.id, reportId));
 
     return ok(undefined);
-  } catch {
+  } catch (error) {
+    log.error("Failed to delete report", { error, reportId });
     return err("PERMISSION_DENIED", "Failed to delete report");
   }
 }
@@ -503,7 +510,8 @@ export async function getStats(
     };
 
     return ok(stats);
-  } catch {
+  } catch (error) {
+    log.error("Failed to get feedback stats", { error });
     return err("PERMISSION_DENIED", "Failed to get stats");
   }
 }
@@ -748,7 +756,8 @@ export async function exportReports(
     }
 
     return ok(lines.join("\n"));
-  } catch {
+  } catch (error) {
+    log.error("Failed to export reports", { error });
     return err("DATABASE_ERROR", "Failed to export reports");
   }
 }
@@ -786,7 +795,8 @@ export async function getAttachmentContentInfo(
       contentType: attachment.contentType,
       filename: attachment.filename,
     });
-  } catch {
+  } catch (error) {
+    log.error("Failed to fetch attachment", { error, attachmentId });
     return err("DATABASE_ERROR", "Failed to fetch attachment");
   }
 }

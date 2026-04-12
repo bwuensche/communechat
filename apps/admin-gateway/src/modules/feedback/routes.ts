@@ -6,6 +6,9 @@ import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
 import { globalAdminMiddleware } from "../../platform/global-admin-middleware";
 import { serviceError, rateLimit } from "@commune/gateway-shared";
+import { getLogger } from "@commune/utils/logger";
+
+const log = getLogger(["commune", "admin-gateway", "feedback"]);
 import {
   getReport,
   listReports,
@@ -156,7 +159,8 @@ const adminFeedbackRoutes = new Hono()
     try {
       const admins = await getGlobalAdmins();
       return c.json({ assignees: admins });
-    } catch {
+    } catch (error) {
+      log.error("Failed to fetch assignees", { error });
       return c.json(
         { code: "INTERNAL_ERROR", message: "Failed to fetch assignees" },
         500,

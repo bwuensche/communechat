@@ -26,8 +26,16 @@ import type {
 } from "@commune/types";
 import { type Result, ok, err } from "../../platform/result";
 import { getLogger } from "@commune/utils/logger";
+import type { MetricsCounter, MetricsHistogram } from "@commune/gateway-shared";
 
 const log = getLogger(["commune", "gateway", "search"]);
+
+let searchCounter: MetricsCounter | null = null;
+let searchDurationHistogram: MetricsHistogram | null = null;
+export function setSearchMetrics(c: MetricsCounter, h: MetricsHistogram) {
+  searchCounter = c;
+  searchDurationHistogram = h;
+}
 
 /** Normalize a date-only string (YYYY-MM-DD) to a full datetime, or pass through ISO datetime. */
 export function normalizeDateParam(
@@ -312,6 +320,7 @@ export async function searchMessages(
   } = options;
 
   const mode = resolveSearchMode(options.mode);
+  const startTime = performance.now();
 
   try {
     // 1. Get viewable text channels for user (voice channels don't have searchable messages)
@@ -402,13 +411,18 @@ export async function searchMessages(
           }),
         );
 
+        const searchType = mode === "hybrid" ? "hybrid" : "vector";
+        const durationSec = (performance.now() - startTime) / 1000;
+        searchCounter?.inc({ type: searchType });
+        searchDurationHistogram?.observe({ type: searchType }, durationSec);
+
         return ok({ total: hybridResults.total, results: searchResults });
       }
       // Fall through to keyword search if embedding failed
     }
 
     // Keyword-only search (original implementation)
-    return keywordSearch(q, allowedChannelIds, {
+    const keywordResult = await keywordSearch(q, allowedChannelIds, {
       authorId,
       before,
       after,
@@ -417,6 +431,12 @@ export async function searchMessages(
       limit,
       offset,
     });
+
+    const durationSec = (performance.now() - startTime) / 1000;
+    searchCounter?.inc({ type: "text" });
+    searchDurationHistogram?.observe({ type: "text" }, durationSec);
+
+    return keywordResult;
   } catch (error) {
     log.error("Search failed", { error });
     return err("INVALID_INPUT", "Search failed");
@@ -748,6 +768,7 @@ export async function searchMessagesForAgent(
 
   const mode = resolveSearchMode(options.mode);
   const limit = Math.min(rawLimit, 100);
+  const startTimeAgent = performance.now();
 
   try {
     // 1. Get viewable text channels (voice channels don't have searchable messages)
@@ -886,23 +907,41 @@ export async function searchMessagesForAgent(
           );
         }
 
+        const agentSearchType = mode === "hybrid" ? "hybrid" : "vector";
+        const agentDurationSec = (performance.now() - startTimeAgent) / 1000;
+        searchCounter?.inc({ type: agentSearchType });
+        searchDurationHistogram?.observe(
+          { type: agentSearchType },
+          agentDurationSec,
+        );
+
         return ok(response);
       }
       // Fall through to keyword search
     }
 
     // Keyword-only search (original logic)
-    return keywordSearchForAgent(q, allowedChannelIds, {
-      authorId,
-      before,
-      after,
-      hasFile,
-      hasLink,
-      limit,
-      offset,
-      includeFacets,
-      inThread,
-    });
+    const agentKeywordResult = await keywordSearchForAgent(
+      q,
+      allowedChannelIds,
+      {
+        authorId,
+        before,
+        after,
+        hasFile,
+        hasLink,
+        limit,
+        offset,
+        includeFacets,
+        inThread,
+      },
+    );
+
+    const agentKeywordDurationSec = (performance.now() - startTimeAgent) / 1000;
+    searchCounter?.inc({ type: "text" });
+    searchDurationHistogram?.observe({ type: "text" }, agentKeywordDurationSec);
+
+    return agentKeywordResult;
   } catch (error) {
     log.error("Agent search failed", { error });
     return err("INVALID_INPUT", "Search failed");
