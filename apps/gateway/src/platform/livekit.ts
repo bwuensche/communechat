@@ -3,8 +3,8 @@
 
 import { AccessToken } from "livekit-server-sdk";
 
-/** LiveKit API key name (matches livekit.yaml webhook configuration) */
-const LIVEKIT_API_KEY = "commune-api";
+/** LiveKit API key label — must match LiveKit server's LIVEKIT_KEYS config */
+const LIVEKIT_API_KEY = process.env.LIVEKIT_API_KEY || "commune-api";
 
 /** Token TTL in seconds (1 hour) */
 const TOKEN_TTL_SECONDS = 3600;

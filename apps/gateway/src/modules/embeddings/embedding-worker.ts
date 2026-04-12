@@ -1,7 +1,16 @@
 // Embedding worker — consumes Redis queue and generates embeddings
 
 import { getRedis } from "@commune/utils/redis";
-import { db, embeddings, messages, artifacts, eq, and, sql } from "@commune/db";
+import {
+  db,
+  embeddings,
+  messages,
+  artifacts,
+  eq,
+  and,
+  sql,
+  EMBEDDING_DIMENSIONS,
+} from "@commune/db";
 import { embed as embedBatch } from "./embedding-client";
 import { contentHash, chunkText, type EmbeddingJob } from "./embedding-service";
 import { getLogger } from "@commune/utils/logger";
@@ -162,6 +171,16 @@ async function processBatch(jobs: EmbeddingJob[]): Promise<void> {
             eq(embeddings.chunkIndex, entry.chunkIdx),
           ),
         );
+
+      if (embeddingVector.length !== EMBEDDING_DIMENSIONS) {
+        log.error("Embedding dimension mismatch", {
+          expected: EMBEDDING_DIMENSIONS,
+          got: embeddingVector.length,
+          model,
+          sourceId: job.sourceId,
+        });
+        continue;
+      }
 
       await db.insert(embeddings).values({
         sourceType: job.sourceType,

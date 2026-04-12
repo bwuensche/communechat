@@ -302,15 +302,16 @@ Admin gateway exposes the same HTTP metrics and build info with `commune_admin_`
 
 These structured log entries (queryable in Grafana via Loki) are critical for production monitoring:
 
-| Log message                                   | Level | Module                     | When to investigate                                       |
-| --------------------------------------------- | ----- | -------------------------- | --------------------------------------------------------- |
-| `"Login failed"`                              | warn  | commune.gateway.auth       | Spike indicates brute-force attempt                       |
-| `"Password changed"`                          | info  | commune.gateway.auth       | Unexpected volume may indicate compromise                 |
-| `"API token created"` / `"API token revoked"` | info  | commune.gateway.tokens     | Track token lifecycle, spike in creation = potential leak |
-| `"Failed to fetch avatar from S3"`            | error | commune.gateway.avatars    | S3 connectivity or permissions issue                      |
-| `"Failed to parse presence data"`             | error | commune.gateway.presence   | Redis data corruption                                     |
-| `"Failed to parse typing data"`               | warn  | commune.gateway.ws.typing  | Redis data corruption                                     |
-| `"Password verification failed"`              | error | commune.admin-gateway.auth | Admin auth infrastructure issue                           |
+| Log message                                   | Level | Module                     | When to investigate                                                   |
+| --------------------------------------------- | ----- | -------------------------- | --------------------------------------------------------------------- |
+| `"Login failed"`                              | warn  | commune.gateway.auth       | Spike indicates brute-force attempt                                   |
+| `"Password changed"`                          | info  | commune.gateway.auth       | Unexpected volume may indicate compromise                             |
+| `"API token created"` / `"API token revoked"` | info  | commune.gateway.tokens     | Track token lifecycle, spike in creation = potential leak             |
+| `"Failed to fetch avatar from S3"`            | error | commune.gateway.avatars    | S3 connectivity or permissions issue                                  |
+| `"Failed to parse presence data"`             | error | commune.gateway.presence   | Redis data corruption                                                 |
+| `"Failed to parse typing data"`               | warn  | commune.gateway.ws.typing  | Redis data corruption                                                 |
+| `"Password verification failed"`              | error | commune.admin-gateway.auth | Admin auth infrastructure issue                                       |
+| `"Embedding dimension mismatch"`              | error | commune.gateway.embeddings | Embedding model output doesn't match DB schema (EMBEDDING_DIMENSIONS) |
 
 ### Recommended Loki Alerts
 

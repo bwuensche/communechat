@@ -1244,6 +1244,12 @@ export type NewMessageArtifactRef = typeof messageArtifactRefs.$inferInsert;
 // F051: Vector Search (Embeddings)
 // =============================================================================
 
+/** Configured embedding dimensions — must match the DB column (see migration 0039) */
+export const EMBEDDING_DIMENSIONS = parseInt(
+  process.env.EMBEDDING_DIMENSIONS || "768",
+  10,
+);
+
 // Custom pgvector type for Drizzle ORM
 const vector = customType<{
   data: number[];
@@ -1272,7 +1278,9 @@ export const embeddings = pgTable(
     sourceId: uuid("source_id").notNull(),
     chunkIndex: integer("chunk_index").notNull().default(0),
     contentHash: varchar("content_hash", { length: 64 }).notNull(),
-    embedding: vector("embedding", { dimensions: 768 }).notNull(),
+    embedding: vector("embedding", {
+      dimensions: EMBEDDING_DIMENSIONS,
+    }).notNull(),
     model: varchar("model", { length: 50 })
       .notNull()
       .default("nomic-embed-text"),

@@ -10,7 +10,13 @@
 //   - VECTOR_SEARCH_ENABLED=true in environment
 //   - DATABASE_URL set
 
-import { db, messages, artifacts, embeddings } from "@commune/db";
+import {
+  db,
+  messages,
+  artifacts,
+  embeddings,
+  EMBEDDING_DIMENSIONS,
+} from "@commune/db";
 import { sql, eq, and, isNull, gt } from "drizzle-orm";
 import crypto from "crypto";
 
@@ -112,6 +118,13 @@ async function backfillMessages(cursor?: string): Promise<void> {
             const msg = subBatch[j]!;
             const vector = vectors[j];
             if (!vector) continue;
+
+            if (vector.length !== EMBEDDING_DIMENSIONS) {
+              console.error(
+                `Dimension mismatch: expected ${EMBEDDING_DIMENSIONS}, got ${vector.length} (message ${msg.id})`,
+              );
+              continue;
+            }
 
             await db.insert(embeddings).values({
               sourceType: "message",
@@ -215,6 +228,13 @@ async function backfillArtifacts(cursor?: string): Promise<void> {
             ]
               .filter(Boolean)
               .join("\n\n");
+
+            if (vector.length !== EMBEDDING_DIMENSIONS) {
+              console.error(
+                `Dimension mismatch: expected ${EMBEDDING_DIMENSIONS}, got ${vector.length} (artifact ${artifact.id})`,
+              );
+              continue;
+            }
 
             await db.insert(embeddings).values({
               sourceType: "artifact",

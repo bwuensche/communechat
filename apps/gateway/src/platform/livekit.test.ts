@@ -48,6 +48,22 @@ describe("LiveKit Token Generation", () => {
       expect(token1).not.toBe(token2);
     });
 
+    it("should use default API key when LIVEKIT_API_KEY is not set", async () => {
+      delete process.env.LIVEKIT_API_KEY;
+
+      const token = await generateLiveKitToken(
+        "user1",
+        "User",
+        "room1",
+        true,
+        true,
+      );
+
+      // Decode JWT payload (base64url) and check iss claim
+      const payload = JSON.parse(atob(token.split(".")[1]));
+      expect(payload.iss).toBe("commune-api");
+    });
+
     it("should throw when LIVEKIT_API_SECRET is not set", async () => {
       delete process.env.LIVEKIT_API_SECRET;
 

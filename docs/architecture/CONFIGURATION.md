@@ -12,12 +12,12 @@ Features that can be toggled on/off. All are designed for graceful degradation �
 
 Uses Ollama + pgvector to enable semantic message and artifact search alongside keyword search.
 
-| Variable                | Default                  | Description                          |
-| ----------------------- | ------------------------ | ------------------------------------ |
-| `VECTOR_SEARCH_ENABLED` | `false`                  | Enable semantic search               |
-| `OLLAMA_URL`            | `http://localhost:11434` | Ollama server URL                    |
-| `EMBEDDING_MODEL`       | `nomic-embed-text`       | Embedding model name                 |
-| `EMBEDDING_DIMENSIONS`  | `768`                    | Vector dimensions (must match model) |
+| Variable                | Default                  | Description                                                                                                                             |
+| ----------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `VECTOR_SEARCH_ENABLED` | `false`                  | Enable semantic search                                                                                                                  |
+| `OLLAMA_URL`            | `http://localhost:11434` | Ollama server URL                                                                                                                       |
+| `EMBEDDING_MODEL`       | `nomic-embed-text`       | Embedding model name                                                                                                                    |
+| `EMBEDDING_DIMENSIONS`  | `768`                    | Vector dimensions — must match embedding model output and DB column (migration 0039). Validated at runtime; mismatches logged as errors |
 
 **Setup steps** (after Ollama container is running):
 
@@ -36,11 +36,13 @@ See: [`docs/features/f041-semantic-search.md`](../features/f041-semantic-search.
 
 Controls how unresolved authorization routes are handled.
 
-| Variable         | Default | Description                                        |
-| ---------------- | ------- | -------------------------------------------------- |
-| `AUTH_GATE_MODE` | auto    | `enforce` (403 on unresolved) or `warn` (log only) |
+| Variable         | Default                         | Description                                                 |
+| ---------------- | ------------------------------- | ----------------------------------------------------------- |
+| `AUTH_GATE_MODE` | `enforce` (prod) / `warn` (dev) | `enforce` rejects unresolved routes (403), `warn` logs only |
 
-- **Development** (no `NODE_ENV` or `NODE_ENV=development`): defaults to `warn`
+Behavior is determined by `NODE_ENV`:
+
+- **Development** (`NODE_ENV` unset or `development`): defaults to `warn`
 - **Production** (`NODE_ENV=production`): defaults to `enforce`
 
 ### Permission Projection Monitor
@@ -55,6 +57,8 @@ Background job that checks health of materialized permission projections.
 | `PERMISSION_PROJECTION_STALE_MINUTES`       | `30`              | Threshold for stale projections |
 
 **When disabled**: No monitoring — stale or missing permission projections won't be detected automatically.
+
+**Observability**: The monitor emits Prometheus metrics (`commune_jobs_completed_total{type="permission_projection"}`, `commune_jobs_failed_total`, `commune_jobs_duration_seconds`) tracking whether the monitor itself runs. Health findings (missing/stale projections) are logged at ERROR/WARN levels — queryable in Grafana via Loki. Consider setting `LOG_HEALTHY=true` in production for baseline visibility.
 
 ### WebSocket Limits
 
@@ -84,17 +88,20 @@ Production adds `REDIS_PASSWORD` for authentication.
 
 ### Media (LiveKit)
 
-| Variable             | Default (dev)         | Description                         |
-| -------------------- | --------------------- | ----------------------------------- |
-| `LIVEKIT_URL`        | `ws://localhost:7880` | LiveKit WebRTC server URL           |
-| `LIVEKIT_API_KEY`    | `devkey`              | API key (production: `commune-api`) |
-| `LIVEKIT_API_SECRET` | `secret`              | API secret                          |
+| Variable             | Default (dev)         | Description                                                                                                        |
+| -------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `LIVEKIT_URL`        | `ws://localhost:7880` | LiveKit WebRTC server URL                                                                                          |
+| `LIVEKIT_API_KEY`    | `commune-api`         | API key label (must match LiveKit server's `LIVEKIT_KEYS` config). Not a secret — identifies which key-pair to use |
+| `LIVEKIT_API_SECRET` | (none, **required**)  | API secret for token generation and webhook verification                                                           |
+
+In development, missing `LIVEKIT_API_SECRET` skips webhook verification with a warning. In production, it's required — the gateway throws on startup if unset.
 
 ### Object Storage (SeaweedFS)
 
 | Variable            | Default (dev)           | Description                  |
 | ------------------- | ----------------------- | ---------------------------- |
-| `S3_ENDPOINT`       | `http://localhost:8333` | S3-compatible endpoint       |
+| `S3_ENDPOINT`       | `http://127.0.0.1:8333` | S3-compatible endpoint       |
+| `S3_REGION`         | `us-east-1`             | S3 region (required by SDK)  |
 | `S3_ACCESS_KEY`     | `commune`               | Access key                   |
 | `S3_SECRET_KEY`     | `commune123`            | Secret key                   |
 | `S3_BUCKET_FILES`   | `commune-files`         | Bucket for file attachments  |
@@ -104,13 +111,13 @@ Browsers never talk to S3 directly in production. Files, thumbnails, sounds, and
 
 ## Security
 
-| Variable                 | Default                 | Description                       |
-| ------------------------ | ----------------------- | --------------------------------- |
-| `JWT_SECRET`             | (none)                  | Secret for JWT signing (required) |
-| `JWT_ACCESS_EXPIRES_IN`  | `15m`                   | Access token lifetime             |
-| `JWT_REFRESH_EXPIRES_IN` | `7d`                    | Refresh token lifetime            |
-| `INTERNAL_API_KEY`       | (none)                  | Service-to-service API key        |
-| `ALLOWED_ORIGINS`        | `http://localhost:5173` | Comma-separated CORS origins      |
+| Variable                 | Default                 | Description                                                    |
+| ------------------------ | ----------------------- | -------------------------------------------------------------- |
+| `JWT_SECRET`             | (none)                  | Secret for JWT signing (required)                              |
+| `JWT_ACCESS_EXPIRES_IN`  | `15m`                   | Access token lifetime                                          |
+| `JWT_REFRESH_EXPIRES_IN` | `7d`                    | Refresh token lifetime                                         |
+| `INTERNAL_API_KEY`       | (none)                  | Service-to-service API key (used in production Docker Compose) |
+| `ALLOWED_ORIGINS`        | `http://localhost:5173` | Comma-separated CORS origins                                   |
 
 ## Admin Gateway
 
@@ -131,18 +138,30 @@ Environment variables specific to the admin-gateway (`apps/admin-gateway`). The 
 
 ## Application
 
-| Variable   | Default                 | Description                           |
-| ---------- | ----------------------- | ------------------------------------- |
-| `PORT`     | `3000`                  | Gateway server port                   |
-| `BASE_URL` | `http://localhost:5173` | Frontend URL (for invite/email links) |
-| `NODE_ENV` | (none)                  | `development` or `production`         |
+| Variable     | Default                 | Description                                  |
+| ------------ | ----------------------- | -------------------------------------------- |
+| `PORT`       | `3000`                  | Gateway server port                          |
+| `BASE_URL`   | `http://localhost:5173` | Frontend URL (for invite/email links)        |
+| `PUBLIC_URL` | `http://localhost:3000` | Gateway public URL (for webhook ingest URLs) |
+| `NODE_ENV`   | (none)                  | `development` or `production`                |
+
+## Observability
+
+| Variable     | Default (dev / prod) | Description                                                                   |
+| ------------ | -------------------- | ----------------------------------------------------------------------------- |
+| `LOG_LEVEL`  | `debug` / `info`     | Minimum log level: `trace`, `debug`, `info`, `warning`, `error`, `fatal`      |
+| `GIT_COMMIT` | `dev`                | Git commit hash for `commune_build_info` Prometheus gauge (set in Dockerfile) |
+
+Logging outputs pretty-formatted text in development and JSON Lines in production (for Grafana Loki ingestion). See [`docs/concepts/logging.md`](../concepts/logging.md).
+
+Prometheus metrics are exposed at `GET /metrics` on both gateways (main :3000, admin :3005). See [`docs/concepts/observability.md`](../concepts/observability.md).
 
 ## Optional Integrations
 
-| Variable            | Default | Description                              |
-| ------------------- | ------- | ---------------------------------------- |
-| `OPENAI_API_KEY`    | (empty) | OpenAI API key for agent integrations    |
-| `ANTHROPIC_API_KEY` | (empty) | Anthropic API key for agent integrations |
+| Variable            | Default | Description                                                              |
+| ------------------- | ------- | ------------------------------------------------------------------------ |
+| `OPENAI_API_KEY`    | (empty) | OpenAI API key for agent integrations (used by external bots service)    |
+| `ANTHROPIC_API_KEY` | (empty) | Anthropic API key for agent integrations (used by external bots service) |
 
 ## Platform Settings (Admin UI)
 
