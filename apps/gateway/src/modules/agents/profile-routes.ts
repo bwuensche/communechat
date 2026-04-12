@@ -1,6 +1,3 @@
-// F045a: Agent Profile Routes
-// RESTful API endpoints for agent CRUD and server agent settings
-
 import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
@@ -17,10 +14,6 @@ import {
 } from "./profile-service";
 import { checkMembership } from "../../platform/permissions";
 import { serviceError } from "../../platform/route-helpers";
-
-// ============================================================================
-// Validation Schemas
-// ============================================================================
 
 const createAgentSchema = z.object({
   username: z
@@ -49,33 +42,12 @@ const transferOwnershipSchema = z.object({
   newOwnerId: z.string().uuid(),
 });
 
-// ============================================================================
-// Routes
-// ============================================================================
-
-// Auth middleware scoped to specific paths
 export const agentProfileRoutes = new Hono()
   .use("/servers/*/agents", authMiddleware)
   .use("/servers/*/agents/*", authMiddleware)
   .use("/servers/*/settings/agents", authMiddleware)
   .use("/agents/*", authMiddleware)
 
-  /**
-   * Create a new agent user in a server. Checks server membership, validates the
-   * owner is a human member, enforces per-user agent limits, and auto-generates
-   * an API token with standard agent scopes.
-   * @param {string} params.serverId - The server to create the agent in
-   * @param {string} body.username - Agent username (2-32 chars, alphanumeric with _ or -)
-   * @param {string} body.ownerId - UUID of the human user who will own the agent
-   * @param {string} body.displayName - Optional display name (max 64 chars)
-   * @param {string} body.description - Optional description (max 500 chars)
-   * @param {string[]} body.capabilities - Optional capability tags (max 20 items)
-   * @returns {201} AgentCreateResponse with agent profile and API token
-   * @throws {400} AGENTS_DISABLED | USERNAME_TAKEN | CREATE_FAILED | AGENT_LIMIT_REACHED | TOKEN_FAILED
-   * @throws {403} NOT_MEMBER - Requester is not a server member
-   * @throws {404} NOT_FOUND - Server not found
-   * @throws {422} INVALID_OWNER - Owner is not a human user or not a server member
-   */
   .post(
     "/servers/:serverId/agents",
     zValidator("json", createAgentSchema),
@@ -96,13 +68,6 @@ export const agentProfileRoutes = new Hono()
     },
   )
 
-  /**
-   * List all agents in a server. Requires server membership.
-   * Returns agent profiles with owner information.
-   * @param {string} params.serverId - The server to list agents for
-   * @returns {200} Array of AgentProfile objects
-   * @throws {403} User is not a member of the server
-   */
   .get("/servers/:serverId/agents", async (c) => {
     const userId = c.get("userId");
     const serverId = c.req.param("serverId");
@@ -116,12 +81,6 @@ export const agentProfileRoutes = new Hono()
     return c.json(result.value);
   })
 
-  /**
-   * Get an agent's profile by its user ID. No membership check required.
-   * @param {string} params.userId - The agent's user ID
-   * @returns {200} AgentProfile object with owner info
-   * @throws {404} NOT_FOUND - Agent does not exist or is not an agent-type user
-   */
   .get("/agents/:userId", async (c) => {
     const userId = c.req.param("userId");
 
@@ -131,18 +90,6 @@ export const agentProfileRoutes = new Hono()
     return c.json(result.value);
   })
 
-  /**
-   * Update an agent's profile (server-scoped). Owner or users with MANAGE_AGENTS
-   * permission can update. Merges provided fields into the existing agentMeta.
-   * @param {string} params.serverId - The server context for permission checks
-   * @param {string} params.userId - The agent's user ID
-   * @param {string} body.displayName - New display name (max 64 chars)
-   * @param {string} body.description - New description (max 500 chars)
-   * @param {string[]} body.capabilities - New capability tags (max 20 items)
-   * @returns {200} Updated AgentProfile object
-   * @throws {403} FORBIDDEN - Requester lacks ownership or MANAGE_AGENTS
-   * @throws {404} NOT_FOUND - Agent not found
-   */
   .patch(
     "/servers/:serverId/agents/:userId",
     zValidator("json", updateAgentSchema),
@@ -159,15 +106,6 @@ export const agentProfileRoutes = new Hono()
     },
   )
 
-  /**
-   * Delete an agent user (server-scoped). Owner or users with MANAGE_AGENTS
-   * permission can delete. Deleting cascades to the members table.
-   * @param {string} params.serverId - The server context for permission checks
-   * @param {string} params.userId - The agent's user ID
-   * @returns {200} { ok: true }
-   * @throws {403} FORBIDDEN - Requester lacks ownership or MANAGE_AGENTS
-   * @throws {404} NOT_FOUND - Agent not found
-   */
   .delete("/servers/:serverId/agents/:userId", async (c) => {
     const requesterId = c.get("userId");
     const serverId = c.req.param("serverId");
@@ -179,17 +117,6 @@ export const agentProfileRoutes = new Hono()
     return c.json({ ok: true });
   })
 
-  /**
-   * Transfer ownership of an agent to a new human user.
-   * Requires TRANSFER_AGENT_OWNERSHIP permission.
-   * @param {string} params.serverId - The server context
-   * @param {string} params.userId - The agent's user ID
-   * @param {string} body.newOwnerId - UUID of the new owner (must be a human server member)
-   * @returns {200} Updated AgentProfile object
-   * @throws {403} FORBIDDEN - Requester lacks TRANSFER_AGENT_OWNERSHIP
-   * @throws {404} NOT_FOUND - Agent not found or not in server
-   * @throws {422} INVALID_OWNER - New owner is not a human server member
-   */
   .post(
     "/servers/:serverId/agents/:userId/transfer",
     zValidator("json", transferOwnershipSchema),
@@ -211,14 +138,6 @@ export const agentProfileRoutes = new Hono()
     },
   )
 
-  /**
-   * Get agent settings for a server (agentsEnabled, maxAgentsPerUser).
-   * Requires server membership.
-   * @param {string} params.serverId - The server ID
-   * @returns {200} AgentServerSettings object
-   * @throws {403} User is not a member of the server
-   * @throws {404} NOT_FOUND - Server not found
-   */
   .get("/servers/:serverId/settings/agents", async (c) => {
     const userId = c.get("userId");
     const serverId = c.req.param("serverId");
@@ -232,16 +151,6 @@ export const agentProfileRoutes = new Hono()
     return c.json(result.value);
   })
 
-  /**
-   * Update agent settings for a server. Server owner or users with MANAGE_AGENTS
-   * permission can update.
-   * @param {string} params.serverId - The server ID
-   * @param {boolean} body.agentsEnabled - Whether agents are enabled
-   * @param {number} body.maxAgentsPerUser - Max agents per user (0-50)
-   * @returns {200} Updated AgentServerSettings object
-   * @throws {403} FORBIDDEN - Requester lacks ownership or MANAGE_AGENTS
-   * @throws {404} NOT_FOUND - Server not found
-   */
   .patch(
     "/servers/:serverId/settings/agents",
     zValidator("json", updateSettingsSchema),

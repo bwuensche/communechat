@@ -1,23 +1,13 @@
-// F060: Reusable hook for checking the current user's permissions in a server.
-// Extracts the pattern from ServerSettings.tsx canManageServer into a shared hook.
-
 import { useMemo } from "react";
 import { useServerStore } from "../stores/servers";
 import { useAuthStore } from "../stores/auth";
-import { PERMISSIONS, parsePermissions } from "../stores/roles";
+import { parsePermissions, hasPermission } from "../stores/roles";
 
-/**
- * Check if a permission bigint includes the given required bits.
- * ADMINISTRATOR bypasses all checks.
- */
-export function has(permissions: bigint, required: bigint): boolean {
-  if ((permissions & PERMISSIONS.ADMINISTRATOR) !== 0n) return true;
-  return (permissions & required) === required;
-}
+export { hasPermission as has };
 
 /**
  * Returns the current user's computed permissions and ownership status for a server.
- * Aggregates all role permissions via bitwise OR, matching the pattern in ServerSettings.tsx.
+ * Aggregates all role permissions via bitwise OR.
  */
 export function useServerPermissions(serverId: string | undefined) {
   const currentServerDetails = useServerStore((s) => s.currentServerDetails);

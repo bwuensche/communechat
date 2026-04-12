@@ -1,6 +1,3 @@
-// F060: Agents tab for Server Settings — permission-based controls + card layout
-// Replaces owner-only checks with role-based MANAGE_AGENTS / ASSIGN_AGENTS / TRANSFER_AGENT_OWNERSHIP
-
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useAgentStore } from "../../../stores/agents";
 import { useAuthStore } from "../../../stores/auth";
@@ -39,21 +36,17 @@ export function AgentsTab({ serverId }: AgentsTabProps) {
 
   const userId = useAuthStore((s) => s.user?.id);
 
-  // Permission-based controls (F060)
   const { permissions, isOwner } = useServerPermissions(serverId);
   const canManageAgents =
     isOwner || has(permissions, PERMISSIONS.MANAGE_AGENTS);
   const canTransfer = has(permissions, PERMISSIONS.TRANSFER_AGENT_OWNERSHIP);
   const canAssignAgents = has(permissions, PERMISSIONS.ASSIGN_AGENTS);
 
-  // Sub-tab state (only visible when user has ASSIGN_AGENTS)
   const [subTab, setSubTab] = useState<"agents" | "bindings">("agents");
 
-  // Settings state
   const [agentsEnabled, setAgentsEnabled] = useState(false);
   const [maxAgents, setMaxAgents] = useState(3);
 
-  // Create form state
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [newUsername, setNewUsername] = useState("");
   const [newDisplayName, setNewDisplayName] = useState("");
@@ -72,17 +65,12 @@ export function AgentsTab({ serverId }: AgentsTabProps) {
   const abortControllerRef = useRef<AbortController | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  // Creation result state (agent profile + one-time token)
   const [createResult, setCreateResult] = useState<{
     agent: AgentProfile;
     token: ApiTokenCreateResponse;
   } | null>(null);
   const [tokenCopied, setTokenCopied] = useState(false);
-
-  // Inline delete confirmation
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
-
-  // Transfer modal state
   const [transferAgent, setTransferAgent] = useState<AgentProfile | null>(null);
 
   useEffect(() => {
@@ -212,7 +200,6 @@ export function AgentsTab({ serverId }: AgentsTabProps) {
       });
       setCreateResult({ agent: result.agent, token: result.token });
       setTokenCopied(false);
-      // Reset form fields but don't close — show token display
       setNewUsername("");
       setNewDisplayName("");
       setNewDescription("");
@@ -228,7 +215,6 @@ export function AgentsTab({ serverId }: AgentsTabProps) {
       await navigator.clipboard.writeText(createResult.token.token);
       setTokenCopied(true);
     } catch {
-      // Fallback: select the text
       const el = document.querySelector(`.${styles.tokenCode}`);
       if (el) {
         const range = document.createRange();
@@ -265,7 +251,6 @@ export function AgentsTab({ serverId }: AgentsTabProps) {
 
   const handleTransferComplete = () => {
     setTransferAgent(null);
-    fetchAgents(serverId);
   };
 
   const hasSettingsChanged =
@@ -273,7 +258,6 @@ export function AgentsTab({ serverId }: AgentsTabProps) {
     (agentsEnabled !== settings.agentsEnabled ||
       maxAgents !== settings.maxAgentsPerUser);
 
-  // Token display after agent creation
   if (createResult) {
     return (
       <div className={styles.tabContent}>
@@ -325,7 +309,6 @@ export function AgentsTab({ serverId }: AgentsTabProps) {
 
   return (
     <div className={styles.tabContent}>
-      {/* Sub-tab navigation — only shown when user has ASSIGN_AGENTS */}
       {canAssignAgents && (
         <nav
           className={styles.subTabs}
@@ -363,7 +346,6 @@ export function AgentsTab({ serverId }: AgentsTabProps) {
             </div>
           )}
 
-          {/* Settings section — visible to MANAGE_AGENTS holders */}
           {canManageAgents && (
             <>
               <h3 className={styles.sectionHeading}>Agent Settings</h3>
@@ -408,7 +390,6 @@ export function AgentsTab({ serverId }: AgentsTabProps) {
             </>
           )}
 
-          {/* Agent list */}
           <h3 className={styles.sectionHeading}>Agents ({agents.length})</h3>
 
           <div className={styles.agentsList}>
@@ -499,7 +480,6 @@ export function AgentsTab({ serverId }: AgentsTabProps) {
             )}
           </div>
 
-          {/* Create agent — visible when agents are enabled and user can manage */}
           {agentsEnabled && canManageAgents && (
             <div className={styles.createSection}>
               {!showCreateForm ? (
@@ -512,7 +492,6 @@ export function AgentsTab({ serverId }: AgentsTabProps) {
                 </button>
               ) : (
                 <div className={styles.createForm}>
-                  {/* Owner autocomplete */}
                   <div className={styles.autocompleteWrapper} ref={dropdownRef}>
                     <label className={styles.fieldLabel}>
                       Owner (human member)

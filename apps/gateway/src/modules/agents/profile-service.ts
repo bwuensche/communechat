@@ -1,6 +1,3 @@
-// F045a: Agent Profile Service
-// CRUD operations for agent user profiles and server agent settings
-
 import {
   db,
   actors,
@@ -30,9 +27,6 @@ import { getLogger } from "@commune/utils/logger";
 
 const log = getLogger(["commune", "gateway", "agents"]);
 
-/**
- * Map actor + agent rows to an AgentProfile
- */
 function toAgentProfile(row: {
   id: string;
   username: string;
@@ -78,7 +72,6 @@ export async function createAgent(
     capabilities?: string[];
   },
 ): Promise<Result<AgentCreateResponse>> {
-  // 1. Fetch server and verify agents are enabled
   const server = await db.query.servers.findFirst({
     where: eq(servers.id, serverId),
     columns: {
@@ -97,7 +90,6 @@ export async function createAgent(
     return err("AGENTS_DISABLED", "Agents are not enabled on this server");
   }
 
-  // 2. Verify requester is a member of the server
   const requesterMember = await db.query.members.findFirst({
     where: and(eq(members.userId, requesterId), eq(members.serverId, serverId)),
   });
@@ -109,7 +101,7 @@ export async function createAgent(
     );
   }
 
-  // 2b. Require requester === owner unless requester has ADMINISTRATOR
+  // Creating an agent for someone else requires ADMINISTRATOR.
   if (requesterId !== ownerId) {
     const permResult = await getUserServerPermissions(requesterId, serverId);
     if (
@@ -123,7 +115,6 @@ export async function createAgent(
     }
   }
 
-  // 3. Validate ownerId is a human user and a member of the server
   const ownerUser = await db.query.users.findFirst({
     where: eq(actors.id, ownerId),
     columns: { id: true, actorType: true, username: true, displayName: true },
@@ -141,7 +132,6 @@ export async function createAgent(
     return err("INVALID_OWNER", "Owner must be a member of this server");
   }
 
-  // 4. Count owner's existing agents in this server
   const [agentCount] = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(agents)
@@ -155,7 +145,6 @@ export async function createAgent(
     );
   }
 
-  // 5. Create the agent user + member in a transaction for atomicity
   const agentMeta: AgentMeta = {};
   if (data.description) agentMeta.description = data.description;
   if (data.capabilities) agentMeta.capabilities = data.capabilities;
@@ -163,7 +152,6 @@ export async function createAgent(
   let agentUser;
   try {
     agentUser = await db.transaction(async (tx) => {
-      // Insert actor record (shared fields only)
       const [newActor] = await tx
         .insert(actors)
         .values({
@@ -177,14 +165,12 @@ export async function createAgent(
         throw new Error("CREATE_FAILED");
       }
 
-      // Insert agent-specific data
       await tx.insert(agents).values({
         actorId: newActor.id,
         ownerId,
         agentMeta: Object.keys(agentMeta).length > 0 ? agentMeta : null,
       });
 
-      // 6. Add to members
       await tx.insert(members).values({
         userId: newActor.id,
         serverId,
@@ -194,7 +180,6 @@ export async function createAgent(
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
-    // Handle unique constraint violation on username
     if (message.includes("unique") || message.includes("duplicate")) {
       return err(
         "USERNAME_TAKEN",
@@ -207,7 +192,6 @@ export async function createAgent(
     throw error;
   }
 
-  // 7. Generate API token for the agent
   const allScopes = [
     "agent:status",
     "agent:artifacts",
@@ -224,7 +208,6 @@ export async function createAgent(
   );
 
   if (!tokenResult.ok) {
-    // Clean up: delete the agent user we just created
     await db.delete(actors).where(eq(actors.id, agentUser.id));
     return err("TOKEN_FAILED", "Failed to generate API token for agent");
   }
@@ -316,7 +299,6 @@ export async function updateAgent(
     capabilities?: string[];
   },
 ): Promise<Result<AgentProfile>> {
-  // Look up agent in agents table
   const agentRecord = await db.query.agents.findFirst({
     where: eq(agents.actorId, userId),
   });
@@ -337,27 +319,23 @@ export async function updateAgent(
       );
     }
 
-    // Capture existing state for audit log before updating
     const existingActor = await db.query.users.findFirst({
       where: eq(actors.id, userId),
       columns: { displayName: true },
     });
-    const existingDisplayName = existingActor?.displayName ?? null;
 
-    // Log non-owner governance action for observability
     log.info("Non-owner agent update via MANAGE_AGENTS", {
       requesterId,
       agentId: userId,
       serverId,
     });
 
-    // Audit log non-owner governance action
     createAuditLog(serverId, requesterId, "AGENT_UPDATE", {
       targetType: "agent",
       targetId: userId,
       changes: {
         before: {
-          displayName: existingDisplayName,
+          displayName: existingActor?.displayName ?? null,
           ...((agentRecord.agentMeta as AgentMeta) ?? {}),
         },
         after: data,
@@ -367,7 +345,6 @@ export async function updateAgent(
     );
   }
 
-  // Merge agentMeta updates
   const existingMeta: AgentMeta = (agentRecord.agentMeta as AgentMeta) ?? {};
   let metaChanged = false;
 
@@ -382,7 +359,6 @@ export async function updateAgent(
 
   const now = new Date();
 
-  // Update displayName on actors table
   if (data.displayName !== undefined) {
     await db
       .update(actors)
@@ -393,7 +369,6 @@ export async function updateAgent(
       .where(eq(actors.id, userId));
   }
 
-  // Update agentMeta on agents table
   if (metaChanged) {
     await db
       .update(agents)
@@ -404,7 +379,6 @@ export async function updateAgent(
       .where(eq(agents.actorId, userId));
   }
 
-  // Re-fetch to get properly typed result
   return getAgent(userId);
 }
 
@@ -417,7 +391,6 @@ export async function deleteAgent(
   serverId: string,
   requesterId: string,
 ): Promise<Result<{ deleted: true }>> {
-  // Look up agent in agents table
   const agentRecord = await db.query.agents.findFirst({
     where: eq(agents.actorId, userId),
     columns: { actorId: true, ownerId: true },
@@ -445,7 +418,6 @@ export async function deleteAgent(
       serverId,
     });
 
-    // Audit log non-owner governance action
     createAuditLog(serverId, requesterId, "AGENT_DELETE", {
       targetType: "agent",
       targetId: userId,
@@ -454,7 +426,7 @@ export async function deleteAgent(
     );
   }
 
-  // Delete from actors — cascade deletes the agents row too
+  // Cascade deletes the agents row and member row.
   await db.delete(actors).where(eq(actors.id, userId));
 
   return ok({ deleted: true as const });
@@ -556,19 +528,15 @@ export async function transferOwnership(
   requesterId: string,
   newOwnerId: string,
 ): Promise<Result<AgentProfile>> {
-  // 1. Look up agent
-  const agentRecord = await db.query.agents.findFirst({
-    where: eq(agents.actorId, agentId),
-  });
+  const [agentRecord, agentMember] = await Promise.all([
+    db.query.agents.findFirst({ where: eq(agents.actorId, agentId) }),
+    db.query.members.findFirst({
+      where: and(eq(members.userId, agentId), eq(members.serverId, serverId)),
+    }),
+  ]);
   if (!agentRecord) return err("NOT_FOUND", "Agent not found");
-
-  // 2. Verify agent is in the server
-  const agentMember = await db.query.members.findFirst({
-    where: and(eq(members.userId, agentId), eq(members.serverId, serverId)),
-  });
   if (!agentMember) return err("NOT_FOUND", "Agent is not in this server");
 
-  // 3. Check permission: TRANSFER_AGENT_OWNERSHIP (ADMINISTRATOR implies all permissions)
   const permResult = await getUserServerPermissions(requesterId, serverId);
   if (
     !permResult.ok ||
@@ -580,22 +548,25 @@ export async function transferOwnership(
     return err("FORBIDDEN", "You need TRANSFER_AGENT_OWNERSHIP permission");
   }
 
-  // 4. Verify new owner is a human member of this server
-  const newOwner = await db.query.users.findFirst({
-    where: eq(actors.id, newOwnerId),
-    columns: { id: true, actorType: true },
-  });
+  const [newOwner, newOwnerMember] = await Promise.all([
+    db.query.users.findFirst({
+      where: eq(actors.id, newOwnerId),
+      columns: { id: true, actorType: true },
+    }),
+    db.query.members.findFirst({
+      where: and(
+        eq(members.userId, newOwnerId),
+        eq(members.serverId, serverId),
+      ),
+    }),
+  ]);
   if (!newOwner || newOwner.actorType !== "human") {
     return err("INVALID_OWNER", "New owner must be a human user");
   }
-  const newOwnerMember = await db.query.members.findFirst({
-    where: and(eq(members.userId, newOwnerId), eq(members.serverId, serverId)),
-  });
   if (!newOwnerMember) {
     return err("INVALID_OWNER", "New owner must be a member of this server");
   }
 
-  // 5. Transfer ownership
   const oldOwnerId = agentRecord.ownerId;
   await db
     .update(agents)
@@ -610,7 +581,6 @@ export async function transferOwnership(
     requesterId,
   });
 
-  // 6. Audit log
   createAuditLog(serverId, requesterId, "AGENT_OWNERSHIP_TRANSFER", {
     targetType: "agent",
     targetId: agentId,

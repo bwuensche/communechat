@@ -1,6 +1,3 @@
-// F060: Agent binding state management
-// CRUD for agent-to-conversation bindings within a server
-
 import { create } from "zustand";
 import type { AgentBinding, BindingTargetType } from "@commune/types";
 import { apiCall, withLoading } from "../lib/api-helpers";
@@ -98,9 +95,9 @@ export const useBindingStore = create<BindingsState>((set, get) => ({
         const existing = newMap.get(serverId) || [];
         const idx = existing.findIndex((b) => b.id === bindingId);
         if (idx !== -1) {
-          const updated_list = [...existing];
-          updated_list[idx] = updated;
-          newMap.set(serverId, updated_list);
+          const updatedList = [...existing];
+          updatedList[idx] = updated;
+          newMap.set(serverId, updatedList);
         }
         set({ bindingsByServer: newMap });
       },

@@ -1,6 +1,3 @@
-// F045e: Agent state management
-// Agent profiles, status, server settings
-
 import { create } from "zustand";
 import type {
   AgentProfile,
@@ -123,7 +120,6 @@ export const useAgentStore = create<AgentState>((set, get) => ({
           }),
           "Failed to update agent",
         );
-        // Update in all server maps
         const { agentsByServer } = get();
         const newMap = new Map(agentsByServer);
         for (const [sid, agents] of newMap) {
@@ -150,7 +146,6 @@ export const useAgentStore = create<AgentState>((set, get) => ({
           }),
           "Failed to delete agent",
         );
-        // Remove from all server maps
         const { agentsByServer, selectedAgentId } = get();
         const newMap = new Map(agentsByServer);
         for (const [sid, agents] of newMap) {
@@ -210,23 +205,23 @@ export const useAgentStore = create<AgentState>((set, get) => ({
     return withLoading(
       set,
       async () => {
-        await apiCall<unknown>(
+        const updated = await apiCall<AgentProfile>(
           api.api.v1.servers[":serverId"].agents[":userId"].transfer.$post({
             param: { serverId, userId: agentId },
             json: { newOwnerId },
           }),
           "Failed to transfer ownership",
         );
-        // Refresh agent list to reflect new ownership
-        const agents = await apiCall<AgentProfile[]>(
-          api.api.v1.servers[":serverId"].agents.$get({
-            param: { serverId },
-          }),
-          "Failed to refresh agents",
-        );
         const { agentsByServer } = get();
         const newMap = new Map(agentsByServer);
-        newMap.set(serverId, agents);
+        for (const [sid, agents] of newMap) {
+          const idx = agents.findIndex((a) => a.id === agentId);
+          if (idx !== -1) {
+            const updatedList = [...agents];
+            updatedList[idx] = updated;
+            newMap.set(sid, updatedList);
+          }
+        }
         set({ agentsByServer: newMap });
       },
       { rethrow: true },

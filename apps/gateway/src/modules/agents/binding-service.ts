@@ -1,6 +1,3 @@
-// F060: Agent Binding Service
-// CRUD operations for agent-to-conversation bindings (OpenClaw governance)
-
 import {
   db,
   agentBindings,
@@ -16,16 +13,14 @@ import type { AgentBindingRecord } from "@commune/db";
 import type { AgentBinding, BindingTargetType } from "@commune/types";
 import { Permissions } from "@commune/types";
 import { type Result, ok, err } from "../../platform/result";
-import { getUserServerPermissions } from "../../platform/permissions";
-import { hasPermission } from "@commune/permissions";
+import {
+  checkPermission,
+  getUserServerPermissions,
+} from "../../platform/permissions";
 import { createAuditLog } from "../admin/audit-service";
 import { getLogger } from "@commune/utils/logger";
 
 const log = getLogger(["commune", "gateway", "agent-bindings"]);
-
-// ============================================================================
-// Helpers
-// ============================================================================
 
 function toAgentBinding(record: AgentBindingRecord): AgentBinding {
   return {
@@ -42,10 +37,6 @@ function toAgentBinding(record: AgentBindingRecord): AgentBinding {
     updatedAt: record.updatedAt.toISOString(),
   };
 }
-
-// ============================================================================
-// Service Functions
-// ============================================================================
 
 /**
  * Create a new agent binding for a server.
@@ -65,39 +56,31 @@ export async function createBinding(
   },
 ): Promise<Result<AgentBinding>> {
   try {
-    // 1. Check ASSIGN_AGENTS permission
-    const permResult = await getUserServerPermissions(requesterId, serverId);
-    if (!permResult.ok) {
+    const permResult = await checkPermission(
+      requesterId,
+      serverId,
+      Permissions.ASSIGN_AGENTS,
+      "You do not have permission to assign agents",
+    );
+    if (!permResult.ok)
       return err(permResult.error.code, permResult.error.message);
-    }
-    if (
-      !hasPermission(permResult.value.permissions, Permissions.ASSIGN_AGENTS)
-    ) {
-      return err(
-        "PERMISSION_DENIED",
-        "You do not have permission to assign agents",
-      );
-    }
 
-    // 2. Verify agent exists and is a member of the server
-    const agentRecord = await db.query.agents.findFirst({
-      where: eq(agents.actorId, data.agentId),
-    });
+    const [agentRecord, agentMembership] = await Promise.all([
+      db.query.agents.findFirst({ where: eq(agents.actorId, data.agentId) }),
+      db.query.members.findFirst({
+        where: and(
+          eq(members.userId, data.agentId),
+          eq(members.serverId, serverId),
+        ),
+      }),
+    ]);
     if (!agentRecord) {
       return err("NOT_FOUND", "Agent not found");
     }
-
-    const agentMembership = await db.query.members.findFirst({
-      where: and(
-        eq(members.userId, data.agentId),
-        eq(members.serverId, serverId),
-      ),
-    });
     if (!agentMembership) {
       return err("NOT_MEMBER", "Agent is not a member of this server");
     }
 
-    // 3. Validate target exists
     const targetValidation = await validateTarget(
       serverId,
       data.targetType,
@@ -105,7 +88,6 @@ export async function createBinding(
     );
     if (!targetValidation.ok) return targetValidation;
 
-    // 4. Insert binding
     let record: AgentBindingRecord;
     try {
       const [inserted] = await db
@@ -127,7 +109,6 @@ export async function createBinding(
       }
       record = inserted;
     } catch (insertError: unknown) {
-      // Handle unique constraint violation (duplicate binding)
       if (
         insertError &&
         typeof insertError === "object" &&
@@ -151,7 +132,6 @@ export async function createBinding(
       requesterId,
     });
 
-    // 5. Audit log
     createAuditLog(serverId, requesterId, "AGENT_BINDING_CREATE", {
       targetType: "agent_binding",
       targetId: record.id,
@@ -180,8 +160,7 @@ export async function createBinding(
 
 /**
  * List agent bindings for a server.
- * Requires server membership (no special permission needed).
- * Supports optional filters by agentId, targetType, and targetId.
+ * Requires server membership. Supports optional filters by agentId, targetType, and targetId.
  */
 export async function listBindings(
   serverId: string,
@@ -193,13 +172,11 @@ export async function listBindings(
   },
 ): Promise<Result<AgentBinding[]>> {
   try {
-    // Check server membership
     const permResult = await getUserServerPermissions(requesterId, serverId);
     if (!permResult.ok) {
       return err(permResult.error.code, permResult.error.message);
     }
 
-    // Build filter conditions
     const conditions = [eq(agentBindings.serverId, serverId)];
 
     if (filters?.agentId) {
@@ -239,21 +216,15 @@ export async function updateBinding(
   },
 ): Promise<Result<AgentBinding>> {
   try {
-    // 1. Check ASSIGN_AGENTS permission
-    const permResult = await getUserServerPermissions(requesterId, serverId);
-    if (!permResult.ok) {
+    const permResult = await checkPermission(
+      requesterId,
+      serverId,
+      Permissions.ASSIGN_AGENTS,
+      "You do not have permission to manage agent bindings",
+    );
+    if (!permResult.ok)
       return err(permResult.error.code, permResult.error.message);
-    }
-    if (
-      !hasPermission(permResult.value.permissions, Permissions.ASSIGN_AGENTS)
-    ) {
-      return err(
-        "PERMISSION_DENIED",
-        "You do not have permission to manage agent bindings",
-      );
-    }
 
-    // 2. Look up binding and verify it belongs to this server
     const existing = await db.query.agentBindings.findFirst({
       where: and(
         eq(agentBindings.id, bindingId),
@@ -265,7 +236,6 @@ export async function updateBinding(
       return err("NOT_FOUND", "Agent binding not found");
     }
 
-    // 3. Build update set
     const updateSet: Partial<{
       priority: number;
       enabled: boolean;
@@ -281,7 +251,6 @@ export async function updateBinding(
       updateSet.requireMentionOverride = data.requireMentionOverride;
     }
 
-    // 4. Update
     const [updated] = await db
       .update(agentBindings)
       .set(updateSet)
@@ -294,7 +263,6 @@ export async function updateBinding(
 
     log.info("Agent binding updated", { bindingId, serverId, requesterId });
 
-    // 5. Audit log with before/after
     createAuditLog(serverId, requesterId, "AGENT_BINDING_UPDATE", {
       targetType: "agent_binding",
       targetId: bindingId,
@@ -333,21 +301,15 @@ export async function deleteBinding(
   requesterId: string,
 ): Promise<Result<{ deleted: true }>> {
   try {
-    // 1. Check ASSIGN_AGENTS permission
-    const permResult = await getUserServerPermissions(requesterId, serverId);
-    if (!permResult.ok) {
+    const permResult = await checkPermission(
+      requesterId,
+      serverId,
+      Permissions.ASSIGN_AGENTS,
+      "You do not have permission to manage agent bindings",
+    );
+    if (!permResult.ok)
       return err(permResult.error.code, permResult.error.message);
-    }
-    if (
-      !hasPermission(permResult.value.permissions, Permissions.ASSIGN_AGENTS)
-    ) {
-      return err(
-        "PERMISSION_DENIED",
-        "You do not have permission to manage agent bindings",
-      );
-    }
 
-    // 2. Look up binding and verify it belongs to this server
     const existing = await db.query.agentBindings.findFirst({
       where: and(
         eq(agentBindings.id, bindingId),
@@ -359,7 +321,6 @@ export async function deleteBinding(
       return err("NOT_FOUND", "Agent binding not found");
     }
 
-    // 3. Delete the row
     await db.delete(agentBindings).where(eq(agentBindings.id, bindingId));
 
     log.info("Agent binding deleted", {
@@ -369,7 +330,6 @@ export async function deleteBinding(
       requesterId,
     });
 
-    // 4. Audit log
     createAuditLog(serverId, requesterId, "AGENT_BINDING_DELETE", {
       targetType: "agent_binding",
       targetId: bindingId,
@@ -395,12 +355,10 @@ export async function deleteBinding(
   }
 }
 
-// ============================================================================
-// Internal Helpers
-// ============================================================================
-
 /**
  * Validate that the target entity exists and belongs to the correct server.
+ * Threads are messages whose parent channel must be in the same server.
+ * DMs are cross-server, so only existence is verified.
  */
 async function validateTarget(
   serverId: string,
@@ -425,7 +383,6 @@ async function validateTarget(
     }
 
     case "thread": {
-      // Threads are messages — verify the message exists in a channel that belongs to this server
       const message = await db.query.messages.findFirst({
         where: eq(messages.id, targetId),
       });
@@ -446,7 +403,6 @@ async function validateTarget(
     }
 
     case "dm": {
-      // DMs are cross-server, just verify the conversation exists
       const conversation = await db.query.dmConversations.findFirst({
         where: eq(dmConversations.id, targetId),
       });

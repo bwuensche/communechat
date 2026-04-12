@@ -46,11 +46,7 @@ vi.mock("@commune/db", () => {
 // Mock permissions
 vi.mock("../../platform/permissions", () => ({
   getUserServerPermissions: vi.fn(),
-}));
-
-// Mock @commune/permissions (hasPermission is imported directly by binding-service)
-vi.mock("@commune/permissions", () => ({
-  hasPermission: vi.fn(),
+  checkPermission: vi.fn(),
 }));
 
 // Mock audit service
@@ -74,8 +70,10 @@ vi.mock("@commune/utils/logger", () => {
 
 import { db } from "@commune/db";
 import * as bindingService from "./binding-service";
-import { getUserServerPermissions } from "../../platform/permissions";
-import { hasPermission } from "@commune/permissions";
+import {
+  getUserServerPermissions,
+  checkPermission,
+} from "../../platform/permissions";
 import { createAuditLog } from "../admin/audit-service";
 
 const NOW = new Date("2024-01-15T10:00:00.000Z");
@@ -116,26 +114,40 @@ function makeBindingRecord(overrides: Record<string, unknown> = {}) {
   };
 }
 
-/** Mock getUserServerPermissions to return success with ASSIGN_AGENTS */
+/** Mock checkPermission to return success (ASSIGN_AGENTS granted) */
 function mockPermissionWithAssignAgents() {
+  (checkPermission as any).mockResolvedValue({ ok: true, value: true });
+  // Also mock getUserServerPermissions for listBindings (uses membership check only)
   (getUserServerPermissions as any).mockResolvedValue({
     ok: true,
     value: { permissions: 1n << 26n, roleIds: [], highestPosition: 1 },
   });
-  (hasPermission as any).mockReturnValue(true);
 }
 
-/** Mock getUserServerPermissions to return success WITHOUT ASSIGN_AGENTS */
+/** Mock checkPermission to return PERMISSION_DENIED */
 function mockPermissionWithoutAssignAgents() {
+  (checkPermission as any).mockResolvedValue({
+    ok: false,
+    error: {
+      code: "PERMISSION_DENIED",
+      message: "No ASSIGN_AGENTS permission",
+    },
+  });
   (getUserServerPermissions as any).mockResolvedValue({
     ok: true,
     value: { permissions: 0n, roleIds: [], highestPosition: 1 },
   });
-  (hasPermission as any).mockReturnValue(false);
 }
 
 /** Mock getUserServerPermissions to return NOT_MEMBER error */
 function mockPermissionNotMember() {
+  (checkPermission as any).mockResolvedValue({
+    ok: false,
+    error: {
+      code: "NOT_MEMBER",
+      message: "You are not a member of this server",
+    },
+  });
   (getUserServerPermissions as any).mockResolvedValue({
     ok: false,
     error: {
@@ -476,8 +488,8 @@ describe("Agent Binding Service", () => {
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toHaveLength(2);
-        expect(result.value[0].id).toBe("binding-1");
-        expect(result.value[1].id).toBe("binding-2");
+        expect(result.value[0]!.id).toBe("binding-1");
+        expect(result.value[1]!.id).toBe("binding-2");
       }
     });
 
@@ -503,7 +515,7 @@ describe("Agent Binding Service", () => {
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toHaveLength(1);
-        expect(result.value[0].agentId).toBe("agent-1");
+        expect(result.value[0]!.agentId).toBe("agent-1");
       }
     });
 
@@ -529,7 +541,7 @@ describe("Agent Binding Service", () => {
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toHaveLength(1);
-        expect(result.value[0].targetType).toBe("channel");
+        expect(result.value[0]!.targetType).toBe("channel");
       }
     });
 

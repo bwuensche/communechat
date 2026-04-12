@@ -1,6 +1,3 @@
-// F060: Transfer Ownership Modal
-// Modal for transferring agent ownership to another server member
-
 import { useState, useEffect, useRef, useCallback, useId } from "react";
 import { useFocusTrap } from "../../../hooks/useFocusTrap";
 import { useAgentStore } from "../../../stores/agents";
@@ -47,7 +44,6 @@ export function TransferModal({
 
   const containerRef = useFocusTrap<HTMLDivElement>({ isActive: true });
 
-  // Escape key closes modal
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !submitting) {
@@ -58,7 +54,6 @@ export function TransferModal({
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [onClose, submitting]);
 
-  // Close dropdown on outside click
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
       if (
@@ -72,7 +67,6 @@ export function TransferModal({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Cleanup on unmount
   useEffect(() => {
     return () => {
       if (abortControllerRef.current) abortControllerRef.current.abort();
@@ -110,7 +104,6 @@ export function TransferModal({
     [serverId],
   );
 
-  // Debounced search
   useEffect(() => {
     if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
 

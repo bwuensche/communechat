@@ -1,6 +1,3 @@
-// F060: Agent Bindings Section
-// Rendered within the Agents tab when the Bindings sub-tab is active
-
 import { useState, useEffect, useCallback, useId } from "react";
 import { useBindingStore } from "../../../stores/bindings";
 import { useAgentStore } from "../../../stores/agents";
@@ -100,18 +97,6 @@ export function BindingsSection({ serverId }: BindingsSectionProps) {
     fetchBindings(serverId);
   }, [serverId, fetchBindings]);
 
-  // Escape key closes modal
-  useEffect(() => {
-    if (!isModalOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !submitting) {
-        closeModal();
-      }
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [isModalOpen, submitting]); // eslint-disable-line react-hooks/exhaustive-deps
-
   const openCreate = useCallback(() => {
     setForm({
       agentId: agents[0]?.id || "",
@@ -149,6 +134,18 @@ export function BindingsSection({ serverId }: BindingsSectionProps) {
     setModalMode(null);
     setFormError(null);
   }, []);
+
+  // Escape key closes modal
+  useEffect(() => {
+    if (!isModalOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !submitting) {
+        closeModal();
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [isModalOpen, submitting, closeModal]);
 
   const handleSubmit = async () => {
     if (submitting) return;
@@ -232,7 +229,6 @@ export function BindingsSection({ serverId }: BindingsSectionProps) {
 
   return (
     <div className={styles.section}>
-      {/* Header */}
       <div className={styles.header}>
         <div className={styles.headerText}>
           <h4 className={styles.sectionTitle}>Agent Bindings</h4>
@@ -250,19 +246,16 @@ export function BindingsSection({ serverId }: BindingsSectionProps) {
         </button>
       </div>
 
-      {/* Store-level error */}
       {error && (
         <div className={styles.errorBanner} role="alert">
           {error}
         </div>
       )}
 
-      {/* Loading */}
       {loading && bindings.length === 0 && (
         <p className={styles.loadingHint}>Loading bindings...</p>
       )}
 
-      {/* Empty state */}
       {!loading && bindings.length === 0 && (
         <div className={styles.emptyState}>
           <svg
@@ -296,13 +289,11 @@ export function BindingsSection({ serverId }: BindingsSectionProps) {
         </div>
       )}
 
-      {/* Bindings list */}
       {bindings.length > 0 && (
         <ul className={styles.bindingsList}>
           {bindings.map((binding) => (
             <li key={binding.id} className={styles.bindingCard}>
               <div className={styles.bindingCardHeader}>
-                {/* Route: agent -> target */}
                 <div className={styles.bindingRoute}>
                   <span className={styles.bindingAgentName}>
                     {getAgentLabel(binding.agentId)}
@@ -317,7 +308,6 @@ export function BindingsSection({ serverId }: BindingsSectionProps) {
                   </div>
                 </div>
 
-                {/* Meta: badges + toggle + actions */}
                 <div className={styles.bindingMeta}>
                   <span
                     className={`${styles.typeBadge} ${getTypeBadgeClass(binding.targetType)}`}
@@ -331,7 +321,6 @@ export function BindingsSection({ serverId }: BindingsSectionProps) {
                     P{binding.priority}
                   </span>
 
-                  {/* Enabled toggle */}
                   <button
                     className={`${styles.bindingToggle} ${binding.enabled ? styles.bindingToggleOn : ""}`}
                     onClick={() => handleToggleEnabled(binding)}
@@ -341,7 +330,6 @@ export function BindingsSection({ serverId }: BindingsSectionProps) {
                     aria-label={`${binding.enabled ? "Disable" : "Enable"} binding`}
                   />
 
-                  {/* Edit / Delete */}
                   <div className={styles.bindingActions}>
                     {confirmDelete === binding.id ? (
                       <div className={styles.inlineConfirm}>
@@ -389,7 +377,6 @@ export function BindingsSection({ serverId }: BindingsSectionProps) {
         </ul>
       )}
 
-      {/* Create / Edit Modal */}
       {isModalOpen && (
         <div className={styles.overlay} onClick={closeModal}>
           <div
@@ -498,7 +485,6 @@ export function BindingsSection({ serverId }: BindingsSectionProps) {
                 )}
               </div>
 
-              {/* Priority */}
               <div className={styles.formGroup}>
                 <label className={styles.formLabel} htmlFor="binding-priority">
                   Priority (0–100)
@@ -527,7 +513,6 @@ export function BindingsSection({ serverId }: BindingsSectionProps) {
                 </p>
               </div>
 
-              {/* Enabled toggle */}
               <div className={styles.toggleRow}>
                 <span className={styles.toggleLabel}>Enabled</span>
                 <button
@@ -543,7 +528,6 @@ export function BindingsSection({ serverId }: BindingsSectionProps) {
                 />
               </div>
 
-              {/* Require mention override (tri-state) */}
               <div className={styles.formGroup}>
                 <span className={styles.formLabel}>
                   Require Mention Override
@@ -580,7 +564,6 @@ export function BindingsSection({ serverId }: BindingsSectionProps) {
               </div>
             </div>
 
-            {/* Actions */}
             <div className={styles.modalActions}>
               <button
                 className={styles.cancelBtn}
