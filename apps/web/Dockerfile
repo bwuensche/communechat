@@ -2,7 +2,7 @@
 # Build from repo root: docker build -f apps/web/Dockerfile .
 
 # Stage 1: Install dependencies with pnpm
-FROM node:22.22.0-slim AS deps
+FROM node:22.22.0-slim@sha256:dd9d21971ec4395903fa6143c2b9267d048ae01ca6d3ea96f16cb30df6187d94 AS deps
 RUN npm install -g pnpm@10.33.0
 WORKDIR /app
 
@@ -18,7 +18,7 @@ COPY apps/web/package.json apps/web/
 RUN pnpm install --frozen-lockfile
 
 # Stage 2: Build the app
-FROM node:22.22.0-slim AS build
+FROM node:22.22.0-slim@sha256:dd9d21971ec4395903fa6143c2b9267d048ae01ca6d3ea96f16cb30df6187d94 AS build
 RUN npm install -g pnpm@10.33.0
 WORKDIR /app
 
@@ -42,11 +42,11 @@ COPY tsconfig.base.json ./
 WORKDIR /app/apps/web
 RUN pnpm build
 
-# Stage 3: Serve with nginx
-FROM nginx:1.28.3-alpine AS runtime
+# Stage 3: Serve with nginx (non-root)
+FROM nginxinc/nginx-unprivileged:1.28-alpine@sha256:7377697a821c131a924a7105fafbe7414db4e9fcc77a6f08f776f33f141ec3f8 AS runtime
 
 COPY --from=build /app/apps/web/dist /usr/share/nginx/html
 COPY infrastructure/docker/nginx/default.conf /etc/nginx/conf.d/default.conf
 
-EXPOSE 80
+EXPOSE 8080
 CMD ["nginx", "-g", "daemon off;"]

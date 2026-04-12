@@ -279,7 +279,7 @@ services:
   # EMBEDDING - Ollama (Vector Search)
   # ===========================================================================
   ollama:
-    image: ollama/ollama:latest
+    image: ollama/ollama:0.20.5
     container_name: commune-ollama
     restart: unless-stopped
     volumes:
@@ -324,6 +324,13 @@ services:
     image: commune-gateway:${IMAGE_TAG:-latest}
     container_name: commune-gateway
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     environment:
       - PORT=3000
       - NODE_ENV=production
@@ -415,10 +422,19 @@ services:
     image: commune-web:${IMAGE_TAG:-latest}
     container_name: commune-web
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/cache/nginx
+      - /var/run
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     networks:
       - web
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:80/health"]
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/health"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -427,7 +443,7 @@ services:
       - "traefik.http.routers.web.rule=Host(`${DOMAIN}`) || Host(`www.${DOMAIN}`)"
       - "traefik.http.routers.web.entrypoints=websecure"
       - "traefik.http.routers.web.tls.certresolver=letsencrypt"
-      - "traefik.http.services.web.loadbalancer.server.port=80"
+      - "traefik.http.services.web.loadbalancer.server.port=8080"
       # Redirect www to non-www
       - "traefik.http.middlewares.www-redirect.redirectregex.regex=^https://www\\.(.+)"
       - "traefik.http.middlewares.www-redirect.redirectregex.replacement=https://$${1}"
@@ -447,6 +463,13 @@ services:
     image: commune-admin-gateway:${IMAGE_TAG:-latest}
     container_name: commune-admin-gateway
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     environment:
       - PORT=3005
       - NODE_ENV=production
@@ -510,10 +533,19 @@ services:
     image: commune-admin-web:${IMAGE_TAG:-latest}
     container_name: commune-admin-web
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/cache/nginx
+      - /var/run
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     networks:
       - web
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:80/health"]
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/health"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -523,7 +555,7 @@ services:
       - "traefik.http.routers.admin-web.entrypoints=websecure"
       - "traefik.http.routers.admin-web.tls.certresolver=letsencrypt"
       - "traefik.http.routers.admin-web.middlewares=admin-whitelist@file,security-headers@file,rate-limit-default@file"
-      - "traefik.http.services.admin-web.loadbalancer.server.port=80"
+      - "traefik.http.services.admin-web.loadbalancer.server.port=8080"
     logging: *default-logging
     deploy:
       resources:

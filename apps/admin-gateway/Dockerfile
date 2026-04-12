@@ -1,7 +1,7 @@
 # Admin Gateway Dockerfile
 # Build from repo root: docker build -f apps/admin-gateway/Dockerfile .
 
-FROM node:22.22.0-slim AS deps
+FROM node:22.22.0-slim@sha256:dd9d21971ec4395903fa6143c2b9267d048ae01ca6d3ea96f16cb30df6187d94 AS deps
 RUN npm install -g pnpm@10.33.0
 WORKDIR /app
 
@@ -14,7 +14,7 @@ COPY apps/admin-gateway/package.json apps/admin-gateway/
 
 RUN pnpm install --frozen-lockfile
 
-FROM oven/bun:1.3.11 AS build
+FROM oven/bun:1.3.11@sha256:0733e50325078969732ebe3b15ce4c4be5082f18c4ac1a0f0ca4839c2e4e42a7 AS build
 WORKDIR /app
 
 COPY --from=deps /app/node_modules ./node_modules
@@ -31,7 +31,7 @@ COPY tsconfig.base.json ./
 RUN bun build ./apps/admin-gateway/src/index.ts --outdir=./apps/admin-gateway/dist --target=bun \
     --external argon2
 
-FROM oven/bun:1.3.11-slim AS runtime
+FROM oven/bun:1.3.11-slim@sha256:478281fdd196871c7e51ba6a820b7803a8ae97042ec86cdbc2e1c6b6626442d9 AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends \
     python3 make g++ \
     && rm -rf /var/lib/apt/lists/*
@@ -41,6 +41,10 @@ COPY --from=build /app/apps/admin-gateway/dist ./dist
 COPY apps/admin-gateway/runtime-package.json ./package.json
 
 RUN bun install --production
+
+# Remove build tools no longer needed after native module compilation
+RUN apt-get purge -y --auto-remove python3 make g++ \
+    && rm -rf /var/lib/apt/lists/*
 
 USER bun
 EXPOSE 3005
