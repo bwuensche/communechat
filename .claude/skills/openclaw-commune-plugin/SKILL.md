@@ -196,7 +196,7 @@ export const communeChannelPlugin: ChannelPlugin = {
     aliases: ["cm"],
   },
 
-  // --- Capabilities (v2026.3.14 ChannelCapabilities) ---
+  // --- Capabilities (v2026.4.11 ChannelCapabilities) ---
   capabilities: {
     chatTypes: ["direct", "channel", "thread"],
     reactions: true,
@@ -367,27 +367,24 @@ export function registerEffectsTool(api: PluginAPI) {
     description:
       "Trigger a visual effect (like fireworks) visible to all members of a Commune server",
     parameters: Type.Object({
-      serverId: Type.String({ description: "The Commune server ID" }),
+      channelId: Type.String({ description: "The Commune channel ID" }),
       effect: Type.String({
         description: "Effect type: fireworks, confetti, snow, hearts",
         enum: ["fireworks", "confetti", "snow", "hearts"],
       }),
-      duration: Type.Optional(
-        Type.Number({ description: "Duration in seconds (default: 5)" }),
-      ),
     }),
     async execute(_id, params) {
       const runtime = getCommuneRuntime();
-      const result = await runtime.effects.trigger({
-        serverId: params.serverId,
-        effect: params.effect,
-        duration: params.duration ?? 5,
+      // Effects are WebSocket-only — send via the WS connection
+      await runtime.effects.trigger({
+        channelId: params.channelId,
+        effectType: params.effect,
       });
       return {
         content: [
           {
             type: "text",
-            text: `Effect "${params.effect}" triggered on server ${params.serverId}`,
+            text: `Effect "${params.effect}" triggered in channel ${params.channelId}`,
           },
         ],
       };
@@ -450,24 +447,25 @@ import { Type } from "@sinclair/typebox";
 export function registerAudioTool(api: PluginAPI) {
   api.registerTool({
     name: "commune_play_audio",
-    description: "Upload and play an audio file in a Commune channel",
+    description: "Play a soundboard audio file in a Commune channel",
     parameters: Type.Object({
-      target: Type.String({ description: "Channel target" }),
-      audioUrl: Type.String({ description: "URL of the audio file to play" }),
-      title: Type.Optional(
-        Type.String({ description: "Display title for the audio" }),
-      ),
+      channelId: Type.String({ description: "Channel ID" }),
+      soundId: Type.String({ description: "Soundboard sound ID to play" }),
     }),
     async execute(_id, params) {
       const runtime = getCommuneRuntime();
-      await runtime.audio.play({
-        target: params.target,
-        audioUrl: params.audioUrl,
-        title: params.title,
+      // Audio playback uses WebSocket sound:play event
+      await runtime.ws.send({
+        type: "sound:play",
+        channelId: params.channelId,
+        soundId: params.soundId,
       });
       return {
         content: [
-          { type: "text", text: `Audio playback started in ${params.target}` },
+          {
+            type: "text",
+            text: `Audio playback started in ${params.channelId}`,
+          },
         ],
       };
     },
@@ -550,16 +548,19 @@ Where hash16 = first 16 chars of SHA256(`commune:{accountId}:{conversationId}`).
 2. **Config validation**: The manifest `configSchema` is validated before plugin code runs.
    Runtime code should trust validated config but still handle missing optional fields.
 
-3. **Streaming GenUI**: Commune supports SSE-based streaming with block coalescing
-   (`blockStreamingCoalesceDefaults: { minChars: 1500, idleMs: 1000 }`). The agent can
-   stream structured component blocks (text, code, table, card, svg, stat-delta, comparison,
-   timeline, stepper, approval, diff-viewer, sparkline-row, poll, checklist, heatmap-calendar,
-   map, etc.) chunk-by-chunk via SSE to Commune clients. SVG blocks are particularly powerful —
-   agents can generate diagrams, charts, and animated visualizations that render inline in chat.
-   The `map` block renders interactive OpenStreetMap maps with markers, routes, and click
-   interactions (lazy-loaded, 50 markers max, 10 routes max).
-   The v3 block types (stat-delta, comparison, timeline, etc.) are 3-8x more token-efficient
-   than SVG equivalents for structured data presentation.
+3. **Streaming GenUI**: Commune supports SSE-based streaming via
+   `POST /api/v1/channels/{channelId}/messages/stream/sse`. The agent sends **NDJSON events**
+   in the request body (`stream:start`, `block:add`, `block:delta`, `block:end`, `stream:end`)
+   and receives **SSE ack events** back (`stream:started` with `{streamId, messageId}`,
+   `block:added`, `stream:ended`). Block coalescing defaults:
+   `{ minChars: 1500, idleMs: 1000 }`. The agent can stream structured component blocks
+   (text, code, table, card, svg, stat-delta, comparison, timeline, stepper, approval,
+   diff-viewer, sparkline-row, poll, checklist, heatmap-calendar, map, etc.) chunk-by-chunk.
+   SVG blocks are particularly powerful — agents can generate diagrams, charts, and animated
+   visualizations that render inline in chat. The `map` block renders interactive
+   OpenStreetMap maps with markers, routes, and click interactions (lazy-loaded, 50 markers
+   max, 10 routes max). The v3 block types (stat-delta, comparison, timeline, etc.) are
+   3-8x more token-efficient than SVG equivalents for structured data presentation.
 
 4. **Block-level updates (post-delivery patching)**: After a message is delivered, the
    agent can update specific blocks by ID without re-sending the entire component payload.
@@ -585,18 +586,22 @@ Where hash16 = first 16 chars of SHA256(`commune:{accountId}:{conversationId}`).
    also set as `content`) to handle the interaction. See `inbound.ts` for the
    `extractComponentInteraction()` function.
 
-6. **Artifacts endpoint**: Commune exposes an agent endpoint for uploading artifacts
-   (HTML/Markdown/JSON). These appear in the artifact viewer and are persisted in an
-   artifact list. Exposed via the `commune_upload_artifact` and `commune_list_artifacts`
-   agent tools.
+6. **Artifacts endpoint**: `POST /api/v1/artifacts` creates artifacts (HTML/Markdown/JSON).
+   CRUD via `GET/PUT/DELETE /api/v1/artifacts/{id}`. Render via `GET /api/v1/artifacts/{id}/render`.
+   These appear in the artifact viewer and are persisted in an artifact list.
+   Messages can reference artifacts via `artifactIds` field (F058, max 10 refs per message).
+   Exposed via the `commune_upload_artifact` and `commune_list_artifacts` agent tools.
 
-7. **Visual effects & sendWithEffect**: The effects API broadcasts visual effects
-   (fireworks, confetti, etc.) to all connected server members. Available as:
-   - Agent tool: `commune_trigger_effect` (standalone effect)
+7. **Visual effects & sendWithEffect**: Effects are **WebSocket-only** — send
+   `effect:trigger` with `{channelId, effectType}` via WS. 5s per-user cooldown.
+   Available as:
+   - Agent tool: `commune_trigger_effect` (standalone effect via WS)
    - Message action: `sendWithEffect` (message + effect in one action, effect is best-effort)
 
-8. **Thread operations**: The actions adapter supports `thread-create`, `thread-list`, and
-   `thread-reply`. Thread listing uses `GET /api/v1/channels/{channelId}/threads` (max 50).
+8. **Thread operations**: Threads are created from a message via
+   `POST /api/v1/messages/{messageId}/thread`. Thread listing uses
+   `GET /api/v1/channels/{channelId}/threads` (max 50). Replies via
+   `POST /api/v1/threads/{threadId}/replies`.
 
 9. **Message actions**: The plugin exposes 12 actions: `send`, `reply`, `edit`, `delete`,
    `react`, `unreact`, `pin`, `unpin`, `sendWithEffect`, `thread-create`, `thread-list`,
@@ -607,19 +612,27 @@ Where hash16 = first 16 chars of SHA256(`commune:{accountId}:{conversationId}`).
     gateway has no voice message type in its messages API. Full voice requires LiveKit
     bot token integration.
 
-11. **File attachments**: Commune supports file uploads via `POST channels/{id}/files`.
-    The outbound adapter downloads media URLs and uploads via FormData.
+11. **File attachments**: Upload via `POST /api/v1/channels/{channelId}/files` (FormData),
+    then reference returned `fileIds` in the message POST body.
 
-12. **Security**: Follow OpenClaw security patterns:
+12. **DM conversation model**: DMs use a conversation abstraction, not direct user posting.
+    Use `POST /api/v1/dm/conversations/find-or-create` with `{targetUserId}` to get a
+    conversation, then `POST /api/v1/dm/conversations/{conversationId}/messages` to send.
+
+13. **Authentication**: Commune supports JWT Bearer tokens and API tokens (`cmc_` prefix
+    with scope-based permissions). Both via `Authorization` header or `ACCESS_TOKEN_COOKIE`.
+    WebSocket auth happens during HTTP upgrade to `/ws`.
+
+14. **Security**: Follow OpenClaw security patterns:
     - DM policy (disabled/pairing/allowlist/open)
     - Server/channel allowlists with per-channel allow/deny rules
     - Mention requirements per server
     - SSRF protection on all outbound URLs
     - Token redaction in error messages
 
-13. **Testing**: Write Vitest tests. Use `vitest.extensions.config.ts` pattern from OpenClaw.
+15. **Testing**: Write Vitest tests. Use `vitest.extensions.config.ts` pattern from OpenClaw.
 
-14. **audioAsVoice limitation**: The OpenClaw core supports `audioAsVoice` in `ReplyPayload`
+16. **audioAsVoice limitation**: The OpenClaw core supports `audioAsVoice` in `ReplyPayload`
     but the Commune gateway's messages API has no voice message type. This cannot be
     implemented without gateway-side changes.
 

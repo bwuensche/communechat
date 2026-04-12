@@ -1,6 +1,6 @@
 # OpenClaw Plugin Architecture Reference
 
-> Based on OpenClaw v2026.3.13 (latest stable as of March 2026)
+> Based on OpenClaw v2026.4.11 (latest stable as of April 2026)
 
 ## Table of Contents
 

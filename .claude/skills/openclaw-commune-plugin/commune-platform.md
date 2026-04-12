@@ -64,40 +64,59 @@ Commune uses **WebSocket** for real-time communication (similar to Discord Gatew
 
 ```
 Bot Client  ←→  Commune WebSocket Server
-                  ws(s)://<baseUrl>/ws/bot?token=<TOKEN>
+                  ws(s)://<baseUrl>/ws
 ```
 
-The bot connects to the Commune WS endpoint, receives events (messages, reactions,
-member joins, etc.), and sends outbound messages/actions via REST or WS commands.
+The bot connects to `/ws`. Authentication happens during the HTTP upgrade via
+cookie (`ACCESS_TOKEN_COOKIE`) or `Authorization` header (JWT Bearer token or
+API token with `cmc_` prefix). The token is NOT passed as a URL parameter.
 
-### REST Endpoints (expected)
+Outbound messages/actions go via REST. Real-time events (typing, effects, presence)
+go via WebSocket commands.
 
-These are the REST API endpoints the plugin needs to call. Adapt URLs to
-the actual Commune API when implementing:
+### REST Endpoints
 
-| Method | Endpoint                                         | Purpose                               |
-| ------ | ------------------------------------------------ | ------------------------------------- |
-| POST   | `/api/channels/{channelId}/messages`             | Send a text message                   |
-| POST   | `/api/channels/{channelId}/messages`             | Send with file attachment (multipart) |
-| POST   | `/api/channels/{channelId}/typing`               | Send typing indicator                 |
-| POST   | `/api/channels/{channelId}/threads`              | Create a thread                       |
-| POST   | `/api/channels/{channelId}/reactions`            | Add a reaction                        |
-| PATCH  | `/api/v1/messages/{messageId}`                   | Edit message (supports blockUpdates)  |
-| DELETE | `/api/channels/{channelId}/messages/{messageId}` | Delete a message                      |
-| GET    | `/api/servers/{serverId}/members`                | List server members                   |
-| GET    | `/api/servers/{serverId}/channels`               | List server channels                  |
-| GET    | `/api/users/@me`                                 | Get bot user info                     |
-| POST   | `/api/dm/{userId}/messages`                      | Send a DM                             |
+All REST endpoints are prefixed with `/api/v1`.
+
+| Method | Endpoint                                         | Purpose                              |
+| ------ | ------------------------------------------------ | ------------------------------------ |
+| POST   | `/api/v1/channels/{channelId}/messages`          | Send a text message                  |
+| POST   | `/api/v1/channels/{channelId}/files`             | Upload file attachment               |
+| PATCH  | `/api/v1/messages/{messageId}`                   | Edit message (supports blockUpdates) |
+| DELETE | `/api/v1/messages/{messageId}`                   | Delete a message                     |
+| PUT    | `/api/v1/messages/{messageId}/reactions/{emoji}` | Add a reaction                       |
+| DELETE | `/api/v1/messages/{messageId}/reactions/{emoji}` | Remove a reaction                    |
+| POST   | `/api/v1/messages/{messageId}/thread`            | Create a thread from a message       |
+| GET    | `/api/v1/channels/{channelId}/threads`           | List channel threads                 |
+| GET    | `/api/v1/servers/{serverId}/members`             | List server members                  |
+| GET    | `/api/v1/servers/{serverId}/channels`            | List server channels                 |
+| GET    | `/api/v1/users/@me`                              | Get bot user info                    |
+
+**DMs** use a conversation model (not direct user-to-user posting):
+
+| Method | Endpoint                                             | Purpose                                 |
+| ------ | ---------------------------------------------------- | --------------------------------------- |
+| POST   | `/api/v1/dm/conversations/find-or-create`            | Find or create 1:1 DM (by targetUserId) |
+| POST   | `/api/v1/dm/conversations/{conversationId}/messages` | Send a DM message                       |
+| GET    | `/api/v1/dm/conversations`                           | List DM conversations                   |
+
+**Typing and effects** are WebSocket-only (no REST endpoints):
+
+- Typing: send `typing:start` / `typing:stop` with `{channelId}` via WS
+- Effects: send `effect:trigger` with `{channelId, effectType}` via WS
 
 ### Agent-Specific Endpoints
 
-| Method | Endpoint                            | Purpose                             |
-| ------ | ----------------------------------- | ----------------------------------- |
-| POST   | `/api/agent/artifacts`              | Upload an artifact (HTML/Markdown)  |
-| POST   | `/api/agent/effects`                | Trigger a visual effect on a server |
-| POST   | `/api/agent/audio`                  | Upload and play audio in a channel  |
-| GET    | `/api/agent/artifacts/{artifactId}` | Retrieve artifact metadata          |
-| SSE    | `/api/agent/stream/{channelId}`     | SSE endpoint for streaming GenUI    |
+| Method         | Endpoint                                           | Purpose                                       |
+| -------------- | -------------------------------------------------- | --------------------------------------------- |
+| POST           | `/api/v1/artifacts`                                | Upload an artifact (HTML/Markdown)            |
+| GET            | `/api/v1/artifacts/{id}`                           | Retrieve artifact metadata                    |
+| GET            | `/api/v1/artifacts/{id}/render`                    | Render artifact content                       |
+| PUT            | `/api/v1/artifacts/{id}`                           | Update an artifact                            |
+| DELETE         | `/api/v1/artifacts/{id}`                           | Delete an artifact                            |
+| POST           | `/api/v1/channels/{channelId}/messages/stream/sse` | SSE endpoint for streaming GenUI              |
+| GET            | `/api/v1/agents/channels/{channelId}/context`      | Get channel context (messages, members, pins) |
+| GET/PUT/DELETE | `/api/v1/agents/memory/{key}`                      | Agent key-value memory persistence            |
 
 ### Block-Level Updates (Post-Delivery Patching)
 
@@ -172,22 +191,40 @@ can show markers with popups, polyline routes, and handle marker click interacti
 
 ### How It Works
 
-1. Agent opens an SSE connection to `/api/agent/stream/{channelId}`
-2. Agent sends chunks of structured content (HTML fragments, component data)
-3. Commune client renders chunks incrementally as they arrive
-4. Agent sends a final `done` event to close the stream
+The SSE endpoint is `POST /api/v1/channels/{channelId}/messages/stream/sse`.
+The agent sends **NDJSON events** in the request body and receives **SSE ack events**
+back via the response stream.
 
-### SSE Event Format
+1. Agent opens a POST request with NDJSON body to the SSE endpoint
+2. Agent writes NDJSON events line-by-line: `stream:start`, `component:start`,
+   `block:add`, `block:delta`, `block:end`, `component:end`, `stream:end`
+3. Server responds with SSE ack events: `stream:started` (with `{streamId, messageId}`),
+   `block:added`, `block:ended`, `stream:ended`
+4. Commune clients see blocks render incrementally via `message:streaming:block` WS events
+
+### NDJSON Event Format (agent → server)
+
+```jsonl
+{"event":"stream:start"}
+{"event":"component:start"}
+{"event":"block:add","data":{"type":"text","content":"Analyzing..."}}
+{"event":"block:delta","data":{"content":" the results"}}
+{"event":"block:end"}
+{"event":"component:end"}
+{"event":"stream:end"}
+```
+
+### SSE Ack Format (server → agent)
 
 ```
-event: chunk
-data: {"type": "html", "content": "<div class='response'>Partial content...</div>"}
+event: stream:started
+data: {"streamId":"s_abc","messageId":"msg_123"}
 
-event: chunk
-data: {"type": "html", "content": "<div class='response'>More content...</div>"}
+event: block:added
+data: {"index":0}
 
-event: done
-data: {"messageId": "msg_123", "finalContent": "..."}
+event: stream:ended
+data: {"messageId":"msg_123"}
 ```
 
 ### OpenClaw Streaming Adapter Integration
@@ -197,19 +234,18 @@ Map this to the channel plugin's `streaming` adapter:
 ```typescript
 streaming: {
   startStream: async ({ target, account }) => {
-    // Open SSE connection to Commune
-    // Return a stream handle with streamId
-    const sseUrl = `${baseUrl}/api/agent/stream/${extractChannelId(target)}`;
+    // Open POST request to Commune SSE endpoint
+    const sseUrl = `${baseUrl}/api/v1/channels/${extractChannelId(target)}/messages/stream/sse`;
     const streamId = await openSSEConnection(sseUrl, account.token);
     return { streamId };
   },
   pushChunk: async ({ streamId, chunk }) => {
-    // Send chunk event via the open SSE connection
-    await sendSSEChunk(streamId, { type: "html", content: chunk });
+    // Write NDJSON event to the open request body
+    await writeNDJSON(streamId, { event: "block:delta", data: { content: chunk } });
   },
   endStream: async ({ streamId }) => {
-    // Send done event, close connection
-    await sendSSEDone(streamId);
+    // Send stream:end, close connection
+    await writeNDJSON(streamId, { event: "stream:end" });
   },
 },
 ```
@@ -228,25 +264,30 @@ rich content documents (HTML, Markdown) that:
 ### Upload Flow
 
 ```typescript
-// POST /api/agent/artifacts
+// POST /api/v1/artifacts
 {
-  "channelId": "channel_123",     // Where to announce the artifact
+  "serverId": "server_789",       // Required: server scope
+  "channelId": "channel_123",     // Optional: channel scope
+  "type": "html",                 // html | markdown | json | text
   "title": "Analysis Report",
-  "content": "<html>...</html>",  // or markdown
-  "contentType": "text/html",     // or "text/markdown"
-  "metadata": {                   // optional
-    "tags": ["report", "q1"],
-    "description": "Q1 analysis"
-  }
+  "content": "<html>...</html>",
+  "summary": "Q1 analysis",       // optional
+  "metadata": {}                   // optional
 }
 
 // Response
 {
-  "artifactId": "art_456",
-  "artifactUrl": "/artifacts/art_456",
+  "id": "art_456",
+  "title": "Analysis Report",
+  "type": "html",
   "createdAt": "2026-03-15T10:00:00Z"
 }
 ```
+
+CRUD: `GET /api/v1/artifacts/{id}`, `PUT /api/v1/artifacts/{id}`,
+`DELETE /api/v1/artifacts/{id}`, `GET /api/v1/artifacts/{id}/render`.
+
+Messages can reference artifacts via `artifactIds` field (F058, max 10 per message).
 
 ### Integration Pattern
 
@@ -265,20 +306,37 @@ This is a fun, social feature (think: celebration confetti, fireworks for milest
 
 ### Trigger Flow
 
+Effects are **WebSocket-only** (no REST endpoint). Send via WS:
+
 ```typescript
-// POST /api/agent/effects
+// WebSocket event: effect:trigger
 {
-  "serverId": "server_789",
-  "effect": "fireworks",        // fireworks | confetti | snow | hearts
-  "duration": 5,                // seconds
-  "message": "Congrats team!"   // optional announcement
+  "type": "effect:trigger",
+  "channelId": "channel_123",
+  "effectType": "fireworks"      // fireworks | confetti | hearts | snow
+}
+
+// Server broadcasts to all channel members:
+// event: effect:triggered
+{
+  "effect": {
+    "id": "eff_abc",
+    "type": "fireworks",
+    "channelId": "channel_123",
+    "serverId": "server_789",
+    "triggeredBy": { "userId": "u1", "username": "bot" },
+    "startedAt": 1712000000000,
+    "duration": 4000
+  }
 }
 ```
 
+Per-user cooldown: 5 seconds. Requires `USE_VISUAL_EFFECTS` permission.
+
 ### Integration Pattern
 
-Expose as an **agent tool** (`commune_trigger_effect`). Not part of the standard
-outbound adapter since it's server-wide, not channel-targeted.
+Expose as an **agent tool** (`commune_trigger_effect`) that sends via the WS
+connection. Not part of the standard outbound adapter since it's channel-wide broadcast.
 
 ---
 
@@ -299,8 +357,8 @@ config (`enableVoice: true`).
 
 Voice is complex. For MVP, implement:
 
-1. Join/leave voice channel commands
-2. Audio file playback via REST
+1. Join/leave voice channel commands (WS: `voice:join`, `voice:leave`)
+2. Audio playback via WS `sound:play` event (soundboard system)
 3. Screen share presence events (informational only)
 
 Skip real-time audio streaming for the initial implementation unless specifically
@@ -312,33 +370,25 @@ needed.
 
 ### Standard Attachments
 
-Same as Discord — files uploaded with messages. Use the standard OpenClaw
-media adapter pattern:
+Files are uploaded separately, then attached to messages:
+
+1. Upload via `POST /api/v1/channels/{channelId}/files` (multipart FormData)
+2. Reference the returned `fileIds` in the message `POST`
 
 ```typescript
 outbound: {
   sendMedia: async ({ media, target, account }) => {
-    // POST multipart to /api/channels/{channelId}/messages
-    // with file in form data
+    // 1. Upload file to /api/v1/channels/{channelId}/files
+    // 2. Send message with fileIds referencing the uploaded file
   },
 },
 ```
 
 ### Audio Playback
 
-Commune has a specific feature for audio files that can be played inline:
-
-```typescript
-// POST /api/agent/audio
-{
-  "channelId": "channel_123",
-  "audioUrl": "https://example.com/audio.mp3",  // or upload
-  "title": "Meeting Recording",
-  "autoplay": false
-}
-```
-
-Expose as agent tool `commune_play_audio`.
+Audio playback uses the **soundboard** system via WebSocket (`sound:play` event).
+There is no dedicated REST audio endpoint. Audio files are uploaded as standard
+file attachments.
 
 ---
 
@@ -348,14 +398,23 @@ Commune supports threads on messages, similar to Discord threads.
 
 ### Thread Creation
 
+Threads are created from an existing message:
+
 ```typescript
-// POST /api/channels/{channelId}/threads
+// POST /api/v1/messages/{messageId}/thread
 {
-  "name": "Discussion topic",
-  "parentMessageId": "msg_123",  // optional, thread from a message
-  "autoArchiveDuration": 1440    // minutes
+  "content": "First reply in the thread",
+  "name": "Discussion topic",    // optional thread name
+  "fileIds": []                   // optional attachments
 }
 ```
+
+Other thread endpoints:
+
+- `GET /api/v1/threads/{threadId}` — get thread details
+- `POST /api/v1/threads/{threadId}/replies` — reply to thread
+- `GET /api/v1/threads/{threadId}/replies` — get paginated replies
+- `GET /api/v1/channels/{channelId}/threads` — list channel threads
 
 ### Integration Pattern
 
@@ -364,10 +423,10 @@ Map to the channel plugin's `threading` adapter:
 ```typescript
 threading: {
   createThread: async ({ target, threadName, message }) => {
-    const channelId = extractChannelId(target);
-    const thread = await communeApi.createThread(channelId, {
+    // Threads are created from a parent message, not a channel
+    const thread = await communeApi.createThread(parentMessageId, {
+      content: message,
       name: threadName,
-      message,
     });
     return {
       threadId: thread.id,
@@ -381,15 +440,20 @@ threading: {
 
 ## Authentication & Tokens
 
-### Bot Token
+### Authentication Methods
 
-Commune uses bearer tokens for bot authentication:
+Commune supports two authentication methods:
 
-```
-Authorization: Bearer <COMMUNE_BOT_TOKEN>
-```
+1. **JWT Bearer Token**: `Authorization: Bearer <JWT>` — standard user/bot access tokens
+2. **API Token**: `Authorization: Bearer cmc_<token>` — scoped API tokens with granular permissions (prefix `cmc_`)
 
-Store in OpenClaw config:
+Both can also be sent via the `ACCESS_TOKEN_COOKIE` cookie.
+API tokens have scope-based access control (e.g., read-only, messaging-only).
+JWT tokens have full access.
+
+### OpenClaw Config
+
+Store credentials in OpenClaw config:
 
 ```json
 {
@@ -413,6 +477,7 @@ Token resolution follows the Discord pattern:
 - Config token wins over env fallback
 - Env fallback is default-account only
 - SecretRef values supported
+- Token can be a JWT or API token (`cmc_` prefix)
 
 ---
 
