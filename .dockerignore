@@ -11,7 +11,11 @@ dist
 .vscode
 .idea
 coverage
-infrastructure
+# Exclude infra configs except docker/ (needed by web/admin Dockerfiles for nginx config)
+infrastructure/terraform
+infrastructure/k8s
+infrastructure/ansible
+infrastructure/scripts
 docs
 packages/stylelint-plugin-commune
 

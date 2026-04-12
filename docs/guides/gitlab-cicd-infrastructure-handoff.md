@@ -4,6 +4,8 @@ This document is the contract between the Commune application repo and the infra
 
 Use it when creating or editing `.gitlab-ci.yml`, image build jobs, or production deployment jobs.
 
+For the Commune-repo implementation details, package publishing, and recommended review artifacts, also see [gitlab-cicd-commune-agent-handoff.md](./gitlab-cicd-commune-agent-handoff.md).
+
 ## Goal
 
 The GitLab pipeline must build and publish the five production images that the infrastructure repo deploys on the Commune server via Podman + Quadlet:
@@ -105,12 +107,12 @@ Before production deploy, CI must provide these exact variables:
 - `COMMUNE_WEB_IMAGE`
 - `COMMUNE_ADMIN_GATEWAY_IMAGE`
 - `COMMUNE_ADMIN_WEB_IMAGE`
-- `COMMUNE_IMAGE_REGISTRY_USER`
-- `COMMUNE_IMAGE_REGISTRY_PASSWORD`
 
 The infra repo’s preflight and deploy scripts now depend on those values directly.
 
 If image naming changes, the exact exported values must change too.
+
+Do not pass registry credentials through the image handoff by default. If cross-project registry pulls require a long-lived credential, keep that protected read-only credential in `mycoflux/infrastructure`, not in the Commune app pipeline's dotenv output.
 
 ## Recommended production handoff values
 
@@ -122,8 +124,6 @@ export COMMUNE_GATEWAY_IMAGE="${CI_REGISTRY_IMAGE}/commune-gateway:${CI_COMMIT_S
 export COMMUNE_WEB_IMAGE="${CI_REGISTRY_IMAGE}/commune-web:${CI_COMMIT_SHA}"
 export COMMUNE_ADMIN_GATEWAY_IMAGE="${CI_REGISTRY_IMAGE}/commune-admin-gateway:${CI_COMMIT_SHA}"
 export COMMUNE_ADMIN_WEB_IMAGE="${CI_REGISTRY_IMAGE}/commune-admin-web:${CI_COMMIT_SHA}"
-export COMMUNE_IMAGE_REGISTRY_USER="${CI_REGISTRY_USER}"
-export COMMUNE_IMAGE_REGISTRY_PASSWORD="${CI_REGISTRY_PASSWORD}"
 ```
 
 The pipeline and infrastructure handoff must use the exact same strings. Do not hardcode a second flat registry namespace beside `CI_REGISTRY_IMAGE`.
@@ -222,22 +222,48 @@ Relevant VPN-only endpoints today:
 - `https://seaweed-admin.chat.mycoflux.net`
 - `https://s3.chat.mycoflux.net`
 
-## Recommended pipeline stages
+## Pipeline stages
 
-Recommended high-level order:
+The implemented pipeline uses 6 stages:
 
-1. `lint`
-2. `test`
-3. `build-images`
-4. `push-images`
-5. `deploy-prod`
+1. `validate` — lint, typecheck, unit tests, migration validation, security audit (parallel)
+2. `integration` — integration tests with Postgres + Redis service containers
+3. `build-images` — 5 parallel Kaniko builds
+4. `scan` — SAST, secret detection, dependency scanning, Trivy container scanning
+5. `package` — release manifest, OpenClaw plugin publish, review artifacts
+6. `deploy` — manual production deploy via infrastructure repo trigger
 
-Recommended gating:
+Gating:
 
 - deploy only from protected branches or tags
-- require test success before image push
-- require image push success before deploy
-- keep production deploy manual unless you deliberately want automatic production rollout
+- require test success before image build
+- require image build success before deploy
+- container scanning blocks on CRITICAL vulnerabilities
+- production deploy is manual (`when: manual`)
+
+## Rollback procedure
+
+Production images use immutable SHA tags, so any previous commit's images remain in the registry.
+
+To roll back:
+
+1. Navigate to the last known-good pipeline in the GitLab CI/CD > Pipelines UI
+2. Click "Retry" on that pipeline's `deploy-production` job — it will re-deploy the old manifest
+3. Verify health at `https://api.chat.mycoflux.net/health`
+
+Alternatively, manually trigger the infrastructure deploy with the old image refs:
+
+```bash
+curl --request POST \
+  --form "token=${DEPLOY_TRIGGER_TOKEN}" \
+  --form "ref=main" \
+  --form "variables[COMMUNE_MIGRATE_IMAGE]=registry.gitlab.internal:5050/mycoflux/commune/app/commune-migrate:<old-sha>" \
+  --form "variables[COMMUNE_GATEWAY_IMAGE]=registry.gitlab.internal:5050/mycoflux/commune/app/commune-gateway:<old-sha>" \
+  --form "variables[COMMUNE_WEB_IMAGE]=registry.gitlab.internal:5050/mycoflux/commune/app/commune-web:<old-sha>" \
+  --form "variables[COMMUNE_ADMIN_GATEWAY_IMAGE]=registry.gitlab.internal:5050/mycoflux/commune/app/commune-admin-gateway:<old-sha>" \
+  --form "variables[COMMUNE_ADMIN_WEB_IMAGE]=registry.gitlab.internal:5050/mycoflux/commune/app/commune-admin-web:<old-sha>" \
+  "https://glab.mycoflux.net/api/v4/projects/<infra-project-id>/trigger/pipeline"
+```
 
 ## Example responsibility split
 
@@ -283,13 +309,37 @@ Minimum infra files likely affected:
 - [/Users/boris.wuensche/workspace/ai/private/infrastructure/docker/commune/docker-compose.prod.yml](/Users/boris.wuensche/workspace/ai/private/infrastructure/docker/commune/docker-compose.prod.yml)
 - [/Users/boris.wuensche/workspace/ai/private/infrastructure/docs/runbook.md](/Users/boris.wuensche/workspace/ai/private/infrastructure/docs/runbook.md)
 
+## Implementation status
+
+The pipeline is implemented in [`.gitlab-ci.yml`](../../.gitlab-ci.yml) at the repo root. It follows the contracts defined in this document and [gitlab-cicd-commune-agent-handoff.md](./gitlab-cicd-commune-agent-handoff.md).
+
+Key decisions:
+
+- Kaniko (unprivileged) builds all 5 images in parallel with registry-based layer caching
+- Internal CA cert provided via CI/CD file variable (`INTERNAL_CA_CERT`)
+- Deploy triggers the infrastructure repo via GitLab Pipeline Trigger API (manual gate)
+- Trivy blocks on CRITICAL CVEs, reports HIGH as informational
+- Bun installed from GitHub releases (not curl-pipe-bash from bun.sh)
+- Runtime `package.json` files pin exact dependency versions (no `^` ranges)
+- Container images use single-layer build-tool install/compile/purge to minimize image size
+- Notifications use GitLab project webhooks routed through the F057 GitLab formatter
+
+## CI model: GitHub Actions vs GitLab
+
+This project uses a two-tier CI model:
+
+- **GitHub Actions** (`.github/workflows/ci.yml`): Fast validation gate for PRs — lint, typecheck, unit tests, migration validation, security audit. No integration tests or image builds.
+- **GitLab CI** (`.gitlab-ci.yml`): Full pipeline — all validation plus integration tests, image builds, container scanning, package publishing, and deployment.
+
+GitHub Actions is the fast feedback loop for development. GitLab CI is the authoritative gate for deployment. If a PR passes GitHub CI but hasn't run through GitLab, it has not been fully validated.
+
 ## Minimal prompt for an agent editing `.gitlab-ci.yml`
 
 Use `docs/guides/gitlab-cicd-infrastructure-handoff.md` as the deployment contract.
 
 Requirements:
 
-- build and push `commune-migrate`, `commune-gateway`, and `commune-web`
+- build and push `commune-migrate`, `commune-gateway`, `commune-web`, `commune-admin-gateway`, and `commune-admin-web`
 - use an unprivileged build path such as Kaniko
 - push immutable image tags
 - export exact image refs for deploy

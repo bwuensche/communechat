@@ -35,9 +35,6 @@ RUN bun build ./apps/gateway/src/index.ts --outdir=./apps/gateway/dist --target=
 
 # Stage 3: Runtime
 FROM oven/bun:1.3.11-slim@sha256:478281fdd196871c7e51ba6a820b7803a8ae97042ec86cdbc2e1c6b6626442d9 AS runtime
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    libvips42 wget python3 make g++ \
-    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 
 COPY --from=build /app/apps/gateway/dist ./dist
@@ -45,12 +42,13 @@ COPY --from=build /app/apps/gateway/dist ./dist
 # Use runtime-specific package.json without workspace dependencies
 COPY apps/gateway/runtime-package.json ./package.json
 
-# Install native modules with correct bindings for this platform
-RUN bun install --production
-
-# Remove build tools no longer needed after native module compilation
-RUN apt-get purge -y --auto-remove python3 make g++ \
-    && rm -rf /var/lib/apt/lists/*
+# Install native modules then remove build tools in a single layer
+# to prevent toolchain from persisting in image layers
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libvips42 python3 make g++ \
+    && bun install --production \
+    && apt-get purge -y --auto-remove python3 make g++ \
+    && rm -rf /var/lib/apt/lists/* /tmp/* /root/.bun
 
 USER bun
 EXPOSE 3000

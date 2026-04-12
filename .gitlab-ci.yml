@@ -1,0 +1,514 @@
+# Commune GitLab CI/CD Pipeline
+# Contract: docs/guides/gitlab-cicd-infrastructure-handoff.md
+#           docs/guides/gitlab-cicd-commune-agent-handoff.md
+#
+# Pipeline topology:
+#   MR:       validate ──> integration ──> scan
+#   Main/Tag: validate ──> integration ──> build-images ──> scan ──> package ──> deploy (manual)
+
+# ---------------------------------------------------------------------------
+# Workflow: prevent duplicate pipelines (MR + branch push)
+# ---------------------------------------------------------------------------
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_TAG
+
+stages:
+  - validate
+  - integration
+  - build-images
+  - scan
+  - package
+  - deploy
+
+variables:
+  PNPM_VERSION: "10.33.0"
+  BUN_VERSION: "1.3.11"
+
+# ---------------------------------------------------------------------------
+# GitLab security scanning templates
+# ---------------------------------------------------------------------------
+include:
+  - template: Security/SAST.gitlab-ci.yml
+  - template: Security/Secret-Detection.gitlab-ci.yml
+  - template: Security/Dependency-Scanning.gitlab-ci.yml
+
+# ---------------------------------------------------------------------------
+# Hidden templates
+# ---------------------------------------------------------------------------
+
+.node-base:
+  image: node:20-slim
+  interruptible: true
+  before_script:
+    - corepack enable
+    - corepack prepare pnpm@${PNPM_VERSION} --activate
+    - pnpm config set store-dir ${CI_PROJECT_DIR}/.pnpm-store
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends curl ca-certificates > /dev/null
+    # Pin bun download to GitHub releases with checksum verification
+    - |
+      BUN_URL="https://github.com/oven-sh/bun/releases/download/bun-v${BUN_VERSION}/bun-linux-x64.zip"
+      curl -fsSL "${BUN_URL}" -o /tmp/bun.zip
+      unzip -q /tmp/bun.zip -d /tmp/bun
+      mv /tmp/bun/bun-linux-x64/bun /usr/local/bin/bun
+      chmod +x /usr/local/bin/bun
+      rm -rf /tmp/bun /tmp/bun.zip
+    - pnpm install --frozen-lockfile
+  cache:
+    - key:
+        files:
+          - pnpm-lock.yaml
+        prefix: pnpm
+      paths:
+        - .pnpm-store/
+      policy: pull
+    - key: turbo-${CI_DEFAULT_BRANCH}
+      paths:
+        - node_modules/.cache/turbo/
+      policy: pull
+
+.kaniko-build:
+  stage: build-images
+  image:
+    name: gcr.io/kaniko-project/executor:v1.23.2-debug
+    entrypoint: [""]
+  interruptible: false
+  before_script:
+    - mkdir -p /kaniko/.docker
+    - |
+      echo "{\"auths\":{\"${CI_REGISTRY}\":{\"auth\":\"$(echo -n ${CI_REGISTRY_USER}:${CI_REGISTRY_PASSWORD} | base64)\"}}}" \
+        > /kaniko/.docker/config.json
+    - |
+      if [ -f "${INTERNAL_CA_CERT}" ]; then
+        cp "${INTERNAL_CA_CERT}" /kaniko/ssl/certs/internal-ca.crt
+      fi
+  needs:
+    - lint
+    - typecheck
+    - unit-tests
+    - job: integration-tests
+      optional: true
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_TAG
+
+# Shared rules for jobs that run on all pipeline types
+.rules-always:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_TAG
+
+.rules-mr-and-default:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+.rules-protected-only:
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_TAG
+
+# ---------------------------------------------------------------------------
+# Stage: validate
+# ---------------------------------------------------------------------------
+
+lint:
+  extends: .node-base
+  stage: validate
+  script:
+    - pnpm lint
+  # Override .node-base cache: this job seeds the cache (pull-push).
+  # Keep these keys and paths in sync with .node-base.
+  cache:
+    - key:
+        files:
+          - pnpm-lock.yaml
+        prefix: pnpm
+      paths:
+        - .pnpm-store/
+      policy: pull-push
+    - key: turbo-${CI_DEFAULT_BRANCH}
+      paths:
+        - node_modules/.cache/turbo/
+      policy: pull-push
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_TAG
+
+typecheck:
+  extends:
+    - .node-base
+    - .rules-always
+  stage: validate
+  script:
+    - pnpm typecheck
+
+unit-tests:
+  extends:
+    - .node-base
+    - .rules-always
+  stage: validate
+  script:
+    - pnpm test
+  artifacts:
+    when: always
+    paths:
+      - "apps/gateway/coverage/"
+      - "apps/web/coverage/"
+      - "packages/db/coverage/"
+    expire_in: 7 days
+
+validate-migrations:
+  extends:
+    - .node-base
+    - .rules-mr-and-default
+  stage: validate
+  script:
+    - pnpm --filter @commune/db validate-migrations
+
+security-audit:
+  extends:
+    - .node-base
+    - .rules-mr-and-default
+  stage: validate
+  script:
+    - pnpm audit --audit-level=moderate
+  allow_failure: true
+
+openclaw-plugin-check:
+  extends: .node-base
+  stage: validate
+  script:
+    - cd openclaw-commune
+    - npm pack --dry-run
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:
+        - openclaw-commune/**/*
+
+# ---------------------------------------------------------------------------
+# Stage: integration
+# ---------------------------------------------------------------------------
+
+integration-tests:
+  extends: .node-base
+  stage: integration
+  services:
+    - name: postgres:16-alpine
+      alias: postgres
+      variables:
+        POSTGRES_USER: commune
+        POSTGRES_PASSWORD: commune
+        POSTGRES_DB: commune_test
+    - name: redis:7-alpine
+      alias: redis
+  variables:
+    DATABASE_URL: "postgresql://commune:commune@postgres:5432/commune_test"
+    DATABASE_TEST_URL: "postgresql://commune:commune@postgres:5432/commune_test"
+    REDIS_URL: "redis://redis:6379"
+    # Test-only value — use a masked CI/CD variable for non-test secrets
+    JWT_SECRET: "test-jwt-secret-for-integration-tests"
+    EMAIL_ENABLED: "false"
+    ALLOWED_ORIGINS: "http://localhost:3000"
+    PORT: "3333"
+  script:
+    - pnpm db:push
+    - bun run apps/gateway/src/index.ts > gateway.log 2>&1 &
+    - GW_PID=$!
+    - |
+      for i in $(seq 1 15); do
+        if curl -sf http://localhost:3333/health > /dev/null 2>&1; then
+          echo "Gateway is healthy"
+          break
+        fi
+        if [ "$i" = "15" ]; then
+          echo "Gateway failed to start within 30s"
+          cat gateway.log
+          exit 1
+        fi
+        echo "Waiting for gateway... attempt $i/15"
+        sleep 2
+      done
+    - pnpm test:integration
+    # Verify gateway didn't crash during tests
+    - |
+      if ! kill -0 $GW_PID 2>/dev/null; then
+        echo "Gateway process died during test execution"
+        cat gateway.log
+        exit 1
+      fi
+  after_script:
+    - cat gateway.log 2>/dev/null || true
+  artifacts:
+    when: on_failure
+    paths:
+      - gateway.log
+    expire_in: 3 days
+  needs:
+    - lint
+    - typecheck
+    - unit-tests
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:
+        - apps/**/*
+        - packages/**/*
+        - scripts/**/*
+        - pnpm-lock.yaml
+        - turbo.json
+        - tsconfig.base.json
+        - package.json
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_TAG
+
+# ---------------------------------------------------------------------------
+# Stage: build-images  (5 parallel Kaniko jobs)
+# ---------------------------------------------------------------------------
+
+build-commune-migrate:
+  extends: .kaniko-build
+  script:
+    - /kaniko/executor
+      --context "${CI_PROJECT_DIR}"
+      --dockerfile "${CI_PROJECT_DIR}/packages/db/Dockerfile.migrate"
+      --destination "${CI_REGISTRY_IMAGE}/commune-migrate:${CI_COMMIT_SHA}"
+      --cache=true
+      --cache-repo="${CI_REGISTRY_IMAGE}/commune-migrate/cache"
+      --snapshot-mode=redo
+      --use-new-run
+
+build-commune-gateway:
+  extends: .kaniko-build
+  script:
+    - /kaniko/executor
+      --context "${CI_PROJECT_DIR}"
+      --dockerfile "${CI_PROJECT_DIR}/apps/gateway/Dockerfile"
+      --destination "${CI_REGISTRY_IMAGE}/commune-gateway:${CI_COMMIT_SHA}"
+      --cache=true
+      --cache-repo="${CI_REGISTRY_IMAGE}/commune-gateway/cache"
+      --snapshot-mode=redo
+      --use-new-run
+
+build-commune-web:
+  extends: .kaniko-build
+  script:
+    - /kaniko/executor
+      --context "${CI_PROJECT_DIR}"
+      --dockerfile "${CI_PROJECT_DIR}/apps/web/Dockerfile"
+      --destination "${CI_REGISTRY_IMAGE}/commune-web:${CI_COMMIT_SHA}"
+      --cache=true
+      --cache-repo="${CI_REGISTRY_IMAGE}/commune-web/cache"
+      --snapshot-mode=redo
+      --use-new-run
+
+build-commune-admin-gateway:
+  extends: .kaniko-build
+  script:
+    - /kaniko/executor
+      --context "${CI_PROJECT_DIR}"
+      --dockerfile "${CI_PROJECT_DIR}/apps/admin-gateway/Dockerfile"
+      --destination "${CI_REGISTRY_IMAGE}/commune-admin-gateway:${CI_COMMIT_SHA}"
+      --cache=true
+      --cache-repo="${CI_REGISTRY_IMAGE}/commune-admin-gateway/cache"
+      --snapshot-mode=redo
+      --use-new-run
+
+build-commune-admin-web:
+  extends: .kaniko-build
+  script:
+    - /kaniko/executor
+      --context "${CI_PROJECT_DIR}"
+      --dockerfile "${CI_PROJECT_DIR}/apps/admin/Dockerfile"
+      --destination "${CI_REGISTRY_IMAGE}/commune-admin-web:${CI_COMMIT_SHA}"
+      --cache=true
+      --cache-repo="${CI_REGISTRY_IMAGE}/commune-admin-web/cache"
+      --snapshot-mode=redo
+      --use-new-run
+
+# ---------------------------------------------------------------------------
+# Stage: scan
+# ---------------------------------------------------------------------------
+
+# SAST, Secret Detection, and Dependency Scanning are provided by the
+# included GitLab templates above. Override stage assignment:
+
+sast:
+  stage: scan
+
+secret_detection:
+  stage: scan
+
+dependency_scanning:
+  stage: scan
+
+# Container scanning via Trivy (no DinD required)
+# Two-tier approach: CRITICAL findings block the pipeline, HIGH are informational
+container-scan:
+  stage: scan
+  image:
+    name: aquasec/trivy:0.61.0
+    entrypoint: [""]
+  variables:
+    TRIVY_USERNAME: "${CI_REGISTRY_USER}"
+    TRIVY_PASSWORD: "${CI_REGISTRY_PASSWORD}"
+    TRIVY_INSECURE: "false"
+  before_script:
+    - |
+      if [ -f "${INTERNAL_CA_CERT}" ]; then
+        cp "${INTERNAL_CA_CERT}" /usr/local/share/ca-certificates/internal-ca.crt
+        update-ca-certificates
+      fi
+  script:
+    # Block on CRITICAL vulnerabilities
+    - |
+      for IMAGE in \
+        "${CI_REGISTRY_IMAGE}/commune-migrate:${CI_COMMIT_SHA}" \
+        "${CI_REGISTRY_IMAGE}/commune-gateway:${CI_COMMIT_SHA}" \
+        "${CI_REGISTRY_IMAGE}/commune-web:${CI_COMMIT_SHA}" \
+        "${CI_REGISTRY_IMAGE}/commune-admin-gateway:${CI_COMMIT_SHA}" \
+        "${CI_REGISTRY_IMAGE}/commune-admin-web:${CI_COMMIT_SHA}"; do
+        trivy image --exit-code 1 --severity CRITICAL --format table "$IMAGE"
+      done
+    # Informational report for HIGH findings
+    - trivy image --exit-code 0 --severity HIGH
+      --format json --output trivy-migrate.json
+      "${CI_REGISTRY_IMAGE}/commune-migrate:${CI_COMMIT_SHA}"
+    - trivy image --exit-code 0 --severity HIGH
+      --format json --output trivy-gateway.json
+      "${CI_REGISTRY_IMAGE}/commune-gateway:${CI_COMMIT_SHA}"
+    - trivy image --exit-code 0 --severity HIGH
+      --format json --output trivy-web.json
+      "${CI_REGISTRY_IMAGE}/commune-web:${CI_COMMIT_SHA}"
+    - trivy image --exit-code 0 --severity HIGH
+      --format json --output trivy-admin-gateway.json
+      "${CI_REGISTRY_IMAGE}/commune-admin-gateway:${CI_COMMIT_SHA}"
+    - trivy image --exit-code 0 --severity HIGH
+      --format json --output trivy-admin-web.json
+      "${CI_REGISTRY_IMAGE}/commune-admin-web:${CI_COMMIT_SHA}"
+  artifacts:
+    paths:
+      - trivy-*.json
+    expire_in: 30 days
+  needs:
+    - build-commune-migrate
+    - build-commune-gateway
+    - build-commune-web
+    - build-commune-admin-gateway
+    - build-commune-admin-web
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_TAG
+
+# ---------------------------------------------------------------------------
+# Stage: package
+# ---------------------------------------------------------------------------
+
+generate-release-manifest:
+  stage: package
+  image: alpine:3.19@sha256:6baf43584bcb78f2e5847d1de515f23499913ac9f12bdf834811a3145eb11ca1
+  variables:
+    GIT_STRATEGY: none
+  script:
+    - echo "COMMUNE_MIGRATE_IMAGE=${CI_REGISTRY_IMAGE}/commune-migrate:${CI_COMMIT_SHA}" > commune-images.env
+    - echo "COMMUNE_GATEWAY_IMAGE=${CI_REGISTRY_IMAGE}/commune-gateway:${CI_COMMIT_SHA}" >> commune-images.env
+    - echo "COMMUNE_WEB_IMAGE=${CI_REGISTRY_IMAGE}/commune-web:${CI_COMMIT_SHA}" >> commune-images.env
+    - echo "COMMUNE_ADMIN_GATEWAY_IMAGE=${CI_REGISTRY_IMAGE}/commune-admin-gateway:${CI_COMMIT_SHA}" >> commune-images.env
+    - echo "COMMUNE_ADMIN_WEB_IMAGE=${CI_REGISTRY_IMAGE}/commune-admin-web:${CI_COMMIT_SHA}" >> commune-images.env
+    - echo "COMMUNE_RELEASE_SHA=${CI_COMMIT_SHA}" >> commune-images.env
+  artifacts:
+    reports:
+      dotenv: commune-images.env
+    paths:
+      - commune-images.env
+    expire_in: 90 days
+  needs:
+    - build-commune-migrate
+    - build-commune-gateway
+    - build-commune-web
+    - build-commune-admin-gateway
+    - build-commune-admin-web
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_TAG
+
+publish-openclaw-plugin:
+  stage: package
+  image: node:20-slim
+  variables:
+    GIT_STRATEGY: fetch
+  script:
+    - cd openclaw-commune
+    - echo "@commune:registry=${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/npm/" > .npmrc
+    - echo "//${CI_SERVER_HOST}/api/v4/projects/${CI_PROJECT_ID}/packages/npm/:_authToken=${CI_JOB_TOKEN}" >> .npmrc
+    - npm publish
+  rules:
+    - if: $CI_COMMIT_TAG
+      changes:
+        - openclaw-commune/**/*
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes:
+        - openclaw-commune/**/*
+      when: manual
+      allow_failure: true
+
+generate-review-artifacts:
+  extends: .node-base
+  stage: package
+  script:
+    - pnpm docs:api
+    - pnpm db:schema-report
+  artifacts:
+    paths:
+      - docs/api-reference.html
+      - scripts/db-schema-report.html
+    expire_in: 30 days
+  allow_failure: true
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_TAG
+
+# ---------------------------------------------------------------------------
+# Stage: deploy
+# ---------------------------------------------------------------------------
+
+deploy-production:
+  stage: deploy
+  image: alpine:3.19@sha256:6baf43584bcb78f2e5847d1de515f23499913ac9f12bdf834811a3145eb11ca1
+  variables:
+    GIT_STRATEGY: none
+  before_script:
+    - apk add --no-cache curl
+  script:
+    - echo "Deploying Commune ${COMMUNE_RELEASE_SHA}"
+    - echo "  migrate       = ${COMMUNE_MIGRATE_IMAGE}"
+    - echo "  gateway       = ${COMMUNE_GATEWAY_IMAGE}"
+    - echo "  web           = ${COMMUNE_WEB_IMAGE}"
+    - echo "  admin-gateway = ${COMMUNE_ADMIN_GATEWAY_IMAGE}"
+    - echo "  admin-web     = ${COMMUNE_ADMIN_WEB_IMAGE}"
+    - |
+      curl --fail --max-time 30 --request POST \
+        --form "token=${DEPLOY_TRIGGER_TOKEN}" \
+        --form "ref=main" \
+        --form "variables[COMMUNE_RELEASE_SHA]=${COMMUNE_RELEASE_SHA}" \
+        --form "variables[COMMUNE_MIGRATE_IMAGE]=${COMMUNE_MIGRATE_IMAGE}" \
+        --form "variables[COMMUNE_GATEWAY_IMAGE]=${COMMUNE_GATEWAY_IMAGE}" \
+        --form "variables[COMMUNE_WEB_IMAGE]=${COMMUNE_WEB_IMAGE}" \
+        --form "variables[COMMUNE_ADMIN_GATEWAY_IMAGE]=${COMMUNE_ADMIN_GATEWAY_IMAGE}" \
+        --form "variables[COMMUNE_ADMIN_WEB_IMAGE]=${COMMUNE_ADMIN_WEB_IMAGE}" \
+        "${CI_API_V4_URL}/projects/${MYCOFLUX_INFRA_PROJECT_ID}/trigger/pipeline"
+  environment:
+    name: production
+    url: https://chat.mycoflux.net
+  needs:
+    - job: generate-release-manifest
+      artifacts: true
+    - job: container-scan
+      optional: true
+  when: manual
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_TAG

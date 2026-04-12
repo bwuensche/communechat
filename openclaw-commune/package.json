@@ -2,8 +2,15 @@
   "name": "@commune/openclaw-plugin",
   "version": "0.1.0",
   "description": "OpenClaw Commune channel plugin — connect to Commune community servers",
-  "private": true,
+  "private": false,
   "type": "module",
+  "files": [
+    "README.md",
+    "openclaw.plugin.json",
+    "src/",
+    "skills/",
+    "docs/"
+  ],
   "openclaw": {
     "extensions": [
       "./src/index.ts"
