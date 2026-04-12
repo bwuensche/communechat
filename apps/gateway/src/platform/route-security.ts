@@ -344,6 +344,15 @@ export const ROUTE_SECURITY_POLICIES: RouteSecurityPolicy[] = [
       "Public endpoint required for authentication bootstrap or invite preview.",
   },
   {
+    method: "GET",
+    path: "/api/v1/auth/registration-status",
+    visibility: "public",
+    auth: "none",
+    authorization: "none",
+    rationale:
+      "Public endpoint so frontend can check if registration is enabled before showing the form.",
+  },
+  {
     method: "POST",
     path: "/api/v1/auth/register",
     visibility: "public",

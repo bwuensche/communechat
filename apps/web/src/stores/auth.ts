@@ -37,7 +37,11 @@ interface AuthState {
   // Redirect state
   intendedRoute: string | null;
 
+  // Registration status (F061)
+  registrationEnabled: boolean;
+
   // Actions
+  checkRegistrationStatus: () => Promise<void>;
   login: (email: string, password: string) => Promise<void>;
   register: (
     email: string,
@@ -116,6 +120,22 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   avatarUploadLoading: false,
   avatarUploadError: null,
   intendedRoute: null,
+  registrationEnabled: true,
+
+  // F061: Check if registration is enabled
+  checkRegistrationStatus: async () => {
+    try {
+      const response = await api.api.v1.auth["registration-status"].$get();
+      if (response.ok) {
+        const data = (await response.json()) as {
+          registrationEnabled: boolean;
+        };
+        set({ registrationEnabled: data.registrationEnabled });
+      }
+    } catch {
+      // Default to true if check fails (don't block login page)
+    }
+  },
 
   // Login action
   login: async (email: string, password: string) => {
@@ -191,6 +211,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         };
 
         // Handle specific error codes
+        if (error.code === "REGISTRATION_DISABLED") {
+          throw new Error("Registration is currently disabled.");
+        }
         if (error.code === "EMAIL_EXISTS") {
           throw new Error("An account with this email already exists.");
         }
@@ -560,6 +583,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       avatarUploadLoading: false,
       avatarUploadError: null,
       intendedRoute: null,
+      registrationEnabled: true,
     });
   },
 }));

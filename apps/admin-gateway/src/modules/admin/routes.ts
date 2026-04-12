@@ -812,7 +812,16 @@ const router = new Hono()
 
     try {
       const settings = await getPlatformSettings();
-      return c.json(settings);
+      const registrationEnvOverride =
+        process.env.REGISTRATION_ENABLED === "false";
+      return c.json({
+        ...settings,
+        _overrides: {
+          registrationEnabled: registrationEnvOverride
+            ? { locked: true, value: false }
+            : null,
+        },
+      });
     } catch (error) {
       log.error("Error fetching platform settings", { error });
       return c.json(
@@ -834,6 +843,7 @@ const router = new Hono()
           .enum(["720p30", "1080p30", "1080p60", "1440p30", "1440p60"])
           .optional(),
         fileUploadMaxSizeMb: z.number().int().min(1).max(100).optional(),
+        registrationEnabled: z.boolean().optional(),
       }),
     ),
     async (c) => {

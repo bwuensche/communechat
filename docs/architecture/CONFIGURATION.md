@@ -32,6 +32,18 @@ Uses Ollama + pgvector to enable semantic message and artifact search alongside 
 
 See: [`docs/features/f041-semantic-search.md`](../features/f041-semantic-search.md)
 
+### Registration Control
+
+Controls whether users can self-register accounts. When disabled, only admins can create users.
+
+| Variable               | Default           | Description                                                                                                |
+| ---------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------- |
+| `REGISTRATION_ENABLED` | `true` (implicit) | Set to `false` to disable user self-registration platform-wide. Hard override — locks the admin UI toggle. |
+
+**When set to `false`**: The public registration endpoint returns 403, the frontend hides the register link and redirects `/register` to `/login`. Admin user creation via the admin dashboard is unaffected.
+
+**When unset or any other value**: Registration follows the `registrationEnabled` platform setting (configurable via admin UI, default `true`).
+
 ### Auth Gate Mode
 
 Controls how unresolved authorization routes are handled.
@@ -167,10 +179,11 @@ Prometheus metrics are exposed at `GET /metrics` on both gateways (main :3000, a
 
 These are stored in the `platform_settings` database table and configurable via the admin dashboard (`/admin/settings`).
 
-| Setting                 | Default   | Description                  |
-| ----------------------- | --------- | ---------------------------- |
-| `maxScreenShareQuality` | `1440p60` | Max screen share quality cap |
-| `fileUploadMaxSizeMb`   | `25`      | Max file upload size in MB   |
+| Setting                 | Default   | Description                                                              |
+| ----------------------- | --------- | ------------------------------------------------------------------------ |
+| `registrationEnabled`   | `true`    | Whether user self-registration is enabled (can be overridden by env var) |
+| `maxScreenShareQuality` | `1440p60` | Max screen share quality cap                                             |
+| `fileUploadMaxSizeMb`   | `25`      | Max file upload size in MB                                               |
 
 Quality options: `720p30`, `1080p30`, `1080p60`, `1440p30`, `1440p60`
 

@@ -1,4 +1,4 @@
-import { useState, useActionState } from "react";
+import { useState, useEffect, useActionState } from "react";
 import { useNavigate } from "react-router-dom";
 import { loginSchema, z } from "@commune/utils";
 import { useAuthStore } from "../../../stores/auth";
@@ -8,9 +8,19 @@ import styles from "./LoginForm.module.css";
 export function LoginForm() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
-  const { login, clearError, intendedRoute, clearIntendedRoute } =
-    useAuthStore();
+  const {
+    login,
+    clearError,
+    intendedRoute,
+    clearIntendedRoute,
+    registrationEnabled,
+    checkRegistrationStatus,
+  } = useAuthStore();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    checkRegistrationStatus();
+  }, [checkRegistrationStatus]);
 
   // Real-time validation on blur
   const validateField = (field: "email" | "password", value: string) => {
@@ -141,12 +151,14 @@ export function LoginForm() {
         {isPending ? "Logging in..." : "Log in"}
       </button>
 
-      <p className={styles.footer}>
-        Don't have an account?{" "}
-        <a href="/register" className={styles.link}>
-          Sign up
-        </a>
-      </p>
+      {registrationEnabled && (
+        <p className={styles.footer}>
+          Don't have an account?{" "}
+          <a href="/register" className={styles.link}>
+            Sign up
+          </a>
+        </p>
+      )}
     </form>
   );
 }

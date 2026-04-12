@@ -23,13 +23,23 @@ const QUALITY_OPTIONS: Array<{
   })),
 ];
 
+interface SettingsOverrides {
+  registrationEnabled: { locked: boolean; value: boolean } | null;
+}
+
 export function PlatformSettingsPage() {
   const [settings, setSettings] = useState<PlatformSettings | null>(null);
+  const [overrides, setOverrides] = useState<SettingsOverrides>({
+    registrationEnabled: null,
+  });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
+  const [registrationEnabled, setRegistrationEnabled] = useState(
+    DEFAULT_PLATFORM_SETTINGS.registrationEnabled,
+  );
   const [maxQuality, setMaxQuality] = useState<ScreenShareQuality | "none">(
     "none",
   );
@@ -48,11 +58,19 @@ export function PlatformSettingsPage() {
         if (!response.ok) {
           throw new Error("Failed to load platform settings");
         }
-        const data = (await response.json()) as PlatformSettings;
-        setSettings(data);
-        setMaxQuality(data.maxScreenShareQuality ?? "none");
+        const data = (await response.json()) as PlatformSettings & {
+          _overrides?: SettingsOverrides;
+        };
+        const { _overrides, ...settingsData } = data;
+        setSettings(settingsData);
+        if (_overrides) setOverrides(_overrides);
+        setRegistrationEnabled(
+          settingsData.registrationEnabled ??
+            DEFAULT_PLATFORM_SETTINGS.registrationEnabled,
+        );
+        setMaxQuality(settingsData.maxScreenShareQuality ?? "none");
         setMaxFileSizeMb(
-          data.fileUploadMaxSizeMb ??
+          settingsData.fileUploadMaxSizeMb ??
             DEFAULT_PLATFORM_SETTINGS.fileUploadMaxSizeMb,
         );
       } catch (err) {
@@ -71,7 +89,10 @@ export function PlatformSettingsPage() {
 
   const hasChanges =
     settings !== null &&
-    (maxQuality !== (settings.maxScreenShareQuality ?? "none") ||
+    (registrationEnabled !==
+      (settings.registrationEnabled ??
+        DEFAULT_PLATFORM_SETTINGS.registrationEnabled) ||
+      maxQuality !== (settings.maxScreenShareQuality ?? "none") ||
       maxFileSizeMb !==
         (settings.fileUploadMaxSizeMb ??
           DEFAULT_PLATFORM_SETTINGS.fileUploadMaxSizeMb));
@@ -83,6 +104,7 @@ export function PlatformSettingsPage() {
     try {
       const csrfToken = getCsrfToken();
       const patch: Partial<PlatformSettings> = {
+        registrationEnabled,
         maxScreenShareQuality: maxQuality === "none" ? undefined : maxQuality,
         fileUploadMaxSizeMb: maxFileSizeMb,
       };
@@ -101,6 +123,10 @@ export function PlatformSettingsPage() {
       }
       const updated = (await response.json()) as PlatformSettings;
       setSettings(updated);
+      setRegistrationEnabled(
+        updated.registrationEnabled ??
+          DEFAULT_PLATFORM_SETTINGS.registrationEnabled,
+      );
       setSuccessMessage("Platform settings saved successfully.");
       setTimeout(() => setSuccessMessage(null), 4000);
     } catch (err) {
@@ -138,6 +164,42 @@ export function PlatformSettingsPage() {
                 {successMessage}
               </div>
             )}
+
+            <div className={styles.settingsCard}>
+              <h2 className={styles.settingsCardTitle}>User Registration</h2>
+              <p className={styles.settingsCardDescription}>
+                Control whether new users can register accounts. When disabled,
+                only admins can create user accounts.
+              </p>
+
+              <div className={styles.formGroup}>
+                <div className={styles.settingsToggle}>
+                  <input
+                    id="platform-registration-enabled"
+                    type="checkbox"
+                    checked={
+                      overrides.registrationEnabled?.locked
+                        ? false
+                        : registrationEnabled
+                    }
+                    onChange={(e) => setRegistrationEnabled(e.target.checked)}
+                    className={styles.settingsToggleSwitch}
+                    disabled={!!overrides.registrationEnabled?.locked}
+                  />
+                  <label
+                    className={styles.settingsToggleLabel}
+                    htmlFor="platform-registration-enabled"
+                  >
+                    Allow user self-registration
+                  </label>
+                </div>
+                {overrides.registrationEnabled?.locked && (
+                  <div className={styles.settingsLockedNotice}>
+                    Locked by REGISTRATION_ENABLED environment variable
+                  </div>
+                )}
+              </div>
+            </div>
 
             <div className={styles.settingsCard}>
               <h2 className={styles.settingsCardTitle}>Screen Share</h2>

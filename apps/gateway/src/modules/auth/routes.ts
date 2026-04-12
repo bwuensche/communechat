@@ -39,8 +39,24 @@ import { getLogger } from "@commune/utils/logger";
 const log = getLogger(["commune", "gateway", "auth"]);
 
 import { getClientIp } from "@commune/gateway-shared";
+import { getPlatformSettings } from "../admin/settings-service";
+
+async function isRegistrationEnabled(): Promise<boolean> {
+  if (process.env.REGISTRATION_ENABLED === "false") return false;
+  const settings = await getPlatformSettings();
+  return settings.registrationEnabled ?? true;
+}
 
 const authRoutes = new Hono()
+  /**
+   * Check whether user self-registration is currently enabled.
+   * Used by the frontend to conditionally show/hide the register form.
+   * @returns {200} { registrationEnabled: boolean }
+   */
+  .get("/registration-status", markPublic(), async (c) => {
+    const registrationEnabled = await isRegistrationEnabled();
+    return c.json({ registrationEnabled });
+  })
   /**
    * Register a new user account. Creates an unverified user and sends a
    * verification email. Rate-limited by client IP.
@@ -50,6 +66,7 @@ const authRoutes = new Hono()
    * @returns {201} { message: string } - Verification email sent confirmation
    * @throws {400} EMAIL_EXISTS - Email already registered
    * @throws {400} USERNAME_EXISTS - Username already taken
+   * @throws {403} REGISTRATION_DISABLED - Registration is currently disabled
    * @throws {429} RATE_LIMITED - Too many registration attempts from this IP
    * @throws {500} REGISTRATION_ERROR - Unexpected server error
    */
@@ -58,6 +75,18 @@ const authRoutes = new Hono()
     markPublic(),
     zValidator("json", registerSchema),
     async (c) => {
+      // Check if registration is enabled (env var override + platform settings)
+      const registrationEnabled = await isRegistrationEnabled();
+      if (!registrationEnabled) {
+        return c.json(
+          {
+            code: "REGISTRATION_DISABLED",
+            message: "User registration is currently disabled.",
+          },
+          403,
+        );
+      }
+
       const ip = getClientIp(c);
 
       // Security: Rate limit registrations to prevent spam

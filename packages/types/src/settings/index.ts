@@ -299,6 +299,8 @@ export interface PlatformSettings {
   maxScreenShareQuality?: ScreenShareQuality;
   /** Platform-wide max file upload size in MB */
   fileUploadMaxSizeMb?: number;
+  /** Whether user self-registration is enabled (can be overridden by REGISTRATION_ENABLED env var) */
+  registrationEnabled?: boolean;
 }
 
 export const DEFAULT_SERVER_SETTINGS: Required<ServerSettings> = {
@@ -311,4 +313,5 @@ export const DEFAULT_SERVER_SETTINGS: Required<ServerSettings> = {
 export const DEFAULT_PLATFORM_SETTINGS: Required<PlatformSettings> = {
   maxScreenShareQuality: "1440p60",
   fileUploadMaxSizeMb: 25,
+  registrationEnabled: true,
 };
