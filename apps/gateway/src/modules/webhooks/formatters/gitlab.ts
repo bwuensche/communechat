@@ -453,7 +453,7 @@ function handlePipeline(data: Record<string, unknown>): WebhookFormatterResult {
   const builds = getArray(data, "builds");
 
   const severity = pipelineStatusToSeverity(status);
-  const variant: Variant = severity === "info" ? "info" : severity;
+  const variant: ContainerVariant = severity === "info" ? "info" : severity;
 
   // Status display text
   let statusText = status;

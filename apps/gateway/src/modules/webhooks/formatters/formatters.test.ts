@@ -611,9 +611,9 @@ describe("github formatter", () => {
     const blocks = (
       result.components as { blocks: Array<Record<string, unknown>> }
     ).blocks;
-    expect(blocks[0].type).toBe("alert");
-    expect(blocks[0].severity).toBe("info");
-    expect(blocks[0].title).toBe("Webhook Connected");
+    expect(blocks[0]!.type).toBe("alert");
+    expect(blocks[0]!.severity).toBe("info");
+    expect(blocks[0]!.title).toBe("Webhook Connected");
   });
 
   // --- push ---
@@ -646,8 +646,8 @@ describe("github formatter", () => {
     const blocks = (
       result.components as { blocks: Array<Record<string, unknown>> }
     ).blocks;
-    expect(blocks[0].type).toBe("card");
-    expect(blocks[0].title).toBe("Push to main");
+    expect(blocks[0]!.type).toBe("card");
+    expect(blocks[0]!.title).toBe("Push to main");
     // Table block
     const table = blocks.find((b) => b.type === "table");
     expect(table).toBeDefined();
@@ -735,10 +735,10 @@ describe("github formatter", () => {
     const blocks = (
       result.components as { blocks: Array<Record<string, unknown>> }
     ).blocks;
-    expect(blocks[0].title).toContain("PR #42:");
+    expect(blocks[0]!.title).toContain("PR #42:");
     // Footer has link button with url
     const card = blocks[0] as { footerActions: Array<{ url: string }> };
-    expect(card.footerActions[0].url).toContain("github.com");
+    expect(card.footerActions[0]!.url).toContain("github.com");
   });
 
   it("formats a merged PR (action:closed + merged:true)", () => {
@@ -771,7 +771,7 @@ describe("github formatter", () => {
     const blocks = (
       result.components as { blocks: Array<Record<string, unknown>> }
     ).blocks;
-    expect(blocks[0].title as string).toContain("Merged");
+    expect(blocks[0]!.title as string).toContain("Merged");
   });
 
   it("formats a closed (not merged) PR with warning variant", () => {
@@ -902,7 +902,7 @@ describe("github formatter", () => {
     const blocks = (
       result.components as { blocks: Array<Record<string, unknown>> }
     ).blocks;
-    expect(blocks[0].title as string).toContain("Comment on #99");
+    expect(blocks[0]!.title as string).toContain("Comment on #99");
   });
 
   it("detects PR comment via issue.pull_request", () => {
@@ -922,7 +922,7 @@ describe("github formatter", () => {
     const blocks = (
       result.components as { blocks: Array<Record<string, unknown>> }
     ).blocks;
-    expect(blocks[0].title as string).toContain("Comment on PR");
+    expect(blocks[0]!.title as string).toContain("Comment on PR");
   });
 
   // --- workflow_run ---
@@ -955,9 +955,9 @@ describe("github formatter", () => {
     const blocks = (
       result.components as { blocks: Array<Record<string, unknown>> }
     ).blocks;
-    expect(blocks[0].type).toBe("alert");
-    expect(blocks[0].severity).toBe("success");
-    expect(blocks[0].title).toBe("CI Passed");
+    expect(blocks[0]!.type).toBe("alert");
+    expect(blocks[0]!.severity).toBe("success");
+    expect(blocks[0]!.title).toBe("CI Passed");
   });
 
   it("formats a workflow_run failure with error variant", () => {
@@ -987,7 +987,7 @@ describe("github formatter", () => {
     const blocks = (
       result.components as { blocks: Array<Record<string, unknown>> }
     ).blocks;
-    expect(blocks[0].title).toBe("CI Failed");
+    expect(blocks[0]!.title).toBe("CI Failed");
   });
 
   it("formats a workflow_run cancelled with warning variant", () => {
@@ -1126,8 +1126,8 @@ describe("github formatter", () => {
     const blocks = (
       result.components as { blocks: Array<Record<string, unknown>> }
     ).blocks;
-    expect(blocks[0].type).toBe("alert");
-    expect(blocks[0].severity).toBe("info");
+    expect(blocks[0]!.type).toBe("alert");
+    expect(blocks[0]!.severity).toBe("info");
   });
 
   it("detects event type from body when header missing", () => {
@@ -1234,7 +1234,7 @@ describe("gitlab formatter", () => {
     const blocks = (
       result.components as { blocks: Array<Record<string, unknown>> }
     ).blocks;
-    expect(blocks[0].type).toBe("card");
+    expect(blocks[0]!.type).toBe("card");
     const table = blocks.find((b) => b.type === "table");
     expect(table).toBeDefined();
     const container = (
@@ -1270,7 +1270,7 @@ describe("gitlab formatter", () => {
     const blocks = (
       result.components as { blocks: Array<Record<string, unknown>> }
     ).blocks;
-    expect(blocks[0].title as string).toContain("MR !42:");
+    expect(blocks[0]!.title as string).toContain("MR !42:");
     // Verify section with branches
     const section = blocks.find((b) => b.type === "section");
     expect(section).toBeDefined();
@@ -1322,7 +1322,7 @@ describe("gitlab formatter", () => {
     const blocks = (
       result.components as { blocks: Array<Record<string, unknown>> }
     ).blocks;
-    expect(blocks[0].title as string).toContain("Approved");
+    expect(blocks[0]!.title as string).toContain("Approved");
   });
 
   // --- issue ---
@@ -1383,7 +1383,7 @@ describe("gitlab formatter", () => {
     const blocks = (
       result.components as { blocks: Array<Record<string, unknown>> }
     ).blocks;
-    expect(blocks[0].title as string).toContain("Comment on MR !42");
+    expect(blocks[0]!.title as string).toContain("Comment on MR !42");
   });
 
   it("formats a note on an issue", () => {
@@ -1401,7 +1401,7 @@ describe("gitlab formatter", () => {
     const blocks = (
       result.components as { blocks: Array<Record<string, unknown>> }
     ).blocks;
-    expect(blocks[0].title as string).toContain("Comment on Issue #99");
+    expect(blocks[0]!.title as string).toContain("Comment on Issue #99");
   });
 
   it("formats a note on a commit", () => {
@@ -1419,7 +1419,7 @@ describe("gitlab formatter", () => {
     const blocks = (
       result.components as { blocks: Array<Record<string, unknown>> }
     ).blocks;
-    expect(blocks[0].title as string).toContain("commit abc1234");
+    expect(blocks[0]!.title as string).toContain("commit abc1234");
   });
 
   // --- pipeline ---
@@ -1454,16 +1454,16 @@ describe("gitlab formatter", () => {
       result.components as { blocks: Array<Record<string, unknown>> }
     ).blocks;
     // AlertBlock
-    expect(blocks[0].type).toBe("alert");
-    expect(blocks[0].severity).toBe("success");
+    expect(blocks[0]!.type).toBe("alert");
+    expect(blocks[0]!.severity).toBe("success");
     // StepperBlock
     const stepper = blocks.find((b) => b.type === "stepper") as {
       steps: Array<{ label: string; status: string }>;
     };
     expect(stepper).toBeDefined();
     expect(stepper.steps.length).toBe(3);
-    expect(stepper.steps[0].label).toBe("build");
-    expect(stepper.steps[0].status).toBe("completed");
+    expect(stepper.steps[0]!.label).toBe("build");
+    expect(stepper.steps[0]!.status).toBe("completed");
   });
 
   it("formats a pipeline failure with error step", () => {
@@ -1497,8 +1497,8 @@ describe("gitlab formatter", () => {
     const stepper = blocks.find((b) => b.type === "stepper") as {
       steps: Array<{ label: string; status: string }>;
     };
-    expect(stepper.steps[1].status).toBe("error");
-    expect(stepper.steps[2].status).toBe("pending");
+    expect(stepper.steps[1]!.status).toBe("error");
+    expect(stepper.steps[2]!.status).toBe("pending");
   });
 
   // --- release ---
@@ -1547,7 +1547,7 @@ describe("gitlab formatter", () => {
     const blocks = (
       result.components as { blocks: Array<Record<string, unknown>> }
     ).blocks;
-    expect(blocks[0].type).toBe("alert");
+    expect(blocks[0]!.type).toBe("alert");
   });
 
   it("uses x-gitlab-event header when object_kind missing", () => {

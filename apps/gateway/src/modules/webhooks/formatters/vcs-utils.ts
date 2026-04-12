@@ -164,7 +164,10 @@ export function buildCommitTable(
       headers: ["Commit", "Message", "Author"],
       rows: visible.map((c) => {
         const sha = shortSha((c.id || c.sha || "").toString());
-        const msg = truncate((c.message || "").split("\n")[0], MAX_COMMIT_MSG);
+        const msg = truncate(
+          (c.message || "").split("\n")[0] ?? "",
+          MAX_COMMIT_MSG,
+        );
         const author =
           typeof c.author === "string"
             ? c.author
