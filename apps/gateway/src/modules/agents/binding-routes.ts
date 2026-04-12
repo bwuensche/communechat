@@ -93,8 +93,8 @@ export const agentBindingRoutes = new Hono()
     requireScope("agents:manage"),
     async (c) => {
       const requesterId = c.get("userId");
-      const serverId = c.req.param("serverId");
-      const bindingId = c.req.param("bindingId");
+      const serverId = c.req.param("serverId")!;
+      const bindingId = c.req.param("bindingId")!;
 
       const result = await deleteBinding(bindingId, serverId, requesterId);
 

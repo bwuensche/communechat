@@ -24,7 +24,7 @@ const inviteRoutes = new Hono()
    * @throws {400} INVITE_EXHAUSTED - Invite has reached its maximum use count
    */
   .get("/:code", markPublic(), async (c) => {
-    const code = c.req.param("code");
+    const code = c.req.param("code")!;
 
     const result = await getInviteDetails(code);
 

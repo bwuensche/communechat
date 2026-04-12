@@ -113,8 +113,8 @@ export const agentProfileRoutes = new Hono()
     requireScope("agents:manage"),
     async (c) => {
       const requesterId = c.get("userId");
-      const serverId = c.req.param("serverId");
-      const userId = c.req.param("userId");
+      const serverId = c.req.param("serverId")!;
+      const userId = c.req.param("userId")!;
 
       const result = await deleteAgent(userId, serverId, requesterId);
 

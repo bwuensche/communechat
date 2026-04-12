@@ -813,6 +813,7 @@ export interface ComponentInteractionEvent {
     | "text-input"
     | "checkbox"
     | "button-group";
+  messageAuthorId?: string;
   values?: string[];
   fields?: Record<string, string>;
   value?: string | boolean;

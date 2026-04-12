@@ -169,20 +169,16 @@ describe("F058: Artifact References in Message Store", () => {
         },
         editedAt: null,
         createdAt: "2026-04-11T10:00:00Z",
-        pinnedAt: null,
-        pinnedBy: null,
-        attachments: [],
-        reactions: [],
         artifactRefs,
       };
 
       const { handleMessageNew } = useMessagesStore.getState();
-      handleMessageNew({ message: incomingMessage as Message });
+      handleMessageNew({ message: incomingMessage as unknown as Message });
 
       const messages = useMessagesStore.getState().messages.get("channel-1");
       expect(messages).toBeDefined();
       expect(messages).toHaveLength(1);
-      expect(messages![0].artifactRefs).toEqual(artifactRefs);
+      expect(messages![0]!.artifactRefs).toEqual(artifactRefs);
     });
   });
 
@@ -228,7 +224,7 @@ describe("F058: Artifact References in Message Store", () => {
 
       const messages = useMessagesStore.getState().messages.get("channel-1");
       expect(messages).toBeDefined();
-      expect(messages![0].artifactRefs).toEqual(artifactRefs);
+      expect(messages![0]!.artifactRefs).toEqual(artifactRefs);
     });
   });
 });
