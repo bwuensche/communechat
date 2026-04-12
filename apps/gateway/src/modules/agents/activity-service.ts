@@ -92,10 +92,7 @@ export async function cleanupOldEvents(days: number): Promise<number> {
   const result = await db
     .delete(activityEvents)
     .where(
-      lt(
-        activityEvents.createdAt,
-        sql`NOW() - INTERVAL '${sql.raw(String(days))} days'`,
-      ),
+      lt(activityEvents.createdAt, sql`NOW() - (${days} * INTERVAL '1 day')`),
     )
     .returning({ id: activityEvents.id });
 

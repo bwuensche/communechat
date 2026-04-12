@@ -160,6 +160,7 @@ export const agentProfileRoutes = new Hono()
 
   .patch(
     "/servers/:serverId/settings/agents",
+    requireScope("agents:manage"),
     zValidator("json", updateSettingsSchema),
     async (c) => {
       const requesterId = c.get("userId");

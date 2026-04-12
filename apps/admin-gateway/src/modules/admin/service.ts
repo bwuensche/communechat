@@ -610,6 +610,14 @@ export async function updateUser(
   },
   ipAddress: string | null = null,
 ): Promise<AdminResult<{ userId: string }>> {
+  // Cannot modify self via admin API (use personal account settings instead)
+  if (adminId === targetUserId) {
+    return err(
+      "INVALID_REQUEST",
+      "Cannot modify your own account via admin API",
+    );
+  }
+
   // Verify user exists
   const user = await db.query.users.findFirst({
     where: eq(users.id, targetUserId),

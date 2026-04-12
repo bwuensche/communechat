@@ -562,7 +562,7 @@ export function MessageComposer({
 
   // Helper to get current user
   const getCurrentUser = useCallback(() => {
-    return JSON.parse(localStorage.getItem("user") || "{}");
+    return useAuthStore.getState().user;
   }, []);
 
   // Command autocomplete handlers (F032)
@@ -579,7 +579,7 @@ export function MessageComposer({
         if (command.name === "coinflip") {
           const user = getCurrentUser();
           const result = flipCoin();
-          const message = formatCoinFlip(result, user.username || "Someone");
+          const message = formatCoinFlip(result, user?.username || "Someone");
           sendMessage(channelId, message);
           setSelectedCommand(null);
           textareaRef.current?.focus();
@@ -613,7 +613,7 @@ export function MessageComposer({
       if (!selectedCommand) return;
 
       const user = getCurrentUser();
-      const username = user.username || "Someone";
+      const username = user?.username || "Someone";
 
       try {
         let message: string;

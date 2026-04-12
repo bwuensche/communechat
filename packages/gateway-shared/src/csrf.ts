@@ -2,6 +2,7 @@
 // Validates CSRF token for state-changing requests (POST, PUT, PATCH, DELETE)
 
 import type { Context, Next } from "hono";
+import { timingSafeEqual } from "crypto";
 import { getCookie, CSRF_TOKEN_COOKIE, CSRF_HEADER } from "./cookies";
 
 // HTTP methods that require CSRF protection
@@ -78,25 +79,14 @@ export function createCsrfMiddleware(
       );
     }
 
-    // Use timing-safe comparison to prevent timing attacks
-    if (cookieToken.length !== headerToken.length) {
-      return c.json(
-        {
-          code: "CSRF_TOKEN_MISMATCH",
-          message:
-            "CSRF token mismatch. Please refresh the page and try again.",
-        },
-        403,
-      );
-    }
-
-    // Constant-time comparison
-    let result = 0;
-    for (let i = 0; i < cookieToken.length; i++) {
-      result |= cookieToken.charCodeAt(i) ^ headerToken.charCodeAt(i);
-    }
-
-    if (result !== 0) {
+    // Use crypto.timingSafeEqual for provable constant-time comparison
+    const cookieBuf = Buffer.from(cookieToken, "utf8");
+    const headerBuf = Buffer.from(headerToken, "utf8");
+    // Length mismatch means format error — tokens are always 64 hex chars
+    if (
+      cookieBuf.length !== headerBuf.length ||
+      !timingSafeEqual(cookieBuf, headerBuf)
+    ) {
       return c.json(
         {
           code: "CSRF_TOKEN_MISMATCH",

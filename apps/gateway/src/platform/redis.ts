@@ -50,4 +50,6 @@ export const RATE_LIMITS = {
   // Inbound webhooks (F057)
   webhookIngest: { maxAttempts: 30, windowSeconds: 60 },
   webhookCreate: { maxAttempts: 10, windowSeconds: 60 * 60 },
+  // User search (F013)
+  userSearch: { maxAttempts: 20, windowSeconds: 60 },
 } as const;

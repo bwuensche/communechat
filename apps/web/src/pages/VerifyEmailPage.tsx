@@ -35,15 +35,7 @@ export function VerifyEmailPage() {
 
         const data = await response.json();
 
-        // Store tokens and user from the response
-        if (data.tokens && data.user) {
-          localStorage.setItem("accessToken", data.tokens.accessToken);
-          localStorage.setItem("refreshToken", data.tokens.refreshToken);
-          const expiresAt = Date.now() + data.tokens.expiresIn * 1000;
-          localStorage.setItem("tokenExpiresAt", expiresAt.toString());
-          localStorage.setItem("user", JSON.stringify(data.user));
-
-          // Re-init auth state to pick up the new tokens
+        if (data.user) {
           useAuthStore.getState().init();
         }
 

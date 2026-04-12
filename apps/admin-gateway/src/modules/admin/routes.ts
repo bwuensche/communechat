@@ -60,6 +60,14 @@ function getIpAddress(c: Context): string | null {
   return (c.get("ipAddress") as string | undefined) ?? null;
 }
 
+// Get rate-limit identifier: use per-key rateLimitId for API key auth,
+// otherwise fall back to the authenticated userId.
+function getRateLimitId(c: Context): string {
+  return (
+    (c.get("rateLimitId") as string | undefined) ?? (c.get("userId") as string)
+  );
+}
+
 // ============================================================================
 // Validation Schemas
 // ============================================================================
@@ -105,6 +113,10 @@ const updateUserSchema = z.object({
   password: z.string().min(8).optional(),
 });
 
+const userIdParamSchema = z.object({
+  id: z.string().uuid(),
+});
+
 const serverListSchema = z.object({
   search: z.string().max(200).optional(),
   limit: z.coerce.number().max(100).default(20),
@@ -132,9 +144,12 @@ const router = new Hono()
 
   .get("/users", zValidator("query", userListSchema), async (c) => {
     const query = c.req.valid("query") as z.infer<typeof userListSchema>;
-    const userId = c.get("userId") as string;
 
-    const limited = await rateLimit(`admin:list_users:${userId}`, 20, 60);
+    const limited = await rateLimit(
+      `admin:list_users:${getRateLimitId(c)}`,
+      20,
+      60,
+    );
     if (limited) {
       return c.json(
         { code: "RATE_LIMITED", message: "Too many requests" },
@@ -319,7 +334,11 @@ const router = new Hono()
     const adminId = c.get("userId") as string;
     const ipAddress = getIpAddress(c);
 
-    const limited = await rateLimit(`admin:create_user:${adminId}`, 10, 60);
+    const limited = await rateLimit(
+      `admin:create_user:${getRateLimitId(c)}`,
+      10,
+      60,
+    );
     if (limited) {
       return c.json(
         { code: "RATE_LIMITED", message: "Too many requests" },
@@ -341,8 +360,8 @@ const router = new Hono()
     return c.json(result.value, 201);
   })
 
-  .get("/users/:id", async (c) => {
-    const { id: userId } = c.req.param();
+  .get("/users/:id", zValidator("param", userIdParamSchema), async (c) => {
+    const { id: userId } = c.req.valid("param");
 
     try {
       const user = await db.query.users.findFirst({
@@ -391,69 +410,91 @@ const router = new Hono()
     }
   })
 
-  .patch("/users/:id/suspend", zValidator("json", suspendSchema), async (c) => {
-    const { id: userId } = c.req.param();
-    const body = c.req.valid("json") as z.infer<typeof suspendSchema>;
-    const adminId = c.get("userId") as string;
-    const ipAddress = getIpAddress(c);
+  .patch(
+    "/users/:id/suspend",
+    zValidator("param", userIdParamSchema),
+    zValidator("json", suspendSchema),
+    async (c) => {
+      const { id: userId } = c.req.valid("param");
+      const body = c.req.valid("json") as z.infer<typeof suspendSchema>;
+      const adminId = c.get("userId") as string;
+      const ipAddress = getIpAddress(c);
 
-    const limited = await rateLimit(`admin:user_action:${adminId}`, 10, 60);
-    if (limited) {
-      return c.json(
-        { code: "RATE_LIMITED", message: "Too many requests" },
-        429,
+      const limited = await rateLimit(
+        `admin:user_action:${getRateLimitId(c)}`,
+        10,
+        60,
       );
-    }
+      if (limited) {
+        return c.json(
+          { code: "RATE_LIMITED", message: "Too many requests" },
+          429,
+        );
+      }
 
-    const expiresAt = body.expiresAt ? new Date(body.expiresAt) : null;
-    const result = await suspendUser(
-      adminId,
-      userId,
-      body.reason,
-      expiresAt,
-      ipAddress,
-    );
-
-    if (!result.ok) return serviceError(c, result.error);
-
-    return c.json(result.value);
-  })
-
-  .patch("/users/:id/unsuspend", async (c) => {
-    const { id: userId } = c.req.param();
-    const adminId = c.get("userId") as string;
-    const ipAddress = getIpAddress(c);
-
-    const limited = await rateLimit(`admin:user_action:${adminId}`, 10, 60);
-    if (limited) {
-      return c.json(
-        { code: "RATE_LIMITED", message: "Too many requests" },
-        429,
+      const expiresAt = body.expiresAt ? new Date(body.expiresAt) : null;
+      const result = await suspendUser(
+        adminId,
+        userId,
+        body.reason,
+        expiresAt,
+        ipAddress,
       );
-    }
 
-    const result = await unsuspendUser(
-      adminId,
-      userId,
-      "Lifted by admin",
-      ipAddress,
-    );
+      if (!result.ok) return serviceError(c, result.error);
 
-    if (!result.ok) return serviceError(c, result.error);
+      return c.json(result.value);
+    },
+  )
 
-    return c.json({ success: true });
-  })
+  .patch(
+    "/users/:id/unsuspend",
+    zValidator("param", userIdParamSchema),
+    async (c) => {
+      const { id: userId } = c.req.valid("param");
+      const adminId = c.get("userId") as string;
+      const ipAddress = getIpAddress(c);
+
+      const limited = await rateLimit(
+        `admin:user_action:${getRateLimitId(c)}`,
+        10,
+        60,
+      );
+      if (limited) {
+        return c.json(
+          { code: "RATE_LIMITED", message: "Too many requests" },
+          429,
+        );
+      }
+
+      const result = await unsuspendUser(
+        adminId,
+        userId,
+        "Lifted by admin",
+        ipAddress,
+      );
+
+      if (!result.ok) return serviceError(c, result.error);
+
+      return c.json({ success: true });
+    },
+  )
 
   .post(
     "/users/:id/force-reset",
+    zValidator("param", userIdParamSchema),
     zValidator("json", forceResetSchema),
     async (c) => {
-      const { id: userId } = c.req.param();
+      const { id: userId } = c.req.valid("param");
       const body = c.req.valid("json") as z.infer<typeof forceResetSchema>;
       const adminId = c.get("userId") as string;
       const ipAddress = getIpAddress(c);
 
-      const limited = await rateLimit(`admin:user_action:${adminId}`, 10, 60);
+      const limited = await rateLimit(
+        `admin:user_action:${getRateLimitId(c)}`,
+        10,
+        60,
+      );
       if (limited) {
         return c.json(
           { code: "RATE_LIMITED", message: "Too many requests" },
@@ -478,86 +519,115 @@ const router = new Hono()
   // Global Admin Management Endpoints
   // ============================================================================
 
-  .post("/users/:id/grant-admin", async (c) => {
-    const { id: userId } = c.req.param();
-    const adminId = c.get("userId") as string;
-    const ipAddress = getIpAddress(c);
+  .post(
+    "/users/:id/grant-admin",
+    zValidator("param", userIdParamSchema),
+    async (c) => {
+      const { id: userId } = c.req.valid("param");
+      const adminId = c.get("userId") as string;
+      const ipAddress = getIpAddress(c);
 
-    const limited = await rateLimit(`admin:grant_admin:${adminId}`, 5, 300);
-    if (limited) {
-      return c.json(
-        { code: "RATE_LIMITED", message: "Too many requests" },
-        429,
+      const limited = await rateLimit(
+        `admin:grant_admin:${getRateLimitId(c)}`,
+        5,
+        300,
       );
-    }
+      if (limited) {
+        return c.json(
+          { code: "RATE_LIMITED", message: "Too many requests" },
+          429,
+        );
+      }
 
-    const result = await grantGlobalAdmin(
-      adminId,
-      userId,
-      "Granted by admin",
-      ipAddress,
-    );
-
-    if (!result.ok) return serviceError(c, result.error);
-
-    return c.json(result.value, 201);
-  })
-
-  .delete("/users/:id/revoke-admin", async (c) => {
-    const { id: userId } = c.req.param();
-    const adminId = c.get("userId") as string;
-    const ipAddress = getIpAddress(c);
-
-    const limited = await rateLimit(`admin:grant_admin:${adminId}`, 5, 300);
-    if (limited) {
-      return c.json(
-        { code: "RATE_LIMITED", message: "Too many requests" },
-        429,
+      const result = await grantGlobalAdmin(
+        adminId,
+        userId,
+        "Granted by admin",
+        ipAddress,
       );
-    }
 
-    const result = await revokeGlobalAdmin(
-      adminId,
-      userId,
-      "Revoked by admin",
-      ipAddress,
-    );
+      if (!result.ok) return serviceError(c, result.error);
 
-    if (!result.ok) return serviceError(c, result.error);
+      return c.json(result.value, 201);
+    },
+  )
 
-    return c.json({ success: true });
-  })
+  .delete(
+    "/users/:id/revoke-admin",
+    zValidator("param", userIdParamSchema),
+    async (c) => {
+      const { id: userId } = c.req.valid("param");
+      const adminId = c.get("userId") as string;
+      const ipAddress = getIpAddress(c);
+
+      const limited = await rateLimit(
+        `admin:grant_admin:${getRateLimitId(c)}`,
+        5,
+        300,
+      );
+      if (limited) {
+        return c.json(
+          { code: "RATE_LIMITED", message: "Too many requests" },
+          429,
+        );
+      }
+
+      const result = await revokeGlobalAdmin(
+        adminId,
+        userId,
+        "Revoked by admin",
+        ipAddress,
+      );
+
+      if (!result.ok) return serviceError(c, result.error);
+
+      return c.json({ success: true });
+    },
+  )
 
   // ============================================================================
   // User Update & Delete Endpoints (for IaC / programmatic access)
   // ============================================================================
 
-  .patch("/users/:id", zValidator("json", updateUserSchema), async (c) => {
-    const { id: userId } = c.req.param();
-    const body = c.req.valid("json") as z.infer<typeof updateUserSchema>;
-    const adminId = c.get("userId") as string;
-    const ipAddress = getIpAddress(c);
+  .patch(
+    "/users/:id",
+    zValidator("param", userIdParamSchema),
+    zValidator("json", updateUserSchema),
+    async (c) => {
+      const { id: userId } = c.req.valid("param");
+      const body = c.req.valid("json") as z.infer<typeof updateUserSchema>;
+      const adminId = c.get("userId") as string;
+      const ipAddress = getIpAddress(c);
 
-    const limited = await rateLimit(`admin:user_action:${adminId}`, 10, 60);
-    if (limited) {
-      return c.json(
-        { code: "RATE_LIMITED", message: "Too many requests" },
-        429,
+      const limited = await rateLimit(
+        `admin:user_action:${getRateLimitId(c)}`,
+        10,
+        60,
       );
-    }
+      if (limited) {
+        return c.json(
+          { code: "RATE_LIMITED", message: "Too many requests" },
+          429,
+        );
+      }
 
-    const result = await updateUser(adminId, userId, body, ipAddress);
-    if (!result.ok) return serviceError(c, result.error);
+      const result = await updateUser(adminId, userId, body, ipAddress);
+      if (!result.ok) return serviceError(c, result.error);
 
-    return c.json(result.value);
-  })
+      return c.json(result.value);
+    },
+  )
 
-  .delete("/users/:id", async (c) => {
-    const { id: userId } = c.req.param();
+  .delete("/users/:id", zValidator("param", userIdParamSchema), async (c) => {
+    const { id: userId } = c.req.valid("param");
     const adminId = c.get("userId") as string;
     const ipAddress = getIpAddress(c);
 
-    const limited = await rateLimit(`admin:user_action:${adminId}`, 10, 60);
+    const limited = await rateLimit(
+      `admin:user_action:${getRateLimitId(c)}`,
+      10,
+      60,
+    );
     if (limited) {
       return c.json(
         { code: "RATE_LIMITED", message: "Too many requests" },
@@ -577,9 +647,12 @@ const router = new Hono()
 
   .get("/servers", zValidator("query", serverListSchema), async (c) => {
     const query = c.req.valid("query") as z.infer<typeof serverListSchema>;
-    const adminId = c.get("userId");
 
-    const limited = await rateLimit(`admin:list_servers:${adminId}`, 30, 60);
+    const limited = await rateLimit(
+      `admin:list_servers:${getRateLimitId(c)}`,
+      30,
+      60,
+    );
     if (limited) {
       return c.json(
         { code: "RATE_LIMITED", message: "Too many requests" },
@@ -663,9 +736,7 @@ const router = new Hono()
   // ============================================================================
 
   .get("/stats", async (c) => {
-    const adminId = c.get("userId") as string;
-
-    const limited = await rateLimit(`admin:stats:${adminId}`, 30, 60);
+    const limited = await rateLimit(`admin:stats:${getRateLimitId(c)}`, 30, 60);
     if (limited) {
       return c.json(
         { code: "RATE_LIMITED", message: "Too many requests" },
@@ -687,9 +758,12 @@ const router = new Hono()
 
   .get("/activity", zValidator("query", activitySchema), async (c) => {
     const query = c.req.valid("query") as z.infer<typeof activitySchema>;
-    const adminId = c.get("userId");
 
-    const limited = await rateLimit(`admin:activity:${adminId}`, 30, 60);
+    const limited = await rateLimit(
+      `admin:activity:${getRateLimitId(c)}`,
+      30,
+      60,
+    );
     if (limited) {
       return c.json(
         { code: "RATE_LIMITED", message: "Too many requests" },
@@ -724,9 +798,11 @@ const router = new Hono()
   // ============================================================================
 
   .get("/settings", async (c) => {
-    const adminId = c.get("userId") as string;
-
-    const limited = await rateLimit(`admin:settings_read:${adminId}`, 30, 60);
+    const limited = await rateLimit(
+      `admin:settings_read:${getRateLimitId(c)}`,
+      30,
+      60,
+    );
     if (limited) {
       return c.json(
         { code: "RATE_LIMITED", message: "Too many requests" },
@@ -764,7 +840,11 @@ const router = new Hono()
       const userId = c.get("userId") as string;
       const patch = c.req.valid("json");
 
-      const limited = await rateLimit(`admin:settings_write:${userId}`, 10, 60);
+      const limited = await rateLimit(
+        `admin:settings_write:${getRateLimitId(c)}`,
+        10,
+        60,
+      );
       if (limited) {
         return c.json(
           { code: "RATE_LIMITED", message: "Too many requests" },

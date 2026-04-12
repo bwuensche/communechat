@@ -51,19 +51,21 @@ function isValidIp(ip: string): boolean {
   return IPV4_REGEX.test(ip) || IPV6_REGEX.test(ip);
 }
 
-// Helper to get client IP with validation
-// Note: X-Forwarded-For can be spoofed - only trust when behind a known proxy
+// Helper to get client IP with validation.
+// Prefer x-real-ip (set by the closest reverse proxy, e.g. nginx/Traefik)
+// over x-forwarded-for (which can be appended to by upstream clients).
+// Note: proper proxy trust configuration should be handled at the infrastructure level.
 function getClientIp(c: {
   req: { header: (name: string) => string | undefined };
 }): string {
-  const forwardedFor = c.req.header("x-forwarded-for")?.split(",")[0]?.trim();
-  if (forwardedFor && isValidIp(forwardedFor)) {
-    return forwardedFor;
-  }
-
   const realIp = c.req.header("x-real-ip");
   if (realIp && isValidIp(realIp)) {
     return realIp;
+  }
+
+  const forwardedFor = c.req.header("x-forwarded-for")?.split(",")[0]?.trim();
+  if (forwardedFor && isValidIp(forwardedFor)) {
+    return forwardedFor;
   }
 
   // Return 'unknown' if no valid IP found - rate limiting will use a fallback
@@ -153,12 +155,10 @@ const authRoutes = new Hono()
       const csrfToken = generateCsrfToken();
       setCsrfCookie(c, csrfToken);
 
-      // Return user info (and tokens for backward compatibility)
+      // Return user info (tokens are in httpOnly cookies only)
       return c.json({
         user,
         expiresIn: tokens.expiresIn,
-        // TODO: Remove after frontend migration
-        tokens,
       });
     },
   )
@@ -251,13 +251,10 @@ const authRoutes = new Hono()
     const csrfToken = generateCsrfToken();
     setCsrfCookie(c, csrfToken);
 
-    // Return user info and token expiry (but not the tokens themselves)
+    // Return user info and token expiry (tokens are in httpOnly cookies only)
     return c.json({
       user,
       expiresIn: tokens.expiresIn,
-      // Include tokens for backward compatibility during migration
-      // TODO: Remove tokens from response after frontend migration complete
-      tokens,
     });
   })
   /**
@@ -307,11 +304,9 @@ const authRoutes = new Hono()
     const csrfToken = generateCsrfToken();
     setCsrfCookie(c, csrfToken);
 
-    // Return expiry info (and tokens for backward compatibility)
+    // Return expiry info (tokens are in httpOnly cookies only)
     return c.json({
       expiresIn: result.value.expiresIn,
-      // TODO: Remove after frontend migration
-      tokens: result.value,
     });
   })
   /**

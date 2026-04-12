@@ -9,6 +9,7 @@ import { serviceError } from "../../platform/route-helpers";
 import * as presenceService from "../presence/service";
 import * as activityService from "./activity-service";
 import { broadcastToServer } from "../../ws/connection-manager";
+import { db, members, agents, eq, and } from "@commune/db";
 
 const agentStatusRoutes = new Hono()
   /**
@@ -127,12 +128,15 @@ const agentStatusRoutes = new Hono()
     },
   )
   /**
-   * Get the activity feed for a specific agent. No membership check is performed.
+   * Get the activity feed for a specific agent. Requires the requester to be
+   * the agent's owner or share at least one server with the agent.
    * Returns activity events sorted by most recent, with cursor-based pagination.
    * @param {string} params.userId - The agent's user ID
    * @param {number} query.limit - Max events to return (1-100, default 50)
    * @param {string} query.before - ISO timestamp cursor for pagination
    * @returns {200} { events: ActivityEvent[], hasMore: boolean }
+   * @throws {403} FORBIDDEN - Requester does not share a server with the agent
+   * @throws {404} NOT_FOUND - Agent not found
    */
   .get(
     "/agents/:userId/activity",
@@ -145,8 +149,51 @@ const agentStatusRoutes = new Hono()
       }),
     ),
     async (c) => {
+      const requesterId = c.get("userId");
       const userId = c.req.param("userId");
       const query = c.req.valid("query");
+
+      // Check authorization: requester must be the agent's owner or share a server
+      if (requesterId !== userId) {
+        // Look up agent to check ownership
+        const agent = await db.query.agents.findFirst({
+          where: eq(agents.actorId, userId),
+        });
+
+        if (!agent) {
+          return c.json({ code: "NOT_FOUND", message: "Agent not found" }, 404);
+        }
+
+        if (agent.ownerId !== requesterId) {
+          // Check if requester shares at least one server with the agent
+          const requesterMembers = db
+            .select({ serverId: members.serverId })
+            .from(members)
+            .where(eq(members.userId, requesterId))
+            .as("requester_servers");
+
+          const sharedServer = await db
+            .select({ serverId: members.serverId })
+            .from(members)
+            .innerJoin(
+              requesterMembers,
+              eq(members.serverId, requesterMembers.serverId),
+            )
+            .where(eq(members.userId, userId))
+            .limit(1);
+
+          if (sharedServer.length === 0) {
+            return c.json(
+              {
+                code: "FORBIDDEN",
+                message: "You do not share a server with this agent",
+              },
+              403,
+            );
+          }
+        }
+      }
+
       const result = await activityService.getActivityFeed({
         userId,
         limit: query.limit,

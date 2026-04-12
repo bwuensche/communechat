@@ -9,6 +9,7 @@ import { like, and, ne, eq, isNull } from "drizzle-orm";
 import type { User, PresenceStatus, VisibilityOption } from "@commune/types";
 import { authMiddleware } from "../../platform/auth-middleware";
 import { serviceError } from "../../platform/route-helpers";
+import { escapeLikePattern } from "@commune/gateway-shared";
 import { changePassword, updateProfile } from "../auth/service";
 import { checkRateLimitGeneric, RATE_LIMITS } from "../../platform/redis";
 import {
@@ -66,7 +67,26 @@ const userRoutes = new Hono()
     const userId = c.get("userId");
     const { q, limit } = c.req.valid("query");
 
+    // Rate limit user search to prevent enumeration
+    const rl = await checkRateLimitGeneric(
+      userId,
+      "userSearch",
+      RATE_LIMITS.userSearch,
+    );
+    if (!rl.allowed) {
+      return c.json(
+        {
+          code: "RATE_LIMITED",
+          message: "Too many search requests. Try again shortly.",
+        },
+        429,
+      );
+    }
+
     try {
+      // Escape LIKE special characters to prevent pattern injection
+      const safeQuery = escapeLikePattern(q);
+
       // Search for users by username (case-insensitive)
       const results = await db
         .select({
@@ -79,7 +99,7 @@ const userRoutes = new Hono()
         .from(actors)
         .where(
           and(
-            like(actors.username, `%${q}%`),
+            like(actors.username, `%${safeQuery}%`),
             ne(actors.id, userId), // Exclude the current user
           ),
         )

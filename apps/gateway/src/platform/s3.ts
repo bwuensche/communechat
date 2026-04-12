@@ -11,7 +11,10 @@ import {
 import { nanoid } from "nanoid";
 
 // Security: Validate S3 credentials
-function getS3Credentials(): { accessKeyId: string; secretAccessKey: string } {
+export function getS3Credentials(): {
+  accessKeyId: string;
+  secretAccessKey: string;
+} {
   const accessKeyId = process.env.S3_ACCESS_KEY;
   const secretAccessKey = process.env.S3_SECRET_KEY;
 

@@ -391,6 +391,7 @@ import("./modules/embeddings/embedding-worker")
 // Export Bun server configuration with WebSocket support
 export default {
   port,
+  maxRequestBodySize: 26 * 1024 * 1024, // 25MB file limit + 1MB headroom (safety net for chunked encoding)
   fetch: async (request: Request, server: any) => {
     // Check if this is a WebSocket upgrade request to /ws
     const url = new URL(request.url);

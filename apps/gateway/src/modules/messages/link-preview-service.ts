@@ -25,7 +25,13 @@ const BLOCKED_PATTERNS = [
   /^https?:\/\/172\.(1[6-9]|2[0-9]|3[0-1])\./i,
   /^https?:\/\/0\./i,
   /^https?:\/\/\[::1\]/i,
+  /^https?:\/\/169\.254\./i, // AWS IMDS / link-local
+  /^https?:\/\/\[::ffff:/i, // IPv6-mapped IPv4 addresses
+  /^https?:\/\/metadata\./i, // GCP/Azure metadata endpoints
 ];
+
+/** Maximum number of redirects to follow manually */
+const MAX_REDIRECTS = 2;
 
 /**
  * Check if a URL is safe to fetch (not internal/private)
@@ -238,23 +244,86 @@ async function fetchYouTubePreview(
 }
 
 /**
- * Fetch OpenGraph metadata from a URL
+ * Fetch a URL with manual redirect handling to prevent SSRF via open redirects.
+ * Each redirect Location is validated against isSafeUrl() before following.
  */
-async function fetchOpenGraph(url: string): Promise<LinkPreview | null> {
-  try {
+async function fetchWithRedirectValidation(
+  url: string,
+): Promise<Response | null> {
+  let currentUrl = url;
+
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT);
 
-    const response = await fetch(url, {
+    const response = await fetch(currentUrl, {
       signal: controller.signal,
       headers: {
         "User-Agent": "CommuneBot/1.0 (+https://commune.chat)",
         Accept: "text/html,application/xhtml+xml",
       },
-      redirect: "follow",
+      redirect: "manual",
     });
 
     clearTimeout(timeoutId);
+
+    // Not a redirect — return the final response
+    if (response.status < 300 || response.status >= 400) {
+      return response;
+    }
+
+    // Handle redirect: validate the Location header
+    const location = response.headers.get("location");
+    if (!location) {
+      log.warn("Link preview redirect missing Location header", {
+        url: currentUrl,
+        status: response.status,
+      });
+      return null;
+    }
+
+    // Resolve relative redirects against the current URL
+    let resolvedUrl: string;
+    try {
+      resolvedUrl = new URL(location, currentUrl).toString();
+    } catch {
+      log.warn("Link preview redirect has invalid Location", {
+        url: currentUrl,
+        location,
+      });
+      return null;
+    }
+
+    // Re-validate the redirect target against SSRF blocklist
+    if (!isSafeUrl(resolvedUrl)) {
+      log.warn("Link preview redirect blocked: unsafe target", {
+        url: currentUrl,
+        redirectTo: resolvedUrl,
+      });
+      return null;
+    }
+
+    currentUrl = resolvedUrl;
+  }
+
+  // Exceeded max redirects
+  log.warn("Link preview exceeded max redirects", {
+    url,
+    maxRedirects: MAX_REDIRECTS,
+  });
+  return null;
+}
+
+/**
+ * Fetch OpenGraph metadata from a URL
+ */
+async function fetchOpenGraph(url: string): Promise<LinkPreview | null> {
+  try {
+    const response = await fetchWithRedirectValidation(url);
+
+    if (!response) {
+      return null;
+    }
 
     if (!response.ok) {
       log.warn("Link preview fetch failed", { url, status: response.status });

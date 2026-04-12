@@ -12,6 +12,7 @@ import {
 } from "./service";
 import { authMiddleware } from "../../platform/auth-middleware";
 import { serviceError } from "../../platform/route-helpers";
+import { checkRateLimitGeneric, RATE_LIMITS } from "../../platform/redis";
 import { getFileContent } from "../../platform/s3";
 
 // Schema for upload request params
@@ -48,6 +49,22 @@ const fileRoutes = new Hono()
     async (c) => {
       const userId = c.get("userId");
       const { channelId } = c.req.valid("param");
+
+      // Rate limit file uploads
+      const rl = await checkRateLimitGeneric(
+        userId,
+        "fileUpload",
+        RATE_LIMITS.fileUpload,
+      );
+      if (!rl.allowed) {
+        return c.json(
+          {
+            code: "RATE_LIMITED",
+            message: "Too many uploads. Try again shortly.",
+          },
+          429,
+        );
+      }
 
       // Parse multipart form data
       const formData = await c.req.formData();

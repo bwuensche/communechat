@@ -78,15 +78,59 @@ export async function ensureBootstrapAdmin(): Promise<void> {
       let userId: string;
 
       if (existingByEmail) {
-        // User exists by email — grant admin to this user
+        // User exists by email — verify account is safe before granting admin
         userId = existingByEmail.actorId;
+
+        const existingActor = await db.query.users.findFirst({
+          where: eq(users.id, userId),
+        });
+
+        if (existingActor && existingActor.actorType !== "human") {
+          log.warn("Bootstrap: refusing to grant admin to non-human account", {
+            email: normalizedEmail,
+            userId,
+            actorType: existingActor.actorType,
+          });
+          return;
+        }
+
+        if (existingByEmail.suspendedAt) {
+          log.warn("Bootstrap: refusing to grant admin to suspended account", {
+            email: normalizedEmail,
+            userId,
+          });
+          return;
+        }
+
         log.info("Bootstrap: existing user found by email, granting admin", {
           email: normalizedEmail,
           userId,
         });
       } else if (existingByUsername) {
-        // User exists by username — grant admin to this user
+        // User exists by username — verify account is safe before granting admin
         userId = existingByUsername.id;
+
+        if (existingByUsername.actorType !== "human") {
+          log.warn("Bootstrap: refusing to grant admin to non-human account", {
+            username: normalizedUsername,
+            userId,
+            actorType: existingByUsername.actorType,
+          });
+          return;
+        }
+
+        const existingCreds = await db.query.userCredentials.findFirst({
+          where: eq(userCredentials.actorId, userId),
+        });
+
+        if (existingCreds?.suspendedAt) {
+          log.warn("Bootstrap: refusing to grant admin to suspended account", {
+            username: normalizedUsername,
+            userId,
+          });
+          return;
+        }
+
         log.info("Bootstrap: existing user found by username, granting admin", {
           username: normalizedUsername,
           userId,

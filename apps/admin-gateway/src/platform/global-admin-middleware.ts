@@ -67,6 +67,17 @@ export async function globalAdminMiddleware(c: Context, next: Next) {
     );
   }
 
+  // Ensure it's an access token, not a refresh token
+  if (tokenResult.value.type !== "access") {
+    return c.json(
+      {
+        code: "INVALID_TOKEN",
+        message: "Invalid token type",
+      },
+      401,
+    );
+  }
+
   const { userId } = tokenResult.value;
 
   // Check if user is in revocation list (immediate revocation after admin status removed)

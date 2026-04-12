@@ -17,6 +17,7 @@ const API_KEY_PREFIX = "adminkey_";
 declare module "hono" {
   interface ContextVariableMap {
     isApiKeyAuth: boolean;
+    rateLimitId: string;
   }
 }
 
@@ -82,6 +83,12 @@ export async function apiKeyMiddleware(c: Context, next: Next) {
   c.set("isGlobalAdmin", true);
   c.set("authResolved", true);
   c.set("isApiKeyAuth", true);
+
+  // Derive a unique rate-limit identifier from the API key hash so that
+  // different CI/CD pipelines using different keys get separate rate-limit buckets
+  // instead of sharing the sentinel SYSTEM_IAC_USER_ID bucket.
+  const rateLimitId = `iac_${createHash("sha256").update(providedKey).digest("hex").slice(0, 16)}`;
+  c.set("rateLimitId", rateLimitId);
 
   // Extract validated IP and user agent for audit logging
   c.set("ipAddress", getValidatedClientIp(c));

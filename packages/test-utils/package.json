@@ -22,7 +22,7 @@
     "@commune/types": "workspace:*",
     "argon2": "^0.31.0",
     "drizzle-orm": "^0.45.2",
-    "ioredis": "^5.4.0",
+    "ioredis": "^5.10.0",
     "postgres": "^3.4.0"
   },
   "devDependencies": {

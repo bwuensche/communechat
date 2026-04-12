@@ -53,16 +53,19 @@ function isValidIp(ip: string): boolean {
   return IPV4_REGEX.test(ip) || IPV6_REGEX.test(ip);
 }
 
+// Prefer x-real-ip (set by the closest reverse proxy, e.g. nginx/Traefik)
+// over x-forwarded-for (which can be appended to by upstream clients).
+// Note: proper proxy trust configuration should be handled at the infrastructure level.
 function getClientIp(c: {
   req: { header: (name: string) => string | undefined };
 }): string {
-  const forwardedFor = c.req.header("x-forwarded-for")?.split(",")[0]?.trim();
-  if (forwardedFor && isValidIp(forwardedFor)) {
-    return forwardedFor;
-  }
   const realIp = c.req.header("x-real-ip");
   if (realIp && isValidIp(realIp)) {
     return realIp;
+  }
+  const forwardedFor = c.req.header("x-forwarded-for")?.split(",")[0]?.trim();
+  if (forwardedFor && isValidIp(forwardedFor)) {
+    return forwardedFor;
   }
   return "unknown";
 }
@@ -87,9 +90,20 @@ async function recordLoginAttempt(
   ipAddress?: string,
   userAgent?: string,
 ): Promise<void> {
+  // userLoginHistory.userId is NOT NULL with FK to actors — skip recording
+  // for non-existent users (e.g., login attempt with unknown email)
+  if (!userId) {
+    authLog.warn("Login attempt for non-existent user, skipping audit record", {
+      success,
+      failureReason,
+      ipAddress,
+    });
+    return;
+  }
+
   try {
     await db.insert(userLoginHistory).values({
-      userId: userId ?? ("unknown" as any),
+      userId,
       ipAddress: ipAddress || "0.0.0.0",
       userAgent: userAgent || null,
       success,

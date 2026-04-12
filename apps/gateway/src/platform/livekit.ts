@@ -4,7 +4,17 @@
 import { AccessToken } from "livekit-server-sdk";
 
 /** LiveKit API key label — must match LiveKit server's LIVEKIT_KEYS config */
-const LIVEKIT_API_KEY = process.env.LIVEKIT_API_KEY || "commune-api";
+function getLiveKitApiKey(): string {
+  const key = process.env.LIVEKIT_API_KEY;
+  if (!key) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("FATAL: LIVEKIT_API_KEY must be set in production");
+    }
+    return "commune-api";
+  }
+  return key;
+}
+const LIVEKIT_API_KEY = getLiveKitApiKey();
 
 /** Token TTL in seconds (1 hour) */
 const TOKEN_TTL_SECONDS = 3600;
