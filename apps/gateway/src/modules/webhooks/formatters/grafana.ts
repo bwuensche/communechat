@@ -4,10 +4,12 @@
 
 import type { WebhookFormatterResult } from "@commune/types";
 import {
+  type ContainerVariant,
   truncate,
   linkButton,
   formatRelativeTime,
   buildLabelBadgesFromMap,
+  buildFormatterResult,
   MAX_TITLE,
   MAX_DESCRIPTION,
   MAX_LABELS,
@@ -19,7 +21,6 @@ const GRAFANA_ACCENT = "#ff6600";
 const MAX_ALERTS = 50;
 const MAX_STAT_ITEMS = 12;
 
-type ContainerVariant = "default" | "info" | "warning" | "success" | "error";
 type AlertSeverity = "error" | "warning" | "success" | "info";
 type ButtonStyle = "primary" | "secondary" | "success" | "danger";
 
@@ -111,22 +112,8 @@ function isLegacyFormat(payload: Record<string, unknown>): boolean {
 // Mapping helpers
 // ---------------------------------------------------------------------------
 
-function mapLegacySeverity(state: string): AlertSeverity {
-  switch (state) {
-    case "alerting":
-      return "error";
-    case "ok":
-      return "success";
-    case "no_data":
-      return "warning";
-    case "paused":
-      return "info";
-    default:
-      return "warning";
-  }
-}
-
-function mapLegacyVariant(state: string): ContainerVariant {
+/** Maps legacy state to severity/variant (identical values for both) */
+function mapLegacyState(state: string): AlertSeverity & ContainerVariant {
   switch (state) {
     case "alerting":
       return "error";
@@ -152,11 +139,7 @@ function mapLegacyButtonStyle(state: string): ButtonStyle {
   }
 }
 
-function mapUnifiedSeverity(status: string): AlertSeverity {
-  return status === "resolved" ? "success" : "error";
-}
-
-function mapUnifiedVariant(status: string): ContainerVariant {
+function mapUnifiedStatus(status: string): AlertSeverity & ContainerVariant {
   return status === "resolved" ? "success" : "error";
 }
 
@@ -169,17 +152,7 @@ function wrap(
   content: string,
   variant: ContainerVariant = "info",
 ): WebhookFormatterResult {
-  return {
-    content,
-    components:
-      blocks.length > 0
-        ? {
-            version: 1,
-            container: { accentColor: GRAFANA_ACCENT, variant },
-            blocks,
-          }
-        : undefined,
-  };
+  return buildFormatterResult(blocks, content, GRAFANA_ACCENT, variant);
 }
 
 function statColumns(count: number): 2 | 3 | 4 {
@@ -233,7 +206,7 @@ function handleLegacy(data: GrafanaLegacyPayload): WebhookFormatterResult {
   blocks.push({
     type: "alert",
     id: "gf-alert",
-    severity: mapLegacySeverity(state),
+    severity: mapLegacyState(state),
     title: truncate(`${stateUpper}: ${ruleName}`, MAX_TITLE),
     text: truncate(message, MAX_DESCRIPTION),
   });
@@ -288,7 +261,7 @@ function handleLegacy(data: GrafanaLegacyPayload): WebhookFormatterResult {
   }
 
   const content = `[Grafana] ${stateUpper}: ${truncate(ruleName, 120)} — ${truncate(message, 200)}`;
-  return wrap(blocks, content, mapLegacyVariant(state));
+  return wrap(blocks, content, mapLegacyState(state));
 }
 
 // ---------------------------------------------------------------------------
@@ -297,7 +270,6 @@ function handleLegacy(data: GrafanaLegacyPayload): WebhookFormatterResult {
 
 function handleUnifiedSingle(
   alert: GrafanaUnifiedAlert,
-  _payload: GrafanaUnifiedPayload,
 ): WebhookFormatterResult {
   const status = alert.status || "firing";
   const statusUpper = status.toUpperCase();
@@ -311,7 +283,7 @@ function handleUnifiedSingle(
   blocks.push({
     type: "alert",
     id: "gf-alert",
-    severity: mapUnifiedSeverity(status),
+    severity: mapUnifiedStatus(status),
     title: truncate(`${statusUpper}: ${alertName}`, MAX_TITLE),
     text: description
       ? truncate(description, MAX_DESCRIPTION)
@@ -390,7 +362,7 @@ function handleUnifiedSingle(
 
   const descSnippet = description ? truncate(description, 200) : alertName;
   const content = `[Grafana] ${statusUpper}: ${truncate(alertName, 120)} — ${descSnippet}`;
-  return wrap(blocks, content, mapUnifiedVariant(status));
+  return wrap(blocks, content, mapUnifiedStatus(status));
 }
 
 // ---------------------------------------------------------------------------
@@ -436,7 +408,7 @@ function handleUnifiedAccordion(
   payload: GrafanaUnifiedPayload,
 ): WebhookFormatterResult {
   const firingCount = alerts.filter((a) => a.status === "firing").length;
-  const resolvedCount = alerts.filter((a) => a.status === "resolved").length;
+  const resolvedCount = alerts.length - firingCount;
   const title = payload.title || "Grafana Alerts";
 
   const blocks: Array<Record<string, unknown>> = [];
@@ -565,7 +537,7 @@ function handleUnifiedTable(
   payload: GrafanaUnifiedPayload,
 ): WebhookFormatterResult {
   const firingCount = alerts.filter((a) => a.status === "firing").length;
-  const resolvedCount = alerts.filter((a) => a.status === "resolved").length;
+  const resolvedCount = alerts.length - firingCount;
   const title = payload.title || "Grafana Alerts";
 
   const blocks: Array<Record<string, unknown>> = [];
@@ -657,7 +629,7 @@ function handleUnified(payload: GrafanaUnifiedPayload): WebhookFormatterResult {
   // Single alert
   const firstAlert = alerts[0];
   if (alerts.length === 1 && firstAlert) {
-    return handleUnifiedSingle(firstAlert, payload);
+    return handleUnifiedSingle(firstAlert);
   }
 
   // 2-5 alerts: accordion

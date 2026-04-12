@@ -4,10 +4,12 @@
 
 import type { WebhookFormatterResult } from "@commune/types";
 import {
+  type ContainerVariant,
   truncate,
   linkButton,
   formatRelativeTime,
   buildLabelBadgesFromMap,
+  buildFormatterResult,
   MAX_DESCRIPTION,
   MAX_TITLE,
   MAX_TABLE_ROWS,
@@ -43,12 +45,6 @@ interface AlertmanagerPayload {
   externalURL: string;
   alerts: AlertmanagerAlert[];
 }
-
-// ---------------------------------------------------------------------------
-// Container variant mapping
-// ---------------------------------------------------------------------------
-
-type ContainerVariant = "default" | "info" | "warning" | "success" | "error";
 
 function containerVariant(status: string): ContainerVariant {
   return status === "resolved" ? "success" : "error";
@@ -90,26 +86,12 @@ function alertDetail(alert: AlertmanagerAlert): AlertDetail {
   };
 }
 
-// ---------------------------------------------------------------------------
-// Wrap helper (consistent with github.ts pattern)
-// ---------------------------------------------------------------------------
-
 function wrap(
   blocks: Array<Record<string, unknown>>,
   content: string,
   variant: ContainerVariant,
 ): WebhookFormatterResult {
-  return {
-    content,
-    components:
-      blocks.length > 0
-        ? {
-            version: 1,
-            container: { accentColor: AM_ACCENT, variant },
-            blocks,
-          }
-        : undefined,
-  };
+  return buildFormatterResult(blocks, content, AM_ACCENT, variant);
 }
 
 // ---------------------------------------------------------------------------
@@ -135,10 +117,6 @@ function buildSummary(
   return summary;
 }
 
-// ---------------------------------------------------------------------------
-// Actions block helpers
-// ---------------------------------------------------------------------------
-
 function buildActionsBlock(
   generatorURL?: string,
   externalURL?: string,
@@ -152,17 +130,6 @@ function buildActionsBlock(
   }
   if (elements.length === 0) return null;
   return { type: "actions", id: "am-actions", elements };
-}
-
-function buildExternalURLAction(
-  externalURL: string,
-): Record<string, unknown> | null {
-  if (!externalURL) return null;
-  return {
-    type: "actions",
-    id: "am-actions",
-    elements: [linkButton("Alertmanager", externalURL, "secondary")],
-  };
 }
 
 // ---------------------------------------------------------------------------
@@ -187,7 +154,7 @@ function handleAllResolved(
     },
   ];
 
-  const action = buildExternalURLAction(data.externalURL);
+  const action = buildActionsBlock(undefined, data.externalURL);
   if (action) blocks.push(action);
 
   const content = `\u2705 RESOLVED: ${totalCount} alert(s)`;
@@ -329,7 +296,7 @@ function handleAccordionView(
   blocks.push({ type: "accordion", id: "am-alerts", sections });
 
   // ActionsBlock
-  const action = buildExternalURLAction(data.externalURL);
+  const action = buildActionsBlock(undefined, data.externalURL);
   if (action) blocks.push(action);
 
   return wrap(blocks, content, containerVariant(data.status));
@@ -412,7 +379,7 @@ function handleTableView(
   });
 
   // ActionsBlock
-  const action = buildExternalURLAction(data.externalURL);
+  const action = buildActionsBlock(undefined, data.externalURL);
   if (action) blocks.push(action);
 
   return wrap(blocks, content, containerVariant(data.status));
@@ -435,7 +402,7 @@ export function formatAlertmanager(payload: unknown): WebhookFormatterResult {
   const truncated = totalCount > MAX_ALERTS;
 
   const firingCount = alerts.filter((a) => a.status === "firing").length;
-  const resolvedCount = alerts.filter((a) => a.status === "resolved").length;
+  const resolvedCount = alerts.length - firingCount;
 
   // All resolved — minimal layout
   if (data.status === "resolved") {

@@ -4,6 +4,7 @@
 import type { WebhookFormatterResult } from "@commune/types";
 import type { FormatterMeta } from "./index";
 import {
+  type ContainerVariant,
   MAX_TITLE,
   MAX_BODY,
   MAX_RELEASE_BODY,
@@ -19,12 +20,10 @@ import {
   getNumber,
   getBool,
   getArray,
+  buildFormatterResult,
 } from "./vcs-utils";
 
 const GITHUB_ACCENT = "#24292f";
-
-type ContainerVariant = "default" | "info" | "warning" | "success" | "error";
-type AlertSeverity = "info" | "warning" | "success" | "error";
 
 // ---------------------------------------------------------------------------
 // Event detection
@@ -52,6 +51,8 @@ function detectEventType(
 // ---------------------------------------------------------------------------
 // Mapping helpers (avoid dynamic key lookup lint warnings)
 // ---------------------------------------------------------------------------
+
+type AlertSeverity = "info" | "warning" | "success" | "error";
 
 interface StatusMapping {
   variant: ContainerVariant;
@@ -148,17 +149,7 @@ function wrap(
   content: string,
   variant: ContainerVariant = "info",
 ): WebhookFormatterResult {
-  return {
-    content,
-    components:
-      blocks.length > 0
-        ? {
-            version: 1,
-            container: { accentColor: GITHUB_ACCENT, variant },
-            blocks,
-          }
-        : undefined,
-  };
+  return buildFormatterResult(blocks, content, GITHUB_ACCENT, variant);
 }
 
 // ---------------------------------------------------------------------------

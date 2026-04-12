@@ -1,6 +1,32 @@
 // F057: Shared utilities for webhook formatters (GitHub, GitLab, Alertmanager, Grafana)
 
-import type { ButtonElement } from "@commune/types";
+import type { ButtonElement, WebhookFormatterResult } from "@commune/types";
+
+export type ContainerVariant =
+  | "default"
+  | "info"
+  | "warning"
+  | "success"
+  | "error";
+
+/**
+ * Wrap blocks into a WebhookFormatterResult with container styling.
+ * Shared by all formatters — only the accent color differs.
+ */
+export function buildFormatterResult(
+  blocks: Array<Record<string, unknown>>,
+  content: string,
+  accentColor: string,
+  variant: ContainerVariant,
+): WebhookFormatterResult {
+  return {
+    content,
+    components:
+      blocks.length > 0
+        ? { version: 1, container: { accentColor, variant }, blocks }
+        : undefined,
+  };
+}
 
 // --- Truncation constants ---
 export const MAX_TITLE = 256;

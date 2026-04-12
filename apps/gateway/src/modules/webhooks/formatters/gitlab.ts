@@ -4,6 +4,7 @@
 import type { WebhookFormatterResult } from "@commune/types";
 import type { FormatterMeta } from "./index";
 import {
+  type ContainerVariant,
   truncate,
   shortSha,
   branchFromRef,
@@ -11,6 +12,7 @@ import {
   buildCommitTable,
   linkButton,
   buildLabelBadges,
+  buildFormatterResult,
   getString,
   getNumber,
   getArray,
@@ -53,9 +55,7 @@ function detectEventType(
 
 // --- Variant helpers ---
 
-type Variant = "default" | "info" | "warning" | "success" | "error";
-
-function mrVariant(action: string): Variant {
+function mrVariant(action: string): ContainerVariant {
   switch (action) {
     case "open":
       return "info";
@@ -72,7 +72,7 @@ function mrVariant(action: string): Variant {
   }
 }
 
-function issueVariant(action: string): Variant {
+function issueVariant(action: string): ContainerVariant {
   switch (action) {
     case "open":
       return "info";
@@ -104,7 +104,7 @@ function pipelineStatusToSeverity(
   }
 }
 
-function deploymentVariant(status: string): Variant {
+function deploymentVariant(status: string): ContainerVariant {
   switch (status) {
     case "success":
       return "success";
@@ -186,19 +186,9 @@ function buildPipelineStages(
 function buildResult(
   content: string,
   blocks: Array<Record<string, unknown>>,
-  variant: Variant,
+  variant: ContainerVariant,
 ): WebhookFormatterResult {
-  return {
-    content,
-    components:
-      blocks.length > 0
-        ? {
-            version: 1,
-            container: { accentColor: GITLAB_ACCENT, variant },
-            blocks,
-          }
-        : undefined,
-  };
+  return buildFormatterResult(blocks, content, GITLAB_ACCENT, variant);
 }
 
 // --- Event handlers ---
