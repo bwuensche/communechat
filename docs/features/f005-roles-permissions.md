@@ -272,3 +272,7 @@ Configuration:
 
 - `packages/permissions/src/utils.test.ts` - 17 tests for pure permission functions
 - `apps/gateway/src/services/member-service.test.ts` - Member service test coverage
+
+## ADR References
+
+- [ADR-012: Permission Bitmap Redesign](../adr/012-permission-bitmap-redesign.md) — projection-based permission caching architecture

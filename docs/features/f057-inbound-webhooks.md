@@ -157,3 +157,7 @@ Server admins only (`MANAGE_SERVER` permission) for webhook CRUD. No new permiss
 - **Alertmanager adaptive layout**: Rewrote to use adaptive layout based on alert count — single alert gets detailed view (AlertBlock + SectionBlock + BadgeGroupBlock + ActionsBlock), 2-5 alerts use AccordionBlock (collapsible per-alert details), 6+ alerts use TableBlock summary. Stays within GenUI's 20-block limit. Added container with Prometheus accent (#e6522c), link-out buttons (View in Prometheus from generatorURL, Alertmanager from externalURL), commonLabels as BadgeGroupBlock, and relative timestamps via `formatRelativeTime()`.
 - **Grafana dual-format support**: Rewrote to handle both legacy format (pre-Grafana 8: evalMatches, ruleId) and unified alerting format (Grafana 8+: alerts[] array). Unified format uses StatDeltaBlock for metric values, AccordionBlock for 2-5 alerts, TableBlock for 6+. Link-out buttons: View Rule (generatorURL), Dashboard (dashboardURL), Silence (silenceURL). Container with Grafana accent (#ff6600).
 - **Shared utilities expanded**: Added `formatRelativeTime()`, `buildLabelBadgesFromMap()`, `MAX_DESCRIPTION`, `MAX_TABLE_ROWS`, `MAX_ACCORDION_SECTIONS` to `vcs-utils.ts`.
+
+## ADR References
+
+- [ADR-014: Inbound Webhook Design](../adr/014-inbound-webhook-design.md) — token-in-URL vs Authorization header, formatter system design, delivery log retention

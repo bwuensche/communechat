@@ -16,14 +16,9 @@ One-line summaries of architectural decisions. Full details in [docs/adr/](docs/
 | ADR-008 | QuickJS Plugin Sandbox       | REMOVED                                                 | Smaller ecosystem than V8 isolated-vm   |
 | ADR-009 | Separate Game Microservices  | REMOVED                                                 | More services to deploy/monitor         |
 | ADR-010 | JSONB Storage for Components | Single column, no joins, schema-free evolution          | No relational queries on component data |
-
-## Pending Decisions
-
-| Topic          | Options                           | Deadline    |
-| -------------- | --------------------------------- | ----------- |
-| Auth provider  | JWT self-hosted vs Auth0 vs Clerk | Before F001 |
-| Frontend state | Zustand vs Jotai                  | Before F001 |
-| API validation | Zod vs TypeBox                    | Before F001 |
+| ADR-011 | API Token Auth for Agents    | SHA-256 prefix+hash over bcrypt for headless tokens     | No refresh flow                         |
+| ADR-012 | Permission Bitmap Projection | Precomputed permission bitmaps as read cache            | Dual-write complexity                   |
+| ADR-013 | Gateway-Shared Package       | Shared security/auth utils between public + admin       | Versioning constraints                  |
 
 ## Superseded (Don't Follow)
 
@@ -43,3 +38,6 @@ One-line summaries of architectural decisions. Full details in [docs/adr/](docs/
 - [ADR-008: QuickJS Plugin Sandbox](docs/adr/008-quickjs-plugin-sandbox.md)
 - ADR-009: Separate Game Microservices (deprecated — games removed)
 - [ADR-010: JSONB Storage for Components](docs/adr/010-genui-jsonb-components.md)
+- [ADR-011: API Token Auth for Agents](docs/adr/011-api-token-auth-design.md)
+- [ADR-012: Permission Bitmap Projection](docs/adr/012-permission-bitmap-projection-architecture.md)
+- [ADR-013: Gateway-Shared Package](docs/adr/013-gateway-shared-package.md)

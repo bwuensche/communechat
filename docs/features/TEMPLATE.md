@@ -74,6 +74,12 @@ Categorize test cases across four dimensions. Not every feature needs all four â
 - **Requires**: [Feature IDs this depends on]
 - **Blocks**: [Feature IDs that depend on this]
 
+## ADR References
+
+_List any Architecture Decision Records relevant to this feature's design choices. Link from `../adr/NNN-title.md`._
+
+- _Example: [ADR-011: API Token Auth Design](../adr/011-api-token-auth-design.md) â€” chose SHA-256 over bcrypt for token storage_
+
 ## Open Questions
 
 - [ ] [Unresolved items that need clarification]

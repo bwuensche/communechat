@@ -236,6 +236,10 @@ ratelimit:{ip}:login → counter (TTL: 15 min)
 - `/login` - Login form
 - `/verify-email?token=...` - Email verification page (auto-logs in on success)
 
+## ADR References
+
+- [ADR-006: Client-Side Password Hashing](../adr/006-client-side-password-hashing.md) — argon2id hashing in browser before transmission
+
 ## Open Questions
 
 - [ ] Should we support OAuth providers (Google, GitHub) in MVP?

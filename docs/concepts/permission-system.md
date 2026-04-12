@@ -66,6 +66,28 @@ Role B permissions: 0b0100 (MANAGE_ROLES)
 Combined:          0b0101 (VIEW_CHANNELS | MANAGE_ROLES)
 ```
 
+### Permission Check Flow
+
+The `hasPermission()` function in `packages/permissions/src/utils.ts` uses the following lookup order:
+
+```
+User has ADMINISTRATOR flag?
+    YES → Grant all (skip further checks)
+    NO  ↓
+Server-member projection present?
+    YES → effective_permissions (server bitmap)
+    NO  → fail-closed (deny)
+Channel override projection present?
+    YES → apply allow/deny overrides to server bitmap
+    NO  → use server bitmap as-is
+```
+
+This ordering ensures that:
+
+1. Administrators always have full permissions (short-circuit check)
+2. Non-members are always denied (fail-closed)
+3. Channel-specific allow/deny rules override server-level permissions only when present
+
 ### Permission Checking
 
 ```typescript

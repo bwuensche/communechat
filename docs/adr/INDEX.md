@@ -19,6 +19,7 @@ Log of significant architectural decisions.
 | [ADR-011](011-api-token-auth-design.md)                     | API Token Auth for Agents    | Accepted                   | 2026-02 |
 | [ADR-012](012-permission-bitmap-projection-architecture.md) | Permission Bitmap Projection | Accepted                   | 2026-03 |
 | [ADR-013](013-gateway-shared-package.md)                    | Gateway-Shared Package       | Accepted                   | 2026-04 |
+| [ADR-014](014-inbound-webhook-design.md)                    | Inbound Webhook Design       | Accepted                   | 2026-04 |
 
 ## Status Definitions
 

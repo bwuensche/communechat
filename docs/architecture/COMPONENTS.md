@@ -13,8 +13,8 @@ Public interfaces for each component. Click a service link for the full API cont
 | Media Service | —      | File uploads, image processing, media storage               | [media-service.md](components/media-service.md) |
 | Agent APIs    | 151    | F038+F042+F043+F045+F060 endpoints, rate limits, governance | [agent-apis.md](components/agent-apis.md)       |
 | Shared Types  | 138    | Core entity TypeScript interfaces                           | [shared-types.md](components/shared-types.md)   |
-| Admin App     | —      | Admin React client (VPN-only)                               | [admin.md](components/admin.md)                 |
-| Admin GW      | —      | Admin API gateway (VPN-only)                                | [admin-gateway.md](components/admin-gateway.md) |
+| Admin App     | ~60    | Admin React client (VPN-only)                               | [admin.md](components/admin.md)                 |
+| Admin GW      | ~120   | Admin API gateway (VPN-only)                                | [admin-gateway.md](components/admin-gateway.md) |
 
 ## Quick Links
 

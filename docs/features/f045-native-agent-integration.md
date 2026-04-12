@@ -210,3 +210,7 @@ F045a (User Type + Settings)
 3. Same SHA-256 verification as REST
 4. Scope must include `ws:connect`
 5. Returns WSData with userId/username
+
+## ADR References
+
+- [ADR-011: API Token Auth Design](../adr/011-api-token-auth-design.md) — SHA-256 prefix+hash chosen over bcrypt/JWT for headless agent token storage
