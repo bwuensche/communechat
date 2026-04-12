@@ -41,11 +41,11 @@ export const securityHeaders: MiddlewareHandler = async (c, next) => {
   }
 
   // HSTS - enforce HTTPS (only in production)
-  // max-age=31536000 = 1 year
+  // max-age=31536000 = 1 year; preload enables HSTS preload list inclusion
   if (process.env.NODE_ENV === "production") {
     c.header(
       "Strict-Transport-Security",
-      "max-age=31536000; includeSubDomains",
+      "max-age=31536000; includeSubDomains; preload",
     );
   }
 

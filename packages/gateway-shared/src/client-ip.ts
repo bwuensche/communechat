@@ -15,12 +15,16 @@ function isValidIp(ip: string): boolean {
  * Extract the client IP from request headers with validation.
  * Prefers x-real-ip (set by the closest reverse proxy, e.g. nginx/Traefik)
  * over x-forwarded-for (which can be appended to by upstream clients).
+ *
+ * Returns null when no valid IP can be determined. In production this means
+ * the request arrived without proxy headers — callers should reject it (fail closed).
+ * In development a loopback sentinel is returned so direct connections still work.
  */
 export function getClientIp(
   c:
     | Pick<Context, "req">
     | { req: { header: (name: string) => string | undefined } },
-): string {
+): string | null {
   const realIp = c.req.header("x-real-ip");
   if (realIp && isValidIp(realIp)) {
     return realIp;
@@ -31,5 +35,10 @@ export function getClientIp(
     return forwardedFor;
   }
 
-  return "unknown";
+  // In development allow direct connections without proxy headers
+  if (process.env.NODE_ENV !== "production") {
+    return "127.0.0.1";
+  }
+
+  return null;
 }

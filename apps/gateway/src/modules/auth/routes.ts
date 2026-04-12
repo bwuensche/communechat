@@ -88,6 +88,12 @@ const authRoutes = new Hono()
       }
 
       const ip = getClientIp(c);
+      if (ip === null) {
+        return c.json(
+          { code: "RATE_LIMITED", message: "Cannot determine client address" },
+          429,
+        );
+      }
 
       // Security: Rate limit registrations to prevent spam
       const rateLimit = await checkRateLimitGeneric(
@@ -173,6 +179,12 @@ const authRoutes = new Hono()
     zValidator("json", resendVerificationSchema),
     async (c) => {
       const ip = getClientIp(c);
+      if (ip === null) {
+        return c.json(
+          { code: "RATE_LIMITED", message: "Cannot determine client address" },
+          429,
+        );
+      }
 
       // Security: Rate limit verification resends to prevent email bombing
       const rateLimit = await checkRateLimitGeneric(
@@ -214,6 +226,12 @@ const authRoutes = new Hono()
    */
   .post("/login", markPublic(), zValidator("json", loginSchema), async (c) => {
     const ip = getClientIp(c);
+    if (ip === null) {
+      return c.json(
+        { code: "RATE_LIMITED", message: "Cannot determine client address" },
+        429,
+      );
+    }
 
     // Check rate limit
     const rateLimit = await checkRateLimit(ip);

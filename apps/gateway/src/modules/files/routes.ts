@@ -128,7 +128,10 @@ const fileRoutes = new Hono()
     }
 
     c.header("Content-Type", contentType);
-    c.header("Content-Disposition", `inline; filename="${filename}"`);
+    c.header(
+      "Content-Disposition",
+      `inline; filename*=UTF-8''${encodeURIComponent(filename)}`,
+    );
     c.header("Cache-Control", "private, max-age=3600");
     return c.body(content.body);
   })
@@ -165,7 +168,10 @@ const fileRoutes = new Hono()
     }
 
     c.header("Content-Type", content.contentType || "image/jpeg");
-    c.header("Content-Disposition", `inline; filename="thumb-${filename}"`);
+    c.header(
+      "Content-Disposition",
+      `inline; filename*=UTF-8''thumb-${encodeURIComponent(filename)}`,
+    );
     c.header("Cache-Control", "private, max-age=3600");
     return c.body(content.body);
   })

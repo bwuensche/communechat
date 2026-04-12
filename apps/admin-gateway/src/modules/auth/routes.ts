@@ -100,6 +100,12 @@ const authRoutes = new Hono()
    */
   .post("/login", markPublic(), zValidator("json", loginSchema), async (c) => {
     const ip = getClientIp(c);
+    if (ip === null) {
+      return c.json(
+        { code: "RATE_LIMITED", message: "Cannot determine client address" },
+        429,
+      );
+    }
     const userAgent = c.req.header("user-agent");
 
     // Check rate limit

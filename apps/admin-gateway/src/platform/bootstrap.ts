@@ -75,6 +75,24 @@ export async function ensureBootstrapAdmin(): Promise<void> {
         where: eq(users.username, normalizedUsername),
       });
 
+      // Collision: email and username belong to two different accounts — ambiguous, abort
+      if (
+        existingByEmail &&
+        existingByUsername &&
+        existingByEmail.actorId !== existingByUsername.id
+      ) {
+        log.warn(
+          "Bootstrap: email and username belong to different users — cannot proceed safely",
+          {
+            email: normalizedEmail,
+            username: normalizedUsername,
+            emailUserId: existingByEmail.actorId,
+            usernameUserId: existingByUsername.id,
+          },
+        );
+        return;
+      }
+
       let userId: string;
 
       if (existingByEmail) {

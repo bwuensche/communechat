@@ -8,7 +8,7 @@ import {
   ACCESS_TOKEN_COOKIE,
   redis,
 } from "@commune/gateway-shared";
-import { db, globalAdmins } from "@commune/db";
+import { db, globalAdmins, userCredentials } from "@commune/db";
 import { eq, and, isNull } from "drizzle-orm";
 
 /**
@@ -99,6 +99,22 @@ export async function globalAdminMiddleware(c: Context, next: Next) {
       {
         code: "FORBIDDEN",
         message: "You are not a global admin",
+      },
+      403,
+    );
+  }
+
+  // Check account suspension (defense-in-depth: catches direct DB suspensions that
+  // bypass the normal suspendUser() flow which would set the Redis revocation key)
+  const creds = await db.query.userCredentials.findFirst({
+    where: eq(userCredentials.actorId, userId),
+    columns: { suspendedAt: true },
+  });
+  if (creds?.suspendedAt) {
+    return c.json(
+      {
+        code: "FORBIDDEN",
+        message: "Account is suspended",
       },
       403,
     );
