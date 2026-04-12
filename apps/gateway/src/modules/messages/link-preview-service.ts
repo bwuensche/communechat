@@ -219,7 +219,7 @@ async function fetchYouTubePreview(
     return {
       url,
       title: data.title?.slice(0, 200) || null,
-      description: data.author_name ? `${data.author_name}` : null,
+      description: data.author_name ?? null,
       image:
         data.thumbnail_url ||
         `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`,

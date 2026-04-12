@@ -263,6 +263,17 @@ DOMPurify.addHook("afterSanitizeAttributes", (node) => {
 });
 
 /**
+ * Sanitize search/navigator highlight snippets.
+ * Only allows <mark> tags (used for search term highlighting).
+ */
+export function sanitizeHighlight(html: string): string {
+  return DOMPurify.sanitize(html, {
+    ALLOWED_TAGS: ["mark"],
+    ALLOWED_ATTR: [] as string[],
+  });
+}
+
+/**
  * Sanitize HTML content from plugins
  * Removes dangerous elements and attributes to prevent XSS
  *

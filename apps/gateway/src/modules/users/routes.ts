@@ -183,12 +183,19 @@ const userRoutes = new Hono()
     const userId = c.get("userId");
 
     try {
-      // Fetch actor + credentials from database
-      const rows = await db
-        .select({ user: actors, credential: userCredentials })
-        .from(actors)
-        .leftJoin(userCredentials, eq(actors.id, userCredentials.actorId))
-        .where(eq(actors.id, userId));
+      const [rows, adminRecord] = await Promise.all([
+        db
+          .select({ user: actors, credential: userCredentials })
+          .from(actors)
+          .leftJoin(userCredentials, eq(actors.id, userCredentials.actorId))
+          .where(eq(actors.id, userId)),
+        db.query.globalAdmins.findFirst({
+          where: and(
+            eq(globalAdmins.userId, userId),
+            isNull(globalAdmins.revokedAt),
+          ),
+        }),
+      ]);
 
       const row = rows[0];
       if (!row) {
@@ -199,14 +206,6 @@ const userRoutes = new Hono()
       }
 
       const { user, credential } = row;
-
-      // Check if user is global admin (fresh from DB, not from JWT)
-      const adminRecord = await db.query.globalAdmins.findFirst({
-        where: and(
-          eq(globalAdmins.userId, userId),
-          isNull(globalAdmins.revokedAt),
-        ),
-      });
       const isGlobalAdmin = !!adminRecord;
 
       // Build response with all User fields

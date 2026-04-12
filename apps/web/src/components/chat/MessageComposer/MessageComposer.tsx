@@ -560,10 +560,7 @@ export function MessageComposer({
   // Visual effects store (F032)
   const { triggerEffect } = useVisualEffectsStore();
 
-  // Helper to get current user
-  const getCurrentUser = useCallback(() => {
-    return useAuthStore.getState().user;
-  }, []);
+  const getCurrentUser = () => useAuthStore.getState().user;
 
   // Command autocomplete handlers (F032)
   const handleCommandSelect = useCallback(

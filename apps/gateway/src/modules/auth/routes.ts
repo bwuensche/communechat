@@ -38,39 +38,7 @@ import { getLogger } from "@commune/utils/logger";
 
 const log = getLogger(["commune", "gateway", "auth"]);
 
-// Validate IP address format (IPv4 or IPv6)
-// IP addresses have fixed max length (15 chars IPv4, 39 chars IPv6)
-const IPV4_REGEX =
-  // eslint-disable-next-line security/detect-unsafe-regex
-  /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
-const IPV6_REGEX =
-  // eslint-disable-next-line security/detect-unsafe-regex
-  /^(?:[a-fA-F0-9]{1,4}:){7}[a-fA-F0-9]{1,4}$|^::(?:[a-fA-F0-9]{1,4}:){0,6}[a-fA-F0-9]{1,4}$|^(?:[a-fA-F0-9]{1,4}:){1,6}::$/;
-
-function isValidIp(ip: string): boolean {
-  return IPV4_REGEX.test(ip) || IPV6_REGEX.test(ip);
-}
-
-// Helper to get client IP with validation.
-// Prefer x-real-ip (set by the closest reverse proxy, e.g. nginx/Traefik)
-// over x-forwarded-for (which can be appended to by upstream clients).
-// Note: proper proxy trust configuration should be handled at the infrastructure level.
-function getClientIp(c: {
-  req: { header: (name: string) => string | undefined };
-}): string {
-  const realIp = c.req.header("x-real-ip");
-  if (realIp && isValidIp(realIp)) {
-    return realIp;
-  }
-
-  const forwardedFor = c.req.header("x-forwarded-for")?.split(",")[0]?.trim();
-  if (forwardedFor && isValidIp(forwardedFor)) {
-    return forwardedFor;
-  }
-
-  // Return 'unknown' if no valid IP found - rate limiting will use a fallback
-  return "unknown";
-}
+import { getClientIp } from "@commune/gateway-shared";
 
 const authRoutes = new Hono()
   /**

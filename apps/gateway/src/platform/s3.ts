@@ -41,7 +41,7 @@ const s3Credentials = getS3Credentials();
 
 // Configuration for SeaweedFS (S3-compatible storage)
 // Single internal client: browsers never talk to S3 directly in production.
-const s3Client = new S3Client({
+export const s3Client = new S3Client({
   endpoint: process.env.S3_ENDPOINT || "http://127.0.0.1:8333",
   region: process.env.S3_REGION || "us-east-1",
   credentials: s3Credentials,

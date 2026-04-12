@@ -72,6 +72,7 @@ vi.mock("@commune/gateway-shared", () => ({
   checkRateLimit: vi.fn().mockResolvedValue({ allowed: true }),
   resetRateLimit: vi.fn(),
   getCookie: vi.fn(),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
   REFRESH_TOKEN_COOKIE: "refresh_token",
   markPublic: () => async (c: any, next: () => Promise<void>) => {
     await next();

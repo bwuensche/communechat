@@ -1,11 +1,9 @@
 // Navigator result item component (F046)
 
 import { memo } from "react";
-import DOMPurify from "dompurify";
+import { sanitizeHighlight } from "../../../lib/sanitize";
 import type { NavigatorResult } from "@commune/types";
 import styles from "./MessageNavigator.module.css";
-
-const PURIFY_CONFIG = { ALLOWED_TAGS: ["mark"], ALLOWED_ATTR: [] as string[] };
 
 interface NavigatorResultItemProps {
   result: NavigatorResult;
@@ -88,7 +86,7 @@ export const NavigatorResultItem = memo(function NavigatorResultItem({
           <div
             className={styles.resultSnippet}
             dangerouslySetInnerHTML={{
-              __html: DOMPurify.sanitize(displayContent, PURIFY_CONFIG),
+              __html: sanitizeHighlight(displayContent),
             }}
           />
         ) : (

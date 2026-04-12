@@ -41,34 +41,7 @@ const loginSchema = z.object({
   password: z.string().min(1),
 });
 
-// Validate IP address format
-const IPV4_REGEX =
-  // eslint-disable-next-line security/detect-unsafe-regex
-  /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
-const IPV6_REGEX =
-  // eslint-disable-next-line security/detect-unsafe-regex
-  /^(?:[a-fA-F0-9]{1,4}:){7}[a-fA-F0-9]{1,4}$|^::(?:[a-fA-F0-9]{1,4}:){0,6}[a-fA-F0-9]{1,4}$|^(?:[a-fA-F0-9]{1,4}:){1,6}::$/;
-
-function isValidIp(ip: string): boolean {
-  return IPV4_REGEX.test(ip) || IPV6_REGEX.test(ip);
-}
-
-// Prefer x-real-ip (set by the closest reverse proxy, e.g. nginx/Traefik)
-// over x-forwarded-for (which can be appended to by upstream clients).
-// Note: proper proxy trust configuration should be handled at the infrastructure level.
-function getClientIp(c: {
-  req: { header: (name: string) => string | undefined };
-}): string {
-  const realIp = c.req.header("x-real-ip");
-  if (realIp && isValidIp(realIp)) {
-    return realIp;
-  }
-  const forwardedFor = c.req.header("x-forwarded-for")?.split(",")[0]?.trim();
-  if (forwardedFor && isValidIp(forwardedFor)) {
-    return forwardedFor;
-  }
-  return "unknown";
-}
+import { getClientIp } from "@commune/gateway-shared";
 
 /**
  * Check if a user is an active global admin
@@ -90,8 +63,6 @@ async function recordLoginAttempt(
   ipAddress?: string,
   userAgent?: string,
 ): Promise<void> {
-  // userLoginHistory.userId is NOT NULL with FK to actors — skip recording
-  // for non-existent users (e.g., login attempt with unknown email)
   if (!userId) {
     authLog.warn("Login attempt for non-existent user, skipping audit record", {
       success,

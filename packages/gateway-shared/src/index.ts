@@ -73,6 +73,9 @@ export { markPublic, authGate } from "./auth-gate";
 // Request context
 export { requestContextMiddleware } from "./request-context";
 
+// Client IP extraction
+export { getClientIp } from "./client-ip";
+
 // Metrics (F059)
 export {
   createMetrics,

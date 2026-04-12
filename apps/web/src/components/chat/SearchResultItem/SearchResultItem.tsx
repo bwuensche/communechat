@@ -1,13 +1,8 @@
 // Search result item component (F010)
 
-import DOMPurify from "dompurify";
+import { sanitizeHighlight } from "../../../lib/sanitize";
 import type { SearchResult } from "../../../stores/search";
 import styles from "./SearchResultItem.module.css";
-
-const SEARCH_PURIFY_CONFIG = {
-  ALLOWED_TAGS: ["mark"],
-  ALLOWED_ATTR: [] as string[],
-};
 
 interface SearchResultItemProps {
   result: SearchResult;
@@ -46,10 +41,7 @@ export function SearchResultItem({ result, onClick }: SearchResultItemProps) {
 
   // Get first highlight or truncated content
   const rawHighlight = highlights[0] || message.content.substring(0, 200);
-  const displayHighlight = DOMPurify.sanitize(
-    rawHighlight,
-    SEARCH_PURIFY_CONFIG,
-  );
+  const displayHighlight = sanitizeHighlight(rawHighlight);
 
   return (
     <button type="button" className={styles.resultItem} onClick={onClick}>

@@ -27,8 +27,8 @@
 import { Hono } from "hono";
 import { db, sql } from "@commune/db";
 import { getRedis } from "@commune/utils/redis";
-import { S3Client, HeadBucketCommand } from "@aws-sdk/client-s3";
-import { getS3Credentials } from "./s3";
+import { HeadBucketCommand } from "@aws-sdk/client-s3";
+import { s3Client } from "./s3";
 import { markPublic } from "./auth-gate";
 import { isShuttingDown } from "./graceful-shutdown";
 import { log } from "./logger";
@@ -81,18 +81,8 @@ async function checkRedis(): Promise<CheckResult> {
 async function checkS3(): Promise<CheckResult> {
   const start = performance.now();
   try {
-    const credentials = getS3Credentials();
-
-    const s3Client = new S3Client({
-      endpoint: process.env.S3_ENDPOINT || "http://127.0.0.1:8333",
-      region: process.env.S3_REGION || "us-east-1",
-      credentials,
-      forcePathStyle: true,
-    });
-
     const bucket = process.env.S3_BUCKET_FILES || "commune-files";
     await s3Client.send(new HeadBucketCommand({ Bucket: bucket }));
-    s3Client.destroy();
 
     return { status: "up", latencyMs: Math.round(performance.now() - start) };
   } catch (err) {
