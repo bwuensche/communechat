@@ -135,4 +135,4 @@ VECTOR_SEARCH_ENABLED=false            # Feature flag (enable after setup)
 
 - [f010-message-search.md](f010-message-search.md) — Original keyword search
 - [f038-agent-apis.md](f038-agent-apis.md) — Agent APIs (search endpoint)
-- [docs/architecture/INTEGRATIONS.md](../../architecture/INTEGRATIONS.md) — Ollama integration details
+- [docs/architecture/INTEGRATIONS.md](../architecture/INTEGRATIONS.md) — Ollama integration details

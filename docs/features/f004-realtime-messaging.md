@@ -203,7 +203,7 @@ interface MessageEvent {
 
 - [Event Types Concept](../concepts/event-types.md) - WebSocket and Redis event definitions
 - [Service Layer Concept](../concepts/service-layer.md) - Backend service patterns
-- [Chat Service Module](../../../services/chat/MODULE.md) - Chat service implementation
+- Chat Service Module (`services/chat/`) - Chat service implementation
 
 ## Open Questions
 

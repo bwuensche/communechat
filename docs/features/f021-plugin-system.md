@@ -179,7 +179,7 @@ type PluginPermissionKey =
 
 - [packages/db/migrations/0007_add_plugins.sql](../../packages/db/migrations/0007_add_plugins.sql)
 - [packages/db/src/schema.ts](../../packages/db/src/schema.ts) (lines 560-672)
-- [packages/types/src/plugins/index.ts](../../packages/types/src/plugins/index.ts)
+- `packages/types/src/plugins/index.ts` (removed with plugin service)
 
 ---
 
@@ -266,10 +266,10 @@ Content-Type: application/json
 
 ### Files
 
-- [services/plugins/src/services/plugin-service.ts](../../services/plugins/src/services/plugin-service.ts)
-- [services/plugins/src/routes/plugin-routes.ts](../../services/plugins/src/routes/plugin-routes.ts)
-- [apps/gateway/src/routes/plugin-routes.ts](../../apps/gateway/src/routes/plugin-routes.ts)
-- [apps/gateway/src/lib/plugin-client.ts](../../apps/gateway/src/lib/plugin-client.ts)
+- `services/plugins/src/services/plugin-service.ts` (removed)
+- `services/plugins/src/routes/plugin-routes.ts` (removed)
+- `apps/gateway/src/routes/plugin-routes.ts` (removed)
+- `apps/gateway/src/lib/plugin-client.ts` (removed)
 
 ---
 
@@ -337,9 +337,9 @@ HTTP Status: 507 Insufficient Storage
 
 ### Files
 
-- [services/plugins/src/services/storage-service.ts](../../services/plugins/src/services/storage-service.ts)
-- [services/plugins/src/routes/storage-routes.ts](../../services/plugins/src/routes/storage-routes.ts)
-- [apps/gateway/src/routes/plugin-storage-routes.ts](../../apps/gateway/src/routes/plugin-storage-routes.ts)
+- `services/plugins/src/services/storage-service.ts` (removed)
+- `services/plugins/src/routes/storage-routes.ts` (removed)
+- `apps/gateway/src/routes/plugin-storage-routes.ts` (removed)
 
 ---
 
@@ -428,11 +428,11 @@ Blocked patterns (security):
 
 ### Files
 
-- [services/plugins/src/lib/sandbox/isolate-manager.ts](../../services/plugins/src/lib/sandbox/isolate-manager.ts)
-- [services/plugins/src/lib/sandbox/plugin-api-bridge.ts](../../services/plugins/src/lib/sandbox/plugin-api-bridge.ts)
-- [services/plugins/src/lib/sandbox/plugin-loader.ts](../../services/plugins/src/lib/sandbox/plugin-loader.ts)
-- [services/plugins/src/lib/sandbox/types.ts](../../services/plugins/src/lib/sandbox/types.ts)
-- [services/plugins/src/services/sandbox-service.ts](../../services/plugins/src/services/sandbox-service.ts)
+- `services/plugins/src/lib/sandbox/isolate-manager.ts` (removed)
+- `services/plugins/src/lib/sandbox/plugin-api-bridge.ts` (removed)
+- `services/plugins/src/lib/sandbox/plugin-loader.ts` (removed)
+- `services/plugins/src/lib/sandbox/types.ts` (removed)
+- `services/plugins/src/services/sandbox-service.ts` (removed)
 
 ---
 
@@ -513,8 +513,8 @@ interface VoiceEvent {
 
 ### Files
 
-- [services/plugins/src/services/event-router.ts](../../services/plugins/src/services/event-router.ts)
-- [services/plugins/src/routes/event-routes.ts](../../services/plugins/src/routes/event-routes.ts)
+- `services/plugins/src/services/event-router.ts` (removed)
+- `services/plugins/src/routes/event-routes.ts` (removed)
 - [docs/plans/F021e-plugin-event-routing.md](../../docs/plans/F021e-plugin-event-routing.md)
 
 ---
@@ -705,28 +705,30 @@ await Commune.showPanel("game-board", { gameId: "abc-123" });
 
 ### Frontend Components
 
-| Component                                                                                                  | Purpose                                                |
-| ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| [CommandAutocomplete](../../apps/web/src/components/CommandAutocomplete/CommandAutocomplete.tsx)           | `/command` dropdown in message composer                |
-| [PluginSidebarPanel](../../apps/web/src/components/PluginSidebarPanel/PluginSidebarPanel.tsx)              | Sidebar panel renderer                                 |
-| [PluginModalPanel](../../apps/web/src/components/PluginModalPanel/PluginModalPanel.tsx)                    | Modal panel renderer                                   |
-| [ChannelHeaderPluginButtons](../../apps/web/src/components/ChannelHeader/ChannelHeaderPluginButtons.tsx)   | Channel-header button bar with overflow                |
-| [ChannelHeaderPluginDropdown](../../apps/web/src/components/ChannelHeader/ChannelHeaderPluginDropdown.tsx) | Dropdown panel for channel-header buttons              |
-| [PluginPanelContent](../../apps/web/src/components/PluginPanelContent/PluginPanelContent.tsx)              | Shared renderer (iframe for docs, DOMPurify for frags) |
-| [usePluginActionHandler](../../apps/web/src/hooks/usePluginActionHandler.ts)                               | Click delegation for `data-action` elements            |
-| [usePluginIframeHandler](../../apps/web/src/hooks/usePluginIframeHandler.ts)                               | postMessage bridge for iframe `data-action` + resize   |
+| Component                     | Purpose                                                |
+| ----------------------------- | ------------------------------------------------------ |
+| `CommandAutocomplete`         | `/command` dropdown in message composer                |
+| `PluginSidebarPanel`          | Sidebar panel renderer                                 |
+| `PluginModalPanel`            | Modal panel renderer                                   |
+| `ChannelHeaderPluginButtons`  | Channel-header button bar with overflow                |
+| `ChannelHeaderPluginDropdown` | Dropdown panel for channel-header buttons              |
+| `PluginPanelContent`          | Shared renderer (iframe for docs, DOMPurify for frags) |
+| `usePluginActionHandler`      | Click delegation for `data-action` elements            |
+| `usePluginIframeHandler`      | postMessage bridge for iframe `data-action` + resize   |
+
+> **Note**: All frontend plugin components were removed along with the plugin service.
 
 ### Files
 
-- [services/plugins/src/routes/ui-routes.ts](../../services/plugins/src/routes/ui-routes.ts)
-- [apps/gateway/src/routes/plugin-ui-routes.ts](../../apps/gateway/src/routes/plugin-ui-routes.ts)
-- [apps/web/src/stores/plugins.ts](../../apps/web/src/stores/plugins.ts)
-- [apps/web/src/hooks/usePluginActionHandler.ts](../../apps/web/src/hooks/usePluginActionHandler.ts)
-- [apps/web/src/hooks/usePluginIframeHandler.ts](../../apps/web/src/hooks/usePluginIframeHandler.ts)
-- [apps/web/src/lib/sanitize.ts](../../apps/web/src/lib/sanitize.ts)
-- [apps/web/src/lib/plugin-html-detect.ts](../../apps/web/src/lib/plugin-html-detect.ts)
-- [apps/web/src/lib/iframe-bridge.ts](../../apps/web/src/lib/iframe-bridge.ts)
-- [apps/web/src/components/PluginPanelContent/PluginPanelContent.tsx](../../apps/web/src/components/PluginPanelContent/PluginPanelContent.tsx)
+- `services/plugins/src/routes/ui-routes.ts` (removed)
+- `apps/gateway/src/routes/plugin-ui-routes.ts` (removed)
+- `apps/web/src/stores/plugins.ts` (removed)
+- `apps/web/src/hooks/usePluginActionHandler.ts` (removed)
+- `apps/web/src/hooks/usePluginIframeHandler.ts` (removed)
+- `apps/web/src/lib/sanitize.ts` (removed)
+- `apps/web/src/lib/plugin-html-detect.ts` (removed)
+- `apps/web/src/lib/iframe-bridge.ts` (removed)
+- `apps/web/src/components/PluginPanelContent/PluginPanelContent.tsx` (removed)
 
 ---
 
@@ -745,10 +747,10 @@ await Commune.showPanel("game-board", { gameId: "abc-123" });
 
 ### Components
 
-| Component         | Path                                                                                                                                     |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| PluginsTab        | [apps/web/src/components/ServerSettings/PluginsTab.tsx](../../apps/web/src/components/ServerSettings/PluginsTab.tsx)                     |
-| PluginConfigModal | [apps/web/src/components/PluginConfigModal/PluginConfigModal.tsx](../../apps/web/src/components/PluginConfigModal/PluginConfigModal.tsx) |
+| Component         | Path                                                                        |
+| ----------------- | --------------------------------------------------------------------------- |
+| PluginsTab        | `apps/web/src/components/ServerSettings/PluginsTab.tsx` (removed)           |
+| PluginConfigModal | `apps/web/src/components/PluginConfigModal/PluginConfigModal.tsx` (removed) |
 
 ### User Flow
 
@@ -772,12 +774,12 @@ flowchart TD
 
 ### Backend Tests (75 cases total)
 
-| File                                                                                   | Tests | Coverage                    |
-| -------------------------------------------------------------------------------------- | ----- | --------------------------- |
-| [plugin-service.test.ts](../../services/plugins/src/services/plugin-service.test.ts)   | 20    | Registry CRUD, permissions  |
-| [storage-service.test.ts](../../services/plugins/src/services/storage-service.test.ts) | 14    | Storage ops, quota          |
-| [sandbox-service.test.ts](../../services/plugins/src/services/sandbox-service.test.ts) | 18    | Validation, limits          |
-| [event-router.test.ts](../../services/plugins/src/services/event-router.test.ts)       | 23    | Permission mapping, routing |
+| File                                           | Tests | Coverage                    |
+| ---------------------------------------------- | ----- | --------------------------- |
+| `services/plugins/.../plugin-service.test.ts`  | 20    | Registry CRUD, permissions  |
+| `services/plugins/.../storage-service.test.ts` | 14    | Storage ops, quota          |
+| `services/plugins/.../sandbox-service.test.ts` | 18    | Validation, limits          |
+| `services/plugins/.../event-router.test.ts`    | 23    | Permission mapping, routing |
 
 ### Test Gaps
 
@@ -840,6 +842,4 @@ REDIS_URL=redis://127.0.0.1:6379
 ## Related Documentation
 
 - [Plugin Event Routing Plan](../../docs/plans/F021e-plugin-event-routing.md) - Event routing details
-- [F021e Plan](../../docs/plans/F021e-plugin-event-routing.md) - Event routing details
-- [Plugin Service MODULE.md](../../services/plugins/MODULE.md) - Service documentation
 - [BACKLOG.md](../../BACKLOG.md) - Feature status tracking

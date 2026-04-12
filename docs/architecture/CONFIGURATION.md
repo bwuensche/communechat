@@ -2,7 +2,7 @@
 
 All environment variables and feature flags for Commune, organized by category.
 
-See also: [`.env.example`](../../.env.example) (dev defaults), [`infrastructure/docker/.env.prod`](../../infrastructure/docker/.env.prod) (production template).
+See also: [`.env.example`](../../.env.example) (dev defaults), `infrastructure/docker/docker-compose.prod.yml` (production deployment).
 
 ## Feature Flags
 

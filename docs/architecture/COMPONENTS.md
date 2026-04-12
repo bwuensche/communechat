@@ -7,8 +7,8 @@ Public interfaces for each component. Click a service link for the full API cont
 
 | Component     | ~Lines | Description                                                 | File                                            |
 | ------------- | ------ | ----------------------------------------------------------- | ----------------------------------------------- |
-| Gateway       | 633    | REST API, WebSocket events, voice/LiveKit, security headers | [gateway.md](components/gateway.md)             |
-| Web App       | 73     | Frontend routes, Zustand stores                             | [web.md](components/web.md)                     |
+| Gateway       | 783    | REST API, WebSocket events, voice/LiveKit, security headers | [gateway.md](components/gateway.md)             |
+| Web App       | 522    | Frontend routes, Zustand stores                             | [web.md](components/web.md)                     |
 | Chat Service  | 96     | Internal API, Redis pub/sub events                          | [chat-service.md](components/chat-service.md)   |
 | Media Service | —      | File uploads, image processing, media storage               | [media-service.md](components/media-service.md) |
 | Agent APIs    | 151    | F038+F042+F043+F045+F060 endpoints, rate limits, governance | [agent-apis.md](components/agent-apis.md)       |

@@ -161,10 +161,10 @@ Create `docs/concepts/concept-name.md` (use TEMPLATE.md) when you:
 | **Recent changes**      | [WHATS_NEW.md](WHATS_NEW.md)                                                                           |
 | **Pick work**           | [BACKLOG.md](BACKLOG.md)                                                                               |
 | **Plan templates**      | [docs/plans/TEMPLATE.md](docs/plans/TEMPLATE.md)                                                       |
-| **Hook automation**     | [HOOK_RECOMMENDATIONS.md](HOOK_RECOMMENDATIONS.md)                                                     |
+| **Hook automation**     | `.claude/settings.json` (configure via `/update-config`)                                               |
 | **Avoid past mistakes** | [LEARNINGS.md](LEARNINGS.md)                                                                           |
 | **CI/CD handoff**       | [docs/guides/gitlab-cicd-infrastructure-handoff.md](docs/guides/gitlab-cicd-infrastructure-handoff.md) |
-| **Future ideas**        | [docs/future_enhancements.md](docs/future_enhancements.md)                                             |
+| **Future ideas**        | [BACKLOG.md](BACKLOG.md) (see Backlog / Future section)                                                |
 | **System design**       | [docs/architecture/OVERVIEW.md](docs/architecture/OVERVIEW.md)                                         |
 | **Component APIs**      | [docs/architecture/COMPONENTS.md](docs/architecture/COMPONENTS.md) (index → per-service files)         |
 | **Data models**         | [docs/architecture/DATA_MODEL.md](docs/architecture/DATA_MODEL.md) (index → per-domain files)          |

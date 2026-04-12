@@ -11,7 +11,7 @@ Extract all admin functionality from the public-facing web app and gateway into 
 Before implementing, complete these steps:
 
 - [x] Read feature spec: [docs/features/f055-admin-app-extraction.md](../features/f055-admin-app-extraction.md)
-- [x] Read relevant architecture: [docs/architecture/components/backend.md](../architecture/components/backend.md)
+- [x] Read relevant architecture: [docs/architecture/components/admin-gateway.md](../architecture/components/admin-gateway.md)
 - [x] Check [LEARNINGS.md](../../LEARNINGS.md) for related issues
 - [x] Verify dependencies are complete: F020 (Global Admin System) ✅ Done
 
@@ -248,7 +248,7 @@ After implementation, update these docs (run `/docs-touched` to verify):
 
 - [ ] `docs/features/f055-admin-app-extraction.md` - Update status, add implementation notes
 - [ ] `docs/features/f020-global-admin.md` - Add note about extraction to separate app
-- [ ] `docs/architecture/components/backend.md` - Add admin-gateway as new component
+- [ ] `docs/architecture/components/admin-gateway.md` - Add admin-gateway as new component
 - [ ] `docs/architecture/COMPONENTS.md` - Add admin-gateway to index
 - [ ] `docs/architecture/OVERVIEW.md` - Update architecture diagram to show admin apps
 - [ ] `BACKLOG.md` - Mark F055 complete

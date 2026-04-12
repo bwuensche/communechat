@@ -1,6 +1,6 @@
 # F054: Interactive Maps (GenUI Map Block)
 
-**Status**: In Progress (Phase 1 complete, Phase 2 pending)
+**Status**: 🚧 In Progress (Phase 1 complete, Phase 2 pending)
 **Dependencies**: F044 (GenUI Components), F050 (GenUI Overhaul)
 
 ## Summary
@@ -167,4 +167,4 @@ Add an "expand" button to inline map blocks that opens the map in a right-side p
 
 - [Concept: GenUI Components](../concepts/genui-components.md)
 - [F050: GenUI Overhaul](../features/f050-genui-overhaul.md)
-- [F052: GenUI v3 Blocks](../features/f052-genui-v3-blocks.md)
+- F052: GenUI v3 Blocks (spec not yet created)

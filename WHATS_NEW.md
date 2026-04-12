@@ -1919,7 +1919,7 @@ The media service Dockerfile failed to build with multiple errors:
 **Fix**: Updated build configuration:
 
 - Removed `services/media` from [.dockerignore](.dockerignore) to include source in build context
-- Simplified [services/media/Dockerfile](services/media/Dockerfile) to remove problematic dependency caching layer
+- Simplified `services/media/Dockerfile` to remove problematic dependency caching layer
 - Updated Rust version from 1.75 to 1.83 for Cargo.lock v4 support
 
 **Issue 2: Deploy Script Missing Media Service**
@@ -1944,7 +1944,7 @@ Voice channels returned `401 Unauthorized` with error `invalid API key: 3ncUru4C
 **Files Modified**:
 
 - [.dockerignore](.dockerignore) - Removed media service exclusion
-- [services/media/Dockerfile](services/media/Dockerfile) - Updated Rust version, simplified build
+- `services/media/Dockerfile` - Updated Rust version, simplified build
 - [infrastructure/scripts/deploy.sh](infrastructure/scripts/deploy.sh) - Added media service to deployment
 - [infrastructure/docker/docker-compose.prod.yml](infrastructure/docker/docker-compose.prod.yml) - LiveKit keys configuration
 - [infrastructure/docker/livekit/livekit.prod.yaml](infrastructure/docker/livekit/livekit.prod.yaml) - Removed env var interpolation
@@ -1984,7 +1984,7 @@ Users got "MEDIA_SERVICE_ERROR: Failed to connect to voice server" when joining 
 
 **Fix**: Containerized and deployed media service:
 
-- Created [services/media/Dockerfile](services/media/Dockerfile)
+- Created `services/media/Dockerfile`
 - Added media service to [docker-compose.prod.yml](infrastructure/docker/docker-compose.prod.yml)
 - Set `MEDIA_SERVICE_URL=http://media:3002` in gateway environment
 - Added media to build pipeline in [build-push.sh](infrastructure/scripts/build-push.sh)
@@ -1992,7 +1992,7 @@ Users got "MEDIA_SERVICE_ERROR: Failed to connect to voice server" when joining 
 **Files Modified**:
 
 - [apps/web/index.html](apps/web/index.html) - CSP policy update
-- [services/media/Dockerfile](services/media/Dockerfile) - New Dockerfile
+- `services/media/Dockerfile` - New Dockerfile
 - [infrastructure/docker/docker-compose.prod.yml](infrastructure/docker/docker-compose.prod.yml) - Media container + env var
 - [infrastructure/scripts/build-push.sh](infrastructure/scripts/build-push.sh) - Build list update
 
@@ -2043,7 +2043,7 @@ Users got "MEDIA_SERVICE_ERROR: Failed to connect to voice server" when joining 
 
 **Files Modified**:
 
-- [apps/web/src/components/VisualEffectsOverlay/effects/fireworks.ts](apps/web/src/components/VisualEffectsOverlay/effects/fireworks.ts)
+- `apps/web/src/components/VisualEffectsOverlay/effects/fireworks.ts`
 - [docs/features/f028-visual-effects.md](docs/features/f028-visual-effects.md) - Added implementation notes
 
 **Impact**: Fireworks effect is now a professional-quality celebration animation that fills the screen with motion and light, perfect for conveying joy and excitement.
@@ -2074,8 +2074,8 @@ When users returned after the CSRF token expired (24h+), the `/users/@me` endpoi
 
 **Files Modified**:
 
-- [apps/gateway/src/routes/user-routes.ts](apps/gateway/src/routes/user-routes.ts) - Issue CSRF on session validation
-- [apps/gateway/src/middleware/csrf-middleware.ts](apps/gateway/src/middleware/csrf-middleware.ts) - Better error messages
+- `apps/gateway/src/routes/user-routes.ts` - Issue CSRF on session validation
+- `apps/gateway/src/middleware/csrf-middleware.ts` - Better error messages
 - [apps/web/src/lib/api.ts](apps/web/src/lib/api.ts) - CSRF utilities and warnings
 - [apps/web/src/stores/auth.ts](apps/web/src/stores/auth.ts) - Verify CSRF after init
 
@@ -2324,13 +2324,13 @@ When users returned after the CSRF token expired (24h+), the `/users/@me` endpoi
 
 **Files Modified**:
 
-- [apps/gateway/src/services/admin-service.ts](apps/gateway/src/services/admin-service.ts) - Added missing stats fields
-- [apps/web/src/pages/Admin/Activity.tsx](apps/web/src/pages/Admin/Activity.tsx) - Memoized shortcuts
-- [apps/web/src/pages/Admin/Users.tsx](apps/web/src/pages/Admin/Users.tsx) - Memoized shortcuts
-- [apps/gateway/src/routes/feedback-routes.ts](apps/gateway/src/routes/feedback-routes.ts) - Removed redundant middleware
+- `apps/gateway/src/services/admin-service.ts` - Added missing stats fields
+- `apps/web/src/pages/Admin/Activity.tsx` - Memoized shortcuts
+- `apps/web/src/pages/Admin/Users.tsx` - Memoized shortcuts
+- `apps/gateway/src/routes/feedback-routes.ts` - Removed redundant middleware
 - [apps/gateway/src/index.ts](apps/gateway/src/index.ts) - Reordered route mounting
-- [apps/gateway/src/services/feedback-service.ts](apps/gateway/src/services/feedback-service.ts) - Fixed SQL templates (4 occurrences)
-- [apps/gateway/src/routes/admin-routes.ts](apps/gateway/src/routes/admin-routes.ts) - Fixed response structure
+- `apps/gateway/src/services/feedback-service.ts` - Fixed SQL templates (4 occurrences)
+- `apps/gateway/src/routes/admin-routes.ts` - Fixed response structure
 - [docs/architecture/COMPONENTS.md](docs/architecture/COMPONENTS.md) - Updated API docs
 - [LEARNINGS.md](LEARNINGS.md) - Added L011 for API type mismatches
 
@@ -2359,16 +2359,16 @@ When users returned after the CSRF token expired (24h+), the `/users/@me` endpoi
 
 **Files Modified**:
 
-- [apps/web/src/components/ServerList/ServerList.tsx](apps/web/src/components/ServerList/ServerList.tsx:15-105) - Added admin button with conditional rendering
-- [apps/web/src/components/ServerList/ServerList.module.css](apps/web/src/components/ServerList/ServerList.module.css:193-213) - Added admin button styles
-- [apps/gateway/src/services/auth-service.ts](apps/gateway/src/services/auth-service.ts:336-365) - Include admin flag in token refresh
+- `apps/web/src/components/ServerList/ServerList.tsx` - Added admin button with conditional rendering
+- `apps/web/src/components/ServerList/ServerList.module.css` - Added admin button styles
+- `apps/gateway/src/services/auth-service.ts` - Include admin flag in token refresh
 - [apps/web/src/stores/auth.ts](apps/web/src/stores/auth.ts:215-290) - Fetch updated user data on token refresh
 - [apps/web/src/hooks/useKeyboardShortcuts.ts](apps/web/src/hooks/useKeyboardShortcuts.ts:127-144) - Fix infinite loop with getState()
-- [apps/web/src/pages/Admin/Dashboard.tsx](apps/web/src/pages/Admin/Dashboard.tsx:33-63) - Memoize shortcuts array
+- `apps/web/src/pages/Admin/Dashboard.tsx` - Memoize shortcuts array
 
 **Tests Added** (20 new tests):
 
-- [apps/gateway/src/services/auth-service.test.ts](apps/gateway/src/services/auth-service.test.ts) - Token refresh with admin flag (5 tests)
+- `apps/gateway/src/services/auth-service.test.ts` - Token refresh with admin flag (5 tests)
 - [apps/web/src/stores/auth.test.ts](apps/web/src/stores/auth.test.ts) - User refresh on token refresh (7 tests)
 - [apps/web/src/hooks/useKeyboardShortcuts.test.ts](apps/web/src/hooks/useKeyboardShortcuts.test.ts) - Regression tests for infinite loop fix (8 tests)
 

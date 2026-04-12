@@ -365,7 +365,7 @@ if (!existingCsrf) {
 
 **Prevention**: Any endpoint that validates sessions (not just login/refresh) should issue fresh CSRF tokens if missing. Cookie expiry should be aligned with session duration.
 
-**Files**: [apps/gateway/src/routes/user-routes.ts](apps/gateway/src/routes/user-routes.ts), [apps/gateway/src/middleware/csrf-middleware.ts](apps/gateway/src/middleware/csrf-middleware.ts), [apps/web/src/lib/api.ts](apps/web/src/lib/api.ts), [apps/web/src/stores/auth.ts](apps/web/src/stores/auth.ts)
+**Files**: `apps/gateway/src/modules/auth/` (user routes), `apps/gateway/src/platform/csrf.ts` (CSRF middleware), [apps/web/src/lib/api.ts](apps/web/src/lib/api.ts), [apps/web/src/stores/auth.ts](apps/web/src/stores/auth.ts)
 
 ---
 
@@ -494,7 +494,7 @@ head -3 Cargo.lock
 
 **Alternative**: Downgrade lock file by using older Rust locally (not recommended - lose dependency resolution improvements).
 
-**Files**: [services/media/Dockerfile](services/media/Dockerfile), [services/media/Cargo.lock](services/media/Cargo.lock)
+**Files**: `services/media/Dockerfile`, `services/media/Cargo.lock` (service removed — now handled by gateway)
 
 ---
 
@@ -596,7 +596,7 @@ getServerConfirmedMessageIds(messages); // For batch ID operations
 
 **Prevention**: When implementing any feature that sends message IDs to an API, always filter out `pending` messages first.
 
-**Files**: [apps/web/src/components/MessageList/MessageList.tsx](apps/web/src/components/MessageList/MessageList.tsx)
+**Files**: `apps/web/src/components/MessageList/MessageList.tsx`
 
 ---
 
@@ -660,7 +660,7 @@ getServerConfirmedMessageIds(messages); // For batch ID operations
 3. Consider adding `--reset-db-password` / `--reset-s3-password` flags to `deploy.sh`
 4. When rotating secrets, check if the service stores credentials in volumes
 
-**Files**: [infrastructure/scripts/deploy.sh](infrastructure/scripts/deploy.sh), [infrastructure/docker/docker-compose.prod.yml](infrastructure/docker/docker-compose.prod.yml), [infrastructure/docker/.env.prod](infrastructure/docker/.env.prod)
+**Files**: [infrastructure/scripts/deploy.sh](infrastructure/scripts/deploy.sh), [infrastructure/docker/docker-compose.prod.yml](infrastructure/docker/docker-compose.prod.yml), `infrastructure/docker/.env.prod`
 
 ### L011: API response structure must match TypeScript interface exactly
 
@@ -881,7 +881,7 @@ const result = (queryResult as unknown as T[]).map(...)
 - Presence systems should assume cleanup handlers may not run
 - Every write to a TTL'd hash must also refresh the TTL — otherwise the hash silently expires while still active
 - For immediate cleanup: `redis-cli hdel voice:{channelId}:participants {userId}`
-  **Files**: `services/media/src/voice/mod.rs`, `services/media/src/screen/mod.rs`, `services/media/src/stream/mod.rs`, `apps/gateway/src/services/voice-service.ts`
+  **Files**: `services/media/` (removed — see [apps/gateway/src/modules/voice/service.ts](apps/gateway/src/modules/voice/service.ts))
 
 ### L003: Internal service endpoints must use separate router to avoid auth middleware
 

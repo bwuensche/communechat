@@ -11,7 +11,7 @@ Route events (messages, members, voice) to plugins based on their declared permi
 Before implementing, complete these steps:
 
 - [x] Read feature spec: [docs/features/f021-plugin-system.md](../features/f021-plugin-system.md)
-- [x] Read relevant architecture: [Plugin API](../architecture/components/plugins.md)
+- [x] Read relevant architecture: [Plugin API](../features/f021-plugin-system.md)
 - [x] Check [LEARNINGS.md](../../LEARNINGS.md) for related issues
 - [x] Verify dependencies are complete: F021d (V8 Isolate Sandbox) ✅
 
@@ -111,7 +111,7 @@ Before implementing, complete these steps:
 After implementation, update these docs (run `/docs-touched` to verify):
 
 - [x] `docs/features/f021-plugin-system.md` - Update implementation notes (skipped - no feature doc exists)
-- [x] `docs/architecture/components/plugins.md` - Add event routing internal routes (documented in WHATS_NEW instead)
+- [x] `docs/architecture/components/` - Add event routing internal routes (documented in WHATS_NEW instead)
 - [x] `BACKLOG.md` - Mark F021e complete, update F021f to Ready
 - [x] `WHATS_NEW.md` - Add entry for Plugin Event Routing
 

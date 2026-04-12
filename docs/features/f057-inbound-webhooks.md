@@ -1,6 +1,6 @@
 # Feature: Inbound Webhooks
 
-**ID**: F057 | **Status**: 🚧 In Progress (GitHub/GitLab formatters added) | **Priority**: P2 | **Size**: L
+**ID**: F057 | **Status**: ✅ Done | **Priority**: P2 | **Size**: L
 
 ## What
 

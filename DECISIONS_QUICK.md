@@ -41,5 +41,5 @@ One-line summaries of architectural decisions. Full details in [docs/adr/](docs/
 - [ADR-006: Client-Side Password Hashing](docs/adr/006-client-side-password-hashing.md)
 - [ADR-007: Audit Logging System](docs/adr/007-audit-logging.md)
 - [ADR-008: QuickJS Plugin Sandbox](docs/adr/008-quickjs-plugin-sandbox.md)
-- [ADR-009: Separate Game Microservices](docs/adr/009-game-microservices.md)
+- ADR-009: Separate Game Microservices (deprecated — games removed)
 - [ADR-010: JSONB Storage for Components](docs/adr/010-genui-jsonb-components.md)

@@ -983,7 +983,7 @@ Added 10 structured block types optimized for agent data presentation and workfl
 - [x] Artifacts button hidden when user lacks VIEW_ARTIFACTS
 - [x] `commune_list_artifacts` OpenClaw agent tool
 
-**Plan**: [docs/plans/F051-channel-artifacts.md](docs/plans/F051-channel-artifacts.md)
+**Plan**: `docs/plans/F051-channel-artifacts.md` (plan file removed after completion)
 
 ---
 

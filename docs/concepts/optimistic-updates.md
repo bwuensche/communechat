@@ -231,4 +231,4 @@ See `apps/web/src/stores/messages.ts`:
 
 - [event-types.md](event-types.md) - WebSocket event definitions including nonce
 - [zustand-stores.md](zustand-stores.md) - State management patterns
-- [f004-real-time-messaging.md](../features/f004-real-time-messaging.md) - Feature specification
+- [f004-realtime-messaging.md](../features/f004-realtime-messaging.md) - Feature specification
