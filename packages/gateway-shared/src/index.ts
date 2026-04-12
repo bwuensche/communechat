@@ -71,3 +71,10 @@ export { markPublic, authGate } from "./auth-gate";
 
 // Request context
 export { requestContextMiddleware } from "./request-context";
+
+// Metrics (F059)
+export {
+  createMetrics,
+  type MetricsOptions,
+  type MetricsInstance,
+} from "./metrics";

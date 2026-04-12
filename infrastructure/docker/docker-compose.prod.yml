@@ -391,6 +391,14 @@ services:
       - "traefik.http.routers.gateway-ws.middlewares=security-headers@file,rate-limit-api@file"
       - "traefik.http.routers.gateway-ws.priority=100"
 
+      # Router 4: Metrics endpoint (VPN-only access) - F059
+      - "traefik.http.routers.gateway-metrics.rule=Host(`api.${DOMAIN}`) && Path(`/metrics`)"
+      - "traefik.http.routers.gateway-metrics.entrypoints=websecure"
+      - "traefik.http.routers.gateway-metrics.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.gateway-metrics.service=gateway"
+      - "traefik.http.routers.gateway-metrics.middlewares=admin-whitelist@file"
+      - "traefik.http.routers.gateway-metrics.priority=200"
+
       # Service definition
       - "traefik.http.services.gateway.loadbalancer.server.port=3000"
     logging: *default-logging
@@ -478,6 +486,15 @@ services:
       - "traefik.http.routers.admin-gateway.tls.certresolver=letsencrypt"
       - "traefik.http.routers.admin-gateway.middlewares=admin-whitelist@file,security-headers@file,rate-limit-api@file"
       - "traefik.http.routers.admin-gateway.priority=100"
+
+      # Router 2: Metrics endpoint (VPN-only, same whitelist as admin routes) - F059
+      - "traefik.http.routers.admin-gateway-metrics.rule=Host(`admin.${DOMAIN}`) && Path(`/metrics`)"
+      - "traefik.http.routers.admin-gateway-metrics.entrypoints=websecure"
+      - "traefik.http.routers.admin-gateway-metrics.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.admin-gateway-metrics.service=admin-gateway"
+      - "traefik.http.routers.admin-gateway-metrics.middlewares=admin-whitelist@file"
+      - "traefik.http.routers.admin-gateway-metrics.priority=200"
+
       - "traefik.http.services.admin-gateway.loadbalancer.server.port=3005"
     logging: *default-logging
     deploy:

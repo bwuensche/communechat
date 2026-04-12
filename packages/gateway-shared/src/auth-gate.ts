@@ -30,8 +30,9 @@ export async function authGate(c: Context, next: Next) {
   // Skip check for OPTIONS (CORS preflight)
   if (c.req.method === "OPTIONS") return;
 
-  // Skip check for health endpoints
+  // Skip check for health and metrics endpoints
   if (c.req.path.match(/\/health/)) return;
+  if (c.req.path === "/metrics") return;
 
   // Skip if the route already responded with a client/server error
   // (auth middleware itself returns 401/403, no need to flag those)

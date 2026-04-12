@@ -12,6 +12,22 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-04-12: F059 Prometheus Metrics
+
+Both gateways now expose Prometheus-compatible `/metrics` endpoints for scraping by Prometheus/Grafana.
+
+- **HTTP metrics** (auto-instrumented): `commune_http_request_duration_seconds` histogram, `commune_http_requests_total` counter — labeled by method, route, status_code
+- **WebSocket metrics**: `commune_ws_connections_active` gauge (reads from connection manager), `commune_ws_servers_active` gauge, `commune_ws_messages_total` counter by event type
+- **Pub/sub event counter**: `commune_pubsub_events_total` labeled by event type (message:new, typing:update, etc.) — captures application-level semantics that redis_exporter can't see
+- **Build info**: `commune_build_info` gauge with version and git_commit labels
+- **VPN-only access**: Traefik routes `/metrics` through `admin-whitelist` IP allowlist middleware (priority 200)
+- **DB/Redis infra metrics**: Out of scope — handled by `postgres_exporter` and `redis_exporter` at the infrastructure level
+- **Library**: Uses `prom-client` directly (not `@hono/prometheus`) to preserve the typed RPC chain (`AppType`)
+
+**Files changed**: `packages/gateway-shared/src/{metrics,auth-gate,index}.ts`, `apps/gateway/src/{index,platform/pubsub,ws/websocket-handler}.ts`, `apps/admin-gateway/src/index.ts`, `infrastructure/docker/docker-compose.prod.yml`
+
+---
+
 ### 2026-04-12: Admin Gateway IaC Support
 
 The admin-gateway can now be fully managed from Infrastructure-as-Code tooling without browser interaction.

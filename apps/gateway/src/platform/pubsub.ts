@@ -8,6 +8,16 @@ import type {
 } from "@commune/types";
 import { pubsubLog } from "./logger";
 
+// F059: Metrics counter injected from index.ts to avoid circular dependency
+let pubsubCounter: { inc(labels: { type: string }): void } | null = null;
+
+/** Set the pub/sub metrics counter (called from index.ts after metrics are created) */
+export function setPubsubMetricsCounter(counter: {
+  inc(labels: { type: string }): void;
+}): void {
+  pubsubCounter = counter;
+}
+
 // Types for message events
 export interface MessageNewEvent {
   type: "message:new";
@@ -654,6 +664,10 @@ function getSubscriber(): Redis {
       if (handlers && handlers.size > 0) {
         try {
           const event = JSON.parse(message) as RedisMessageEvent;
+          // F059: Count pub/sub events by type
+          if (pubsubCounter) {
+            pubsubCounter.inc({ type: event.type });
+          }
           handlers.forEach((handler) => {
             try {
               handler(event);

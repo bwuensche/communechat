@@ -45,7 +45,14 @@ import { cleanupDeletedServers } from "./jobs/cleanup-deleted-servers";
 import { cleanupOrphanedFiles } from "./jobs/cleanup-orphaned-files";
 import { startPermissionProjectionMonitor } from "./jobs/permission-projection-monitor";
 import { startIdleDetection } from "./jobs/idle-detection";
-import { websocketHandler, upgradeToWebSocket } from "./ws/websocket-handler";
+import {
+  websocketHandler,
+  upgradeToWebSocket,
+  setWsMetricsCounter,
+} from "./ws/websocket-handler";
+import { getStats as getWsStats } from "./ws/connection-manager";
+import { setPubsubMetricsCounter } from "./platform/pubsub";
+import { createMetrics } from "@commune/gateway-shared";
 import { securityHeaders } from "./platform/security-headers";
 import { csrfMiddleware } from "./platform/csrf";
 import { authGate, markPublic } from "./platform/auth-gate";
@@ -58,6 +65,25 @@ import {
   onShutdown,
 } from "./platform/graceful-shutdown";
 
+// F059: Prometheus metrics
+const {
+  httpTimingMiddleware,
+  metricsRoutes,
+  pubsubEventsTotal,
+  wsMessagesTotal,
+} = createMetrics({
+  prefix: "commune",
+  buildInfo: {
+    version: process.env.npm_package_version || "dev",
+    gitCommit: process.env.GIT_COMMIT || "dev",
+  },
+  getWsStats,
+});
+
+// Inject counters into modules (avoids circular deps)
+setPubsubMetricsCounter(pubsubEventsTotal);
+setWsMetricsCounter(wsMessagesTotal);
+
 // Security: Parse allowed origins from environment
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "http://localhost:5173")
   .split(",")
@@ -67,6 +93,7 @@ const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "http://localhost:5173")
 const app = new Hono()
   // Middleware
   .use("*", async (_c, next) => withRequestCache(() => next()))
+  .use("*", httpTimingMiddleware)
   .use("*", honoLogger({ category: ["commune", "gateway", "http"] }))
   .use("*", bodyLimit())
   .use(
@@ -115,6 +142,8 @@ const app = new Hono()
   })
   // Health check routes (public) - deep checks for PostgreSQL, Redis, S3
   .route("", healthRoutes)
+  // Prometheus metrics (public, VPN-restricted at Traefik level) - F059
+  .route("", metricsRoutes)
   // API routes (public)
   .get("/api/v1", markPublic(), (c) => c.json({ message: "Commune API v1" }))
   // Webhook routes (authenticated via signature, not user auth)

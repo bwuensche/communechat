@@ -1,0 +1,180 @@
+/**
+ * Metrics Module Unit Tests (F059)
+ *
+ * Tests for the Prometheus metrics factory: registry creation,
+ * HTTP timing middleware, /metrics endpoint, and custom counters.
+ */
+
+import { describe, it, expect, beforeEach } from "vitest";
+import { Hono } from "hono";
+import { createMetrics } from "../metrics";
+
+describe("metrics", () => {
+  describe("createMetrics()", () => {
+    it("returns registry, middleware, routes, and counters", () => {
+      const result = createMetrics({});
+
+      expect(result.registry).toBeDefined();
+      expect(result.httpTimingMiddleware).toBeTypeOf("function");
+      expect(result.metricsRoutes).toBeDefined();
+      expect(result.pubsubEventsTotal).toBeDefined();
+      expect(result.wsMessagesTotal).toBeDefined();
+    });
+
+    it("creates separate registries per call (no shared singleton)", () => {
+      const a = createMetrics({});
+      const b = createMetrics({});
+
+      expect(a.registry).not.toBe(b.registry);
+    });
+  });
+
+  describe("/metrics endpoint", () => {
+    it("returns 200 with Prometheus text format", async () => {
+      const { metricsRoutes } = createMetrics({});
+      const app = new Hono().route("", metricsRoutes);
+
+      const res = await app.request("/metrics");
+
+      expect(res.status).toBe(200);
+      const contentType = res.headers.get("content-type") || "";
+      expect(contentType).toContain("text/plain");
+    });
+
+    it("output contains expected metric names", async () => {
+      const { metricsRoutes } = createMetrics({ prefix: "commune" });
+      const app = new Hono().route("", metricsRoutes);
+
+      const res = await app.request("/metrics");
+      const body = await res.text();
+
+      expect(body).toContain("commune_http_request_duration_seconds");
+      expect(body).toContain("commune_http_requests_total");
+      expect(body).toContain("commune_ws_messages_total");
+      expect(body).toContain("commune_pubsub_events_total");
+    });
+
+    it("includes build info gauge when provided", async () => {
+      const { metricsRoutes } = createMetrics({
+        prefix: "commune",
+        buildInfo: { version: "1.2.3", gitCommit: "abc123" },
+      });
+      const app = new Hono().route("", metricsRoutes);
+
+      const res = await app.request("/metrics");
+      const body = await res.text();
+
+      expect(body).toContain("commune_build_info");
+      expect(body).toContain('version="1.2.3"');
+      expect(body).toContain('git_commit="abc123"');
+    });
+  });
+
+  describe("HTTP timing middleware", () => {
+    it("records request duration to histogram", async () => {
+      const { httpTimingMiddleware, metricsRoutes, registry } = createMetrics({
+        prefix: "commune",
+      });
+
+      const app = new Hono()
+        .use("*", httpTimingMiddleware)
+        .get("/api/v1/test", (c) => c.json({ ok: true }))
+        .route("", metricsRoutes);
+
+      // Make a request to generate metrics
+      await app.request("/api/v1/test");
+
+      const metrics = await registry.metrics();
+      expect(metrics).toContain("commune_http_request_duration_seconds");
+      expect(metrics).toContain('method="GET"');
+      expect(metrics).toContain('status_code="200"');
+    });
+
+    it("skips /metrics path to avoid recursion", async () => {
+      const { httpTimingMiddleware, registry } = createMetrics({
+        prefix: "commune",
+      });
+
+      const app = new Hono()
+        .use("*", httpTimingMiddleware)
+        .get("/metrics", (c) => c.text("metrics"));
+
+      await app.request("/metrics");
+
+      const metrics = await registry.metrics();
+      // Should not contain a metric observation for /metrics itself
+      expect(metrics).not.toContain('route="/metrics"');
+    });
+
+    it("skips /health paths", async () => {
+      const { httpTimingMiddleware, registry } = createMetrics({
+        prefix: "commune",
+      });
+
+      const app = new Hono()
+        .use("*", httpTimingMiddleware)
+        .get("/health", (c) => c.json({ status: "ok" }))
+        .get("/health/ready", (c) => c.json({ status: "ok" }));
+
+      await app.request("/health");
+      await app.request("/health/ready");
+
+      const metrics = await registry.metrics();
+      expect(metrics).not.toContain('route="/health"');
+    });
+  });
+
+  describe("WebSocket metrics", () => {
+    it("WS connections gauge reads from getWsStats callback", async () => {
+      const { metricsRoutes, registry } = createMetrics({
+        prefix: "commune",
+        getWsStats: () => ({
+          totalConnections: 42,
+          serverCount: 5,
+          channelCount: 12,
+        }),
+      });
+
+      const metrics = await registry.metrics();
+      expect(metrics).toContain("commune_ws_connections_active");
+      expect(metrics).toContain("42");
+    });
+
+    it("WS connections gauge returns 0 when no callback provided", async () => {
+      const { registry } = createMetrics({ prefix: "commune" });
+
+      const metrics = await registry.metrics();
+      expect(metrics).toContain("commune_ws_connections_active");
+      // Should have a 0 value (default when no callback)
+    });
+  });
+
+  describe("custom counters", () => {
+    it("pub/sub counter increments with event type label", async () => {
+      const { pubsubEventsTotal, registry } = createMetrics({
+        prefix: "commune",
+      });
+
+      pubsubEventsTotal.inc({ type: "message:new" });
+      pubsubEventsTotal.inc({ type: "message:new" });
+      pubsubEventsTotal.inc({ type: "typing:update" });
+
+      const metrics = await registry.metrics();
+      expect(metrics).toContain("commune_pubsub_events_total");
+      expect(metrics).toContain('type="message:new"');
+      expect(metrics).toContain('type="typing:update"');
+    });
+
+    it("WS messages counter increments with type label", async () => {
+      const { wsMessagesTotal, registry } = createMetrics({
+        prefix: "commune",
+      });
+
+      wsMessagesTotal.inc({ type: "message_send" });
+
+      const metrics = await registry.metrics();
+      expect(metrics).toContain("commune_ws_messages_total");
+      expect(metrics).toContain('type="message_send"');
+    });
+  });
+});

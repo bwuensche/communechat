@@ -15,6 +15,7 @@ import {
   authGate,
   markPublic,
   createCsrfMiddleware,
+  createMetrics,
 } from "@commune/gateway-shared";
 import { apiKeyMiddleware } from "./platform/api-key-middleware";
 import { ensureBootstrapAdmin } from "./platform/bootstrap";
@@ -25,6 +26,15 @@ import adminRoutes from "./modules/admin/routes";
 import { auditRoutes } from "./modules/admin/audit-routes";
 
 const log = createLogger("admin-gateway");
+
+// F059: Prometheus metrics (HTTP only — no WebSocket or pub/sub in admin gateway)
+const { httpTimingMiddleware, metricsRoutes } = createMetrics({
+  prefix: "commune_admin",
+  buildInfo: {
+    version: process.env.npm_package_version || "dev",
+    gitCommit: process.env.GIT_COMMIT || "dev",
+  },
+});
 
 // Security: Parse allowed origins from environment
 const ALLOWED_ORIGINS = (
@@ -43,6 +53,7 @@ const csrfMiddleware = createCsrfMiddleware({
 // Build the app with chained route definitions to preserve types for hono/client RPC
 const app = new Hono()
   // Middleware
+  .use("*", httpTimingMiddleware)
   .use("*", honoLogger({ category: ["commune", "admin-gateway", "http"] }))
   .use("*", bodyLimit())
   .use(
@@ -90,6 +101,8 @@ const app = new Hono()
   })
   // Health check (public)
   .get("/health", markPublic(), (c) => c.json({ status: "ok" }))
+  // Prometheus metrics (public, VPN-restricted at Traefik level) - F059
+  .route("", metricsRoutes)
   // Auth routes (login, refresh, logout, csrf-token)
   .route("/api/v1/auth", authRoutes)
   // Admin feedback routes (BEFORE general admin routes — more specific path first)

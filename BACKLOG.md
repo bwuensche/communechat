@@ -16,7 +16,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ## Feature ID Registry
 
-**Next Available Feature ID: F059**
+**Next Available Feature ID: F060**
 
 > **IMPORTANT**: Before creating a new feature:
 >
@@ -1033,6 +1033,26 @@ Added 10 structured block types optimized for agent data presentation and workfl
 - [x] Deleted artifacts cascade-remove junction rows (refs silently vanish)
 
 **Technical Notes**: See [docs/features/f058-artifact-references.md](docs/features/f058-artifact-references.md). Migration 0043.
+
+---
+
+### F059: Prometheus Metrics
+
+**Status**: ✅ Done | **Size**: M | **Dependencies**: None
+
+**What**: Expose Prometheus-compatible `/metrics` endpoints on both gateways (main + admin), collecting HTTP request metrics, WebSocket connection/message metrics, app-level pub/sub event counters (by event type), and build info. DB metrics via `postgres_exporter`, raw Redis metrics via `redis_exporter` (both infra-level). VPN-only access via Traefik's existing IP allowlist middleware. Uses `@hono/prometheus` + `prom-client`.
+
+**Acceptance Criteria**:
+
+- [ ] `GET /metrics` on both gateways returns Prometheus text exposition format
+- [ ] HTTP metrics: `commune_http_request_duration_seconds`, `commune_http_requests_total`
+- [ ] WebSocket metrics: `commune_ws_connections_active`, `commune_ws_messages_total`
+- [ ] Pub/sub event counter: `commune_pubsub_events_total` (labeled by event type)
+- [ ] Build info: `commune_build_info` with version and git_commit labels
+- [ ] `/metrics` bypasses auth gate (public, VPN-restricted at infra layer)
+- [ ] Traefik routes `/metrics` through `admin-whitelist` middleware in production
+
+**Technical Notes**: See [docs/features/f059-prometheus-metrics.md](docs/features/f059-prometheus-metrics.md).
 
 ---
 

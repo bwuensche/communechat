@@ -108,6 +108,16 @@ import { validateWSMessage } from "./ws-validation";
 import { withRequestCache } from "../platform/request-cache";
 import { wsLog } from "../platform/logger";
 
+// F059: Metrics counter injected from index.ts to avoid circular dependency
+let wsMessageCounter: { inc(labels: { type: string }): void } | null = null;
+
+/** Set the WS message metrics counter (called from index.ts after metrics are created) */
+export function setWsMetricsCounter(counter: {
+  inc(labels: { type: string }): void;
+}): void {
+  wsMessageCounter = counter;
+}
+
 // Maximum message size to prevent memory exhaustion
 const MAX_MESSAGE_SIZE = 256 * 1024; // 256KB
 
@@ -258,6 +268,11 @@ export const websocketHandler = {
         }
 
         const data = validation.value;
+
+        // F059: Count WS messages by type
+        if (wsMessageCounter) {
+          wsMessageCounter.inc({ type: data.type });
+        }
 
         // Record activity for presence idle detection (F008)
         // Fire and forget - don't await to avoid latency
