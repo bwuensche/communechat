@@ -160,3 +160,4 @@ The gateway exports pre-built loggers in `apps/gateway/src/platform/logger.ts`:
 - [Gateway architecture: Structured Logging](../architecture/components/gateway.md) — gateway-specific logging patterns
 - [LEARNINGS L036](../../LEARNINGS.md) — fire-and-forget `.catch()` pattern
 - [CONVENTIONS.md](../../CONVENTIONS.md) — pre-commit checklist includes no-console rule
+- [Observability Decision Guide](observability.md) — when to use logs vs metrics vs audit logs

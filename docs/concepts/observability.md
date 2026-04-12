@@ -1,0 +1,279 @@
+# Concept: Observability
+
+## Overview
+
+Commune has four observability signals: structured logs, Prometheus metrics, audit logs, and admin UI data. This guide helps decide which signal to use for any given observation need, and how to add new metrics correctly.
+
+## The Four Signals
+
+| Signal            | Library/Tool    | Storage            | Query Via                  | Audience                  |
+| ----------------- | --------------- | ------------------ | -------------------------- | ------------------------- |
+| Structured log    | LogTape         | JSON Lines → Loki  | Grafana log explorer       | Developers, on-call       |
+| Prometheus metric | prom-client     | Prometheus TSDB    | Grafana dashboards, alerts | Developers, on-call       |
+| Audit log         | audit-service   | PostgreSQL (JSONB) | Admin UI Activity page     | Server admins, compliance |
+| Admin UI data     | React admin app | API → PostgreSQL   | Admin dashboard pages      | Platform admins           |
+
+## Decision Framework
+
+When you need to observe something, ask these questions in order:
+
+1. **Is it an administrative action performed by a person that needs accountability?**
+   → **Audit log** ([ADR-007](../adr/007-audit-logging.md)). Actor, target, timestamp, before/after snapshot.
+
+2. **Is it a number you want to aggregate, alert on, or see trends over time?**
+   → **Prometheus metric**. Rates, percentiles, gauges, thresholds.
+
+3. **Is it a discrete event useful for debugging or tracing a specific request?**
+   → **Structured log** ([logging.md](logging.md)). Context-rich, per-event, searchable by arbitrary fields.
+
+4. **Is it operational data that non-technical admins need to see in a UI?**
+   → **Admin UI** data (DB-backed queries surfaced on dashboard pages).
+
+### Decision Table
+
+| Scenario                               | Signal                 | Why                                                            |
+| -------------------------------------- | ---------------------- | -------------------------------------------------------------- |
+| Admin bans a user                      | Audit log              | Needs actor, target, timestamp for accountability              |
+| HTTP request latency                   | Metric (histogram)     | Needs percentiles and aggregation across thousands of reqs     |
+| User failed to log in (bad password)   | Structured log         | Individual event with context, not aggregatable                |
+| WebSocket connection count             | Metric (gauge)         | Current value, alerting threshold, trend over time             |
+| "How many users registered this week?" | Admin UI query (DB)    | Business metric, shown in dashboard, not real-time operational |
+| Redis pub/sub event processed          | Metric (counter)       | Need rate (events/sec) for capacity planning                   |
+| Background job failed                  | Structured log (error) | Stack trace and context needed for diagnosis                   |
+| Admin changed server name              | Audit log              | Before/after snapshot, actor accountability                    |
+| Rate limit triggered for IP            | Both: log + metric     | Log the specific event; metric tracks rate across all IPs      |
+| Service startup completed              | Structured log (info)  | One-time event, no aggregation value                           |
+| Message throughput per second          | Metric (counter)       | High-frequency, need `rate()` in Grafana for capacity alerts   |
+| Slow database query (>1s)              | Structured log (warn)  | Individual event with query details for investigation          |
+
+## When to Add a Metric vs Rely on Logs
+
+### Add a Prometheus metric when
+
+- You need to **alert** on a threshold (error rate > 5%, latency p99 > 2s)
+- You need **aggregated trends** over time (rate, percentile, sum)
+- You need a **real-time gauge** of current state (queue depth, active connections)
+- The data is **high-frequency** (every request, every event) — logs would be too noisy for aggregation
+- You need to answer "how many per second?" or "what is the p99 latency?"
+
+### Rely on structured logs when
+
+- You need the **full context** of a single event (stack trace, request body, user details)
+- The event is **low-frequency** (startup, shutdown, configuration change)
+- You need to **search/filter** by arbitrary fields (userId, serverId, errorCode)
+- You need to **trace a request** across the system (via requestId correlation)
+- The data has **unbounded cardinality** (per-user, per-server, per-message)
+
+### Use both when
+
+- **Rate limit violations**: metric `commune_rate_limit_hits_total{action}` for alerting + log with IP/userId for investigation
+- **Error spikes**: metric counter by status code for alerting + log with error details for debugging
+- **Slow requests**: histogram captures latency distribution + log requests exceeding threshold (e.g., >5s) with full context
+
+## Metric Naming Conventions
+
+### Prefix Rules
+
+| Gateway/Service | Prefix                                        |
+| --------------- | --------------------------------------------- |
+| Main gateway    | `commune_`                                    |
+| Admin gateway   | `commune_admin_`                              |
+| New service     | `commune_{service}_` (e.g., `commune_media_`) |
+
+### Naming Template
+
+```
+{prefix}_{subsystem}_{what}_{unit}
+```
+
+Examples:
+
+- `commune_http_request_duration_seconds` — subsystem=http, what=request_duration, unit=seconds
+- `commune_ws_connections_active` — subsystem=ws, what=connections, descriptor=active
+- `commune_pubsub_events_total` — subsystem=pubsub, what=events, unit=total
+
+### Rules
+
+1. **snake_case**: `commune_ws_connections_active`, not `commune-ws-connections-active`
+2. **Include unit as suffix**: `_seconds`, `_bytes`, `_total`
+   - Counters end in `_total`: `commune_http_requests_total`
+   - Duration histograms use `_seconds`: `commune_http_request_duration_seconds`
+   - Gauges describe current state: `commune_ws_connections_active`
+3. **Name describes what is measured, not how**:
+   - Good: `commune_ws_messages_total` (what: messages)
+   - Bad: `commune_ws_message_counter` (how: counter type)
+4. **Choose the right metric type**:
+   - **Counter**: monotonically increasing (requests, errors, events)
+   - **Gauge**: value that goes up and down (connections, queue depth)
+   - **Histogram**: distribution of values (latency, response sizes)
+
+## Label Cardinality Rules
+
+Each unique label combination creates a new time series. Unbounded labels cause memory explosion, slow queries, and disk exhaustion in Prometheus.
+
+### Rule: Every label MUST have bounded cardinality
+
+**Acceptable labels** (bounded, known set):
+
+- `method`: GET, POST, PUT, DELETE, PATCH (~5 values)
+- `status_code`: 200, 201, 400, 401, 403, 404, 500 (~10–15 values)
+- `route`: matched route pattern like `/api/v1/servers/:id` (~50–100 routes)
+- `type`: event type enum like `message:new`, `typing:update` (~20–40 event types)
+
+**NEVER use as labels**:
+
+- User IDs, server IDs, channel IDs (millions of values)
+- Request IDs or correlation IDs (unique per request)
+- Free-form strings (error messages, user input)
+- IP addresses
+
+### How Commune handles this today
+
+```typescript
+// packages/gateway-shared/src/metrics.ts, lines 127-129
+// Uses matched route PATTERN (bounded) not the actual URL path (unbounded)
+const route = c.req.routePath || "unmatched";
+// /api/v1/servers/abc-123 → /api/v1/servers/:id  (bounded)
+// Unknown paths from scanners → "unmatched"        (bounded)
+```
+
+If you need per-user or per-server data, use structured logs (query in Loki with LogQL), NOT metric labels.
+
+## Anti-Patterns
+
+### 1. Logging what should be a metric
+
+```typescript
+// BAD: logging every request to compute rates from logs
+log.info("Request completed", { method, path, duration });
+// Then writing LogQL rate() queries — slow, expensive, imprecise
+
+// GOOD: The HTTP histogram + counter middleware already handles this.
+// Log only interesting individual events (errors, slow requests).
+```
+
+### 2. Metric with unbounded labels
+
+```typescript
+// BAD: userId as a label
+requestCounter.inc({ userId: ctx.userId, method: "GET" });
+
+// GOOD: userId in structured log, bounded labels in metric
+requestCounter.inc({ method: "GET", route: ctx.routePath });
+log.debug("Request completed", { userId: ctx.userId, duration });
+```
+
+### 3. Audit logs for non-admin actions
+
+```typescript
+// BAD: audit entries for regular user actions
+await createAuditLog({ action: "MESSAGE_SENT", ... }); // Not an admin action!
+
+// GOOD: Audit logs are for administrative actions only (ADR-007).
+log.debug("Message sent", { channelId, userId, messageId });
+```
+
+### 4. Error details as metric labels
+
+```typescript
+// BAD: error message as label — unbounded cardinality
+errorCounter.inc({ error: err.message });
+
+// GOOD: count by error category, log the details
+errorCounter.inc({ type: "database_error" }); // Bounded enum
+log.error("Database query failed", { error, query, table });
+```
+
+### 5. Standalone registries
+
+```typescript
+// BAD: creating your own registry — not exposed on /metrics
+import { Registry, Counter } from "prom-client";
+const myRegistry = new Registry();
+
+// GOOD: Add to the shared createMetrics() factory in
+// packages/gateway-shared/src/metrics.ts, or use the
+// MetricsCounter injection pattern for module-level counters.
+```
+
+## Implementation Patterns
+
+### Adding a metric to the shared factory
+
+Define new metrics inside `createMetrics()` in `packages/gateway-shared/src/metrics.ts`:
+
+1. Create the metric with `registers: [registry]` (not the global default)
+2. Follow the naming template: `${prefix}_{subsystem}_{what}_{unit}`
+3. Add a `help` string describing what it measures
+4. Return it in the `MetricsInstance` interface if application code needs to increment it
+5. Update the reference table below
+
+### Counter injection for module-level metrics
+
+To avoid circular dependencies, the codebase uses a setter injection pattern:
+
+```typescript
+// In the module that needs to count (e.g., pubsub.ts)
+import type { MetricsCounter } from "@commune/gateway-shared";
+
+let counter: MetricsCounter | null = null;
+export function setPubsubMetricsCounter(c: MetricsCounter) {
+  counter = c;
+}
+
+// Later, in the event handler:
+counter?.inc({ type: event.type });
+```
+
+```typescript
+// In index.ts, after createMetrics():
+setPubsubMetricsCounter(pubsubEventsTotal);
+```
+
+This keeps metrics optional (graceful no-op when null) and avoids import cycles.
+
+### Instrumenting a new module (example: file uploads)
+
+If you were adding upload metrics, you would:
+
+1. **Define** in `packages/gateway-shared/src/metrics.ts`:
+   - `commune_file_uploads_total` (Counter, labels: `type` for image/video/document)
+   - `commune_file_upload_size_bytes` (Histogram, no labels, bucket sizes for file sizes)
+2. **Export** both from `MetricsInstance`
+3. **Inject** via setter in the upload module (`apps/gateway/src/modules/channels/`)
+4. **Wire up** in `apps/gateway/src/index.ts` after `createMetrics()`
+
+## Infrastructure Context
+
+- **Prometheus** scrapes `/metrics` on both gateways (main :3000, admin :3005)
+- **Grafana** dashboards query Prometheus (metrics) and Loki (logs)
+- **Loki** receives JSON Lines from gateway containers via stdout
+- **Alertmanager** receives alerts from Prometheus alerting rules
+- `/metrics` endpoints bypass auth but are VPN-restricted via Traefik `admin-whitelist` middleware
+- **Database metrics**: handled by `postgres_exporter` at infra level (not application code)
+- **Redis metrics**: handled by `redis_exporter` at infra level (not application code)
+- Application-level Redis metric: only `commune_pubsub_events_total` (semantic event types that redis_exporter can't see)
+
+## Existing Metrics Reference
+
+| Metric                                  | Type      | Labels                     | Source                 |
+| --------------------------------------- | --------- | -------------------------- | ---------------------- |
+| `commune_http_request_duration_seconds` | Histogram | method, route, status_code | HTTP timing middleware |
+| `commune_http_requests_total`           | Counter   | method, route, status_code | HTTP timing middleware |
+| `commune_ws_connections_active`         | Gauge     | —                          | WS connection manager  |
+| `commune_ws_servers_active`             | Gauge     | —                          | WS connection manager  |
+| `commune_ws_channels_active`            | Gauge     | —                          | WS connection manager  |
+| `commune_ws_messages_total`             | Counter   | type                       | WS message handler     |
+| `commune_pubsub_events_total`           | Counter   | type                       | Redis pub/sub handler  |
+| `commune_auth_login_failures_total`     | Counter   | type                       | Auth service           |
+| `commune_build_info`                    | Gauge     | version, git_commit        | Startup                |
+
+Admin gateway exposes the same HTTP metrics and build info with `commune_admin_` prefix (no WS/pubsub metrics).
+
+## Related
+
+- [Structured Logging](logging.md) — LogTape guide, log levels, request correlation
+- [F059: Prometheus Metrics](../features/f059-prometheus-metrics.md) — feature spec and implementation details
+- [ADR-007: Audit Logging](../adr/007-audit-logging.md) — audit log architecture and design decisions
+- [Metrics source code](../../packages/gateway-shared/src/metrics.ts) — shared metrics factory
+- [CONVENTIONS.md](../../CONVENTIONS.md) — pre-commit checklist including observability item

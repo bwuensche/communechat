@@ -52,6 +52,7 @@ import {
 } from "./ws/websocket-handler";
 import { getStats as getWsStats } from "./ws/connection-manager";
 import { setPubsubMetricsCounter } from "./platform/pubsub";
+import { setAuthMetricsCounter } from "./modules/auth/service";
 import { createMetrics } from "@commune/gateway-shared";
 import { securityHeaders } from "./platform/security-headers";
 import { csrfMiddleware } from "./platform/csrf";
@@ -71,6 +72,7 @@ const {
   metricsRoutes,
   pubsubEventsTotal,
   wsMessagesTotal,
+  authLoginFailuresTotal,
 } = createMetrics({
   prefix: "commune",
   buildInfo: {
@@ -83,6 +85,7 @@ const {
 // Inject counters into modules (avoids circular deps)
 setPubsubMetricsCounter(pubsubEventsTotal);
 setWsMetricsCounter(wsMessagesTotal);
+setAuthMetricsCounter(authLoginFailuresTotal);
 
 // Security: Parse allowed origins from environment
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "http://localhost:5173")

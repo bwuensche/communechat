@@ -19,6 +19,7 @@ describe("metrics", () => {
       expect(result.metricsRoutes).toBeDefined();
       expect(result.pubsubEventsTotal).toBeDefined();
       expect(result.wsMessagesTotal).toBeDefined();
+      expect(result.authLoginFailuresTotal).toBeDefined();
     });
 
     it("creates separate registries per call (no shared singleton)", () => {
@@ -52,6 +53,7 @@ describe("metrics", () => {
       expect(body).toContain("commune_http_requests_total");
       expect(body).toContain("commune_ws_messages_total");
       expect(body).toContain("commune_pubsub_events_total");
+      expect(body).toContain("commune_auth_login_failures_total");
     });
 
     it("includes build info gauge when provided", async () => {
@@ -179,6 +181,20 @@ describe("metrics", () => {
       const metrics = await registry.metrics();
       expect(metrics).toContain("commune_ws_messages_total");
       expect(metrics).toContain('type="message_send"');
+    });
+
+    it("auth login failures counter increments with reason label", async () => {
+      const { authLoginFailuresTotal, registry } = createMetrics({
+        prefix: "commune",
+      });
+
+      authLoginFailuresTotal.inc({ type: "INVALID_PASSWORD" });
+      authLoginFailuresTotal.inc({ type: "USER_NOT_FOUND" });
+
+      const metrics = await registry.metrics();
+      expect(metrics).toContain("commune_auth_login_failures_total");
+      expect(metrics).toContain('type="INVALID_PASSWORD"');
+      expect(metrics).toContain('type="USER_NOT_FOUND"');
     });
   });
 });

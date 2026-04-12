@@ -30,8 +30,14 @@ import {
 } from "../../platform/redis";
 import { sendVerificationEmail } from "../../platform/email";
 import { getLogger } from "@commune/utils/logger";
+import type { MetricsCounter } from "@commune/gateway-shared";
 
 const log = getLogger(["commune", "gateway", "auth"]);
+
+let loginFailuresCounter: MetricsCounter | null = null;
+export function setAuthMetricsCounter(c: MetricsCounter) {
+  loginFailuresCounter = c;
+}
 
 // Auth error types
 export type AuthErrorCode =
@@ -217,7 +223,13 @@ async function recordLoginAttempt(
   failureReason?: string,
   ipAddress?: string,
   userAgent?: string,
+  email?: string,
 ): Promise<void> {
+  if (!success && failureReason) {
+    log.warn("Login failed", { reason: failureReason, email, ipAddress });
+    loginFailuresCounter?.inc({ type: failureReason });
+  }
+
   try {
     await db.insert(userLoginHistory).values({
       userId,
@@ -270,6 +282,7 @@ export async function loginUser(
       "USER_NOT_FOUND",
       ipAddress,
       userAgent,
+      normalizedEmail,
     );
     return err("INVALID_CREDENTIALS", "Invalid email or password");
   }
@@ -284,6 +297,7 @@ export async function loginUser(
       "ACCOUNT_SUSPENDED",
       ipAddress,
       userAgent,
+      normalizedEmail,
     );
     return err("ACCOUNT_SUSPENDED", "Your account has been suspended");
   }
@@ -297,6 +311,7 @@ export async function loginUser(
       "INVALID_PASSWORD",
       ipAddress,
       userAgent,
+      normalizedEmail,
     );
     return err("INVALID_CREDENTIALS", "Invalid email or password");
   }
@@ -309,6 +324,7 @@ export async function loginUser(
       "EMAIL_NOT_VERIFIED",
       ipAddress,
       userAgent,
+      normalizedEmail,
     );
     return err(
       "EMAIL_NOT_VERIFIED",
@@ -324,6 +340,7 @@ export async function loginUser(
       "PASSWORD_RESET_REQUIRED",
       ipAddress,
       userAgent,
+      normalizedEmail,
     );
     return err(
       "PASSWORD_RESET_REQUIRED",

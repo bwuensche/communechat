@@ -37,6 +37,7 @@ export interface MetricsInstance {
   metricsRoutes: Hono;
   pubsubEventsTotal: Counter;
   wsMessagesTotal: Counter;
+  authLoginFailuresTotal: Counter;
 }
 
 export function createMetrics(opts: MetricsOptions): MetricsInstance {
@@ -102,6 +103,13 @@ export function createMetrics(opts: MetricsOptions): MetricsInstance {
     registers: [registry],
   });
 
+  const authLoginFailuresTotal = new Counter({
+    name: `${prefix}_auth_login_failures_total`,
+    help: "Total failed login attempts by reason",
+    labelNames: ["type"],
+    registers: [registry],
+  });
+
   if (opts.buildInfo) {
     const buildInfoGauge = new Gauge({
       name: `${prefix}_build_info`,
@@ -147,5 +155,6 @@ export function createMetrics(opts: MetricsOptions): MetricsInstance {
     metricsRoutes,
     pubsubEventsTotal,
     wsMessagesTotal,
+    authLoginFailuresTotal,
   };
 }
