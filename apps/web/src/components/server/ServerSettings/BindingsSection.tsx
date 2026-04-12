@@ -226,6 +226,9 @@ export function BindingsSection({ serverId }: BindingsSectionProps) {
   }
 
   const isEditing = modalMode !== null && modalMode !== "create";
+  const editingBinding = isEditing
+    ? (bindings.find((b) => b.id === modalMode) ?? null)
+    : null;
 
   return (
     <div className={styles.section}>
@@ -403,21 +406,31 @@ export function BindingsSection({ serverId }: BindingsSectionProps) {
                 <label className={styles.formLabel} htmlFor="binding-agent">
                   Agent
                 </label>
-                <select
-                  id="binding-agent"
-                  className={styles.selectInput}
-                  value={form.agentId}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, agentId: e.target.value }))
-                  }
-                  disabled={isEditing || submitting}
-                >
-                  {agents.map((agent) => (
-                    <option key={agent.id} value={agent.id}>
-                      {agent.displayName || agent.username}
-                    </option>
-                  ))}
-                </select>
+                {isEditing ? (
+                  <div
+                    id="binding-agent"
+                    className={styles.readonlyValue}
+                    aria-readonly="true"
+                  >
+                    {getAgentLabel(form.agentId)}
+                  </div>
+                ) : (
+                  <select
+                    id="binding-agent"
+                    className={styles.selectInput}
+                    value={form.agentId}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, agentId: e.target.value }))
+                    }
+                    disabled={submitting}
+                  >
+                    {agents.map((agent) => (
+                      <option key={agent.id} value={agent.id}>
+                        {agent.displayName || agent.username}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
 
               {/* Target type — read-only in edit mode */}
@@ -428,23 +441,34 @@ export function BindingsSection({ serverId }: BindingsSectionProps) {
                 >
                   Target Type
                 </label>
-                <select
-                  id="binding-target-type"
-                  className={styles.selectInput}
-                  value={form.targetType}
-                  onChange={(e) =>
-                    setForm((f) => ({
-                      ...f,
-                      targetType: e.target.value as BindingTargetType,
-                      targetId: "",
-                    }))
-                  }
-                  disabled={isEditing || submitting}
-                >
-                  <option value="channel">Channel</option>
-                  <option value="thread">Thread</option>
-                  <option value="dm">DM</option>
-                </select>
+                {isEditing ? (
+                  <div
+                    id="binding-target-type"
+                    className={styles.readonlyValue}
+                    aria-readonly="true"
+                  >
+                    {form.targetType.charAt(0).toUpperCase() +
+                      form.targetType.slice(1)}
+                  </div>
+                ) : (
+                  <select
+                    id="binding-target-type"
+                    className={styles.selectInput}
+                    value={form.targetType}
+                    onChange={(e) =>
+                      setForm((f) => ({
+                        ...f,
+                        targetType: e.target.value as BindingTargetType,
+                        targetId: "",
+                      }))
+                    }
+                    disabled={submitting}
+                  >
+                    <option value="channel">Channel</option>
+                    <option value="thread">Thread</option>
+                    <option value="dm">DM</option>
+                  </select>
+                )}
               </div>
 
               {/* Target — read-only in edit mode */}
@@ -452,7 +476,17 @@ export function BindingsSection({ serverId }: BindingsSectionProps) {
                 <label className={styles.formLabel} htmlFor="binding-target">
                   Target
                 </label>
-                {form.targetType === "channel" && !isEditing ? (
+                {isEditing ? (
+                  <div
+                    id="binding-target"
+                    className={styles.readonlyValue}
+                    aria-readonly="true"
+                  >
+                    {editingBinding
+                      ? getTargetLabel(editingBinding)
+                      : form.targetId}
+                  </div>
+                ) : form.targetType === "channel" ? (
                   <select
                     id="binding-target"
                     className={styles.selectInput}
@@ -479,8 +513,7 @@ export function BindingsSection({ serverId }: BindingsSectionProps) {
                       setForm((f) => ({ ...f, targetId: e.target.value }))
                     }
                     placeholder="Target UUID"
-                    disabled={isEditing || submitting}
-                    readOnly={isEditing}
+                    disabled={submitting}
                   />
                 )}
               </div>

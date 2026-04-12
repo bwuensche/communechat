@@ -101,11 +101,48 @@
   color: var(--color-text-primary);
 }
 
-.toggle {
+.toggleSwitch {
+  position: relative;
   width: 36px;
   height: 20px;
-  accent-color: var(--color-primary-500);
+  background: var(--color-neutral-700);
+  border-radius: var(--radius-full);
   cursor: pointer;
+  border: none;
+  padding: 0;
+  transition: background var(--duration-fast) var(--ease-smooth);
+  flex-shrink: 0;
+}
+
+.toggleSwitchOn {
+  background: var(--color-primary-500);
+}
+
+.toggleSwitch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  background: var(--color-neutral-50);
+  border-radius: var(--radius-full);
+  transition: transform var(--duration-fast) var(--ease-smooth);
+}
+
+.toggleSwitchOn::after {
+  transform: translateX(16px);
+}
+
+.toggleSwitch:focus-visible {
+  outline: 2px solid var(--color-interactive-default);
+  outline-offset: 2px;
+}
+
+.settingsActions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-1);
 }
 
 .fieldRow {
@@ -647,7 +684,9 @@
   .confirmYes,
   .confirmNo,
   .copyButton,
-  .saveButton {
+  .saveButton,
+  .toggleSwitch,
+  .toggleSwitch::after {
     transition: none;
   }
 }

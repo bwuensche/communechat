@@ -266,15 +266,17 @@ export function AgentsTab({ serverId }: AgentsTabProps) {
             <>
               <h3 className={styles.sectionHeading}>Agent Settings</h3>
               <div className={styles.settingsSection}>
-                <label className={styles.toggleRow}>
+                <div className={styles.toggleRow}>
                   <span className={styles.toggleLabel}>Enable agents</span>
-                  <input
-                    type="checkbox"
-                    checked={agentsEnabled}
-                    onChange={(e) => setAgentsEnabled(e.target.checked)}
-                    className={styles.toggle}
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={agentsEnabled}
+                    aria-label="Enable agents"
+                    onClick={() => setAgentsEnabled(!agentsEnabled)}
+                    className={`${styles.toggleSwitch} ${agentsEnabled ? styles.toggleSwitchOn : ""}`}
                   />
-                </label>
+                </div>
 
                 <label className={styles.fieldRow}>
                   <span className={styles.fieldLabel}>Max agents per user</span>
@@ -293,14 +295,16 @@ export function AgentsTab({ serverId }: AgentsTabProps) {
                 </label>
 
                 {hasSettingsChanged && (
-                  <button
-                    className={styles.saveButton}
-                    onClick={handleSaveSettings}
-                    disabled={loading}
-                    type="button"
-                  >
-                    {loading ? "Saving..." : "Save Settings"}
-                  </button>
+                  <div className={styles.settingsActions}>
+                    <button
+                      className={styles.saveButton}
+                      onClick={handleSaveSettings}
+                      disabled={loading}
+                      type="button"
+                    >
+                      {loading ? "Saving..." : "Save Settings"}
+                    </button>
+                  </div>
                 )}
               </div>
             </>
