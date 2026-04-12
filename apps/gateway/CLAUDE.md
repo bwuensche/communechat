@@ -74,6 +74,16 @@ Pre-built loggers in `src/platform/logger.ts`: `log`, `wsLog`, `authLog`, `pubsu
 
 Full guide: [docs/concepts/logging.md](../../docs/concepts/logging.md)
 
+## Route Security Enforcement
+
+Two layers ensure every route has explicit auth:
+
+1. **Runtime `authGate`** (from `@commune/gateway-shared`) — runs after every request handler. Routes must set `authResolved = true` via `authMiddleware` or `markPublic()`. Unresolved routes get 403 in production, a warning in development.
+
+2. **Build-time policy manifest** (`src/platform/route-security.ts`) — every mounted route must have a `RouteSecurityPolicy` entry declaring: method, path, visibility, auth mechanism, authorization type, required permissions/scopes, and rationale. Validated by `scripts/validate-route-security.ts` (runs as part of `pnpm lint`).
+
+**When adding a new route**: add a matching policy entry to `route-security.ts`. If you forget, `pnpm lint` will fail.
+
 ## Real-time
 
 - Redis pub/sub for message distribution: `server:{serverId}:messages`

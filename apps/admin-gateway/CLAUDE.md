@@ -52,6 +52,16 @@ const routes = new Hono()
 - **Own cookies** — runs on different port (3005), so cookies are origin-scoped
 - **Separate CSRF exempt paths** — only login and refresh are exempt
 
+## Route Security Enforcement
+
+Two layers ensure every route has explicit auth (same pattern as the public gateway):
+
+1. **Runtime `authGate`** (from `@commune/gateway-shared`) — runs after every request handler. Routes must set `authResolved = true` via `authMiddleware`, `globalAdminMiddleware`, or `markPublic()`. Unresolved routes get 403 in production.
+
+2. **Build-time policy manifest** (`src/platform/route-security.ts`) — every mounted route must have a `RouteSecurityPolicy` entry declaring method, path, visibility, auth mechanism, and authorization type. Validated by `scripts/validate-admin-route-security.ts` (runs as part of `pnpm lint`).
+
+**When adding a new route**: add a matching policy entry to `route-security.ts`. If you forget, `pnpm lint` will fail.
+
 ## Logging
 
 Same as main gateway — **never use `console.log`**. Use `getLogger` from `@commune/utils/logger`:

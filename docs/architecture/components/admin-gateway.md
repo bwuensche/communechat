@@ -31,6 +31,16 @@ Admin-specific middleware in `src/platform/`:
 - `api-key-middleware.ts` — Static API key auth for IaC/programmatic access (set `ADMIN_API_KEY` env var)
 - `bootstrap.ts` — Auto-creates first admin user from `ADMIN_BOOTSTRAP_*` env vars at startup
 
+## Route Security Enforcement
+
+The admin gateway uses the same dual-layer route security as the public gateway:
+
+1. **Runtime `authGate`** — shared middleware from `@commune/gateway-shared`. Every route must explicitly resolve auth (`authMiddleware`, `globalAdminMiddleware`, or `markPublic()`). Unresolved routes return 403 in production.
+
+2. **Build-time policy manifest** — `src/platform/route-security.ts` declares a `RouteSecurityPolicy` for every mounted route. Validated by `scripts/validate-admin-route-security.ts`, which runs as part of `pnpm lint`. Catches missing policies, orphaned policies, and structural violations (e.g., a public route without a rationale, or an authenticated route with `auth: "none"`).
+
+When adding a new admin route, add a policy entry to `route-security.ts` — `pnpm lint` will fail otherwise.
+
 ## Key Differences from Public Gateway
 
 | Aspect           | Public Gateway            | Admin Gateway                       |

@@ -686,12 +686,22 @@ The gateway applies these security measures:
 - Icon/avatar uploads: 8MB (matches `MAX_ICON_SIZE`)
 - Returns 413 Payload Too Large when exceeded
 
-**Auth Gate** (via `auth-gate.ts`):
+**Auth Gate** (via `auth-gate.ts` from `@commune/gateway-shared`):
 
-- Safety net ensuring every route explicitly resolves authentication
+- Runtime safety net ensuring every route explicitly resolves authentication
+- Routes must set `authResolved = true` via `authMiddleware` or `markPublic()`
 - Defaults to `enforce` mode in production (blocks unresolved routes with 403)
 - Defaults to `warn` mode in development (logs warnings only)
 - Override with `AUTH_GATE_MODE` env var
+- Skips: OPTIONS (CORS preflight), `/health`, `/metrics`, and routes that already returned 4xx/5xx
+
+**Route Security Policy Manifest** (via `route-security.ts`):
+
+- Build-time validation that every mounted route has an explicit security policy
+- Each policy declares: method, path, visibility, auth mechanism, authorization type, required permissions/scopes, and rationale
+- Validation script (`scripts/validate-route-security.ts`) runs as part of `pnpm lint`
+- Checks: no orphaned policies, no missing policies, public routes have rationale, authenticated routes have middleware, mutating routes require permission/ownership, global-admin routes declare GLOBAL_ADMIN permission
+- The admin gateway has its own equivalent manifest (`apps/admin-gateway/src/platform/route-security.ts`) validated by `scripts/validate-admin-route-security.ts`
 
 **Rate Limiting**:
 
