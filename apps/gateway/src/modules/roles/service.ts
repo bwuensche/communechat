@@ -220,7 +220,6 @@ export async function createRole(
       },
     });
 
-    // Create audit log entry (F017)
     await createAuditLog(serverId, userId, "ROLE_CREATE", {
       targetType: "role",
       targetId: newRole.id,
@@ -348,7 +347,6 @@ export async function updateRole(
       },
     });
 
-    // Create audit log entry (F017)
     await createAuditLog(role.serverId, userId, "ROLE_UPDATE", {
       targetType: "role",
       targetId: role.id,
@@ -424,7 +422,6 @@ export async function deleteRole(
       roleId,
     });
 
-    // Create audit log entry (F017)
     await createAuditLog(role.serverId, userId, "ROLE_DELETE", {
       targetType: "role",
       targetId: role.id,
@@ -510,7 +507,6 @@ export async function reorderRoles(
       positions,
     });
 
-    // Create audit log entry (F017)
     const oldPositions = positions.map((p) => {
       const role = roleMap.get(p.id);
       return { id: p.id, position: role?.position ?? 0 };

@@ -118,7 +118,6 @@ export async function pinMessage(
       })
       .where(eq(messages.id, messageId));
 
-    // Create audit log entry (F017)
     await createAuditLog(serverId, userId, "MESSAGE_PIN", {
       targetType: "message",
       targetId: messageId,
@@ -173,7 +172,6 @@ export async function unpinMessage(
       })
       .where(eq(messages.id, messageId));
 
-    // Create audit log entry (F017)
     await createAuditLog(serverId, userId, "MESSAGE_UNPIN", {
       targetType: "message",
       targetId: messageId,

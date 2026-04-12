@@ -382,7 +382,6 @@ export async function updateServer(
       return err("SERVER_NOT_FOUND", "Server not found");
     }
 
-    // Create audit log entry (F017)
     await createAuditLog(serverId, userId, "SERVER_UPDATE", {
       targetType: "server",
       targetId: serverId,
@@ -429,7 +428,6 @@ export async function deleteServer(
       .set({ deletedAt: new Date() })
       .where(eq(servers.id, serverId));
 
-    // Create audit log entry (F017)
     await createAuditLog(serverId, userId, "SERVER_DELETE", {
       targetType: "server",
       targetId: serverId,

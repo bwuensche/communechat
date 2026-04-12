@@ -159,7 +159,6 @@ export async function setChannelOverride(
           ),
         );
 
-      // Create audit log entry (F017)
       await createAuditLog(
         channel.serverId,
         actorUserId,
@@ -188,7 +187,6 @@ export async function setChannelOverride(
         deny,
       });
 
-      // Create audit log entry (F017)
       await createAuditLog(
         channel.serverId,
         actorUserId,
@@ -286,7 +284,6 @@ export async function deleteChannelOverride(
         ),
       );
 
-    // Create audit log entry (F017)
     await createAuditLog(
       channel.serverId,
       actorUserId,

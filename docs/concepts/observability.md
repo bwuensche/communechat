@@ -278,7 +278,7 @@ If you were adding upload metrics, you would:
 | `commune_files_upload_size_bytes` | Histogram | type   | File service     | image, video, audio, document |
 | `commune_search_queries_total`    | Counter   | type   | Search service   | text, hybrid, vector          |
 | `commune_search_duration_seconds` | Histogram | type   | Search service   | text, hybrid, vector          |
-| `commune_dms_created_total`       | Counter   | type   | DM service       | message                       |
+| `commune_dm_messages_total`       | Counter   | type   | DM service       | message                       |
 | `commune_presence_updates_total`  | Counter   | type   | Presence service | online, offline, idle, dnd    |
 
 ### Security Metrics

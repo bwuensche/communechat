@@ -90,7 +90,7 @@ const {
   filesUploadSizeBytes,
   searchQueriesTotal,
   searchDurationSeconds,
-  dmsCreatedTotal,
+  dmMessagesTotal,
   presenceUpdatesTotal,
   rateLimitHitsTotal,
   jobsCompletedTotal,
@@ -112,29 +112,18 @@ setAuthMetricsCounter(authLoginFailuresTotal);
 setMessagesMetrics(messagesTotal);
 setFileMetrics(filesUploadedTotal, filesUploadSizeBytes);
 setSearchMetrics(searchQueriesTotal, searchDurationSeconds);
-setDmsMetrics(dmsCreatedTotal);
+setDmsMetrics(dmMessagesTotal);
 setPresenceMetrics(presenceUpdatesTotal);
 setRateLimitMetricsCounter(rateLimitHitsTotal);
-setCleanupDeletedServersMetrics(
-  jobsCompletedTotal,
-  jobsFailedTotal,
-  jobsDurationSeconds,
-);
-setCleanupOrphanedFilesMetrics(
-  jobsCompletedTotal,
-  jobsFailedTotal,
-  jobsDurationSeconds,
-);
-setIdleDetectionMetrics(
-  jobsCompletedTotal,
-  jobsFailedTotal,
-  jobsDurationSeconds,
-);
-setPermissionProjectionMetrics(
-  jobsCompletedTotal,
-  jobsFailedTotal,
-  jobsDurationSeconds,
-);
+const jobMetrics = {
+  completed: jobsCompletedTotal,
+  failed: jobsFailedTotal,
+  duration: jobsDurationSeconds,
+};
+setCleanupDeletedServersMetrics(jobMetrics);
+setCleanupOrphanedFilesMetrics(jobMetrics);
+setIdleDetectionMetrics(jobMetrics);
+setPermissionProjectionMetrics(jobMetrics);
 
 // Security: Parse allowed origins from environment
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "http://localhost:5173")

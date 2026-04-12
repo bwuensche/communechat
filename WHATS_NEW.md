@@ -20,7 +20,7 @@ Full observability audit and remediation across logging, Prometheus metrics, and
 
 **11 new Prometheus metrics** added to `packages/gateway-shared/src/metrics.ts`:
 
-- `commune_messages_total` (created/updated/deleted), `commune_files_uploaded_total`, `commune_files_upload_size_bytes`, `commune_search_queries_total`, `commune_search_duration_seconds`, `commune_dms_created_total`, `commune_presence_updates_total`, `commune_rate_limit_hits_total`, `commune_jobs_completed_total`, `commune_jobs_failed_total`, `commune_jobs_duration_seconds`
+- `commune_messages_total` (created/updated/deleted), `commune_files_uploaded_total`, `commune_files_upload_size_bytes`, `commune_search_queries_total`, `commune_search_duration_seconds`, `commune_dm_messages_total`, `commune_presence_updates_total`, `commune_rate_limit_hits_total`, `commune_jobs_completed_total`, `commune_jobs_failed_total`, `commune_jobs_duration_seconds`
 
 **Logging fixes**: Added structured logging to presence module (was silent), avatars module (was dark), admin-gateway auth/feedback (silent catch blocks), WS typing service (silent parse errors).
 

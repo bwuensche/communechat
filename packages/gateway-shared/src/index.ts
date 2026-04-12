@@ -81,4 +81,5 @@ export {
   type MetricsCounter,
   type MetricsSimpleCounter,
   type MetricsHistogram,
+  type JobMetricsHandles,
 } from "./metrics";

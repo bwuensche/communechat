@@ -7,8 +7,6 @@ import { z } from "zod";
 import { globalAdminMiddleware } from "../../platform/global-admin-middleware";
 import { serviceError, rateLimit } from "@commune/gateway-shared";
 import { getLogger } from "@commune/utils/logger";
-
-const log = getLogger(["commune", "admin-gateway", "feedback"]);
 import {
   getReport,
   listReports,
@@ -25,6 +23,8 @@ import type {
   FeedbackStatus,
   FeedbackType,
 } from "@commune/types/feedback";
+
+const log = getLogger(["commune", "admin-gateway", "feedback"]);
 
 // ============================================================================
 // Validation Schemas

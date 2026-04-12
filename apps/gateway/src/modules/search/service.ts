@@ -320,7 +320,6 @@ export async function searchMessages(
   } = options;
 
   const mode = resolveSearchMode(options.mode);
-  const startTime = performance.now();
 
   try {
     // 1. Get viewable text channels for user (voice channels don't have searchable messages)
@@ -364,6 +363,7 @@ export async function searchMessages(
       const queryEmbedding = await safeEmbedQuery(q);
 
       if (queryEmbedding) {
+        const searchStart = performance.now();
         const searchOptions = {
           authorId,
           before: before ? normalizeDateParam(before, "before") : undefined,
@@ -412,7 +412,7 @@ export async function searchMessages(
         );
 
         const searchType = mode === "hybrid" ? "hybrid" : "vector";
-        const durationSec = (performance.now() - startTime) / 1000;
+        const durationSec = (performance.now() - searchStart) / 1000;
         searchCounter?.inc({ type: searchType });
         searchDurationHistogram?.observe({ type: searchType }, durationSec);
 
@@ -422,6 +422,7 @@ export async function searchMessages(
     }
 
     // Keyword-only search (original implementation)
+    const searchStart = performance.now();
     const keywordResult = await keywordSearch(q, allowedChannelIds, {
       authorId,
       before,
@@ -432,7 +433,7 @@ export async function searchMessages(
       offset,
     });
 
-    const durationSec = (performance.now() - startTime) / 1000;
+    const durationSec = (performance.now() - searchStart) / 1000;
     searchCounter?.inc({ type: "text" });
     searchDurationHistogram?.observe({ type: "text" }, durationSec);
 
@@ -768,7 +769,6 @@ export async function searchMessagesForAgent(
 
   const mode = resolveSearchMode(options.mode);
   const limit = Math.min(rawLimit, 100);
-  const startTimeAgent = performance.now();
 
   try {
     // 1. Get viewable text channels (voice channels don't have searchable messages)
@@ -847,6 +847,7 @@ export async function searchMessagesForAgent(
       const queryEmbedding = await safeEmbedQuery(q);
 
       if (queryEmbedding) {
+        const searchStart = performance.now();
         const searchOptions = {
           authorId,
           before: before ? normalizeDateParam(before, "before") : undefined,
@@ -907,13 +908,10 @@ export async function searchMessagesForAgent(
           );
         }
 
-        const agentSearchType = mode === "hybrid" ? "hybrid" : "vector";
-        const agentDurationSec = (performance.now() - startTimeAgent) / 1000;
-        searchCounter?.inc({ type: agentSearchType });
-        searchDurationHistogram?.observe(
-          { type: agentSearchType },
-          agentDurationSec,
-        );
+        const searchType = mode === "hybrid" ? "hybrid" : "vector";
+        const durationSec = (performance.now() - searchStart) / 1000;
+        searchCounter?.inc({ type: searchType });
+        searchDurationHistogram?.observe({ type: searchType }, durationSec);
 
         return ok(response);
       }
@@ -921,27 +919,24 @@ export async function searchMessagesForAgent(
     }
 
     // Keyword-only search (original logic)
-    const agentKeywordResult = await keywordSearchForAgent(
-      q,
-      allowedChannelIds,
-      {
-        authorId,
-        before,
-        after,
-        hasFile,
-        hasLink,
-        limit,
-        offset,
-        includeFacets,
-        inThread,
-      },
-    );
+    const searchStart = performance.now();
+    const keywordResult = await keywordSearchForAgent(q, allowedChannelIds, {
+      authorId,
+      before,
+      after,
+      hasFile,
+      hasLink,
+      limit,
+      offset,
+      includeFacets,
+      inThread,
+    });
 
-    const agentKeywordDurationSec = (performance.now() - startTimeAgent) / 1000;
+    const durationSec = (performance.now() - searchStart) / 1000;
     searchCounter?.inc({ type: "text" });
-    searchDurationHistogram?.observe({ type: "text" }, agentKeywordDurationSec);
+    searchDurationHistogram?.observe({ type: "text" }, durationSec);
 
-    return agentKeywordResult;
+    return keywordResult;
   } catch (error) {
     log.error("Agent search failed", { error });
     return err("INVALID_INPUT", "Search failed");

@@ -20,6 +20,13 @@ export type MetricsHistogram = {
   observe(labels: { type: string }, value: number): void;
 };
 
+/** Grouped handles for background job metrics — avoids 3-arg setter boilerplate */
+export interface JobMetricsHandles {
+  completed: MetricsCounter;
+  failed: MetricsCounter;
+  duration: MetricsHistogram;
+}
+
 const EXCLUDED_PATHS = new Set(["/metrics", "/health"]);
 
 function shouldSkipPath(path: string): boolean {
@@ -43,20 +50,17 @@ export interface MetricsInstance {
   registry: Registry;
   httpTimingMiddleware: MiddlewareHandler;
   metricsRoutes: Hono;
-  // Existing counters
   pubsubEventsTotal: Counter;
   wsMessagesTotal: Counter;
   authLoginFailuresTotal: Counter;
-  // P0 counters (observability audit 2026-04-12)
   messagesTotal: Counter;
   filesUploadedTotal: Counter;
   searchQueriesTotal: Counter;
-  dmsCreatedTotal: Counter;
+  dmMessagesTotal: Counter;
   presenceUpdatesTotal: Counter;
   rateLimitHitsTotal: Counter;
   jobsCompletedTotal: Counter;
   jobsFailedTotal: Counter;
-  // P0 histograms
   filesUploadSizeBytes: Histogram;
   searchDurationSeconds: Histogram;
   jobsDurationSeconds: Histogram;
@@ -132,8 +136,6 @@ export function createMetrics(opts: MetricsOptions): MetricsInstance {
     registers: [registry],
   });
 
-  // --- P0 metrics (observability audit 2026-04-12) ---
-
   const messagesTotal = new Counter({
     name: `${prefix}_messages_total`,
     help: "Total messages by operation type",
@@ -173,9 +175,9 @@ export function createMetrics(opts: MetricsOptions): MetricsInstance {
     registers: [registry],
   });
 
-  const dmsCreatedTotal = new Counter({
-    name: `${prefix}_dms_created_total`,
-    help: "Total DM messages created",
+  const dmMessagesTotal = new Counter({
+    name: `${prefix}_dm_messages_total`,
+    help: "Total DM messages by operation type",
     labelNames: ["type"],
     registers: [registry],
   });
@@ -267,7 +269,7 @@ export function createMetrics(opts: MetricsOptions): MetricsInstance {
     filesUploadSizeBytes,
     searchQueriesTotal,
     searchDurationSeconds,
-    dmsCreatedTotal,
+    dmMessagesTotal,
     presenceUpdatesTotal,
     rateLimitHitsTotal,
     jobsCompletedTotal,

@@ -129,7 +129,6 @@ export async function createCategory(
       return err("INVALID_INPUT", "Failed to create category");
     }
 
-    // Create audit log entry (F017)
     await createAuditLog(serverId, userId, "CATEGORY_CREATE", {
       targetType: "category",
       targetId: newCategory.id,
@@ -202,7 +201,6 @@ export async function updateCategory(
       return err("CATEGORY_NOT_FOUND", "Category not found");
     }
 
-    // Create audit log entry (F017)
     await createAuditLog(category.serverId, userId, "CATEGORY_UPDATE", {
       targetType: "category",
       targetId: category.id,
@@ -252,7 +250,6 @@ export async function deleteCategory(
     // Delete category (channels will have categoryId set to NULL due to ON DELETE SET NULL)
     await db.delete(categories).where(eq(categories.id, categoryId));
 
-    // Create audit log entry (F017)
     await createAuditLog(category.serverId, userId, "CATEGORY_DELETE", {
       targetType: "category",
       targetId: category.id,
@@ -372,7 +369,6 @@ export async function createChannel(
       return err("INVALID_INPUT", "Failed to create channel");
     }
 
-    // Create audit log entry (F017)
     await createAuditLog(serverId, userId, "CHANNEL_CREATE", {
       targetType: "channel",
       targetId: newChannel.id,
@@ -480,7 +476,6 @@ export async function updateChannel(
       return err("CHANNEL_NOT_FOUND", "Channel not found");
     }
 
-    // Create audit log entry (F017)
     await createAuditLog(channel.serverId, userId, "CHANNEL_UPDATE", {
       targetType: "channel",
       targetId: channel.id,
@@ -532,7 +527,6 @@ export async function deleteChannel(
     // Delete channel (messages will need to be handled when F004 is implemented)
     await db.delete(channels).where(eq(channels.id, channelId));
 
-    // Create audit log entry (F017)
     await createAuditLog(channel.serverId, userId, "CHANNEL_DELETE", {
       targetType: "channel",
       targetId: channel.id,

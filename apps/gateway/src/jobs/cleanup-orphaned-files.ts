@@ -3,21 +3,13 @@
 import { db, files, messages, isNotNull, eq, inArray } from "@commune/db";
 import { deleteFile as deleteFromS3 } from "../platform/s3";
 import { jobLog } from "../platform/logger";
-import type { MetricsCounter, MetricsHistogram } from "@commune/gateway-shared";
+import type { JobMetricsHandles } from "@commune/gateway-shared";
 
 const BATCH_SIZE = 100;
 
-let jobsCompleted: MetricsCounter | null = null;
-let jobsFailed: MetricsCounter | null = null;
-let jobsDuration: MetricsHistogram | null = null;
-export function setJobMetrics(
-  completed: MetricsCounter,
-  failed: MetricsCounter,
-  duration: MetricsHistogram,
-) {
-  jobsCompleted = completed;
-  jobsFailed = failed;
-  jobsDuration = duration;
+let jm: JobMetricsHandles | null = null;
+export function setJobMetrics(m: JobMetricsHandles) {
+  jm = m;
 }
 
 /**
@@ -41,7 +33,7 @@ export async function cleanupOrphanedFiles(): Promise<void> {
       .limit(BATCH_SIZE);
 
     if (orphanedFiles.length === 0) {
-      jobsCompleted?.inc({ type: "cleanup_orphaned_files" });
+      jm?.completed.inc({ type: "cleanup_orphaned_files" });
       return;
     }
 
@@ -60,12 +52,12 @@ export async function cleanupOrphanedFiles(): Promise<void> {
     jobLog.info("Backfill: deleted orphaned files", {
       count: orphanedFiles.length,
     });
-    jobsCompleted?.inc({ type: "cleanup_orphaned_files" });
+    jm?.completed.inc({ type: "cleanup_orphaned_files" });
   } catch (error) {
     jobLog.error("Backfill failed", { error });
-    jobsFailed?.inc({ type: "cleanup_orphaned_files" });
+    jm?.failed.inc({ type: "cleanup_orphaned_files" });
   } finally {
     const duration = (performance.now() - start) / 1000;
-    jobsDuration?.observe({ type: "cleanup_orphaned_files" }, duration);
+    jm?.duration.observe({ type: "cleanup_orphaned_files" }, duration);
   }
 }
