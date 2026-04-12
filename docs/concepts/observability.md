@@ -66,7 +66,7 @@ When you need to observe something, ask these questions in order:
 
 ### Use both when
 
-- **Rate limit violations**: metric `commune_rate_limit_hits_total{action}` for alerting + log with IP/userId for investigation
+- **Rate limit violations**: metric `commune_rate_limit_hits_total{type}` for alerting + HTTP 429/request context for investigation until dedicated rejection logs exist
 - **Error spikes**: metric counter by status code for alerting + log with error details for debugging
 - **Slow requests**: histogram captures latency distribution + log requests exceeding threshold (e.g., >5s) with full context
 
@@ -283,10 +283,10 @@ If you were adding upload metrics, you would:
 
 ### Security Metrics
 
-| Metric                              | Type    | Labels | Source                | Label values                                                                                     |
-| ----------------------------------- | ------- | ------ | --------------------- | ------------------------------------------------------------------------------------------------ |
-| `commune_auth_login_failures_total` | Counter | type   | Auth service          | USER_NOT_FOUND, INVALID_PASSWORD, ACCOUNT_SUSPENDED, EMAIL_NOT_VERIFIED, PASSWORD_RESET_REQUIRED |
-| `commune_rate_limit_hits_total`     | Counter | type   | Rate limit middleware | login, register, message, etc. (action names)                                                    |
+| Metric                              | Type    | Labels | Source                | Label values                                                                                      |
+| ----------------------------------- | ------- | ------ | --------------------- | ------------------------------------------------------------------------------------------------- |
+| `commune_auth_login_failures_total` | Counter | type   | Auth service          | USER_NOT_FOUND, INVALID_PASSWORD, ACCOUNT_SUSPENDED, EMAIL_NOT_VERIFIED, PASSWORD_RESET_REQUIRED  |
+| `commune_rate_limit_hits_total`     | Counter | type   | Rate limit middleware | login, register, resendVerification, and other bounded action keys from `checkRateLimitGeneric()` |
 
 ### Background Job Metrics
 
