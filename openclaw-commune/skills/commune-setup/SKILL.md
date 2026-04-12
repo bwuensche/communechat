@@ -109,9 +109,8 @@ openclaw plugins install @commune/openclaw-plugin
 
 **Compatibility requirements:**
 
-- OpenClaw v2026.3.14 or later (plugin SDK adapter interface)
-- TypeScript 5.4+
-- Node.js 18+ or Bun
+- OpenClaw v2026.4.11 or later
+- Node.js 22+ or Bun
 
 If the user's OpenClaw version is too old, they'll need to update first: `openclaw update`.
 
@@ -190,7 +189,7 @@ Now wire everything together in `~/.openclaw/openclaw.json`. Ask the user a few 
    - Artifacts (rich HTML/Markdown documents) — default: on
    - Visual effects (fireworks, confetti, etc.) — default: on
    - Streaming GenUI (structured UI blocks via SSE) — default: on
-   - Voice channels (experimental) — default: off
+   - Voice channels — **stub/preview only**, not functional for production use. Default: off.
 
 ### Generate the config
 
@@ -237,6 +236,8 @@ Based on their answers, generate the full config block. Here's the template — 
   }
 }
 ```
+
+> **Note:** `enableVoice` is a preview flag. Voice support is currently stub-level in the plugin — enabling it will not provide working voice channels. Leave it set to `false` unless you are actively developing against the voice protocol.
 
 Tell the user to merge this into their existing `~/.openclaw/openclaw.json` (not replace the whole file — they may have other channels configured).
 
@@ -303,15 +304,38 @@ After the connection is verified, offer to install the Commune agent skills. The
 > - **commune** — Covers messaging, reactions, threads, artifacts, effects, and sounds
 > - **commune-genui** — Design guide for rich GenUI component blocks (dashboards, maps, interactive elements)
 
-If yes, the skills are bundled with the plugin:
+If yes, the skills are bundled with the plugin. There are two ways to load them:
 
-```bash
-# Copy skills to the agent's skill directory
-cp -r ~/.openclaw/extensions/commune/skills/commune ~/.openclaw/agents/<agent-name>/skills/
-cp -r ~/.openclaw/extensions/commune/skills/commune-genui ~/.openclaw/agents/<agent-name>/skills/
+**Option A: Via the plugin (recommended)**
+
+If the commune plugin is installed and its manifest includes the `skills` entry (which it should by default), the skills are automatically available to any agent that has the commune plugin enabled. No manual copying needed.
+
+To verify, check that `openclaw.plugin.json` in the plugin directory includes:
+
+```json
+"skills": ["./skills"]
 ```
 
-Replace `<agent-name>` with the agent's directory name. The skills will be available next time the agent starts.
+**Option B: Manual install**
+
+If you need to load the skills independently of the plugin, add the plugin's skills directory to `skills.load.extraDirs` in `~/.openclaw/openclaw.json`:
+
+```json
+{
+  "skills": {
+    "load": {
+      "extraDirs": ["~/.openclaw/extensions/commune/skills"]
+    }
+  }
+}
+```
+
+Or copy the individual skill directories into a supported skill root:
+
+```bash
+cp -r ~/.openclaw/extensions/commune/skills/commune ~/.openclaw/skills/
+cp -r ~/.openclaw/extensions/commune/skills/commune-genui ~/.openclaw/skills/
+```
 
 ## Session Modes (optional advanced topic)
 
@@ -324,3 +348,48 @@ Only bring this up if the user asks or if they have a specific use case that war
 | `"global"`  | All Commune messages share one session  | Single-purpose bots                               |
 
 Set via `channels.commune.sessionMode` in the config.
+
+## Forward-Auth (optional advanced topic)
+
+Only bring this up if the user mentions a reverse proxy, SSO, Authentik, Authelia, or if they're getting 401/403 errors despite having a valid Commune token.
+
+When Commune is deployed behind a reverse proxy with forward-auth (e.g., Authentik), API clients need additional credentials to pass through the SSO layer before reaching the Commune gateway. The plugin supports this via the `channels.commune.forwardAuth` config block.
+
+Currently supported providers: **Authentik** (OAuth2 client credentials flow).
+
+### Configuration
+
+Add the `forwardAuth` block inside `channels.commune` in `~/.openclaw/openclaw.json`:
+
+```json
+{
+  "channels": {
+    "commune": {
+      "forwardAuth": {
+        "provider": "authentik",
+        "tokenUrl": "https://auth.example.com/application/o/token/",
+        "clientId": "your-oauth2-client-id",
+        "clientSecret": "your-oauth2-client-secret"
+      }
+    }
+  }
+}
+```
+
+### Environment variable alternative
+
+Each field can be set via environment variables instead of the config file:
+
+| Config key     | Environment variable                 |
+| -------------- | ------------------------------------ |
+| `tokenUrl`     | `COMMUNE_FORWARD_AUTH_TOKEN_URL`     |
+| `clientId`     | `COMMUNE_FORWARD_AUTH_CLIENT_ID`     |
+| `clientSecret` | `COMMUNE_FORWARD_AUTH_CLIENT_SECRET` |
+
+Config file values take precedence over environment variables.
+
+### Notes
+
+- Forward-auth is **disabled by default**. It activates when the `forwardAuth` config block exists.
+- Set `"enabled": false` in the `forwardAuth` block to explicitly disable it.
+- The plugin obtains and refreshes OAuth2 tokens automatically; tokens are injected as headers alongside the Commune bearer token on every API request.

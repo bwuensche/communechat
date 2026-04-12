@@ -113,7 +113,7 @@ let singleton: CommuneRuntime | null = null;
  * Build the full URL for an API call: baseUrl + /api/v1/ + path.
  * Validates the baseUrl to prevent SSRF.
  */
-function buildUrl(baseUrl: string, path: string): string {
+export function buildUrl(baseUrl: string, path: string): string {
   validateUrl(baseUrl);
   const base = baseUrl.replace(/\/+$/, "");
   const cleanPath = path.replace(/^\/+/, "");

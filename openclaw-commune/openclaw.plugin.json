@@ -1,6 +1,7 @@
 {
   "id": "commune",
   "channels": ["commune"],
+  "skills": ["./skills"],
   "configSchema": {
     "type": "object",
     "additionalProperties": false,

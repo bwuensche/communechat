@@ -11,7 +11,7 @@ import type {
   AgentToolResult,
   ArtifactType,
 } from "../types/plugin-sdk.js";
-import { getCommuneRuntime } from "../runtime.js";
+import { buildUrl, getCommuneRuntime } from "../runtime.js";
 import { resolveConfig } from "../config.js";
 import { createArtifact } from "../artifacts.js";
 
@@ -110,8 +110,10 @@ export function communeUploadArtifact(api: PluginAPI): AgentToolDefinition {
           summary,
         });
 
-        const baseUrl = pluginConfig.baseUrl;
-        const renderUrl = `${baseUrl}/artifacts/${encodeURIComponent(artifact.id)}/render`;
+        const renderUrl = buildUrl(
+          pluginConfig.baseUrl,
+          `artifacts/${encodeURIComponent(artifact.id)}/render`,
+        );
 
         return {
           content: [

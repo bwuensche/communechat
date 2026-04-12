@@ -39,7 +39,7 @@ Use the `message` tool with `channel: "commune"` for messaging, plus three dedic
 
 ## Message Tool Actions
 
-Supported actions via the `message` tool: `send`, `reply`, `edit`, `delete`, `react`, `unreact`, `pin`, `unpin`.
+Supported actions via the `message` tool: `send`, `reply`, `edit`, `delete`, `react`, `unreact`, `pin`, `unpin`, `sendWithEffect`, `thread-create`, `thread-list`, `thread-reply`.
 
 ### Send a message
 
@@ -142,6 +142,63 @@ Supported actions via the `message` tool: `send`, `reply`, `edit`, `delete`, `re
   "messageId": "msg_789"
 }
 ```
+
+### Send with visual effect
+
+```json
+{
+  "action": "sendWithEffect",
+  "channel": "commune",
+  "to": "channel:ch_abc123",
+  "message": "We shipped v2.0!",
+  "serverId": "srv_xyz",
+  "effect": "fireworks"
+}
+```
+
+Sends the message and triggers a server-wide visual effect simultaneously. The `serverId` and `effect` params are required for the effect to fire. See the `commune_trigger_effect` tool for the list of available effects. The effect is best-effort — if it fails, the message still sends.
+
+### Create a thread
+
+```json
+{
+  "action": "thread-create",
+  "channel": "commune",
+  "channelId": "ch_abc123",
+  "messageId": "msg_789",
+  "message": "Starting a discussion on this.",
+  "name": "Design review"
+}
+```
+
+Creates a new thread on an existing message. Returns the new `threadId`. The `name` parameter is optional.
+
+### List threads in a channel
+
+```json
+{
+  "action": "thread-list",
+  "channel": "commune",
+  "channelId": "ch_abc123",
+  "limit": 10,
+  "includeArchived": false
+}
+```
+
+Lists threads in a channel. Returns thread IDs, reply counts, and last activity timestamps.
+
+### Reply to a thread
+
+```json
+{
+  "action": "thread-reply",
+  "channel": "commune",
+  "threadId": "thr_def456",
+  "message": "Here are my thoughts on this..."
+}
+```
+
+Replies to an existing thread by thread ID.
 
 ## Dedicated Commune Tools
 
