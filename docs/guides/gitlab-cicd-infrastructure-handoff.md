@@ -35,7 +35,8 @@ Current production model:
 - Commune host runtime: Podman + Quadlet
 - reverse proxy: Traefik file provider only
 - deployment style: explicit image refs passed into infra deploy scripts
-- private registry: `registry.gitlab.internal:5050`
+- private registry: `https://registry.gitlab.internal:5050`
+- canonical app project path: `mycoflux/commune/app`
 
 Implication for CI:
 
@@ -47,13 +48,17 @@ Implication for CI:
 
 The deployable production images and their build contexts are:
 
-| Runtime role        | Dockerfile                       | Recommended image reference                                         |
-| ------------------- | -------------------------------- | ------------------------------------------------------------------- |
-| Database migrations | `packages/db/Dockerfile.migrate` | `registry.gitlab.internal:5050/commune/commune-migrate:<tag>`       |
-| API gateway         | `apps/gateway/Dockerfile`        | `registry.gitlab.internal:5050/commune/commune-gateway:<tag>`       |
-| Web frontend        | `apps/web/Dockerfile`            | `registry.gitlab.internal:5050/commune/commune-web:<tag>`           |
-| Admin API gateway   | `apps/admin-gateway/Dockerfile`  | `registry.gitlab.internal:5050/commune/commune-admin-gateway:<tag>` |
-| Admin web frontend  | `apps/admin/Dockerfile`          | `registry.gitlab.internal:5050/commune/commune-admin-web:<tag>`     |
+| Runtime role        | Dockerfile                       | Recommended image reference                        |
+| ------------------- | -------------------------------- | -------------------------------------------------- |
+| Database migrations | `packages/db/Dockerfile.migrate` | `${CI_REGISTRY_IMAGE}/commune-migrate:<tag>`       |
+| API gateway         | `apps/gateway/Dockerfile`        | `${CI_REGISTRY_IMAGE}/commune-gateway:<tag>`       |
+| Web frontend        | `apps/web/Dockerfile`            | `${CI_REGISTRY_IMAGE}/commune-web:<tag>`           |
+| Admin API gateway   | `apps/admin-gateway/Dockerfile`  | `${CI_REGISTRY_IMAGE}/commune-admin-gateway:<tag>` |
+| Admin web frontend  | `apps/admin/Dockerfile`          | `${CI_REGISTRY_IMAGE}/commune-admin-web:<tag>`     |
+
+For the current `mycoflux/commune/app` project, `CI_REGISTRY_IMAGE` resolves to:
+
+- `registry.gitlab.internal:5050/mycoflux/commune/app`
 
 Recommended tag strategy:
 
@@ -70,7 +75,7 @@ Current production registry:
 Properties:
 
 - private network only
-- HTTP, not HTTPS
+- HTTPS with the internal infrastructure CA
 - authentication required
 - trusted explicitly by the Commune host runtime
 
@@ -112,16 +117,16 @@ If image naming changes, the exact exported values must change too.
 Example:
 
 ```bash
-export COMMUNE_MIGRATE_IMAGE="registry.gitlab.internal:5050/commune/commune-migrate:${CI_COMMIT_SHA}"
-export COMMUNE_GATEWAY_IMAGE="registry.gitlab.internal:5050/commune/commune-gateway:${CI_COMMIT_SHA}"
-export COMMUNE_WEB_IMAGE="registry.gitlab.internal:5050/commune/commune-web:${CI_COMMIT_SHA}"
-export COMMUNE_ADMIN_GATEWAY_IMAGE="registry.gitlab.internal:5050/commune/commune-admin-gateway:${CI_COMMIT_SHA}"
-export COMMUNE_ADMIN_WEB_IMAGE="registry.gitlab.internal:5050/commune/commune-admin-web:${CI_COMMIT_SHA}"
+export COMMUNE_MIGRATE_IMAGE="${CI_REGISTRY_IMAGE}/commune-migrate:${CI_COMMIT_SHA}"
+export COMMUNE_GATEWAY_IMAGE="${CI_REGISTRY_IMAGE}/commune-gateway:${CI_COMMIT_SHA}"
+export COMMUNE_WEB_IMAGE="${CI_REGISTRY_IMAGE}/commune-web:${CI_COMMIT_SHA}"
+export COMMUNE_ADMIN_GATEWAY_IMAGE="${CI_REGISTRY_IMAGE}/commune-admin-gateway:${CI_COMMIT_SHA}"
+export COMMUNE_ADMIN_WEB_IMAGE="${CI_REGISTRY_IMAGE}/commune-admin-web:${CI_COMMIT_SHA}"
 export COMMUNE_IMAGE_REGISTRY_USER="${CI_REGISTRY_USER}"
 export COMMUNE_IMAGE_REGISTRY_PASSWORD="${CI_REGISTRY_PASSWORD}"
 ```
 
-If the actual GitLab project path differs, that is fine, but the pipeline and infrastructure handoff must use the exact same strings.
+The pipeline and infrastructure handoff must use the exact same strings. Do not hardcode a second flat registry namespace beside `CI_REGISTRY_IMAGE`.
 
 ## Recommended production deploy command
 
