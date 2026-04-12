@@ -23,12 +23,16 @@ const WEBHOOK_TYPE_LABELS: Record<WebhookType, string> = {
   generic: "Generic",
   alertmanager: "Alertmanager",
   grafana: "Grafana",
+  github: "GitHub",
+  gitlab: "GitLab",
 };
 
 const WEBHOOK_TYPE_DESCRIPTIONS: Record<WebhookType, string> = {
   generic: "Accepts any JSON payload with a content field",
   alertmanager: "Parses Prometheus Alertmanager webhook format",
   grafana: "Parses Grafana alerting webhook format",
+  github: "Parses GitHub webhook events (push, PR, issues, CI)",
+  gitlab: "Parses GitLab webhook events (push, MR, issues, pipelines)",
 };
 
 function formatRelativeDate(isoString: string): string {
@@ -662,7 +666,13 @@ export function WebhooksTab({ serverId }: WebhooksTabProps) {
                 <legend className={styles.fieldLabelText}>Type</legend>
                 <div className={styles.typeOptions}>
                   {(
-                    ["generic", "alertmanager", "grafana"] as WebhookType[]
+                    [
+                      "generic",
+                      "alertmanager",
+                      "grafana",
+                      "github",
+                      "gitlab",
+                    ] as WebhookType[]
                   ).map((type) => (
                     <label
                       key={type}

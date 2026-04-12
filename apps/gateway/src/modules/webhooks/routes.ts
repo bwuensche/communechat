@@ -13,14 +13,18 @@ import { getDeliveries } from "./ingest-service";
 const createWebhookSchema = z.object({
   name: z.string().min(1).max(64),
   channelId: z.string().uuid(),
-  webhookType: z.enum(["generic", "alertmanager", "grafana"]).optional(),
+  webhookType: z
+    .enum(["generic", "alertmanager", "grafana", "github", "gitlab"])
+    .optional(),
   avatarUrl: z.string().url().max(512).optional(),
 });
 
 const updateWebhookSchema = z.object({
   name: z.string().min(1).max(64).optional(),
   channelId: z.string().uuid().optional(),
-  webhookType: z.enum(["generic", "alertmanager", "grafana"]).optional(),
+  webhookType: z
+    .enum(["generic", "alertmanager", "grafana", "github", "gitlab"])
+    .optional(),
 });
 
 const deliveriesQuerySchema = z.object({

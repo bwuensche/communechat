@@ -17,7 +17,7 @@ CREATE TABLE webhooks (
   name          VARCHAR(64) NOT NULL,
   token_hash    VARCHAR(128) NOT NULL,       -- SHA-256 hash of the raw token
   token_prefix  VARCHAR(12) NOT NULL,        -- First 12 chars of raw token (for display)
-  webhook_type  VARCHAR(20) NOT NULL DEFAULT 'generic',  -- generic | alertmanager | grafana
+  webhook_type  VARCHAR(20) NOT NULL DEFAULT 'generic',  -- generic | alertmanager | grafana | github | gitlab
   created_by_id UUID NOT NULL REFERENCES actors(id),
   created_at    TIMESTAMP NOT NULL DEFAULT NOW(),
   updated_at    TIMESTAMP NOT NULL DEFAULT NOW(),

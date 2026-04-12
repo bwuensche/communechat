@@ -388,6 +388,7 @@ export interface ButtonElement {
   style?: ButtonStyle;
   disabled?: boolean;
   trustCue?: string; // max 200 chars, renders as hint text below button
+  url?: string; // opens URL in new tab instead of sending WS interaction
 }
 
 export interface SelectElement {

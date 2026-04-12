@@ -44,7 +44,16 @@ const webhookIngestRoutes = new Hono()
       );
     }
 
-    const result = await handleIngest(webhookId, token, body, rawBody);
+    // Extract webhook-relevant headers for formatters (GitHub, GitLab)
+    const headers: Record<string, string> = {};
+    const ghEvent = c.req.header("x-github-event");
+    if (ghEvent) headers["x-github-event"] = ghEvent;
+    const ghDelivery = c.req.header("x-github-delivery");
+    if (ghDelivery) headers["x-github-delivery"] = ghDelivery;
+    const glEvent = c.req.header("x-gitlab-event");
+    if (glEvent) headers["x-gitlab-event"] = glEvent;
+
+    const result = await handleIngest(webhookId, token, body, rawBody, headers);
 
     if (!result.ok) {
       // Collapse NOT_FOUND to 401 to prevent webhook ID enumeration (WHOOK-001)

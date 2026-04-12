@@ -359,7 +359,7 @@ function validateActionElement(
     ) {
       errors.push({ path: `${path}.style`, message: "Invalid button style" });
     }
-    const btn = element as { trustCue?: unknown };
+    const btn = element as { trustCue?: unknown; url?: unknown };
     if (btn.trustCue !== undefined) {
       if (typeof btn.trustCue !== "string") {
         errors.push({ path: `${path}.trustCue`, message: "Must be a string" });
@@ -369,6 +369,9 @@ function validateActionElement(
           message: `Maximum ${MAX_TRUST_CUE_LENGTH} characters`,
         });
       }
+    }
+    if (btn.url !== undefined) {
+      validateUrl(btn.url, `${path}.url`, errors);
     }
   } else if (element.type === "select") {
     if (!Array.isArray(element.options)) {

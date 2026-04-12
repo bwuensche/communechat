@@ -291,7 +291,7 @@ GET    /artifacts/:id/render                 → HTML (sandboxed, no auth)
 
 // Inbound Webhooks (F057) — Management (requires MANAGE_SERVER)
 POST   /servers/:id/webhooks                → WebhookCreateResponse
-       // Body: { name: string, channelId: string, webhookType?: "generic"|"alertmanager"|"grafana", avatarUrl?: string }
+       // Body: { name: string, channelId: string, webhookType?: "generic"|"alertmanager"|"grafana"|"github"|"gitlab", avatarUrl?: string }
        // Returns: { webhook: Webhook, token: string, url: string } — token shown once
 GET    /servers/:id/webhooks                → WebhookWithChannel[]
 GET    /servers/:id/webhooks/:webhookId     → Webhook

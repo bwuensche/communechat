@@ -1,6 +1,11 @@
 // F057: Inbound Webhooks — Type Definitions
 
-export type WebhookType = "generic" | "alertmanager" | "grafana";
+export type WebhookType =
+  | "generic"
+  | "alertmanager"
+  | "grafana"
+  | "github"
+  | "gitlab";
 
 export interface Webhook {
   id: string;

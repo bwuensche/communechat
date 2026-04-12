@@ -5,13 +5,24 @@ import type { WebhookFormatterResult } from "@commune/types";
 import { formatGeneric } from "./generic";
 import { formatAlertmanager } from "./alertmanager";
 import { formatGrafana } from "./grafana";
+import { formatGithub } from "./github";
+import { formatGitlab } from "./gitlab";
 
-type FormatterFn = (payload: unknown) => WebhookFormatterResult;
+export interface FormatterMeta {
+  headers?: Record<string, string>;
+}
+
+type FormatterFn = (
+  payload: unknown,
+  meta?: FormatterMeta,
+) => WebhookFormatterResult;
 
 const formatters = new Map<string, FormatterFn>([
   ["generic", formatGeneric],
   ["alertmanager", formatAlertmanager],
   ["grafana", formatGrafana],
+  ["github", formatGithub],
+  ["gitlab", formatGitlab],
 ]);
 
 export function registerFormatter(type: string, fn: FormatterFn): void {

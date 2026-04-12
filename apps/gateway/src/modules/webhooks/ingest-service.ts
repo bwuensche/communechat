@@ -37,6 +37,7 @@ export async function handleIngest(
   rawToken: string,
   body: unknown,
   rawBody?: string,
+  headers?: Record<string, string>,
 ): Promise<IngestResult<{ messageId: string }>> {
   const startTime = Date.now();
 
@@ -123,7 +124,7 @@ export async function handleIngest(
 
     let formatted: WebhookFormatterResult;
     try {
-      formatted = formatter(body);
+      formatted = formatter(body, { headers });
     } catch (formatError) {
       const message =
         formatError instanceof Error

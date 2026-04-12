@@ -1,6 +1,6 @@
 # Feature: Inbound Webhooks
 
-**ID**: F057 | **Status**: 🚧 In Progress (review fixes applied) | **Priority**: P2 | **Size**: L
+**ID**: F057 | **Status**: 🚧 In Progress (GitHub/GitLab formatters added) | **Priority**: P2 | **Size**: L
 
 ## What
 
@@ -38,7 +38,7 @@ Receive alerts and notifications from external services (Prometheus Alertmanager
 
 ### Database Schema
 
-**`webhooks` table**: id, channel_id, server_id, actor_id, name, token_hash, token_prefix, webhook_type (generic/alertmanager/grafana), created_by_id, created_at, updated_at, deleted_at. Partial indexes on server_id, channel_id, token_prefix filtered on non-deleted.
+**`webhooks` table**: id, channel_id, server_id, actor_id, name, token_hash, token_prefix, webhook_type (generic/alertmanager/grafana/github/gitlab), created_by_id, created_at, updated_at, deleted_at. Partial indexes on server_id, channel_id, token_prefix filtered on non-deleted.
 
 **`webhook_deliveries` table**: id, webhook_id, status (success/error), status_code, request_body (truncated 4KB), error_message, message_id, duration_ms, created_at. Composite index on (webhook_id, created_at DESC). 7-day retention with daily cleanup.
 
@@ -63,7 +63,7 @@ External Service (Alertmanager/Grafana/custom)
          ▼
 ┌──────────────────┐     ┌──────────────────┐
 │ Formatter        │────▶│ createMessage()   │
-│ (generic/am/gf)  │     │ (existing service)│
+│ (gen/am/gf/gh/gl)│     │ (existing service)│
 └──────────────────┘     └────────┬─────────┘
                                   │
                          ┌────────┼────────┐
@@ -81,15 +81,24 @@ Simpler for external services — no custom Authorization headers needed.
 ### Formatter Pattern
 
 ```typescript
-type FormatterFn = (payload: unknown) => {
+type FormatterFn = (
+  payload: unknown,
+  meta?: FormatterMeta,
+) => {
   content: string;
   components?: ComponentMessage;
 };
+
+interface FormatterMeta {
+  headers?: Record<string, string>; // Webhook-relevant HTTP headers
+}
 ```
 
 - **generic**: Pass-through `{ content, username?, avatar_url?, components? }`
-- **alertmanager**: `{ alerts: [...] }` → AlertBlock (severity) + CardBlock (details) + BadgeGroupBlock (labels)
-- **grafana**: Webhook payload → CardBlock (panel info) + AlertBlock (state) + link
+- **alertmanager**: Adaptive layout based on alert count — 1 alert: AlertBlock + SectionBlock + BadgeGroupBlock + ActionsBlock (View in Prometheus). 2-5 alerts: AccordionBlock with per-alert details. 6+ alerts: TableBlock summary. Uses commonLabels, container with Prometheus accent (#e6522c), relative timestamps.
+- **grafana**: Supports both legacy (evalMatches) and unified alerting (alerts[] array with values, silenceURL, dashboardURL, panelURL). Legacy: AlertBlock + TableBlock + SectionBlock + ActionsBlock. Unified single: AlertBlock + StatDeltaBlock (metric values) + SectionBlock + BadgeGroupBlock + ActionsBlock (View Rule, Dashboard, Silence). Unified multi: AccordionBlock (2-5) or TableBlock (6+). Container with Grafana accent (#ff6600).
+- **github**: Dispatches on `X-GitHub-Event` header — push, pull_request, issues, issue_comment, workflow_run, release, deployment_status, ping. Rich GenUI layouts with CardBlock, TableBlock (commits), SectionBlock (metadata), BadgeGroupBlock (labels), AlertBlock (CI/deploy status). Link-out buttons via ButtonElement `url` field.
+- **gitlab**: Dispatches on `object_kind` body field — push, merge_request, issue, note, pipeline, release, deployment. Uses StepperBlock for pipeline stage visualization (built from `builds[]` array). GitLab orange accent color. Similar GenUI layouts to GitHub with platform-specific field mappings.
 
 ### Security
 
@@ -132,3 +141,19 @@ Server admins only (`MANAGE_SERVER` permission) for webhook CRUD. No new permiss
 - Uses existing `createMessage()` service — messages appear naturally with webhook identity
 - GenUI components render automatically via existing message renderer
 - Frontend filters webhook actors from member lists
+
+### GitHub/GitLab Formatters (2026-04-12)
+
+- **Header threading**: `FormatterFn` extended with optional `FormatterMeta` param carrying HTTP headers. Ingest route extracts `x-github-event`, `x-github-delivery`, `x-gitlab-event` and passes through the ingest pipeline. Backward-compatible — existing formatters ignore the extra argument.
+- **GitHub event detection**: Primary via `X-GitHub-Event` header; fallback heuristic from body structure (presence of `commits` → push, `pull_request` key → pull_request, etc.)
+- **GitLab event detection**: Primary via `object_kind` body field; fallback via `X-Gitlab-Event` header mapped through lookup table ("Merge Request Hook" → "merge_request")
+- **Shared VCS utilities** (`formatters/vcs-utils.ts`): `truncate()`, `shortSha()`, `branchFromRef()`, `formatDuration()`, `buildCommitTable()`, `linkButton()`, `buildLabelBadges()`, safe field accessors (`getString`, `getNumber`, `getBool`, `getArray`), truncation constants
+- **Link buttons**: Added `url?: string` to `ButtonElement` type (GenUI). When present, frontend opens URL in new tab instead of sending WS interaction. Used for "View PR", "View Pipeline", etc.
+- **GitLab StepperBlock**: Pipeline events use StepperBlock built from `builds[]` array — groups jobs by stage, determines per-stage status (completed/error/active/pending), caps at 8 stages
+- **No migration needed**: `webhook_type` column is VARCHAR(20), "github"/"gitlab" fit. Just updated type union, Zod schemas, and frontend type selector.
+
+### Alertmanager/Grafana Formatter Improvements (2026-04-12)
+
+- **Alertmanager adaptive layout**: Rewrote to use adaptive layout based on alert count — single alert gets detailed view (AlertBlock + SectionBlock + BadgeGroupBlock + ActionsBlock), 2-5 alerts use AccordionBlock (collapsible per-alert details), 6+ alerts use TableBlock summary. Stays within GenUI's 20-block limit. Added container with Prometheus accent (#e6522c), link-out buttons (View in Prometheus from generatorURL, Alertmanager from externalURL), commonLabels as BadgeGroupBlock, and relative timestamps via `formatRelativeTime()`.
+- **Grafana dual-format support**: Rewrote to handle both legacy format (pre-Grafana 8: evalMatches, ruleId) and unified alerting format (Grafana 8+: alerts[] array). Unified format uses StatDeltaBlock for metric values, AccordionBlock for 2-5 alerts, TableBlock for 6+. Link-out buttons: View Rule (generatorURL), Dashboard (dashboardURL), Silence (silenceURL). Container with Grafana accent (#ff6600).
+- **Shared utilities expanded**: Added `formatRelativeTime()`, `buildLabelBadgesFromMap()`, `MAX_DESCRIPTION`, `MAX_TABLE_ROWS`, `MAX_ACCORDION_SECTIONS` to `vcs-utils.ts`.

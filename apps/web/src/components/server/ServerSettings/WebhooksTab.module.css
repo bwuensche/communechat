@@ -252,6 +252,18 @@
   border: 1px solid var(--color-success-700);
 }
 
+.type_github {
+  color: var(--color-neutral-300);
+  background: var(--color-neutral-900);
+  border: 1px solid var(--color-neutral-700);
+}
+
+.type_gitlab {
+  color: var(--color-warning-200);
+  background: var(--color-warning-900);
+  border: 1px solid var(--color-warning-800);
+}
+
 .createdDate {
   font-family: var(--font-body);
   font-size: var(--text-xs);

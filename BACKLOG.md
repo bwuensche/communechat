@@ -989,25 +989,28 @@ Added 10 structured block types optimized for agent data presentation and workfl
 
 **Status**: ✅ Done | **Size**: L | **Dependencies**: F004, F045b, F048
 
-**What**: Receive alerts and notifications from external services (Prometheus Alertmanager, Grafana, etc.) via webhook URLs bound to specific channels. Rich embeds via GenUI components, built-in formatters for common services, full management UI in server settings.
+**What**: Receive alerts and notifications from external services (Prometheus Alertmanager, Grafana, GitHub, GitLab, etc.) via webhook URLs bound to specific channels. Rich embeds via GenUI components, built-in formatters for common services, full management UI in server settings.
 
 **Acceptance Criteria**:
 
-- [ ] Webhook CRUD API (create, list, get, update, delete, regenerate token)
-- [ ] Public ingest endpoint at `/api/v1/webhooks/ingest/:webhookId/:token`
-- [ ] Webhook actor with `actorType: "webhook"` for message authoring
-- [ ] Hashed token storage with timing-safe comparison
-- [ ] Generic formatter (content + optional GenUI components)
-- [ ] Alertmanager formatter (severity-colored AlertBlock + CardBlock + BadgeGroupBlock)
-- [ ] Grafana formatter (CardBlock + AlertBlock + dashboard link)
-- [ ] Rate limiting: 30 requests/min per webhook, 10 creates/hour per user
-- [ ] Delivery log with 7-day retention
-- [ ] "Webhooks" tab in ServerSettings with full CRUD UI
-- [ ] Token reveal modal with copy-to-clipboard
-- [ ] Test webhook button
-- [ ] Delivery log viewer
-- [ ] Server admin only (MANAGE_SERVER permission)
-- [ ] Audit trail for all webhook management actions
+- [x] Webhook CRUD API (create, list, get, update, delete, regenerate token)
+- [x] Public ingest endpoint at `/api/v1/webhooks/ingest/:webhookId/:token`
+- [x] Webhook actor with `actorType: "webhook"` for message authoring
+- [x] Hashed token storage with timing-safe comparison
+- [x] Generic formatter (content + optional GenUI components)
+- [x] Alertmanager formatter — adaptive layout: detailed (1 alert), AccordionBlock (2-5), TableBlock (6+). Container + link buttons + commonLabels + relative timestamps
+- [x] Grafana formatter — legacy + unified alerting (Grafana 8+). StatDeltaBlock for values, AccordionBlock/TableBlock for multi-alert, link buttons (View Rule, Dashboard, Silence)
+- [x] GitHub formatter (push, PR, issues, comments, CI, releases, deployments) with CardBlock, TableBlock, AlertBlock, BadgeGroupBlock
+- [x] GitLab formatter (push, MR, issues, notes, pipelines with StepperBlock, releases, deployments)
+- [x] Rate limiting: 30 requests/min per webhook, 10 creates/hour per user
+- [x] Delivery log with 7-day retention
+- [x] "Webhooks" tab in ServerSettings with full CRUD UI
+- [x] Token reveal modal with copy-to-clipboard
+- [x] Test webhook button
+- [x] Delivery log viewer
+- [x] Server admin only (MANAGE_SERVER permission)
+- [x] Audit trail for all webhook management actions
+- [x] Link-out buttons (ButtonElement `url` field) for "View PR", "View Pipeline", etc.
 
 **Technical Notes**: See [docs/features/f057-inbound-webhooks.md](docs/features/f057-inbound-webhooks.md). Migration 0042. Uses existing actor model, API token patterns, and GenUI component system.
 

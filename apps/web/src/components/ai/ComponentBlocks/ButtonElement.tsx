@@ -39,7 +39,9 @@ export function ButtonElement({
   );
 
   const handleClick = () => {
-    if (modal && element.action === modal.triggerAction) {
+    if (element.url) {
+      window.open(element.url, "_blank", "noopener,noreferrer");
+    } else if (modal && element.action === modal.triggerAction) {
       setShowModal(true);
     } else {
       sendComponentInteraction(messageId, channelId, element.action, "button");

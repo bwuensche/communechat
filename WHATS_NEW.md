@@ -12,6 +12,25 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-04-12: F057 Webhook Formatter Improvements (GitHub, GitLab, Alertmanager, Grafana)
+
+Webhooks now support **GitHub** and **GitLab** as formatter types, and the existing **Alertmanager** and **Grafana** formatters were significantly improved.
+
+- **GitHub formatter** handles: `ping`, `push`, `pull_request`, `issues`, `issue_comment`, `workflow_run`, `release`, `deployment_status`. Rich GenUI layouts with CardBlock, TableBlock (commit lists), SectionBlock (metadata), BadgeGroupBlock (labels), AlertBlock (CI/deploy status).
+- **GitLab formatter** handles: `push`, `merge_request`, `issue`, `note`, `pipeline`, `release`, `deployment`. Uses **StepperBlock** for pipeline stage visualization from the `builds[]` array.
+- **Link-out buttons**: Added `url` field to ButtonElement — "View PR", "View Pipeline", etc. open in new tab instead of sending WS interactions. Generally useful for any GenUI component.
+- **Header threading**: `FormatterFn` extended with `FormatterMeta` to carry HTTP headers (needed for GitHub's `X-GitHub-Event` header). Backward-compatible with existing formatters.
+- **Alertmanager redesign**: Adaptive layout based on alert count — single alert (detailed), 2-5 (AccordionBlock), 6+ (TableBlock summary). Added container with Prometheus accent (#e6522c), link-out buttons (View in Prometheus, Alertmanager), commonLabels as badges, relative timestamps. Fixes block explosion issue (previously 3 blocks × N alerts exceeded 20-block limit).
+- **Grafana dual-format**: Now supports both legacy (pre-Grafana 8: evalMatches) and unified alerting (Grafana 8+: alerts[] with values, silenceURL, dashboardURL, panelURL). Unified format uses StatDeltaBlock for metric values. Adaptive layout (single/accordion/table). Container with Grafana accent (#ff6600). Link-out buttons for View Rule, Dashboard, and Silence.
+- **Shared utils expanded**: `formatters/vcs-utils.ts` now also provides `formatRelativeTime()`, `buildLabelBadgesFromMap()` shared across all formatters.
+- **Link-out buttons**: Added `url` field to ButtonElement — "View PR", "View Pipeline", etc. open in new tab instead of sending WS interactions. Generally useful for any GenUI component.
+- **Header threading**: `FormatterFn` extended with `FormatterMeta` to carry HTTP headers (needed for GitHub's `X-GitHub-Event` header). Backward-compatible with existing formatters.
+- No DB migration needed (VARCHAR(20) column).
+
+**Files changed**: `packages/types/src/{components,webhooks}/index.ts`, `apps/gateway/src/modules/webhooks/formatters/{index,alertmanager,grafana,github,gitlab,vcs-utils}.ts`, `apps/gateway/src/modules/webhooks/{ingest-routes,ingest-service,routes}.ts`, `apps/gateway/src/modules/messages/component-validation.ts`, `apps/web/src/components/{ai/ComponentBlocks/ButtonElement,server/ServerSettings/WebhooksTab}.tsx`, `WebhooksTab.module.css`
+
+---
+
 ### 2026-04-12: F059 Prometheus Metrics
 
 Both gateways now expose Prometheus-compatible `/metrics` endpoints for scraping by Prometheus/Grafana.
