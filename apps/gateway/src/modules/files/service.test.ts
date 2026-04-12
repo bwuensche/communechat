@@ -1,6 +1,6 @@
 // File service tests (F009)
 
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import * as fileService from "./service";
 import { db } from "@commune/db";
 import { Permissions } from "@commune/types";
@@ -1062,6 +1062,118 @@ describe("File Service", () => {
       await expect(
         fileService.deleteMessageAttachments("message1"),
       ).resolves.toBeUndefined();
+    });
+  });
+
+  describe("metrics", () => {
+    const mockFileCounter = { inc: vi.fn() };
+    const mockFileSizeHisto = { observe: vi.fn() };
+
+    beforeEach(() => {
+      fileService.setFileMetrics(mockFileCounter, mockFileSizeHisto);
+    });
+
+    afterEach(() => {
+      fileService.setFileMetrics(null as any, null as any);
+    });
+
+    it("increments file upload counter with correct type on upload", async () => {
+      // Mock channel
+      (db.query.channels.findFirst as any).mockResolvedValue({
+        id: "channel1",
+        serverId: "server1",
+      });
+
+      // Mock permission check success
+      (checkAttachFilesPermission as any).mockResolvedValue({
+        ok: true,
+        value: true,
+      });
+
+      // Mock insert returning file record
+      (db.insert as any).mockReturnValue({
+        values: vi.fn().mockReturnValue({
+          returning: vi.fn().mockResolvedValue([
+            {
+              id: "file1",
+              uploaderId: "user1",
+              channelId: "channel1",
+              messageId: null,
+              filename: "test.png",
+              size: 12,
+              contentType: "image/png",
+              s3Key: "files/channel1/abc123.png",
+              width: 800,
+              height: 600,
+              thumbnailKey: "thumbnails/channel1/abc123.jpg",
+              createdAt: new Date(),
+            },
+          ]),
+        }),
+      });
+
+      const file = new File(["test content"], "test.png", {
+        type: "image/png",
+      });
+      const result = await fileService.uploadFileToChannel(
+        "channel1",
+        "user1",
+        file,
+      );
+
+      expect(result.ok).toBe(true);
+      expect(mockFileCounter.inc).toHaveBeenCalledWith({ type: "image" });
+    });
+
+    it("observes file size histogram on upload", async () => {
+      // Mock channel
+      (db.query.channels.findFirst as any).mockResolvedValue({
+        id: "channel1",
+        serverId: "server1",
+      });
+
+      // Mock permission check success
+      (checkAttachFilesPermission as any).mockResolvedValue({
+        ok: true,
+        value: true,
+      });
+
+      // Mock insert returning file record
+      (db.insert as any).mockReturnValue({
+        values: vi.fn().mockReturnValue({
+          returning: vi.fn().mockResolvedValue([
+            {
+              id: "file1",
+              uploaderId: "user1",
+              channelId: "channel1",
+              messageId: null,
+              filename: "test.png",
+              size: 12,
+              contentType: "image/png",
+              s3Key: "files/channel1/abc123.png",
+              width: 800,
+              height: 600,
+              thumbnailKey: "thumbnails/channel1/abc123.jpg",
+              createdAt: new Date(),
+            },
+          ]),
+        }),
+      });
+
+      const file = new File(["test content"], "test.png", {
+        type: "image/png",
+      });
+      const result = await fileService.uploadFileToChannel(
+        "channel1",
+        "user1",
+        file,
+      );
+
+      expect(result.ok).toBe(true);
+      expect(mockFileSizeHisto.observe).toHaveBeenCalledWith(
+        { type: "image" },
+        file.size,
+      );
     });
   });
 });

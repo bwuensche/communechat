@@ -75,6 +75,9 @@ import {
   checkPermission,
 } from "../../platform/permissions";
 import { createAuditLog } from "../admin/audit-service";
+import { getLogger } from "@commune/utils/logger";
+
+const mockLog = getLogger(["commune", "gateway", "agents"]);
 
 const NOW = new Date("2024-01-15T10:00:00.000Z");
 
@@ -442,6 +445,52 @@ describe("Agent Binding Service", () => {
       );
     });
 
+    it("should emit structured log for binding creation", async () => {
+      mockPermissionWithAssignAgents();
+
+      (db.query.agents.findFirst as any).mockResolvedValue({
+        actorId: "agent-1",
+        ownerId: "owner-1",
+      });
+
+      (db.query.members.findFirst as any).mockResolvedValue({
+        userId: "agent-1",
+        serverId: "server-1",
+      });
+
+      (db.query.channels.findFirst as any).mockResolvedValue({
+        id: "channel-1",
+        serverId: "server-1",
+      });
+
+      const bindingRecord = makeBindingRecord();
+      const mocks = getMockChain();
+      mocks.insertReturning.mockResolvedValueOnce([bindingRecord]);
+
+      const result = await bindingService.createBinding(
+        "server-1",
+        "requester-1",
+        {
+          agentId: "agent-1",
+          targetType: "channel",
+          targetId: "channel-1",
+        },
+      );
+
+      expect(result.ok).toBe(true);
+      expect(mockLog.info).toHaveBeenCalledWith(
+        "Agent binding created",
+        expect.objectContaining({
+          bindingId: "binding-1",
+          serverId: "server-1",
+          agentId: "agent-1",
+          targetType: "channel",
+          targetId: "channel-1",
+          requesterId: "requester-1",
+        }),
+      );
+    });
+
     it("should return NOT_MEMBER when getUserServerPermissions returns NOT_MEMBER", async () => {
       mockPermissionNotMember();
 
@@ -644,6 +693,63 @@ describe("Agent Binding Service", () => {
         expect(result.error.code).toBe("NOT_FOUND");
       }
     });
+
+    it("should create audit log on success", async () => {
+      mockPermissionWithAssignAgents();
+
+      const existing = makeBindingRecord({ priority: 0, enabled: true });
+      (db.query.agentBindings.findFirst as any).mockResolvedValue(existing);
+
+      const updatedRecord = makeBindingRecord({ priority: 5, enabled: false });
+      const mocks = getMockChain();
+      mocks.updateReturning.mockResolvedValueOnce([updatedRecord]);
+
+      const result = await bindingService.updateBinding(
+        "binding-1",
+        "server-1",
+        "requester-1",
+        { priority: 5, enabled: false },
+      );
+
+      expect(result.ok).toBe(true);
+      expect(createAuditLog).toHaveBeenCalledWith(
+        "server-1",
+        "requester-1",
+        "AGENT_BINDING_UPDATE",
+        expect.objectContaining({
+          targetType: "agent_binding",
+          targetId: "binding-1",
+        }),
+      );
+    });
+
+    it("should emit structured log for binding update", async () => {
+      mockPermissionWithAssignAgents();
+
+      const existing = makeBindingRecord({ priority: 0, enabled: true });
+      (db.query.agentBindings.findFirst as any).mockResolvedValue(existing);
+
+      const updatedRecord = makeBindingRecord({ priority: 5, enabled: false });
+      const mocks = getMockChain();
+      mocks.updateReturning.mockResolvedValueOnce([updatedRecord]);
+
+      const result = await bindingService.updateBinding(
+        "binding-1",
+        "server-1",
+        "requester-1",
+        { priority: 5, enabled: false },
+      );
+
+      expect(result.ok).toBe(true);
+      expect(mockLog.info).toHaveBeenCalledWith(
+        "Agent binding updated",
+        expect.objectContaining({
+          bindingId: "binding-1",
+          serverId: "server-1",
+          requesterId: "requester-1",
+        }),
+      );
+    });
   });
 
   // ===========================================================================
@@ -722,6 +828,30 @@ describe("Agent Binding Service", () => {
         expect.objectContaining({
           targetType: "agent_binding",
           targetId: "binding-1",
+        }),
+      );
+    });
+
+    it("should emit structured log for binding deletion", async () => {
+      mockPermissionWithAssignAgents();
+
+      const existing = makeBindingRecord();
+      (db.query.agentBindings.findFirst as any).mockResolvedValue(existing);
+
+      const result = await bindingService.deleteBinding(
+        "binding-1",
+        "server-1",
+        "requester-1",
+      );
+
+      expect(result.ok).toBe(true);
+      expect(mockLog.info).toHaveBeenCalledWith(
+        "Agent binding deleted",
+        expect.objectContaining({
+          bindingId: "binding-1",
+          serverId: "server-1",
+          agentId: "agent-1",
+          requesterId: "requester-1",
         }),
       );
     });

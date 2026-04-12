@@ -1,6 +1,6 @@
 // Search service tests (F010)
 
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import * as searchService from "./service";
 import { db } from "@commune/db";
 import { Permissions } from "@commune/types";
@@ -696,6 +696,134 @@ describe("Search Service", () => {
 
       expect(result.ok).toBe(true);
       // Deleted messages should be filtered out by the isNull(deletedAt) condition
+    });
+  });
+
+  describe("metrics", () => {
+    const mockSearchCounter = { inc: vi.fn() };
+    const mockSearchDurationHisto = { observe: vi.fn() };
+
+    beforeEach(() => {
+      searchService.setSearchMetrics(
+        mockSearchCounter,
+        mockSearchDurationHisto,
+      );
+    });
+
+    afterEach(() => {
+      searchService.setSearchMetrics(null as any, null as any);
+    });
+
+    it("increments search counter with type='text' on text search", async () => {
+      (getViewableChannelIds as any).mockResolvedValue({
+        ok: true,
+        value: ["channel1", "channel2"],
+      });
+
+      // Mock search results + count (keyword search path)
+      let callCount = 0;
+      (db as any).select = vi.fn().mockImplementation(() => {
+        callCount++;
+        if (callCount === 1) {
+          return {
+            from: vi.fn().mockReturnValue({
+              innerJoin: vi.fn().mockReturnValue({
+                innerJoin: vi.fn().mockReturnValue({
+                  where: vi.fn().mockReturnValue({
+                    orderBy: vi.fn().mockReturnValue({
+                      limit: vi.fn().mockReturnValue({
+                        offset: vi.fn().mockResolvedValue([
+                          {
+                            message: {
+                              id: "msg1",
+                              channelId: "channel1",
+                              authorId: "user2",
+                              content: "Hello test message",
+                              editedAt: null,
+                              deletedAt: null,
+                              createdAt: new Date("2024-01-15T10:00:00Z"),
+                            },
+                            author: {
+                              id: "user2",
+                              username: "testuser",
+                              displayName: "Test User",
+                              avatarUrl: null,
+                            },
+                            channel: {
+                              id: "channel1",
+                              name: "general",
+                            },
+                          },
+                        ]),
+                      }),
+                    }),
+                  }),
+                }),
+              }),
+            }),
+          };
+        }
+        return {
+          from: vi.fn().mockReturnValue({
+            where: vi.fn().mockResolvedValue([{ count: 1 }]),
+          }),
+        };
+      });
+
+      const result = await searchService.searchMessages("user1", "server1", {
+        q: "test",
+        limit: 25,
+        offset: 0,
+      });
+
+      expect(result.ok).toBe(true);
+      expect(mockSearchCounter.inc).toHaveBeenCalledWith({ type: "text" });
+    });
+
+    it("observes search duration histogram on search", async () => {
+      (getViewableChannelIds as any).mockResolvedValue({
+        ok: true,
+        value: ["channel1"],
+      });
+
+      let callCount = 0;
+      (db as any).select = vi.fn().mockImplementation(() => {
+        callCount++;
+        if (callCount === 1) {
+          return {
+            from: vi.fn().mockReturnValue({
+              innerJoin: vi.fn().mockReturnValue({
+                innerJoin: vi.fn().mockReturnValue({
+                  where: vi.fn().mockReturnValue({
+                    orderBy: vi.fn().mockReturnValue({
+                      limit: vi.fn().mockReturnValue({
+                        offset: vi.fn().mockResolvedValue([]),
+                      }),
+                    }),
+                  }),
+                }),
+              }),
+            }),
+          };
+        }
+        return {
+          from: vi.fn().mockReturnValue({
+            where: vi.fn().mockResolvedValue([{ count: 0 }]),
+          }),
+        };
+      });
+
+      const result = await searchService.searchMessages("user1", "server1", {
+        q: "test",
+        limit: 25,
+        offset: 0,
+      });
+
+      expect(result.ok).toBe(true);
+      expect(mockSearchDurationHisto.observe).toHaveBeenCalledWith(
+        { type: "text" },
+        expect.any(Number),
+      );
     });
   });
 });

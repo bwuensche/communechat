@@ -1,6 +1,6 @@
 // Message service tests (F004a)
 
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import * as messageService from "./service";
 import { db } from "@commune/db";
 import { Permissions } from "@commune/types";
@@ -136,6 +136,19 @@ vi.mock("./agent-status-service", () => ({
 // Mock component validation
 vi.mock("./component-validation", () => ({
   validateComponents: vi.fn().mockReturnValue({ ok: true }),
+}));
+
+// Mock artifact service
+vi.mock("../agents/artifact-service", () => ({
+  validateArtifactRefs: vi.fn().mockResolvedValue({ ok: true, value: true }),
+  linkArtifactRefsToMessage: vi.fn().mockResolvedValue(undefined),
+  getArtifactRefsForMessages: vi.fn().mockResolvedValue(new Map()),
+}));
+
+// Mock embeddings dynamic import (fire-and-forget)
+vi.mock("../embeddings/embedding-service", () => ({
+  queueEmbedding: vi.fn().mockResolvedValue(undefined),
+  removeEmbedding: vi.fn().mockResolvedValue(undefined),
 }));
 
 describe("Message Service", () => {
@@ -544,6 +557,275 @@ describe("Message Service", () => {
       if (!result.ok) {
         expect(result.error.code).toBe("MESSAGE_NOT_FOUND");
       }
+    });
+  });
+
+  describe("metrics", () => {
+    const mockMessagesCounter = { inc: vi.fn() };
+
+    beforeEach(() => {
+      messageService.setMessagesMetrics(mockMessagesCounter);
+    });
+
+    afterEach(() => {
+      messageService.setMessagesMetrics(null as any);
+    });
+
+    /**
+     * Helper: set up all DB mocks for a successful createMessage path.
+     * The permission chain goes through data-helpers and permissions.ts,
+     * which ultimately call various db.query.* methods.
+     */
+    function setupCreateMessageMocks() {
+      // getChannelWithServer -> db.query.channels.findFirst
+      (db.query.channels.findFirst as any).mockResolvedValue({
+        id: "channel1",
+        serverId: "server1",
+      });
+
+      // isGlobalAdmin -> db.query.globalAdmins.findFirst (already mocked to null)
+
+      // getUserServerPermissions -> db.query.members.findFirst (membership check)
+      (db.query.members.findFirst as any).mockResolvedValue({
+        userId: "user1",
+        serverId: "server1",
+      });
+
+      // getUserServerPermissions -> db.query.memberServerPermissions.findFirst
+      (db.query.memberServerPermissions.findFirst as any).mockResolvedValue({
+        permissions: Permissions.SEND_MESSAGES | Permissions.VIEW_CHANNELS,
+      });
+
+      // getMemberRoleContext -> db.select().from(memberRoles).innerJoin(roles)...
+      // and getChannelPermissions checks memberChannelPermissions + channelPermissionOverrides
+      (db as any).select = vi.fn().mockReturnValue({
+        from: vi.fn().mockReturnValue({
+          innerJoin: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              orderBy: vi.fn().mockResolvedValue([]),
+            }),
+          }),
+        }),
+      });
+
+      // getMemberRoleContext -> db.query.roles.findFirst (@everyone role)
+      (db.query.roles.findFirst as any).mockResolvedValue({
+        id: "role-everyone",
+        position: 0,
+        permissions: Permissions.SEND_MESSAGES | Permissions.VIEW_CHANNELS,
+        isDefault: true,
+      });
+
+      // getChannelPermissions -> db.query.memberChannelPermissions.findFirst
+      (db.query.memberChannelPermissions.findFirst as any).mockResolvedValue(
+        null,
+      );
+
+      // getChannelPermissions -> db.query.channelPermissionOverrides.findFirst
+      (db.query.channelPermissionOverrides.findFirst as any).mockResolvedValue(
+        null,
+      );
+
+      // Author lookup -> db.query.users.findFirst
+      (db.query.users.findFirst as any).mockResolvedValue({
+        id: "user1",
+        username: "testuser",
+        displayName: "Test User",
+        avatarUrl: null,
+        actorType: "user",
+      });
+    }
+
+    it("increments counter with type='created' on createMessage", async () => {
+      setupCreateMessageMocks();
+
+      // db.insert(messages).values(...).returning() -> new message
+      const now = new Date();
+      (db.insert as any).mockReturnValue({
+        values: vi.fn().mockReturnValue({
+          returning: vi.fn().mockResolvedValue([
+            {
+              id: "msg-new",
+              channelId: "channel1",
+              authorId: "user1",
+              content: "Hello world",
+              editedAt: null,
+              deletedAt: null,
+              createdAt: now,
+              linkPreviews: null,
+              mentionsUserIds: [],
+              mentionsEveryone: false,
+              pinnedAt: null,
+              pinnedBy: null,
+              components: null,
+            },
+          ]),
+        }),
+      });
+
+      const result = await messageService.createMessage(
+        "channel1",
+        "user1",
+        "Hello world",
+      );
+
+      expect(result.ok).toBe(true);
+      expect(mockMessagesCounter.inc).toHaveBeenCalledWith({ type: "created" });
+    });
+
+    it("increments counter with type='updated' on updateMessage", async () => {
+      const now = new Date();
+
+      // getMessage -> db.select().from(messages).innerJoin(actors)...limit(1)
+      (db as any).select = vi.fn().mockReturnValue({
+        from: vi.fn().mockReturnValue({
+          innerJoin: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              limit: vi.fn().mockResolvedValue([
+                {
+                  message: {
+                    id: "msg1",
+                    channelId: "channel1",
+                    authorId: "user1",
+                    content: "Original message",
+                    editedAt: null,
+                    deletedAt: null,
+                    createdAt: now,
+                    components: null,
+                  },
+                  author: {
+                    id: "user1",
+                    username: "testuser",
+                    displayName: "Test User",
+                    avatarUrl: null,
+                  },
+                },
+              ]),
+            }),
+          }),
+        }),
+      });
+
+      // getChannelWithServer -> db.query.channels.findFirst
+      (db.query.channels.findFirst as any).mockResolvedValue({
+        id: "channel1",
+        serverId: "server1",
+      });
+
+      // checkMemberAccess -> checkMembership -> db.query.members.findFirst
+      (db.query.members.findFirst as any).mockResolvedValue({
+        userId: "user1",
+        serverId: "server1",
+      });
+
+      // db.update(messages).set(...).where(...).returning()
+      (db.update as any).mockReturnValue({
+        set: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            returning: vi.fn().mockResolvedValue([
+              {
+                id: "msg1",
+                channelId: "channel1",
+                authorId: "user1",
+                content: "Updated content",
+                editedAt: now,
+                deletedAt: null,
+                createdAt: now,
+                linkPreviews: null,
+                mentionsUserIds: [],
+                mentionsEveryone: false,
+                pinnedAt: null,
+                pinnedBy: null,
+                components: null,
+              },
+            ]),
+          }),
+        }),
+      });
+
+      const result = await messageService.updateMessage(
+        "msg1",
+        "user1",
+        "Updated content",
+      );
+
+      expect(result.ok).toBe(true);
+      expect(mockMessagesCounter.inc).toHaveBeenCalledWith({ type: "updated" });
+    });
+
+    it("increments counter with type='deleted' on deleteMessage", async () => {
+      // Find message -> db.query.messages.findFirst
+      (db.query.messages.findFirst as any).mockResolvedValue({
+        id: "msg1",
+        channelId: "channel1",
+        authorId: "user1",
+        content: "Message to delete",
+        editedAt: null,
+        deletedAt: null,
+        createdAt: new Date(),
+      });
+
+      // getChannelWithServer -> db.query.channels.findFirst
+      (db.query.channels.findFirst as any).mockResolvedValue({
+        id: "channel1",
+        serverId: "server1",
+      });
+
+      // checkMemberAccess -> checkMembership -> db.query.members.findFirst
+      (db.query.members.findFirst as any).mockResolvedValue({
+        userId: "user1",
+        serverId: "server1",
+      });
+
+      // Soft delete -> db.update(messages).set(...).where(...)
+      (db.update as any).mockReturnValue({
+        set: vi.fn().mockReturnValue({
+          where: vi.fn().mockResolvedValue(undefined),
+        }),
+      });
+
+      const result = await messageService.deleteMessage("msg1", "user1");
+
+      expect(result.ok).toBe(true);
+      expect(mockMessagesCounter.inc).toHaveBeenCalledWith({ type: "deleted" });
+    });
+
+    it("does not throw when counter is null (graceful no-op)", async () => {
+      messageService.setMessagesMetrics(null as any);
+
+      setupCreateMessageMocks();
+
+      const now = new Date();
+      (db.insert as any).mockReturnValue({
+        values: vi.fn().mockReturnValue({
+          returning: vi.fn().mockResolvedValue([
+            {
+              id: "msg-new",
+              channelId: "channel1",
+              authorId: "user1",
+              content: "Hello world",
+              editedAt: null,
+              deletedAt: null,
+              createdAt: now,
+              linkPreviews: null,
+              mentionsUserIds: [],
+              mentionsEveryone: false,
+              pinnedAt: null,
+              pinnedBy: null,
+              components: null,
+            },
+          ]),
+        }),
+      });
+
+      // Should not throw even though counter is null
+      const result = await messageService.createMessage(
+        "channel1",
+        "user1",
+        "Hello world",
+      );
+
+      expect(result.ok).toBe(true);
     });
   });
 });

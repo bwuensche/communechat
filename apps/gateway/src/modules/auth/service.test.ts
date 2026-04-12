@@ -3,7 +3,19 @@
  * Tests for authentication service including token refresh with admin flag
  */
 
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+
+// Mock logger before other mocks
+const mockLogger = vi.hoisted(() => ({
+  info: vi.fn(),
+  error: vi.fn(),
+  warn: vi.fn(),
+  debug: vi.fn(),
+}));
+vi.mock("@commune/utils/logger", () => ({
+  getLogger: () => mockLogger,
+  createLogger: () => mockLogger,
+}));
 
 // Mock dependencies before importing the service
 vi.mock("@commune/db", () => {
@@ -69,7 +81,13 @@ import {
 } from "../../platform/redis";
 import { generateTokenPair } from "../../platform/jwt";
 import { verifyPassword, hashPassword } from "../../platform/password";
-import { refreshTokens, changePassword, updateProfile } from "./service";
+import {
+  refreshTokens,
+  changePassword,
+  updateProfile,
+  loginUser,
+  setAuthMetricsCounter,
+} from "./service";
 
 describe("auth-service", () => {
   beforeEach(() => {
@@ -365,6 +383,117 @@ describe("auth-service", () => {
     });
   });
 
+  describe("changePassword — structured log emission", () => {
+    const mockCredential = {
+      actorId: "user-log-test",
+      email: "log@example.com",
+      passwordHash: "existing-hash",
+      emailVerified: true,
+      passwordResetRequired: false,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    function mockSelectCredential(result: any[] | null) {
+      (db.select as any).mockReturnValue({
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockResolvedValue(result ?? []),
+        }),
+      });
+    }
+
+    it("should emit 'Password changed' info log on successful password change", async () => {
+      mockSelectCredential([mockCredential]);
+      (verifyPassword as any).mockResolvedValue(true);
+      (hashPassword as any).mockResolvedValue("new-argon2-hash");
+
+      const result = await changePassword(
+        "user-log-test",
+        "correct-hash",
+        "new-hash",
+      );
+
+      expect(result.ok).toBe(true);
+      expect(mockLogger.info).toHaveBeenCalledWith(
+        "Password changed",
+        expect.objectContaining({ userId: "user-log-test" }),
+      );
+    });
+
+    it("should NOT emit 'Password changed' log when password verification fails", async () => {
+      mockSelectCredential([mockCredential]);
+      (verifyPassword as any).mockResolvedValue(false);
+
+      await changePassword("user-log-test", "wrong-hash", "new-hash");
+
+      expect(mockLogger.info).not.toHaveBeenCalledWith(
+        "Password changed",
+        expect.anything(),
+      );
+    });
+  });
+
+  describe("loginUser — structured log emission", () => {
+    function mockLoginDbSelect(rows: any[]) {
+      (db.select as any).mockReturnValue({
+        from: vi.fn().mockReturnValue({
+          innerJoin: vi.fn().mockReturnValue({
+            where: vi.fn().mockResolvedValue(rows),
+          }),
+        }),
+      });
+    }
+
+    it("should emit 'Login failed' warn log when user is not found", async () => {
+      mockLoginDbSelect([]);
+
+      await loginUser("unknown@test.com", "password", "1.2.3.4");
+
+      expect(mockLogger.warn).toHaveBeenCalledWith(
+        "Login failed",
+        expect.objectContaining({
+          reason: "USER_NOT_FOUND",
+          email: "unknown@test.com",
+          ipAddress: "1.2.3.4",
+        }),
+      );
+    });
+
+    it("should emit 'Login failed' warn log when password is invalid", async () => {
+      const mockUser = {
+        id: "user-1",
+        username: "test",
+        displayName: "Test",
+        avatarUrl: null,
+        status: "online",
+        customStatus: null,
+        actorType: "human",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+      const mockCredential = {
+        actorId: "user-1",
+        email: "test@test.com",
+        passwordHash: "hash",
+        emailVerified: true,
+        suspendedAt: null,
+        passwordResetRequired: false,
+      };
+
+      mockLoginDbSelect([{ user: mockUser, credential: mockCredential }]);
+      (verifyPassword as any).mockResolvedValue(false);
+
+      await loginUser("test@test.com", "wrong-pass", "5.6.7.8");
+
+      expect(mockLogger.warn).toHaveBeenCalledWith(
+        "Login failed",
+        expect.objectContaining({
+          reason: "INVALID_PASSWORD",
+        }),
+      );
+    });
+  });
+
   describe("updateProfile", () => {
     const mockUser = {
       id: "user-123",
@@ -491,6 +620,90 @@ describe("auth-service", () => {
       if (!result.ok) {
         expect(result.error.message).toBe("Failed to update profile");
       }
+    });
+  });
+
+  describe("loginUser metrics", () => {
+    const mockLoginFailuresCounter = { inc: vi.fn() };
+
+    function mockLoginDbSelect(rows: any[]) {
+      (db.select as any).mockReturnValue({
+        from: vi.fn().mockReturnValue({
+          innerJoin: vi.fn().mockReturnValue({
+            where: vi.fn().mockResolvedValue(rows),
+          }),
+        }),
+      });
+    }
+
+    beforeEach(() => {
+      setAuthMetricsCounter(mockLoginFailuresCounter);
+    });
+
+    afterEach(() => {
+      setAuthMetricsCounter(null as any);
+    });
+
+    it("increments auth_login_failures_total with type='USER_NOT_FOUND' on user not found", async () => {
+      mockLoginDbSelect([]);
+
+      // db.insert for recordLoginAttempt
+      (db.insert as any).mockReturnValue({
+        values: vi.fn().mockResolvedValue(undefined),
+      });
+
+      const result = await loginUser("unknown@test.com", "password");
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("INVALID_CREDENTIALS");
+      }
+      expect(mockLoginFailuresCounter.inc).toHaveBeenCalledWith({
+        type: "USER_NOT_FOUND",
+      });
+      expect(mockLoginFailuresCounter.inc).toHaveBeenCalledTimes(1);
+    });
+
+    it("increments auth_login_failures_total with type='INVALID_PASSWORD' on wrong password", async () => {
+      const mockUser = {
+        id: "user-1",
+        username: "test",
+        displayName: "Test",
+        avatarUrl: null,
+        status: "online",
+        customStatus: null,
+        actorType: "human",
+        showActivityStatus: "everyone",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+      const mockCredential = {
+        actorId: "user-1",
+        email: "test@test.com",
+        passwordHash: "hash",
+        emailVerified: true,
+        suspendedAt: null,
+        passwordResetRequired: false,
+      };
+
+      mockLoginDbSelect([{ user: mockUser, credential: mockCredential }]);
+      (verifyPassword as any).mockResolvedValue(false);
+
+      // db.insert for recordLoginAttempt
+      (db.insert as any).mockReturnValue({
+        values: vi.fn().mockResolvedValue(undefined),
+      });
+
+      const result = await loginUser("test@test.com", "wrong-pass");
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("INVALID_CREDENTIALS");
+      }
+      expect(mockLoginFailuresCounter.inc).toHaveBeenCalledWith({
+        type: "INVALID_PASSWORD",
+      });
+      expect(mockLoginFailuresCounter.inc).toHaveBeenCalledTimes(1);
     });
   });
 });

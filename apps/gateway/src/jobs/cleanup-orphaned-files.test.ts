@@ -1,6 +1,6 @@
 // Tests for orphaned file cleanup job
 
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 vi.mock("@commune/db", () => ({
   db: {
@@ -25,7 +25,11 @@ vi.mock("../platform/s3", () => ({
   deleteFile: vi.fn().mockResolvedValue(undefined),
 }));
 
-import { cleanupOrphanedFiles } from "./cleanup-orphaned-files";
+vi.mock("../platform/logger", () => ({
+  jobLog: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
+}));
+
+import { cleanupOrphanedFiles, setJobMetrics } from "./cleanup-orphaned-files";
 import { db } from "@commune/db";
 import { deleteFile as deleteFromS3 } from "../platform/s3";
 
@@ -83,5 +87,91 @@ describe("cleanupOrphanedFiles", () => {
     });
 
     await expect(cleanupOrphanedFiles()).resolves.toBeUndefined();
+  });
+});
+
+describe("cleanupOrphanedFiles metrics", () => {
+  const mockJobMetrics = {
+    completed: { inc: vi.fn() },
+    failed: { inc: vi.fn() },
+    duration: { observe: vi.fn() },
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    setJobMetrics(mockJobMetrics);
+    setupSelectChain([]);
+  });
+
+  afterEach(() => {
+    setJobMetrics(null as any);
+  });
+
+  it("increments completed counter on success", async () => {
+    await cleanupOrphanedFiles();
+
+    expect(mockJobMetrics.completed.inc).toHaveBeenCalledWith({
+      type: "cleanup_orphaned_files",
+    });
+    expect(mockJobMetrics.failed.inc).not.toHaveBeenCalled();
+  });
+
+  it("increments completed counter when orphaned files are cleaned", async () => {
+    setupSelectChain([
+      { id: "f1", s3Key: "files/ch1/a.png", thumbnailKey: null },
+    ]);
+    (db.delete as any).mockReturnValue({
+      where: vi.fn().mockResolvedValue(undefined),
+    });
+
+    await cleanupOrphanedFiles();
+
+    expect(mockJobMetrics.completed.inc).toHaveBeenCalledWith({
+      type: "cleanup_orphaned_files",
+    });
+    expect(mockJobMetrics.failed.inc).not.toHaveBeenCalled();
+  });
+
+  it("increments failed counter on error", async () => {
+    (db.select as any).mockReturnValue({
+      from: vi.fn().mockReturnValue({
+        innerJoin: vi.fn(() => {
+          throw new Error("DB error");
+        }),
+      }),
+    });
+
+    await cleanupOrphanedFiles();
+
+    expect(mockJobMetrics.failed.inc).toHaveBeenCalledWith({
+      type: "cleanup_orphaned_files",
+    });
+    expect(mockJobMetrics.completed.inc).not.toHaveBeenCalled();
+  });
+
+  it("observes duration on every successful run", async () => {
+    await cleanupOrphanedFiles();
+
+    expect(mockJobMetrics.duration.observe).toHaveBeenCalledWith(
+      { type: "cleanup_orphaned_files" },
+      expect.any(Number),
+    );
+  });
+
+  it("observes duration even on failure", async () => {
+    (db.select as any).mockReturnValue({
+      from: vi.fn().mockReturnValue({
+        innerJoin: vi.fn(() => {
+          throw new Error("DB error");
+        }),
+      }),
+    });
+
+    await cleanupOrphanedFiles();
+
+    expect(mockJobMetrics.duration.observe).toHaveBeenCalledWith(
+      { type: "cleanup_orphaned_files" },
+      expect.any(Number),
+    );
   });
 });

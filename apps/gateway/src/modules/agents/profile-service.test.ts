@@ -157,6 +157,9 @@ import * as agentProfileService from "./profile-service";
 import { generateToken } from "../tokens/service";
 import { checkPermission } from "../../platform/permissions";
 import { createAuditLog } from "../admin/audit-service";
+import { getLogger } from "@commune/utils/logger";
+
+const mockLog = getLogger(["commune", "gateway", "agents"]);
 
 const NOW = new Date("2024-01-15T10:00:00.000Z");
 
@@ -822,6 +825,38 @@ describe("Agent Profile Service", () => {
         expect(result.value.maxAgentsPerUser).toBe(10);
       }
     });
+
+    it("should emit structured log for non-owner settings update", async () => {
+      (db.query.servers.findFirst as any).mockResolvedValue({
+        id: "server-1",
+        ownerId: "other-owner",
+        agentsEnabled: false,
+        maxAgentsPerUser: 3,
+        deletedAt: null,
+      });
+
+      (checkPermission as any).mockResolvedValueOnce({ ok: true, value: true });
+
+      const mocks = getMockChain();
+      mocks.updateReturning.mockResolvedValueOnce([
+        { agentsEnabled: true, maxAgentsPerUser: 10 },
+      ]);
+
+      await agentProfileService.updateAgentServerSettings(
+        "server-1",
+        "requester-1",
+        { agentsEnabled: true, maxAgentsPerUser: 10 },
+      );
+
+      expect(mockLog.info).toHaveBeenCalledWith(
+        "Non-owner agent settings update via MANAGE_AGENTS",
+        expect.objectContaining({
+          requesterId: "requester-1",
+          serverId: "server-1",
+          settings: { agentsEnabled: true, maxAgentsPerUser: 10 },
+        }),
+      );
+    });
   });
 
   describe("updateAgent — MANAGE_AGENTS permission", () => {
@@ -899,6 +934,43 @@ describe("Agent Profile Service", () => {
         }),
       );
     });
+
+    it("should emit structured log for non-owner update", async () => {
+      const agentUser = makeAgentUser({ ownerId: "different-owner" });
+
+      (db.query.agents.findFirst as any).mockResolvedValueOnce({
+        actorId: agentUser.id,
+        ownerId: "different-owner",
+        agentMeta: null,
+      });
+
+      (checkPermission as any).mockResolvedValueOnce({ ok: true, value: true });
+
+      (db.query.users.findFirst as any).mockResolvedValueOnce({
+        displayName: "Old Name",
+      });
+
+      const mocks = getMockChain();
+      mocks.selectFromInnerJoinLeftJoinWhereLimit.mockResolvedValueOnce([
+        { ...agentUser, displayName: "New Name" },
+      ]);
+
+      await agentProfileService.updateAgent(
+        "agent-1",
+        "server-1",
+        "requester-1",
+        { displayName: "New Name" },
+      );
+
+      expect(mockLog.info).toHaveBeenCalledWith(
+        "Non-owner agent update via MANAGE_AGENTS",
+        expect.objectContaining({
+          requesterId: "requester-1",
+          agentId: "agent-1",
+          serverId: "server-1",
+        }),
+      );
+    });
   });
 
   describe("deleteAgent — MANAGE_AGENTS permission", () => {
@@ -943,6 +1015,30 @@ describe("Agent Profile Service", () => {
         expect.objectContaining({
           targetType: "agent",
           targetId: "agent-1",
+        }),
+      );
+    });
+
+    it("should emit structured log for non-owner delete", async () => {
+      (db.query.agents.findFirst as any).mockResolvedValueOnce({
+        actorId: "agent-1",
+        ownerId: "different-owner",
+      });
+
+      (checkPermission as any).mockResolvedValueOnce({ ok: true, value: true });
+
+      await agentProfileService.deleteAgent(
+        "agent-1",
+        "server-1",
+        "requester-1",
+      );
+
+      expect(mockLog.info).toHaveBeenCalledWith(
+        "Non-owner agent delete via MANAGE_AGENTS",
+        expect.objectContaining({
+          requesterId: "requester-1",
+          agentId: "agent-1",
+          serverId: "server-1",
         }),
       );
     });
@@ -1177,6 +1273,48 @@ describe("Agent Profile Service", () => {
             before: { ownerId: "old-owner" },
             after: { ownerId: "new-owner" },
           },
+        }),
+      );
+    });
+
+    it("should emit structured log for ownership transfer", async () => {
+      (db.query.agents.findFirst as any).mockResolvedValueOnce({
+        actorId: "agent-1",
+        ownerId: "old-owner",
+        agentMeta: null,
+      });
+
+      (db.query.members.findFirst as any)
+        .mockResolvedValueOnce({ userId: "agent-1", serverId: "server-1" })
+        .mockResolvedValueOnce({ userId: "new-owner", serverId: "server-1" });
+
+      (checkPermission as any).mockResolvedValueOnce({ ok: true, value: true });
+
+      (db.query.users.findFirst as any).mockResolvedValueOnce({
+        id: "new-owner",
+        actorType: "human",
+      });
+
+      const mocks = getMockChain();
+      mocks.selectFromInnerJoinLeftJoinWhereLimit.mockResolvedValueOnce([
+        makeAgentUser({ ownerId: "new-owner" }),
+      ]);
+
+      await agentProfileService.transferOwnership(
+        "agent-1",
+        "server-1",
+        "requester-1",
+        "new-owner",
+      );
+
+      expect(mockLog.info).toHaveBeenCalledWith(
+        "Agent ownership transferred",
+        expect.objectContaining({
+          agentId: "agent-1",
+          serverId: "server-1",
+          oldOwnerId: "old-owner",
+          newOwnerId: "new-owner",
+          requesterId: "requester-1",
         }),
       );
     });

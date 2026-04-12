@@ -3,6 +3,18 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { createHash } from "crypto";
 
+// Mock logger before other mocks
+const mockLogger = vi.hoisted(() => ({
+  info: vi.fn(),
+  error: vi.fn(),
+  warn: vi.fn(),
+  debug: vi.fn(),
+}));
+vi.mock("@commune/utils/logger", () => ({
+  getLogger: () => mockLogger,
+  createLogger: () => mockLogger,
+}));
+
 // Mock the database
 vi.mock("@commune/db", () => ({
   db: {
@@ -529,6 +541,99 @@ describe("Token Service", () => {
       if (!result.ok) {
         expect(result.error.code).toBe("TOKEN_ALREADY_REVOKED");
       }
+    });
+  });
+
+  describe("structured log emission", () => {
+    it("should emit 'API token created' info log on generateToken success", async () => {
+      const createdAt = new Date(NOW);
+      mockDbInsert({
+        id: "token-log-1",
+        name: "log-test-token",
+        tokenPrefix: MOCK_PREFIX,
+        tokenHash: MOCK_HASH,
+        scopes: ["messages:send"],
+        createdAt,
+        expiresAt: null,
+        lastUsedAt: null,
+        revokedAt: null,
+      });
+
+      const result = await tokenService.generateToken(
+        "user-log-test",
+        "log-test-token",
+        ["messages:send"],
+      );
+
+      expect(result.ok).toBe(true);
+      expect(mockLogger.info).toHaveBeenCalledWith(
+        "API token created",
+        expect.objectContaining({
+          userId: "user-log-test",
+          tokenId: "token-log-1",
+          name: "log-test-token",
+        }),
+      );
+    });
+
+    it("should NOT emit 'API token created' log on validation failure", async () => {
+      await tokenService.generateToken("user-123", "my-token", []);
+
+      expect(mockLogger.info).not.toHaveBeenCalledWith(
+        "API token created",
+        expect.anything(),
+      );
+    });
+
+    it("should emit 'API token revoked' info log on revokeToken success", async () => {
+      (db.select as any).mockReturnValue({
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockResolvedValue([
+            {
+              id: "token-rev-1",
+              userId: "user-rev-test",
+              name: "Token A",
+              tokenPrefix: "abcd1234",
+              tokenHash: "hash-a",
+              scopes: ["messages:send"],
+              createdAt: new Date(),
+              lastUsedAt: null,
+              expiresAt: null,
+              revokedAt: null,
+            },
+          ]),
+        }),
+      });
+      mockDbUpdate();
+
+      const result = await tokenService.revokeToken(
+        "token-rev-1",
+        "user-rev-test",
+      );
+
+      expect(result.ok).toBe(true);
+      expect(mockLogger.info).toHaveBeenCalledWith(
+        "API token revoked",
+        expect.objectContaining({
+          userId: "user-rev-test",
+          tokenId: "token-rev-1",
+        }),
+      );
+    });
+
+    it("should NOT emit 'API token revoked' log when token is not found", async () => {
+      (db.select as any).mockReturnValue({
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockResolvedValue([]),
+        }),
+      });
+
+      await tokenService.revokeToken("nonexistent", "user-123");
+
+      expect(mockLogger.info).not.toHaveBeenCalledWith(
+        "API token revoked",
+        expect.anything(),
+      );
     });
   });
 });

@@ -1,6 +1,19 @@
 // Presence service tests (F008)
 
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+
+// Mock logger before other mocks
+const mockLogger = vi.hoisted(() => ({
+  info: vi.fn(),
+  error: vi.fn(),
+  warn: vi.fn(),
+  debug: vi.fn(),
+}));
+vi.mock("@commune/utils/logger", () => ({
+  getLogger: () => mockLogger,
+  createLogger: () => mockLogger,
+}));
+
 import * as presenceService from "./service";
 import { db } from "@commune/db";
 import { getRedis } from "@commune/utils/redis";
@@ -45,6 +58,8 @@ vi.mock("@commune/db", () => ({
 vi.mock("@commune/utils/redis", () => ({
   getRedis: vi.fn(),
 }));
+
+// Logger mock is defined at the top of the file using vi.hoisted() for assertability
 
 describe("Presence Service", () => {
   const mockRedis = {
@@ -749,6 +764,91 @@ describe("Presence Service", () => {
         JSON.stringify(subagents),
         "EX",
         3600,
+      );
+    });
+  });
+
+  describe("metrics", () => {
+    const mockPresenceCounter = { inc: vi.fn() };
+
+    beforeEach(() => {
+      presenceService.setPresenceMetrics(mockPresenceCounter);
+    });
+
+    afterEach(() => {
+      presenceService.setPresenceMetrics(null as any);
+    });
+
+    it("increments presence counter with status type on updateStatus", async () => {
+      mockRedis.hgetall.mockResolvedValue({
+        status: "dnd",
+        lastSeen: Date.now().toString(),
+      });
+
+      const result = await presenceService.updateStatus("user1", "dnd");
+
+      expect(result.ok).toBe(true);
+      expect(mockPresenceCounter.inc).toHaveBeenCalledWith({ type: "dnd" });
+      expect(mockPresenceCounter.inc).toHaveBeenCalledTimes(1);
+    });
+
+    it("increments presence counter with 'online' on updateStatus to online", async () => {
+      mockRedis.hgetall.mockResolvedValue({
+        status: "online",
+        lastSeen: Date.now().toString(),
+      });
+
+      const result = await presenceService.updateStatus("user1", "online");
+
+      expect(result.ok).toBe(true);
+      expect(mockPresenceCounter.inc).toHaveBeenCalledWith({ type: "online" });
+    });
+  });
+
+  describe("structured log emission — presence activity parse errors", () => {
+    it("should emit 'Failed to parse presence activity data' error log for invalid activity JSON in getPresence", async () => {
+      mockRedis.hgetall.mockResolvedValue({
+        status: "online",
+        lastSeen: Date.now().toString(),
+        activity: "not valid json{{{",
+      });
+
+      await presenceService.getPresence("user-log-test");
+
+      expect(mockLogger.error).toHaveBeenCalledWith(
+        "Failed to parse presence activity data",
+        expect.objectContaining({ userId: "user-log-test" }),
+      );
+    });
+
+    it("should emit 'Failed to parse presence activity data in batch' error log for invalid activity JSON in getUsersPresence", async () => {
+      mockPipeline.exec.mockResolvedValue([
+        [
+          null,
+          {
+            status: "online",
+            lastSeen: Date.now().toString(),
+            activity: "{{broken json",
+          },
+        ],
+      ]);
+
+      await presenceService.getUsersPresence(["user-batch-log"]);
+
+      expect(mockLogger.error).toHaveBeenCalledWith(
+        "Failed to parse presence activity data in batch",
+        expect.objectContaining({ userId: "user-batch-log" }),
+      );
+    });
+
+    it("should emit 'Failed to parse subagent data' error log for invalid subagent JSON", async () => {
+      mockRedis.get.mockResolvedValue("not valid json{{{");
+
+      await presenceService.getSubagents("agent-log-test");
+
+      expect(mockLogger.error).toHaveBeenCalledWith(
+        "Failed to parse subagent data",
+        expect.objectContaining({ userId: "agent-log-test" }),
       );
     });
   });

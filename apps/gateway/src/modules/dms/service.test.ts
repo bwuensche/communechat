@@ -7,7 +7,7 @@
  * - createConversation doesn't double-fetch participants for the preview
  */
 
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { db } from "@commune/db";
 
 // Mock database
@@ -385,6 +385,74 @@ describe("DM Service", () => {
       if (!result.ok) {
         expect(result.error.code).not.toBe("PERMISSION_DENIED");
       }
+    });
+  });
+
+  describe("metrics", () => {
+    const mockDmsCounter = { inc: vi.fn() };
+
+    beforeEach(() => {
+      dmService.setDmsMetrics(mockDmsCounter);
+    });
+
+    afterEach(() => {
+      dmService.setDmsMetrics(null as any);
+    });
+
+    it("increments DM counter with type='message' on sendDmMessage", async () => {
+      const now = new Date();
+
+      // checkParticipant: user is a participant
+      (db.query.dmParticipants.findFirst as any).mockResolvedValue({
+        conversationId: "conv1",
+        userId: "user1",
+      });
+
+      // getAuthor: author exists
+      (db.query.actors.findFirst as any).mockResolvedValue({
+        id: "user1",
+        username: "testuser",
+        displayName: "Test User",
+        avatarUrl: null,
+      });
+
+      // insert message → returning
+      (db.insert as any).mockReturnValue({
+        values: vi.fn().mockReturnValue({
+          returning: vi.fn().mockResolvedValue([
+            {
+              id: "msg1",
+              conversationId: "conv1",
+              authorId: "user1",
+              content: "Hello",
+              createdAt: now,
+              editedAt: null,
+              deletedAt: null,
+              linkPreviews: null,
+            },
+          ]),
+        }),
+      });
+
+      // update conversation lastMessageAt
+      (db.update as any).mockReturnValue({
+        set: vi.fn().mockReturnValue({
+          where: vi.fn().mockResolvedValue(undefined),
+        }),
+      });
+
+      // getParticipantIds: returns participant list
+      const mockWhere = vi
+        .fn()
+        .mockResolvedValue([{ userId: "user1" }, { userId: "user2" }]);
+      const mockFrom = vi.fn().mockReturnValue({ where: mockWhere });
+      (db.select as any).mockReturnValue({ from: mockFrom });
+
+      const result = await dmService.sendDMMessage("conv1", "user1", "Hello");
+
+      expect(result.ok).toBe(true);
+      expect(mockDmsCounter.inc).toHaveBeenCalledWith({ type: "message" });
+      expect(mockDmsCounter.inc).toHaveBeenCalledTimes(1);
     });
   });
 });
