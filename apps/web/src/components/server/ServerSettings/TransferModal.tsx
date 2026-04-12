@@ -1,15 +1,13 @@
-import { useState, useEffect, useRef, useCallback, useId } from "react";
+import { useState, useEffect, useId } from "react";
 import { useFocusTrap } from "../../../hooks/useFocusTrap";
 import { useAgentStore } from "../../../stores/agents";
+import {
+  useMemberSearch,
+  type MemberSearchResult,
+} from "../../../hooks/useMemberSearch";
 import styles from "./TransferModal.module.css";
 
-interface MemberCandidate {
-  userId: string;
-  username: string;
-  displayName: string;
-  avatarUrl: string | null;
-  nickname: string | null;
-}
+type MemberCandidate = MemberSearchResult;
 
 export interface TransferModalProps {
   agentId: string;
@@ -29,18 +27,20 @@ export function TransferModal({
   const titleId = useId();
   const { transferOwnership } = useAgentStore();
 
-  const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState<MemberCandidate[]>([]);
-  const [showDropdown, setShowDropdown] = useState(false);
   const [selectedMember, setSelectedMember] = useState<MemberCandidate | null>(
     null,
   );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const abortControllerRef = useRef<AbortController | null>(null);
-  const dropdownRef = useRef<HTMLDivElement>(null);
+  const {
+    query: searchQuery,
+    setQuery: setSearchQuery,
+    results: searchResults,
+    showDropdown,
+    setShowDropdown,
+    dropdownRef,
+  } = useMemberSearch({ serverId, actorType: "human" });
 
   const containerRef = useFocusTrap<HTMLDivElement>({ isActive: true });
 
@@ -54,78 +54,9 @@ export function TransferModal({
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [onClose, submitting]);
 
-  useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
-      if (
-        dropdownRef.current &&
-        !dropdownRef.current.contains(e.target as Node)
-      ) {
-        setShowDropdown(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (abortControllerRef.current) abortControllerRef.current.abort();
-      if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
-    };
-  }, []);
-
-  const searchMembers = useCallback(
-    async (query: string) => {
-      if (abortControllerRef.current) abortControllerRef.current.abort();
-      abortControllerRef.current = new AbortController();
-
-      try {
-        const params = new URLSearchParams({
-          q: query,
-          limit: "8",
-          actorType: "human",
-        });
-        const response = await fetch(
-          `/api/v1/servers/${serverId}/members/search?${params}`,
-          {
-            credentials: "include",
-            signal: abortControllerRef.current.signal,
-          },
-        );
-        if (!response.ok) return;
-        const data = await response.json();
-        setSearchResults(data.members || []);
-        setShowDropdown(true);
-      } catch (err) {
-        if (err instanceof Error && err.name === "AbortError") return;
-        setSearchResults([]);
-      }
-    },
-    [serverId],
-  );
-
-  useEffect(() => {
-    if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
-
-    if (!searchQuery.trim()) {
-      setSearchResults([]);
-      setShowDropdown(false);
-      return;
-    }
-
-    searchTimeoutRef.current = setTimeout(() => {
-      searchMembers(searchQuery);
-    }, 200);
-
-    return () => {
-      if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
-    };
-  }, [searchQuery, searchMembers]);
-
   const handleSelectMember = (member: MemberCandidate) => {
     setSelectedMember(member);
     setSearchQuery("");
-    setSearchResults([]);
     setShowDropdown(false);
     setError(null);
   };

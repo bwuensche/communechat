@@ -12,6 +12,7 @@ vi.mock("../tokens/service", () => ({
 vi.mock("../../platform/permissions", () => ({
   getUserServerPermissions: vi.fn(),
   hasPermission: vi.fn(),
+  checkPermission: vi.fn(),
 }));
 
 // Mock audit service
@@ -154,10 +155,7 @@ function getMockChain() {
 // Import after mocking
 import * as agentProfileService from "./profile-service";
 import { generateToken } from "../tokens/service";
-import {
-  getUserServerPermissions,
-  hasPermission,
-} from "../../platform/permissions";
+import { checkPermission } from "../../platform/permissions";
 import { createAuditLog } from "../admin/audit-service";
 
 const NOW = new Date("2024-01-15T10:00:00.000Z");
@@ -331,11 +329,7 @@ describe("Agent Profile Service", () => {
       });
 
       // requester !== owner, so permission check fires — mock as admin to pass
-      (getUserServerPermissions as any).mockResolvedValue({
-        ok: true,
-        value: { permissions: 8n },
-      });
-      (hasPermission as any).mockReturnValue(true);
+      (checkPermission as any).mockResolvedValue({ ok: true, value: true });
 
       (db.query.users.findFirst as any).mockResolvedValue(null);
 
@@ -448,11 +442,14 @@ describe("Agent Profile Service", () => {
       });
 
       // requester !== owner, and no ADMINISTRATOR permission
-      (getUserServerPermissions as any).mockResolvedValue({
-        ok: true,
-        value: { permissions: 0n },
+      (checkPermission as any).mockResolvedValue({
+        ok: false,
+        error: {
+          code: "PERMISSION_DENIED",
+          message:
+            "You can only create agents for yourself unless you are an administrator",
+        },
       });
-      (hasPermission as any).mockReturnValue(false);
 
       const result = await agentProfileService.createAgent(
         "server-1",
@@ -485,11 +482,7 @@ describe("Agent Profile Service", () => {
       });
 
       // admin has ADMINISTRATOR permission
-      (getUserServerPermissions as any).mockResolvedValue({
-        ok: true,
-        value: { permissions: 8n },
-      });
-      (hasPermission as any).mockReturnValue(true);
+      (checkPermission as any).mockResolvedValue({ ok: true, value: true });
 
       // owner is human and a member
       (db.query.users.findFirst as any).mockResolvedValue({
@@ -633,15 +626,19 @@ describe("Agent Profile Service", () => {
       }
     });
 
-    it("should return FORBIDDEN when requester is not the owner and lacks MANAGE_AGENTS", async () => {
+    it("should return PERMISSION_DENIED when requester is not the owner and lacks MANAGE_AGENTS", async () => {
       (db.query.agents.findFirst as any).mockResolvedValueOnce({
         actorId: "agent-1",
         ownerId: "other-owner",
         agentMeta: null,
       });
-      (getUserServerPermissions as any).mockResolvedValueOnce({
+      (checkPermission as any).mockResolvedValueOnce({
         ok: false,
-        error: { code: "NOT_MEMBER", message: "Not a member" },
+        error: {
+          code: "PERMISSION_DENIED",
+          message:
+            "Only the agent owner or users with MANAGE_AGENTS can update this agent",
+        },
       });
 
       const result = await agentProfileService.updateAgent(
@@ -653,7 +650,7 @@ describe("Agent Profile Service", () => {
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe("FORBIDDEN");
+        expect(result.error.code).toBe("PERMISSION_DENIED");
       }
     });
   });
@@ -677,14 +674,18 @@ describe("Agent Profile Service", () => {
       }
     });
 
-    it("should return FORBIDDEN when requester is not the owner and lacks MANAGE_AGENTS", async () => {
+    it("should return PERMISSION_DENIED when requester is not the owner and lacks MANAGE_AGENTS", async () => {
       (db.query.agents.findFirst as any).mockResolvedValueOnce({
         actorId: "agent-1",
         ownerId: "other-owner",
       });
-      (getUserServerPermissions as any).mockResolvedValueOnce({
+      (checkPermission as any).mockResolvedValueOnce({
         ok: false,
-        error: { code: "NOT_MEMBER", message: "Not a member" },
+        error: {
+          code: "PERMISSION_DENIED",
+          message:
+            "Only the agent owner or users with MANAGE_AGENTS can delete this agent",
+        },
       });
 
       const result = await agentProfileService.deleteAgent(
@@ -695,7 +696,7 @@ describe("Agent Profile Service", () => {
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe("FORBIDDEN");
+        expect(result.error.code).toBe("PERMISSION_DENIED");
       }
     });
   });
@@ -763,7 +764,7 @@ describe("Agent Profile Service", () => {
       }
     });
 
-    it("should return FORBIDDEN when requester is not the server owner and lacks MANAGE_AGENTS", async () => {
+    it("should return PERMISSION_DENIED when requester is not the server owner and lacks MANAGE_AGENTS", async () => {
       (db.query.servers.findFirst as any).mockResolvedValue({
         id: "server-1",
         ownerId: "other-owner",
@@ -771,9 +772,13 @@ describe("Agent Profile Service", () => {
         maxAgentsPerUser: 3,
         deletedAt: null,
       });
-      (getUserServerPermissions as any).mockResolvedValueOnce({
+      (checkPermission as any).mockResolvedValueOnce({
         ok: false,
-        error: { code: "NOT_MEMBER", message: "Not a member" },
+        error: {
+          code: "PERMISSION_DENIED",
+          message:
+            "Only the server owner or users with MANAGE_AGENTS can update agent settings",
+        },
       });
 
       const result = await agentProfileService.updateAgentServerSettings(
@@ -784,7 +789,7 @@ describe("Agent Profile Service", () => {
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe("FORBIDDEN");
+        expect(result.error.code).toBe("PERMISSION_DENIED");
       }
     });
 
@@ -797,12 +802,8 @@ describe("Agent Profile Service", () => {
         deletedAt: null,
       });
 
-      // Requester has MANAGE_AGENTS permission (1n << 25n)
-      (getUserServerPermissions as any).mockResolvedValueOnce({
-        ok: true,
-        value: { permissions: 1n << 25n, roleIds: [], highestPosition: 1 },
-      });
-      (hasPermission as any).mockReturnValueOnce(true);
+      // Requester has MANAGE_AGENTS permission
+      (checkPermission as any).mockResolvedValueOnce({ ok: true, value: true });
 
       const mocks = getMockChain();
       mocks.updateReturning.mockResolvedValueOnce([
@@ -835,11 +836,7 @@ describe("Agent Profile Service", () => {
       });
 
       // Requester has MANAGE_AGENTS permission
-      (getUserServerPermissions as any).mockResolvedValueOnce({
-        ok: true,
-        value: { permissions: 1n << 25n, roleIds: [], highestPosition: 1 },
-      });
-      (hasPermission as any).mockReturnValueOnce(true);
+      (checkPermission as any).mockResolvedValueOnce({ ok: true, value: true });
 
       // Mock the users.findFirst call for audit log (existing actor displayName)
       (db.query.users.findFirst as any).mockResolvedValueOnce({
@@ -874,11 +871,7 @@ describe("Agent Profile Service", () => {
         agentMeta: null,
       });
 
-      (getUserServerPermissions as any).mockResolvedValueOnce({
-        ok: true,
-        value: { permissions: 1n << 25n, roleIds: [], highestPosition: 1 },
-      });
-      (hasPermission as any).mockReturnValueOnce(true);
+      (checkPermission as any).mockResolvedValueOnce({ ok: true, value: true });
 
       (db.query.users.findFirst as any).mockResolvedValueOnce({
         displayName: "Old Name",
@@ -915,11 +908,7 @@ describe("Agent Profile Service", () => {
         ownerId: "different-owner",
       });
 
-      (getUserServerPermissions as any).mockResolvedValueOnce({
-        ok: true,
-        value: { permissions: 1n << 25n, roleIds: [], highestPosition: 1 },
-      });
-      (hasPermission as any).mockReturnValueOnce(true);
+      (checkPermission as any).mockResolvedValueOnce({ ok: true, value: true });
 
       const result = await agentProfileService.deleteAgent(
         "agent-1",
@@ -939,11 +928,7 @@ describe("Agent Profile Service", () => {
         ownerId: "different-owner",
       });
 
-      (getUserServerPermissions as any).mockResolvedValueOnce({
-        ok: true,
-        value: { permissions: 1n << 25n, roleIds: [], highestPosition: 1 },
-      });
-      (hasPermission as any).mockReturnValueOnce(true);
+      (checkPermission as any).mockResolvedValueOnce({ ok: true, value: true });
 
       await agentProfileService.deleteAgent(
         "agent-1",
@@ -978,12 +963,8 @@ describe("Agent Profile Service", () => {
         // New owner is a member of the server
         .mockResolvedValueOnce({ userId: "new-owner", serverId: "server-1" });
 
-      // Requester has TRANSFER_AGENT_OWNERSHIP permission (1n << 27n)
-      (getUserServerPermissions as any).mockResolvedValueOnce({
-        ok: true,
-        value: { permissions: 1n << 27n, roleIds: [], highestPosition: 1 },
-      });
-      (hasPermission as any).mockReturnValueOnce(true);
+      // Requester has TRANSFER_AGENT_OWNERSHIP permission
+      (checkPermission as any).mockResolvedValueOnce({ ok: true, value: true });
 
       // New owner is human
       (db.query.users.findFirst as any).mockResolvedValueOnce({
@@ -1010,7 +991,7 @@ describe("Agent Profile Service", () => {
       }
     });
 
-    it("should return FORBIDDEN when requester lacks TRANSFER_AGENT_OWNERSHIP", async () => {
+    it("should return PERMISSION_DENIED when requester lacks TRANSFER_AGENT_OWNERSHIP", async () => {
       (db.query.agents.findFirst as any).mockResolvedValueOnce({
         actorId: "agent-1",
         ownerId: "old-owner",
@@ -1023,11 +1004,13 @@ describe("Agent Profile Service", () => {
       });
 
       // Permission check fails (no TRANSFER_AGENT_OWNERSHIP)
-      (getUserServerPermissions as any).mockResolvedValueOnce({
-        ok: true,
-        value: { permissions: 0n, roleIds: [], highestPosition: 1 },
+      (checkPermission as any).mockResolvedValueOnce({
+        ok: false,
+        error: {
+          code: "PERMISSION_DENIED",
+          message: "You need TRANSFER_AGENT_OWNERSHIP permission",
+        },
       });
-      (hasPermission as any).mockReturnValueOnce(false);
 
       const result = await agentProfileService.transferOwnership(
         "agent-1",
@@ -1038,7 +1021,7 @@ describe("Agent Profile Service", () => {
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe("FORBIDDEN");
+        expect(result.error.code).toBe("PERMISSION_DENIED");
       }
     });
 
@@ -1095,11 +1078,7 @@ describe("Agent Profile Service", () => {
         serverId: "server-1",
       });
 
-      (getUserServerPermissions as any).mockResolvedValueOnce({
-        ok: true,
-        value: { permissions: 1n << 27n, roleIds: [], highestPosition: 1 },
-      });
-      (hasPermission as any).mockReturnValueOnce(true);
+      (checkPermission as any).mockResolvedValueOnce({ ok: true, value: true });
 
       // New owner is an agent, not human
       (db.query.users.findFirst as any).mockResolvedValueOnce({
@@ -1134,11 +1113,7 @@ describe("Agent Profile Service", () => {
         // New owner is NOT a member
         .mockResolvedValueOnce(null);
 
-      (getUserServerPermissions as any).mockResolvedValueOnce({
-        ok: true,
-        value: { permissions: 1n << 27n, roleIds: [], highestPosition: 1 },
-      });
-      (hasPermission as any).mockReturnValueOnce(true);
+      (checkPermission as any).mockResolvedValueOnce({ ok: true, value: true });
 
       (db.query.users.findFirst as any).mockResolvedValueOnce({
         id: "new-owner",
@@ -1172,11 +1147,7 @@ describe("Agent Profile Service", () => {
         .mockResolvedValueOnce({ userId: "agent-1", serverId: "server-1" })
         .mockResolvedValueOnce({ userId: "new-owner", serverId: "server-1" });
 
-      (getUserServerPermissions as any).mockResolvedValueOnce({
-        ok: true,
-        value: { permissions: 1n << 27n, roleIds: [], highestPosition: 1 },
-      });
-      (hasPermission as any).mockReturnValueOnce(true);
+      (checkPermission as any).mockResolvedValueOnce({ ok: true, value: true });
 
       (db.query.users.findFirst as any).mockResolvedValueOnce({
         id: "new-owner",

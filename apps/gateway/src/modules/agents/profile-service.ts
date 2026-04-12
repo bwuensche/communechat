@@ -18,10 +18,7 @@ import type {
 import { Permissions } from "@commune/types";
 import { generateToken } from "../tokens/service";
 import { type Result, ok, err } from "../../platform/result";
-import {
-  getUserServerPermissions,
-  hasPermission,
-} from "../../platform/permissions";
+import { checkPermission } from "../../platform/permissions";
 import { createAuditLog } from "../admin/audit-service";
 import { getLogger } from "@commune/utils/logger";
 
@@ -103,16 +100,13 @@ export async function createAgent(
 
   // Creating an agent for someone else requires ADMINISTRATOR.
   if (requesterId !== ownerId) {
-    const permResult = await getUserServerPermissions(requesterId, serverId);
-    if (
-      !permResult.ok ||
-      !hasPermission(permResult.value.permissions, Permissions.ADMINISTRATOR)
-    ) {
-      return err(
-        "PERMISSION_DENIED",
-        "You can only create agents for yourself unless you are an administrator",
-      );
-    }
+    const permCheck = await checkPermission(
+      requesterId,
+      serverId,
+      Permissions.ADMINISTRATOR,
+      "You can only create agents for yourself unless you are an administrator",
+    );
+    if (!permCheck.ok) return permCheck;
   }
 
   const ownerUser = await db.query.users.findFirst({
@@ -308,16 +302,13 @@ export async function updateAgent(
   }
 
   if (agentRecord.ownerId !== requesterId) {
-    const permResult = await getUserServerPermissions(requesterId, serverId);
-    if (
-      !permResult.ok ||
-      !hasPermission(permResult.value.permissions, Permissions.MANAGE_AGENTS)
-    ) {
-      return err(
-        "FORBIDDEN",
-        "Only the agent owner or users with MANAGE_AGENTS can update this agent",
-      );
-    }
+    const permCheck = await checkPermission(
+      requesterId,
+      serverId,
+      Permissions.MANAGE_AGENTS,
+      "Only the agent owner or users with MANAGE_AGENTS can update this agent",
+    );
+    if (!permCheck.ok) return permCheck;
 
     const existingActor = await db.query.users.findFirst({
       where: eq(actors.id, userId),
@@ -401,16 +392,13 @@ export async function deleteAgent(
   }
 
   if (agentRecord.ownerId !== requesterId) {
-    const permResult = await getUserServerPermissions(requesterId, serverId);
-    if (
-      !permResult.ok ||
-      !hasPermission(permResult.value.permissions, Permissions.MANAGE_AGENTS)
-    ) {
-      return err(
-        "FORBIDDEN",
-        "Only the agent owner or users with MANAGE_AGENTS can delete this agent",
-      );
-    }
+    const permCheck = await checkPermission(
+      requesterId,
+      serverId,
+      Permissions.MANAGE_AGENTS,
+      "Only the agent owner or users with MANAGE_AGENTS can delete this agent",
+    );
+    if (!permCheck.ok) return permCheck;
 
     log.info("Non-owner agent delete via MANAGE_AGENTS", {
       requesterId,
@@ -477,16 +465,13 @@ export async function updateAgentServerSettings(
   }
 
   if (server.ownerId !== requesterId) {
-    const permResult = await getUserServerPermissions(requesterId, serverId);
-    if (
-      !permResult.ok ||
-      !hasPermission(permResult.value.permissions, Permissions.MANAGE_AGENTS)
-    ) {
-      return err(
-        "FORBIDDEN",
-        "Only the server owner or users with MANAGE_AGENTS can update agent settings",
-      );
-    }
+    const permCheck = await checkPermission(
+      requesterId,
+      serverId,
+      Permissions.MANAGE_AGENTS,
+      "Only the server owner or users with MANAGE_AGENTS can update agent settings",
+    );
+    if (!permCheck.ok) return permCheck;
     log.info("Non-owner agent settings update via MANAGE_AGENTS", {
       requesterId,
       serverId,
@@ -537,16 +522,13 @@ export async function transferOwnership(
   if (!agentRecord) return err("NOT_FOUND", "Agent not found");
   if (!agentMember) return err("NOT_FOUND", "Agent is not in this server");
 
-  const permResult = await getUserServerPermissions(requesterId, serverId);
-  if (
-    !permResult.ok ||
-    !hasPermission(
-      permResult.value.permissions,
-      Permissions.TRANSFER_AGENT_OWNERSHIP,
-    )
-  ) {
-    return err("FORBIDDEN", "You need TRANSFER_AGENT_OWNERSHIP permission");
-  }
+  const permCheck = await checkPermission(
+    requesterId,
+    serverId,
+    Permissions.TRANSFER_AGENT_OWNERSHIP,
+    "You need TRANSFER_AGENT_OWNERSHIP permission",
+  );
+  if (!permCheck.ok) return permCheck;
 
   const [newOwner, newOwnerMember] = await Promise.all([
     db.query.users.findFirst({

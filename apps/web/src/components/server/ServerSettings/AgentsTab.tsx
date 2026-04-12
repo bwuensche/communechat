@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect } from "react";
 import { useAgentStore } from "../../../stores/agents";
 import { useAuthStore } from "../../../stores/auth";
 import { useServerPermissions, has } from "../../../hooks/useServerPermissions";
@@ -6,19 +6,17 @@ import { PERMISSIONS } from "../../../stores/roles";
 import type { AgentProfile, ApiTokenCreateResponse } from "@commune/types";
 import { TransferModal } from "./TransferModal";
 import { BindingsSection } from "./BindingsSection";
+import {
+  useMemberSearch,
+  type MemberSearchResult,
+} from "../../../hooks/useMemberSearch";
 import styles from "./AgentsTab.module.css";
 
 interface AgentsTabProps {
   serverId: string;
 }
 
-interface OwnerCandidate {
-  userId: string;
-  username: string;
-  displayName: string;
-  avatarUrl: string | null;
-  nickname: string | null;
-}
+type OwnerCandidate = MemberSearchResult;
 
 export function AgentsTab({ serverId }: AgentsTabProps) {
   const {
@@ -52,18 +50,18 @@ export function AgentsTab({ serverId }: AgentsTabProps) {
   const [newDisplayName, setNewDisplayName] = useState("");
   const [newDescription, setNewDescription] = useState("");
 
-  // Owner autocomplete state
-  const [ownerSearch, setOwnerSearch] = useState("");
   const [selectedOwner, setSelectedOwner] = useState<OwnerCandidate | null>(
     null,
   );
-  const [ownerResults, setOwnerResults] = useState<OwnerCandidate[]>([]);
-  const [showOwnerDropdown, setShowOwnerDropdown] = useState(false);
-  const ownerSearchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
-    null,
-  );
-  const abortControllerRef = useRef<AbortController | null>(null);
-  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  const {
+    query: ownerSearch,
+    setQuery: setOwnerSearch,
+    results: ownerResults,
+    showDropdown: showOwnerDropdown,
+    setShowDropdown: setShowOwnerDropdown,
+    dropdownRef,
+  } = useMemberSearch({ serverId, actorType: "human" });
 
   const [createResult, setCreateResult] = useState<{
     agent: AgentProfile;
@@ -88,87 +86,6 @@ export function AgentsTab({ serverId }: AgentsTabProps) {
     }
   }, [settings]);
 
-  // Debounced owner search
-  const searchOwners = useCallback(
-    async (query: string) => {
-      if (abortControllerRef.current) {
-        abortControllerRef.current.abort();
-      }
-      abortControllerRef.current = new AbortController();
-
-      try {
-        const params = new URLSearchParams({
-          q: query,
-          limit: "8",
-          actorType: "human",
-        });
-        const response = await fetch(
-          `/api/v1/servers/${serverId}/members/search?${params}`,
-          {
-            credentials: "include",
-            signal: abortControllerRef.current.signal,
-          },
-        );
-        if (!response.ok) return;
-        const data = await response.json();
-        setOwnerResults(data.members || []);
-        setShowOwnerDropdown(true);
-      } catch (err) {
-        if (err instanceof Error && err.name === "AbortError") return;
-        setOwnerResults([]);
-      }
-    },
-    [serverId],
-  );
-
-  useEffect(() => {
-    if (ownerSearchTimeoutRef.current) {
-      clearTimeout(ownerSearchTimeoutRef.current);
-    }
-
-    if (!ownerSearch.trim()) {
-      setOwnerResults([]);
-      setShowOwnerDropdown(false);
-      return;
-    }
-
-    ownerSearchTimeoutRef.current = setTimeout(() => {
-      searchOwners(ownerSearch);
-    }, 200);
-
-    return () => {
-      if (ownerSearchTimeoutRef.current) {
-        clearTimeout(ownerSearchTimeoutRef.current);
-      }
-    };
-  }, [ownerSearch, searchOwners]);
-
-  // Close dropdown on outside click
-  useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
-      if (
-        dropdownRef.current &&
-        !dropdownRef.current.contains(e.target as Node)
-      ) {
-        setShowOwnerDropdown(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  // Cleanup on unmount
-  useEffect(() => {
-    return () => {
-      if (abortControllerRef.current) {
-        abortControllerRef.current.abort();
-      }
-      if (ownerSearchTimeoutRef.current) {
-        clearTimeout(ownerSearchTimeoutRef.current);
-      }
-    };
-  }, []);
-
   const handleSaveSettings = async () => {
     clearError();
     try {
@@ -184,7 +101,6 @@ export function AgentsTab({ serverId }: AgentsTabProps) {
   const handleSelectOwner = (member: OwnerCandidate) => {
     setSelectedOwner(member);
     setOwnerSearch("");
-    setOwnerResults([]);
     setShowOwnerDropdown(false);
   };
 
