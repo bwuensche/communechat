@@ -90,12 +90,12 @@ export async function updatePlatformSettings(
     const redis = getRedis();
     await redis.set(CACHE_KEY, JSON.stringify(updated), "EX", CACHE_TTL);
 
-    // Log activity
+    // Log activity (targetId is null — platform settings has no UUID primary key)
     await logActivity(
       adminUserId,
       AdminActionType.SYSTEM_SETTING_CHANGED,
       "platform_settings",
-      "global",
+      null,
       { previous: current, updated },
     );
 

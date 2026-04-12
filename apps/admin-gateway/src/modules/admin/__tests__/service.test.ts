@@ -96,7 +96,12 @@ vi.mock("@commune/utils/logger", () => ({
   }),
 }));
 
-import { deleteUser, updateUser, hashPlaintextPassword } from "../service";
+import {
+  deleteUser,
+  updateUser,
+  hashPlaintextPassword,
+  createUserWithVerification,
+} from "../service";
 
 describe("Admin Service", () => {
   beforeEach(() => {
@@ -127,6 +132,40 @@ describe("Admin Service", () => {
         timeCost: 3,
         parallelism: 4,
       });
+    });
+  });
+
+  describe("createUserWithVerification", () => {
+    it("hashes password with SHA-256 then Argon2id (double-hash)", async () => {
+      // Regression: previously used hashPassword() (Argon2id only), which meant
+      // admin-created users couldn't log in because the client sends SHA-256(password)
+      // but the stored hash was Argon2id(plaintext) instead of Argon2id(SHA-256(plaintext)).
+      mockDb.query.userCredentials.findFirst.mockResolvedValue(null);
+      mockDb.query.users.findFirst.mockResolvedValue(null);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      mockDb.transaction.mockImplementation(async (fn: any) =>
+        fn({
+          insert: vi.fn().mockReturnThis(),
+          values: vi.fn().mockReturnThis(),
+          returning: vi
+            .fn()
+            .mockResolvedValue([{ id: "new-user-1", username: "newuser" }]),
+        }),
+      );
+
+      await createUserWithVerification(
+        "admin-1",
+        "new@test.com",
+        "newuser",
+        "PlainPassword123!",
+      );
+
+      // Verify argon2 was called with SHA-256(password), not with plaintext
+      const argon2Input = mockArgon2.default.hash.mock.calls[0]![0];
+      const expectedSha256 = createHash("sha256")
+        .update("PlainPassword123!")
+        .digest("hex");
+      expect(argon2Input).toBe(expectedSha256);
     });
   });
 

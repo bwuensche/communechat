@@ -316,6 +316,13 @@
       "when": 1744675200000,
       "tag": "0044_agent_governance",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1744761600000,
+      "tag": "0045_system_iac_actor",
+      "breakpoints": true
     }
   ]
 }

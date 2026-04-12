@@ -149,7 +149,7 @@ export async function createUserWithVerification(
   }
 
   try {
-    const passwordHash = await hashPassword(password);
+    const passwordHash = await hashPlaintextPassword(password);
 
     // Create actor + credentials in transaction
     const now = new Date();

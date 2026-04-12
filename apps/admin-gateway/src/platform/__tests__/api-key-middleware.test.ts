@@ -1,5 +1,26 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect } from "vitest";
 import { createHash, timingSafeEqual } from "crypto";
+import { readFileSync } from "fs";
+import { resolve } from "path";
+import { SYSTEM_IAC_USER_ID } from "../api-key-middleware";
+
+describe("SYSTEM_IAC_USER_ID", () => {
+  it("is a valid nil-ish UUID", () => {
+    expect(SYSTEM_IAC_USER_ID).toBe("00000000-0000-0000-0000-000000000000");
+  });
+
+  it("matches the UUID in migration 0045", () => {
+    // Regression: if the constant and migration diverge, API key auth writes
+    // will fail with FK violations because the actors row won't match.
+    const migrationPath = resolve(
+      __dirname,
+      "../../../../../packages/db/migrations/0045_system_iac_actor.sql",
+    );
+    // eslint-disable-next-line security/detect-non-literal-fs-filename
+    const sql = readFileSync(migrationPath, "utf-8");
+    expect(sql).toContain(SYSTEM_IAC_USER_ID);
+  });
+});
 
 // Test the core validation logic without Hono context dependency
 describe("API key middleware logic", () => {
