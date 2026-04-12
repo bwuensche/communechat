@@ -226,6 +226,10 @@ export const Permissions = {
   VIEW_ARTIFACTS: 1n << 22n,
   UPLOAD_ARTIFACTS: 1n << 23n,
   MANAGE_ARTIFACTS: 1n << 24n,
+  // F060: Agent governance permissions
+  MANAGE_AGENTS: 1n << 25n,
+  ASSIGN_AGENTS: 1n << 26n,
+  TRANSFER_AGENT_OWNERSHIP: 1n << 27n,
 } as const;
 
 export type Permission = keyof typeof Permissions;
@@ -417,7 +421,14 @@ export type AuditActionType =
   | "WEBHOOK_CREATE"
   | "WEBHOOK_UPDATE"
   | "WEBHOOK_DELETE"
-  | "WEBHOOK_TOKEN_REGENERATE";
+  | "WEBHOOK_TOKEN_REGENERATE"
+  // Agent governance actions (F060)
+  | "AGENT_UPDATE"
+  | "AGENT_DELETE"
+  | "AGENT_OWNERSHIP_TRANSFER"
+  | "AGENT_BINDING_CREATE"
+  | "AGENT_BINDING_UPDATE"
+  | "AGENT_BINDING_DELETE";
 
 // Target types for audit log entries
 export type AuditTargetType =
@@ -429,7 +440,9 @@ export type AuditTargetType =
   | "message"
   | "invite"
   | "permission_override"
-  | "webhook";
+  | "webhook"
+  | "agent"
+  | "agent_binding";
 
 // Before/after state for changes
 export interface AuditLogChanges {

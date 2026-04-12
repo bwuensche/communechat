@@ -196,7 +196,14 @@ export type ApiTokenScope =
   | "messages:send"
   | "messages:read"
   | "channels:read"
-  | "ws:connect";
+  | "ws:connect"
+  // F060: Governance scopes
+  | "agents:manage"
+  | "channels:manage"
+  | "roles:manage"
+  | "members:manage"
+  | "server:manage"
+  | "audit:read";
 
 /** API token (public view — never includes full token or hash) */
 export interface ApiToken {
@@ -448,4 +455,26 @@ export interface BatchMessageEntry {
 export interface BatchMessageResponse {
   messages: Record<string, BatchMessageEntry>;
   missing: string[];
+}
+
+// =============================================================================
+// F060: Agent Bindings — agent-to-conversation mapping for OpenClaw governance
+// =============================================================================
+
+/** Binding target type */
+export type BindingTargetType = "channel" | "thread" | "dm";
+
+/** Agent binding entity */
+export interface AgentBinding {
+  id: string;
+  serverId: string;
+  agentId: string;
+  targetType: BindingTargetType;
+  targetId: string;
+  priority: number;
+  enabled: boolean;
+  requireMentionOverride: boolean | null;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
 }

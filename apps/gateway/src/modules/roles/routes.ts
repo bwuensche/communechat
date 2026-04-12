@@ -28,7 +28,7 @@ import {
   updateMemberNickname,
   searchServerMembers,
 } from "./member-service";
-import { authMiddleware } from "../../platform/auth-middleware";
+import { authMiddleware, requireScope } from "../../platform/auth-middleware";
 import { checkRateLimitGeneric, RATE_LIMITS } from "../../platform/redis";
 import { serializeRole } from "../../platform/serializers";
 import { serviceError } from "../../platform/route-helpers";
@@ -79,6 +79,7 @@ const roleRoutes = new Hono()
    */
   .post(
     "/servers/:serverId/roles",
+    requireScope("roles:manage"),
     zValidator("json", createRoleSchema),
     async (c) => {
       const userId = c.get("userId");
@@ -109,6 +110,7 @@ const roleRoutes = new Hono()
    */
   .patch(
     "/servers/:serverId/roles/positions",
+    requireScope("roles:manage"),
     zValidator("json", reorderRolesSchema),
     async (c) => {
       const userId = c.get("userId");
@@ -156,21 +158,26 @@ const roleRoutes = new Hono()
    * @throws {400} CANNOT_MODIFY_HIGHER_ROLE | CANNOT_MODIFY_DEFAULT_NAME | DUPLICATE_NAME | CANNOT_GRANT_PERMISSIONS
    * @throws {404} ROLE_NOT_FOUND
    */
-  .patch("/roles/:roleId", zValidator("json", updateRoleSchema), async (c) => {
-    const userId = c.get("userId");
-    const roleId = c.req.param("roleId");
-    const updates = c.req.valid("json");
+  .patch(
+    "/roles/:roleId",
+    requireScope("roles:manage"),
+    zValidator("json", updateRoleSchema),
+    async (c) => {
+      const userId = c.get("userId");
+      const roleId = c.req.param("roleId");
+      const updates = c.req.valid("json");
 
-    const result = await updateRole(roleId, userId, {
-      name: updates.name,
-      color: updates.color,
-      permissions: updates.permissions,
-    });
+      const result = await updateRole(roleId, userId, {
+        name: updates.name,
+        color: updates.color,
+        permissions: updates.permissions,
+      });
 
-    if (!result.ok) return serviceError(c, result.error);
+      if (!result.ok) return serviceError(c, result.error);
 
-    return c.json({ role: serializeRole(result.value) });
-  })
+      return c.json({ role: serializeRole(result.value) });
+    },
+  )
   /**
    * Delete a role. Requires MANAGE_ROLES permission. The @everyone role cannot be
    * deleted. Users cannot delete roles at or above their own highest position.
@@ -181,9 +188,9 @@ const roleRoutes = new Hono()
    * @throws {400} CANNOT_DELETE_DEFAULT | CANNOT_MODIFY_HIGHER_ROLE
    * @throws {404} ROLE_NOT_FOUND
    */
-  .delete("/roles/:roleId", async (c) => {
+  .delete("/roles/:roleId", requireScope("roles:manage"), async (c) => {
     const userId = c.get("userId");
-    const roleId = c.req.param("roleId");
+    const roleId = c.req.param("roleId")!;
 
     const result = await deleteRole(roleId, userId);
 
@@ -296,6 +303,7 @@ const roleRoutes = new Hono()
    */
   .patch(
     "/servers/:serverId/members/:targetUserId/roles",
+    requireScope("members:manage"),
     zValidator("json", updateMemberRolesSchema),
     async (c) => {
       const userId = c.get("userId");
@@ -327,6 +335,7 @@ const roleRoutes = new Hono()
    */
   .patch(
     "/servers/:serverId/members/:targetUserId/nickname",
+    requireScope("members:manage"),
     zValidator("json", updateMemberNicknameSchema),
     async (c) => {
       const userId = c.get("userId");

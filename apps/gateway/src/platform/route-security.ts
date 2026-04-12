@@ -59,16 +59,6 @@ export const ROUTE_SECURITY_POLICIES: RouteSecurityPolicy[] = [
       "Public endpoint required for authentication bootstrap or invite preview.",
   },
   {
-    method: "DELETE",
-    path: "/api/v1/agents/:userId",
-    visibility: "authenticated",
-    auth: "jwt",
-    authorization: "ownership",
-    requiredScopes: ["server"],
-    rationale:
-      "Enforced in service layer via self/owner or session-bound checks (with membership checks where applicable).",
-  },
-  {
     method: "GET",
     path: "/api/v1/agents/:userId",
     visibility: "authenticated",
@@ -77,15 +67,82 @@ export const ROUTE_SECURITY_POLICIES: RouteSecurityPolicy[] = [
     requiredScopes: ["server"],
     rationale: "Access requires authentication and scoped membership checks.",
   },
+  // F060: Server-scoped agent governance routes
   {
     method: "PATCH",
-    path: "/api/v1/agents/:userId",
+    path: "/api/v1/servers/:serverId/agents/:userId",
     visibility: "authenticated",
-    auth: "jwt",
-    authorization: "ownership",
+    auth: "jwt_or_token",
+    authorization: "permission",
+    requiredPermissions: ["MANAGE_AGENTS"],
     requiredScopes: ["server"],
     rationale:
-      "Enforced in service layer via self/owner or session-bound checks (with membership checks where applicable).",
+      "Owner can update own agents. Non-owners need MANAGE_AGENTS permission. API tokens need agents:manage scope.",
+  },
+  {
+    method: "DELETE",
+    path: "/api/v1/servers/:serverId/agents/:userId",
+    visibility: "authenticated",
+    auth: "jwt_or_token",
+    authorization: "permission",
+    requiredPermissions: ["MANAGE_AGENTS"],
+    requiredScopes: ["server"],
+    rationale:
+      "Owner can delete own agents. Non-owners need MANAGE_AGENTS permission. API tokens need agents:manage scope.",
+  },
+  {
+    method: "POST",
+    path: "/api/v1/servers/:serverId/agents/:userId/transfer",
+    visibility: "authenticated",
+    auth: "jwt_or_token",
+    authorization: "permission",
+    requiredPermissions: ["TRANSFER_AGENT_OWNERSHIP"],
+    requiredScopes: ["server"],
+    rationale:
+      "Requires TRANSFER_AGENT_OWNERSHIP permission. API tokens need agents:manage scope.",
+  },
+  // F060: Agent binding routes
+  {
+    method: "POST",
+    path: "/api/v1/servers/:serverId/agent-bindings",
+    visibility: "authenticated",
+    auth: "jwt_or_token",
+    authorization: "permission",
+    requiredPermissions: ["ASSIGN_AGENTS"],
+    requiredScopes: ["server"],
+    rationale:
+      "Requires ASSIGN_AGENTS permission. API tokens need agents:manage scope.",
+  },
+  {
+    method: "GET",
+    path: "/api/v1/servers/:serverId/agent-bindings",
+    visibility: "authenticated",
+    auth: "jwt_or_token",
+    authorization: "membership",
+    requiredScopes: ["server"],
+    rationale: "Requires server membership to list bindings.",
+  },
+  {
+    method: "PATCH",
+    path: "/api/v1/servers/:serverId/agent-bindings/:bindingId",
+    visibility: "authenticated",
+    auth: "jwt_or_token",
+    authorization: "permission",
+    requiredPermissions: ["ASSIGN_AGENTS"],
+    requiredScopes: ["server"],
+    rationale:
+      "Requires ASSIGN_AGENTS permission. API tokens need agents:manage scope.",
+  },
+  {
+    method: "DELETE",
+    path: "/api/v1/servers/:serverId/agent-bindings/:bindingId",
+    visibility: "authenticated",
+    auth: "jwt_or_token",
+    authorization: "permission",
+    requiredPermissions: ["ASSIGN_AGENTS"],
+    requiredScopes: ["server"],
+    rationale:
+      "Requires ASSIGN_AGENTS permission. API tokens need agents:manage scope.",
   },
   {
     method: "GET",

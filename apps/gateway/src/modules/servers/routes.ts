@@ -15,7 +15,7 @@ import {
   leaveServer,
 } from "./service";
 import { getServerSettings, updateServerSettings } from "./settings-service";
-import { authMiddleware } from "../../platform/auth-middleware";
+import { authMiddleware, requireScope } from "../../platform/auth-middleware";
 import { uploadServerIcon, UploadError } from "../../platform/s3";
 import { serializeRole } from "../../platform/serializers";
 import { serviceError } from "../../platform/route-helpers";
@@ -175,9 +175,9 @@ const serverRoutes = new Hono()
    * @throws {400} UploadError - invalid icon file
    * @throws {500} UPLOAD_FAILED - S3 upload failure
    */
-  .patch("/:id", async (c) => {
+  .patch("/:id", requireScope("server:manage"), async (c) => {
     const userId = c.get("userId");
-    const serverId = c.req.param("id");
+    const serverId = c.req.param("id")!;
 
     // Parse form data
     const formData = await c.req.formData();
@@ -226,9 +226,9 @@ const serverRoutes = new Hono()
    * @throws {403} NOT_OWNER - caller is not the server owner
    * @throws {404} SERVER_NOT_FOUND - server does not exist
    */
-  .delete("/:id", async (c) => {
+  .delete("/:id", requireScope("server:manage"), async (c) => {
     const userId = c.get("userId");
-    const serverId = c.req.param("id");
+    const serverId = c.req.param("id")!;
 
     const result = await deleteServer(serverId, userId);
 

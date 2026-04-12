@@ -1,12 +1,15 @@
-// F045e: Agents tab for Server Settings
-// Toggle agents, set max per user, create/manage agents
+// F060: Agents tab for Server Settings — permission-based controls + card layout
+// Replaces owner-only checks with role-based MANAGE_AGENTS / ASSIGN_AGENTS / TRANSFER_AGENT_OWNERSHIP
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useAgentStore } from "../../../stores/agents";
 import { useAuthStore } from "../../../stores/auth";
-import { useServerStore } from "../../../stores/servers";
+import { useServerPermissions, has } from "../../../hooks/useServerPermissions";
+import { PERMISSIONS } from "../../../stores/roles";
 import type { AgentProfile, ApiTokenCreateResponse } from "@commune/types";
-import styles from "./ServerSettings.module.css";
+import { TransferModal } from "./TransferModal";
+import { BindingsSection } from "./BindingsSection";
+import styles from "./AgentsTab.module.css";
 
 interface AgentsTabProps {
   serverId: string;
@@ -33,12 +36,24 @@ export function AgentsTab({ serverId }: AgentsTabProps) {
     error,
     clearError,
   } = useAgentStore();
-  const userId = useAuthStore((s) => s.user?.id);
-  const { currentServer } = useServerStore();
-  const isOwner = currentServer?.ownerId === userId;
 
+  const userId = useAuthStore((s) => s.user?.id);
+
+  // Permission-based controls (F060)
+  const { permissions, isOwner } = useServerPermissions(serverId);
+  const canManageAgents =
+    isOwner || has(permissions, PERMISSIONS.MANAGE_AGENTS);
+  const canTransfer = has(permissions, PERMISSIONS.TRANSFER_AGENT_OWNERSHIP);
+  const canAssignAgents = has(permissions, PERMISSIONS.ASSIGN_AGENTS);
+
+  // Sub-tab state (only visible when user has ASSIGN_AGENTS)
+  const [subTab, setSubTab] = useState<"agents" | "bindings">("agents");
+
+  // Settings state
   const [agentsEnabled, setAgentsEnabled] = useState(false);
   const [maxAgents, setMaxAgents] = useState(3);
+
+  // Create form state
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [newUsername, setNewUsername] = useState("");
   const [newDisplayName, setNewDisplayName] = useState("");
@@ -63,6 +78,12 @@ export function AgentsTab({ serverId }: AgentsTabProps) {
     token: ApiTokenCreateResponse;
   } | null>(null);
   const [tokenCopied, setTokenCopied] = useState(false);
+
+  // Inline delete confirmation
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+
+  // Transfer modal state
+  const [transferAgent, setTransferAgent] = useState<AgentProfile | null>(null);
 
   useEffect(() => {
     fetchAgents(serverId);
@@ -226,11 +247,25 @@ export function AgentsTab({ serverId }: AgentsTabProps) {
 
   const handleDeleteAgent = async (agent: AgentProfile) => {
     clearError();
+    setDeleteConfirmId(null);
     try {
-      await deleteAgent(agent.id);
+      await deleteAgent(serverId, agent.id);
     } catch {
       // Error shown via store
     }
+  };
+
+  const handleOpenTransfer = (agent: AgentProfile) => {
+    setTransferAgent(agent);
+  };
+
+  const handleTransferClose = () => {
+    setTransferAgent(null);
+  };
+
+  const handleTransferComplete = () => {
+    setTransferAgent(null);
+    fetchAgents(serverId);
   };
 
   const hasSettingsChanged =
@@ -238,7 +273,7 @@ export function AgentsTab({ serverId }: AgentsTabProps) {
     (agentsEnabled !== settings.agentsEnabled ||
       maxAgents !== settings.maxAgentsPerUser);
 
-  // If we just created an agent and have a token to display
+  // Token display after agent creation
   if (createResult) {
     return (
       <div className={styles.tabContent}>
@@ -290,205 +325,315 @@ export function AgentsTab({ serverId }: AgentsTabProps) {
 
   return (
     <div className={styles.tabContent}>
-      <h3 className={styles.sectionHeading}>Agent Settings</h3>
-
-      {error && <div className={styles.errorMessage}>{error}</div>}
-
-      {/* Settings (owner-only) */}
-      {isOwner && (
-        <div className={styles.settingsSection}>
-          <label className={styles.toggleRow}>
-            <span className={styles.toggleLabel}>Enable agents</span>
-            <input
-              type="checkbox"
-              checked={agentsEnabled}
-              onChange={(e) => setAgentsEnabled(e.target.checked)}
-              className={styles.toggle}
-            />
-          </label>
-
-          <label className={styles.fieldRow}>
-            <span className={styles.fieldLabel}>Max agents per user</span>
-            <input
-              type="number"
-              min={1}
-              max={20}
-              value={maxAgents}
-              onChange={(e) =>
-                setMaxAgents(Math.min(20, Math.max(1, Number(e.target.value))))
-              }
-              className={styles.numberInput}
-            />
-          </label>
-
-          {hasSettingsChanged && (
-            <button
-              className={styles.saveButton}
-              onClick={handleSaveSettings}
-              disabled={loading}
-              type="button"
-            >
-              {loading ? "Saving..." : "Save Settings"}
-            </button>
-          )}
-        </div>
+      {/* Sub-tab navigation — only shown when user has ASSIGN_AGENTS */}
+      {canAssignAgents && (
+        <nav
+          className={styles.subTabs}
+          role="tablist"
+          aria-label="Agent management sections"
+        >
+          <button
+            className={`${styles.subTab} ${subTab === "agents" ? styles.subTabActive : ""}`}
+            onClick={() => setSubTab("agents")}
+            role="tab"
+            aria-selected={subTab === "agents"}
+            type="button"
+          >
+            Agents
+          </button>
+          <button
+            className={`${styles.subTab} ${subTab === "bindings" ? styles.subTabActive : ""}`}
+            onClick={() => setSubTab("bindings")}
+            role="tab"
+            aria-selected={subTab === "bindings"}
+            type="button"
+          >
+            Bindings
+          </button>
+        </nav>
       )}
 
-      {/* Agent list */}
-      <h3 className={styles.sectionHeading}>Agents ({agents.length})</h3>
-
-      <div className={styles.agentsList}>
-        {agents.length === 0 ? (
-          <p className={styles.emptyHint}>No agents in this server yet.</p>
-        ) : (
-          agents.map((agent) => (
-            <div key={agent.id} className={styles.agentRow}>
-              <div className={styles.agentRowInfo}>
-                <span className={styles.agentRowName}>
-                  {agent.displayName || agent.username}
-                </span>
-                <span className={styles.agentRowUsername}>
-                  @{agent.username}
-                </span>
-                {(agent.ownerDisplayName || agent.ownerUsername) && (
-                  <span className={styles.agentRowOwner}>
-                    Owner: {agent.ownerDisplayName || agent.ownerUsername}
-                  </span>
-                )}
-              </div>
-              {agent.ownerId === userId && (
-                <button
-                  className={styles.deleteSmall}
-                  onClick={() => handleDeleteAgent(agent)}
-                  type="button"
-                  aria-label={`Delete agent ${agent.username}`}
-                >
-                  Delete
-                </button>
-              )}
-            </div>
-          ))
-        )}
-      </div>
-
-      {/* Create agent */}
-      {agentsEnabled && (
-        <div className={styles.createSection}>
-          {!showCreateForm ? (
-            <button
-              className={styles.createButton}
-              onClick={() => setShowCreateForm(true)}
-              type="button"
-            >
-              + Create Agent
-            </button>
-          ) : (
-            <div className={styles.createForm}>
-              {/* Owner autocomplete */}
-              <div className={styles.autocompleteWrapper} ref={dropdownRef}>
-                <label className={styles.fieldLabel}>
-                  Owner (human member)
-                </label>
-                {selectedOwner ? (
-                  <div className={styles.selectedOwner}>
-                    <span className={styles.selectedOwnerName}>
-                      {selectedOwner.displayName || selectedOwner.username}
-                      <span className={styles.selectedOwnerUsername}>
-                        {" "}
-                        @{selectedOwner.username}
-                      </span>
-                    </span>
-                    <button
-                      className={styles.changeOwnerButton}
-                      onClick={() => setSelectedOwner(null)}
-                      type="button"
-                    >
-                      Change
-                    </button>
-                  </div>
-                ) : (
-                  <>
-                    <input
-                      type="text"
-                      placeholder="Search for a member..."
-                      value={ownerSearch}
-                      onChange={(e) => setOwnerSearch(e.target.value)}
-                      onFocus={() => {
-                        if (ownerResults.length > 0) setShowOwnerDropdown(true);
-                      }}
-                      className={styles.textInput}
-                      autoFocus
-                    />
-                    {showOwnerDropdown && ownerResults.length > 0 && (
-                      <div
-                        className={styles.autocompleteDropdown}
-                        role="listbox"
-                        aria-label="Owner search results"
-                      >
-                        {ownerResults.map((member) => (
-                          <button
-                            key={member.userId}
-                            className={styles.autocompleteItem}
-                            onClick={() => handleSelectOwner(member)}
-                            type="button"
-                            role="option"
-                            aria-selected={false}
-                          >
-                            <span className={styles.autocompleteItemName}>
-                              {member.displayName || member.username}
-                            </span>
-                            <span className={styles.autocompleteItemUsername}>
-                              @{member.username}
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-
-              <input
-                type="text"
-                placeholder="Agent Username (required)"
-                value={newUsername}
-                onChange={(e) => setNewUsername(e.target.value)}
-                className={styles.textInput}
-              />
-              <input
-                type="text"
-                placeholder="Display Name"
-                value={newDisplayName}
-                onChange={(e) => setNewDisplayName(e.target.value)}
-                className={styles.textInput}
-              />
-              <input
-                type="text"
-                placeholder="Description"
-                value={newDescription}
-                onChange={(e) => setNewDescription(e.target.value)}
-                className={styles.textInput}
-              />
-              <div className={styles.createFormActions}>
-                <button
-                  className={styles.saveButton}
-                  onClick={handleCreateAgent}
-                  disabled={loading || !newUsername.trim() || !selectedOwner}
-                  type="button"
-                >
-                  {loading ? "Creating..." : "Create"}
-                </button>
-                <button
-                  className={styles.cancelButton}
-                  onClick={() => setShowCreateForm(false)}
-                  type="button"
-                >
-                  Cancel
-                </button>
-              </div>
+      {canAssignAgents && subTab === "bindings" ? (
+        <BindingsSection serverId={serverId} />
+      ) : (
+        <>
+          {error && (
+            <div className={styles.errorMessage} role="alert">
+              {error}
             </div>
           )}
-        </div>
+
+          {/* Settings section — visible to MANAGE_AGENTS holders */}
+          {canManageAgents && (
+            <>
+              <h3 className={styles.sectionHeading}>Agent Settings</h3>
+              <div className={styles.settingsSection}>
+                <label className={styles.toggleRow}>
+                  <span className={styles.toggleLabel}>Enable agents</span>
+                  <input
+                    type="checkbox"
+                    checked={agentsEnabled}
+                    onChange={(e) => setAgentsEnabled(e.target.checked)}
+                    className={styles.toggle}
+                  />
+                </label>
+
+                <label className={styles.fieldRow}>
+                  <span className={styles.fieldLabel}>Max agents per user</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={20}
+                    value={maxAgents}
+                    onChange={(e) =>
+                      setMaxAgents(
+                        Math.min(20, Math.max(1, Number(e.target.value))),
+                      )
+                    }
+                    className={styles.numberInput}
+                  />
+                </label>
+
+                {hasSettingsChanged && (
+                  <button
+                    className={styles.saveButton}
+                    onClick={handleSaveSettings}
+                    disabled={loading}
+                    type="button"
+                  >
+                    {loading ? "Saving..." : "Save Settings"}
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+
+          {/* Agent list */}
+          <h3 className={styles.sectionHeading}>Agents ({agents.length})</h3>
+
+          <div className={styles.agentsList}>
+            {agents.length === 0 ? (
+              <p className={styles.emptyHint}>No agents in this server yet.</p>
+            ) : (
+              agents.map((agent) => {
+                const displayName =
+                  agent.displayName != null
+                    ? agent.displayName
+                    : agent.username;
+                const avatarInitial = (
+                  displayName.charAt(0) || "?"
+                ).toUpperCase();
+                const ownerLabel =
+                  agent.ownerId === userId
+                    ? "you"
+                    : agent.ownerUsername
+                      ? `@${agent.ownerUsername}`
+                      : agent.ownerId;
+                const canDelete = canManageAgents || agent.ownerId === userId;
+
+                return (
+                  <div className={styles.agentCard} key={agent.id}>
+                    <div className={styles.agentAvatar} aria-hidden="true">
+                      {avatarInitial}
+                    </div>
+
+                    <div className={styles.agentInfo}>
+                      <span className={styles.agentName}>{displayName}</span>
+                      <span className={styles.agentUsername}>
+                        @{agent.username}
+                      </span>
+                      <span className={styles.agentOwner}>
+                        Owned by {ownerLabel}
+                      </span>
+                    </div>
+
+                    <div className={styles.agentActions}>
+                      {deleteConfirmId === agent.id ? (
+                        <div className={styles.inlineConfirm}>
+                          <span className={styles.confirmText}>Delete?</span>
+                          <button
+                            className={styles.confirmYes}
+                            onClick={() => handleDeleteAgent(agent)}
+                            type="button"
+                            aria-label={`Confirm delete agent ${agent.username}`}
+                          >
+                            Yes
+                          </button>
+                          <button
+                            className={styles.confirmNo}
+                            onClick={() => setDeleteConfirmId(null)}
+                            type="button"
+                            aria-label="Cancel delete"
+                          >
+                            No
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          {canTransfer && (
+                            <button
+                              className={styles.transferButton}
+                              onClick={() => handleOpenTransfer(agent)}
+                              type="button"
+                              aria-label={`Transfer ownership of ${agent.username}`}
+                            >
+                              Transfer
+                            </button>
+                          )}
+                          {canDelete && (
+                            <button
+                              className={styles.deleteButton}
+                              onClick={() => setDeleteConfirmId(agent.id)}
+                              type="button"
+                              aria-label={`Delete agent ${agent.username}`}
+                            >
+                              Delete
+                            </button>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          {/* Create agent — visible when agents are enabled and user can manage */}
+          {agentsEnabled && canManageAgents && (
+            <div className={styles.createSection}>
+              {!showCreateForm ? (
+                <button
+                  className={styles.createButton}
+                  onClick={() => setShowCreateForm(true)}
+                  type="button"
+                >
+                  + Create Agent
+                </button>
+              ) : (
+                <div className={styles.createForm}>
+                  {/* Owner autocomplete */}
+                  <div className={styles.autocompleteWrapper} ref={dropdownRef}>
+                    <label className={styles.fieldLabel}>
+                      Owner (human member)
+                    </label>
+                    {selectedOwner ? (
+                      <div className={styles.selectedOwner}>
+                        <span className={styles.selectedOwnerName}>
+                          {selectedOwner.displayName || selectedOwner.username}
+                          <span className={styles.selectedOwnerUsername}>
+                            {" "}
+                            @{selectedOwner.username}
+                          </span>
+                        </span>
+                        <button
+                          className={styles.changeOwnerButton}
+                          onClick={() => setSelectedOwner(null)}
+                          type="button"
+                        >
+                          Change
+                        </button>
+                      </div>
+                    ) : (
+                      <>
+                        <input
+                          type="text"
+                          placeholder="Search for a member..."
+                          value={ownerSearch}
+                          onChange={(e) => setOwnerSearch(e.target.value)}
+                          onFocus={() => {
+                            if (ownerResults.length > 0)
+                              setShowOwnerDropdown(true);
+                          }}
+                          className={styles.textInput}
+                          autoFocus
+                        />
+                        {showOwnerDropdown && ownerResults.length > 0 && (
+                          <div
+                            className={styles.autocompleteDropdown}
+                            role="listbox"
+                            aria-label="Owner search results"
+                          >
+                            {ownerResults.map((member) => (
+                              <button
+                                key={member.userId}
+                                className={styles.autocompleteItem}
+                                onClick={() => handleSelectOwner(member)}
+                                type="button"
+                                role="option"
+                                aria-selected={false}
+                              >
+                                <span className={styles.autocompleteItemName}>
+                                  {member.displayName || member.username}
+                                </span>
+                                <span
+                                  className={styles.autocompleteItemUsername}
+                                >
+                                  @{member.username}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+
+                  <input
+                    type="text"
+                    placeholder="Agent Username (required)"
+                    value={newUsername}
+                    onChange={(e) => setNewUsername(e.target.value)}
+                    className={styles.textInput}
+                  />
+                  <input
+                    type="text"
+                    placeholder="Display Name"
+                    value={newDisplayName}
+                    onChange={(e) => setNewDisplayName(e.target.value)}
+                    className={styles.textInput}
+                  />
+                  <input
+                    type="text"
+                    placeholder="Description"
+                    value={newDescription}
+                    onChange={(e) => setNewDescription(e.target.value)}
+                    className={styles.textInput}
+                  />
+                  <div className={styles.createFormActions}>
+                    <button
+                      className={styles.saveButton}
+                      onClick={handleCreateAgent}
+                      disabled={
+                        loading || !newUsername.trim() || !selectedOwner
+                      }
+                      type="button"
+                    >
+                      {loading ? "Creating..." : "Create"}
+                    </button>
+                    <button
+                      className={styles.cancelButton}
+                      onClick={() => setShowCreateForm(false)}
+                      type="button"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </>
+      )}
+
+      {transferAgent && (
+        <TransferModal
+          agentId={transferAgent.id}
+          agentUsername={transferAgent.username}
+          serverId={serverId}
+          onClose={handleTransferClose}
+          onComplete={handleTransferComplete}
+        />
       )}
     </div>
   );

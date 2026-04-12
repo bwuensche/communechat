@@ -326,6 +326,46 @@ count_over_time({app="commune-gateway"} |= "Failed to fetch" | level="error" [5m
 count_over_time({app="commune-gateway"} | level="error" | logger=~"commune.gateway.jobs.*" [10m]) > 0
 ```
 
+## Agent Governance Logging (F060)
+
+All agent governance operations emit structured info logs and audit log entries. No new Prometheus metrics were added — these are low-frequency admin operations best monitored via log queries.
+
+### Key log statements for operators
+
+| Log message                                         | Level | Module                           | When                                    |
+| --------------------------------------------------- | ----- | -------------------------------- | --------------------------------------- |
+| `Non-owner agent update via MANAGE_AGENTS`          | info  | `commune.gateway.agents`         | Non-owner updates an agent profile      |
+| `Non-owner agent delete via MANAGE_AGENTS`          | info  | `commune.gateway.agents`         | Non-owner deletes an agent              |
+| `Non-owner agent settings update via MANAGE_AGENTS` | info  | `commune.gateway.agents`         | Non-owner changes server agent settings |
+| `Agent ownership transferred`                       | info  | `commune.gateway.agents`         | Agent transferred to new owner          |
+| `Agent binding created`                             | info  | `commune.gateway.agent-bindings` | New agent-to-channel binding            |
+| `Agent binding updated`                             | info  | `commune.gateway.agent-bindings` | Binding priority/enabled changed        |
+| `Agent binding deleted`                             | info  | `commune.gateway.agent-bindings` | Binding removed                         |
+
+### Suggested LogQL queries
+
+```logql
+# All governance actions in the last hour
+{app="commune-gateway"} | logger=~"commune.gateway.agent.*" | level="info" [1h]
+
+# Ownership transfers (high-sensitivity)
+{app="commune-gateway"} |= "Agent ownership transferred" [24h]
+
+# Binding changes for a specific server
+{app="commune-gateway"} |= "Agent binding" | json | serverId="<server-uuid>" [1h]
+```
+
+### Audit log action types (F060)
+
+Viewable in the admin UI Activity page and via `GET /api/v1/servers/:serverId/audit-logs`:
+
+- `AGENT_UPDATE` — agent profile updated by non-owner
+- `AGENT_DELETE` — agent deleted by non-owner
+- `AGENT_OWNERSHIP_TRANSFER` — ownership transferred (includes before/after owner IDs)
+- `AGENT_BINDING_CREATE` — binding created (includes agent, target, priority)
+- `AGENT_BINDING_UPDATE` — binding modified (includes before/after diff)
+- `AGENT_BINDING_DELETE` — binding removed (includes prior state)
+
 ## Related
 
 - [Structured Logging](logging.md) — LogTape guide, log levels, request correlation

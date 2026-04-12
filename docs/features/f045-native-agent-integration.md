@@ -36,7 +36,7 @@ Currently agents authenticate via JWT sessions (designed for browser-based human
 - [x] `agent_meta` JSONB column for agent profile (description, capabilities, avatar)
 - [x] Backfill for legacy non-human users and owner relationships
 - [x] `agents_enabled` and `max_agents_per_user` columns on servers table
-- [x] Agent CRUD: POST/GET /servers/:serverId/agents, GET/PATCH/DELETE /agents/:userId
+- [x] Agent CRUD: POST/GET /servers/:serverId/agents, GET /agents/:userId, PATCH/DELETE /servers/:serverId/agents/:userId (routes moved to server-scoped in F060)
 - [x] Server settings: GET/PATCH /servers/:serverId/settings/agents
 - [x] `verifyAgentUser()` checks `user_type = 'agent'`
 

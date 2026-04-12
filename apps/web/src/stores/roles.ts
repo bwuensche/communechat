@@ -483,6 +483,10 @@ export const PERMISSIONS = {
   VIEW_ARTIFACTS: 1n << 22n,
   UPLOAD_ARTIFACTS: 1n << 23n,
   MANAGE_ARTIFACTS: 1n << 24n,
+  // F060: Agent governance permissions
+  MANAGE_AGENTS: 1n << 25n,
+  ASSIGN_AGENTS: 1n << 26n,
+  TRANSFER_AGENT_OWNERSHIP: 1n << 27n,
 } as const;
 
 export type PermissionKey = keyof typeof PERMISSIONS;

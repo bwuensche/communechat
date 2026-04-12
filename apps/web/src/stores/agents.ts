@@ -37,6 +37,7 @@ interface AgentState {
     },
   ) => Promise<AgentCreateResponse>;
   updateAgent: (
+    serverId: string,
     userId: string,
     data: {
       displayName?: string;
@@ -44,7 +45,12 @@ interface AgentState {
       capabilities?: string[];
     },
   ) => Promise<void>;
-  deleteAgent: (userId: string) => Promise<void>;
+  deleteAgent: (serverId: string, userId: string) => Promise<void>;
+  transferOwnership: (
+    serverId: string,
+    agentId: string,
+    newOwnerId: string,
+  ) => Promise<void>;
   fetchAgentSettings: (serverId: string) => Promise<void>;
   updateAgentSettings: (
     serverId: string,
@@ -106,13 +112,13 @@ export const useAgentStore = create<AgentState>((set, get) => ({
     ) as Promise<AgentCreateResponse>;
   },
 
-  updateAgent: async (userId, data) => {
+  updateAgent: async (serverId, userId, data) => {
     return withLoading(
       set,
       async () => {
         const updated = await apiCall<AgentProfile>(
-          api.api.v1.agents[":userId"].$patch({
-            param: { userId },
+          api.api.v1.servers[":serverId"].agents[":userId"].$patch({
+            param: { serverId, userId },
             json: data,
           }),
           "Failed to update agent",
@@ -120,12 +126,12 @@ export const useAgentStore = create<AgentState>((set, get) => ({
         // Update in all server maps
         const { agentsByServer } = get();
         const newMap = new Map(agentsByServer);
-        for (const [serverId, agents] of newMap) {
+        for (const [sid, agents] of newMap) {
           const idx = agents.findIndex((a) => a.id === userId);
           if (idx !== -1) {
             const updatedList = [...agents];
             updatedList[idx] = updated;
-            newMap.set(serverId, updatedList);
+            newMap.set(sid, updatedList);
           }
         }
         set({ agentsByServer: newMap });
@@ -134,20 +140,22 @@ export const useAgentStore = create<AgentState>((set, get) => ({
     );
   },
 
-  deleteAgent: async (userId) => {
+  deleteAgent: async (serverId, userId) => {
     return withLoading(
       set,
       async () => {
         await apiCall<unknown>(
-          api.api.v1.agents[":userId"].$delete({ param: { userId } }),
+          api.api.v1.servers[":serverId"].agents[":userId"].$delete({
+            param: { serverId, userId },
+          }),
           "Failed to delete agent",
         );
         // Remove from all server maps
         const { agentsByServer, selectedAgentId } = get();
         const newMap = new Map(agentsByServer);
-        for (const [serverId, agents] of newMap) {
+        for (const [sid, agents] of newMap) {
           newMap.set(
-            serverId,
+            sid,
             agents.filter((a) => a.id !== userId),
           );
         }
@@ -193,6 +201,33 @@ export const useAgentStore = create<AgentState>((set, get) => ({
         const newMap = new Map(settingsByServer);
         newMap.set(serverId, updated);
         set({ settingsByServer: newMap });
+      },
+      { rethrow: true },
+    );
+  },
+
+  transferOwnership: async (serverId, agentId, newOwnerId) => {
+    return withLoading(
+      set,
+      async () => {
+        await apiCall<unknown>(
+          api.api.v1.servers[":serverId"].agents[":userId"].transfer.$post({
+            param: { serverId, userId: agentId },
+            json: { newOwnerId },
+          }),
+          "Failed to transfer ownership",
+        );
+        // Refresh agent list to reflect new ownership
+        const agents = await apiCall<AgentProfile[]>(
+          api.api.v1.servers[":serverId"].agents.$get({
+            param: { serverId },
+          }),
+          "Failed to refresh agents",
+        );
+        const { agentsByServer } = get();
+        const newMap = new Map(agentsByServer);
+        newMap.set(serverId, agents);
+        set({ agentsByServer: newMap });
       },
       { rethrow: true },
     );

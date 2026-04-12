@@ -12,6 +12,22 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-04-12: F060 Agent Governance APIs (OpenClaw)
+
+Permission-based agent governance for OpenClaw integration. Replaces owner-only agent management with role-based permissions and adds native agent-to-conversation bindings.
+
+- **3 new permission bits**: `MANAGE_AGENTS` (bit 25), `ASSIGN_AGENTS` (bit 26), `TRANSFER_AGENT_OWNERSHIP` (bit 27) in new "Agents" catalog group
+- **Agent bindings**: New `agent_bindings` table + CRUD routes at `/servers/:serverId/agent-bindings` for channel, thread, and DM target types
+- **Relaxed governance**: Agent update/delete and server agent settings now allow `MANAGE_AGENTS` permission holders, not just owners
+- **Ownership transfer**: `POST /servers/:serverId/agents/:userId/transfer` with `TRANSFER_AGENT_OWNERSHIP` permission
+- **6 new API token scopes**: `agents:manage`, `channels:manage`, `roles:manage`, `members:manage`, `server:manage`, `audit:read`
+- **Scope enforcement**: `requireScope()` middleware added to channel, role, server, and audit mutation routes
+- **Breaking change**: `PATCH/DELETE /agents/:userId` replaced with `/servers/:serverId/agents/:userId`. Frontend store and all callers updated.
+
+**Files changed**: `packages/types/src/entities/index.ts`, `packages/types/src/agent.ts`, `packages/permissions/src/catalog.ts`, `packages/db/src/schema.ts`, `packages/db/migrations/0044_agent_governance.sql`, `apps/gateway/src/modules/agents/profile-service.ts`, `apps/gateway/src/modules/agents/profile-routes.ts`, `apps/gateway/src/modules/agents/binding-service.ts` (new), `apps/gateway/src/modules/agents/binding-routes.ts` (new), `apps/gateway/src/modules/tokens/service.ts`, `apps/gateway/src/modules/channels/routes.ts`, `apps/gateway/src/modules/roles/routes.ts`, `apps/gateway/src/modules/servers/routes.ts`, `apps/gateway/src/modules/admin/routes.ts`, `apps/web/src/stores/agents.ts`
+
+---
+
 ### 2026-04-12: Observability Audit — P0 Remediation
 
 Full observability audit and remediation across logging, Prometheus metrics, and audit logs.

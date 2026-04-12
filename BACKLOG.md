@@ -16,7 +16,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ## Feature ID Registry
 
-**Next Available Feature ID: F060**
+**Next Available Feature ID: F061**
 
 > **IMPORTANT**: Before creating a new feature:
 >
@@ -502,6 +502,7 @@ Removed in migration 0031. Game was not working; all code, services, types, DB t
 | F050 | GenUI Overhaul (SSE+SVG) | ✅ Done        | XL   | F044, F004       |
 | F052 | GenUI v3 — 10 New Blocks | ✅ Done        | L    | F050             |
 | F045 | Native Agent Integration | 🚧 In Progress | XL   | F008, F038, F042 |
+| F060 | Agent Governance APIs    | ✅ Done        | L    | F045, F005       |
 
 ---
 
@@ -609,6 +610,30 @@ Real-time agent status updates (e.g. "thinking...", "searching knowledge base...
 - [ ] Documentation complete
 
 **Technical Notes**: See [ADR-011](docs/adr/011-api-token-auth-design.md) for token auth design. Migrations 0024-0028. Plan: [docs/plans/F045-native-agent-integration.md](docs/plans/F045-native-agent-integration.md).
+
+---
+
+## F060: Agent Governance APIs (OpenClaw)
+
+**Status**: ✅ Done | **Size**: L | **Dependencies**: F045, F005
+
+**What**: Permission-based agent governance for OpenClaw integration. Adds three new permission bits (MANAGE_AGENTS, ASSIGN_AGENTS, TRANSFER_AGENT_OWNERSHIP), a native agent-to-conversation binding system (replacing config-file-driven bindings), relaxed agent governance from owner-only to permission-based, ownership transfer APIs, and expanded API token scopes with route-level enforcement.
+
+**Acceptance Criteria**:
+
+- [x] MANAGE_AGENTS, ASSIGN_AGENTS, TRANSFER_AGENT_OWNERSHIP permission bits
+- [x] Permission catalog entries with "Agents" group
+- [x] `agent_bindings` table (channel/thread/DM targets, priority, enabled)
+- [x] Binding CRUD endpoints (`/servers/:serverId/agent-bindings`)
+- [x] Agent update/delete relaxed from owner-only to MANAGE_AGENTS
+- [x] Server agent settings relaxed from server-owner-only to MANAGE_AGENTS
+- [x] Ownership transfer endpoint with TRANSFER_AGENT_OWNERSHIP permission
+- [x] 6 new API token scopes (agents:manage, channels:manage, roles:manage, members:manage, server:manage, audit:read)
+- [x] `requireScope()` enforcement on channel, role, server, and audit routes
+- [x] All governance actions audit-logged
+- [x] Route security policies updated
+
+**Technical Notes**: Migration 0044. Breaking change: PATCH/DELETE `/agents/:userId` replaced with `/servers/:serverId/agents/:userId`. See `openclaw-commune-api-handoff.md` for requirements.
 
 ---
 

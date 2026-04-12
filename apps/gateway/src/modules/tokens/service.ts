@@ -22,6 +22,13 @@ const VALID_SCOPES: ApiTokenScope[] = [
   "messages:read",
   "channels:read",
   "ws:connect",
+  // F060: Governance scopes
+  "agents:manage",
+  "channels:manage",
+  "roles:manage",
+  "members:manage",
+  "server:manage",
+  "audit:read",
 ];
 const MAX_EXPIRY_DAYS = 365;
 

@@ -11,8 +11,8 @@ import type { AgentProfile, AgentServerSettings } from "@commune/types";
 // Mock RPC client
 const mockServerAgentsGet = vi.fn();
 const mockServerAgentsPost = vi.fn();
-const mockAgentByUserIdPatch = vi.fn();
-const mockAgentByUserIdDelete = vi.fn();
+const mockServerAgentByUserIdPatch = vi.fn();
+const mockServerAgentByUserIdDelete = vi.fn();
 const mockServerSettingsAgentsGet = vi.fn();
 const mockServerSettingsAgentsPatch = vi.fn();
 
@@ -25,6 +25,10 @@ vi.mock("../lib/rpc", () => ({
             agents: {
               $get: (args: unknown) => mockServerAgentsGet(args),
               $post: (args: unknown) => mockServerAgentsPost(args),
+              [":userId"]: {
+                $patch: (args: unknown) => mockServerAgentByUserIdPatch(args),
+                $delete: (args: unknown) => mockServerAgentByUserIdDelete(args),
+              },
             },
             settings: {
               agents: {
@@ -32,12 +36,6 @@ vi.mock("../lib/rpc", () => ({
                 $patch: (args: unknown) => mockServerSettingsAgentsPatch(args),
               },
             },
-          },
-        },
-        agents: {
-          [":userId"]: {
-            $patch: (args: unknown) => mockAgentByUserIdPatch(args),
-            $delete: (args: unknown) => mockAgentByUserIdDelete(args),
           },
         },
       },
@@ -273,15 +271,17 @@ describe("agent store", () => {
       useAgentStore.setState({ agentsByServer: map });
 
       const updated = makeAgent({ id: "a1", displayName: "New Name" });
-      mockAgentByUserIdPatch.mockResolvedValueOnce(mockOkResponse(updated));
+      mockServerAgentByUserIdPatch.mockResolvedValueOnce(
+        mockOkResponse(updated),
+      );
 
       await useAgentStore
         .getState()
-        .updateAgent("a1", { displayName: "New Name" });
+        .updateAgent("server-1", "a1", { displayName: "New Name" });
 
-      expect(mockAgentByUserIdPatch).toHaveBeenCalledWith(
+      expect(mockServerAgentByUserIdPatch).toHaveBeenCalledWith(
         expect.objectContaining({
-          param: { userId: "a1" },
+          param: { serverId: "server-1", userId: "a1" },
           json: expect.objectContaining({ displayName: "New Name" }),
         }),
       );
@@ -298,12 +298,14 @@ describe("agent store", () => {
     });
 
     it("should set error and throw on failure", async () => {
-      mockAgentByUserIdPatch.mockResolvedValueOnce(
+      mockServerAgentByUserIdPatch.mockResolvedValueOnce(
         mockErrorResponse("Not found"),
       );
 
       await expect(
-        useAgentStore.getState().updateAgent("a1", { displayName: "X" }),
+        useAgentStore
+          .getState()
+          .updateAgent("server-1", "a1", { displayName: "X" }),
       ).rejects.toThrow("Not found");
 
       expect(useAgentStore.getState().error).toBe("Not found");
@@ -320,12 +322,14 @@ describe("agent store", () => {
       map.set("server-2", [{ ...agent }]);
       useAgentStore.setState({ agentsByServer: map });
 
-      mockAgentByUserIdDelete.mockResolvedValueOnce(mockOkResponse({}));
+      mockServerAgentByUserIdDelete.mockResolvedValueOnce(mockOkResponse({}));
 
-      await useAgentStore.getState().deleteAgent("a1");
+      await useAgentStore.getState().deleteAgent("server-1", "a1");
 
-      expect(mockAgentByUserIdDelete).toHaveBeenCalledWith(
-        expect.objectContaining({ param: { userId: "a1" } }),
+      expect(mockServerAgentByUserIdDelete).toHaveBeenCalledWith(
+        expect.objectContaining({
+          param: { serverId: "server-1", userId: "a1" },
+        }),
       );
 
       const state = useAgentStore.getState();
@@ -336,30 +340,30 @@ describe("agent store", () => {
 
     it("should clear selectedAgentId if it matches deleted agent", async () => {
       useAgentStore.setState({ selectedAgentId: "a1" });
-      mockAgentByUserIdDelete.mockResolvedValueOnce(mockOkResponse({}));
+      mockServerAgentByUserIdDelete.mockResolvedValueOnce(mockOkResponse({}));
 
-      await useAgentStore.getState().deleteAgent("a1");
+      await useAgentStore.getState().deleteAgent("server-1", "a1");
 
       expect(useAgentStore.getState().selectedAgentId).toBeNull();
     });
 
     it("should preserve selectedAgentId if it does not match", async () => {
       useAgentStore.setState({ selectedAgentId: "a2" });
-      mockAgentByUserIdDelete.mockResolvedValueOnce(mockOkResponse({}));
+      mockServerAgentByUserIdDelete.mockResolvedValueOnce(mockOkResponse({}));
 
-      await useAgentStore.getState().deleteAgent("a1");
+      await useAgentStore.getState().deleteAgent("server-1", "a1");
 
       expect(useAgentStore.getState().selectedAgentId).toBe("a2");
     });
 
     it("should set error and throw on failure", async () => {
-      mockAgentByUserIdDelete.mockResolvedValueOnce(
+      mockServerAgentByUserIdDelete.mockResolvedValueOnce(
         mockErrorResponse("Cannot delete"),
       );
 
-      await expect(useAgentStore.getState().deleteAgent("a1")).rejects.toThrow(
-        "Cannot delete",
-      );
+      await expect(
+        useAgentStore.getState().deleteAgent("server-1", "a1"),
+      ).rejects.toThrow("Cannot delete");
 
       expect(useAgentStore.getState().error).toBe("Cannot delete");
       expect(useAgentStore.getState().loading).toBe(false);

@@ -13,7 +13,7 @@ import {
 
 import * as channelService from "./service";
 import * as channelOverrideService from "./override-service";
-import { authMiddleware } from "../../platform/auth-middleware";
+import { authMiddleware, requireScope } from "../../platform/auth-middleware";
 import { serviceError } from "../../platform/route-helpers";
 import { publishChannelCrudEvent } from "../../platform/pubsub";
 import { getLogger } from "@commune/utils/logger";
@@ -72,6 +72,7 @@ const channelRoutes = new Hono()
    */
   .post(
     "/servers/:serverId/categories",
+    requireScope("channels:manage"),
     zValidator("json", createCategorySchema),
     async (c) => {
       const userId = c.get("userId");
@@ -117,6 +118,7 @@ const channelRoutes = new Hono()
    */
   .post(
     "/servers/:serverId/channels",
+    requireScope("channels:manage"),
     zValidator("json", createChannelSchema),
     async (c) => {
       const userId = c.get("userId");
@@ -155,6 +157,7 @@ const channelRoutes = new Hono()
    */
   .patch(
     "/servers/:serverId/channels/positions",
+    requireScope("channels:manage"),
     zValidator("json", reorderChannelsSchema),
     async (c) => {
       const userId = c.get("userId");
@@ -196,6 +199,7 @@ const channelRoutes = new Hono()
    */
   .patch(
     "/categories/:categoryId",
+    requireScope("channels:manage"),
     zValidator("json", updateCategorySchema),
     async (c) => {
       const userId = c.get("userId");
@@ -233,25 +237,29 @@ const channelRoutes = new Hono()
    * @throws {403} NOT_MEMBER | PERMISSION_DENIED
    * @throws {404} CATEGORY_NOT_FOUND
    */
-  .delete("/categories/:categoryId", async (c) => {
-    const userId = c.get("userId");
-    const categoryId = c.req.param("categoryId");
+  .delete(
+    "/categories/:categoryId",
+    requireScope("channels:manage"),
+    async (c) => {
+      const userId = c.get("userId");
+      const categoryId = c.req.param("categoryId")!;
 
-    const result = await channelService.deleteCategory(categoryId, userId);
+      const result = await channelService.deleteCategory(categoryId, userId);
 
-    if (!result.ok) return serviceError(c, result.error);
+      if (!result.ok) return serviceError(c, result.error);
 
-    // Publish category:delete event for real-time sync
-    publishChannelCrudEvent(result.value.serverId, {
-      type: "category:delete",
-      serverId: result.value.serverId,
-      categoryId,
-    }).catch((error) =>
-      log.error("Failed to publish category:delete event", { error }),
-    );
+      // Publish category:delete event for real-time sync
+      publishChannelCrudEvent(result.value.serverId, {
+        type: "category:delete",
+        serverId: result.value.serverId,
+        categoryId: categoryId,
+      }).catch((error) =>
+        log.error("Failed to publish category:delete event", { error }),
+      );
 
-    return c.json({ success: true });
-  })
+      return c.json({ success: true });
+    },
+  )
 
   // ============ Channel routes ============
 
@@ -286,6 +294,7 @@ const channelRoutes = new Hono()
    */
   .patch(
     "/channels/:channelId",
+    requireScope("channels:manage"),
     zValidator("json", updateChannelSchema),
     async (c) => {
       const userId = c.get("userId");
@@ -325,25 +334,29 @@ const channelRoutes = new Hono()
    * @throws {403} NOT_MEMBER | PERMISSION_DENIED
    * @throws {404} CHANNEL_NOT_FOUND
    */
-  .delete("/channels/:channelId", async (c) => {
-    const userId = c.get("userId");
-    const channelId = c.req.param("channelId");
+  .delete(
+    "/channels/:channelId",
+    requireScope("channels:manage"),
+    async (c) => {
+      const userId = c.get("userId");
+      const channelId = c.req.param("channelId")!;
 
-    const result = await channelService.deleteChannel(channelId, userId);
+      const result = await channelService.deleteChannel(channelId, userId);
 
-    if (!result.ok) return serviceError(c, result.error);
+      if (!result.ok) return serviceError(c, result.error);
 
-    // Publish channel:delete event for real-time sync
-    publishChannelCrudEvent(result.value.serverId, {
-      type: "channel:delete",
-      serverId: result.value.serverId,
-      channelId,
-    }).catch((error) =>
-      log.error("Failed to publish channel:delete event", { error }),
-    );
+      // Publish channel:delete event for real-time sync
+      publishChannelCrudEvent(result.value.serverId, {
+        type: "channel:delete",
+        serverId: result.value.serverId,
+        channelId: channelId,
+      }).catch((error) =>
+        log.error("Failed to publish channel:delete event", { error }),
+      );
 
-    return c.json({ success: true });
-  })
+      return c.json({ success: true });
+    },
+  )
 
   // ============ Channel permission overrides (F005) ============
 
@@ -383,6 +396,7 @@ const channelRoutes = new Hono()
    */
   .put(
     "/channels/:channelId/overrides/:roleId",
+    requireScope("channels:manage"),
     zValidator("json", channelOverrideSchema),
     async (c) => {
       const userId = c.get("userId");
@@ -426,20 +440,24 @@ const channelRoutes = new Hono()
    * @throws {403} NOT_MEMBER | PERMISSION_DENIED
    * @throws {404} CHANNEL_NOT_FOUND | OVERRIDE_NOT_FOUND
    */
-  .delete("/channels/:channelId/overrides/:roleId", async (c) => {
-    const userId = c.get("userId");
-    const channelId = c.req.param("channelId");
-    const roleId = c.req.param("roleId");
+  .delete(
+    "/channels/:channelId/overrides/:roleId",
+    requireScope("channels:manage"),
+    async (c) => {
+      const userId = c.get("userId");
+      const channelId = c.req.param("channelId")!;
+      const roleId = c.req.param("roleId")!;
 
-    const result = await channelOverrideService.deleteChannelOverride(
-      channelId,
-      roleId,
-      userId,
-    );
+      const result = await channelOverrideService.deleteChannelOverride(
+        channelId,
+        roleId,
+        userId,
+      );
 
-    if (!result.ok) return serviceError(c, result.error);
+      if (!result.ok) return serviceError(c, result.error);
 
-    return c.json({ success: true });
-  });
+      return c.json({ success: true });
+    },
+  );
 
 export { channelRoutes };

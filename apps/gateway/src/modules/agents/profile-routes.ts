@@ -13,6 +13,7 @@ import {
   deleteAgent,
   getAgentServerSettings,
   updateAgentServerSettings,
+  transferOwnership,
 } from "./profile-service";
 import { checkMembership } from "../../platform/permissions";
 import { serviceError } from "../../platform/route-helpers";
@@ -42,6 +43,10 @@ const updateAgentSchema = z.object({
 const updateSettingsSchema = z.object({
   agentsEnabled: z.boolean().optional(),
   maxAgentsPerUser: z.number().int().min(0).max(50).optional(),
+});
+
+const transferOwnershipSchema = z.object({
+  newOwnerId: z.string().uuid(),
 });
 
 // ============================================================================
@@ -127,25 +132,27 @@ export const agentProfileRoutes = new Hono()
   })
 
   /**
-   * Update an agent's profile. Only the agent's owner can update it.
-   * Merges provided fields into the existing agentMeta.
+   * Update an agent's profile (server-scoped). Owner or users with MANAGE_AGENTS
+   * permission can update. Merges provided fields into the existing agentMeta.
+   * @param {string} params.serverId - The server context for permission checks
    * @param {string} params.userId - The agent's user ID
    * @param {string} body.displayName - New display name (max 64 chars)
    * @param {string} body.description - New description (max 500 chars)
    * @param {string[]} body.capabilities - New capability tags (max 20 items)
    * @returns {200} Updated AgentProfile object
-   * @throws {403} FORBIDDEN - Requester is not the agent's owner
+   * @throws {403} FORBIDDEN - Requester lacks ownership or MANAGE_AGENTS
    * @throws {404} NOT_FOUND - Agent not found
    */
   .patch(
-    "/agents/:userId",
+    "/servers/:serverId/agents/:userId",
     zValidator("json", updateAgentSchema),
     async (c) => {
       const requesterId = c.get("userId");
+      const serverId = c.req.param("serverId");
       const userId = c.req.param("userId");
       const body = c.req.valid("json");
 
-      const result = await updateAgent(userId, requesterId, body);
+      const result = await updateAgent(userId, serverId, requesterId, body);
 
       if (!result.ok) return serviceError(c, result.error);
       return c.json(result.value);
@@ -153,22 +160,56 @@ export const agentProfileRoutes = new Hono()
   )
 
   /**
-   * Delete an agent user. Only the agent's owner can delete it.
-   * Deleting cascades to the members table.
+   * Delete an agent user (server-scoped). Owner or users with MANAGE_AGENTS
+   * permission can delete. Deleting cascades to the members table.
+   * @param {string} params.serverId - The server context for permission checks
    * @param {string} params.userId - The agent's user ID
    * @returns {200} { ok: true }
-   * @throws {403} FORBIDDEN - Requester is not the agent's owner
+   * @throws {403} FORBIDDEN - Requester lacks ownership or MANAGE_AGENTS
    * @throws {404} NOT_FOUND - Agent not found
    */
-  .delete("/agents/:userId", async (c) => {
+  .delete("/servers/:serverId/agents/:userId", async (c) => {
     const requesterId = c.get("userId");
+    const serverId = c.req.param("serverId");
     const userId = c.req.param("userId");
 
-    const result = await deleteAgent(userId, requesterId);
+    const result = await deleteAgent(userId, serverId, requesterId);
 
     if (!result.ok) return serviceError(c, result.error);
     return c.json({ ok: true });
   })
+
+  /**
+   * Transfer ownership of an agent to a new human user.
+   * Requires TRANSFER_AGENT_OWNERSHIP permission.
+   * @param {string} params.serverId - The server context
+   * @param {string} params.userId - The agent's user ID
+   * @param {string} body.newOwnerId - UUID of the new owner (must be a human server member)
+   * @returns {200} Updated AgentProfile object
+   * @throws {403} FORBIDDEN - Requester lacks TRANSFER_AGENT_OWNERSHIP
+   * @throws {404} NOT_FOUND - Agent not found or not in server
+   * @throws {422} INVALID_OWNER - New owner is not a human server member
+   */
+  .post(
+    "/servers/:serverId/agents/:userId/transfer",
+    zValidator("json", transferOwnershipSchema),
+    async (c) => {
+      const requesterId = c.get("userId");
+      const serverId = c.req.param("serverId");
+      const userId = c.req.param("userId");
+      const { newOwnerId } = c.req.valid("json");
+
+      const result = await transferOwnership(
+        userId,
+        serverId,
+        requesterId,
+        newOwnerId,
+      );
+
+      if (!result.ok) return serviceError(c, result.error);
+      return c.json(result.value);
+    },
+  )
 
   /**
    * Get agent settings for a server (agentsEnabled, maxAgentsPerUser).
@@ -192,12 +233,13 @@ export const agentProfileRoutes = new Hono()
   })
 
   /**
-   * Update agent settings for a server. Only the server owner can update.
+   * Update agent settings for a server. Server owner or users with MANAGE_AGENTS
+   * permission can update.
    * @param {string} params.serverId - The server ID
    * @param {boolean} body.agentsEnabled - Whether agents are enabled
    * @param {number} body.maxAgentsPerUser - Max agents per user (0-50)
    * @returns {200} Updated AgentServerSettings object
-   * @throws {403} FORBIDDEN - Requester is not the server owner
+   * @throws {403} FORBIDDEN - Requester lacks ownership or MANAGE_AGENTS
    * @throws {404} NOT_FOUND - Server not found
    */
   .patch(

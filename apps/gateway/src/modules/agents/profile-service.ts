@@ -25,6 +25,10 @@ import {
   getUserServerPermissions,
   hasPermission,
 } from "../../platform/permissions";
+import { createAuditLog } from "../admin/audit-service";
+import { getLogger } from "@commune/utils/logger";
+
+const log = getLogger(["commune", "gateway", "agents"]);
 
 /**
  * Map actor + agent rows to an AgentProfile
@@ -300,10 +304,11 @@ export async function getAgent(userId: string): Promise<Result<AgentProfile>> {
 }
 
 /**
- * Update an agent profile (only the owner can update).
+ * Update an agent profile (owner or users with MANAGE_AGENTS permission).
  */
 export async function updateAgent(
   userId: string,
+  serverId: string,
   requesterId: string,
   data: {
     displayName?: string;
@@ -321,7 +326,45 @@ export async function updateAgent(
   }
 
   if (agentRecord.ownerId !== requesterId) {
-    return err("FORBIDDEN", "Only the agent owner can update this agent");
+    const permResult = await getUserServerPermissions(requesterId, serverId);
+    if (
+      !permResult.ok ||
+      !hasPermission(permResult.value.permissions, Permissions.MANAGE_AGENTS)
+    ) {
+      return err(
+        "FORBIDDEN",
+        "Only the agent owner or users with MANAGE_AGENTS can update this agent",
+      );
+    }
+
+    // Capture existing state for audit log before updating
+    const existingActor = await db.query.users.findFirst({
+      where: eq(actors.id, userId),
+      columns: { displayName: true },
+    });
+    const existingDisplayName = existingActor?.displayName ?? null;
+
+    // Log non-owner governance action for observability
+    log.info("Non-owner agent update via MANAGE_AGENTS", {
+      requesterId,
+      agentId: userId,
+      serverId,
+    });
+
+    // Audit log non-owner governance action
+    createAuditLog(serverId, requesterId, "AGENT_UPDATE", {
+      targetType: "agent",
+      targetId: userId,
+      changes: {
+        before: {
+          displayName: existingDisplayName,
+          ...((agentRecord.agentMeta as AgentMeta) ?? {}),
+        },
+        after: data,
+      },
+    }).catch((error) =>
+      log.error("Failed to create audit log for agent update", { error }),
+    );
   }
 
   // Merge agentMeta updates
@@ -366,11 +409,12 @@ export async function updateAgent(
 }
 
 /**
- * Delete an agent (only the owner can delete).
+ * Delete an agent (owner or users with MANAGE_AGENTS permission).
  * Deleting from users cascades to members.
  */
 export async function deleteAgent(
   userId: string,
+  serverId: string,
   requesterId: string,
 ): Promise<Result<{ deleted: true }>> {
   // Look up agent in agents table
@@ -384,7 +428,30 @@ export async function deleteAgent(
   }
 
   if (agentRecord.ownerId !== requesterId) {
-    return err("FORBIDDEN", "Only the agent owner can delete this agent");
+    const permResult = await getUserServerPermissions(requesterId, serverId);
+    if (
+      !permResult.ok ||
+      !hasPermission(permResult.value.permissions, Permissions.MANAGE_AGENTS)
+    ) {
+      return err(
+        "FORBIDDEN",
+        "Only the agent owner or users with MANAGE_AGENTS can delete this agent",
+      );
+    }
+
+    log.info("Non-owner agent delete via MANAGE_AGENTS", {
+      requesterId,
+      agentId: userId,
+      serverId,
+    });
+
+    // Audit log non-owner governance action
+    createAuditLog(serverId, requesterId, "AGENT_DELETE", {
+      targetType: "agent",
+      targetId: userId,
+    }).catch((error) =>
+      log.error("Failed to create audit log for agent delete", { error }),
+    );
   }
 
   // Delete from actors — cascade deletes the agents row too
@@ -415,7 +482,7 @@ export async function getAgentServerSettings(
 }
 
 /**
- * Update agent settings for a server (only the server owner can update).
+ * Update agent settings for a server (server owner or users with MANAGE_AGENTS permission).
  */
 export async function updateAgentServerSettings(
   serverId: string,
@@ -438,7 +505,21 @@ export async function updateAgentServerSettings(
   }
 
   if (server.ownerId !== requesterId) {
-    return err("FORBIDDEN", "Only the server owner can update agent settings");
+    const permResult = await getUserServerPermissions(requesterId, serverId);
+    if (
+      !permResult.ok ||
+      !hasPermission(permResult.value.permissions, Permissions.MANAGE_AGENTS)
+    ) {
+      return err(
+        "FORBIDDEN",
+        "Only the server owner or users with MANAGE_AGENTS can update agent settings",
+      );
+    }
+    log.info("Non-owner agent settings update via MANAGE_AGENTS", {
+      requesterId,
+      serverId,
+      settings,
+    });
   }
 
   const [updated] = await db
@@ -463,4 +544,85 @@ export async function updateAgentServerSettings(
     agentsEnabled: updated.agentsEnabled,
     maxAgentsPerUser: updated.maxAgentsPerUser,
   });
+}
+
+/**
+ * Transfer ownership of an agent to a new human owner.
+ * Requires TRANSFER_AGENT_OWNERSHIP permission.
+ */
+export async function transferOwnership(
+  agentId: string,
+  serverId: string,
+  requesterId: string,
+  newOwnerId: string,
+): Promise<Result<AgentProfile>> {
+  // 1. Look up agent
+  const agentRecord = await db.query.agents.findFirst({
+    where: eq(agents.actorId, agentId),
+  });
+  if (!agentRecord) return err("NOT_FOUND", "Agent not found");
+
+  // 2. Verify agent is in the server
+  const agentMember = await db.query.members.findFirst({
+    where: and(eq(members.userId, agentId), eq(members.serverId, serverId)),
+  });
+  if (!agentMember) return err("NOT_FOUND", "Agent is not in this server");
+
+  // 3. Check permission: TRANSFER_AGENT_OWNERSHIP (ADMINISTRATOR implies all permissions)
+  const permResult = await getUserServerPermissions(requesterId, serverId);
+  if (
+    !permResult.ok ||
+    !hasPermission(
+      permResult.value.permissions,
+      Permissions.TRANSFER_AGENT_OWNERSHIP,
+    )
+  ) {
+    return err("FORBIDDEN", "You need TRANSFER_AGENT_OWNERSHIP permission");
+  }
+
+  // 4. Verify new owner is a human member of this server
+  const newOwner = await db.query.users.findFirst({
+    where: eq(actors.id, newOwnerId),
+    columns: { id: true, actorType: true },
+  });
+  if (!newOwner || newOwner.actorType !== "human") {
+    return err("INVALID_OWNER", "New owner must be a human user");
+  }
+  const newOwnerMember = await db.query.members.findFirst({
+    where: and(eq(members.userId, newOwnerId), eq(members.serverId, serverId)),
+  });
+  if (!newOwnerMember) {
+    return err("INVALID_OWNER", "New owner must be a member of this server");
+  }
+
+  // 5. Transfer ownership
+  const oldOwnerId = agentRecord.ownerId;
+  await db
+    .update(agents)
+    .set({ ownerId: newOwnerId, updatedAt: new Date() })
+    .where(eq(agents.actorId, agentId));
+
+  log.info("Agent ownership transferred", {
+    agentId,
+    serverId,
+    oldOwnerId,
+    newOwnerId,
+    requesterId,
+  });
+
+  // 6. Audit log
+  createAuditLog(serverId, requesterId, "AGENT_OWNERSHIP_TRANSFER", {
+    targetType: "agent",
+    targetId: agentId,
+    changes: {
+      before: { ownerId: oldOwnerId },
+      after: { ownerId: newOwnerId },
+    },
+  }).catch((error) =>
+    log.error("Failed to create audit log for agent ownership transfer", {
+      error,
+    }),
+  );
+
+  return getAgent(agentId);
 }

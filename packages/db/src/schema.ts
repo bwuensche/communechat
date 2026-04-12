@@ -1390,3 +1390,49 @@ export const webhookDeliveries = pgTable(
 
 export type WebhookDeliveryRecord = typeof webhookDeliveries.$inferSelect;
 export type NewWebhookDelivery = typeof webhookDeliveries.$inferInsert;
+
+// =============================================================================
+// F060: Agent Bindings — agent-to-conversation mapping for OpenClaw governance
+// =============================================================================
+
+export const agentBindings = pgTable(
+  "agent_bindings",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    serverId: uuid("server_id")
+      .notNull()
+      .references(() => servers.id, { onDelete: "cascade" }),
+    agentId: uuid("agent_id")
+      .notNull()
+      .references(() => actors.id, { onDelete: "cascade" }),
+    targetType: varchar("target_type", { length: 10 }).notNull(),
+    targetId: uuid("target_id").notNull(),
+    priority: integer("priority").notNull().default(0),
+    enabled: boolean("enabled").notNull().default(true),
+    requireMentionOverride: boolean("require_mention_override"),
+    createdById: uuid("created_by_id")
+      .notNull()
+      .references(() => actors.id),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .notNull()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => ({
+    uniqueBinding: uniqueIndex("idx_agent_bindings_unique").on(
+      table.serverId,
+      table.agentId,
+      table.targetId,
+    ),
+    serverIdx: index("idx_agent_bindings_server").on(table.serverId),
+    targetIdx: index("idx_agent_bindings_target").on(
+      table.targetType,
+      table.targetId,
+    ),
+    agentIdx: index("idx_agent_bindings_agent").on(table.agentId),
+  }),
+);
+
+export type AgentBindingRecord = typeof agentBindings.$inferSelect;
+export type NewAgentBinding = typeof agentBindings.$inferInsert;

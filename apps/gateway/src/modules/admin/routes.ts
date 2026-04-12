@@ -4,7 +4,7 @@ import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
 import { getAuditLogs } from "./audit-service";
-import { authMiddleware } from "../../platform/auth-middleware";
+import { authMiddleware, requireScope } from "../../platform/auth-middleware";
 import { serviceError } from "../../platform/route-helpers";
 import { rateLimit } from "../../platform/redis";
 import type { AuditActionType, AuditTargetType } from "@commune/types";
@@ -38,6 +38,17 @@ const AUDIT_ACTION_TYPES: [string, ...string[]] = [
   "PERMISSION_OVERRIDE_CREATE",
   "PERMISSION_OVERRIDE_UPDATE",
   "PERMISSION_OVERRIDE_DELETE",
+  "WEBHOOK_CREATE",
+  "WEBHOOK_UPDATE",
+  "WEBHOOK_DELETE",
+  "WEBHOOK_TOKEN_REGENERATE",
+  // F060: Agent governance actions
+  "AGENT_UPDATE",
+  "AGENT_DELETE",
+  "AGENT_OWNERSHIP_TRANSFER",
+  "AGENT_BINDING_CREATE",
+  "AGENT_BINDING_UPDATE",
+  "AGENT_BINDING_DELETE",
 ];
 
 const AUDIT_TARGET_TYPES: [string, ...string[]] = [
@@ -49,6 +60,9 @@ const AUDIT_TARGET_TYPES: [string, ...string[]] = [
   "message",
   "invite",
   "permission_override",
+  "webhook",
+  "agent",
+  "agent_binding",
 ];
 
 const getAuditLogsQuerySchema = z.object({
@@ -69,6 +83,7 @@ const auditRoutes = new Hono()
    */
   .get(
     "/servers/:serverId/audit-logs",
+    requireScope("audit:read"),
     zValidator("query", getAuditLogsQuerySchema),
     async (c) => {
       const userId = c.get("userId");

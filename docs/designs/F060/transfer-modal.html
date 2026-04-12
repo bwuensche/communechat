@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>F060 — Transfer Ownership Modal Mockup</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://api.fontshare.com/v2/css?f[]=satoshi@700,500,600&f[]=general-sans@400,500,600&display=swap" rel="stylesheet">
+  <style>
+    /* ========================================================================
+       Design System Tokens
+       ======================================================================== */
+    :root {
+      --color-bg-base: #0f0e0d;
+      --color-bg-elevated: #1a1918;
+      --color-bg-surface: #141312;
+      --color-bg-tertiary: #1e1d1c;
+      --color-bg-subtle: rgba(255, 255, 255, 0.05);
+      --color-text-primary: #f5f0eb;
+      --color-text-secondary: #a8a29e;
+      --color-text-muted: #78716c;
+      --color-text-inverse: #0f0e0d;
+      --color-primary-400: #2dd4bf;
+      --color-primary-500: #1cadb3;
+      --color-primary-600: #0e7f84;
+      --color-primary-700: #0a5c5f;
+      --color-primary-900: #0a2627;
+      --color-error-400: #f87171;
+      --color-error-500: #ef4444;
+      --color-error-900: #2d1515;
+      --color-warning-300: #fcd34d;
+      --color-warning-400: #fbbf24;
+      --color-warning-700: #92400e;
+      --color-warning-900: #2d1f0a;
+      --color-info-400: #60a5fa;
+      --color-info-500: #3b82f6;
+      --color-info-600: #2563eb;
+      --color-info-700: #1e3a6e;
+      --color-info-900: #1a2233;
+      --color-border-default: #3d3a37;
+      --color-border-subtle: #2a2826;
+      --color-interactive-default: #1cadb3;
+      --color-neutral-50: #fafaf9;
+      --color-neutral-700: #44403c;
+      --color-overlay-default: rgba(0, 0, 0, 0.7);
+      --font-display: 'Satoshi', sans-serif;
+      --font-body: 'General Sans', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+      --text-xs: 0.75rem;
+      --text-sm: 0.875rem;
+      --text-base: 1rem;
+      --text-lg: 1.125rem;
+      --font-regular: 400;
+      --font-medium: 500;
+      --font-semibold: 600;
+      --font-bold: 700;
+      --space-1: 4px;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-5: 20px;
+      --space-6: 24px;
+      --space-8: 32px;
+      --space-10: 40px;
+      --radius-sm: 0.25rem;
+      --radius-default: 0.5rem;
+      --radius-lg: 0.75rem;
+      --radius-full: 9999px;
+      --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.4), 0 4px 6px -4px rgba(0,0,0,0.3);
+      --shadow-xl: 0 20px 25px -5px rgba(0,0,0,0.5), 0 8px 10px -6px rgba(0,0,0,0.4);
+      --duration-fast: 100ms;
+      --duration-normal: 200ms;
+      --duration-slow: 300ms;
+      --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+      --z-modal: 1200;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font-body);
+      background: var(--color-bg-base);
+      color: var(--color-text-primary);
+      min-height: 100vh;
+      padding: var(--space-8);
+    }
+
+    /* ========================================================================
+       Scenario Labels
+       ======================================================================== */
+    .scenario-label {
+      font-family: var(--font-display);
+      font-size: var(--text-xs);
+      font-weight: var(--font-bold);
+      color: var(--color-primary-400);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin: var(--space-8) 0 var(--space-4);
+      padding-bottom: var(--space-2);
+      border-bottom: 1px dashed var(--color-primary-700);
+    }
+
+    .scenario-label:first-child {
+      margin-top: 0;
+    }
+
+    /* ========================================================================
+       Modal Overlay (static for mockup — no fixed positioning)
+       ======================================================================== */
+    .modal-overlay {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: var(--space-6);
+      background: var(--color-overlay-default);
+      border-radius: var(--radius-lg);
+      margin-bottom: var(--space-6);
+    }
+
+    /* ========================================================================
+       Modal
+       ======================================================================== */
+    .modal {
+      background: var(--color-bg-surface);
+      border-radius: var(--radius-lg);
+      padding: var(--space-6);
+      width: 100%;
+      max-width: 480px;
+      box-shadow: var(--shadow-xl);
+      animation: slideUp var(--duration-normal) var(--ease-smooth);
+    }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .modal-title {
+      font-family: var(--font-display);
+      font-size: var(--text-lg);
+      font-weight: var(--font-bold);
+      color: var(--color-text-primary);
+      margin: 0 0 var(--space-1);
+    }
+
+    .modal-subtitle {
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+      color: var(--color-text-muted);
+      margin: 0 0 var(--space-5);
+    }
+
+    /* ========================================================================
+       Form Elements
+       ======================================================================== */
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+      margin-bottom: var(--space-4);
+    }
+
+    .form-label {
+      font-family: var(--font-body);
+      font-size: var(--text-xs);
+      font-weight: var(--font-semibold);
+      color: var(--color-text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .search-input {
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      color: var(--color-text-primary);
+      background: var(--color-bg-tertiary);
+      border: 1px solid var(--color-border-subtle);
+      border-radius: var(--radius-default);
+      padding: var(--space-2) var(--space-3);
+      width: 100%;
+      transition: border-color var(--duration-fast) var(--ease-smooth);
+    }
+
+    .search-input:focus {
+      outline: none;
+      border-color: var(--color-primary-500);
+    }
+
+    .search-input:focus-visible {
+      box-shadow: 0 0 0 2px var(--color-primary-500);
+    }
+
+    .search-input::placeholder {
+      color: var(--color-text-muted);
+    }
+
+    /* ========================================================================
+       Autocomplete Dropdown
+       ======================================================================== */
+    .autocomplete-wrapper {
+      position: relative;
+    }
+
+    .autocomplete-dropdown {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      z-index: 10;
+      background: var(--color-bg-elevated);
+      border: 1px solid var(--color-border-default);
+      border-radius: var(--radius-default);
+      box-shadow: var(--shadow-lg);
+      max-height: 240px;
+      overflow-y: auto;
+      margin-top: var(--space-1);
+    }
+
+    .autocomplete-item {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      width: 100%;
+      padding: var(--space-2) var(--space-3);
+      background: none;
+      border: none;
+      cursor: pointer;
+      text-align: left;
+      font-family: var(--font-body);
+      transition: background-color var(--duration-fast) var(--ease-smooth);
+    }
+
+    .autocomplete-item:hover {
+      background: var(--color-bg-subtle);
+    }
+
+    .autocomplete-item:focus-visible {
+      outline: 2px solid var(--color-interactive-default);
+      outline-offset: -2px;
+    }
+
+    .autocomplete-avatar {
+      width: 28px;
+      height: 28px;
+      border-radius: var(--radius-full);
+      background: var(--color-neutral-700);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-display);
+      font-size: var(--text-xs);
+      font-weight: var(--font-bold);
+      color: var(--color-text-secondary);
+      flex-shrink: 0;
+    }
+
+    .autocomplete-info {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .autocomplete-name {
+      font-size: var(--text-sm);
+      font-weight: var(--font-medium);
+      color: var(--color-text-primary);
+    }
+
+    .autocomplete-username {
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      color: var(--color-text-muted);
+    }
+
+    /* ========================================================================
+       Selected Member Display
+       ======================================================================== */
+    .selected-member {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      padding: var(--space-3);
+      background: var(--color-bg-tertiary);
+      border: 1px solid var(--color-border-subtle);
+      border-radius: var(--radius-default);
+    }
+
+    .selected-member-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: var(--radius-full);
+      background: var(--color-neutral-700);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-display);
+      font-size: var(--text-sm);
+      font-weight: var(--font-bold);
+      color: var(--color-text-secondary);
+      flex-shrink: 0;
+    }
+
+    .selected-member-info {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .selected-member-name {
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      font-weight: var(--font-medium);
+      color: var(--color-text-primary);
+    }
+
+    .selected-member-username {
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      color: var(--color-text-muted);
+    }
+
+    .change-btn {
+      font-family: var(--font-body);
+      font-size: var(--text-xs);
+      font-weight: var(--font-medium);
+      color: var(--color-primary-400);
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: var(--space-1) var(--space-2);
+      flex-shrink: 0;
+    }
+
+    .change-btn:hover {
+      text-decoration: underline;
+    }
+
+    .change-btn:focus-visible {
+      outline: 2px solid var(--color-interactive-default);
+      outline-offset: 2px;
+    }
+
+    /* ========================================================================
+       Warning Box
+       ======================================================================== */
+    .warning-box {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-2);
+      padding: var(--space-3);
+      background: var(--color-warning-900);
+      border: 1px solid var(--color-warning-700);
+      border-radius: var(--radius-default);
+      font-family: var(--font-body);
+      font-size: var(--text-xs);
+      color: var(--color-warning-300);
+      line-height: 1.5;
+      margin-bottom: var(--space-4);
+    }
+
+    .warning-box svg {
+      flex-shrink: 0;
+      margin-top: 1px;
+      color: var(--color-warning-400);
+    }
+
+    /* ========================================================================
+       Modal Actions
+       ======================================================================== */
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: var(--space-3);
+      margin-top: var(--space-2);
+    }
+
+    .cancel-btn {
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      font-weight: var(--font-medium);
+      color: var(--color-text-secondary);
+      background: none;
+      border: none;
+      padding: var(--space-2) var(--space-4);
+      cursor: pointer;
+      border-radius: var(--radius-default);
+    }
+
+    .cancel-btn:hover {
+      color: var(--color-text-primary);
+      text-decoration: underline;
+    }
+
+    .cancel-btn:focus-visible {
+      outline: 2px solid var(--color-interactive-default);
+      outline-offset: 2px;
+    }
+
+    /* Transfer button: uses info/blue accent — not destructive red, but prominent -->
+    .transfer-btn {
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      font-weight: var(--font-medium);
+      color: var(--color-text-inverse);
+      background: var(--color-primary-500);
+      border: none;
+      border-radius: var(--radius-default);
+      padding: var(--space-2) var(--space-6);
+      cursor: pointer;
+      transition: background-color var(--duration-fast) var(--ease-smooth);
+    }
+
+    .transfer-btn:hover:not(:disabled) {
+      background: var(--color-primary-600);
+    }
+
+    .transfer-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .transfer-btn:focus-visible {
+      outline: 2px solid var(--color-interactive-default);
+      outline-offset: 2px;
+    }
+
+    /* ========================================================================
+       Error banner inside modal
+       ======================================================================== */
+    .error-banner {
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      color: var(--color-error-400);
+      background: var(--color-error-900);
+      padding: var(--space-3);
+      border-radius: var(--radius-default);
+      border-left: 3px solid var(--color-error-500);
+      margin-bottom: var(--space-4);
+    }
+
+    /* ========================================================================
+       Reduced Motion
+       ======================================================================== */
+    @media (prefers-reduced-motion: reduce) {
+      .modal { animation: none; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ======================================================================
+     STATE 1: Searching for a member (dropdown open)
+     ====================================================================== -->
+<p class="scenario-label">State 1: Search in progress (dropdown visible)</p>
+
+<div class="modal-overlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="transfer-title-1">
+    <h3 class="modal-title" id="transfer-title-1">Transfer Ownership</h3>
+    <p class="modal-subtitle">@claude-assistant</p>
+
+    <div class="form-group">
+      <span class="form-label">New owner</span>
+      <div class="autocomplete-wrapper">
+        <input
+          type="text"
+          class="search-input"
+          placeholder="Search for a member..."
+          value="ali"
+          role="combobox"
+          aria-expanded="true"
+          aria-autocomplete="list"
+          aria-controls="search-results-1"
+          aria-label="Search for a member to transfer ownership to"
+          autofocus
+        >
+        <!-- Autocomplete results dropdown -->
+        <div class="autocomplete-dropdown" id="search-results-1" role="listbox" aria-label="Member search results">
+          <button class="autocomplete-item" type="button" role="option" aria-selected="false">
+            <div class="autocomplete-avatar">A</div>
+            <div class="autocomplete-info">
+              <span class="autocomplete-name">Alice Chen</span>
+              <span class="autocomplete-username">@alice</span>
+            </div>
+          </button>
+          <button class="autocomplete-item" type="button" role="option" aria-selected="false">
+            <div class="autocomplete-avatar">A</div>
+            <div class="autocomplete-info">
+              <span class="autocomplete-name">Ali Rahman</span>
+              <span class="autocomplete-username">@ali-r</span>
+            </div>
+          </button>
+          <button class="autocomplete-item" type="button" role="option" aria-selected="false">
+            <div class="autocomplete-avatar">A</div>
+            <div class="autocomplete-info">
+              <span class="autocomplete-name">Alicia Varga</span>
+              <span class="autocomplete-username">@alicia</span>
+            </div>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="cancel-btn" type="button">Cancel</button>
+      <button class="transfer-btn" type="button" disabled>Transfer</button>
+    </div>
+  </div>
+</div>
+
+<!-- ======================================================================
+     STATE 2: Member selected, ready to transfer
+     ====================================================================== -->
+<p class="scenario-label">State 2: Member selected, ready to confirm</p>
+
+<div class="modal-overlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="transfer-title-2">
+    <h3 class="modal-title" id="transfer-title-2">Transfer Ownership</h3>
+    <p class="modal-subtitle">@claude-assistant</p>
+
+    <div class="form-group">
+      <span class="form-label">New owner</span>
+      <div class="selected-member">
+        <div class="selected-member-avatar">A</div>
+        <div class="selected-member-info">
+          <span class="selected-member-name">Alice Chen</span>
+          <span class="selected-member-username">@alice</span>
+        </div>
+        <button class="change-btn" type="button">Change</button>
+      </div>
+    </div>
+
+    <!-- Warning message -->
+    <div class="warning-box">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+        <line x1="12" y1="9" x2="12" y2="13"/>
+        <line x1="12" y1="17" x2="12.01" y2="17"/>
+      </svg>
+      <span>
+        This will transfer ownership of <strong>@claude-assistant</strong> to <strong>Alice Chen</strong>.
+        The new owner will have full control over this agent, including editing and deletion.
+      </span>
+    </div>
+
+    <div class="modal-actions">
+      <button class="cancel-btn" type="button">Cancel</button>
+      <button class="transfer-btn" type="button">Transfer Ownership</button>
+    </div>
+  </div>
+</div>
+
+<!-- ======================================================================
+     STATE 3: Loading / submitting
+     ====================================================================== -->
+<p class="scenario-label">State 3: Transfer in progress</p>
+
+<div class="modal-overlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="transfer-title-3">
+    <h3 class="modal-title" id="transfer-title-3">Transfer Ownership</h3>
+    <p class="modal-subtitle">@claude-assistant</p>
+
+    <div class="form-group">
+      <span class="form-label">New owner</span>
+      <div class="selected-member" style="opacity: 0.6;">
+        <div class="selected-member-avatar">A</div>
+        <div class="selected-member-info">
+          <span class="selected-member-name">Alice Chen</span>
+          <span class="selected-member-username">@alice</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="cancel-btn" type="button" disabled style="opacity: 0.5;">Cancel</button>
+      <button class="transfer-btn" type="button" disabled>Transferring...</button>
+    </div>
+  </div>
+</div>
+
+<!-- ======================================================================
+     STATE 4: Error state
+     ====================================================================== -->
+<p class="scenario-label">State 4: Transfer failed</p>
+
+<div class="modal-overlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="transfer-title-4">
+    <h3 class="modal-title" id="transfer-title-4">Transfer Ownership</h3>
+    <p class="modal-subtitle">@claude-assistant</p>
+
+    <div class="error-banner" role="alert">
+      Transfer failed: Alice Chen is no longer a member of this server.
+    </div>
+
+    <div class="form-group">
+      <span class="form-label">New owner</span>
+      <div class="selected-member">
+        <div class="selected-member-avatar">A</div>
+        <div class="selected-member-info">
+          <span class="selected-member-name">Alice Chen</span>
+          <span class="selected-member-username">@alice</span>
+        </div>
+        <button class="change-btn" type="button">Change</button>
+      </div>
+    </div>
+
+    <div class="warning-box">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+        <line x1="12" y1="9" x2="12" y2="13"/>
+        <line x1="12" y1="17" x2="12.01" y2="17"/>
+      </svg>
+      <span>
+        This will transfer ownership of <strong>@claude-assistant</strong> to <strong>Alice Chen</strong>.
+        The new owner will have full control over this agent, including editing and deletion.
+      </span>
+    </div>
+
+    <div class="modal-actions">
+      <button class="cancel-btn" type="button">Cancel</button>
+      <button class="transfer-btn" type="button">Transfer Ownership</button>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

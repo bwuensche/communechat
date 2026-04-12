@@ -1,6 +1,6 @@
 # Agent Tables
 
-Tables for agent memory (F038) and native agent integration (F045).
+Tables for agent memory (F038), native agent integration (F045), and agent governance (F060).
 
 ## Agent Memory (F038)
 
@@ -97,3 +97,35 @@ CREATE INDEX idx_artifacts_channel_created ON artifacts(channel_id, created_at D
 CREATE INDEX idx_artifacts_title_fts ON artifacts USING gin(to_tsvector('english', title));
 CREATE INDEX idx_artifacts_summary_fts ON artifacts USING gin(to_tsvector('english', COALESCE(summary, '')));
 ```
+
+## Agent Governance Tables (F060)
+
+### agent_bindings
+
+Maps agents to conversation targets (channels, threads, or DMs) within a server. Used by OpenClaw for routing conversations to bound agent sessions. Each binding carries a priority and an enabled flag, with optional mention override behavior.
+
+`target_id` has no foreign key — it references `channels.id`, `messages.id` (for threads), or `dm_conversations.id` depending on `target_type`. The application layer validates referential integrity.
+
+```sql
+CREATE TABLE agent_bindings (
+  id                       UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  server_id                UUID NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
+  agent_id                 UUID NOT NULL REFERENCES actors(id) ON DELETE CASCADE,
+  target_type              VARCHAR(10) NOT NULL CHECK (target_type IN ('channel', 'thread', 'dm')),
+  target_id                UUID NOT NULL,
+  priority                 INTEGER NOT NULL DEFAULT 0,
+  enabled                  BOOLEAN NOT NULL DEFAULT true,
+  require_mention_override BOOLEAN,         -- null = inherit server default
+  created_by_id            UUID NOT NULL REFERENCES actors(id),
+  created_at               TIMESTAMP NOT NULL DEFAULT now(),
+  updated_at               TIMESTAMP NOT NULL DEFAULT now()
+);
+
+-- One binding per agent per target within a server
+CREATE UNIQUE INDEX idx_agent_bindings_unique ON agent_bindings(server_id, agent_id, target_id);
+CREATE INDEX idx_agent_bindings_server ON agent_bindings(server_id);
+CREATE INDEX idx_agent_bindings_target ON agent_bindings(target_type, target_id);
+CREATE INDEX idx_agent_bindings_agent ON agent_bindings(agent_id);
+```
+
+**Permission model**: Creating, updating, and deleting bindings requires `ASSIGN_AGENTS` permission (bit 26). Listing bindings requires server membership only.

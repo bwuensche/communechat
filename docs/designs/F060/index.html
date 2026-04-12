@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>F060 — Agent Governance UI Designs</title>
+  <link href="https://api.fontshare.com/v2/css?f[]=satoshi@700,500,600&f[]=general-sans@400,500,600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --color-bg-base: #0f0e0d;
+      --color-bg-surface: #141312;
+      --color-bg-tertiary: #1e1d1c;
+      --color-bg-subtle: rgba(255, 255, 255, 0.05);
+      --color-text-primary: #f5f0eb;
+      --color-text-secondary: #a8a29e;
+      --color-text-muted: #78716c;
+      --color-primary-400: #2dd4bf;
+      --color-primary-500: #1cadb3;
+      --color-primary-600: #0e7f84;
+      --color-primary-900: #0a2627;
+      --color-border-subtle: #2a2826;
+      --color-interactive-default: #1cadb3;
+      --font-display: 'Satoshi', sans-serif;
+      --font-body: 'General Sans', sans-serif;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-5: 20px;
+      --space-6: 24px;
+      --space-8: 32px;
+      --space-10: 40px;
+      --text-xs: 0.75rem;
+      --text-sm: 0.875rem;
+      --text-base: 1rem;
+      --text-lg: 1.125rem;
+      --text-xl: 1.25rem;
+      --text-2xl: 1.5rem;
+      --font-medium: 500;
+      --font-semibold: 600;
+      --font-bold: 700;
+      --radius-default: 0.5rem;
+      --radius-lg: 0.75rem;
+      --duration-fast: 100ms;
+      --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font-body);
+      background: var(--color-bg-base);
+      color: var(--color-text-primary);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: var(--space-10) var(--space-6);
+    }
+
+    .container {
+      max-width: 640px;
+      width: 100%;
+    }
+
+    .page-title {
+      font-family: var(--font-display);
+      font-size: var(--text-2xl);
+      font-weight: var(--font-bold);
+      color: var(--color-text-primary);
+      margin-bottom: var(--space-2);
+    }
+
+    .page-subtitle {
+      font-family: var(--font-body);
+      font-size: var(--text-base);
+      color: var(--color-text-secondary);
+      margin-bottom: var(--space-8);
+      line-height: 1.6;
+    }
+
+    .feature-id {
+      font-family: var(--font-display);
+      font-size: var(--text-xs);
+      font-weight: var(--font-semibold);
+      color: var(--color-primary-400);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-bottom: var(--space-3);
+      display: block;
+    }
+
+    .mockup-list {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-4);
+      list-style: none;
+    }
+
+    .mockup-card {
+      display: block;
+      padding: var(--space-5);
+      background: var(--color-bg-surface);
+      border: 1px solid var(--color-border-subtle);
+      border-radius: var(--radius-lg);
+      text-decoration: none;
+      transition: all var(--duration-fast) var(--ease-smooth);
+    }
+
+    .mockup-card:hover {
+      border-color: var(--color-primary-500);
+      background: var(--color-bg-tertiary);
+    }
+
+    .mockup-card:focus-visible {
+      outline: 2px solid var(--color-interactive-default);
+      outline-offset: 2px;
+    }
+
+    .mockup-name {
+      font-family: var(--font-display);
+      font-size: var(--text-lg);
+      font-weight: var(--font-semibold);
+      color: var(--color-text-primary);
+      margin-bottom: var(--space-2);
+    }
+
+    .mockup-description {
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      color: var(--color-text-secondary);
+      line-height: 1.5;
+      margin-bottom: var(--space-3);
+    }
+
+    .mockup-states {
+      font-family: var(--font-body);
+      font-size: var(--text-xs);
+      color: var(--color-text-muted);
+    }
+
+    .mockup-states strong {
+      color: var(--color-text-secondary);
+      font-weight: var(--font-medium);
+    }
+
+    .divider {
+      height: 1px;
+      background: var(--color-border-subtle);
+      margin: var(--space-6) 0;
+    }
+
+    .notes {
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      color: var(--color-text-muted);
+      line-height: 1.6;
+    }
+
+    .notes strong {
+      color: var(--color-text-secondary);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <span class="feature-id">F060 Agent Governance</span>
+    <h1 class="page-title">UI Design Mockups</h1>
+    <p class="page-subtitle">
+      Permission-based agent governance controls for the Server Settings modal.
+      Open each mockup in a browser to preview all interaction states.
+    </p>
+
+    <ul class="mockup-list">
+      <li>
+        <a href="agents-tab-refactored.html" class="mockup-card">
+          <div class="mockup-name">1. Refactored Agents Tab</div>
+          <div class="mockup-description">
+            Agent list with permission-based action buttons (Edit, Transfer, Delete).
+            Includes sub-tab navigation for switching between Agents and Bindings views.
+          </div>
+          <div class="mockup-states">
+            <strong>States shown:</strong> Full permissions, regular user, empty state, error state
+          </div>
+        </a>
+      </li>
+
+      <li>
+        <a href="transfer-modal.html" class="mockup-card">
+          <div class="mockup-name">2. Transfer Ownership Modal</div>
+          <div class="mockup-description">
+            Modal dialog for transferring agent ownership to another server member.
+            Uses member autocomplete search and confirmation warning.
+          </div>
+          <div class="mockup-states">
+            <strong>States shown:</strong> Search in progress, member selected, transfer submitting, error state
+          </div>
+        </a>
+      </li>
+
+      <li>
+        <a href="bindings-section.html" class="mockup-card">
+          <div class="mockup-name">3. Agent Bindings Section</div>
+          <div class="mockup-description">
+            Binding list with compact cards showing agent-to-target routing,
+            priority badges, enabled toggles, and CRUD modals for create/edit.
+          </div>
+          <div class="mockup-states">
+            <strong>States shown:</strong> Populated list, empty state, create modal, edit modal
+          </div>
+        </a>
+      </li>
+    </ul>
+
+    <div class="divider"></div>
+
+    <div class="notes">
+      <p>
+        <strong>Design system compliance:</strong> All mockups use Commune design tokens
+        (CSS custom properties) with actual resolved values. Fonts: Satoshi (display),
+        General Sans (body), JetBrains Mono (mono). No hardcoded colors or spacing.
+      </p>
+    </div>
+  </div>
+</body>
+</html>

@@ -309,6 +309,13 @@
       "when": 1744588800000,
       "tag": "0043_message_artifact_refs",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1744675200000,
+      "tag": "0044_agent_governance",
+      "breakpoints": true
     }
   ]
 }

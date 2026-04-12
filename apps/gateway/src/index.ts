@@ -31,6 +31,7 @@ import { readStateRoutes } from "./modules/read-state/routes"; // F035: Unread M
 import { avatarRoutes } from "./modules/avatars/routes"; // Avatar/icon proxy
 import { agentRoutes } from "./modules/agents/routes"; // F038: Agent-Tailored APIs
 import { agentProfileRoutes } from "./modules/agents/profile-routes"; // F045a: Agent Profile CRUD
+import { agentBindingRoutes } from "./modules/agents/binding-routes"; // F060: Agent Binding CRUD
 import { tokenRoutes } from "./modules/tokens/routes"; // F045b: API Token Management
 import { agentStatusRoutes } from "./modules/agents/status-routes"; // F045c: Agent Status + Activity
 import { artifactRoutes } from "./modules/agents/artifact-routes"; // F045d: Artifacts System
@@ -233,6 +234,8 @@ const app = new Hono()
   .route("/api/v1", agentRoutes)
   // Agent profile routes (F045a) - Agent CRUD and server settings
   .route("/api/v1", agentProfileRoutes)
+  // Agent binding routes (F060) - Agent-to-conversation binding CRUD
+  .route("/api/v1", agentBindingRoutes)
   // Token routes (F045b) - API token management
   .route("/api/v1", tokenRoutes)
   // Agent status + activity routes (F045c)

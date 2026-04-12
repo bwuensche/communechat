@@ -92,3 +92,61 @@ All inputs validated via Zod schemas (`packages/utils/src/validation.ts`). Memor
 ### Internal API (Chat Service on :3001)
 
 Agent routes mounted at `/agent/` and `/agent-threads/` on the Chat Service. Gateway proxies with `userId` from auth.
+
+## Agent Governance APIs (F060)
+
+Permission-based governance endpoints for managing agents and their conversation bindings. Used by OpenClaw for routing conversations to agent sessions.
+
+### Agent Profile Management (server-scoped)
+
+```typescript
+// Update agent profile — owner or MANAGE_AGENTS permission
+PATCH  /api/v1/servers/:serverId/agents/:userId
+  json: { displayName?, description?, capabilities? }
+  → AgentProfile
+
+// Delete agent — owner or MANAGE_AGENTS permission
+DELETE /api/v1/servers/:serverId/agents/:userId
+  → { ok: true }
+
+// Transfer agent ownership — TRANSFER_AGENT_OWNERSHIP permission
+POST   /api/v1/servers/:serverId/agents/:userId/transfer
+  json: { newOwnerId: string }
+  → AgentProfile
+```
+
+### Agent Bindings
+
+```typescript
+// Create binding — ASSIGN_AGENTS permission
+POST   /api/v1/servers/:serverId/agent-bindings
+  json: { agentId, targetType: "channel"|"thread"|"dm", targetId, priority?, enabled?, requireMentionOverride? }
+  → AgentBinding (201)
+
+// List bindings — server membership
+GET    /api/v1/servers/:serverId/agent-bindings
+  query: { agentId?, targetType?, targetId? }
+  → AgentBinding[]
+
+// Update binding — ASSIGN_AGENTS permission
+PATCH  /api/v1/servers/:serverId/agent-bindings/:bindingId
+  json: { priority?, enabled?, requireMentionOverride? }
+  → AgentBinding
+
+// Delete binding — ASSIGN_AGENTS permission
+DELETE /api/v1/servers/:serverId/agent-bindings/:bindingId
+  → { ok: true }
+```
+
+### API Token Scopes (F060)
+
+New governance scopes for API token access control:
+
+- `agents:manage` — agent profile and binding operations
+- `channels:manage` — channel/category CRUD
+- `roles:manage` — role CRUD and reordering
+- `members:manage` — member role and nickname updates
+- `server:manage` — server settings updates
+- `audit:read` — audit log access
+
+Enforced via `requireScope()` middleware. JWT users bypass scope checks (full access).

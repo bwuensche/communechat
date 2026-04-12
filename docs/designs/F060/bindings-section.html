@@ -1,0 +1,1128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>F060 — Agent Bindings Section Mockup</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://api.fontshare.com/v2/css?f[]=satoshi@700,500,600&f[]=general-sans@400,500,600&display=swap" rel="stylesheet">
+  <style>
+    /* ========================================================================
+       Design System Tokens
+       ======================================================================== */
+    :root {
+      --color-bg-base: #0f0e0d;
+      --color-bg-elevated: #1a1918;
+      --color-bg-surface: #141312;
+      --color-bg-tertiary: #1e1d1c;
+      --color-bg-subtle: rgba(255, 255, 255, 0.05);
+      --color-text-primary: #f5f0eb;
+      --color-text-secondary: #a8a29e;
+      --color-text-muted: #78716c;
+      --color-text-inverse: #0f0e0d;
+      --color-primary-300: #5eead4;
+      --color-primary-400: #2dd4bf;
+      --color-primary-500: #1cadb3;
+      --color-primary-600: #0e7f84;
+      --color-primary-700: #0a5c5f;
+      --color-primary-900: #0a2627;
+      --color-error-400: #f87171;
+      --color-error-500: #ef4444;
+      --color-error-600: #dc2626;
+      --color-error-800: #5c2020;
+      --color-error-900: #2d1515;
+      --color-success-400: #4ade80;
+      --color-success-500: #22c55e;
+      --color-success-700: #15803d;
+      --color-success-900: #14291a;
+      --color-warning-300: #fcd34d;
+      --color-warning-400: #fbbf24;
+      --color-warning-700: #92400e;
+      --color-warning-900: #2d1f0a;
+      --color-info-400: #60a5fa;
+      --color-info-900: #1a2233;
+      --color-neutral-50: #fafaf9;
+      --color-neutral-300: #d6d3d1;
+      --color-neutral-700: #44403c;
+      --color-neutral-900: #1c1917;
+      --color-border-default: #3d3a37;
+      --color-border-subtle: #2a2826;
+      --color-interactive-default: #1cadb3;
+      --color-overlay-default: rgba(0, 0, 0, 0.7);
+      --font-display: 'Satoshi', sans-serif;
+      --font-body: 'General Sans', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+      --text-xs: 0.75rem;
+      --text-sm: 0.875rem;
+      --text-base: 1rem;
+      --text-lg: 1.125rem;
+      --font-regular: 400;
+      --font-medium: 500;
+      --font-semibold: 600;
+      --font-bold: 700;
+      --space-1: 4px;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-5: 20px;
+      --space-6: 24px;
+      --space-8: 32px;
+      --space-10: 40px;
+      --radius-sm: 0.25rem;
+      --radius-default: 0.5rem;
+      --radius-lg: 0.75rem;
+      --radius-xl: 1rem;
+      --radius-full: 9999px;
+      --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.4), 0 4px 6px -4px rgba(0,0,0,0.3);
+      --shadow-xl: 0 20px 25px -5px rgba(0,0,0,0.5), 0 8px 10px -6px rgba(0,0,0,0.4);
+      --duration-fast: 100ms;
+      --duration-normal: 200ms;
+      --duration-slow: 300ms;
+      --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+      --ease-snappy: cubic-bezier(0.2, 0, 0, 1);
+      --z-modal: 1200;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font-body);
+      background: var(--color-bg-base);
+      color: var(--color-text-primary);
+      min-height: 100vh;
+      padding: var(--space-8);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: var(--space-8);
+    }
+
+    /* ========================================================================
+       Scenario Labels
+       ======================================================================== */
+    .scenario-label {
+      font-family: var(--font-display);
+      font-size: var(--text-xs);
+      font-weight: var(--font-bold);
+      color: var(--color-primary-400);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-bottom: var(--space-4);
+      padding-bottom: var(--space-2);
+      border-bottom: 1px dashed var(--color-primary-700);
+      width: 100%;
+      max-width: 600px;
+    }
+
+    /* ========================================================================
+       Mock Modal Container
+       ======================================================================== */
+    .mock-modal {
+      background: var(--color-bg-surface);
+      border-radius: var(--radius-lg);
+      padding: var(--space-6);
+      width: 100%;
+      max-width: 600px;
+      box-shadow: var(--shadow-xl);
+    }
+
+    /* ========================================================================
+       Sub-tab Navigation
+       ======================================================================== */
+    .sub-tabs {
+      display: flex;
+      gap: var(--space-1);
+      margin-bottom: var(--space-5);
+      background: var(--color-bg-tertiary);
+      border-radius: var(--radius-default);
+      padding: 3px;
+      width: fit-content;
+    }
+
+    .sub-tab {
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      font-weight: var(--font-medium);
+      color: var(--color-text-secondary);
+      background: none;
+      border: none;
+      padding: var(--space-1) var(--space-4);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all var(--duration-fast) var(--ease-smooth);
+    }
+
+    .sub-tab:hover { color: var(--color-text-primary); }
+
+    .sub-tab:focus-visible {
+      outline: 2px solid var(--color-interactive-default);
+      outline-offset: 2px;
+    }
+
+    .sub-tab--active {
+      color: var(--color-text-primary);
+      background: var(--color-bg-surface);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+    }
+
+    /* ========================================================================
+       Bindings Header
+       ======================================================================== */
+    .bindings-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--space-4);
+      margin-bottom: var(--space-4);
+    }
+
+    .bindings-header-text {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-1);
+    }
+
+    .section-title {
+      font-family: var(--font-display);
+      font-size: var(--text-base);
+      font-weight: var(--font-semibold);
+      color: var(--color-text-primary);
+      margin: 0;
+    }
+
+    .section-subtitle {
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      color: var(--color-text-muted);
+      margin: 0;
+    }
+
+    .create-btn {
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      font-weight: var(--font-medium);
+      color: var(--color-text-inverse);
+      background: var(--color-primary-500);
+      border: none;
+      border-radius: var(--radius-default);
+      padding: var(--space-2) var(--space-4);
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background-color var(--duration-fast) var(--ease-smooth);
+    }
+
+    .create-btn:hover { background: var(--color-primary-600); }
+
+    .create-btn:focus-visible {
+      outline: 2px solid var(--color-interactive-default);
+      outline-offset: 2px;
+    }
+
+    /* ========================================================================
+       Bindings List
+       ======================================================================== */
+    .bindings-list {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+      list-style: none;
+    }
+
+    /* ========================================================================
+       Binding Card
+       ======================================================================== */
+    .binding-card {
+      background: var(--color-bg-tertiary);
+      border: 1px solid var(--color-border-subtle);
+      border-radius: var(--radius-default);
+      overflow: hidden;
+      transition: border-color var(--duration-fast) var(--ease-smooth);
+    }
+
+    .binding-card:hover {
+      border-color: var(--color-border-default);
+    }
+
+    .binding-card-header {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      padding: var(--space-3) var(--space-4);
+    }
+
+    /* -- Binding route: Agent -> Target -- */
+    .binding-route {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      flex: 1;
+      min-width: 0;
+    }
+
+    .binding-agent-name {
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      font-weight: var(--font-medium);
+      color: var(--color-text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .binding-arrow {
+      color: var(--color-text-muted);
+      font-size: var(--text-xs);
+      flex-shrink: 0;
+    }
+
+    .binding-target {
+      display: flex;
+      align-items: center;
+      gap: var(--space-1);
+      min-width: 0;
+    }
+
+    .binding-target-icon {
+      color: var(--color-text-muted);
+      flex-shrink: 0;
+    }
+
+    .binding-target-name {
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      color: var(--color-text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* -- Binding meta row (badges + toggle) -- */
+    .binding-meta {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      flex-shrink: 0;
+    }
+
+    /* Priority badge */
+    .priority-badge {
+      font-family: var(--font-mono);
+      font-size: 0.625rem;
+      font-weight: var(--font-medium);
+      padding: 1px var(--space-2);
+      border-radius: var(--radius-full);
+      white-space: nowrap;
+    }
+
+    .priority-badge--high {
+      color: var(--color-warning-300);
+      background: var(--color-warning-900);
+      border: 1px solid var(--color-warning-700);
+    }
+
+    .priority-badge--normal {
+      color: var(--color-text-secondary);
+      background: var(--color-bg-elevated);
+      border: 1px solid var(--color-border-subtle);
+    }
+
+    .priority-badge--low {
+      color: var(--color-text-muted);
+      background: var(--color-bg-base);
+      border: 1px solid var(--color-border-subtle);
+    }
+
+    /* Target type badge */
+    .target-type-badge {
+      font-family: var(--font-body);
+      font-size: 0.625rem;
+      font-weight: var(--font-medium);
+      padding: 1px var(--space-2);
+      border-radius: var(--radius-full);
+      white-space: nowrap;
+    }
+
+    .target-type-badge--channel {
+      color: var(--color-primary-300);
+      background: var(--color-primary-900);
+      border: 1px solid var(--color-primary-700);
+    }
+
+    .target-type-badge--thread {
+      color: var(--color-info-400);
+      background: var(--color-info-900);
+      border: 1px solid rgba(96, 165, 250, 0.2);
+    }
+
+    .target-type-badge--dm {
+      color: var(--color-neutral-300);
+      background: var(--color-neutral-900);
+      border: 1px solid var(--color-neutral-700);
+    }
+
+    /* Enabled toggle (small inline) */
+    .binding-toggle {
+      position: relative;
+      width: 28px;
+      height: 16px;
+      background: var(--color-neutral-700);
+      border-radius: var(--radius-full);
+      cursor: pointer;
+      transition: background var(--duration-fast) var(--ease-smooth);
+      border: none;
+      flex-shrink: 0;
+    }
+
+    .binding-toggle--on {
+      background: var(--color-success-500);
+    }
+
+    .binding-toggle::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 12px;
+      height: 12px;
+      background: var(--color-neutral-50);
+      border-radius: var(--radius-full);
+      transition: transform var(--duration-fast) var(--ease-smooth);
+    }
+
+    .binding-toggle--on::after {
+      transform: translateX(12px);
+    }
+
+    /* -- Action buttons -- */
+    .binding-actions {
+      display: flex;
+      align-items: center;
+      gap: var(--space-1);
+      flex-shrink: 0;
+    }
+
+    .action-btn {
+      font-family: var(--font-body);
+      font-size: var(--text-xs);
+      font-weight: var(--font-medium);
+      border: 1px solid var(--color-border-subtle);
+      border-radius: var(--radius-sm);
+      padding: var(--space-1) var(--space-2);
+      cursor: pointer;
+      transition: all var(--duration-fast) var(--ease-smooth);
+      white-space: nowrap;
+    }
+
+    .action-btn:focus-visible {
+      outline: 2px solid var(--color-interactive-default);
+      outline-offset: 2px;
+    }
+
+    .action-btn--edit {
+      color: var(--color-text-secondary);
+      background: none;
+    }
+
+    .action-btn--edit:hover {
+      color: var(--color-text-primary);
+      background: var(--color-bg-subtle);
+      border-color: var(--color-border-default);
+    }
+
+    .action-btn--delete {
+      color: var(--color-error-400);
+      background: transparent;
+      border-color: var(--color-error-800);
+    }
+
+    .action-btn--delete:hover {
+      background: var(--color-error-900);
+      border-color: var(--color-error-600);
+    }
+
+    /* Inline confirmation */
+    .inline-confirm {
+      display: flex;
+      align-items: center;
+      gap: var(--space-1);
+    }
+
+    .confirm-prompt {
+      font-family: var(--font-body);
+      font-size: var(--text-xs);
+      color: var(--color-text-secondary);
+      white-space: nowrap;
+    }
+
+    .confirm-yes {
+      font-family: var(--font-body);
+      font-size: var(--text-xs);
+      font-weight: var(--font-semibold);
+      color: var(--color-neutral-50);
+      background: var(--color-error-500);
+      border: none;
+      border-radius: var(--radius-sm);
+      padding: 2px var(--space-2);
+      cursor: pointer;
+    }
+
+    .confirm-yes:hover { background: var(--color-error-600); }
+
+    .confirm-no {
+      font-family: var(--font-body);
+      font-size: var(--text-xs);
+      color: var(--color-text-secondary);
+      background: none;
+      border: 1px solid var(--color-border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 2px var(--space-2);
+      cursor: pointer;
+    }
+
+    .confirm-no:hover { background: var(--color-bg-subtle); }
+
+    /* ========================================================================
+       Empty State
+       ======================================================================== */
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: var(--space-3);
+      padding: var(--space-10) var(--space-6);
+    }
+
+    .empty-icon {
+      color: var(--color-text-muted);
+      opacity: 0.6;
+    }
+
+    .empty-title {
+      font-family: var(--font-display);
+      font-size: var(--text-base);
+      font-weight: var(--font-semibold);
+      color: var(--color-text-secondary);
+    }
+
+    .empty-description {
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      color: var(--color-text-muted);
+      max-width: 380px;
+      line-height: 1.5;
+    }
+
+    .empty-create-btn {
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      font-weight: var(--font-medium);
+      color: var(--color-primary-400);
+      background: transparent;
+      border: 1px dashed var(--color-primary-500);
+      border-radius: var(--radius-default);
+      padding: var(--space-2) var(--space-5);
+      cursor: pointer;
+      margin-top: var(--space-1);
+      transition: all var(--duration-fast) var(--ease-smooth);
+    }
+
+    .empty-create-btn:hover { background: var(--color-primary-900); }
+
+    .empty-create-btn:focus-visible {
+      outline: 2px solid var(--color-interactive-default);
+      outline-offset: 2px;
+    }
+
+    /* ========================================================================
+       Create/Edit Binding Form (Modal)
+       ======================================================================== */
+    .modal-overlay {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: var(--space-6);
+      background: var(--color-overlay-default);
+      border-radius: var(--radius-lg);
+      width: 100%;
+      max-width: 600px;
+    }
+
+    .modal {
+      background: var(--color-bg-surface);
+      border-radius: var(--radius-lg);
+      padding: var(--space-6);
+      width: 100%;
+      max-width: 480px;
+      box-shadow: var(--shadow-xl);
+    }
+
+    .modal-title {
+      font-family: var(--font-display);
+      font-size: var(--text-lg);
+      font-weight: var(--font-bold);
+      color: var(--color-text-primary);
+      margin: 0 0 var(--space-5);
+    }
+
+    .form {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-4);
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+    }
+
+    .form-label {
+      font-family: var(--font-body);
+      font-size: var(--text-xs);
+      font-weight: var(--font-semibold);
+      color: var(--color-text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .select-input {
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      color: var(--color-text-primary);
+      background: var(--color-bg-tertiary);
+      border: 1px solid var(--color-border-subtle);
+      border-radius: var(--radius-default);
+      padding: var(--space-2) var(--space-3);
+      width: 100%;
+      cursor: pointer;
+      transition: border-color var(--duration-fast) var(--ease-smooth);
+      -webkit-appearance: none;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2378716c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' xmlns='http://www.w3.org/2000/svg'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right var(--space-3) center;
+      padding-right: var(--space-8);
+    }
+
+    .select-input:focus {
+      outline: none;
+      border-color: var(--color-primary-500);
+    }
+
+    .select-input:focus-visible {
+      box-shadow: 0 0 0 2px var(--color-primary-500);
+    }
+
+    .text-input {
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      color: var(--color-text-primary);
+      background: var(--color-bg-tertiary);
+      border: 1px solid var(--color-border-subtle);
+      border-radius: var(--radius-default);
+      padding: var(--space-2) var(--space-3);
+      width: 100%;
+      transition: border-color var(--duration-fast) var(--ease-smooth);
+    }
+
+    .text-input:focus {
+      outline: none;
+      border-color: var(--color-primary-500);
+    }
+
+    .text-input:focus-visible {
+      box-shadow: 0 0 0 2px var(--color-primary-500);
+    }
+
+    .text-input::placeholder { color: var(--color-text-muted); }
+
+    .number-input {
+      width: 80px;
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      color: var(--color-text-primary);
+      background: var(--color-bg-tertiary);
+      border: 1px solid var(--color-border-subtle);
+      border-radius: var(--radius-default);
+      padding: var(--space-2) var(--space-3);
+      text-align: center;
+    }
+
+    .number-input:focus {
+      outline: none;
+      border-color: var(--color-primary-500);
+    }
+
+    .form-hint {
+      font-family: var(--font-body);
+      font-size: var(--text-xs);
+      color: var(--color-text-muted);
+      line-height: 1.4;
+    }
+
+    /* Tri-state selector (Yes / No / Inherit) */
+    .tri-state {
+      display: flex;
+      gap: var(--space-1);
+      background: var(--color-bg-base);
+      border-radius: var(--radius-default);
+      padding: 2px;
+      width: fit-content;
+    }
+
+    .tri-state-option {
+      font-family: var(--font-body);
+      font-size: var(--text-xs);
+      font-weight: var(--font-medium);
+      color: var(--color-text-muted);
+      background: none;
+      border: none;
+      padding: var(--space-1) var(--space-3);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all var(--duration-fast) var(--ease-smooth);
+    }
+
+    .tri-state-option:hover {
+      color: var(--color-text-secondary);
+    }
+
+    .tri-state-option--active {
+      color: var(--color-text-primary);
+      background: var(--color-bg-tertiary);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.3);
+    }
+
+    .tri-state-option:focus-visible {
+      outline: 2px solid var(--color-interactive-default);
+      outline-offset: 2px;
+    }
+
+    /* Enabled toggle row */
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: var(--space-2) 0;
+    }
+
+    .toggle-label {
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      color: var(--color-text-primary);
+    }
+
+    .toggle-switch {
+      position: relative;
+      width: 36px;
+      height: 20px;
+      background: var(--color-neutral-700);
+      border-radius: var(--radius-full);
+      cursor: pointer;
+      border: none;
+      transition: background var(--duration-fast) var(--ease-smooth);
+    }
+
+    .toggle-switch--on { background: var(--color-primary-500); }
+
+    .toggle-switch::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 16px;
+      height: 16px;
+      background: var(--color-neutral-50);
+      border-radius: var(--radius-full);
+      transition: transform var(--duration-fast) var(--ease-smooth);
+    }
+
+    .toggle-switch--on::after { transform: translateX(16px); }
+
+    /* Modal actions */
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: var(--space-3);
+      margin-top: var(--space-2);
+    }
+
+    .cancel-btn {
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      font-weight: var(--font-medium);
+      color: var(--color-text-secondary);
+      background: none;
+      border: none;
+      padding: var(--space-2) var(--space-4);
+      cursor: pointer;
+      border-radius: var(--radius-default);
+    }
+
+    .cancel-btn:hover { color: var(--color-text-primary); text-decoration: underline; }
+
+    .cancel-btn:focus-visible {
+      outline: 2px solid var(--color-interactive-default);
+      outline-offset: 2px;
+    }
+
+    .submit-btn {
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      font-weight: var(--font-medium);
+      color: var(--color-text-inverse);
+      background: var(--color-primary-500);
+      border: none;
+      border-radius: var(--radius-default);
+      padding: var(--space-2) var(--space-6);
+      cursor: pointer;
+      transition: background-color var(--duration-fast) var(--ease-smooth);
+    }
+
+    .submit-btn:hover:not(:disabled) { background: var(--color-primary-600); }
+    .submit-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .submit-btn:focus-visible {
+      outline: 2px solid var(--color-interactive-default);
+      outline-offset: 2px;
+    }
+
+    /* ========================================================================
+       Error banner
+       ======================================================================== */
+    .error-banner {
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      color: var(--color-error-400);
+      background: var(--color-error-900);
+      padding: var(--space-3);
+      border-radius: var(--radius-default);
+      border-left: 3px solid var(--color-error-500);
+      margin-bottom: var(--space-4);
+    }
+
+    /* ========================================================================
+       Reduced Motion
+       ======================================================================== */
+    @media (prefers-reduced-motion: reduce) {
+      .binding-toggle::after,
+      .toggle-switch::after,
+      .action-btn,
+      .binding-card,
+      .tri-state-option {
+        transition: none;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ======================================================================
+     SCENARIO 1: Bindings list — populated with several bindings
+     ====================================================================== -->
+<p class="scenario-label">Bindings List — Populated State</p>
+
+<div class="mock-modal">
+  <!-- Sub-tabs: Bindings is active -->
+  <nav class="sub-tabs" role="tablist" aria-label="Agent management sections">
+    <button class="sub-tab" role="tab" aria-selected="false">Agents</button>
+    <button class="sub-tab sub-tab--active" role="tab" aria-selected="true">Bindings</button>
+  </nav>
+
+  <!-- Bindings header -->
+  <div class="bindings-header">
+    <div class="bindings-header-text">
+      <h3 class="section-title">Agent Bindings</h3>
+      <p class="section-subtitle">Route agents to channels, threads, and DMs</p>
+    </div>
+    <button class="create-btn" type="button">Create Binding</button>
+  </div>
+
+  <!-- Bindings list -->
+  <ul class="bindings-list" role="list">
+
+    <!-- Binding 1: Channel binding, enabled, high priority -->
+    <li class="binding-card">
+      <div class="binding-card-header">
+        <div class="binding-route">
+          <span class="binding-agent-name">Claude Assistant</span>
+          <span class="binding-arrow">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </span>
+          <div class="binding-target">
+            <span class="binding-target-icon">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/></svg>
+            </span>
+            <span class="binding-target-name"># general</span>
+          </div>
+        </div>
+        <div class="binding-meta">
+          <span class="target-type-badge target-type-badge--channel">Channel</span>
+          <span class="priority-badge priority-badge--high">P:80</span>
+          <button class="binding-toggle binding-toggle--on" type="button" role="switch" aria-checked="true" aria-label="Toggle binding for Claude Assistant to #general" title="Enabled"></button>
+        </div>
+        <div class="binding-actions">
+          <button class="action-btn action-btn--edit" type="button" aria-label="Edit binding">Edit</button>
+          <button class="action-btn action-btn--delete" type="button" aria-label="Delete binding">Delete</button>
+        </div>
+      </div>
+    </li>
+
+    <!-- Binding 2: Channel binding, enabled, normal priority -->
+    <li class="binding-card">
+      <div class="binding-card-header">
+        <div class="binding-route">
+          <span class="binding-agent-name">GPT Helper</span>
+          <span class="binding-arrow">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </span>
+          <div class="binding-target">
+            <span class="binding-target-icon">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/></svg>
+            </span>
+            <span class="binding-target-name"># development</span>
+          </div>
+        </div>
+        <div class="binding-meta">
+          <span class="target-type-badge target-type-badge--channel">Channel</span>
+          <span class="priority-badge priority-badge--normal">P:50</span>
+          <button class="binding-toggle binding-toggle--on" type="button" role="switch" aria-checked="true" aria-label="Toggle binding for GPT Helper to #development" title="Enabled"></button>
+        </div>
+        <div class="binding-actions">
+          <button class="action-btn action-btn--edit" type="button" aria-label="Edit binding">Edit</button>
+          <button class="action-btn action-btn--delete" type="button" aria-label="Delete binding">Delete</button>
+        </div>
+      </div>
+    </li>
+
+    <!-- Binding 3: Thread binding, disabled -->
+    <li class="binding-card" style="opacity: 0.7;">
+      <div class="binding-card-header">
+        <div class="binding-route">
+          <span class="binding-agent-name">Build Bot</span>
+          <span class="binding-arrow">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </span>
+          <div class="binding-target">
+            <span class="binding-target-icon">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            </span>
+            <span class="binding-target-name">CI Pipeline Discussion</span>
+          </div>
+        </div>
+        <div class="binding-meta">
+          <span class="target-type-badge target-type-badge--thread">Thread</span>
+          <span class="priority-badge priority-badge--low">P:10</span>
+          <button class="binding-toggle" type="button" role="switch" aria-checked="false" aria-label="Toggle binding for Build Bot to CI Pipeline Discussion" title="Disabled"></button>
+        </div>
+        <div class="binding-actions">
+          <button class="action-btn action-btn--edit" type="button" aria-label="Edit binding">Edit</button>
+          <!-- Inline delete confirmation shown -->
+          <div class="inline-confirm">
+            <span class="confirm-prompt">Delete?</span>
+            <button class="confirm-yes" type="button">Yes</button>
+            <button class="confirm-no" type="button">No</button>
+          </div>
+        </div>
+      </div>
+    </li>
+
+    <!-- Binding 4: DM binding -->
+    <li class="binding-card">
+      <div class="binding-card-header">
+        <div class="binding-route">
+          <span class="binding-agent-name">Claude Assistant</span>
+          <span class="binding-arrow">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </span>
+          <div class="binding-target">
+            <span class="binding-target-icon">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+            </span>
+            <span class="binding-target-name">DM: @alice</span>
+          </div>
+        </div>
+        <div class="binding-meta">
+          <span class="target-type-badge target-type-badge--dm">DM</span>
+          <span class="priority-badge priority-badge--normal">P:50</span>
+          <button class="binding-toggle binding-toggle--on" type="button" role="switch" aria-checked="true" aria-label="Toggle binding for Claude Assistant to DM with @alice" title="Enabled"></button>
+        </div>
+        <div class="binding-actions">
+          <button class="action-btn action-btn--edit" type="button" aria-label="Edit binding">Edit</button>
+          <button class="action-btn action-btn--delete" type="button" aria-label="Delete binding">Delete</button>
+        </div>
+      </div>
+    </li>
+
+  </ul>
+</div>
+
+<!-- ======================================================================
+     SCENARIO 2: Empty State
+     ====================================================================== -->
+<p class="scenario-label">Bindings List — Empty State</p>
+
+<div class="mock-modal">
+  <nav class="sub-tabs" role="tablist" aria-label="Agent management sections">
+    <button class="sub-tab" role="tab" aria-selected="false">Agents</button>
+    <button class="sub-tab sub-tab--active" role="tab" aria-selected="true">Bindings</button>
+  </nav>
+
+  <div class="bindings-header">
+    <div class="bindings-header-text">
+      <h3 class="section-title">Agent Bindings</h3>
+      <p class="section-subtitle">Route agents to channels, threads, and DMs</p>
+    </div>
+  </div>
+
+  <div class="empty-state">
+    <div class="empty-icon" aria-hidden="true">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+        <polyline points="15 3 21 3 21 9"/>
+        <line x1="10" y1="14" x2="21" y2="3"/>
+      </svg>
+    </div>
+    <p class="empty-title">No bindings yet</p>
+    <p class="empty-description">
+      Bindings connect agents to specific channels, threads, or DMs. When a binding is active, the agent will receive and respond to messages in that conversation.
+    </p>
+    <button class="empty-create-btn" type="button">Create your first binding</button>
+  </div>
+</div>
+
+<!-- ======================================================================
+     SCENARIO 3: Create Binding Modal
+     ====================================================================== -->
+<p class="scenario-label">Create Binding Modal</p>
+
+<div class="modal-overlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="create-binding-title">
+    <h3 class="modal-title" id="create-binding-title">Create Binding</h3>
+
+    <form class="form" onsubmit="return false;">
+      <!-- Agent selector -->
+      <div class="form-group">
+        <label class="form-label" for="agent-select">Agent</label>
+        <select class="select-input" id="agent-select" required>
+          <option value="">Select an agent...</option>
+          <option value="1" selected>Claude Assistant (@claude-assistant)</option>
+          <option value="2">GPT Helper (@gpt-helper)</option>
+          <option value="3">Build Bot (@build-bot)</option>
+        </select>
+      </div>
+
+      <!-- Target type selector -->
+      <div class="form-group">
+        <label class="form-label" for="target-type-select">Target type</label>
+        <select class="select-input" id="target-type-select" required>
+          <option value="channel" selected>Channel</option>
+          <option value="thread">Thread</option>
+          <option value="dm">DM</option>
+        </select>
+      </div>
+
+      <!-- Target selector (changes based on target type) -->
+      <div class="form-group">
+        <label class="form-label" for="target-select">Channel</label>
+        <select class="select-input" id="target-select" required>
+          <option value="">Select a channel...</option>
+          <option value="1"># general</option>
+          <option value="2" selected># development</option>
+          <option value="3"># design</option>
+          <option value="4"># ops-alerts</option>
+        </select>
+      </div>
+
+      <!-- Priority -->
+      <div class="form-group">
+        <label class="form-label" for="priority-input">Priority</label>
+        <div style="display: flex; align-items: center; gap: var(--space-3);">
+          <input type="number" class="number-input" id="priority-input" value="50" min="0" max="100">
+          <span class="form-hint">0 (lowest) to 100 (highest). Higher priority bindings take precedence.</span>
+        </div>
+      </div>
+
+      <!-- Enabled toggle -->
+      <div class="toggle-row">
+        <span class="toggle-label">Enabled</span>
+        <button class="toggle-switch toggle-switch--on" type="button" role="switch" aria-checked="true" aria-label="Enable this binding"></button>
+      </div>
+
+      <!-- Require mention override (tri-state) -->
+      <div class="form-group">
+        <span class="form-label">Require mention</span>
+        <div class="tri-state" role="radiogroup" aria-label="Require mention override">
+          <button class="tri-state-option" type="button" role="radio" aria-checked="false">Yes</button>
+          <button class="tri-state-option" type="button" role="radio" aria-checked="false">No</button>
+          <button class="tri-state-option tri-state-option--active" type="button" role="radio" aria-checked="true">Inherit</button>
+        </div>
+        <span class="form-hint">Controls whether the agent must be @mentioned to respond. "Inherit" uses the server default.</span>
+      </div>
+
+      <!-- Actions -->
+      <div class="modal-actions">
+        <button class="cancel-btn" type="button">Cancel</button>
+        <button class="submit-btn" type="submit">Create Binding</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ======================================================================
+     SCENARIO 4: Edit Binding Modal
+     ====================================================================== -->
+<p class="scenario-label">Edit Binding Modal (fields limited to mutable properties)</p>
+
+<div class="modal-overlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="edit-binding-title">
+    <h3 class="modal-title" id="edit-binding-title">Edit Binding</h3>
+
+    <!-- Read-only info about the binding identity -->
+    <div style="display: flex; gap: var(--space-2); align-items: center; margin-bottom: var(--space-5); padding: var(--space-3); background: var(--color-bg-base); border-radius: var(--radius-default); border: 1px solid var(--color-border-subtle);">
+      <span style="font-family: var(--font-body); font-size: var(--text-sm); font-weight: var(--font-medium); color: var(--color-text-primary);">Claude Assistant</span>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--color-text-muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+      <span style="font-family: var(--font-body); font-size: var(--text-sm); color: var(--color-text-secondary);"># general</span>
+    </div>
+
+    <form class="form" onsubmit="return false;">
+      <!-- Priority -->
+      <div class="form-group">
+        <label class="form-label" for="edit-priority">Priority</label>
+        <div style="display: flex; align-items: center; gap: var(--space-3);">
+          <input type="number" class="number-input" id="edit-priority" value="80" min="0" max="100">
+          <span class="form-hint">0 (lowest) to 100 (highest)</span>
+        </div>
+      </div>
+
+      <!-- Enabled toggle -->
+      <div class="toggle-row">
+        <span class="toggle-label">Enabled</span>
+        <button class="toggle-switch toggle-switch--on" type="button" role="switch" aria-checked="true" aria-label="Enable this binding"></button>
+      </div>
+
+      <!-- Require mention override (tri-state) -->
+      <div class="form-group">
+        <span class="form-label">Require mention</span>
+        <div class="tri-state" role="radiogroup" aria-label="Require mention override">
+          <button class="tri-state-option tri-state-option--active" type="button" role="radio" aria-checked="true">Yes</button>
+          <button class="tri-state-option" type="button" role="radio" aria-checked="false">No</button>
+          <button class="tri-state-option" type="button" role="radio" aria-checked="false">Inherit</button>
+        </div>
+        <span class="form-hint">Controls whether the agent must be @mentioned to respond.</span>
+      </div>
+
+      <!-- Actions -->
+      <div class="modal-actions">
+        <button class="cancel-btn" type="button">Cancel</button>
+        <button class="submit-btn" type="submit">Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+</body>
+</html>

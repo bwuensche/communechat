@@ -283,6 +283,38 @@ const PERMISSION_CATALOG_DEFINITIONS: PermissionCatalogDefinition[] = [
     scopes: ["server", "channel"],
     configurableScopes: ["server", "channel"],
   },
+  // F060: Agent governance permissions
+  {
+    key: "MANAGE_AGENTS",
+    label: "Manage Agents",
+    description:
+      "Allows members to create, update, and delete any agent in the server",
+    group: "Agents",
+    groupOrder: 7,
+    order: 1,
+    scopes: ["server"],
+    configurableScopes: ["server"],
+  },
+  {
+    key: "ASSIGN_AGENTS",
+    label: "Assign Agents",
+    description: "Allows members to manage agent-to-channel bindings",
+    group: "Agents",
+    groupOrder: 7,
+    order: 2,
+    scopes: ["server"],
+    configurableScopes: ["server"],
+  },
+  {
+    key: "TRANSFER_AGENT_OWNERSHIP",
+    label: "Transfer Agent Ownership",
+    description: "Allows members to transfer agent ownership to another member",
+    group: "Agents",
+    groupOrder: 7,
+    order: 3,
+    scopes: ["server"],
+    configurableScopes: ["server"],
+  },
 ];
 
 function getBitIndex(bit: bigint): number {

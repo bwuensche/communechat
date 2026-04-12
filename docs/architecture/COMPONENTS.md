@@ -11,7 +11,7 @@ Public interfaces for each component. Click a service link for the full API cont
 | Web App       | 73     | Frontend routes, Zustand stores                             | [web.md](components/web.md)                     |
 | Chat Service  | 96     | Internal API, Redis pub/sub events                          | [chat-service.md](components/chat-service.md)   |
 | Media Service | —      | File uploads, image processing, media storage               | [media-service.md](components/media-service.md) |
-| Agent APIs    | 94     | F038+F042+F043+F045 endpoints, rate limits                  | [agent-apis.md](components/agent-apis.md)       |
+| Agent APIs    | 151    | F038+F042+F043+F045+F060 endpoints, rate limits, governance | [agent-apis.md](components/agent-apis.md)       |
 | Shared Types  | 138    | Core entity TypeScript interfaces                           | [shared-types.md](components/shared-types.md)   |
 | Admin App     | —      | Admin React client (VPN-only)                               | [admin.md](components/admin.md)                 |
 | Admin GW      | —      | Admin API gateway (VPN-only)                                | [admin-gateway.md](components/admin-gateway.md) |
