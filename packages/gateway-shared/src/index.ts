@@ -77,4 +77,5 @@ export {
   createMetrics,
   type MetricsOptions,
   type MetricsInstance,
+  type MetricsCounter,
 } from "./metrics";

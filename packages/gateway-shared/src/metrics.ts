@@ -1,4 +1,4 @@
-// Prometheus metrics factory for Commune gateways (F059)
+// Prometheus metrics factory for Commune gateways.
 //
 // Each gateway creates its own metrics instance via createMetrics().
 // Uses prom-client directly (not @hono/prometheus) to avoid polluting
@@ -9,13 +9,10 @@ import { Hono } from "hono";
 import type { MiddlewareHandler } from "hono";
 import { markPublic } from "./auth-gate";
 
-// Paths excluded from HTTP timing (would cause recursion or noise)
-const EXCLUDED_PATHS = new Set([
-  "/metrics",
-  "/health",
-  "/health/live",
-  "/health/ready",
-]);
+/** Structural type for an injectable counter (used by pubsub.ts, websocket-handler.ts) */
+export type MetricsCounter = { inc(labels: { type: string }): void };
+
+const EXCLUDED_PATHS = new Set(["/metrics", "/health"]);
 
 function shouldSkipPath(path: string): boolean {
   return EXCLUDED_PATHS.has(path) || path.startsWith("/health/");
@@ -46,8 +43,6 @@ export function createMetrics(opts: MetricsOptions): MetricsInstance {
   const prefix = opts.prefix || "commune";
   const registry = new Registry();
 
-  // --- HTTP metrics (auto via middleware) ---
-
   const httpDuration = new Histogram({
     name: `${prefix}_http_request_duration_seconds`,
     help: "HTTP request duration in seconds",
@@ -63,18 +58,15 @@ export function createMetrics(opts: MetricsOptions): MetricsInstance {
     registers: [registry],
   });
 
-  // --- WebSocket metrics ---
+  // getWsStats() is O(1) — reads .size on three Maps. Safe to call per gauge.
+  const getStats = opts.getWsStats;
 
   new Gauge({
     name: `${prefix}_ws_connections_active`,
     help: "Active WebSocket connections",
     registers: [registry],
     collect() {
-      if (opts.getWsStats) {
-        this.set(opts.getWsStats().totalConnections);
-      } else {
-        this.set(0);
-      }
+      this.set(getStats ? getStats().totalConnections : 0);
     },
   });
 
@@ -83,11 +75,16 @@ export function createMetrics(opts: MetricsOptions): MetricsInstance {
     help: "Number of servers with active WebSocket subscribers",
     registers: [registry],
     collect() {
-      if (opts.getWsStats) {
-        this.set(opts.getWsStats().serverCount);
-      } else {
-        this.set(0);
-      }
+      this.set(getStats ? getStats().serverCount : 0);
+    },
+  });
+
+  new Gauge({
+    name: `${prefix}_ws_channels_active`,
+    help: "Number of channels with active WebSocket subscribers",
+    registers: [registry],
+    collect() {
+      this.set(getStats ? getStats().channelCount : 0);
     },
   });
 
@@ -98,16 +95,12 @@ export function createMetrics(opts: MetricsOptions): MetricsInstance {
     registers: [registry],
   });
 
-  // --- Pub/sub metrics ---
-
   const pubsubEventsTotal = new Counter({
     name: `${prefix}_pubsub_events_total`,
     help: "Total pub/sub events by type",
     labelNames: ["type"],
     registers: [registry],
   });
-
-  // --- Build info ---
 
   if (opts.buildInfo) {
     const buildInfoGauge = new Gauge({
@@ -121,8 +114,6 @@ export function createMetrics(opts: MetricsOptions): MetricsInstance {
       .set(1);
   }
 
-  // --- HTTP timing middleware ---
-
   const httpTimingMiddleware: MiddlewareHandler = async (c, next) => {
     if (shouldSkipPath(c.req.path)) {
       await next();
@@ -131,18 +122,17 @@ export function createMetrics(opts: MetricsOptions): MetricsInstance {
 
     const start = performance.now();
     await next();
-    const duration = (performance.now() - start) / 1000; // Convert to seconds
+    const duration = (performance.now() - start) / 1000;
 
-    // Use the matched route pattern for bounded cardinality
-    const route = c.req.routePath || c.req.path;
+    // Use matched route pattern for bounded cardinality; fall back to
+    // "unmatched" for 404s to prevent label explosion from scanners/fuzzers
+    const route = c.req.routePath || "unmatched";
     const method = c.req.method;
     const statusCode = String(c.res.status);
 
     httpDuration.observe({ method, route, status_code: statusCode }, duration);
     httpTotal.inc({ method, route, status_code: statusCode });
   };
-
-  // --- /metrics route ---
 
   const metricsRoutes = new Hono().get("/metrics", markPublic(), async (c) => {
     const metrics = await registry.metrics();

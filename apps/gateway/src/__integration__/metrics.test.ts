@@ -34,6 +34,7 @@ describe("metrics endpoint", () => {
 
     // WebSocket metrics
     expect(body).toContain("commune_ws_connections_active");
+    expect(body).toContain("commune_ws_channels_active");
     expect(body).toContain("commune_ws_messages_total");
 
     // Pub/sub event counter

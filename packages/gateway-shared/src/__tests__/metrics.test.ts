@@ -125,8 +125,8 @@ describe("metrics", () => {
   });
 
   describe("WebSocket metrics", () => {
-    it("WS connections gauge reads from getWsStats callback", async () => {
-      const { metricsRoutes, registry } = createMetrics({
+    it("WS gauges read from getWsStats callback", async () => {
+      const { registry } = createMetrics({
         prefix: "commune",
         getWsStats: () => ({
           totalConnections: 42,
@@ -137,7 +137,11 @@ describe("metrics", () => {
 
       const metrics = await registry.metrics();
       expect(metrics).toContain("commune_ws_connections_active");
+      expect(metrics).toContain("commune_ws_servers_active");
+      expect(metrics).toContain("commune_ws_channels_active");
       expect(metrics).toContain("42");
+      expect(metrics).toContain("5");
+      expect(metrics).toContain("12");
     });
 
     it("WS connections gauge returns 0 when no callback provided", async () => {

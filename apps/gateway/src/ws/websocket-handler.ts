@@ -107,14 +107,12 @@ import type { ComponentInteractionPayload } from "@commune/types";
 import { validateWSMessage } from "./ws-validation";
 import { withRequestCache } from "../platform/request-cache";
 import { wsLog } from "../platform/logger";
+import type { MetricsCounter } from "@commune/gateway-shared";
 
-// F059: Metrics counter injected from index.ts to avoid circular dependency
-let wsMessageCounter: { inc(labels: { type: string }): void } | null = null;
+// Injected from index.ts to avoid circular dependency
+let wsMessageCounter: MetricsCounter | null = null;
 
-/** Set the WS message metrics counter (called from index.ts after metrics are created) */
-export function setWsMetricsCounter(counter: {
-  inc(labels: { type: string }): void;
-}): void {
+export function setWsMetricsCounter(counter: MetricsCounter): void {
   wsMessageCounter = counter;
 }
 
@@ -269,7 +267,6 @@ export const websocketHandler = {
 
         const data = validation.value;
 
-        // F059: Count WS messages by type
         if (wsMessageCounter) {
           wsMessageCounter.inc({ type: data.type });
         }

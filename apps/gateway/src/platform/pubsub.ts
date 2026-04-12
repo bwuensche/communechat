@@ -6,15 +6,13 @@ import type {
   AuditLogMetadata,
   ComponentInteractionEvent,
 } from "@commune/types";
+import type { MetricsCounter } from "@commune/gateway-shared";
 import { pubsubLog } from "./logger";
 
-// F059: Metrics counter injected from index.ts to avoid circular dependency
-let pubsubCounter: { inc(labels: { type: string }): void } | null = null;
+// Injected from index.ts to avoid circular dependency
+let pubsubCounter: MetricsCounter | null = null;
 
-/** Set the pub/sub metrics counter (called from index.ts after metrics are created) */
-export function setPubsubMetricsCounter(counter: {
-  inc(labels: { type: string }): void;
-}): void {
+export function setPubsubMetricsCounter(counter: MetricsCounter): void {
   pubsubCounter = counter;
 }
 
@@ -664,7 +662,6 @@ function getSubscriber(): Redis {
       if (handlers && handlers.size > 0) {
         try {
           const event = JSON.parse(message) as RedisMessageEvent;
-          // F059: Count pub/sub events by type
           if (pubsubCounter) {
             pubsubCounter.inc({ type: event.type });
           }
