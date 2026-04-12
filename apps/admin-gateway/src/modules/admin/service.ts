@@ -1,6 +1,3 @@
-// F020: Global Admin Service (admin-gateway)
-// Business logic for platform-wide administration operations
-
 import {
   db,
   users,
@@ -26,8 +23,6 @@ import {
   sql,
 } from "drizzle-orm";
 import type {
-  AdminResult as _AdminResultType,
-  AdminError as _AdminErrorType,
   AdminErrorCode,
   GlobalAdmin,
   UserSuspension,
@@ -47,33 +42,27 @@ import { getLogger } from "@commune/utils/logger";
 
 const log = getLogger(["commune", "admin-gateway", "admin-service"]);
 
-// Re-export AdminResult as alias over shared Result, preserving AdminErrorCode
 export type AdminResult<T> = Result<T, AdminErrorCode>;
 
 import argon2 from "argon2";
 
 /**
- * Hash a pre-hashed password (SHA-256 hex from client) using Argon2id.
+ * Hash a plaintext password using the double-hash architecture:
+ * SHA-256 (simulating client-side) then Argon2id (server-side).
+ * Matches the client path so admin-created users can log in — the client
+ * sends SHA-256(password) at login, so the stored hash must be derived
+ * from the same SHA-256 step.
  */
-async function hashPassword(clientHash: string): Promise<string> {
+export async function hashPlaintextPassword(
+  plaintext: string,
+): Promise<string> {
+  const clientHash = createHash("sha256").update(plaintext).digest("hex");
   return argon2.hash(clientHash, {
     type: argon2.argon2id,
     memoryCost: 65536,
     timeCost: 3,
     parallelism: 4,
   });
-}
-
-/**
- * Hash a plaintext password using the double-hash architecture:
- * SHA-256 (simulating client-side) then Argon2id (server-side).
- * Used for IaC endpoints and bootstrap where no client-side hashing occurs.
- */
-export async function hashPlaintextPassword(
-  plaintext: string,
-): Promise<string> {
-  const clientHash = createHash("sha256").update(plaintext).digest("hex");
-  return hashPassword(clientHash);
 }
 
 /**
@@ -113,10 +102,6 @@ export async function logActivity(
     createdAt: new Date(),
   });
 }
-
-// ============================================================================
-// User Management Functions
-// ============================================================================
 
 /**
  * Create a new user with immediate email verification (skip email verification flow)
@@ -393,10 +378,6 @@ export async function forcePasswordReset(
   }
 }
 
-// ============================================================================
-// Global Admin Management Functions
-// ============================================================================
-
 /**
  * Grant global admin privileges to a user
  */
@@ -524,10 +505,6 @@ export async function revokeGlobalAdmin(
     return err("INVALID_REQUEST", "Failed to revoke admin");
   }
 }
-
-// ============================================================================
-// User Update & Delete Functions
-// ============================================================================
 
 /**
  * Delete a user (hard delete — cascades to credentials, memberships, etc.)
@@ -705,10 +682,6 @@ export async function updateUser(
     return err("INVALID_REQUEST", "Failed to update user");
   }
 }
-
-// ============================================================================
-// Activity & Stats Functions
-// ============================================================================
 
 /**
  * Get user activity logs (logins, suspensions, admin actions)

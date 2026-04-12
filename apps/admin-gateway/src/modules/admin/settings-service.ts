@@ -1,6 +1,3 @@
-// F053: Platform Settings Service (admin-gateway)
-// Business logic for platform-wide settings (global admin configurable)
-
 import { db, platformSettings } from "@commune/db";
 import { eq } from "drizzle-orm";
 import { getRedis } from "@commune/utils/redis";

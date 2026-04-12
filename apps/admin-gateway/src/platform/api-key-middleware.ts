@@ -1,7 +1,3 @@
-// API key authentication middleware for IaC/programmatic access
-// Validates static API key from ADMIN_API_KEY env var
-// Bypasses JWT and CSRF when valid
-
 import type { Context, Next } from "hono";
 import { getLogger } from "@commune/utils/logger";
 import { timingSafeEqual, createHash } from "crypto";
@@ -12,7 +8,22 @@ const log = getLogger(["commune", "admin-gateway", "api-key"]);
 // System sentinel user ID for API key authenticated requests
 export const SYSTEM_IAC_USER_ID = "00000000-0000-0000-0000-000000000000";
 
-const API_KEY_PREFIX = "adminkey_";
+export const API_KEY_PREFIX = "adminkey_";
+export const MIN_API_KEY_LENGTH = 32;
+
+/**
+ * Constant-time API key validation. SHA-256 hashes both sides to equal-length
+ * digests before comparing — prevents leaking the configured key's length
+ * via timing. Exported so tests can exercise the same code path the
+ * middleware uses.
+ */
+export function validateApiKey(
+  providedKey: string,
+  configuredKeyHash: Buffer,
+): boolean {
+  const providedKeyHash = createHash("sha256").update(providedKey).digest();
+  return timingSafeEqual(providedKeyHash, configuredKeyHash);
+}
 
 declare module "hono" {
   interface ContextVariableMap {
@@ -28,9 +39,9 @@ let configuredKeyHash: Buffer | null = null;
 
 const rawKey = process.env.ADMIN_API_KEY;
 if (rawKey) {
-  if (rawKey.length < 32) {
+  if (rawKey.length < MIN_API_KEY_LENGTH) {
     log.error(
-      "ADMIN_API_KEY is too short (must be at least 32 characters). API key auth disabled.",
+      `ADMIN_API_KEY is too short (must be at least ${MIN_API_KEY_LENGTH} characters). API key auth disabled.`,
     );
   } else {
     configuredKeyHash = createHash("sha256").update(rawKey).digest();
@@ -67,13 +78,7 @@ export async function apiKeyMiddleware(c: Context, next: Next) {
 
   const providedKey = token.slice(API_KEY_PREFIX.length);
 
-  // Hash the provided key to a fixed-length SHA-256 digest,
-  // then constant-time compare against the pre-hashed configured key.
-  // This prevents leaking the configured key's length via timing.
-  const providedKeyHash = createHash("sha256").update(providedKey).digest();
-  const isValid = timingSafeEqual(providedKeyHash, configuredKeyHash);
-
-  if (!isValid) {
+  if (!validateApiKey(providedKey, configuredKeyHash)) {
     log.warn("API key auth: invalid key");
     return c.json({ code: "INVALID_API_KEY", message: "Invalid API key" }, 401);
   }
