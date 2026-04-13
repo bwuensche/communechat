@@ -120,8 +120,14 @@ MessagesState {
 // websocket.ts — WebSocket connection and event routing
 WebSocketState {
   socket, connected, connecting, error
+  lastSeenByChannel: Map<string, string>  // F061: per-channel cursor for reconnect backfill
   connect(), disconnect(), send(), addHandler(), removeHandler()
+  updateLastSeen(channelId, messageId)    // called by message:new / message:updated handlers
 }
+// F061: on WS reconnect (not first connect), the websocket store runs registered
+// backfill handlers which call GET /channels/:channelId/messages?after=<lastSeenId>
+// for each known channel and feed returned messages through the same reducer used
+// for live events (de-duped by id). Bailout with a single warning on > 500 messages.
 ```
 
 ### Feature Stores

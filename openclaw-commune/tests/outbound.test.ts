@@ -2,6 +2,21 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { sendText, sendMedia } from "../src/outbound.js";
 import type { CommuneRuntime } from "../src/runtime.js";
 import type { SendOptions } from "../src/types/plugin-sdk.js";
+import { _resetBuckets } from "../src/send-queue.js";
+
+/**
+ * Parse a JSON request body to allow assertions that ignore the auto-generated
+ * nonce. Every outbound now carries a crypto.randomUUID nonce, so we can't do
+ * equality checks on the raw JSON string.
+ */
+function parseBody(
+  calls: unknown[][],
+  callIndex: number,
+): Record<string, unknown> {
+  const call = calls[callIndex];
+  const init = call![2] as { body?: string };
+  return JSON.parse(init.body ?? "{}");
+}
 
 function createMockRuntime(): CommuneRuntime {
   const mockFetch = vi.fn().mockResolvedValue({
@@ -55,6 +70,7 @@ describe("sendText", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    _resetBuckets();
     runtime = createMockRuntime();
   });
 
@@ -69,11 +85,14 @@ describe("sendText", () => {
     expect(runtime.http.fetch).toHaveBeenCalledWith(
       "account-1",
       "channels/chan-1/messages",
-      expect.objectContaining({
-        method: "POST",
-        body: JSON.stringify({ content: "Hello world" }),
-      }),
+      expect.objectContaining({ method: "POST" }),
     );
+    const body = parseBody(
+      (runtime.http.fetch as ReturnType<typeof vi.fn>).mock.calls,
+      0,
+    );
+    expect(body.content).toBe("Hello world");
+    expect(typeof body.nonce).toBe("string");
     expect(result.messageId).toBe("msg-123");
   });
 
@@ -117,15 +136,13 @@ describe("sendText", () => {
       }),
     );
 
-    // Second call: send message
-    expect(mockFetch).toHaveBeenCalledWith(
-      "account-1",
-      "dm/conversations/conv-789/messages",
-      expect.objectContaining({
-        method: "POST",
-        body: JSON.stringify({ content: "Hey there" }),
-      }),
-    );
+    // Second call: send message (content + auto-generated nonce)
+    const secondCall = mockFetch.mock.calls[1];
+    expect(secondCall[0]).toBe("account-1");
+    expect(secondCall[1]).toBe("dm/conversations/conv-789/messages");
+    const secondBody = JSON.parse(secondCall[2].body);
+    expect(secondBody.content).toBe("Hey there");
+    expect(typeof secondBody.nonce).toBe("string");
 
     expect(result.messageId).toBe("msg-123");
   });
@@ -141,14 +158,16 @@ describe("sendText", () => {
     expect(runtime.http.fetch).toHaveBeenCalledWith(
       "account-1",
       "threads/thread-1/messages",
-      expect.objectContaining({
-        method: "POST",
-        body: JSON.stringify({ content: "Thread reply" }),
-      }),
+      expect.objectContaining({ method: "POST" }),
     );
+    const body = parseBody(
+      (runtime.http.fetch as ReturnType<typeof vi.fn>).mock.calls,
+      0,
+    );
+    expect(body.content).toBe("Thread reply");
   });
 
-  it("should include nonce and components when provided", async () => {
+  it("should preserve caller-supplied nonce and include components", async () => {
     const options: SendOptions = {
       target: { type: "channel", id: "chan-1", serverId: "s1" },
       content: "With extras",
@@ -158,17 +177,13 @@ describe("sendText", () => {
 
     await sendText(runtime, options);
 
-    expect(runtime.http.fetch).toHaveBeenCalledWith(
-      "account-1",
-      "channels/chan-1/messages",
-      expect.objectContaining({
-        body: JSON.stringify({
-          content: "With extras",
-          nonce: "nonce-abc",
-          components: [{ type: "button", label: "Click" }],
-        }),
-      }),
+    const body = parseBody(
+      (runtime.http.fetch as ReturnType<typeof vi.fn>).mock.calls,
+      0,
     );
+    expect(body.nonce).toBe("nonce-abc");
+    expect(body.content).toBe("With extras");
+    expect(body.components).toEqual([{ type: "button", label: "Click" }]);
   });
 });
 
@@ -177,6 +192,7 @@ describe("sendMedia", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    _resetBuckets();
     runtime = createMockRuntime();
   });
 
@@ -200,18 +216,19 @@ describe("sendMedia", () => {
       expect.any(FormData),
     );
 
-    // Message send call (with fileIds)
+    // Message send call (with fileIds and auto-generated nonce)
     expect(runtime.http.fetch).toHaveBeenCalledWith(
       "account-1",
       "channels/chan-1/messages",
-      expect.objectContaining({
-        method: "POST",
-        body: JSON.stringify({
-          content: "Check this out",
-          fileIds: ["file-456"],
-        }),
-      }),
+      expect.objectContaining({ method: "POST" }),
     );
+    const body = parseBody(
+      (runtime.http.fetch as ReturnType<typeof vi.fn>).mock.calls,
+      0,
+    );
+    expect(body.content).toBe("Check this out");
+    expect(body.fileIds).toEqual(["file-456"]);
+    expect(typeof body.nonce).toBe("string");
 
     expect(result.messageId).toBe("msg-123");
   });

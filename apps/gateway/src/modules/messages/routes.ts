@@ -11,7 +11,7 @@ import {
 import * as messageService from "./service";
 import * as reactionService from "../reactions/service";
 import { authMiddleware } from "../../platform/auth-middleware";
-import { publishMessageEvent } from "../../platform/pubsub";
+import { publishMessageEvent, publishWithRetry } from "../../platform/pubsub";
 import { getLogger } from "@commune/utils/logger";
 import type {
   ReactionAddedEvent,
@@ -96,16 +96,18 @@ const messageRoutes = new Hono()
 
       if (!result.ok) return serviceError(c, result.error);
 
-      // Publish event to Redis
+      // Publish event to Redis (with retry — F061)
       const channelInfo = await messageService.getChannelInfo(channelId);
       if (channelInfo.ok) {
-        publishMessageEvent(channelInfo.value.serverId, {
-          type: "message:new",
-          channelId,
-          message: result.value,
-          nonce,
-        }).catch((error) =>
-          log.error("Failed to publish message:new event", { error }),
+        void publishWithRetry(
+          () =>
+            publishMessageEvent(channelInfo.value.serverId, {
+              type: "message:new",
+              channelId,
+              message: result.value,
+              nonce,
+            }),
+          { label: "message:new" },
         );
       }
 
@@ -175,17 +177,19 @@ const messageRoutes = new Hono()
 
       if (!result.ok) return serviceError(c, result.error);
 
-      // Publish event to Redis
+      // Publish event to Redis (with retry — F061)
       const channelInfo = await messageService.getChannelInfo(
         result.value.channelId,
       );
       if (channelInfo.ok) {
-        publishMessageEvent(channelInfo.value.serverId, {
-          type: "message:updated",
-          channelId: result.value.channelId,
-          message: result.value,
-        }).catch((error) =>
-          log.error("Failed to publish message:updated event", { error }),
+        void publishWithRetry(
+          () =>
+            publishMessageEvent(channelInfo.value.serverId, {
+              type: "message:updated",
+              channelId: result.value.channelId,
+              message: result.value,
+            }),
+          { label: "message:updated" },
         );
       }
 
@@ -211,13 +215,15 @@ const messageRoutes = new Hono()
 
     if (!result.ok) return serviceError(c, result.error);
 
-    // Publish event to Redis
-    publishMessageEvent(result.value.serverId, {
-      type: "message:deleted",
-      channelId: result.value.channelId,
-      messageId,
-    }).catch((error) =>
-      log.error("Failed to publish message:deleted event", { error }),
+    // Publish event to Redis (with retry — F061)
+    void publishWithRetry(
+      () =>
+        publishMessageEvent(result.value.serverId, {
+          type: "message:deleted",
+          channelId: result.value.channelId,
+          messageId,
+        }),
+      { label: "message:deleted" },
     );
 
     // Fire-and-forget: clean up file attachments
@@ -259,12 +265,13 @@ const messageRoutes = new Hono()
         emoji: result.value.replacedEmoji,
         userId: result.value.userId,
       };
-      publishMessageEvent(result.value.serverId, removeEvent).catch((error) =>
-        log.error("Failed to publish reaction removal event", { error }),
+      void publishWithRetry(
+        () => publishMessageEvent(result.value.serverId, removeEvent),
+        { label: "reaction:removed (replaced)" },
       );
     }
 
-    // Publish reaction:added event to Redis
+    // Publish reaction:added event to Redis (with retry — F061)
     const addEvent: ReactionAddedEvent = {
       type: "reaction:added",
       channelId: result.value.channelId,
@@ -275,8 +282,9 @@ const messageRoutes = new Hono()
         username: result.value.username,
       },
     };
-    publishMessageEvent(result.value.serverId, addEvent).catch((error) =>
-      log.error("Failed to publish reaction added event", { error }),
+    void publishWithRetry(
+      () => publishMessageEvent(result.value.serverId, addEvent),
+      { label: "reaction:added" },
     );
 
     return c.json({ reaction: result.value }, 201);
@@ -317,8 +325,9 @@ const messageRoutes = new Hono()
       emoji: result.value.emoji,
       userId: result.value.userId,
     };
-    publishMessageEvent(result.value.serverId, removeEvent).catch((error) =>
-      log.error("Failed to publish reaction removal event", { error }),
+    void publishWithRetry(
+      () => publishMessageEvent(result.value.serverId, removeEvent),
+      { label: "reaction:removed" },
     );
 
     return c.json({ success: true });

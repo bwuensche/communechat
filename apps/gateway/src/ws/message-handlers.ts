@@ -4,8 +4,7 @@
 
 import * as messageService from "../modules/messages/service";
 import type { MessageWithAuthor } from "../modules/messages/service";
-import { publishMessageEvent } from "../platform/pubsub";
-import { wsLog } from "../platform/logger";
+import { publishMessageEvent, publishWithRetry } from "../platform/pubsub";
 import { broadcastToChannel } from "./connection-manager";
 import { startTyping, stopTyping, getTypingUsers } from "./typing-service";
 import { deleteMessageAttachments } from "../modules/files/service";
@@ -107,16 +106,18 @@ export async function handleMessageSend(
 
   const message = result.value;
 
-  // Publish event to Redis
+  // Publish event to Redis (with retry — F061)
   const channelInfo = await messageService.getChannelInfo(channelId);
   if (channelInfo.ok) {
-    publishMessageEvent(channelInfo.value.serverId, {
-      type: "message:new",
-      channelId,
-      message,
-      nonce,
-    }).catch((err) =>
-      wsLog.error("Failed to publish message:new event", { error: err }),
+    void publishWithRetry(
+      () =>
+        publishMessageEvent(channelInfo.value.serverId, {
+          type: "message:new",
+          channelId,
+          message,
+          nonce,
+        }),
+      { label: "ws:message:new" },
     );
   }
 
@@ -161,17 +162,19 @@ export async function handleMessageEdit(
     };
   }
 
-  // Publish event to Redis
+  // Publish event to Redis (with retry — F061)
   const channelInfo = await messageService.getChannelInfo(
     result.value.channelId,
   );
   if (channelInfo.ok) {
-    publishMessageEvent(channelInfo.value.serverId, {
-      type: "message:updated",
-      channelId: result.value.channelId,
-      message: result.value,
-    }).catch((err) =>
-      wsLog.error("Failed to publish message:updated event", { error: err }),
+    void publishWithRetry(
+      () =>
+        publishMessageEvent(channelInfo.value.serverId, {
+          type: "message:updated",
+          channelId: result.value.channelId,
+          message: result.value,
+        }),
+      { label: "ws:message:updated" },
     );
   }
 
@@ -212,13 +215,15 @@ export async function handleMessageDelete(
     };
   }
 
-  // Publish event to Redis
-  publishMessageEvent(result.value.serverId, {
-    type: "message:deleted",
-    channelId: result.value.channelId,
-    messageId,
-  }).catch((err) =>
-    wsLog.error("Failed to publish message:deleted event", { error: err }),
+  // Publish event to Redis (with retry — F061)
+  void publishWithRetry(
+    () =>
+      publishMessageEvent(result.value.serverId, {
+        type: "message:deleted",
+        channelId: result.value.channelId,
+        messageId,
+      }),
+    { label: "ws:message:deleted" },
   );
 
   // Fire-and-forget: clean up file attachments

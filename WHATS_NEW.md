@@ -12,6 +12,38 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-04-13: F061 Pre-Launch Hardening (Reliability & Security)
+
+Six-item pre-launch hardening pass closing verified reliability and security gaps across Commune gateway, web client, and the OpenClaw Commune plugin. Trusted-users deployment scope — operational resilience and compliance are explicitly deferred. **Zero changes to GenUI, artifact, or streaming-block creation paths** (trusted agents keep full creative freedom).
+
+**Reliability**:
+
+- `publishWithRetry` helper in `apps/gateway/src/platform/pubsub.ts` — 3 attempts, exponential backoff (50/100/200ms), structured give-up log. Wired into 23 fire-and-forget publish sites (messages, channels, pins, WS message/pin/reaction handlers). Transient Redis publish failures no longer drop events silently.
+- Reconnect backfill on the WebSocket store (`apps/web/src/stores/websocket.ts`) and the OpenClaw plugin (`openclaw-commune/src/gateway.ts`) — both track `lastSeenByChannel` cursors and on reconnect call `GET /channels/:channelId/messages?after=<lastMessageId>`, feeding results through the same reducer used for live events. Capped at 500 msgs / 1 hour gap; per-channel error isolation.
+
+**Security**:
+
+- Per-connection WebSocket rate limiter (`apps/gateway/src/ws/rate-limiter.ts`) — sliding-window buckets, soft 20/s for `typing:*` / `presence:*` (drops silently), hard 10/s for writes (error frame + 1008 close after 5 violations in 30s).
+- WebSocket upgrade now rejects missing `Origin` header (`apps/gateway/src/index.ts`) — first-party browser clients only.
+- File serving (`apps/gateway/src/modules/files/routes.ts`) now allowlists inline MIME types (png/jpeg/gif/webp/avif) and forces `Content-Disposition: attachment` + `application/octet-stream` + `nosniff` + tight CSP for everything else. SVG stored-XSS is closed. Filenames sanitized against path-traversal and header-injection.
+
+**OpenClaw plugin hardening**:
+
+- Per-account outbound token bucket (`openclaw-commune/src/send-queue.ts`) — 10 msgs/sec sustained, burst of 20, 100-pending cap. Runaway agent loops can no longer flood Commune. `OutboundQueueOverflowError` surfaces on overflow.
+- Idempotency nonce on every outbound message — caller-supplied or `crypto.randomUUID()`.
+- `safeFetch` helper in `openclaw-commune/src/runtime.ts` — `redirect: "manual"` + re-validates every `Location` hop against `validateUrl`, capped at 3 hops. Applied to `channel.ts` `sendMedia` and `tools/commune-audio.ts`. Redirect-based SSRF is closed.
+- New `rateLimit.outbound` section in the channel config schema with `sustainedPerSecond` / `burst` / `maxQueue`.
+
+**Test coverage**: **92 new tests** — publish-retry (5), rate-limiter (23), file-serving (14), web websocket store (19), plugin gateway reconnect (8, incl. L033 regression), plugin send-queue (8), plugin safe-fetch (9), plugin config (6). All suites green: gateway 883, plugin 234, web 974 = **2,091 tests passing**. Route security validator 182/182, lint 0 errors.
+
+**Manual verification (Session 2)**: 6/9 steps verified live on the running dev gateway + 1 unplanned finding. WS rate limit, null-origin rejection, and publish-retry-under-Redis-outage all behave exactly as designed. Cursor edge case L033 discovered: `GET ?after=<id>` can include the anchor row due to L025-family timestamp precision loss; plugin now filters it out, web client was already safe via existing ID de-dup. Steps 3/4/5 (browser + live agent) deferred to operator — covered by unit tests.
+
+**Non-goals** (explicitly deferred): outbox pattern, JWT revocation on logout, session cleanup on membership change, approval content-hash binding, HA/backups/chaos, audit log / retention / SOC2 groundwork.
+
+**Files changed**: `apps/gateway/src/platform/pubsub.ts`, `apps/gateway/src/platform/publish-retry.test.ts`, `apps/gateway/src/ws/rate-limiter.ts`, `apps/gateway/src/ws/rate-limiter.test.ts`, `apps/gateway/src/ws/websocket-handler.ts`, `apps/gateway/src/ws/message-handlers.ts`, `apps/gateway/src/ws/pin-handlers.ts`, `apps/gateway/src/ws/reaction-handlers.ts`, `apps/gateway/src/index.ts`, `apps/gateway/src/modules/messages/routes.ts`, `apps/gateway/src/modules/channels/routes.ts`, `apps/gateway/src/modules/channels/routes.test.ts`, `apps/gateway/src/modules/pins/routes.ts`, `apps/gateway/src/modules/files/routes.ts`, `apps/gateway/src/modules/files/routes.test.ts`, `apps/web/src/stores/websocket.ts`, `apps/web/src/stores/websocket.test.ts`, `apps/web/src/stores/messages.ts`, `apps/web/src/stores/messages.test.ts`, `openclaw-commune/src/gateway.ts`, `openclaw-commune/src/outbound.ts`, `openclaw-commune/src/runtime.ts`, `openclaw-commune/src/channel.ts`, `openclaw-commune/src/config.ts`, `openclaw-commune/src/tools/commune-audio.ts`, `openclaw-commune/src/send-queue.ts` (new), `openclaw-commune/tests/gateway.reconnect.test.ts` (new), `openclaw-commune/tests/send-queue.test.ts` (new), `openclaw-commune/tests/safe-fetch.test.ts` (new), `openclaw-commune/tests/config.test.ts`, `openclaw-commune/tests/outbound.test.ts`, `docs/features/f061-pre-launch-hardening.md` (new), `docs/plans/F061-pre-launch-hardening.md` (new), `BACKLOG.md`.
+
+---
+
 ### 2026-04-12: F060 Agent Governance APIs (OpenClaw)
 
 Permission-based agent governance for OpenClaw integration. Replaces owner-only agent management with role-based permissions and adds native agent-to-conversation bindings.

@@ -533,4 +533,92 @@ describe("safeParseCommuneChannelConfig", () => {
       expect(issue!.path).toEqual(["dm", "allowFrom"]);
     }
   });
+
+  // ─── rateLimit.outbound ──
+
+  it("accepts a config with no rateLimit section (defaults applied at use site)", () => {
+    const result = safeParseCommuneChannelConfig({});
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect((result.data as CommuneChannelConfig).rateLimit).toBeUndefined();
+    }
+  });
+
+  it("accepts a custom rateLimit.outbound config", () => {
+    const result = safeParseCommuneChannelConfig({
+      rateLimit: {
+        outbound: { sustainedPerSecond: 5, burst: 10, maxQueue: 50 },
+      },
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      const data = result.data as CommuneChannelConfig;
+      expect(data.rateLimit?.outbound?.sustainedPerSecond).toBe(5);
+      expect(data.rateLimit?.outbound?.burst).toBe(10);
+      expect(data.rateLimit?.outbound?.maxQueue).toBe(50);
+    }
+  });
+
+  it("rejects negative rateLimit.outbound.sustainedPerSecond", () => {
+    const result = safeParseCommuneChannelConfig({
+      rateLimit: { outbound: { sustainedPerSecond: -1 } },
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const issue = result.issues.find(
+        (i) =>
+          i.path &&
+          i.path[0] === "rateLimit" &&
+          i.path[1] === "outbound" &&
+          i.path[2] === "sustainedPerSecond",
+      );
+      expect(issue).toBeDefined();
+    }
+  });
+
+  it("rejects zero rateLimit.outbound.burst", () => {
+    const result = safeParseCommuneChannelConfig({
+      rateLimit: { outbound: { burst: 0 } },
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const issue = result.issues.find(
+        (i) =>
+          i.path &&
+          i.path[0] === "rateLimit" &&
+          i.path[1] === "outbound" &&
+          i.path[2] === "burst",
+      );
+      expect(issue).toBeDefined();
+    }
+  });
+
+  it("rejects non-integer rateLimit.outbound.maxQueue", () => {
+    const result = safeParseCommuneChannelConfig({
+      rateLimit: { outbound: { maxQueue: 10.5 } },
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const issue = result.issues.find(
+        (i) =>
+          i.path &&
+          i.path[0] === "rateLimit" &&
+          i.path[1] === "outbound" &&
+          i.path[2] === "maxQueue",
+      );
+      expect(issue).toBeDefined();
+    }
+  });
+
+  it("rejects rateLimit.outbound that is not an object", () => {
+    const result = safeParseCommuneChannelConfig({
+      rateLimit: { outbound: "fast" },
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects rateLimit that is not an object", () => {
+    const result = safeParseCommuneChannelConfig({ rateLimit: 42 });
+    expect(result.success).toBe(false);
+  });
 });

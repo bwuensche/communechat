@@ -64,6 +64,106 @@ export function validateUrl(raw: string): void {
   }
 }
 
+// ─── Redirect-safe fetch ────────────────────────────────────────────
+
+/**
+ * Maximum number of `Location` redirects we follow before giving up.
+ * Real-world media CDN chains almost always resolve in ≤ 2 hops; more than
+ * that usually indicates a loop or a badly-configured origin.
+ */
+const MAX_REDIRECT_HOPS = 3;
+
+/**
+ * Thrown when a `safeFetch` redirect chain exceeds MAX_REDIRECT_HOPS.
+ */
+export class TooManyRedirectsError extends Error {
+  readonly name = "TooManyRedirectsError";
+  constructor(url: string, hops: number) {
+    super(`Too many redirects following ${url} (stopped at ${hops} hops)`);
+  }
+}
+
+/**
+ * Thrown when a redirect `Location` header resolves to a URL that fails
+ * `validateUrl` (loopback, RFC-1918, link-local, non-http(s) scheme, etc.).
+ */
+export class BlockedRedirectError extends Error {
+  readonly name = "BlockedRedirectError";
+  constructor(from: string, to: string, reason: string) {
+    super(`Redirect from ${from} to ${to} blocked: ${reason}`);
+  }
+}
+
+/**
+ * Fetch a caller-supplied URL, but instead of letting the runtime follow
+ * redirects blindly, fetch with `redirect: "manual"` and re-run `validateUrl`
+ * on every `Location` header up to MAX_REDIRECT_HOPS. This closes the
+ * SSRF-via-redirect gap: `validateUrl` checks the initial URL, but a public
+ * URL that 302s to `http://127.0.0.1/` would otherwise slip through.
+ *
+ * The caller MUST have already validated the initial `url` via `validateUrl`.
+ * This helper re-validates it as a defense-in-depth anyway.
+ */
+export async function safeFetch(
+  url: string,
+  init?: RequestInit,
+): Promise<Response> {
+  validateUrl(url); // defense in depth — caller should also have validated
+
+  let currentUrl = url;
+  let hops = 0;
+
+  // Strip any caller-supplied `redirect` — we always want manual here.
+  const baseInit: RequestInit = { ...init, redirect: "manual" as const };
+
+  while (true) {
+    const response = await globalThis.fetch(currentUrl, baseInit);
+
+    // 3xx with a Location header → walk the redirect manually.
+    // Bun / Node / browsers return status codes as-is under `redirect: "manual"`.
+    const isRedirect =
+      response.status >= 300 &&
+      response.status < 400 &&
+      response.headers.has("location");
+
+    if (!isRedirect) {
+      return response;
+    }
+
+    hops += 1;
+    if (hops > MAX_REDIRECT_HOPS) {
+      throw new TooManyRedirectsError(url, hops - 1);
+    }
+
+    const rawLocation = response.headers.get("location")!;
+    let nextUrl: string;
+    try {
+      nextUrl = new URL(rawLocation, currentUrl).toString();
+    } catch {
+      throw new BlockedRedirectError(
+        currentUrl,
+        rawLocation,
+        "malformed Location header",
+      );
+    }
+
+    // Re-run validateUrl on the resolved target. If it throws, wrap the
+    // reason so callers get one consistent error class to catch.
+    try {
+      validateUrl(nextUrl);
+    } catch (err) {
+      throw new BlockedRedirectError(
+        currentUrl,
+        nextUrl,
+        err instanceof Error ? err.message : String(err),
+      );
+    }
+
+    currentUrl = nextUrl;
+    // Loop to fetch the new URL.
+  }
+}
+
 /**
  * Build a safe Error for HTTP failures.
  * Strips any Bearer tokens from the response body before including it.

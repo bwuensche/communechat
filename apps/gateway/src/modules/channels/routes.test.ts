@@ -66,6 +66,16 @@ vi.mock("./override-service", () => ({
 
 vi.mock("../../platform/pubsub", () => ({
   publishChannelCrudEvent: vi.fn().mockResolvedValue(undefined),
+  // F061: publishWithRetry wraps the inner publish call. In tests we pass
+  // through to the inner function and surface its resolved value so mock
+  // assertions on publishChannelCrudEvent continue to work unchanged.
+  publishWithRetry: vi.fn(async (publish: () => Promise<unknown>) => {
+    try {
+      return await publish();
+    } catch {
+      return null;
+    }
+  }),
 }));
 
 import * as channelService from "./service";

@@ -31,6 +31,17 @@ export interface CommuneChannelConfig {
     allowFrom?: string[];
   };
   sessionMode?: "channel" | "server" | "global";
+  /**
+   * Outbound rate-limit tuning for the per-account token bucket (F061).
+   * Defaults: sustainedPerSecond=10, burst=20, maxQueue=100.
+   */
+  rateLimit?: {
+    outbound?: {
+      sustainedPerSecond?: number;
+      burst?: number;
+      maxQueue?: number;
+    };
+  };
 }
 
 // ─── Plugin Config (under plugins.entries.commune.config) ────────────
@@ -105,6 +116,7 @@ export function getChannelConfig(
     servers: raw.servers ?? {},
     dm: raw.dm ?? { policy: "disabled" },
     sessionMode: raw.sessionMode,
+    rateLimit: raw.rateLimit,
   };
 }
 
@@ -449,6 +461,43 @@ export function safeParseCommuneChannelConfig(
     }
   }
 
+  // ── rateLimit.outbound ──
+  if (value.rateLimit !== undefined) {
+    if (!isRecord(value.rateLimit)) {
+      issues.push({ path: ["rateLimit"], message: "Expected an object" });
+    } else if (value.rateLimit.outbound !== undefined) {
+      if (!isRecord(value.rateLimit.outbound)) {
+        issues.push({
+          path: ["rateLimit", "outbound"],
+          message: "Expected an object",
+        });
+      } else {
+        const ob = value.rateLimit.outbound;
+        const numericFields = [
+          "sustainedPerSecond",
+          "burst",
+          "maxQueue",
+        ] as const;
+        for (const field of numericFields) {
+          if (ob[field] !== undefined) {
+            const v = ob[field];
+            if (
+              typeof v !== "number" ||
+              !Number.isFinite(v) ||
+              !Number.isInteger(v) ||
+              v <= 0
+            ) {
+              issues.push({
+                path: ["rateLimit", "outbound", field],
+                message: "Expected a positive integer",
+              });
+            }
+          }
+        }
+      }
+    }
+  }
+
   // ── sessionMode ──
   if (value.sessionMode !== undefined) {
     if (
@@ -475,6 +524,7 @@ export function safeParseCommuneChannelConfig(
     servers: (value.servers ?? {}) as CommuneChannelConfig["servers"],
     dm: (value.dm as CommuneChannelConfig["dm"]) ?? { policy: "disabled" },
     sessionMode: value.sessionMode as CommuneChannelConfig["sessionMode"],
+    rateLimit: value.rateLimit as CommuneChannelConfig["rateLimit"],
   };
 
   return { success: true, data: normalized };
@@ -514,6 +564,19 @@ export const communeConfigSchema: ChannelConfigSchema = {
         required: ["policy"],
       },
       sessionMode: { type: "string", enum: ["channel", "server", "global"] },
+      rateLimit: {
+        type: "object",
+        properties: {
+          outbound: {
+            type: "object",
+            properties: {
+              sustainedPerSecond: { type: "integer", minimum: 1 },
+              burst: { type: "integer", minimum: 1 },
+              maxQueue: { type: "integer", minimum: 1 },
+            },
+          },
+        },
+      },
     },
   },
   runtime: {

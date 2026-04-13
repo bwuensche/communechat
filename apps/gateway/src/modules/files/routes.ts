@@ -20,6 +20,37 @@ const uploadParamsSchema = z.object({
   channelId: z.string().uuid(),
 });
 
+/**
+ * MIME types that are considered safe to render inline in a browser.
+ * Anything outside this allowlist (SVG, HTML, PDFs, documents, archives, ...)
+ * is forced to `application/octet-stream` + `Content-Disposition: attachment`
+ * so stored untrusted content cannot execute in the user's origin.
+ *
+ * F061 Theme B — stored-XSS / SVG defense. Do not add image/svg+xml here.
+ */
+const INLINE_SAFE_MIME_TYPES = new Set<string>([
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+  "image/avif",
+]);
+
+/**
+ * Sanitize a filename for safe inclusion in a `Content-Disposition` header.
+ * Strips path separators, quote characters, null bytes and control characters.
+ * Falls back to "download" if the result is empty.
+ */
+function sanitizeAttachmentFilename(filename: string): string {
+  // Remove path separators, quotes, backslashes, null bytes, and all control chars.
+  const cleaned = filename
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\x00-\x1f\x7f]/g, "")
+    .replace(/[\\/"\r\n]/g, "")
+    .trim();
+  return cleaned.length > 0 ? cleaned : "download";
+}
+
 // Note: Internal file endpoints are in internal-routes.ts (no auth)
 
 const fileRoutes = new Hono()
@@ -106,6 +137,13 @@ const fileRoutes = new Hono()
   /**
    * Stream file content from S3. Used for in-app previews (e.g., markdown files).
    * Proxies the S3 object through the gateway to avoid CORS issues.
+   *
+   * F061 Theme B — stored-XSS defense: only a small allowlist of image MIME
+   * types are served inline with their original content-type. Everything else
+   * (SVG, HTML, PDFs, documents, archives, ...) is forced to download as
+   * `application/octet-stream` with a tight CSP so any embedded active content
+   * cannot execute in the user's origin.
+   *
    * @param {string} params.fileId - The file ID
    * @returns {200} File content with appropriate Content-Type
    * @throws {403} NOT_MEMBER
@@ -127,12 +165,32 @@ const fileRoutes = new Hono()
       );
     }
 
-    c.header("Content-Type", contentType);
-    c.header(
-      "Content-Disposition",
-      `inline; filename*=UTF-8''${encodeURIComponent(filename)}`,
-    );
-    c.header("Cache-Control", "private, max-age=3600");
+    // Always refuse browser MIME-sniffing — belt-and-braces alongside
+    // the explicit Content-Type we set below.
+    c.header("X-Content-Type-Options", "nosniff");
+    c.header("Cache-Control", "private, max-age=3600, no-transform");
+
+    if (INLINE_SAFE_MIME_TYPES.has(contentType)) {
+      // Safe image — serve inline with its real content type.
+      c.header("Content-Type", contentType);
+      c.header(
+        "Content-Disposition",
+        `inline; filename*=UTF-8''${encodeURIComponent(filename)}`,
+      );
+    } else {
+      // Untrusted MIME type — force a download and neuter any script/asset
+      // loads with a default-deny CSP. We still emit a UTF-8 `filename*`
+      // for browsers that support it, but the primary `filename` is
+      // sanitized ASCII so header injection is impossible.
+      const safeName = sanitizeAttachmentFilename(filename);
+      c.header("Content-Type", "application/octet-stream");
+      c.header(
+        "Content-Disposition",
+        `attachment; filename="${safeName}"; filename*=UTF-8''${encodeURIComponent(safeName)}`,
+      );
+      c.header("Content-Security-Policy", "default-src 'none'");
+    }
+
     return c.body(content.body);
   })
 
@@ -167,6 +225,7 @@ const fileRoutes = new Hono()
       );
     }
 
+    c.header("X-Content-Type-Options", "nosniff");
     c.header("Content-Type", content.contentType || "image/jpeg");
     c.header(
       "Content-Disposition",

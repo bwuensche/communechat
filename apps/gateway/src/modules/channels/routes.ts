@@ -15,10 +15,10 @@ import * as channelService from "./service";
 import * as channelOverrideService from "./override-service";
 import { authMiddleware, requireScope } from "../../platform/auth-middleware";
 import { serviceError } from "../../platform/route-helpers";
-import { publishChannelCrudEvent } from "../../platform/pubsub";
-import { getLogger } from "@commune/utils/logger";
-
-const log = getLogger(["commune", "gateway", "channels"]);
+import {
+  publishChannelCrudEvent,
+  publishWithRetry,
+} from "../../platform/pubsub";
 
 // 64-bit unsigned max — matches PostgreSQL BIGINT storage
 const MAX_PERMISSION_BITMAP = (1n << 64n) - 1n;
@@ -88,16 +88,18 @@ const channelRoutes = new Hono()
 
       if (!result.ok) return serviceError(c, result.error);
 
-      // Publish category:create event for real-time sync
-      publishChannelCrudEvent(serverId, {
-        type: "category:create",
-        serverId,
-        categoryId: result.value.id,
-        name: result.value.name,
-        position: result.value.position,
-        createdAt: String(result.value.createdAt),
-      }).catch((error) =>
-        log.error("Failed to publish category:create event", { error }),
+      // Publish category:create event for real-time sync (with retry — F061)
+      void publishWithRetry(
+        () =>
+          publishChannelCrudEvent(serverId, {
+            type: "category:create",
+            serverId,
+            categoryId: result.value.id,
+            name: result.value.name,
+            position: result.value.position,
+            createdAt: String(result.value.createdAt),
+          }),
+        { label: "category:create" },
       );
 
       return c.json({ category: result.value }, 201);
@@ -129,19 +131,21 @@ const channelRoutes = new Hono()
 
       if (!result.ok) return serviceError(c, result.error);
 
-      // Publish channel:create event for real-time sync
-      publishChannelCrudEvent(serverId, {
-        type: "channel:create",
-        serverId,
-        channelId: result.value.id,
-        name: result.value.name,
-        channelType: result.value.type,
-        categoryId: result.value.categoryId,
-        topic: result.value.topic,
-        position: result.value.position,
-        createdAt: String(result.value.createdAt),
-      }).catch((error) =>
-        log.error("Failed to publish channel:create event", { error }),
+      // Publish channel:create event for real-time sync (with retry — F061)
+      void publishWithRetry(
+        () =>
+          publishChannelCrudEvent(serverId, {
+            type: "channel:create",
+            serverId,
+            channelId: result.value.id,
+            name: result.value.name,
+            channelType: result.value.type,
+            categoryId: result.value.categoryId,
+            topic: result.value.topic,
+            position: result.value.position,
+            createdAt: String(result.value.createdAt),
+          }),
+        { label: "channel:create" },
       );
 
       return c.json({ channel: result.value }, 201);
@@ -172,13 +176,15 @@ const channelRoutes = new Hono()
 
       if (!result.ok) return serviceError(c, result.error);
 
-      // Publish channels:reorder event for real-time sync
-      publishChannelCrudEvent(serverId, {
-        type: "channels:reorder",
-        serverId,
-        positions: channels,
-      }).catch((error) =>
-        log.error("Failed to publish channels:reorder event", { error }),
+      // Publish channels:reorder event for real-time sync (with retry — F061)
+      void publishWithRetry(
+        () =>
+          publishChannelCrudEvent(serverId, {
+            type: "channels:reorder",
+            serverId,
+            positions: channels,
+          }),
+        { label: "channels:reorder" },
       );
 
       return c.json({ success: true });
@@ -214,15 +220,17 @@ const channelRoutes = new Hono()
 
       if (!result.ok) return serviceError(c, result.error);
 
-      // Publish category:update event for real-time sync
-      publishChannelCrudEvent(result.value.serverId, {
-        type: "category:update",
-        serverId: result.value.serverId,
-        categoryId: result.value.id,
-        name: result.value.name,
-        position: result.value.position,
-      }).catch((error) =>
-        log.error("Failed to publish category:update event", { error }),
+      // Publish category:update event for real-time sync (with retry — F061)
+      void publishWithRetry(
+        () =>
+          publishChannelCrudEvent(result.value.serverId, {
+            type: "category:update",
+            serverId: result.value.serverId,
+            categoryId: result.value.id,
+            name: result.value.name,
+            position: result.value.position,
+          }),
+        { label: "category:update" },
       );
 
       return c.json({ category: result.value });
@@ -248,13 +256,15 @@ const channelRoutes = new Hono()
 
       if (!result.ok) return serviceError(c, result.error);
 
-      // Publish category:delete event for real-time sync
-      publishChannelCrudEvent(result.value.serverId, {
-        type: "category:delete",
-        serverId: result.value.serverId,
-        categoryId: categoryId,
-      }).catch((error) =>
-        log.error("Failed to publish category:delete event", { error }),
+      // Publish category:delete event for real-time sync (with retry — F061)
+      void publishWithRetry(
+        () =>
+          publishChannelCrudEvent(result.value.serverId, {
+            type: "category:delete",
+            serverId: result.value.serverId,
+            categoryId: categoryId,
+          }),
+        { label: "category:delete" },
       );
 
       return c.json({ success: true });
@@ -309,18 +319,20 @@ const channelRoutes = new Hono()
 
       if (!result.ok) return serviceError(c, result.error);
 
-      // Publish channel:update event for real-time sync
-      publishChannelCrudEvent(result.value.serverId, {
-        type: "channel:update",
-        serverId: result.value.serverId,
-        channelId: result.value.id,
-        name: result.value.name,
-        channelType: result.value.type,
-        categoryId: result.value.categoryId,
-        topic: result.value.topic,
-        position: result.value.position,
-      }).catch((error) =>
-        log.error("Failed to publish channel:update event", { error }),
+      // Publish channel:update event for real-time sync (with retry — F061)
+      void publishWithRetry(
+        () =>
+          publishChannelCrudEvent(result.value.serverId, {
+            type: "channel:update",
+            serverId: result.value.serverId,
+            channelId: result.value.id,
+            name: result.value.name,
+            channelType: result.value.type,
+            categoryId: result.value.categoryId,
+            topic: result.value.topic,
+            position: result.value.position,
+          }),
+        { label: "channel:update" },
       );
 
       return c.json({ channel: result.value });
@@ -345,13 +357,15 @@ const channelRoutes = new Hono()
 
       if (!result.ok) return serviceError(c, result.error);
 
-      // Publish channel:delete event for real-time sync
-      publishChannelCrudEvent(result.value.serverId, {
-        type: "channel:delete",
-        serverId: result.value.serverId,
-        channelId: channelId,
-      }).catch((error) =>
-        log.error("Failed to publish channel:delete event", { error }),
+      // Publish channel:delete event for real-time sync (with retry — F061)
+      void publishWithRetry(
+        () =>
+          publishChannelCrudEvent(result.value.serverId, {
+            type: "channel:delete",
+            serverId: result.value.serverId,
+            channelId: channelId,
+          }),
+        { label: "channel:delete" },
       );
 
       return c.json({ success: true });

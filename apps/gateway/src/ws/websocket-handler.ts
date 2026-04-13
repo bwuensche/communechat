@@ -107,6 +107,7 @@ import type { ComponentInteractionPayload } from "@commune/types";
 import { validateWSMessage } from "./ws-validation";
 import { withRequestCache } from "../platform/request-cache";
 import { wsLog } from "../platform/logger";
+import { applyRateLimit, markConnectionClosed } from "./rate-limiter";
 import type { MetricsCounter } from "@commune/gateway-shared";
 
 // Injected from index.ts to avoid circular dependency
@@ -267,6 +268,21 @@ export const websocketHandler = {
 
         const data = validation.value;
 
+        // F061: ping is a transport-level keepalive — respond immediately
+        // without consuming any rate-limit bucket slot.
+        if (data.type === "ping") {
+          ws.send(JSON.stringify({ type: "pong" }));
+          return;
+        }
+
+        // F061: per-connection rate limit. Soft bucket (20/s) for
+        // typing/presence (and dm:typing) drops silently; hard bucket (10/s)
+        // for writes emits an error frame, and 5 hard-bucket violations within
+        // 30s close the connection with 1008.
+        if (!applyRateLimit(ws, data.type, userId)) {
+          return;
+        }
+
         if (wsMessageCounter) {
           wsMessageCounter.inc({ type: data.type });
         }
@@ -322,10 +338,6 @@ export const websocketHandler = {
           case "typing:stop":
             await handleTypingStop(userId, data as TypingPayload);
             // No response needed for typing
-            break;
-
-          case "ping":
-            ws.send(JSON.stringify({ type: "pong" }));
             break;
 
           // Voice events (F006)
@@ -583,6 +595,11 @@ export const websocketHandler = {
    */
   async close(ws: ServerWebSocket<WSData>) {
     const userId = ws.data?.userId;
+
+    // F061: mark the rate-limiter state as closed so any messages buffered
+    // before the TCP FIN lands are silently dropped without growing the
+    // violation counter.
+    markConnectionClosed(ws);
 
     if (userId) {
       // Remove from connection manager

@@ -1,21 +1,76 @@
 /**
  * Outbound message sending — channel, DM, and thread targets.
+ *
+ * Every send is paced through a per-account token-bucket queue (see
+ * send-queue.ts). The bucket defaults (10/s sustained, burst 20, maxQueue 100)
+ * can be overridden via `channels.commune.rateLimit.outbound` in OpenClaw
+ * config — see config.ts.
  */
 import type { CommuneRuntime } from "./runtime.js";
 import { httpError, getDefaultAccountId } from "./runtime.js";
 import type { SendOptions, SendResult } from "./types/plugin-sdk.js";
+import { getChannelConfig } from "./config.js";
+import {
+  getBucket,
+  DEFAULT_BUCKET_OPTIONS,
+  type TokenBucketOptions,
+} from "./send-queue.js";
+
+/**
+ * Resolve the token-bucket options for an account from the channel config,
+ * falling back to DEFAULT_BUCKET_OPTIONS for any field omitted. Validation
+ * (integer, positive) lives on the config parse path — this helper assumes
+ * the config has already been validated.
+ */
+function resolveBucketOptions(runtime: CommuneRuntime): TokenBucketOptions {
+  const channelCfg = getChannelConfig(runtime.api);
+  const cfg = channelCfg.rateLimit?.outbound;
+  return {
+    sustainedPerSecond:
+      cfg?.sustainedPerSecond ?? DEFAULT_BUCKET_OPTIONS.sustainedPerSecond,
+    burst: cfg?.burst ?? DEFAULT_BUCKET_OPTIONS.burst,
+    maxQueue: cfg?.maxQueue ?? DEFAULT_BUCKET_OPTIONS.maxQueue,
+  };
+}
+
+/**
+ * Ensure an outbound message carries a nonce.
+ *
+ * The nonce is the idempotency contract with the Commune gateway: when future
+ * retry logic is added to `runtime.http.fetch`, retries of a failed send MUST
+ * reuse the same nonce so the gateway can dedupe on the server side. Today
+ * nothing retries, but we still generate one so the contract is in place the
+ * moment a retry path is introduced.
+ */
+function ensureNonce(options: SendOptions): SendOptions {
+  if (options.nonce) return options;
+  return { ...options, nonce: crypto.randomUUID() };
+}
 
 /**
  * Send a text message to a channel, DM, or thread.
+ *
+ * Enqueues the HTTP work on the account's token bucket. Throws
+ * `OutboundQueueOverflowError` synchronously if the queue is full.
  */
 export async function sendText(
   runtime: CommuneRuntime,
   options: SendOptions,
 ): Promise<SendResult> {
+  const accountId = getDefaultAccountId(runtime);
+  const bucket = getBucket(accountId, () => resolveBucketOptions(runtime));
+  const withNonce = ensureNonce(options);
+  // enqueue may throw OutboundQueueOverflowError synchronously — propagate it.
+  return bucket.enqueue(() => doSendText(runtime, accountId, withNonce));
+}
+
+async function doSendText(
+  runtime: CommuneRuntime,
+  accountId: string,
+  options: SendOptions,
+): Promise<SendResult> {
   const { target, content, nonce, components } = options;
   const log = runtime.api.logger;
-
-  const accountId = getDefaultAccountId(runtime);
 
   const body: Record<string, unknown> = { content };
   if (options.fileIds?.length) body.fileIds = options.fileIds;
@@ -46,7 +101,9 @@ export async function sendText(
       break;
 
     default:
-      throw new Error(`Unsupported target type: ${(target as any).type}`);
+      throw new Error(
+        `Unsupported target type: ${(target as { type: unknown }).type}`,
+      );
   }
 
   log.debug("Sending text message", { path, target: target.type });

@@ -8,15 +8,12 @@ import { db, actors } from "@commune/db";
 import { eq } from "drizzle-orm";
 import * as pinService from "./service";
 import { authMiddleware } from "../../platform/auth-middleware";
-import { publishMessageEvent } from "../../platform/pubsub";
+import { publishMessageEvent, publishWithRetry } from "../../platform/pubsub";
 import { serviceError } from "../../platform/route-helpers";
 import type {
   MessagePinnedEvent,
   MessageUnpinnedEvent,
 } from "../../platform/pubsub";
-import { getLogger } from "@commune/utils/logger";
-
-const log = getLogger(["commune", "gateway", "pins"]);
 
 // Validation schemas
 const pinMessageSchema = z.object({
@@ -70,7 +67,7 @@ const pinRoutes = new Hono()
       where: eq(actors.id, userId),
     });
 
-    // Fire-and-forget: publish pin event to Redis
+    // Fire-and-forget: publish pin event to Redis (with retry — F061)
     const pinEvent: MessagePinnedEvent = {
       type: "message:pinned",
       channelId: result.value.channelId,
@@ -81,8 +78,9 @@ const pinRoutes = new Hono()
       },
       pinnedAt: result.value.pinnedAt,
     };
-    publishMessageEvent(result.value.serverId, pinEvent).catch((err) =>
-      log.error("Failed to publish pin event", { error: err }),
+    void publishWithRetry(
+      () => publishMessageEvent(result.value.serverId, pinEvent),
+      { label: "message:pinned" },
     );
 
     return c.json({ ok: true, value: result.value }, 201);
@@ -104,14 +102,15 @@ const pinRoutes = new Hono()
 
     if (!result.ok) return serviceError(c, result.error);
 
-    // Fire-and-forget: publish unpin event to Redis
+    // Fire-and-forget: publish unpin event to Redis (with retry — F061)
     const unpinEvent: MessageUnpinnedEvent = {
       type: "message:unpinned",
       channelId: result.value.channelId,
       messageId,
     };
-    publishMessageEvent(result.value.serverId, unpinEvent).catch((err) =>
-      log.error("Failed to publish unpin event", { error: err }),
+    void publishWithRetry(
+      () => publishMessageEvent(result.value.serverId, unpinEvent),
+      { label: "message:unpinned" },
     );
 
     return c.json({ ok: true, value: result.value });

@@ -817,6 +817,57 @@ export async function publishAuditEvent(
 }
 
 /**
+ * Retry wrapper for fire-and-forget publish calls (F061).
+ *
+ * Redis pub/sub is at-most-once; a transient publish failure drops the event.
+ * This wrapper retries up to `maxAttempts` times with exponential backoff
+ * (50ms → 100ms → 200ms, total ≤ 350ms), logs every attempt, and finally
+ * logs a give-up with the caller-supplied label. Returns the publish result
+ * on success or `null` on give-up so callers can stay fire-and-forget.
+ *
+ * Use for non-ephemeral events only. Typing/presence should stay unwrapped —
+ * losing those is cheaper than retrying.
+ */
+export async function publishWithRetry<T>(
+  publish: () => Promise<T>,
+  options: { label: string; maxAttempts?: number; baseDelayMs?: number },
+): Promise<T | null> {
+  const maxAttempts = options.maxAttempts ?? 3;
+  const baseDelayMs = options.baseDelayMs ?? 50;
+
+  let attempt = 0;
+  let lastError: unknown;
+
+  while (attempt < maxAttempts) {
+    attempt++;
+    try {
+      return await publish();
+    } catch (error) {
+      lastError = error;
+      if (attempt < maxAttempts) {
+        const delay = baseDelayMs * Math.pow(2, attempt - 1);
+        pubsubLog.warn("Publish failed, retrying", {
+          label: options.label,
+          attempt,
+          maxAttempts,
+          delayMs: delay,
+          error:
+            lastError instanceof Error ? lastError.message : String(lastError),
+        });
+        await new Promise((resolve) => setTimeout(resolve, delay));
+      }
+    }
+  }
+
+  pubsubLog.error("Publish failed after all retries", {
+    label: options.label,
+    attempts: attempt,
+    error: lastError instanceof Error ? lastError.message : String(lastError),
+  });
+  return null;
+}
+
+/**
  * Close the subscriber client (for graceful shutdown)
  */
 export async function closeSubscriber(): Promise<void> {

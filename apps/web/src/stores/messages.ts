@@ -1,7 +1,7 @@
 // Messages store with optimistic updates (F004c)
 
 import { create } from "zustand";
-import { useWebSocketStore } from "./websocket";
+import { useWebSocketStore, registerReconnectBackfill } from "./websocket";
 import { useAuthStore } from "./auth";
 import {
   applyReactionAdd,
@@ -625,6 +625,14 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
 
       return { messages, typingUsers };
     });
+
+    // F061: Update the last-seen cursor so backfill knows where to resume on
+    // reconnect. The rawMessage.id is always the real server-assigned ID in
+    // events coming from the WS bus (optimistic messages live only in local
+    // store state and never arrive through this handler path).
+    useWebSocketStore
+      .getState()
+      .updateLastSeen(rawMessage.channelId, rawMessage.id);
   },
 
   handleMessageUpdated: (data: { message: Message }) => {
@@ -644,6 +652,11 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
 
       return { messages };
     });
+
+    // F061: Track latest seen message ID for reconnect backfill cursor.
+    useWebSocketStore
+      .getState()
+      .updateLastSeen(rawMessage.channelId, rawMessage.id);
   },
 
   handleMessageDeleted: (data: { messageId: string; channelId: string }) => {
@@ -1532,6 +1545,66 @@ export function setupMessageHandlers(): () => void {
     cleanupStaleAgentStatuses(now);
   }, STREAMING_STALE_CHECK_MS);
 
+  // F061: Reconnect backfill — fetch messages missed during the disconnect gap
+  // and feed them through the same reducer as live events to keep dedup/ordering.
+  const BACKFILL_LIMIT = 100;
+  const BACKFILL_BAIL_THRESHOLD = 500;
+
+  const backfillHandler = async (
+    lastSeen: Map<string, string>,
+  ): Promise<void> => {
+    const backfillPromises = Array.from(lastSeen.entries()).map(
+      async ([channelId, afterId]) => {
+        try {
+          const response = await api.api.v1.channels[
+            ":channelId"
+          ].messages.$get({
+            param: { channelId },
+            query: { after: afterId, limit: String(BACKFILL_LIMIT) },
+          });
+
+          if (!response.ok) {
+            console.warn(
+              `[F061] Backfill fetch failed for channel ${channelId}: HTTP ${response.status}`,
+            );
+            return;
+          }
+
+          const data = (await response.json()) as {
+            messages: Message[];
+            hasMore: boolean;
+          };
+
+          // Bail out if the gap is too large — live events will cover from here.
+          if (data.messages.length > BACKFILL_BAIL_THRESHOLD) {
+            console.warn(
+              `[F061] Backfill gap > ${BACKFILL_BAIL_THRESHOLD} messages for channel ${channelId}. ` +
+                "Skipping backfill; live events will resume from current position.",
+            );
+            return;
+          }
+
+          if (data.messages.length === 0) {
+            return;
+          }
+
+          // Feed each message through the live event reducer (dedup is built-in).
+          const { handleMessageNew: handleNew } = useMessagesStore.getState();
+          for (const message of data.messages) {
+            handleNew({ message });
+          }
+        } catch (err) {
+          // A per-channel backfill failure must NOT break the reconnect flow.
+          console.warn(`[F061] Backfill error for channel ${channelId}:`, err);
+        }
+      },
+    );
+
+    await Promise.allSettled(backfillPromises);
+  };
+
+  const unregisterBackfill = registerReconnectBackfill(backfillHandler);
+
   // Return cleanup function
   return () => {
     removeHandler("message:new", onMessageNew);
@@ -1548,6 +1621,7 @@ export function setupMessageHandlers(): () => void {
     removeHandler("message:streaming:block", onStreamingBlock);
     removeHandler("agent:status:update", onAgentStatusUpdate);
     removeHandler("component:interaction", onComponentInteraction);
+    unregisterBackfill();
     clearInterval(stalenessInterval);
   };
 }

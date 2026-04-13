@@ -373,6 +373,9 @@ describe("Soundboard Store", () => {
         disconnect: vi.fn(),
         addHandler: vi.fn(),
         removeHandler: vi.fn(),
+        // F061: cursor tracking
+        lastSeenByChannel: new Map(),
+        updateLastSeen: vi.fn(),
       } as ReturnType<typeof useWebSocketStore.getState>);
 
       const { playSound } = useSoundboardStore.getState();

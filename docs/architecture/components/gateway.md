@@ -106,6 +106,16 @@ POST   /messages/component-interaction          → { ok: true; published: true 
 POST   /channels/:id/files         → File
 GET    /files/:id                  → File (metadata)
 GET    /files/:id/content          → Stream (S3 content proxy, avoids CORS)
+       // F061 stored-XSS defense: safe-to-inline MIME types (image/png, image/jpeg,
+       // image/gif, image/webp, image/avif) are served with their real Content-Type.
+       // Everything else (SVG, HTML, PDF, archives, …) is forced to:
+       //   Content-Disposition: attachment; filename="<sanitized>"
+       //   Content-Type: application/octet-stream
+       //   X-Content-Type-Options: nosniff
+       //   Content-Security-Policy: default-src 'none'
+       // Filenames are sanitized against path-traversal and header-injection.
+GET    /files/:id/thumbnail        → Stream (thumbnail proxy, always inline-safe JPEG/PNG)
+       // X-Content-Type-Options: nosniff applied to thumbnails too (F061).
 DELETE /files/:id                  → { success: boolean }
 
 // Roles (F005)
@@ -379,6 +389,26 @@ interface ClientToServerEvents {
 // message:pin/unpin, thread:create/reply, dm:send) only send direct ws.send() for
 // errors. Success events arrive solely via Redis pub/sub to avoid duplicate delivery.
 // All other events (voice, presence, stream, game, etc.) still use direct ws.send().
+//
+// Publish durability (F061): fire-and-forget publish sites for non-ephemeral
+// events route through `publishWithRetry` in `src/platform/pubsub.ts`, which
+// retries a failed Redis publish up to 3 times with exponential backoff
+// (50/100/200ms) before giving up. Ephemeral publishes (typing:*, presence:*)
+// are intentionally not wrapped — losing those is cheaper than retrying.
+//
+// Reconnect backfill (F061): when a client's WebSocket reconnects, the web
+// store and the OpenClaw plugin both call GET /channels/:channelId/messages
+// with ?after=<lastSeenMessageId> for each channel they were observing, and
+// feed the returned rows through the same reducer used for live events.
+// Capped at 500 messages / 1 hour of gap per channel.
+//
+// Per-connection rate limit (F061): `src/ws/rate-limiter.ts` applies a
+// sliding-window limit — soft 20/s for typing/presence drops silently, hard
+// 10/s for writes emits an error frame, and 5 hard-bucket violations within
+// 30s close the connection with code 1008. State is held in a per-ws WeakMap.
+//
+// Origin policy (F061): WebSocket upgrade requests without an Origin header
+// are rejected with 403. Commune is browser-client-only.
 
 // Server → Client
 interface ServerToClientEvents {

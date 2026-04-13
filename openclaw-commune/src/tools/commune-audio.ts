@@ -9,7 +9,7 @@ import type {
   AgentToolDefinition,
   AgentToolResult,
 } from "../types/plugin-sdk.js";
-import { getCommuneRuntime, validateUrl } from "../runtime.js";
+import { getCommuneRuntime, validateUrl, safeFetch } from "../runtime.js";
 import { getDefaultAccountId } from "../threading.js";
 
 /**
@@ -113,8 +113,9 @@ export function communePlaySound(api: PluginAPI): AgentToolDefinition {
             };
           }
 
-          // Fetch the audio file
-          const audioRes = await fetch(upload.audioUrl);
+          // Fetch the audio file via safeFetch: validates every redirect target
+          // so a 302 to 127.0.0.1 / RFC-1918 can't smuggle an SSRF past us.
+          const audioRes = await safeFetch(upload.audioUrl);
           if (!audioRes.ok) {
             return {
               content: [

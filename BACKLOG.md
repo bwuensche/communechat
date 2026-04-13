@@ -16,7 +16,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ## Feature ID Registry
 
-**Next Available Feature ID: F061**
+**Next Available Feature ID: F062**
 
 > **IMPORTANT**: Before creating a new feature:
 >
@@ -1081,6 +1081,27 @@ Added 10 structured block types optimized for agent data presentation and workfl
 - [ ] Traefik routes `/metrics` through `admin-whitelist` middleware in production
 
 **Technical Notes**: See [docs/features/f059-prometheus-metrics.md](docs/features/f059-prometheus-metrics.md).
+
+---
+
+### F061: Pre-Launch Hardening (Reliability & Security)
+
+**Status**: ✅ Done | **Size**: L | **Dependencies**: F004c, F045, F057
+
+**What**: Six-item pre-launch hardening pass spanning Commune gateway, web client, and the OpenClaw Commune plugin. Closes verified gaps in real-time message delivery (publish retry, reconnect backfill), WebSocket abuse surface (per-connection rate limit, null-origin rejection), file-serving XSS (safer content disposition), and OpenClaw outbound flooding (per-account token bucket, redirect-safe media fetch). Explicit non-goal: do not touch GenUI, artifact, or streaming-block creation paths.
+
+**Acceptance Criteria**:
+
+- [x] Transient Redis publish failures are retried up to 3x with exponential backoff before giving up
+- [x] Web client and OpenClaw plugin backfill missed messages on WebSocket reconnect using the existing `after` cursor
+- [x] WebSocket connections are rate-limited per-connection (soft bucket for ephemeral, hard bucket for writes) with close-on-violation
+- [x] WebSocket upgrade requests with missing `Origin` header are rejected with 403
+- [x] File-serving route forces `Content-Disposition: attachment` + `X-Content-Type-Options: nosniff` for non-allowlisted MIME types (including SVG)
+- [x] OpenClaw plugin outbound sends are rate-limited per account (10/s sustained, 20 burst) and carry an idempotency nonce
+- [x] OpenClaw media-fetch path uses `redirect: "manual"` and re-validates every hop against `validateUrl`
+- [x] No regressions in GenUI, artifact, or streaming-block creation paths
+
+**Technical Notes**: See [docs/features/f061-pre-launch-hardening.md](docs/features/f061-pre-launch-hardening.md) and [docs/plans/F061-pre-launch-hardening.md](docs/plans/F061-pre-launch-hardening.md). Builds on existing `publishMessageEvent` infrastructure in `apps/gateway/src/platform/pubsub.ts` and the `validateUrl` SSRF guard in `openclaw-commune/src/runtime.ts:20-65`. No new dependencies, no migrations.
 
 ---
 

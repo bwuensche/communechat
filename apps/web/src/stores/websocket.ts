@@ -5,6 +5,10 @@ import { create } from "zustand";
 // Event handler type
 type EventHandler = (data: unknown) => void;
 
+// Backfill handler: receives the current lastSeenByChannel snapshot and is
+// responsible for fetching missed messages and feeding them into the store.
+type BackfillHandler = (lastSeen: Map<string, string>) => Promise<void>;
+
 interface WebSocketState {
   // Connection state
   socket: WebSocket | null;
@@ -12,10 +16,14 @@ interface WebSocketState {
   connecting: boolean;
   error: string | null;
 
+  lastSeenByChannel: Map<string, string>;
+
   // Actions
   connect: () => void;
   disconnect: () => void;
   send: (event: unknown) => boolean;
+
+  updateLastSeen: (channelId: string, messageId: string) => void;
 
   // Event handler management
   addHandler: (type: string, handler: EventHandler) => void;
@@ -24,6 +32,10 @@ interface WebSocketState {
 
 // Store event handlers outside Zustand to avoid serialization issues
 const handlers = new Map<string, Set<EventHandler>>();
+
+// Registered backfill handlers (registered by setupMessageHandlers in
+// messages.ts so the backfill runs through the same reducer path as live events).
+const backfillHandlers = new Set<BackfillHandler>();
 
 // Reconnection state
 let reconnectAttempts = 0;
@@ -36,6 +48,7 @@ export const useWebSocketStore = create<WebSocketState>((set, get) => ({
   connected: false,
   connecting: false,
   error: null,
+  lastSeenByChannel: new Map(),
 
   connect: () => {
     const { socket, connecting } = get();
@@ -60,12 +73,27 @@ export const useWebSocketStore = create<WebSocketState>((set, get) => ({
       newSocket.onopen = () => {
         console.log("WebSocket connected");
         reconnectAttempts = 0;
+
         set({
           socket: newSocket,
           connected: true,
           connecting: false,
           error: null,
         });
+
+        // On reconnect, trigger backfill for every channel we have a cursor for.
+        // lastSeenByChannel is empty on the very first connect, so the size
+        // check doubles as the "first connect" guard — no separate boolean needed.
+        const { lastSeenByChannel } = get();
+        if (lastSeenByChannel.size > 0 && backfillHandlers.size > 0) {
+          // Snapshot the map so late mutations don't affect in-flight fetches.
+          const snapshot = new Map(lastSeenByChannel);
+          backfillHandlers.forEach((handler) => {
+            handler(snapshot).catch((err) => {
+              console.error("Backfill handler threw unexpectedly:", err);
+            });
+          });
+        }
       };
 
       newSocket.onmessage = (event) => {
@@ -158,6 +186,18 @@ export const useWebSocketStore = create<WebSocketState>((set, get) => ({
     }
   },
 
+  updateLastSeen: (channelId: string, messageId: string) => {
+    set((state) => {
+      if (state.lastSeenByChannel.get(channelId) === messageId) return state;
+      return {
+        lastSeenByChannel: new Map(state.lastSeenByChannel).set(
+          channelId,
+          messageId,
+        ),
+      };
+    });
+  },
+
   addHandler: (type: string, handler: EventHandler) => {
     if (!handlers.has(type)) {
       handlers.set(type, new Set());
@@ -191,4 +231,15 @@ function attemptReconnect() {
     // Auth handled via httpOnly cookies - browser sends them automatically
     useWebSocketStore.getState().connect();
   }, delay);
+}
+
+// Register a backfill handler to be called on every reconnect.
+// Returns an unregister function for cleanup.
+export function registerReconnectBackfill(
+  handler: BackfillHandler,
+): () => void {
+  backfillHandlers.add(handler);
+  return () => {
+    backfillHandlers.delete(handler);
+  };
 }

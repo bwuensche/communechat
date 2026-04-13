@@ -26,6 +26,7 @@ Solutions to problems encountered during development. **Read this before debuggi
 | Constants undefined at runtime                             | Used `import type` for runtime values - use regular import                     | L009 |
 | "Maximum update depth exceeded" with useKeyboardShortcuts  | Wrap shortcuts array in `useMemo()`                                            | L010 |
 | API returns flat structure, frontend expects nested        | Backend response must match TypeScript interface exactly                       | L011 |
+| `?after=<messageId>` returns the anchor row                | Reconnect-backfill must de-dup by ID; see L033 for the L025-family root cause  | L033 |
 | CSRF validation fails after session restore                | `/users/@me` must issue fresh CSRF token if cookie missing                     | L014 |
 | LiveKit "invalid API key" 401 errors                       | Use `LIVEKIT_KEYS="key: secret"` (space after colon)                           | L015 |
 | Docker build fails with "path not found"                   | Check .dockerignore isn't excluding source directories                         | L016 |
@@ -53,6 +54,26 @@ Solutions to problems encountered during development. **Read this before debuggi
 ---
 
 ## Active Learnings
+
+### L033: `?after=<messageId>` cursor can include the anchor row (microsecond precision)
+
+**Date**: 2026-04-13
+**Category**: Backend / Pagination / Timestamp precision
+**Severity**: Low — but silently emits duplicate events to reconnect-backfill callers
+
+**Symptoms**: `GET /api/v1/channels/:id/messages?after=<anchorId>` returns the anchor message itself as the first element of the response, even though the intent is "newer than anchor". Discovered during F061 manual verification when the web client and OpenClaw plugin started using the cursor for reconnect backfill.
+
+**Root cause**: At `apps/gateway/src/modules/messages/service.ts:484` the `after` filter is `gt(messages.createdAt, afterMessage.createdAt)`. Drizzle reads `afterMessage.createdAt` as a JS `Date` (millisecond precision) but Postgres stores the original timestamp at microsecond precision. Rows written with sub-millisecond digits (e.g. `...803456Z`) get truncated to `...803Z` on the read, and the comparison `stored_createdAt > truncated_value` is satisfied by the row itself. Same family of bugs as L025.
+
+**Impact**: Reconnect-backfill clients receive one duplicate of the anchor per channel per reconnect unless they de-dup by ID.
+
+**Fix applied (F061)**: Plugin-side de-dup at `openclaw-commune/src/gateway.ts` `backfillChannel` — a one-line filter (`if (m.id === lastSeenId) continue`) drops the anchor before it hits `normalizeWsEvent`/`onMessage`. The web client was already safe via existing de-dup in `apps/web/src/stores/messages.ts:621` (`channelMessages.some((m) => m.id === message.id)`).
+
+**Long-term fix (deferred)**: tighten the cursor on the gateway side so the anchor is strictly excluded regardless of precision. Options: `or(gt(createdAt, afterCreatedAt), and(eq(createdAt, afterCreatedAt), ne(id, afterId)))`, or a simple `ne(messages.id, after)` tiebreaker. Deferred to avoid changing cursor semantics for other callers (e.g. `threads.test.ts`).
+
+**Prevention**: When building a cursor-paginated endpoint, always add a tiebreaker by immutable ID — don't rely on timestamp uniqueness or precision round-tripping cleanly through any language's time types.
+
+---
 
 ### L032: `apiCall` cannot be used for void-response endpoints
 

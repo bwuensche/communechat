@@ -26,7 +26,7 @@ import {
   type ResolvedCommuneAccount,
   getChannelConfig,
 } from "./config.js";
-import { getCommuneRuntime, validateUrl } from "./runtime.js";
+import { getCommuneRuntime, validateUrl, safeFetch } from "./runtime.js";
 import { connectGateway, disconnectGateway } from "./gateway.js";
 import { sendText, sendMedia } from "./outbound.js";
 import { parseTarget } from "./target-utils.js";
@@ -152,7 +152,10 @@ export const communePlugin: ChannelPlugin<ResolvedCommuneAccount> = {
         // If we have a mediaUrl, download it to a File object for the existing sendMedia
         if (ctx.mediaUrl) {
           validateUrl(ctx.mediaUrl);
-          const response = await fetch(ctx.mediaUrl);
+          // Use safeFetch to block SSRF-via-redirect: the initial URL passed
+          // validateUrl, but a public URL that 302s to 127.0.0.1 / RFC-1918
+          // would otherwise slip through default fetch redirect handling.
+          const response = await safeFetch(ctx.mediaUrl);
           if (!response.ok) {
             return {
               ok: false,

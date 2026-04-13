@@ -14,15 +14,18 @@ vi.mock("./auth", () => ({
   },
 }));
 
-// Mock the websocket store
+// Mock the websocket store (F061: added updateLastSeen and registerReconnectBackfill)
 vi.mock("./websocket", () => ({
   useWebSocketStore: {
     getState: () => ({
       send: vi.fn(),
       addHandler: vi.fn(),
       removeHandler: vi.fn(),
+      // F061: cursor tracking — no-op in unit tests
+      updateLastSeen: vi.fn(),
     }),
   },
+  registerReconnectBackfill: vi.fn(() => () => {}),
 }));
 
 // Mock audio notifications

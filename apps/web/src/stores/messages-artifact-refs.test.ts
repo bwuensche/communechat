@@ -26,8 +26,11 @@ vi.mock("./websocket", () => ({
       send: vi.fn(),
       addHandler: vi.fn(),
       removeHandler: vi.fn(),
+      // F061: cursor tracking — no-op in unit tests
+      updateLastSeen: vi.fn(),
     }),
   },
+  registerReconnectBackfill: vi.fn(() => () => {}),
 }));
 
 // Mock audio notifications

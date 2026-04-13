@@ -2,8 +2,7 @@
 // Phase 2.1: Direct service calls (no longer proxied to Chat Service)
 
 import * as pinService from "../modules/pins/service";
-import { publishMessageEvent } from "../platform/pubsub";
-import { wsLog } from "../platform/logger";
+import { publishMessageEvent, publishWithRetry } from "../platform/pubsub";
 import type {
   MessagePinnedEvent,
   MessageUnpinnedEvent,
@@ -92,8 +91,9 @@ export async function handleMessagePin(
     },
     pinnedAt: result.value.pinnedAt,
   };
-  publishMessageEvent(result.value.serverId, pinEvent).catch((err) =>
-    wsLog.error("Failed to publish pin event", { error: err }),
+  void publishWithRetry(
+    () => publishMessageEvent(result.value.serverId, pinEvent),
+    { label: "ws:message:pinned" },
   );
 
   return {
@@ -145,8 +145,9 @@ export async function handleMessageUnpin(
     channelId: result.value.channelId,
     messageId,
   };
-  publishMessageEvent(result.value.serverId, unpinEvent).catch((err) =>
-    wsLog.error("Failed to publish unpin event", { error: err }),
+  void publishWithRetry(
+    () => publishMessageEvent(result.value.serverId, unpinEvent),
+    { label: "ws:message:unpinned" },
   );
 
   return {

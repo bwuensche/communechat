@@ -2,8 +2,7 @@
 // Phase 2.3: Direct service calls (no longer proxied to Chat Service)
 
 import * as reactionService from "../modules/reactions/service";
-import { publishMessageEvent } from "../platform/pubsub";
-import { wsLog } from "../platform/logger";
+import { publishMessageEvent, publishWithRetry } from "../platform/pubsub";
 import type {
   ReactionAddedEvent,
   ReactionRemovedEvent,
@@ -95,12 +94,13 @@ export async function handleReactionAdd(
       emoji: result.value.replacedEmoji,
       userId: result.value.userId,
     };
-    publishMessageEvent(result.value.serverId, removeEvent).catch((err) =>
-      wsLog.error("Failed to publish reaction removal event", { error: err }),
+    void publishWithRetry(
+      () => publishMessageEvent(result.value.serverId, removeEvent),
+      { label: "ws:reaction:removed (replaced)" },
     );
   }
 
-  // Publish reaction:added event to Redis for other connected clients
+  // Publish reaction:added event to Redis for other connected clients (with retry — F061)
   const addEvent: ReactionAddedEvent = {
     type: "reaction:added",
     channelId: result.value.channelId,
@@ -111,8 +111,9 @@ export async function handleReactionAdd(
       username: result.value.username,
     },
   };
-  publishMessageEvent(result.value.serverId, addEvent).catch((err) =>
-    wsLog.error("Failed to publish reaction added event", { error: err }),
+  void publishWithRetry(
+    () => publishMessageEvent(result.value.serverId, addEvent),
+    { label: "ws:reaction:added" },
   );
 
   return {
@@ -171,8 +172,9 @@ export async function handleReactionRemove(
     emoji: result.value.emoji,
     userId: result.value.userId,
   };
-  publishMessageEvent(result.value.serverId, removeEvent).catch((err) =>
-    wsLog.error("Failed to publish reaction removal event", { error: err }),
+  void publishWithRetry(
+    () => publishMessageEvent(result.value.serverId, removeEvent),
+    { label: "ws:reaction:removed" },
   );
 
   return {

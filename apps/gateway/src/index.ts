@@ -396,9 +396,17 @@ export default {
     // Check if this is a WebSocket upgrade request to /ws
     const url = new URL(request.url);
     if (url.pathname === "/ws") {
-      // Security: Validate WebSocket origin
+      // Security: Validate WebSocket origin (F061 Task 8 — reject null Origin).
+      // Commune only supports first-party browser clients, which always send
+      // an Origin header. Non-browser clients legitimately omitting Origin
+      // (mobile apps, server-to-server) are not in the current trust model,
+      // so a missing Origin is treated as unauthorized.
       const origin = request.headers.get("origin");
-      if (origin && !ALLOWED_ORIGINS.includes(origin)) {
+      if (!origin) {
+        log.warn("WebSocket connection rejected: missing origin header");
+        return new Response("Forbidden: Missing origin", { status: 403 });
+      }
+      if (!ALLOWED_ORIGINS.includes(origin)) {
         log.warn("WebSocket connection rejected: unauthorized origin", {
           origin,
         });
