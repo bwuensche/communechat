@@ -8,27 +8,36 @@ See also: [`.env.example`](../../.env.example) (dev defaults), `infrastructure/d
 
 Features that can be toggled on/off. All are designed for graceful degradation — disabling a feature never breaks the platform.
 
-### Vector Search (Semantic Search)
+### Vector Search
 
-Uses Ollama + pgvector to enable semantic message and artifact search alongside keyword search.
+Uses pgvector + a pluggable embedding backend to enable semantic message and artifact search alongside keyword search. Two providers are supported: **Ollama** (default, local model server) and **TEI** (Hugging Face Text Embeddings Inference, recommended for production).
 
-| Variable                | Default                  | Description                                                                                                                             |
-| ----------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `VECTOR_SEARCH_ENABLED` | `false`                  | Enable semantic search                                                                                                                  |
-| `OLLAMA_URL`            | `http://localhost:11434` | Ollama server URL                                                                                                                       |
-| `EMBEDDING_MODEL`       | `nomic-embed-text`       | Embedding model name                                                                                                                    |
-| `EMBEDDING_DIMENSIONS`  | `768`                    | Vector dimensions — must match embedding model output and DB column (migration 0039). Validated at runtime; mismatches logged as errors |
+| Variable                | Default                  | Description                                                                                                                         |
+| ----------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `VECTOR_SEARCH_ENABLED` | `false`                  | Enable semantic search                                                                                                              |
+| `EMBEDDING_PROVIDER`    | `ollama`                 | Embedding backend: `ollama` or `tei`                                                                                                |
+| `OLLAMA_URL`            | `http://localhost:11434` | Ollama server URL (used when `EMBEDDING_PROVIDER=ollama`)                                                                           |
+| `TEI_URL`               | `http://localhost:8080`  | TEI server URL (used when `EMBEDDING_PROVIDER=tei`)                                                                                 |
+| `EMBEDDING_MODEL`       | `nomic-embed-text`       | Model name stored in DB for provenance. For TEI, set to the model you launched the server with (e.g. `Qwen/Qwen3-Embedding-0.6B`)   |
+| `EMBEDDING_DIMENSIONS`  | `768`                    | Vector dimensions — must match model output. Validated at runtime; mismatches logged as errors. Use `1024` for Qwen3-Embedding-0.6B |
 
-**Setup steps** (after Ollama container is running):
+**Setup with Ollama** (default):
 
 1. Pull the model: `docker exec commune-ollama ollama pull nomic-embed-text`
 2. Set `VECTOR_SEARCH_ENABLED=true`
 3. Restart gateway
-4. Backfill existing data: `bun run infrastructure/scripts/backfill-embeddings.ts`
+
+**Setup with TEI + Qwen3-Embedding-0.6B** (recommended for production):
+
+1. Start TEI: `docker run --rm -p 8080:80 ghcr.io/huggingface/text-embeddings-inference:cpu-1.6 --model-id Qwen/Qwen3-Embedding-0.6B`
+2. Set `EMBEDDING_PROVIDER=tei`, `TEI_URL=http://localhost:8080`, `EMBEDDING_DIMENSIONS=1024`, `EMBEDDING_MODEL=Qwen/Qwen3-Embedding-0.6B`
+3. Set `VECTOR_SEARCH_ENABLED=true`
+4. Restart gateway
 
 **When disabled**: Search falls back to keyword-only. No errors exposed to users.
 
-**Resource cost**: Ollama uses ~1.5GB RAM and 1 CPU core. The `nomic-embed-text` model is ~275MB. Embedding latency is ~20ms per text.
+**Resource cost (Ollama)**: ~1.5 GB RAM, ~275 MB model. ~20 ms embedding latency.  
+**Resource cost (TEI + Qwen3-0.6B)**: ~1.2 GB RAM on CPU. ~15 ms embedding latency. Supports GPU for faster inference.
 
 See: [`docs/features/f041-semantic-search.md`](../features/f041-semantic-search.md)
 

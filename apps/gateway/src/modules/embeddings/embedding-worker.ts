@@ -11,7 +11,11 @@ import {
   sql,
   EMBEDDING_DIMENSIONS,
 } from "@commune/db";
-import { embed as embedBatch } from "./embedding-client";
+import {
+  embed as embedBatch,
+  getEmbeddingPrefix,
+  EMBEDDING_MODEL,
+} from "./embedding-client";
 import { contentHash, chunkText, type EmbeddingJob } from "./embedding-service";
 import { getLogger } from "@commune/utils/logger";
 
@@ -107,8 +111,7 @@ async function processBatch(jobs: EmbeddingJob[]): Promise<void> {
 
   for (let i = 0; i < jobsWithContent.length; i++) {
     const { chunks } = jobsWithContent[i]!;
-    // Prefix with task hint for nomic-embed-text
-    const prefix = "search_document: ";
+    const prefix = getEmbeddingPrefix("document");
 
     for (let c = 0; c < chunks.length; c++) {
       allTexts.push(prefix + chunks[c]!);
@@ -130,7 +133,6 @@ async function processBatch(jobs: EmbeddingJob[]): Promise<void> {
   }
 
   // 4. Upsert embeddings into database
-  const model = process.env.EMBEDDING_MODEL || "nomic-embed-text";
 
   for (let i = 0; i < chunkMap.length; i++) {
     const entry = chunkMap[i]!;
@@ -176,7 +178,7 @@ async function processBatch(jobs: EmbeddingJob[]): Promise<void> {
         log.error("Embedding dimension mismatch", {
           expected: EMBEDDING_DIMENSIONS,
           got: embeddingVector.length,
-          model,
+          model: EMBEDDING_MODEL,
           sourceId: job.sourceId,
         });
         continue;
@@ -188,7 +190,7 @@ async function processBatch(jobs: EmbeddingJob[]): Promise<void> {
         chunkIndex: entry.chunkIdx,
         contentHash: hash,
         embedding: embeddingVector,
-        model,
+        model: EMBEDDING_MODEL,
       });
     } catch (error) {
       log.error("Failed to upsert embedding", {

@@ -302,13 +302,15 @@ S3_BUCKET_FILES=commune-files
 S3_BUCKET_AVATARS=commune-avatars
 ```
 
-## Ollama (F041: Vector Search)
+## Embedding Providers (F041: Vector Search)
 
-### Overview
+Commune supports two embedding backends, selected via `EMBEDDING_PROVIDER`. Both produce float vectors stored in pgvector. See [`docs/architecture/CONFIGURATION.md`](CONFIGURATION.md) for the full variable reference.
 
-Ollama serves the `nomic-embed-text` embedding model for semantic search. It runs as a Docker service alongside PostgreSQL (with pgvector extension).
+### Ollama (default)
 
-### Docker (Development)
+Runs a local model server. Good for development and air-gapped deployments.
+
+#### Docker (Development)
 
 ```yaml
 # docker-compose.yml
@@ -326,41 +328,83 @@ ollama:
     retries: 5
 ```
 
-### Setup
-
-After starting Ollama, pull the embedding model:
+#### Setup
 
 ```bash
 docker exec commune-ollama ollama pull nomic-embed-text
 ```
 
-### Client
+#### API shape
 
 ```typescript
-// apps/gateway/src/modules/embeddings/embedding-client.ts
-const response = await fetch(`${OLLAMA_URL}/api/embed`, {
-  method: "POST",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({
-    model: "nomic-embed-text",
-    input: ["text to embed"],
-  }),
-});
+// POST ${OLLAMA_URL}/api/embed
+{ model: "nomic-embed-text", input: ["text to embed"] }
 // Returns: { embeddings: number[][] }
 ```
 
-### Environment Variables
+#### Environment Variables
 
 ```bash
+EMBEDDING_PROVIDER=ollama
 OLLAMA_URL=http://localhost:11434     # Docker: http://ollama:11434
 EMBEDDING_MODEL=nomic-embed-text
 EMBEDDING_DIMENSIONS=768
-VECTOR_SEARCH_ENABLED=false           # Enable after pulling model
+VECTOR_SEARCH_ENABLED=true
 ```
+
+### TEI — Hugging Face Text Embeddings Inference
+
+Recommended for production. Built specifically for embedding serving; supports batching, CUDA/ROCm GPU acceleration, and a wide range of models including Qwen3-Embedding.
+
+#### Docker
+
+```bash
+# CPU (development / low-traffic production)
+docker run --rm -p 8080:80 \
+  ghcr.io/huggingface/text-embeddings-inference:cpu-1.6 \
+  --model-id Qwen/Qwen3-Embedding-0.6B
+
+# GPU (CUDA)
+docker run --rm --gpus all -p 8080:80 \
+  ghcr.io/huggingface/text-embeddings-inference:1.6 \
+  --model-id Qwen/Qwen3-Embedding-0.6B
+```
+
+TEI downloads the model from Hugging Face on first start. Mount a volume to cache it:
+`-v /data/tei:/data`
+
+Health check: `GET http://localhost:8080/health` → `200 OK` when ready.
+
+#### API shape
+
+```typescript
+// POST ${TEI_URL}/embed
+{
+  inputs: ["text to embed"];
+}
+// Returns: number[][] (direct array, no wrapper key)
+```
+
+No `model` parameter is needed — the model is fixed at server startup.
+
+#### Environment Variables
+
+```bash
+EMBEDDING_PROVIDER=tei
+TEI_URL=http://localhost:8080         # Docker service: http://tei:8080
+EMBEDDING_MODEL=Qwen/Qwen3-Embedding-0.6B   # Stored in DB for provenance
+EMBEDDING_DIMENSIONS=1024
+VECTOR_SEARCH_ENABLED=true
+```
+
+#### Notes
+
+- Qwen3-Embedding-0.6B supports output dimensions from 32 to 1024. `1024` gives maximum retrieval quality; lower values reduce DB storage and index size.
+- Task prefixes (`search_document:`, `search_query:`) used for nomic-embed-text are automatically suppressed when `EMBEDDING_PROVIDER=tei` — TEI models handle instruction-following internally.
 
 ### pgvector Extension
 
-The PostgreSQL image was changed from `postgres:18-alpine` to `pgvector/pgvector:0.8.2-pg18` to include the pgvector extension. Migration 0039 creates the extension and `embeddings` table with an HNSW index for cosine similarity search.
+The PostgreSQL image uses `pgvector/pgvector:0.8.2-pg18` to include the pgvector extension. Migration 0039 creates the extension and `embeddings` table with an HNSW index for cosine similarity search.
 
 ---
 

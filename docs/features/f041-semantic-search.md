@@ -4,13 +4,13 @@
 
 ## Summary
 
-Vector embedding-based semantic search that finds messages and artifacts by meaning, not just exact keyword matching. Queries like "how to deploy" match messages saying "here are the deployment steps". Uses pgvector + nomic-embed-text via Ollama with hybrid search (keyword + semantic) using Reciprocal Rank Fusion (RRF).
+Vector embedding-based semantic search that finds messages and artifacts by meaning, not just exact keyword matching. Queries like "how to deploy" match messages saying "here are the deployment steps". Uses pgvector with a pluggable embedding backend (Ollama or Hugging Face TEI) and hybrid search (keyword + semantic) using Reciprocal Rank Fusion (RRF).
 
 ## Architecture
 
 ### Components
 
-- **Ollama** — Local embedding model server running `nomic-embed-text` (768-dim, 137M params)
+- **Embedding provider** — Either Ollama (local model server, default) or Hugging Face TEI (production-grade serving). Configured via `EMBEDDING_PROVIDER`.
 - **pgvector** — PostgreSQL extension for vector storage and HNSW index
 - **Embedding Worker** — Background Redis queue consumer that generates embeddings
 - **Hybrid Search** — Combines FTS (tsvector) and vector (pgvector) results via RRF
@@ -27,7 +27,7 @@ Message Created/Edited
   Embedding Worker
         │ (batch up to 10)
         ▼
-  Ollama API (/api/embed)
+  Embedding provider API (Ollama or TEI)
         │
         ▼
   embeddings table (pgvector)
@@ -51,7 +51,7 @@ Search Query
 
 | File                                                       | Purpose                                                    |
 | ---------------------------------------------------------- | ---------------------------------------------------------- |
-| `apps/gateway/src/modules/embeddings/embedding-client.ts`  | Ollama HTTP wrapper with retry logic                       |
+| `apps/gateway/src/modules/embeddings/embedding-client.ts`  | Provider-agnostic HTTP client (Ollama + TEI) with retry    |
 | `apps/gateway/src/modules/embeddings/embedding-service.ts` | Queue API, content hashing, text chunking                  |
 | `apps/gateway/src/modules/embeddings/embedding-worker.ts`  | Redis BRPOP consumer, batch processing                     |
 | `apps/gateway/src/modules/search/service.ts`               | Hybrid search with RRF, semantic search, graceful fallback |
@@ -69,7 +69,7 @@ The `mode` query parameter controls search behavior:
 | `semantic`         | pgvector cosine similarity only                      |
 | `hybrid` (default) | Both combined via RRF (~84% retrieval precision)     |
 
-When `VECTOR_SEARCH_ENABLED=false` or Ollama is down, all modes gracefully fall back to keyword search.
+When `VECTOR_SEARCH_ENABLED=false` or the embedding provider is unavailable, all modes gracefully fall back to keyword search.
 
 ### Embedding Pipeline
 
@@ -102,20 +102,47 @@ CREATE INDEX idx_embeddings_hnsw ON embeddings
 
 ### Environment Variables
 
+**Ollama (default):**
+
 ```bash
-OLLAMA_URL=http://localhost:11434      # Ollama API endpoint
-EMBEDDING_MODEL=nomic-embed-text       # Model name
-EMBEDDING_DIMENSIONS=768               # Vector dimensions
-VECTOR_SEARCH_ENABLED=false            # Feature flag (enable after setup)
+EMBEDDING_PROVIDER=ollama
+OLLAMA_URL=http://localhost:11434
+EMBEDDING_MODEL=nomic-embed-text
+EMBEDDING_DIMENSIONS=768
+VECTOR_SEARCH_ENABLED=true
 ```
+
+**TEI + Qwen3-Embedding-0.6B:**
+
+```bash
+EMBEDDING_PROVIDER=tei
+TEI_URL=http://localhost:8080
+EMBEDDING_MODEL=Qwen/Qwen3-Embedding-0.6B
+EMBEDDING_DIMENSIONS=1024
+VECTOR_SEARCH_ENABLED=true
+```
+
+`EMBEDDING_PROVIDER` defaults to `ollama` — existing deployments require no changes.
 
 ## Deployment
 
-1. Deploy with `VECTOR_SEARCH_ENABLED=false`
-2. Pull embedding model: `docker exec commune-ollama ollama pull nomic-embed-text`
-3. Run migration 0039 (creates pgvector extension + embeddings table)
-4. Run backfill: `bun run infrastructure/scripts/backfill-embeddings.ts`
-5. Set `VECTOR_SEARCH_ENABLED=true` and restart gateway
+**With Ollama:**
+
+1. Start Ollama and pull the model: `docker exec commune-ollama ollama pull nomic-embed-text`
+2. Set `EMBEDDING_PROVIDER=ollama`, `VECTOR_SEARCH_ENABLED=true`
+3. Restart gateway
+
+**With TEI:**
+
+1. Start TEI: `docker run --rm -p 8080:80 ghcr.io/huggingface/text-embeddings-inference:cpu-1.6 --model-id Qwen/Qwen3-Embedding-0.6B`
+2. Set `EMBEDDING_PROVIDER=tei`, `TEI_URL=http://localhost:8080`, `EMBEDDING_DIMENSIONS=1024`, `VECTOR_SEARCH_ENABLED=true`
+3. Restart gateway
+
+For both providers, backfill existing content after enabling:
+
+```bash
+bun run infrastructure/scripts/backfill-embeddings.ts
+```
 
 ## API Changes
 
@@ -135,4 +162,4 @@ VECTOR_SEARCH_ENABLED=false            # Feature flag (enable after setup)
 
 - [f010-message-search.md](f010-message-search.md) — Original keyword search
 - [f038-agent-apis.md](f038-agent-apis.md) — Agent APIs (search endpoint)
-- [docs/architecture/INTEGRATIONS.md](../architecture/INTEGRATIONS.md) — Ollama integration details
+- [docs/architecture/INTEGRATIONS.md](../architecture/INTEGRATIONS.md) — Ollama and TEI integration details

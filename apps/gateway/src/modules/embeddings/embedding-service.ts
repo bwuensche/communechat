@@ -1,7 +1,7 @@
 // Embedding service — public API for queueing and querying embeddings
 
 import { getRedis } from "@commune/utils/redis";
-import { embedOne } from "./embedding-client";
+import { embedOne, getEmbeddingPrefix } from "./embedding-client";
 import crypto from "crypto";
 import { getLogger } from "@commune/utils/logger";
 
@@ -60,7 +60,7 @@ export async function removeEmbedding(
  * Embed a search query for vector comparison.
  */
 export async function embedQuery(text: string): Promise<number[]> {
-  return embedOne(`search_query: ${text}`);
+  return embedOne(`${getEmbeddingPrefix("query")}${text}`);
 }
 
 /**
