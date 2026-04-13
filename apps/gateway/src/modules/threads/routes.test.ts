@@ -154,17 +154,21 @@ const MOCK_REPLY_VALUE = {
     threadId: THREAD_ID,
     channelId: "cccccccc-cccc-cccc-cccc-cccccccccccc",
     content: "Hello thread",
-    createdAt: "2026-01-01T00:00:00.000Z",
+    createdAt: new Date("2026-01-01"),
+    editedAt: null as Date | null,
     author: {
       id: "test-user-id",
       username: "tester",
-      displayName: null,
-      avatarUrl: null,
+      displayName: "tester",
+      avatarUrl: null as string | null,
     },
-    attachments: [],
-    reactions: [],
+    attachments: [] as never[],
+    reactions: [] as never[],
   },
   replyCount: 5,
+  serverId: "ssssssss-ssss-ssss-ssss-ssssssssssss",
+  channelId: "cccccccc-cccc-cccc-cccc-cccccccccccc",
+  parentMessageId: "pppppppp-pppp-pppp-pppp-pppppppppppp",
 };
 
 function makeApp() {
@@ -281,7 +285,7 @@ describe("POST /api/v1/threads/:threadId/messages — nonce pass-through regress
 
       expect(response.status).toBe(201);
       const [, , , , passedNonce] = vi.mocked(threadService.replyToThread).mock
-        .calls[0];
+        .calls[0]!;
       expect(passedNonce).toBe(uuidNonce);
     });
   });
@@ -292,7 +296,10 @@ describe("POST /api/v1/threads/:threadId/messages — nonce pass-through regress
         content: "Hello thread",
         nonce: "n1",
       });
-      const body = await response.json();
+      const body = (await response.json()) as {
+        message: { id: string };
+        replyCount: number;
+      };
 
       expect(response.status).toBe(201);
       expect(body.message.id).toBe(MOCK_REPLY_VALUE.message.id);

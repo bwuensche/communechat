@@ -143,7 +143,7 @@ const mockThread = {
   channelId: CHANNEL_ID,
   parentMessageId: "parent-msg-1",
   replyCount: 4,
-  archivedAt: null,
+  archivedAt: null as Date | null,
   lastReplyAt: null,
   lastReplyAuthorId: null,
   updatedAt: new Date(),
@@ -242,7 +242,7 @@ describe("replyToThread — nonce dedup path (F062 regression)", () => {
       >("../../platform/data-helpers");
       vi.mocked(checkChannelPerm).mockResolvedValue({
         ok: true,
-        value: undefined,
+        value: true as const,
       });
 
       await replyToThread(
@@ -310,7 +310,7 @@ describe("replyToThread — nonce dedup path (F062 regression)", () => {
       >("../../platform/data-helpers");
       vi.mocked(checkChannelPerm).mockResolvedValue({
         ok: true,
-        value: undefined,
+        value: true as const,
       });
 
       await replyToThread(

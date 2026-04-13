@@ -8,8 +8,14 @@ import type { AgentMemoryEntry } from "@commune/types";
 import { type Result, ok, err } from "../../platform/result";
 import { getLogger } from "@commune/utils/logger";
 import { escapeLikePattern } from "@commune/gateway-shared";
+import type { MetricsCounter } from "@commune/gateway-shared";
 
 const log = getLogger(["commune", "gateway", "agents"]);
+
+let agentMemoryOpsCounter: MetricsCounter | null = null;
+export function setAgentMemoryMetrics(c: MetricsCounter): void {
+  agentMemoryOpsCounter = c;
+}
 
 // Error types
 export type MemoryErrorCode =
@@ -56,6 +62,8 @@ export async function getMemoryValue(
       return err("KEY_NOT_FOUND", `Key "${key}" not found`);
     }
 
+    agentMemoryOpsCounter?.inc({ type: "get" });
+    log.debug("Agent memory key read", { userId, key });
     return ok({
       key: entry.key,
       value: entry.value,
@@ -97,6 +105,8 @@ export async function setMemoryValue(
       return err("INVALID_INPUT", "Failed to set memory value");
     }
 
+    agentMemoryOpsCounter?.inc({ type: "set" });
+    log.debug("Agent memory key set", { userId, key });
     return ok({
       key: entry.key,
       value: entry.value,
@@ -126,6 +136,8 @@ export async function deleteMemoryValue(
       return err("KEY_NOT_FOUND", `Key "${key}" not found`);
     }
 
+    agentMemoryOpsCounter?.inc({ type: "delete" });
+    log.debug("Agent memory key deleted", { userId, key });
     return ok(true);
   } catch (error) {
     log.error("Failed to delete memory value", { error });
@@ -164,6 +176,8 @@ export async function listMemoryKeys(
         .orderBy(agentMemory.key);
     }
 
+    agentMemoryOpsCounter?.inc({ type: "list" });
+    log.debug("Agent memory keys listed", { userId, prefix });
     return ok(results.map((r) => r.key));
   } catch (error) {
     log.error("Failed to list memory keys", { error });

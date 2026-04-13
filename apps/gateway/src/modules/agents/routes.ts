@@ -25,6 +25,9 @@ import * as threadService from "./thread-service";
 import * as searchService from "../search/service";
 import { checkRateLimitGeneric, RATE_LIMITS } from "../../platform/redis";
 import type { AgentStatusColor } from "@commune/types";
+import { getLogger } from "@commune/utils/logger";
+
+const log = getLogger(["commune", "gateway", "agents"]);
 
 // Apply auth to all agent routes
 const agentRoutes = new Hono()
@@ -247,6 +250,7 @@ const agentRoutes = new Hono()
         RATE_LIMITS.agentMemoryWrite,
       );
       if (!rateLimitResult.allowed) {
+        log.warn("Agent memory write rate limited", { userId });
         return c.json(
           {
             ok: false,

@@ -60,7 +60,7 @@ describe("LiveKit Token Generation", () => {
       );
 
       // Decode JWT payload (base64url) and check iss claim
-      const payload = JSON.parse(atob(token.split(".")[1]));
+      const payload = JSON.parse(atob(token.split(".")[1]!));
       expect(payload.iss).toBe("commune-api");
     });
 

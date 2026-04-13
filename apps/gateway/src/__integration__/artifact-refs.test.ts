@@ -210,12 +210,12 @@ describe("F058: Artifact References in Messages", () => {
       const msg = data.message;
       expect(msg.artifactRefs).toBeDefined();
       expect(msg.artifactRefs).toHaveLength(1);
-      expect(msg.artifactRefs![0].id).toBe(artifact.id);
-      expect(msg.artifactRefs![0].type).toBe("html");
-      expect(msg.artifactRefs![0].title).toBe("Contract Draft");
-      expect(msg.artifactRefs![0].summary).toBe("Legal review");
-      expect(msg.artifactRefs![0].authorId).toBe(owner.user.id);
-      expect(msg.artifactRefs![0].createdAt).toBeDefined();
+      expect(msg.artifactRefs![0]!.id).toBe(artifact.id);
+      expect(msg.artifactRefs![0]!.type).toBe("html");
+      expect(msg.artifactRefs![0]!.title).toBe("Contract Draft");
+      expect(msg.artifactRefs![0]!.summary).toBe("Legal review");
+      expect(msg.artifactRefs![0]!.authorId).toBe(owner.user.id);
+      expect(msg.artifactRefs![0]!.createdAt).toBeDefined();
     });
 
     it("should create a message with multiple artifact references in order", async () => {
@@ -251,9 +251,9 @@ describe("F058: Artifact References in Messages", () => {
       const msg = data.message;
       expect(msg.artifactRefs).toHaveLength(3);
       // Verify ordering matches the input order
-      expect(msg.artifactRefs![0].title).toBe("First Artifact");
-      expect(msg.artifactRefs![1].title).toBe("Second Artifact");
-      expect(msg.artifactRefs![2].title).toBe("Third Artifact");
+      expect(msg.artifactRefs![0]!.title).toBe("First Artifact");
+      expect(msg.artifactRefs![1]!.title).toBe("Second Artifact");
+      expect(msg.artifactRefs![2]!.title).toBe("Third Artifact");
     });
 
     it("should create a message with only artifact refs (no text content)", async () => {
@@ -362,9 +362,11 @@ describe("F058: Artifact References in Messages", () => {
       expect(fetchResponse.status).toBe(200);
       const data = (await fetchResponse.json()) as MessagesListResponse;
       expect(data.messages).toHaveLength(1);
-      expect(data.messages[0].artifactRefs).toBeDefined();
-      expect(data.messages[0].artifactRefs).toHaveLength(1);
-      expect(data.messages[0].artifactRefs![0].title).toBe("Fetched Artifact");
+      expect(data.messages[0]!.artifactRefs).toBeDefined();
+      expect(data.messages[0]!.artifactRefs).toHaveLength(1);
+      expect(data.messages[0]!.artifactRefs![0]!.title).toBe(
+        "Fetched Artifact",
+      );
     });
 
     it("should batch-load artifact refs for multiple messages", async () => {
@@ -423,7 +425,7 @@ describe("F058: Artifact References in Messages", () => {
       const data = (await fetchResponse.json()) as MessagesListResponse;
       expect(data.messages).toHaveLength(1);
       // artifactRefs should be undefined or empty for messages without refs
-      expect(data.messages[0].artifactRefs).toBeUndefined();
+      expect(data.messages[0]!.artifactRefs).toBeUndefined();
     });
   });
 
@@ -460,7 +462,7 @@ describe("F058: Artifact References in Messages", () => {
       const data = (await fetchResponse.json()) as MessagesListResponse;
       expect(data.messages).toHaveLength(1);
       // Artifact ref cascaded away
-      expect(data.messages[0].artifactRefs ?? []).toHaveLength(0);
+      expect(data.messages[0]!.artifactRefs ?? []).toHaveLength(0);
     });
   });
 
@@ -572,9 +574,9 @@ describe("F058: Artifact References in Messages", () => {
 
       // Create 10 messages, each with 1-2 artifact refs
       for (let i = 0; i < 10; i++) {
-        const refs = [artifactList[i % 5].id];
+        const refs = [artifactList[i % 5]!.id];
         if (i % 3 === 0) {
-          refs.push(artifactList[(i + 1) % 5].id);
+          refs.push(artifactList[(i + 1) % 5]!.id);
         }
         await client.post(`/api/v1/channels/${channelId}/messages`, {
           content: `Message ${i}`,

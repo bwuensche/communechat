@@ -271,15 +271,16 @@ If you were adding upload metrics, you would:
 
 ### Application Metrics
 
-| Metric                            | Type      | Labels | Source           | Label values                  |
-| --------------------------------- | --------- | ------ | ---------------- | ----------------------------- |
-| `commune_messages_total`          | Counter   | type   | Message service  | created, updated, deleted     |
-| `commune_files_uploaded_total`    | Counter   | type   | File service     | image, video, audio, document |
-| `commune_files_upload_size_bytes` | Histogram | type   | File service     | image, video, audio, document |
-| `commune_search_queries_total`    | Counter   | type   | Search service   | text, hybrid, vector          |
-| `commune_search_duration_seconds` | Histogram | type   | Search service   | text, hybrid, vector          |
-| `commune_dm_messages_total`       | Counter   | type   | DM service       | message                       |
-| `commune_presence_updates_total`  | Counter   | type   | Presence service | online, offline, idle, dnd    |
+| Metric                            | Type      | Labels | Source               | Label values                  |
+| --------------------------------- | --------- | ------ | -------------------- | ----------------------------- |
+| `commune_messages_total`          | Counter   | type   | Message service      | created, updated, deleted     |
+| `commune_files_uploaded_total`    | Counter   | type   | File service         | image, video, audio, document |
+| `commune_files_upload_size_bytes` | Histogram | type   | File service         | image, video, audio, document |
+| `commune_search_queries_total`    | Counter   | type   | Search service       | text, hybrid, vector          |
+| `commune_search_duration_seconds` | Histogram | type   | Search service       | text, hybrid, vector          |
+| `commune_dm_messages_total`       | Counter   | type   | DM service           | message                       |
+| `commune_presence_updates_total`  | Counter   | type   | Presence service     | online, offline, idle, dnd    |
+| `commune_agent_memory_ops_total`  | Counter   | type   | Agent memory service | list, get, set, delete        |
 
 ### Security Metrics
 
@@ -332,15 +333,17 @@ All agent governance operations emit structured info logs and audit log entries.
 
 ### Key log statements for operators
 
-| Log message                                         | Level | Module                           | When                                    |
-| --------------------------------------------------- | ----- | -------------------------------- | --------------------------------------- |
-| `Non-owner agent update via MANAGE_AGENTS`          | info  | `commune.gateway.agents`         | Non-owner updates an agent profile      |
-| `Non-owner agent delete via MANAGE_AGENTS`          | info  | `commune.gateway.agents`         | Non-owner deletes an agent              |
-| `Non-owner agent settings update via MANAGE_AGENTS` | info  | `commune.gateway.agents`         | Non-owner changes server agent settings |
-| `Agent ownership transferred`                       | info  | `commune.gateway.agents`         | Agent transferred to new owner          |
-| `Agent binding created`                             | info  | `commune.gateway.agent-bindings` | New agent-to-channel binding            |
-| `Agent binding updated`                             | info  | `commune.gateway.agent-bindings` | Binding priority/enabled changed        |
-| `Agent binding deleted`                             | info  | `commune.gateway.agent-bindings` | Binding removed                         |
+| Log message                                         | Level | Module                           | When                                                            |
+| --------------------------------------------------- | ----- | -------------------------------- | --------------------------------------------------------------- |
+| `Non-owner agent update via MANAGE_AGENTS`          | info  | `commune.gateway.agents`         | Non-owner updates an agent profile                              |
+| `Non-owner agent delete via MANAGE_AGENTS`          | info  | `commune.gateway.agents`         | Non-owner deletes an agent                                      |
+| `Non-owner agent settings update via MANAGE_AGENTS` | info  | `commune.gateway.agents`         | Non-owner changes server agent settings                         |
+| `Agent ownership transferred`                       | info  | `commune.gateway.agents`         | Agent transferred to new owner                                  |
+| `Agent binding created`                             | info  | `commune.gateway.agent-bindings` | New agent-to-channel binding                                    |
+| `Agent binding updated`                             | info  | `commune.gateway.agent-bindings` | Binding priority/enabled changed                                |
+| `Agent binding deleted`                             | info  | `commune.gateway.agent-bindings` | Binding removed                                                 |
+| `Agent memory write rate limited`                   | warn  | `commune.gateway.agents`         | Agent exceeded 60 writes/min; includes userId for investigation |
+| `Agent memory key read/set/deleted/listed`          | debug | `commune.gateway.agents`         | Per-operation trace; query by userId/key in Loki                |
 
 ### Suggested LogQL queries
 

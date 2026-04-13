@@ -72,7 +72,9 @@ export function ArtifactPicker({
           },
         });
         if (res.ok) {
-          const data = await res.json();
+          const data = (await res.json()) as {
+            value: { artifacts: Artifact[]; hasMore: boolean };
+          };
           setArtifacts(data.value.artifacts);
         }
       } finally {

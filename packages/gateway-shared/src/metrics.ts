@@ -59,6 +59,7 @@ export interface MetricsInstance {
   dmMessagesTotal: Counter;
   presenceUpdatesTotal: Counter;
   rateLimitHitsTotal: Counter;
+  agentMemoryOpsTotal: Counter;
   jobsCompletedTotal: Counter;
   jobsFailedTotal: Counter;
   filesUploadSizeBytes: Histogram;
@@ -196,6 +197,13 @@ export function createMetrics(opts: MetricsOptions): MetricsInstance {
     registers: [registry],
   });
 
+  const agentMemoryOpsTotal = new Counter({
+    name: `${prefix}_agent_memory_ops_total`,
+    help: "Total agent memory operations by type (list, get, set, delete)",
+    labelNames: ["type"],
+    registers: [registry],
+  });
+
   const jobsCompletedTotal = new Counter({
     name: `${prefix}_jobs_completed_total`,
     help: "Total background job completions by job name",
@@ -272,6 +280,7 @@ export function createMetrics(opts: MetricsOptions): MetricsInstance {
     dmMessagesTotal,
     presenceUpdatesTotal,
     rateLimitHitsTotal,
+    agentMemoryOpsTotal,
     jobsCompletedTotal,
     jobsFailedTotal,
     jobsDurationSeconds,
