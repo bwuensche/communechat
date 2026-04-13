@@ -6,6 +6,7 @@
   "type": "module",
   "files": [
     "README.md",
+    "WHATS_NEW.md",
     "openclaw.plugin.json",
     "src/",
     "skills/",

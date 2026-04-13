@@ -21,11 +21,28 @@ All outbound HTTP requests are validated against a URL blocklist before executio
 ### Validated Entry Points
 
 - `runtime.ts:buildUrl()` — validates `baseUrl` from account config before every API call
-- `tools/commune-audio.ts` — validates `audioUrl` before fetching remote audio files
+- `tools/commune-audio.ts` — validates `audioUrl` before fetching remote audio files, then uses `safeFetch` (see below) to follow redirects
 
 ### Scheme Allowlist
 
 Only `http:` and `https:` URL schemes are permitted. All other schemes (e.g., `file:`, `ftp:`, `data:`) are rejected.
+
+### Redirect-safe fetching (F061)
+
+`validateUrl()` only checks the URL you pass to it. Without redirect awareness, a public short-link URL that validates cleanly can redirect to `http://127.0.0.1/` and leak internal services. F061 closes this with `safeFetch()` in `runtime.ts`:
+
+1. All caller-supplied URL fetches use `safeFetch`, NOT raw `fetch`
+2. `safeFetch` forces `redirect: "manual"` on the initial request
+3. On a `3xx` response with a `Location` header, `safeFetch` resolves the target URL against the current one and re-runs `validateUrl` before following
+4. The chain is capped at **3 hops** — the 4th redirect throws `TooManyRedirectsError`
+5. Any hop resolving to a blocked range throws `BlockedRedirectError` with the blocked URL redacted from the message
+
+Applied at:
+
+- `channel.ts:sendMedia` — agents supplying media URLs can no longer tunnel to internal IPs via a public shortlink
+- `tools/commune-audio.ts` — `commune_play_sound` uploading from a URL goes through `safeFetch`
+
+Any future call sites that fetch agent-supplied URLs **must** use `safeFetch` — do not add raw `fetch()` calls for untrusted URLs.
 
 ## Token Handling
 
@@ -58,6 +75,22 @@ Forward-auth tokens are cached in memory and refreshed 60 seconds before expiry.
 ## HTTP Timeouts
 
 All HTTP requests use a 30-second `AbortController` timeout (configured as `FETCH_TIMEOUT_MS` in `runtime.ts`). This prevents slow or unresponsive servers from blocking the plugin indefinitely.
+
+## Outbound Rate Limiting (F061)
+
+Every outbound send is queued through a **per-account token bucket** before it reaches the Commune HTTP API. This protects the upstream gateway from a runaway agent loop that could otherwise DoS the very server it posts to.
+
+| Default           | Value | Tunable                                                  |
+| ----------------- | ----- | -------------------------------------------------------- |
+| Sustained rate    | 10/s  | `channels.commune.rateLimit.outbound.sustainedPerSecond` |
+| Burst capacity    | 20    | `channels.commune.rateLimit.outbound.burst`              |
+| Max pending queue | 100   | `channels.commune.rateLimit.outbound.maxQueue`           |
+
+**Threat handled**: a buggy or adversarial agent emitting thousands of `sendText` calls in a tight loop can no longer saturate the Commune gateway's ingress. The 101st pending send rejects synchronously with `OutboundQueueOverflowError` instead of silently queueing forever — giving the agent a real error to surface and log rather than a silent infinite buffer.
+
+**Idempotency nonce contract**: every outbound message carries a nonce (caller-supplied or auto-generated `crypto.randomUUID()`). This is a **safety contract** — if retry logic is ever added to this path, retries MUST reuse the same nonce so the Commune gateway can de-duplicate. Currently the plugin does NOT auto-retry on HTTP failure, so double-posts are impossible today; the nonce exists to make future retries safe.
+
+**Not protected**: this rate limit is plugin-side only. It does not replace Commune gateway-side rate limiting — a compromised credential used outside the plugin has no such throttle. Configure Commune-side rate limits for defense in depth.
 
 ## Audio Upload Limits
 

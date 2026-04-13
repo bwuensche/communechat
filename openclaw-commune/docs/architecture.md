@@ -23,9 +23,10 @@ src/
 ├── index.ts              Plugin entry — register(api), exports plugin object
 ├── channel.ts            ChannelPlugin adapter — wires all sub-adapters together
 ├── config.ts             Config adapter + policy checks + account resolution
-├── runtime.ts            Singleton runtime — HTTP client, WS map, caches, security helpers
-├── gateway.ts            WebSocket lifecycle — connect, reconnect, disconnect
-├── outbound.ts           Send text/media to channels, DMs, threads
+├── runtime.ts            Singleton runtime — HTTP client, WS map, caches, safeFetch (F061), security helpers
+├── gateway.ts            WebSocket lifecycle — connect, reconnect, reconnect backfill (F061), disconnect
+├── outbound.ts           Send text/media to channels, DMs, threads (token-bucket queued, F061)
+├── send-queue.ts         Per-account token bucket + OutboundQueueOverflowError (F061)
 ├── inbound.ts            Normalize WS events → InboundMessage, policy filtering
 ├── streaming.ts          REST and SSE/NDJSON streaming modes
 ├── threading.ts          Create threads, reply to threads, list threads
@@ -114,10 +115,52 @@ When a user interacts with a GenUI element (button click, select change, text in
 ```
 OpenClaw outbound adapter
   → channel.ts (parseTarget)
-    → outbound.ts (sendText / sendMedia)
-      → runtime.ts (http.fetch with auth + timeout)
-        → Commune REST API
+    → outbound.ts (sendText / sendMedia, nonce injection)
+      → send-queue.ts (per-account token bucket, F061)
+        → runtime.ts (http.fetch with auth + timeout)
+          → Commune REST API
 ```
+
+**Per-account token bucket (F061)**: every outbound send passes through `send-queue.ts` before hitting the HTTP helper. Defaults: 10 msgs/sec sustained, burst of 20, 100-pending cap. On overflow, the enqueue rejects synchronously with `OutboundQueueOverflowError`. Each account key has an isolated bucket. See [configuration.md](./configuration.md#outbound-rate-limit-f061) for tuning.
+
+**Idempotency nonce (F061)**: `ensureNonce()` in `outbound.ts` injects `crypto.randomUUID()` when the caller hasn't supplied a nonce. This is the contract for any future retry logic — retries must reuse the same nonce so the Commune gateway can de-duplicate.
+
+### Reconnect Backfill (F061)
+
+When the Commune WebSocket connection drops and the plugin reconnects, the plugin fetches any messages missed during the gap:
+
+```
+scheduleReconnect → WS reopens → "connected" welcome frame
+  → performReconnectBackfill
+    → for each channel in lastSeenByChannel (per-account state):
+        backfillChannel
+          → runtime.http.fetch GET /api/v1/channels/:id/messages?after=<lastSeenId>&limit=100
+            → filter out anchor row (L033 / L025 edge case)
+              → normalizeWsEvent → onMessage (same path as live events)
+```
+
+Safety bounds (all enforced in `gateway.ts:backfillChannel`):
+
+- **First connect is never backfilled** — only reconnects. Tracked via `hasConnectedBefore` per account
+- **Upper cap: 500 messages per channel** — if the server keeps returning full pages past that threshold, the plugin logs a single warning and gives up on that channel (live events resume normally)
+- **Age cap: 1 hour** — if the last-seen timestamp is more than an hour old, the plugin logs a warning and skips backfill for that channel (it assumes the gap is too large to be worth replaying)
+- **Per-channel error isolation** — a fetch failure for channel A does not abort backfill for channels B/C/D
+- **L033 anchor filtering** — the gateway's `?after=<id>` cursor uses `gt(createdAt)` at the SQL layer, but drizzle round-trips `createdAt` as a JS Date (millisecond precision) while Postgres stores microsecond precision; the anchor row can leak back into the first response page. `backfillChannel` filters out any message whose `id === lastSeenId` before emitting it to `onMessage`
+
+**Cursor tracking**: `lastSeenByChannel: Map<channelId, messageId>` is updated on every live `message:new`/`message:updated` event that passes policy filters (reactions/interactions do not advance the cursor). State persists across `connectGateway()` restarts but is wiped by `disconnectGateway()`.
+
+**No backfill for DMs/threads**: only top-level channel messages are backfilled in F061. DM conversations and thread replies rely on the existing live-event stream — expanding this is a follow-up if needed.
+
+### Redirect-safe outbound fetching (F061)
+
+Any plugin code that calls `fetch()` with an agent-supplied URL must use `safeFetch()` from `runtime.ts` instead of the raw global `fetch`. `safeFetch`:
+
+1. Forces `redirect: "manual"` on the initial request
+2. Re-runs `validateUrl` on every `Location` header before following (up to 3 hops)
+3. Throws `BlockedRedirectError` if any hop resolves to a loopback/RFC-1918/link-local address (even if the starting URL was public)
+4. Throws `TooManyRedirectsError` on the 4th hop
+
+Currently applied to: `channel.ts:sendMedia` and `tools/commune-audio.ts` (upload-from-URL path). See [security.md](./security.md#redirect-safe-fetching-f061) for the full threat model.
 
 ### Streaming
 

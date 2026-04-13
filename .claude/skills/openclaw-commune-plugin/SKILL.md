@@ -44,10 +44,11 @@ openclaw-commune/
 ├── src/
 │   ├── index.ts                    # register(api) entry — registers channel + tools + services
 │   ├── channel.ts                  # ChannelPlugin definition (the big one)
-│   ├── runtime.ts                  # Singleton runtime state (Commune WS client, caches)
-│   ├── config.ts                   # Config types, resolvers, validators, account helpers
-│   ├── gateway.ts                  # Gateway adapter (start/stop Commune WS connection)
-│   ├── outbound.ts                 # Send messages, media, artifacts, effects to Commune
+│   ├── runtime.ts                  # Singleton runtime state (Commune WS client, caches, safeFetch F061)
+│   ├── config.ts                   # Config types, resolvers, validators, account helpers, rateLimit.outbound (F061)
+│   ├── gateway.ts                  # Gateway adapter (start/stop Commune WS, reconnect backfill F061)
+│   ├── outbound.ts                 # Send messages, media, artifacts, effects to Commune (token-bucket queued, F061)
+│   ├── send-queue.ts               # Per-account token bucket + OutboundQueueOverflowError (F061)
 │   ├── inbound.ts                  # Receive and normalize Commune events → OpenClaw messages
 │   ├── threading.ts                # Thread support adapter
 │   ├── streaming.ts                # SSE-based streaming/GenUI adapter
@@ -635,6 +636,40 @@ Where hash16 = first 16 chars of SHA256(`commune:{accountId}:{conversationId}`).
 16. **audioAsVoice limitation**: The OpenClaw core supports `audioAsVoice` in `ReplyPayload`
     but the Commune gateway's messages API has no voice message type. This cannot be
     implemented without gateway-side changes.
+
+17. **F061 outbound token bucket** (`send-queue.ts`): every outbound `sendText`/`sendMedia`
+    passes through a per-account token bucket before hitting the HTTP helper. Defaults:
+    10 msgs/s sustained, burst of 20, 100-pending cap. On overflow the enqueue rejects
+    synchronously with `OutboundQueueOverflowError`. Tunable via
+    `channels.commune.rateLimit.outbound.{sustainedPerSecond,burst,maxQueue}` in user
+    config. Per-account isolation — saturating `default` does not affect `staging`.
+    Do NOT bypass the queue if you add new outbound code paths.
+
+18. **F061 idempotency nonce**: `ensureNonce()` in `outbound.ts` injects a
+    `crypto.randomUUID()` on every send that lacks a caller-supplied nonce. This is
+    the contract for any future retry logic — retries MUST reuse the same nonce so
+    the Commune gateway can deduplicate. The plugin does NOT currently auto-retry on
+    HTTP failure; the nonce exists to make future retries safe.
+
+19. **F061 reconnect backfill**: `gateway.ts:performReconnectBackfill` runs on every
+    reconnect (not first connect) and fetches any messages missed during the WS gap via
+    `GET /api/v1/channels/:id/messages?after=<lastSeenId>&limit=100`. Results are fed
+    through `normalizeWsEvent` → `onMessage` — the same path live events take — so
+    downstream code cannot distinguish them. Per-channel state (`lastSeenByChannel`,
+    `lastSeenAtByChannel`) is updated on live `message:new`/`message:updated` events.
+    Bounds: 500 messages or 1 hour per channel, then bail out with a single warning.
+    Per-channel errors are isolated — one failure does not block other channels.
+    First connect is never backfilled (tracked via `hasConnectedBefore`). **L033**:
+    the gateway's `after=<id>` cursor uses `gt(createdAt)` which can return the anchor
+    row itself due to millisecond/microsecond precision loss; `backfillChannel` filters
+    out `m.id === lastSeenId` before emitting to `onMessage`.
+
+20. **F061 safeFetch**: for any plugin code that calls `fetch()` with an agent-supplied
+    URL, use `safeFetch` from `runtime.ts`, NOT raw `fetch`. `safeFetch` forces
+    `redirect: "manual"`, re-runs `validateUrl` on each `Location` header up to 3 hops,
+    and throws `BlockedRedirectError` / `TooManyRedirectsError` on violation. Applied
+    in `channel.ts:sendMedia` and `tools/commune-audio.ts`. Adding new agent-URL fetch
+    sites without using `safeFetch` reintroduces the SSRF redirect-chain gap.
 
 ---
 

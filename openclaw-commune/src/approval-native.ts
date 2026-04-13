@@ -45,7 +45,16 @@ export const communeApprovalNative: ChannelApprovalNativeAdapter = {
     if (threadId) {
       return { to: `thread:${threadId}`, threadId };
     }
-    return { to };
+    // OpenClaw core populates `turnSourceTo` from `runContext.currentChannelId`
+    // which can arrive as a bare UUID with no `channel:` / `dm:` / `thread:`
+    // prefix (see MEDIUM-3 follow-up). The ChannelApprovalNativeTarget.to field
+    // must be a prefixed target string — Discord normalizes the same way in
+    // `extensions/discord/src/approval-native.ts`. Without this, the plugin
+    // only works by accident because `parseTarget` silently defaults bare
+    // strings to `channel:<id>`, and any future caller that does not use
+    // `parseTarget` would mis-dispatch.
+    const normalizedTo = to.includes(":") ? to : `channel:${to}`;
+    return { to: normalizedTo };
   },
 
   resolveApproverDmTargets(params: {

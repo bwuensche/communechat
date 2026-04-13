@@ -142,6 +142,8 @@ See [`docs/`](docs/) for detailed documentation:
 - [Agent Tools](docs/agent-tools.md) — tool schemas, parameters, examples
 - [Security](docs/security.md) — SSRF protection, token handling, policies
 
+**For plugin operators**: read [`WHATS_NEW.md`](WHATS_NEW.md) (operator-facing changelog) and [`docs/operator-f061-changes.md`](docs/operator-f061-changes.md) (deep-dive on the F061 + F062 feature wave). The `WHATS_NEW.md` ships with the installed package, so you can find it at `node_modules/@commune/openclaw-plugin/WHATS_NEW.md` after `openclaw plugins install @commune/openclaw-plugin`.
+
 ## License
 
 MIT

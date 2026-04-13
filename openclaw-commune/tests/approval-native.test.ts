@@ -103,6 +103,78 @@ describe("approval-native", () => {
       });
       expect(target).toBeNull();
     });
+
+    // MEDIUM-3 (code review follow-up): OpenClaw core populates `turnSourceTo`
+    // from `runContext.currentChannelId` which may be a BARE UUID without a
+    // `channel:` / `dm:` / `thread:` prefix. Commune's outbound adapter parses
+    // targets through `parseTarget` which silently defaults bare strings to
+    // `{ type: "channel", id }`, so the plugin "worked by accident". The real
+    // contract is that `ChannelApprovalNativeTarget.to` must be a prefixed
+    // target string — Discord does this explicitly in
+    // `openclaw/extensions/discord/src/approval-native.ts:100-106`. Ensure
+    // the plugin normalizes the same way.
+    it("normalizes a bare UUID turnSourceTo to channel:<id>", () => {
+      const bareRequest = {
+        ...mockRequest,
+        request: {
+          command: "ls",
+          turnSourceTo: "ch-1", // bare UUID, no prefix
+        },
+      };
+      const target = communeApprovalNative.resolveOriginTarget!({
+        cfg: makeConfig(),
+        approvalKind: "exec",
+        request: bareRequest,
+      });
+      expect(target).not.toBeNull();
+      expect(target!.to).toBe("channel:ch-1");
+    });
+
+    it("passes already-prefixed channel target through unchanged", () => {
+      const target = communeApprovalNative.resolveOriginTarget!({
+        cfg: makeConfig(),
+        approvalKind: "exec",
+        request: {
+          ...mockRequest,
+          request: { command: "ls", turnSourceTo: "channel:ch-xyz" },
+        },
+      });
+      expect(target).not.toBeNull();
+      expect(target!.to).toBe("channel:ch-xyz");
+    });
+
+    it("passes already-prefixed dm target through unchanged", () => {
+      const target = communeApprovalNative.resolveOriginTarget!({
+        cfg: makeConfig(),
+        approvalKind: "exec",
+        request: {
+          ...mockRequest,
+          request: { command: "ls", turnSourceTo: "dm:user-z" },
+        },
+      });
+      expect(target).not.toBeNull();
+      expect(target!.to).toBe("dm:user-z");
+    });
+
+    it("threadId branch still takes precedence over bare-UUID normalization", () => {
+      // When turnSourceThreadId is present, the thread: form wins regardless
+      // of whether turnSourceTo was prefixed or bare.
+      const target = communeApprovalNative.resolveOriginTarget!({
+        cfg: makeConfig(),
+        approvalKind: "exec",
+        request: {
+          ...mockRequest,
+          request: {
+            command: "ls",
+            turnSourceTo: "ch-1", // bare; should still yield thread:thr-9
+            turnSourceThreadId: "thr-9",
+          },
+        },
+      });
+      expect(target).not.toBeNull();
+      expect(target!.to).toBe("thread:thr-9");
+      expect(target!.threadId).toBe("thr-9");
+    });
   });
 
   describe("resolveApproverDmTargets", () => {

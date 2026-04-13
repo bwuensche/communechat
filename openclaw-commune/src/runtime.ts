@@ -165,21 +165,39 @@ export async function safeFetch(
 }
 
 /**
- * Build a safe Error for HTTP failures.
- * Strips any Bearer tokens from the response body before including it.
- * Body is truncated to 200 characters.
+ * Error class for HTTP failures. Exposes the numeric `status` so callers —
+ * notably the outbound retry logic — can classify errors as retryable
+ * (5xx, 429) vs non-retryable (4xx). Strips Bearer tokens and client_secret
+ * values from the response body before building the message. Body is
+ * truncated to 200 characters.
+ */
+export class HttpStatusError extends Error {
+  override readonly name = "HttpStatusError";
+  readonly status: number;
+
+  constructor(operation: string, status: number, body: string) {
+    const safeBody = body
+      .replace(/Bearer\s+\S+/gi, "Bearer [REDACTED]")
+      .replace(/client_secret=[^&\s"']*/gi, "client_secret=[REDACTED]");
+    const truncated =
+      safeBody.length > 200 ? safeBody.slice(0, 200) + "..." : safeBody;
+    super(`${operation}: HTTP ${status} — ${truncated}`);
+    this.status = status;
+  }
+}
+
+/**
+ * Build a safe Error for HTTP failures. Backwards-compatible factory that
+ * returns an HttpStatusError. Callers treat the return value as an `Error`
+ * today; code that needs retry classification can `instanceof HttpStatusError`
+ * to read `.status`.
  */
 export function httpError(
   operation: string,
   status: number,
   body: string,
-): Error {
-  const safeBody = body
-    .replace(/Bearer\s+\S+/gi, "Bearer [REDACTED]")
-    .replace(/client_secret=[^&\s"']*/gi, "client_secret=[REDACTED]");
-  const truncated =
-    safeBody.length > 200 ? safeBody.slice(0, 200) + "..." : safeBody;
-  return new Error(`${operation}: HTTP ${status} — ${truncated}`);
+): HttpStatusError {
+  return new HttpStatusError(operation, status, body);
 }
 
 const FETCH_TIMEOUT_MS = 30_000;

@@ -176,6 +176,44 @@ The forward-auth system is designed to support additional providers. New provide
 2. Add the config type to `ForwardAuthConfig` union in `types.ts`
 3. Register in the factory switch in `src/forward-auth/index.ts`
 
+### Outbound Rate Limit (F061)
+
+The plugin throttles outbound sends per account with a token bucket to protect the Commune gateway from runaway agent loops. Defaults are sensible for a typical bot — tune only if you know you need to.
+
+```json
+{
+  "channels": {
+    "commune": {
+      "rateLimit": {
+        "outbound": {
+          "sustainedPerSecond": 10,
+          "burst": 20,
+          "maxQueue": 100
+        }
+      }
+    }
+  }
+}
+```
+
+| Field                | Type   | Default | Description                                                                                                          |
+| -------------------- | ------ | ------- | -------------------------------------------------------------------------------------------------------------------- |
+| `sustainedPerSecond` | number | `10`    | Messages per second the bucket refills at once burst capacity is exhausted. Must be a positive integer.              |
+| `burst`              | number | `20`    | Maximum number of sends that can fire back-to-back before the sustained rate takes over. Must be a positive integer. |
+| `maxQueue`           | number | `100`   | Maximum number of pending sends before new enqueues reject synchronously with `OutboundQueueOverflowError`.          |
+
+**Overflow behavior**: When the queue is full (>100 pending), `sendText`/`sendMedia` reject immediately with a typed `OutboundQueueOverflowError`. Agents should surface this error rather than silently dropping sends — the typical root cause is an agent loop, not legitimate traffic.
+
+**Idempotency**: every outbound send carries a nonce (either caller-supplied or auto-generated via `crypto.randomUUID()`). This is the idempotency contract for any future retry logic — callers that implement retries must reuse the same nonce. Current outbound sends do NOT auto-retry on HTTP failure.
+
+**Per-account isolation**: each account key gets its own bucket. Saturation on `default` does not affect `staging`.
+
+**When to tune**:
+
+- **Lower** the burst/sustained rate if your Commune gateway has aggressive ingress rate limits
+- **Raise** the burst if a legitimate workflow needs to post > 20 messages back-to-back (e.g. slash-command help pages, bulk approval cards)
+- **Raise** `maxQueue` only if legitimate bursts routinely exceed 100 pending — otherwise you're masking an agent bug
+
 ### Session Mode
 
 Controls conversation session isolation.

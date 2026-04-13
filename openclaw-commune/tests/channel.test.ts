@@ -172,5 +172,78 @@ describe("communePlugin", () => {
         });
       expect(result).toBe(false);
     });
+
+    // MEDIUM-1 (code review follow-up): the upstream ChannelOutboundAdapter
+    // SDK contract defines `resolveTarget` as an optional method that returns
+    // a structured `{ ok: true, to: string } | { ok: false; error: Error }`
+    // so the core runtime can pre-validate targets before dispatching.
+    // Discord implements this in openclaw/extensions/discord/src/channel.ts:850.
+    // Commune should mirror the pattern so invalid targets surface as errors
+    // before the send is attempted, rather than silently falling through
+    // `parseTarget`'s lenient bare-UUID → channel default.
+    describe("resolveTarget", () => {
+      it("passes through an already-prefixed channel target", () => {
+        const result = communePlugin.outbound?.resolveTarget?.({
+          to: "channel:ch-1",
+        });
+        expect(result).toEqual({ ok: true, to: "channel:ch-1" });
+      });
+
+      it("passes through an already-prefixed dm target", () => {
+        const result = communePlugin.outbound?.resolveTarget?.({
+          to: "dm:user-z",
+        });
+        expect(result).toEqual({ ok: true, to: "dm:user-z" });
+      });
+
+      it("passes through an already-prefixed thread target", () => {
+        const result = communePlugin.outbound?.resolveTarget?.({
+          to: "thread:thr-9",
+        });
+        expect(result).toEqual({ ok: true, to: "thread:thr-9" });
+      });
+
+      it("normalizes a bare UUID to channel:<id>", () => {
+        const result = communePlugin.outbound?.resolveTarget?.({
+          to: "ch-raw-uuid",
+        });
+        expect(result).toEqual({ ok: true, to: "channel:ch-raw-uuid" });
+      });
+
+      it("rejects missing `to` with ok: false", () => {
+        const result = communePlugin.outbound?.resolveTarget?.({});
+        expect(result?.ok).toBe(false);
+        if (result && result.ok === false) {
+          expect(result.error).toBeInstanceOf(Error);
+        }
+      });
+
+      it("rejects empty string `to` with ok: false", () => {
+        const result = communePlugin.outbound?.resolveTarget?.({ to: "" });
+        expect(result?.ok).toBe(false);
+      });
+
+      it("rejects whitespace-only `to` with ok: false", () => {
+        const result = communePlugin.outbound?.resolveTarget?.({ to: "   " });
+        expect(result?.ok).toBe(false);
+      });
+
+      it("rejects a target with an unknown prefix", () => {
+        // Agents that paste arbitrary prefixes must not silently become channels.
+        // parseTarget defaults unknown prefixes to channel; resolveTarget is
+        // strict so callers see the issue early.
+        const result = communePlugin.outbound?.resolveTarget?.({
+          to: "user:alice",
+        });
+        expect(result?.ok).toBe(false);
+      });
+
+      it("rejects a target with a colon but empty id", () => {
+        const result = communePlugin.outbound?.resolveTarget?.({
+          to: "channel:",
+        });
+        expect(result?.ok).toBe(false);
+      });
+    });
   });
 });

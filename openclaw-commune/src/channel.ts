@@ -117,6 +117,50 @@ export const communePlugin: ChannelPlugin<ResolvedCommuneAccount> = {
       );
     },
 
+    // MEDIUM-1 (code review follow-up): give the core runtime a structured
+    // target validator so invalid `to` strings surface as errors before the
+    // send is attempted. Mirrors Discord's pattern in
+    // `openclaw/extensions/discord/src/channel.ts:850`. The implementation is
+    // intentionally stricter than the internal `parseTarget` helper:
+    // `parseTarget` is lenient (unknown prefixes default to channel), while
+    // `resolveTarget` is the public SDK seam and rejects unknown prefixes,
+    // empty ids, and empty input with `{ ok: false, error }`.
+    resolveTarget(params: {
+      to?: string;
+    }): { ok: true; to: string } | { ok: false; error: Error } {
+      const raw = params.to;
+      if (raw === undefined || raw === null) {
+        return { ok: false, error: new Error("target is required") };
+      }
+      const trimmed = raw.trim();
+      if (trimmed.length === 0) {
+        return { ok: false, error: new Error("target is empty") };
+      }
+      const colonIdx = trimmed.indexOf(":");
+      if (colonIdx === -1) {
+        // Bare id — treat as a channel target, matching the plugin's
+        // historical lenient default but now making it explicit.
+        return { ok: true, to: `channel:${trimmed}` };
+      }
+      const prefix = trimmed.slice(0, colonIdx);
+      const id = trimmed.slice(colonIdx + 1);
+      if (id.length === 0) {
+        return {
+          ok: false,
+          error: new Error(`target id is empty after prefix "${prefix}:"`),
+        };
+      }
+      if (prefix !== "channel" && prefix !== "dm" && prefix !== "thread") {
+        return {
+          ok: false,
+          error: new Error(
+            `target prefix "${prefix}" is not one of: channel, dm, thread`,
+          ),
+        };
+      }
+      return { ok: true, to: trimmed };
+    },
+
     async sendText(
       ctx: ChannelOutboundContext,
     ): Promise<OutboundDeliveryResult> {

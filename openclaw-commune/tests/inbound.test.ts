@@ -203,6 +203,165 @@ describe("normalizeWsEvent", () => {
     const msg = normalizeWsEvent(event, api);
     expect(msg).toBeNull();
   });
+
+  // LOW-1 (code review follow-up): malformed-event regression guards.
+  // The type guards asString() / asBool() in src/inbound.ts:20-26 coerce
+  // non-string inputs via `String(val ?? "")`, so null → "", number → "123",
+  // boolean → "true", undefined → "". These tests lock in the contract:
+  // a message with a missing required field (id, channelId) must be DROPPED
+  // (return null), not silently coerced to an empty string that passes later
+  // guards. A numeric id gets coerced but should not collide with a legitimate
+  // stringified id — we record the observed behavior so a future tightening
+  // does not silently break this path.
+
+  describe("malformed events", () => {
+    it("drops a message:new with missing id", () => {
+      const api = mockApi(openConfig);
+      const event = {
+        type: "message:new",
+        message: {
+          // id missing
+          channelId: "chan-1",
+          authorId: "user-1",
+          content: "no id",
+        },
+      };
+      const msg = normalizeWsEvent(event as never, api);
+      expect(msg).toBeNull();
+    });
+
+    it("drops a message:new with null id", () => {
+      const api = mockApi(openConfig);
+      const event = {
+        type: "message:new",
+        message: {
+          id: null,
+          channelId: "chan-1",
+          authorId: "user-1",
+          content: "null id",
+        },
+      };
+      const msg = normalizeWsEvent(event as never, api);
+      expect(msg).toBeNull();
+    });
+
+    it("drops a message:new with missing channelId", () => {
+      const api = mockApi(openConfig);
+      const event = {
+        type: "message:new",
+        message: {
+          id: "msg-1",
+          // channelId missing
+          authorId: "user-1",
+          content: "no channel",
+        },
+      };
+      const msg = normalizeWsEvent(event as never, api);
+      expect(msg).toBeNull();
+    });
+
+    it("drops a message:new with null channelId", () => {
+      const api = mockApi(openConfig);
+      const event = {
+        type: "message:new",
+        message: {
+          id: "msg-1",
+          channelId: null,
+          authorId: "user-1",
+          content: "null channel",
+        },
+      };
+      const msg = normalizeWsEvent(event as never, api);
+      expect(msg).toBeNull();
+    });
+
+    it("drops a message:new with empty-string id", () => {
+      const api = mockApi(openConfig);
+      const event = {
+        type: "message:new",
+        message: {
+          id: "",
+          channelId: "chan-1",
+          authorId: "user-1",
+          content: "empty id",
+        },
+      };
+      const msg = normalizeWsEvent(event as never, api);
+      expect(msg).toBeNull();
+    });
+
+    it("documents coercion of a numeric id to its string form", () => {
+      // This test locks in the current behavior so a future change cannot
+      // accidentally stop coercing numeric ids without updating this test.
+      // If this behavior is ever tightened (e.g., reject non-string ids),
+      // update the assertion to expect(msg).toBeNull() and rerun.
+      const api = mockApi(openConfig);
+      const event = {
+        type: "message:new",
+        message: {
+          id: 12345,
+          channelId: "chan-1",
+          authorId: "user-1",
+          content: "numeric id",
+        },
+      };
+      const msg = normalizeWsEvent(event as never, api);
+      expect(msg).not.toBeNull();
+      expect(msg!.id).toBe("12345");
+      // Critical: the coerced string id MUST be distinct from the literal
+      // string "null" or "undefined" that would be produced by missing-field
+      // coercion — otherwise legitimate and malformed events could collide.
+      expect(msg!.id).not.toBe("null");
+      expect(msg!.id).not.toBe("undefined");
+    });
+
+    it("coerces a numeric authorId without breaking normalization", () => {
+      const api = mockApi(openConfig);
+      const event = {
+        type: "message:new",
+        message: {
+          id: "msg-1",
+          channelId: "chan-1",
+          authorId: 42,
+          content: "numeric author",
+        },
+      };
+      const msg = normalizeWsEvent(event as never, api);
+      expect(msg).not.toBeNull();
+      expect(msg!.authorId).toBe("42");
+    });
+
+    it("drops a component:interaction with missing messageId", () => {
+      const api = mockApi(openConfig);
+      const event = {
+        type: "component:interaction",
+        // messageId missing
+        channelId: "chan-1",
+        userId: "user-1",
+        username: "alice",
+        action: "click",
+        kind: "button",
+      };
+      const msg = normalizeWsEvent(event as never, api);
+      expect(msg).toBeNull();
+    });
+
+    it("drops a thread:reply with missing id", () => {
+      const api = mockApi(openConfig);
+      const event = {
+        type: "thread:reply",
+        threadId: "thread-1",
+        message: {
+          // id missing
+          channelId: "chan-1",
+          authorId: "user-1",
+          content: "no id",
+        },
+      };
+      const msg = normalizeWsEvent(event as never, api);
+      expect(msg).toBeNull();
+    });
+  });
 });
 
 // ─── shouldProcess ──────────────────────────────────────────────────
