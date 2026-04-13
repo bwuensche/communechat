@@ -16,7 +16,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ## Feature ID Registry
 
-**Next Available Feature ID: F062**
+**Next Available Feature ID: F063**
 
 > **IMPORTANT**: Before creating a new feature:
 >
@@ -1102,6 +1102,29 @@ Added 10 structured block types optimized for agent data presentation and workfl
 - [x] No regressions in GenUI, artifact, or streaming-block creation paths
 
 **Technical Notes**: See [docs/features/f061-pre-launch-hardening.md](docs/features/f061-pre-launch-hardening.md) and [docs/plans/F061-pre-launch-hardening.md](docs/plans/F061-pre-launch-hardening.md). Builds on existing `publishMessageEvent` infrastructure in `apps/gateway/src/platform/pubsub.ts` and the `validateUrl` SSRF guard in `openclaw-commune/src/runtime.ts:20-65`. No new dependencies, no migrations.
+
+---
+
+### F062: Message Nonce Idempotency
+
+**Status**: ✅ Done | **Size**: M | **Dependencies**: F004, F013, F061
+
+**What**: Close the latent nonce-dedup bug in Commune's channel and DM message POST paths. The gateway accepts a `nonce` field on the wire and forwards it to the Redis pub/sub broadcast (which the web client's optimistic-UI reconciliation depends on), but never stores it — so a retried POST silently creates duplicate database rows. This feature adds a `message_nonces` dedup table, makes `createMessage`/`sendDMMessage` idempotent under retry (201 with the original row on conflict), and unlocks future retry work on the outbound path. Covers channels and DMs together because the bug is architecturally identical and the fix is a single migration.
+
+**Acceptance Criteria**:
+
+- [ ] `POST /api/v1/channels/:channelId/messages` with a nonce that already exists for `(channel_id, author_id)` returns 201 with the **original** message row and does NOT insert a duplicate
+- [ ] `POST /api/v1/dm/conversations/:conversationId/messages` with a nonce that already exists for `(conversation_id, author_id)` returns 201 with the **original** message row and does NOT insert a duplicate
+- [ ] POST without a nonce keeps its current behavior (unconditional insert)
+- [ ] A POST whose nonce matches an existing row but whose `content` differs returns the stored row AND logs a structured warning with both (redacted) payload hashes, so client bugs are visible
+- [ ] The new `message_nonces` table has a unique constraint on `(scope_type, scope_id, author_id, nonce)` that rejects concurrent duplicate inserts
+- [ ] A daily background cleanup job deletes nonces older than 7 days (configurable) so the dedup table does not grow unbounded
+- [ ] The web optimistic-UI path still works — `apps/web/src/stores/messages.ts` reconciliation is unaffected (same pub/sub broadcast, same nonce field)
+- [ ] Zero changes to GenUI, artifact, streaming, or approval flow code
+- [ ] Migration is additive: rolling back is `DROP TABLE message_nonces` with no data loss in `messages` or `dm_messages`
+- [ ] OpenClaw plugin's `ensureNonce` doc comment in `outbound.ts` is updated from "do NOT ship retry" to "retry is safe; reuse the same nonce"
+
+**Technical Notes**: See [docs/features/f062-message-nonce-idempotency.md](docs/features/f062-message-nonce-idempotency.md) and [docs/plans/F062-message-nonce-idempotency.md](docs/plans/F062-message-nonce-idempotency.md). Single migration (0046). Closes the landmine marker in `openclaw-commune/src/outbound.ts` (F061 HIGH-1). Enables future retry work on the plugin outbound path and any client-side retry logic. No dependencies bumped, no new packages, no wire contract changes.
 
 ---
 

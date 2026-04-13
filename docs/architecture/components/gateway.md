@@ -396,6 +396,16 @@ interface ClientToServerEvents {
 // (50/100/200ms) before giving up. Ephemeral publishes (typing:*, presence:*)
 // are intentionally not wrapped — losing those is cheaper than retrying.
 //
+// Idempotency (F062): channel, DM, and thread-reply POST paths dedupe by
+// `(scope_type, scope_id, author_id, nonce)` via the `message_nonces` table
+// (see docs/architecture/data-model/messaging.md). The shared helper lives at
+// `src/platform/nonceDedup.ts` and exposes `lookupMessageNonce`,
+// `insertMessageNonce`, and the transactional `assertNonceInsert` / the
+// `NonceRaceError` class for wrapping message inserts and dedup inserts in a
+// single `db.transaction(...)`. A daily cleanup job at
+// `src/jobs/cleanup-old-message-nonces.ts` sweeps nonces older than 7 days
+// and then drops orphans.
+//
 // Reconnect backfill (F061): when a client's WebSocket reconnects, the web
 // store and the OpenClaw plugin both call GET /channels/:channelId/messages
 // with ?after=<lastSeenMessageId> for each channel they were observing, and

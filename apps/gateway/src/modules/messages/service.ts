@@ -5,6 +5,12 @@ import { db, messages, actors, members } from "@commune/db";
 import type { MessageRecord } from "@commune/db";
 import { eq, and, lt, gt, desc, asc, isNull, inArray } from "drizzle-orm";
 import { getLogger } from "@commune/utils/logger";
+import {
+  lookupMessageNonce,
+  assertNonceInsert,
+  logNonceContentMismatch,
+  NonceRaceError,
+} from "../../platform/nonceDedup";
 import type { MetricsCounter } from "@commune/gateway-shared";
 import {
   getChannelPermissions,
@@ -152,6 +158,48 @@ function messageToPublic(
   };
 }
 
+// ============ F062: Nonce dedup helpers ============
+
+/**
+ * Fetch a stored message row by ID and build the public view needed to
+ * return it from createMessage's retry-hit or race-resolution paths.
+ * Includes author lookup, attachments, reactions, and artifact refs so the
+ * shape matches a freshly-created response. Returns null if the row no
+ * longer exists (hard-deleted while the nonce row lingers).
+ */
+async function fetchStoredMessageForReturn(
+  messageId: string,
+): Promise<{ record: MessageRecord; publicView: MessageWithAuthor } | null> {
+  const record = await db.query.messages.findFirst({
+    where: eq(messages.id, messageId),
+  });
+  if (!record) return null;
+
+  // Author lookup, attachments, reactions, and artifact refs are all
+  // independent — fan them out in parallel. Previously the author lookup
+  // ran sequentially before the other three, adding ~one DB round-trip of
+  // latency to every retry-hit response.
+  const [author, attachmentsMap, reactionsMap, artifactRefsMap] =
+    await Promise.all([
+      db.query.users.findFirst({ where: eq(actors.id, record.authorId) }),
+      getAttachmentsForMessages([record.id]),
+      getReactionsForMessages([record.id], record.authorId),
+      getArtifactRefsForMessages([record.id]),
+    ]);
+  if (!author) return null;
+
+  const publicView = messageToPublic(
+    record,
+    author,
+    attachmentsMap.get(record.id) ?? [],
+    reactionsMap.get(record.id) ?? [],
+    record.linkPreviews,
+    artifactRefsMap.get(record.id),
+  );
+
+  return { record, publicView };
+}
+
 // ============ Mention Extraction (F036) ============
 
 /**
@@ -254,6 +302,7 @@ export async function createMessage(
   fileIds?: string[],
   components?: ComponentMessage,
   artifactIds?: string[],
+  nonce?: string,
 ): Promise<MessageResult<MessageWithAuthor>> {
   try {
     // Get channel info
@@ -261,6 +310,38 @@ export async function createMessage(
     if (!channelResult.ok) return channelResult;
 
     const { serverId } = channelResult.value;
+
+    // F062: nonce idempotency pre-check. If the client supplied a nonce and
+    // we already have a row for (channel, author, nonce), short-circuit
+    // before doing any expensive work (perm check, previews, mentions,
+    // components) and return the stored row. A retried POST is a no-op.
+    if (nonce) {
+      const lookup = await lookupMessageNonce({
+        scopeType: "channel",
+        scopeId: channelId,
+        authorId,
+        nonce,
+      });
+      if (lookup.kind === "hit" && lookup.messageId) {
+        const stored = await fetchStoredMessageForReturn(lookup.messageId);
+        if (stored) {
+          // Content mismatch detection — a retry is expected to carry the
+          // same content; a mismatch is a client bug. Log the hash diff
+          // (never the raw bodies — PII), return the STORED row anyway so
+          // the retry contract is honored.
+          logNonceContentMismatch(log, {
+            nonce,
+            scopeType: "channel",
+            scopeId: channelId,
+            storedContent: stored.record.content,
+            incomingContent: content,
+          });
+          return ok(stored.publicView);
+        }
+        // Dangling nonce row (winner message was hard-deleted) — fall
+        // through to a fresh insert. The cleanup job drops orphaned rows.
+      }
+    }
 
     // Check SEND_MESSAGES permission (channel-level)
     const permCheck = await checkChannelPerm(
@@ -344,19 +425,93 @@ export async function createMessage(
       }
     }
 
-    // Create message with link previews and mentions
-    const [newMessage] = await db
-      .insert(messages)
-      .values({
-        channelId,
-        authorId,
-        content,
-        linkPreviews: linkPreviews, // F015: Store previews in DB
-        mentionsUserIds, // F036: Store mentioned user IDs
-        mentionsEveryone, // F036: Store @everyone flag
-        ...(components ? { components } : {}), // GenUI
-      })
-      .returning();
+    // Create message with link previews and mentions.
+    //
+    // F062 dual-path: WITHOUT a nonce, we keep the original plain insert
+    // (no transaction overhead, no test-mock churn — the no-nonce path is
+    // the common case). WITH a nonce, we wrap the message insert + nonce
+    // row insert in a single transaction so they commit atomically. A
+    // unique-constraint race on the nonce row throws NonceRaceError,
+    // rolling back the message insert, and we resolve by looking up the
+    // winner outside the transaction.
+    let newMessage: MessageRecord | undefined;
+
+    if (!nonce) {
+      const [created] = await db
+        .insert(messages)
+        .values({
+          channelId,
+          authorId,
+          content,
+          linkPreviews: linkPreviews, // F015: Store previews in DB
+          mentionsUserIds, // F036: Store mentioned user IDs
+          mentionsEveryone, // F036: Store @everyone flag
+          ...(components ? { components } : {}), // GenUI
+        })
+        .returning();
+      newMessage = created;
+    } else {
+      try {
+        newMessage = await db.transaction(async (tx) => {
+          const [created] = await tx
+            .insert(messages)
+            .values({
+              channelId,
+              authorId,
+              content,
+              linkPreviews: linkPreviews,
+              mentionsUserIds,
+              mentionsEveryone,
+              ...(components ? { components } : {}),
+            })
+            .returning();
+
+          if (!created) {
+            throw new Error("Failed to create message row");
+          }
+
+          // Throws NonceRaceError on unique-constraint violation — the
+          // surrounding transaction rolls back, so the message row is NOT
+          // persisted on a race. The outer catch resolves by fetching the
+          // winner via the nonce lookup.
+          await assertNonceInsert(tx, {
+            scopeType: "channel",
+            scopeId: channelId,
+            authorId,
+            nonce,
+            messageId: created.id,
+          });
+
+          return created;
+        });
+      } catch (txError) {
+        if (txError instanceof NonceRaceError) {
+          const winnerLookup = await lookupMessageNonce({
+            scopeType: "channel",
+            scopeId: channelId,
+            authorId,
+            nonce,
+          });
+          if (winnerLookup.kind === "hit" && winnerLookup.messageId) {
+            const stored = await fetchStoredMessageForReturn(
+              winnerLookup.messageId,
+            );
+            if (stored) {
+              logNonceContentMismatch(log, {
+                nonce,
+                scopeType: "channel",
+                scopeId: channelId,
+                storedContent: stored.record.content,
+                incomingContent: content,
+              });
+              return ok(stored.publicView);
+            }
+          }
+          return err("INVALID_INPUT", "Nonce race resolution failed — retry");
+        }
+        throw txError;
+      }
+    }
 
     if (!newMessage) {
       return err("INVALID_INPUT", "Failed to create message");

@@ -38,6 +38,11 @@ import { artifactRoutes } from "./modules/agents/artifact-routes"; // F045d: Art
 import { auditRoutes } from "./modules/admin/routes"; // F017: Audit Logs
 import { cleanupOldEvents as cleanupOldActivityEvents } from "./modules/agents/activity-service";
 import { cleanupOldAuditLogs } from "./modules/admin/audit-service";
+import {
+  cleanupOldMessageNonces,
+  cleanupOrphanedMessageNonces,
+  DEFAULT_NONCE_RETENTION_DAYS,
+} from "./jobs/cleanup-old-message-nonces";
 import { livekitWebhookRoutes } from "./modules/voice/webhook-routes";
 import { webhookManagementRoutes } from "./modules/webhooks/routes"; // F057: Inbound Webhooks
 import { webhookIngestRoutes } from "./modules/webhooks/ingest-routes"; // F057: Webhook ingest
@@ -377,6 +382,22 @@ cleanupOldDeliveries(7).then((deleted) => {
     jobLog.info("Initial webhook delivery cleanup completed", { deleted });
   }
 });
+
+// F062: Schedule message nonce cleanup (runs daily — TTL sweep + orphan sweep)
+setInterval(
+  async () => {
+    await cleanupOldMessageNonces(DEFAULT_NONCE_RETENTION_DAYS);
+    await cleanupOrphanedMessageNonces();
+  },
+  24 * 60 * 60 * 1000, // 24 hours
+);
+
+// Run message nonce cleanup once on startup (off the hot path via Promise)
+cleanupOldMessageNonces(DEFAULT_NONCE_RETENTION_DAYS)
+  .then(() => cleanupOrphanedMessageNonces())
+  .catch((error) => {
+    jobLog.warn("Initial message nonce cleanup failed", { error });
+  });
 
 // Start projection freshness monitor (F047)
 startPermissionProjectionMonitor();

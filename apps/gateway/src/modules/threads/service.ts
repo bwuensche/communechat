@@ -5,6 +5,12 @@
 import { db, messages, threads, channels, actors } from "@commune/db";
 import type { ThreadRecord, MessageRecord } from "@commune/db";
 import { eq, and, lt, gt, desc, isNull, sql } from "drizzle-orm";
+import {
+  lookupMessageNonce,
+  assertNonceInsert,
+  logNonceContentMismatch,
+  NonceRaceError,
+} from "../../platform/nonceDedup";
 import type {
   ThreadSummary,
   ThreadWithPreview,
@@ -365,6 +371,48 @@ export async function replyToThread(
       return err("THREAD_ARCHIVED", "Cannot reply to an archived thread");
     }
 
+    // F062: nonce idempotency pre-check. On hit, short-circuit: return the
+    // stored reply with the CURRENT thread.replyCount (which already reflects
+    // the original insert) and skip all of the work below. No second thread
+    // counter increment, no second file link, no second publish.
+    if (nonce) {
+      const lookup = await lookupMessageNonce({
+        scopeType: "thread",
+        scopeId: threadId,
+        authorId: userId,
+        nonce,
+      });
+      if (lookup.kind === "hit" && lookup.messageId) {
+        const storedReply = await db.query.messages.findFirst({
+          where: eq(messages.id, lookup.messageId),
+        });
+        const storedAuthor = await db.query.users.findFirst({
+          where: eq(actors.id, userId),
+        });
+        if (storedReply && storedAuthor) {
+          logNonceContentMismatch(log, {
+            nonce,
+            scopeType: "thread",
+            scopeId: threadId,
+            storedContent: storedReply.content,
+            incomingContent: content,
+          });
+          // Fetch current thread row to get the up-to-date replyCount.
+          const currentThread = await db.query.threads.findFirst({
+            where: eq(threads.id, threadId),
+          });
+          const replyCount = currentThread?.replyCount ?? thread.replyCount;
+          return ok({
+            message: threadMessageToPublic(storedReply, storedAuthor, [], []),
+            replyCount,
+            serverId,
+            channelId,
+            parentMessageId: thread.parentMessageId,
+          });
+        }
+      }
+    }
+
     // Check SEND_MESSAGES permission (channel-level)
     const permCheck = await checkChannelPerm(
       userId,
@@ -383,34 +431,131 @@ export async function replyToThread(
       return err("INVALID_INPUT", "User not found");
     }
 
-    // Create reply message
-    const [newMessage] = await db
-      .insert(messages)
-      .values({
-        channelId,
-        authorId: userId,
-        content,
-        threadId,
-      })
-      .returning();
+    // F062 dual-path: without nonce, plain insert + thread counter update
+    // (no tx overhead). With nonce, wrap the message insert + counter
+    // update + nonce insert in a single transaction so a unique-constraint
+    // race rolls back all three.
+    let newMessage: MessageRecord | undefined;
+    let replyCount = thread.replyCount + 1;
+
+    if (!nonce) {
+      const [created] = await db
+        .insert(messages)
+        .values({
+          channelId,
+          authorId: userId,
+          content,
+          threadId,
+        })
+        .returning();
+      newMessage = created;
+
+      const [updatedThread] = await db
+        .update(threads)
+        .set({
+          replyCount: sql`${threads.replyCount} + 1`,
+          lastReplyAt: new Date(),
+          lastReplyAuthorId: userId,
+          updatedAt: new Date(),
+        })
+        .where(eq(threads.id, threadId))
+        .returning();
+
+      replyCount = updatedThread?.replyCount ?? thread.replyCount + 1;
+    } else {
+      try {
+        const txResult = await db.transaction(async (tx) => {
+          const [created] = await tx
+            .insert(messages)
+            .values({
+              channelId,
+              authorId: userId,
+              content,
+              threadId,
+            })
+            .returning();
+
+          if (!created) {
+            throw new Error("Failed to create reply row");
+          }
+
+          const [updatedThread] = await tx
+            .update(threads)
+            .set({
+              replyCount: sql`${threads.replyCount} + 1`,
+              lastReplyAt: new Date(),
+              lastReplyAuthorId: userId,
+              updatedAt: new Date(),
+            })
+            .where(eq(threads.id, threadId))
+            .returning();
+
+          await assertNonceInsert(tx, {
+            scopeType: "thread",
+            scopeId: threadId,
+            authorId: userId,
+            nonce,
+            messageId: created.id,
+          });
+
+          return {
+            message: created,
+            replyCount: updatedThread?.replyCount ?? thread.replyCount + 1,
+          };
+        });
+        newMessage = txResult.message;
+        replyCount = txResult.replyCount;
+      } catch (txError) {
+        if (txError instanceof NonceRaceError) {
+          const winnerLookup = await lookupMessageNonce({
+            scopeType: "thread",
+            scopeId: threadId,
+            authorId: userId,
+            nonce,
+          });
+          if (winnerLookup.kind === "hit" && winnerLookup.messageId) {
+            const storedReply = await db.query.messages.findFirst({
+              where: eq(messages.id, winnerLookup.messageId),
+            });
+            const storedAuthor = await db.query.users.findFirst({
+              where: eq(actors.id, userId),
+            });
+            if (storedReply && storedAuthor) {
+              logNonceContentMismatch(log, {
+                nonce,
+                scopeType: "thread",
+                scopeId: threadId,
+                storedContent: storedReply.content,
+                incomingContent: content,
+              });
+              const currentThread = await db.query.threads.findFirst({
+                where: eq(threads.id, threadId),
+              });
+              const winnerReplyCount =
+                currentThread?.replyCount ?? thread.replyCount;
+              return ok({
+                message: threadMessageToPublic(
+                  storedReply,
+                  storedAuthor,
+                  [],
+                  [],
+                ),
+                replyCount: winnerReplyCount,
+                serverId,
+                channelId,
+                parentMessageId: thread.parentMessageId,
+              });
+            }
+          }
+          return err("INVALID_INPUT", "Nonce race resolution failed — retry");
+        }
+        throw txError;
+      }
+    }
 
     if (!newMessage) {
       return err("INVALID_INPUT", "Failed to create reply");
     }
-
-    // Update thread metadata atomically
-    const [updatedThread] = await db
-      .update(threads)
-      .set({
-        replyCount: sql`${threads.replyCount} + 1`,
-        lastReplyAt: new Date(),
-        lastReplyAuthorId: userId,
-        updatedAt: new Date(),
-      })
-      .where(eq(threads.id, threadId))
-      .returning();
-
-    const replyCount = updatedThread?.replyCount || thread.replyCount + 1;
 
     // Link files to message if provided
     let attachments: Attachment[] = [];

@@ -30,6 +30,7 @@ const threadReplySchema = z
   .object({
     content: z.string().max(2000, "Message must be at most 2000 characters"),
     fileIds: z.array(z.string().uuid()).max(10).optional(),
+    nonce: z.string().max(64).optional(),
   })
   .refine(
     (data) =>
@@ -146,6 +147,7 @@ const threadRoutes = new Hono()
    * @param {string} param.threadId - Thread ID to reply to
    * @param {string} body.content - Reply content (max 2000 chars; can be empty if fileIds provided)
    * @param {string[]} [body.fileIds] - File attachment IDs (max 10)
+   * @param {string} [body.nonce] - Client-generated idempotency token (max 64 chars). Retries with the same nonce return the original row (F062)
    * @returns {201} { message: ThreadMessageWithAuthor, replyCount: number }
    * @throws {403} NOT_MEMBER | PERMISSION_DENIED | THREAD_ARCHIVED
    * @throws {404} THREAD_NOT_FOUND
@@ -156,13 +158,14 @@ const threadRoutes = new Hono()
     async (c) => {
       const userId = c.get("userId");
       const threadId = c.req.param("threadId");
-      const { content, fileIds } = c.req.valid("json");
+      const { content, fileIds, nonce } = c.req.valid("json");
 
       const result = await threadService.replyToThread(
         threadId,
         userId,
         content,
         fileIds,
+        nonce,
       );
 
       if (!result.ok) return serviceError(c, result.error);

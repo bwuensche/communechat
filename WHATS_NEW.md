@@ -12,6 +12,36 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-04-13: F062 Message Nonce Idempotency
+
+Closes the latent nonce-dedup bug that F061's code review surfaced in the OpenClaw plugin outbound path. Commune's channel, DM, and thread-reply POST endpoints are now idempotent under retry: a repeated POST carrying the same `(scope_type, scope_id, author_id, nonce)` triple returns the originally stored message row with 201 instead of inserting a duplicate.
+
+**Database**:
+
+- Migration `0046_message_nonce_dedup.sql` — new `message_nonces` table with polymorphic `(scope_type, scope_id, author_id, nonce, message_id, created_at)` shape, unique index on the dedup key, and a `created_at` index for TTL sweeps. `scope_type` is one of `channel` / `dm` / `thread` — the scope is distinct from the channel so a client that reuses a nonce across a channel message AND a thread reply in that channel does NOT collide.
+
+**Gateway (apps/gateway)**:
+
+- New `src/platform/nonceDedup.ts` helper exports `lookupMessageNonce`, `insertMessageNonce`, `assertNonceInsert`, and `NonceRaceError`. The transactional variant throws `NonceRaceError` on unique-constraint violation so the caller's `db.transaction(...)` rolls back atomically and resolves the race via a follow-up lookup.
+- `modules/messages/service.ts:createMessage`, `modules/dms/service.ts:sendDMMessage`, and `modules/threads/service.ts:replyToThread` now accept an optional `nonce` parameter, run a pre-check lookup, wrap the message insert + nonce insert in a transaction on the nonce path, and resolve `NonceRaceError` by re-reading the winner.
+- Content-mismatch detection — a nonce retry that carries different content returns the stored row AND logs a structured warn with `{ nonce, scopeType, scopeId, storedHash, incomingHash }` using SHA-256 digests. Raw message content is NEVER logged.
+- `modules/messages/routes.ts` now passes `nonce` through to `createMessage` (was previously dropped at the route layer — this was the F062 HIGH finding).
+- `jobs/cleanup-old-message-nonces.ts` — new daily cleanup job with `DEFAULT_NONCE_RETENTION_DAYS = 7`. Sweeps old nonce rows via `created_at` index, then does a secondary polymorphic orphan sweep (messages/dm_messages hard-deleted while their nonce row lingers).
+- `src/index.ts` wires the cleanup job into the `setInterval` scaffold alongside `cleanupOldAuditLogs` et al.
+- Webhook ingest paths benefit automatically because they already route through `createMessage` — no separate wiring.
+
+**Dual-path implementation**: without a nonce, the service does a plain insert (current behavior, no transaction overhead, no test-mock churn). With a nonce, the service wraps the insert in `db.transaction(...)` + `assertNonceInsert(tx, ...)`. This keeps the no-nonce hot path unchanged and isolates the transaction cost to the opt-in idempotency path.
+
+**OpenClaw plugin**: `openclaw-commune/src/outbound.ts:ensureNonce` doc comment upgraded from "do NOT ship retry" (F061 landmine) to "retry is safe, reuse the same nonce". Future retry work on the plugin outbound path is now unblocked.
+
+**Test coverage**: **23 new tests** — 12 nonceDedup unit tests (hit/miss/race/cross-scope isolation/error propagation for both `insertMessageNonce` and `assertNonceInsert`) and 11 cleanup-job tests (TTL sweep, retention validation, orphan sweep across three scope types). All suites green: gateway 912/912, plugin 260/260.
+
+**Manual verification (live gateway)**: retry with same nonce returns same `message.id` (1 DB row, 1 nonce row); retry with mismatched content returns stored row (warn logged); no-nonce POSTs still insert unconditionally; two concurrent POSTs with same nonce resolve to a single row via the unique-constraint race path.
+
+**Files changed**: `packages/db/migrations/0046_message_nonce_dedup.sql` (new), `packages/db/migrations/meta/_journal.json`, `packages/db/src/schema.ts`, `apps/gateway/src/platform/nonceDedup.ts` (new), `apps/gateway/src/platform/nonceDedup.test.ts` (new), `apps/gateway/src/modules/messages/service.ts`, `apps/gateway/src/modules/messages/routes.ts`, `apps/gateway/src/modules/dms/service.ts`, `apps/gateway/src/modules/threads/service.ts`, `apps/gateway/src/jobs/cleanup-old-message-nonces.ts` (new), `apps/gateway/src/jobs/cleanup-old-message-nonces.test.ts` (new), `apps/gateway/src/index.ts`, `openclaw-commune/src/outbound.ts`, `BACKLOG.md`, `docs/features/f062-message-nonce-idempotency.md` (new), `docs/plans/F062-message-nonce-idempotency.md` (new), `docs/features/f061-pre-launch-hardening.md` (cross-reference annotation).
+
+---
+
 ### 2026-04-13: F061 Pre-Launch Hardening (Reliability & Security)
 
 Six-item pre-launch hardening pass closing verified reliability and security gaps across Commune gateway, web client, and the OpenClaw Commune plugin. Trusted-users deployment scope — operational resilience and compliance are explicitly deferred. **Zero changes to GenUI, artifact, or streaming-block creation paths** (trusted agents keep full creative freedom).

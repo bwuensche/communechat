@@ -11,6 +11,7 @@ import {
   integer,
   smallint,
   bigint,
+  bigserial,
   primaryKey,
   foreignKey,
   uniqueIndex,
@@ -1436,3 +1437,43 @@ export const agentBindings = pgTable(
 
 export type AgentBindingRecord = typeof agentBindings.$inferSelect;
 export type NewAgentBinding = typeof agentBindings.$inferInsert;
+
+// =============================================================================
+// F062: Message nonce idempotency dedup table
+// Retried POSTs that carry the same (scope_type, scope_id, author_id, nonce)
+// triple return the originally stored message row instead of inserting a duplicate.
+// See docs/features/f062-message-nonce-idempotency.md for the full contract.
+// message_id is polymorphic (points into messages.id OR dm_messages.id depending
+// on scope_type) and is therefore NOT a foreign key — the cleanup job in
+// apps/gateway/src/jobs/cleanup-old-message-nonces.ts handles orphan sweep.
+// =============================================================================
+
+export const messageNonces = pgTable(
+  "message_nonces",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    // "channel" | "dm" | "thread" — matches the SQL CHECK constraint
+    scopeType: varchar("scope_type", { length: 16 }).notNull(),
+    scopeId: uuid("scope_id").notNull(),
+    authorId: uuid("author_id")
+      .notNull()
+      .references(() => actors.id, { onDelete: "cascade" }),
+    nonce: varchar("nonce", { length: 64 }).notNull(),
+    messageId: uuid("message_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => ({
+    uniqueNonce: uniqueIndex("message_nonces_unique").on(
+      table.scopeType,
+      table.scopeId,
+      table.authorId,
+      table.nonce,
+    ),
+    createdAtIdx: index("message_nonces_created_at_idx").on(table.createdAt),
+  }),
+);
+
+export type MessageNonceRecord = typeof messageNonces.$inferSelect;
+export type NewMessageNonce = typeof messageNonces.$inferInsert;

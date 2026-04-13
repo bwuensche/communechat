@@ -2,6 +2,12 @@
 
 **ID**: F061 | **Status**: ✅ Done | **Priority**: P1 | **Size**: L
 
+> **Follow-up (2026-04-13)**: The HIGH-1 latent nonce-dedup bug documented in
+> the F061 review was closed by **F062 Message Nonce Idempotency**. The
+> OpenClaw plugin outbound path is now safe to retry provided the same nonce
+> is reused on every attempt — see
+> [docs/features/f062-message-nonce-idempotency.md](./f062-message-nonce-idempotency.md).
+
 ## What
 
 A pre-launch hardening pass across Commune gateway, web client, and the OpenClaw Commune channel plugin. Six verified work items, grouped into three themes — reliability of real-time message delivery, WebSocket abuse containment, and OpenClaw plugin hardening — that close the concrete gaps a read-only audit surfaced before the platform is used in earnest by the startup.

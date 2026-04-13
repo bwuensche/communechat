@@ -193,3 +193,56 @@ CREATE INDEX idx_message_artifact_refs_artifact
 ### Batch Loading
 
 `getArtifactRefsForMessages(messageIds)` uses a single JOIN query alongside `getAttachmentsForMessages` and `getReactionsForMessages` in the message fetch paths. Returns `Map<messageId, ArtifactRef[]>` with summaries truncated to 100 chars.
+
+## message_nonces (F062)
+
+Polymorphic dedup table that backs idempotency for message POSTs across channels, DMs, and thread replies. A retried POST carrying the same `(scope_type, scope_id, author_id, nonce)` triple returns the originally stored `message_id` instead of inserting a duplicate.
+
+```sql
+CREATE TABLE message_nonces (
+  id bigserial PRIMARY KEY,
+  scope_type varchar(16) NOT NULL
+    CHECK (scope_type IN ('channel', 'dm', 'thread')),
+  scope_id uuid NOT NULL,
+  author_id uuid NOT NULL REFERENCES actors(id) ON DELETE CASCADE,
+  nonce varchar(64) NOT NULL,
+  message_id uuid NOT NULL,  -- polymorphic: messages.id or dm_messages.id
+  created_at timestamptz NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX message_nonces_unique
+  ON message_nonces (scope_type, scope_id, author_id, nonce);
+
+CREATE INDEX message_nonces_created_at_idx
+  ON message_nonces (created_at);
+```
+
+### Scope types
+
+| scope_type | scope_id maps to              | Covers                                                  |
+| ---------- | ----------------------------- | ------------------------------------------------------- |
+| `channel`  | `messages.channel_id`         | Channel POSTs + webhooks (via `createMessage`)          |
+| `dm`       | `dm_messages.conversation_id` | DM POSTs                                                |
+| `thread`   | `messages.thread_id`          | Thread reply POSTs (distinct from parent channel scope) |
+
+Thread scope is intentionally distinct from the channel containing the thread so a client that reuses the same nonce for a channel message AND a thread reply in that channel does NOT collide.
+
+### Polymorphic message_id
+
+`message_id` is NOT a foreign key — it points into either `messages.id` (for `scope_type` in `channel`/`thread`) or `dm_messages.id` (for `scope_type = dm`). The cleanup job handles orphan sweep via three `NOT EXISTS` passes (one per scope) since no single FK can express the polymorphic relationship.
+
+### Dedup contract
+
+Written by `apps/gateway/src/platform/nonceDedup.ts` — `lookupMessageNonce` (cheap pre-check) and `insertMessageNonce` / `assertNonceInsert` (the transactional variant that throws `NonceRaceError` on unique-constraint violation so a `db.transaction(...)` wrapping both the message insert and the nonce insert rolls back atomically).
+
+Consumed by:
+
+- `modules/messages/service.ts:createMessage` (scope `channel`)
+- `modules/dms/service.ts:sendDMMessage` (scope `dm`)
+- `modules/threads/service.ts:replyToThread` (scope `thread`)
+
+Each service uses a **dual-path**: a plain insert when no nonce is supplied (common case, no transaction overhead), and a transactional insert when a nonce is present. Content mismatches on retry return the stored row and log a warn with SHA-256 hashes of both payloads — raw content is never logged.
+
+### TTL cleanup
+
+`apps/gateway/src/jobs/cleanup-old-message-nonces.ts` runs daily, sweeps rows older than `DEFAULT_NONCE_RETENTION_DAYS = 7`, and then runs a secondary orphan sweep (nonces whose `message_id` no longer exists in `messages`/`dm_messages`). Soft-deleted messages preserve their nonce rows so retries still dedupe correctly.

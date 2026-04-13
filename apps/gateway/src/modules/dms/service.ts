@@ -9,6 +9,12 @@ import {
   dmParticipants,
   dmMessages,
 } from "@commune/db";
+import {
+  lookupMessageNonce,
+  assertNonceInsert,
+  logNonceContentMismatch,
+  NonceRaceError,
+} from "../../platform/nonceDedup";
 import { getLogger } from "@commune/utils/logger";
 import type {
   DMConversationRecord,
@@ -624,6 +630,32 @@ export async function updateGroupName(
 // ============ Message Operations ============
 
 /**
+ * Fetch a stored DM message row by ID and build the public view for return
+ * from a nonce retry-hit path. F062.
+ */
+async function fetchStoredDmMessageForReturn(messageId: string): Promise<{
+  record: DMMessageRecord;
+  publicView: DMMessageWithAuthor;
+} | null> {
+  const record = await db.query.dmMessages.findFirst({
+    where: eq(dmMessages.id, messageId),
+  });
+  if (!record) return null;
+  const author = await db.query.actors.findFirst({
+    where: eq(actors.id, record.authorId),
+  });
+  if (!author) return null;
+  const publicView = messageToPublic(
+    record,
+    author,
+    [],
+    [],
+    record.linkPreviews,
+  );
+  return { record, publicView };
+}
+
+/**
  * Send a DM message
  */
 export async function sendDMMessage(
@@ -652,6 +684,32 @@ export async function sendDMMessage(
     const participantCheck = await checkParticipant(authorId, conversationId);
     if (!participantCheck.ok) return participantCheck;
 
+    // F062: nonce idempotency pre-check. On hit, return the stored row
+    // and skip all the expensive work. See messages/service.ts for the
+    // full rationale.
+    if (nonce) {
+      const lookup = await lookupMessageNonce({
+        scopeType: "dm",
+        scopeId: conversationId,
+        authorId,
+        nonce,
+      });
+      if (lookup.kind === "hit" && lookup.messageId) {
+        const stored = await fetchStoredDmMessageForReturn(lookup.messageId);
+        if (stored) {
+          logNonceContentMismatch(log, {
+            nonce,
+            scopeType: "dm",
+            scopeId: conversationId,
+            storedContent: stored.record.content,
+            incomingContent: content.trim(),
+          });
+          const participantIds = await getParticipantIds(conversationId);
+          return ok({ message: stored.publicView, participantIds });
+        }
+      }
+    }
+
     // Get author info
     const author = await db.query.actors.findFirst({
       where: eq(actors.id, authorId),
@@ -670,16 +728,75 @@ export async function sendDMMessage(
       // Continue without previews
     }
 
-    // Create message with link previews
-    const [newMessage] = await db
-      .insert(dmMessages)
-      .values({
-        conversationId,
-        authorId,
-        content: content.trim(),
-        linkPreviews: linkPreviews, // F015: Store previews in DB
-      })
-      .returning();
+    // Create message with link previews.
+    // F062 dual-path: without nonce, plain insert (no tx overhead). With
+    // nonce, wrap in a transaction so a unique-constraint race rolls back
+    // the message insert.
+    let newMessage: DMMessageRecord | undefined;
+    if (!nonce) {
+      const [created] = await db
+        .insert(dmMessages)
+        .values({
+          conversationId,
+          authorId,
+          content: content.trim(),
+          linkPreviews: linkPreviews, // F015
+        })
+        .returning();
+      newMessage = created;
+    } else {
+      try {
+        newMessage = await db.transaction(async (tx) => {
+          const [created] = await tx
+            .insert(dmMessages)
+            .values({
+              conversationId,
+              authorId,
+              content: content.trim(),
+              linkPreviews: linkPreviews,
+            })
+            .returning();
+          if (!created) {
+            throw new Error("Failed to create DM message row");
+          }
+          await assertNonceInsert(tx, {
+            scopeType: "dm",
+            scopeId: conversationId,
+            authorId,
+            nonce,
+            messageId: created.id,
+          });
+          return created;
+        });
+      } catch (txError) {
+        if (txError instanceof NonceRaceError) {
+          const winnerLookup = await lookupMessageNonce({
+            scopeType: "dm",
+            scopeId: conversationId,
+            authorId,
+            nonce,
+          });
+          if (winnerLookup.kind === "hit" && winnerLookup.messageId) {
+            const stored = await fetchStoredDmMessageForReturn(
+              winnerLookup.messageId,
+            );
+            if (stored) {
+              logNonceContentMismatch(log, {
+                nonce,
+                scopeType: "dm",
+                scopeId: conversationId,
+                storedContent: stored.record.content,
+                incomingContent: content.trim(),
+              });
+              const participantIds = await getParticipantIds(conversationId);
+              return ok({ message: stored.publicView, participantIds });
+            }
+          }
+          return err("INVALID_INPUT", "Nonce race resolution failed — retry");
+        }
+        throw txError;
+      }
+    }
 
     if (!newMessage) {
       return err("INVALID_INPUT", "Failed to create message");

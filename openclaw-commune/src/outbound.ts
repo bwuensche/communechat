@@ -15,6 +15,7 @@ import {
   DEFAULT_BUCKET_OPTIONS,
   type TokenBucketOptions,
 } from "./send-queue.js";
+import { sendWithRetry } from "./send-retry.js";
 
 /**
  * Resolve the token-bucket options for an account from the channel config,
@@ -36,11 +37,23 @@ function resolveBucketOptions(runtime: CommuneRuntime): TokenBucketOptions {
 /**
  * Ensure an outbound message carries a nonce.
  *
- * The nonce is the idempotency contract with the Commune gateway: when future
- * retry logic is added to `runtime.http.fetch`, retries of a failed send MUST
- * reuse the same nonce so the gateway can dedupe on the server side. Today
- * nothing retries, but we still generate one so the contract is in place the
- * moment a retry path is introduced.
+ * As of Commune F062, the gateway provides **server-side nonce dedup** on the
+ * channel, DM, and thread-reply POST paths via a `message_nonces` table with a
+ * unique index on `(scope_type, scope_id, author_id, nonce)`. A retried POST
+ * that carries the same nonce returns the originally stored message row with
+ * 201 instead of creating a duplicate. This makes retry on the outbound path
+ * **safe** as long as retries reuse the SAME nonce on every attempt.
+ *
+ * The nonce also powers the web client's optimistic-update reconciliation —
+ * the gateway forwards it to the Redis pub/sub broadcast so the browser can
+ * match the real row back to its optimistic local copy.
+ *
+ * Contract for any future retry logic in this plugin:
+ *   1. Generate the nonce ONCE at the start of a send (or accept caller-
+ *      supplied if present).
+ *   2. On transport failure, retry with the SAME nonce — do NOT generate
+ *      a new one. The gateway's dedup table relies on stable nonces.
+ *   3. Nonces should be UUIDv4 (or any high-entropy ≤64 char string).
  */
 function ensureNonce(options: SendOptions): SendOptions {
   if (options.nonce) return options;
@@ -59,12 +72,20 @@ export async function sendText(
 ): Promise<SendResult> {
   const accountId = getDefaultAccountId(runtime);
   const bucket = getBucket(accountId, () => resolveBucketOptions(runtime));
+  // `ensureNonce` runs ONCE here, outside the retry loop, so every retry
+  // attempt carries the same nonce. That's the F062 idempotency contract —
+  // see the ensureNonce doc comment. Changing this invariant re-opens the
+  // double-post window.
   const withNonce = ensureNonce(options);
-  // enqueue may throw OutboundQueueOverflowError synchronously — propagate it.
-  return bucket.enqueue(() => doSendText(runtime, accountId, withNonce));
+  // enqueue may throw OutboundQueueOverflowError synchronously — propagate
+  // it. The retry wrapper runs INSIDE the bucket's work function so one
+  // bucket slot covers all attempts.
+  return bucket.enqueue(() =>
+    sendWithRetry(() => performSendText(runtime, accountId, withNonce)),
+  );
 }
 
-async function doSendText(
+async function performSendText(
   runtime: CommuneRuntime,
   accountId: string,
   options: SendOptions,

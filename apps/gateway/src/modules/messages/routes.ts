@@ -92,6 +92,7 @@ const messageRoutes = new Hono()
         fileIds,
         components as ComponentMessage | undefined,
         artifactIds,
+        nonce, // F062: pass nonce through so the service can dedupe retries
       );
 
       if (!result.ok) return serviceError(c, result.error);
