@@ -126,12 +126,16 @@ function ServerView() {
   const { userPresence, fetchUsersPresence } = usePresenceStore();
   // F045e: Agent panel state
   const { getAgents } = useAgentStore();
-  const { deleteArtifact } = useArtifactStore();
+  const {
+    deleteArtifact,
+    selectedArtifact: viewingArtifact,
+    selectArtifact,
+  } = useArtifactStore();
+  const setViewingArtifact = selectArtifact;
   const [agentsPanelOpen, setAgentsPanelOpen] = useState(false);
   const [artifactBrowserOpen, setArtifactBrowserOpen] = useState(false);
   const [artifactUploadOpen, setArtifactUploadOpen] = useState(false);
   const [selectedAgent, setSelectedAgent] = useState<AgentProfile | null>(null);
-  const [viewingArtifact, setViewingArtifact] = useState<Artifact | null>(null);
   const [screenShareDismissed, setScreenShareDismissed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const { sidebarWidth, dividerProps } = useResizableSidebar();

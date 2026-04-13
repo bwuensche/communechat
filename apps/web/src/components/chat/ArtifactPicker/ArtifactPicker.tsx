@@ -1,8 +1,8 @@
 // ArtifactPicker — popover for selecting artifacts to attach in a message (F058)
 
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
-import type { ArtifactType } from "@commune/types";
-import { useArtifactStore } from "../../../stores/artifacts";
+import type { Artifact, ArtifactType } from "@commune/types";
+import { api } from "../../../lib/rpc";
 import { useFocusTrap } from "../../../hooks/useFocusTrap";
 import { useKeyboardShortcuts } from "../../../hooks/useKeyboardShortcuts";
 import styles from "./ArtifactPicker.module.css";
@@ -40,7 +40,10 @@ export function ArtifactPicker({
   onDeselect,
   onClose,
 }: ArtifactPickerProps) {
-  const { artifacts, loading, fetchArtifacts } = useArtifactStore();
+  // Local state — intentionally isolated from the global artifact store to avoid
+  // clobbering the sidebar's artifact list when the picker filters/searches.
+  const [artifacts, setArtifacts] = useState<Artifact[]>([]);
+  const [loading, setLoading] = useState(false);
   const [searchInput, setSearchInput] = useState("");
   const [activeType, setActiveType] = useState<ArtifactType | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -55,15 +58,34 @@ export function ArtifactPicker({
     });
   }, []);
 
+  const fetchPickerArtifacts = useCallback(
+    async (search?: string, type?: ArtifactType | null) => {
+      setLoading(true);
+      try {
+        const res = await api.api.v1.artifacts.$get({
+          query: {
+            serverId,
+            ...(channelId && { channelId }),
+            ...(type && { type }),
+            ...(search?.trim() && { search: search.trim() }),
+            limit: "20",
+          },
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setArtifacts(data.value.artifacts);
+        }
+      } finally {
+        setLoading(false);
+      }
+    },
+    [serverId, channelId],
+  );
+
   // Fetch when type filter changes — include current search term
   useEffect(() => {
-    fetchArtifacts(serverId, {
-      channelId,
-      type: activeType ?? undefined,
-      search: searchInput.trim() || undefined,
-      limit: 20,
-    });
-  }, [serverId, channelId, activeType, fetchArtifacts]); // eslint-disable-line react-hooks/exhaustive-deps -- searchInput intentionally excluded; search changes handled via debounce
+    fetchPickerArtifacts(searchInput, activeType);
+  }, [serverId, channelId, activeType, fetchPickerArtifacts]); // eslint-disable-line react-hooks/exhaustive-deps -- searchInput intentionally excluded; search changes handled via debounce
 
   // Debounced search
   const handleSearchChange = useCallback(
@@ -73,15 +95,10 @@ export function ArtifactPicker({
 
       if (debounceRef.current) clearTimeout(debounceRef.current);
       debounceRef.current = setTimeout(() => {
-        fetchArtifacts(serverId, {
-          channelId,
-          type: activeType ?? undefined,
-          search: value.trim() || undefined,
-          limit: 20,
-        });
+        fetchPickerArtifacts(value, activeType);
       }, 300);
     },
-    [serverId, channelId, activeType, fetchArtifacts],
+    [activeType, fetchPickerArtifacts],
   );
 
   // Cleanup debounce on unmount
@@ -150,12 +167,7 @@ export function ArtifactPicker({
             onClick={() => {
               setSearchInput("");
               if (debounceRef.current) clearTimeout(debounceRef.current);
-              fetchArtifacts(serverId, {
-                channelId,
-                type: activeType ?? undefined,
-                search: undefined,
-                limit: 20,
-              });
+              fetchPickerArtifacts(undefined, activeType);
               searchRef.current?.focus();
             }}
             aria-label="Clear search"

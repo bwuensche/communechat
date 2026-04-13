@@ -321,7 +321,19 @@ function ArtifactCard({
 
   return (
     <>
-      <button className={styles.card} onClick={onClick} type="button">
+      <div
+        className={styles.card}
+        onClick={onClick}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onClick();
+          }
+        }}
+        aria-label={`Open artifact: ${artifact.title}`}
+      >
         <div className={styles.cardHeader}>
           <span className={styles.typeTag}>{artifact.type}</span>
           {artifact.pinned && (
@@ -362,7 +374,7 @@ function ArtifactCard({
           )}
           <span className={styles.cardDate}>{dateStr}</span>
         </div>
-      </button>
+      </div>
       <ConfirmationModal
         isOpen={showDeleteConfirm}
         title="Delete Artifact"

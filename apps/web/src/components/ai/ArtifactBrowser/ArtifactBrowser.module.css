@@ -243,6 +243,11 @@
   transition: all var(--duration-fast) var(--ease-smooth);
 }
 
+.card:focus-visible {
+  outline: 2px solid var(--color-primary-500);
+  outline-offset: 1px;
+}
+
 .card:hover {
   background: var(--color-bg-tertiary);
   border-color: var(--color-primary-700);
