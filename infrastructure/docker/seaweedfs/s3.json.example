@@ -1,11 +1,30 @@
 {
   "identities": [
     {
-      "name": "commune",
+      "name": "commune-app",
       "credentials": [
         {
           "accessKey": "<S3_ACCESS_KEY>",
           "secretKey": "<S3_SECRET_KEY>"
+        }
+      ],
+      "actions": [
+        "Read:<S3_BUCKET_FILES>",
+        "List:<S3_BUCKET_FILES>",
+        "Tagging:<S3_BUCKET_FILES>",
+        "Write:<S3_BUCKET_FILES>",
+        "Read:<S3_BUCKET_AVATARS>",
+        "List:<S3_BUCKET_AVATARS>",
+        "Tagging:<S3_BUCKET_AVATARS>",
+        "Write:<S3_BUCKET_AVATARS>"
+      ]
+    },
+    {
+      "name": "commune-admin",
+      "credentials": [
+        {
+          "accessKey": "<SEAWEED_ADMIN_ACCESS_KEY>",
+          "secretKey": "<SEAWEED_ADMIN_SECRET_KEY>"
         }
       ],
       "actions": ["Admin", "Read", "Write", "List", "Tagging"]

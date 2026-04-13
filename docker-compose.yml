@@ -34,13 +34,14 @@ services:
     container_name: commune-livekit
     command: --config /etc/livekit.yaml --dev
     ports:
-      - "7880:7880" # HTTP API
-      - "7881:7881" # RTC (WebRTC)
+      - "7880:7880"       # HTTP API / WebSocket signal
+      - "7881:7881"       # TCP fallback for WebRTC
+      - "7882:7882/udp"   # Muxed UDP (replaces large port range)
     volumes:
       - ./tools/docker/livekit.yaml:/etc/livekit.yaml
 
   seaweedfs:
-    image: chrislusf/seaweedfs:4.17
+    image: chrislusf/seaweedfs:4.19
     container_name: commune-seaweedfs
     command: "server -s3 -s3.config=/etc/seaweedfs/s3.json"
     ports:

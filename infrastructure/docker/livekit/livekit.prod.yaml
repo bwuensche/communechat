@@ -15,15 +15,15 @@ port: 7880
 # RTC (WebRTC) Configuration
 # =============================================================================
 rtc:
-  # UDP port range for media
-  port_range_start: 50000
-  port_range_end: 60000
+  # Single muxed UDP port — keeps firewall surface small.
+  # Expose UDP 7882 on the host firewall instead of a large port range.
+  udp_port: 7882
 
   # Use actual public IP for ICE candidates
   use_external_ip: true
 
-  # TCP fallback port (disabled, use TURN instead)
-  tcp_port: 0
+  # TCP fallback for users behind restrictive firewalls
+  tcp_port: 7881
 
   # STUN servers for ICE
   stun_servers:
