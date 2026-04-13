@@ -42,6 +42,11 @@ vi.mock("../logger", () => ({
     error: vi.fn(),
     child: vi.fn(() => ({ warn: vi.fn(), info: vi.fn(), error: vi.fn() })),
   },
+  s3Log: {
+    warn: vi.fn(),
+    info: vi.fn(),
+    error: vi.fn(),
+  },
 }));
 
 import { healthRoutes } from "../health";

@@ -42,8 +42,10 @@ export async function authGate(c: Context, next: Next) {
   const authResolved = c.get("authResolved");
   if (authResolved) return;
 
-  // Default to "enforce" in all environments — set AUTH_GATE_MODE=warn explicitly if needed
-  const mode = process.env.AUTH_GATE_MODE || "enforce";
+  // Default to "enforce" in production, "warn" in development — override with AUTH_GATE_MODE
+  const mode =
+    process.env.AUTH_GATE_MODE ||
+    (process.env.NODE_ENV === "production" ? "enforce" : "warn");
 
   if (mode === "enforce") {
     c.res = new Response(
