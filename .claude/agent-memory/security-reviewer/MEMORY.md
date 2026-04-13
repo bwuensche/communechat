@@ -105,12 +105,9 @@ Reviewed `openclaw-commune/src/` fully. Key issues and their status:
 - `section` block thumbnail / card thumbnail: URLs (accessory.url, thumbnail.url) are
   not validated against an allowlist or scheme check in component-validation.ts.
   `SectionBlock.tsx` and `CardBlock.tsx` render as `<img src=...>` directly. NOT YET FIXED.
-- `SvgRecordingModal.tsx` line 39: `previewRef.current.innerHTML = svgContent` — uses
-  raw, UN-sanitized `svgContent` (the prop passed in). SvgBlock.tsx sanitizes via
-  `sanitizeSVG()` before assigning to its own container, but SvgRecordingModal receives
-  the block.content directly from the parent without sanitizing first. XSS-capable if
-  the browser's innerHTML parser processes SVG event handlers in that context.
-  NOT YET FIXED — HIGH severity.
+- `SvgRecordingModal.tsx` line 40: `previewRef.current.innerHTML = sanitizeSVG(svgContent)` —
+  FIXED (verified Apr 2026). The modal does call `sanitizeSVG()` before injecting. Prior memory
+  entry was incorrect — this was already patched.
 - `CodeBlock.tsx` uses `dangerouslySetInnerHTML` with output of `highlightCode()`.
   `highlightCode()` calls `hljs.highlight()` which HTML-encodes its output — safe.
   BUT if `language` is an unrecognised string, `hljs.highlight` throws and
@@ -187,12 +184,13 @@ Reviewed all F053 implementation files fully. Key findings:
 
 #### admin/routes.ts search pattern
 
-- `query.search` in GET /admin/users (line 206): passed to Drizzle `like()` as `%${value}%`.
-  Drizzle parameterizes LIKE patterns — no SQL injection. BUT no max-length cap on `search`
-  string in `userListSchema` (line 63): `z.string().optional()` with no `.max()`. A 100KB search
-  string is accepted, causing large pattern matching in DB. Medium DoS risk.
-- Same pattern in GET /admin/servers (line 659): `like(servers.name, \`%${query.search}%\`)` —
-  same missing max-length issue.
+- `query.search` in GET /admin/users and GET /admin/servers: `userListSchema` has
+  `search: z.string().max(200).optional()` and `serverListSchema` has `search: z.string().max(200).optional()`.
+  FIXED (verified Apr 2026) — max-length caps are in place. Prior memory entries were stale.
+
+### Gateway API Security Audit (Apr 2026)
+
+- [Gateway API audit](project_gateway_api_audit_apr2026.md) — CORS/CSRF/rate-limit/permission scan of both gateways; key finding: file upload rate limit defined but not called; PATCH agent settings missing requireScope; tokens leaked in login response bodies (TODO migration).
 
 ### MapBlock Security Patterns (Mar 2026 — F053)
 
@@ -310,6 +308,107 @@ Reviewed `api-key-middleware.ts`, `bootstrap.ts`, `csrf.ts`, `global-admin-middl
 - **Confirmed safe**: `globalAdminMiddleware` requires BOTH `isApiKeyAuth AND isGlobalAdmin` —
   neither flag alone bypasses. API key feature can be disabled by omitting `ADMIN_API_KEY` (noop
   passthrough). `adminkey_` prefix correctly prevents interference with JWT Bearer tokens.
+
+### Auth & Secrets Audit (Apr 2026)
+
+Full scan of both gateways + gateway-shared for auth/secrets security.
+
+#### JWT / Token Configuration (packages/gateway-shared/src/jwt.ts)
+
+- Algorithm: HS256 (HMAC-SHA256) — correct for symmetric auth, no RS256 upgrade planned.
+- JWT_SECRET length warning only (< 32 chars); enforced fatal in production. Good.
+- JWT_SECRET is module-level singleton (`getJwtSecret()` called at import) — no per-request refresh if env changes. Acceptable.
+- Access token: 15 min. Refresh token: 7 days. Correct durations.
+- `verifyToken()` wraps `jwtVerify()` from `jose` — always validates `exp`, `iat`, alg binding.
+- `authMiddleware` (gateway) checks `type === "access"` — refresh tokens rejected correctly.
+- Admin `authMiddleware` also checks `type === "access"` — correct.
+- LIVEKIT_API_KEY has a `"commune-api"` default fallback without a production guard — LOW risk (key itself is not sensitive, only LIVEKIT_API_SECRET matters which throws if missing).
+
+#### Cookie Security (packages/gateway-shared/src/cookies.ts)
+
+- All auth cookies: `httpOnly: true`, `secure: isProduction`, `sameSite: strict (prod) / lax (dev)`.
+- Refresh token path scoped to `/api/v1/auth` — correct.
+- CSRF token: NOT httpOnly (required by design), non-secure in dev only.
+- `serializeCookie()` is hand-rolled — not using Hono's `setCookie` helper. Functionally equivalent; low risk.
+- `parseCookies()` decodes with `decodeURIComponent` — handles encoded values correctly.
+
+#### CSRF Comparison Timing Oracle
+
+- `csrf.ts:82` and `cookies.ts:209`: length check `cookieToken.length !== headerToken.length` short-circuits before XOR comparison. Since CSRF tokens are always 64 hex chars (fixed format), the oracle only leaks "was the header token 64 chars?" — not the token itself. LOW/Informational risk.
+- The `timingSafeEqual` from Node crypto is not used here (custom XOR loop). The custom loop is functionally constant-time in JS for equal-length strings, but the length check is not.
+
+#### Tokens in Response Body (HIGH — NOT FIXED)
+
+- `apps/gateway/src/modules/auth/routes.ts:258-261`: login, `/refresh`, and `/verify-email` all return `tokens: { accessToken, refreshToken }` in JSON response body alongside httpOnly cookie.
+- `apps/web/src/pages/VerifyEmailPage.tsx:40-41`: reads `data.tokens.accessToken/refreshToken` and stores both in `localStorage`.
+- The auth store `auth.ts` correctly uses httpOnly cookies and does NOT read from localStorage — so the stored tokens in localStorage are orphaned (unused by main auth flow).
+- BUT the refresh token in localStorage is a valid long-lived (7d) credential exposed to XSS. Any XSS can exfiltrate it.
+- Fix: Remove `tokens` from all three response bodies (login, refresh, verify-email). Remove `localStorage.setItem` from `VerifyEmailPage.tsx`.
+
+#### S3 Secrets
+
+- `apps/gateway/src/platform/s3.ts`: `getS3Credentials()` throws in production if S3_ACCESS_KEY/S3_SECRET_KEY absent. Good.
+- `apps/gateway/src/platform/health.ts:87-88`: Duplicate S3 client construction with `|| "commune"` / `|| "commune123"` fallbacks — NOT guarded by `getS3Credentials()`. Health check can proceed with default creds in production. LOW risk (health check only, no data access); but inconsistency means no startup failure warning for unconfigured S3 in health path.
+
+#### Production Email Not Implemented
+
+- `apps/gateway/src/platform/email.ts:31`: throws `"Production email sending not configured"` in production. Registration flow is broken at email verification step in production unless extended. MEDIUM — operational, not a security vulnerability per se, but blocks registration entirely.
+
+#### gitignore Status
+
+- `.env` is in `.gitignore` (confirmed) and is NOT tracked by git. Correct.
+- `.env.example` is tracked (appropriate — it contains only dev defaults, no real secrets).
+
+#### Confirmed Safe Items (Apr 2026)
+
+- VULN-001 (API key timing oracle) — FIXED: `api-key-middleware.ts` now hashes both sides with SHA-256 before `timingSafeEqual`. No length leak.
+- VULN-002 (Bootstrap race) — FIXED: `bootstrap.ts` uses `pg_advisory_lock(8675309)`.
+- Token revocation: `redis.get("revoked:{userId}")` checked in both admin `globalAdminMiddleware` (admin-gateway) and main `globalAdminMiddleware` (gateway).
+- `requireScope()`: JWT users (null scopes) bypass scope checks by design — documented in middleware comment.
+- WebSocket auth: cookies-only path for browser clients (no URL params), API tokens via Bearer header. Token type checked. ws:connect scope enforced for API tokens.
+- No hardcoded production secrets found in source code.
+- Admin login: rate-limited (5 attempts per 15 min per IP), suspension check, admin-only gate, login history recorded.
+- Admin token refresh: re-checks `isGlobalAdmin()` against DB on every refresh.
+
+#### Outstanding (NOT FIXED, from prior audits)
+
+- VULN-003: Shared rate-limit bucket for all IaC API-key callers via SYSTEM_IAC_USER_ID.
+- VULN-004: Bootstrap grants admin to pre-existing user without actorType/suspension check.
+- VULN-005: `updateUser` lacks self-modification guard (unlike deleteUser/suspendUser).
+- VULN-006: No UUID validation on PATCH/DELETE /users/:id path params in admin routes.
+
+### Full Codebase Security Scan (Apr 2026 — UPDATED)
+
+Comprehensive scan of apps/ and packages/ for code injection, XSS, SQLi, ReDoS, prototype pollution, command injection.
+
+- **`SearchResultItem.tsx` XSS (HIGH, FIXED Apr 2026)**: Now calls `sanitizeHighlight()` (DOMPurify with ALLOWED_TAGS: ["mark"]) before `dangerouslySetInnerHTML`. Confirmed fixed — line 44 calls `sanitizeHighlight(rawHighlight)` and line 89 renders the sanitized result.
+- **`NavigatorResultItem.tsx` XSS path** — FIXED: calls `sanitizeHighlight(displayContent)` on the highlight path (line 89). Safe path uses JSX text node.
+- **`ChatMarkdown.tsx:128`**: `dangerouslySetInnerHTML={{ __html: highlighted }}` — highlighted comes from `hljs.highlight()` which HTML-encodes output. Safe.
+- **`CodeBlock.tsx:24`**: `dangerouslySetInnerHTML={{ __html: highlighted }}` — same hljs path. Safe.
+- **Link preview SSRF via redirect (MEDIUM, FIXED)**: `link-preview-service.ts` now uses `redirect: "manual"` and validates each Location header via `fetchWithRedirectValidation()`. Confirmed fixed at line 265.
+- **`sql.raw()` with `days` param (LOW, FIXED)**: `apps/gateway/src/modules/agents/activity-service.ts:95` now uses `sql\`NOW() - (${days} \* INTERVAL '1 day')\`` (Drizzle parameterized). No raw string interpolation.
+- **`username` ReDoS risk (LOW)**: `apps/web/src/hooks/useAudioNotifications.ts:84` — `new RegExp(\`@${username}\\b...\`, "i")`where`username`comes from authenticated user's own profile. Only runs client-side,`\b` anchoring is safe for typical usernames; NOT exploitable externally.
+- **`Content-Disposition` header injection** — MEDIUM: `files/routes.ts:131`, `soundboard/routes.ts:179`, `feedback/routes.ts:363`, `feedback/routes.ts:550` all set `filename="${filename}"` without sanitizing double quotes or newlines in the filename. A stored filename with `\r\n` chars would inject headers. Fix: use `filename*=UTF-8''${encodeURIComponent(filename)}` (RFC 5987) or strip `"` and `\r\n` from filename before interpolation.
+- `pnpm audit`: zero known vulnerabilities (Apr 2026).
+- `eval()` only appears as `redis.eval()` (Lua scripts, not user-controllable). `new Function()`, `child_process`, prototype pollution: not found in runtime code.
+- `SvgRecordingModal.tsx`: calls `sanitizeSVG()` before innerHTML — confirmed safe.
+- Admin search schema: both `userListSchema` and `serverListSchema` have `.max(200)` — confirmed fixed.
+- `body-limit` middleware: checks Content-Length header only (not actual body size for chunked encoding). Bun's `maxRequestBodySize: 26MB` is the true enforcement at transport layer. Both are consistent.
+- CSRF exempt paths in public gateway: `/api/v1/internal`, `/api/v1/webhooks`, `/ws` — all justified (internal service, webhook ingest with token-in-URL auth, WebSocket upgrade).
+- `updateUser` self-modification guard — FIXED (confirmed in service.ts:591): checks `adminId === targetUserId` and returns INVALID_REQUEST.
+- `userIdParamSchema` for PATCH/DELETE /users/:id — FIXED: `z.object({ id: z.string().uuid() })` used at line 116-118.
+- Admin gateway login: does NOT check suspension in the JWT `access` token — only at login time. A suspended admin who has a valid unexpired access token can still reach `globalAdminMiddleware` (which checks DB+revocation but not suspension field). LOW risk due to Redis revocation being set on suspension.
+- `getClientIp()`: validates IP format via regex; falls back to "unknown" string if no valid IP found. Rate limit key becomes `ratelimit:unknown:login` if behind a proxy with no forwarded header — all "unknown" clients share one bucket. MEDIUM: shared rate-limit key for clients with no valid IP header (e.g., direct connections or misconfigured proxy). Affects login, register, resend-verification rate limits.
+
+### Confirmed Safe in Apr 2026 Full Scan
+
+- Auth cookies: httpOnly, secure (prod), sameSite=strict (prod). Correct.
+- CSRF middleware: uses `crypto.timingSafeEqual` on Buffer forms of tokens after checking equal length. Safe.
+- JWT: HS256 with jose library, type=access enforced in both gateways, revocation list checked in global-admin paths.
+- Permission projections: `recomputePermissionProjections` called on role creates/updates, member role changes, and channel override changes. Coverage complete.
+- Auth gate: `AUTH_GATE_MODE` defaults to "enforce" (not "warn") — routes without explicit auth resolution return 403.
+- No tokens in response bodies from public gateway login/refresh (verified: routes.ts returns only `{ user, expiresIn }` and `{ expiresIn }`).
+- WebSocket: 256KB message size limit, Zod validation on all message types, origin check at upgrade, API token `ws:connect` scope enforced.
 
 ## Architecture Notes Relevant to Security Reviews
 

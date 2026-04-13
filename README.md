@@ -105,6 +105,7 @@ See [CLAUDE.md](CLAUDE.md) for agent-specific documentation and workflow.
 - [CONVENTIONS.md](CONVENTIONS.md) - Code standards
 - [docs/architecture/](docs/architecture/) - System design
 - [docs/guides/gitlab-cicd-infrastructure-handoff.md](docs/guides/gitlab-cicd-infrastructure-handoff.md) - GitLab CI/CD and production deployment contract
+- [docs/guides/gitlab-cicd-commune-agent-handoff.md](docs/guides/gitlab-cicd-commune-agent-handoff.md) - GitLab CI/CD implementation contract for the Commune app repo
 - [docs/features/](docs/features/) - Feature specifications
 - [docs/adr/](docs/adr/) - Architecture decisions
 
