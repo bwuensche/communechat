@@ -98,6 +98,12 @@ Build implications:
 - do not require `docker build`
 - do not assume root-level container access from CI jobs
 
+Registry CA implications:
+
+- GitLab Runner jobs already receive the private registry CA at `/etc/gitlab-runner/certs/registry.gitlab.internal.crt`
+- prefer Kaniko `--registry-certificate "${CI_REGISTRY}=/etc/gitlab-runner/certs/registry.gitlab.internal.crt"` over an extra repo-specific CA file variable
+- container scanners should trust the same mounted cert path instead of inventing a second CA input
+
 ## Required deploy handoff to infrastructure
 
 Before production deploy, CI must provide these exact variables:
@@ -128,14 +134,30 @@ export COMMUNE_ADMIN_WEB_IMAGE="${CI_REGISTRY_IMAGE}/commune-admin-web:${CI_COMM
 
 The pipeline and infrastructure handoff must use the exact same strings. Do not hardcode a second flat registry namespace beside `CI_REGISTRY_IMAGE`.
 
-## Recommended production deploy command
+## Recommended production deploy trigger
 
-After the images are pushed, call the infra deploy script instead of rebuilding deployment logic here:
+After the images are pushed, trigger `mycoflux/infrastructure` instead of rebuilding deployment logic here.
+The downstream infra pipeline now exposes a protected manual `deploy_commune_release` job that runs [scripts/commune/deploy.sh](/Users/boris.wuensche/workspace/ai/private/infrastructure/scripts/commune/deploy.sh).
 
-```bash
-cd /path/to/infrastructure
-./scripts/commune/deploy.sh --remote
+Recommended GitLab shape:
+
+```yaml
+deploy-production:
+  stage: deploy
+  trigger:
+    project: $MYCOFLUX_INFRA_PROJECT_PATH
+    branch: main
+  variables:
+    COMMUNE_RELEASE_SHA: $COMMUNE_RELEASE_SHA
+    COMMUNE_MIGRATE_IMAGE: $COMMUNE_MIGRATE_IMAGE
+    COMMUNE_GATEWAY_IMAGE: $COMMUNE_GATEWAY_IMAGE
+    COMMUNE_WEB_IMAGE: $COMMUNE_WEB_IMAGE
+    COMMUNE_ADMIN_GATEWAY_IMAGE: $COMMUNE_ADMIN_GATEWAY_IMAGE
+    COMMUNE_ADMIN_WEB_IMAGE: $COMMUNE_ADMIN_WEB_IMAGE
 ```
+
+Do not hardcode a numeric infra project ID when the repo-managed project path already exists.
+If your GitLab instance scopes multi-project CI job tokens, allow `mycoflux/commune/app` to start downstream pipelines in `mycoflux/infrastructure`.
 
 For first-time environment bootstrap, production launch still happens from the infra repo:
 
@@ -230,8 +252,8 @@ The implemented pipeline uses 6 stages:
 2. `integration` — integration tests with Postgres + Redis service containers
 3. `build-images` — 5 parallel Kaniko builds
 4. `scan` — SAST, secret detection, dependency scanning, Trivy container scanning
-5. `package` — release manifest, OpenClaw plugin publish, review artifacts
-6. `deploy` — manual production deploy via infrastructure repo trigger
+5. `package` — release manifest, OpenClaw plugin pack/publish, review artifacts
+6. `deploy` — manual downstream trigger into the infrastructure repo
 
 Gating:
 
@@ -239,7 +261,8 @@ Gating:
 - require test success before image build
 - require image build success before deploy
 - container scanning blocks on CRITICAL vulnerabilities
-- production deploy is manual (`when: manual`)
+- downstream deploy trigger is manual (`when: manual`)
+- infrastructure still owns the final protected manual `deploy_commune_release` action
 
 ## Rollback procedure
 
@@ -248,22 +271,11 @@ Production images use immutable SHA tags, so any previous commit's images remain
 To roll back:
 
 1. Navigate to the last known-good pipeline in the GitLab CI/CD > Pipelines UI
-2. Click "Retry" on that pipeline's `deploy-production` job — it will re-deploy the old manifest
-3. Verify health at `https://api.chat.mycoflux.net/health`
+2. Click "Retry" on that pipeline's `deploy-production` job — it will create a new downstream infra pipeline seeded with the old image manifest
+3. Open the resulting `mycoflux/infrastructure` pipeline and run the manual `deploy_commune_release` job
+4. Verify health at `https://api.chat.mycoflux.net/health`
 
-Alternatively, manually trigger the infrastructure deploy with the old image refs:
-
-```bash
-curl --request POST \
-  --form "token=${DEPLOY_TRIGGER_TOKEN}" \
-  --form "ref=main" \
-  --form "variables[COMMUNE_MIGRATE_IMAGE]=registry.gitlab.internal:5050/mycoflux/commune/app/commune-migrate:<old-sha>" \
-  --form "variables[COMMUNE_GATEWAY_IMAGE]=registry.gitlab.internal:5050/mycoflux/commune/app/commune-gateway:<old-sha>" \
-  --form "variables[COMMUNE_WEB_IMAGE]=registry.gitlab.internal:5050/mycoflux/commune/app/commune-web:<old-sha>" \
-  --form "variables[COMMUNE_ADMIN_GATEWAY_IMAGE]=registry.gitlab.internal:5050/mycoflux/commune/app/commune-admin-gateway:<old-sha>" \
-  --form "variables[COMMUNE_ADMIN_WEB_IMAGE]=registry.gitlab.internal:5050/mycoflux/commune/app/commune-admin-web:<old-sha>" \
-  "https://glab.mycoflux.net/api/v4/projects/<infra-project-id>/trigger/pipeline"
-```
+Alternatively, start a manual `main` pipeline in `mycoflux/infrastructure`, provide the old `COMMUNE_*_IMAGE` values, and run `deploy_commune_release`.
 
 ## Example responsibility split
 
@@ -279,8 +291,8 @@ curl --request POST \
 ### Deploy job
 
 - export the exact five image refs
-- export registry credentials
-- call the infrastructure repo deploy command
+- trigger `mycoflux/infrastructure` by project path
+- let infrastructure keep its own protected deploy-only secrets and manual gate
 
 ## What not to do
 
@@ -304,9 +316,11 @@ If you change any of the following, update the infrastructure repo in the same c
 
 Minimum infra files likely affected:
 
+- [/Users/boris.wuensche/workspace/ai/private/infrastructure/.gitlab-ci.yml](/Users/boris.wuensche/workspace/ai/private/infrastructure/.gitlab-ci.yml)
+- [/Users/boris.wuensche/workspace/ai/private/infrastructure/docs/gitlab-ci.md](/Users/boris.wuensche/workspace/ai/private/infrastructure/docs/gitlab-ci.md)
+- [/Users/boris.wuensche/workspace/ai/private/infrastructure/scripts/commune/deploy.sh](/Users/boris.wuensche/workspace/ai/private/infrastructure/scripts/commune/deploy.sh)
 - [/Users/boris.wuensche/workspace/ai/private/infrastructure/scripts/commune/deploy-podman.sh](/Users/boris.wuensche/workspace/ai/private/infrastructure/scripts/commune/deploy-podman.sh)
 - [/Users/boris.wuensche/workspace/ai/private/infrastructure/scripts/preflight.sh](/Users/boris.wuensche/workspace/ai/private/infrastructure/scripts/preflight.sh)
-- [/Users/boris.wuensche/workspace/ai/private/infrastructure/docker/commune/docker-compose.prod.yml](/Users/boris.wuensche/workspace/ai/private/infrastructure/docker/commune/docker-compose.prod.yml)
 - [/Users/boris.wuensche/workspace/ai/private/infrastructure/docs/runbook.md](/Users/boris.wuensche/workspace/ai/private/infrastructure/docs/runbook.md)
 
 ## Implementation status
@@ -316,12 +330,11 @@ The pipeline is implemented in [`.gitlab-ci.yml`](../../.gitlab-ci.yml) at the r
 Key decisions:
 
 - Kaniko (unprivileged) builds all 5 images in parallel with registry-based layer caching
-- Internal CA cert provided via CI/CD file variable (`INTERNAL_CA_CERT`)
-- Deploy triggers the infrastructure repo via GitLab Pipeline Trigger API (manual gate)
+- Runner-mounted registry CA at `/etc/gitlab-runner/certs/registry.gitlab.internal.crt` is the trust source for Kaniko and Trivy
+- Deploy triggers the infrastructure repo through a multi-project downstream pipeline keyed by `MYCOFLUX_INFRA_PROJECT_PATH`
+- The final production rollout stays behind the infrastructure repo's protected manual `deploy_commune_release` job
 - Trivy blocks on CRITICAL CVEs, reports HIGH as informational
 - Bun installed from GitHub releases (not curl-pipe-bash from bun.sh)
-- Runtime `package.json` files pin exact dependency versions (no `^` ranges)
-- Container images use single-layer build-tool install/compile/purge to minimize image size
 - Notifications use GitLab project webhooks routed through the F057 GitLab formatter
 
 ## CI model: GitHub Actions vs GitLab
@@ -343,5 +356,5 @@ Requirements:
 - use an unprivileged build path such as Kaniko
 - push immutable image tags
 - export exact image refs for deploy
-- call the infrastructure deploy script instead of reimplementing deployment logic
+- trigger the infrastructure repo by project path instead of reimplementing deployment logic
 - do not require privileged runners or Docker-in-Docker

@@ -4,7 +4,7 @@
 #
 # Pipeline topology:
 #   MR:       validate ──> integration ──> scan
-#   Main/Tag: validate ──> integration ──> build-images ──> scan ──> package ──> deploy (manual)
+#   Main/Tag: validate ──> integration ──> build-images ──> scan ──> package ──> deploy (manual trigger)
 
 # ---------------------------------------------------------------------------
 # Workflow: prevent duplicate pipelines (MR + branch push)
@@ -26,6 +26,7 @@ stages:
 variables:
   PNPM_VERSION: "10.33.0"
   BUN_VERSION: "1.3.11"
+  RUNNER_REGISTRY_CA_CERT: "/etc/gitlab-runner/certs/registry.gitlab.internal.crt"
 
 # ---------------------------------------------------------------------------
 # GitLab security scanning templates
@@ -80,10 +81,7 @@ include:
     - |
       echo "{\"auths\":{\"${CI_REGISTRY}\":{\"auth\":\"$(echo -n ${CI_REGISTRY_USER}:${CI_REGISTRY_PASSWORD} | base64)\"}}}" \
         > /kaniko/.docker/config.json
-    - |
-      if [ -f "${INTERNAL_CA_CERT}" ]; then
-        cp "${INTERNAL_CA_CERT}" /kaniko/ssl/certs/internal-ca.crt
-      fi
+    - test -f "${RUNNER_REGISTRY_CA_CERT}"
   needs:
     - lint
     - typecheck
@@ -189,6 +187,12 @@ openclaw-plugin-check:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       changes:
         - openclaw-commune/**/*
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes:
+        - openclaw-commune/**/*
+    - if: $CI_COMMIT_TAG
+      changes:
+        - openclaw-commune/**/*
 
 # ---------------------------------------------------------------------------
 # Stage: integration
@@ -276,6 +280,7 @@ build-commune-migrate:
       --context "${CI_PROJECT_DIR}"
       --dockerfile "${CI_PROJECT_DIR}/packages/db/Dockerfile.migrate"
       --destination "${CI_REGISTRY_IMAGE}/commune-migrate:${CI_COMMIT_SHA}"
+      --registry-certificate "${CI_REGISTRY}=${RUNNER_REGISTRY_CA_CERT}"
       --cache=true
       --cache-repo="${CI_REGISTRY_IMAGE}/commune-migrate/cache"
       --snapshot-mode=redo
@@ -288,6 +293,7 @@ build-commune-gateway:
       --context "${CI_PROJECT_DIR}"
       --dockerfile "${CI_PROJECT_DIR}/apps/gateway/Dockerfile"
       --destination "${CI_REGISTRY_IMAGE}/commune-gateway:${CI_COMMIT_SHA}"
+      --registry-certificate "${CI_REGISTRY}=${RUNNER_REGISTRY_CA_CERT}"
       --cache=true
       --cache-repo="${CI_REGISTRY_IMAGE}/commune-gateway/cache"
       --snapshot-mode=redo
@@ -300,6 +306,7 @@ build-commune-web:
       --context "${CI_PROJECT_DIR}"
       --dockerfile "${CI_PROJECT_DIR}/apps/web/Dockerfile"
       --destination "${CI_REGISTRY_IMAGE}/commune-web:${CI_COMMIT_SHA}"
+      --registry-certificate "${CI_REGISTRY}=${RUNNER_REGISTRY_CA_CERT}"
       --cache=true
       --cache-repo="${CI_REGISTRY_IMAGE}/commune-web/cache"
       --snapshot-mode=redo
@@ -312,6 +319,7 @@ build-commune-admin-gateway:
       --context "${CI_PROJECT_DIR}"
       --dockerfile "${CI_PROJECT_DIR}/apps/admin-gateway/Dockerfile"
       --destination "${CI_REGISTRY_IMAGE}/commune-admin-gateway:${CI_COMMIT_SHA}"
+      --registry-certificate "${CI_REGISTRY}=${RUNNER_REGISTRY_CA_CERT}"
       --cache=true
       --cache-repo="${CI_REGISTRY_IMAGE}/commune-admin-gateway/cache"
       --snapshot-mode=redo
@@ -324,6 +332,7 @@ build-commune-admin-web:
       --context "${CI_PROJECT_DIR}"
       --dockerfile "${CI_PROJECT_DIR}/apps/admin/Dockerfile"
       --destination "${CI_REGISTRY_IMAGE}/commune-admin-web:${CI_COMMIT_SHA}"
+      --registry-certificate "${CI_REGISTRY}=${RUNNER_REGISTRY_CA_CERT}"
       --cache=true
       --cache-repo="${CI_REGISTRY_IMAGE}/commune-admin-web/cache"
       --snapshot-mode=redo
@@ -358,10 +367,8 @@ container-scan:
     TRIVY_INSECURE: "false"
   before_script:
     - |
-      if [ -f "${INTERNAL_CA_CERT}" ]; then
-        cp "${INTERNAL_CA_CERT}" /usr/local/share/ca-certificates/internal-ca.crt
-        update-ca-certificates
-      fi
+      cp "${RUNNER_REGISTRY_CA_CERT}" /usr/local/share/ca-certificates/registry.gitlab.internal.crt
+      update-ca-certificates
   script:
     # Block on CRITICAL vulnerabilities
     - |
@@ -440,6 +447,8 @@ publish-openclaw-plugin:
   image: node:20-slim
   variables:
     GIT_STRATEGY: fetch
+  needs:
+    - pack-openclaw-plugin
   script:
     - cd openclaw-commune
     - echo "@commune:registry=${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/npm/" > .npmrc
@@ -454,6 +463,24 @@ publish-openclaw-plugin:
         - openclaw-commune/**/*
       when: manual
       allow_failure: true
+
+pack-openclaw-plugin:
+  stage: package
+  image: node:20-slim
+  script:
+    - cd openclaw-commune
+    - npm pack
+  artifacts:
+    paths:
+      - openclaw-commune/*.tgz
+    expire_in: 30 days
+  rules:
+    - if: $CI_COMMIT_TAG
+      changes:
+        - openclaw-commune/**/*
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes:
+        - openclaw-commune/**/*
 
 generate-review-artifacts:
   extends: .node-base
@@ -477,29 +504,16 @@ generate-review-artifacts:
 
 deploy-production:
   stage: deploy
-  image: alpine:3.19@sha256:6baf43584bcb78f2e5847d1de515f23499913ac9f12bdf834811a3145eb11ca1
   variables:
-    GIT_STRATEGY: none
-  before_script:
-    - apk add --no-cache curl
-  script:
-    - echo "Deploying Commune ${COMMUNE_RELEASE_SHA}"
-    - echo "  migrate       = ${COMMUNE_MIGRATE_IMAGE}"
-    - echo "  gateway       = ${COMMUNE_GATEWAY_IMAGE}"
-    - echo "  web           = ${COMMUNE_WEB_IMAGE}"
-    - echo "  admin-gateway = ${COMMUNE_ADMIN_GATEWAY_IMAGE}"
-    - echo "  admin-web     = ${COMMUNE_ADMIN_WEB_IMAGE}"
-    - |
-      curl --fail --max-time 30 --request POST \
-        --form "token=${DEPLOY_TRIGGER_TOKEN}" \
-        --form "ref=main" \
-        --form "variables[COMMUNE_RELEASE_SHA]=${COMMUNE_RELEASE_SHA}" \
-        --form "variables[COMMUNE_MIGRATE_IMAGE]=${COMMUNE_MIGRATE_IMAGE}" \
-        --form "variables[COMMUNE_GATEWAY_IMAGE]=${COMMUNE_GATEWAY_IMAGE}" \
-        --form "variables[COMMUNE_WEB_IMAGE]=${COMMUNE_WEB_IMAGE}" \
-        --form "variables[COMMUNE_ADMIN_GATEWAY_IMAGE]=${COMMUNE_ADMIN_GATEWAY_IMAGE}" \
-        --form "variables[COMMUNE_ADMIN_WEB_IMAGE]=${COMMUNE_ADMIN_WEB_IMAGE}" \
-        "${CI_API_V4_URL}/projects/${MYCOFLUX_INFRA_PROJECT_ID}/trigger/pipeline"
+    COMMUNE_RELEASE_SHA: $CI_COMMIT_SHA
+    COMMUNE_MIGRATE_IMAGE: $CI_REGISTRY_IMAGE/commune-migrate:$CI_COMMIT_SHA
+    COMMUNE_GATEWAY_IMAGE: $CI_REGISTRY_IMAGE/commune-gateway:$CI_COMMIT_SHA
+    COMMUNE_WEB_IMAGE: $CI_REGISTRY_IMAGE/commune-web:$CI_COMMIT_SHA
+    COMMUNE_ADMIN_GATEWAY_IMAGE: $CI_REGISTRY_IMAGE/commune-admin-gateway:$CI_COMMIT_SHA
+    COMMUNE_ADMIN_WEB_IMAGE: $CI_REGISTRY_IMAGE/commune-admin-web:$CI_COMMIT_SHA
+  trigger:
+    project: $MYCOFLUX_INFRA_PROJECT_PATH
+    branch: main
   environment:
     name: production
     url: https://chat.mycoflux.net

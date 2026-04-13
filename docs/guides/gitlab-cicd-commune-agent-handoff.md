@@ -216,18 +216,20 @@ The integration job needs PostgreSQL, Redis, and the gateway runtime env already
 ### Image build jobs
 
 The GitLab runner is intentionally unprivileged. Use a rootless builder such as Kaniko. Do not assume Docker-in-Docker or a mounted Docker socket.
+GitLab Runner already mounts the private registry CA at `/etc/gitlab-runner/certs/registry.gitlab.internal.crt`; use that path for Kaniko and Trivy instead of inventing a separate repo-local CA variable.
 
 ### Plugin packaging jobs
 
 Treat the plugin as its own deliverable:
 
 - validate it with `cd openclaw-commune && npm pack --dry-run`
+- keep a real `npm pack` artifact on protected default-branch or tag pipelines
 - publish it only on protected default-branch or release-tag pipelines
 - keep the package version explicit and update infra if the pinned version changes
 
-### Optional downstream deploy trigger
+### Downstream deploy trigger
 
-If the pipeline later triggers `mycoflux/infrastructure`, pass only the five `COMMUNE_*_IMAGE` values plus any explicit release metadata.
+Trigger `mycoflux/infrastructure` declaratively by `MYCOFLUX_INFRA_PROJECT_PATH`, pass only the five `COMMUNE_*_IMAGE` values plus explicit release metadata such as `COMMUNE_RELEASE_SHA`, and let the downstream infra pipeline keep the protected manual `deploy_commune_release` gate plus its own deploy-only secrets. If your GitLab instance scopes multi-project CI job tokens, allow `mycoflux/commune/app` to start downstream pipelines in `mycoflux/infrastructure`.
 
 Do not push Terraform, Ansible, or host secrets into the Commune app pipeline.
 
@@ -239,8 +241,8 @@ The pipeline uses 6 stages (jobs within each stage run in parallel):
 2. `integration` — integration tests with Postgres + Redis service containers
 3. `build-images` — 5 parallel Kaniko builds (unprivileged, registry-cached)
 4. `scan` — SAST, secret detection, dependency scanning, Trivy container scanning
-5. `package` — release manifest, OpenClaw plugin publish, review artifacts
-6. `deploy` — manual production deploy via infrastructure repo pipeline trigger
+5. `package` — release manifest, OpenClaw plugin pack/publish, review artifacts
+6. `deploy` — manual downstream trigger into the infrastructure repo
 
 Gating:
 
@@ -249,7 +251,8 @@ Gating:
 - image builds only run on protected branches or tags
 - container scanning blocks on CRITICAL vulnerabilities
 - npm package publishes automatically on tags, manually on default branch
-- production deploy is manual (`when: manual`)
+- production deploy trigger is manual (`when: manual`)
+- the final production rollout remains the infrastructure repo's protected manual `deploy_commune_release` job
 
 ## Security and Maintainability Rules
 
@@ -278,11 +281,13 @@ Pipeline stages: `validate` → `integration` → `build-images` → `scan` → 
 Key decisions:
 
 - Kaniko (unprivileged) builds all 5 images in parallel with registry-based layer caching
-- Deploy triggers the infrastructure repo via GitLab Pipeline Trigger API (manual gate)
+- Kaniko and Trivy trust the runner-mounted registry CA at `/etc/gitlab-runner/certs/registry.gitlab.internal.crt`
+- Deploy triggers the infrastructure repo through a multi-project downstream pipeline keyed by `MYCOFLUX_INFRA_PROJECT_PATH`
+- The final production rollout stays behind the infrastructure repo's protected manual `deploy_commune_release` job
 - OpenClaw plugin publishes automatically on tags, manually on default branch
+- Protected default-branch and tag pipelines keep a real `npm pack` artifact for the OpenClaw plugin
 - Trivy blocks on CRITICAL CVEs, reports HIGH as informational (two-tier approach)
 - Bun installed from GitHub releases with version pin (not curl-pipe-bash from bun.sh)
-- Runtime `package.json` files pin exact dependency versions (no `^` ranges)
 - pnpm cache uses `key:files` based on lockfile hash for proper invalidation
 - Gateway integration test captures PID and logs for crash detection
 - Notifications use GitLab project webhooks routed through the F057 GitLab formatter into a Commune channel
