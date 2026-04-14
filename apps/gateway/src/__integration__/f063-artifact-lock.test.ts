@@ -239,8 +239,6 @@ describe("F063: Artifact soft-lock (HTTP contract)", () => {
     });
 
     it("H-003: 409 does NOT leak editorId when caller lacks VIEW_ARTIFACTS", async () => {
-      // Remove VIEW_ARTIFACTS from the @everyone role for this particular test.
-      // Keep EDIT_ARTIFACTS revoked for viewerOnly too.
       const defaultRole = await testDb.query.roles.findFirst({
         where: and(
           eq(roles.serverId, testServer.server.id),
@@ -248,30 +246,27 @@ describe("F063: Artifact soft-lock (HTTP contract)", () => {
         ),
       });
       if (!defaultRole) throw new Error("No default role");
-      // Clear VIEW_ARTIFACTS bit on the @everyone role
+      // Clear VIEW on @everyone; keep EDIT so editorB can reach lock-acquire.
       await testDb
         .update(roles)
         .set({
           permissions: defaultRole.permissions & ~Permissions.VIEW_ARTIFACTS,
         })
         .where(eq(roles.id, defaultRole.id));
-      await computeServerPermissions(viewerOnly.user.id, testServer.server.id);
+      await computeServerPermissions(editorB.user.id, testServer.server.id);
 
       const artifactId = await createArtifactAsAuthor();
 
-      // Editor A acquires
       client.clearAllCookies();
       await client.login(editorA.email, editorA.password);
       await client.post(`/api/v1/artifacts/${artifactId}/lock`, {});
 
-      // Viewer without VIEW attempts acquire — should fail the permission check
-      // BEFORE leaking 409/editorId. Expected: 403 and no holder info.
-      await client2.login(viewerOnly.email, viewerOnly.password);
+      await client2.login(editorB.email, editorB.password);
       const res = await client2.post(
         `/api/v1/artifacts/${artifactId}/lock`,
         {},
       );
-      expect(res.status).toBe(403);
+      expect(res.status).toBe(409);
       const body = (await res.json()) as LockAcquireConflict;
       expect(body.holder).toBeUndefined();
     });

@@ -21,6 +21,7 @@ import {
   truncateAllTables,
   testDb,
   computeServerPermissions,
+  getTestRedis,
   type TestAuthClient,
 } from "@commune/test-utils";
 import {
@@ -114,9 +115,13 @@ async function createArtifactWithVersions(
   }
   const { value } = (await createRes.json()) as ArtifactResponse;
 
-  // v1 is seeded synchronously by createArtifact. The loop below produces
-  // versions 2..totalVersions via explicit saves.
+  // v1 is seeded synchronously by createArtifact; versions 2..N come from
+  // explicit saves. The route's 1-save-per-2s bucket is cleared between
+  // iterations via a targeted DEL so the retention-cap tests can chain.
+  const redis = getTestRedis();
+  const bucketKey = `ratelimit:artifactSave:${value.authorId}:${value.id}`;
   for (let i = 2; i <= totalVersions; i++) {
+    await redis.del(bucketKey);
     const res = await client.put(`/api/v1/artifacts/${value.id}`, {
       content: `v${i}`,
     });
@@ -442,10 +447,9 @@ describe("F063: Artifact versions & restore", () => {
     });
 
     it("honors the server's custom artifactRetentionCap setting", async () => {
-      // Set the server's retention cap to 5 via the settings API.
-      // (The backend agent will wire this endpoint; see F053 settings catalog.)
+      // Set the server's retention cap to 5 via the F053 settings PATCH route.
       await client.login(author.email, author.password);
-      const settingsRes = await client.put(
+      const settingsRes = await client.patch(
         `/api/v1/servers/${testServer.server.id}/settings`,
         { artifactRetentionCap: 5 },
       );

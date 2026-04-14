@@ -657,16 +657,50 @@ interface ServerToClientEvents {
     serverId: string;
     artifact: Artifact;
   }) => void;
+  // F063: `artifact:updated` is additively enriched — legacy listeners still
+  // receive `{ serverId, artifact }` unchanged; F063 saves include `editorId`
+  // (who saved) and optionally `versionNumber` (1-based sequential, omitted on
+  // metadata-only saves that don't create a new version row).
   "artifact:updated": (payload: {
     serverId: string;
     artifact: Artifact;
+    editorId?: string;
+    versionNumber?: number;
   }) => void;
   "artifact:deleted": (payload: {
     serverId: string;
     artifactId: string;
   }) => void;
+
+  // F063: Artifact editor soft-lock events. Broadcast to viewers of the
+  // artifact (channel-scoped via `broadcastArtifactEvent` when `channelId` is
+  // set). `lock_released` fires on explicit release only — TTL-expired locks
+  // are discoverable via `GET /artifacts/:id` resync, not replay.
+  "artifact:lock_acquired": (payload: {
+    artifactId: string;
+    editorId: string;
+    expiresAt: string;
+  }) => void;
+  "artifact:lock_released": (payload: {
+    artifactId: string;
+    editorId: string;
+  }) => void;
 }
 ```
+
+**F063 inbound WS message — `artifact:heartbeat`**: clients holding an edit lock send `{ type: "artifact:heartbeat", artifactId }` every ~20s to extend the Redis TTL. Validated server-side via Lua CAS against `ws.userId === lock.editorId`; non-holder heartbeats are silently dropped (security I-003). No response frame.
+
+**F063 REST routes** (in addition to the existing F045d/F051 artifact routes):
+
+```
+POST   /api/v1/artifacts/:id/lock                        → acquire soft edit lock (EDIT_ARTIFACTS)
+DELETE /api/v1/artifacts/:id/lock                        → release (holder-only, generic 403)
+GET    /api/v1/artifacts/:id/versions                    → list all versions metadata (VIEW_ARTIFACTS)
+GET    /api/v1/artifacts/:id/versions/:versionId         → single-version content (VIEW_ARTIFACTS)
+POST   /api/v1/artifacts/:id/versions/:versionId/restore → copy-forward restore (EDIT_ARTIFACTS)
+```
+
+`PUT /api/v1/artifacts/:id` authorization broadened from `author-only` to `EDIT_ARTIFACTS OR author` with channel-scoped permission dispatch via `checkChannelEditArtifacts` when `artifact.channelId` is set (security H-001).
 
 ### Internal API (Service-to-Service)
 

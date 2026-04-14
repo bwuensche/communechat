@@ -271,16 +271,18 @@ If you were adding upload metrics, you would:
 
 ### Application Metrics
 
-| Metric                            | Type      | Labels | Source               | Label values                  |
-| --------------------------------- | --------- | ------ | -------------------- | ----------------------------- |
-| `commune_messages_total`          | Counter   | type   | Message service      | created, updated, deleted     |
-| `commune_files_uploaded_total`    | Counter   | type   | File service         | image, video, audio, document |
-| `commune_files_upload_size_bytes` | Histogram | type   | File service         | image, video, audio, document |
-| `commune_search_queries_total`    | Counter   | type   | Search service       | text, hybrid, vector          |
-| `commune_search_duration_seconds` | Histogram | type   | Search service       | text, hybrid, vector          |
-| `commune_dm_messages_total`       | Counter   | type   | DM service           | message                       |
-| `commune_presence_updates_total`  | Counter   | type   | Presence service     | online, offline, idle, dnd    |
-| `commune_agent_memory_ops_total`  | Counter   | type   | Agent memory service | list, get, set, delete        |
+| Metric                               | Type      | Labels | Source               | Label values                                                                   |
+| ------------------------------------ | --------- | ------ | -------------------- | ------------------------------------------------------------------------------ |
+| `commune_messages_total`             | Counter   | type   | Message service      | created, updated, deleted                                                      |
+| `commune_files_uploaded_total`       | Counter   | type   | File service         | image, video, audio, document                                                  |
+| `commune_files_upload_size_bytes`    | Histogram | type   | File service         | image, video, audio, document                                                  |
+| `commune_search_queries_total`       | Counter   | type   | Search service       | text, hybrid, vector                                                           |
+| `commune_search_duration_seconds`    | Histogram | type   | Search service       | text, hybrid, vector                                                           |
+| `commune_dm_messages_total`          | Counter   | type   | DM service           | message                                                                        |
+| `commune_presence_updates_total`     | Counter   | type   | Presence service     | online, offline, idle, dnd                                                     |
+| `commune_agent_memory_ops_total`     | Counter   | type   | Agent memory service | list, get, set, delete                                                         |
+| `commune_artifact_save_total`        | Counter   | type   | Artifact service     | content, metadata, noop, prune, restore                                        |
+| `commune_artifact_lock_events_total` | Counter   | type   | Artifact lock Redis  | acquired, refreshed, released, conflict, heartbeat_extended, heartbeat_dropped |
 
 ### Security Metrics
 
@@ -303,16 +305,21 @@ Admin gateway exposes the same HTTP metrics and build info with `commune_admin_`
 
 These structured log entries (queryable in Grafana via Loki) are critical for production monitoring:
 
-| Log message                                   | Level | Module                     | When to investigate                                                   |
-| --------------------------------------------- | ----- | -------------------------- | --------------------------------------------------------------------- |
-| `"Login failed"`                              | warn  | commune.gateway.auth       | Spike indicates brute-force attempt                                   |
-| `"Password changed"`                          | info  | commune.gateway.auth       | Unexpected volume may indicate compromise                             |
-| `"API token created"` / `"API token revoked"` | info  | commune.gateway.tokens     | Track token lifecycle, spike in creation = potential leak             |
-| `"Failed to fetch avatar from S3"`            | error | commune.gateway.avatars    | S3 connectivity or permissions issue                                  |
-| `"Failed to parse presence activity data"`    | error | commune.gateway.presence   | Redis data corruption                                                 |
-| `"Failed to parse typing entry in {func}"`    | warn  | commune.gateway.ws.typing  | Redis data corruption                                                 |
-| `"Password verification failed"`              | error | commune.admin-gateway.auth | Admin auth infrastructure issue                                       |
-| `"Embedding dimension mismatch"`              | error | commune.gateway.embeddings | Embedding model output doesn't match DB schema (EMBEDDING_DIMENSIONS) |
+| Log message                                    | Level | Module                               | When to investigate                                                                                                               |
+| ---------------------------------------------- | ----- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| `"Login failed"`                               | warn  | commune.gateway.auth                 | Spike indicates brute-force attempt                                                                                               |
+| `"Password changed"`                           | info  | commune.gateway.auth                 | Unexpected volume may indicate compromise                                                                                         |
+| `"API token created"` / `"API token revoked"`  | info  | commune.gateway.tokens               | Track token lifecycle, spike in creation = potential leak                                                                         |
+| `"Failed to fetch avatar from S3"`             | error | commune.gateway.avatars              | S3 connectivity or permissions issue                                                                                              |
+| `"Failed to parse presence activity data"`     | error | commune.gateway.presence             | Redis data corruption                                                                                                             |
+| `"Failed to parse typing entry in {func}"`     | warn  | commune.gateway.ws.typing            | Redis data corruption                                                                                                             |
+| `"Password verification failed"`               | error | commune.admin-gateway.auth           | Admin auth infrastructure issue                                                                                                   |
+| `"Embedding dimension mismatch"`               | error | commune.gateway.embeddings           | Embedding model output doesn't match DB schema (EMBEDDING_DIMENSIONS)                                                             |
+| `"saveNonce dedup race caught at insert time"` | info  | commune.gateway.agents               | Concurrent retry of a saveNonce — expected under retries, alert if rate climbs (F063)                                             |
+| `"Failed to acquire artifact lock"`            | error | commune.gateway.agents.artifact-lock | Redis Lua CAS error on lock acquire — Redis blip or key corruption (F063)                                                         |
+| `"Artifact heartbeat failed"`                  | warn  | commune.gateway.ws                   | Redis blip while extending lock TTL — non-fatal, but lock may expire earlier than expected (F063)                                 |
+| `"Failed to seed v1 artifact version"`         | error | commune.gateway.agents               | createArtifact seeded artifacts row but v1 version insert failed — history panel will be empty for this artifact (F063, ARCH-011) |
+| `"Failed to prune older artifact versions"`    | error | commune.gateway.agents               | Retention prune query failed — storage may exceed `artifactRetentionCap` for this artifact (F063)                                 |
 
 ### Recommended Loki Alerts
 
@@ -368,6 +375,13 @@ Viewable in the admin UI Activity page and via `GET /api/v1/servers/:serverId/au
 - `AGENT_BINDING_CREATE` — binding created (includes agent, target, priority)
 - `AGENT_BINDING_UPDATE` — binding modified (includes before/after diff)
 - `AGENT_BINDING_DELETE` — binding removed (includes prior state)
+
+### Audit log action types (F063)
+
+F063 adds two action types for the artifact editor. Target type is `artifact`.
+
+- `ARTIFACT_SAVE` — any `PUT /artifacts/:id` that resulted in a DB write. `changes.after` carries `{ contentChanged, titleChanged, summaryChanged, versionNumber? }` so auditors can distinguish content saves (new version row) from metadata-only saves (rename, summary, pinned).
+- `ARTIFACT_RESTORE` — copy-forward restore via `POST /artifacts/:id/versions/:versionId/restore`. `changes.after` carries `{ restoredFromVersionId, restoredFromVersionNumber }`. A restore emits BOTH an `ARTIFACT_SAVE` (from the underlying save-with-version path) and an `ARTIFACT_RESTORE` — the pair lets auditors see the write and its provenance separately.
 
 ## Related
 

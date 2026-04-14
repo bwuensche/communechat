@@ -63,6 +63,8 @@ import { setMessagesMetrics } from "./modules/messages/service";
 import { setFileMetrics } from "./modules/files/service";
 import { setSearchMetrics } from "./modules/search/service";
 import { setAgentMemoryMetrics } from "./modules/agents/memory-service";
+import { setArtifactSaveMetrics } from "./modules/agents/artifact-service";
+import { setArtifactLockMetrics } from "./modules/agents/artifact-lock-redis";
 import { setDmsMetrics } from "./modules/dms/service";
 import { setPresenceMetrics } from "./modules/presence/service";
 import { setJobMetrics as setCleanupDeletedServersMetrics } from "./jobs/cleanup-deleted-servers";
@@ -101,6 +103,8 @@ const {
   presenceUpdatesTotal,
   rateLimitHitsTotal,
   agentMemoryOpsTotal,
+  artifactSaveTotal,
+  artifactLockEventsTotal,
   jobsCompletedTotal,
   jobsFailedTotal,
   jobsDurationSeconds,
@@ -124,6 +128,8 @@ setDmsMetrics(dmMessagesTotal);
 setPresenceMetrics(presenceUpdatesTotal);
 setRateLimitMetricsCounter(rateLimitHitsTotal);
 setAgentMemoryMetrics(agentMemoryOpsTotal);
+setArtifactSaveMetrics(artifactSaveTotal);
+setArtifactLockMetrics(artifactLockEventsTotal);
 const jobMetrics = {
   completed: jobsCompletedTotal,
   failed: jobsFailedTotal,

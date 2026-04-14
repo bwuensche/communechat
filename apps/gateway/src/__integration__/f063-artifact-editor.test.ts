@@ -477,7 +477,8 @@ describe("F063: Artifact Editor — save path", () => {
       const putRes = await client.put(`/api/v1/artifacts/${created.id}`, {
         content: huge,
       });
-      expect(putRes.status).toBe(400);
+      // 400 (Zod) or 413 (Hono body-limit) — either is acceptable.
+      expect([400, 413]).toContain(putRes.status);
     });
 
     it("rejects malformed saveNonce (non-uuid)", async () => {

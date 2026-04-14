@@ -22,9 +22,6 @@ import {
 } from "./artifact-lock-redis";
 import { broadcastArtifactEvent } from "./artifact-service";
 import { rateLimit } from "@commune/gateway-shared";
-import { getLogger } from "@commune/utils/logger";
-
-const routeLog = getLogger(["commune", "gateway", "agents", "artifact-routes"]);
 
 // ============================================================================
 // Validation Schemas
@@ -172,9 +169,20 @@ export const artifactRoutes = new Hono()
       const body = c.req.valid("json");
 
       // M-002: per-user × per-artifact save rate limit — 1 save per 2 seconds.
+      // Must run before any DB work so a hammering client costs only 1 Redis op.
+      // I-004 carve-out: a retry-after-timeout carrying the original saveNonce
+      // must not get 429'd if the first attempt already persisted server-side.
       const saveKey = `ratelimit:artifactSave:${userId}:${id}`;
-      const saveLimited = await rateLimit(saveKey, 1, 2);
-      if (saveLimited) {
+      if (await rateLimit(saveKey, 1, 2)) {
+        if (body.saveNonce && body.content !== undefined) {
+          const replay = await artifactService.peekSaveNonceReplay(
+            id,
+            body.saveNonce,
+          );
+          if (replay.ok && replay.value) {
+            return c.json({ ok: true, value: replay.value });
+          }
+        }
         return c.json(
           {
             code: "RATE_LIMITED",
@@ -184,17 +192,14 @@ export const artifactRoutes = new Hono()
         );
       }
 
-      // 1. Load the artifact (H-001 dispatch requires serverId/channelId).
       const loaded = await artifactService.getArtifact(id);
       if (!loaded.ok) return serviceError(c, loaded.error);
       const artifact = loaded.value;
 
-      // 2. Permission dispatch.
+      // H-001: channel-scoped dispatch. Author always retains edit access.
       const permCheck = artifact.channelId
         ? await checkChannelEditArtifacts(userId, artifact.channelId)
         : await checkEditArtifactsPermission(userId, artifact.serverId);
-
-      // 3. Author fallback — the artifact's author always retains edit access.
       if (!permCheck.ok && artifact.authorId !== userId) {
         return serviceError(c, permCheck.error);
       }
@@ -452,8 +457,8 @@ export const artifactRoutes = new Hono()
         };
       }
       return c.json(body, 409);
-    } catch (error) {
-      routeLog.error("Failed to acquire artifact lock", { error, id, userId });
+    } catch {
+      // artifact-lock-redis logs the underlying error; return a generic 500.
       return c.json(
         { code: "INTERNAL_ERROR", message: "Failed to acquire lock" },
         500,
@@ -493,8 +498,8 @@ export const artifactRoutes = new Hono()
         },
         403,
       );
-    } catch (error) {
-      routeLog.error("Failed to release artifact lock", { error, id, userId });
+    } catch {
+      // artifact-lock-redis logs the underlying error; return a generic 500.
       return c.json(
         { code: "INTERNAL_ERROR", message: "Failed to release lock" },
         500,

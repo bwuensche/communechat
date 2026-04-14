@@ -42,10 +42,17 @@ import {
 import sanitizeHtmlLib from "sanitize-html";
 import { type Result, ok, err } from "../../platform/result";
 import { getLogger } from "@commune/utils/logger";
+import type { MetricsCounter } from "@commune/gateway-shared";
 import { peekArtifactLock } from "./artifact-lock-redis";
 import { createAuditLog } from "../admin/audit-service";
 
 const log = getLogger(["commune", "gateway", "agents"]);
+
+let artifactSaveCounter: MetricsCounter | null = null;
+/** Inject the `artifact_save_total` counter (F059 pattern). */
+export function setArtifactSaveMetrics(c: MetricsCounter): void {
+  artifactSaveCounter = c;
+}
 
 const MAX_CONTENT_SIZE = 5 * 1024 * 1024; // 5MB
 const MAX_TITLE_LENGTH = 255;
@@ -581,7 +588,7 @@ export async function saveArtifactWithVersion(
       // 9. Retention prune — keep only the newest N versions (server setting).
       const retentionCap = await getRetentionCap(existing.serverId);
       try {
-        await db.execute(sql`
+        const pruned = await db.execute(sql`
           DELETE FROM artifact_versions
           WHERE id IN (
             SELECT id FROM artifact_versions
@@ -590,6 +597,9 @@ export async function saveArtifactWithVersion(
             OFFSET ${retentionCap}
           )
         `);
+        if ((pruned as unknown as { count?: number }).count) {
+          artifactSaveCounter?.inc({ type: "prune" });
+        }
       } catch (pruneError) {
         log.error("Failed to prune older artifact versions", {
           error: pruneError,
@@ -602,6 +612,14 @@ export async function saveArtifactWithVersion(
     // 10. Shape response.
     const versionCount = await countArtifactVersions(id);
     const artifact = formatArtifact(updatedRow, { versionCount });
+
+    // Emit save counter with the semantic type of this save.
+    const saveType = contentChanged
+      ? "content"
+      : titleChanged || summaryChanged
+        ? "metadata"
+        : "noop";
+    artifactSaveCounter?.inc({ type: saveType });
 
     // 11. Broadcast — channel-scoped when possible (I-002).
     broadcastArtifactEvent(updatedRow.serverId, updatedRow.channelId, {
@@ -644,11 +662,33 @@ export async function saveArtifactWithVersion(
   }
 }
 
-/**
- * Legacy shim: `updateArtifact` is kept as an alias so any in-tree callers
- * compile unchanged. New code should prefer `saveArtifactWithVersion`.
- */
-export const updateArtifact = saveArtifactWithVersion;
+/** Returns the persisted artifact if a version with this saveNonce already exists, else null. */
+export async function peekSaveNonceReplay(
+  artifactId: string,
+  saveNonce: string,
+): Promise<Result<Artifact | null, "NOT_FOUND" | "UPDATE_FAILED">> {
+  try {
+    const existingVersion = await db.query.artifactVersions.findFirst({
+      where: and(
+        eq(artifactVersions.artifactId, artifactId),
+        eq(artifactVersions.saveNonce, saveNonce),
+      ),
+      columns: { id: true },
+    });
+    if (!existingVersion) return ok(null);
+
+    const refreshed = await db.query.artifacts.findFirst({
+      where: eq(artifacts.id, artifactId),
+    });
+    if (!refreshed) return err("NOT_FOUND", "Artifact not found");
+
+    const versionCount = await countArtifactVersions(artifactId);
+    return ok(formatArtifact(refreshed, { versionCount }));
+  } catch (error) {
+    log.error("peekSaveNonceReplay failed", { error, artifactId });
+    return err("UPDATE_FAILED", "Failed to check save nonce");
+  }
+}
 
 // ============================================================================
 // F063: Version list / content / restore
@@ -767,6 +807,8 @@ export async function restoreArtifactVersion(
       content: target.content,
     });
     if (!saveResult.ok) return saveResult;
+
+    artifactSaveCounter?.inc({ type: "restore" });
 
     // Additional ARTIFACT_RESTORE audit entry — distinguishes restore saves
     // from ordinary saves for audit readers.

@@ -71,22 +71,26 @@ CREATE INDEX idx_activity_events_server_created ON activity_events(server_id, cr
 
 ### artifacts
 
-Rich content produced by agents or uploaded by users: code snippets, analysis reports, generated documents. Access is controlled by `VIEW_ARTIFACTS`, `UPLOAD_ARTIFACTS`, and `MANAGE_ARTIFACTS` permission bits (F051).
+Rich content produced by agents or uploaded by users: code snippets, analysis reports, generated documents. Access is controlled by `VIEW_ARTIFACTS`, `UPLOAD_ARTIFACTS`, `EDIT_ARTIFACTS` (F063), and `MANAGE_ARTIFACTS` permission bits.
 
 ```sql
 CREATE TABLE artifacts (
-  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  author_id   UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  server_id   UUID NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
-  channel_id  UUID REFERENCES channels(id) ON DELETE SET NULL,
-  type        VARCHAR(20) NOT NULL,
-  title       VARCHAR(255) NOT NULL,
-  summary     VARCHAR(500),
-  content     TEXT,
-  metadata    JSONB,
-  pinned      BOOLEAN DEFAULT FALSE NOT NULL,
-  created_at  TIMESTAMPTZ DEFAULT NOW() NOT NULL,
-  updated_at  TIMESTAMPTZ DEFAULT NOW() NOT NULL
+  id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  author_id           UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  server_id           UUID NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
+  channel_id          UUID REFERENCES channels(id) ON DELETE SET NULL,
+  type                VARCHAR(20) NOT NULL,
+  title               VARCHAR(255) NOT NULL,
+  summary             VARCHAR(500),
+  content             TEXT,
+  metadata            JSONB,
+  pinned              BOOLEAN DEFAULT FALSE NOT NULL,
+  -- F063/ARCH-013: per-artifact lock-enforcement mode.
+  -- Phase A always treats this as 'solo'; Phase B (future) flips specific
+  -- artifacts to 'realtime' to gate the save-path lock check.
+  collaboration_mode  VARCHAR(20) NOT NULL DEFAULT 'solo',
+  created_at          TIMESTAMPTZ DEFAULT NOW() NOT NULL,
+  updated_at          TIMESTAMPTZ DEFAULT NOW() NOT NULL
 );
 
 CREATE INDEX idx_artifacts_author_created ON artifacts(author_id, created_at DESC);
@@ -97,6 +101,39 @@ CREATE INDEX idx_artifacts_channel_created ON artifacts(channel_id, created_at D
 CREATE INDEX idx_artifacts_title_fts ON artifacts USING gin(to_tsvector('english', title));
 CREATE INDEX idx_artifacts_summary_fts ON artifacts USING gin(to_tsvector('english', COALESCE(summary, '')));
 ```
+
+### artifact_versions (F063, migration 0047)
+
+Rolling version history per artifact. Each row is a full content snapshot — no diffs, no chains — so `GET /artifacts/:id/versions/:versionId` is a single indexed row fetch with no reconstruction. Retention is enforced at save time from the server's `settings.artifactRetentionCap` (default 50, range 5–500); the oldest version is pruned by the `saveArtifactWithVersion` service when the cap is exceeded. `save_nonce` provides idempotent retry semantics via a partial unique index — clients sending a retry after a network timeout bypass the save-rate-limit and replay the cached response (F063 / I-004, reuses the F062 message-nonce pattern).
+
+```sql
+CREATE TABLE artifact_versions (
+  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  artifact_id     UUID NOT NULL REFERENCES artifacts(id) ON DELETE CASCADE,
+  version_number  INTEGER NOT NULL,              -- 1-based, sequential per artifact
+  content         TEXT NOT NULL,
+  title           VARCHAR(255) NOT NULL,          -- snapshot of artifact.title at save time
+  summary         VARCHAR(500),                   -- snapshot of artifact.summary at save time
+  editor_id       UUID NOT NULL REFERENCES actors(id) ON DELETE CASCADE,
+  save_nonce      UUID,                           -- optional client-supplied retry dedup
+  created_at      TIMESTAMPTZ DEFAULT NOW() NOT NULL
+);
+
+-- Hot path: version list for an artifact, newest first.
+CREATE INDEX idx_artifact_versions_artifact_created
+  ON artifact_versions(artifact_id, created_at DESC);
+
+-- Catch concurrent-insert races at the DB layer.
+CREATE UNIQUE INDEX artifact_versions_unique_number
+  ON artifact_versions(artifact_id, version_number);
+
+-- Partial unique for saveNonce idempotency — only enforced when nonce is present.
+CREATE UNIQUE INDEX artifact_versions_unique_save_nonce
+  ON artifact_versions(artifact_id, save_nonce)
+  WHERE save_nonce IS NOT NULL;
+```
+
+**Permission model**: `EDIT_ARTIFACTS` (permission bit 28) grants save access with channel-scoped dispatch (security H-001). The artifact's author always retains an implicit edit fallback regardless of the bit. Lock state is held ephemerally in Redis at `artifact:{id}:lock` with a 60-second TTL — see [gateway component doc](../components/gateway.md) for the F063 WebSocket + route surface.
 
 ## Agent Governance Tables (F060)
 

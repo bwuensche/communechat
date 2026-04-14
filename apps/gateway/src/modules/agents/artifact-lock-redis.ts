@@ -8,8 +8,15 @@
 
 import { getRedis } from "@commune/utils/redis";
 import { getLogger } from "@commune/utils/logger";
+import type { MetricsCounter } from "@commune/gateway-shared";
 
 const log = getLogger(["commune", "gateway", "agents", "artifact-lock"]);
+
+let lockEventsCounter: MetricsCounter | null = null;
+/** Inject the `artifact_lock_events_total` counter (F059 pattern). */
+export function setArtifactLockMetrics(c: MetricsCounter): void {
+  lockEventsCounter = c;
+}
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -189,6 +196,7 @@ export async function acquireArtifactLock(
     const expiresAtIso = new Date(expiresAtMs).toISOString();
 
     if (status === "acquired" || status === "refreshed") {
+      lockEventsCounter?.inc({ type: status });
       return {
         status: status as "acquired" | "refreshed",
         lock: {
@@ -200,6 +208,7 @@ export async function acquireArtifactLock(
       };
     }
 
+    lockEventsCounter?.inc({ type: "conflict" });
     return {
       status: "held",
       holder: {
@@ -226,7 +235,10 @@ export async function releaseArtifactLock(
   const key = lockKey(artifactId);
   try {
     const result = (await redis.eval(RELEASE_LUA, 1, key, userId)) as string;
-    if (result === "released") return { status: "released" };
+    if (result === "released") {
+      lockEventsCounter?.inc({ type: "released" });
+      return { status: "released" };
+    }
     if (result === "not_held") return { status: "not_held" };
     return { status: "not_holder" };
   } catch (error) {
@@ -255,12 +267,17 @@ export async function extendArtifactLockTTL(
     )) as [string, string];
 
     if (result[0] === "extended") {
+      lockEventsCounter?.inc({ type: "heartbeat_extended" });
       return {
         status: "extended",
         expiresAt: new Date(Number(result[1])).toISOString(),
       };
     }
-    if (result[0] === "not_held") return { status: "not_held" };
+    if (result[0] === "not_held") {
+      lockEventsCounter?.inc({ type: "heartbeat_dropped" });
+      return { status: "not_held" };
+    }
+    lockEventsCounter?.inc({ type: "heartbeat_dropped" });
     return { status: "not_holder" };
   } catch (error) {
     log.error("Failed to extend artifact lock", { error, artifactId, userId });

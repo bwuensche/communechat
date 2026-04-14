@@ -361,44 +361,6 @@ const serverRoutes = new Hono()
 
       return c.json(result.value);
     },
-  )
-  /**
-   * F063: Alias for PATCH /:id/settings. Accepts the same body shape and
-   * merges into existing settings (partial update semantics). Uses PUT so
-   * clients that prefer PUT (such as the F063 integration tests) can reach it.
-   */
-  .put(
-    "/:id/settings",
-    zValidator(
-      "json",
-      z.object({
-        maxScreenShareQuality: z
-          .enum(["720p30", "1080p30", "1080p60", "1440p30", "1440p60"])
-          .optional(),
-        fileUploadMaxSizeMb: z.number().int().min(1).max(100).optional(),
-        screenShareEnabled: z.boolean().optional(),
-        fileUploadEnabled: z.boolean().optional(),
-        artifactRetentionCap: z.number().int().min(5).max(500).optional(),
-      }),
-    ),
-    async (c) => {
-      const userId = c.get("userId");
-      const serverId = c.req.param("id");
-      const patch = c.req.valid("json");
-
-      const limited = await rateLimit(`server:settings:${userId}`, 10, 60);
-      if (limited) {
-        return c.json(
-          { code: "RATE_LIMITED", message: "Too many requests" },
-          429,
-        );
-      }
-
-      const result = await updateServerSettings(serverId, userId, patch);
-      if (!result.ok) return serviceError(c, result.error);
-
-      return c.json(result.value);
-    },
   );
 
 export { serverRoutes };

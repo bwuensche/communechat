@@ -51,6 +51,7 @@ interface UseArtifactEditorReturn {
   currentContent: string;
   /** True while CodeMirror is loading */
   editorLoading: boolean;
+  editorError: string | null;
 }
 
 const HEARTBEAT_INTERVAL_MS = 20_000;
@@ -69,6 +70,7 @@ export function useArtifactEditor({
   const [currentContent, setCurrentContent] = useState(initialContent);
   const [previewVisible, setPreviewVisible] = useState(false);
   const [editorLoading, setEditorLoading] = useState(true);
+  const [editorError, setEditorError] = useState<string | null>(null);
 
   // Keep refs for latest callbacks to avoid stale closures in effects
   const onSaveRef = useRef(onSave);
@@ -247,7 +249,11 @@ export function useArtifactEditor({
         setEditorLoading(false);
       } catch (err) {
         if (!destroyed) {
-          console.error("[useArtifactEditor] Failed to mount CodeMirror:", err);
+          setEditorError(
+            err instanceof Error
+              ? `Failed to load editor: ${err.message}`
+              : "Failed to load editor",
+          );
           setEditorLoading(false);
         }
       }
@@ -329,6 +335,7 @@ export function useArtifactEditor({
     togglePreview,
     currentContent,
     editorLoading,
+    editorError,
   };
 }
 

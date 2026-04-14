@@ -60,6 +60,8 @@ export interface MetricsInstance {
   presenceUpdatesTotal: Counter;
   rateLimitHitsTotal: Counter;
   agentMemoryOpsTotal: Counter;
+  artifactSaveTotal: Counter;
+  artifactLockEventsTotal: Counter;
   jobsCompletedTotal: Counter;
   jobsFailedTotal: Counter;
   filesUploadSizeBytes: Histogram;
@@ -204,6 +206,21 @@ export function createMetrics(opts: MetricsOptions): MetricsInstance {
     registers: [registry],
   });
 
+  // F063: artifact editor — save-path and lock-event counters
+  const artifactSaveTotal = new Counter({
+    name: `${prefix}_artifact_save_total`,
+    help: "Total artifact save operations by type (content, metadata, noop, prune, restore)",
+    labelNames: ["type"],
+    registers: [registry],
+  });
+
+  const artifactLockEventsTotal = new Counter({
+    name: `${prefix}_artifact_lock_events_total`,
+    help: "Total artifact edit-lock events by type (acquired, refreshed, released, conflict, heartbeat_extended, heartbeat_dropped, expired)",
+    labelNames: ["type"],
+    registers: [registry],
+  });
+
   const jobsCompletedTotal = new Counter({
     name: `${prefix}_jobs_completed_total`,
     help: "Total background job completions by job name",
@@ -281,6 +298,8 @@ export function createMetrics(opts: MetricsOptions): MetricsInstance {
     presenceUpdatesTotal,
     rateLimitHitsTotal,
     agentMemoryOpsTotal,
+    artifactSaveTotal,
+    artifactLockEventsTotal,
     jobsCompletedTotal,
     jobsFailedTotal,
     jobsDurationSeconds,

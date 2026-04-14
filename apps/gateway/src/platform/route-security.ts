@@ -1151,20 +1151,8 @@ export const ROUTE_SECURITY_POLICIES: RouteSecurityPolicy[] = [
     auth: "jwt",
     authorization: "ownership",
     requiredScopes: ["server"],
-    rationale: "Only server owner may update settings.",
-  },
-  {
-    // F063: PUT alias for PATCH /servers/:id/settings. Accepts the same body
-    // shape (partial merge semantics). Added so clients that prefer PUT can
-    // update the new `artifactRetentionCap` field. Same ownership check.
-    method: "PUT",
-    path: "/api/v1/servers/:id/settings",
-    visibility: "authenticated",
-    auth: "jwt",
-    authorization: "ownership",
-    requiredScopes: ["server"],
     rationale:
-      "F063: PUT alias for PATCH /servers/:id/settings. Server-owner-only. Accepts artifactRetentionCap and the existing F053 settings fields.",
+      "Only server owner may update settings. F053 fields plus F063 artifactRetentionCap.",
   },
   {
     method: "GET",

@@ -122,55 +122,6 @@ function makeVersion(versionNumber: number): ArtifactVersion {
   };
 }
 
-// ---------- F063 store-surface contract helper ----------
-//
-// The frontend agent adds these methods + state fields to the `ArtifactState`
-// interface in `apps/web/src/stores/artifacts.ts`. While the agent is
-// implementing, the tests reference them via this typed handle so the file
-// still compiles. Each test still fails at runtime until the corresponding
-// store method exists — that is the TDD gate.
-
-type F063StoreExtensions = {
-  editLocks: Record<string, ArtifactEditLock>;
-  versions: Record<string, ArtifactVersion[]>;
-  acquireEditLock: (artifactId: string) => Promise<ArtifactEditLock>;
-  releaseEditLock: (artifactId: string) => Promise<void>;
-  saveArtifactEdit: (
-    artifactId: string,
-    data: {
-      content?: string;
-      title?: string;
-      summary?: string;
-      metadata?: Record<string, unknown>;
-    },
-    saveNonce?: string,
-  ) => Promise<Artifact>;
-  loadArtifactVersions: (artifactId: string) => Promise<ArtifactVersion[]>;
-  getArtifactVersionContent: (
-    artifactId: string,
-    versionId: string,
-  ) => Promise<ArtifactVersionWithContent>;
-  restoreArtifactVersion: (
-    artifactId: string,
-    versionId: string,
-  ) => Promise<Artifact>;
-  handleArtifactLockAcquired: (data: unknown) => void;
-  handleArtifactLockReleased: (data: unknown) => void;
-};
-
-function f063State(): F063StoreExtensions {
-  return useArtifactStore.getState() as unknown as F063StoreExtensions;
-}
-
-function setF063State(
-  patch: Partial<F063StoreExtensions> &
-    Partial<ReturnType<typeof useArtifactStore.getState>>,
-): void {
-  useArtifactStore.setState(
-    patch as Parameters<typeof useArtifactStore.setState>[0],
-  );
-}
-
 describe("F063 — useArtifactStore editor actions", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -209,11 +160,13 @@ describe("F063 — useArtifactStore editor actions", () => {
         okJsonResponse({ ok: true, value: lock }),
       );
 
-      const result = await f063State().acquireEditLock(ARTIFACT_ID);
+      const result = await useArtifactStore
+        .getState()
+        .acquireEditLock(ARTIFACT_ID);
 
       expect(mockLockPost).toHaveBeenCalledTimes(1);
       expect(result.editorId).toBe(EDITOR_ID);
-      expect(f063State().editLocks[ARTIFACT_ID]).toEqual(lock);
+      expect(useArtifactStore.getState().editLocks[ARTIFACT_ID]).toEqual(lock);
     });
 
     it("throws and does NOT store a lock when the server returns 409", async () => {
@@ -231,10 +184,12 @@ describe("F063 — useArtifactStore editor actions", () => {
       } as unknown as Response);
 
       await expect(
-        f063State().acquireEditLock(ARTIFACT_ID),
+        useArtifactStore.getState().acquireEditLock(ARTIFACT_ID),
       ).rejects.toBeDefined();
 
-      expect(f063State().editLocks[ARTIFACT_ID]).toBeUndefined();
+      expect(
+        useArtifactStore.getState().editLocks[ARTIFACT_ID],
+      ).toBeUndefined();
     });
   });
 
@@ -254,10 +209,12 @@ describe("F063 — useArtifactStore editor actions", () => {
 
       mockLockDelete.mockResolvedValueOnce(okJsonResponse({ ok: true }));
 
-      await f063State().releaseEditLock(ARTIFACT_ID);
+      await useArtifactStore.getState().releaseEditLock(ARTIFACT_ID);
 
       expect(mockLockDelete).toHaveBeenCalledTimes(1);
-      expect(f063State().editLocks[ARTIFACT_ID]).toBeUndefined();
+      expect(
+        useArtifactStore.getState().editLocks[ARTIFACT_ID],
+      ).toBeUndefined();
     });
   });
 
@@ -277,9 +234,11 @@ describe("F063 — useArtifactStore editor actions", () => {
         okJsonResponse({ ok: true, value: updatedArtifact }),
       );
 
-      const result = await f063State().saveArtifactEdit(ARTIFACT_ID, {
-        content: "# v2",
-      });
+      const result = await useArtifactStore
+        .getState()
+        .saveArtifactEdit(ARTIFACT_ID, {
+          content: "# v2",
+        });
 
       expect(mockArtifactPut).toHaveBeenCalledTimes(1);
       const call = mockArtifactPut.mock.calls[0]![0] as {
@@ -299,11 +258,9 @@ describe("F063 — useArtifactStore editor actions", () => {
         okJsonResponse({ ok: true, value: baseArtifact }),
       );
 
-      await f063State().saveArtifactEdit(
-        ARTIFACT_ID,
-        { content: "body" },
-        explicitNonce,
-      );
+      await useArtifactStore
+        .getState()
+        .saveArtifactEdit(ARTIFACT_ID, { content: "body" }, explicitNonce);
 
       const call = mockArtifactPut.mock.calls[0]![0] as {
         json: { saveNonce?: string };
@@ -323,10 +280,14 @@ describe("F063 — useArtifactStore editor actions", () => {
         okJsonResponse({ ok: true, value: versions }),
       );
 
-      const returned = await f063State().loadArtifactVersions(ARTIFACT_ID);
+      const returned = await useArtifactStore
+        .getState()
+        .loadArtifactVersions(ARTIFACT_ID);
 
       expect(returned).toHaveLength(3);
-      expect(f063State().versions[ARTIFACT_ID]).toEqual(versions);
+      expect(useArtifactStore.getState().versions[ARTIFACT_ID]).toEqual(
+        versions,
+      );
       // Assert newest first
       expect(returned[0]!.versionNumber).toBe(3);
     });
@@ -342,10 +303,9 @@ describe("F063 — useArtifactStore editor actions", () => {
         okJsonResponse({ ok: true, value: withContent }),
       );
 
-      const result = await f063State().getArtifactVersionContent(
-        ARTIFACT_ID,
-        withContent.id,
-      );
+      const result = await useArtifactStore
+        .getState()
+        .getArtifactVersionContent(ARTIFACT_ID, withContent.id);
 
       expect(result.content).toBe("# v2 content");
     });
@@ -362,10 +322,9 @@ describe("F063 — useArtifactStore editor actions", () => {
         okJsonResponse({ ok: true, value: updatedArtifact }),
       );
 
-      const result = await f063State().restoreArtifactVersion(
-        ARTIFACT_ID,
-        "v-2",
-      );
+      const result = await useArtifactStore
+        .getState()
+        .restoreArtifactVersion(ARTIFACT_ID, "v-2");
 
       expect(mockRestorePost).toHaveBeenCalledTimes(1);
       expect(result.versionCount).toBe(4);
@@ -379,14 +338,14 @@ describe("F063 — useArtifactStore editor actions", () => {
 
   describe("WS event handlers", () => {
     it("handleArtifactLockAcquired stores the lock in editLocks", () => {
-      f063State().handleArtifactLockAcquired({
+      useArtifactStore.getState().handleArtifactLockAcquired({
         type: "artifact:lock_acquired",
         artifactId: ARTIFACT_ID,
         editorId: "someone-else",
         expiresAt: "2026-04-14T00:20:00.000Z",
       });
 
-      const lock = f063State().editLocks[ARTIFACT_ID];
+      const lock = useArtifactStore.getState().editLocks[ARTIFACT_ID];
       expect(lock).toBeDefined();
       expect(lock!.editorId).toBe("someone-else");
       expect(lock!.expiresAt).toBe("2026-04-14T00:20:00.000Z");
@@ -404,13 +363,15 @@ describe("F063 — useArtifactStore editor actions", () => {
         },
       } as Parameters<typeof useArtifactStore.setState>[0]);
 
-      f063State().handleArtifactLockReleased({
+      useArtifactStore.getState().handleArtifactLockReleased({
         type: "artifact:lock_released",
         artifactId: ARTIFACT_ID,
         editorId: "someone-else",
       });
 
-      expect(f063State().editLocks[ARTIFACT_ID]).toBeUndefined();
+      expect(
+        useArtifactStore.getState().editLocks[ARTIFACT_ID],
+      ).toBeUndefined();
     });
 
     it("handleArtifactUpdated (enriched) updates the artifact in place and bumps versionCount", () => {
