@@ -27,6 +27,7 @@ stages:
 variables:
   PNPM_VERSION: "10.33.0"
   BUN_VERSION: "1.3.11"
+  BUN_LINUX_X64_SHA256: "8611ba935af886f05a6f38740a15160326c15e5d5d07adef966130b4493607ed"
   RUNNER_REGISTRY_CA_CERT: "/etc/gitlab-runner/certs/registry.gitlab.internal.crt"
 
 # ---------------------------------------------------------------------------
@@ -48,11 +49,12 @@ include:
     - corepack enable
     - corepack prepare pnpm@${PNPM_VERSION} --activate
     - pnpm config set store-dir ${CI_PROJECT_DIR}/.pnpm-store
-    - apt-get update -qq && apt-get install -y -qq --no-install-recommends curl ca-certificates > /dev/null
-    # Pin bun download to GitHub releases with checksum verification
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends curl ca-certificates unzip > /dev/null
+    # Pin Bun to the published GitHub release archive and verify the official checksum.
     - |
       BUN_URL="https://github.com/oven-sh/bun/releases/download/bun-v${BUN_VERSION}/bun-linux-x64.zip"
       curl -fsSL "${BUN_URL}" -o /tmp/bun.zip
+      echo "${BUN_LINUX_X64_SHA256}  /tmp/bun.zip" | sha256sum -c -
       unzip -q /tmp/bun.zip -d /tmp/bun
       mv /tmp/bun/bun-linux-x64/bun /usr/local/bin/bun
       chmod +x /usr/local/bin/bun
@@ -112,10 +114,10 @@ include:
 
 .commune-summary-trigger:
   stage: notify
-  allow_failure: true
   trigger:
     project: $MYCOFLUX_COMMUNE_WEBHOOKS_PROJECT_PATH
     branch: main
+    strategy: mirror
 
 # ---------------------------------------------------------------------------
 # Stage: validate
@@ -614,11 +616,6 @@ generate-review-artifacts:
 
 notify-commune-summary:
   extends: .commune-summary-trigger
-  needs:
-    - job: detect-pipeline-surface
-      artifacts: true
-    - job: generate-release-manifest
-      optional: true
   variables:
     SOURCE_ALERT_VARIANT: success
     SOURCE_CHANGED_DOMAINS: $PIPELINE_CHANGED_AREAS
@@ -640,9 +637,6 @@ notify-commune-summary:
 
 notify-commune-failure:
   extends: .commune-summary-trigger
-  needs:
-    - job: detect-pipeline-surface
-      artifacts: true
   when: on_failure
   variables:
     SOURCE_ALERT_VARIANT: error
@@ -679,6 +673,7 @@ deploy-production:
   trigger:
     project: $MYCOFLUX_INFRA_PROJECT_PATH
     branch: main
+    strategy: mirror
   environment:
     name: production
     url: https://chat.mycoflux.net
