@@ -1,6 +1,6 @@
 ---
 name: feature-review
-description: Review feature implementations against security, UX, code quality, testing, documentation, architecture, and performance metrics. Provides an overall grade (A-F) with weighted dimensions and actionable findings. Use after implementing a feature to ensure production readiness.
+description: Review feature implementations against security, UX, code quality, testing, documentation, architecture, performance, and observability. Provides an overall grade (A-F) with weighted dimensions and actionable findings. Use after implementing a feature to ensure production readiness.
 ---
 
 Review a feature implementation against key quality dimensions for professional software. Provides graded scores, identifies critical issues, and generates actionable next steps.
@@ -32,7 +32,7 @@ Required:
 
 ### 2. Review Each Dimension
 
-#### 2.1 Security (25% weight)
+#### 2.1 Security (22% weight)
 
 | Check            | What to Look For                       | Pass Criteria                                             |
 | ---------------- | -------------------------------------- | --------------------------------------------------------- |
@@ -59,7 +59,7 @@ Required:
 - **4-6**: Moderate issues (missing validation on some inputs)
 - **1-3**: Critical issues (SQL injection, auth bypass, secret exposure)
 
-#### 2.2 UX Quality (20% weight)
+#### 2.2 UX Quality (18% weight)
 
 | Check              | What to Look For                  | Pass Criteria                                    |
 | ------------------ | --------------------------------- | ------------------------------------------------ |
@@ -84,7 +84,7 @@ Required:
 - **4-6**: Moderate issues (some hardcoded styling, missing loading states)
 - **1-3**: Major issues (inaccessible modals, no error handling, browser prompts)
 
-#### 2.3 Code Quality (15% weight)
+#### 2.3 Code Quality (13% weight)
 
 | Check                 | What to Look For             | Pass Criteria                          |
 | --------------------- | ---------------------------- | -------------------------------------- |
@@ -107,7 +107,7 @@ Required:
 - **4-6**: Moderate issues (several `any`, inconsistent naming)
 - **1-3**: Major issues (missing types, poor structure)
 
-#### 2.4 Testing (15% weight)
+#### 2.4 Testing (13% weight)
 
 | Check              | What to Look For     | Pass Criteria                        |
 | ------------------ | -------------------- | ------------------------------------ |
@@ -145,7 +145,7 @@ Required:
 - **4-6**: Moderate issues (N+1 on some endpoints)
 - **1-3**: Major issues (no separation, severe N+1)
 
-#### 2.6 Performance (10% weight)
+#### 2.6 Performance (9% weight)
 
 | Check            | What to Look For         | Pass Criteria                               |
 | ---------------- | ------------------------ | ------------------------------------------- |
@@ -166,7 +166,37 @@ Required:
 - **4-6**: Moderate issues (missing indexes, no lazy loading)
 - **1-3**: Major issues (large bundle impact, no optimization)
 
-#### 2.7 Documentation (5% weight)
+#### 2.7 Observability (10% weight)
+
+Cross-reference against [docs/concepts/observability.md](../../../docs/concepts/observability.md) and [docs/concepts/logging.md](../../../docs/concepts/logging.md).
+
+| Check                     | What to Look For                                | Pass Criteria                                                                                     |
+| ------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Observability Plan exists | Feature spec has "Observability Plan" section   | Present, or explicit "no new signals" statement                                                   |
+| Logger usage              | `console.log/error/warn` in production code     | None — all logs use `getLogger()` or a pre-built LogTape logger                                   |
+| Logger choice             | Which pre-built logger is used                  | Appropriate for context (wsLog for WS, authLog for auth, pubsubLog for pub/sub, etc.)             |
+| Metric naming             | New `registerCounter`/`Histogram`/`Gauge` calls | Follow `commune_*` / `commune_admin_*` prefix rules from observability.md                         |
+| Label cardinality         | Metric label sets                               | Bounded — no per-user, per-message, per-channel, per-request labels; server/type/status only      |
+| Signal choice             | Log vs metric vs audit for each observation     | Matches decision framework (metric for rates/thresholds, log for debug context, audit for actors) |
+| Important logs documented | New error/warn logs on critical paths           | Added to `docs/concepts/observability.md` "important logs to monitor" if broadly useful           |
+| Metrics documented        | New metrics                                     | Added to `docs/concepts/observability.md` reference table with name, type, labels, purpose        |
+
+**Anti-patterns** (from observability.md):
+
+- Per-user/per-message label cardinality (explodes TSDB)
+- `console.*` bypassing LogTape (breaks log correlation)
+- Using logs for what should be a metric (no aggregation, no alerting)
+- Using metrics for what should be a log (loses context)
+- Adding a counter without documenting it in the reference table
+
+**Score rubric**:
+
+- **10**: Observability Plan followed exactly, metrics well-named and bounded, important logs documented
+- **7-9**: Minor gaps (one undocumented metric, one missing log entry)
+- **4-6**: Moderate issues (wrong logger choice, label cardinality risk, missing plan)
+- **1-3**: Major issues (console.\* usage, unbounded cardinality, no instrumentation on critical path)
+
+#### 2.8 Documentation (5% weight)
 
 | Check                              | What to Look For              | Pass Criteria                                     |
 | ---------------------------------- | ----------------------------- | ------------------------------------------------- |
@@ -211,9 +241,10 @@ Required:
 **Weighted formula**:
 
 ```
-Score = (Security × 0.25) + (UX × 0.20) + (Code × 0.15) +
-        (Testing × 0.15) + (Architecture × 0.10) +
-        (Performance × 0.10) + (Documentation × 0.05)
+Score = (Security × 0.22) + (UX × 0.18) + (Code × 0.13) +
+        (Testing × 0.13) + (Architecture × 0.10) +
+        (Performance × 0.09) + (Observability × 0.10) +
+        (Documentation × 0.05)
 ```
 
 | Score Range | Grade | Description                                |
@@ -250,12 +281,13 @@ Before finalizing, verify against existing standards:
 
 | Dimension     | Score  | Weight | Weighted |
 | ------------- | ------ | ------ | -------- |
-| Security      | [X]/10 | 25%    | [X.XX]   |
-| UX Quality    | [X]/10 | 20%    | [X.XX]   |
-| Code Quality  | [X]/10 | 15%    | [X.XX]   |
-| Testing       | [X]/10 | 15%    | [X.XX]   |
+| Security      | [X]/10 | 22%    | [X.XX]   |
+| UX Quality    | [X]/10 | 18%    | [X.XX]   |
+| Code Quality  | [X]/10 | 13%    | [X.XX]   |
+| Testing       | [X]/10 | 13%    | [X.XX]   |
 | Architecture  | [X]/10 | 10%    | [X.XX]   |
-| Performance   | [X]/10 | 10%    | [X.XX]   |
+| Performance   | [X]/10 | 9%     | [X.XX]   |
+| Observability | [X]/10 | 10%    | [X.XX]   |
 | Documentation | [X]/10 | 5%     | [X.XX]   |
 
 ## Critical Issues (Must Fix)

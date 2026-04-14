@@ -26,10 +26,14 @@ Work through the checklist:
    - `docs/architecture/data-model/*.md` — schema changes
    - `docs/architecture/components/gateway.md` — new WebSocket events
 
-5. **ADR** (if architectural decision was made):
+5. **Observability docs** (if new metrics or important logs were added):
+   - `docs/concepts/observability.md` — append new Prometheus metrics to the metrics reference table; add notable error/warn logs to the "important logs to monitor" list
+   - Cross-check the feature's Observability Plan against what was actually implemented; note any deviations in the feature doc's Implementation Notes
+
+6. **ADR** (if architectural decision was made):
    - Create `docs/adr/XXX-title.md` from template
 
-6. **LEARNINGS.md** (if non-obvious bug was solved):
+7. **LEARNINGS.md** (if non-obvious bug was solved):
    - Add entry with symptoms, root cause, fix, prevention
 
 ## 6.3 Update Plan

@@ -41,7 +41,7 @@ Read `references/interview.md` for the full interview protocol.
 
 ## Phase 2: Feature Spec & Wireframe
 
-Generate the feature spec from interview data and — for features with frontend work — create a quick wireframe mockup to validate understanding.
+Generate the feature spec from interview data and — for features with frontend work — create a quick wireframe mockup to validate understanding. The spec must also include an **Observability Plan** describing the signals (metrics / logs / audit) the feature will emit, per [docs/concepts/observability.md](../../../docs/concepts/observability.md) decision framework.
 
 Read `references/spec.md` for spec creation, wireframe mockup instructions, and the approval template.
 
@@ -60,7 +60,7 @@ Read `references/planning.md` for size classification, architecture review, deta
 
 ## Phase 4: Implementation (TDD)
 
-Tests first, then code. The first implementation step (for any size) is generating the test scaffold — failing tests that define the contract. Then implement until green.
+Tests first, then code. The first implementation step (for any size) is generating the test scaffold — failing tests that define the contract. Then implement until green. Implementation must also emit the signals named in the Observability Plan — new metrics follow naming + bounded cardinality rules from [docs/concepts/observability.md](../../../docs/concepts/observability.md), and important logs use the correct pre-built logger from [docs/concepts/logging.md](../../../docs/concepts/logging.md).
 
 - **S-size**: Lead writes a lightweight integration test file, then implements sequentially
 - **M/L**: Lead generates the full test scaffold (integration + store + security), then spawns agents with their test file paths as success criteria
@@ -77,7 +77,7 @@ Read `references/verification.md` for the check sequence, retry policy, and grad
 
 ## Phase 6: Documentation & Wrap-up
 
-Update all affected documentation, mark the feature as complete, and commit.
+Update all affected documentation, mark the feature as complete, and commit. If the feature added new Prometheus metrics or introduced important new log events, update the "important logs to monitor" / metrics reference section in [docs/concepts/observability.md](../../../docs/concepts/observability.md).
 
 Read `references/documentation.md` for the doc update checklist and commit format.
 

@@ -49,6 +49,38 @@ type ServiceResult<T> =
   | { ok: false; error: { code: ErrorCode; message: string } };
 ```
 
+## Logging & Metrics (Observability)
+
+Full guide: [docs/concepts/observability.md](../../docs/concepts/observability.md) + [docs/concepts/logging.md](../../docs/concepts/logging.md).
+
+**Never use `console.log/error/warn`** — ESLint `no-console` blocks this. Always use a pre-built LogTape logger:
+
+```typescript
+import { getLogger } from "@commune/utils/logger";
+const log = getLogger(["commune", "gateway", "my-module"]);
+
+log.error("Failed to create message", { error, channelId });
+log.info("Operation completed", { count: 5 });
+```
+
+Pre-built loggers in `apps/gateway/src/platform/logger.ts`: `log`, `wsLog`, `authLog`, `pubsubLog`, `jobLog`, `s3Log`, `backgroundLog`. Pick the one whose category matches the context.
+
+**Metrics** — decide using the four-signal framework in `observability.md`:
+
+- **Prometheus counter / gauge / histogram**: rates, thresholds, aggregate trends, real-time state (use these for anything you'd alert on)
+- **Structured log**: per-event context, debugging, request tracing
+- **Audit log**: administrative actions with actor/target accountability
+- **Admin UI data**: dashboard surfaces for non-technical admins
+
+When adding a metric:
+
+- Name: `commune_<subsystem>_<what>_<unit>` (e.g., `commune_messages_sent_total`)
+- **Bounded label cardinality** — never label by userId, messageId, channelId, requestId, or any unbounded field. Server/type/status/error_code are fine.
+- Inject counters via the factory pattern (see `observability.md` § "Implementation Patterns") — don't reach into a global registry from service code.
+- Document the metric in the reference table in `observability.md` when you add it.
+
+Each feature's spec includes an **Observability Plan**; emit the signals listed there, and flag any additions in your wrap-up message.
+
 ## Gateway Route Pattern
 
 Reference: `apps/gateway/src/routes/message-routes.ts`, `channel-routes.ts`

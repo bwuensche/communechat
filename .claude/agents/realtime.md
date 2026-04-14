@@ -38,6 +38,15 @@ Service DB write → Redis publish → Gateway subscriber → broadcastToChannel
 
 **Critical rule**: Successful operations do NOT send responses directly via WebSocket. The event is published to Redis, and clients receive updates through the subscription channel. Only errors are sent directly to the sender.
 
+## Observability
+
+Full guide: [docs/concepts/observability.md](../../docs/concepts/observability.md) + [docs/concepts/logging.md](../../docs/concepts/logging.md).
+
+- **Never use `console.*`** — use `wsLog` for WebSocket handlers, `pubsubLog` for publish/subscribe code. Both are pre-built in `apps/gateway/src/platform/logger.ts`.
+- **Metrics for pub/sub and WS events**: counters for events published/received, gauges for active subscriptions/connections, histograms for broadcast fan-out size or event processing latency. Follow `commune_` prefix and use server/type/status labels — **never** label by userId, channelId, or messageId (cardinality explosion in a real-time system).
+- Features with real-time work should have an **Observability Plan** in the spec. Emit the signals listed there and flag any additions in your wrap-up message.
+- Error logs on WS dispatch, Redis subscribe failures, and broadcast failures are candidates for the "important logs to monitor" list in `observability.md` — flag them for documentation.
+
 ## WebSocket Handler Pattern
 
 Reference: `apps/gateway/src/ws/message-handlers.ts`, `voice-handlers.ts`, `dm-handlers.ts`

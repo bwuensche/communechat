@@ -6,16 +6,28 @@ Create `docs/features/fXXX-feature-name.md` using the template at `docs/features
 
 Fill in from interview data:
 
-| Section             | Source                                                                                         |
-| ------------------- | ---------------------------------------------------------------------------------------------- |
-| What                | Round 1 — user-facing behavior                                                                 |
-| Why                 | Round 1 — business value                                                                       |
-| Acceptance Criteria | Derived from What + Scoping — testable criteria                                                |
-| Components Affected | Round 2 — table of components and change types                                                 |
-| Interface Contract  | Draft TypeScript types/interfaces for public APIs                                              |
-| Data Changes        | Round 2 — schema changes, migration description                                                |
-| Test Cases          | Derive from acceptance criteria — 4 categories: functional, integration, security, performance |
-| Dependencies        | Round 2 — feature IDs                                                                          |
+| Section             | Source                                                                                                                                         |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| What                | Round 1 — user-facing behavior                                                                                                                 |
+| Why                 | Round 1 — business value                                                                                                                       |
+| Acceptance Criteria | Derived from What + Scoping — testable criteria                                                                                                |
+| Components Affected | Round 2 — table of components and change types                                                                                                 |
+| Interface Contract  | Draft TypeScript types/interfaces for public APIs                                                                                              |
+| Data Changes        | Round 2 — schema changes, migration description                                                                                                |
+| Test Cases          | Derive from acceptance criteria — 4 categories: functional, integration, security, performance                                                 |
+| Observability Plan  | Signals this feature will emit (metrics / logs / audit), per [observability.md](../../../../docs/concepts/observability.md) decision framework |
+| Dependencies        | Round 2 — feature IDs                                                                                                                          |
+
+### Observability Plan contents
+
+Walk the four-signal decision framework from [observability.md](../../../../docs/concepts/observability.md) and list, for this feature:
+
+- **Metrics** — new Prometheus counters/gauges/histograms, with proposed names (following the `commune_*` prefix rule), label sets (bounded cardinality — no per-user/per-message labels), and what you plan to alert on.
+- **Logs** — important new events that should appear in `docs/concepts/observability.md`'s "important logs to monitor" list (errors, security boundary events, slow-path warnings). Name the pre-built logger (`log`, `wsLog`, `authLog`, `pubsubLog`, `jobLog`, `s3Log`, `backgroundLog`) each event will use.
+- **Audit logs** — administrative/accountability events (actor, target, before/after).
+- **Admin UI data** — anything needing a dashboard surface.
+
+If a feature is purely cosmetic or internal with no operational impact, say so explicitly — "no new signals; logs flow through existing `log` logger" is a valid Observability Plan.
 
 Set status to `📋 Ready`.
 

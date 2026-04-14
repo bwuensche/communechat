@@ -27,23 +27,26 @@ Optional:
    - Frontend components: `apps/web/src/components/`
    - Frontend stores: `apps/web/src/stores/`
    - Types: `packages/types/`
+   - Observability: files that add `getLogger(`, `registerCounter(`, `registerGauge(`, `registerHistogram(`, or touch `apps/gateway/src/platform/logger.ts` / `metrics.ts`
 
 3. **Map categories to documentation**:
 
-| Change Category        | Documentation to Update                                      |
-| ---------------------- | ------------------------------------------------------------ |
-| Schema/migrations      | Relevant file in `docs/architecture/data-model/` (see index) |
-| REST routes            | Relevant file in `docs/architecture/components/` (see index) |
-| WebSocket events       | `docs/architecture/components/gateway.md`                    |
-| Service internals      | `docs/concepts/*.md` (if new pattern)                        |
-| Frontend stores        | `docs/concepts/zustand-stores.md` (if new pattern)           |
-| New external service   | `docs/architecture/INTEGRATIONS.md`                          |
-| New package/module     | `docs/architecture/DEPENDENCIES.md`, consider ADR            |
-| Feature completion     | `docs/features/fXXX-*.md`, `BACKLOG.md`                      |
-| Any significant change | `WHATS_NEW.md`                                               |
-| Gateway conventions    | `apps/gateway/CLAUDE.md` (if new patterns/middleware)        |
-| Frontend conventions   | `apps/web/CLAUDE.md` (if new design rules/patterns)          |
-| DB/migration changes   | `packages/db/CLAUDE.md` (if convention changes)              |
+| Change Category              | Documentation to Update                                                                  |
+| ---------------------------- | ---------------------------------------------------------------------------------------- |
+| Schema/migrations            | Relevant file in `docs/architecture/data-model/` (see index)                             |
+| REST routes                  | Relevant file in `docs/architecture/components/` (see index)                             |
+| WebSocket events             | `docs/architecture/components/gateway.md`                                                |
+| Service internals            | `docs/concepts/*.md` (if new pattern)                                                    |
+| Frontend stores              | `docs/concepts/zustand-stores.md` (if new pattern)                                       |
+| New external service         | `docs/architecture/INTEGRATIONS.md`                                                      |
+| New package/module           | `docs/architecture/DEPENDENCIES.md`, consider ADR                                        |
+| Feature completion           | `docs/features/fXXX-*.md`, `BACKLOG.md`                                                  |
+| Any significant change       | `WHATS_NEW.md`                                                                           |
+| Gateway conventions          | `apps/gateway/CLAUDE.md` (if new patterns/middleware)                                    |
+| Frontend conventions         | `apps/web/CLAUDE.md` (if new design rules/patterns)                                      |
+| DB/migration changes         | `packages/db/CLAUDE.md` (if convention changes)                                          |
+| New metrics / important logs | `docs/concepts/observability.md` (metrics reference table + "important logs to monitor") |
+| New logger categories        | `docs/concepts/logging.md` (pre-built logger list)                                       |
 
 4. **Generate checklist output**:
 
@@ -106,14 +109,17 @@ These docs were checked but don't require changes:
 
 Look for these indicators:
 
-| File Pattern                     | Indicates        |
-| -------------------------------- | ---------------- |
-| `*.migration.ts`, `migrations/*` | Schema change    |
-| `routes/*.ts` with HTTP methods  | REST endpoint    |
-| `ws/*.ts`, `websocket/*.ts`      | WebSocket events |
-| `stores/*.ts` with create/export | Frontend state   |
-| `services/*.ts` with new exports | Service changes  |
-| `package.json` with new deps     | May need ADR     |
+| File Pattern                               | Indicates                                                                      |
+| ------------------------------------------ | ------------------------------------------------------------------------------ |
+| `*.migration.ts`, `migrations/*`           | Schema change                                                                  |
+| `routes/*.ts` with HTTP methods            | REST endpoint                                                                  |
+| `ws/*.ts`, `websocket/*.ts`                | WebSocket events                                                               |
+| `stores/*.ts` with create/export           | Frontend state                                                                 |
+| `services/*.ts` with new exports           | Service changes                                                                |
+| `package.json` with new deps               | May need ADR                                                                   |
+| New `getLogger(` call                      | Check logger category is registered in `docs/concepts/logging.md`              |
+| New `registerCounter/Gauge/Histogram` call | New metric — must be added to `docs/concepts/observability.md` reference table |
+| New `log.error/warn` on a critical path    | Candidate for "important logs to monitor" list in `observability.md`           |
 
 ## Notes
 

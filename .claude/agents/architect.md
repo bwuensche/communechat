@@ -186,6 +186,21 @@ type ServiceResult<T> =
 - CORS configuration changes
 - New env vars without production validation
 
+### 9. Observability
+
+**Established framework**: Four signals — structured logs (LogTape), Prometheus metrics, audit logs, admin UI data. Full guide in [docs/concepts/observability.md](../../docs/concepts/observability.md). Pre-commit checklist (CONVENTIONS.md) requires: "New metrics follow naming conventions and have bounded label cardinality."
+
+**Check for**:
+
+- Feature spec missing an Observability Plan (new features should declare what they'll emit)
+- `console.log/error/warn` in production code — must use LogTape pre-built loggers
+- New metrics without the `commune_` / `commune_admin_` prefix
+- **Unbounded label cardinality**: metric labels using userId, messageId, channelId, requestId, or any high-cardinality field → TSDB explosion risk. Server/type/status/error_code labels are fine.
+- Signal misuse: logs used where a metric is needed (no alerting possible) or metrics used where a log is needed (no context)
+- Missing audit log for administrative actions (actor/target/before/after accountability)
+- New counters/metrics not added to the `observability.md` reference table
+- Important new error paths not added to the "important logs to monitor" list
+
 ## Known Anti-Patterns (from Project History)
 
 | ID   | Anti-Pattern                                        | Correct Pattern                          |
@@ -253,7 +268,7 @@ Existing ADRs to reference:
 ### [ARCH-001] [Title]
 
 - **Severity**: Critical / High / Medium / Low
-- **Dimension**: [Service Boundaries | Data Model | Real-Time | Error Handling | Types | Performance | Security]
+- **Dimension**: [Service Boundaries | Data Model | Real-Time | Error Handling | Types | Performance | Security | Observability]
 - **Location**: `path/to/file.ts:line`
 - **Issue**: [What's wrong and why it matters]
 - **Recommendation**: [Specific fix with code example]

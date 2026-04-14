@@ -61,6 +61,11 @@ TEST CONTRACT: Pre-written tests at apps/gateway/src/__integration__/fXXX-*.test
 - You MAY add additional test cases if you discover edge cases or regressions
 - You must NOT delete, comment out, or .skip any pre-written test — if a test seems wrong, flag it in your output
 
+OBSERVABILITY CONTRACT (from the spec's Observability Plan):
+- Never use console.log/error/warn — always use a pre-built LogTape logger (log, authLog, pubsubLog, jobLog, s3Log, backgroundLog) per docs/concepts/logging.md
+- New Prometheus metrics must follow docs/concepts/observability.md: commune_* prefix, bounded label cardinality (no per-user/per-message/per-channel labels), injected via factory pattern
+- Emit the signals listed in the Observability Plan; if you discover additional signals are needed, add them and flag them in your output
+
 DO NOT modify: packages/types/*, packages/db/*, apps/gateway/src/index.ts, websocket-handler.ts, test scaffold files (only add new tests)
 ```
 
@@ -100,6 +105,11 @@ Create:
 - Redis pub/sub: [specific patterns]
 
 Follow ONE subscription per server pattern. Use channel naming: server:{serverId}:{feature}.
+
+OBSERVABILITY CONTRACT (from the spec's Observability Plan):
+- Use `wsLog` / `pubsubLog` pre-built loggers per docs/concepts/logging.md — never console.*
+- New pub/sub or WS counters follow docs/concepts/observability.md naming + bounded label cardinality (no per-user or per-channel labels — use server-scoped aggregates)
+- Emit signals listed in the Observability Plan; flag any additions in your output
 
 TEST RULES:
 - You MAY add test cases for WS handler behavior, pub/sub edge cases, or regressions
