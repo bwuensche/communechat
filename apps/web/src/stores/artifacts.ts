@@ -78,6 +78,8 @@ interface ArtifactState {
   // F063: Lock + version state
   editLocks: Record<string, ArtifactEditLock>;
   versions: Record<string, ArtifactVersion[]>;
+  /** Human label ("Chrome Two") of the last remote editor per artifact, populated from artifact:updated events. Used by the "Updated by X" chip. */
+  lastUpdatedBy: Record<string, string>;
 
   // Actions
   fetchArtifacts: (
@@ -186,6 +188,7 @@ export const useArtifactStore = create<ArtifactState>((set, get) => ({
   // F063 initial state
   editLocks: {},
   versions: {},
+  lastUpdatedBy: {},
 
   // ---------------------------------------------------------------------------
   // Existing F051/F045 actions (unchanged)
@@ -470,15 +473,20 @@ export const useArtifactStore = create<ArtifactState>((set, get) => ({
   },
 
   handleArtifactUpdated: (data: unknown) => {
-    // F063: ArtifactUpdatedEvent is enriched with optional editorId + versionNumber.
-    // We apply the full updated artifact from the event payload regardless.
+    // F063: ArtifactUpdatedEvent is enriched with optional editor identity and
+    // versionNumber. We apply the artifact payload and cache the editor name on
+    // the store so viewers can render "Updated by <name>" without a follow-up
+    // lookup (the viewer reads lastUpdatedBy[artifactId]).
     const event = data as {
       type: string;
       artifact: Artifact;
       editorId?: string;
+      editorUsername?: string | null;
+      editorDisplayName?: string | null;
       versionNumber?: number;
     };
-    const { artifacts, selectedArtifact } = get();
+    const { artifacts, selectedArtifact, lastUpdatedBy } = get();
+    const editorLabel = event.editorDisplayName || event.editorUsername || null;
     set({
       artifacts: artifacts.map((a) =>
         a.id === event.artifact.id ? event.artifact : a,
@@ -487,6 +495,9 @@ export const useArtifactStore = create<ArtifactState>((set, get) => ({
         selectedArtifact?.id === event.artifact.id
           ? event.artifact
           : selectedArtifact,
+      lastUpdatedBy: editorLabel
+        ? { ...lastUpdatedBy, [event.artifact.id]: editorLabel }
+        : lastUpdatedBy,
     });
   },
 
@@ -513,11 +524,21 @@ export const useArtifactStore = create<ArtifactState>((set, get) => ({
     const lock: ArtifactEditLock = {
       artifactId: event.artifactId,
       editorId: event.editorId,
+      editorUsername: event.editorUsername ?? null,
+      editorDisplayName: event.editorDisplayName ?? null,
       acquiredAt: new Date().toISOString(),
       expiresAt: event.expiresAt,
     };
     set((state) => ({
       editLocks: { ...state.editLocks, [event.artifactId]: lock },
+      lastUpdatedBy:
+        event.editorDisplayName || event.editorUsername
+          ? {
+              ...state.lastUpdatedBy,
+              [event.artifactId]: (event.editorDisplayName ||
+                event.editorUsername) as string,
+            }
+          : state.lastUpdatedBy,
     }));
   },
 

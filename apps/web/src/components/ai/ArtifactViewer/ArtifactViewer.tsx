@@ -4,7 +4,11 @@
 //        and in-place editor swap via ArtifactEditor.
 
 import { useState, useEffect, useRef, useCallback, useId } from "react";
-import type { Artifact, ArtifactVersionWithContent } from "@commune/types";
+import type {
+  Artifact,
+  ArtifactEditLock,
+  ArtifactVersionWithContent,
+} from "@commune/types";
 import { Permissions } from "@commune/types";
 import { ConfirmationModal } from "../../ui/ConfirmationModal/ConfirmationModal";
 import { ChatMarkdown } from "../../chat/ChatMarkdown/ChatMarkdown";
@@ -32,6 +36,11 @@ const API_BASE = "/api/v1";
 /** Whether this artifact type supports text editing (html + image are read-only). */
 function isEditableType(type: Artifact["type"]): boolean {
   return type !== "html" && type !== "image";
+}
+
+/** Prefer display name → username → editorId UUID (last-resort fallback). */
+function formatLockHolderLabel(lock: ArtifactEditLock): string {
+  return lock.editorDisplayName || lock.editorUsername || lock.editorId;
 }
 
 export function ArtifactViewer({
@@ -103,6 +112,9 @@ export function ArtifactViewer({
   // This is "passive" — if the user is the editor (lock holder) we skip the chip.
 
   const storeArtifacts = useArtifactStore((s) => s.artifacts);
+  const lastUpdatedBy = useArtifactStore(
+    (s) => s.lastUpdatedBy[artifact.id] ?? null,
+  );
   useEffect(() => {
     const updated = storeArtifacts.find((a) => a.id === artifact.id);
     if (!updated) return;
@@ -111,14 +123,24 @@ export function ArtifactViewer({
     // Skip chip if WE are the editor (we triggered this broadcast)
     if (!editMode && !lockHeldByMe) {
       setArtifact(updated);
-      // Show the UpdatedByChip
+      // Show the UpdatedByChip — prefer the human label captured from the WS
+      // event; fall back to the current lock holder's id, then "someone".
       if (updatedByTimerRef.current) clearTimeout(updatedByTimerRef.current);
-      setUpdatedByUsername(updated.currentEditLock?.editorId ?? "someone");
+      setUpdatedByUsername(
+        lastUpdatedBy ?? updated.currentEditLock?.editorId ?? "someone",
+      );
       updatedByTimerRef.current = setTimeout(() => {
         setUpdatedByUsername(null);
       }, 4000);
     }
-  }, [storeArtifacts, artifact.id, artifact.updatedAt, editMode, lockHeldByMe]);
+  }, [
+    storeArtifacts,
+    artifact.id,
+    artifact.updatedAt,
+    editMode,
+    lockHeldByMe,
+    lastUpdatedBy,
+  ]);
 
   // Cleanup chip timer on unmount
   useEffect(
@@ -320,7 +342,7 @@ export function ArtifactViewer({
                 role="status"
                 aria-live="polite"
                 id={lockBadgeId}
-                aria-label={`${lockEntry.editorId} is editing this artifact`}
+                aria-label={`${formatLockHolderLabel(lockEntry)} is editing this artifact`}
               >
                 <svg
                   width="12"
@@ -334,7 +356,7 @@ export function ArtifactViewer({
                   <path d="M18 11V6a6 6 0 0 0-12 0v5" />
                   <rect x="3" y="11" width="18" height="11" rx="2" />
                 </svg>
-                {lockEntry.editorId} is editing
+                {formatLockHolderLabel(lockEntry)} is editing
               </span>
             )}
           </div>
@@ -353,7 +375,7 @@ export function ArtifactViewer({
                 type="button"
                 title={
                   lockHeldByOther
-                    ? `${lockEntry?.editorId ?? "Someone"} is editing`
+                    ? `${lockEntry ? formatLockHolderLabel(lockEntry) : "Someone"} is editing`
                     : "Edit"
                 }
               >

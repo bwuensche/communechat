@@ -167,6 +167,34 @@ async function countArtifactVersions(artifactId: string): Promise<number> {
 }
 
 /**
+ * Look up an actor's username + display name so live events and lock
+ * responses can label editors with human-friendly text instead of UUIDs.
+ * Returns `null` fields when the actor cannot be found; callers should fall
+ * back to the id.
+ */
+export async function fetchEditorIdentity(
+  editorId: string,
+): Promise<{
+  editorUsername: string | null;
+  editorDisplayName: string | null;
+}> {
+  const row = await db
+    .select({
+      username: actors.username,
+      displayName: actors.displayName,
+    })
+    .from(actors)
+    .where(eq(actors.id, editorId))
+    .limit(1);
+  const actor = row[0];
+  if (!actor) return { editorUsername: null, editorDisplayName: null };
+  return {
+    editorUsername: actor.username,
+    editorDisplayName: actor.displayName ?? null,
+  };
+}
+
+/**
  * Batched version-count lookup for a list of artifact IDs.
  * Returns a `Map<artifactId, count>` so callers can merge into `formatArtifact`
  * without issuing N+1 queries.
@@ -652,10 +680,15 @@ export async function saveArtifactWithVersion(
     artifactSaveCounter?.inc({ type: saveType });
 
     // 11. Broadcast — channel-scoped when possible (I-002).
+    // Include editor identity so viewers can render "Updated by <name>" without
+    // a follow-up lookup (UI falls back to the UUID if these are null).
+    const editorIdentity = await fetchEditorIdentity(requesterId);
     broadcastArtifactEvent(updatedRow.serverId, updatedRow.channelId, {
       type: "artifact:updated",
       artifact,
       editorId: requesterId,
+      editorUsername: editorIdentity.editorUsername,
+      editorDisplayName: editorIdentity.editorDisplayName,
       ...(newVersionNumber !== undefined
         ? { versionNumber: newVersionNumber }
         : {}),

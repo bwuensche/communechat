@@ -20,7 +20,10 @@ import {
   acquireArtifactLock,
   releaseArtifactLock,
 } from "./artifact-lock-redis";
-import { broadcastArtifactEvent } from "./artifact-service";
+import {
+  broadcastArtifactEvent,
+  fetchEditorIdentity,
+} from "./artifact-service";
 import { rateLimit } from "@commune/gateway-shared";
 
 // ============================================================================
@@ -424,16 +427,24 @@ export const artifactRoutes = new Hono()
       const outcome = await acquireArtifactLock(id, userId);
 
       if (outcome.status === "acquired" || outcome.status === "refreshed") {
+        // Attach editor identity to the lock so the holder (via the route
+        // response) and other viewers (via WS broadcast) can label the UI
+        // without a follow-up lookup.
+        const editorIdentity = await fetchEditorIdentity(userId);
+        const enrichedLock = { ...outcome.lock, ...editorIdentity };
+
         // Broadcast on fresh acquires only — TTL refreshes are quiet.
         if (outcome.status === "acquired") {
           broadcastArtifactEvent(artifact.serverId, artifact.channelId, {
             type: "artifact:lock_acquired",
             artifactId: id,
             editorId: userId,
+            editorUsername: editorIdentity.editorUsername,
+            editorDisplayName: editorIdentity.editorDisplayName,
             expiresAt: outcome.lock.expiresAt,
           });
         }
-        return c.json({ ok: true, value: outcome.lock });
+        return c.json({ ok: true, value: enrichedLock });
       }
 
       // Held by someone else — 409 LOCK_HELD.

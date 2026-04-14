@@ -313,6 +313,10 @@ export interface ArtifactUpdatedEvent {
   artifact: Artifact;
   /** F063: Actor ID of the user who triggered this update. Omitted for pre-F063 legacy events. */
   editorId?: string;
+  /** F063: Username of the editor (populated by the gateway for human-friendly display). */
+  editorUsername?: string | null;
+  /** F063: Display name of the editor. Prefer this over username for UI labels. */
+  editorDisplayName?: string | null;
   /** F063: 1-based version number created by this save. Omitted for metadata-only updates that do not create a new version row. */
   versionNumber?: number;
 }
@@ -354,6 +358,10 @@ export interface ArtifactVersionWithContent extends ArtifactVersion {
 export interface ArtifactEditLock {
   artifactId: string;
   editorId: string;
+  /** Username of the editor (populated by the server on acquire + WS broadcast). */
+  editorUsername?: string | null;
+  /** Display name of the editor. Prefer this over username for UI labels. */
+  editorDisplayName?: string | null;
   /** When the lock was first acquired (this session). */
   acquiredAt: string; // ISO 8601
   /** When the lock TTL expires if no heartbeat arrives. Client refreshes before this time. */
@@ -365,6 +373,10 @@ export interface ArtifactLockAcquiredEvent {
   type: "artifact:lock_acquired";
   artifactId: string;
   editorId: string;
+  /** Username of the editor, populated by the gateway so viewers can show "X is editing" without a follow-up lookup. */
+  editorUsername?: string | null;
+  /** Display name of the editor. Prefer this over username for UI labels. */
+  editorDisplayName?: string | null;
   expiresAt: string;
 }
 
