@@ -23,6 +23,10 @@ interface ArtifactHistoryPanelProps {
   onViewVersion?: (version: ArtifactVersionWithContent) => void;
 }
 
+function formatEditorName(version: ArtifactVersion): string {
+  return version.editorDisplayName || version.editorUsername || "Unknown user";
+}
+
 function formatRelativeTime(isoString: string): string {
   const ms = Date.now() - new Date(isoString).getTime();
   const s = Math.floor(ms / 1000);
@@ -230,7 +234,9 @@ export function ArtifactHistoryPanel({
 
                 {/* Meta */}
                 <div className={styles.meta}>
-                  <span className={styles.editorName}>{version.editorId}</span>
+                  <span className={styles.editorName}>
+                    {formatEditorName(version)}
+                  </span>
                   <span className={styles.timestamp}>
                     {formatRelativeTime(version.createdAt)}
                   </span>

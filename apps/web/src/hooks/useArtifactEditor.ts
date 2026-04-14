@@ -9,6 +9,7 @@
 
 import { useRef, useState, useCallback, useEffect } from "react";
 import { useWebSocketStore } from "../stores/websocket";
+import { useArtifactStore } from "../stores/artifacts";
 
 // CodeMirror type stubs — the real types come from lazy import
 // We only reference EditorView by ref so the TypeScript compile works.
@@ -33,7 +34,7 @@ interface UseArtifactEditorOptions {
 interface UseArtifactEditorReturn {
   /** Attach to the container div that CodeMirror should mount into */
   editorContainerRef: React.RefObject<HTMLDivElement | null>;
-  /** True when current content differs from initialContent */
+  /** True when current content differs from the last-saved baseline */
   dirty: boolean;
   /** Current content from the editor */
   getContent: () => string;
@@ -43,6 +44,8 @@ interface UseArtifactEditorReturn {
   cancel: () => void;
   /** Replace editor content (e.g. for version preview) */
   setContent: (content: string) => void;
+  /** Reset the dirty baseline to the given content (or current content). */
+  markSaved: (content?: string) => void;
   /** Whether the preview pane is visible (markdown only) */
   previewVisible: boolean;
   /** Toggle markdown preview */
@@ -66,6 +69,10 @@ export function useArtifactEditor({
 }: UseArtifactEditorOptions): UseArtifactEditorReturn {
   const editorContainerRef = useRef<HTMLDivElement | null>(null);
   const editorViewRef = useRef<EditorView | null>(null);
+  // Baseline that dirty is measured against. Starts at initialContent and
+  // advances to the saved content after each successful save so the editor
+  // can clear the dirty indicator without remounting CodeMirror.
+  const baselineRef = useRef(initialContent);
   const [dirty, setDirty] = useState(false);
   const [currentContent, setCurrentContent] = useState(initialContent);
   const [previewVisible, setPreviewVisible] = useState(false);
@@ -213,8 +220,7 @@ export function useArtifactEditor({
         const updateListener = EditorView.updateListener.of((update) => {
           if (update.docChanged) {
             const newContent = update.state.doc.toString();
-            const isDirty = newContent !== initialContent;
-            setDirty(isDirty);
+            setDirty(newContent !== baselineRef.current);
             setCurrentContent(newContent);
           }
         });
@@ -279,10 +285,19 @@ export function useArtifactEditor({
     if (!isActive) return;
 
     const send = useWebSocketStore.getState().send;
+    const refreshEditLockTTL = useArtifactStore.getState().refreshEditLockTTL;
 
-    const intervalId = setInterval(() => {
-      send({ type: "artifact:heartbeat", artifactId });
-    }, HEARTBEAT_INTERVAL_MS);
+    const fireHeartbeat = () => {
+      const sent = send({ type: "artifact:heartbeat", artifactId });
+      // Heartbeat is fire-and-forget over WS; optimistically bump the local
+      // `expiresAt` so the countdown chip reflects the extension instead of
+      // ticking to 0 while the server-side TTL is healthy. If the WS send
+      // failed, we leave the local TTL alone — the countdown will surface
+      // the impending loss so the user can save before the lock expires.
+      if (sent) refreshEditLockTTL(artifactId);
+    };
+
+    const intervalId = setInterval(fireHeartbeat, HEARTBEAT_INTERVAL_MS);
 
     return () => clearInterval(intervalId);
   }, [isActive, artifactId]);
@@ -304,21 +319,26 @@ export function useArtifactEditor({
     onCancelRef.current();
   }, []);
 
-  const setContent = useCallback(
-    (content: string) => {
-      const view = editorViewRef.current;
-      if (!view) {
-        setCurrentContent(content);
-        return;
-      }
-      view.dispatch({
-        changes: { from: 0, to: view.state.doc.length, insert: content },
-      });
-      setDirty(content !== initialContent);
+  const setContent = useCallback((content: string) => {
+    const view = editorViewRef.current;
+    if (!view) {
       setCurrentContent(content);
-    },
-    [initialContent],
-  );
+      return;
+    }
+    view.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert: content },
+    });
+    setDirty(content !== baselineRef.current);
+    setCurrentContent(content);
+  }, []);
+
+  const markSaved = useCallback((content?: string) => {
+    const next =
+      content ?? editorViewRef.current?.state.doc.toString() ?? currentContent;
+    baselineRef.current = next;
+    setDirty(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const togglePreview = useCallback(() => {
     setPreviewVisible((v) => !v);
@@ -331,6 +351,7 @@ export function useArtifactEditor({
     save,
     cancel,
     setContent,
+    markSaved,
     previewVisible,
     togglePreview,
     currentContent,

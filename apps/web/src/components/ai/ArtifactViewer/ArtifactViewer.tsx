@@ -68,6 +68,10 @@ export function ArtifactViewer({
   const [editMode, setEditMode] = useState(false);
   const [acquiringLock, setAcquiringLock] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  // Mirror of ArtifactEditor's dirty flag so the banner close button can
+  // show the discard-confirmation modal instead of silently dropping edits.
+  const [editorDirty, setEditorDirty] = useState(false);
+  const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
 
   // UpdatedByChip state
   const [updatedByUsername, setUpdatedByUsername] = useState<string | null>(
@@ -158,13 +162,23 @@ export function ArtifactViewer({
     }
   }, [acquiringLock, lockHeldByOther, artifact.id, acquireEditLock, toast]);
 
-  const handleCancelEdit = useCallback(async () => {
+  const finalizeCancelEdit = useCallback(() => {
+    setEditorDirty(false);
+    setShowDiscardConfirm(false);
     setEditMode(false);
     // Release lock — fire and forget
     releaseEditLock(artifact.id).catch(() => undefined);
     // Restore focus to Edit button
     setTimeout(() => editBtnRef.current?.focus(), 0);
   }, [artifact.id, releaseEditLock]);
+
+  const handleCancelEdit = useCallback(() => {
+    if (editorDirty) {
+      setShowDiscardConfirm(true);
+      return;
+    }
+    finalizeCancelEdit();
+  }, [editorDirty, finalizeCancelEdit]);
 
   const handleSave = useCallback(
     async (content: string) => {
@@ -492,6 +506,7 @@ export function ArtifactViewer({
               editLock={lockHeldByMe ? lockEntry : null}
               onSave={handleSave}
               onCancel={handleCancelEdit}
+              onDirtyChange={setEditorDirty}
             />
           </div>
         ) : activeTab === "content" ? (
@@ -575,6 +590,17 @@ export function ArtifactViewer({
           onClose();
         }}
         onCancel={() => setShowDeleteConfirm(false)}
+      />
+
+      {/* Dirty-close confirmation (banner X / external close paths) */}
+      <ConfirmationModal
+        isOpen={showDiscardConfirm}
+        title="Discard unsaved changes?"
+        message="You have unsaved edits. Closing will lose them."
+        confirmLabel="Discard"
+        variant="danger"
+        onConfirm={finalizeCancelEdit}
+        onCancel={() => setShowDiscardConfirm(false)}
       />
     </div>
   );

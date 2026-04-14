@@ -8,7 +8,14 @@
 // - Below 500px: shows "Edit on desktop" instead of mounting the editor
 // - Dirty-close confirmation via ConfirmationModal
 
-import { useState, useCallback, useId, useMemo, useEffect } from "react";
+import {
+  useState,
+  useCallback,
+  useId,
+  useMemo,
+  useEffect,
+  useRef,
+} from "react";
 import type { Artifact, ArtifactEditLock } from "@commune/types";
 import { useArtifactEditor } from "../../../hooks/useArtifactEditor";
 import { ChatMarkdown } from "../../chat/ChatMarkdown/ChatMarkdown";
@@ -22,6 +29,12 @@ interface ArtifactEditorProps {
   onSave: (content: string) => Promise<void>;
   /** Called when the user cancels (after dirty confirm if needed) */
   onCancel: () => void;
+  /**
+   * Notified whenever the editor's dirty flag flips. Lets the parent
+   * (ArtifactViewer) intercept its own close paths (banner X, Escape, etc.)
+   * and show the same dirty-confirmation modal the in-editor Cancel uses.
+   */
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 export function ArtifactEditor({
@@ -29,6 +42,7 @@ export function ArtifactEditor({
   editLock,
   onSave,
   onCancel,
+  onDirtyChange,
 }: ArtifactEditorProps) {
   const titleId = useId();
   const statusId = useId();
@@ -39,6 +53,13 @@ export function ArtifactEditor({
   const [savedJustNow, setSavedJustNow] = useState(false);
   const [hasJsonWarning, setHasJsonWarning] = useState(false);
   const [viewportTooSmall, setViewportTooSmall] = useState(false);
+
+  // Forward ref to the editor controls object so stable callbacks can reach
+  // the latest dirty flag / markSaved without widening their dep arrays into
+  // the full object identity (which would re-run the CodeMirror mount effect).
+  const editorControlsRef = useRef<ReturnType<typeof useArtifactEditor> | null>(
+    null,
+  );
 
   // Check viewport width (below 500px → show desktop-only prompt)
   useEffect(() => {
@@ -72,6 +93,7 @@ export function ArtifactEditor({
       setSaveError(null);
       try {
         await onSave(content);
+        editorControlsRef.current?.markSaved(content);
         setSavedJustNow(true);
         setTimeout(() => setSavedJustNow(false), 3000);
       } catch (err) {
@@ -84,12 +106,12 @@ export function ArtifactEditor({
   );
 
   const handleCancel = useCallback(() => {
-    if (editorControls.dirty) {
+    if (editorControlsRef.current?.dirty) {
       setShowDirtyConfirm(true);
     } else {
       onCancel();
     }
-  }, [onCancel]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [onCancel]);
 
   const editorControls = useArtifactEditor({
     initialContent: artifact.content,
@@ -99,6 +121,13 @@ export function ArtifactEditor({
     onCancel: handleCancel,
     isActive: !viewportTooSmall,
   });
+  editorControlsRef.current = editorControls;
+
+  // Propagate dirty flips so the parent (ArtifactViewer) can gate its own
+  // close paths (banner X, navigation) behind the same confirmation modal.
+  useEffect(() => {
+    onDirtyChange?.(editorControls.dirty);
+  }, [editorControls.dirty, onDirtyChange]);
 
   // Detect JSON lint warnings by attempting parse on current content
   useEffect(() => {
@@ -194,7 +223,7 @@ export function ArtifactEditor({
                 type="button"
                 className={`${styles.toolbarBtn} ${editorControls.previewVisible ? styles.toolbarBtnActive : ""}`}
                 onClick={editorControls.togglePreview}
-                aria-label="Toggle markdown preview (⌘P)"
+                aria-label="Toggle markdown preview"
                 aria-pressed={editorControls.previewVisible}
               >
                 <svg

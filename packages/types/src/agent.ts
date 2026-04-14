@@ -334,6 +334,10 @@ export interface ArtifactVersion {
   versionNumber: number;
   /** Actor ID of the user (or agent) who saved this version. */
   editorId: string;
+  /** Username of the editor at save time (joined from actors; null if the actor was deleted). */
+  editorUsername?: string | null;
+  /** Display name of the editor at save time (joined from actors; may be null even when the actor exists). */
+  editorDisplayName?: string | null;
   /** Snapshot of the artifact's title at save time. */
   title: string;
   /** Snapshot of the artifact's summary at save time. */

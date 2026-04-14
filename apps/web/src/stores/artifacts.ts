@@ -124,6 +124,13 @@ interface ArtifactState {
   // F063: Edit lock actions
   acquireEditLock: (artifactId: string) => Promise<ArtifactEditLock>;
   releaseEditLock: (artifactId: string) => Promise<void>;
+  /**
+   * Optimistically extend the client's cached edit lock TTL to match a
+   * successful WebSocket heartbeat. The server-side Redis TTL is extended
+   * independently by the heartbeat handler; this keeps the local
+   * `expiresAt` in sync so the countdown chip reflects reality.
+   */
+  refreshEditLockTTL: (artifactId: string, ttlSeconds?: number) => void;
 
   // F063: Save with saveNonce (idempotent, I-004)
   saveArtifactEdit: (
@@ -339,6 +346,20 @@ export const useArtifactStore = create<ArtifactState>((set, get) => ({
         return { editLocks: rest };
       });
     }
+  },
+
+  refreshEditLockTTL: (artifactId, ttlSeconds = 60) => {
+    set((state) => {
+      const current = state.editLocks[artifactId];
+      if (!current) return state;
+      const expiresAt = new Date(Date.now() + ttlSeconds * 1000).toISOString();
+      return {
+        editLocks: {
+          ...state.editLocks,
+          [artifactId]: { ...current, expiresAt },
+        },
+      };
+    });
   },
 
   // ---------------------------------------------------------------------------

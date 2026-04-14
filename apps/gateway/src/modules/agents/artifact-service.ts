@@ -4,6 +4,7 @@
 import { logBackgroundError } from "../../platform/background-tasks";
 import {
   db,
+  actors,
   artifacts,
   artifactVersions,
   messageArtifactRefs,
@@ -163,6 +164,26 @@ async function countArtifactVersions(artifactId: string): Promise<number> {
     .from(artifactVersions)
     .where(eq(artifactVersions.artifactId, artifactId));
   return row?.count ?? 0;
+}
+
+/**
+ * Batched version-count lookup for a list of artifact IDs.
+ * Returns a `Map<artifactId, count>` so callers can merge into `formatArtifact`
+ * without issuing N+1 queries.
+ */
+async function countArtifactVersionsBatch(
+  artifactIds: string[],
+): Promise<Map<string, number>> {
+  if (artifactIds.length === 0) return new Map();
+  const rows = await db
+    .select({
+      artifactId: artifactVersions.artifactId,
+      count: sql<number>`count(*)::int`,
+    })
+    .from(artifactVersions)
+    .where(inArray(artifactVersions.artifactId, artifactIds))
+    .groupBy(artifactVersions.artifactId);
+  return new Map(rows.map((r) => [r.artifactId, r.count]));
 }
 
 /**
@@ -360,7 +381,8 @@ export async function getArtifact(id: string): Promise<Result<Artifact>> {
     return err("NOT_FOUND", "Artifact not found");
   }
 
-  return ok(formatArtifact(record));
+  const versionCount = await countArtifactVersions(id);
+  return ok(formatArtifact(record, { versionCount }));
 }
 
 /**
@@ -411,10 +433,18 @@ export async function listArtifacts(options: {
   const hasMore = records.length > limit;
   const page = hasMore ? records.slice(0, limit) : records;
 
+  // Batch version counts so the history tab label is accurate from first render
+  // instead of waiting for a save / restore to populate `versionCount`.
+  const versionCounts = await countArtifactVersionsBatch(
+    page.map((record) => record.id),
+  );
+
   return ok({
-    // Wrap in arrow to avoid passing `(record, index)` — `formatArtifact`'s
-    // optional 2nd arg (`extras`) would type-collide with `Array.prototype.map`'s index.
-    artifacts: page.map((record) => formatArtifact(record)),
+    artifacts: page.map((record) =>
+      formatArtifact(record, {
+        versionCount: versionCounts.get(record.id) ?? 0,
+      }),
+    ),
     hasMore,
   });
 }
@@ -708,11 +738,14 @@ export async function listArtifactVersions(
         artifactId: artifactVersions.artifactId,
         versionNumber: artifactVersions.versionNumber,
         editorId: artifactVersions.editorId,
+        editorUsername: actors.username,
+        editorDisplayName: actors.displayName,
         title: artifactVersions.title,
         summary: artifactVersions.summary,
         createdAt: artifactVersions.createdAt,
       })
       .from(artifactVersions)
+      .leftJoin(actors, eq(actors.id, artifactVersions.editorId))
       .where(eq(artifactVersions.artifactId, artifactId))
       .orderBy(desc(artifactVersions.versionNumber));
 
@@ -722,6 +755,8 @@ export async function listArtifactVersions(
         artifactId: row.artifactId,
         versionNumber: row.versionNumber,
         editorId: row.editorId,
+        editorUsername: row.editorUsername ?? null,
+        editorDisplayName: row.editorDisplayName ?? null,
         title: row.title,
         summary: row.summary,
         createdAt: row.createdAt.toISOString(),
